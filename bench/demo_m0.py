@@ -212,7 +212,23 @@ def demo(workdir: str, keep: bool = False) -> dict:
         result = replay(session.path, rig2, strict=False)
         print(f"   {result.compared} operations re-executed")
         print(f"   {result.detail.strip().splitlines()[-1] if result.detail.strip() else ''}")
-        second_uart = rig2.machine.serial_text() if hasattr(rig2, "machine") else ""
+        # Wait for the machine to finish saying it.
+        #
+        # `replay` returns when the last *verb* has been issued, not when the hart
+        # it resumed has finished printing: the final `run` is what produces the
+        # repaired workload's sum, and reading the serial log the instant replay
+        # returns is simply reading too early. Comparing at that moment made this
+        # check fail about half the time — a race in the measurement, not in the
+        # replay, which is exactly the kind of flake that teaches people to ignore
+        # a red result.
+        second_uart = ""
+        if hasattr(rig2, "machine"):
+            deadline = time.monotonic() + 6.0
+            while time.monotonic() < deadline:
+                second_uart = rig2.machine.serial_text()
+                if _console_matches(first_uart, second_uart):
+                    break
+                rig2.poll_events(0.2)
     finally:
         rig2.close()
 

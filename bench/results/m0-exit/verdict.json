@@ -17,19 +17,19 @@
     "hello-wiring"
   ],
   "ledger_clean": true,
-  "ok": false,
+  "ok": true,
   "refusals_recorded": true,
-  "replay_compared": 5,
-  "replay_console_identical": false,
-  "replay_ok": false,
+  "replay_compared": 13,
+  "replay_console_identical": true,
+  "replay_ok": true,
   "transcript": "bench/results/m0-exit/transcript.jsonl",
   "verdict": {
     "fault became a conversation and the machine healed": true,
     "hello printed through verbs alone": true,
     "operator ledger audits clean": true,
     "refusals recorded rather than hidden": true,
-    "replay produced identical console output": false,
-    "transcript replayed without divergence": false
+    "replay produced identical console output": true,
+    "transcript replayed without divergence": true
   },
   "workdir": "bench/results/m0-exit"
 }
