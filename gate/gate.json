@@ -7,7 +7,7 @@
  "load_addr": 2147483648,
  "machine": "riscv64",
  "name": "gate",
- "notes": "",
+ "notes": "gate \u2014 the machine-resident stub",
  "priv": "M",
  "segments": [
   {

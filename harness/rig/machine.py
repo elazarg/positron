@@ -94,7 +94,10 @@ class MachineConfig:
             args += ["-cpu", self.cpu]
         args += ["-bios", self.bios if self.bios else "none"]
         if self.kernel:
-            args += ["-kernel", self.kernel]
+            # Absolute, because QEMU is spawned with the workdir as its cwd and a
+            # relative path would resolve against the wrong directory — a failure
+            # that reads as "the gate is missing" rather than "the path moved".
+            args += ["-kernel", os.path.abspath(self.kernel)]
         return args
 
 
