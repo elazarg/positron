@@ -211,6 +211,21 @@ class ElfImage:
         pieces a single frame can carry; the split is the mind's business, not
         the gate's (schema.py: "Large transfers are chunked by the mind").
         """
+        # Bound the total *before* materialising anything.  `flat()` has always
+        # been bounded by MAX_FLAT_SPAN, but `load_plan()` is the path every
+        # caller actually uses, and it was not: a single PT_LOAD declaring
+        # p_memsz = 2**38 turned into `bytes(2**38)` and a MemoryError in the
+        # harness holding the machine.  Workloads are untrusted (DESIGN.md §12)
+        # and may arrive as nothing but "a binary and a sentence of intent"
+        # (§5.3), so a hostile header must be a typed refusal, not an OOM — and
+        # MemoryError would also escape this module's error contract and reach the
+        # operator as a raw traceback.
+        total = sum(max(seg.memsz, seg.filesz) for seg in self.segments)
+        if total > MAX_FLAT_SPAN:
+            raise ElfError(
+                f"load plan spans {total} bytes across {len(self.segments)} segments, "
+                f"over the {MAX_FLAT_SPAN}-byte limit; refusing to materialise it"
+            )
         plan = [(seg.paddr, seg.image()) for seg in self.segments]
         if max_chunk is None:
             return plan

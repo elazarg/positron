@@ -62,6 +62,9 @@ class GatePortConfig:
     #: merely *quiet* operator. This is an obligation the gate places on the
     #: mind, and it is the only one.
     keepalive_s: float = 2.0
+    #: How many watchdog periods of silence mean the machine is gone rather than
+    #: busy.  Zero disables the check.
+    liveness_factor: float = 40.0
 
 
 class GatePortRig(Rig):
@@ -80,6 +83,7 @@ class GatePortRig(Rig):
         self._last_sent = 0.0
         self._log = None
         self._dtb: object | None = None
+        self._last_tick = 0.0
 
     # -- lifecycle ---------------------------------------------------------
 
@@ -123,13 +127,14 @@ class GatePortRig(Rig):
         # missed the only description of the machine it is ever given.
         deadline = time.monotonic() + 10.0
         while time.monotonic() < deadline:
+            s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
             try:
-                s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
                 s.connect(m.serial_sock_path)
                 s.settimeout(0.05)
                 self._sock = s
                 break
             except (FileNotFoundError, ConnectionRefusedError, OSError):
+                s.close()  # one socket per attempt, closed on the way out
                 time.sleep(0.02)
         if self._sock is None:
             raise RigClosed(f"no serial socket at {m.serial_sock_path}")
@@ -216,7 +221,14 @@ class GatePortRig(Rig):
         except ValueError:
             self._events.append(Event("unknown-event", {"op": frame.op}))
             return
-        fields = codec.decode_event(ev, frame.body)
+        try:
+            fields = codec.decode_event(ev, frame.body)
+        except Exception as exc:  # noqa: BLE001 - a short body is a wire problem
+            # A truncated event body is a fact about the wire, not a Python error to
+            # let escape as a bare struct.error nothing classifies.
+            self._events.append(Event("malformed-event", {
+                "op": frame.op, "blen": len(frame.body), "error": str(exc)}))
+            return
         if ev is schema.Event.TRAP:
             fields["cause_name"] = _cause_name(fields["cause"])
         self._events.append(Event(ev.name.lower(), fields))
@@ -246,7 +258,18 @@ class GatePortRig(Rig):
                     continue  # a straggler from a timed-out earlier command
                 if frame.kind is Kind.NAK:
                     detail = codec.decode_nak(frame.body)
-                    reason = Nak(frame.op) if frame.op in [n.value for n in Nak] else Nak.BAD_ARGS
+                    try:
+                        reason = Nak(frame.op)
+                    except ValueError:
+                        # A gate that knows a reason this harness does not is newer
+                        # than this harness. Say so rather than relabel it: a
+                        # refusal reported as the wrong reason is worse than one
+                        # reported as unknown.
+                        raise VerbError(
+                            Nak.BAD_ARGS,
+                            f"{verb.name.lower()}: the gate refused with reason "
+                            f"{frame.op}, which this harness does not know "
+                            f"(detail 0x{detail:x})", detail) from None
                     raise VerbError(reason, _nak_text(verb, reason, detail), detail)
                 if frame.kind is Kind.REPLY:
                     return codec.decode_reply(verb, frame.body)
@@ -268,7 +291,13 @@ class GatePortRig(Rig):
         return self._txn(Verb.REGS, codec.encode_cmd(Verb.REGS, hart=hart))
 
     def run(self, hart: int, pc: int, regs: Mapping[str, int] | None = None,
-            priv: Priv = Priv.S) -> None:
+            priv: Priv = Priv.M) -> None:
+        # `Priv.M`, matching `Rig.run`'s declared default and every other backend.
+        # This used to default to `Priv.S`, which meant `rig.run(hart, pc)` behaved
+        # differently depending on whether it went through the transcribing wrapper
+        # (which forwards an explicit `Priv.M` and gets `SOVEREIGNTY`) or straight
+        # to the backend (which ran it in S-mode). A backend-agnostic API whose
+        # defaults are not backend-agnostic is not one.
         sets = reg_sets(pc, regs)
         self._txn(Verb.RUN, codec.encode_cmd(Verb.RUN, hart=hart, priv=int(priv), sets=sets))
 
@@ -288,6 +317,10 @@ class GatePortRig(Rig):
         num = CSR_NUMBERS.get(csr) if isinstance(csr, str) else csr
         if num is None:
             raise VerbError(Nak.BAD_ARGS, f"unknown CSR name {csr!r}")
+        if rw == "w" and value is None:
+            # The puppet raises here; writing zero because the caller forgot the
+            # value would be the worst of both worlds.
+            raise VerbError(Nak.BAD_ARGS, "sysreg write needs a value")
         return self._txn(Verb.SYSREG, codec.encode_cmd(
             Verb.SYSREG, csr=num, rw=rw, value=value or 0))
 
@@ -297,23 +330,63 @@ class GatePortRig(Rig):
         self._keepalive()
         self._pump(timeout)
         out, self._events = self._events, []
+        if any(ev.name == "tick" for ev in out):
+            self._last_tick = time.monotonic()
+        self._check_liveness()
         return out
+
+    def _check_liveness(self) -> None:
+        """Notice that the machine has stopped talking.
+
+        The heartbeat is the sovereignty invariant's pulse, and its *absence* is
+        the only signal a mind gets that the gate is no longer there. Without this
+        check a wedged gate looks exactly like a quiet one: `poll_events` returns
+        `[]`, every verb times out one at a time, and nothing ever says the word
+        "gone".
+
+        Deliberately generous — `liveness_factor` periods, not one — because a
+        heartbeat is emitted once per watchdog period by whichever hart gets there
+        first, and a busy machine can be a little late.
+        """
+        if self._hello is None or not self._hello.tick_us or self.cfg.liveness_factor <= 0:
+            return
+        if self._last_tick == 0.0:
+            self._last_tick = time.monotonic()
+            return
+        budget = (self._hello.tick_us / 1e6) * self.cfg.liveness_factor
+        silent = time.monotonic() - self._last_tick
+        if silent > budget:
+            raise RigClosed(
+                f"no watchdog tick for {silent:.1f}s (period {self._hello.tick_us} us, "
+                f"allowed {budget:.1f}s). The gate has stopped serving the port: its "
+                "heartbeat is the only evidence the machine is still there, and it "
+                "has gone quiet."
+            )
 
     def _keepalive(self) -> None:
         """Keep the gate's unreachable-operator backstop from firing on silence.
 
-        DESIGN.md §3 promises that "if the operator is unreachable for N ticks,
-        all harts park and the machine waits". The gate cannot distinguish an
-        operator that is gone from one that is merely thinking, so the mind has to
-        say something occasionally. A `tick` naming the period already installed
-        is the cheapest way to say nothing at all.
+        DESIGN.md §3 promises that "if the operator is unreachable for N ticks, all
+        harts park and the machine waits". The gate cannot distinguish an operator
+        that is gone from one that is merely thinking, so the mind has to say
+        something occasionally.
+
+        **It must be an observation, not a mutation.** This used to send `tick`,
+        which sets the watchdog period — a mutation, issued below the transcribing
+        wrapper, so it never appeared in the transcript at all. That contradicted
+        DESIGN.md §2 claim 4 ("every mutation the machine ever underwent is a frame
+        in the port transcript") and made replay non-reproducible, because how many
+        of them were sent depended on how long the mind happened to pause.
+
+        `sysreg mhartid` is a read of a read-only register: it keeps the wire warm
+        and changes nothing, so it is honest to leave out of the transcript.
         """
         if self.cfg.keepalive_s <= 0 or self._hello is None:
             return
         if time.monotonic() - self._last_sent < self.cfg.keepalive_s:
             return
         try:
-            self.tick(self._hello.tick_us)
+            self._txn(Verb.SYSREG, codec.encode_cmd(Verb.SYSREG, csr=0xF14, rw="r", value=0))
         except (VerbError, RigClosed):
             pass
 
@@ -384,6 +457,9 @@ def _nak_text(verb: Verb, reason: Nak, detail: int) -> str:
         Nak.BAD_LENGTH: "the body length does not match the verb",
         Nak.UNKNOWN_VERB: "this gate has never heard of that verb",
         Nak.OUT_OF_RANGE: "outside what the gate can represent",
+        Nak.ACCESS_FAULT: "that address does not exist on this machine — the gate "
+                          "faulted reaching it and recovered. `detail` is the "
+                          "address it got to",
     }.get(reason, "refused")
     return f"{verb.name.lower()}: {why} (detail 0x{detail:x})"
 

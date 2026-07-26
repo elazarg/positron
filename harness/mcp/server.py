@@ -30,7 +30,7 @@ from typing import Any, Callable, Iterable
 
 from ..protocol.schema import Priv, RouteKind, TICK_MAX_US, TICK_MIN_US
 from ..verbs.api import Rig, RouteTarget, VerbError
-from . import ingest
+from .. import ingest
 
 PROTOCOL_VERSION = "2025-06-18"
 SERVER_NAME = "maxwell-port"

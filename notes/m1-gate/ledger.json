@@ -10,7 +10,7 @@
       "note": ""
     }
   },
-  "created": 1785101523.7162004,
+  "created": 1785105801.9177887,
   "hello": {
     "backend": "gateport-uart",
     "boot_hart": 0,
@@ -40,7 +40,7 @@
   },
   "journal": [
     {
-      "t": 1785101526.7428463,
+      "t": 1785105804.8871615,
       "text": "M1 demonstration",
       "transcript": "bench/results/m1-exit/transcript.jsonl"
     }
@@ -98,7 +98,7 @@
       "name": "hart1",
       "note": "",
       "owner": "ecall-caller",
-      "since_seq": 33
+      "since_seq": 32
     },
     "hart2": {
       "extent": {},
@@ -122,7 +122,7 @@
       "name": "vector:25",
       "note": "",
       "owner": "ecall-reflex",
-      "since_seq": 33
+      "since_seq": 32
     }
   },
   "schema_version": 1

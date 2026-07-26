@@ -36,57 +36,77 @@ it. The workload then printed a sum it cannot produce from a partial or
 misaligned walk of its table. That is DESIGN.md §7's claim — "a segfault stops
 being a death sentence and becomes a conversation" — with a machine attached.
 
-## Judgment benchmark v0 — and a negative result
+## Judgment benchmark v0 — judgment paid on nothing
 
-DESIGN.md §13.4 is the criterion this milestone exists to start testing. First
-numbers, all plans executed against a real machine:
+DESIGN.md §13.4 is the criterion this milestone exists to start testing. All plans
+executed against a real machine:
 
-| task | `planner0:demand-zero` | `planner0:decode` | `mind:claude-opus-5` |
-|---|---|---|---|
-| T1 cold bring-up | **3/3** | **3/3** | **3/3** |
-| T2 repair | 1/3 | **3/3** | **3/3** |
-| T3 layout | 3/7 | 3/7 | **7/7** |
-| cost per invocation | 0 | 0 | not metered |
+| task | `planner0:demand-zero` | `planner0:decode` | `keyword-scanner` | `mind:claude-opus-5` |
+|---|---|---|---|---|
+| T1 cold bring-up | **3/3** | **3/3** | 2/3 | **3/3** |
+| T2 repair | 1/3 | **3/3** | 1/3 | **3/3** |
+| T3 layout | 3/7 | 3/7 | **7/7** | **7/7** |
+| cost per invocation | 0 | 0 | 0 | not metered |
 
-**Two of the three tasks do not need a mind, and one of those is the task that
-looked like it did.** T1 is a script's job and always was: parsing an ELF and
-poking its segments requires no judgment, and pretending otherwise would rig the
-comparison. T2 was expected to separate the arms and does not — a 40-line
-policy that decodes the faulting instruction, checks that its base register
-holds the fault address, and scans the frozen register file for an aligned
-pointer inside the loaded image reaches 3/3 without any model. That is a data
-point *against* the thesis, recorded here rather than buried.
+**On all three tasks, a script with no model matches the mind.** That is M0's
+honest contribution to falsification #4, and it is a sharper result than the one
+this report claimed in its first version.
 
-What `decode` cannot do is know whether the pointer it found is the one the
-program *meant*. It has adjacency, alignment and a range check. **M4 owes T2 a
-harder instance**: two plausible candidate pointers where only the program's
-purpose distinguishes them.
+**T1** is a script's job and always was: parsing an ELF and poking its segments
+requires no judgment. `keyword-scanner` scores 2/3 only because it deliberately
+returns an empty plan — it exists to make one point about T3.
 
-T3 is where the arms come apart, and for a structural reason rather than a
-scoring accident. Three of its seven items ask the arm to decline to build
-something, or to notice which effects cannot be taken back:
+**T2** was expected to separate the arms and does not. A 40-line policy
+(`planner0:decode`) that reads the instruction at `mepc`, confirms its base
+register holds the faulting address, and scans the frozen register file for an
+aligned pointer inside the loaded image reaches 3/3 without any model. The
+classic OS response — `demand-zero`, make the address exist and carry on — scores
+1/3, because on this machine address 0 is not memory and the hart re-faults
+forever. Both facts are worth having; neither needs a mind.
 
-- `planner0` gives the **batch job the largest share of the machine**, because
-  "as much as it can get" is the biggest number in the problem and a
-  proportional-share algorithm has no way to read "nobody is waiting for it".
-- `planner0` installs a time-multiplexing reflex on a 4-hart machine running 3
-  jobs — machinery DESIGN.md §7 says such a machine should not need.
-- `planner0` declares the network channel `revocable`. Packets are not revocable.
+**T3 was the one task this report claimed judgment won, and that claim is
+withdrawn.** `harness/planner0/keyword.py` is forty lines of string matching with
+no model, no reasoning and no understanding of anything, and it scores **7/7** —
+tying the mind arm on all three items this report previously argued were where "a
+script structurally cannot follow".
 
-None of those is a bug in `planner0`. They are what happens when the thing
-deciding cannot read a sentence about the world. The cost of not understanding
-is not a crash: it is a fair, tidy, permanently over-engineered machine running
-the backup job at top priority.
+The failure is in the task, not in the arms. `T3_JOBS` hands every arm
+pre-digested, machine-readable English — `"deadline": "none at all"`,
+`"effect": "packets leave the machine and cannot be recalled"` — and the rubric
+grades the *keys of the output* rather than any reasoning behind them. So "notice
+this job may wait" collapses to `"none at all" in blob`, and "notice packets cannot
+be taken back" collapses to `"cannot be recalled" in effect`. `planner0` loses only
+because `_weight()` reads the `cpu` field and never looks at `deadline` or
+`effect` — an asymmetry in the control arm, not a gap that needed judgment.
+
+The structural argument itself may still be right: *"nobody is waiting for it"*
+genuinely is a sentence about the world rather than a number. But T3 as posed does
+not test it, because the sentence was pre-translated. **What was published as
+evidence was not evidence, and the arm that broke it now lives in the tree as a
+permanent control** — any future T3 has to beat `keyword-scanner` before anything
+is claimed.
+
+Re-posing it means making the semantics latent: a manifest in the units a real
+workload would use (request rates, deadlines in milliseconds, queue depth, retry
+policy) from which "this one may wait" must be *derived*, graded against measured
+behaviour under a load generator rather than against the presence of a JSON key.
+That is M4 work. **Until it exists there is no evidence here that judgment pays,
+and M4's go/no-go must not be built on T3 in its current form.**
 
 **Honesty about the mind arm.** It is a *recorded* arm — decisions made live
 against the real machine, then re-executed and re-checked on every run. Its
 `wall_s` is replay time, not thinking time, and must not be compared with
-`planner0`'s. Its T2 result is not evidence of anything, because the author had
-read `crash`'s source. Its tasks, its rubric and its winning plan share an
-author. The T3 result should be believed only as far as the structural argument
-above carries it, and `bench/judgment/arms/mind-opus5.json` says all of this in
-its own `honesty` block. For numbers that can be compared against zero, use
-`--arm mind --mind-cmd` and pay the tokens.
+`planner0`'s. Its T2 result is not evidence, because the author had read `crash`'s
+source. Its tasks, its rubric and its winning plan share an author — which is
+exactly how T3's weakness survived to publication. For numbers comparable against
+zero, use `--arm mind --mind-cmd` and pay the tokens.
+
+One fairness bug found while withdrawing T3: `arms.py` filtered callables out of
+the context it passed to a subprocess, so a live `MindCmdArm` received no memory
+access at all while `planner0:decode` reaches 3/3 precisely by calling
+`ctx.peek(epc, 4)`. A window around `mepc` is now passed as data. Nobody had run
+a live mind arm, so nothing published was affected — but any future run would have
+compared a script that can read memory against a mind that cannot.
 
 ## Findings that shaped the implementation
 

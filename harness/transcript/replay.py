@@ -281,21 +281,55 @@ def _divergence_text(rec: Record, headline: str, expected: Any, actual: Any,
 # --------------------------------------------------------------------------
 
 
-def _await_event(rig: Rig, name: str, timeout: float) -> bool:
+#: Events that are a *stream* rather than a discrete occurrence.
+#:
+#: How many `uart` events a run produces is a property of when the harness looked,
+#: not of what the machine did: the same bytes arrive as one event or five
+#: depending on poll timing. Same for `tick` — a heartbeat is not something the
+#: mind caused. Requiring these 1:1 asserts nothing and fails honest replays.
+#:
+#: What *is* checked for them: the console bytes are compared in full by the demo
+#: (`bench/demo_m0.py::_console_matches`), and the heartbeat's absence is caught by
+#: `GatePortRig._check_liveness`. So the information is not lost, it is checked
+#: where it means something.
+#:
+#: Everything else — `trap`, `irq`, anything a backend invents — is discrete and
+#: matched one for one. Those are the events that carry a demonstration.
+STREAM_EVENTS = frozenset({"uart", "console", "serial", "tick"})
+
+
+def _await_event(rig: Rig, name: str, timeout: float,
+                 pending: list[str]) -> bool:
     """Wait for the machine to do the thing the transcript says it did next.
 
-    Draining other events while waiting is deliberate: console output and
-    watchdog ticks are not ordered against each other in any way the mind
-    controls, so requiring them in sequence would make replay fail on a
-    difference that carries no information.
+    Events are *not* required in order — console output and watchdog ticks are
+    not ordered against each other in any way the mind controls — but they must
+    not be **lost**, and an earlier version of this function lost them. It
+    returned on the first match and discarded the rest of the batch, and since the
+    gate ticks every 100 ms by design, a wait for a `tick` reliably swallowed any
+    `trap` that arrived beside it. The M1 demo therefore reported both of its
+    traps — the entire heal-loop demonstration — as never having happened, and
+    called the replay green.
+
+    So everything drained goes into `pending`, and a later record can be satisfied
+    from there. `pending` is the queue of things the machine really did that the
+    transcript has not yet accounted for.
     """
     import time as _time
 
+    stream = name in STREAM_EVENTS
+    if name in pending:
+        if not stream:
+            pending.remove(name)
+        return True
     deadline = _time.monotonic() + timeout
     while _time.monotonic() < deadline:
         for ev in rig.poll_events(0.2):
-            if ev.name == name:
-                return True
+            pending.append(ev.name)
+        if name in pending:
+            if not stream:
+                pending.remove(name)
+            return True
     return False
 
 
@@ -308,6 +342,8 @@ def replay(path: str, rig: Rig, *, strict: bool = True,
     compared = 0
     tolerated = 0
     skipped = 0
+    #: Events the machine produced that no record has claimed yet.
+    pending: list[str] = []
 
     # Streamed, and tolerant of a torn last line: a session that crashed still
     # replays up to its final complete record, which is exactly the point.
@@ -320,15 +356,21 @@ def replay(path: str, rig: Rig, *, strict: bool = True,
             # that skips the wait arrives at the next command with the machine
             # still running and fails for a reason that has nothing to do with
             # whether the history is reproducible.
-            if not _await_event(rig, rec.name, event_timeout):
-                if not strict:
-                    tolerated += 1
-                    skipped += 1
-                    continue
+            if not _await_event(rig, rec.name, event_timeout, pending):
+                # A missing event is a divergence in **both** modes, and
+                # deliberately not forgivable under `strict=False`.
+                #
+                # `strict=False` exists to tolerate results that legitimately
+                # differ between two runs — a hart's pc when it was interrupted, a
+                # live cycle counter. "The machine did not fault this time" is not
+                # that: it is the machine behaving differently, and filing it as an
+                # observation mismatch is how a replay comes to report success
+                # while the demonstration it was proving did not happen.
                 return ReplayResult(
                     False, compared, rec,
                     f"seq {rec.seq}: the machine did not produce the {rec.name!r} event "
-                    f"the transcript recorded (waited {event_timeout}s)\n"
+                    f"the transcript recorded (waited {event_timeout}s). Events seen "
+                    f"and unclaimed: {sorted(set(pending)) or 'none'}\n"
                     f"  fields   : {_fmt_args(rec)}",
                     tolerated, skipped)
             skipped += 1

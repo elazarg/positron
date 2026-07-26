@@ -273,12 +273,33 @@ def build_package(package: Package, *, objcopy: str | None, verbose: bool = Fals
     if objcopy is not None and cross.is_file():
         packed = blob.read_bytes()
         objcopied = cross.read_bytes()
-        if packed != objcopied:
+        # The two flatteners answer slightly different questions, and the
+        # difference is deliberate on both sides rather than a bug in either:
+        #
+        #   objcopy  emits `filesz` — the bytes that exist in the file.
+        #   blobpack emits `memsz`  — the bytes that must exist in *RAM*, so the
+        #                             sidecar can document `.bss` as explicit zeros.
+        #
+        # An image with a `.bss` therefore legitimately packs longer, and a plain
+        # equality check calls every such build broken. The gate has a `.bss`; the
+        # workloads mostly do not, which is why this only ever fired on the gate.
+        #
+        # What must agree is the part they both claim to describe: the loaded
+        # prefix. Beyond it, blobpack's extra bytes must be zeros — anything else
+        # would mean it invented content.
+        if packed[: len(objcopied)] != objcopied:
             result.detail = (
-                f"blobpack and objcopy disagree: {len(packed)} vs "
-                f"{len(objcopied)} bytes, sha256 "
+                f"blobpack and objcopy disagree on the loaded prefix: "
+                f"{len(packed)} vs {len(objcopied)} bytes, sha256 "
                 f"{hashlib.sha256(packed).hexdigest()[:12]} vs "
                 f"{hashlib.sha256(objcopied).hexdigest()[:12]}"
+            )
+            return result
+        tail = packed[len(objcopied):]
+        if tail and tail.strip(b"\x00"):
+            result.detail = (
+                f"blobpack appended {len(tail)} bytes past objcopy's image and they "
+                "are not all zero: it is inventing content, not describing .bss"
             )
             return result
 

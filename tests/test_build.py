@@ -148,7 +148,16 @@ class BuildAndBootTests(unittest.TestCase):
             text=True,
         )
         if proc.returncode != 0:
-            raise unittest.SkipTest(f"build.py failed:\n{proc.stdout}\n{proc.stderr}")
+            # Deliberately NOT a SkipTest.  This class is the only place anything
+            # boots a built ELF and asserts on real serial bytes, and turning a red
+            # build into a skip meant the suite reported "OK (skipped=1)" while
+            # thirteen tests silently did not run — and every exit report that
+            # quoted "the suite is green" inherited that.  A broken build is a test
+            # failure, loudly.
+            raise AssertionError(
+                f"tools/build.py exited {proc.returncode}; the boot tests cannot "
+                f"run and must not be skipped:\n{proc.stdout}\n{proc.stderr}"
+            )
         cls.table = proc.stdout
         cls.out = REPO / "build" / "workloads"
 

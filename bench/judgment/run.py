@@ -31,6 +31,7 @@ if REPO not in sys.path:
 
 from bench.judgment import tasks as T  # noqa: E402
 from bench.judgment.arms import MindCmdArm, RecordedArm  # noqa: E402
+from harness.planner0.keyword import KeywordArm  # noqa: E402
 from harness.planner0.planner import Planner0  # noqa: E402
 
 RESULTS = os.path.join(REPO, "bench", "results")
@@ -42,6 +43,8 @@ def make_arm(spec: str, mind_cmd: str | None):
         return Planner0()
     if spec.startswith("planner0:"):
         return Planner0(repair_policy=spec.split(":", 1)[1])
+    if spec in ("keyword", "keyword-scanner"):
+        return KeywordArm()
     if spec.startswith("recorded:"):
         return RecordedArm(_resolve(spec.split(":", 1)[1]))
     if spec == "mind":
@@ -171,7 +174,7 @@ def main(argv: list[str] | None = None) -> int:
 
     specs = list(args.arm)
     if args.all or not specs:
-        specs = ["planner0", "planner0:decode"] + [
+        specs = ["planner0", "planner0:decode", "keyword"] + [
             "recorded:" + p for p in sorted(glob.glob(os.path.join(ARMS_DIR, "*.json")))
         ]
     which = tuple(t.strip().upper() for t in args.tasks.split(",") if t.strip())

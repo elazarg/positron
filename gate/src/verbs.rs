@@ -36,6 +36,9 @@ pub const NAK_HART_RUNNING: u16 = 7;
 pub const NAK_OUT_OF_RANGE: u16 = 9;
 pub const NAK_SOVEREIGNTY: u16 = 10;
 pub const NAK_BUSY: u16 = 11;
+/// The address does not exist.  An *answer*, not a failure: probing an address
+/// you are not sure about is the first thing an operator does (DESIGN.md §8).
+pub const NAK_ACCESS_FAULT: u16 = 12;
 
 /// The number of registers `run` will accept in one frame.  Bounded because the
 /// gate parses into no storage it did not reserve at link time.
@@ -68,12 +71,14 @@ fn peek(f: &Frame, body: &[u8]) {
     }
     // A mind that cannot read its own trusted base cannot audit it, so `peek` of
     // the gate's range is allowed.  DESIGN.md §4 refuses only `poke`.
+    //
+    // The copy goes through the fault-tolerant helper: the operator is allowed to
+    // ask about an address that does not exist, and the answer to that question
+    // must be a NAK rather than a frozen hart and a permanently held port lock.
     let tx = port::tx();
-    for i in 0..len {
-        // Byte at a time, volatile.  Deliberately not widened: some MMIO
-        // registers behave differently or fault on the wrong access width, and
-        // this is a debugger's peek, not a memcpy.
-        tx[i] = unsafe { core::ptr::read_volatile((addr as usize + i) as *const u8) };
+    let got = unsafe { crate::trap::__gate_copy_in(tx.as_mut_ptr(), addr, len) };
+    if got != len {
+        return port::nak(f.tag, NAK_ACCESS_FAULT, addr + got as u64);
     }
     port::reply(f.op, f.tag, len);
 }
@@ -97,8 +102,13 @@ fn poke(f: &Frame, body: &[u8]) {
         // operator can come back.
         return port::nak(f.tag, NAK_GATE_RANGE, gs);
     }
-    for (i, b) in data.iter().enumerate() {
-        unsafe { core::ptr::write_volatile((addr as usize + i) as *mut u8, *b) };
+    // Staged through the tx buffer so the copy-out helper has a stable source: the
+    // rx buffer it arrived in is the same one the decoder is still holding.
+    let tx = port::tx();
+    tx[..len].copy_from_slice(data);
+    let got = unsafe { crate::trap::__gate_copy_out(addr, tx.as_ptr(), len) };
+    if got != len {
+        return port::nak(f.tag, NAK_ACCESS_FAULT, addr + got as u64);
     }
     port::reply(f.op, f.tag, 0);
 }
@@ -158,9 +168,17 @@ fn park(f: &Frame, body: &[u8]) {
     }
     let hart = get32(body, 0) as usize;
     match harts::park(hart) {
-        Ok(()) => {
+        Ok(harts::Parked::Done) => {
             let n = port::write_snapshot(harts::ctl(hart), 0);
             port::reply(f.op, f.tag, n);
+        }
+        Ok(harts::Parked::SelfAfterReply) => {
+            // Answer first, then stop.  The lock must go before we park, or the
+            // port would be held by a hart that is no longer executing.
+            let n = port::write_snapshot(harts::ctl(hart), 0);
+            port::reply(f.op, f.tag, n);
+            port::release();
+            harts::park_loop(harts::ST_PARKED);
         }
         Err(harts::Refusal::BadHart) => port::nak(f.tag, NAK_BAD_HART, hart as u64),
         Err(harts::Refusal::Busy) => port::nak(f.tag, NAK_BUSY, hart as u64),

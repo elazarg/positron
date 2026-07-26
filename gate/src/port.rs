@@ -1,15 +1,22 @@
 //! The port: framing, CRC and the resynchronising receive state machine.
 //!
 //! Byte-for-byte mirror of `harness/protocol/codec.py`.  When the two disagree,
-//! `tests/data/golden_frames.json` decides which one is wrong — the `#[cfg(test)]`
-//! block at the bottom of this file replays all 46 golden frames through this
-//! codec on the host, so the disagreement is found by `cargo test` and not by a
-//! silent hang on a serial line at three in the morning.
+//! `tests/data/golden_frames.json` decides which one is wrong.
 //!
-//! This module contains no MMIO and no assembly above the `uart` calls at the
-//! very end, and those are `#[cfg(not(test))]`.  That is deliberate: the codec
-//! must be testable on the host, and a codec that cannot be tested off-target
-//! is a codec that gets tested by the machine.
+//! **There is no host-target unit test of this codec, and the claim that there was
+//! one has been removed rather than quietly left standing.** An earlier version of
+//! this comment described a `#[cfg(test)]` block replaying all 46 golden frames on
+//! the host. That block was deleted when it turned out never to have compiled —
+//! `cargo test` on a `no_std` target cannot find the `test` crate, and `service`
+//! called `send`/`poll`, which were `#[cfg(not(test))]`.
+//!
+//! What checks this codec instead is `tests/test_gate_boot.py::TestGateProtocol`,
+//! which exchanges real frames with this code compiled for RISC-V and running
+//! under QEMU: resynchronisation past garbage, a frame delivered in two halves, a
+//! corrupted CRC, and an unknown verb that must still be NAKed with its tag. That
+//! is stronger evidence than a host recompilation would have been — it tests the
+//! bytes that ship — and it is weaker in exactly one way, which is worth stating:
+//! it exercises the frames the harness happens to send, not all 46 golden cases.
 //!
 //! Two static buffers only (§9.2 — no allocation, ever): the decoder owns one
 //! frame's worth of receive buffer, and `TX` holds the body of the frame being
@@ -281,6 +288,15 @@ fn try_lock() -> bool {
 
 fn unlock() {
     LOCK.store(false, Ordering::Release);
+}
+
+/// Hand the port back from a verb that is about to stop executing.
+///
+/// Exactly one verb needs this — `park` of the hart that is servicing the port —
+/// and it exists because a lock held by a hart that has stopped is the whole of
+/// how this gate could lose a machine while every hart is still alive.
+pub fn release() {
+    unlock();
 }
 
 /// Send a reply for `tag`, with `blen` bytes already in the tx buffer.

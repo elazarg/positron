@@ -244,6 +244,13 @@ def _last_json(text: str):
     return best[1] if best else None
 
 
+#: How much memory a mind arm may be handed around the faulting instruction.
+#: `planner0:decode` reaches 3/3 on T2 by calling `ctx.peek(epc, 4)`; an arm that
+#: cannot see memory is being asked a different, harder question, and comparing
+#: the two would measure the harness rather than the arms.
+MIND_PEEK_WINDOW = 64
+
+
 def _jsonable(ctx):
     if is_dataclass(ctx):
         d = asdict(ctx)
@@ -251,4 +258,27 @@ def _jsonable(ctx):
         d = dict(ctx)
     else:
         d = {k: v for k, v in vars(ctx).items() if not k.startswith("_")}
-    return {k: v for k, v in d.items() if callable(v) is False}
+
+    # A subprocess cannot be handed a callable, so `peek` was silently dropped and
+    # a live mind arm received only {elf_path, hello, trap} — no memory access at
+    # all, while the scripted arm it is compared against decodes the faulting
+    # instruction. That is not a fair comparison, it is a rigged one.
+    #
+    # So the window around the fault is resolved *here* and passed as data.
+    peek = d.pop("peek", None)
+    out = {k: v for k, v in d.items() if not callable(v)}
+    if callable(peek):
+        trap = d.get("trap") or {}
+        epc = trap.get("epc")
+        if isinstance(epc, int) and epc:
+            lo = max(0, epc - MIND_PEEK_WINDOW // 2)
+            try:
+                out["memory_around_epc"] = {
+                    "addr": lo,
+                    "hex": bytes(peek(lo, MIND_PEEK_WINDOW)).hex(),
+                    "note": ("the bytes around mepc, so this arm can decode the "
+                             "faulting instruction the way a scripted arm can"),
+                }
+            except Exception:  # noqa: BLE001 - a fault here is not the arm's problem
+                pass
+    return out

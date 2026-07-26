@@ -231,10 +231,17 @@ def _nak(name: str, description: str, reason: Nak, tag: int, detail: int = 0) ->
                       {"detail": detail}, detail)
 
 
-#: The largest `poke` that fits in one frame: MAX_BODY minus the 12-byte
-#: addr/length prefix.  The gate's receive buffer is exactly MAX_BODY, so this
-#: case is the one that catches an off-by-one in it.
-_MAX_POKE = schema.MAX_BODY - 12
+#: The largest `poke` the *protocol* permits, which is `MAX_PAYLOAD` and not
+#: `MAX_BODY - 12`.
+#:
+#: The frame format would carry 12 + (MAX_BODY - 12) bytes, and this constant used
+#: to say so — which made `cmd_poke_max` a frame the gate NAKs, described as
+#: "legal". `MAX_PAYLOAD` is one conservative bound serving both directions (a
+#: `peek` reply body is data with no prefix, a `poke` body has a 12-byte one), and
+#: a 1.5 kloc trusted base is better off with one limit than two. The golden case
+#: now matches what the gate actually accepts, because a contract that disagrees
+#: with the implementation is not a contract.
+_MAX_POKE = schema.MAX_PAYLOAD
 
 CASES: tuple[GoldenCase, ...] = (
     # ---- commands: mind -> gate -------------------------------------------
@@ -248,7 +255,7 @@ CASES: tuple[GoldenCase, ...] = (
          Verb.POKE, tag=3, addr=0x8000_0000, data=pattern(16)),
     _cmd("cmd_poke_empty", "a zero-length write: legal, and a body of exactly 12 bytes",
          Verb.POKE, tag=4, addr=0x8000_0000, data=b""),
-    _cmd("cmd_poke_max", "a write filling the frame to MAX_BODY exactly",
+    _cmd("cmd_poke_max", "the largest write a single frame may carry (MAX_PAYLOAD)",
          Verb.POKE, tag=5, addr=0x8000_2000, data=pattern(_MAX_POKE, seed=1)),
     _cmd("cmd_regs", "register file of the boot hart",
          Verb.REGS, tag=6, hart=0),
@@ -345,6 +352,10 @@ CASES: tuple[GoldenCase, ...] = (
          Nak.SOVEREIGNTY, tag=29, detail=schema.vec_irq(schema.IRQ_M_TIMER)),
     _nak("nak_busy", "a hart did not answer the park IPI within the bounded wait",
          Nak.BUSY, tag=30, detail=2),
+    _nak("nak_access_fault",
+         "the address does not exist: the gate faulted reaching it and recovered, "
+         "and `detail` is the address it got to",
+         Nak.ACCESS_FAULT, tag=31, detail=0x0000_0000_C000_0000),
 )
 
 

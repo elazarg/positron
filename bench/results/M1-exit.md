@@ -6,28 +6,30 @@ PLAN.md §2 M1 exit criterion:
 > without QEMU reset; transcripts replay.
 
 **Met**, with one documented substitution (the reflex's device — see below). Reproduce with
-`./mx demo m1`; regression net is `python3 -m unittest tests.test_gate_boot` (29 tests).
+`./mx demo m1`; regression net is `python3 -m unittest tests.test_gate_boot` (37 tests).
 
 - environment: QEMU 10.1.0 `-M virt` RISC-V64, 4 harts, 1 GiB, `-bios none`
-- machine-side code: **1425 lines** of Rust + assembly, budget 2000 (`./mx kloc`)
+- machine-side code: **1554 lines** of Rust + assembly, budget 2000 (`./mx kloc`)
 - artifacts: `m1-exit/transcript.jsonl`, `m1-exit/port.bin` (every byte in both directions),
   `m1-exit/verdict.json`, `notes/m1-gate/ledger.json`
-- suite: 325 tests, green
+- suite: 339 tests, green
 
 ## What the gate is
 
-| | |
-|---|---|
-| `port.rs` | framing, CRC32, resynchronising decoder, every event | 314 |
-| `harts.rs` | hart table, parking loop, run/park | 220 |
-| `route.rs` | route table, `mideleg`/`medeleg`, PLIC | 188 |
-| `verbs.rs` | dispatch of the eight verbs | 175 |
-| `trap.rs` | the M-mode vector | 147 |
+| file | | lines |
+|---|---|---|
+| `port.rs` | framing, CRC32, resynchronising decoder, every event | 317 |
+| `harts.rs` | hart table, parking loop, run/park, actuator election | 265 |
+| `trap.rs` | the M-mode vector, and the fault fixup for operator-supplied addresses | 218 |
+| `route.rs` | route table, `mideleg`/`medeleg`, PLIC | 199 |
+| `verbs.rs` | dispatch of the eight verbs | 186 |
+| `main.rs` | boot handshake, `hello`, actuator loop | 119 |
 | `csr.rs` | curated CSR table for `sysreg` | 118 |
-| `main.rs` | boot handshake, `hello`, actuator loop | 112 |
 | `clint.rs` `uart.rs` `pmp.rs` `platform.rs` | the one timer, the port's transport, PMP, four addresses | 132 |
+| | **total** | **1554** / 2000 |
 
-`gate/README.md` carries the §9 anti-requirements audit item by item, plus five honest limits.
+`gate/README.md` carries the §9 anti-requirements audit item by item, plus the honest
+limits.
 
 ## The headline measurement: a reflex on the metal
 
@@ -105,14 +107,86 @@ text is not, for a platform reason, and the fix is scheduled rather than forgott
 
 ## Replay
 
-24 commands re-executed against a freshly booted gate, no divergence, 8 observation mismatches
-tolerated. Those eight are `park` snapshots and `sysreg` reads of live counters — results the protocol
+24 commands re-executed against a freshly booted gate, no divergence, 6 observation mismatches
+tolerated. Those six are `park` snapshots and `sysreg` reads of live counters — results the protocol
 marks as observations (`schema.RESULT_IS_OBSERVATION`). The reasoning is in `M0-exit.md` and it has
 not changed: parking a hart is a mutation and is always re-executed, but the register file it hands
 back is wherever that hart happened to be when the interrupt landed, and the moment the operator
 chose to park is on the mind's clock.
 
-## Three bugs, and how they were found
+**What this evidence used to be worth, and what changed.** The first version of this line said "8
+observation mismatches tolerated" and meant less than it appeared to: `_await_event` returned on the
+first matching event and discarded the rest of the batch, and since the gate ticks every 100 ms a wait
+for a `tick` reliably swallowed any `trap` beside it. Both of this demonstration's traps — the entire
+heal-loop result — were being reported as never having happened, and then *forgiven* as observation
+mismatches. A green replay did not mean the machine faulted where it was recorded faulting.
+
+Fixed three ways: drained events are queued rather than dropped, so a later record can claim them; a
+missing event is a divergence in **both** modes, because "the machine did not fault this time" is not
+an observation that legitimately varies; and `uart`/`tick` are marked as *streams* rather than
+discrete events, since how many of them a run produces depends on when the harness looked and not on
+what the machine did (their content is checked byte-for-byte separately). Verified: both traps are now
+claimed, and a transcript naming an event the machine cannot produce fails in both modes.
+
+## Two critical bugs found *after* this report first claimed the milestone met
+
+Recorded here rather than quietly patched, because the first version of this
+document asserted the sovereignty invariant was mechanical while it was breakable
+by one ordinary verb. An external review (`REVIEW.md`) found both; both are now
+fixed, regression-tested in `tests/test_gate_boot.py::TestGateSurvival`, and cost
+the gate 129 lines.
+
+**1. A faulting `peek` bricked the machine permanently.** `verbs::peek`
+dereferenced the operator's address from *inside the port's critical section*. An
+unmapped address raised a load access fault, `trap_rust` froze the servicing hart,
+and the port lock was never released because `freeze` never returns. Two things
+died together, and the second is worse: the watchdog stopped too, because
+`send_tick` needs the same lock. Measured — twelve ticks in the second before,
+**zero** after, no reply ever again. QEMU alive, socket open, decoder clean,
+machine gone.
+
+It fired on the single most ordinary operator action there is: probing an address
+you are not yet sure about, which is DESIGN.md §8 step 1. And the M0 puppet
+survives the identical call, so a workshop transcript that probed address space
+would have bricked the gate on replay — a direct hit on PLAN.md §1's promise that
+one verb API drives both backends.
+
+The fix is mechanism, not policy, so it costs nothing against §9: `peek`/`poke` now
+publish a fixup address in `HartCtl.fixup` for the duration of their byte loop.
+`trap_rust` sees it, resumes at the fixup instead of freezing, and the verb answers
+`Nak::ACCESS_FAULT` carrying **the address it got to** — which makes a fault an
+*answer* rather than a failure, and lets a mind binary-search its own memory map.
+Verified: `peek(0xc0000000 - 8, 32)` reports the fault at exactly `0xc0000000`,
+where this machine's RAM ends.
+
+**2. The gate depended on hart 0 but handed it out on request.** Only hart 0 ran
+the actuator loop and only hart 0 emitted heartbeats, yet `run` accepted hart 0
+without comment. So `park(0)` was permanently `BUSY` — the gate refused to park the
+hart servicing the port, and no other hart ever serviced it — and a fault on hart 0
+killed the machine outright, with every hart still alive and nobody polling the
+UART.
+
+DESIGN.md §3 enumerates exactly what the gate keeps: "one timer, one trap vector,
+the port device, and its own write-protected memory range." A hart is not on that
+list, and `gate/README.md` boasted the gate needs none. The boast was false.
+
+It is true now: the last hart to go idle elects itself the actuator, by
+compare-exchange so exactly one wins. The boot hart takes the first turn
+deterministically (a nondeterministic actuator would make `sysreg mhartid` a
+nondeterministic answer, since `sysreg` reaches only the servicing hart), and every
+later turn is contested. The heartbeat is emitted per watchdog *epoch* by whichever
+hart gets there first, so it no longer depends on hart 0 existing. Verified: hart 0
+faults, another hart picks up the port, ticks continue, `park(0)` succeeds, and the
+hart runs again.
+
+A third item from the same review, less severe but worth naming: **a reflex could
+never be relocated.** The first `DIRECT` route pinned `stvec` for the machine's
+lifetime, and routing every vector back to the port did not release it — so the
+heal loop of DESIGN.md §5.3 worked for patching a reflex in place and not for
+moving it, which M3's autonomous-heal criterion needs. Releasing the last `DIRECT`
+route now clears it.
+
+## Three bugs found during implementation, and how
 
 A 1.4 kloc trusted base earns trust by saying what went wrong in it. All three were found by
 `tests/test_gate_boot.py`, none by reading the code.
@@ -150,10 +224,21 @@ the gate invented (§9.4). Demultiplexing is a reflex's job. **If a future miles
 the gate, that is falsification #1 starting**, and it should be logged as such rather than accepted
 as convenience.
 
-The gate grew 19 lines during this milestone's bug-fixing (1406 → 1425), all of it mechanism: the
-`mstatus.MPP` check, the delegation-sync bookkeeping, and the actuator-loop bitmask. Recorded because
-PLAN.md §3 W2 says any growth outside M1 and M5 is a falsification-#1 data point, and the way to keep
-that honest is to count it every time.
+The gate grew from 1406 to **1554** lines across this milestone's two rounds of bug-fixing. PLAN.md §3
+W2 says any growth outside M1 and M5 is a falsification-#1 data point, so it is counted every time:
+
+| round | lines | what was added |
+|---|---|---|
+| first draft | 1406 | — |
+| implementation fixes | 1425 | the `mstatus.MPP` nested-trap check, delegation-sync bookkeeping, the actuator-loop bitmask |
+| post-review fixes | 1554 | the `peek`/`poke` fault fixup (~60), actuator election and `park(self)` (~45), epoch heartbeat and `stvec` release (~24) |
+
+All of it is mechanism: fault recovery, mutual exclusion, and per-hart CSR
+bookkeeping. None of it decides anything on anyone's behalf, and the §9 audit in
+`gate/README.md` was re-done against the new code rather than carried forward. But
+129 lines is 6% of the budget spent on *not losing the machine*, and the honest
+reading is that a trusted base whose job is to always come back costs more than the
+first draft assumed.
 
 ## Open at M1
 

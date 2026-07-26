@@ -350,9 +350,24 @@ class TestSchemaCoverage(unittest.TestCase):
         self.assertEqual({c.kind for c in golden.CASES}, set(Kind))
 
     def test_bodies_cover_the_interesting_shapes(self):
+        """Both ends of the range a verb can actually produce.
+
+        This used to require a body of exactly `MAX_BODY`, which `cmd_poke_max`
+        supplied by carrying `MAX_BODY - 12` bytes of payload — a frame the gate
+        NAKs, since it caps payloads at `MAX_PAYLOAD`. The golden case was fixed to
+        match the implementation, so no *reachable* frame has a `MAX_BODY` body any
+        more, and asserting one would be asserting an unreachable shape.
+
+        `MAX_BODY` itself is still exercised, on the side where it matters: encoding
+        a larger body is rejected (`test_max_body_is_enforced_on_encode`) and the
+        decoder is fuzzed against oversized length fields.
+        """
         blens = {len(c.body) for c in golden.CASES}
         self.assertIn(0, blens, "no zero-length body in the golden set")
-        self.assertIn(MAX_BODY, blens, "no MAX_BODY body in the golden set")
+        largest = schema.MAX_PAYLOAD + 12  # a poke: 12-byte prefix plus payload
+        self.assertIn(largest, blens,
+                      f"no maximal ({largest}-byte) body in the golden set")
+        self.assertLessEqual(max(blens), MAX_BODY)
 
     def test_schema_tables_match_the_enums(self):
         self.assertEqual(set(schema.CMD_BODY), set(Verb))

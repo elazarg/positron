@@ -21,6 +21,7 @@ functions the code has:
 
 from __future__ import annotations
 
+import json
 import os
 import struct
 import time
@@ -186,6 +187,99 @@ class TestGateSovereignty(GateCase):
         self.rig.park(1)
 
 
+class TestGateSurvival(GateCase):
+    """The gate must survive being asked ordinary questions with wrong answers.
+
+    Every test here corresponds to a way the machine was, at one point, brickable
+    by a single verb. They are separated from `TestGateSovereignty` because those
+    are attacks and these are *accidents* — and the accidents were the dangerous
+    ones, because nobody thinks to defend against them.
+    """
+
+    def test_peek_of_an_unmapped_address_answers_and_the_machine_lives(self):
+        """The bug that made the project's central claim false.
+
+        `peek` dereferences whatever the operator asked for, from inside the port's
+        critical section. An unmapped address raised a load access fault, the
+        servicing hart froze, and the port lock was never released: no reply, no
+        further verbs, and the watchdog silent because the heartbeat needs the same
+        lock. QEMU alive, socket open, decoder clean, machine gone — from probing an
+        address you are not sure about, which is DESIGN.md §8 step 1.
+        """
+        before = self._count_ticks(1.0)
+        self.assertGreater(before, 3, "the heartbeat must be running to begin with")
+
+        with self.assertRaises(VerbError) as caught:
+            self.rig.peek(0x0, 4)
+        self.assertEqual(caught.exception.reason, Nak.ACCESS_FAULT)
+        self.assertEqual(caught.exception.detail, 0x0, "detail is the faulting address")
+
+        self.assertGreater(self._count_ticks(1.0), 3, "the watchdog must survive")
+        self.assertEqual(self.rig.sysreg("mhartid"), 0, "and so must the port")
+
+    def test_poke_of_an_unmapped_address_answers_and_the_machine_lives(self):
+        with self.assertRaises(VerbError) as caught:
+            self.rig.poke(0x10, b"\x01\x02")
+        self.assertEqual(caught.exception.reason, Nak.ACCESS_FAULT)
+        self.assertGreater(self._count_ticks(1.0), 3)
+        self.assertEqual(self.rig.sysreg("mhartid"), 0)
+
+    def test_a_partial_fault_reports_where_it_stopped(self):
+        """RAM ends at 0xc0000000 on this machine; a read spanning the edge should
+        say exactly where it got to, so a mind can binary-search its memory map."""
+        with self.assertRaises(VerbError) as caught:
+            self.rig.peek(0xC000_0000 - 8, 32)
+        self.assertEqual(caught.exception.reason, Nak.ACCESS_FAULT)
+        self.assertEqual(caught.exception.detail, 0xC000_0000)
+
+    def test_a_fault_on_the_actuator_hart_does_not_kill_the_machine(self):
+        """DESIGN.md §3 lists what the gate keeps, and a hart is not on the list.
+
+        Hart 0 was once the only hart that served the port, so a fault on it — or
+        an operator simply *using* it — left the UART unpolled with every hart still
+        alive. The last idle hart now elects itself, so the machine survives losing
+        whichever hart happened to be serving.
+        """
+        self.rig.poke(SCRATCH + 0x400, struct.pack("<I", 0x0000_3083))  # ld x1, 0(x0)
+        self.rig.run(0, SCRATCH + 0x400, {}, Priv.S)
+        trap = None
+        deadline = time.monotonic() + 8.0
+        while trap is None and time.monotonic() < deadline:
+            for ev in self.rig.poll_events(0.25):
+                if ev.name == "trap":
+                    trap = ev
+        self.assertIsNotNone(trap, "the fault must be reported")
+        self.assertEqual(trap.fields["hart"], 0)
+
+        self.assertGreater(self._count_ticks(1.0), 3,
+                           "another hart must have taken over the heartbeat")
+        self.assertEqual(self.rig.sysreg("mhartid"), 0,
+                         "the boot hart is deterministically the first actuator")
+        # And the operator can have the hart back and use it again.
+        self.rig.park(0)
+        self.rig.poke(SCRATCH + 0x440, SPIN)
+        self.rig.run(0, SCRATCH + 0x440, {}, Priv.S)
+        self.rig.park(0)
+
+    def test_park_of_the_actuator_hart_is_not_a_permanent_refusal(self):
+        """`park(0)` used to be `BUSY` forever: the gate refused to park the hart
+        servicing the port, and hart 0 was the only hart that ever did."""
+        snap = self.rig.park(0)
+        self.assertIsNotNone(snap)
+
+    def test_run_with_no_pc_is_refused_rather_than_launched_at_zero(self):
+        body = codec.encode_cmd(Verb.RUN, hart=1, priv=int(Priv.S), sets=[])
+        with self.assertRaises(VerbError):
+            self.rig._txn(Verb.RUN, body)
+
+    def _count_ticks(self, secs: float) -> int:
+        seen = 0
+        deadline = time.monotonic() + secs
+        while time.monotonic() < deadline:
+            seen += sum(1 for ev in self.rig.poll_events(0.2) if ev.name == "tick")
+        return seen
+
+
 class TestGateHarts(GateCase):
     def test_regs_of_a_parked_hart(self):
         snap = self.rig.regs(2)
@@ -292,6 +386,29 @@ class TestGateRoute(unittest.TestCase):
         # The same entry point for a second vector is fine: the reflex demuxes.
         self.rig.route(vec_exc(8), RouteTarget.direct(self.sym["_reflex"], Priv.S))
 
+    def test_releasing_every_direct_route_lets_a_reflex_move(self):
+        """A reflex must be relocatable, or the heal loop cannot heal by moving it.
+
+        The first DIRECT route used to pin the machine's single `stvec` for the rest
+        of its life: the operator could hand every vector back to the port and still
+        not install a reflex anywhere else. DESIGN.md §5.3's heal loop is "reflex
+        faults -> mind diagnoses -> patches -> reinstalls", and M3's exit criterion
+        is an autonomous heal in under five minutes. The one-`stvec` argument
+        justifies refusing two *simultaneous* entry points; it never justified
+        refusing to ever change the one.
+        """
+        first = self.sym["_reflex"]
+        second = self.sym["_reflex"] + 4
+        self.rig.route(vec_exc(9), RouteTarget.direct(first, Priv.S))
+        self.assertEqual(self.rig.sysreg("stvec"), first)
+        # While it is bound, a different entry point is still refused.
+        with self.assertRaises(VerbError):
+            self.rig.route(vec_exc(8), RouteTarget.direct(second, Priv.S))
+        # Hand the vector back, and the entry point is free again.
+        self.rig.route(vec_exc(9), RouteTarget.port())
+        self.rig.route(vec_exc(9), RouteTarget.direct(second, Priv.S))
+        self.assertEqual(self.rig.sysreg("stvec"), second)
+
     def test_a_direct_route_at_machine_mode_is_refused(self):
         with self.assertRaises(VerbError) as caught:
             self.rig.route(vec_exc(9), RouteTarget(schema.RouteKind.DIRECT,
@@ -325,6 +442,50 @@ class TestGateProtocol(GateCase):
         self.rig._sock.sendall(good[:12])  # header cut in half, never completed
         time.sleep(0.2)
         self.rig._sock.sendall(good[12:])  # ... and then finished
+        self.assertEqual(len(self.rig.peek(0x1000, 8)), 8)
+
+    def test_every_golden_command_frame_crosses_the_wire(self):
+        """The cross-check PLAN.md claims, done where it actually counts.
+
+        `tests/data/golden_frames.json` is the byte-exact contract between the two
+        codec implementations, and until now only the Python side ever read it —
+        the Rust `#[cfg(test)]` block three files described had never compiled (see
+        `gate/src/port.rs`). So the golden CMD frames are replayed here, at the
+        bytes that ship, against this codec compiled for RISC-V.
+
+        The assertion is not "every frame succeeds": several golden frames name
+        harts or addresses this machine will refuse. It is the property that
+        matters for a codec — **every frame is understood and answered with its own
+        tag, and none of them wedges the decoder**. An unanswered tag is a hung
+        mind.
+        """
+        with open(os.path.join(REPO, "tests", "data", "golden_frames.json"),
+                  "r", encoding="utf-8") as f:
+            golden = json.load(f)
+        commands = [g for g in golden if g["kind"] == "cmd"]
+        self.assertGreaterEqual(len(commands), 8, "every verb needs a golden command")
+
+        answered = 0
+        for case in commands:
+            raw = bytes.fromhex(case["hex"])
+            tag = case["tag"]
+            # `run` at M-mode and `park` of the servicing hart are legitimately
+            # refused; what is being tested is that an answer comes back at all.
+            self.rig._sock.sendall(raw)
+            got = None
+            deadline = time.monotonic() + 4.0
+            while got is None and time.monotonic() < deadline:
+                for frame in self.rig._pump(0.2):
+                    if frame.tag == tag:
+                        got = frame
+            self.assertIsNotNone(got, f"{case['name']} (tag {tag}) was never answered")
+            self.assertIn(got.kind, (Kind.REPLY, Kind.NAK), case["name"])
+            if got.kind is Kind.REPLY:
+                self.assertEqual(got.op, case["op"], f"{case['name']} replied for another verb")
+            answered += 1
+        self.assertEqual(answered, len(commands))
+        # And the wire is still clean afterwards.
+        self.assertEqual(self.rig._dec.bad_crc, 0)
         self.assertEqual(len(self.rig.peek(0x1000, 8)), 8)
 
     def test_a_bad_crc_frame_is_ignored_and_the_next_one_works(self):

@@ -27,6 +27,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if REPO not in sys.path:
     sys.path.insert(0, REPO)
 
+from harness import ingest  # noqa: E402
 from harness.protocol.schema import Priv  # noqa: E402
 from harness.verbs.api import Event, Rig, RouteTarget, VerbError  # noqa: E402
 
@@ -296,8 +297,13 @@ class Repl:
     # -- the verbs ---------------------------------------------------------
 
     def do_peek(self, addr: str, length: str = "16") -> str:
-        data = self.rig.peek_chunked(_i(addr), _i(length))
-        return hexdump(data, _i(addr))
+        at = _i(addr)
+        data = self.rig.peek_chunked(at, _i(length))
+        # Through the envelope, exactly as the MCP path does.  A human reading a
+        # console is no less a target than a model reading a tool result: the bytes
+        # may have been written by a workload that would like to be the operator.
+        return ingest.SESSION.hexdump(
+            data, ingest.Provenance("peek", at, len(data)), base=at)
 
     def do_poke(self, addr: str, data: str) -> str:
         raw = _payload(data)
@@ -348,16 +354,24 @@ class Repl:
 
     def do_serial(self) -> str:
         m = getattr(self.s.raw, "machine", None)
-        return m.serial_text() if m is not None else "(this backend has no serial log)"
+        if m is None:
+            return "(this backend has no serial log)"
+        return ingest.SESSION.text(
+            m.serial_text(), ingest.Provenance("serial", detail="console log"))
 
     def do_dtb(self, path: str | None = None) -> str:
         dtb = getattr(self.s.raw, "dtb", None)
         if dtb is None:
             return "(no parsed device tree on this backend)"
+        # The device tree came off the machine, so it is data like any other.  On a
+        # real board its strings are whatever firmware chose to put there.
         if path:
             node = dtb.node(path)
-            return json.dumps(_node_json(node), indent=2) if node else f"no node {path}"
-        return json.dumps(dtb.summary(), indent=2)
+            body = json.dumps(_node_json(node), indent=2) if node else f"no node {path}"
+        else:
+            body = json.dumps(dtb.summary(), indent=2)
+        return ingest.SESSION.text(
+            body, ingest.Provenance("device-tree", detail=path or "summary"))
 
     def do_describe(self) -> str:
         d = getattr(self.s.raw, "describe", None)
@@ -425,8 +439,9 @@ def fmt_event(ev: Event) -> str:
                 f"  epc=0x{f.get('epc', 0):x}")
         snap = f.get("snapshot")
         return head + ("\n" + fmt_snapshot(snap) if snap is not None else "")
-    if ev.name == "uart":
-        return "UART: " + ev.fields.get("text", "").rstrip("\n")
+    if ev.name in ("uart", "console", "serial"):
+        return ingest.SESSION.text(
+            ev.fields.get("text", ""), ingest.Provenance("serial", detail=ev.name))
     body = ", ".join(f"{k}={v}" for k, v in ev.fields.items() if k != "snapshot")
     return f"{ev.name}: {body}" if body else ev.name
 

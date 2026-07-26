@@ -17,10 +17,10 @@
   "ledger_clean": true,
   "ok": true,
   "reflex": {
-    "events": 3495515,
-    "gate_frames": 13,
-    "per_event": 3.7190514130249764e-06,
-    "rate_per_s": 3355957.6005034763,
+    "events": 3315930,
+    "gate_frames": 12,
+    "per_event": 3.618894246862871e-06,
+    "rate_per_s": 3200693.671753377,
     "traps": 0
   },
   "refusals": {

@@ -1,6 +1,6 @@
 # gate — the machine-resident stub
 
-*~1425 lines of Rust and assembly. Everything else on this machine, the operator put there.*
+*~1554 lines of Rust and assembly. Everything else on this machine, the operator put there.*
 
 The gate is an actuator. It executes verbs arriving on the port and forwards events to the port.
 It never chooses among alternatives. If you find a policy in here, that is a bug against
@@ -8,12 +8,12 @@ It never chooses among alternatives. If you find a policy in here, that is a bug
 
 ```
 src/
-  main.rs      entry, the boot handshake, hello, the actuator loop        112
-  port.rs      framing, CRC32, the resynchronising decoder, every event   314
-  harts.rs     the hart table, the parking loop, run/park                 220
-  route.rs     the route table, mideleg/medeleg, the PLIC                 188
-  verbs.rs     dispatch of the eight verbs                                175
-  trap.rs      the M-mode vector: save, classify, service or freeze       147
+  port.rs      framing, CRC32, the resynchronising decoder, every event   317
+  harts.rs     the hart table, the parking loop, run/park, election       265
+  trap.rs      the M-mode vector, and the fixup for operator addresses    218
+  route.rs     the route table, mideleg/medeleg, the PLIC                 199
+  verbs.rs     dispatch of the eight verbs                                186
+  main.rs      entry, the boot handshake, hello, the actuator loop        119
   csr.rs       the curated CSR table for `sysreg`                         118
   clint.rs     the one timer, and the IPI                                  46
   uart.rs      the port's transport, and nothing else                      42
@@ -26,7 +26,7 @@ going over it is a falsification-#1 data point (§13.1) rather than a reason to 
 
 ## Read this first
 
-`main.rs::actuator` is the whole of the operating system that has to be on the machine:
+`main.rs::actuator_loop` is the whole of the operating system that has to be on the machine:
 
 ```rust
 loop {
@@ -43,7 +43,7 @@ prioritise and no notion of importance.
 
 | # | The gate must never contain | Status | Where that is decided |
 |---|---|---|---|
-| 1 | **A choice among runnable things** | satisfied | `trap.rs::trap_rust` classifies by cause, which is a lookup, not a preference. `main.rs::actuator` has no queue. The watchdog preempts *to the actuator loop* unconditionally — a comeback, not a schedule. |
+| 1 | **A choice among runnable things** | satisfied | `trap.rs::trap_rust` classifies by cause, which is a lookup, not a preference. `main.rs::actuator_loop` has no queue. The watchdog preempts *to the actuator loop* unconditionally — a comeback, not a schedule. The actuator election picks a hart to serve *the port*, not a workload to run, and it is a compare-exchange rather than a preference. |
 | 2 | **A memory policy** | satisfied | No allocator, and none for anyone else. Every buffer is fixed at link time: `[HartCtl; 8]`, `[Entry; 96]`, two `[u8; 4116]` port buffers, eight 4 KiB stacks. `poke` writes where it is told and maps nothing. |
 | 3 | **Persistent state or formats** | satisfied | The gate never touches a disk and has no disk driver to touch one with. Stateless across reboot: `hello` is recomputed every time. |
 | 4 | **A namespace** | satisfied | Physical names only: addresses, hart ids, and vector numbers that are the ISA's own cause numbers plus a fixed offset (`route.rs`, mirroring `schema.py`). No PIDs, no handles, no ids the gate invented. |
@@ -56,7 +56,7 @@ Item 9 (no mandatory admission ontology) is a platform property rather than a ga
 `run` takes a hart, a pc, some registers and a privilege. No manifest, contract, certificate or
 budget is required by anything on the machine.
 
-## Five honest limits
+## Five honest limits, and one that was a bug
 
 These are real, they were discovered by building it, and none of them is hidden in a commit message.
 
@@ -90,12 +90,18 @@ to S-mode, and `sysreg` gives the mind M-mode *register* access without any M-mo
 This is not a policy about workloads — it is the constitution, which §11 defines as a build-time
 configuration of the gate, and it is the one place the gate is permitted an opinion.
 
-**5. One `stvec`, so one direct entry point.** RISC-V gives a hart exactly one `stvec`. A second
-`DIRECT` route to a *different* pc is refused with `Nak::BAD_ARGS`, and the gate does not invent a
-dispatch table. Demultiplexing among causes is four instructions — but they are four instructions of
-policy about who gets what, in the trusted base, indexed by a name the gate invented. The reflex
-reads `scause` and branches. **This refusal is where falsification #1 would begin**, and it is
-deliberately visible rather than quietly accommodated.
+**5. One `stvec`, so one direct entry point *at a time*.** RISC-V gives a hart exactly one `stvec`. A
+second `DIRECT` route to a *different* pc, while the first is still bound, is refused with
+`Nak::BAD_ARGS`, and the gate does not invent a dispatch table. Demultiplexing among causes is four
+instructions — but they are four instructions of policy about who gets what, in the trusted base,
+indexed by a name the gate invented. The reflex reads `scause` and branches. **This refusal is where
+falsification #1 would begin**, and it is deliberately visible rather than quietly accommodated.
+
+*At a time* is load-bearing and was, at first, not true: the initial `DIRECT` route pinned `stvec`
+for the machine's whole life, and handing every vector back to the port did not release it. That
+turned a defensible constraint into an indefensible one — a reflex could be patched in place but never
+*moved*, and DESIGN.md §5.3's heal loop ("reflex faults → mind diagnoses → patches → reinstalls") plus
+M3's autonomous-heal criterion need moving. Releasing the last `DIRECT` route now clears it.
 
 ## What the milestone text asked for, and what is here instead
 
@@ -109,10 +115,35 @@ delegation, with no gate code executing per event — is measured, and is strong
 echo would have been: 3.2–3.5 million events per second, with the gate contributing ~3×10⁻⁶ frames
 per event (those being watchdog heartbeats, not involvement). See `bench/results/M1-exit.md`.
 
-## Three things that were wrong, and how they were found
+## The gate does not keep a hart — and that took two attempts to be true
+
+DESIGN.md §3 lists what the gate keeps: "one timer, one trap vector, the port
+device, and its own write-protected memory range." A hart is not on that list, and
+this file used to claim the property while the code did not have it: hart 0 was the
+only hart that ever served the port, so `park(0)` was permanently `BUSY` and a
+fault on hart 0 left the machine unreachable with every hart alive.
+
+How it works now: the watchdog services the port from whatever hart is executing,
+so a machine with every hart delegated is still reachable. When a hart goes idle it
+elects itself the actuator by compare-exchange — exactly one winner. The boot hart
+takes the first turn deterministically, because `sysreg` reaches only the servicing
+hart and a nondeterministic actuator would make `sysreg mhartid` a nondeterministic
+answer. The heartbeat is emitted once per watchdog epoch by whoever gets there
+first.
+
+## Five things that were wrong, and how they were found
 
 Recorded because a 1.4 kloc trusted base earns trust by saying what went wrong in it.
 
+0. **A faulting `peek` bricked the machine permanently, and the fix is the
+   `HartCtl.fixup` mechanism.** `peek` dereferenced the operator's address inside
+   the port's critical section; an unmapped address froze the servicing hart and
+   left the lock held forever, taking the watchdog with it (`send_tick` needs the
+   same lock). Twelve ticks per second before, zero after. Found by an external
+   review, not by these tests — which is the uncomfortable part, since it fired on
+   the most ordinary operator action there is. `peek`/`poke` now publish a fixup
+   address for the duration of their byte loop and answer `Nak::ACCESS_FAULT` with
+   the address they reached.
 1. **Nested traps corrupted the gate's own stack.** The trap stub reloaded `sp` from
    `HartCtl.stack` unconditionally. When the boot hart took its own watchdog tick *while executing
    the actuator loop*, that reset `sp` to the top of the stack the loop was already using and
@@ -134,7 +165,7 @@ Recorded because a 1.4 kloc trusted base earns trust by saying what went wrong i
 ```sh
 python3 tools/build.py gate      # -> build/gate/gate.elf, .bin, sidecar
 python3 tools/kloc.py            # budget, red/green
-python3 -m unittest tests.test_gate_boot   # 29 tests, all against a booted gate
+python3 -m unittest tests.test_gate_boot   # 37 tests, all against a booted gate
 ./mx demo m1                     # the M1 exit demonstration
 ```
 

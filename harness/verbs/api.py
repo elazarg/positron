@@ -212,11 +212,24 @@ class Rig(abc.ABC):
 
     def peek_chunked(self, addr: int, length: int,
                      chunk: int = schema.MAX_PAYLOAD) -> bytes:
-        """`peek` a region larger than one frame, transparently."""
+        """`peek` a region larger than one frame, transparently.
+
+        A backend that returns fewer bytes than asked is a broken backend, and the
+        loop must say so rather than spin: this is reachable straight from the
+        agent's own `peek` tool, so an infinite loop here hangs the operator with
+        no diagnosis.
+        """
         out = bytearray()
         while len(out) < length:
             n = min(chunk, length - len(out))
-            out += self.peek(addr + len(out), n)
+            got = self.peek(addr + len(out), n)
+            if not got:
+                raise VerbError(
+                    Nak.BAD_LENGTH,
+                    f"{self.name} returned 0 of {n} bytes at 0x{addr + len(out):x}; "
+                    f"a short peek cannot be retried into progress",
+                )
+            out += got
         return bytes(out)
 
     def poke_chunked(self, addr: int, data: bytes,

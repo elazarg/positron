@@ -134,7 +134,7 @@ extern "C" fn secondary_main(_hart: usize, stack_top: u64) -> ! {
 
 #[no_mangle]
 extern "C" fn boot_main(_hart: usize, stack_top: u64) -> ! {
-    let c = harts::init_self(stack_top);
+    harts::init_self(stack_top);
     uart::init();
 
     // Give the secondaries a bounded window to mark themselves present.  This is
@@ -149,11 +149,15 @@ extern "C" fn boot_main(_hart: usize, stack_top: u64) -> ! {
     // as zero so the mind reads the FDT header itself.
     while !port::send_hello(harts::count(), csr::hartid(), dtb_ptr()) {}
 
-    clint::arm(csr::hartid(), harts::TICK_US.load(Ordering::Relaxed));
-    csr::set_mie(csr::MIE_MSIE | csr::MIE_MTIE);
-    csr::set_mstatus(csr::mstatus() | csr::MSTATUS_MIE);
-
-    actuator(c)
+    // Serve the port if this hart won the election; otherwise park like any other.
+    // The boot hart is not privileged here — it is simply the one that had the
+    // device tree pointer to pass on.
+    let won = harts::try_become_actuator();
+    harts::BOOT_DONE.store(1, Ordering::Release);
+    if won {
+        actuator_loop()
+    }
+    harts::park_loop(harts::ST_PARKED)
 }
 
 /// The actuator loop.
@@ -168,8 +172,17 @@ extern "C" fn boot_main(_hart: usize, stack_top: u64) -> ! {
 /// idle machine burns a hart spinning; the alternative is that the operator waits
 /// up to a watchdog period for every verb, and an operator kept waiting by its own
 /// machine is a worse failure than a warm CPU.
-fn actuator(c: &'static mut harts::HartCtl) -> ! {
-    harts::enter_actuator();
+pub(crate) fn actuator_loop() -> ! {
+    let hart = csr::hartid();
+    let c = harts::ctl(hart);
+    // The actuator hart keeps its own watchdog armed and its interrupts enabled.
+    // It is not exempt from the comeback it provides for everyone else: without a
+    // live timer here there would be no heartbeat, no unreachable-operator
+    // backstop, and no way for this hart to notice that it has become the last one
+    // able to serve the port.
+    clint::arm(hart, harts::TICK_US.load(Ordering::Relaxed));
+    csr::set_mie(csr::MIE_MSIE | csr::MIE_MTIE);
+    csr::set_mstatus(csr::mstatus() | csr::MSTATUS_MIE);
     loop {
         // Probe without the lock.  Spinning *inside* the lock would starve the
         // heartbeat and the frozen-hart reports, which both need a turn on the

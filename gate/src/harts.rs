@@ -84,6 +84,16 @@ pub struct HartCtl {
     pub tval: u64,
     pub epc: u64,
     pub stack: u64,
+    /// Where to resume if an exception happens *while the gate is touching an
+    /// address the operator supplied*.  Zero means "no fixup: a fault here is a
+    /// real fault and the context freezes".
+    ///
+    /// This is the mechanism that keeps `peek` of an unmapped address from being
+    /// fatal.  Without it, the fault lands in gate code inside the port's critical
+    /// section, the servicing hart freezes, the lock is never released, and the
+    /// machine is gone — from the single most ordinary thing an operator does
+    /// (DESIGN.md §8 step 1: probing an address you are not yet sure about).
+    pub fixup: u64,
     pub state: AtomicU32,
     pub cmd: AtomicU32,
     pub present: AtomicU32,
@@ -102,6 +112,7 @@ impl HartCtl {
             tval: 0,
             epc: 0,
             stack: 0,
+            fixup: 0,
             state: AtomicU32::new(ST_ABSENT),
             cmd: AtomicU32::new(CMD_NONE),
             present: AtomicU32::new(0),
@@ -121,6 +132,20 @@ pub static TICK_US: AtomicU32 = AtomicU32::new(clint::TICK_DEFAULT_US);
 /// operator.  Together they are the unreachable-operator backstop (§3).
 pub static TICKS: AtomicU64 = AtomicU64::new(0);
 pub static LAST_HEARD: AtomicU64 = AtomicU64::new(0);
+
+/// The watchdog period this machine last emitted a heartbeat for.  Any hart may
+/// emit; this is what keeps a four-hart machine from sending four.
+pub static TICK_EPOCH: AtomicU64 = AtomicU64::new(0);
+
+/// Set once the boot hart has claimed the port for the first time.
+///
+/// Without it the initial election is a race every hart enters at once, and *which*
+/// hart ends up serving the port varies from boot to boot. That is harmless to the
+/// gate and unpleasant for everyone else: `sysreg` reaches only the servicing hart,
+/// so a nondeterministic actuator makes a nondeterministic answer to `sysreg
+/// mhartid`. The boot hart takes the first turn; every later turn is contested
+/// honestly.
+pub static BOOT_DONE: AtomicU32 = AtomicU32::new(0);
 
 /// Bit per hart currently sitting in the actuator loop.
 ///
@@ -153,6 +178,7 @@ pub fn count() -> usize {
 pub const OFF_REGS: usize = offset_of!(HartCtl, regs);
 pub const OFF_PC: usize = offset_of!(HartCtl, pc);
 pub const OFF_STACK: usize = offset_of!(HartCtl, stack);
+pub const OFF_FIXUP: usize = offset_of!(HartCtl, fixup);
 
 // -- per-hart bring-up ----------------------------------------------------
 
@@ -191,6 +217,16 @@ pub fn park_loop(state: u32) -> ! {
     let hart = csr::hartid();
     let c = ctl(hart);
     c.state.store(state, Ordering::Release);
+    // If nobody is left holding the port, this hart takes it.  DESIGN.md §3
+    // enumerates exactly what the gate keeps for itself — "one timer, one trap
+    // vector, the port device, and its own write-protected memory range" — and a
+    // hart is not on that list.  Making that true means the actuator loop has to
+    // be wherever the last idle hart is, not permanently on hart 0: otherwise a
+    // fault on hart 0, or an operator that simply *used* hart 0, would leave the
+    // UART unpolled and the machine unreachable with every hart still alive.
+    if try_become_actuator() {
+        crate::actuator_loop();
+    }
     loop {
         clint::disarm(hart);
         clint::clear_ipi(hart);
@@ -212,9 +248,36 @@ pub fn resume_self() -> ! {
     resume(hart)
 }
 
-/// Declare that this hart is in the actuator loop and will collect its mailbox.
-pub fn enter_actuator() {
-    ACTUATOR.fetch_or(1u64 << csr::hartid(), Ordering::AcqRel);
+/// Try to become the hart that serves the port.  Exactly one can win.
+///
+/// A compare-exchange rather than a set, because at boot every hart reaches its
+/// parking loop at roughly the same moment the boot hart reaches the actuator
+/// loop, and a plain `fetch_or` let *all four* into it — contending for the port
+/// lock, none of them parked, and none of them keeping a timer armed, so the
+/// heartbeat stopped. One winner, decided by the hardware.
+///
+/// The winner is also marked `PARKED`: a hart sitting in the actuator loop is the
+/// gate's, and saying so is what makes `park` of it a no-op instead of a
+/// permanent `BUSY`.
+pub fn try_become_actuator() -> bool {
+    let hart = csr::hartid();
+    if BOOT_DONE.load(Ordering::Acquire) == 0 && hart != 0 {
+        return false;
+    }
+    if ACTUATOR
+        .compare_exchange(0, 1u64 << hart, Ordering::AcqRel, Ordering::Acquire)
+        .is_ok()
+    {
+        ctl(hart).state.store(ST_PARKED, Ordering::Release);
+        true
+    } else {
+        false
+    }
+}
+
+/// Is this hart the one currently serving the port from the actuator loop?
+pub fn in_actuator(hart: usize) -> bool {
+    ACTUATOR.load(Ordering::Acquire) & (1u64 << hart) != 0
 }
 
 /// A bit per running hart, for the `tick` event.  The mind gets to see which
@@ -302,7 +365,16 @@ pub fn run(hart: usize, pc: u64, privl: u64, sets: &[(u16, u64)]) -> Result<(), 
             _ => return Err(Refusal::BadHart),
         }
     }
-    c.pc = if sets.iter().any(|&(r, _)| r == 32) { c.pc } else { pc };
+    // A `run` frame that names no pc used to leave `c.pc` at whatever it held —
+    // zero on a fresh hart — and launch the hart at address 0. An operator that
+    // forgot the pc deserves a refusal, not a machine that starts executing the
+    // reset vector's neighbourhood.
+    if !sets.iter().any(|&(r, _)| r == 32) {
+        if pc == 0 {
+            return Err(Refusal::BadHart);
+        }
+        c.pc = pc;
+    }
     c.privl = privl;
     c.reported.store(0, Ordering::Release);
     c.cmd.store(CMD_RUN, Ordering::Release);
@@ -326,19 +398,33 @@ pub fn run(hart: usize, pc: u64, privl: u64, sets: &[(u16, u64)]) -> Result<(), 
     }
 }
 
+/// What `park` decided.  `SelfAfterReply` exists because a hart cannot park
+/// itself from inside a verb — the reply has not been sent yet — but refusing
+/// outright would make `park` of a delegated hart that is also the one servicing
+/// the port impossible *forever*, which is a hole in "the operator wins".
+pub enum Parked {
+    Done,
+    SelfAfterReply,
+}
+
 /// `park(hart)`.  Returns once the hart is the gate's again.
-pub fn park(hart: usize) -> Result<(), Refusal> {
+pub fn park(hart: usize) -> Result<Parked, Refusal> {
     if !present(hart) {
         return Err(Refusal::BadHart);
     }
     let c = ctl(hart);
     let s = c.state.load(Ordering::Acquire);
     if s == ST_PARKED || s == ST_FROZEN {
-        return Ok(());
+        return Ok(Parked::Done);
     }
     if hart == csr::hartid() {
-        // Parking the hart that is servicing the port would strand the reply.
-        return Err(Refusal::Busy);
+        if in_actuator(hart) {
+            // Already the gate's: it is running the actuator loop, not a workload.
+            return Ok(Parked::Done);
+        }
+        // Delegated, and servicing the port from its own timer trap.  The caller
+        // sends the snapshot first and then parks us.
+        return Ok(Parked::SelfAfterReply);
     }
     c.cmd.store(CMD_PARK, Ordering::Release);
     clint::send_ipi(hart);
@@ -346,7 +432,7 @@ pub fn park(hart: usize) -> Result<(), Refusal> {
     // that has masked everything S-mode can mask takes the machine timer,
     // because `mie` is M-mode's and S-mode cannot reach it.
     if wait_for(hart, ST_PARKED) {
-        Ok(())
+        Ok(Parked::Done)
     } else {
         Err(Refusal::Busy)
     }

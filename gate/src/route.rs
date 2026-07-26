@@ -147,14 +147,41 @@ pub fn set(vec: u16, kind: u8, pc: u64, privl: u8) -> Result<(), Refusal> {
     }
 
     apply(vec, kind, pc, privl)?;
-    record(vec, kind, pc, privl)
+    record(vec, kind, pc, privl)?;
+
+    // Routing the last DIRECT vector back to the port releases `stvec`.
+    //
+    // Without this, the first DIRECT route pinned the machine's single S-mode
+    // entry point for the rest of its life: the operator could hand every vector
+    // back to the port and still not install a reflex anywhere else. That breaks
+    // the heal loop DESIGN.md §5.3 describes — "reflex faults -> mind diagnoses ->
+    // patches -> reinstalls" — for any repair that *moves* the reflex rather than
+    // patching it where it sits, and M3's exit criterion is an autonomous heal.
+    //
+    // The one-`stvec` argument justifies refusing two *simultaneous* entry points.
+    // It never justified refusing to ever change the one.
+    if !any_direct() {
+        STVEC_PC.store(0, Ordering::Release);
+        PENDING_STVEC.store(0, Ordering::Release);
+    }
+    Ok(())
+}
+
+/// Is any vector still bound directly into a reflex?
+fn any_direct() -> bool {
+    ROUTES
+        .get()
+        .iter()
+        .any(|e| e.used && e.kind == KIND_DIRECT)
 }
 
 fn apply(vec: u16, kind: u8, pc: u64, _privl: u8) -> Result<(), Refusal> {
     let direct = kind == KIND_DIRECT;
     if vec >= VEC_PLIC_BASE {
         let source = vec - VEC_PLIC_BASE;
-        plic_priority(source, if direct || true { 1 } else { 0 });
+        // Priority 1: any non-zero priority is "enabled" on this PLIC, and the
+        // gate has no opinion about relative importance (§9.1).
+        plic_priority(source, 1);
         for h in 0..MAX_HARTS {
             if !harts::present(h) {
                 continue;

@@ -288,11 +288,9 @@ class Ledger:
         """Return the list of broken promises. Empty means the notes are honest."""
         problems: list[str] = []
 
-        for name, r in self.resources.items():
-            if r.kind in ("hart", "device", "vector") and r.owner is None:
-                continue  # unowned is fine; duplicated is not
-        # duplicated ownership cannot occur through claim(), but a hand-edited
-        # ledger can still contain it: check the raw structure.
+        # Unowned resources are fine; duplicated ownership is not. That cannot
+        # happen through claim(), but a hand-edited ledger can still contain it, so
+        # the raw structure is what gets checked.
         seen: dict[tuple[str, str], str] = {}
         for r in self.resources.values():
             if r.owner is None:

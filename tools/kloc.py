@@ -74,10 +74,12 @@ def strip_rust(text: str) -> list[str]:
             test_brace_depth = 0
             continue
         if in_test_cfg:
+            # `a <= 0 and "{" in s or a < 0` bound as `(a and b) or c`, which let the
+            # first line *after* a test block be swallowed. Written out plainly:
+            # the block ends when its braces balance again.
             test_brace_depth += stripped.count("{") - stripped.count("}")
-            if test_brace_depth <= 0 and "{" in stripped or test_brace_depth < 0:
-                if test_brace_depth <= 0:
-                    in_test_cfg = False
+            if test_brace_depth <= 0 and "{" in stripped:
+                in_test_cfg = False
             continue
         out.append(stripped)
     return out

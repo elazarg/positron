@@ -90,6 +90,10 @@ class Nak(enum.IntEnum):
     OUT_OF_RANGE = 9  # e.g. tick period outside the sovereignty clamp
     SOVEREIGNTY = 10  # would surrender the gate's ability to take the machine back
     BUSY = 11  # a hart did not answer within the bounded wait
+    #: The address does not exist.  This is an *answer*, not a failure: an operator
+    #: probing an address it is not yet sure about is DESIGN.md §8 step 1, and the
+    #: gate survives being asked.  `detail` carries the faulting address.
+    ACCESS_FAULT = 12
 
 
 # --------------------------------------------------------------------------

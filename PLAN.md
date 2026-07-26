@@ -84,7 +84,7 @@ Work items:
 
 Exit (DESIGN.md §14 M0): agent pokes+runs `hello` purely through verbs; transcript replays to identical UART output; benchmark report committed to `bench/results/`.
 
-### M1 — Gate — **DONE** (`bench/results/M1-exit.md`, gate 1425/2000 lines)
+### M1 — Gate — **DONE** (`bench/results/M1-exit.md`, gate 1554/2000 lines)
 
 **Proves:** the real substrate at budget; starts falsification #1 watch (gate growth).
 
@@ -92,7 +92,7 @@ Work items:
 1. `gate/`: boot asm (park harts in `wfi`, PMP-lock gate range, M-mode trap vector), 16550 port driver, frame codec, verb dispatch (all eight verbs — DESIGN.md §4), watchdog via CLINT `mtimecmp`, park/IPI via CLINT MSIP, `route` via `mideleg`/`medeleg` + PLIC claim/enable.
 2. `harness/rig/gateport.py` backend: same verb API, now over the serial port frames; `hello` event carries memory map + hart count + raw DTB pointer.
 3. Protocol golden tests: byte-exact frames checked on both sides; fuzz the gate's decoder (malformed frames must not wedge it).
-4. `recipes/uart-echo`: S-mode reflex; operator installs it via `poke`+`route`, UART IRQ enters it with the gate off the path.
+4. ~~`recipes/uart-echo`~~ → **`recipes/ecall-reflex`**: QEMU `virt` has one 16550 and the gate's *port* is that UART, so a reflex owning its receive FIFO would eat the operator's own frames. An exception vector is bound instead, which isolates the property better (an echo's rate is bounded by the serial line). Measured at 3.36 M events/s with ~3.7e-06 gate frames per event. `recipes/README.md` names the two proper fixes (goldfish RTC on PLIC 11, or moving the port to a PCI serial the mind enumerates itself).
 5. Sovereignty demo: `workloads/hostile-spin` (S-mode, traps masked as far as S-mode can) — watchdog tick still parks it; operator regains the machine; transcript shows the comeback.
 6. CI: `tools/kloc` gate budget (< 2 kloc) red/green; `cargo test` for codec; replay smoke test.
 
@@ -134,6 +134,7 @@ Work items:
 2. Measure: time-to-reconfigure (mind wall-clock + tokens), configuration quality vs. (a) static defaults, (b) `planner0`, (c) tuned-by-hand.
 3. Judgment benchmark v1: extend M0's tasks with live-machine tasks; publish the full comparison.
 4. **Go/no-go review**: written verdict against falsification #2/#3/#4 with all data so far. If judgment doesn't pay here, stop and publish that.
+5. **Re-pose T3 before it can carry any weight.** Its M0 result was withdrawn (a keyword scanner ties the mind arm) because the task handed every arm pre-digested English and graded output keys. A usable T3 needs latent semantics — a manifest in real units from which "this job may wait" must be derived — and grading against measured behaviour under load rather than against JSON keys. `harness/planner0/keyword.py` is the control it must beat.
 
 Exit: reconfiguration < 60 s mind time with config quality ≥ static defaults; review document committed.
 
@@ -179,8 +180,8 @@ Exit: DESIGN.md §14 M6; final falsification review across all seven criteria.
 
 | Milestone | Feeds criteria (DESIGN.md §13) |
 |---|---|
-| M0 | #4 first data — **measured: judgment did *not* pay on T1 or T2** (`planner0:decode` reaches 3/3 on the repair task with no model). It paid on T3, structurally. |
-| M1 | #1 budget watch begins — gate 1425/2000; +19 lines during bug-fixing, all mechanism, logged |
+| M0 | #4 first data — **measured: judgment paid on nothing.** `planner0:decode` reaches 3/3 on the repair task and a 40-line `keyword-scanner` reaches 7/7 on the layout task, both with no model. T3's published result is **withdrawn**: the task pre-translated the semantics it claimed to test. See `bench/results/M0-exit.md`. |
+| M1 | #1 budget watch begins — gate **1554**/2000. Grew 1406 → 1425 → 1554 across two rounds of bug-fixing, all mechanism (nested-trap stack, per-hart delegation sync, the `peek`/`poke` fault fixup, actuator election). Counted per round in `bench/results/M1-exit.md`: 129 lines, 6% of the budget, spent on not losing the machine. |
 | M2 | #2, #3 first data |
 | M3 | #2, #7 |
 | M4 | #4 verdict, #3 strengthened — **go/no-go** |

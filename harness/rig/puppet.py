@@ -108,7 +108,8 @@ RESERVED_LEN = 0x1000
 DEVIATIONS = (
     "park-stub: parked harts sit in a poked `wfi; j -4`, not in a gate",
     "trap-catcher: mtvec points at a breakpointed address so traps become events",
-    "all-stop: any hart stopping stops the VM; the puppet re-resumes the others",
+    "all-stop: any hart stopping stops the VM; the puppet pauses and re-resumes "
+    "around every verb so the mind keeps eyes and hands while harts run (§4)",
     "no-route, no-tick: refused, not emulated",
 )
 
@@ -172,6 +173,11 @@ class PuppetRig(Rig):
         self.wake_stub_addr = 0
         self.clint_addr = 0
         self._run_started: dict[int, float] = {}
+        #: Events noticed while pausing for an unrelated verb.  A trap that lands
+        #: exactly when the mind happens to peek is still a trap, and dropping it
+        #: because the stop reply arrived on somebody else's errand would lose the
+        #: only notification the mind gets.
+        self._pending: list[Event] = []
 
     # -- lifecycle ---------------------------------------------------------
 
@@ -312,15 +318,49 @@ class PuppetRig(Rig):
                 self.rsp.write_reg_named("stvec", self.trap_catch_addr)
         self.rsp.insert_break(self.trap_catch_addr)
 
+    # -- pausing around a verb ---------------------------------------------
+
+    def _pause(self) -> list[int]:
+        """Stop the machine long enough to act, and report who was running.
+
+        QEMU's gdbstub will not accept a memory or register access while any vCPU
+        runs, and on this stub *any* stop stops the whole VM. Without this the
+        puppet could do nothing at all while a hart executed — no `peek`, no
+        `regs` of a different hart, and no starting a second one — which would
+        make M0 far more restrictive than DESIGN.md §4 ("the mind has both eyes
+        and hands on the live machine at all times") and §8 (four harts, three
+        jobs) describe.
+
+        So every verb brackets itself with the discipline `park` already used:
+        interrupt, act, put back whoever was running.
+        """
+        running = [h for h, st in self._state.items() if st == HartState.RUNNING]
+        if not running:
+            return []
+        stop = self.rsp.stop_and_wait(timeout=5.0)
+        if stop is not None:
+            # It may not have been *our* interrupt: a hart can fault at the same
+            # moment. Classify it, and keep whatever it turned out to be.
+            self._pending.extend(self._classify_stop(stop))
+        return [h for h in running if self._state.get(h) == HartState.RUNNING]
+
+    def _resume(self, harts: list[int]) -> None:
+        for hart in harts:
+            if self._state.get(hart) == HartState.RUNNING:
+                self.rsp.cont(self.rsp.thread_of(hart))
+
     # -- verbs -------------------------------------------------------------
 
     def peek(self, addr: int, length: int) -> bytes:
         if length < 0:
             raise VerbError(Nak.BAD_ARGS, "negative length")
+        resumed = self._pause()
         try:
             return self.rsp.read_mem(addr, length)
         except RspError as exc:
             raise VerbError(Nak.BAD_ARGS, f"peek 0x{addr:x}+{length}: {exc}") from exc
+        finally:
+            self._resume(resumed)
 
     def poke(self, addr: int, data: bytes) -> None:
         # The gate refuses writes into its own range; the puppet's stubs are the
@@ -333,10 +373,13 @@ class PuppetRig(Rig):
                 f"0x{addr:x}+{len(data)} overlaps the puppet's own range "
                 f"[0x{lo:x}, 0x{hi:x}) — the park stub and trap catcher live there",
             )
+        resumed = self._pause()
         try:
             self.rsp.write_mem(addr, data)
         except RspError as exc:
             raise VerbError(Nak.BAD_ARGS, f"poke 0x{addr:x}+{len(data)}: {exc}") from exc
+        finally:
+            self._resume(resumed)
 
     def regs(self, hart: int) -> Snapshot:
         self._check_hart(hart)
@@ -346,7 +389,11 @@ class PuppetRig(Rig):
                 f"hart {hart} is running; park it first (its registers are not a "
                 "consistent snapshot while it executes)",
             )
-        return self._snapshot(hart)
+        resumed = self._pause()
+        try:
+            return self._snapshot(hart)
+        finally:
+            self._resume(resumed)
 
     def run(self, hart: int, pc: int, regs: Mapping[str, int] | None = None,
             priv: Priv = Priv.M) -> None:
@@ -354,6 +401,7 @@ class PuppetRig(Rig):
         if self._state.get(hart) == HartState.RUNNING:
             raise VerbError(Nak.HART_RUNNING, f"hart {hart} is already running")
         sets = reg_sets(pc, regs)
+        resumed = self._pause()
         self._unhalt(hart)
         self.rsp.select_hart(hart)
         for reg_id, value in sets:
@@ -366,6 +414,8 @@ class PuppetRig(Rig):
         self._state[hart] = HartState.RUNNING
         self._run_started[hart] = time.monotonic()
         self.rsp.cont(self.rsp.thread_of(hart))
+        # And put back everyone who was already running.
+        self._resume(resumed)
 
     def park(self, hart: int) -> Snapshot:
         self._check_hart(hart)
@@ -414,18 +464,25 @@ class PuppetRig(Rig):
                 f"{name!r} is not exposed by this target description "
                 f"(QEMU decides which CSRs the gdbstub names)",
             )
-        self.rsp.select_hart(hart)
-        if rw == "w":
-            if value is None:
-                raise VerbError(Nak.BAD_ARGS, "sysreg write needs a value")
-            self.rsp.write_reg_named(name, value)
+        resumed = self._pause()
+        try:
+            self.rsp.select_hart(hart)
+            if rw == "w":
+                if value is None:
+                    raise VerbError(Nak.BAD_ARGS, "sysreg write needs a value")
+                self.rsp.write_reg_named(name, value)
+                return self.rsp.read_reg_named(name)
             return self.rsp.read_reg_named(name)
-        return self.rsp.read_reg_named(name)
+        finally:
+            self._resume(resumed)
 
     # -- events ------------------------------------------------------------
 
     def poll_events(self, timeout: float = 0.0) -> list[Event]:
         events: list[Event] = []
+        if self._pending:
+            events.extend(self._pending)
+            self._pending.clear()
         running = [h for h, s in self._state.items() if s == HartState.RUNNING]
 
         # Device output first: bytes a workload printed before it faulted really
@@ -448,8 +505,16 @@ class PuppetRig(Rig):
 
     def _handle_stop(self, stop: StopReply) -> list[Event]:
         """A stop stops everything; work out what it meant and restore the rest."""
-        hart = stop.hart if stop.hart is not None else 0
         running = [h for h, s in self._state.items() if s == HartState.RUNNING]
+        events = self._classify_stop(stop)
+        for other in running:
+            if self._state.get(other) == HartState.RUNNING:
+                self.rsp.cont(self.rsp.thread_of(other))
+        return events
+
+    def _classify_stop(self, stop: StopReply) -> list[Event]:
+        """What did that stop mean?  Freezes the hart if it was a trap."""
+        hart = stop.hart if stop.hart is not None else 0
         events: list[Event] = []
 
         self.rsp.select_hart(hart)
@@ -475,10 +540,6 @@ class PuppetRig(Rig):
                 "snapshot": snap,
             }))
             self._freeze(hart, HartState.PARKED)
-
-        for other in running:
-            if other != hart and self._state.get(other) == HartState.RUNNING:
-                self.rsp.cont(self.rsp.thread_of(other))
         return events
 
     def _host_watchdog(self, running: list[int]) -> list[Event]:

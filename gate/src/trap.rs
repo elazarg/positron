@@ -15,7 +15,9 @@
 use core::arch::global_asm;
 use core::sync::atomic::Ordering;
 
-use crate::harts::{self, HartCtl, CMD_NONE, CMD_PARK, OFF_PC, OFF_REGS, OFF_STACK};
+use crate::harts::{
+    self, HartCtl, CMD_NONE, CMD_PARK, OFF_FIXUP, OFF_PC, OFF_REGS, OFF_STACK,
+};
 use crate::{clint, csr, port, route};
 
 global_asm!(
@@ -124,8 +126,81 @@ global_asm!(
     st = const OFF_STACK,
 );
 
+global_asm!(
+    // Fault-tolerant access to an address the *operator* chose.
+    //
+    // `peek` and `poke` dereference whatever the mind asked for, and the mind is
+    // entitled to ask about an address that turns out not to exist — probing the
+    // machine is step one of DESIGN.md §8.  On this platform an unmapped load
+    // raises an access fault, and a fault taken inside the port's critical
+    // section would freeze the servicing hart and leave the lock held forever.
+    //
+    // So these two loops publish a fixup address in `HartCtl.fixup` for their
+    // duration.  `trap_rust` sees it, resumes execution at the fixup label
+    // instead of freezing, and the loop reports how far it got.  The trap stub has
+    // already saved and will restore every register, so the fixup path finds `t2`
+    // holding exactly the count reached when the fault happened.
+    //
+    // Byte at a time, and deliberately not widened: some MMIO registers fault or
+    // behave differently on the wrong access width, and this is a debugger's
+    // peek, not a memcpy.
+    ".section .text",
+    ".globl __gate_copy_in",
+    ".balign 4",
+    "__gate_copy_in:",              // a0=dst(gate), a1=src(operator), a2=len -> a0=copied
+    "    csrr  t5, mscratch",
+    "    lla   t3, 7f",
+    "    sd    t3, {fx}(t5)",
+    "    mv    t0, a0",
+    "    mv    t1, a1",
+    "    li    t2, 0",
+    "1:  bgeu  t2, a2, 6f",
+    "    lbu   t4, 0(t1)",
+    "    sb    t4, 0(t0)",
+    "    addi  t0, t0, 1",
+    "    addi  t1, t1, 1",
+    "    addi  t2, t2, 1",
+    "    j     1b",
+    "6:  sd    zero, {fx}(t5)",
+    "    mv    a0, t2",
+    "    ret",
+    "7:  csrr  t5, mscratch",
+    "    sd    zero, {fx}(t5)",
+    "    mv    a0, t2",
+    "    ret",
+    ".globl __gate_copy_out",
+    ".balign 4",
+    "__gate_copy_out:",             // a0=dst(operator), a1=src(gate), a2=len -> a0=copied
+    "    csrr  t5, mscratch",
+    "    lla   t3, 9f",
+    "    sd    t3, {fx}(t5)",
+    "    mv    t0, a0",
+    "    mv    t1, a1",
+    "    li    t2, 0",
+    "2:  bgeu  t2, a2, 8f",
+    "    lbu   t4, 0(t1)",
+    "    sb    t4, 0(t0)",
+    "    addi  t0, t0, 1",
+    "    addi  t1, t1, 1",
+    "    addi  t2, t2, 1",
+    "    j     2b",
+    "8:  sd    zero, {fx}(t5)",
+    "    mv    a0, t2",
+    "    ret",
+    "9:  csrr  t5, mscratch",
+    "    sd    zero, {fx}(t5)",
+    "    mv    a0, t2",
+    "    ret",
+    fx = const OFF_FIXUP,
+);
+
 extern "C" {
     fn __trap_stub();
+    /// Copy `len` bytes from an operator-supplied address into a gate buffer.
+    /// Returns how many were copied before any fault.
+    pub fn __gate_copy_in(dst: *mut u8, src: u64, len: usize) -> usize;
+    /// Copy `len` bytes from a gate buffer to an operator-supplied address.
+    pub fn __gate_copy_out(dst: u64, src: *const u8, len: usize) -> usize;
     /// Enter the context described by this hart's `HartCtl`.  Never returns.
     pub fn __trap_return() -> !;
 }
@@ -156,6 +231,15 @@ extern "C" fn trap_rust(ctl: *mut HartCtl) {
     let epc = c.pc;
 
     if cause >> 63 == 0 {
+        // Was the gate itself touching an address the operator supplied?  Then this
+        // is not a fault in a workload, it is an answer to a question: the address
+        // does not exist.  Resume at the fixup so the verb can say so.
+        let fixup = c.fixup;
+        if fixup != 0 {
+            c.fixup = 0;
+            c.pc = fixup;
+            return;
+        }
         // An exception with no installed route.  Freeze the context exactly as it
         // is and let the mind hold the conversation (DESIGN.md §7).  Nothing is
         // killed, nothing is "handled", and nothing is resumed on a guess.
@@ -213,13 +297,18 @@ fn watchdog(hart: usize) {
     }
     harts::drain_reports();
 
-    // The heartbeat, and the backstop.  Only the boot hart emits, so a 4-hart
-    // machine produces one tick event per period rather than four.
-    if hart == 0 {
+    // The heartbeat, and the backstop.  Emitted by whichever hart got here first
+    // in this period — *not* by hart 0, which the operator may have been given.
+    // One event per period on a machine of any size: the epoch is derived from
+    // `mtime`, so four harts ticking do not produce four heartbeats.
+    let period = harts::TICK_US.load(Ordering::Relaxed);
+    let epoch = clint::mtime() / clint::us_to_ticks(period).max(1);
+    if harts::TICK_EPOCH.swap(epoch, Ordering::AcqRel) != epoch {
         port::send_tick(n);
         let last = harts::LAST_HEARD.load(Ordering::Relaxed);
         if n.wrapping_sub(last) > harts::UNREACHABLE_TICKS {
             harts::park_everything();
         }
     }
+    let _ = hart;
 }
