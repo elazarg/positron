@@ -1,0 +1,192 @@
+# Maxwell — implementation plan
+
+Execution plan for `DESIGN.md`. The design is the authority; where this plan and the design disagree, the design wins and this file gets fixed. The plan is *more* provisional than the design: milestones M2+ should be re-planned from the measurements of the milestones before them.
+
+Ordering rule (from DESIGN.md §14): **research risk first, engineering risk last.** The mind is in the loop from day one; hypervisor-grade work comes at the end. Each milestone ends with a go/no-go review against the falsification criteria (DESIGN.md §13) it feeds.
+
+---
+
+## 0. Standing decisions
+
+Fixed now so work can start (revisit only with a reason):
+
+| Decision | Choice |
+|---|---|
+| Target machine | QEMU `-M virt`, RISC-V64, 4 harts, 1 GB (DESIGN.md §4) |
+| Gate language | Rust `no_std` + minimal boot assembly; flat binary via linker script + `rust-objcopy` |
+| Recipes / test workloads | Rust `no_std` (assembly where unavoidable), built to flat blobs with a small metadata sidecar (load addr, entry, arg registers) |
+| Harness language | Python (fast iteration; RSP/QMP are trivial framed protocols). Verbs exposed to the agent as an MCP server so any agent can be the mind (DESIGN.md §5.4). Port to Rust only if measurements demand it |
+| M0 control channel | Hand-rolled minimal gdbstub (RSP) client + QMP socket. No gdb dependency |
+| Port protocol (M1+) | Length-prefixed binary frames, versioned; one schema file, hand-implemented on both sides, kept honest by golden-frame tests |
+| Transcript | JSONL, append-only: `{seq, t_wall, dir: cmd|evt, name, args, result_digest}`; replayer ignores `t_wall` |
+| Dev host | Windows native for harness (Python/Rust present); QEMU either native Windows or inside WSL2 — decide at M0 setup by which installs cleanly first. Beware CRLF when editing files that WSL shells execute (workspace lesson) |
+| Repo | `git init` at M0; every milestone lands as reviewable commits |
+
+Deferred decisions, with their decision points:
+
+- **TCP recipe**: port `smoltcp` vs. minimal custom TCP — decide at M2 start after measuring blob size and wiring friction.
+- **Untrusted-code isolation flavor**: PMP cell (required) and optionally wasm/SFI — pick the optional second at M3 start.
+- **M6 target**: x86-64 UEFI vs. physical RISC-V board — decide at M5 exit from the IOMMU story available in each (DESIGN.md §14 M6).
+- **Formal tooling**: Lean assumed (DESIGN.md §15); model style (executable gate model + proofs) fixed when W5 starts.
+
+Environment status (checked 2026-07-26): `cargo`, `rustup`, `python` 3.14, `wsl`, `git` present; `qemu-system-riscv64` **missing** (install at M0 via winget/scoop, or inside WSL2); `gdb` missing and not needed (hand-rolled RSP).
+
+---
+
+## 1. Repository layout
+
+```
+os/
+├── DESIGN.md  PLAN.md  brainstorm/
+├── harness/                  # mind-side software (Python)
+│   ├── protocol/             #   frame schema + codec + golden tests (shared truth with gate/)
+│   ├── rig/                  #   backend drivers: rsp.py + qmp.py (M0), gateport.py (M1+)
+│   ├── verbs/                #   backend-agnostic verb API: peek/poke/regs/run/park/route/tick/sysreg
+│   ├── mcp/                  #   MCP server exposing verbs + transcript to the agent
+│   ├── transcript/           #   writer, replayer, differ
+│   └── planner0/             #   scripted baseline planner (judgment benchmark control arm)
+├── gate/                     # machine-side stub (Rust no_std + asm), M1+; kloc budget enforced in CI
+├── recipes/                  # operator corpus: per-recipe source + prebuilt blob + sidecar + notes
+│   ├── uart-echo/  virtio-net/  tcp/  pmp-cell/  tiny-mux/ ...
+├── workloads/                # hello, crash, hostile-spin, http, batch, untrusted-guest, ...
+├── bench/                    # judgment benchmark, perf rigs, Linux baseline image, results/
+├── formal/                   # Lean: executable gate model + proofs (W5)
+├── notes/                    # the operator's durable ledgers & assurance manifests (per DESIGN.md §5.3)
+└── tools/                    # blob packer, kloc counter, inventory reporter (reads transcripts)
+```
+
+Principle: `harness/verbs/` is **backend-agnostic** — the same verb API drives QEMU's gdbstub at M0 and the real gate port from M1 on. The M0 rig is never thrown away; it is the permanent workshop (DESIGN.md §5.3).
+
+---
+
+## 2. Milestones
+
+Effort figures are rough guesses for one researcher pairing with an agent; treat as scoping, not commitments.
+
+### M0 — Puppet (zero machine-side code) — ~2–4 days
+
+**Proves:** the operator control loop exists; first data for falsification #4 (judgment pays).
+
+Work items:
+1. `git init`; commit docs as-is.
+2. Install QEMU riscv64 (winget/scoop, else WSL2); `rustup target add riscv64imac-unknown-none-elf`; `cargo install cargo-binutils`.
+3. `harness/rig/rsp.py`: minimal RSP client — memory read/write (`m`/`M`), registers (`g`/`p`/`P`), continue/interrupt (`c`/BREAK), and QMP for launch/reset/quit. With the MMU off, RSP addresses are physical — exactly `peek`/`poke`.
+4. `harness/verbs/` mapping for M0: `peek/poke/regs/run/park` over RSP (`run` = set pc+regs, continue; `park` = interrupt, read regs). `route`/`tick`/`sysreg` unsupported at M0 — recorded as such.
+5. Transcript writer + replayer; determinism aids: QEMU `-icount` and/or `savevm` snapshots (also the workshop's reset button).
+6. `workloads/hello` (UART hello) and `workloads/crash` (null deref) as flat blobs + sidecars; `tools/blobpack`.
+7. MCP server over the verbs; wire up the agent as operator.
+8. **Judgment benchmark v0** (`bench/judgment/`): three tasks, each run by (a) `planner0` scripted control arm, (b) the agent mind. Tasks: T1 cold bring-up — given the DTB and "print hello," produce and execute a poke/run plan; T2 repair — given `crash`'s fault snapshot, patch and resume; T3 layout — given 3 job descriptions and 4 harts, produce assignment + wiring plan (executed against stubs). Score: success, wall-clock, tokens, plan quality notes.
+
+Exit (DESIGN.md §14 M0): agent pokes+runs `hello` purely through verbs; transcript replays to identical UART output; benchmark report committed to `bench/results/`.
+
+### M1 — Gate — ~1–2 weeks
+
+**Proves:** the real substrate at budget; starts falsification #1 watch (gate growth).
+
+Work items:
+1. `gate/`: boot asm (park harts in `wfi`, PMP-lock gate range, M-mode trap vector), 16550 port driver, frame codec, verb dispatch (all eight verbs — DESIGN.md §4), watchdog via CLINT `mtimecmp`, park/IPI via CLINT MSIP, `route` via `mideleg`/`medeleg` + PLIC claim/enable.
+2. `harness/rig/gateport.py` backend: same verb API, now over the serial port frames; `hello` event carries memory map + hart count + raw DTB pointer.
+3. Protocol golden tests: byte-exact frames checked on both sides; fuzz the gate's decoder (malformed frames must not wedge it).
+4. `recipes/uart-echo`: S-mode reflex; operator installs it via `poke`+`route`, UART IRQ enters it with the gate off the path.
+5. Sovereignty demo: `workloads/hostile-spin` (S-mode, traps masked as far as S-mode can) — watchdog tick still parks it; operator regains the machine; transcript shows the comeback.
+6. CI: `tools/kloc` gate budget (< 2 kloc) red/green; `cargo test` for codec; replay smoke test.
+
+Exit: boot→`hello`; echo reflex works with zero gate involvement per interrupt; hostile reflex recovered without QEMU reset; transcripts replay.
+
+### M2 — Service — ~2–3 weeks
+
+**Proves:** reflex-only steady state at competitive performance — falsification #2, #3 first data.
+
+Work items:
+1. `recipes/virtio-net` (virtio-MMIO on `virt`): rings, IRQ reflex, shared-memory ring to consumer.
+2. TCP: decide smoltcp-vs-custom (standing decision); `workloads/http` returning a static 200.
+3. Operator flow end-to-end per DESIGN.md §8: parse DTB, plan layout in `notes/`, install, wire, run — no page tables anywhere.
+4. Commit discipline minimal embodiment (DESIGN.md §6): net channel declared irreversible in `notes/`; the ring protocol is its commit path; sequence numbers logged.
+5. `bench/`: Linux baseline (buildroot/Alpine + epoll server) on identical QEMU config; load generator; p50/p99 + CPU; token meter on the mind (steady state must be ~0).
+6. `tools/inventory`: compute the abstraction inventory of a deployment from its transcript (DESIGN.md §2, §14 metrics).
+
+Exit: p50/p99 within 2× of the Linux baseline; zero steady-state mind tokens; inventory = `{uart, virtio-net, tcp/http wiring}`; report in `bench/results/`.
+
+### M3 — Society — ~2–3 weeks
+
+**Proves:** chosen-per-job isolation and autonomous healing — falsification #2 continued, #7 starts (assurance honesty).
+
+Work items:
+1. `recipes/pmp-cell`: hart + RAM-range partition for untrusted code; no DMA-capable device delegated to it (DESIGN.md §7 isolation row).
+2. Optional second flavor (wasm/SFI) per standing decision.
+3. Three concurrent workloads (http, batch, untrusted); operator chooses and documents isolation per job in an **assurance manifest v1** (`notes/` schema per DESIGN.md §5.3: obligation → mechanism → assumptions → residual risk).
+4. Fault-injection rig: corrupt a reflex / trigger crashes on schedule; heal loop measured (freeze → diagnose → patch → reinstall).
+5. Ingestion discipline v1: reflexes pre-digest telemetry into structured events; harness enforces the data/instruction boundary on everything peeked (DESIGN.md §5.3, §12).
+
+Exit: injected reflex crash healed autonomously < 5 min, no human; untrusted workload demonstrably confined (probe suite); manifests audit clean (no "judgment" entry claiming "proved").
+
+### M4 — Judgment — ~1–2 weeks
+
+**Proves or kills:** the point of the whole design — falsification #4 in full, #3 strengthened.
+
+Work items:
+1. Scenario driver: workload arrival/shift mid-load (batch job lands while http is hot).
+2. Measure: time-to-reconfigure (mind wall-clock + tokens), configuration quality vs. (a) static defaults, (b) `planner0`, (c) tuned-by-hand.
+3. Judgment benchmark v1: extend M0's tasks with live-machine tasks; publish the full comparison.
+4. **Go/no-go review**: written verdict against falsification #2/#3/#4 with all data so far. If judgment doesn't pay here, stop and publish that.
+
+Exit: reconfiguration < 60 s mind time with config quality ≥ static defaults; review document committed.
+
+### M5 — Become — ~3–5 weeks
+
+**Proves:** transactional self-replacement — falsification #5, #6 (virtio case), #1 (v2 budget).
+
+Work items:
+1. Gate v2 transition engine (DESIGN.md §10): `prepare/activate/ack/finalize`, generation state machine, structural validation (gate-range untouchability, exclusive ownership, fresh generation, page hashes), predecessor freeze, deadline rollback. Budget: gate total < 4 kloc, CI-enforced.
+2. Capsule schema (`schema_version`, generations, obligations, pending events, device continuations, versioned ledger; shared immutable bulk).
+3. `workloads/constructor0`: deterministic local builder — stages a successor world with a *different* layout and a modified tiny-mux, invokes `become`.
+4. Negative tests: bad successor (no ack) → rollback; replayed descriptor → refused; double-activate → refused; commit sequence numbers verified unique across rollback (DESIGN.md §10.2).
+5. **W5 formal first proof lands here** (see workstreams): transition state machine model + transition-safety theorem; sovereignty invariant stated.
+6. Device continuation for virtio-net across a transition (quiesce, carry ring state in capsule, resume).
+
+Exit (DESIGN.md §14 M5): successor entered and finalized with capsule intact; bad successor rolls back; no duplicated authority; budgets green.
+
+### M6 — Metal — ~4–8 weeks
+
+**Proves:** the model survives real hardware — falsification #6 in full.
+
+Work items (target per standing decision at M5 exit):
+1. Gate port: x86-64 variant (static identity map, UEFI entry) or physical RISC-V board (SBI/OpenSBI coexistence or replacement — decide then).
+2. IOMMU as delegation mechanism (`sysreg`-level verbs + recipe); one DMA-capable device delegated to an untrusted partition.
+3. Move that device across a world transition without duplicated authority; document per-device quiescence machinery honestly (falsification #6 evidence either way).
+4. Platform-reality appendix: what implicit state (APIC/MTRR/firmware) had to be confronted and where it lives — none of it in the gate's decision surface (checklist §9 audit).
+
+Exit: DESIGN.md §14 M6; final falsification review across all seven criteria.
+
+---
+
+## 3. Continuous workstreams
+
+- **W1 Harness & workshop** — grows every milestone; the M0 rig stays the test cell for every novel reflex before live install (DESIGN.md §5.3).
+- **W2 Gate** — M1 and M5 only; between them the gate changes *only* for bugs. Any other growth is a falsification-#1 data point and gets logged as such.
+- **W3 Recipe corpus** — every recipe ships source + blob + sidecar + a note stating its assurance level; corpus versioned with the mind, never resident on the machine (checklist §9.7).
+- **W4 Measurement** — `bench/results/` is append-only; every milestone's exit numbers land there with the transcript that produced them. The scoreboard tracks the §14 metrics table.
+- **W5 Formal (Lean)** — starts after M1 freezes the protocol: executable model of the gate's state (harts, PMP range, routes, watchdog) → sovereignty invariant → M5's transition machine → transition safety, commit uniqueness, exclusive ownership (DESIGN.md §15, in that order of mechanization: transition safety first is the design's call; sovereignty is its precondition, so model it first, prove transition safety first against it).
+
+---
+
+## 4. Milestone → falsification map
+
+| Milestone | Feeds criteria (DESIGN.md §13) |
+|---|---|
+| M0 | #4 first data |
+| M1 | #1 budget watch begins |
+| M2 | #2, #3 first data |
+| M3 | #2, #7 |
+| M4 | #4 verdict, #3 strengthened — **go/no-go** |
+| M5 | #5, #6 (emulated device), #1 (v2 budget) |
+| M6 | #6 (real device), full review of #1–#7 |
+
+## 5. Definition of done (every milestone)
+
+1. Demo transcript committed and replayable (`harness/transcript/replay` green).
+2. Exit criteria measured, numbers + method in `bench/results/`.
+3. Gate kloc budget green; protocol golden tests green; test suite passes.
+4. `notes/` (operator ledgers, manifests) consistent with the transcript.
+5. Docs updated: PLAN checkboxes; DESIGN.md only if the *design* actually changed — respecting its reading rule (§1–2 stable, rest provisional).
+6. No debug leftovers; honest status: what was demonstrated, what was skipped, what surprised us.

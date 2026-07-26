@@ -1,0 +1,20 @@
+# Why this file exists: a workload must be buildable by hand — `cargo build
+# --release` inside this directory — with no arguments to remember.  tools/build.py
+# passes the same settings explicitly, so the two paths cannot drift.
+#
+# `target-dir` is set because CARGO_TARGET_DIR is exported globally on some
+# development machines; the environment variable still wins over this file, and
+# tools/build.py sets it to exactly this directory, so both routes agree.
+
+[build]
+target = "riscv64imac-unknown-none-elf"
+target-dir = "../../build/cargo"
+
+[target.riscv64imac-unknown-none-elf]
+rustflags = [
+    # link.ld places .text.start at the load address and owns the memory map.
+    "-C", "link-arg=-Tlink.ld",
+    # --nmagic: do not page-align segments.  Without it the flat image carries
+    # kilobytes of padding between .text and .rodata that nobody asked for.
+    "-C", "link-arg=--nmagic",
+]

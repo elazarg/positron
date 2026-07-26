@@ -1,0 +1,23 @@
+# Why this file exists: `cargo build --release` inside gate/ must produce the
+# real image with no arguments to remember, and `cargo test --target
+# x86_64-unknown-linux-gnu` must run the codec tests on the host.  Both work
+# because the riscv-specific rustflags live under a [target.*] key that the host
+# build never selects.
+#
+# `target-dir` is set because CARGO_TARGET_DIR is exported globally on this
+# machine; the environment variable still wins, so any script that wants a
+# different directory must say so explicitly.
+
+[build]
+target = "riscv64imac-unknown-none-elf"
+target-dir = "../build/cargo"
+
+[target.riscv64imac-unknown-none-elf]
+rustflags = [
+    # link.ld owns the memory map and places the entry at 0x8000_0000.
+    "-C", "link-arg=-Tlink.ld",
+    # --nmagic: no page-aligned segments.  The gate is one contiguous image and
+    # its extent (__gate_start..__gate_end) is what PMP protects; padding
+    # between segments would protect holes.
+    "-C", "link-arg=--nmagic",
+]

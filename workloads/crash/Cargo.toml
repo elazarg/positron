@@ -1,0 +1,27 @@
+# A workload that faults on purpose, so the mind has something real to repair.
+#
+# Cargo is used here as a *compiler driver*, not as a package manager: no
+# dependencies, no build script, no runtime.  DESIGN.md §5.2 — workloads and
+# recipes are cargo the operator carries, so they are ordinary crates that any
+# operator can read, rebuild and diff, not entries in a kernel image format.
+
+[package]
+name = "crash"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+
+# `panic = "abort"` removes the unwinder (there is no runtime to unwind into);
+# `strip = false` keeps `.symtab`, which is how the sidecar — and therefore the
+# mind — learns where `_start` lives.  The bug itself is deliberately *not* a
+# symbol: see README.md.
+[profile.release]
+panic = "abort"
+opt-level = "s"
+lto = true
+debug = false
+strip = false
+codegen-units = 1
+overflow-checks = false

@@ -1,0 +1,148 @@
+#!/usr/bin/env python3
+"""Gate size budget — the only metric in this project that is allowed to fail a build.
+
+DESIGN.md §2 makes smallness a *binding constraint*, not an aspiration: "the
+machine-side trusted base stays small enough to read in a sitting (~2 kloc for
+the Stage-I gate)". §13.1 makes gate growth a falsification criterion: if
+realistic device and transition support forces policy into the gate, the
+architecture is weakened and we are obliged to notice.
+
+So the number is measured, committed, and enforced. When it goes red the answer
+is never "raise the budget" — it is either "this belongs in a recipe" or "log a
+falsification-#1 data point and say so out loud" (PLAN.md §3 W2).
+
+What counts: every line of machine-resident code in `gate/` that ends up in the
+binary — Rust and assembly, comments and blank lines excluded, `#[cfg(test)]`
+blocks excluded (tests do not ship). Nothing else in the tree counts, because
+nothing else in the tree runs on the machine without an operator putting it there.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sys
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+#: Stage I: < 2 kloc.  Stage II adds the transition engine: < 4 kloc total.
+#: (DESIGN.md §4, §10.4.)
+BUDGETS = {"stage1": 2000, "stage2": 4000}
+
+RUST_EXT = (".rs",)
+ASM_EXT = (".s", ".S", ".asm")
+
+
+def strip_rust(text: str) -> list[str]:
+    """Lines of Rust that are actually code: no comments, no blanks, no tests."""
+    # Block comments first (Rust nests them; handle the common non-nested case
+    # and then a simple depth counter for the rest).
+    out: list[str] = []
+    depth = 0
+    in_test_cfg = False
+    test_brace_depth = 0
+    for raw in text.splitlines():
+        line = raw
+        # nested /* */ handling
+        rebuilt = []
+        i = 0
+        while i < len(line):
+            if depth == 0 and line.startswith("/*", i):
+                depth += 1
+                i += 2
+            elif depth > 0 and line.startswith("/*", i):
+                depth += 1
+                i += 2
+            elif depth > 0 and line.startswith("*/", i):
+                depth -= 1
+                i += 2
+            elif depth == 0:
+                rebuilt.append(line[i])
+                i += 1
+            else:
+                i += 1
+        line = "".join(rebuilt)
+        line = re.sub(r"//.*$", "", line)
+        stripped = line.strip()
+        if not stripped:
+            continue
+        # #[cfg(test)] mod ... { ... } does not ship.
+        if not in_test_cfg and re.match(r"#\[cfg\(test\)\]", stripped):
+            in_test_cfg = True
+            test_brace_depth = 0
+            continue
+        if in_test_cfg:
+            test_brace_depth += stripped.count("{") - stripped.count("}")
+            if test_brace_depth <= 0 and "{" in stripped or test_brace_depth < 0:
+                if test_brace_depth <= 0:
+                    in_test_cfg = False
+            continue
+        out.append(stripped)
+    return out
+
+
+def strip_asm(text: str) -> list[str]:
+    out = []
+    for raw in text.splitlines():
+        line = re.sub(r"(#|//|;).*$", "", raw).strip()
+        if line:
+            out.append(line)
+    return out
+
+
+def count_tree(root: str) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = [d for d in dirnames if d not in ("target", "build", ".git")]
+        for fn in sorted(filenames):
+            path = os.path.join(dirpath, fn)
+            rel = os.path.relpath(path, REPO)
+            try:
+                text = open(path, "r", encoding="utf-8", errors="replace").read()
+            except OSError:
+                continue
+            if fn.endswith(RUST_EXT):
+                counts[rel] = len(strip_rust(text))
+            elif fn.endswith(ASM_EXT):
+                counts[rel] = len(strip_asm(text))
+            # Rust files also carry global_asm! blocks; those are already counted
+            # as Rust lines, which is the honest reading: they ship.
+    return counts
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--root", default=os.path.join(REPO, "gate"))
+    ap.add_argument("--stage", choices=sorted(BUDGETS), default="stage1")
+    ap.add_argument("--json", action="store_true")
+    ap.add_argument("--budget", type=int, default=None)
+    args = ap.parse_args(argv)
+
+    budget = args.budget if args.budget is not None else BUDGETS[args.stage]
+    counts = count_tree(args.root) if os.path.isdir(args.root) else {}
+    total = sum(counts.values())
+    ok = total <= budget
+
+    if args.json:
+        json.dump({"total": total, "budget": budget, "ok": ok, "files": counts},
+                  sys.stdout, indent=2, sort_keys=True)
+        print()
+    else:
+        width = max((len(f) for f in counts), default=20)
+        for f in sorted(counts, key=lambda k: -counts[k]):
+            print(f"  {f:<{width}}  {counts[f]:5d}")
+        print(f"  {'':<{width}}  {'-' * 5}")
+        verdict = "OK" if ok else "OVER BUDGET"
+        print(f"  {'gate total':<{width}}  {total:5d} / {budget}  {verdict}")
+        if not ok:
+            print()
+            print("  The budget is a design constraint (DESIGN.md §2), and going over it is a")
+            print("  falsification-#1 data point (§13.1). Move the excess into a recipe, or")
+            print("  record why the gate genuinely needed to grow — do not raise the number.")
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

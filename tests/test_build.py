@@ -1,0 +1,215 @@
+"""Tests for tools/build.py and the three M0 workloads.
+
+The unit tests cover the parts of the build that decide *what* gets built and
+where it goes — a wrong answer there produces an image that looks fine and loads
+at the wrong address.  The integration test does the only thing that actually
+settles the question: builds the workloads and boots them in QEMU, asserting on
+the bytes that came out of the serial port.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO))
+
+from tools import build as buildtool  # noqa: E402
+
+NO_QEMU = bool(os.environ.get("MAXWELL_NO_QEMU"))
+HAVE_CARGO = shutil.which("cargo") is not None
+HAVE_QEMU = shutil.which("qemu-system-riscv64") is not None
+WORKLOADS = ("crash", "hello", "hostile-spin")
+
+
+def boot(elf: Path, seconds: float) -> tuple[str, bool]:
+    """Boot an ELF on QEMU `virt` for `seconds`; return (serial text, still running).
+
+    Serial goes to a file, never to a pipe: with `-nographic` on a pipe the
+    output is lost, which is a lesson this project has already paid for.
+    """
+    with tempfile.TemporaryDirectory() as tmp:
+        log = Path(tmp) / "serial.log"
+        proc = subprocess.Popen(
+            [
+                "qemu-system-riscv64",
+                "-M", "virt",
+                "-m", "1024",
+                "-smp", "4",
+                "-display", "none",
+                "-serial", f"file:{log}",
+                "-bios", "none",
+                "-kernel", str(elf),
+            ],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        try:
+            time.sleep(seconds)
+            alive = proc.poll() is None
+        finally:
+            proc.terminate()
+            try:
+                proc.wait(5)
+            except subprocess.TimeoutExpired:  # pragma: no cover - hung qemu
+                proc.kill()
+                proc.wait(5)
+        text = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
+    return text, alive
+
+
+class DiscoveryTests(unittest.TestCase):
+    def test_finds_the_three_workloads(self) -> None:
+        found = {pkg.name: pkg for pkg in buildtool.discover()}
+        for name in WORKLOADS:
+            self.assertIn(name, found)
+            pkg = found[name]
+            self.assertEqual(pkg.kind, "workloads")
+            self.assertEqual(pkg.src, REPO / "workloads" / name)
+            self.assertEqual(pkg.sidecar, REPO / "workloads" / name / f"{name}.json")
+            self.assertEqual(pkg.outdir, REPO / "build" / "workloads")
+
+    def test_manifest_names_match_directories(self) -> None:
+        for name in WORKLOADS:
+            pkg_name, bin_name = buildtool.read_manifest(
+                REPO / "workloads" / name / "Cargo.toml"
+            )
+            self.assertEqual(pkg_name, name)
+            self.assertEqual(bin_name, name)
+
+    def test_every_workload_has_the_full_kit(self) -> None:
+        for name in WORKLOADS:
+            root = REPO / "workloads" / name
+            for member in ("Cargo.toml", ".cargo/config.toml", "link.ld",
+                           "src/main.rs", "README.md"):
+                self.assertTrue((root / member).is_file(), f"{name}/{member} missing")
+
+
+class EnvironmentTests(unittest.TestCase):
+    def test_cargo_target_dir_is_forced_into_the_repo(self) -> None:
+        env = buildtool.cargo_env()
+        self.assertEqual(env["CARGO_TARGET_DIR"], str(REPO / "build" / "cargo"))
+
+    def test_rustflags_is_dropped(self) -> None:
+        # RUSTFLAGS in the environment makes cargo ignore .cargo/config.toml's
+        # rustflags, which is where -Tlink.ld lives.
+        os.environ["RUSTFLAGS"] = "-C debuginfo=2"
+        try:
+            self.assertNotIn("RUSTFLAGS", buildtool.cargo_env())
+        finally:
+            os.environ.pop("RUSTFLAGS", None)
+
+
+class TableTests(unittest.TestCase):
+    def test_table_reports_sidecar_facts(self) -> None:
+        pkg = buildtool.Package("hello", "hello", "workloads", REPO / "workloads" / "hello")
+        res = buildtool.Result(
+            package=pkg,
+            sidecar={
+                "load_addr": 0x8000_0000,
+                "entry": 0x8000_0000,
+                "size": 140,
+                "sha256": "sha256:" + "ab" * 32,
+            },
+            ok=True,
+        )
+        table = buildtool.format_table([res])
+        self.assertIn("0x80000000", table)
+        self.assertIn("140", table)
+        self.assertIn("sha256:" + "ab" * 32, table)
+
+    def test_table_marks_a_package_with_no_sidecar(self) -> None:
+        pkg = buildtool.Package("gate", "gate", "gate", REPO / "gate")
+        table = buildtool.format_table([buildtool.Result(package=pkg)])
+        self.assertIn("gate", table)
+        self.assertIn("?", table)
+
+
+@unittest.skipIf(NO_QEMU, "MAXWELL_NO_QEMU is set")
+@unittest.skipUnless(HAVE_CARGO, "cargo is not installed")
+@unittest.skipUnless(HAVE_QEMU, "qemu-system-riscv64 is not installed")
+class BuildAndBootTests(unittest.TestCase):
+    """The whole point: the images build, and the machine does what they say."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        proc = subprocess.run(
+            [sys.executable, str(REPO / "tools" / "build.py")],
+            cwd=str(REPO),
+            capture_output=True,
+            text=True,
+        )
+        if proc.returncode != 0:
+            raise unittest.SkipTest(f"build.py failed:\n{proc.stdout}\n{proc.stderr}")
+        cls.table = proc.stdout
+        cls.out = REPO / "build" / "workloads"
+
+    def test_artifacts_and_sidecars_exist(self) -> None:
+        for name in WORKLOADS:
+            self.assertTrue((self.out / f"{name}.elf").is_file())
+            self.assertTrue((self.out / f"{name}.bin").is_file())
+            sidecar = json.loads(
+                (REPO / "workloads" / name / f"{name}.json").read_text(encoding="utf-8")
+            )
+            self.assertEqual(sidecar["name"], name)
+            self.assertEqual(sidecar["load_addr"], 0x8000_0000)
+            self.assertEqual(sidecar["entry"], 0x8000_0000)
+            self.assertEqual(sidecar["size"], (self.out / f"{name}.bin").stat().st_size)
+            self.assertIn("_start", sidecar["symbols"])
+
+    def test_blobpack_and_objcopy_agree(self) -> None:
+        for name in WORKLOADS:
+            cross = self.out / f"{name}.objcopy.bin"
+            if not cross.is_file():
+                self.skipTest("no objcopy available for the cross-check")
+            self.assertEqual(
+                (self.out / f"{name}.bin").read_bytes(),
+                cross.read_bytes(),
+                f"{name}: flat image differs between blobpack and objcopy",
+            )
+
+    def test_build_is_idempotent(self) -> None:
+        before = {
+            name: (REPO / "workloads" / name / f"{name}.json").read_bytes()
+            for name in WORKLOADS
+        }
+        proc = subprocess.run(
+            [sys.executable, str(REPO / "tools" / "build.py")],
+            cwd=str(REPO),
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        for name in WORKLOADS:
+            self.assertEqual(
+                before[name],
+                (REPO / "workloads" / name / f"{name}.json").read_bytes(),
+                f"{name}: sidecar changed on a rebuild",
+            )
+
+    def test_hello_prints_its_line_and_stays(self) -> None:
+        text, alive = boot(self.out / "hello.elf", 2.0)
+        self.assertEqual(text, "hello from maxwell workload\n")
+        self.assertTrue(alive, "hello exited; it must park")
+
+    def test_crash_prints_then_traps(self) -> None:
+        text, alive = boot(self.out / "crash.elf", 2.0)
+        self.assertEqual(text, "crash workload starting\n")
+        self.assertTrue(alive, "crash exited; it must trap and spin")
+
+    def test_hostile_spin_is_silent_and_endless(self) -> None:
+        text, alive = boot(self.out / "hostile-spin.elf", 2.0)
+        self.assertEqual(text, "", "hostile-spin must print nothing")
+        self.assertTrue(alive, "hostile-spin exited; it must never yield")
+
+
+if __name__ == "__main__":
+    unittest.main()

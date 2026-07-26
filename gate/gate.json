@@ -1,0 +1,41 @@
+{
+ "args": {},
+ "bss_bytes": 0,
+ "built_from": "gate",
+ "elf_sha256": "sha256:a316b723ed09bb0711e0fbb5f4b41c7a1699f34cf86adcb0db60ea4c3fb9a437",
+ "entry": 2147483648,
+ "load_addr": 2147483648,
+ "machine": "riscv64",
+ "name": "gate",
+ "notes": "",
+ "priv": "M",
+ "segments": [
+  {
+   "len": 148,
+   "paddr": 2147483648,
+   "perm": "r-x",
+   "zeros": 0
+  },
+  {
+   "len": 11,
+   "paddr": 2147483800,
+   "perm": "r--",
+   "zeros": 0
+  }
+ ],
+ "sha256": "sha256:bfb7418f7406e0be7209248943498a4506f0eac90309543604652c2d2a401eff",
+ "sidecar_version": 1,
+ "size": 163,
+ "symbols": {
+  "MAX_HARTS": 8,
+  "STACK_SIZE": 4096,
+  "__bss_end": 2147483816,
+  "__bss_start": 2147483816,
+  "__gate_end": 2147520512,
+  "__gate_start": 2147483648,
+  "__stack_bottom": 2147483824,
+  "__stack_top": 2147516592,
+  "_start": 2147483648,
+  "boot_main": 2147483730
+ }
+}

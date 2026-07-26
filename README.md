@@ -1,0 +1,82 @@
+# Maxwell
+
+*An operator-based operating system with no other built-in abstractions.*
+
+> The kernel is a stub. The OS is a mind. Everything in between is cargo the mind installs.
+
+`DESIGN.md` is the design and the authority. `PLAN.md` is the execution plan. This file is the
+map of what exists in the tree today, and how to run it.
+
+---
+
+## Status
+
+| Milestone | State |
+|---|---|
+| **M0 — Puppet** (zero machine-side code; QEMU's gdbstub stands in for the gate) | implemented |
+| **M1 — Gate** (the real ~2 kloc stub) | implemented |
+| M2–M6 | not started |
+
+See `bench/results/` for what was actually measured, and `notes/` for the operator's own account of
+each machine it built.
+
+## Layout
+
+```
+harness/          the mind's side of the port — Python, standard library only
+  protocol/         frame schema + codec + golden frames (shared truth with gate/)
+  rig/              backends: rsp.py + qmp.py + machine.py (QEMU), puppet.py (M0), gateport.py (M1)
+  verbs/            the backend-agnostic verb API, and the transcribing wrapper
+  transcript/       writer, replayer, differ
+  mcp/              MCP server exposing exactly the verb set to an agent
+  planner0/         the scripted control arm for the judgment benchmark
+  dtb.py elf.py     the mind parses device trees and ELF *in its own head* (DESIGN §3, §8)
+  notes.py          the operator's durable ledger: ownership, channels, jobs, obligations
+gate/             the machine-side stub (Rust no_std + asm). Budget: < 2 kloc Stage I
+recipes/          the operator's corpus: source + blob + sidecar + assurance note per recipe
+workloads/        hello, crash, hostile-spin, ...
+bench/            judgment benchmark, perf rigs, append-only results/
+tools/            blobpack, build, kloc budget, inventory, ci
+notes/            the operator's ledgers and assurance manifests
+tests/            unittest suite (no third-party dependencies)
+```
+
+`harness/verbs/` is backend-agnostic on purpose: the same eight verbs drive QEMU's gdbstub at M0
+and the real gate from M1 on. The M0 rig is never thrown away — it is the permanent workshop
+(DESIGN §5.3).
+
+## Prerequisites
+
+- Python 3.13+ (standard library only — there is nothing to `pip install`)
+- `qemu-system-riscv64` ≥ 8 (`-M virt`)
+- For building the gate, recipes and workloads: `rustup target add riscv64imac-unknown-none-elf`
+  and `cargo install cargo-binutils`
+
+If you have no root, QEMU can be installed under `~/.local` without touching the system —
+see `tools/install-qemu.sh`.
+
+## Running
+
+```sh
+./mx test                 # the whole suite
+./mx build                # gate + recipes + workloads -> build/
+./mx demo m0              # M0 exit criterion: poke and run `hello` purely through verbs
+./mx demo m1              # M1 exit criterion: real gate, uart-echo reflex, watchdog comeback
+./mx bench judgment       # planner0 control arm vs. the mind, per DESIGN §14 M0
+./mx replay <transcript>  # re-execute a transcript and diff the results
+./mx verb peek 0x80000000 32     # drive the machine by hand: the degenerate operator
+./mx mcp                  # serve the verb set to an agent over MCP (stdio)
+./mx kloc                 # gate budget, red/green
+```
+
+Every one of those writes a transcript. Transcripts that back a claim in `bench/results/` are
+committed with it; the rest are scratch.
+
+## The one thing to understand
+
+There is no kernel here to read. `gate/` is an actuator: it executes verbs and forwards events, and
+it never chooses among alternatives. Everything that a normal OS would decide — scheduling, memory
+layout, what a file is, whether this program may talk to that device — is decided by an operator
+holding a transcript and a ledger, and installed as ordinary code. If you find a policy inside
+`gate/`, that is a bug against `DESIGN.md` §9, and it is the most interesting kind of bug this
+project can have.

@@ -1,0 +1,35 @@
+{
+ "args": {},
+ "bss_bytes": 0,
+ "built_from": "workloads/hostile-spin",
+ "elf_sha256": "sha256:56607c46ab23a8cb0fb4f5857337c9e995521c66158005267df418311d646853",
+ "entry": 2147483648,
+ "load_addr": 2147483648,
+ "machine": "riscv64",
+ "name": "hostile-spin",
+ "notes": "hostile-spin \u2014 a workload that tries to keep the machine",
+ "priv": "M",
+ "segments": [
+  {
+   "len": 106,
+   "paddr": 2147483648,
+   "perm": "r-x",
+   "zeros": 0
+  }
+ ],
+ "sha256": "sha256:822e9deb3284da1c9b63299d7c22e1200bfd43e0455986ad4ca1019ff06e7380",
+ "sidecar_version": 1,
+ "size": 106,
+ "symbols": {
+  "HART_COUNT": 4,
+  "LOAD_ADDR": 2147483648,
+  "STACK_SIZE": 4096,
+  "_bss_end": 2147483760,
+  "_bss_start": 2147483760,
+  "_image_end": 2147500144,
+  "_s_start": 2147483724,
+  "_stack_bottom": 2147483760,
+  "_stack_top": 2147500144,
+  "_start": 2147483648
+ }
+}

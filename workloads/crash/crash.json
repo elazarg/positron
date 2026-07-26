@@ -1,0 +1,42 @@
+{
+ "args": {},
+ "bss_bytes": 0,
+ "built_from": "workloads/crash",
+ "elf_sha256": "sha256:d52a09c372b1881fd0edef50cbc5af40d955756d87e7267a93b9375861c7088c",
+ "entry": 2147483648,
+ "load_addr": 2147483648,
+ "machine": "riscv64",
+ "name": "crash",
+ "notes": "crash \u2014 a real bug, for the repair task",
+ "priv": "M",
+ "segments": [
+  {
+   "len": 232,
+   "paddr": 2147483648,
+   "perm": "r-x",
+   "zeros": 0
+  },
+  {
+   "len": 56,
+   "paddr": 2147483880,
+   "perm": "r--",
+   "zeros": 0
+  }
+ ],
+ "sha256": "sha256:5edb5beab3e74ce7afbc93f2a47b0adfcc078c2d9b744693b8c346b7e7c72782",
+ "sidecar_version": 1,
+ "size": 288,
+ "symbols": {
+  "HART_COUNT": 4,
+  "LOAD_ADDR": 2147483648,
+  "STACK_SIZE": 4096,
+  "_bss_end": 2147483936,
+  "_bss_start": 2147483936,
+  "_image_end": 2147500320,
+  "_stack_bottom": 2147483936,
+  "_stack_top": 2147500320,
+  "_start": 2147483648,
+  "uart_banner": 2147483752,
+  "uart_hex64": 2147483798
+ }
+}

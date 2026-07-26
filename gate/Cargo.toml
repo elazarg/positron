@@ -1,0 +1,35 @@
+# The gate is built with cargo as a *compiler driver*, exactly like the
+# workloads: no dependencies, no build script, no runtime.  DESIGN.md §12 lists
+# "the gate binary and the boot chain that loads it" as the trusted base; a
+# dependency graph would silently widen that list, so the graph is empty and
+# stays empty.
+
+[package]
+name = "gate"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "gate"
+path = "src/main.rs"
+
+[dependencies]
+
+# `panic = "abort"`: there is no unwinder and nothing to unwind into.  `lto` and
+# `opt-level = "s"` because the budget in DESIGN.md §2 is about *readable* size,
+# but a fat binary in a 1 GB machine is still rude.  `strip = false` keeps
+# .symtab so the operator can `peek` the gate and know what it is reading —
+# auditing the trusted base is a first-class use of `peek` (§4).
+[profile.release]
+panic = "abort"
+opt-level = "s"
+lto = true
+debug = false
+strip = false
+codegen-units = 1
+overflow-checks = false
+
+# `cargo build` without --release must also work on the bare target.
+[profile.dev]
+panic = "abort"

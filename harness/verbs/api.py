@@ -1,0 +1,244 @@
+"""The verb API — backend-agnostic (PLAN.md §1).
+
+The same eight verbs drive QEMU's gdbstub at M0 and the real gate port from M1
+on.  Nothing above this layer — the MCP server, the CLI, planner0, the
+benchmark, the transcript — knows which backend it is talking to.
+
+A backend advertises what it can actually do via `Rig.capabilities`.  M0's
+puppet cannot `route` or `tick`, and says so; callers get `VerbUnsupported`
+rather than a fiction, and the transcript records the refusal.  That honesty is
+the point: PLAN.md M0 item 4 requires the unsupported verbs be "recorded as
+such".
+"""
+
+from __future__ import annotations
+
+import abc
+from dataclasses import dataclass, field
+from typing import Iterable, Mapping, Sequence
+
+from ..protocol import schema
+from ..protocol.codec import Snapshot
+from ..protocol.schema import Nak, Priv, RouteKind, Verb
+
+
+class VerbError(Exception):
+    """A verb was refused.  Carries the gate's mechanical reason."""
+
+    def __init__(self, reason: Nak, message: str = "", detail: int = 0):
+        super().__init__(message or reason.name.lower())
+        self.reason = reason
+        self.detail = detail
+
+
+class VerbUnsupported(VerbError):
+    """This backend cannot perform this verb at all."""
+
+    def __init__(self, verb: str, backend: str):
+        super().__init__(Nak.UNSUPPORTED, f"{verb} is unsupported on backend {backend!r}")
+        self.verb = verb
+        self.backend = backend
+
+
+class RigClosed(Exception):
+    """The machine went away (QEMU exited, port dropped)."""
+
+
+# --------------------------------------------------------------------------
+# Values crossing the API
+# --------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class RouteTarget:
+    """`route`'s second argument: back to the port, or straight into a reflex."""
+
+    kind: RouteKind
+    pc: int = 0
+    priv: Priv = Priv.S
+
+    @classmethod
+    def port(cls) -> "RouteTarget":
+        return cls(RouteKind.PORT)
+
+    @classmethod
+    def direct(cls, pc: int, priv: Priv = Priv.S) -> "RouteTarget":
+        return cls(RouteKind.DIRECT, pc, priv)
+
+    def to_json(self) -> dict:
+        if self.kind is RouteKind.PORT:
+            return {"kind": "port"}
+        return {"kind": "direct", "pc": self.pc, "priv": int(self.priv)}
+
+    @classmethod
+    def from_json(cls, d: Mapping) -> "RouteTarget":
+        if d["kind"] == "port":
+            return cls.port()
+        return cls.direct(d["pc"], Priv(d.get("priv", 1)))
+
+
+@dataclass(frozen=True)
+class Hello:
+    """The gate's opening event: what the machine is, before any decision.
+
+    Note the device tree is a *pointer*, not a blob (see schema.EVENT_BODY):
+    the mind peeks and parses it.  The gate never learns what a DTB is.
+    """
+
+    proto_ver: int
+    gate_ver: int
+    nharts: int
+    boot_hart: int
+    gate_start: int
+    gate_len: int
+    dtb_addr: int
+    dtb_len: int
+    tick_us: int
+    backend: str = "unknown"
+
+    def to_json(self) -> dict:
+        return dict(self.__dict__)
+
+
+@dataclass(frozen=True)
+class Event:
+    """A gate -> mind event, uniformly shaped for the transcript."""
+
+    name: str  # "hello" | "trap" | "irq" | "tick" | backend-specific
+    fields: dict = field(default_factory=dict)
+
+    def to_json(self) -> dict:
+        out = {"event": self.name}
+        for k, v in self.fields.items():
+            out[k] = v.to_json() if isinstance(v, Snapshot) else v
+        return out
+
+
+# --------------------------------------------------------------------------
+# Capabilities
+# --------------------------------------------------------------------------
+
+CAP_PEEK = "peek"
+CAP_POKE = "poke"
+CAP_REGS = "regs"
+CAP_RUN = "run"
+CAP_PARK = "park"
+CAP_ROUTE = "route"
+CAP_TICK = "tick"
+CAP_SYSREG = "sysreg"
+#: Not a verb: the workshop's reset button (PLAN.md M0 item 5).  Available on
+#: the puppet, and on any backend that can power-cycle the machine.
+CAP_RESET = "reset"
+#: The backend can deliver `trap` events without the mind polling for them.
+CAP_TRAP_EVENTS = "trap-events"
+
+ALL_VERB_CAPS = (
+    CAP_PEEK, CAP_POKE, CAP_REGS, CAP_RUN, CAP_PARK, CAP_ROUTE, CAP_TICK, CAP_SYSREG,
+)
+
+
+# --------------------------------------------------------------------------
+# The interface
+# --------------------------------------------------------------------------
+
+
+class Rig(abc.ABC):
+    """A machine the mind can act on.  Eight verbs and an event stream."""
+
+    #: Short backend identity, e.g. "puppet-qemu-rsp" or "gateport-uart".
+    name: str = "rig"
+    #: Subset of the CAP_* constants this backend really implements.
+    capabilities: frozenset[str] = frozenset()
+
+    # -- lifecycle ---------------------------------------------------------
+
+    @abc.abstractmethod
+    def hello(self) -> Hello:
+        """The machine as it is at power-on, before any operator decision."""
+
+    def close(self) -> None:
+        """Release the machine.  Idempotent."""
+
+    def reset(self) -> Hello:
+        """Power-cycle back to the `hello` state.  The workshop's reset button."""
+        raise VerbUnsupported("reset", self.name)
+
+    # -- the eight verbs ---------------------------------------------------
+
+    @abc.abstractmethod
+    def peek(self, addr: int, length: int) -> bytes:
+        """Read physical memory / MMIO."""
+
+    @abc.abstractmethod
+    def poke(self, addr: int, data: bytes) -> None:
+        """Write physical memory / MMIO."""
+
+    @abc.abstractmethod
+    def regs(self, hart: int) -> Snapshot:
+        """Register file of a parked or frozen hart."""
+
+    @abc.abstractmethod
+    def run(self, hart: int, pc: int, regs: Mapping[str, int] | None = None,
+            priv: Priv = Priv.M) -> None:
+        """Unpark a hart into the given state at the given privilege."""
+
+    @abc.abstractmethod
+    def park(self, hart: int) -> Snapshot:
+        """Force a hart back to the gate; return its state."""
+
+    def route(self, vec: int, target: RouteTarget) -> None:
+        """Bind a trap/IRQ vector to the port or to an installed reflex."""
+        raise VerbUnsupported("route", self.name)
+
+    def tick(self, period_us: int) -> int:
+        """Adjust the sovereignty watchdog inside its clamp; return the actual."""
+        raise VerbUnsupported("tick", self.name)
+
+    def sysreg(self, csr: int | str, rw: str = "r", value: int | None = None,
+               hart: int = 0) -> int:
+        """Privileged register access not reachable by `poke`."""
+        raise VerbUnsupported("sysreg", self.name)
+
+    # -- events ------------------------------------------------------------
+
+    @abc.abstractmethod
+    def poll_events(self, timeout: float = 0.0) -> list[Event]:
+        """Drain pending gate -> mind events.  Never blocks longer than `timeout`."""
+
+    # -- convenience, implemented once for every backend -------------------
+
+    def supports(self, cap: str) -> bool:
+        return cap in self.capabilities
+
+    def peek_chunked(self, addr: int, length: int,
+                     chunk: int = schema.MAX_PAYLOAD) -> bytes:
+        """`peek` a region larger than one frame, transparently."""
+        out = bytearray()
+        while len(out) < length:
+            n = min(chunk, length - len(out))
+            out += self.peek(addr + len(out), n)
+        return bytes(out)
+
+    def poke_chunked(self, addr: int, data: bytes,
+                     chunk: int = schema.MAX_PAYLOAD) -> None:
+        for off in range(0, len(data), chunk):
+            self.poke(addr + off, data[off : off + chunk])
+
+    def unsupported(self, verb: str) -> VerbUnsupported:
+        return VerbUnsupported(verb, self.name)
+
+
+def reg_sets(pc: int, regs: Mapping[str, int] | None) -> list[tuple[int, int]]:
+    """Turn `run`'s (pc, {name: value}) into the wire's (reg_id, value) list."""
+    sets: list[tuple[int, int]] = [(schema.REG_PC, pc)]
+    for name, val in (regs or {}).items():
+        if name == "pc":
+            sets[0] = (schema.REG_PC, val)
+            continue
+        if name not in schema.XREGS:
+            raise VerbError(Nak.BAD_ARGS, f"unknown register {name!r}")
+        idx = schema.XREGS.index(name)
+        if idx == 0:
+            raise VerbError(Nak.BAD_ARGS, "x0 is hardwired to zero")
+        sets.append((idx, val))
+    return sets

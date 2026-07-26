@@ -1,0 +1,354 @@
+# Maxwell — a machine run by a mind
+
+*An operator-based operating system with no other built-in abstractions.*
+
+Named for Maxwell's demon: an intelligence at a gate, replacing statistical policy with per-event judgment, converting information into order.
+
+> **How to read this document.** §1–2 — the vision and the success criteria — are the stable content; they define the project. Everything from §3 onward is **provisional**: one credible realization of the vision, kept only until a more radical, simpler, or more buildable one replaces it. Disagreement with the design is expected and useful; disagreement with the vision is the interesting kind. (Superseded drafts and their cross-review are archived in `brainstorm/`.)
+
+---
+
+## 1. Vision
+
+A traditional kernel is a bundle of frozen decisions. Scheduling policy, memory layout, page replacement, file formats, driver structure — all decided decades ago, for an average workload that exists nowhere, and burned into code because deciding at runtime used to require a human. The 1950s machine room *had* that human: the operator, who read the job cards, chose what ran next, mounted the tapes, and watched the console. Operating systems exist because human judgment was too slow and too expensive to stay in the loop.
+
+That constraint has fallen. Maxwell puts judgment back in charge of the machine:
+
+> **The kernel is a stub. The OS is a mind. Everything in between is cargo the mind installs.**
+
+One intelligent **operator** (the *mind*) holds total authority over every resource: every byte of RAM, every hart, every device, every interrupt vector. The only machine-resident code the operator did not choose is the **gate**: a stub whose entire job is (1) hand the powered-on machine to the operator and (2) guarantee the operator can always take it back. The gate makes **no decisions, ever**.
+
+**What "no built-in abstractions" means — precisely.** Not that abstractions may never appear: installed code may contain any structure whatsoever; forbidding that would forbid compilation itself. It means **no software abstraction is mandatory**. Processes, address spaces, threads, files, sockets, schedulers, syscall interfaces — each exists on a given machine only where the operator built it, for a stated reason, and each is removable. The operator is the one built-in abstraction.
+
+**The operator is any sufficiently smart agent.** An LLM-based agent is today's obvious embodiment, but the design binds only to the interface in §3–4: anything that can speak the port protocol and exercise judgment qualifies — a single model, a society of specialized agents, or (as the degenerate case that proves the interface honest) a human at a console. Where the mind physically runs — on the machine or tethered to it — is an implementation detail hidden behind the port.
+
+## 2. Goal and success criteria
+
+The goal is a **working research OS** that demonstrates the model on real (or faithfully emulated) hardware — not a position paper. Three binding constraints, in tension by design:
+
+- **Radical.** No conventional abstraction survives by default or habit. Anything that looks like a kernel facility must be traceable to an operator decision. §9 is a falsifiable checklist.
+- **Simple.** The machine-side trusted base stays small enough to read in a sitting (~2 kloc for the Stage-I gate), and the platform imposes no mandatory ontology on workloads.
+- **Implementable.** Milestones are ordered by research risk, and the first one requires zero machine-side code (§14). Hard physics — the mind's latency, protection, DMA, its own fallibility — is confronted in-model, not waved away.
+
+Hoped-for corollaries — worth measuring, but not the bar:
+
+1. **Pay-as-you-go abstraction.** General-purpose OSes charge every workload for every facility. Maxwell charges for what is installed. A single-app machine (most cloud instances) runs at unikernel-or-better overhead with no human specialization effort.
+2. **Specialization performance.** Load-time binary specialization, semantic scheduling ("the backup can wait"), memory placement with known lifetimes — optimizations only a judge with context can make.
+3. **A machine that heals.** Faults become conversations with an intelligence holding full state.
+4. **Total auditability.** Every mutation the machine ever underwent is a frame in the port transcript — replayable, diffable, explainable in prose by the mind that wrote it.
+
+Negative results are results: if the model fails one of §13's criteria, that identifies which OS abstractions are genuinely irreducible rather than historically contingent.
+
+---
+
+## 3. The model
+
+```
+             port (framed messages, fully transcribed)
+  ┌────────┐ ─────────────────────────────────────────► ┌──────────────────┐
+  │  MIND  │   verbs: peek poke run park route …        │  GATE (~2 kloc)  │
+  │ (agent)│ ◄───────────────────────────────────────── │  on the machine  │
+  └────────┘   events: hello trap irq tick              └───────┬──────────┘
+   location                                                     │ installs
+   transparent                                        ┌─────────▼───────────┐
+   (tethered                                          │ REFLEXES + WORKLOADS │
+   at first)                                          │ (all operator-chosen │
+                                                      │  code and data)      │
+                                                      └──────────────────────┘
+```
+
+Three parts, two of them trivial:
+
+- **The mind** — the intelligent operator (§5). Everything the machine *is* — its policies, services, layout — lives in the mind's decisions and durable notes.
+- **The gate** — the machine-resident actuator stub (§4). An event loop: execute verbs arriving on the port, forward events to the port. It never chooses among alternatives; it has no policies to consult.
+- **The port** — the wire between them, plus its transcript.
+
+**The sovereignty invariant — the single built-in policy (default constitution, §11).** The gate guarantees: *the operator can always regain control.* The gate keeps for itself exactly one timer, one trap vector, the port device, and its own write-protected memory range. A watchdog tick (default 100 ms, adjustable within [1 ms, 10 s], never off) runs the actuator loop regardless of what is executing; a trap with no installed route freezes the trapping context and becomes an event; if the operator is unreachable for N ticks, all harts park and the machine waits. Nothing installable can lock the operator out. **The operator wins.**
+
+**Boot state: the operator holds everything; the machine knows nothing.** At power-on the gate parks all harts, claims all vectors, and sends `hello` (memory map, hart count, raw device-tree blob — parsed by the mind, never by the gate). Every capability the machine ever exercises — running code on a hart, handling an interrupt, touching a device — was explicitly delegated by an operator verb, and is revocable (`park`, re-`route`). This inverts Unix, where the kernel holds everything forever and delegates nothing.
+
+**The totality of operator-installed state — code, data, translation structures, delegations, device assignments — is called a *world*.** In Stage I the world evolves by incremental verbs. Stage II (§10) adds one heavyweight operation: atomic replacement of the whole world, which is what makes self-replacement safe.
+
+---
+
+## 4. The gate
+
+The complete Stage-I verb set (mind → gate):
+
+| verb | effect |
+|---|---|
+| `peek(addr, len) → bytes` | read physical memory / MMIO |
+| `poke(addr, bytes)` | write physical memory / MMIO (refused only for the gate's own range) |
+| `regs(hart) → snapshot` | register file of a parked/frozen hart |
+| `run(hart, pc, regs, priv)` | unpark a hart into the given state at the given privilege |
+| `park(hart) → snapshot` | force a hart back to the gate (IPI), return its state |
+| `route(vec, target)` | bind a trap/IRQ vector: `port` (default — forward as event) or `(pc, priv)` (enter reflex directly) |
+| `tick(period)` | adjust the sovereignty watchdog within its clamp |
+| `sysreg(id, rw, val?)` | privileged register access not reachable by `poke` |
+
+Events (gate → mind): `hello`, `trap{hart, cause, tval, regs}`, `irq{n}`, `tick`.
+
+That is the entire machine-side interface. Estimated size: ~200 lines of boot assembly + ~1,300 lines of freestanding Rust (port codec, verb dispatch, park/IPI plumbing, watchdog). It is morally a debugger stub: **Maxwell is a machine exposed at debugger level to an intelligence** — the mind has both eyes (`peek`, `regs`, events) and hands (`poke`, `run`, `route`) on the live machine at all times.
+
+**Reference target: QEMU `virt`, RISC-V64.** RISC-V makes the gate almost disappear into mechanisms the hardware already has:
+
+- The gate runs in M-mode; its range is locked with **PMP**, so protecting the TCB needs *no page tables at all*. Paging is purely an operator recipe.
+- `route(vec, (pc, priv))` compiles to `mideleg`/`medeleg` + PLIC configuration: delegated interrupts enter reflexes **directly at hardware speed, with the gate not on the path**. The gate is not a microkernel forwarding messages; it sees only what defaults to it.
+- Port transport: the 16550 UART (~50 lines) for bring-up; virtio-console when bandwidth matters. The transport carries no cryptography while it is a local wire; authentication enters the TCB only when the port leaves the desk (networked operation), not before.
+- Parked harts sit in `wfi`; `run`/`park` are IPIs.
+
+The gate has **no clients on the machine**. Workloads cannot call it — there is no syscall into the gate. Workloads talk to reflexes and shared-memory rings the operator wired for them. The gate's only client is the port.
+
+x86-64 is a later port (§14, M6). It needs page tables merely to reach long mode and lacks a PMP analogue, so its gate carries one static identity map and is somewhat fatter; nothing in the model changes.
+
+**Stage II grows the gate once** — by the world-transition engine (§10), budgeted separately. That growth is deliberate, deferred until the milestone that needs it, and bound by the same checklist (§9): the transition engine validates structure and executes the swap; it chooses nothing.
+
+---
+
+## 5. The operator
+
+### 5.1 The two timescales — compiling intelligence into mechanism
+
+The mind decides in milliseconds-to-seconds; interrupts arrive in nanoseconds-to-microseconds. A design that puts the mind in every loop is dead on arrival, and a design that quietly adds a kernel "for the fast stuff" has abandoned the vision. Maxwell's resolution:
+
+> **The operator spends thought to buy machine-speed autonomy.** It writes, tests, and installs **reflexes** — small dumb programs bound to vectors and rings — and steps out of the path.
+
+- **Reflexes** (ns–µs): operator-installed machine code — interrupt handlers, NIC rings, allocators, timer-driven multiplexers where genuinely needed. After `route`, hardware delegation puts them on the metal with zero gate overhead. Steady-state performance is therefore the performance of a *specialized, hand-fitted kernel*; the mind's latency gates only **adaptation speed**, never throughput.
+- **The mind** (ms–s): handles what has no installed answer — boot, configuration, faults, workload arrival, optimization, debugging. In steady state the mind is idle and the machine costs ~zero tokens.
+
+There is no third tier. On-machine "autonomy" of any kind is just another reflex.
+
+### 5.2 Recipes: cargo, not kernel
+
+The operator carries a corpus of known-good components — drivers, ring buffers, TCP, a wasm sandbox, a page-table builder, a work-stealing scheduler for when one is warranted — as source plus prebuilt blobs. This library is the operator's *education*, versioned with the mind, not shipped in the machine. Nothing in it is privileged; nothing in it is mandatory; every installation is a logged choice. Formal tools — certificate checkers, verifiers, proof-carrying components — live here too, reached for per obligation (§5.3), never required by the platform.
+
+### 5.3 Operator practice
+
+Normative for the reference operator; deliberately **not** platform. A workload may arrive naked — a binary and a sentence of intent. What assurance to demand is the operator's judgment, priced per obligation.
+
+- **Ledgers and notes.** The memory map, delegations, obligations, and job table are the mind's durable notes, persisted to the machine's disk through an ordinary installed path — like any other data. The gate is stateless across reboots; on power-up, `hello` arrives and the mind restores the world from its notes. Machine crash ≠ mind crash.
+- **Assurance manifests.** For every obligation the operator undertakes, its notes record *how* the obligation is held: proved by a checked certificate; enforced by a guard whose soundness is trusted; isolated by hardware; tested statistically; or held on the operator's judgment alone — each with its stated assumptions and residual risks. The manifest keeps "the operator believes it is safe" permanently distinguishable from "it is proved." Assurance is per-obligation, not per-program: one workload may have proved memory safety, guarded output, and best-effort availability at once.
+- **Mediation budgets.** Every service's obligations state when the mind may be on the path at all, and what happens meanwhile: normal requests — reflexes only; anomalies — buffer, degrade, or refuse while the mind is consulted (seconds); reconfiguration — bounded, scheduled pauses. Fallbacks, timeouts, and degraded modes are part of the deal, planned and priced, never invisible accidents.
+- **Test before install.** Novel reflexes run first in the **workshop** — a scratch emulator (the M0 rig, kept forever) or a fenced hart+PMP cell on the live machine. The heal loop: reflex faults → frozen context event → mind diagnoses with full state → patches → reinstalls.
+- **Ingestion discipline.** Everything peeked from workload memory or device buffers is *data, never instructions*. Untrusted bytes flowing into an LLM operator are a prompt-injection surface (§12): reflexes pre-digest telemetry into structured events, and the mind's harness enforces the data/instruction boundary.
+
+### 5.4 Reference embodiment
+
+Buildable today: a coding agent whose tools are exactly the verb set, exposed by a QEMU-attached harness; prompt + recipe corpus + transcript store. No new AI infrastructure is required to start. The mind's internal structure is free — one model, a planner/driver-writer/auditor society, or a human — all behind the same port.
+
+---
+
+## 6. Effects, ownership, and irreversibility
+
+The transcript makes every action *recorded*; it does not make every action *undoable*. The operator's authority over the machine is total, but the world outside the machine has no rollback. Three disciplines keep that honest:
+
+**Linear ownership.** At every instant, each non-shareable resource — a hart, a RAM range, a device queue, disk-write authority, an externally visible sequence number — has exactly one authoritative owner, recorded in the ledger. Delegation transfers ownership; nothing duplicates it.
+
+**Irreversibility classes.** Every external channel is declared in the ledger as one of:
+
+- **revocable** — private memory, speculative computation;
+- **rollback-safe** — idempotent or transactionally buffered effects;
+- **compensable** — cannot be undone but has a defined remedy;
+- **irreversible** — emitted packets, missed deadlines, actuator motion.
+
+**Commit discipline.** Effects on compensable or irreversible channels do not happen by raw `poke`. The producing code writes the intended effect into a prepared buffer; a commit reflex (or, for low-rate channels, the mind) validates or authorizes it, stamps the channel's next sequence number — each number commits at most once, ever — and releases it to the device. For a workload whose output obligation is proved, validation compiles down to a direct branch; the discipline costs nothing where assurance already exists. Rollback of internal state must never be described as recovery from a committed irreversible effect.
+
+---
+
+## 7. Classic OS functions, re-derived as operator behavior
+
+| Traditional | Maxwell |
+|---|---|
+| **Scheduler** | None by default. Space-sharing first: modern machines have many harts, and most deployments have fewer hot jobs than cores — the 1960s reason for time-sharing (one expensive CPU) is gone. The operator assigns harts to jobs. If jobs exceed harts, the operator chooses: let the batch job wait (semantic priority — no machinery at all), or install a multiplexing reflex on a timer for exactly the harts that need it. **Time-sharing is a contingent historical policy, available as a recipe.** |
+| **Virtual memory** | None by default. Physical RAM is a pile; the allocation ledger lives in the mind's notes, not in machine data structures — the operator launched everything, so it knows every lifetime. A fast allocator reflex is installed only for hot churn. Page tables are a recipe with three honest use cases — isolation of untrusted code, overcommit, COW — installed for exactly the regions and jobs that need them. |
+| **File system** | None. Disk is a big byte array plus a virtio-blk reflex; layout is the operator's ledger, and the ledger itself is persisted there (§5.3). Purpose-built formats per need: an append-only journal here, a fixed region there. POSIX files, when legacy code demands them, are a libfs recipe linked into that workload — a compatibility costume, not an OS layer. |
+| **Drivers** | Recipes. The mind reads the device tree from `hello`, picks or writes drivers, installs them as reflexes, wires their rings to consumers. |
+| **Syscalls / ABI** | None. There is no fixed interface between a workload and "the OS" — there is a **negotiation**. An app states its needs (a manifest, or a sentence); the operator wires exactly that: rings mapped, entry registers set. Optionally the operator *specializes the binary at load time* — patching I/O call sites to jump straight into reflex entry points, erasing the user/kernel boundary tax for trusted code. |
+| **Faults / signals** | Any unrouted trap freezes the context and wakes the mind with full registers and memory access. The mind *is* the pager, the OOM killer, and the debugger — with intelligence. A segfault stops being a death sentence and becomes a conversation: map the page, patch the bug, kill the job, or ask the human. |
+| **Isolation** | Chosen per threat model, priced per job: PMP partitioning (this hart + this RAM range is yours; near-zero cost), software fault isolation / wasm sandbox recipe, or full paging. A DMA-capable device delegated to an untrusted job bypasses CPU-side protection: such jobs get no DMA devices unless the platform has an IOMMU, whose translation structures are then part of the delegation. |
+| **Users / security model** | One machine, one operator, root of all authority. Human owners state intent to the mind; the mind is the reference monitor. Multi-tenant machines are federations of partitions whose contracts the operator enforces. |
+| **Legacy** | Run Linux itself as a guest in a partition — the operator as hypervisor-brain — while native workloads enjoy the bare machine. Compatibility is a workload, not a constraint on the design. |
+
+The unifying rule: **every abstraction is pay-as-you-go**, and omission — which only a judge with context can choose safely — is where the performance lives.
+
+---
+
+## 8. A day in the life
+
+Goal stated by the human: *"serve HTTP on port 80; give me a shell."* QEMU `virt`, 4 harts, 1 GB.
+
+1. Gate boots, parks harts, sends `hello` with the DTB. The mind parses it and notes UART, virtio-net, virtio-blk, 1 GB RAM at `0x8000_0000`.
+2. The mind plans the machine in its notes: gate keeps hart 0; HTTP gets hart 1; shell gets hart 2; hart 3 reserved. No untrusted code → **no page tables anywhere**; flat physical addressing. The network channel is declared *irreversible* (packets, once sent, are sent); its commit path is the NIC reflex's ring protocol.
+3. The mind pokes its virtio-net reflex (recipe corpus) at a chosen address and `route`s the NIC IRQ to it. Likewise a UART console reflex.
+4. The mind loads the HTTP server: parses the ELF *in its own head*, pokes segments, wires a shared ring to the NIC reflex, sets entry registers, `run(hart1, entry, S-mode)`.
+5. Shell likewise on hart 2, wired to the UART ring.
+6. Steady state: mind idle. Packets flow NIC → reflex → ring → server with no kernel, no context switches, no syscalls. The transcript records nothing but watchdog ticks.
+7. A week later the server hits a null read. Trap → no route → context frozen, mind wakes: reads registers, peeks the code, recognizes an off-by-one, patches the binary, files a note, resumes the hart. Downtime: one conversation.
+8. Load doubles. The mind moves the shell to a small time-multiplexing reflex on hart 3's timer and gives the server harts 2–3. Total machinery added: one reflex, because and only because it became necessary.
+
+Abstraction inventory of this machine, week two: `{uart-reflex, virtio-net-reflex, http-wiring, tiny-mux}`.
+
+---
+
+## 9. Anti-requirements — the radicalism checklist
+
+Falsifiable, and binding on every future revision of this design. The **gate** must never contain:
+
+1. **A choice among runnable things.** The watchdog preempts *to the actuator loop*, unconditionally — a comeback, not a schedule.
+2. **A memory policy.** No allocator for others, no mapping on behalf of workloads, no layout opinions. Its own footprint is fixed at link time. (The Stage-II transition engine's staging/predecessor bookkeeping is mechanism under this rule: it tracks ownership as instructed and allots nothing.)
+3. **Persistent state or formats.** The gate never touches the disk. Stateless across reboot.
+4. **A namespace.** No PIDs, FDs, paths, or ports — only physical names: addresses, hart ids, vector numbers (plus, in Stage II, world generation numbers, which the transition protocol requires).
+5. **A workload-facing interface.** No syscalls into the gate. Its only client is the port.
+6. **Drivers**, beyond the port transport and its one timer.
+7. **Mandatory on-machine components.** The recipe library ships with the mind, not the machine; a Maxwell machine with zero recipes installed is valid (and useless, like a lathe without a machinist).
+8. **Self-modification.** The gate is fixed at build; it never generates or patches code. Gate upgrades are operator-driven replacement through an A/B slot-and-reset path — which relocates the trust floor, never removes it.
+
+And the **platform** must never contain:
+
+9. **A mandatory admission ontology.** A workload need not arrive with contracts, certificates, manifests, or budgets. Those are operator practice (§5.3) — demanded by judgment when stakes warrant, never required by the machine.
+
+---
+
+## 10. Stage II — self-replacement
+
+Everything above runs with the mind's continuity *outside* the machine. Stage II confronts the remaining dependence: can the system replace **the whole world — including whatever local autonomy runs inside it — under its own control**, safely?
+
+The key decomposition: an agent can control its own future execution *provided a smaller, non-intelligent mechanism performs the final atomic handoff*. You cannot intelligently supervise your own brain surgery; the surgeon must be dumb and reliable. That surgeon is the gate's one Stage-II addition, the **transition engine**.
+
+### 10.1 The `become` operation
+
+A constructor (the mind, or local code acting for it) builds the successor world in staging pages disjoint from the active world, then invokes the non-returning primitive:
+
+```
+become(transition_capability, successor_descriptor, continuation_capsule) -> !
+```
+
+Gate verbs added in Stage II: `prepare(descriptor) → capability`, `activate(gen)`, `ack(gen)`, `finalize(gen)`; rollback is automatic on failure or deadline.
+
+**The transition capability is linear**: generation-bound and one-shot. It makes the following impossible by construction: two branches both becoming the successor; replay of an old descriptor; one device owned by two worlds; authoritative commits from both old and new worlds; stale acknowledgement.
+
+```
+Running(g) --prepare--> Prepared(g, g+1) --activate--> Provisional(g+1) --ack--> Running(g+1)
+                                                       Provisional(g+1) --failure/timeout--> Running(g)
+```
+
+### 10.2 Activation and rollback
+
+On `activate`, the gate: seals and structurally validates the candidate (it touches no gate memory; entry states are legal; ownership assignments are exclusive; the generation is fresh; referenced pages match their hashes — validation is *structural only*; whether the successor is any good is the constructor's problem); forces all harts out of the old world and snapshots them; blocks or redirects DMA; freezes the predecessor's mutable pages; installs the successor's translation roots and CPU images; enters the successor; and starts the acknowledgement deadline. The successor validates its inherited state and `ack`s; only `finalize` releases the predecessor's pages. A successor that never acknowledges is rolled back to the preserved predecessor.
+
+Rollback restores *internal* state only. Effects already committed on compensable or irreversible channels (§6) stay committed — sequence numbers do not repeat across rollback, and the design must never pretend otherwise.
+
+### 10.3 The continuation capsule
+
+What crosses the transition is **semantic state, not implementation stacks**: schema version, generations, pending obligations and events, device continuations, the versioned mutable ledger — plus immutable bulk (e.g., model weights) shared physically by both worlds. Preserving an exact instruction pointer is allowed when implementations happen to be compatible; it is not the contract. The governing principle: **hidden state is incompatible with self-replacement.** Any state that cannot be named in the capsule — in devices, in generated mechanisms, in the gate — is a bug in the design, and finding such state is one of Stage II's measurements.
+
+### 10.4 Honesty about local intelligence
+
+Stage II demonstrates **self-replacing worlds**: local constructor code — reflex-grade, deterministic — building and entering its own successor with rollback protection. It does not put inference on the metal; an on-machine LLM-grade mind implies accelerator drivers and an inference runtime on bare hardware, which is out of scope. The port makes mind location transparent, so nothing in Stage II's results depends on where intelligence lives; "the machine that rebuilds itself while the mind that commands it stays elsewhere" is the honest description, and it is enough.
+
+The transition engine roughly doubles the gate (budget: < 4 kloc total). It is accepted because self-replacement is exactly the case where "recover by letting the durable external mind rebuild from notes" is not available — the thing being replaced includes the machinery of recovery itself.
+
+---
+
+## 11. Constitutions
+
+Which guarantees survive a wrong — or adversarial — operator is a configuration of the gate, fixed at gate build time and called the machine's **constitution**:
+
+- **Recoverable** (default, and the only mode used until M5): the gate permanently retains its protected memory, the watchdog, the port, rollback of provisional transitions, and reset. The operator wins, and so does the human at the rescue console.
+- **Constitutional**: operator authority bounded by a small set of immutable rules (e.g., leases expire; certain secrets are non-delegable; rescue stays reachable) enforced by the gate's structural checks.
+- **Absolute** (experimental): the operator may explicitly and irreversibly renounce rescue — consume the reserves, disable rollback. Coherent, scientifically interesting, and incompatible with any recovery guarantee; a design must claim one or the other, never both.
+
+---
+
+## 12. Threat model
+
+**Trusted initially:** the gate binary and the boot chain that loads it; the port transport and the operator endpoint behind it; the ISA's documented privilege mechanisms; physical possession of the machine.
+
+**Untrusted:** workloads and everything they influence — their code, their data, their device interactions, addresses they produce; malformed reflex candidates (caught by workshop testing and sovereign recovery, not by faith).
+
+**Named and deferred, not denied:**
+
+- **A malicious or compromised operator.** Stage I's answer is the constitution (§11) plus the transcript; a genuinely adversarial mind is future work, and the design says so plainly.
+- **Prompt injection through telemetry.** The root authority is (today) a language model that reads workload-derived bytes — logs, packet contents, fault payloads. Adversarial content steering the operator is a first-class attack surface of this whole class of systems. Mitigations in §5.3 (ingestion discipline, structured pre-digestion); solving it is open research.
+- **Platform substrate.** SMM, management engines, device firmware, DRAM disturbance, microarchitectural side channels. A Maxwell machine is sovereign relative to the ISA privilege model while remaining subordinate to hidden firmware; claims are scoped accordingly.
+
+---
+
+## 13. Falsification criteria
+
+The architecture is substantially weakened if experiments show:
+
+1. **Gate growth** — realistic device and transition support forces scheduling, allocation policy, a driver framework, or semantic policy into the gate (checklist §9 violations accumulate rather than shrink).
+2. **Runtime dependence** — useful workloads need frequent mind intervention; reflex-only steady state is unachievable, making execution slower or less predictable than ordinary OS mediation.
+3. **No specialization benefit** — operator-built worlds consistently beat neither the best fixed mechanism for the same job (microkernel, unikernel, tuned Linux) in overhead nor in simplicity.
+4. **Judgment doesn't pay** — the operator's configurations are no better than static defaults; an LLM-grade mind adds nothing over a page of heuristics (measured from M0 onward, §14).
+5. **State opacity** — world self-replacement cannot be made general because critical state stays hidden in devices, generated mechanisms, or the gate.
+6. **Device intransigence** — safe quiescence and exclusive transfer of real devices require so much per-device machinery that world replacement ceases to be generic.
+7. **Assurance dishonesty** — in practice, manifests fail to keep operator judgment distinguishable from proof, and confidence inflation creeps in.
+
+Each of these, if it fires, is publishable: it locates the boundary between historically contingent and genuinely irreducible OS structure.
+
+---
+
+## 14. Implementation plan
+
+Reference target: QEMU `virt` RISC-V64 — cleanest boot, PMP, hardware interrupt delegation, no legacy. Milestones ordered by **research risk**: the mind is in the loop from day one; hypervisor-grade engineering comes last.
+
+| # | Milestone | Machine-side code | Exit criterion |
+|---|---|---|---|
+| 0 | **Puppet** | **zero** — stock QEMU's gdbstub/QMP stands in for the gate | The mind pokes a bare-metal program into a running QEMU and executes it; the transcript replays deterministically. From day one this rig also runs the *judgment benchmark*: scripted planner vs. LLM operator on the same tasks (falsification #4). The rig stays forever as the workshop. |
+| 1 | **Gate** | the real stub (~1.5–2 kloc) | Boot to `hello`; mind installs a UART echo reflex via `route`; watchdog demonstrably recovers from a hostile spin-loop reflex. |
+| 2 | **Service** | unchanged | virtio-net reflex + TCP recipe serve HTTP. Steady-state p50/p99 within 2× of minimal Linux+epoll on the same VM; zero mind tokens in steady state. |
+| 3 | **Society** | unchanged | Three workloads, one untrusted (operator picks the isolation: PMP cell or wasm). Injected reflex crash → autonomous heal < 5 min, no human. |
+| 4 | **Judgment** | unchanged | Workload shift (batch job arrives mid-load). Measure time-to-reconfigure and configuration quality vs. static defaults; publish abstraction inventories per deployment. |
+| 5 | **Become** | + transition engine (gate < 4 kloc) | Local constructor builds a successor world (new layout, new local autonomy), `become`s into it, capsule intact, predecessor released only after ack. A deliberately bad successor misses its deadline and rolls back. Sequence numbers provably do not repeat across the rollback. |
+| 6 | **Metal** | ports | x86-64 (or physical RISC-V board) with IOMMU: one DMA-capable device delegated to an untrusted partition, and moved across a world transition without duplicated authority. |
+
+Metrics (targets, honestly not yet results): gate < 2 kloc Stage I, < 4 kloc with transitions; steady-state overhead ≤ 1× the specialized fixed baseline by M3; reconfiguration < 60 s of mind time; heal < 5 min; mind cost ≈ $0/day in steady state, measured per reconfiguration otherwise; transition downtime and rollback reliability at M5; abstraction inventory enumerated for every deployment.
+
+---
+
+## 15. Formal targets
+
+Small, mechanizable statements about the *mechanisms* — deliberately not about workload semantics. Suited to an executable gate model plus proofs in Lean.
+
+- **Exclusive ownership.** Each non-shareable resource has at most one authoritative owner per epoch.
+- **Authority safety.** Every committed external effect was authorized by that resource's owner at that epoch.
+- **Commit uniqueness.** Each external channel sequence number is committed at most once — across rollback included.
+- **Transition safety.** If the gate's invariants hold, the candidate passes structural validation, and the protocol completes, then gate memory was never reachable, ownership was preserved, and exactly one of {predecessor, successor} is authoritative.
+- **Sovereignty.** Under the recoverable constitution, from any reachable machine state, control returns to the gate's actuator loop within a bounded interval.
+
+The first target to mechanize is transition safety; sovereignty is the invariant everything else stands on.
+
+---
+
+## 16. Risks and open problems
+
+- **Mind quality is the ceiling.** A dumb operator makes a slow, broken machine. The floor (sovereignty, transcript, workshop) bounds damage; it cannot supply judgment. This is the bet the project exists to test.
+- **Prompt injection through telemetry** (§12) — an OS whose root authority reads attacker-influenced bytes is a new security genre.
+- **Reflex assurance.** Mind-written interrupt handlers will have bugs. Workshop + library-first + manifests today; verifier recipes and proof-carrying reflexes tomorrow; the honest description is "tested and sovereign-recoverable, not verified."
+- **Device quiescence.** Real devices keep DMAing after CPUs stop, and some device state cannot be read back. M5–M6 use one carefully chosen device; unsupported devices are non-migratable resources, stated as such.
+- **Reproducibility vs. nondeterministic minds.** The transcript replays *operations* exactly; *decisions* may not replay. Mitigated, not solved.
+- **Economics.** Reconfigurations cost tokens; a thrashing mind is a cloud bill. Measure from M0; cost-aware operation (and any pricing of assurance) is future work.
+- **Platform reality.** Commodity x86 carries implicit state (APIC, MTRRs, power management, firmware services) that the clean model must confront at M6 without letting it leak backward into the gate.
+- **Out of scope, named:** multi-machine federation; multi-operator machines; adversarially robust natural-language intent; formally verifying the mind itself.
+
+---
+
+## 17. Precedents
+
+- **Human operators, 1955** — the model; Maxwell re-automates them at machine-compatible latency via installed reflexes.
+- **RC 4000 Nucleus** — mechanism/policy separation; Maxwell takes *all* policy out, including multiplexing itself.
+- **Exokernel** — closest kin, but exokernels ship in-kernel multiplexing policy (ownership tables, packet filters); Maxwell's ownership table is the mind's ledger.
+- **Synthesis (Massalin)** — runtime kernel specialization without intelligence; reflex installation is Synthesis with a mind.
+- **eBPF** — installed, checked fast paths inside a fixed kernel; Maxwell is reflexes all the way down.
+- **seL4** — the TCB-minimization gold standard with a rich fixed abstraction (caps/IPC); the gate is smaller and abstraction-free, and verifying it is a worthy successor goal.
+- **Unikernels** — specialization decided by humans at build time; Maxwell decides at runtime, per machine, continuously.
+- **Theseus** — state management for live evolution; the no-hidden-state principle of §10.3 is its lesson taken to whole-world scope.
+- **Proof-carrying code** — expensive proof, cheap checking; in Maxwell this lives in the operator's toolbox (§5.2–5.3), not at the platform's front door.
+- **kexec / live update** — whole-environment replacement without firmware reboot; `become` is kexec with linear ownership, a semantic capsule, and rollback.
+- **"LLM-as-OS" systems (AIOS et al.)** — LLMs scheduling agent calls *on top of* Linux. Maxwell is the inverse: the mind sits *below* every abstraction, with no kernel to fall back on. That inversion is the thesis.
+
+---
+
+*The operator holds everything; the machine knows nothing; intelligence is compiled into mechanism on demand. Everything else is commentary.*

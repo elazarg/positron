@@ -1,0 +1,41 @@
+{
+ "args": {},
+ "bss_bytes": 0,
+ "built_from": "workloads/hello",
+ "elf_sha256": "sha256:e159048114ebac60f1d85297482b2041b23d1c1e5b36805f984f29182c46ad15",
+ "entry": 2147483648,
+ "load_addr": 2147483648,
+ "machine": "riscv64",
+ "name": "hello",
+ "notes": "hello \u2014 the first thing the operator ever ran",
+ "priv": "M",
+ "segments": [
+  {
+   "len": 112,
+   "paddr": 2147483648,
+   "perm": "r-x",
+   "zeros": 0
+  },
+  {
+   "len": 28,
+   "paddr": 2147483760,
+   "perm": "r--",
+   "zeros": 0
+  }
+ ],
+ "sha256": "sha256:59fe8df68158cfaae87b4748563051679135d01febdb53ecfc9bbaea2070fb53",
+ "sidecar_version": 1,
+ "size": 140,
+ "symbols": {
+  "HART_COUNT": 4,
+  "LOAD_ADDR": 2147483648,
+  "STACK_SIZE": 4096,
+  "_bss_end": 2147483792,
+  "_bss_start": 2147483792,
+  "_image_end": 2147500176,
+  "_stack_bottom": 2147483792,
+  "_stack_top": 2147500176,
+  "_start": 2147483648,
+  "hello_main": 2147483710
+ }
+}
