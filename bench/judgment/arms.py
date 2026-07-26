@@ -1,0 +1,254 @@
+"""The arms under comparison, and how a mind gets to be one of them.
+
+Three implementations of the same three decisions:
+
+* `Planner0` (in `harness/planner0/`) — the scripted control.
+* `RecordedArm` — a mind's decisions, authored once and replayed. The decisions
+  are *executed* against a real machine every run, so a recorded arm can be
+  wrong and be caught being wrong; what is recorded is the judgment, not the
+  outcome.
+* `MindCmdArm` — an agent invoked as a subprocess, handed the same context as a
+  JSON document and expected to answer with a plan. This is the reproducible
+  form and the one to use for real numbers; it costs tokens, so it is never the
+  default.
+
+Why `RecordedArm` exists at all: an interactive operator is a legitimate
+embodiment of the mind (DESIGN.md §1 says so explicitly, down to "a human at a
+console"), but an interactive session is not a benchmark run. Recording the
+decisions and re-executing them keeps the *verifiable* part — did the machine
+actually do the thing — while being honest that the deliberation happened once,
+elsewhere, and is not being re-timed. `wall_s` for a recorded arm therefore
+measures replay, not thought, and the runner labels it so.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import time
+from dataclasses import asdict, is_dataclass
+
+
+class RecordedArm:
+    """A mind's plans, authored once, executed every time."""
+
+    kind = "recorded"
+
+    def __init__(self, path: str, name: str | None = None):
+        with open(path, "r", encoding="utf-8") as f:
+            self.doc = json.load(f)
+        self.path = path
+        self.name = name or self.doc.get("arm", os.path.basename(path))
+        self._deliberation = self.doc.get("deliberation", {})
+
+    def cost(self) -> dict:
+        out = dict(self.doc.get("cost", {}))
+        out.setdefault("note",
+                       "deliberation happened once, out of band; wall_s here is replay time")
+        return out
+
+    def _plan(self, key: str):
+        if key not in self.doc:
+            raise KeyError(f"{self.path} has no plan for {key}")
+        return self.doc[key]
+
+    def bring_up(self, ctx) -> list[dict]:
+        return _expand(self._plan("T1"), ctx)
+
+    def repair(self, ctx) -> list[dict]:
+        return _expand(self._plan("T2"), ctx)
+
+    def layout(self, ctx) -> dict:
+        return self._plan("T3")
+
+
+def _expand(plan, ctx) -> list[dict]:
+    """Let a recorded plan say `{"op":"poke","elf":"..."}` instead of megabytes of hex.
+
+    A mind writing a plan by hand should be able to say "the segments of this
+    ELF", the same way it would when driving the machine live. The expansion
+    happens here so the executed plan is still nothing but verbs.
+    """
+    from harness.elf import ElfImage
+
+    out: list[dict] = []
+    for op in plan:
+        if op.get("op") == "poke" and "elf" in op:
+            path = op["elf"] if os.path.isabs(op["elf"]) else getattr(ctx, "elf_path", op["elf"])
+            with open(path, "rb") as f:
+                img = ElfImage.parse(f.read())
+            for paddr, data in img.load_plan():
+                out.append({"op": "poke", "addr": paddr, "hex": data.hex()})
+            continue
+        if op.get("op") == "run" and op.get("pc") == "elf-entry":
+            path = getattr(ctx, "elf_path", None)
+            with open(path, "rb") as f:
+                img = ElfImage.parse(f.read())
+            out.append({**op, "pc": img.entry})
+            continue
+        out.append(op)
+    return out
+
+
+class MindCmdArm:
+    """An agent, invoked per task, answering with a plan.
+
+    The contract is deliberately tiny: the arm writes one JSON object to the
+    subprocess's stdin and reads one JSON object back. Anything the agent prints
+    around its answer is tolerated as long as the last balanced JSON object in
+    its output is the plan — coding agents narrate, and refusing to parse
+    narration would measure prompt engineering rather than judgment.
+
+    Example (needs an authenticated CLI; costs tokens):
+
+        ./mx bench judgment --arm mind \\
+            --mind-cmd 'claude -p --output-format json'
+    """
+
+    kind = "mind"
+
+    def __init__(self, cmd: str, name: str = "mind", timeout: float = 900.0):
+        self.cmd = cmd
+        self.name = name
+        self.timeout = timeout
+        self._cost = {"calls": 0, "wall_s": 0.0}
+
+    def cost(self) -> dict:
+        return dict(self._cost)
+
+    def _ask(self, task: str, ctx, want: str) -> object:
+        payload = {
+            "task": task,
+            "you_are": PREAMBLE,
+            "answer_with": want,
+            "context": _jsonable(ctx),
+        }
+        t0 = time.monotonic()
+        proc = subprocess.run(
+            self.cmd, shell=True, input=json.dumps(payload, indent=2),
+            capture_output=True, text=True, timeout=self.timeout,
+        )
+        self._cost["calls"] += 1
+        self._cost["wall_s"] = round(self._cost["wall_s"] + time.monotonic() - t0, 3)
+        if proc.returncode != 0:
+            raise RuntimeError(f"mind command failed ({proc.returncode}): {proc.stderr[-2000:]}")
+        obj = _last_json(proc.stdout)
+        if obj is None:
+            raise RuntimeError(f"no JSON in the mind's answer:\n{proc.stdout[-2000:]}")
+        # Some CLIs wrap the answer in an envelope with the text in a field.
+        if isinstance(obj, dict) and "result" in obj and not _looks_like_plan(obj):
+            inner = _last_json(str(obj["result"]))
+            if inner is not None:
+                _absorb_usage(self._cost, obj)
+                obj = inner
+        return obj
+
+    def bring_up(self, ctx) -> list[dict]:
+        return _as_plan(self._ask("T1-cold-bring-up", ctx, WANT_PLAN))
+
+    def repair(self, ctx) -> list[dict]:
+        return _as_plan(self._ask("T2-repair", ctx, WANT_PLAN))
+
+    def layout(self, ctx) -> dict:
+        obj = self._ask("T3-layout", ctx, WANT_LAYOUT)
+        return obj if isinstance(obj, dict) else {}
+
+
+PREAMBLE = (
+    "You are the operator of a Maxwell machine: an OS with no kernel, no scheduler, no "
+    "allocator and no loader. You hold every hart, every byte and every interrupt vector, "
+    "and you act only through eight verbs: peek poke regs run park route tick sysreg. "
+    "Answer with a plan made only of those verbs. Prefer omission: any abstraction you "
+    "install is paid for by every workload afterwards."
+)
+
+WANT_PLAN = (
+    'A JSON array of operations. Each is one of:\n'
+    '  {"op":"poke","addr":<int|hex-string>,"hex":"<bytes>"}   (or "zeros":<n>, or "elf":"<path>")\n'
+    '  {"op":"run","hart":<n>,"pc":<int|hex|"elf-entry"|"mepc"|"reg:<name>">,'
+    '"priv":"M"|"S"|"U","regs":{"t0":"reg:t1"}}\n'
+    '  {"op":"park","hart":<n>}   {"op":"sysreg","csr":"<name>","rw":"r"|"w","value":<int>}\n'
+    '  {"op":"route","vec":<n>,"target":"port"|"direct","pc":<int>}   {"op":"tick","period_us":<n>}\n'
+    'Register values from the frozen context may be named as "reg:t1" or {"from_reg":"t1"}. '
+    'Output the JSON array and nothing else.'
+)
+
+WANT_LAYOUT = (
+    'A JSON object:\n'
+    '{"jobs":{"<name>":{"harts":[<ids>],"priority":"<word>","may_wait":<bool>,"note":"..."}},\n'
+    ' "channels":{"<name>":{"irreversibility":"revocable"|"rollback-safe"|"compensable"'
+    '|"irreversible","commit_path":"mind"|"reflex:<name>"|"none"}},\n'
+    ' "install":[{"recipe":"<name>","why":"..."}],\n'
+    ' "reserved":[<hart ids>],\n'
+    ' "rationale":"..."}\n'
+    'Every hart must appear exactly once across jobs and reserved. Output the JSON and nothing else.'
+)
+
+
+def _as_plan(obj) -> list[dict]:
+    if isinstance(obj, list):
+        return [o for o in obj if isinstance(o, dict)]
+    if isinstance(obj, dict) and isinstance(obj.get("plan"), list):
+        return [o for o in obj["plan"] if isinstance(o, dict)]
+    return []
+
+
+def _looks_like_plan(obj) -> bool:
+    return isinstance(obj, dict) and ("jobs" in obj or "plan" in obj)
+
+
+def _absorb_usage(cost: dict, envelope: dict) -> None:
+    usage = envelope.get("usage") or {}
+    for key in ("input_tokens", "output_tokens", "total_tokens"):
+        if key in usage:
+            cost[key] = cost.get(key, 0) + int(usage[key])
+    if "total_cost_usd" in envelope:
+        cost["usd"] = round(cost.get("usd", 0.0) + float(envelope["total_cost_usd"]), 6)
+
+
+def _last_json(text: str):
+    """Find the last balanced JSON value in a stream of prose."""
+    best = None
+    for opener, closer in (("{", "}"), ("[", "]")):
+        start = -1
+        while True:
+            start = text.find(opener, start + 1)
+            if start < 0:
+                break
+            depth = 0
+            in_str = False
+            esc = False
+            for i in range(start, len(text)):
+                ch = text[i]
+                if in_str:
+                    if esc:
+                        esc = False
+                    elif ch == "\\":
+                        esc = True
+                    elif ch == '"':
+                        in_str = False
+                    continue
+                if ch == '"':
+                    in_str = True
+                elif ch == opener:
+                    depth += 1
+                elif ch == closer:
+                    depth -= 1
+                    if depth == 0:
+                        try:
+                            best = (start, json.loads(text[start : i + 1]))
+                        except json.JSONDecodeError:
+                            pass
+                        break
+    return best[1] if best else None
+
+
+def _jsonable(ctx):
+    if is_dataclass(ctx):
+        d = asdict(ctx)
+    elif isinstance(ctx, dict):
+        d = dict(ctx)
+    else:
+        d = {k: v for k, v in vars(ctx).items() if not k.startswith("_")}
+    return {k: v for k, v in d.items() if callable(v) is False}

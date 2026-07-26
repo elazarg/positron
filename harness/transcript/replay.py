@@ -44,6 +44,7 @@ from ..protocol.schema import Priv
 from ..verbs.api import Rig, RouteTarget, VerbError, VerbUnsupported
 from .record import (
     DIR_CMD,
+    DIR_EVT,
     DIR_NOTE,
     BlobStore,
     Record,
@@ -61,12 +62,17 @@ from .writer import (
     scan,
 )
 
-#: Verbs whose result may legitimately differ between two runs of two
-#: different backends.  Derived from `schema.MUTATING` so the two tables cannot
+#: Verbs whose *result* may legitimately differ between two runs, or between two
+#: backends.  Taken from `schema.RESULT_IS_OBSERVATION` so the two tables cannot
 #: drift apart; `hello` is added because it describes the machine, and a
 #: different machine is allowed to introduce itself differently.
-_NON_MUTATING = frozenset(
-    v.name.lower() for v in schema.Verb if v not in schema.MUTATING
+#:
+#: Note this is deliberately *not* the complement of `schema.MUTATING`: `park`
+#: appears in both.  Parking a hart mutates the machine and must be re-executed,
+#: but the register file it returns is wherever that hart happened to be when the
+#: interrupt landed — see the comment on `RESULT_IS_OBSERVATION`.
+_OBSERVED_RESULT = frozenset(
+    v.name.lower() for v in schema.RESULT_IS_OBSERVATION
 ) | {"hello"}
 
 
@@ -166,7 +172,7 @@ def bind(name: str, args: dict, store: BlobStore | None) -> Callable[[Rig], Any]
 def _is_observation(rec: Record) -> bool:
     if rec.name == "sysreg":
         return rec.args.get("rw", "r") != "w"
-    return rec.name in _NON_MUTATING
+    return rec.name in _OBSERVED_RESULT
 
 
 # --------------------------------------------------------------------------
@@ -275,8 +281,26 @@ def _divergence_text(rec: Record, headline: str, expected: Any, actual: Any,
 # --------------------------------------------------------------------------
 
 
+def _await_event(rig: Rig, name: str, timeout: float) -> bool:
+    """Wait for the machine to do the thing the transcript says it did next.
+
+    Draining other events while waiting is deliberate: console output and
+    watchdog ticks are not ordered against each other in any way the mind
+    controls, so requiring them in sequence would make replay fail on a
+    difference that carries no information.
+    """
+    import time as _time
+
+    deadline = _time.monotonic() + timeout
+    while _time.monotonic() < deadline:
+        for ev in rig.poll_events(0.2):
+            if ev.name == name:
+                return True
+    return False
+
+
 def replay(path: str, rig: Rig, *, strict: bool = True,
-           blobs: str | None = None) -> ReplayResult:
+           blobs: str | None = None, event_timeout: float = 10.0) -> ReplayResult:
     """Re-execute `path`'s commands against `rig` and compare every result."""
     root = blobs if blobs is not None else blob_root(path)
     # Never create the store here: opening a transcript must not write to disk.
@@ -288,6 +312,27 @@ def replay(path: str, rig: Rig, *, strict: bool = True,
     # Streamed, and tolerant of a torn last line: a session that crashed still
     # replays up to its final complete record, which is exactly the point.
     for rec in iter_records(path):
+        if rec.dir == DIR_EVT:
+            # Events are not re-injected — they are *waited for*.  A session's
+            # commands are interleaved with the machine doing things, and the
+            # order matters causally: the operator peeked the faulting
+            # instruction *because* a trap had already frozen the hart.  Replay
+            # that skips the wait arrives at the next command with the machine
+            # still running and fails for a reason that has nothing to do with
+            # whether the history is reproducible.
+            if not _await_event(rig, rec.name, event_timeout):
+                if not strict:
+                    tolerated += 1
+                    skipped += 1
+                    continue
+                return ReplayResult(
+                    False, compared, rec,
+                    f"seq {rec.seq}: the machine did not produce the {rec.name!r} event "
+                    f"the transcript recorded (waited {event_timeout}s)\n"
+                    f"  fields   : {_fmt_args(rec)}",
+                    tolerated, skipped)
+            skipped += 1
+            continue
         if rec.dir != DIR_CMD:
             skipped += 1
             continue

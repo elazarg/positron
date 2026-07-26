@@ -608,15 +608,52 @@ class TestReplay(TranscriptCase):
         self.assertTrue(loose.ok, loose.detail)
         self.assertEqual(loose.tolerated, 2)
 
+        # `park` is the case where "mutation" and "observation" come apart, and
+        # the protocol says so explicitly (schema.RESULT_IS_OBSERVATION): parking
+        # a hart mutates the machine and is always re-executed, but the register
+        # file it hands back is wherever that hart happened to be when the
+        # interrupt landed. A hart spinning in `wfi; j -4` is at one of two
+        # addresses depending on host timing, and the moment the operator chose
+        # to park is on the mind's clock, so no amount of -icount makes it
+        # reproducible (DESIGN.md §16). Under strict=True it must still diverge —
+        # that is `test_park_snapshot_divergence_names_the_register` above.
         class DriftingPark(FakeRig):
             def park(self, hart: int) -> Snapshot:
                 snap = super().park(hart)
                 return Snapshot(snap.x, snap.pc + 4, snap.priv, snap.csrs)
 
-        strictly_never = replay(path, DriftingPark(), strict=False)
-        self.assertFalse(strictly_never.ok,
-                         "a mutation mismatch is never tolerable")
-        self.assertEqual(strictly_never.divergence.name, "park")
+        self.assertFalse(replay(path, DriftingPark(), strict=True).ok,
+                         "a park snapshot mismatch is a divergence under strict replay")
+        loose_park = replay(path, DriftingPark(), strict=False)
+        self.assertTrue(loose_park.ok, loose_park.detail)
+
+        # What strict=False must never forgive is a mutation whose *reply* is a
+        # deterministic function of the command. `tick` is the one such verb:
+        # it answers with the period it actually installed, and a machine that
+        # clamps differently is a different machine.
+        from harness.protocol.schema import TICK_MIN_US
+        from harness.verbs.api import CAP_TICK
+        from harness.verbs.transcribe import TranscribingRig
+
+        class TickingRig(FakeRig):
+            capabilities = FakeRig.capabilities | {CAP_TICK}
+
+            def tick(self, period_us: int) -> int:
+                return max(TICK_MIN_US, period_us)
+
+        tick_path = self.path("tick.jsonl")
+        t = Transcript(tick_path)
+        w = TranscribingRig(TickingRig(), t)
+        w.tick(100_000)
+        t.close()
+
+        class DriftingTick(TickingRig):
+            def tick(self, period_us: int) -> int:
+                return super().tick(period_us) // 2
+
+        never = replay(tick_path, DriftingTick(), strict=False)
+        self.assertFalse(never.ok, "a mutation's deterministic reply is never tolerable")
+        self.assertEqual(never.divergence.name, "tick")
 
     def test_notes_are_never_replayed(self):
         path, _, _ = self.record_session()

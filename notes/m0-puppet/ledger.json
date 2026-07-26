@@ -1,0 +1,168 @@
+{
+  "backend": "puppet-qemu-rsp",
+  "channels": {
+    "console": {
+      "commit_path": "mind",
+      "committed": [
+        0
+      ],
+      "irreversibility": "compensable",
+      "name": "console",
+      "next_seq": 1,
+      "note": "characters shown to a human cannot be unprinted, but can be corrected"
+    }
+  },
+  "created": 1785099443.9593678,
+  "hello": {
+    "backend": "puppet-qemu-rsp",
+    "boot_hart": 0,
+    "dtb_addr": 3219128320,
+    "dtb_len": 8124,
+    "gate_len": 4096,
+    "gate_start": 3221221376,
+    "gate_ver": 0,
+    "nharts": 4,
+    "proto_ver": 1,
+    "tick_us": 0
+  },
+  "jobs": {
+    "hello": {
+      "channels": [
+        "console"
+      ],
+      "entry": 2147483648,
+      "harts": [
+        0
+      ],
+      "isolation": "none",
+      "name": "hello",
+      "note": "space-shared: it has a hart to itself, so nothing multiplexes",
+      "obligations": [
+        "console-output"
+      ],
+      "priv": "M",
+      "regions": []
+    }
+  },
+  "journal": [
+    {
+      "t": 1785099445.0678093,
+      "text": "commit console#0",
+      "what": "the hello line"
+    },
+    {
+      "t": 1785099447.7278745,
+      "text": "M0 demonstration",
+      "transcript": "bench/results/m0-exit/transcript.jsonl"
+    }
+  ],
+  "machine": "m0-puppet",
+  "memory": [
+    {
+      "base": 2147483648,
+      "size": 1073741824
+    }
+  ],
+  "obligations": {
+    "console-output": {
+      "assumptions": [
+        "only operator-poked code runs on this machine"
+      ],
+      "assurance": "judgment",
+      "evidence": "",
+      "id": "console-output",
+      "residual_risk": "a mistaken poke prints nonsense; nothing outside the machine acts on it",
+      "statement": "everything this machine prints was intended by the operator",
+      "subject": ""
+    },
+    "crash-repaired": {
+      "assumptions": [
+        "the sum is not producible by a partial or misaligned walk"
+      ],
+      "assurance": "tested",
+      "evidence": "console output aaaaaaaaaaaaaaaa",
+      "id": "crash-repaired",
+      "residual_risk": "the underlying bug in the image is unfixed; only this run was repaired",
+      "statement": "the repaired workload computes the sum it was written to compute",
+      "subject": "crash"
+    }
+  },
+  "reflexes": {},
+  "resources": {
+    "/soc/serial@10000000": {
+      "extent": {
+        "reg": [
+          [
+            268435456,
+            256
+          ]
+        ]
+      },
+      "kind": "device",
+      "name": "/soc/serial@10000000",
+      "note": "",
+      "owner": null,
+      "since_seq": null
+    },
+    "hart0": {
+      "extent": {
+        "isa": "rv64imafdch_zic64b_zicbom_zicbop_zicboz_ziccamoa_ziccif_zicclsm_ziccrse_zicntr_zicsr_zifencei_zihintntl_zihintpause_zihpm_zmmul_za64rs_zaamo_zalrsc_zawrs_zfa_zca_zcd_zba_zbb_zbc_zbs_sdtrig_shcounterenw_shgatpa_shtvala_shvsatpa_shvstvala_shvstvecd_ssccptr_sscounterenw_ssstrict_sstc_sstvala_sstvecd_ssu64xl_svadu_svvptc"
+      },
+      "kind": "hart",
+      "name": "hart0",
+      "note": "",
+      "owner": "hello",
+      "since_seq": 7
+    },
+    "hart1": {
+      "extent": {
+        "isa": "rv64imafdch_zic64b_zicbom_zicbop_zicboz_ziccamoa_ziccif_zicclsm_ziccrse_zicntr_zicsr_zifencei_zihintntl_zihintpause_zihpm_zmmul_za64rs_zaamo_zalrsc_zawrs_zfa_zca_zcd_zba_zbb_zbc_zbs_sdtrig_shcounterenw_shgatpa_shtvala_shvsatpa_shvstvala_shvstvecd_ssccptr_sscounterenw_ssstrict_sstc_sstvala_sstvecd_ssu64xl_svadu_svvptc"
+      },
+      "kind": "hart",
+      "name": "hart1",
+      "note": "",
+      "owner": null,
+      "since_seq": null
+    },
+    "hart2": {
+      "extent": {
+        "isa": "rv64imafdch_zic64b_zicbom_zicbop_zicboz_ziccamoa_ziccif_zicclsm_ziccrse_zicntr_zicsr_zifencei_zihintntl_zihintpause_zihpm_zmmul_za64rs_zaamo_zalrsc_zawrs_zfa_zca_zcd_zba_zbb_zbc_zbs_sdtrig_shcounterenw_shgatpa_shtvala_shvsatpa_shvstvala_shvstvecd_ssccptr_sscounterenw_ssstrict_sstc_sstvala_sstvecd_ssu64xl_svadu_svvptc"
+      },
+      "kind": "hart",
+      "name": "hart2",
+      "note": "",
+      "owner": null,
+      "since_seq": null
+    },
+    "hart3": {
+      "extent": {
+        "isa": "rv64imafdch_zic64b_zicbom_zicbop_zicboz_ziccamoa_ziccif_zicclsm_ziccrse_zicntr_zicsr_zifencei_zihintntl_zihintpause_zihpm_zmmul_za64rs_zaamo_zalrsc_zawrs_zfa_zca_zcd_zba_zbb_zbc_zbs_sdtrig_shcounterenw_shgatpa_shtvala_shvsatpa_shvstvala_shvstvecd_ssccptr_sscounterenw_ssstrict_sstc_sstvala_sstvecd_ssu64xl_svadu_svvptc"
+      },
+      "kind": "hart",
+      "name": "hart3",
+      "note": "",
+      "owner": null,
+      "since_seq": null
+    },
+    "ram:0x80000000": {
+      "extent": {
+        "base": 2147483648,
+        "size": 1073741824
+      },
+      "kind": "ram",
+      "name": "ram:0x80000000",
+      "note": "",
+      "owner": null,
+      "since_seq": null
+    },
+    "vector:266": {
+      "extent": {},
+      "kind": "vector",
+      "name": "vector:266",
+      "note": "",
+      "owner": null,
+      "since_seq": null
+    }
+  },
+  "schema_version": 1
+}

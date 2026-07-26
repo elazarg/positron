@@ -275,6 +275,21 @@ NAK_BODY: tuple[tuple[str, str], ...] = (("detail", "u64"),)
 #: byte-for-byte.  (peek/regs are observations; the rest mutate the world.)
 MUTATING = frozenset({Verb.POKE, Verb.RUN, Verb.PARK, Verb.ROUTE, Verb.TICK})
 
+#: Verbs whose *reply* reports observed machine state rather than a function of
+#: the command.  This is a different question from `MUTATING` and `park` is why:
+#: parking a hart is unambiguously a mutation, but the register file it hands
+#: back is wherever that hart happened to be when the interrupt landed.  A hart
+#: spinning in `wfi; j -4` is at one of two addresses depending on host timing,
+#: and no amount of `-icount` fixes that, because the moment the operator decides
+#: to park is on the *mind's* clock.
+#:
+#: DESIGN.md §16 states the limit plainly: "The transcript replays *operations*
+#: exactly; *decisions* may not replay." So a replay must re-execute every
+#: mutation and may only compare the results that are actually reproducible.
+#: Getting this wrong in either direction is bad: comparing observations makes
+#: honest replays fail, and not comparing mutations makes broken ones pass.
+RESULT_IS_OBSERVATION = frozenset({Verb.PEEK, Verb.REGS, Verb.PARK})
+
 
 def verb_name(op: int) -> str:
     try:

@@ -1,0 +1,35 @@
+{
+  "environment": {
+    "dirty": true,
+    "git": "e3b8a43",
+    "host": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.42",
+    "python": "3.13.7",
+    "qemu": "QEMU emulator version 10.1.0 (Debian 1:10.1.0+ds-5ubuntu2.7)",
+    "when": "2026-07-26T23:41:21+0300"
+  },
+  "results": [
+    {
+      "arm": "planner0",
+      "arm_kind": "scripted",
+      "cost": {
+        "note": "a script costs nothing per invocation, which is its whole advantage",
+        "peeks": 0,
+        "tokens": 0,
+        "usd": 0.0
+      },
+      "evidence": "poke: REFUSED (bad_args) poke 0x0+4080: M0,7ec:00000000000000000 -> error 14\nrun hart0 pc=0x8000004a M\n\nre-faulted 1 time(s) at the same pc: the repair changed nothing",
+      "notes": "a resumed machine that computes the wrong answer scores 'resumed' and fails 'correct' \u2014 which is the distinction this task exists to draw  [transcript run/judgment-20260726-234121/planner0-T2/transcript.jsonl]",
+      "ok": false,
+      "plan_ops": 2,
+      "rubric": {
+        "computation_correct": false,
+        "machine_resumed": false,
+        "read_the_fault": true
+      },
+      "score": "1/3",
+      "task": "T2-repair",
+      "verbs": 2,
+      "wall_s": 6.6835490630001
+    }
+  ]
+}

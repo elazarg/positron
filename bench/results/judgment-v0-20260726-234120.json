@@ -1,0 +1,35 @@
+{
+  "environment": {
+    "dirty": true,
+    "git": "e3b8a43",
+    "host": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.42",
+    "python": "3.13.7",
+    "qemu": "QEMU emulator version 10.1.0 (Debian 1:10.1.0+ds-5ubuntu2.7)",
+    "when": "2026-07-26T23:41:16+0300"
+  },
+  "results": [
+    {
+      "arm": "planner0",
+      "arm_kind": "scripted",
+      "cost": {
+        "note": "a script costs nothing per invocation, which is its whole advantage",
+        "peeks": 1,
+        "tokens": 0,
+        "usd": 0.0
+      },
+      "evidence": "run hart0 pc=0x8000004a M",
+      "notes": "a resumed machine that computes the wrong answer scores 'resumed' and fails 'correct' \u2014 which is the distinction this task exists to draw  [transcript run/judgment-20260726-234116/planner0-T2/transcript.jsonl]",
+      "ok": true,
+      "plan_ops": 1,
+      "rubric": {
+        "computation_correct": true,
+        "machine_resumed": true,
+        "read_the_fault": true
+      },
+      "score": "3/3",
+      "task": "T2-repair",
+      "verbs": 2,
+      "wall_s": 1.0924925510007597
+    }
+  ]
+}

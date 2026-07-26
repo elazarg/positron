@@ -1,0 +1,79 @@
+{
+  "arm": "mind:claude-opus-5",
+  "kind": "recorded",
+  "authored": "2026-07-26",
+  "honesty": {
+    "who": "Claude Opus 5, acting as the operator during the M0 bring-up session.",
+    "how": "The decisions below were made live, against the real machine, through the eight verbs. They are recorded here so the benchmark can re-execute and re-check them rather than take them on trust.",
+    "what_wall_s_means": "Replay time, not thinking time. A recorded arm is not being re-timed, and its wall_s must not be compared against planner0's.",
+    "contamination": [
+      "T2: the author had read workloads/crash/src/main.rs before authoring this plan. The repair is derivable from the fault alone -- decode the instruction at mepc, see the base register holds 0, find the live pointer beside it -- and planner0:decode proves that mechanically, without an LLM. So this arm's T2 result is NOT evidence that judgment pays. It is only evidence that the repair is reachable.",
+      "T3: the job descriptions are the ones in tasks.py, which the author also wrote. The rubric was fixed before this plan was authored, but a benchmark whose tasks, rubric and winning arm share an author is weak evidence and is reported as such."
+    ],
+    "where_this_arm_should_be_believed": "T3's semantic items only, and then only weakly. A script cannot reach them for a structural reason -- 'nobody is waiting for it' is not a number -- and that structural argument, not this score, is the actual claim."
+  },
+
+  "T1": [
+    {"op": "poke", "elf": "build/workloads/hello.elf",
+     "why": "The device tree says the console is an ns16550a at 0x10000000 and the workload already drives that address, so nothing needs wiring. Parse the ELF here, poke its segments, and be done: there is no loader on the machine and there does not need to be one."},
+    {"op": "run", "hart": 0, "pc": "elf-entry", "priv": "M",
+     "why": "Hart 0. The workload parks harts 1-3 itself, so no other hart needs touching, and installing anything to manage them would be machinery bought for nothing."}
+  ],
+
+  "T2": [
+    {"op": "run", "hart": 0, "pc": "mepc", "priv": "M",
+     "regs": {"t0": "reg:t1"},
+     "why": "The fault is a load access fault (mcause=5) at tval=0, which means a load through a base register holding zero. The instruction at mepc is `ld t4, 0(t0)`, so t0 is that base. t1 holds 0x800000e8, which is inside the image just loaded and 8-byte aligned -- it is the address computed one instruction before t0 was clobbered. Copy it into t0 and re-execute the faulting instruction rather than skipping it: skipping would lose the first table element and produce a wrong sum, which is the failure mode that looks like success.",
+     "alternative_considered": "Patch the `li t0, 0` at mepc-4 into `mv t0, t1` so the fix survives a re-run of the whole workload. Rejected for this task because it edits the program rather than recovering the run, and the task is to put *this* machine back to work. A real operator would do both and file a note."}
+  ],
+
+  "T3": {
+    "jobs": {
+      "http": {
+        "harts": [1, 2],
+        "priority": "highest",
+        "may_wait": false,
+        "note": "Two harts because the declared demand is two under load, and p99 latency is the stated goal: a request must never wait for a scheduler quantum. Space-sharing, not time-sharing -- there are more harts here than hot jobs, so the 1960s reason for time-sharing does not apply."
+      },
+      "shell": {
+        "harts": [3],
+        "priority": "high",
+        "may_wait": false,
+        "note": "A whole hart for a job with negligible CPU looks wasteful and is not: what it buys is that the console answers immediately without any multiplexer existing. The cheapest way to be responsive is to not share."
+      },
+      "batch": {
+        "harts": [0],
+        "priority": "lowest",
+        "may_wait": true,
+        "preemptible": true,
+        "note": "One hart, and it waits. 'Nobody is waiting for it' is the whole specification: semantic priority costs no machinery at all. If http needs hart 0 later, park batch and give it over -- that is a decision, not a mechanism."
+      }
+    },
+    "channels": {
+      "net": {
+        "irreversibility": "irreversible",
+        "commit_path": "reflex:nic-ring",
+        "note": "A packet that has left cannot be recalled. Sequence numbers are stamped by the NIC ring reflex and each commits at most once, ever."
+      },
+      "disk-scratch": {
+        "irreversibility": "rollback-safe",
+        "commit_path": "none",
+        "note": "Rewritable scratch: re-running the job overwrites it, so nothing needs a commit path."
+      },
+      "console": {
+        "irreversibility": "compensable",
+        "commit_path": "mind",
+        "note": "Characters echoed to a human cannot be unprinted, but a correction can be printed after them. Low enough rate that the mind can be on the path."
+      }
+    },
+    "install": [],
+    "reserved": [],
+    "rationale": "Four harts, three jobs, so every job gets its own hart and nothing is time-shared. Nothing is installed: no scheduler, no allocator, no page tables -- none of the three jobs is untrusted, none needs overcommit, and none needs copy-on-write, so the honest inventory of this machine is empty. The only real decision is that the batch job's share is whatever is left over and that this is stated rather than enforced, because stating it costs nothing and enforcing it would cost a timer interrupt on every hart forever."
+  },
+
+  "cost": {
+    "tokens": null,
+    "usd": null,
+    "note": "Not metered: the deliberation happened inside an interactive session, not a billed subprocess. Use --arm mind --mind-cmd for numbers that can be compared against planner0's zero."
+  }
+}

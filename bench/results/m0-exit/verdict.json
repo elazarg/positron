@@ -1,0 +1,35 @@
+{
+  "healed": true,
+  "hello": {
+    "backend": "puppet-qemu-rsp",
+    "boot_hart": 0,
+    "dtb_addr": 3219128320,
+    "dtb_len": 8124,
+    "gate_len": 4096,
+    "gate_start": 3221221376,
+    "gate_ver": 0,
+    "nharts": 4,
+    "proto_ver": 1,
+    "tick_us": 0
+  },
+  "hello_printed": true,
+  "inventory": [
+    "hello-wiring"
+  ],
+  "ledger_clean": true,
+  "ok": true,
+  "refusals_recorded": true,
+  "replay_compared": 13,
+  "replay_console_identical": true,
+  "replay_ok": true,
+  "transcript": "bench/results/m0-exit/transcript.jsonl",
+  "verdict": {
+    "fault became a conversation and the machine healed": true,
+    "hello printed through verbs alone": true,
+    "operator ledger audits clean": true,
+    "refusals recorded rather than hidden": true,
+    "replay produced identical console output": true,
+    "transcript replayed without divergence": true
+  },
+  "workdir": "bench/results/m0-exit"
+}

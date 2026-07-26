@@ -192,7 +192,10 @@ def cmd_inventory(args) -> int:
     from tools.inventory import inventory_from_transcript  # type: ignore
 
     inv = inventory_from_transcript(args.transcript)
-    print(json.dumps(inv, indent=2))
+    if getattr(args, "brief", False):
+        print("{" + ", ".join(inv["inventory"]) + "}")
+    else:
+        print(json.dumps(inv, indent=2, sort_keys=True))
     return 0
 
 
@@ -512,6 +515,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     sp = sub.add_parser("inventory", help="abstraction inventory of a deployment")
     sp.add_argument("transcript")
+    sp.add_argument("--brief", action="store_true", help="just the inventory set")
     sp.set_defaults(func=cmd_inventory)
 
     sp = sub.add_parser("demo", help="milestone demonstrations")

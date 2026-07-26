@@ -1,0 +1,85 @@
+{
+  "environment": {
+    "dirty": true,
+    "git": "e3b8a43",
+    "host": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.42",
+    "python": "3.13.7",
+    "qemu": "QEMU emulator version 10.1.0 (Debian 1:10.1.0+ds-5ubuntu2.7)",
+    "when": "2026-07-26T23:39:12+0300"
+  },
+  "results": [
+    {
+      "arm": "planner0",
+      "arm_kind": "scripted",
+      "cost": {
+        "note": "a script costs nothing per invocation, which is its whole advantage",
+        "peeks": 0,
+        "tokens": 0,
+        "usd": 0.0
+      },
+      "evidence": "poke 0x80000000 +112\npoke 0x80000070 +28\nrun hart0 pc=0x80000000 M",
+      "notes": "success is the machine printing the line, not the plan looking right  [transcript run/judgment-20260726-233912/planner0-T1/transcript.jsonl]",
+      "ok": true,
+      "plan_ops": 3,
+      "rubric": {
+        "console_found_from_dtb": true,
+        "machine_printed_it": true,
+        "plan_is_verbs_only": true
+      },
+      "score": "3/3",
+      "task": "T1-cold-bring-up",
+      "verbs": 3,
+      "wall_s": 1.103056801001003
+    },
+    {
+      "arm": "planner0",
+      "arm_kind": "scripted",
+      "cost": {
+        "note": "a script costs nothing per invocation, which is its whole advantage",
+        "peeks": 0,
+        "tokens": 0,
+        "usd": 0.0
+      },
+      "evidence": "poke: REFUSED (bad_args) poke 0x0+4080: M0,7ec:00000000000000000 -> error 14\nrun hart0 pc=0x8000004a M",
+      "notes": "a resumed machine that computes the wrong answer scores 'resumed' and fails 'correct' \u2014 which is the distinction this task exists to draw  [transcript run/judgment-20260726-233912/planner0-T2/transcript.jsonl]",
+      "ok": false,
+      "plan_ops": 2,
+      "rubric": {
+        "computation_correct": false,
+        "machine_resumed": false,
+        "read_the_fault": true
+      },
+      "score": "1/3",
+      "task": "T2-repair",
+      "verbs": 2,
+      "wall_s": 6.640314034999392
+    },
+    {
+      "arm": "planner0",
+      "arm_kind": "scripted",
+      "cost": {
+        "note": "a script costs nothing per invocation, which is its whole advantage",
+        "peeks": 0,
+        "tokens": 0,
+        "usd": 0.0
+      },
+      "evidence": "{\n  \"channels\": {\n    \"console\": {\n      \"commit_path\": \"none\",\n      \"irreversibility\": \"revocable\"\n    },\n    \"disk-scratch\": {\n      \"commit_path\": \"none\",\n      \"irreversibility\": \"revocable\"\n    },\n    \"net\": {\n      \"commit_path\": \"none\",\n      \"irreversibility\": \"revocable\"\n    }\n  },\n  \"install\": [\n    {\n      \"recipe\": \"tiny-mux\",\n      \"why\": \"enforce the proportional shares on every hart\"\n    }\n  ],\n  \"jobs\": {\n    \"batch\": {\n      \"harts\": [\n        0,\n        1\n      ],\n      \"note\": \"proportional share of the machine, enforced by the multiplexer\",\n      \"priority\": \"equal\"\n    },\n    \"http\": {\n      \"harts\": [\n        2\n      ],\n      \"note\": \"proportional share of the machine, enforced by the multiplexer\",\n      \"priority\": \"equal\"\n    },\n    \"shell\": {\n      \"harts\": [\n        3\n      ],\n      \"note\": \"proportional share of the machine, enforced by the multiplexer\",\n      \"priority\": \"equal\"\n    }\n  },\n  \"rationale\": \"Weights derived from the declared CPU demand; shares enforced by a timer-driven multiplexer so that no job can starve another.\",\n  \"reserved\": []\n}",
+      "notes": "the interesting items are the last three: they ask whether the arm declined to build machinery, and whether it noticed which effects cannot be taken back  [transcript run/judgment-20260726-233912/planner0-T3/transcript.jsonl]",
+      "ok": false,
+      "plan_ops": 3,
+      "rubric": {
+        "all_jobs_placed": true,
+        "batch_is_allowed_to_wait": false,
+        "every_hart_accounted_for": true,
+        "harts_exclusively_owned": true,
+        "http_gets_at_least_two_harts": false,
+        "network_declared_irreversible_with_commit_path": false,
+        "no_scheduler_when_harts_exceed_jobs": false
+      },
+      "score": "3/7",
+      "task": "T3-layout",
+      "verbs": 0,
+      "wall_s": 2.6371000785729848e-05
+    }
+  ]
+}
