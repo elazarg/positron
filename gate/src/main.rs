@@ -1,18 +1,50 @@
-#![cfg_attr(not(test), no_std)]
-#![cfg_attr(not(test), no_main)]
+//! The gate — a machine handed to an intelligence at debugger level.
+//!
+//! DESIGN.md §3: "an event loop: execute verbs arriving on the port, forward
+//! events to the port. It never chooses among alternatives; it has no policies to
+//! consult."
+//!
+//! Read `actuator()` at the bottom of this file first. It is nine lines, and if
+//! this project is right, it is the whole of the operating system that has to be
+//! on the machine.
+//!
+//! ## Boot, and the one handshake
+//!
+//! Every hart arrives at `_start` simultaneously — QEMU's reset vector sends all
+//! of them to the kernel entry. The boot hart has to zero `.bss` before anything
+//! reads it, and the secondaries have to wait for that, so there is exactly one
+//! synchronisation point in the gate's whole lifetime: `BSS_READY`, a single word
+//! that lives in `.data.boot` (loaded, not zeroed) because a flag in `.bss` would
+//! be cleared out from under the harts waiting on it.
+//!
+//! Hart counting is mechanism, not discovery: each hart marks itself present and
+//! the boot hart reports whoever answered inside a bounded window. A hart that
+//! never answers does not exist as far as this machine is concerned.
 
-mod port;
+#![no_std]
+#![no_main]
 
-#[cfg(not(test))]
+mod clint;
+mod csr;
+mod harts;
 mod platform;
-#[cfg(not(test))]
+mod pmp;
+mod port;
+mod route;
+mod trap;
 mod uart;
+mod verbs;
 
-/// The gate's one concession to interior mutability.  Every gate static is
-/// touched by exactly one hart at a time — a hart's own `HartCtl`, or the boot
-/// hart's port buffers — and the places where two harts do meet use atomics
-/// inside the shared object.  A `Mutex` would need a lock order, and a lock
-/// order in a 2 kloc trusted base is a deadlock waiting to lose the machine.
+use core::arch::{asm, global_asm};
+use core::sync::atomic::{AtomicU32, Ordering};
+
+/// The gate's one concession to interior mutability.
+///
+/// Every gate static is touched by exactly one hart at a time — a hart's own
+/// `HartCtl`, or the port buffers under `port::LOCK` — and the places where two
+/// harts genuinely meet use atomics inside the shared object. A `Mutex` would need
+/// a lock order, and a lock order in a 2 kloc trusted base is a deadlock waiting
+/// to lose the machine.
 pub struct Shared<T>(core::cell::UnsafeCell<T>);
 unsafe impl<T> Sync for Shared<T> {}
 impl<T> Shared<T> {
@@ -25,49 +57,141 @@ impl<T> Shared<T> {
     }
 }
 
-#[cfg(not(test))]
-use core::arch::{asm, global_asm};
-
-#[cfg(not(test))]
+/// Set by the boot hart once `.bss` is zeroed.  In `.data.boot` so it is part of
+/// the loaded image: see the module docstring and link.ld.
+#[used]
+#[link_section = ".data.boot"]
+static BSS_READY: AtomicU32 = AtomicU32::new(0);
 
 global_asm!(
     ".section .text.start",
     ".globl _start",
     "_start:",
+    // a1 holds the device tree pointer QEMU's reset ROM put there, and this is
+    // the only moment it is guaranteed intact.  Stored to `.data.boot`, not
+    // `.bss`: the boot hart is about to zero `.bss`.
+    "    la    t0, {dtb}",
+    "    sd    a1, 0(t0)",
+    // No interrupts until this hart has a trap vector.  A trap taken before
+    // `mtvec` is set goes to address 0 and the machine is gone before it started.
     "    csrw  mie, zero",
     "    csrci mstatus, 8",
     "    csrr  a0, mhartid",
-    "    li    t0, 8",
+    "    li    t0, {maxharts}",
     "    bgeu  a0, t0, 9f",
+    // Stack first: hart n gets [_stack_top - (n+1)*4096, _stack_top - n*4096).
     "    la    sp, __stack_top",
     "    addi  t1, a0, 1",
     "    slli  t1, t1, 12",
     "    sub   sp, sp, t1",
     "    bnez  a0, 2f",
+    // Boot hart: zero .bss, then release the others.
     "    la    t0, __bss_start",
     "    la    t1, __bss_end",
     "1:  bgeu  t0, t1, 3f",
     "    sd    zero, 0(t0)",
     "    addi  t0, t0, 8",
     "    j     1b",
-    "3:  j     boot_main",
-    "2:  wfi",
-    "    j     2b",
+    "3:  fence w, w",
+    "    la    t0, {ready}",
+    "    li    t1, 1",
+    "    sw    t1, 0(t0)",
+    "    mv    a1, sp",
+    "    j     boot_main",
+    // Secondary: wait for .bss, then claim yourself and park.
+    "2:  la    t0, {ready}",
+    "4:  lw    t1, 0(t0)",
+    "    beqz  t1, 4b",
+    "    fence r, r",
+    "    mv    a1, sp",
+    "    j     secondary_main",
+    // More harts than the table has room for.  It cannot be given a mailbox, so
+    // it is never present, never counted, and never told to do anything.
     "9:  wfi",
     "    j     9b",
+    maxharts = const platform::MAX_HARTS,
+    ready = sym BSS_READY,
+    dtb = sym DTB_PTR,
 );
 
+/// The device tree blob pointer, captured from `a1` at `_start`.  QEMU's reset
+/// ROM is the only thing that will ever tell this machine where the blob is, and
+/// it says so exactly once.  In `.data.boot` for the same reason `BSS_READY` is:
+/// the boot hart zeroes `.bss` after this has been written.
+#[used]
+#[link_section = ".data.boot"]
+static DTB_PTR: Shared<u64> = Shared::new(0);
+
+fn dtb_ptr() -> u64 {
+    *DTB_PTR.get()
+}
+
 #[no_mangle]
-extern "C" fn boot_main(_hart: usize) -> ! {
+extern "C" fn secondary_main(_hart: usize, stack_top: u64) -> ! {
+    harts::init_self(stack_top);
+    harts::park_loop(harts::ST_PARKED)
+}
+
+#[no_mangle]
+extern "C" fn boot_main(_hart: usize, stack_top: u64) -> ! {
+    let c = harts::init_self(stack_top);
     uart::init();
-    uart::put(b"gate alive\n");
+
+    // Give the secondaries a bounded window to mark themselves present.  This is
+    // the whole of hart "discovery": no probing, no topology, no opinions.
+    let deadline = clint::mtime().wrapping_add(clint::us_to_ticks(20_000));
+    while clint::mtime() < deadline && harts::count() < platform::MAX_HARTS {
+        core::hint::spin_loop();
+    }
+
+    // The device tree pointer QEMU left in a1 at reset.  It is *saved*, not read:
+    // the gate does not know what a device tree is (§9.4), and `dtb_len` goes out
+    // as zero so the mind reads the FDT header itself.
+    while !port::send_hello(harts::count(), csr::hartid(), dtb_ptr()) {}
+
+    clint::arm(csr::hartid(), harts::TICK_US.load(Ordering::Relaxed));
+    csr::set_mie(csr::MIE_MSIE | csr::MIE_MTIE);
+    csr::set_mstatus(csr::mstatus() | csr::MSTATUS_MIE);
+
+    actuator(c)
+}
+
+/// The actuator loop.
+///
+/// Nothing here chooses among runnable things (§9.1): it drains what has arrived,
+/// in arrival order, tells the mind about any hart that froze, and sleeps. It has
+/// no queue to prioritise and no notion of importance.
+///
+/// It polls rather than sleeping on a UART interrupt, deliberately. The gate never
+/// enables the 16550's interrupt for itself, which is what keeps UART0's PLIC
+/// source available for the operator to `route` to a reflex. The cost is that an
+/// idle machine burns a hart spinning; the alternative is that the operator waits
+/// up to a watchdog period for every verb, and an operator kept waiting by its own
+/// machine is a worse failure than a warm CPU.
+fn actuator(c: &'static mut harts::HartCtl) -> ! {
+    harts::enter_actuator();
     loop {
-        unsafe { asm!("wfi") }
+        // Probe without the lock.  Spinning *inside* the lock would starve the
+        // heartbeat and the frozen-hart reports, which both need a turn on the
+        // wire and both arrive from a timer trap on this same hart.
+        if uart::has_byte() && port::service(usize::MAX) {
+            harts::LAST_HEARD.store(harts::TICKS.load(Ordering::Relaxed), Ordering::Relaxed);
+        }
+        harts::drain_reports();
+        // A `run` naming this hart cannot resume from inside the verb — the reply
+        // had not been sent yet — so it was left in the mailbox for here.
+        if c.cmd.load(Ordering::Acquire) == harts::CMD_RUN {
+            c.cmd.store(harts::CMD_NONE, Ordering::Release);
+            harts::resume_self();
+        }
     }
 }
 
+/// A panic is a bug in the trusted base.  Say so on the port if the port still
+/// works, then park: a gate that silently spins has taken the machine with it.
 #[panic_handler]
-fn on_panic(_i: &core::panic::PanicInfo) -> ! {
+fn on_panic(_info: &core::panic::PanicInfo) -> ! {
+    port::send_gate_panic();
     loop {
         unsafe { asm!("wfi") }
     }

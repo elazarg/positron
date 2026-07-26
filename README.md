@@ -14,7 +14,7 @@ map of what exists in the tree today, and how to run it.
 | Milestone | State |
 |---|---|
 | **M0 — Puppet** (zero machine-side code; QEMU's gdbstub stands in for the gate) | implemented |
-| **M1 — Gate** (the real ~2 kloc stub) | implemented |
+| **M1 — Gate** (the real stub: 1425 lines, budget 2000) | implemented |
 | M2–M6 | not started |
 
 See `bench/results/` for what was actually measured, and `notes/` for the operator's own account of

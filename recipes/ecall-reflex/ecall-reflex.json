@@ -1,0 +1,36 @@
+{
+ "args": {},
+ "bss_bytes": 0,
+ "built_from": "recipes/ecall-reflex",
+ "elf_sha256": "sha256:e04c8eb5f1210fddd672ec0752e71345a192d923effb4f57441409f15714170e",
+ "entry": 2149580800,
+ "load_addr": 2149580800,
+ "machine": "riscv64",
+ "name": "ecall-reflex",
+ "notes": "",
+ "priv": "M",
+ "segments": [
+  {
+   "len": 48,
+   "paddr": 2149580800,
+   "perm": "r-x",
+   "zeros": 0
+  },
+  {
+   "len": 8,
+   "paddr": 2149581056,
+   "perm": "r--",
+   "zeros": 0
+  }
+ ],
+ "sha256": "sha256:b3fca1b1804f49c7a160ee4e35ae744c3c7f801f6d5738c19178122b721a0488",
+ "sidecar_version": 1,
+ "size": 264,
+ "symbols": {
+  "COUNTER": 2149581056,
+  "LOAD_ADDR": 2149580800,
+  "_caller": 2149580840,
+  "_reflex": 2149580800,
+  "_reflex_end": 2149581064
+ }
+}

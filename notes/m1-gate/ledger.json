@@ -1,0 +1,129 @@
+{
+  "backend": "gateport-uart",
+  "channels": {
+    "console": {
+      "commit_path": "mind",
+      "committed": [],
+      "irreversibility": "compensable",
+      "name": "console",
+      "next_seq": 0,
+      "note": ""
+    }
+  },
+  "created": 1785101523.7162004,
+  "hello": {
+    "backend": "gateport-uart",
+    "boot_hart": 0,
+    "dtb_addr": 3219128320,
+    "dtb_len": 0,
+    "gate_len": 57344,
+    "gate_start": 2147483648,
+    "gate_ver": 1,
+    "nharts": 4,
+    "proto_ver": 1,
+    "tick_us": 100000
+  },
+  "jobs": {
+    "ecall-caller": {
+      "channels": [],
+      "entry": 2149580840,
+      "harts": [
+        1
+      ],
+      "isolation": "none",
+      "name": "ecall-caller",
+      "note": "space-shared: its own hart, so nothing multiplexes",
+      "obligations": [],
+      "priv": "S",
+      "regions": []
+    }
+  },
+  "journal": [
+    {
+      "t": 1785101526.7428463,
+      "text": "M1 demonstration",
+      "transcript": "bench/results/m1-exit/transcript.jsonl"
+    }
+  ],
+  "machine": "m1-gate",
+  "memory": [
+    {
+      "base": 2147483648,
+      "size": 1073741824
+    }
+  ],
+  "obligations": {
+    "sovereignty": {
+      "assumptions": [
+        "S-mode cannot write mie or mstatus.MIE",
+        "the gate refuses to place any hart at M-mode",
+        "PMP denies S/U access to the gate's range"
+      ],
+      "assurance": "isolated",
+      "evidence": "16 watchdog ticks observed while a hostile S-mode reflex spun",
+      "id": "sovereignty",
+      "residual_risk": "DMA bypasses PMP; no DMA device is delegated at M1. Platform firmware below the ISA is out of scope (\u00a712).",
+      "statement": "the operator can always regain control of every hart",
+      "subject": ""
+    }
+  },
+  "reflexes": {
+    "ecall-reflex": {
+      "addr": 2149580800,
+      "assurance": "tested",
+      "entry": 2149580800,
+      "length": 48,
+      "name": "ecall-reflex",
+      "note": "a syscall exists on this machine because the operator installed one",
+      "priv": "S",
+      "recipe": "recipes/ecall-reflex",
+      "sha256": "",
+      "vectors": [
+        25
+      ]
+    }
+  },
+  "resources": {
+    "hart0": {
+      "extent": {},
+      "kind": "hart",
+      "name": "hart0",
+      "note": "",
+      "owner": "gate",
+      "since_seq": 5
+    },
+    "hart1": {
+      "extent": {},
+      "kind": "hart",
+      "name": "hart1",
+      "note": "",
+      "owner": "ecall-caller",
+      "since_seq": 33
+    },
+    "hart2": {
+      "extent": {},
+      "kind": "hart",
+      "name": "hart2",
+      "note": "",
+      "owner": null,
+      "since_seq": null
+    },
+    "hart3": {
+      "extent": {},
+      "kind": "hart",
+      "name": "hart3",
+      "note": "",
+      "owner": null,
+      "since_seq": null
+    },
+    "vector:25": {
+      "extent": {},
+      "kind": "vector",
+      "name": "vector:25",
+      "note": "",
+      "owner": "ecall-reflex",
+      "since_seq": 33
+    }
+  },
+  "schema_version": 1
+}

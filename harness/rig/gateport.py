@@ -1,0 +1,406 @@
+"""The real port — framed verbs over the gate's UART (M1).
+
+This is the backend the design is actually about. Everything the mind does here
+crosses a 20-byte-framed wire to ~1.4 kloc of machine-resident Rust that
+executes verbs and forwards events, and there is nothing else on the machine.
+
+What changes from the M0 puppet, and why it matters:
+
+* `route` and `tick` **work**. The puppet had to refuse both, so M0 could not
+  demonstrate the sovereignty invariant at all; here the watchdog is real, on the
+  machine, in M-mode, and a hostile S-mode reflex cannot mask it.
+* A trap event arrives because the *gate* froze the context, not because the
+  harness planted a breakpoint. The mind is talking to the machine rather than to
+  a debugger pretending to be one.
+* `run(priv=M)` is refused with `Nak.SOVEREIGNTY`. Under the recoverable
+  constitution the gate will not place a hart at M-mode, because M-mode code can
+  mask the gate out of existence. See `gate/src/harts.rs`.
+
+The transport is deliberately dull: one outstanding command at a time, a
+monotonic tag, and events queued as they arrive. Pipelining would buy latency the
+mind cannot use — it decides in milliseconds — and would cost the one thing the
+transcript needs, which is an unambiguous order.
+"""
+
+from __future__ import annotations
+
+import os
+import socket
+import tempfile
+import time
+from dataclasses import dataclass, field
+from typing import Mapping
+
+from ..protocol import codec, schema
+from ..protocol.codec import Frame, FrameDecoder, Snapshot
+from ..protocol.schema import Kind, Nak, Priv, RouteKind, Verb
+from ..verbs.api import (
+    ALL_VERB_CAPS,
+    CAP_RESET,
+    CAP_TRAP_EVENTS,
+    Event,
+    Hello,
+    Rig,
+    RigClosed,
+    RouteTarget,
+    VerbError,
+    reg_sets,
+)
+from .machine import Machine, MachineConfig
+
+
+@dataclass
+class GatePortConfig:
+    machine: MachineConfig = field(default_factory=MachineConfig)
+    workdir: str | None = None
+    #: Where the gate image is. Built by `tools/build.py gate`.
+    kernel: str | None = None
+    #: How long to wait for a reply before deciding the machine is not answering.
+    timeout: float = 10.0
+    #: Send something harmless if the port has been quiet this long, so the
+    #: gate's unreachable-operator backstop (DESIGN.md §3) does not fire on a
+    #: merely *quiet* operator. This is an obligation the gate places on the
+    #: mind, and it is the only one.
+    keepalive_s: float = 2.0
+
+
+class GatePortRig(Rig):
+    name = "gateport-uart"
+
+    def __init__(self, cfg: GatePortConfig | None = None):
+        self.cfg = cfg or GatePortConfig()
+        # Every verb, for the first time in the project.
+        self.capabilities = frozenset(set(ALL_VERB_CAPS) | {CAP_RESET, CAP_TRAP_EVENTS})
+        self._machine: Machine | None = None
+        self._sock: socket.socket | None = None
+        self._dec = FrameDecoder()
+        self._events: list[Event] = []
+        self._tag = 0
+        self._hello: Hello | None = None
+        self._last_sent = 0.0
+        self._log = None
+        self._dtb: object | None = None
+
+    # -- lifecycle ---------------------------------------------------------
+
+    @classmethod
+    def launch(cls, cfg: GatePortConfig | None = None) -> "GatePortRig":
+        rig = cls(cfg)
+        rig.hello()
+        return rig
+
+    @property
+    def machine(self) -> Machine:
+        if self._machine is None:
+            workdir = self.cfg.workdir or tempfile.mkdtemp(prefix="maxwell-gate-")
+            kernel = self.cfg.kernel or self.cfg.machine.kernel or _default_gate()
+            mcfg = MachineConfig(
+                machine=self.cfg.machine.machine,
+                cpu=self.cfg.machine.cpu,
+                harts=self.cfg.machine.harts,
+                memory_mb=self.cfg.machine.memory_mb,
+                icount_shift=None,
+                bios=None,
+                kernel=kernel,
+                extra_args=self.cfg.machine.extra_args,
+                qemu=self.cfg.machine.qemu,
+                serial="socket",
+                paused=True,
+            )
+            self._machine = Machine(mcfg, workdir)
+            self._machine.start()
+        return self._machine
+
+    def hello(self) -> Hello:
+        if self._hello is None:
+            self._hello = self._boot()
+        return self._hello
+
+    def _boot(self) -> Hello:
+        m = self.machine
+        # Connect *before* releasing the machine: the gate sends `hello` as soon
+        # as it can talk, and a harness that attached afterwards would have
+        # missed the only description of the machine it is ever given.
+        deadline = time.monotonic() + 10.0
+        while time.monotonic() < deadline:
+            try:
+                s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                s.connect(m.serial_sock_path)
+                s.settimeout(0.05)
+                self._sock = s
+                break
+            except (FileNotFoundError, ConnectionRefusedError, OSError):
+                time.sleep(0.02)
+        if self._sock is None:
+            raise RigClosed(f"no serial socket at {m.serial_sock_path}")
+
+        self._log = open(os.path.join(m.workdir, "port.bin"), "wb")
+        m.qmp.execute("cont")
+
+        frame = self._await_kind(Kind.EVENT, schema.Event.HELLO, self.cfg.timeout)
+        f = codec.decode_event(schema.Event.HELLO, frame.body)
+        return Hello(
+            proto_ver=f["proto_ver"], gate_ver=f["gate_ver"], nharts=f["nharts"],
+            boot_hart=f["boot_hart"], gate_start=f["gate_start"], gate_len=f["gate_len"],
+            dtb_addr=f["dtb_addr"], dtb_len=f["dtb_len"], tick_us=f["tick_us"],
+            backend=self.name,
+        )
+
+    def reset(self) -> Hello:
+        self.close()
+        self._hello = None
+        self._dec = FrameDecoder()
+        self._events.clear()
+        return self.hello()
+
+    def close(self) -> None:
+        if self._sock is not None:
+            try:
+                self._sock.close()
+            finally:
+                self._sock = None
+        if self._log is not None:
+            self._log.close()
+            self._log = None
+        if self._machine is not None:
+            self._machine.stop()
+            self._machine = None
+
+    def __enter__(self) -> "GatePortRig":
+        self.hello()
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.close()
+
+    # -- the wire ----------------------------------------------------------
+
+    def _send(self, verb: Verb, body: bytes) -> int:
+        if self._sock is None:
+            raise RigClosed("the port is closed")
+        self._tag = (self._tag + 1) & 0xFFFF_FFFF
+        frame = codec.encode_frame(Kind.CMD, int(verb), self._tag, body)
+        self._sock.sendall(frame)
+        if self._log is not None:
+            self._log.write(b">" + frame)
+        self._last_sent = time.monotonic()
+        return self._tag
+
+    def _pump(self, timeout: float) -> list[Frame]:
+        """Read whatever the wire has, sorting events aside from replies."""
+        if self._sock is None:
+            raise RigClosed("the port is closed")
+        out: list[Frame] = []
+        deadline = time.monotonic() + timeout
+        while True:
+            try:
+                data = self._sock.recv(65536)
+            except (socket.timeout, TimeoutError, BlockingIOError):
+                data = b""
+            except OSError as exc:
+                raise RigClosed(f"the port dropped: {exc}") from exc
+            if data:
+                if self._log is not None:
+                    self._log.write(b"<" + data)
+                for frame in self._dec.feed(data):
+                    if frame.kind is Kind.EVENT:
+                        self._absorb(frame)
+                    else:
+                        out.append(frame)
+            if out or time.monotonic() >= deadline:
+                return out
+
+    def _absorb(self, frame: Frame) -> None:
+        try:
+            ev = schema.Event(frame.op)
+        except ValueError:
+            self._events.append(Event("unknown-event", {"op": frame.op}))
+            return
+        fields = codec.decode_event(ev, frame.body)
+        if ev is schema.Event.TRAP:
+            fields["cause_name"] = _cause_name(fields["cause"])
+        self._events.append(Event(ev.name.lower(), fields))
+
+    def _await_kind(self, kind: Kind, op: int, timeout: float) -> Frame:
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            for frame in self._pump(0.2):
+                if frame.kind is kind and frame.op == op:
+                    return frame
+            if kind is Kind.EVENT:
+                for i, ev in enumerate(self._events):
+                    if ev.name == schema.Event(op).name.lower():
+                        self._events.pop(i)
+                        return Frame(kind, op, 0, codec.encode_event(
+                            schema.Event(op),
+                            **{k: v for k, v in ev.fields.items() if k != "cause_name"}))
+        raise RigClosed(f"the gate never sent {schema.event_name(op)}")
+
+    def _txn(self, verb: Verb, body: bytes = b""):
+        """One command, one answer. Refusals come back as `VerbError`."""
+        tag = self._send(verb, body)
+        deadline = time.monotonic() + self.cfg.timeout
+        while time.monotonic() < deadline:
+            for frame in self._pump(0.2):
+                if frame.tag != tag:
+                    continue  # a straggler from a timed-out earlier command
+                if frame.kind is Kind.NAK:
+                    detail = codec.decode_nak(frame.body)
+                    reason = Nak(frame.op) if frame.op in [n.value for n in Nak] else Nak.BAD_ARGS
+                    raise VerbError(reason, _nak_text(verb, reason, detail), detail)
+                if frame.kind is Kind.REPLY:
+                    return codec.decode_reply(verb, frame.body)
+        raise RigClosed(f"{verb.name.lower()} got no answer in {self.cfg.timeout}s")
+
+    # -- the eight verbs ---------------------------------------------------
+
+    def peek(self, addr: int, length: int) -> bytes:
+        if length > schema.MAX_PAYLOAD:
+            return self.peek_chunked(addr, length)
+        return self._txn(Verb.PEEK, codec.encode_cmd(Verb.PEEK, addr=addr, length=length))
+
+    def poke(self, addr: int, data: bytes) -> None:
+        if len(data) > schema.MAX_PAYLOAD:
+            return self.poke_chunked(addr, data)
+        self._txn(Verb.POKE, codec.encode_cmd(Verb.POKE, addr=addr, data=data))
+
+    def regs(self, hart: int) -> Snapshot:
+        return self._txn(Verb.REGS, codec.encode_cmd(Verb.REGS, hart=hart))
+
+    def run(self, hart: int, pc: int, regs: Mapping[str, int] | None = None,
+            priv: Priv = Priv.S) -> None:
+        sets = reg_sets(pc, regs)
+        self._txn(Verb.RUN, codec.encode_cmd(Verb.RUN, hart=hart, priv=int(priv), sets=sets))
+
+    def park(self, hart: int) -> Snapshot:
+        return self._txn(Verb.PARK, codec.encode_cmd(Verb.PARK, hart=hart))
+
+    def route(self, vec: int, target: RouteTarget) -> None:
+        self._txn(Verb.ROUTE, codec.encode_cmd(
+            Verb.ROUTE, vec=vec, kind=int(target.kind),
+            priv=int(target.priv), pc=target.pc))
+
+    def tick(self, period_us: int) -> int:
+        return self._txn(Verb.TICK, codec.encode_cmd(Verb.TICK, period_us=period_us))
+
+    def sysreg(self, csr: int | str, rw: str = "r", value: int | None = None,
+               hart: int = 0) -> int:
+        num = CSR_NUMBERS.get(csr) if isinstance(csr, str) else csr
+        if num is None:
+            raise VerbError(Nak.BAD_ARGS, f"unknown CSR name {csr!r}")
+        return self._txn(Verb.SYSREG, codec.encode_cmd(
+            Verb.SYSREG, csr=num, rw=rw, value=value or 0))
+
+    # -- events ------------------------------------------------------------
+
+    def poll_events(self, timeout: float = 0.0) -> list[Event]:
+        self._keepalive()
+        self._pump(timeout)
+        out, self._events = self._events, []
+        return out
+
+    def _keepalive(self) -> None:
+        """Keep the gate's unreachable-operator backstop from firing on silence.
+
+        DESIGN.md §3 promises that "if the operator is unreachable for N ticks,
+        all harts park and the machine waits". The gate cannot distinguish an
+        operator that is gone from one that is merely thinking, so the mind has to
+        say something occasionally. A `tick` naming the period already installed
+        is the cheapest way to say nothing at all.
+        """
+        if self.cfg.keepalive_s <= 0 or self._hello is None:
+            return
+        if time.monotonic() - self._last_sent < self.cfg.keepalive_s:
+            return
+        try:
+            self.tick(self._hello.tick_us)
+        except (VerbError, RigClosed):
+            pass
+
+    # -- what the operator should know about this backend ------------------
+
+    def describe(self) -> str:
+        h = self._hello
+        lines = [f"backend {self.name}",
+                 f"  capabilities : {', '.join(sorted(self.capabilities))}",
+                 "  refused      : run(priv=M) and route(.., M) — the recoverable",
+                 "                 constitution keeps M-mode for the gate (§11)"]
+        if h is not None:
+            lines.append(f"  gate         : v{h.gate_ver}, "
+                         f"0x{h.gate_start:x} + 0x{h.gate_len:x}, watchdog {h.tick_us} us")
+        lines.append(f"  wire         : {self._dec.dropped} bytes dropped, "
+                     f"{self._dec.bad_crc} bad CRCs")
+        return "\n".join(lines)
+
+    @property
+    def dtb(self):
+        """The device tree, peeked and parsed on first use.
+
+        The gate reports `dtb_len = 0` because it does not know what a device tree
+        is. So the mind reads the FDT header itself — magic, then `totalsize` —
+        which is exactly the division of labour DESIGN.md §3 asks for.
+        """
+        if self._dtb is None and self._hello is not None and self._hello.dtb_addr:
+            from .. import dtb as dtblib
+
+            head = self.peek(self._hello.dtb_addr, 8)
+            if head[:4] == b"\xd0\x0d\xfe\xed":
+                total = int.from_bytes(head[4:8], "big")
+                blob = self.peek_chunked(self._hello.dtb_addr, total)
+                self._dtb = dtblib.Dtb.parse(blob)
+        return self._dtb
+
+
+def _default_gate() -> str:
+    here = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    path = os.path.join(here, "build", "gate", "gate.elf")
+    if not os.path.exists(path):
+        raise RigClosed(
+            f"no gate image at {path}. Build it: python3 tools/build.py gate"
+        )
+    return path
+
+
+def _cause_name(cause: int) -> str:
+    if cause >> 63:
+        return schema.IRQ_NAMES.get(cause & ((1 << 63) - 1), f"interrupt:{cause & 0xFF}")
+    return schema.EXC_NAMES.get(cause, f"exception:{cause}")
+
+
+def _nak_text(verb: Verb, reason: Nak, detail: int) -> str:
+    why = {
+        Nak.GATE_RANGE: "that write would land inside the gate's own range; "
+                        "nothing installable may rewrite the thing that guarantees "
+                        "you can come back",
+        Nak.SOVEREIGNTY: "that would surrender the gate's ability to take the machine "
+                         "back. Under the recoverable constitution M-mode stays the "
+                         "gate's (DESIGN.md §11)",
+        Nak.HART_RUNNING: "that hart is running; park it first — its registers are not "
+                          "a snapshot of anything while it executes",
+        Nak.BAD_HART: "no such hart on this machine",
+        Nak.BUSY: "the hart did not answer within the bounded wait",
+        Nak.BAD_ARGS: "this gate cannot name that register, or the arguments do not "
+                      "fit the verb",
+        Nak.BAD_LENGTH: "the body length does not match the verb",
+        Nak.UNKNOWN_VERB: "this gate has never heard of that verb",
+        Nak.OUT_OF_RANGE: "outside what the gate can represent",
+    }.get(reason, "refused")
+    return f"{verb.name.lower()}: {why} (detail 0x{detail:x})"
+
+
+#: Names the mind may use for `sysreg`, mapped to the numbers the wire carries.
+#: The gate's own table (`gate/src/csr.rs`) decides which of these it can serve.
+CSR_NUMBERS: dict[str, int] = {
+    "sstatus": 0x100, "sie": 0x104, "stvec": 0x105, "scounteren": 0x106,
+    "sscratch": 0x140, "sepc": 0x141, "scause": 0x142, "stval": 0x143,
+    "sip": 0x144, "satp": 0x180,
+    "mstatus": 0x300, "misa": 0x301, "medeleg": 0x302, "mideleg": 0x303,
+    "mie": 0x304, "mtvec": 0x305, "mcounteren": 0x306,
+    "mscratch": 0x340, "mepc": 0x341, "mcause": 0x342, "mtval": 0x343,
+    "mip": 0x344,
+    "pmpcfg0": 0x3A0, "pmpcfg1": 0x3A1, "pmpcfg2": 0x3A2, "pmpcfg3": 0x3A3,
+    "pmpaddr0": 0x3B0, "pmpaddr1": 0x3B1, "pmpaddr2": 0x3B2, "pmpaddr3": 0x3B3,
+    "pmpaddr4": 0x3B4, "pmpaddr5": 0x3B5, "pmpaddr6": 0x3B6, "pmpaddr7": 0x3B7,
+    "cycle": 0xC00, "time": 0xC01, "instret": 0xC02,
+    "mvendorid": 0xF11, "marchid": 0xF12, "mimpid": 0xF13, "mhartid": 0xF14,
+}

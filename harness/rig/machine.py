@@ -76,6 +76,15 @@ class MachineConfig:
     kernel: str | None = None
     extra_args: tuple[str, ...] = ()
     qemu: str = "qemu-system-riscv64"
+    #: "file" logs the console to `serial.log`; "socket" exposes it as a unix
+    #: socket instead.  The gate's *port* is that UART (DESIGN.md §4), so a
+    #: backend that speaks frames needs to read and write it, not just read a
+    #: log — and QEMU `virt` has exactly one 16550 to offer.
+    serial: str = "file"
+    #: Start halted at the reset vector.  True for the puppet, which *is* the
+    #: debugger; the gate backend also starts halted so that no `hello` can be
+    #: emitted before the harness is listening.
+    paused: bool = True
 
     def base_args(self) -> list[str]:
         """The arguments that describe the *machine*, shared with `dump_dtb`."""
@@ -97,6 +106,7 @@ class Machine:
         self.workdir = os.path.abspath(workdir)
         self.serial_path = os.path.join(self.workdir, "serial.log")
         self.qmp_path = os.path.join(self.workdir, "qmp.sock")
+        self.serial_sock_path = os.path.join(self.workdir, "serial.sock")
         self.log_path = os.path.join(self.workdir, "qemu.log")
         self.gdb_port: int | None = None
         self._proc: subprocess.Popen[bytes] | None = None
@@ -116,7 +126,8 @@ class Machine:
         if self._proc is not None:
             raise MachineError("machine is already running")
         os.makedirs(self.workdir, exist_ok=True)
-        for path in (self.serial_path, self.qmp_path, self.log_path):
+        for path in (self.serial_path, self.qmp_path, self.log_path,
+                     self.serial_sock_path):
             try:
                 os.unlink(path)
             except FileNotFoundError:
@@ -140,9 +151,11 @@ class Machine:
         raise MachineError(f"could not start QEMU after 5 attempts: {last}")
 
     def _spawn(self, port: int, timeout: float) -> None:
+        serial_arg = ("unix:" + self.serial_sock_path + ",server=on,wait=off"
+                      if self.cfg.serial == "socket" else "file:" + self.serial_path)
         argv = [self.cfg.qemu] + self.cfg.base_args() + [
-            "-serial", "file:" + self.serial_path,
-            "-S",
+            "-serial", serial_arg,
+        ] + (["-S"] if self.cfg.paused else []) + [
             "-gdb", f"tcp::{port}",
             "-qmp", f"unix:{self.qmp_path},server=on,wait=off",
         ]

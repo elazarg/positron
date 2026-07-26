@@ -29,7 +29,12 @@ Deferred decisions, with their decision points:
 - **M6 target**: x86-64 UEFI vs. physical RISC-V board — decide at M5 exit from the IOMMU story available in each (DESIGN.md §14 M6).
 - **Formal tooling**: Lean assumed (DESIGN.md §15); model style (executable gate model + proofs) fixed when W5 starts.
 
-Environment status (checked 2026-07-26): `cargo`, `rustup`, `python` 3.14, `wsl`, `git` present; `qemu-system-riscv64` **missing** (install at M0 via winget/scoop, or inside WSL2); `gdb` missing and not needed (hand-rolled RSP).
+Environment status (checked 2026-07-27, **resolved**): development happened inside WSL2 (Ubuntu 25.10), not on Windows native — the harness is Linux-side and the CRLF caveat above never applied. `cargo` 1.93, `python` 3.13.7, `git` present. `qemu-system-riscv64` was missing and `sudo` needed a password, so QEMU 10.1.0 was installed **rootless** by unpacking the distribution's own `.deb` files under `~/.local`; `tools/install-qemu.sh` reproduces it. `gdb` is present but unused (hand-rolled RSP, as planned). No `pip`, no `pytest`, no `pyelftools`: the harness is **standard library only**, which suits a project whose thesis is that nothing arrives unchosen.
+
+Two standing decisions were settled by measurement rather than at the decision point:
+
+- **`-icount` is off by default.** It forces QEMU into single-threaded round-robin TCG, and under that scheduler a `vCont;c:p1.N` excluding the first vCPU executes zero instructions, silently — so M0's `run(hart, ...)` would be a no-op on three harts out of four. Determinism at M0 comes from fresh-boot replay instead. Measured; see `harness/rig/rsp.py`.
+- **Python stayed the harness language.** Nothing measured has demanded Rust.
 
 ---
 
@@ -63,7 +68,7 @@ Principle: `harness/verbs/` is **backend-agnostic** — the same verb API drives
 
 Effort figures are rough guesses for one researcher pairing with an agent; treat as scoping, not commitments.
 
-### M0 — Puppet (zero machine-side code) — ~2–4 days
+### M0 — Puppet (zero machine-side code) — **DONE** (`bench/results/M0-exit.md`)
 
 **Proves:** the operator control loop exists; first data for falsification #4 (judgment pays).
 
@@ -79,7 +84,7 @@ Work items:
 
 Exit (DESIGN.md §14 M0): agent pokes+runs `hello` purely through verbs; transcript replays to identical UART output; benchmark report committed to `bench/results/`.
 
-### M1 — Gate — ~1–2 weeks
+### M1 — Gate — **DONE** (`bench/results/M1-exit.md`, gate 1425/2000 lines)
 
 **Proves:** the real substrate at budget; starts falsification #1 watch (gate growth).
 
@@ -174,8 +179,8 @@ Exit: DESIGN.md §14 M6; final falsification review across all seven criteria.
 
 | Milestone | Feeds criteria (DESIGN.md §13) |
 |---|---|
-| M0 | #4 first data |
-| M1 | #1 budget watch begins |
+| M0 | #4 first data — **measured: judgment did *not* pay on T1 or T2** (`planner0:decode` reaches 3/3 on the repair task with no model). It paid on T3, structurally. |
+| M1 | #1 budget watch begins — gate 1425/2000; +19 lines during bug-fixing, all mechanism, logged |
 | M2 | #2, #3 first data |
 | M3 | #2, #7 |
 | M4 | #4 verdict, #3 strengthened — **go/no-go** |

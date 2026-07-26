@@ -59,3 +59,10 @@ pub fn getb() -> Option<u8> {
         }
     }
 }
+
+/// Is there a byte waiting?  Read-only, no side effects, and safe to call without
+/// holding the port lock — which is what lets the actuator loop spin here instead
+/// of inside the lock, leaving the heartbeat able to get a turn.
+pub fn has_byte() -> bool {
+    unsafe { read_volatile(reg(LSR)) & LSR_DR != 0 }
+}

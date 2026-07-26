@@ -1,0 +1,394 @@
+//! The hart table, the parking loop, and `run`/`park`.
+//!
+//! DESIGN.md §4: "Parked harts sit in `wfi`; `run`/`park` are IPIs." That is
+//! exactly what this file is, and it is the piece with the strongest correctness
+//! obligation in the gate: **the gate must never lose a hart.** Every path here
+//! is written so that if it is wrong, the watchdog still lands and the operator
+//! still gets the machine back.
+//!
+//! One statically sized table, `[HartCtl; MAX_HARTS]`, in `.bss`, fixed at link
+//! time — anti-requirement §9.2 forbids the gate from allocating for anyone,
+//! including itself at run time.
+//!
+//! ## Why the gate refuses to run anything at M-mode
+//!
+//! This is the most consequential decision in the file, so it is argued rather
+//! than asserted.
+//!
+//! The sovereignty invariant is mechanical, and its mechanism is the M-mode timer
+//! interrupt (see `clint.rs`). Code running *at* M-mode can clear `mstatus.MIE`
+//! and zero `mie`, and after that no timer, no IPI and no trap will ever return
+//! control to the gate. The machine would be gone, and "the operator wins" would
+//! be false.
+//!
+//! Under the **recoverable constitution** — DESIGN.md §11, the only one used
+//! before M5 — the gate therefore refuses to place a hart at M-mode, and answers
+//! `Nak::SOVEREIGNTY`. This is not a policy about workloads. It *is* the
+//! constitution, which §11 defines as "a configuration of the gate, fixed at gate
+//! build time", and it is the one place the gate is permitted an opinion.
+//!
+//! Nothing is lost by it. Reflexes run at S-mode and reach the metal just as fast
+//! (§5.1); `route` delegates interrupts straight to S-mode; `sysreg` gives the
+//! mind M-mode *register* access without any M-mode *code* existing. The
+//! `Constitution` constant below is where an `Absolute` build (§11) would relax
+//! this, and it is left unimplemented on purpose: a build that can renounce
+//! rescue must be a deliberate act, not a flag someone flipped.
+
+use core::mem::offset_of;
+use core::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+
+use crate::platform::MAX_HARTS;
+use crate::{clint, csr, port, Shared};
+
+// -- states ---------------------------------------------------------------
+
+pub const ST_ABSENT: u32 = 0;
+pub const ST_PARKED: u32 = 1;
+pub const ST_RUNNING: u32 = 2;
+/// A context that took a trap with no installed route.  Preserved exactly, not
+/// killed: DESIGN.md §7 says a fault becomes a conversation, and this is the
+/// state the conversation happens in.
+pub const ST_FROZEN: u32 = 3;
+
+pub const CMD_NONE: u32 = 0;
+pub const CMD_RUN: u32 = 1;
+pub const CMD_PARK: u32 = 2;
+
+/// Which guarantees survive a wrong operator (DESIGN.md §11).
+#[derive(PartialEq, Eq)]
+pub enum Constitution {
+    Recoverable,
+    // Constitutional and Absolute are §11 futures.  Absent rather than stubbed:
+    // an unimplemented arm that silently behaves like `Recoverable` would be a
+    // machine claiming a constitution it does not have.
+}
+
+pub const CONSTITUTION: Constitution = Constitution::Recoverable;
+
+// -- the table ------------------------------------------------------------
+
+/// One hart's entire visible state.
+///
+/// `#[repr(C)]` because `trap.rs` reaches into it from assembly by byte offset.
+/// The offsets are computed with `offset_of!` and passed to `global_asm!` as
+/// constants, so the layout cannot drift away from the code that indexes it.
+#[repr(C, align(64))]
+pub struct HartCtl {
+    /// x0..x31 as the trap stub saved them.  `regs[0]` is never restored.
+    pub regs: [u64; 32],
+    pub pc: u64,
+    /// Privilege to enter on the next `run`, and the privilege the frozen context
+    /// was at.  Encoded as the ISA encodes it: 0=U, 1=S, 3=M.
+    pub privl: u64,
+    pub cause: u64,
+    pub tval: u64,
+    pub epc: u64,
+    pub stack: u64,
+    pub state: AtomicU32,
+    pub cmd: AtomicU32,
+    pub present: AtomicU32,
+    /// Set by a hart that froze; cleared by the actuator loop once it has told
+    /// the mind.  A frozen hart must never be forgotten silently.
+    pub reported: AtomicU32,
+}
+
+impl HartCtl {
+    pub const fn new() -> Self {
+        HartCtl {
+            regs: [0; 32],
+            pc: 0,
+            privl: 1,
+            cause: 0,
+            tval: 0,
+            epc: 0,
+            stack: 0,
+            state: AtomicU32::new(ST_ABSENT),
+            cmd: AtomicU32::new(CMD_NONE),
+            present: AtomicU32::new(0),
+            reported: AtomicU32::new(0),
+        }
+    }
+}
+
+static HARTS: Shared<[HartCtl; MAX_HARTS]> =
+    Shared::new([const { HartCtl::new() }; MAX_HARTS]);
+
+/// Watchdog period currently installed, in microseconds.  Shared because every
+/// hart re-arms its own timer from it inside the timer trap.
+pub static TICK_US: AtomicU32 = AtomicU32::new(clint::TICK_DEFAULT_US);
+
+/// Watchdog ticks since boot, and the tick at which the port last heard from the
+/// operator.  Together they are the unreachable-operator backstop (§3).
+pub static TICKS: AtomicU64 = AtomicU64::new(0);
+pub static LAST_HEARD: AtomicU64 = AtomicU64::new(0);
+
+/// Bit per hart currently sitting in the actuator loop.
+///
+/// `run` naming the hart that is servicing the port cannot resume from inside the
+/// verb — the reply has not been sent yet — so the request is left in the mailbox
+/// for the loop to collect. That only works if the servicing hart *is* in the
+/// loop: a hart servicing the port from a timer trap is on its way back to
+/// somebody else's code and would never look. Without this distinction the verb
+/// would report success and nothing would happen.
+pub static ACTUATOR: AtomicU64 = AtomicU64::new(0);
+
+/// How many silent ticks before the gate parks everything and waits.  At the
+/// default 100 ms period this is 10 seconds.
+pub const UNREACHABLE_TICKS: u64 = 100;
+
+pub fn ctl(hart: usize) -> &'static mut HartCtl {
+    &mut HARTS.get()[hart]
+}
+
+pub fn present(hart: usize) -> bool {
+    hart < MAX_HARTS && ctl(hart).present.load(Ordering::Acquire) != 0
+}
+
+pub fn count() -> usize {
+    (0..MAX_HARTS).filter(|&h| present(h)).count()
+}
+
+// Offsets the trap stub needs.  Exported as consts so `global_asm!` can name
+// them and the assembly cannot go stale.
+pub const OFF_REGS: usize = offset_of!(HartCtl, regs);
+pub const OFF_PC: usize = offset_of!(HartCtl, pc);
+pub const OFF_STACK: usize = offset_of!(HartCtl, stack);
+
+// -- per-hart bring-up ----------------------------------------------------
+
+/// Claim a hart for the gate: give it a stack, a trap vector, and a mailbox.
+///
+/// Called by every hart on itself, after the boot hart has zeroed `.bss` — see
+/// the `BSS_READY` handshake in `main.rs`. Doing it on itself rather than having
+/// the boot hart do it for everyone means `mscratch` and `mtvec`, which are
+/// per-hart CSRs, are written by the only hart that can write them.
+pub fn init_self(stack_top: u64) -> &'static mut HartCtl {
+    let hart = csr::hartid();
+    let c = ctl(hart);
+    c.stack = stack_top;
+    csr::set_mscratch(c as *mut HartCtl as u64);
+    csr::set_mtvec(crate::trap::stub_addr());
+    crate::pmp::lock();
+    c.present.store(1, Ordering::Release);
+    c
+}
+
+// -- the parking loop -----------------------------------------------------
+
+/// Where a hart waits.  The only place in the gate that sleeps.
+///
+/// `mie` is set to the software interrupt **only**, and the timer is disarmed.
+/// That combination is load-bearing in a way worth spelling out: `wfi` returns
+/// when `mip & mie` is non-zero, so leaving `mtimecmp` expired with `MTIE` set
+/// would make `wfi` return immediately, forever, and a "parked" hart would spin
+/// at full speed. A parked hart also needs no comeback — it is already the
+/// gate's.
+///
+/// `mstatus.MIE` is cleared so the IPI *wakes* the hart without *trapping* it:
+/// the hart then reads its own mailbox rather than going the long way round
+/// through the trap handler to do the same thing.
+pub fn park_loop(state: u32) -> ! {
+    let hart = csr::hartid();
+    let c = ctl(hart);
+    c.state.store(state, Ordering::Release);
+    loop {
+        clint::disarm(hart);
+        clint::clear_ipi(hart);
+        csr::set_mstatus(csr::mstatus() & !csr::MSTATUS_MIE);
+        csr::set_mie(csr::MIE_MSIE);
+        csr::wfi();
+        clint::clear_ipi(hart);
+        if c.cmd.swap(CMD_NONE, Ordering::AcqRel) == CMD_RUN {
+            resume(hart);
+        }
+    }
+}
+
+/// Resume the hart we are already executing on.  Used by the actuator loop when
+/// the operator delegated the very hart that was servicing the port.
+pub fn resume_self() -> ! {
+    let hart = csr::hartid();
+    ACTUATOR.fetch_and(!(1u64 << hart), Ordering::AcqRel);
+    resume(hart)
+}
+
+/// Declare that this hart is in the actuator loop and will collect its mailbox.
+pub fn enter_actuator() {
+    ACTUATOR.fetch_or(1u64 << csr::hartid(), Ordering::AcqRel);
+}
+
+/// A bit per running hart, for the `tick` event.  The mind gets to see which
+/// harts are executing without asking eight times.
+pub fn running_mask() -> u64 {
+    let mut m = 0u64;
+    for h in 0..MAX_HARTS {
+        if present(h) && ctl(h).state.load(Ordering::Acquire) == ST_RUNNING {
+            m |= 1 << h;
+        }
+    }
+    m
+}
+
+/// Enter the context in `ctl` at the privilege it asks for.  Never returns.
+fn resume(hart: usize) -> ! {
+    let c = ctl(hart);
+    let mut ms = csr::mstatus();
+    ms &= !csr::MSTATUS_MPP_MASK;
+    ms |= (c.privl & 3) << csr::MSTATUS_MPP_SHIFT;
+    ms |= csr::MSTATUS_MPIE;
+    csr::set_mstatus(ms);
+    csr::set_mepc(c.pc);
+    // Adopt every binding the operator made while this hart was parked.  Doing it
+    // here rather than only on the next tick is what makes `route` then `run` work
+    // in that order, which is the order an operator naturally uses.
+    crate::route::sync();
+    // The comeback must be live *before* the context runs, not after.
+    csr::set_mie(csr::MIE_MSIE | csr::MIE_MTIE);
+    clint::arm(hart, TICK_US.load(Ordering::Relaxed));
+    c.state.store(ST_RUNNING, Ordering::Release);
+    unsafe { crate::trap::restore_and_mret() }
+}
+
+// -- the verbs' half ------------------------------------------------------
+
+/// How long the gate waits for a hart to answer an IPI before saying so.
+///
+/// Bounded, and it reports `Nak::BUSY` rather than lying about having parked
+/// something: an operator who is told "busy" can try again or investigate; an
+/// operator who is told "parked" about a hart that is still running has been
+/// given a false picture of its own machine.
+const HANDSHAKE_TICKS: u64 = 10_000_000; // ~1 s at 10 MHz
+
+fn wait_for(hart: usize, want: u32) -> bool {
+    let deadline = clint::mtime().wrapping_add(HANDSHAKE_TICKS);
+    while clint::mtime() < deadline {
+        let s = ctl(hart).state.load(Ordering::Acquire);
+        if s == want || (want == ST_PARKED && s == ST_FROZEN) {
+            return true;
+        }
+        core::hint::spin_loop();
+    }
+    false
+}
+
+pub enum Refusal {
+    BadHart,
+    Running,
+    Sovereignty,
+    Busy,
+}
+
+/// `run(hart, pc, regs, priv)`.
+pub fn run(hart: usize, pc: u64, privl: u64, sets: &[(u16, u64)]) -> Result<(), Refusal> {
+    if !present(hart) {
+        return Err(Refusal::BadHart);
+    }
+    if privl == 3 && CONSTITUTION == Constitution::Recoverable {
+        return Err(Refusal::Sovereignty);
+    }
+    if privl != 0 && privl != 1 && privl != 3 {
+        return Err(Refusal::BadHart);
+    }
+    let me = csr::hartid();
+    let c = ctl(hart);
+    if c.state.load(Ordering::Acquire) == ST_RUNNING {
+        return Err(Refusal::Running);
+    }
+    for &(reg, val) in sets {
+        match reg {
+            0 => {} // x0 is hardwired; a mind that sets it is not corrected, just ignored
+            1..=31 => c.regs[reg as usize] = val,
+            32 => c.pc = val,
+            _ => return Err(Refusal::BadHart),
+        }
+    }
+    c.pc = if sets.iter().any(|&(r, _)| r == 32) { c.pc } else { pc };
+    c.privl = privl;
+    c.reported.store(0, Ordering::Release);
+    c.cmd.store(CMD_RUN, Ordering::Release);
+
+    if hart == me {
+        if ACTUATOR.load(Ordering::Acquire) & (1 << hart) != 0 {
+            // In the actuator loop: leave it in the mailbox and let the loop pick
+            // it up on its way round.  See `main::actuator`.
+            return Ok(());
+        }
+        // Servicing from a trap, on the way back into a context this verb would
+        // have to abandon.  Say busy rather than pretend.
+        c.cmd.store(CMD_NONE, Ordering::Release);
+        return Err(Refusal::Busy);
+    }
+    clint::send_ipi(hart);
+    if wait_for(hart, ST_RUNNING) {
+        Ok(())
+    } else {
+        Err(Refusal::Busy)
+    }
+}
+
+/// `park(hart)`.  Returns once the hart is the gate's again.
+pub fn park(hart: usize) -> Result<(), Refusal> {
+    if !present(hart) {
+        return Err(Refusal::BadHart);
+    }
+    let c = ctl(hart);
+    let s = c.state.load(Ordering::Acquire);
+    if s == ST_PARKED || s == ST_FROZEN {
+        return Ok(());
+    }
+    if hart == csr::hartid() {
+        // Parking the hart that is servicing the port would strand the reply.
+        return Err(Refusal::Busy);
+    }
+    c.cmd.store(CMD_PARK, Ordering::Release);
+    clint::send_ipi(hart);
+    // The IPI is the fast path.  The watchdog is the *guarantee*: even a hart
+    // that has masked everything S-mode can mask takes the machine timer,
+    // because `mie` is M-mode's and S-mode cannot reach it.
+    if wait_for(hart, ST_PARKED) {
+        Ok(())
+    } else {
+        Err(Refusal::Busy)
+    }
+}
+
+/// Record a frozen context and stop fetching.  Called from the trap handler.
+pub fn freeze(hart: usize, cause: u64, tval: u64, epc: u64) -> ! {
+    let c = ctl(hart);
+    c.cause = cause;
+    c.tval = tval;
+    c.epc = epc;
+    c.reported.store(1, Ordering::Release);
+    park_loop(ST_FROZEN)
+}
+
+/// Park every hart and keep waiting — the unreachable-operator backstop (§3).
+///
+/// "if the operator is unreachable for N ticks, all harts park and the machine
+/// waits."  This is the only thing in the gate that acts without being asked,
+/// and it is the constitution rather than a policy: its entire content is
+/// *stop*, which is the one action that cannot prefer one workload to another.
+pub fn park_everything() {
+    let me = csr::hartid();
+    for h in 0..MAX_HARTS {
+        if present(h) && h != me && ctl(h).state.load(Ordering::Acquire) == ST_RUNNING {
+            ctl(h).cmd.store(CMD_PARK, Ordering::Release);
+            clint::send_ipi(h);
+        }
+    }
+}
+
+/// Tell the mind about any hart that froze.  Called from the actuator loop.
+pub fn drain_reports() {
+    for h in 0..MAX_HARTS {
+        if !present(h) {
+            continue;
+        }
+        let c = ctl(h);
+        // Cleared only once the frame is actually on the wire.  A frozen hart the
+        // mind was never told about is the one failure this loop must not have.
+        if c.reported.load(Ordering::Acquire) != 0 && port::send_trap(h, c) {
+            c.reported.store(0, Ordering::Release);
+        }
+    }
+}

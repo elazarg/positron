@@ -1,0 +1,56 @@
+{
+  "hello": {
+    "backend": "gateport-uart",
+    "boot_hart": 0,
+    "dtb_addr": 3219128320,
+    "dtb_len": 0,
+    "gate_len": 57344,
+    "gate_start": 2147483648,
+    "gate_ver": 1,
+    "nharts": 4,
+    "proto_ver": 1,
+    "tick_us": 100000
+  },
+  "inventory": [
+    "ecall-reflex"
+  ],
+  "ledger_clean": true,
+  "ok": true,
+  "reflex": {
+    "events": 3495515,
+    "gate_frames": 13,
+    "per_event": 3.7190514130249764e-06,
+    "rate_per_s": 3355957.6005034763,
+    "traps": 0
+  },
+  "refusals": {
+    "poke into the gate's own range": true,
+    "route the machine timer away from the gate": true,
+    "run a hart at M-mode": true,
+    "watchdog clamps and never reaches zero": true
+  },
+  "replay_compared": 24,
+  "replay_ok": true,
+  "sovereignty": {
+    "recovered": true,
+    "reset_used": false,
+    "ticks_while_hostile": 16
+  },
+  "transcript": "bench/results/m1-exit/transcript.jsonl",
+  "trap": {
+    "cause": 5,
+    "cause_name": "load-access-fault",
+    "epc": 2148532352,
+    "preserved": true
+  },
+  "verdict": {
+    "boot to hello on the real gate": true,
+    "every sovereignty attack refused": true,
+    "fault froze the context instead of killing it": true,
+    "hostile reflex recovered without a reset": true,
+    "operator ledger audits clean": true,
+    "reflex on the metal, gate off the path": true,
+    "transcript replayed without divergence": true
+  },
+  "workdir": "bench/results/m1-exit"
+}

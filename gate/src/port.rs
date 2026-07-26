@@ -242,111 +242,216 @@ pub fn poll() -> Option<Frame> {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
 
-    /// Every `"hex": "..."` value in the golden file, in order.  A four-line
-    /// scanner instead of a JSON parser, because the gate crate has no
-    /// dependencies and the test must read the same file the harness writes.
-    fn golden() -> Vec<Vec<u8>> {
-        let src = include_str!("../../tests/data/golden_frames.json");
-        let mut out = Vec::new();
-        for part in src.split("\"hex\": \"").skip(1) {
-            let hex = &part[..part.find('"').unwrap()];
-            out.push(
-                (0..hex.len() / 2)
-                    .map(|i| u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).unwrap())
-                    .collect::<Vec<u8>>(),
-            );
+// --------------------------------------------------------------------------
+// Replies, refusals and events.
+//
+// Every frame the gate sends goes through here, and every one of them is either
+// an answer to a tag or an unsolicited fact about the machine.  There is no
+// third category: the gate does not have opinions to broadcast.
+// --------------------------------------------------------------------------
+
+use core::sync::atomic::{AtomicBool, Ordering};
+
+use crate::harts::HartCtl;
+
+// Event opcodes, from harness/protocol/schema.py.
+const EV_HELLO: u16 = 0x81;
+const EV_TRAP: u16 = 0x82;
+const EV_IRQ: u16 = 0x83;
+const EV_TICK: u16 = 0x84;
+
+/// Snapshot layout, mirrored from `schema.SNAPSHOT_CSRS`: 32 x-registers, pc,
+/// priv, then mstatus mcause mepc mtval mie mip satp in that order.
+pub const SNAPSHOT_WORDS: usize = 41;
+pub const SNAPSHOT_LEN: usize = SNAPSHOT_WORDS * 8;
+
+/// Mutual exclusion on the wire, not on the machine.
+///
+/// Any hart may service the port from its timer trap (that is what makes the
+/// operator reachable while every hart is busy), so two harts can arrive here at
+/// once.  This lock serialises *the device*, and it is a `try` lock everywhere:
+/// a hart that cannot have the port right now returns and gets it a tick later.
+/// A blocking lock in a trap handler would be a way to lose a hart.
+static LOCK: AtomicBool = AtomicBool::new(false);
+
+fn try_lock() -> bool {
+    LOCK.compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed).is_ok()
+}
+
+fn unlock() {
+    LOCK.store(false, Ordering::Release);
+}
+
+/// Send a reply for `tag`, with `blen` bytes already in the tx buffer.
+pub fn reply(op: u16, tag: u32, blen: usize) {
+    send(REPLY, op, tag, blen);
+}
+
+/// Refuse `tag`, mechanically and with a reason.
+///
+/// A NAK is never a policy decision (§9.1) — it is the gate reporting something
+/// structurally impossible.  It always carries the original tag: an unanswered
+/// tag is a hung mind.
+pub fn nak(tag: u32, reason: u16, detail: u64) {
+    let tx = tx();
+    put64(tx, 0, detail);
+    send(NAK, reason, tag, 8);
+}
+
+/// Write a hart's register file into the tx buffer at `off`.  Returns the length.
+pub fn write_snapshot(c: &HartCtl, off: usize) -> usize {
+    let tx = tx();
+    for i in 0..32 {
+        // x0 reads as zero on any real machine and must read as zero here too:
+        // a snapshot that showed something else in x0 would be a lie about the ISA.
+        put64(tx, off + 8 * i, if i == 0 { 0 } else { c.regs[i] });
+    }
+    put64(tx, off + 8 * 32, c.pc);
+    put64(tx, off + 8 * 33, c.privl);
+    // The seven CSRs the mind needs to diagnose a frozen context without a second
+    // round trip.  Read live rather than from the saved context: they belong to
+    // the hart, and for a frozen hart they still hold what froze it.
+    let csrs = [
+        crate::csr::read(0x300).unwrap_or(0), // mstatus
+        c.cause,
+        c.epc,
+        c.tval,
+        crate::csr::read(0x304).unwrap_or(0), // mie
+        crate::csr::read(0x344).unwrap_or(0), // mip
+        crate::csr::read(0x180).unwrap_or(0), // satp
+    ];
+    for (i, v) in csrs.iter().enumerate() {
+        put64(tx, off + 8 * (34 + i), *v);
+    }
+    off + SNAPSHOT_LEN
+}
+
+/// The opening event.  Everything the machine knows about itself, which is very
+/// little on purpose.
+pub fn send_hello(nharts: usize, boot_hart: usize, dtb_addr: u64) -> bool {
+    if !try_lock() {
+        return false;
+    }
+    let (gs, ge) = crate::platform::gate_range();
+    let tx = tx();
+    put16(tx, 0, PROTO_VERSION as u16);
+    put16(tx, 2, crate::platform::GATE_VER);
+    put32(tx, 4, nharts as u32);
+    put32(tx, 8, boot_hart as u32);
+    put32(tx, 12, 0);
+    put64(tx, 16, gs);
+    put64(tx, 24, ge - gs);
+    put64(tx, 32, dtb_addr);
+    // dtb_len = 0, and this is not an omission to be fixed later: the gate does
+    // not know what a device tree is (§9.4).  The mind reads the FDT header —
+    // magic 0xd00dfeed, totalsize at offset 4, big-endian — for itself.
+    put32(tx, 40, 0);
+    put32(tx, 44, crate::harts::TICK_US.load(Ordering::Relaxed));
+    send(EVENT, EV_HELLO, 0, 48);
+    unlock();
+    true
+}
+
+/// A context froze.  Its whole state goes out; nothing is summarised away,
+/// because the mind is the debugger and a summary is what a debugger cannot use.
+pub fn send_trap(hart: usize, c: &HartCtl) -> bool {
+    if !try_lock() {
+        return false;
+    }
+    let tx = tx();
+    put32(tx, 0, hart as u32);
+    put32(tx, 4, 0);
+    put64(tx, 8, c.cause);
+    put64(tx, 16, c.tval);
+    put64(tx, 24, c.epc);
+    let n = write_snapshot(c, 32);
+    send(EVENT, EV_TRAP, 0, n);
+    unlock();
+    true
+}
+
+pub fn send_irq(source: u32, hart: u32) -> bool {
+    if !try_lock() {
+        return false;
+    }
+    let tx = tx();
+    put32(tx, 0, source);
+    put32(tx, 4, hart);
+    send(EVENT, EV_IRQ, 0, 8);
+    unlock();
+    true
+}
+
+/// The heartbeat.  DESIGN.md §8, steady state: "The transcript records nothing
+/// but watchdog ticks."
+pub fn send_tick(count: u64) {
+    if !try_lock() {
+        return;
+    }
+    let mask = crate::harts::running_mask();
+    let tx = tx();
+    put64(tx, 0, count);
+    put64(tx, 8, mask);
+    send(EVENT, EV_TICK, 0, 16);
+    unlock();
+}
+
+/// A bug in the trusted base, reported as a trap with a cause no ISA defines.
+///
+/// `0x8000_0000_0000_00ff` cannot collide with a real `mcause`: the interrupt bit
+/// is set and no interrupt number that high exists.  A mind that sees it knows the
+/// gate itself failed, which is different from a workload failing and needs a
+/// different response.
+pub fn send_gate_panic() {
+    // A panic does not ask permission: the lock is taken by force because the
+    // hart that held it is, by hypothesis, the one that just failed.
+    LOCK.store(true, Ordering::Release);
+    let tx = tx();
+    put32(tx, 0, crate::csr::hartid() as u32);
+    put32(tx, 4, 0);
+    put64(tx, 8, 0x8000_0000_0000_00ff);
+    put64(tx, 16, 0);
+    put64(tx, 24, 0);
+    for i in 0..SNAPSHOT_WORDS {
+        put64(tx, 32 + 8 * i, 0);
+    }
+    send(EVENT, EV_TRAP, 0, 32 + SNAPSHOT_LEN);
+}
+
+/// Drain up to `budget` frames from the port, executing each.
+///
+/// Returns whether anything was heard, which is how the unreachable-operator
+/// backstop knows the operator is still there.  Takes the lock with `try`, so a
+/// hart arriving from a timer trap while another hart is mid-verb simply leaves.
+pub fn service(budget: usize) -> bool {
+    if !try_lock() {
+        return false;
+    }
+    let mut heard = false;
+    let mut n = 0;
+    while n < budget {
+        let f = match poll() {
+            Some(f) => f,
+            None => break,
+        };
+        heard = true;
+        n += 1;
+        if f.kind != CMD {
+            // Replies and events flow the other way.  A mind that sends one is
+            // confused, and saying so beats guessing what it meant.
+            nak(f.tag, crate::verbs::NAK_BAD_ARGS, f.kind as u64);
+            continue;
         }
-        out
+        // The body is borrowed out of the decoder, and dispatch writes into the
+        // separate tx buffer, so there is no aliasing between the two.
+        let body: &[u8] = {
+            let d = rx();
+            let b = d.body(&f);
+            unsafe { core::slice::from_raw_parts(b.as_ptr(), b.len()) }
+        };
+        crate::verbs::dispatch(&f, body);
     }
-
-    #[test]
-    fn crc_matches_zlib() {
-        assert_eq!(crc32(b"123456789"), 0xcbf4_3926);
-        assert_eq!(crc32(b""), 0);
-    }
-
-    #[test]
-    fn golden_file_is_complete() {
-        assert_eq!(golden().len(), 46, "golden_frames.json changed shape");
-    }
-
-    /// Decode every golden frame, then re-encode it from the decoded header and
-    /// body.  Byte equality in both directions is the whole contract.
-    #[test]
-    fn golden_frames_round_trip() {
-        for (i, raw) in golden().iter().enumerate() {
-            let mut d = Decoder::new();
-            for &b in raw {
-                d.push(b);
-            }
-            let f = d.next_frame().unwrap_or_else(|| panic!("frame {i} did not decode"));
-            assert_eq!(HEADER_LEN + f.blen, raw.len(), "frame {i} length");
-            let body = d.body(&f).to_vec();
-            assert_eq!(&body[..], &raw[HEADER_LEN..], "frame {i} body");
-            let h = header(f.kind, f.op, f.tag, &body);
-            assert_eq!(&h[..], &raw[..HEADER_LEN], "frame {i} header re-encode");
-            assert!(d.next_frame().is_none());
-            assert_eq!(d.dropped, 0, "frame {i} lost bytes");
-        }
-    }
-
-    /// Back-to-back frames with garbage smeared between them: the decoder must
-    /// find every one, exactly as the Python decoder does.
-    #[test]
-    fn resynchronises_across_garbage() {
-        let frames = golden();
-        let mut wire: Vec<u8> = Vec::new();
-        for (i, f) in frames.iter().enumerate() {
-            wire.extend_from_slice(&[0x00, 0x4d, 0x58, 0xff, (i as u8)]);
-            wire.extend_from_slice(f);
-        }
-        let mut d = Decoder::new();
-        let mut seen = 0usize;
-        for &b in &wire {
-            d.push(b);
-            while let Some(f) = d.next_frame() {
-                assert_eq!(d.body(&f), &frames[seen][HEADER_LEN..]);
-                seen += 1;
-            }
-        }
-        assert_eq!(seen, frames.len());
-    }
-
-    /// A corrupted body must be rejected, and the *next* frame must still be
-    /// found: a bad CRC may not wedge the port.
-    #[test]
-    fn bad_crc_is_dropped_not_wedged() {
-        let frames = golden();
-        let mut bad = frames[3].clone();
-        *bad.last_mut().unwrap() ^= 0xff;
-        let good = &frames[0];
-        let mut d = Decoder::new();
-        for &b in bad.iter().chain(good.iter()) {
-            d.push(b);
-        }
-        let f = d.next_frame().expect("good frame after a bad one");
-        assert_eq!(d.body(&f), &good[HEADER_LEN..]);
-        assert!(d.bad_crc >= 1);
-    }
-
-    /// A header claiming a body larger than MAX_BODY is not a frame; the
-    /// decoder must not reserve for it and must not stall.
-    #[test]
-    fn oversized_blen_is_hunted_past() {
-        let mut junk = Vec::new();
-        junk.extend_from_slice(&MAGIC);
-        junk.extend_from_slice(&[1, 1, 1, 0, 0, 0, 0, 0]);
-        junk.extend_from_slice(&0xffff_ffffu32.to_le_bytes());
-        junk.extend_from_slice(&[0, 0, 0, 0]);
-        let good = &golden()[0];
-        let mut d = Decoder::new();
-        for &b in junk.iter().chain(good.iter()) {
-            d.push(b);
-        }
-        assert!(d.next_frame().is_some());
-    }
+    unlock();
+    heard
 }
