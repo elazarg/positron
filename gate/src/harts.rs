@@ -310,8 +310,11 @@ fn resume(hart: usize) -> ! {
     // here rather than only on the next tick is what makes `route` then `run` work
     // in that order, which is the order an operator naturally uses.
     crate::route::sync();
-    // The comeback must be live *before* the context runs, not after.
-    csr::set_mie(csr::MIE_MSIE | csr::MIE_MTIE);
+    // The comeback must be live *before* the context runs, not after.  `MEIE` is
+    // included so a device source the operator routed to the port can actually
+    // reach the gate; a parked hart deliberately does *not* enable it, because a
+    // pending external interrupt would make its `wfi` return forever.
+    csr::set_mie(csr::MIE_MSIE | csr::MIE_MTIE | csr::MIE_MEIE);
     clint::arm(hart, TICK_US.load(Ordering::Relaxed));
     c.state.store(ST_RUNNING, Ordering::Release);
     unsafe { crate::trap::restore_and_mret() }

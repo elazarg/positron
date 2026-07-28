@@ -10,7 +10,7 @@
       "note": ""
     }
   },
-  "created": 1785254349.952553,
+  "created": 1785256122.643771,
   "hello": {
     "backend": "gateport-uart",
     "boot_hart": 0,
@@ -40,7 +40,7 @@
   },
   "journal": [
     {
-      "t": 1785254352.9438014,
+      "t": 1785256125.633549,
       "text": "M1 demonstration",
       "transcript": "bench/results/m1-exit/transcript.jsonl"
     }

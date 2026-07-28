@@ -28,6 +28,7 @@ import struct
 import time
 import unittest
 
+from harness.dtb import Dtb
 from harness.elf import ElfImage
 from harness.protocol import codec, schema
 from harness.protocol.schema import Kind, Nak, Priv, Verb, vec_exc, vec_irq
@@ -508,6 +509,144 @@ class TestGateRoute(unittest.TestCase):
             self.rig.route(vec_exc(9), RouteTarget(schema.RouteKind.DIRECT,
                                                    self.sym["_reflex"], Priv.M))
         self.assertEqual(caught.exception.reason, Nak.SOVEREIGNTY)
+
+
+@needs_qemu
+@needs_gate
+@unittest.skipUnless(os.path.exists(os.path.join(REPO, "build", "recipes", "rtc-tick.elf")),
+                     "build recipes/rtc-tick first")
+class TestGateDeviceInterrupt(unittest.TestCase):
+    """A *device* interrupt entering installed code, with the gate off the path.
+
+    `TestGateRoute` proves hardware delegation using an exception, which isolates
+    the property but routes nothing through the interrupt controller. This class
+    binds PLIC source 11 — the goldfish RTC `virt` has anyway — so the whole path is
+    exercised: RTC alarm → PLIC → `mideleg(SEIE)` → `stvec` → reflex → `sret`.
+
+    Until this existed, `route(vec_plic(n), DIRECT)` was code in the trusted base
+    that had never been run: `vec_plic` appeared in no test at all.
+
+    Its own machine: binding `stvec` changes the machine for everyone.
+    """
+
+    HART = 1
+    PERIOD_NS = 20_000_000
+
+    def setUp(self) -> None:
+        self.rig = GatePortRig.launch(GatePortConfig(kernel=GATE))
+        h = self.rig.hello()
+        blob = self.rig.peek_chunked(
+            h.dtb_addr, int.from_bytes(self.rig.peek(h.dtb_addr, 8)[4:8], "big"))
+        devices = Dtb.parse(blob).summary()["devices"]
+        rtc = next(d for d in devices if "google,goldfish-rtc" in d["compatible"])
+        plic = next(d for d in devices if "riscv,plic0" in d["compatible"])
+        self.rtc, self.irq = rtc["reg"][0][0], rtc["interrupts"][0]
+        self.plic = plic["reg"][0][0]
+        with open(os.path.join(REPO, "build", "recipes", "rtc-tick.elf"), "rb") as f:
+            img = ElfImage.parse(f.read())
+        self.sym = img.symbols
+        for paddr, data in img.load_plan():
+            self.rig.poke_chunked(paddr, data)
+
+    def tearDown(self) -> None:
+        self.rig.close()
+
+    def _arm(self) -> None:
+        """Everything the mind does before the reflex exists as far as hardware
+        is concerned: the arithmetic, the config, and the first alarm."""
+        claim = self.plic + 0x20_0000 + 0x1000 * (2 * self.HART + 1) + 4
+        self.rig.poke(self.sym["CONFIG"],
+                      struct.pack("<QQQQ", claim, self.rtc, self.PERIOD_NS, 0))
+        self.rig.poke(self.rtc + 0x10, struct.pack("<I", 1))  # IRQ_ENABLED
+        lo = struct.unpack("<I", self.rig.peek(self.rtc + 0x00, 4))[0]
+        hi = struct.unpack("<I", self.rig.peek(self.rtc + 0x04, 4))[0]
+        nxt = (lo | (hi << 32)) + self.PERIOD_NS
+        self.rig.poke(self.rtc + 0x0C, struct.pack("<I", nxt >> 32))
+        self.rig.poke(self.rtc + 0x08, struct.pack("<I", nxt & 0xFFFF_FFFF))
+
+    def _ticks(self) -> int:
+        return struct.unpack("<Q", self.rig.peek(self.sym["CONFIG"] + 24, 8))[0]
+
+    def test_a_device_interrupt_reaches_the_reflex_and_not_the_gate(self):
+        self._arm()
+        self.rig.route(self.irq + 256, RouteTarget.direct(self.sym["_rtc_reflex"], Priv.S))
+        self.assertEqual(self.rig.sysreg("mideleg") & (1 << 9), 1 << 9,
+                         "the external interrupt must be delegated to S-mode")
+        self.rig.run(self.HART, self.sym["_rtc_idle"], {}, Priv.S)
+
+        irqs = traps = 0
+        t0 = time.monotonic()
+        while time.monotonic() - t0 < 1.5:
+            for ev in self.rig.poll_events(0.2):
+                irqs += ev.name == "irq"
+                traps += ev.name == "trap"
+        elapsed = time.monotonic() - t0
+        served = self._ticks()
+        self.rig.park(self.HART)
+
+        expected = elapsed / (self.PERIOD_NS / 1e9)
+        self.assertGreater(served, expected * 0.5,
+                           f"only {served} interrupts in {elapsed:.1f}s; the reflex is "
+                           "not re-arming the alarm")
+        self.assertEqual(irqs, 0, "a delegated PLIC source must not reach the gate")
+        self.assertEqual(traps, 0, "and must not fault")
+
+    def test_handing_the_source_back_to_the_port_makes_the_gate_see_it(self):
+        """The other half of `route`: `PORT` means the gate claims it and says so.
+
+        Same device, same wire, opposite decision — which is what makes it evidence
+        that the DIRECT case was really bypassing the gate rather than the device
+        simply not firing.
+        """
+        self._arm()
+        self.rig.route(self.irq + 256, RouteTarget.port())
+        irqs = []
+        t0 = time.monotonic()
+        while time.monotonic() - t0 < 2.0 and not irqs:
+            for ev in self.rig.poll_events(0.2):
+                if ev.name == "irq":
+                    irqs.append(ev)
+        self.assertTrue(irqs, "a source routed to the port must arrive as an irq event")
+        self.assertEqual(irqs[0].fields["n"], self.irq)
+
+
+class TestGateAccessWidth(GateCase):
+    """MMIO at the width the address implies, not always a byte.
+
+    `peek`/`poke` were byte-at-a-time, on the reasoning that some MMIO registers
+    fault on the wrong width. True, and backwards for the device that found it:
+    QEMU's goldfish RTC accepts *only* 4-byte accesses, so `poke` of its
+    IRQ_ENABLED register faulted and the mind could not arm the one interrupting
+    device on the machine. DESIGN.md §4 calls these verbs the MMIO path; a path
+    that cannot reach half the devices is not one.
+    """
+
+    def test_a_word_only_device_register_is_reachable(self):
+        h = self.rig.hello()
+        blob = self.rig.peek_chunked(
+            h.dtb_addr, int.from_bytes(self.rig.peek(h.dtb_addr, 8)[4:8], "big"))
+        rtc = next(d for d in Dtb.parse(blob).summary()["devices"]
+                   if "google,goldfish-rtc" in d["compatible"])["reg"][0][0]
+        # 4-aligned, 4 bytes: a word access, and the only kind this device accepts.
+        self.rig.poke(rtc + 0x10, struct.pack("<I", 1))
+        self.assertEqual(struct.unpack("<I", self.rig.peek(rtc + 0x10, 4))[0], 1)
+
+    def test_a_byte_request_is_still_a_byte_access(self):
+        """The 16550 has byte registers; a 1-byte request must stay 1 byte."""
+        self.assertEqual(len(self.rig.peek(0x1000_0005, 1)), 1)
+
+    def test_ram_round_trips_at_every_width(self):
+        for off, payload in ((0, b"\x11"), (2, b"\x22\x33"),
+                             (4, b"\x44\x55\x66\x77"),
+                             (8, bytes(range(8))), (16, bytes(range(24)))):
+            with self.subTest(width=len(payload)):
+                self.rig.poke(SCRATCH + 0x600 + off, payload)
+                self.assertEqual(self.rig.peek(SCRATCH + 0x600 + off, len(payload)),
+                                 payload)
+
+    def test_an_unaligned_request_falls_back_rather_than_faulting(self):
+        self.rig.poke(SCRATCH + 0x681, b"\xaa\xbb\xcc")
+        self.assertEqual(self.rig.peek(SCRATCH + 0x681, 3), b"\xaa\xbb\xcc")
 
 
 class TestGateProtocol(GateCase):

@@ -84,7 +84,7 @@ Work items:
 
 Exit (DESIGN.md §14 M0): agent pokes+runs `hello` purely through verbs; transcript replays to identical UART output; benchmark report committed to `bench/results/`.
 
-### M1 — Gate — **DONE** (`bench/results/M1-exit.md`, gate 1554/2000 lines)
+### M1 — Gate — **DONE** (`bench/results/M1-exit.md`, gate 1574/2000 lines)
 
 **Proves:** the real substrate at budget; starts falsification #1 watch (gate growth).
 

@@ -12,21 +12,21 @@ PLAN.md §2 M1 exit criterion:
 - machine-side code: **1554 lines** of Rust + assembly, budget 2000 (`./mx kloc`)
 - artifacts: `m1-exit/transcript.jsonl`, `m1-exit/port.bin` (every byte in both directions),
   `m1-exit/verdict.json`, `notes/m1-gate/ledger.json`
-- suite: 496 tests, green
+- suite: 502 tests, green
 
 ## What the gate is
 
 | file | | lines |
 |---|---|---|
-| `port.rs` | framing, CRC32, resynchronising decoder, every event | 317 |
+| `port.rs` | framing, CRC32, resynchronising decoder, every event | 319 |
 | `harts.rs` | hart table, parking loop, run/park, actuator election | 265 |
-| `trap.rs` | the M-mode vector, and the fault fixup for operator-supplied addresses | 218 |
+| `trap.rs` | the M-mode vector, and the fault fixup for operator-supplied addresses | 233 |
 | `route.rs` | route table, `mideleg`/`medeleg`, PLIC | 199 |
-| `verbs.rs` | dispatch of the eight verbs | 186 |
+| `verbs.rs` | dispatch of the eight verbs | 188 |
 | `main.rs` | boot handshake, `hello`, actuator loop | 119 |
-| `csr.rs` | curated CSR table for `sysreg` | 118 |
+| `csr.rs` | curated CSR table for `sysreg` | 119 |
 | `clint.rs` `uart.rs` `pmp.rs` `platform.rs` | the one timer, the port's transport, PMP, four addresses | 132 |
-| | **total** | **1554** / 2000 |
+| | **total** | **1574** / 2000 |
 
 `gate/README.md` carries the §9 anti-requirements audit item by item, plus the honest
 limits.
@@ -37,8 +37,8 @@ limits.
 
 | | |
 |---|---|
-| events serviced by the reflex | **3,529,489** in 1.0 s |
-| rate | **3.38 M/s** |
+| events serviced by the reflex | **3,394,897** in 1.0 s |
+| rate | **3.22 M/s** |
 | traps to the gate | **0** |
 | gate frames in the window | 13 (watchdog heartbeats) |
 | **gate frames per event** | **3.7 × 10⁻⁶** |
@@ -46,7 +46,7 @@ limits.
 That is DESIGN.md §4's claim — "delegated interrupts enter reflexes **directly at hardware speed,
 with the gate not on the path**" — measured rather than asserted. The 13 frames are the heartbeat
 ticking at its 100 ms period regardless of what is executing; they are not per-event involvement, and
-the rate is what proves it: a gate forwarding 3.5 million events per second over a 16550 is not a
+the rate is what proves it: a gate forwarding 3.4 million events per second over a 16550 is not a
 thing that can happen.
 
 ## Sovereignty — the thing M0 could not demonstrate at all
@@ -102,8 +102,29 @@ goldfish RTC (PLIC 11), or moving the port to a PCI serial device the *mind* enu
 in its own head. The second is better and belongs with M2's virtio work, which needs the same PCI
 machinery.
 
-**So: the property M1 asked about is demonstrated and measured. The specific device in the milestone
-text is not, for a platform reason, and the fix is scheduled rather than forgotten.**
+**Since then the device path has been demonstrated too.** `recipes/rtc-tick` binds PLIC source 11 —
+the goldfish RTC `virt` has anyway — so the whole chain runs: RTC alarm → PLIC → `mideleg(SEIE)` →
+`stvec` → reflex → `sret`, **99 interrupts serviced in 2.0 s with zero `irq` events and zero traps
+reaching the gate**. The specific *peripheral* in the milestone text is still the 16550, and still
+cannot be it while the port lives there; option (2) in `recipes/README.md` is how that would change.
+
+Writing it was worth more than the demonstration. `route`'s PLIC arm had never been executed by
+anything — `vec_plic` appeared in no test at all — and two bugs in the trusted base came out of
+running it:
+
+* **`poke` could not reach a word-only device.** MMIO was byte-at-a-time, on the reasoning that some
+  registers fault on the wrong width. True, and backwards here: the goldfish RTC accepts *only*
+  4-byte accesses, so arming the one interrupting device on the machine was impossible. `peek`/`poke`
+  now use the width the address and length imply — a 4-aligned 4-byte request *is* a word access —
+  which is mechanism rather than policy, and which M2's virtio work would have needed immediately.
+* **`route(vec, PORT)` for a device source could never deliver.** `mie.MEIE` was never enabled, so
+  the gate could not take a machine external interrupt and the `IRQ_M_EXT` arm of its trap handler
+  was dead code. Found by a test that routed a real device to the port and got silence.
+
+Both directions are now tested: `TestGateDeviceInterrupt` asserts that a `DIRECT` route reaches the
+reflex and *not* the gate, and that handing the same source back to the port makes the gate see it —
+same device, same wire, opposite decision, which is what makes the first result evidence rather than
+the device merely not firing.
 
 ## Replay
 

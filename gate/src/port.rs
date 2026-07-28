@@ -215,12 +215,16 @@ impl Decoder {
 // --------------------------------------------------------------------------
 
 static RX: Shared<Decoder> = Shared::new(Decoder::new());
-static TX: Shared<[u8; MAX_BODY]> = Shared::new([0; MAX_BODY]);
+/// 8-aligned: `__gate_copy` may touch it a doubleword at a time, and a
+/// misaligned wide access to the gate's own buffer would fault inside the gate.
+#[repr(C, align(8))]
+pub struct TxBuf(pub [u8; MAX_BODY]);
+static TX: Shared<TxBuf> = Shared::new(TxBuf([0; MAX_BODY]));
 
 /// The transmit body buffer.  A verb fills it and then calls `reply`/`event`
 /// with the number of bytes it wrote.
 pub fn tx() -> &'static mut [u8; MAX_BODY] {
-    TX.get()
+    &mut TX.get().0
 }
 
 pub fn rx() -> &'static mut Decoder {
@@ -229,7 +233,7 @@ pub fn rx() -> &'static mut Decoder {
 
 #[cfg(not(test))]
 pub fn send(kind: u8, op: u16, tag: u32, blen: usize) {
-    let body = &TX.get()[..blen];
+    let body = &TX.get().0[..blen];
     crate::uart::put(&header(kind, op, tag, body));
     crate::uart::put(body);
 }

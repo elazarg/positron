@@ -77,6 +77,14 @@ csr_table!(
 
 pub const MIE_MSIE: u64 = 1 << 3;
 pub const MIE_MTIE: u64 = 1 << 7;
+/// Machine external interrupt enable.
+///
+/// Without this the gate cannot take a PLIC interrupt at all, and `route(vec,
+/// PORT)` for a device source is a promise it silently cannot keep: the source is
+/// enabled in the PLIC's M-mode context, the gate's trap handler has an arm for
+/// `IRQ_M_EXT`, and the interrupt is never delivered. That arm was dead code until
+/// a test routed a real device to the port and got nothing.
+pub const MIE_MEIE: u64 = 1 << 11;
 pub const MSTATUS_MIE: u64 = 1 << 3;
 pub const MSTATUS_MPIE: u64 = 1 << 7;
 pub const MSTATUS_MPP_SHIFT: u32 = 11;

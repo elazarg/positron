@@ -1,6 +1,6 @@
 # gate — the machine-resident stub
 
-*~1554 lines of Rust and assembly. Everything else on this machine, the operator put there.*
+*~1574 lines of Rust and assembly. Everything else on this machine, the operator put there.*
 
 The gate is an actuator. It executes verbs arriving on the port and forwards events to the port.
 It never chooses among alternatives. If you find a policy in here, that is a bug against
@@ -8,17 +8,17 @@ It never chooses among alternatives. If you find a policy in here, that is a bug
 
 ```
 src/
-  port.rs      framing, CRC32, the resynchronising decoder, every event   317
-  harts.rs     the hart table, the parking loop, run/park, election       265
-  trap.rs      the M-mode vector, and the fixup for operator addresses    218
-  route.rs     the route table, mideleg/medeleg, the PLIC                 199
-  verbs.rs     dispatch of the eight verbs                                186
-  main.rs      entry, the boot handshake, hello, the actuator loop        119
-  csr.rs       the curated CSR table for `sysreg`                         118
-  clint.rs     the one timer, and the IPI                                  46
-  uart.rs      the port's transport, and nothing else                      42
-  pmp.rs       locking the gate's own range against S/U                    25
-  platform.rs  the four addresses the gate is born knowing                 19
+  port.rs      framing, CRC32, the resynchronising decoder, every event 319
+  harts.rs     the hart table, the parking loop, run/park, election    265
+  trap.rs      the M-mode vector, and the fixup for operator addresses 233
+  route.rs     the route table, mideleg/medeleg, the PLIC              199
+  verbs.rs     dispatch of the eight verbs                             188
+  main.rs      entry, the boot handshake, hello, the actuator loop     119
+  csr.rs       the curated CSR table for `sysreg`                      119
+  clint.rs     the one timer, and the IPI                               46
+  uart.rs      the port's transport, and nothing else                   42
+  pmp.rs       locking the gate's own range against S/U                 25
+  platform.rs  the four addresses the gate is born knowing              19
 ```
 
 `python3 tools/kloc.py` enforces the budget. It is a design constraint (§2), not a style guide, and

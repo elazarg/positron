@@ -76,7 +76,8 @@ fn peek(f: &Frame, body: &[u8]) {
     // ask about an address that does not exist, and the answer to that question
     // must be a NAK rather than a frozen hart and a permanently held port lock.
     let tx = port::tx();
-    let got = unsafe { crate::trap::__gate_copy_in(tx.as_mut_ptr(), addr, len) };
+    let w = crate::trap::access_width(addr, len);
+    let got = unsafe { crate::trap::__gate_copy(tx.as_mut_ptr() as u64, addr, len, w) };
     if got != len {
         return port::nak(f.tag, NAK_ACCESS_FAULT, addr + got as u64);
     }
@@ -106,7 +107,8 @@ fn poke(f: &Frame, body: &[u8]) {
     // rx buffer it arrived in is the same one the decoder is still holding.
     let tx = port::tx();
     tx[..len].copy_from_slice(data);
-    let got = unsafe { crate::trap::__gate_copy_out(addr, tx.as_ptr(), len) };
+    let w = crate::trap::access_width(addr, len);
+    let got = unsafe { crate::trap::__gate_copy(addr, tx.as_ptr() as u64, len, w) };
     if got != len {
         return port::nak(f.tag, NAK_ACCESS_FAULT, addr + got as u64);
     }

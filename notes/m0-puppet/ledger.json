@@ -12,7 +12,7 @@
       "note": "characters shown to a human cannot be unprinted, but can be corrected"
     }
   },
-  "created": 1785254340.05152,
+  "created": 1785256112.4391894,
   "hello": {
     "backend": "puppet-qemu-rsp",
     "boot_hart": 0,
@@ -46,12 +46,12 @@
   },
   "journal": [
     {
-      "t": 1785254341.159039,
+      "t": 1785256113.5420227,
       "text": "commit console#0",
       "what": "the hello line"
     },
     {
-      "t": 1785254343.0181723,
+      "t": 1785256115.9414492,
       "text": "M0 demonstration",
       "transcript": "bench/results/m0-exit/transcript.jsonl"
     }

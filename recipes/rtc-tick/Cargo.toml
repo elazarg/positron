@@ -1,0 +1,19 @@
+# A reflex the operator installs when it decides this machine should have a
+# syscall.  Cargo is a compiler driver; there are no dependencies and no runtime.
+
+[package]
+name = "rtc-tick"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+
+[profile.release]
+panic = "abort"
+opt-level = "s"
+lto = true
+debug = false
+strip = false
+codegen-units = 1
+overflow-checks = false

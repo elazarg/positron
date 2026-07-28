@@ -127,66 +127,84 @@ global_asm!(
 );
 
 global_asm!(
-    // Fault-tolerant access to an address the *operator* chose.
+    // Fault-tolerant access to an address the *operator* chose, at the access
+    // width that address implies.
     //
-    // `peek` and `poke` dereference whatever the mind asked for, and the mind is
-    // entitled to ask about an address that turns out not to exist — probing the
-    // machine is step one of DESIGN.md §8.  On this platform an unmapped load
-    // raises an access fault, and a fault taken inside the port's critical
-    // section would freeze the servicing hart and leave the lock held forever.
+    // Two problems solved by one loop.
     //
-    // So these two loops publish a fixup address in `HartCtl.fixup` for their
-    // duration.  `trap_rust` sees it, resumes execution at the fixup label
-    // instead of freezing, and the loop reports how far it got.  The trap stub has
-    // already saved and will restore every register, so the fixup path finds `t2`
-    // holding exactly the count reached when the fault happened.
+    // **Faults.** `peek` and `poke` dereference whatever the mind asked for, and
+    // the mind is entitled to ask about an address that turns out not to exist —
+    // probing the machine is step one of DESIGN.md §8. A fault taken inside the
+    // port's critical section would freeze the servicing hart and leave the lock
+    // held forever, so this loop publishes a fixup address in `HartCtl.fixup` for
+    // its duration. `trap_rust` resumes at the fixup instead of freezing, and the
+    // loop reports how far it got.
     //
-    // Byte at a time, and deliberately not widened: some MMIO registers fault or
-    // behave differently on the wrong access width, and this is a debugger's
-    // peek, not a memcpy.
+    // **Width.** This was byte-at-a-time, on the reasoning that "some MMIO
+    // registers fault on the wrong access width". True, and backwards for the
+    // device that found it: QEMU's goldfish RTC accepts only 4-byte accesses, so
+    // `poke` of its IRQ_ENABLED register faulted and the mind could not arm the
+    // one interrupting device on the machine. A verb set that DESIGN.md §4 calls
+    // the MMIO path has to be able to reach MMIO.
+    //
+    // So the caller passes the width implied by the address and the length, and
+    // this is mechanism rather than policy: `poke(0x101010, 4 bytes)` is a word
+    // access because that is what a 4-aligned 4-byte write *means*. A byte-wide
+    // register is still reached a byte at a time, because a 1-byte request is
+    // 1-aligned.
+    //
+    // One loop serves both directions: `peek` and `poke` differ only in which
+    // pointer is the operator's, and the fixup does not care which side faulted.
     ".section .text",
-    ".globl __gate_copy_in",
+    ".globl __gate_copy",
     ".balign 4",
-    "__gate_copy_in:",              // a0=dst(gate), a1=src(operator), a2=len -> a0=copied
-    "    csrr  t5, mscratch",
-    "    lla   t3, 7f",
-    "    sd    t3, {fx}(t5)",
-    "    mv    t0, a0",
-    "    mv    t1, a1",
-    "    li    t2, 0",
-    "1:  bgeu  t2, a2, 6f",
-    "    lbu   t4, 0(t1)",
-    "    sb    t4, 0(t0)",
-    "    addi  t0, t0, 1",
-    "    addi  t1, t1, 1",
-    "    addi  t2, t2, 1",
-    "    j     1b",
-    "6:  sd    zero, {fx}(t5)",
-    "    mv    a0, t2",
-    "    ret",
-    "7:  csrr  t5, mscratch",
-    "    sd    zero, {fx}(t5)",
-    "    mv    a0, t2",
-    "    ret",
-    ".globl __gate_copy_out",
-    ".balign 4",
-    "__gate_copy_out:",             // a0=dst(operator), a1=src(gate), a2=len -> a0=copied
+    "__gate_copy:",                     // a0=dst a1=src a2=len a3=width -> a0=copied
     "    csrr  t5, mscratch",
     "    lla   t3, 9f",
     "    sd    t3, {fx}(t5)",
     "    mv    t0, a0",
     "    mv    t1, a1",
     "    li    t2, 0",
-    "2:  bgeu  t2, a2, 8f",
+    "    li    t6, 8",
+    "    beq   a3, t6, 4f",
+    "    li    t6, 4",
+    "    beq   a3, t6, 3f",
+    "    li    t6, 2",
+    "    beq   a3, t6, 2f",
+    "1:  bgeu  t2, a2, 8f",
     "    lbu   t4, 0(t1)",
     "    sb    t4, 0(t0)",
     "    addi  t0, t0, 1",
     "    addi  t1, t1, 1",
     "    addi  t2, t2, 1",
+    "    j     1b",
+    "2:  bgeu  t2, a2, 8f",
+    "    lhu   t4, 0(t1)",
+    "    sh    t4, 0(t0)",
+    "    addi  t0, t0, 2",
+    "    addi  t1, t1, 2",
+    "    addi  t2, t2, 2",
     "    j     2b",
+    "3:  bgeu  t2, a2, 8f",
+    "    lwu   t4, 0(t1)",
+    "    sw    t4, 0(t0)",
+    "    addi  t0, t0, 4",
+    "    addi  t1, t1, 4",
+    "    addi  t2, t2, 4",
+    "    j     3b",
+    "4:  bgeu  t2, a2, 8f",
+    "    ld    t4, 0(t1)",
+    "    sd    t4, 0(t0)",
+    "    addi  t0, t0, 8",
+    "    addi  t1, t1, 8",
+    "    addi  t2, t2, 8",
+    "    j     4b",
     "8:  sd    zero, {fx}(t5)",
     "    mv    a0, t2",
     "    ret",
+    // The fault path. Every register is as it was at the faulting instruction —
+    // the trap stub saved them and `__trap_return` restored them — so `t2` holds
+    // exactly the count reached before the address stopped existing.
     "9:  csrr  t5, mscratch",
     "    sd    zero, {fx}(t5)",
     "    mv    a0, t2",
@@ -196,11 +214,9 @@ global_asm!(
 
 extern "C" {
     fn __trap_stub();
-    /// Copy `len` bytes from an operator-supplied address into a gate buffer.
-    /// Returns how many were copied before any fault.
-    pub fn __gate_copy_in(dst: *mut u8, src: u64, len: usize) -> usize;
-    /// Copy `len` bytes from a gate buffer to an operator-supplied address.
-    pub fn __gate_copy_out(dst: u64, src: *const u8, len: usize) -> usize;
+    /// Copy `len` bytes between a gate buffer and an operator-supplied address,
+    /// `width` bytes at a time.  Returns how many were copied before any fault.
+    pub fn __gate_copy(dst: u64, src: u64, len: usize, width: usize) -> usize;
     /// Enter the context described by this hart's `HartCtl`.  Never returns.
     pub fn __trap_return() -> !;
 }
@@ -212,6 +228,25 @@ pub fn stub_addr() -> u64 {
 /// Restore and `mret`.  Wraps the assembly so `harts::resume` reads as prose.
 pub unsafe fn restore_and_mret() -> ! {
     __trap_return()
+}
+
+/// The access width an address and a length imply.
+///
+/// Not a policy about devices — the gate knows nothing about devices. It is what
+/// the request already says: a 4-aligned request for 4 bytes is a word access,
+/// because that is the only thing a 4-aligned 4-byte access can be. A device with
+/// byte registers is read one byte at a time because the mind asks for one byte.
+pub fn access_width(addr: u64, len: usize) -> usize {
+    let bits = addr | len as u64;
+    if bits % 8 == 0 {
+        8
+    } else if bits % 4 == 0 {
+        4
+    } else if bits % 2 == 0 {
+        2
+    } else {
+        1
+    }
 }
 
 const IRQ_M_SOFT: u64 = 3;

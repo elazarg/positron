@@ -181,7 +181,7 @@ pub(crate) fn actuator_loop() -> ! {
     // backstop, and no way for this hart to notice that it has become the last one
     // able to serve the port.
     clint::arm(hart, harts::TICK_US.load(Ordering::Relaxed));
-    csr::set_mie(csr::MIE_MSIE | csr::MIE_MTIE);
+    csr::set_mie(csr::MIE_MSIE | csr::MIE_MTIE | csr::MIE_MEIE);
     csr::set_mstatus(csr::mstatus() | csr::MSTATUS_MIE);
     loop {
         // Probe without the lock.  Spinning *inside* the lock would starve the

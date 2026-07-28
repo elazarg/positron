@@ -1,0 +1,36 @@
+{
+ "args": {},
+ "bss_bytes": 0,
+ "built_from": "recipes/rtc-tick",
+ "elf_sha256": "sha256:57fe5fba54dd6d22aeb13836936325e14a7ee88aeabd34b3ff2ec06f8921b925",
+ "entry": 2149646336,
+ "load_addr": 2149646336,
+ "machine": "riscv64",
+ "name": "rtc-tick",
+ "notes": "rtc-tick \u2014 a device interrupt entering installed code",
+ "priv": "M",
+ "segments": [
+  {
+   "len": 86,
+   "paddr": 2149646336,
+   "perm": "r-x",
+   "zeros": 0
+  },
+  {
+   "len": 32,
+   "paddr": 2149646592,
+   "perm": "r--",
+   "zeros": 0
+  }
+ ],
+ "sha256": "sha256:851645710216e716ee120655c488fb5ce38a3d6d0c827811c6fa22dddb8a09bd",
+ "sidecar_version": 1,
+ "size": 288,
+ "symbols": {
+  "CONFIG": 2149646592,
+  "LOAD_ADDR": 2149646336,
+  "_rtc_end": 2149646624,
+  "_rtc_idle": 2149646404,
+  "_rtc_reflex": 2149646336
+ }
+}

@@ -37,6 +37,7 @@ fail.
 | recipe | binds | what it proves | assurance |
 |---|---|---|---|
 | `ecall-reflex` | exception 9 (`ecall` from S-mode) | a reflex on the metal with the gate off the path; a *syscall* as an operator's installation rather than a platform facility | `tested` |
+| `rtc-tick` | PLIC source 11 (goldfish RTC) | the same property through a real **device** interrupt: RTC → PLIC → `mideleg` → `stvec` → reflex, with the gate executing nothing per interrupt | `tested` |
 
 ## The UART echo reflex, and why it is not here
 
@@ -50,9 +51,10 @@ reflex and immediately lose the ability to say anything else — including "stop
 
 Four ways out were considered:
 
-1. **Give the reflex a different device.** `virt` also has a `google,goldfish-rtc` at `0x101000`
-   on PLIC source 11 — a genuine interrupting device, and the natural home for a `rtc-tick` recipe.
-   Viable, and the obvious next recipe to write.
+1. **Give the reflex a different device.** `virt` also has a `google,goldfish-rtc` at `0x101000` on
+   PLIC source 11 — a genuine interrupting device. **This is now `recipes/rtc-tick`, and it is the
+   one to read if you want the device path**: 99 interrupts serviced in 2.0 s at a 20 ms period, with
+   zero `irq` events and zero traps reaching the gate.
 2. **Put the port on a second UART.** `virt` accepts `-device pci-serial` on its PCIe bus, and the
    *mind* could enumerate ECAM at `0x30000000`, program the BAR, and read the bridge's
    `interrupt-map` to learn which PLIC line INTA lands on — all in its own head, with the gate
@@ -71,8 +73,18 @@ is bounded by the serial line, so "the gate is not on the path" would have been 
 observed. `ecall-reflex` runs at 3.2–3.5 M events/s, and the gate's contribution is
 ~3×10⁻⁶ frames per event — and those frames are watchdog heartbeats, not involvement.
 
-The honest summary: **the property M1 asked about is demonstrated and measured; the specific device
-in the milestone text is not, for a platform reason, and (1) or (2) is how it gets done properly.**
+The honest summary: **the property M1 asked about is demonstrated and measured, now through both an
+exception (`ecall-reflex`) and a real device interrupt (`rtc-tick`).** The specific *peripheral* named
+in the milestone text — the 16550 — is still not it, for the platform reason above, and option (2)
+remains how that would get done.
+
+Writing `rtc-tick` also earned its keep in a way a demonstration usually does not: `route`'s PLIC arm
+had never been executed by anything, and `vec_plic` appeared in no test at all. Two bugs came out of
+running it. `poke` could not write the RTC's control registers, because the gate did MMIO a byte at a
+time and that device accepts only 4-byte accesses — so the mind could not arm the one interrupting
+device on the machine. And `route(vec, PORT)` for a device source was a promise the gate could not
+keep: `mie.MEIE` was never enabled, so the `IRQ_M_EXT` arm of its trap handler was dead code and the
+interrupt was simply never delivered.
 
 ## Assurance, stated plainly
 
