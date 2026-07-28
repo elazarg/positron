@@ -28,7 +28,7 @@ import os
 import socket
 import tempfile
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Mapping
 
 from ..protocol import codec, schema
@@ -57,11 +57,18 @@ class GatePortConfig:
     kernel: str | None = None
     #: How long to wait for a reply before deciding the machine is not answering.
     timeout: float = 10.0
-    #: Send something harmless if the port has been quiet this long, so the
-    #: gate's unreachable-operator backstop (DESIGN.md §3) does not fire on a
-    #: merely *quiet* operator. This is an obligation the gate places on the
-    #: mind, and it is the only one.
-    keepalive_s: float = 2.0
+    #: Send something harmless if the port has been quiet this long, so the gate's
+    #: unreachable-operator backstop (DESIGN.md §3) does not fire on a merely
+    #: *quiet* operator. This is an obligation the gate places on the mind, and it
+    #: is the only one.
+    #:
+    #: `None` means **derive it from the watchdog period the gate reported**, which
+    #: is the only correct answer: the backstop window is `tick_us ×
+    #: UNREACHABLE_TICKS`, so a fixed interval is right at one period and wrong at
+    #: every other. At `TICK_MIN_US` the window is 100 ms, and a hardcoded 2 s
+    #: keepalive would have the gate park the machine while the mind was mid-thought.
+    #: Set a number to override; set 0 to disable (and then expect the backstop).
+    keepalive_s: float | None = None
     #: How many watchdog periods of silence mean the machine is gone rather than
     #: busy.  Zero disables the check.
     liveness_factor: float = 40.0
@@ -310,7 +317,13 @@ class GatePortRig(Rig):
             priv=int(target.priv), pc=target.pc))
 
     def tick(self, period_us: int) -> int:
-        return self._txn(Verb.TICK, codec.encode_cmd(Verb.TICK, period_us=period_us))
+        got = self._txn(Verb.TICK, codec.encode_cmd(Verb.TICK, period_us=period_us))
+        # The backstop window moved, so the derived keepalive must move with it.
+        # Lowering the period without this is how a mind gets its own machine parked
+        # underneath it while it is still talking.
+        if self._hello is not None and got != self._hello.tick_us:
+            self._hello = replace(self._hello, tick_us=got)
+        return got
 
     def sysreg(self, csr: int | str, rw: str = "r", value: int | None = None,
                hart: int = 0) -> int:
@@ -363,6 +376,15 @@ class GatePortRig(Rig):
                 "has gone quiet."
             )
 
+    @property
+    def keepalive_interval(self) -> float:
+        """How long the mind may stay quiet before the gate doubts it exists."""
+        if self.cfg.keepalive_s is not None:
+            return self.cfg.keepalive_s
+        period_us = self._hello.tick_us if self._hello else schema.TICK_DEFAULT_US
+        window = (period_us / 1e6) * schema.UNREACHABLE_TICKS
+        return max(0.02, window * schema.KEEPALIVE_FRACTION)
+
     def _keepalive(self) -> None:
         """Keep the gate's unreachable-operator backstop from firing on silence.
 
@@ -381,9 +403,10 @@ class GatePortRig(Rig):
         `sysreg mhartid` is a read of a read-only register: it keeps the wire warm
         and changes nothing, so it is honest to leave out of the transcript.
         """
-        if self.cfg.keepalive_s <= 0 or self._hello is None:
+        if self._hello is None:
             return
-        if time.monotonic() - self._last_sent < self.cfg.keepalive_s:
+        interval = self.keepalive_interval
+        if interval <= 0 or time.monotonic() - self._last_sent < interval:
             return
         try:
             self._txn(Verb.SYSREG, codec.encode_cmd(Verb.SYSREG, csr=0xF14, rw="r", value=0))

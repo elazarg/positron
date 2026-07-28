@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import struct
 import time
 import unittest
@@ -31,7 +32,7 @@ from harness.elf import ElfImage
 from harness.protocol import codec, schema
 from harness.protocol.schema import Kind, Nak, Priv, Verb, vec_exc, vec_irq
 from harness.rig.gateport import GatePortConfig, GatePortRig
-from harness.verbs.api import RouteTarget, VerbError
+from harness.verbs.api import Hello, RouteTarget, VerbError
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GATE = os.path.join(REPO, "build", "gate", "gate.elf")
@@ -278,6 +279,99 @@ class TestGateSurvival(GateCase):
         while time.monotonic() < deadline:
             seen += sum(1 for ev in self.rig.poll_events(0.2) if ev.name == "tick")
         return seen
+
+
+@needs_qemu
+@needs_gate
+class TestGateBackstop(unittest.TestCase):
+    """The half of the sovereignty guarantee that had never been exercised.
+
+    DESIGN.md §3: "if the operator is unreachable for N ticks, all harts park and
+    the machine waits." `harts::park_everything` had no test anywhere, and it could
+    not have had one in normal operation: at the default 100 ms period the window is
+    10 s while the harness spoke every 2 s, so it never fired.
+
+    Its own machine, because it deliberately stops talking and that would confuse
+    every other test's timing.
+    """
+
+    def setUp(self) -> None:
+        # Keepalive off: the point is what the gate does when the mind goes quiet.
+        # Liveness check off: the *harness* is deliberately not talking, so its own
+        # "the gate has gone away" detector would fire on our own silence.
+        self.rig = GatePortRig.launch(
+            GatePortConfig(kernel=GATE, keepalive_s=0.0, liveness_factor=0.0))
+
+    def tearDown(self) -> None:
+        self.rig.close()
+
+    def test_the_gate_parks_a_running_hart_when_the_operator_goes_quiet(self):
+        # Shorten the window from 10 s to 100 ms so the test takes a second, not two
+        # minutes. This is the operator adjusting its own comeback, which is exactly
+        # what `tick` is for.
+        self.assertEqual(self.rig.tick(schema.TICK_MIN_US), schema.TICK_MIN_US)
+        self.rig.poke(SCRATCH + 0x500, SPIN)
+        self.rig.run(1, SCRATCH + 0x500, {}, Priv.S)
+
+        # Say nothing at all for many times the window.
+        ticks = 0
+        deadline = time.monotonic() + 2.0
+        while time.monotonic() < deadline:
+            ticks += sum(1 for ev in self.rig.poll_events(0.2) if ev.name == "tick")
+        self.assertGreater(ticks, schema.UNREACHABLE_TICKS,
+                           "the window must actually have elapsed")
+
+        # A parked hart's registers are readable; a running hart's are refused. So
+        # `regs` succeeding *is* the assertion that the backstop fired.
+        snap = self.rig.regs(1)
+        self.assertEqual(snap.pc, SCRATCH + 0x500)
+
+    def test_the_machine_is_still_usable_after_the_backstop_fires(self):
+        """Parking everything is a comeback, not a shutdown."""
+        self.rig.tick(schema.TICK_MIN_US)
+        self.rig.poke(SCRATCH + 0x540, SPIN)
+        self.rig.run(1, SCRATCH + 0x540, {}, Priv.S)
+        deadline = time.monotonic() + 1.5
+        while time.monotonic() < deadline:
+            self.rig.poll_events(0.2)
+        self.rig.regs(1)  # parked
+        self.rig.tick(schema.TICK_DEFAULT_US)
+        self.rig.run(1, SCRATCH + 0x540, {}, Priv.S)
+        self.rig.park(1)
+
+
+class TestKeepaliveMatchesTheWindow(unittest.TestCase):
+    """The obligation the gate places on the mind, derived rather than guessed.
+
+    Needs no QEMU: it is a property of the two constants agreeing.
+    """
+
+    def test_the_derived_interval_is_a_safe_fraction_of_the_window(self):
+        cfg = GatePortConfig()
+        rig = GatePortRig(cfg)
+        for period in (schema.TICK_MIN_US, schema.TICK_DEFAULT_US, schema.TICK_MAX_US):
+            rig._hello = Hello(proto_ver=1, gate_ver=1, nharts=1, boot_hart=0,
+                               gate_start=0, gate_len=0, dtb_addr=0, dtb_len=0,
+                               tick_us=period)
+            window = (period / 1e6) * schema.UNREACHABLE_TICKS
+            self.assertLess(rig.keepalive_interval, window,
+                            f"a keepalive slower than the window at {period} us "
+                            "would have the gate park the machine mid-thought")
+            self.assertGreater(rig.keepalive_interval, 0)
+
+    def test_an_explicit_interval_still_wins(self):
+        rig = GatePortRig(GatePortConfig(keepalive_s=1.5))
+        self.assertEqual(rig.keepalive_interval, 1.5)
+
+    def test_the_two_sides_agree_on_the_number(self):
+        """`schema.UNREACHABLE_TICKS` and the gate's constant must be the same, or
+        the mind derives an interval for a window the gate does not have."""
+        with open(os.path.join(REPO, "gate", "src", "harts.rs"),
+                  encoding="utf-8") as f:
+            src = f.read()
+        match = re.search(r"UNREACHABLE_TICKS:\s*u64\s*=\s*(\d+)", src)
+        self.assertIsNotNone(match, "the gate must still define UNREACHABLE_TICKS")
+        self.assertEqual(int(match.group(1)), schema.UNREACHABLE_TICKS)
 
 
 class TestGateHarts(GateCase):

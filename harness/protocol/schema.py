@@ -221,6 +221,20 @@ TICK_DEFAULT_US = 100_000
 TICK_MIN_US = 1_000
 TICK_MAX_US = 10_000_000
 
+#: How many silent watchdog ticks mean the operator is gone (DESIGN.md §3: "if the
+#: operator is unreachable for N ticks, all harts park and the machine waits").
+#:
+#: Shared truth, mirrored by `gate/src/harts.rs::UNREACHABLE_TICKS`, because the
+#: mind has to be able to *derive* its keepalive interval from it. A harness with a
+#: hardcoded interval is fine at the default period and wrong at every other one:
+#: at `TICK_MIN_US` the window is 100 ms, and a mind pausing to think for a second
+#: would have its own machine parked underneath it.
+UNREACHABLE_TICKS = 100
+
+#: Fraction of the backstop window the mind should aim to speak within. A quarter
+#: leaves room for a slow round trip without making the keepalive chatty.
+KEEPALIVE_FRACTION = 0.25
+
 
 # --------------------------------------------------------------------------
 # Body layouts.  Kept as data so tests, docs and the Rust side can be checked

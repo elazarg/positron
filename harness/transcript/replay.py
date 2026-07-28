@@ -547,26 +547,33 @@ def _check_payloads(value: Any, store: BlobStore | None) -> list[str]:
 # --------------------------------------------------------------------------
 
 #: Where a puppet rig might live once A2/A6's siblings land.  Tried in order.
-_PUPPET_CANDIDATES = (
-    "harness.rig.puppet:PuppetRig",
-    "harness.verbs.puppet:PuppetRig",
-    "harness.rig.machine:PuppetRig",
-)
-
-
 def load_rig(spec: str) -> Rig | None:
-    """Resolve `--rig`: "none", "puppet", or "package.module:Factory"."""
+    """Resolve `--rig`: "none", a backend name, or "package.module:Factory".
+
+    Backend names go through `harness.rig.factory`, which is the one place that
+    knows which machines exist. This used to guess from a hardcoded list of three
+    candidate module paths, two of which never existed — and it knew nothing about
+    the gate at all, so `--rig gate` could not replay a gate transcript, which is
+    the transcript most worth replaying.
+    """
     if spec in ("none", "", None):
         return None
-    if spec == "puppet":
-        errors = []
-        for cand in _PUPPET_CANDIDATES:
-            try:
-                return load_rig(cand)
-            except Exception as exc:  # not built yet, or refused to start
-                errors.append(f"{cand}: {exc}")
-        raise SystemExit("no puppet rig available; use --rig none to validate "
-                         "structure only.\n  " + "\n  ".join(errors))
+    if ":" not in spec:
+        from ..rig.factory import BACKENDS, open_rig
+
+        try:
+            return open_rig(spec)
+        except ValueError as exc:
+            raise SystemExit(
+                f"{exc}\n  known backends: {', '.join(sorted(BACKENDS))}\n"
+                "  or use --rig none to validate structure only, "
+                "or module:Factory for something else"
+            ) from exc
+        except Exception as exc:  # not built yet, or refused to start
+            raise SystemExit(
+                f"--rig {spec}: could not start that machine ({exc}).\n"
+                "  use --rig none to validate structure and the digest chain only"
+            ) from exc
     mod_name, _, attr = spec.partition(":")
     if not attr:
         raise SystemExit(f"--rig {spec!r}: expected module:Factory")

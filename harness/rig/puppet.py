@@ -60,6 +60,7 @@ from ..protocol import schema
 from ..protocol.codec import Snapshot
 from ..protocol.schema import Nak, Priv, SNAPSHOT_CSRS, XREGS
 from ..verbs.api import (
+    RigClosed,
     CAP_PARK,
     CAP_PEEK,
     CAP_POKE,
@@ -338,6 +339,14 @@ class PuppetRig(Rig):
         if not running:
             return []
         stop = self.rsp.stop_and_wait(timeout=5.0)
+        if stop is None:
+            # The interrupt went unanswered. Either the machine stopped without
+            # telling us or the client is a reply behind, and in both cases the next
+            # verb would fail for a reason that has nothing to do with the verb.
+            # `resync` is the documented escape and this is its caller: interrupt
+            # again, swallow whatever is on the wire, and continue from a known
+            # stopped state rather than from a guess.
+            stop = self.rsp.resync(timeout=2.0)
         if stop is not None:
             # It may not have been *our* interrupt: a hart can fault at the same
             # moment. Classify it, and keep whatever it turned out to be.
@@ -358,7 +367,7 @@ class PuppetRig(Rig):
         try:
             return self.rsp.read_mem(addr, length)
         except RspError as exc:
-            raise VerbError(Nak.BAD_ARGS, f"peek 0x{addr:x}+{length}: {exc}") from exc
+            raise self._wrap(exc, f"peek 0x{addr:x}+{length}") from exc
         finally:
             self._resume(resumed)
 
@@ -377,7 +386,7 @@ class PuppetRig(Rig):
         try:
             self.rsp.write_mem(addr, data)
         except RspError as exc:
-            raise VerbError(Nak.BAD_ARGS, f"poke 0x{addr:x}+{len(data)}: {exc}") from exc
+            raise self._wrap(exc, f"poke 0x{addr:x}+{len(data)}") from exc
         finally:
             self._resume(resumed)
 
@@ -614,6 +623,20 @@ class PuppetRig(Rig):
                 rsp.write_reg_named("mie", saved_mie)
             if saved_mstatus is not None:
                 rsp.write_reg_named("mstatus", saved_mstatus)
+
+    def _wrap(self, exc: RspError, what: str) -> Exception:
+        """Turn a transport failure into the right *kind* of error.
+
+        A dead QEMU used to arrive as `Nak.BAD_ARGS` — a *mechanical refusal*, which
+        the transcript then recorded as history, and replay would demand a fresh
+        machine reproduce. "The socket closed" and "the gate said no" are different
+        facts with different fixes, and only one of them is something the machine did.
+        """
+        text = str(exc).lower()
+        if isinstance(exc, EOFError) or "closed" in text or "broken" in text \
+                or "refused" in text or "reset by peer" in text:
+            return RigClosed(f"{what}: the machine went away ({exc})")
+        return VerbError(Nak.BAD_ARGS, f"{what}: {exc}")
 
     def _check_hart(self, hart: int) -> None:
         if not isinstance(hart, int) or hart < 0 or hart >= max(self._nharts, 1):

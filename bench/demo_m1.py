@@ -251,6 +251,10 @@ def demo(workdir: str) -> dict:
     finally:
         rig2.close()
     out["replay_ok"] = result.ok
+    # Recorded, because "green" and "green with eight tolerated mismatches" are
+    # different claims and only one of them was being written down.
+    out["replay_tolerated"] = result.tolerated
+    out["replay_detail"] = result.detail.strip()
     out["replay_compared"] = result.compared
 
     say("M1 exit criterion")

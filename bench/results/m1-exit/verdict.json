@@ -17,10 +17,10 @@
   "ledger_clean": true,
   "ok": true,
   "reflex": {
-    "events": 3315930,
-    "gate_frames": 12,
-    "per_event": 3.618894246862871e-06,
-    "rate_per_s": 3200693.671753377,
+    "events": 2703602,
+    "gate_frames": 13,
+    "per_event": 4.808400052966376e-06,
+    "rate_per_s": 2620093.4107745127,
     "traps": 0
   },
   "refusals": {
@@ -30,7 +30,9 @@
     "watchdog clamps and never reaches zero": true
   },
   "replay_compared": 24,
+  "replay_detail": "replayed 24 commands against gateport-uart; all results matched (6 observation mismatches tolerated: strict=False)",
   "replay_ok": true,
+  "replay_tolerated": 6,
   "sovereignty": {
     "recovered": true,
     "reset_used": false,

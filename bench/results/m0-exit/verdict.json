@@ -21,7 +21,9 @@
   "refusals_recorded": true,
   "replay_compared": 13,
   "replay_console_identical": true,
+  "replay_detail": "replayed 13 commands against puppet-qemu-rsp; all results matched (1 observation mismatches tolerated: strict=False)",
   "replay_ok": true,
+  "replay_tolerated": 1,
   "transcript": "bench/results/m0-exit/transcript.jsonl",
   "verdict": {
     "fault became a conversation and the machine healed": true,

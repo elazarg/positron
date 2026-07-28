@@ -237,6 +237,10 @@ def demo(workdir: str, keep: bool = False) -> dict:
     print(f"   console replay    : {second_uart.strip()!r}")
     print(f"   identical console output: {'yes' if same else 'NO'}")
     out["replay_ok"] = result.ok
+    # Recorded, because "green" and "green with eight tolerated mismatches" are
+    # different claims and only one of them was being written down.
+    out["replay_tolerated"] = result.tolerated
+    out["replay_detail"] = result.detail.strip()
     out["replay_console_identical"] = same
     out["replay_compared"] = result.compared
 

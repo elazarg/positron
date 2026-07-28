@@ -18,7 +18,7 @@ Fixed now so work can start (revisit only with a reason):
 | Harness language | Python (fast iteration; RSP/QMP are trivial framed protocols). Verbs exposed to the agent as an MCP server so any agent can be the mind (DESIGN.md §5.4). Port to Rust only if measurements demand it |
 | M0 control channel | Hand-rolled minimal gdbstub (RSP) client + QMP socket. No gdb dependency |
 | Port protocol (M1+) | Length-prefixed binary frames, versioned; one schema file, hand-implemented on both sides, kept honest by golden-frame tests |
-| Transcript | JSONL, append-only: `{seq, t_wall, dir: cmd|evt, name, args, result_digest}`; replayer ignores `t_wall` |
+| Transcript | JSONL, append-only: `{seq, t_wall, dir: cmd\|evt\|note, name, args, result_digest}`; replayer ignores `t_wall`. `note` is operator prose and is never replayed. Events are *awaited* rather than re-injected, and `uart`/`tick` are streams whose count carries no information (see `harness/transcript/replay.py`) |
 | Dev host | Windows native for harness (Python/Rust present); QEMU either native Windows or inside WSL2 — decide at M0 setup by which installs cleanly first. Beware CRLF when editing files that WSL shells execute (workspace lesson) |
 | Repo | `git init` at M0; every milestone lands as reviewable commits |
 

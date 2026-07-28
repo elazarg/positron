@@ -159,6 +159,11 @@ pub static ACTUATOR: AtomicU64 = AtomicU64::new(0);
 
 /// How many silent ticks before the gate parks everything and waits.  At the
 /// default 100 ms period this is 10 seconds.
+///
+/// Mirrors `schema.UNREACHABLE_TICKS`, and it has to: the mind derives its
+/// keepalive interval from this number times the period it was told, so the two
+/// sides agreeing is what keeps the backstop from firing on an operator that is
+/// merely thinking.
 pub const UNREACHABLE_TICKS: u64 = 100;
 
 pub fn ctl(hart: usize) -> &'static mut HartCtl {
