@@ -80,8 +80,21 @@ class Envelope:
     bytes cannot forge it.
     """
 
+    #: Below this, a nonce is not a fence.  Two separate reasons, both real:
+    #: a short token is guessable, and — because `wrap` scrubs the nonce out of
+    #: the payload so it cannot be echoed back — a short one also matches ordinary
+    #: content and mangles it. A one-character nonce turns "not shown" into
+    #: "?ot show?". So a supplied nonce that is too short is lengthened rather
+    #: than trusted.
+    MIN_NONCE = 8
+
     def __init__(self, nonce: str | None = None):
-        self.nonce = nonce or secrets.token_hex(6)
+        if nonce and len(nonce) >= self.MIN_NONCE:
+            self.nonce = nonce
+        else:
+            # Keep whatever was supplied as a prefix — it may be meaningful to
+            # whoever set it — and make it long enough to be a fence.
+            self.nonce = (nonce or "") + secrets.token_hex(6)
 
     @property
     def open_tag(self) -> str:

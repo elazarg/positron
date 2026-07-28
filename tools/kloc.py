@@ -43,6 +43,7 @@ def strip_rust(text: str) -> list[str]:
     depth = 0
     in_test_cfg = False
     test_brace_depth = 0
+    test_opened = False
     for raw in text.splitlines():
         line = raw
         # nested /* */ handling
@@ -72,14 +73,27 @@ def strip_rust(text: str) -> list[str]:
         if not in_test_cfg and re.match(r"#\[cfg\(test\)\]", stripped):
             in_test_cfg = True
             test_brace_depth = 0
+            test_opened = False
             continue
         if in_test_cfg:
-            # `a <= 0 and "{" in s or a < 0` bound as `(a and b) or c`, which let the
-            # first line *after* a test block be swallowed. Written out plainly:
-            # the block ends when its braces balance again.
+            # Skipping a test block is a three-state problem and was twice written
+            # as a one-liner that got it wrong:
+            #
+            #   * the attribute line may be followed by `mod t {` (opens here),
+            #   * ... or by a one-line `fn t() {}` (opens and closes here),
+            #   * and the closing `}` belongs to the block, so the *next* line is
+            #     the first that ships.
+            #
+            # The first version's `depth <= 0 and "{" in s or depth < 0` bound as
+            # `(a and b) or c` and swallowed the line after the block; the second
+            # never fired on a bare `}` and swallowed the whole rest of the file.
             test_brace_depth += stripped.count("{") - stripped.count("}")
-            if test_brace_depth <= 0 and "{" in stripped:
+            if test_opened and test_brace_depth <= 0:
                 in_test_cfg = False
+            elif test_brace_depth > 0:
+                test_opened = True
+            elif "{" in stripped:
+                in_test_cfg = False  # opened and closed on this one line
             continue
         out.append(stripped)
     return out

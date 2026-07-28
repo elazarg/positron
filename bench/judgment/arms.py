@@ -44,8 +44,12 @@ class RecordedArm:
 
     def cost(self) -> dict:
         out = dict(self.doc.get("cost", {}))
-        out.setdefault("note",
-                       "deliberation happened once, out of band; wall_s here is replay time")
+        # Always stated, never merely defaulted: a recorded arm's `wall_s` is replay
+        # time and must not be compared against a scripted arm's. Leaving this to
+        # `setdefault` meant a file that happened to supply its own `note` silently
+        # dropped the caveat the report depends on.
+        out["measures"] = ("wall_s is replay time, not thinking time: the "
+                           "deliberation happened once, out of band")
         return out
 
     def _plan(self, key: str):
@@ -208,40 +212,59 @@ def _absorb_usage(cost: dict, envelope: dict) -> None:
 
 
 def _last_json(text: str):
-    """Find the last balanced JSON value in a stream of prose."""
+    """Find the last balanced *top-level* JSON value in a stream of prose.
+
+    "Top-level" is the part that was wrong at first. An earlier version scanned
+    every `{` independently and kept whichever parsed with the greatest start
+    offset — which for `{"jobs": {"a": {}}}` is the innermost `{}`. A model that
+    answered with a nested plan had it silently replaced by an empty object, and the
+    arm scored zero for a reason that had nothing to do with its judgment.
+
+    So: scan left to right, and when a value parses, skip past its end before
+    looking again. Nested values are then never candidates, and "last" means the
+    last thing the model actually said.
+    """
     best = None
-    for opener, closer in (("{", "}"), ("[", "]")):
-        start = -1
-        while True:
-            start = text.find(opener, start + 1)
-            if start < 0:
-                break
-            depth = 0
-            in_str = False
-            esc = False
-            for i in range(start, len(text)):
-                ch = text[i]
-                if in_str:
-                    if esc:
-                        esc = False
-                    elif ch == "\\":
-                        esc = True
-                    elif ch == '"':
-                        in_str = False
-                    continue
-                if ch == '"':
-                    in_str = True
-                elif ch == opener:
-                    depth += 1
-                elif ch == closer:
-                    depth -= 1
-                    if depth == 0:
-                        try:
-                            best = (start, json.loads(text[start : i + 1]))
-                        except json.JSONDecodeError:
-                            pass
-                        break
-    return best[1] if best else None
+    i = 0
+    n = len(text)
+    while i < n:
+        ch = text[i]
+        if ch not in "{[":
+            i += 1
+            continue
+        closer = "}" if ch == "{" else "]"
+        depth = 0
+        in_str = False
+        esc = False
+        end = -1
+        for j in range(i, n):
+            c = text[j]
+            if in_str:
+                if esc:
+                    esc = False
+                elif c == "\\":
+                    esc = True
+                elif c == '"':
+                    in_str = False
+                continue
+            if c == '"':
+                in_str = True
+            elif c == ch:
+                depth += 1
+            elif c == closer:
+                depth -= 1
+                if depth == 0:
+                    end = j
+                    break
+        if end < 0:
+            i += 1
+            continue
+        try:
+            best = json.loads(text[i : end + 1])
+            i = end + 1  # skip the whole value: its innards are not candidates
+        except json.JSONDecodeError:
+            i += 1
+    return best
 
 
 #: How much memory a mind arm may be handed around the faulting instruction.

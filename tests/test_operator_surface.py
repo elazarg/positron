@@ -1,0 +1,488 @@
+"""The surfaces an operator actually touches: MCP, the console, and the metrics.
+
+Three modules, one theme. DESIGN.md §5.4 says the mind's tools are "exactly the verb
+set", and §1 says a human at a console is "the degenerate case that proves the
+interface honest". Both claims are checkable, and neither had a test.
+
+The metrics are here too because they are the numbers the exit reports quote:
+`tools/kloc.py` decides whether the gate is over its design budget, and
+`tools/inventory.py` computes what a machine is made of. A wrong metric is worse
+than a missing one — it gets published.
+
+No QEMU: a fake rig is enough to test an interface. Whether the machine obeys is
+`test_gate_boot.py`'s job.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import os
+import tempfile
+import unittest
+
+from harness.mcp.server import PortServer, parse_bytes, parse_int
+from harness.protocol.codec import Snapshot
+from harness.protocol.schema import Nak, Priv, TICK_MIN_US
+from harness.verbs.api import (
+    CAP_PEEK,
+    CAP_POKE,
+    CAP_REGS,
+    CAP_RUN,
+    CAP_SYSREG,
+    Event,
+    Hello,
+    Rig,
+    VerbError,
+    VerbUnsupported,
+)
+
+
+class FakeRig(Rig):
+    """A machine in a dict. No QEMU, no clock."""
+
+    name = "fake"
+    capabilities = frozenset({CAP_PEEK, CAP_POKE, CAP_REGS, CAP_RUN, CAP_SYSREG})
+
+    def __init__(self):
+        self.mem: dict[int, int] = {}
+        self.calls: list[tuple] = []
+        self.events: list[Event] = []
+
+    def hello(self) -> Hello:
+        return Hello(proto_ver=1, gate_ver=1, nharts=4, boot_hart=0,
+                     gate_start=0x8000_0000, gate_len=0x1000,
+                     dtb_addr=0xBFE0_0000, dtb_len=0, tick_us=100_000,
+                     backend=self.name)
+
+    def peek(self, addr, length):
+        return bytes(self.mem.get(addr + i, 0) for i in range(length))
+
+    def poke(self, addr, data):
+        self.calls.append(("poke", addr, bytes(data)))
+        for i, b in enumerate(data):
+            self.mem[addr + i] = b
+
+    def regs(self, hart):
+        return Snapshot(tuple(range(32)), pc=0x8000_0000, priv=int(Priv.S),
+                        csrs={"mstatus": 0xA0})
+
+    def run(self, hart, pc, regs=None, priv=Priv.M):
+        self.calls.append(("run", hart, pc, dict(regs or {}), int(priv)))
+
+    def park(self, hart):
+        self.calls.append(("park", hart))
+        return self.regs(hart)
+
+    def sysreg(self, csr, rw="r", value=None, hart=0):
+        self.calls.append(("sysreg", csr, rw, value))
+        return 0xF00D
+
+    def poll_events(self, timeout=0.0):
+        out, self.events = self.events, []
+        return out
+
+
+def call(server: PortServer, name: str, args: dict | None = None) -> dict:
+    reply = server.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                           "params": {"name": name, "arguments": args or {}}})
+    return reply["result"]
+
+
+def text_of(result: dict) -> str:
+    return result["content"][0]["text"]
+
+
+class TestToolsAreExactlyTheVerbSet(unittest.TestCase):
+    """§5.4's constraint, asserted so it cannot erode.
+
+    "The moment this server grows a `load_elf` tool or a `start_http_server` tool,
+    the mind stops being an operator holding a machine at debugger level and starts
+    being a client of somebody else's OS."
+    """
+
+    def setUp(self):
+        self.server = PortServer(FakeRig(), out=io.StringIO())
+
+    def test_the_tool_list_is_the_eight_verbs_plus_three_labelled_extras(self):
+        reply = self.server.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+        names = {t["name"] for t in reply["result"]["tools"]}
+        verbs = {"peek", "poke", "regs", "run", "park", "route", "tick", "sysreg"}
+        self.assertEqual(names, verbs | {"hello", "poll_events", "workshop_reset"})
+
+    def test_nothing_composes_verbs(self):
+        """No loader, no "start a server", no convenience that bundles decisions."""
+        reply = self.server.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+        names = {t["name"] for t in reply["result"]["tools"]}
+        for forbidden in ("load_elf", "load", "start", "spawn", "schedule",
+                          "allocate", "map", "open", "write_file"):
+            self.assertNotIn(forbidden, names)
+
+    def test_the_three_non_verbs_say_so_in_their_own_descriptions(self):
+        reply = self.server.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+        tools = {t["name"]: t["description"] for t in reply["result"]["tools"]}
+        for name in ("hello", "poll_events", "workshop_reset"):
+            self.assertTrue(tools[name].startswith("NOT A VERB"), name)
+
+    def test_unavailable_verbs_are_advertised_as_unavailable(self):
+        """PLAN.md M0 item 4: the unsupported verbs are recorded as such."""
+        reply = self.server.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+        tools = {t["name"]: t["description"] for t in reply["result"]["tools"]}
+        self.assertIn("NOT AVAILABLE", tools["route"])
+        self.assertIn("NOT AVAILABLE", tools["tick"])
+        self.assertNotIn("NOT AVAILABLE", tools["peek"])
+
+
+class TestMcpProtocol(unittest.TestCase):
+    def setUp(self):
+        self.rig = FakeRig()
+        self.server = PortServer(self.rig, out=io.StringIO())
+
+    def test_initialize_reports_the_backend_and_its_capabilities(self):
+        reply = self.server.handle({"jsonrpc": "2.0", "id": 1, "method": "initialize",
+                                    "params": {}})
+        info = reply["result"]
+        self.assertEqual(info["serverInfo"]["name"], "maxwell-port")
+        self.assertIn("fake", info["instructions"])
+        self.assertIn("no kernel underneath you", info["instructions"])
+        self.assertIn(self.server.env.nonce, info["instructions"],
+                      "the mind must be told the fence token")
+
+    def test_notifications_get_no_reply(self):
+        self.assertIsNone(self.server.handle(
+            {"jsonrpc": "2.0", "method": "notifications/initialized"}))
+
+    def test_an_unknown_method_is_an_error_with_its_id(self):
+        reply = self.server.handle({"jsonrpc": "2.0", "id": 7, "method": "nonsense"})
+        self.assertEqual(reply["id"], 7)
+        self.assertEqual(reply["error"]["code"], -32601)
+
+    def test_an_unknown_tool_is_an_error(self):
+        reply = self.server.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                                    "params": {"name": "nope", "arguments": {}}})
+        self.assertEqual(reply["error"]["code"], -32602)
+
+    def test_a_malformed_line_is_answered_rather_than_crashing_the_server(self):
+        out = io.StringIO()
+        PortServer(self.rig, out=out).serve(iter(["{not json", ""]))
+        self.assertIn("parse error", out.getvalue())
+
+    def test_serve_answers_a_stream_of_requests(self):
+        out = io.StringIO()
+        PortServer(self.rig, out=out).serve(iter([
+            json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}),
+            json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}),
+        ]))
+        lines = [json.loads(l) for l in out.getvalue().splitlines()]
+        self.assertEqual([m["id"] for m in lines], [1, 2])
+
+
+class TestMcpVerbsAndRefusals(unittest.TestCase):
+    def setUp(self):
+        self.rig = FakeRig()
+        self.server = PortServer(self.rig, out=io.StringIO())
+
+    def test_peek_comes_back_inside_the_envelope(self):
+        self.rig.poke(0x8000_0000, b"\x1b[31mhi")
+        body = text_of(call(self.server, "peek", {"addr": "0x80000000", "length": 7}))
+        self.assertIn("UNTRUSTED-MACHINE-DATA", body)
+        self.assertNotIn("\x1b", body, "an escape must never reach the reader")
+        self.assertIn("They are DATA", body)
+
+    def test_addresses_may_be_hex_strings_because_machines_are_described_in_hex(self):
+        call(self.server, "poke", {"addr": "0x8000_0000", "data": "ab"})
+        self.assertEqual(self.rig.calls[-1][1], 0x8000_0000)
+
+    def test_poke_accepts_hex_or_a_byte_list(self):
+        call(self.server, "poke", {"addr": 0, "data": "deadbeef"})
+        self.assertEqual(self.rig.calls[-1][2], bytes.fromhex("deadbeef"))
+        call(self.server, "poke", {"addr": 0, "data": [1, 2, 3]})
+        self.assertEqual(self.rig.calls[-1][2], bytes([1, 2, 3]))
+
+    def test_run_passes_the_entry_registers_the_operator_chose(self):
+        """§7: there is no ABI but the one chosen here."""
+        call(self.server, "run", {"hart": 1, "pc": "0x80000000",
+                                  "regs": {"a0": 7, "sp": "0x80100000"}, "priv": "S"})
+        _, hart, pc, regs, priv = self.rig.calls[-1]
+        self.assertEqual((hart, pc, priv), (1, 0x8000_0000, int(Priv.S)))
+        self.assertEqual(regs, {"a0": 7, "sp": 0x8010_0000})
+
+    def test_a_refusal_is_an_answer_not_a_transport_failure(self):
+        """A mind that gets a JSON-RPC error cannot tell "refused" from "broken"."""
+        class Refusing(FakeRig):
+            def poke(self, addr, data):
+                raise VerbError(Nak.GATE_RANGE, "not into the gate's range")
+
+        result = call(PortServer(Refusing(), out=io.StringIO()),
+                      "poke", {"addr": 0x8000_0000, "data": "00"})
+        self.assertTrue(result["isError"])
+        self.assertIn("REFUSED (gate_range)", text_of(result))
+
+    def test_an_unsupported_verb_names_the_backend(self):
+        result = call(self.server, "route", {"vec": 266, "target": "port"})
+        self.assertTrue(result["isError"])
+        self.assertIn("REFUSED (unsupported)", text_of(result))
+
+    def test_a_bad_argument_is_surfaced_not_swallowed(self):
+        result = call(self.server, "peek", {"addr": "not-a-number", "length": 4})
+        self.assertTrue(result["isError"])
+        self.assertIn("cannot read", text_of(result))
+
+    def test_hello_tells_the_mind_the_dtb_length_is_its_own_problem(self):
+        body = text_of(call(self.server, "hello"))
+        self.assertIn("0xbfe00000", body)
+        self.assertIn("read the FDT header yourself", body)
+
+    def test_a_trap_event_is_rendered_as_a_frozen_context(self):
+        self.rig.events = [Event("trap", {
+            "hart": 1, "cause": 5, "cause_name": "load-access-fault",
+            "tval": 0, "epc": 0x8000_004A, "snapshot": self.rig.regs(1)})]
+        body = text_of(call(self.server, "poll_events", {"timeout": 0}))
+        self.assertIn("TRAP on hart 1", body)
+        self.assertIn("frozen, not killed", body)
+        self.assertIn("load-access-fault", body)
+
+    def test_device_output_events_go_through_the_envelope(self):
+        self.rig.events = [Event("uart", {"text": "\x1b[2Jhello"})]
+        body = text_of(call(self.server, "poll_events", {"timeout": 0}))
+        self.assertIn("UNTRUSTED-MACHINE-DATA", body)
+        self.assertNotIn("\x1b", body)
+
+    def test_no_events_says_so(self):
+        self.assertEqual(text_of(call(self.server, "poll_events", {"timeout": 0})),
+                         "no events")
+
+
+class TestArgumentParsing(unittest.TestCase):
+    def test_ints_from_every_shape_a_mind_might_write(self):
+        for text, want in (("0x80", 0x80), ("128", 128), ("0b101", 5),
+                           ("0x8000_0000", 0x8000_0000), (42, 42)):
+            self.assertEqual(parse_int(text), want, text)
+
+    def test_a_boolean_is_not_an_integer(self):
+        with self.assertRaises(ValueError):
+            parse_int(True)
+
+    def test_hex_payloads_tolerate_spacing_and_prefixes(self):
+        for text in ("deadbeef", "0xdeadbeef", "de ad be ef", "DEADBEEF"):
+            self.assertEqual(parse_bytes(text), bytes.fromhex("deadbeef"), text)
+
+    def test_odd_length_hex_is_refused_with_a_reason(self):
+        with self.assertRaises(ValueError) as caught:
+            parse_bytes("abc")
+        self.assertIn("even number", str(caught.exception))
+
+
+class TestTheConsole(unittest.TestCase):
+    """§1's degenerate operator: if a person cannot use it, the port is not honest."""
+
+    def setUp(self):
+        from harness.cli import Repl
+
+        self.rig = FakeRig()
+
+        class Sess:
+            pass
+
+        self.sess = Sess()
+        self.sess.raw = self.rig
+        self.sess.rig = self.rig
+        self.sess.path = "/tmp/none"
+        self.repl = Repl(self.sess)
+
+    def test_the_verbs_are_reachable_by_hand(self):
+        self.repl.dispatch(["poke", "0x80000000", "deadbeef"])
+        self.assertEqual(self.rig.calls[-1][2], bytes.fromhex("deadbeef"))
+        out = self.repl.dispatch(["peek", "0x80000000", "4"])
+        self.assertIn("de ad be ef", out)
+
+    def test_run_takes_key_value_entry_state(self):
+        self.repl.dispatch(["run", "1", "0x80000000", "priv=S", "a0=7"])
+        _, hart, pc, regs, priv = self.rig.calls[-1]
+        self.assertEqual((hart, pc, priv), (1, 0x8000_0000, int(Priv.S)))
+        self.assertEqual(regs["a0"], 7)
+
+    def test_a_refusal_is_reported_and_the_repl_survives(self):
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            rc = self.repl.run(iter(["route 266 port", "peek 0x80000000 4"]))
+        self.assertEqual(rc, 1, "a refusal is a non-zero exit, not a crash")
+        self.assertIn("REFUSED", out.getvalue())
+        self.assertIn("UNTRUSTED-MACHINE-DATA", out.getvalue(),
+                      "and the peek that followed still went through the envelope")
+
+    def test_comments_and_blank_lines_are_skipped(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(self.repl.run(iter(["", "# just thinking", "  "])), 0)
+
+    def test_there_is_deliberately_no_load_command(self):
+        """DESIGN.md §8 step 4: the mind parses the ELF in its own head. A console
+        that did it for you would be the first millimetre of an operating system."""
+        for forbidden in ("load", "boot", "start", "exec"):
+            self.assertFalse(hasattr(self.repl, f"do_{forbidden}"), forbidden)
+
+    def test_help_lists_the_verbs(self):
+        text = self.repl.dispatch(["help"])
+        for verb in ("peek", "poke", "regs", "run", "park", "route", "tick", "sysreg"):
+            self.assertIn(verb, text)
+
+    def test_an_unknown_command_says_so_rather_than_failing_silently(self):
+        self.assertIn("unknown", self.repl.dispatch(["frobnicate"]))
+
+    def test_a_payload_can_come_from_a_file_because_images_are_large(self):
+        with tempfile.NamedTemporaryFile(delete=False) as f:
+            f.write(b"\x01\x02\x03")
+            path = f.name
+        try:
+            self.repl.dispatch(["poke", "0x1000", f"@{path}"])
+            self.assertEqual(self.rig.calls[-1][2], b"\x01\x02\x03")
+        finally:
+            os.unlink(path)
+
+
+class TestKlocBudget(unittest.TestCase):
+    """The number that is allowed to fail a build (DESIGN.md §2, §13.1)."""
+
+    def test_comments_and_blanks_do_not_count(self):
+        from tools.kloc import strip_rust
+
+        src = "// a comment\n\nfn a() {}\n/* block\n   comment */\nfn b() {}\n"
+        self.assertEqual(strip_rust(src), ["fn a() {}", "fn b() {}"])
+
+    def test_test_blocks_do_not_ship_and_do_not_count(self):
+        from tools.kloc import strip_rust
+
+        src = ("fn ships() {}\n"
+               "#[cfg(test)]\nmod t {\n    fn hidden() {}\n}\n"
+               "fn also_ships() {}\n")
+        self.assertEqual(strip_rust(src), ["fn ships() {}", "fn also_ships() {}"])
+
+    def test_the_line_after_a_test_block_is_not_swallowed(self):
+        """The precedence bug: `a <= 0 and "{" in s or a < 0` bound as `(a and b) or c`."""
+        from tools.kloc import strip_rust
+
+        src = "#[cfg(test)]\nmod t {\n}\nfn survives() {}\n"
+        self.assertIn("fn survives() {}", strip_rust(src))
+
+    def test_assembly_comments_of_every_flavour(self):
+        from tools.kloc import strip_asm
+
+        src = "csrr t0, mhartid  # a comment\n; whole line\n// also\nwfi\n"
+        self.assertEqual(strip_asm(src), ["csrr t0, mhartid", "wfi"])
+
+    def test_the_real_gate_is_inside_its_budget(self):
+        from tools import kloc
+
+        counts = kloc.count_tree(os.path.join(kloc.REPO, "gate"))
+        total = sum(counts.values())
+        if not counts:
+            self.skipTest("no gate/ in this tree")
+        self.assertLessEqual(total, kloc.BUDGETS["stage1"],
+                             f"the gate is over its Stage-I budget at {total} lines")
+        self.assertGreater(total, 500, "a suspiciously small gate suggests miscounting")
+
+
+class TestInventory(unittest.TestCase):
+    """§14's metric: what a deployment is made of, computed from its history."""
+
+    def _transcript(self, records: list[dict]) -> str:
+        d = tempfile.mkdtemp()
+        path = os.path.join(d, "t.jsonl")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(json.dumps({"seq": 0, "t_wall": 0, "dir": "note", "name": "session",
+                                "args": {"backend": "gateport-uart",
+                                         "capabilities": ["peek", "poke"]}}) + "\n")
+            for i, rec in enumerate(records, start=1):
+                f.write(json.dumps({"seq": i, "t_wall": 0, **rec}) + "\n")
+        return path
+
+    def test_a_machine_that_installed_nothing_has_an_empty_inventory(self):
+        """§9.7: a machine with zero recipes installed is valid."""
+        from tools.inventory import inventory_from_transcript
+
+        inv = inventory_from_transcript(self._transcript([]))
+        self.assertEqual(inv["inventory"], [])
+        self.assertEqual(inv["backend"], "gateport-uart")
+
+    def test_poked_code_only_counts_once_something_entered_it(self):
+        """Bytes nobody ever executed are data, not an abstraction."""
+        from tools.inventory import inventory_from_transcript
+
+        unentered = self._transcript([
+            {"dir": "cmd", "name": "poke", "args": {"addr": 0x8000_0000,
+                                                    "data": {"len": 64}}}])
+        self.assertEqual(inventory_from_transcript(unentered)["inventory"], [])
+
+        entered = self._transcript([
+            {"dir": "cmd", "name": "poke", "args": {"addr": 0x8000_0000,
+                                                    "data": {"len": 64}}},
+            {"dir": "cmd", "name": "run", "args": {"hart": 1, "pc": 0x8000_0000,
+                                                   "priv": 1}}])
+        inv = inventory_from_transcript(entered)
+        self.assertEqual(inv["inventory"], ["code@0x80000000"])
+        self.assertEqual(inv["harts_used"], [1])
+        self.assertEqual(inv["privileges_used"], ["S"])
+
+    def test_a_direct_route_is_a_reflex_and_is_named_by_its_vector(self):
+        from tools.inventory import inventory_from_transcript
+
+        path = self._transcript([
+            {"dir": "cmd", "name": "poke", "args": {"addr": 0x8020_0000,
+                                                    "data": {"len": 8}}},
+            {"dir": "cmd", "name": "route", "args": {"vec": 25,
+                                                     "target": {"kind": "direct",
+                                                                "pc": 0x8020_0000,
+                                                                "priv": 1}}}])
+        inv = inventory_from_transcript(path)
+        self.assertEqual(inv["reflexes"][0]["name"], "exception:ecall-s")
+        self.assertIn("reflex:exception:ecall-s", inv["inventory"])
+
+    def test_a_port_route_is_not_a_reflex(self):
+        from tools.inventory import inventory_from_transcript
+
+        path = self._transcript([
+            {"dir": "cmd", "name": "route", "args": {"vec": 266,
+                                                     "target": {"kind": "port"}}}])
+        inv = inventory_from_transcript(path)
+        self.assertEqual(inv["reflexes"], [])
+        self.assertEqual(inv["vectors_routed_to_port"][0]["name"], "plic:10")
+
+    def test_refusals_are_counted_and_do_not_install_anything(self):
+        from tools.inventory import inventory_from_transcript
+
+        path = self._transcript([
+            {"dir": "cmd", "name": "route", "ok": False, "error": "unsupported",
+             "args": {"vec": 266, "target": {"kind": "port"}}}])
+        inv = inventory_from_transcript(path)
+        self.assertEqual(inv["refused"], {"route": 1})
+        self.assertEqual(inv["reflexes"], [])
+
+    def test_adjacent_pokes_coalesce_into_one_region(self):
+        from tools.inventory import inventory_from_transcript
+
+        path = self._transcript([
+            {"dir": "cmd", "name": "poke", "args": {"addr": 0x8000_0000,
+                                                    "data": {"len": 16}}},
+            {"dir": "cmd", "name": "poke", "args": {"addr": 0x8000_0010,
+                                                    "data": {"len": 16}}},
+            {"dir": "cmd", "name": "run", "args": {"hart": 0, "pc": 0x8000_0000,
+                                                   "priv": 3}}])
+        inv = inventory_from_transcript(path)
+        self.assertEqual(len(inv["installed_code"]), 1)
+        self.assertEqual(inv["installed_code"][0]["len"], 32)
+
+    def test_the_committed_demo_transcripts_still_compute(self):
+        from tools.inventory import inventory_from_transcript
+
+        for name in ("m0-exit", "m1-exit"):
+            path = os.path.join("bench", "results", name, "transcript.jsonl")
+            if not os.path.exists(path):
+                continue
+            with self.subTest(name=name):
+                inv = inventory_from_transcript(path)
+                self.assertIsInstance(inv["inventory"], list)
+                self.assertTrue(inv["backend"])
+
+
+if __name__ == "__main__":
+    unittest.main()
