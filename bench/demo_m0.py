@@ -214,6 +214,37 @@ def demo(workdir: str, keep: bool = False) -> dict:
     finally:
         session.close()
 
+
+    # -- the abstraction inventory (DESIGN.md §2, §14) ---------------------
+    #
+    # Three lines, not one, and the third is the interesting one.
+    #
+    # §14 asks for "abstraction inventories per deployment", and §2's inventory is a
+    # property of the *machine* — so the transcript-derived list is the metric: it is
+    # the only artifact that cannot be wrong about what happened. The ledger's list is
+    # not a competing answer to the same question; it is what the operator believed it
+    # installed.
+    #
+    # Which makes the gap worth publishing rather than reconciling away. A persistent
+    # difference between intent and transcript is exactly the confidence inflation
+    # DESIGN.md §13.7 predicts, and `check_against_transcript` is the check that says
+    # so — a ledger claiming a reflex the transcript never poked is a mind fooling
+    # itself.
+    from harness.notes import check_against_transcript
+    from tools.inventory import inventory_from_transcript
+
+    measured = inventory_from_transcript(session.path)["inventory"]
+    declared = out.get("inventory", [])
+    gaps = check_against_transcript(led, read_jsonl(session.path))
+    out["inventory_measured"] = measured
+    out["inventory_declared"] = declared
+    out["inventory_gaps"] = gaps
+    print()
+    print(f"   abstraction inventory (measured, §14) : {{{', '.join(measured)}}}")
+    print(f"   declared intent (the ledger)          : {{{', '.join(declared)}}}")
+    print(f"   intent vs transcript                  : "
+          f"{'no gap' if not gaps else gaps}")
+
     # -- 8. replay ---------------------------------------------------------
     say("8. replay the transcript against a fresh machine.",
         "This is the auditability claim, tested.")
@@ -283,6 +314,7 @@ def demo(workdir: str, keep: bool = False) -> dict:
         "refusals recorded rather than hidden": out.get("refusals_recorded"),
         "fault became a conversation and the machine healed": out.get("healed"),
         "operator ledger audits clean": out.get("ledger_clean"),
+        "declared intent matches the transcript": not out.get("inventory_gaps"),
         "transcript replayed without divergence": out.get("replay_ok"),
         "replay produced identical console output": out.get("replay_console_identical"),
         "the transcript's console record is consistent with the machine's":

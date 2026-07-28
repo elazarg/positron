@@ -17,7 +17,7 @@ Fixed now so work can start (revisit only with a reason):
 | Recipes / test workloads | Rust `no_std` (assembly where unavoidable), built to flat blobs with a small metadata sidecar (load addr, entry, arg registers) |
 | Harness language | Python (fast iteration; RSP/QMP are trivial framed protocols). Verbs exposed to the agent as an MCP server so any agent can be the mind (DESIGN.md §5.4). Port to Rust only if measurements demand it |
 | M0 control channel | Hand-rolled minimal gdbstub (RSP) client + QMP socket. No gdb dependency |
-| Port protocol (M1+) | Length-prefixed binary frames, versioned; one schema file, hand-implemented on both sides, kept honest by golden-frame tests |
+| Port protocol (M1+) | Length-prefixed binary frames, versioned; one schema file, hand-implemented on both sides, kept honest by golden frames replayed across the real wire (see M1 item 3) |
 | Transcript | JSONL, append-only: `{seq, t_wall, dir: cmd\|evt\|note, name, args, result_digest}`; replayer ignores `t_wall`. `note` is operator prose and is never replayed. Events are *awaited* rather than re-injected, and `uart`/`tick` are streams whose count carries no information (see `harness/transcript/replay.py`) |
 | Dev host | Windows native for harness (Python/Rust present); QEMU either native Windows or inside WSL2 — decide at M0 setup by which installs cleanly first. Beware CRLF when editing files that WSL shells execute (workspace lesson) |
 | Repo | `git init` at M0; every milestone lands as reviewable commits |
@@ -91,10 +91,10 @@ Exit (DESIGN.md §14 M0): agent pokes+runs `hello` purely through verbs; transcr
 Work items:
 1. `gate/`: boot asm (park harts in `wfi`, PMP-lock gate range, M-mode trap vector), 16550 port driver, frame codec, verb dispatch (all eight verbs — DESIGN.md §4), watchdog via CLINT `mtimecmp`, park/IPI via CLINT MSIP, `route` via `mideleg`/`medeleg` + PLIC claim/enable.
 2. `harness/rig/gateport.py` backend: same verb API, now over the serial port frames; `hello` event carries memory map + hart count + raw DTB pointer.
-3. Protocol golden tests: byte-exact frames checked on both sides; fuzz the gate's decoder (malformed frames must not wedge it).
+3. Protocol golden tests: byte-exact frames checked on both sides — the Python side by unit test, **the Rust side by replaying all 46 golden command frames across the wire to the booted gate** (`tests/test_gate_boot.py::TestGateProtocol`). There is **no host-target Rust test**: `cargo test` does not compile in `gate/` and never has (`no_std` has no `test` crate, and `service` calls `send`/`poll`, which are `#[cfg(not(test))]`). See `gate/src/port.rs`. Fuzz the gate's decoder — malformed frames must not wedge it.
 4. ~~`recipes/uart-echo`~~ → **`recipes/ecall-reflex`**: QEMU `virt` has one 16550 and the gate's *port* is that UART, so a reflex owning its receive FIFO would eat the operator's own frames. An exception vector is bound instead, which isolates the property better (an echo's rate is bounded by the serial line). Measured at 3.36 M events/s with ~3.7e-06 gate frames per event. `recipes/README.md` names the two proper fixes (goldfish RTC on PLIC 11, or moving the port to a PCI serial the mind enumerates itself).
 5. Sovereignty demo: `workloads/hostile-spin` (S-mode, traps masked as far as S-mode can) — watchdog tick still parks it; operator regains the machine; transcript shows the comeback.
-6. CI: `tools/kloc` gate budget (< 2 kloc) red/green; `cargo test` for codec; replay smoke test.
+6. CI: `tools/kloc` gate budget (< 2 kloc) red/green; the golden frames replayed against the booted gate (not `cargo test` — see item 3); replay smoke test.
 
 Exit: boot→`hello`; echo reflex works with zero gate involvement per interrupt; hostile reflex recovered without QEMU reset; transcripts replay.
 

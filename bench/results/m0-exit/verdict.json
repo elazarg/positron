@@ -17,6 +17,13 @@
   "inventory": [
     "hello-wiring"
   ],
+  "inventory_declared": [
+    "hello-wiring"
+  ],
+  "inventory_gaps": [],
+  "inventory_measured": [
+    "code@0x80000000"
+  ],
   "ledger_clean": true,
   "ok": true,
   "refusals_recorded": true,
@@ -32,6 +39,7 @@
   "transcript": "bench/results/m0-exit/transcript.jsonl",
   "transcript_console_is_consistent": true,
   "verdict": {
+    "declared intent matches the transcript": true,
     "fault became a conversation and the machine healed": true,
     "hello printed through verbs alone": true,
     "operator ledger audits clean": true,

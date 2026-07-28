@@ -4,7 +4,8 @@
 Every case here is a frozen sequence of bytes that both implementations must
 agree on: the Python codec today, `gate/src/port.rs` from M1 on.  When the two
 disagree, this file decides which one is wrong — that is the whole point of
-having it (PLAN.md M1 item 3, "byte-exact frames checked on both sides").
+having it (PLAN.md M1 item 3, "byte-exact frames checked on both sides" — the Rust
+side across the wire, since `cargo test` does not compile in `gate/`).
 
 Two rules keep the set trustworthy:
 
@@ -18,7 +19,11 @@ Two rules keep the set trustworthy:
    quietly fall behind the enum.
 
 The exported JSON (`tests/data/golden_frames.json`) is deliberately free of
-Python-specific encodings, because a Rust test will read it:
+Python-specific encodings, because the gate is held to it too — not by a Rust test
+reading this file, but by `tests/test_gate_boot.py::TestGateProtocol` sending every
+one of these command frames across the wire to the booted gate. (An earlier version
+of this docstring promised a host-target `#[cfg(test)]` block in `gate/src/port.rs`.
+It never compiled and has been removed; see that file.) So the JSON stays free of
 
 * `kind` / `op_name` are lowercase strings, `kind_num` / `op` are the integers
   the wire actually carries.  Read the integers; the names are for humans.
@@ -33,7 +38,7 @@ Python-specific encodings, because a Rust test will read it:
     itself.  Padding fields are omitted for the same reason: they are zero.
 
 Rebuilding a frame from `body_fields` alone must reproduce `hex` exactly — see
-`build_body`, which is the same operation the Rust test performs.
+`build_body`, which is the same operation the gate's decoder performs on the wire.
 """
 
 from __future__ import annotations
@@ -404,7 +409,8 @@ def _from_json(value: Any, typ: str) -> Any:
 def build_body(kind: int, op: int, fields: Mapping[str, Any]) -> bytes:
     """Rebuild a frame body from a golden case's JSON `body_fields` alone.
 
-    This is exactly what the Rust test does with `golden_frames.json`: read the
+    This is exactly what `tests/test_gate_boot.py` does with `golden_frames.json`
+    against the booted gate: read the
     decoded fields, encode them, and demand the bytes come back identical.  It
     reads the field *types* from `schema.CMD_BODY` and friends rather than
     guessing from the JSON, so the export and the schema table can never drift

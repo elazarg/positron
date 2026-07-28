@@ -12,7 +12,7 @@ PLAN.md §2 M1 exit criterion:
 - machine-side code: **1554 lines** of Rust + assembly, budget 2000 (`./mx kloc`)
 - artifacts: `m1-exit/transcript.jsonl`, `m1-exit/port.bin` (every byte in both directions),
   `m1-exit/verdict.json`, `notes/m1-gate/ledger.json`
-- suite: 339 tests, green
+- suite: 496 tests, green
 
 ## What the gate is
 
@@ -37,8 +37,8 @@ limits.
 
 | | |
 |---|---|
-| events serviced by the reflex | **3,495,515** in 1.04 s |
-| rate | **3.36 M/s** |
+| events serviced by the reflex | **3,529,489** in 1.0 s |
+| rate | **3.38 M/s** |
 | traps to the gate | **0** |
 | gate frames in the window | 13 (watchdog heartbeats) |
 | **gate frames per event** | **3.7 × 10⁻⁶** |
@@ -46,7 +46,7 @@ limits.
 That is DESIGN.md §4's claim — "delegated interrupts enter reflexes **directly at hardware speed,
 with the gate not on the path**" — measured rather than asserted. The 13 frames are the heartbeat
 ticking at its 100 ms period regardless of what is executing; they are not per-event involvement, and
-the rate is what proves it: a gate forwarding 3.4 million events per second over a 16550 is not a
+the rate is what proves it: a gate forwarding 3.5 million events per second over a 16550 is not a
 thing that can happen.
 
 ## Sovereignty — the thing M0 could not demonstrate at all
@@ -107,14 +107,14 @@ text is not, for a platform reason, and the fix is scheduled rather than forgott
 
 ## Replay
 
-24 commands re-executed against a freshly booted gate, no divergence, **two named
+26 commands re-executed against a freshly booted gate, no divergence, **two named
 nondeterministic regions** and 4 tolerated observations.
 
 The two named regions are `/chosen/rng-seed` (QEMU regenerates it every boot) and
-the ecall-reflex's counter (it counts events serviced in a wall-clock second, so no
+the `ecall-reflex` counter (it counts events serviced in a wall-clock second, so no
 two runs agree and none should). Naming them is what lets everything else be
-compared strictly instead of dropping to a mode that tolerates every observation —
-see `M0-exit.md`, which now replays fully strict with zero tolerances.
+compared loosely only where it must be, instead of dropping to a mode that tolerates
+every observation. M0's demo reaches zero tolerated the same way.
 
 **Neither demo runs `strict`, and the reason is the same in both.** This one parks
 its ecall caller *mid-computation*, and that hart's `a0` holds the reflex's running
@@ -124,8 +124,8 @@ moment is on the mind's clock. DESIGN.md §16 states the limit plainly: "the
 transcript replays *operations* exactly; *decisions* may not replay."
 
 So both run `strict=False`, everything nameable is named, and what remains tolerated
-is park snapshots rather than every observation the session made. M0 reaches 0
-tolerated that way; this demo reaches 4.
+is park snapshots rather than every observation the session made. M0's demo reaches
+zero that way; this demo reaches 4.
 
 **What this evidence used to be worth.** The first version of this line said "8
 observation mismatches tolerated" and meant less than it appeared to: `_await_event`
@@ -254,6 +254,30 @@ bookkeeping. None of it decides anything on anyone's behalf, and the §9 audit i
 reading is that a trusted base whose job is to always come back costs more than the
 first draft assumed.
 
+## The abstraction inventory, published as three things
+
+DESIGN.md §14 asks for "abstraction inventories per deployment", and §2's inventory
+is a property of the *machine*. So the **measured** list — computed from the
+transcript by `tools/inventory.py` — is the metric: it is the only artifact that
+cannot be wrong about what happened.
+
+The ledger's list is not a competing answer to the same question. It is what the
+operator *believed* it installed, and the two are written in different vocabularies
+on purpose: the transcript knows physical names (`code@0x80000000`), the ledger knows
+what they were for (`hello-wiring`).
+
+Which makes the gap worth publishing rather than reconciling away. A persistent
+difference between intent and transcript is exactly the confidence inflation
+falsification #7 predicts, and `harness/notes.py::check_against_transcript` is what
+detects it — a ledger claiming a reflex the transcript never poked is a mind fooling
+itself. It is now an exit check in both demos.
+
+| | |
+|---|---|
+| measured (the §14 metric) | `{reflex:exception:ecall-s, code@0x80100000, code@0x80100040, code@0x80100080, code@0x80200000, watchdog@100000us}` |
+| declared intent (the ledger) | `{ecall-reflex}` |
+| intent vs transcript | no gap |
+
 ## Open at M1
 
 - **The reflex device** (above). `rtc-tick` or PCI serial.
@@ -262,10 +286,14 @@ first draft assumed.
   available to `route`. The cost is one hart at 100% host CPU on an idle machine. The alternative
   is that the operator waits up to a watchdog period for every verb. Fixable with a UART interrupt
   routed to the gate at the price of that source; not fixed, and stated.
-- **The unreachable-operator backstop demands a keepalive.** §3 promises that "if the operator is
-  unreachable for N ticks, all harts park". The gate cannot distinguish an operator that is gone from
-  one that is thinking, so `GatePortRig` sends a no-op `tick` every 2 s. This is the only obligation
-  the gate places on the mind, and it should be in the design's §3 rather than only in the code.
+- **The unreachable-operator backstop demands a keepalive**, and that obligation belongs in the
+  design's §3 rather than only in the code. §3 promises that "if the operator is unreachable for N
+  ticks, all harts park"; the gate cannot distinguish an operator that is gone from one that is
+  thinking, so the mind has to say something. `GatePortRig` sends a `sysreg mhartid` — a read, so it
+  cannot mutate the machine behind the transcript's back — at an interval *derived* from the period
+  the gate reported (`tick_us × UNREACHABLE_TICKS × ¼`). A hardcoded interval was wrong at every
+  period but the default: at `TICK_MIN_US` the window is 100 ms, and a 2 s keepalive would have had
+  the gate park the machine while the mind was mid-thought.
 - **`sysreg` reaches only the boot hart.** Cross-hart CSR access needs the target hart to execute,
   which means parking and IPIs. Refused rather than faked.
 - **No measurement of steady-state overhead against a baseline.** That is M2, and it needs the Linux

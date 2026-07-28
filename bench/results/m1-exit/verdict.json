@@ -14,13 +14,25 @@
   "inventory": [
     "ecall-reflex"
   ],
+  "inventory_declared": [
+    "ecall-reflex"
+  ],
+  "inventory_gaps": [],
+  "inventory_measured": [
+    "reflex:exception:ecall-s",
+    "code@0x80100000",
+    "code@0x80100040",
+    "code@0x80100080",
+    "code@0x80200000",
+    "watchdog@100000us"
+  ],
   "ledger_clean": true,
   "ok": true,
   "reflex": {
-    "events": 3670134,
+    "events": 3529489,
     "gate_frames": 13,
-    "per_event": 3.542105002160684e-06,
-    "rate_per_s": 3512779.5527661974,
+    "per_event": 3.6832527314860594e-06,
+    "rate_per_s": 3377886.4174591666,
     "traps": 0
   },
   "refusals": {
@@ -52,6 +64,7 @@
   },
   "verdict": {
     "boot to hello on the real gate": true,
+    "declared intent matches the transcript": true,
     "every sovereignty attack refused": true,
     "fault froze the context instead of killing it": true,
     "hostile reflex recovered without a reset": true,

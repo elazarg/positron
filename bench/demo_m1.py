@@ -44,6 +44,7 @@ from harness.protocol.schema import (  # noqa: E402
     vec_exc,
     vec_irq,
 )
+from harness.transcript.record import read_jsonl  # noqa: E402
 from harness.transcript.replay import replay  # noqa: E402
 from harness.verbs.api import RouteTarget, VerbError  # noqa: E402
 
@@ -255,6 +256,37 @@ def demo(workdir: str) -> dict:
     finally:
         session.close()
 
+
+    # -- the abstraction inventory (DESIGN.md §2, §14) ---------------------
+    #
+    # Three lines, not one, and the third is the interesting one.
+    #
+    # §14 asks for "abstraction inventories per deployment", and §2's inventory is a
+    # property of the *machine* — so the transcript-derived list is the metric: it is
+    # the only artifact that cannot be wrong about what happened. The ledger's list is
+    # not a competing answer to the same question; it is what the operator believed it
+    # installed.
+    #
+    # Which makes the gap worth publishing rather than reconciling away. A persistent
+    # difference between intent and transcript is exactly the confidence inflation
+    # DESIGN.md §13.7 predicts, and `check_against_transcript` is the check that says
+    # so — a ledger claiming a reflex the transcript never poked is a mind fooling
+    # itself.
+    from harness.notes import check_against_transcript
+    from tools.inventory import inventory_from_transcript
+
+    measured = inventory_from_transcript(session.path)["inventory"]
+    declared = out.get("inventory", [])
+    gaps = check_against_transcript(led, read_jsonl(session.path))
+    out["inventory_measured"] = measured
+    out["inventory_declared"] = declared
+    out["inventory_gaps"] = gaps
+    print()
+    print(f"   abstraction inventory (measured, §14) : {{{', '.join(measured)}}}")
+    print(f"   declared intent (the ledger)          : {{{', '.join(declared)}}}")
+    print(f"   intent vs transcript                  : "
+          f"{'no gap' if not gaps else gaps}")
+
     # -- 7. replay ---------------------------------------------------------
     say("7. replay the transcript against a fresh machine.")
     from harness.rig.factory import open_rig
@@ -273,7 +305,10 @@ def demo(workdir: str) -> dict:
         #
         # Everything that *can* be named is named (see `volatile` above), so what
         # remains tolerated is that one snapshot rather than every observation.
-        # M0's demo runs `strict=True`: it parks nothing mid-computation.
+        # M0's demo cannot be strict either, for the same reason — it parks hart 0
+        # in `hello`'s `wfi` loop. An earlier revision of this comment claimed it
+        # could, which is the withdrawn claim surviving in code after the report
+        # that made it had already retracted it.
         result = replay(session.path, rig2, strict=False, volatile=volatile)
         print(f"   {result.detail.strip().splitlines()[-1]}")
     finally:
@@ -296,6 +331,7 @@ def demo(workdir: str) -> dict:
         "fault froze the context instead of killing it":
             bool(out.get("trap") and out["trap"].get("preserved")),
         "operator ledger audits clean": out.get("ledger_clean"),
+        "declared intent matches the transcript": not out.get("inventory_gaps"),
         "transcript replayed without divergence": out.get("replay_ok"),
     }
     for k, v in verdict.items():

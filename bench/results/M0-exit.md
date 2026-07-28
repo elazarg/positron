@@ -11,7 +11,7 @@ PLAN.md §2 M0 exit criterion:
 - machine-side code: **zero**, as the milestone requires
 - artifacts: `m0-exit/transcript.jsonl` (+ blobs), `m0-exit/verdict.json`,
   `judgment-v0-*.json` / `.md`, `notes/m0-puppet/ledger.json`
-- suite: 302 tests, green
+- suite: 496 tests, green
 
 ## What was demonstrated
 
@@ -24,8 +24,8 @@ PLAN.md §2 M0 exit criterion:
 | refusals | `route` and `tick` refused by the backend and recorded with `ok=false` |
 | fault | `crash` faulted; context **frozen, not killed**; `load-access-fault tval=0x0 epc=0x8000004a` |
 | repair | diagnosed from the frozen registers, resumed, machine printed `aaaaaaaaaaaaaaaa` |
-| replay | 13 operations re-executed against a fresh machine; console output byte-identical |
-| abstraction inventory | `{code@0x80000000}` |
+| replay | 14 commands re-executed against a fresh machine; console output byte-identical |
+| abstraction inventory (measured) | `{code@0x80000000}` |
 
 The repair is the part worth reading the transcript for. The mind was given four
 facts — `mcause`, `mtval`, `mepc`, and a register file — peeked the instruction at
@@ -183,6 +183,30 @@ manifest, contract or budget required by anything. Assurance manifests exist in
 `notes/m0-puppet/ledger.json` because the operator chose to write them, and
 `Ledger.audit()` is the test that goes red on a `proved` with no evidence or a
 `judgment` with no stated residual risk.
+
+## The abstraction inventory, published as three things
+
+DESIGN.md §14 asks for "abstraction inventories per deployment", and §2's inventory
+is a property of the *machine*. So the **measured** list — computed from the
+transcript by `tools/inventory.py` — is the metric: it is the only artifact that
+cannot be wrong about what happened.
+
+The ledger's list is not a competing answer to the same question. It is what the
+operator *believed* it installed, and the two are written in different vocabularies
+on purpose: the transcript knows physical names (`code@0x80000000`), the ledger knows
+what they were for (`hello-wiring`).
+
+Which makes the gap worth publishing rather than reconciling away. A persistent
+difference between intent and transcript is exactly the confidence inflation
+falsification #7 predicts, and `harness/notes.py::check_against_transcript` is what
+detects it — a ledger claiming a reflex the transcript never poked is a mind fooling
+itself. It is now an exit check in both demos.
+
+| | |
+|---|---|
+| measured (the §14 metric) | `{code@0x80000000}` |
+| declared intent (the ledger) | `{hello-wiring}` |
+| intent vs transcript | no gap |
 
 ## Open at M0
 
