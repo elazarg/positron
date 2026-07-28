@@ -1,0 +1,26 @@
+# A reflex is a blob the operator pokes wherever it likes. Cargo is a compiler
+# driver here, not a package manager: no dependencies, no runtime, no build
+# script — DESIGN.md §5.2, recipes are source the operator carries, not entries
+# in a kernel image format.
+#
+# stimer-tick: services the hart's own Sstc supervisor-timer interrupt
+# (RISC-V cause 5, delegated straight to S-mode) and increments a counter in
+# memory, re-arming stimecmp each time. The gate is never on the path once
+# `route` has delegated the vector.
+
+[package]
+name = "stimer-tick"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+
+[profile.release]
+panic = "abort"
+opt-level = "s"
+lto = true
+debug = false
+strip = false
+codegen-units = 1
+overflow-checks = false

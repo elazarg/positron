@@ -60,6 +60,28 @@ csr_table!(
     // Machine trap setup and handling.
     0x300, 0x301, 0x302, 0x303, 0x304, 0x305, 0x306,
     0x340, 0x341, 0x342, 0x343, 0x344,
+    // menvcfg — a real M-mode configuration register with no route to it before
+    // this: page-based memory type bits (PBMTE), hardware A/D-bit updates
+    // (ADUE), cache-block-operation enables, and STCE, the gate on the Sstc
+    // extension's `stimecmp` CSR. Writing it here is not a workload capability
+    // (`run` still refuses M-mode outright, §11) — it is the same shape as the
+    // PMP entries below: an M-mode register the *operator* configures once,
+    // through the gate's own M-mode dispatch of `sysreg`, for S-mode code it
+    // installs afterward.
+    //
+    // A live operator session found this reachable-but-missing while building a
+    // stimecmp-based S-mode timer reflex, and it is added on that CSR's own
+    // merits — not because it was confirmed to unblock that specific reflex.
+    // It was not: with STCE written and read back as set, an S-mode
+    // `csrw stimecmp` on this QEMU build (10.1.0, TCG) still faults
+    // illegal-instruction, identically to before the write, even though the
+    // DTB's own ISA string advertises `sstc`. The likely explanation — CSR
+    // storage exists for ISA-string completeness without menvcfg's STCE bit
+    // yet being wired into this QEMU version's trap-decode path for a
+    // recently-ratified extension — is a property of the emulator, not of
+    // this gate, and is recorded rather than silently absorbed into a claim
+    // that turned out to be untestable. See bench/results/OPERATOR-SMOKE.md.
+    0x30a,
     // Physical memory protection: the mind may read these to audit the gate's
     // own lock, and write them to build PMP cells for untrusted jobs.
     0x3a0, 0x3a1, 0x3a2, 0x3a3,

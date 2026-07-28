@@ -1,6 +1,6 @@
 # gate — the machine-resident stub
 
-*~1574 lines of Rust and assembly. Everything else on this machine, the operator put there.*
+*~1575 lines of Rust and assembly. Everything else on this machine, the operator put there.*
 
 The gate is an actuator. It executes verbs arriving on the port and forwards events to the port.
 It never chooses among alternatives. If you find a policy in here, that is a bug against

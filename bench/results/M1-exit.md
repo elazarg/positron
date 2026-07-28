@@ -12,7 +12,7 @@ PLAN.md §2 M1 exit criterion:
 - machine-side code: **1554 lines** of Rust + assembly, budget 2000 (`./mx kloc`)
 - artifacts: `m1-exit/transcript.jsonl`, `m1-exit/port.bin` (every byte in both directions),
   `m1-exit/verdict.json`, `notes/m1-gate/ledger.json`
-- suite: 518 tests, green
+- suite: 519 tests, green
 
 ## What the gate is
 
@@ -24,7 +24,7 @@ PLAN.md §2 M1 exit criterion:
 | `route.rs` | route table, `mideleg`/`medeleg`, PLIC | 199 |
 | `verbs.rs` | dispatch of the eight verbs | 188 |
 | `main.rs` | boot handshake, `hello`, actuator loop | 119 |
-| `csr.rs` | curated CSR table for `sysreg` | 119 |
+| `csr.rs` | curated CSR table for `sysreg` | 120 |
 | `clint.rs` `uart.rs` `pmp.rs` `platform.rs` | the one timer, the port's transport, PMP, four addresses | 132 |
 | | **total** | **1574** / 2000 |
 

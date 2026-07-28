@@ -1,0 +1,39 @@
+{
+ "args": {},
+ "bss_bytes": 0,
+ "built_from": "recipes/probe-rtc",
+ "elf_sha256": "sha256:72394eb692e64a1e86433318f89dd8de1604dc513ec7da3cea61be9c8392a929",
+ "entry": 2150694912,
+ "load_addr": 2150694912,
+ "machine": "riscv64",
+ "name": "probe-rtc",
+ "notes": "",
+ "priv": "M",
+ "segments": [
+  {
+   "len": 148,
+   "paddr": 2150694912,
+   "perm": "r-x",
+   "zeros": 0
+  },
+  {
+   "len": 12,
+   "paddr": 2150695064,
+   "perm": "rw-",
+   "zeros": 0
+  }
+ ],
+ "sha256": "sha256:988ecd1be458151c035b6eb88c796617462abcd2c07c0d9dcdf5217133f6e44b",
+ "sidecar_version": 1,
+ "size": 164,
+ "symbols": {
+  "LOAD_ADDR": 2150694912,
+  "_end": 2150695076,
+  "_start": 2150694912,
+  "probe_done": 2150695054,
+  "probe_found": 2150695032,
+  "probe_halt": 2150695054,
+  "probe_loop": 2150694974,
+  "results": 2150695064
+ }
+}

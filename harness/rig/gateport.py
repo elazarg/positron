@@ -494,7 +494,7 @@ CSR_NUMBERS: dict[str, int] = {
     "sscratch": 0x140, "sepc": 0x141, "scause": 0x142, "stval": 0x143,
     "sip": 0x144, "satp": 0x180,
     "mstatus": 0x300, "misa": 0x301, "medeleg": 0x302, "mideleg": 0x303,
-    "mie": 0x304, "mtvec": 0x305, "mcounteren": 0x306,
+    "mie": 0x304, "mtvec": 0x305, "mcounteren": 0x306, "menvcfg": 0x30A,
     "mscratch": 0x340, "mepc": 0x341, "mcause": 0x342, "mtval": 0x343,
     "mip": 0x344,
     "pmpcfg0": 0x3A0, "pmpcfg1": 0x3A1, "pmpcfg2": 0x3A2, "pmpcfg3": 0x3A3,

@@ -1,0 +1,13 @@
+# target-dir is set explicitly because CARGO_TARGET_DIR may be exported globally
+# by the environment; this keeps every recipe's build output under this repo
+# regardless.
+
+[build]
+target = "riscv64imac-unknown-none-elf"
+target-dir = "../../build/cargo"
+
+[target.riscv64imac-unknown-none-elf]
+rustflags = [
+    "-C", "link-arg=-Tlink.ld",
+    "-C", "link-arg=--nmagic",
+]

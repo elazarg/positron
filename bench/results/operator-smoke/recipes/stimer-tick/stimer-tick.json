@@ -1,0 +1,36 @@
+{
+ "args": {},
+ "bss_bytes": 0,
+ "built_from": "recipes/stimer-tick",
+ "elf_sha256": "sha256:6e097b1f0079975adebb2e2fc4d10d915ad4cabc3c2669b0e2a33a10f10f5da6",
+ "entry": 2150629376,
+ "load_addr": 2150629376,
+ "machine": "riscv64",
+ "name": "stimer-tick",
+ "notes": "",
+ "priv": "M",
+ "segments": [
+  {
+   "len": 90,
+   "paddr": 2150629376,
+   "perm": "r-x",
+   "zeros": 0
+  },
+  {
+   "len": 8,
+   "paddr": 2150629472,
+   "perm": "rw-",
+   "zeros": 0
+  }
+ ],
+ "sha256": "sha256:3357696a9246412138550e51f35efd894aefbfdee89d3a49f6e57abc40886d3a",
+ "sidecar_version": 1,
+ "size": 104,
+ "symbols": {
+  "LOAD_ADDR": 2150629376,
+  "_end": 2150629480,
+  "_irq_entry": 2150629420,
+  "_start": 2150629376,
+  "tick_count": 2150629472
+ }
+}

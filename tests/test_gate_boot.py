@@ -433,6 +433,21 @@ class TestGateHarts(GateCase):
             self.rig.sysreg(0x7B0)  # dcsr: a debug CSR this gate does not name
         self.assertEqual(caught.exception.reason, Nak.BAD_ARGS)
 
+    def test_menvcfg_is_reachable(self):
+        """Added after a live operator session found it missing while building a
+        stimecmp-based S-mode timer reflex (bench/results/OPERATOR-SMOKE.md).
+
+        This only tests that the register is reachable and WARL-honest, not that
+        setting STCE actually unblocks `stimecmp` on any given QEMU build — that
+        turned out not to be true on the build this project develops against, and
+        is recorded as an open question rather than asserted here.
+        """
+        before = self.rig.sysreg("menvcfg")
+        STCE = 1 << 63
+        got = self.rig.sysreg("menvcfg", "w", before | STCE)
+        self.assertEqual(got & STCE, STCE, "the write must be visible in the read-back")
+        self.rig.sysreg("menvcfg", "w", before)  # leave the machine as found
+
 
 @needs_qemu
 @needs_gate
