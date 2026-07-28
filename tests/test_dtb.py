@@ -583,3 +583,43 @@ class TestAgainstLiveQemu(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestVolatileRanges(unittest.TestCase):
+    """Which bytes of a device tree a second boot may legitimately change.
+
+    QEMU writes a fresh `/chosen/rng-seed` on every boot, so two dumps of the same
+    machine are never byte-identical. Naming the region is what lets a replay stay
+    *strict* about everything else instead of dropping to a mode that tolerates
+    every observation.
+    """
+
+    def setUp(self):
+        with open(GOLDEN, "rb") as f:
+            self.dtb = Dtb.parse(f.read())
+
+    def test_the_rng_seed_is_named_with_its_extent_and_a_reason(self):
+        ranges = self.dtb.volatile_ranges()
+        self.assertEqual(len(ranges), 1, ranges)
+        lo, hi, why = ranges[0]
+        self.assertEqual(hi - lo, len(self.dtb.node("/chosen").props["rng-seed"]))
+        self.assertIn("rng-seed", why)
+        self.assertIn("every boot", why)
+
+    def test_the_extent_really_contains_the_seed(self):
+        lo, hi, _ = self.dtb.volatile_ranges()[0]
+        self.assertEqual(self.dtb.blob[lo:hi],
+                         self.dtb.node("/chosen").props["rng-seed"])
+
+    def test_ranges_are_absolute_when_a_base_is_given(self):
+        rel = self.dtb.volatile_ranges()[0]
+        abs_ = self.dtb.volatile_ranges(0x8000_0000)[0]
+        self.assertEqual(abs_[0] - rel[0], 0x8000_0000)
+        self.assertEqual(abs_[1] - rel[1], 0x8000_0000)
+
+    def test_a_tree_with_no_seed_names_nothing(self):
+        """An empty answer is correct, not a failure to look."""
+        chosen = self.dtb.node("/chosen")
+        self.assertTrue(self.dtb.volatile_ranges(), "the golden blob has one")
+        del chosen.props["rng-seed"]
+        self.assertEqual(self.dtb.volatile_ranges(), [])

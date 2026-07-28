@@ -1,4 +1,5 @@
 {
+  "first_console": "hello from maxwell workload\ncrash workload starting\naaaaaaaaaaaaaaaa\n",
   "healed": true,
   "hello": {
     "backend": "puppet-qemu-rsp",
@@ -19,19 +20,32 @@
   "ledger_clean": true,
   "ok": true,
   "refusals_recorded": true,
-  "replay_compared": 13,
+  "replay_compared": 14,
   "replay_console_identical": true,
-  "replay_detail": "replayed 13 commands against puppet-qemu-rsp; all results matched (1 observation mismatches tolerated: strict=False)",
+  "replay_detail": "replayed 14 commands against puppet-qemu-rsp; all results matched (1 in named nondeterministic regions: /chosen/rng-seed: regenerated every boot)",
   "replay_ok": true,
-  "replay_tolerated": 1,
+  "replay_tolerated": 0,
+  "replay_volatile": 1,
+  "replay_volatile_why": [
+    "/chosen/rng-seed: regenerated every boot"
+  ],
   "transcript": "bench/results/m0-exit/transcript.jsonl",
+  "transcript_console_is_consistent": true,
   "verdict": {
     "fault became a conversation and the machine healed": true,
     "hello printed through verbs alone": true,
     "operator ledger audits clean": true,
     "refusals recorded rather than hidden": true,
     "replay produced identical console output": true,
+    "the transcript's console record is consistent with the machine's": true,
     "transcript replayed without divergence": true
   },
+  "volatile": [
+    {
+      "hi": 3219133440,
+      "lo": 3219133408,
+      "why": "/chosen/rng-seed: regenerated every boot"
+    }
+  ],
   "workdir": "bench/results/m0-exit"
 }

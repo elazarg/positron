@@ -293,10 +293,13 @@ class Dtb:
     """
 
     def __init__(self, root: Node, reserved: list[tuple[int, int]],
-                 header: dict[str, int]) -> None:
+                 header: dict[str, int], blob: bytes = b"") -> None:
         self.root = root
         self.reserved = reserved
         self.header = header
+        #: The bytes this tree was parsed from, kept so `volatile_ranges` can
+        #: locate a property's extent within them.
+        self.blob = blob
         self.boot_cpuid = header["boot_cpuid_phys"]
         self.phandles: dict[int, Node] = {}
         for node in root.walk():
@@ -345,7 +348,7 @@ class Dtb:
         }
         reserved = _parse_rsvmap(blob, off_rsvmap)
         root = _parse_struct(blob, off_struct, struct_end, off_strings, strings_end)
-        return cls(root, reserved, header)
+        return cls(root, reserved, header, blob)
 
     # -- lookup ------------------------------------------------------------
 
@@ -450,6 +453,41 @@ class Dtb:
         return None
 
     # -- what the mind writes into notes/ ----------------------------------
+
+    #: Properties whose value the firmware regenerates on every boot.  QEMU
+    #: writes a fresh `/chosen/rng-seed` each time, so two dumps of the *same*
+    #: machine are never byte-identical.
+    VOLATILE_PROPS = ("rng-seed", "kaslr-seed")
+
+    def volatile_ranges(self, base: int = 0) -> list[tuple[int, int, str]]:
+        """Byte ranges of this blob that a second boot may legitimately change.
+
+        Replay compares what it reads against what was recorded, and a device tree
+        containing a fresh random seed makes that comparison fail for a reason that
+        says nothing about reproducibility. Rather than dropping to a mode that
+        tolerates *every* observation, the mind names the region: this is the part
+        that is allowed to differ, and it is allowed to differ because it is a
+        seed.
+
+        Returned as absolute addresses when `base` is the address the blob was
+        peeked from, so a replayer can intersect them with a `peek` range.
+
+        The extent is found by searching the raw blob for the property's value.
+        The parser does not record offsets, and a seed is long and random enough
+        that finding it by content is unambiguous — a 32-byte collision would be a
+        more interesting problem than this one.
+        """
+        out: list[tuple[int, int, str]] = []
+        for node in self.root.find(lambda n: True):
+            for name in self.VOLATILE_PROPS:
+                value = node.props.get(name)
+                if not value or len(value) < 8:
+                    continue
+                off = self.blob.find(value)
+                if off >= 0:
+                    out.append((base + off, base + off + len(value),
+                                f"{node.path}/{name}: regenerated every boot"))
+        return out
 
     def summary(self) -> dict:
         """A compact, JSON-safe picture of the machine (DESIGN.md §8 step 1).

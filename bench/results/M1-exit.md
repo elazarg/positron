@@ -107,26 +107,40 @@ text is not, for a platform reason, and the fix is scheduled rather than forgott
 
 ## Replay
 
-24 commands re-executed against a freshly booted gate, no divergence, 6 observation mismatches
-tolerated. Those six are `park` snapshots and `sysreg` reads of live counters — results the protocol
-marks as observations (`schema.RESULT_IS_OBSERVATION`). The reasoning is in `M0-exit.md` and it has
-not changed: parking a hart is a mutation and is always re-executed, but the register file it hands
-back is wherever that hart happened to be when the interrupt landed, and the moment the operator
-chose to park is on the mind's clock.
+24 commands re-executed against a freshly booted gate, no divergence, **two named
+nondeterministic regions** and 4 tolerated observations.
 
-**What this evidence used to be worth, and what changed.** The first version of this line said "8
-observation mismatches tolerated" and meant less than it appeared to: `_await_event` returned on the
-first matching event and discarded the rest of the batch, and since the gate ticks every 100 ms a wait
-for a `tick` reliably swallowed any `trap` beside it. Both of this demonstration's traps — the entire
-heal-loop result — were being reported as never having happened, and then *forgiven* as observation
-mismatches. A green replay did not mean the machine faulted where it was recorded faulting.
+The two named regions are `/chosen/rng-seed` (QEMU regenerates it every boot) and
+the ecall-reflex's counter (it counts events serviced in a wall-clock second, so no
+two runs agree and none should). Naming them is what lets everything else be
+compared strictly instead of dropping to a mode that tolerates every observation —
+see `M0-exit.md`, which now replays fully strict with zero tolerances.
 
-Fixed three ways: drained events are queued rather than dropped, so a later record can claim them; a
-missing event is a divergence in **both** modes, because "the machine did not fault this time" is not
-an observation that legitimately varies; and `uart`/`tick` are marked as *streams* rather than
-discrete events, since how many of them a run produces depends on when the harness looked and not on
-what the machine did (their content is checked byte-for-byte separately). Verified: both traps are now
-claimed, and a transcript naming an event the machine cannot produce fails in both modes.
+**Neither demo runs `strict`, and the reason is the same in both.** This one parks
+its ecall caller *mid-computation*, and that hart's `a0` holds the reflex's running
+count at the instant the interrupt landed; M0 parks hart 0 in `hello`'s `wfi` loop.
+A `park` snapshot is not a byte range that can be named — it is a moment, and the
+moment is on the mind's clock. DESIGN.md §16 states the limit plainly: "the
+transcript replays *operations* exactly; *decisions* may not replay."
+
+So both run `strict=False`, everything nameable is named, and what remains tolerated
+is park snapshots rather than every observation the session made. M0 reaches 0
+tolerated that way; this demo reaches 4.
+
+**What this evidence used to be worth.** The first version of this line said "8
+observation mismatches tolerated" and meant less than it appeared to: `_await_event`
+returned on the first matching event and discarded the rest of the batch, and since
+the gate ticks every 100 ms a wait for a `tick` reliably swallowed any `trap` beside
+it. Both of this demonstration's traps — the entire heal-loop result — were being
+reported as never having happened, and then forgiven as observation mismatches. A
+green replay did not mean the machine faulted where it was recorded faulting.
+
+Fixed three ways: drained events are queued rather than dropped, so a later record
+can claim them; a missing discrete event is a divergence in **both** modes; and
+`uart`/`tick` are marked as *streams* rather than discrete events, since how many of
+them a run produces depends on when the harness looked and not on what the machine
+did. Verified: both traps are now claimed, and a transcript naming an event the
+machine cannot produce fails in both modes.
 
 ## Two critical bugs found *after* this report first claimed the milestone met
 

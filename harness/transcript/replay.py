@@ -35,7 +35,7 @@ import argparse
 import importlib
 import os
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from ..protocol import schema
@@ -86,6 +86,11 @@ class ReplayResult:
     tolerated: int = 0
     #: `note`/`evt` records, which are never replayed.
     skipped: int = 0
+    #: Mismatches inside a region the caller *named* as nondeterministic.
+    #: Counted separately from `tolerated` because "this differs and we said why"
+    #: is a different claim from "this differs and we allowed it".
+    volatile: int = 0
+    volatile_why: list[str] = field(default_factory=list)
 
     def __bool__(self) -> bool:
         return self.ok
@@ -333,15 +338,42 @@ def _await_event(rig: Rig, name: str, timeout: float,
     return False
 
 
+def _volatile_hit(rec: Record, regions) -> str | None:
+    """Does this record read a region the caller named as nondeterministic?"""
+    if not regions or rec.name != "peek":
+        return None
+    addr = rec.args.get("addr")
+    length = rec.args.get("length", 0)
+    if not isinstance(addr, int):
+        return None
+    for lo, hi, why in regions:
+        if addr < hi and addr + length > lo:
+            return why
+    return None
+
+
 def replay(path: str, rig: Rig, *, strict: bool = True,
-           blobs: str | None = None, event_timeout: float = 10.0) -> ReplayResult:
-    """Re-execute `path`'s commands against `rig` and compare every result."""
+           blobs: str | None = None, event_timeout: float = 10.0,
+           volatile: list[tuple[int, int, str]] | None = None) -> ReplayResult:
+    """Re-execute `path`'s commands against `rig` and compare every result.
+
+    `volatile` names byte ranges that a second run may legitimately differ in —
+    QEMU regenerates `/chosen/rng-seed` on every boot, so a `peek` of the device
+    tree can never match. Without it, strict replay is impossible on any transcript
+    that read the DTB, and both milestone demos fell back to `strict=False`, which
+    tolerates *every* observation rather than one named one.
+
+    A named region is a much weaker concession than a mode: it says which bytes,
+    and why, and the result reports both.
+    """
     root = blobs if blobs is not None else blob_root(path)
     # Never create the store here: opening a transcript must not write to disk.
     store = BlobStore(root) if os.path.isdir(root) else None
     compared = 0
     tolerated = 0
     skipped = 0
+    volatile_n = 0
+    volatile_why: list[str] = []
     #: Events the machine produced that no record has claimed yet.
     pending: list[str] = []
 
@@ -372,7 +404,7 @@ def replay(path: str, rig: Rig, *, strict: bool = True,
                     f"the transcript recorded (waited {event_timeout}s). Events seen "
                     f"and unclaimed: {sorted(set(pending)) or 'none'}\n"
                     f"  fields   : {_fmt_args(rec)}",
-                    tolerated, skipped)
+                    tolerated, skipped, volatile_n, volatile_why)
             skipped += 1
             continue
         if rec.dir != DIR_CMD:
@@ -382,7 +414,7 @@ def replay(path: str, rig: Rig, *, strict: bool = True,
             return ReplayResult(
                 False, compared, rec,
                 f"seq {rec.seq}: transcript contains unknown verb {rec.name!r}",
-                tolerated, skipped)
+                tolerated, skipped, volatile_n, volatile_why)
 
         observation = _is_observation(rec)
         try:
@@ -392,14 +424,14 @@ def replay(path: str, rig: Rig, *, strict: bool = True,
                 False, compared, rec,
                 f"seq {rec.seq} {rec.name}: cannot be re-issued, the transcript is "
                 f"incomplete\n  args     : {_fmt_args(rec)}\n  {exc}",
-                tolerated, skipped)
+                tolerated, skipped, volatile_n, volatile_why)
         except VerbUnsupported as exc:
             if rec.ok:
                 return ReplayResult(
                     False, compared, rec,
                     f"seq {rec.seq} {rec.name}: rig refused (unsupported) a verb the "
                     f"transcript performed\n  args     : {_fmt_args(rec)}\n  {exc}",
-                    tolerated, skipped)
+                    tolerated, skipped, volatile_n, volatile_why)
             compared += 1
             continue
         except VerbError as exc:
@@ -410,7 +442,7 @@ def replay(path: str, rig: Rig, *, strict: bool = True,
                     f"seq {rec.seq} {rec.name}: rig refused ({reason}) but the transcript "
                     f"recorded {'success' if rec.ok else rec.error!r}"
                     f"\n  args     : {_fmt_args(rec)}\n  {exc}",
-                    tolerated, skipped)
+                    tolerated, skipped, volatile_n, volatile_why)
             compared += 1
             continue
         except Exception as exc:  # a broken backend, not a refusal
@@ -422,7 +454,7 @@ def replay(path: str, rig: Rig, *, strict: bool = True,
                 False, compared, rec,
                 f"seq {rec.seq} {rec.name}: rig raised {type(exc).__name__}: {exc}"
                 f"\n  args     : {_fmt_args(rec)}",
-                tolerated, skipped)
+                tolerated, skipped, volatile_n, volatile_why)
 
         if not rec.ok:
             if observation and not strict:
@@ -432,7 +464,7 @@ def replay(path: str, rig: Rig, *, strict: bool = True,
                 False, compared, rec,
                 f"seq {rec.seq} {rec.name}: rig succeeded where the transcript recorded "
                 f"a refusal ({rec.error!r})\n  args     : {_fmt_args(rec)}",
-                tolerated, skipped)
+                tolerated, skipped, volatile_n, volatile_why)
 
         if rec.result_digest is None:
             if actual is None:
@@ -445,18 +477,32 @@ def replay(path: str, rig: Rig, *, strict: bool = True,
         else:
             mismatch = "result digest mismatch"
 
+        why = _volatile_hit(rec, volatile)
+        if why is not None:
+            volatile_n += 1
+            if why not in volatile_why:
+                volatile_why.append(why)
+            compared += 1
+            continue
         if observation and not strict:
             tolerated += 1
             continue
         return ReplayResult(
             False, compared, rec,
             _divergence_text(rec, mismatch, _recover(rec, store), actual, store),
-            tolerated, skipped)
+            tolerated, skipped, volatile_n, volatile_why)
 
     detail = f"replayed {compared} commands against {rig.name}; all results matched"
+    if volatile_n:
+        # Reported by name, not as a count. "Two differed" and "two differed
+        # because they read a seed the firmware regenerates every boot" are
+        # different claims, and only the second one is evidence.
+        detail += (f" ({volatile_n} in named nondeterministic regions: "
+                   + "; ".join(volatile_why) + ")")
     if tolerated:
         detail += f" ({tolerated} observation mismatches tolerated: strict=False)"
-    return ReplayResult(True, compared, None, detail, tolerated, skipped)
+    return ReplayResult(True, compared, None, detail, tolerated, skipped,
+                        volatile_n, volatile_why)
 
 
 # --------------------------------------------------------------------------

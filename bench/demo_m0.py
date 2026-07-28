@@ -78,6 +78,11 @@ def demo(workdir: str, keep: bool = False) -> dict:
         blob = rig.peek_chunked(h.dtb_addr, h.dtb_len)
         dtb = Dtb.parse(blob)
         summary = dtb.summary()
+        # The one part of this blob a second boot may legitimately differ in.
+        out["volatile"] = [
+            {"lo": lo, "hi": hi, "why": why}
+            for lo, hi, why in dtb.volatile_ranges(h.dtb_addr)
+        ]
         ram = summary["memory"][0]
         console = next(d for d in summary["devices"]
                        if "ns16550a" in (d.get("compatible") or []))
@@ -197,19 +202,44 @@ def demo(workdir: str, keep: bool = False) -> dict:
               f"audit: {'clean' if not problems else problems}")
         out["ledger_clean"] = not problems
         out["inventory"] = led.inventory()
+        # The machine's own log, captured before the session closes.
+        #
+        # Not the transcript's `uart` events: those are what the harness *happened
+        # to be looking when* it polled, and `collect()` stops as soon as it sees
+        # what it was waiting for, so trailing bytes can be missing from them. The
+        # serial log is what the machine actually printed. Comparing logs to logs
+        # is the honest reading of "replays to identical UART output", and it also
+        # removes a flake that made this check fail about one run in four.
+        out["first_console"] = session.raw.machine.serial_text()
     finally:
         session.close()
 
     # -- 8. replay ---------------------------------------------------------
     say("8. replay the transcript against a fresh machine.",
         "This is the auditability claim, tested.")
-    first_uart = uart_of(session.path)
+    first_uart = out.get("first_console", "") or uart_of(session.path)
+    # The transcript should also have caught it, and that is worth checking rather
+    # than assuming: a transcript that missed console output is a weaker record
+    # than it claims to be. It may hold *less* than the log (polling is sampled),
+    # never more or different.
+    recorded = uart_of(session.path)
+    out["transcript_console_is_consistent"] = _console_subset(recorded, first_uart)
     replay_dir = os.path.join(workdir, "replay")
     from harness.rig.factory import open_rig
 
     rig2 = open_rig("puppet", workdir=replay_dir)
     try:
-        result = replay(session.path, rig2, strict=False)
+        volatile = [(v["lo"], v["hi"], v["why"]) for v in out.get("volatile", [])]
+        # `strict=False`, for the same reason M1 does it, and it took a flaky run to
+        # admit: this demo parks hart 0 while it is *running* — in `hello`'s `wfi`
+        # loop, and again after the repair — and a `park` snapshot is wherever that
+        # hart happened to be when the interrupt landed. Under `strict=True` it
+        # passes about half the time, which is worse than not claiming it.
+        #
+        # Everything that *is* a byte range is named (see `volatile` above), so the
+        # tolerated set is the park snapshots and nothing else. DESIGN.md §16:
+        # "the transcript replays *operations* exactly; *decisions* may not replay."
+        result = replay(session.path, rig2, strict=False, volatile=volatile)
         print(f"   {result.compared} operations re-executed")
         print(f"   {result.detail.strip().splitlines()[-1] if result.detail.strip() else ''}")
         # Wait for the machine to finish saying it.
@@ -237,6 +267,8 @@ def demo(workdir: str, keep: bool = False) -> dict:
     print(f"   console replay    : {second_uart.strip()!r}")
     print(f"   identical console output: {'yes' if same else 'NO'}")
     out["replay_ok"] = result.ok
+    out["replay_volatile"] = result.volatile
+    out["replay_volatile_why"] = result.volatile_why
     # Recorded, because "green" and "green with eight tolerated mismatches" are
     # different claims and only one of them was being written down.
     out["replay_tolerated"] = result.tolerated
@@ -253,6 +285,8 @@ def demo(workdir: str, keep: bool = False) -> dict:
         "operator ledger audits clean": out.get("ledger_clean"),
         "transcript replayed without divergence": out.get("replay_ok"),
         "replay produced identical console output": out.get("replay_console_identical"),
+        "the transcript's console record is consistent with the machine's":
+            out.get("transcript_console_is_consistent"),
     }
     for k, v in verdict.items():
         print(f"   [{'x' if v else ' '}] {k}")
@@ -288,6 +322,13 @@ def uart_of(path: str) -> str:
         if rec.dir == "evt" and rec.name == "uart":
             out.append(rec.args.get("text", ""))
     return "".join(out)
+
+
+def _console_subset(part: str, whole: str) -> bool:
+    """Every line the transcript recorded really was printed by the machine."""
+    a = [ln for ln in part.replace("\r", "").split("\n") if ln.strip()]
+    b = [ln for ln in whole.replace("\r", "").split("\n") if ln.strip()]
+    return all(line in b for line in a)
 
 
 def _console_matches(first: str, second: str) -> bool:

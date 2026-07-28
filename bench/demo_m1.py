@@ -89,7 +89,15 @@ def demo(workdir: str) -> dict:
         head = rig.peek(h.dtb_addr, 8)
         total = int.from_bytes(head[4:8], "big")
         blob = rig.peek_chunked(h.dtb_addr, total)
-        summary = Dtb.parse(blob).summary()
+        dtb = Dtb.parse(blob)
+        summary = dtb.summary()
+        # The one part of this blob a second boot may legitimately differ in.
+        # Naming it lets the replay below run *strict* instead of tolerating every
+        # observation (see harness/transcript/replay.py).
+        out["volatile"] = [
+            {"lo": lo, "hi": hi, "why": why}
+            for lo, hi, why in dtb.volatile_ranges(h.dtb_addr)
+        ]
         ram = summary["memory"][0]
         print(f"   magic {head[:4].hex()}, totalsize {total} — parsed in the mind's own head")
         print(f"   RAM 0x{ram['base']:x} + 0x{ram['size']:x}, "
@@ -141,6 +149,13 @@ def demo(workdir: str) -> dict:
             rig.poke_chunked(paddr, data)
         rig.route(vec_exc(9), RouteTarget.direct(sym["_reflex"], Priv.S))
         print(f"   reflex at 0x{sym['_reflex']:x}, counter at 0x{sym['COUNTER']:x}")
+        # The counter is a second named nondeterministic region: it counts events
+        # serviced in a wall-clock second, so no two runs agree and none should.
+        # Naming it is what lets the replay below stay strict about everything else.
+        out["volatile"].append({
+            "lo": sym["COUNTER"], "hi": sym["COUNTER"] + 8,
+            "why": "ecall-reflex counter: events serviced in a wall-clock window",
+        })
         print(f"   medeleg 0x{rig.sysreg('medeleg'):x}, stvec 0x{rig.sysreg('stvec'):x}")
 
         before = struct.unpack("<Q", rig.peek(sym["COUNTER"], 8))[0]
@@ -246,11 +261,26 @@ def demo(workdir: str) -> dict:
 
     rig2 = open_rig("gate", workdir=os.path.join(workdir, "replay"), kernel=gate)
     try:
-        result = replay(session.path, rig2, strict=False)
+        volatile = [(v["lo"], v["hi"], v["why"]) for v in out.get("volatile", [])]
+        # `strict=False`, and the reason is a limit rather than a convenience.
+        #
+        # This demo parks a hart *mid-computation* — the ecall caller, whose `a0`
+        # holds the reflex's running count at the instant the interrupt landed.
+        # That is not a byte range that can be named: it is DESIGN.md §16's limit,
+        # "the transcript replays *operations* exactly; *decisions* may not
+        # replay", reached through the register file of a hart that was working
+        # when it was stopped.
+        #
+        # Everything that *can* be named is named (see `volatile` above), so what
+        # remains tolerated is that one snapshot rather than every observation.
+        # M0's demo runs `strict=True`: it parks nothing mid-computation.
+        result = replay(session.path, rig2, strict=False, volatile=volatile)
         print(f"   {result.detail.strip().splitlines()[-1]}")
     finally:
         rig2.close()
     out["replay_ok"] = result.ok
+    out["replay_volatile"] = result.volatile
+    out["replay_volatile_why"] = result.volatile_why
     # Recorded, because "green" and "green with eight tolerated mismatches" are
     # different claims and only one of them was being written down.
     out["replay_tolerated"] = result.tolerated

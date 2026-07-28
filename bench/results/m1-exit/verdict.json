@@ -17,10 +17,10 @@
   "ledger_clean": true,
   "ok": true,
   "reflex": {
-    "events": 2703602,
+    "events": 3670134,
     "gate_frames": 13,
-    "per_event": 4.808400052966376e-06,
-    "rate_per_s": 2620093.4107745127,
+    "per_event": 3.542105002160684e-06,
+    "rate_per_s": 3512779.5527661974,
     "traps": 0
   },
   "refusals": {
@@ -29,10 +29,15 @@
     "run a hart at M-mode": true,
     "watchdog clamps and never reaches zero": true
   },
-  "replay_compared": 24,
-  "replay_detail": "replayed 24 commands against gateport-uart; all results matched (6 observation mismatches tolerated: strict=False)",
+  "replay_compared": 26,
+  "replay_detail": "replayed 26 commands against gateport-uart; all results matched (2 in named nondeterministic regions: /chosen/rng-seed: regenerated every boot; ecall-reflex counter: events serviced in a wall-clock window) (4 observation mismatches tolerated: strict=False)",
   "replay_ok": true,
-  "replay_tolerated": 6,
+  "replay_tolerated": 4,
+  "replay_volatile": 2,
+  "replay_volatile_why": [
+    "/chosen/rng-seed: regenerated every boot",
+    "ecall-reflex counter: events serviced in a wall-clock window"
+  ],
   "sovereignty": {
     "recovered": true,
     "reset_used": false,
@@ -54,5 +59,17 @@
     "reflex on the metal, gate off the path": true,
     "transcript replayed without divergence": true
   },
+  "volatile": [
+    {
+      "hi": 3219133440,
+      "lo": 3219133408,
+      "why": "/chosen/rng-seed: regenerated every boot"
+    },
+    {
+      "hi": 2149581064,
+      "lo": 2149581056,
+      "why": "ecall-reflex counter: events serviced in a wall-clock window"
+    }
+  ],
   "workdir": "bench/results/m1-exit"
 }

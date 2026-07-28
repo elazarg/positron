@@ -130,28 +130,48 @@ Three facts about the substrate, measured rather than assumed:
 
 ## What replay does and does not prove
 
-Replay re-executes every command and, at `strict=False`, tolerates mismatches
-only in results the protocol marks as observations
-(`schema.RESULT_IS_OBSERVATION`: `peek`, `regs`, `park`). One such mismatch was
-tolerated in this run: the `park` snapshot's `pc`.
+Replay re-executes every command and compares every result. Two things about that
+comparison are worth stating precisely, because the first version of this report
+overstated one of them and a later draft overstated the other in the opposite
+direction.
 
-That needs stating plainly rather than hiding in a tolerance count. Parking a
-hart is a mutation and is always re-executed, but the register file it hands back
-is *wherever that hart happened to be when the interrupt landed*. A hart spinning
-in `wfi; j -4` is at one of two addresses, and the moment the operator chose to
-park is on the mind's clock, so `-icount` cannot fix it. DESIGN.md §16 states the
-limit: "The transcript replays *operations* exactly; *decisions* may not replay."
+**Nondeterministic regions are now *named* rather than blanket-tolerated.** A
+transcript that peeks the device tree can never match on a second boot: QEMU writes
+a fresh `/chosen/rng-seed`, 32 bytes of it, every time. The original report dealt
+with that by running `strict=False`, which tolerates mismatches in *every*
+observation — one real nondeterminism buying a blanket exemption under which a
+genuinely divergent `peek` would have passed unnoticed.
 
-So what M0 shows is: the operations replay, the console output is byte-identical,
-and the one thing that legitimately varies is named in the protocol rather than
-swept up. What it does *not* show is that a nondeterministic mind's session
-replays — that remains mitigated, not solved.
+Now `Dtb.volatile_ranges()` locates the seed's extent in the blob the mind just
+parsed, the demo passes it to `replay(volatile=...)`, and the result says so by
+name. This run: **0 tolerated observations, 1 named region.** "Two results differed"
+and "two results differed because they read a seed the firmware regenerates every
+boot" are different claims, and only the second is evidence.
 
-Replay also had to learn to **wait** for recorded events rather than skip them.
-The operator peeked the faulting instruction *because* a trap had already frozen
-the hart; a replay that skips the wait arrives at the next command with the
-machine still running and fails for a reason that says nothing about
-reproducibility.
+**`park` of a running hart still cannot replay, and that is not fixable by naming.**
+An intermediate draft of this report claimed M0 ran in `strict` mode. It does not,
+and the claim was withdrawn after a flaky run: this demo parks hart 0 while it is
+executing — in `hello`'s `wfi` loop, and again after the repair — and a `park`
+snapshot is *wherever that hart happened to be when the interrupt landed*. That is
+not a byte range, it is a moment, and the moment is on the mind's clock. Under
+`strict=True` it passes about half the time, which is worse than not claiming it.
+DESIGN.md §16 states the limit: "The transcript replays *operations* exactly;
+*decisions* may not replay."
+
+So both demos run `strict=False` with every nameable region named, and what remains
+tolerated is park snapshots and nothing else.
+
+Replay also had to learn to **wait** for recorded events rather than skip them, and
+that fix mattered more than it sounds. The operator peeked the faulting instruction
+*because* a trap had already frozen the hart; a replay that skips the wait arrives
+at the next command with the machine still running. Worse, the first version
+returned on the first matching event and discarded the rest of the batch — so a
+`tick` wait reliably swallowed a `trap` beside it, and M1's two traps, the entire
+heal-loop demonstration, were reported as never having happened and then forgiven
+as observation mismatches. Events are queued now, and a missing discrete event is a
+divergence in both modes. `uart` and `tick` are marked as *streams*, since how many
+of them a run produces depends on when the harness looked rather than on what the
+machine did; their content is checked separately, byte for byte.
 
 ## Anti-requirements at M0 (DESIGN.md §9)
 

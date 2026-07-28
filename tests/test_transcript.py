@@ -655,6 +655,53 @@ class TestReplay(TranscriptCase):
         self.assertFalse(never.ok, "a mutation's deterministic reply is never tolerable")
         self.assertEqual(never.divergence.name, "tick")
 
+    def test_a_named_volatile_region_is_tolerated_even_under_strict(self):
+        """The mechanism that made strict replay usable at all.
+
+        QEMU regenerates `/chosen/rng-seed` every boot, so a transcript that peeked
+        the device tree could never replay strictly — and both demos fell back to
+        `strict=False`, which tolerates every observation rather than one named
+        one. A named region says which bytes and why, and the result reports both.
+        """
+        path = self.path("volatile.jsonl")
+        from harness.verbs.transcribe import TranscribingRig
+
+        rig = FakeRig()
+        t = Transcript(path)
+        TranscribingRig(rig, t).peek(0x1000, 16)
+        t.close()
+
+        class Drifting(FakeRig):
+            def peek(self, addr, length):
+                return bytes((b + 1) & 0xFF for b in super().peek(addr, length))
+
+        # Unnamed: a divergence, as it should be.
+        self.assertFalse(replay(path, Drifting(), strict=True).ok)
+
+        # Named: tolerated, counted separately, and the reason is reported.
+        result = replay(path, Drifting(), strict=True,
+                        volatile=[(0x1000, 0x1010, "a seed, regenerated every boot")])
+        self.assertTrue(result.ok, result.detail)
+        self.assertEqual(result.volatile, 1)
+        self.assertEqual(result.tolerated, 0, "a named region is not a tolerance")
+        self.assertIn("a seed", result.detail)
+
+    def test_a_volatile_region_does_not_excuse_a_read_outside_it(self):
+        path = self.path("volatile2.jsonl")
+        from harness.verbs.transcribe import TranscribingRig
+
+        t = Transcript(path)
+        TranscribingRig(FakeRig(), t).peek(0x2000, 16)
+        t.close()
+
+        class Drifting(FakeRig):
+            def peek(self, addr, length):
+                return bytes((b + 1) & 0xFF for b in super().peek(addr, length))
+
+        result = replay(path, Drifting(), strict=True,
+                        volatile=[(0x1000, 0x1010, "elsewhere")])
+        self.assertFalse(result.ok, "the named region is somewhere else entirely")
+
     def test_notes_are_never_replayed(self):
         path, _, _ = self.record_session()
         result = replay(path, FakeRig())
