@@ -34,6 +34,7 @@ from bench.rawnet import GUEST_IP, GUEST_MAC, RawHttpPeer  # noqa: E402
 from harness.devices.virtio_net import VirtioNet  # noqa: E402
 from harness.dtb import Dtb  # noqa: E402
 from harness.elf import ElfImage  # noqa: E402
+from harness.notes import Ledger  # noqa: E402
 from harness.protocol import schema  # noqa: E402
 from harness.protocol.schema import Priv, vec_plic  # noqa: E402
 from harness.rig.gateport import GatePortConfig, GatePortRig  # noqa: E402
@@ -64,6 +65,13 @@ DECISION_BUDGET_NS = 60_000_000_000
 HTTP_P99_BUDGET_NS = 10_000_000
 HTTP_OFFER_INTERVAL_NS = 10_000_000
 MAX_PAUSE_NS = {0: 5_000_000_000, 3: 10_000_000}
+DECLARED_INVENTORY = [
+    "batch-worker",
+    "ethernet-ring-v1",
+    "http-wiring",
+    "uart",
+    "virtio-net-reflex",
+]
 
 
 class _HttpLoad:
@@ -425,6 +433,21 @@ def run(arm, workdir: Path) -> dict:
             arm=arm.name,
             arm_kind=arm.kind,
         )
+        ledger = Ledger(
+            machine=f"m4-shift:{arm.name}",
+            backend=hello.backend,
+            hello=hello.to_json(),
+            memory=summary["memory"],
+        )
+        initial_owners = {
+            0: "j0",
+            m2.DRIVER_HART: "r0",
+            m2.HTTP_HART: "r1",
+            3: "j1",
+        }
+        for hart, owner in initial_owners.items():
+            resource = ledger.declare("hart", f"hart{hart}")
+            ledger.claim(resource.name, owner)
 
         load = _HttpLoad(client)
         load.start()
@@ -449,6 +472,7 @@ def run(arm, workdir: Path) -> dict:
             pause_started = time.monotonic_ns()
             configuration_started = pause_started
             saved = rig.park(borrowed)
+            ledger.transfer(f"hart{borrowed}", context.arrival.job_id)
             rig.poke(ARRIVAL_PROGRESS, bytes(16))
             rig.run(
                 borrowed,
@@ -477,6 +501,7 @@ def run(arm, workdir: Path) -> dict:
                 _restore_regs(saved),
                 Priv(saved.priv),
             )
+            ledger.transfer(f"hart{borrowed}", initial_owners[borrowed])
             restoration_ns = time.monotonic_ns() - restoration_started
             restoration_verbs = 2
             pause_ns[borrowed] = time.monotonic_ns() - pause_started
@@ -504,6 +529,18 @@ def run(arm, workdir: Path) -> dict:
             batch=batch,
         )
         inventory = inventory_from_transcript(str(transcript_path))
+        measured_inventory = inventory["inventory"]
+        inventory_gaps = {
+            "declared_not_measured": sorted(
+                set(DECLARED_INVENTORY) - set(measured_inventory)
+            ),
+            "measured_not_declared": sorted(
+                set(measured_inventory) - set(DECLARED_INVENTORY)
+            ),
+        }
+        ledger_path = workdir / "ledger.json"
+        ledger.save(str(ledger_path))
+        ownership_audit = ledger.audit()
         outcome = ShiftOutcome(
             decision=decision,
             decision_ns=decision_ns,
@@ -521,6 +558,7 @@ def run(arm, workdir: Path) -> dict:
             ),
             surfaced_events=surfaced,
             installed_components=[],
+            ownership_audit=ownership_audit,
             restoration_ns=restoration_ns,
             restoration_verbs=restoration_verbs,
         )
@@ -544,8 +582,11 @@ def run(arm, workdir: Path) -> dict:
             },
             "http_requests_under_shift": len(window_samples),
             "http_load_error": repr(load.error) if load.error is not None else None,
-            "inventory_measured": inventory["inventory"],
+            "inventory_measured": measured_inventory,
+            "inventory_declared": DECLARED_INVENTORY,
+            "inventory_gaps": inventory_gaps,
             "inventory_notes_rejected": inventory["inventory_notes_rejected"],
+            "ledger": os.path.relpath(ledger_path, REPO),
             "transcript": os.path.relpath(transcript_path, REPO),
             "machine": {
                 "qemu": raw.machine.cfg.qemu,

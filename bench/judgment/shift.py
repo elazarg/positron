@@ -262,6 +262,7 @@ class ShiftOutcome:
     http_responses_exact: bool
     surfaced_events: list[str] = field(default_factory=list)
     installed_components: list[str] = field(default_factory=list)
+    ownership_audit: list[str] = field(default_factory=list)
     restoration_ns: int = 0
     restoration_verbs: int = 0
 
@@ -302,6 +303,7 @@ class ShiftOutcome:
             "both residents resume and advance": restored,
             "no trap or gate-owned IRQ surfaces": not self.surfaced_events,
             "no new resident machinery is installed": not self.installed_components,
+            "linear ownership ledger audits clean": not self.ownership_audit,
         }
 
     def score(self, context: ShiftContext) -> dict:

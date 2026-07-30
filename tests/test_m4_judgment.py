@@ -10,7 +10,15 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from bench.m4_shift import ARRIVAL_EPOCHS, BATCH, DRIVER, GATE, HTTP, run
+from bench.m4_shift import (
+    ARRIVAL_EPOCHS,
+    BATCH,
+    DECLARED_INVENTORY,
+    DRIVER,
+    GATE,
+    HTTP,
+    run,
+)
 from bench.m4_compare import _report
 from bench.judgment.shift import (
     Arrival,
@@ -204,6 +212,11 @@ class M4LiveShiftTests(unittest.TestCase):
         self.assertGreaterEqual(outcome["arrival_epochs"], ARRIVAL_EPOCHS)
         self.assertGreater(result["http_requests_under_shift"], 10)
         self.assertEqual(result["inventory_notes_rejected"], [])
+        self.assertEqual(result["inventory_measured"], DECLARED_INVENTORY)
+        self.assertEqual(
+            result["inventory_gaps"],
+            {"declared_not_measured": [], "measured_not_declared": []},
+        )
 
 
 if __name__ == "__main__":
