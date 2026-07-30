@@ -22,6 +22,14 @@ One intelligent **operator** (the *mind*) holds total authority over every resou
 
 **The operator is any sufficiently smart agent.** An LLM-based agent is today's obvious embodiment, but the design binds only to the interface in §3–4: anything that can speak the port protocol and exercise judgment qualifies — a single model, a society of specialized agents, or (as the degenerate case that proves the interface honest) a human at a console. Where the mind physically runs — on the machine or tethered to it — is an implementation detail hidden behind the port.
 
+**The north-star deployment is an embodied machine.** A robot — eventually a
+federation of cooperating machine bodies — makes every claim here concrete:
+interrupt latency is a control deadline, device ownership is physical authority,
+rollback cannot undo motion, and disconnection cannot be hidden behind a cloud
+service. The nearer HTTP and multi-workload milestones remain because they are
+cheap, comparable experiments; they are stepping stones toward a machine that
+constructs, audits, and replaces its own bare-metal operating structure.
+
 ## 2. Goal and success criteria
 
 The goal is a **working research OS** that demonstrates the model on real (or faithfully emulated) hardware — not a position paper. Three binding constraints, in tension by design:
@@ -68,6 +76,13 @@ Three parts, two of them trivial:
 **Boot state: the operator holds everything; the machine knows nothing.** At power-on the gate parks all harts, claims all vectors, and sends `hello` (memory map, hart count, raw device-tree blob — parsed by the mind, never by the gate). Every capability the machine ever exercises — running code on a hart, handling an interrupt, touching a device — was explicitly delegated by an operator verb, and is revocable (`park`, re-`route`). This inverts Unix, where the kernel holds everything forever and delegates nothing.
 
 **The totality of operator-installed state — code, data, translation structures, delegations, device assignments — is called a *world*.** In Stage I the world evolves by incremental verbs. Stage II (§10) adds one heavyweight operation: atomic replacement of the whole world, which is what makes self-replacement safe.
+
+For an embodied deployment, the reflex tier is the robot's spinal cord: sensor
+ingestion, motor loops, deadline monitors, and communications continue without
+the mind. The mind is the slower adaptive tier that changes the cord. Carrying
+the mind onboard is desirable for independence but does not change the
+architecture; inference runtimes and accelerators are workloads, never additions
+to the gate.
 
 ---
 
@@ -152,6 +167,22 @@ The transcript makes every action *recorded*; it does not make every action *und
 - **irreversible** — emitted packets, missed deadlines, actuator motion.
 
 **Commit discipline.** Effects on compensable or irreversible channels do not happen by raw `poke`. The producing code writes the intended effect into a prepared buffer; a commit reflex (or, for low-rate channels, the mind) validates or authorizes it, stamps the channel's next sequence number — each number commits at most once, ever — and releases it to the device. For a workload whose output obligation is proved, validation compiles down to a direct branch; the discipline costs nothing where assurance already exists. Rollback of internal state must never be described as recovery from a committed irreversible effect.
+
+**Embodied authority.** An actuator command additionally names its owning world
+generation, resource epoch, and expiry. The device-side commit path rejects stale
+epochs and expired commands. This makes handoff and rollback mechanically
+meaningful: after authority moves, the predecessor may still exist in preserved
+RAM but cannot move the body.
+
+The intended final safety root is an externally supplied, signed **allowed
+heartbeat**. Fixed machine-checkable code plus hardware verifies the signature,
+machine/resource scope, monotonic epoch, and freshness, and physically gates the
+actuator commit path. A missing, stale, replayed, or invalid heartbeat removes
+actuator authority without asking the mind to interpret anything. This is a
+far-future constitutional mechanism, not a Stage-I gate feature; its public keys,
+clock assumptions, hardware cutoff, and failure mode are part of the trusted
+base and must be counted as such. It is permission to continue, not a claim that
+already committed motion can be rolled back.
 
 ---
 
@@ -248,6 +279,21 @@ Stage II demonstrates **self-replacing worlds**: local constructor code — refl
 
 The transition engine roughly doubles the gate (budget: < 4 kloc total). It is accepted because self-replacement is exactly the case where "recover by letting the durable external mind rebuild from notes" is not available — the thing being replaced includes the machinery of recovery itself.
 
+### 10.5 Beyond one machine
+
+A federation is a set of independently sovereign Maxwell machines, not one large
+gate. Each node retains local recovery and a local port. Fleet coordination,
+membership, placement, and consensus remain operator-installed cargo above those
+gates.
+
+There is no fictitious global atomic transition under an arbitrary network
+partition. Cross-machine changes use prepare/commit where possible and explicit
+compensation where not. Exclusive physical authority is fenced by resource epochs
+and expiring leases; an actuator fails closed when it cannot renew permission.
+Transcripts form a causally linked graph of per-machine histories rather than a
+single supposedly authoritative wall-clock order. A partition therefore produces
+a named degraded mode, not two owners silently controlling one resource.
+
 ---
 
 ## 11. Constitutions
@@ -258,11 +304,17 @@ Which guarantees survive a wrong — or adversarial — operator is a configurat
 - **Constitutional**: operator authority bounded by a small set of immutable rules (e.g., leases expire; certain secrets are non-delegable; rescue stays reachable) enforced by the gate's structural checks.
 - **Absolute** (experimental): the operator may explicitly and irreversibly renounce rescue — consume the reserves, disable rollback. Coherent, scientifically interesting, and incompatible with any recovery guarantee; a design must claim one or the other, never both.
 
+For the embodied constitutional form, actuator permission is narrower than
+operator sovereignty: even the operator cannot manufacture an allowed heartbeat.
+Its fixed verifier and hardware cutoff are a constitutional root alongside the
+gate. The external signer decides only whether scoped authority remains live; it
+does not schedule, steer, or become a remote robot controller.
+
 ---
 
 ## 12. Threat model
 
-**Trusted initially:** the gate binary and the boot chain that loads it; the port transport and the operator endpoint behind it; the ISA's documented privilege mechanisms; physical possession of the machine.
+**Trusted initially:** the gate binary and the boot chain that loads it; the port transport and the operator endpoint behind it; the ISA's documented privilege mechanisms; physical possession of the machine. In the future embodied constitution, also the allowed-heartbeat verifier, its public-key and monotonic-time storage, and the hardware path that actually removes actuator authority.
 
 **Untrusted:** workloads and everything they influence — their code, their data, their device interactions, addresses they produce; malformed reflex candidates (caught by workshop testing and sovereign recovery, not by faith).
 
@@ -271,6 +323,10 @@ Which guarantees survive a wrong — or adversarial — operator is a configurat
 - **A malicious or compromised operator.** Stage I's answer is the constitution (§11) plus the transcript; a genuinely adversarial mind is future work, and the design says so plainly.
 - **Prompt injection through telemetry.** The root authority is (today) a language model that reads workload-derived bytes — logs, packet contents, fault payloads. Adversarial content steering the operator is a first-class attack surface of this whole class of systems. Mitigations in §5.3 (ingestion discipline, structured pre-digestion); solving it is open research.
 - **Platform substrate.** SMM, management engines, device firmware, DRAM disturbance, microarchitectural side channels. A Maxwell machine is sovereign relative to the ISA privilege model while remaining subordinate to hidden firmware; claims are scoped accordingly.
+- **Permission-service failure.** A signed allowed heartbeat makes external
+  authorization machine-checkable, not infallible. Key compromise, clock failure,
+  signer unavailability, and coercion are part of the safety and availability
+  analysis. The default failure is no actuator authority.
 
 ---
 
@@ -285,6 +341,9 @@ The architecture is substantially weakened if experiments show:
 5. **State opacity** — world self-replacement cannot be made general because critical state stays hidden in devices, generated mechanisms, or the gate.
 6. **Device intransigence** — safe quiescence and exclusive transfer of real devices require so much per-device machinery that world replacement ceases to be generic.
 7. **Assurance dishonesty** — in practice, manifests fail to keep operator judgment distinguishable from proof, and confidence inflation creeps in.
+8. **Embodiment leakage** — useful closed-loop control or machine-checkable
+   actuator safety forces device semantics, mission policy, fleet membership, or a
+   natural-language judgment path into the generic gate.
 
 Each of these, if it fires, is publishable: it locates the boundary between historically contingent and genuinely irreducible OS structure.
 
@@ -303,8 +362,10 @@ Reference target: QEMU `virt` RISC-V64 — cleanest boot, PMP, hardware interrup
 | 4 | **Judgment** | unchanged | Workload shift (batch job arrives mid-load). Measure time-to-reconfigure and configuration quality vs. static defaults; publish abstraction inventories per deployment. |
 | 5 | **Become** | + transition engine (gate < 4 kloc) | Local constructor builds a successor world (new layout, new local autonomy), `become`s into it, capsule intact, predecessor released only after ack. A deliberately bad successor misses its deadline and rolls back. Sequence numbers provably do not repeat across the rollback. |
 | 6 | **Metal** | ports | x86-64 (or physical RISC-V board) with IOMMU: one DMA-capable device delegated to an untrusted partition, and moved across a world transition without duplicated authority. |
+| 7 | **Embody** | unchanged generic gate; separate constitutional safety root | A physical sensor→control→actuator loop runs entirely in reflexes at its declared deadline. Actuator commands are epoch-fenced. Fixed code plus hardware accepts only fresh, correctly scoped, externally signed allowed heartbeats; stale and replayed permission fail closed. |
+| 8 | **Federate** | unchanged per-machine gates | Two independently sovereign machines coordinate one mission; resource authority transfers across a world and network transition without duplicate actuator ownership. Network partition behavior and the causal transcript are explicit and measured. |
 
-Metrics (targets, honestly not yet results): gate < 2 kloc Stage I, < 4 kloc with transitions; steady-state overhead ≤ 1× the specialized fixed baseline by M3; reconfiguration < 60 s of mind time; heal < 5 min; mind cost ≈ $0/day in steady state, measured per reconfiguration otherwise; transition downtime and rollback reliability at M5; abstraction inventory enumerated for every deployment.
+Metrics (targets, honestly not yet results): gate < 2 kloc Stage I, < 4 kloc with transitions; steady-state overhead ≤ 1× the specialized fixed baseline by M3; reconfiguration < 60 s of mind time; heal < 5 min; mind cost ≈ $0/day in steady state, measured per reconfiguration otherwise; transition downtime and rollback reliability at M5; abstraction inventory enumerated for every deployment; control-loop worst-case jitter and missed deadlines at M7; safe-stop latency, stale-heartbeat rejection, and duplicate-authority attempts at M7–M8.
 
 ---
 
@@ -317,6 +378,10 @@ Small, mechanizable statements about the *mechanisms* — deliberately not about
 - **Commit uniqueness.** Each external channel sequence number is committed at most once — across rollback included.
 - **Transition safety.** If the gate's invariants hold, the candidate passes structural validation, and the protocol completes, then gate memory was never reachable, ownership was preserved, and exactly one of {predecessor, successor} is authoritative.
 - **Sovereignty.** Under the recoverable constitution, from any reachable machine state, control returns to the gate's actuator loop within a bounded interval.
+- **Actuator permission** (future embodied root). Every committed actuator effect
+  carries a fresh resource epoch and is covered by a valid, fresh, correctly
+  scoped allowed heartbeat; after expiry or epoch transfer, the old authority
+  cannot commit another effect.
 
 The first target to mechanize is transition safety; sovereignty is the invariant everything else stands on.
 
@@ -331,7 +396,15 @@ The first target to mechanize is transition safety; sovereignty is the invariant
 - **Reproducibility vs. nondeterministic minds.** The transcript replays *operations* exactly; *decisions* may not replay. Mitigated, not solved.
 - **Economics.** Reconfigurations cost tokens; a thrashing mind is a cloud bill. Measure from M0; cost-aware operation (and any pricing of assurance) is future work.
 - **Platform reality.** Commodity x86 carries implicit state (APIC, MTRRs, power management, firmware services) that the clean model must confront at M6 without letting it leak backward into the gate.
-- **Out of scope, named:** multi-machine federation; multi-operator machines; adversarially robust natural-language intent; formally verifying the mind itself.
+- **Federation reality.** Partitions forbid a generally available, globally
+  atomic world transition. The design must prefer explicit leases, fencing, and
+  degraded modes over a false single-machine analogy.
+- **Allowed-heartbeat dependence.** A machine-checkable external permission root
+  deliberately trades availability for bounded authority. Cryptography does not
+  answer who holds the signing key, how freshness survives clock failure, or how
+  hardware proves motor power is really removed.
+- **Out of scope, named:** multi-operator authority negotiation; adversarially
+  robust natural-language intent; formally verifying the mind itself.
 
 ---
 

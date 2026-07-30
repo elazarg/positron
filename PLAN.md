@@ -21,6 +21,7 @@ Fixed now so work can start (revisit only with a reason):
 | Transcript | JSONL, append-only: `{seq, t_wall, dir: cmd\|evt\|note, name, args, result_digest}`; replayer ignores `t_wall`. `note` is operator prose and is never replayed. Events are *awaited* rather than re-injected, and `uart`/`tick` are streams whose count carries no information (see `harness/transcript/replay.py`) |
 | Dev host | Windows native for harness (Python/Rust present); QEMU either native Windows or inside WSL2 — decide at M0 setup by which installs cleanly first. Beware CRLF when editing files that WSL shells execute (workspace lesson) |
 | Repo | `git init` at M0; every milestone lands as reviewable commits |
+| Embodied north star | Keep robot control out of the gate: fast loops are reflexes, adaptation is the mind, and irreversible actuator effects use epoch-fenced commit paths |
 
 Deferred decisions, with their decision points:
 
@@ -28,6 +29,10 @@ Deferred decisions, with their decision points:
 - **Untrusted-code isolation flavor**: PMP cell (required) and optionally wasm/SFI — pick the optional second at M3 start.
 - **M6 target**: x86-64 UEFI vs. physical RISC-V board — decide at M5 exit from the IOMMU story available in each (DESIGN.md §14 M6).
 - **Formal tooling**: Lean assumed (DESIGN.md §15); model style (executable gate model + proofs) fixed when W5 starts.
+- **Allowed heartbeat root (M7, not before)**: machine-checkable fixed code plus
+  hardware gates actuator authority on fresh externally signed permission. Key
+  hierarchy, freshness source, and cutoff hardware are deliberately deferred
+  until the physical platform is known; no placeholder policy enters Stage I.
 
 Environment status (checked 2026-07-27, **resolved**): development happened inside WSL2 (Ubuntu 25.10), not on Windows native — the harness is Linux-side and the CRLF caveat above never applied. `cargo` 1.93, `python` 3.13.7, `git` present. `qemu-system-riscv64` was missing and `sudo` needed a password, so QEMU 10.1.0 was installed **rootless** by unpacking the distribution's own `.deb` files under `~/.local`; `tools/install-qemu.sh` reproduces it. `gdb` is present but unused (hand-rolled RSP, as planned). No `pip`, no `pytest`, no `pyelftools`: the harness is **standard library only**, which suits a project whose thesis is that nothing arrives unchosen.
 
@@ -103,12 +108,17 @@ Exit: boot→`hello`; echo reflex works with zero gate involvement per interrupt
 **Proves:** reflex-only steady state at competitive performance — falsification #2, #3 first data.
 
 Work items:
-1. `recipes/virtio-net` (virtio-MMIO on `virt`): rings, IRQ reflex, shared-memory ring to consumer.
-2. TCP: decide smoltcp-vs-custom (standing decision); `workloads/http` returning a static 200.
-3. Operator flow end-to-end per DESIGN.md §8: parse DTB, plan layout in `notes/`, install, wire, run — no page tables anywhere.
-4. Commit discipline minimal embodiment (DESIGN.md §6): net channel declared irreversible in `notes/`; the ring protocol is its commit path; sequence numbers logged.
-5. `bench/`: Linux baseline (buildroot/Alpine + epoll server) on identical QEMU config; load generator; p50/p99 + CPU; token meter on the mind (steady state must be ~0).
-6. `tools/inventory`: compute the abstraction inventory of a deployment from its transcript (DESIGN.md §2, §14 metrics).
+1. **DONE:** `harness/devices/virtio_net.py` drives a discovered legacy
+   virtio-mmio NIC entirely through verbs. Bidirectional real Ethernet frames and
+   round-trip cost are the zero-resident baseline.
+2. **DONE (first resident slice):** `recipes/virtio-net` owns RX/TX queues and
+   echoes Ethernet through a delegated PLIC reflex with no gate or mind call per
+   packet. Next: replace echo with a shared-memory consumer ring.
+3. TCP: decide smoltcp-vs-custom (standing decision); `workloads/http` returning a static 200.
+4. Operator flow end-to-end per DESIGN.md §8: parse DTB, plan layout in `notes/`, install, wire, run — no page tables anywhere.
+5. Commit discipline minimal embodiment (DESIGN.md §6): net channel declared irreversible in `notes/`; the ring protocol is its commit path; sequence numbers logged.
+6. `bench/`: Linux baseline (buildroot/Alpine + epoll server) on identical QEMU config; load generator; p50/p99 + CPU; token meter on the mind (steady state must be ~0).
+7. `tools/inventory`: compute the abstraction inventory of a deployment from its transcript (DESIGN.md §2, §14 metrics).
 
 Exit: p50/p99 within 2× of the Linux baseline; zero steady-state mind tokens; inventory = `{uart, virtio-net, tcp/http wiring}`; report in `bench/results/`.
 
@@ -162,7 +172,40 @@ Work items (target per standing decision at M5 exit):
 3. Move that device across a world transition without duplicated authority; document per-device quiescence machinery honestly (falsification #6 evidence either way).
 4. Platform-reality appendix: what implicit state (APIC/MTRR/firmware) had to be confronted and where it lives — none of it in the gate's decision surface (checklist §9 audit).
 
-Exit: DESIGN.md §14 M6; final falsification review across all seven criteria.
+Exit: DESIGN.md §14 M6; pre-embodiment falsification review across criteria #1–#7.
+
+### R track — embodied north star, beginning alongside M2
+
+This track prevents the server milestones from becoming the destination. It
+adds no gate work before `Become`; each result must use ordinary recipes,
+workloads, ledgers, and measurements.
+
+**R0 — Loop (parallel with M2).** Simulated sensor IRQ → control reflex → prepared
+actuator ring. Run at a declared period with zero steady-state mind calls. Measure
+worst-case jitter, missed deadlines, watchdog interference, and fault response.
+The actuator sink is reversible simulation; this proves timing and wiring, not
+safety.
+
+**R1 — Authority (parallel with M3–M5).** Planning code cannot touch the actuator
+queue. A commit reflex accepts commands only from the recorded owner epoch and
+rejects stale/duplicate/expired commands. Carry that epoch and the next external
+effect sequence through a successful and rolled-back `become`.
+
+**R2 — Embody (after M6).** Put one sensor and one actuator on physical hardware.
+The final-form safety root is fixed machine-checkable code plus hardware, relying
+on fresh externally supplied signed allowed heartbeats. Missing, invalid, stale,
+or replayed permission removes actuator authority. The mind is not consulted on
+this path. A laboratory power cutoff remains prudent test apparatus, but it is
+not the final constitutional mechanism.
+
+**R3 — Federate.** Two independently sovereign nodes coordinate one mission.
+Transfer a physical resource epoch across nodes, inject a partition during
+handoff, and demonstrate no duplicate actuator owner. Publish causally linked
+per-node transcripts and the explicit degraded mode.
+
+Exit targets are DESIGN.md M7–M8. R0 is the immediate bounded continuation after
+the first M2 device transport exists; R1 must land before M5 can honestly claim
+an embodied continuation capsule.
 
 ---
 
@@ -173,6 +216,9 @@ Exit: DESIGN.md §14 M6; final falsification review across all seven criteria.
 - **W3 Recipe corpus** — every recipe ships source + blob + sidecar + a note stating its assurance level; corpus versioned with the mind, never resident on the machine (checklist §9.7).
 - **W4 Measurement** — `bench/results/` is append-only; every milestone's exit numbers land there with the transcript that produced them. The scoreboard tracks the §14 metrics table.
 - **W5 Formal (Lean)** — starts after M1 freezes the protocol: executable model of the gate's state (harts, PMP range, routes, watchdog) → sovereignty invariant → M5's transition machine → transition safety, commit uniqueness, exclusive ownership (DESIGN.md §15, in that order of mechanization: transition safety first is the design's call; sovereignty is its precondition, so model it first, prove transition safety first against it).
+- **W6 Embodiment** — begins as simulation in M2 and remains outside the gate:
+  deadline measurements, actuator epoch fencing, irreversible-effect accounting,
+  then the far-future signed allowed-heartbeat hardware root and federation.
 
 ---
 
@@ -186,7 +232,8 @@ Exit: DESIGN.md §14 M6; final falsification review across all seven criteria.
 | M3 | #2, #7 |
 | M4 | #4 verdict, #3 strengthened — **go/no-go** |
 | M5 | #5, #6 (emulated device), #1 (v2 budget) |
-| M6 | #6 (real device), full review of #1–#7 |
+| M6 | #6 (real device), pre-embodiment review of #1–#7 |
+| M7–M8 / R track | #5, #6, #8 under physical effects and network partitions |
 
 ## 5. Definition of done (every milestone)
 

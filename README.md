@@ -15,7 +15,8 @@ map of what exists in the tree today, and how to run it.
 |---|---|
 | **M0 — Puppet** (zero machine-side code; QEMU's gdbstub stands in for the gate) | implemented |
 | **M1 — Gate** (the real stub: 1801 lines, budget 2000) | implemented |
-| M2–M6 | not started |
+| **M2 — Service** (virtio-net transport + Ethernet reflex; TCP/HTTP pending) | in progress |
+| M3–M8 | not started |
 
 See `bench/results/` for what was actually measured, and `notes/` for the operator's own account of
 each machine it built.
