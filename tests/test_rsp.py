@@ -361,12 +361,21 @@ class FakeStub(threading.Thread):
                 del buf[:end + 3]
                 if not naked:
                     naked = True
-                    conn.sendall(b"-")
+                    try:
+                        conn.sendall(b"-")
+                    except OSError:
+                        return
                     continue
-                conn.sendall(b"+")
+                try:
+                    conn.sendall(b"+")
+                except OSError:
+                    return
                 self.received.append(payload)
                 reply = self.replies.get(payload, b"")
-                conn.sendall(frame(reply))
+                try:
+                    conn.sendall(frame(reply))
+                except OSError:
+                    return
 
     def stop(self) -> None:
         for s in (self.conn, self.listener):

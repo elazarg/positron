@@ -7,8 +7,9 @@
 the moment this server grows a `load_elf` tool or a `start_http_server` tool,
 the mind stops being an operator holding a machine at debugger level and starts
 being a client of somebody else's OS. Loading an ELF is something the mind does
-*in its own head* and then pokes (§8, step 4). So the tools here are the eight
-verbs, the event stream, and the workshop's reset button — nothing that makes a
+*in its own head* and then pokes (§8, step 4). So the tools here are the Stage-I
+eight plus Stage-II's four transition verbs, the event stream, and the
+workshop's reset button — nothing that makes a
 decision, nothing that bundles several verbs into one convenient abstraction.
 
 Three tools are not verbs and are marked as such in their descriptions:
@@ -28,6 +29,7 @@ import sys
 import traceback
 from typing import Any, Callable, Iterable
 
+from ..become import WorldDescriptor
 from ..protocol.schema import Priv, RouteKind, TICK_MAX_US, TICK_MIN_US
 from ..verbs.api import Rig, RouteTarget, VerbError
 from .. import ingest
@@ -206,6 +208,75 @@ class PortServer:
                 },
                 "fn": self._sysreg,
             },
+            "prepare": {
+                "description": (
+                    "Allocate a fresh successor generation and one-shot transition "
+                    "capability. This does not stop the predecessor." + note("prepare")
+                ),
+                "schema": {"type": "object", "properties": {}},
+                "fn": self._prepare,
+            },
+            "activate": {
+                "description": (
+                    "Seal and structurally validate one v1 successor descriptor, stop "
+                    "the predecessor world, and enter the successor provisionally."
+                    + note("activate")
+                ),
+                "schema": {
+                    "type": "object",
+                    "properties": {
+                        "capability": {"type": ["string", "integer"]},
+                        "descriptor": {
+                            "type": "object",
+                            "properties": {
+                                "generation": {"type": ["string", "integer"]},
+                                "cell": {"type": ["string", "integer"]},
+                                "pc": ADDR,
+                                "sp": ADDR,
+                                "capsule_addr": ADDR,
+                                "capsule_len": {"type": ["string", "integer"]},
+                                "cell_hash": {
+                                    "type": "string",
+                                    "description": "64 hexadecimal SHA-256 digits",
+                                },
+                                "deadline_us": {"type": ["string", "integer"]},
+                                "hart": {"type": ["string", "integer"]},
+                                "priv": {"type": "string", "enum": ["U", "S"]},
+                            },
+                            "required": [
+                                "generation", "cell", "pc", "sp", "capsule_addr",
+                                "capsule_len", "cell_hash", "deadline_us", "hart",
+                            ],
+                        },
+                    },
+                    "required": ["capability", "descriptor"],
+                },
+                "fn": self._activate,
+            },
+            "ack": {
+                "description": (
+                    "Acknowledge that the provisional successor accepted its inherited "
+                    "state, ending the rollback window." + note("ack")
+                ),
+                "schema": {
+                    "type": "object",
+                    "properties": {"generation": {"type": ["string", "integer"]}},
+                    "required": ["generation"],
+                },
+                "fn": self._ack,
+            },
+            "finalize": {
+                "description": (
+                    "Release the predecessor of an acknowledged successor."
+                    + note("finalize")
+                ),
+                "schema": {
+                    "type": "object",
+                    "properties": {"generation": {"type": ["string", "integer"]}},
+                    "required": ["generation"],
+                },
+                "fn": self._finalize,
+            },
             # -- not verbs; marked as such --------------------------------
             "hello": {
                 "description": (
@@ -293,6 +364,36 @@ class PortServer:
         value = parse_int(args["value"], "value") if args.get("value") is not None else None
         got = self.rig.sysreg(csr, rw, value, parse_int(args.get("hart", 0), "hart"))
         return f"{csr} = 0x{got:x} ({got})"
+
+    def _prepare(self, args: dict) -> str:
+        identity = self.rig.prepare()
+        return json.dumps(identity.to_json(), sort_keys=True)
+
+    def _activate(self, args: dict) -> str:
+        raw = dict(args["descriptor"])
+        numeric = (
+            "generation", "cell", "pc", "sp", "capsule_addr", "capsule_len",
+            "deadline_us", "hart",
+        )
+        for name in numeric:
+            raw[name] = parse_int(raw[name], f"descriptor.{name}")
+        raw["cell_hash"] = bytes.fromhex(raw["cell_hash"])
+        priv = raw.get("priv", "S")
+        raw["priv"] = Priv[priv] if isinstance(priv, str) else Priv(parse_int(priv, "priv"))
+        descriptor = WorldDescriptor(**raw)
+        capability = parse_int(args["capability"], "capability")
+        self.rig.activate(capability, descriptor)
+        return f"generation {descriptor.generation} is provisional on hart {descriptor.hart}"
+
+    def _ack(self, args: dict) -> str:
+        generation = parse_int(args["generation"], "generation")
+        self.rig.ack(generation)
+        return f"generation {generation} acknowledged"
+
+    def _finalize(self, args: dict) -> str:
+        generation = parse_int(args["generation"], "generation")
+        self.rig.finalize(generation)
+        return f"generation {generation} finalized"
 
     def _hello(self, args: dict) -> str:
         h = self.rig.hello()

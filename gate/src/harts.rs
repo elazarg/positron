@@ -640,6 +640,16 @@ pub fn park(hart: usize) -> Result<Parked, Refusal> {
     if wait_for(hart, ST_PARKED) {
         Ok(Parked::Done)
     } else {
+        // A refused park must not remain armed and take effect later. If the
+        // target consumed the command concurrently, give that in-flight park
+        // one final bounded chance to publish its state.
+        if c.cmd
+            .compare_exchange(CMD_PARK, CMD_NONE, Ordering::AcqRel, Ordering::Acquire)
+            .is_err()
+            && wait_for(hart, ST_PARKED)
+        {
+            return Ok(Parked::Done);
+        }
         Err(Refusal::Busy)
     }
 }

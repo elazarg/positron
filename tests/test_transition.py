@@ -31,7 +31,7 @@ def descriptor(**changes) -> WorldDescriptor:
         "sp": CELL_BASE + (1 << CELL_SHIFT),
         "capsule_addr": CELL_BASE + 0x800,
         "capsule_len": 128,
-        "cell_crc32": 0x1234_5678,
+        "cell_hash": bytes(range(32)),
         "deadline_us": 100_000,
         "hart": 2,
         "priv": Priv.S,
@@ -43,8 +43,9 @@ def descriptor(**changes) -> WorldDescriptor:
 class DescriptorTests(unittest.TestCase):
     def test_fixed_wire_form_round_trips(self):
         encoded = descriptor().encode()
-        self.assertEqual(len(encoded), 64)
+        self.assertEqual(len(encoded), 96)
         self.assertEqual(WorldDescriptor.decode(encoded), descriptor())
+        self.assertEqual(WorldDescriptor.from_json(descriptor().to_json()), descriptor())
 
     def test_cell_encoding_has_one_exact_interpretation(self):
         self.assertEqual(cell_range(CELL), (CELL_BASE, CELL_BASE + (1 << CELL_SHIFT)))
@@ -59,6 +60,7 @@ class DescriptorTests(unittest.TestCase):
             descriptor(sp=CELL_BASE + 8),
             descriptor(capsule_addr=CELL_BASE + (1 << CELL_SHIFT) - 64),
             descriptor(capsule_len=0),
+            descriptor(cell_hash=b"short"),
         )
         for candidate in bad:
             with self.subTest(candidate=candidate):

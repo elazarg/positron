@@ -80,5 +80,5 @@ def open_rig(spec: str = "puppet", workdir: str | None = None, **over: Any) -> R
 
 BACKENDS = {
     "puppet": "QEMU's gdbstub standing in for the gate (M0). No route, no tick.",
-    "gate": "the real machine-side stub over its port (M1+). All eight verbs.",
+    "gate": "the real machine-side stub over its port (M1+). All twelve verbs.",
 }

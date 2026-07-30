@@ -15,11 +15,12 @@ map of what exists in the tree today, and how to run it.
 | Milestone | State |
 |---|---|
 | **M0 — Puppet** (zero machine-side code; QEMU's gdbstub stands in for the gate) | implemented |
-| **M1 — Gate** (the real stub: 1895 lines, budget 2000) | implemented |
+| **M1 — Gate** (Stage-I gate froze at 1895/2000 lines) | implemented |
 | **M2 — Service** (virtio-net transport + TCP/HTTP + native command shell; within 2× Linux p50/p99) | implemented |
 | **M3 — Society** (three workloads; PMP cell; autonomous NIC repair in 25.040 ms) | implemented |
 | **M4 — Judgment** (two live adaptive benchmarks; LLM clause falsified) | implemented |
-| M5–M8 | not started |
+| **M5 — Become** (live one-cell handoff + exact rollback; current gate **2575/4000**) | in progress |
+| M6–M8 | not started |
 
 See `bench/results/` for what was actually measured, and `notes/` for the operator's own account of
 each machine it built.
@@ -36,7 +37,7 @@ harness/          the operator side of the port — Python, standard library onl
   planner0/         the scripted control arm for the judgment benchmark
   dtb.py elf.py     operator-side device-tree and ELF parsers (DESIGN §3, §8)
   notes.py          the operator's durable ledger: ownership, channels, jobs, obligations
-gate/             the machine-side stub (Rust no_std + asm). Budget: < 2 kloc Stage I
+gate/             the machine-side stub (Rust no_std + asm). Budgets: <2k Stage I, <4k Stage II
 formal/           executable Lean mechanism models (`cd formal && lake build`)
 recipes/          the operator's corpus: source + blob + sidecar + assurance note per recipe
 workloads/        hello, crash, hostile-spin, ether-echo, http, shell, ...
@@ -46,9 +47,10 @@ notes/            the operator's ledgers and assurance manifests
 tests/            unittest suite (no third-party dependencies)
 ```
 
-`harness/verbs/` is backend-agnostic on purpose: the same eight verbs drive QEMU's gdbstub at M0
-and the real gate from M1 on. The M0 rig is never thrown away — it is the permanent workshop
-(DESIGN §5.3).
+`harness/verbs/` is backend-agnostic on purpose: the same core eight verbs drive
+QEMU's gdbstub at M0 and the real gate from M1 on; the four Stage-II transition
+verbs advertise themselves only on capable backends. The M0 rig is never thrown
+away — it is the permanent workshop (DESIGN §5.3).
 
 ## Prerequisites
 

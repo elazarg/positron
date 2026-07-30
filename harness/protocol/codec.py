@@ -219,6 +219,12 @@ def encode_cmd(verb: Verb, **kw) -> bytes:
         return struct.pack("<IHBBQ", kw.get("hart", 0), kw["csr"],
                            1 if kw["rw"] == "w" else 0, 0,
                            kw.get("value", 0) or 0)
+    if verb is Verb.PREPARE:
+        return b""
+    if verb is Verb.ACTIVATE:
+        return struct.pack("<Q", kw["capability"]) + bytes(kw["descriptor"])
+    if verb in (Verb.ACK, Verb.FINALIZE):
+        return struct.pack("<Q", kw["generation"])
     raise ProtocolError(f"unknown verb {verb!r}")
 
 
@@ -253,6 +259,18 @@ def decode_cmd(verb: Verb, body: bytes) -> dict:
     if verb is Verb.SYSREG:
         hart, csr, rw, _pad, val = struct.unpack("<IHBBQ", body)
         return {"hart": hart, "csr": csr, "rw": "w" if rw else "r", "value": val}
+    if verb is Verb.PREPARE:
+        if body:
+            raise ProtocolError("prepare body is not empty")
+        return {}
+    if verb is Verb.ACTIVATE:
+        if len(body) < 8:
+            raise ProtocolError("short activate body")
+        (capability,) = struct.unpack_from("<Q", body)
+        return {"capability": capability, "descriptor": body[8:]}
+    if verb in (Verb.ACK, Verb.FINALIZE):
+        (generation,) = struct.unpack("<Q", body)
+        return {"generation": generation}
     raise ProtocolError(f"unknown verb {verb!r}")
 
 
@@ -264,7 +282,9 @@ def decode_cmd(verb: Verb, body: bytes) -> dict:
 def encode_reply(verb: Verb, value=None) -> bytes:
     if verb is Verb.PEEK:
         return bytes(value)
-    if verb in (Verb.POKE, Verb.RUN, Verb.ROUTE):
+    if verb in (
+        Verb.POKE, Verb.RUN, Verb.ROUTE, Verb.ACTIVATE, Verb.ACK, Verb.FINALIZE
+    ):
         return b""
     if verb in (Verb.REGS, Verb.PARK):
         return encode_snapshot(value)
@@ -272,13 +292,18 @@ def encode_reply(verb: Verb, value=None) -> bytes:
         return struct.pack("<I", int(value))
     if verb is Verb.SYSREG:
         return struct.pack("<Q", int(value) & 0xFFFF_FFFF_FFFF_FFFF)
+    if verb is Verb.PREPARE:
+        generation, capability = value
+        return struct.pack("<QQ", generation, capability)
     raise ProtocolError(f"unknown verb {verb!r}")
 
 
 def decode_reply(verb: Verb, body: bytes):
     if verb is Verb.PEEK:
         return body
-    if verb in (Verb.POKE, Verb.RUN, Verb.ROUTE):
+    if verb in (
+        Verb.POKE, Verb.RUN, Verb.ROUTE, Verb.ACTIVATE, Verb.ACK, Verb.FINALIZE
+    ):
         return None
     if verb in (Verb.REGS, Verb.PARK):
         return decode_snapshot(body)
@@ -286,6 +311,8 @@ def decode_reply(verb: Verb, body: bytes):
         return struct.unpack("<I", body)[0]
     if verb is Verb.SYSREG:
         return struct.unpack("<Q", body)[0]
+    if verb is Verb.PREPARE:
+        return struct.unpack("<QQ", body)
     raise ProtocolError(f"unknown verb {verb!r}")
 
 

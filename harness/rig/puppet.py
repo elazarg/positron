@@ -6,7 +6,7 @@ one and defers every line of machine-side engineering: if an intelligent
 operator cannot usefully drive a machine at debugger level, no amount of Rust
 will save the idea.
 
-So this class implements the same eight verbs the real gate implements, over
+So this class implements the same eight core verbs as the Stage-I gate, over
 RSP. Five of them map almost exactly:
 
     peek  -> m           poke  -> M / X        regs -> g + p

@@ -1,6 +1,7 @@
 # gate — the machine-resident stub
 
-*1895 lines of Rust and assembly. Everything else on this machine, the operator put there.*
+*Current Stage-II gate: **2575/4000** lines of Rust and assembly. Everything
+else on this machine, the operator put there.*
 
 The gate is an actuator. It executes verbs arriving on the port and forwards events to the port.
 It never chooses among alternatives. If you find a policy in here, that is a bug against
@@ -8,21 +9,26 @@ It never chooses among alternatives. If you find a policy in here, that is a bug
 
 ```
 src/
+  transition.rs transactional world handoff and exact rollback             469
+  harts.rs     the hart table, parking, run/park, CSR mailboxes         433
   port.rs      framing, CRC32, the resynchronising decoder, every event 344
-  harts.rs     the hart table, parking, run/park, CSR mailboxes         426
+  verbs.rs     dispatch of the twelve verbs                           280
   trap.rs      the M-mode vector, fault fixup, target-hart snapshots    248
-  route.rs     transactional routes, mideleg/medeleg, the PLIC          241
-  verbs.rs     dispatch of the eight verbs                              193
-  main.rs      entry, the boot handshake, hello, the actuator loop     125
+  route.rs     transactional routes, mideleg/medeleg, the PLIC          247
   csr.rs       the curated and sovereignty-safe CSR table              137
+  main.rs      entry, the boot handshake, hello, the actuator loop     129
+  sha256.rs    collision-resistant successor-cell sealing             108
+  pmp.rs       gate protection + checked per-hart PMP cells             73
   clint.rs     the one timer, and the IPI                               46
   uart.rs      the port's transport, and nothing else                   42
-  pmp.rs       gate protection + checked per-hart PMP cells             73
   platform.rs  the four addresses the gate is born knowing              19
 ```
 
-`python3 tools/kloc.py` enforces the budget. It is a design constraint (§2), not a style guide, and
-going over it is a falsification-#1 data point (§13.1) rather than a reason to raise the number.
+`python3 tools/kloc.py --stage stage2` enforces the budget. Stage I froze at
+1895/2000 lines; the transition engine is the planned Stage-II growth point
+with a 4000-line total budget. These are design constraints (§2), not style
+guides, and going over one is a falsification-#1 data point (§13.1) rather than
+a reason to raise it.
 
 ## Read this first
 
@@ -32,6 +38,7 @@ going over it is a falsification-#1 data point (§13.1) rather than a reason to 
 loop {
     if uart::has_byte() && port::service(usize::MAX) { /* note we heard from the operator */ }
     harts::drain_reports();
+    transition::poll_timeout();
     if c.cmd.load(Acquire) == harts::CMD_RUN { harts::resume_self(); }
 }
 ```
@@ -44,9 +51,9 @@ prioritise and no notion of importance.
 | # | The gate must never contain | Status | Where that is decided |
 |---|---|---|---|
 | 1 | **A choice among runnable things** | satisfied | `trap.rs::trap_rust` classifies by cause, which is a lookup, not a preference. `main.rs::actuator_loop` has no queue. The watchdog preempts *to the actuator loop* unconditionally — a comeback, not a schedule. The actuator election picks a hart to serve *the port*, not a workload to run, and it is a compare-exchange rather than a preference. |
-| 2 | **A memory policy** | satisfied | No allocator, and none for anyone else. Every buffer is fixed at link time: `[HartCtl; 8]`, `[Entry; 96]`, two `[u8; 4116]` port buffers, eight 4 KiB stacks. `poke` writes where it is told and maps nothing. |
+| 2 | **A memory policy** | satisfied | No allocator, and none for anyone else. Every buffer is fixed at link time: `[HartCtl; 8]`, `[Entry; 96]`, two `[u8; 4116]` port buffers, eight 4 KiB stacks, and the transition engine's eight predecessor snapshots. `poke` writes where it is told and maps nothing; `activate` accepts a cell the operator already chose. |
 | 3 | **Persistent state or formats** | satisfied | The gate never touches a disk and has no disk driver to touch one with. Stateless across reboot: `hello` is recomputed every time. |
-| 4 | **A namespace** | satisfied | Physical names only: addresses, hart ids, and vector numbers that are the ISA's own cause numbers plus a fixed offset (`route.rs`, mirroring `schema.py`). No PIDs, no handles, no ids the gate invented. |
+| 4 | **A namespace** | satisfied | Physical names only: addresses, hart ids, and vector numbers that are the ISA's own cause numbers plus a fixed offset (`route.rs`, mirroring `schema.py`). Stage II adds only monotonically allocated generation and transition-capability fence identities, exactly the exception named by DESIGN.md §9.4; they name no workload object and disappear on reset. No PIDs, FDs, paths, or service namespace. |
 | 5 | **A workload-facing interface** | satisfied | There is no way for S/U-mode code to call the gate. It has no `ecall` handler of its own — an `ecall` from S-mode is an exception like any other, and it freezes the context unless the *operator* routed it somewhere. The gate's only client is the port. |
 | 6 | **Drivers** | satisfied | Two: the 16550 the port speaks through, and the CLINT that is its one timer. The PLIC is configured but not driven — `route` writes enable bits and `service_external` claims and completes, which is the minimum for "source *n* fired" and carries no device knowledge. |
 | 7 | **Mandatory on-machine components** | satisfied | A gate with zero recipes installed boots, sends `hello`, and answers verbs. That is what `./mx demo m1` step 1 shows. |
@@ -92,8 +99,9 @@ whether it is RAM, and clearing the setting restores the ordinary M1 layout.
 **4. The gate refuses to place a hart at M-mode.** This is the most consequential decision in the
 tree, so it is argued in full in `harts.rs`. In short: the sovereignty invariant's mechanism is the
 M-mode timer interrupt, and code running *at* M-mode can clear `mstatus.MIE` and zero `mie`, after
-which nothing returns control to the gate. Under the **recoverable constitution** (§11 — the only
-one used before M5) `run(priv=M)` and `route(..., M)` answer `Nak::SOVEREIGNTY`.
+which nothing returns control to the gate. Under the **recoverable constitution**
+(§11 — still the current Stage-II build) `run(priv=M)` and `route(..., M)`
+answer `Nak::SOVEREIGNTY`.
 
 Nothing is lost: reflexes run at S-mode and reach the metal just as fast, `route` delegates straight
 to S-mode, and `sysreg` provides curated audit and lower-privilege configuration access without
@@ -113,6 +121,26 @@ for the machine's whole life, and handing every vector back to the port did not 
 turned a defensible constraint into an indefensible one — a reflex could be patched in place but never
 *moved*, and DESIGN.md §5.3's heal loop ("reflex faults → mind diagnoses → patches → reinstalls") plus
 M3's autonomous-heal criterion need moving. Releasing the last `DIRECT` route now clears it.
+
+## The first Stage-II transition, and its deliberately narrow edge
+
+`prepare` allocates a fresh generation and one-shot capability before the
+constructor seals its capsule. `activate` stops and snapshots the predecessor,
+validates and SHA-256 hashes one complete PMP cell, enters one S/U-mode successor hart,
+and starts a deadline. `ack` closes the rollback window; only `finalize` discards
+the predecessor snapshots. A missed deadline restores every saved register,
+privilege, PMP cell, and prior running/frozen/parked state.
+From activation through finalization, ordinary mutating verbs are mechanically
+refused; reads remain available for diagnosis. Otherwise the port itself could
+rewrite sealed pages or resume a preserved predecessor and duplicate authority.
+
+Version 1 refuses a transition while a direct device route exists. The
+descriptor has no device continuation yet, so inheriting one would silently
+duplicate or strand authority. It also has no local constructor: today an
+external operator stages the successor. Without a predecessor region map, the
+gate also cannot prove that a flat-address predecessor regarded the staging cell
+as unused; v1 relies on the operator's ledger for that fact. These limitations
+are visible work in PLAN.md M5, not implied features.
 
 ## What the milestone text asked for, and what is here instead
 
@@ -214,8 +242,8 @@ Recorded because a 1.8 kloc trusted base earns trust by saying what went wrong i
 
 ```sh
 python3 tools/build.py gate      # -> build/gate/gate.elf, .bin, sidecar
-python3 tools/kloc.py            # budget, red/green
-python3 -m unittest tests.test_gate_boot   # 60 tests, all against a booted gate
+python3 tools/kloc.py --stage stage2       # current budget, red/green
+python3 -m unittest tests.test_gate_boot   # 68 tests, all against a booted gate
 ./mx demo m1                     # the M1 exit demonstration
 ```
 

@@ -288,8 +288,10 @@ become(transition_capability, successor_descriptor, continuation_capsule) -> !
 
 Gate verbs added in Stage II: `prepare() → (generation, capability)`,
 `activate(capability, descriptor)`, `ack(generation)`,
-`finalize(generation)`; abort/rollback is automatic on failed validation or a
-deadline. A capability is linear because the gate allocates it monotonically
+`finalize(generation)`; rollback is automatic on a provisional deadline.
+Failed validation leaves the predecessor authoritative; another `prepare`
+abandons that prepared identity and consumes fresh numbers. A capability is
+linear because the gate allocates it monotonically
 and accepts it only in the one prepared state that names it; it is not a secret
 or an authentication token.
 
@@ -428,7 +430,7 @@ Reference target: QEMU `virt` RISC-V64 — cleanest boot, PMP, hardware interrup
 | 7 | **Embody** | unchanged generic gate; separate constitutional safety root | A physical sensor→control→actuator loop runs entirely in reflexes at its declared deadline. Actuator commands are epoch-fenced. Fixed code plus hardware accepts only fresh, correctly scoped, externally signed allowed heartbeats; stale and replayed permission fail closed. |
 | 8 | **Federate** | unchanged per-machine gates | Two independently sovereign machines coordinate one mission; resource authority transfers across a world and network transition without duplicate actuator ownership. Network partition behavior and the causal transcript are explicit and measured. |
 
-Metrics (targets, honestly not yet results): gate < 2 kloc Stage I (currently 1,895); < 4 kloc with transitions; steady-state overhead ≤ 1× the specialized fixed baseline by M3; reconfiguration < 60 s of mind time; heal < 5 min; mind cost ≈ $0/day in steady state, measured per reconfiguration otherwise; transition downtime and rollback reliability at M5; abstraction inventory enumerated for every deployment; control-loop worst-case jitter and missed deadlines at M7; safe-stop latency, stale-heartbeat rejection, and duplicate-authority attempts at M7–M8.
+Metrics (targets, honestly not yet results): gate < 2 kloc Stage I (closed at 1,895); < 4 kloc with transitions; steady-state overhead ≤ 1× the specialized fixed baseline by M3; reconfiguration < 60 s of mind time; heal < 5 min; mind cost ≈ $0/day in steady state, measured per reconfiguration otherwise; transition downtime and rollback reliability at M5; abstraction inventory enumerated for every deployment; control-loop worst-case jitter and missed deadlines at M7; safe-stop latency, stale-heartbeat rejection, and duplicate-authority attempts at M7–M8.
 
 ---
 

@@ -58,17 +58,23 @@ class TestQuotedNumbersMatchTheArtifacts(unittest.TestCase):
         total = sum(kloc.count_tree(os.path.join(REPO, "gate")).values())
         if not total:
             self.skipTest("no gate/ in this tree")
-        for path in [REPORTS["M1"], os.path.join(REPO, "gate", "README.md"),
+        # Exit reports freeze the gate that produced their evidence. Once Stage II
+        # starts, M1's 1895/2000 is history rather than a stale current count.
+        # Live documentation carries one deliberately recognisable current marker.
+        for path in [os.path.join(REPO, "gate", "README.md"),
                      os.path.join(REPO, "README.md"), os.path.join(REPO, "PLAN.md")]:
             if not os.path.exists(path):
                 continue
             text = read(path)
             with self.subTest(file=os.path.relpath(path, REPO)):
-                for pat in (r"(\d{3,4}) lines of Rust", r"gate (\d{3,4})/2000",
-                            r"the real stub: (\d{3,4}) lines"):
-                    for m in re.finditer(pat, text):
-                        self.assertEqual(int(m.group(1)), total,
-                                         f"{m.group(0)!r} is stale; the gate is {total}")
+                matches = re.findall(
+                    r"[Cc]urrent (?:Stage-II )?gate:?\s+\*{0,2}(\d{3,4})/4000",
+                    text,
+                )
+                self.assertTrue(matches, "live documentation lacks a current gate marker")
+                for quoted in matches:
+                    self.assertEqual(int(quoted), total,
+                                     f"current gate marker is stale; the gate is {total}")
 
     def test_the_suite_size_is_current(self):
         """Counted by discovery, not by running: exact and cheap."""

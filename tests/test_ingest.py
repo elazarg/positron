@@ -206,8 +206,10 @@ class TestEveryReaderFacingPathIsCovered(unittest.TestCase):
         from harness import ingest as top_level
 
         self.assertTrue(hasattr(top_level, "SESSION"))
+        with open("harness/cli.py", encoding="utf-8") as handle:
+            cli_source = handle.read()
         self.assertFalse(
-            re.search(r"harness[./]mcp[./]ingest", open("harness/cli.py").read()),
+            re.search(r"harness[./]mcp[./]ingest", cli_source),
             "the CLI must not reach into mcp/ for a harness-wide concern",
         )
 

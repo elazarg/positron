@@ -6,7 +6,8 @@ a console". This is that console. If a person can bring a machine up through
 these commands, the port protocol is honest; if it needs a model to be usable,
 something has leaked into the interface that should not be there.
 
-The verb REPL exposes the eight verbs and nothing that composes them. There is
+The verb REPL exposes the Stage-I eight plus Stage-II's four transition verbs,
+and nothing that composes them. There is
 deliberately no `load` command: parsing an ELF and poking its segments is the
 mind's work (DESIGN.md §8 step 4), and a console that did it for you would be
 the first millimetre of an operating system.
@@ -28,6 +29,7 @@ if REPO not in sys.path:
     sys.path.insert(0, REPO)
 
 from harness import ingest  # noqa: E402
+from harness.become import WorldDescriptor  # noqa: E402
 from harness.protocol.schema import Priv  # noqa: E402
 from harness.verbs.api import Event, Rig, RouteTarget, VerbError  # noqa: E402
 
@@ -226,7 +228,7 @@ BANNER = """maxwell console — you are the operator of this machine.
 backend: {backend}
 transcript: {transcript}
 
-The eight verbs: peek poke regs run park route tick sysreg
+The twelve verbs: peek poke regs run park route tick sysreg prepare activate ack finalize
 Also: hello, events [timeout], serial, dtb, describe, reset, help, quit
 
 Nothing here composes verbs for you. Loading a program means peeking its ELF
@@ -241,6 +243,10 @@ park  <hart>                    force a hart back and show its state
 route <vec> port|<pc> [priv]    bind a trap/IRQ vector
 tick  <period_us>               adjust the sovereignty watchdog
 sysreg <name|num> [value]       privileged register access
+prepare                         allocate successor generation + capability
+activate <cap> <json|@file>     enter a v1 descriptor provisionally
+ack <generation>                end the rollback window
+finalize <generation>           release the predecessor
 
 hello                           the machine as it was at power-on
 events [timeout]                drain machine -> mind events
@@ -341,6 +347,29 @@ class Repl:
         name: Any = _i(csr) if csr.lstrip("-").isdigit() or csr.startswith("0x") else csr
         got = self.rig.sysreg(name, "w" if value else "r", _i(value) if value else None)
         return f"{csr} = 0x{got:x}"
+
+    def do_prepare(self) -> str:
+        return json.dumps(self.rig.prepare().to_json(), sort_keys=True)
+
+    def do_activate(self, capability: str, descriptor: str) -> str:
+        if descriptor.startswith("@"):
+            with open(descriptor[1:], "r", encoding="utf-8") as handle:
+                text = handle.read()
+        else:
+            text = descriptor
+        world = WorldDescriptor.from_json(json.loads(text))
+        self.rig.activate(_i(capability), world)
+        return f"generation {world.generation} is provisional on hart {world.hart}"
+
+    def do_ack(self, generation: str) -> str:
+        value = _i(generation)
+        self.rig.ack(value)
+        return f"generation {value} acknowledged"
+
+    def do_finalize(self, generation: str) -> str:
+        value = _i(generation)
+        self.rig.finalize(value)
+        return f"generation {value} finalized"
 
     # -- observation -------------------------------------------------------
 

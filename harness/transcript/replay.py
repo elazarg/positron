@@ -38,6 +38,7 @@ import sys
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
+from ..become import WorldDescriptor
 from ..protocol import schema
 from ..protocol.codec import Snapshot
 from ..protocol.schema import Priv
@@ -124,7 +125,8 @@ def _payload(value: Any, store: BlobStore | None) -> bytes:
 #: Every command name `bind` knows how to re-issue.  `hello` and `reset` are
 #: not verbs but are recorded and replayed: they are how a session starts.
 VERBS = frozenset({"hello", "reset", "peek", "poke", "regs", "run", "park",
-                   "route", "tick", "sysreg"})
+                   "route", "tick", "sysreg", "prepare", "activate", "ack",
+                   "finalize"})
 
 
 def bind(name: str, args: dict, store: BlobStore | None) -> Callable[[Rig], Any]:
@@ -167,6 +169,18 @@ def bind(name: str, args: dict, store: BlobStore | None) -> Callable[[Rig], Any]
             csr, rw = args["csr"], args.get("rw", "r")
             value, hart = args.get("value"), args.get("hart", 0)
             return lambda rig: rig.sysreg(csr, rw, value, hart)
+        if name == "prepare":
+            return lambda rig: rig.prepare()
+        if name == "activate":
+            capability = args["capability"]
+            descriptor = WorldDescriptor.from_json(args["descriptor"])
+            return lambda rig: rig.activate(capability, descriptor)
+        if name == "ack":
+            generation = args["generation"]
+            return lambda rig: rig.ack(generation)
+        if name == "finalize":
+            generation = args["generation"]
+            return lambda rig: rig.finalize(generation)
     except TranscriptIncomplete:
         raise
     except (KeyError, ValueError, TypeError) as exc:

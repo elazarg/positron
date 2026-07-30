@@ -22,18 +22,24 @@ import os
 import tempfile
 import unittest
 
+from harness.become import WorldDescriptor
 from harness.mcp.server import PortServer, parse_bytes, parse_int
 from harness.protocol.codec import Snapshot
 from harness.protocol.schema import Nak, Priv, TICK_MIN_US
 from harness.verbs.api import (
+    CAP_ACK,
+    CAP_ACTIVATE,
+    CAP_FINALIZE,
     CAP_PEEK,
     CAP_POKE,
+    CAP_PREPARE,
     CAP_REGS,
     CAP_RUN,
     CAP_SYSREG,
     Event,
     Hello,
     Rig,
+    TransitionIdentity,
     VerbError,
     VerbUnsupported,
 )
@@ -84,6 +90,40 @@ class FakeRig(Rig):
         return out
 
 
+class TransitionFake(FakeRig):
+    capabilities = FakeRig.capabilities | frozenset(
+        {CAP_PREPARE, CAP_ACTIVATE, CAP_ACK, CAP_FINALIZE}
+    )
+
+    def prepare(self):
+        self.calls.append(("prepare",))
+        return TransitionIdentity(7, 11)
+
+    def activate(self, capability, descriptor):
+        self.calls.append(("activate", capability, descriptor))
+
+    def ack(self, generation):
+        self.calls.append(("ack", generation))
+
+    def finalize(self, generation):
+        self.calls.append(("finalize", generation))
+
+
+def transition_descriptor() -> WorldDescriptor:
+    return WorldDescriptor(
+        generation=7,
+        cell=0x8040_0010,
+        pc=0x8040_0100,
+        sp=0x8041_0000,
+        capsule_addr=0x8040_0800,
+        capsule_len=128,
+        cell_hash=bytes(range(32)),
+        deadline_us=100_000,
+        hart=2,
+        priv=Priv.S,
+    )
+
+
 def call(server: PortServer, name: str, args: dict | None = None) -> dict:
     reply = server.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
                            "params": {"name": name, "arguments": args or {}}})
@@ -105,10 +145,13 @@ class TestToolsAreExactlyTheVerbSet(unittest.TestCase):
     def setUp(self):
         self.server = PortServer(FakeRig(), out=io.StringIO())
 
-    def test_the_tool_list_is_the_eight_verbs_plus_three_labelled_extras(self):
+    def test_the_tool_list_is_the_twelve_verbs_plus_three_labelled_extras(self):
         reply = self.server.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
         names = {t["name"] for t in reply["result"]["tools"]}
-        verbs = {"peek", "poke", "regs", "run", "park", "route", "tick", "sysreg"}
+        verbs = {
+            "peek", "poke", "regs", "run", "park", "route", "tick", "sysreg",
+            "prepare", "activate", "ack", "finalize",
+        }
         self.assertEqual(names, verbs | {"hello", "poll_events", "workshop_reset"})
 
     def test_nothing_composes_verbs(self):
@@ -131,6 +174,7 @@ class TestToolsAreExactlyTheVerbSet(unittest.TestCase):
         tools = {t["name"]: t["description"] for t in reply["result"]["tools"]}
         self.assertIn("NOT AVAILABLE", tools["route"])
         self.assertIn("NOT AVAILABLE", tools["tick"])
+        self.assertIn("NOT AVAILABLE", tools["activate"])
         self.assertNotIn("NOT AVAILABLE", tools["peek"])
 
 
@@ -253,6 +297,24 @@ class TestMcpVerbsAndRefusals(unittest.TestCase):
         self.assertEqual(text_of(call(self.server, "poll_events", {"timeout": 0})),
                          "no events")
 
+    def test_the_transition_surface_preserves_identity_and_descriptor_bytes(self):
+        rig = TransitionFake()
+        server = PortServer(rig, out=io.StringIO())
+        self.assertIn('"generation": 7', text_of(call(server, "prepare")))
+        descriptor = transition_descriptor()
+        call(server, "activate", {
+            "capability": 11,
+            "descriptor": descriptor.to_json(),
+        })
+        call(server, "ack", {"generation": 7})
+        call(server, "finalize", {"generation": 7})
+        self.assertEqual(rig.calls, [
+            ("prepare",),
+            ("activate", 11, descriptor),
+            ("ack", 7),
+            ("finalize", 7),
+        ])
+
 
 class TestArgumentParsing(unittest.TestCase):
     def test_ints_from_every_shape_a_mind_might_write(self):
@@ -339,6 +401,26 @@ class TestTheConsole(unittest.TestCase):
         finally:
             os.unlink(path)
 
+    def test_transition_descriptors_can_come_from_a_file(self):
+        self.rig = TransitionFake()
+        self.repl.rig = self.rig
+        descriptor = transition_descriptor()
+        with tempfile.NamedTemporaryFile(mode="w", delete=False, encoding="utf-8") as f:
+            json.dump(descriptor.to_json(), f)
+            path = f.name
+        try:
+            self.assertIn("generation", self.repl.dispatch(["prepare"]))
+            self.repl.dispatch(["activate", "11", f"@{path}"])
+            self.repl.dispatch(["ack", "7"])
+            self.repl.dispatch(["finalize", "7"])
+            self.assertEqual(self.rig.calls[-3:], [
+                ("activate", 11, descriptor),
+                ("ack", 7),
+                ("finalize", 7),
+            ])
+        finally:
+            os.unlink(path)
+
 
 class TestKlocBudget(unittest.TestCase):
     """The number that is allowed to fail a build (DESIGN.md §2, §13.1)."""
@@ -377,8 +459,14 @@ class TestKlocBudget(unittest.TestCase):
         total = sum(counts.values())
         if not counts:
             self.skipTest("no gate/ in this tree")
-        self.assertLessEqual(total, kloc.BUDGETS["stage1"],
-                             f"the gate is over its Stage-I budget at {total} lines")
+        stage = (
+            "stage2"
+            if os.path.exists(os.path.join(kloc.REPO, "gate", "src", "transition.rs"))
+            else "stage1"
+        )
+        label = "Stage-II" if stage == "stage2" else "Stage-I"
+        self.assertLessEqual(total, kloc.BUDGETS[stage],
+                             f"the gate is over its {label} budget at {total} lines")
         self.assertGreater(total, 500, "a suspiciously small gate suggests miscounting")
 
 

@@ -21,13 +21,21 @@ functions the code has:
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
 import struct
 import time
 import unittest
+from dataclasses import replace
 
+from harness.become import (
+    CapsuleKind,
+    CapsuleSection,
+    ContinuationCapsule,
+    WorldDescriptor,
+)
 from harness.dtb import Dtb
 from harness.elf import ElfImage
 from harness.protocol import codec, schema
@@ -60,6 +68,14 @@ STORE_AND_SPIN = struct.pack("<II", 0x00B5_3023, 0x0000_006F)
 # interrupts once, then stop touching the enable bit. A park/resume cycle must
 # preserve it as part of the captured lower-privilege context.
 ENABLE_SEIE_SPIN = struct.pack("<III", 0x2000_0293, 0x1042_A073, 0x0000_006F)
+
+# `sd a1, 0(a3); j .`: publish the generation from the fixed M5 entry
+# registers at the cell base, without mutating the continuation capsule.
+PUBLISH_GENERATION = struct.pack("<II", 0x00B6_B023, 0x0000_006F)
+
+# `addi a1,a1,1; sd a1,0(a0); j -8`: a predecessor whose progress can prove
+# that deadline rollback restored the old register file and resumed it.
+COUNT_FOREVER = struct.pack("<III", 0x0015_8593, 0x00B5_3023, 0xFF9F_F06F)
 
 needs_qemu = unittest.skipIf(os.environ.get("MAXWELL_NO_QEMU"), "MAXWELL_NO_QEMU is set")
 needs_gate = unittest.skipUnless(
@@ -1038,6 +1054,154 @@ class TestGateProtocol(GateCase):
         frame[16] ^= 0xFF  # corrupt the CRC
         self.rig._sock.sendall(bytes(frame))
         self.assertEqual(len(self.rig.peek(0x1000, 8)), 8)
+
+
+class TestGateTransition(GateCase):
+    """The first concrete M5 slice: one hashed, PMP-confined successor cell."""
+
+    def setUp(self):
+        # Transition generations are intentionally monotonic until reset. Each
+        # test gets a boot world so its expected identities are self-contained.
+        self.rig.reset()
+
+    def _stage(self, generation: int, code: bytes, deadline_us: int = 100_000):
+        capsule = ContinuationCapsule(
+            predecessor_generation=0,
+            successor_generation=generation,
+            next_commit=23,
+            sections=(
+                CapsuleSection(CapsuleKind.OBLIGATIONS, 1, b'["continue"]'),
+                CapsuleSection(CapsuleKind.PENDING_EVENTS, 1, b"[]"),
+                CapsuleSection(CapsuleKind.DEVICE_CONTINUATIONS, 1, b"[]"),
+                CapsuleSection(CapsuleKind.LEDGER, 1, b'{"next_commit":23}'),
+            ),
+        ).encode()
+        image = bytearray(CELL_SIZE)
+        entry = 0x100
+        capsule_offset = 0x800
+        image[entry:entry + len(code)] = code
+        image[capsule_offset:capsule_offset + len(capsule)] = capsule
+        self.rig.poke_chunked(CELL_BASE, bytes(image))
+        descriptor = WorldDescriptor(
+            generation=generation,
+            cell=CELL_SETTING,
+            pc=CELL_BASE + entry,
+            sp=CELL_BASE + CELL_SIZE,
+            capsule_addr=CELL_BASE + capsule_offset,
+            capsule_len=len(capsule),
+            cell_hash=hashlib.sha256(image).digest(),
+            deadline_us=deadline_us,
+            hart=2,
+            priv=Priv.S,
+        )
+        return descriptor, capsule
+
+    def _wait_word(self, address: int, predicate, timeout: float = 2.0) -> int:
+        deadline = time.monotonic() + timeout
+        value = 0
+        while time.monotonic() < deadline:
+            value = int.from_bytes(self.rig.peek(address, 8), "little")
+            if predicate(value):
+                return value
+            time.sleep(0.005)
+        self.fail(f"word at 0x{address:x} never satisfied predicate (last {value})")
+
+    def test_acknowledged_successor_keeps_capsule_and_releases_predecessor(self):
+        identity = self.rig.prepare()
+        self.assertEqual((identity.generation, identity.capability), (1, 1))
+        descriptor, capsule = self._stage(identity.generation, PUBLISH_GENERATION)
+
+        self.rig.activate(identity.capability, descriptor)
+        self.assertEqual(
+            self._wait_word(CELL_BASE, lambda value: value == identity.generation),
+            identity.generation,
+        )
+        self.assertEqual(
+            self.rig.peek(descriptor.capsule_addr, descriptor.capsule_len),
+            capsule,
+            "the successor received semantic state without the gate rewriting it",
+        )
+        self.assertEqual(
+            ContinuationCapsule.decode(capsule).next_commit,
+            23,
+            "the external-effect sequence floor crossed the transition",
+        )
+        self.assertEqual(self.rig.sysreg(0x7C0, hart=2), CELL_SETTING)
+
+        with self.assertRaises(VerbError) as provisional_poke:
+            self.rig.poke(SCRATCH, b"\x5a")
+        self.assertEqual(provisional_poke.exception.reason, Nak.BAD_STATE)
+        self.rig.ack(identity.generation)
+        with self.assertRaises(VerbError) as acknowledged_poke:
+            self.rig.poke(SCRATCH, b"\x5a")
+        self.assertEqual(acknowledged_poke.exception.reason, Nak.BAD_STATE)
+        self.rig.finalize(identity.generation)
+        self.rig.poke(SCRATCH, b"\x5a")
+        self.assertEqual(self.rig.peek(SCRATCH, 1), b"\x5a")
+        with self.assertRaises(VerbError) as duplicate:
+            self.rig.finalize(identity.generation)
+        self.assertEqual(duplicate.exception.reason, Nak.BAD_STATE)
+
+    def test_timeout_restores_progress_and_consumes_the_failed_generation(self):
+        counter = SCRATCH + 0x1000
+        self.rig.poke(SCRATCH, COUNT_FOREVER)
+        self.rig.poke(counter, b"\0" * 8)
+        self.rig.run(2, SCRATCH, {"a0": counter, "a1": 0}, Priv.S)
+        before = self._wait_word(counter, lambda value: value > 100)
+
+        identity = self.rig.prepare()
+        descriptor, _ = self._stage(identity.generation, SPIN, deadline_us=20_000)
+        self.rig.activate(identity.capability, descriptor)
+        time.sleep(0.08)
+        after = self._wait_word(counter, lambda value: value > before)
+        self.assertGreater(after, before, "the exact predecessor context resumed")
+
+        with self.assertRaises(VerbError) as late_ack:
+            self.rig.ack(identity.generation)
+        self.assertEqual(late_ack.exception.reason, Nak.BAD_STATE)
+        replacement = self.rig.prepare()
+        self.assertEqual(replacement.generation, identity.generation + 1)
+        self.assertEqual(replacement.capability, identity.capability + 1)
+
+    def test_hash_mismatch_restores_running_phase_and_consumes_identity(self):
+        identity = self.rig.prepare()
+        descriptor, _ = self._stage(identity.generation, SPIN)
+        corrupted = replace(
+            descriptor,
+            cell_hash=bytes([descriptor.cell_hash[0] ^ 1]) + descriptor.cell_hash[1:],
+        )
+
+        with self.assertRaises(VerbError) as mismatch:
+            self.rig.activate(identity.capability, corrupted)
+        self.assertEqual(mismatch.exception.reason, Nak.HASH_MISMATCH)
+
+        replacement = self.rig.prepare()
+        self.assertEqual(replacement.generation, identity.generation + 1)
+        self.assertEqual(replacement.capability, identity.capability + 1)
+
+    def test_reprepare_fences_old_identity_and_duplicate_activation(self):
+        abandoned = self.rig.prepare()
+        identity = self.rig.prepare()
+        descriptor, _ = self._stage(identity.generation, SPIN, deadline_us=20_000)
+
+        with self.assertRaises(VerbError) as stale_capability:
+            self.rig.activate(abandoned.capability, descriptor)
+        self.assertEqual(stale_capability.exception.reason, Nak.STALE)
+
+        replayed = replace(descriptor, generation=abandoned.generation)
+        with self.assertRaises(VerbError) as stale_descriptor:
+            self.rig.activate(identity.capability, replayed)
+        self.assertEqual(stale_descriptor.exception.reason, Nak.STALE)
+
+        self.rig.activate(identity.capability, descriptor)
+        with self.assertRaises(VerbError) as duplicate:
+            self.rig.activate(identity.capability, descriptor)
+        self.assertEqual(duplicate.exception.reason, Nak.BAD_STATE)
+
+        time.sleep(0.08)
+        replacement = self.rig.prepare()
+        self.assertEqual(replacement.generation, identity.generation + 1)
+        self.assertEqual(replacement.capability, identity.capability + 1)
 
 
 if __name__ == "__main__":

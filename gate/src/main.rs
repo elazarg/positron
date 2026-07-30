@@ -31,6 +31,8 @@ mod platform;
 mod pmp;
 mod port;
 mod route;
+mod sha256;
+mod transition;
 mod trap;
 mod uart;
 mod verbs;
@@ -41,10 +43,10 @@ use core::sync::atomic::{AtomicU32, Ordering};
 /// The gate's one concession to interior mutability.
 ///
 /// Every gate static is touched by exactly one hart at a time — a hart's own
-/// `HartCtl`, or the port buffers under `port::LOCK` — and the places where two
-/// harts genuinely meet use atomics inside the shared object. A `Mutex` would need
-/// a lock order, and a lock order in a 2 kloc trusted base is a deadlock waiting
-/// to lose the machine.
+/// `HartCtl`, the port buffers under `port::LOCK`, or the transition state under
+/// its single lock — and the places where two harts genuinely meet use atomics
+/// inside the shared object. A general mutex would need a lock order, and a lock
+/// order in a small trusted base is a deadlock waiting to lose the machine.
 pub struct Shared<T>(core::cell::UnsafeCell<T>);
 unsafe impl<T> Sync for Shared<T> {}
 impl<T> Shared<T> {
@@ -204,6 +206,7 @@ pub(crate) fn actuator_loop() -> ! {
             harts::LAST_HEARD.store(clint::mtime(), Ordering::Relaxed);
         }
         harts::drain_reports();
+        transition::poll_timeout();
         // A `run` naming this hart cannot resume from inside the verb — the reply
         // had not been sent yet — so it was left in the mailbox for here.
         if c.cmd.load(Ordering::Acquire) == harts::CMD_RUN {

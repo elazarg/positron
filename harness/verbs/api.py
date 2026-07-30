@@ -1,7 +1,8 @@
 """The verb API — backend-agnostic (PLAN.md §1).
 
-The same eight verbs drive QEMU's gdbstub at M0 and the real gate port from M1
-on.  Nothing above this layer — the MCP server, the CLI, planner0, the
+The same core eight verbs drive QEMU's gdbstub at M0 and the real gate port from
+M1 on; Stage II adds four transition verbs on capable backends. Nothing above
+this layer — the MCP server, the CLI, planner0, the
 benchmark, the transcript — knows which backend it is talking to.
 
 A backend advertises what it can actually do via `Rig.capabilities`.  M0's
@@ -17,6 +18,7 @@ import abc
 from dataclasses import dataclass, field
 from typing import Callable, Iterable, Mapping, Sequence
 
+from ..become import WorldDescriptor
 from ..protocol import schema
 from ..protocol.codec import Snapshot
 from ..protocol.schema import Nak, Priv, RouteKind, Verb
@@ -114,6 +116,17 @@ class Event:
         return out
 
 
+@dataclass(frozen=True)
+class TransitionIdentity:
+    """The fresh identity allocated by `prepare`, before bytes are sealed."""
+
+    generation: int
+    capability: int
+
+    def to_json(self) -> dict:
+        return {"generation": self.generation, "capability": self.capability}
+
+
 # --------------------------------------------------------------------------
 # Capabilities
 # --------------------------------------------------------------------------
@@ -126,6 +139,10 @@ CAP_PARK = "park"
 CAP_ROUTE = "route"
 CAP_TICK = "tick"
 CAP_SYSREG = "sysreg"
+CAP_PREPARE = "prepare"
+CAP_ACTIVATE = "activate"
+CAP_ACK = "ack"
+CAP_FINALIZE = "finalize"
 #: Not a verb: the workshop's reset button (PLAN.md M0 item 5).  Available on
 #: the puppet, and on any backend that can power-cycle the machine.
 CAP_RESET = "reset"
@@ -134,6 +151,7 @@ CAP_TRAP_EVENTS = "trap-events"
 
 ALL_VERB_CAPS = (
     CAP_PEEK, CAP_POKE, CAP_REGS, CAP_RUN, CAP_PARK, CAP_ROUTE, CAP_TICK, CAP_SYSREG,
+    CAP_PREPARE, CAP_ACTIVATE, CAP_ACK, CAP_FINALIZE,
 )
 
 
@@ -143,7 +161,7 @@ ALL_VERB_CAPS = (
 
 
 class Rig(abc.ABC):
-    """A machine the mind can act on.  Eight verbs and an event stream."""
+    """A machine the operator can act on. Stage I has eight verbs; Stage II twelve."""
 
     #: Short backend identity, e.g. "puppet-qemu-rsp" or "gateport-uart".
     name: str = "rig"
@@ -173,7 +191,7 @@ class Rig(abc.ABC):
         """
         return False
 
-    # -- the eight verbs ---------------------------------------------------
+    # -- the Stage-I verbs -------------------------------------------------
 
     @abc.abstractmethod
     def peek(self, addr: int, length: int) -> bytes:
@@ -208,6 +226,22 @@ class Rig(abc.ABC):
                hart: int = 0) -> int:
         """Privileged register access not reachable by `poke`."""
         raise VerbUnsupported("sysreg", self.name)
+
+    def prepare(self) -> TransitionIdentity:
+        """Allocate one fresh successor generation and linear capability."""
+        raise VerbUnsupported("prepare", self.name)
+
+    def activate(self, capability: int, descriptor: WorldDescriptor) -> None:
+        """Seal a structurally valid descriptor and enter its provisional world."""
+        raise VerbUnsupported("activate", self.name)
+
+    def ack(self, generation: int) -> None:
+        """End the provisional successor's rollback window."""
+        raise VerbUnsupported("ack", self.name)
+
+    def finalize(self, generation: int) -> None:
+        """Release the acknowledged predecessor."""
+        raise VerbUnsupported("finalize", self.name)
 
     # -- events ------------------------------------------------------------
 

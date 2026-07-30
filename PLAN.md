@@ -241,30 +241,48 @@ the operator-cascade revision.
 **Proves:** transactional self-replacement — falsification #5, #6 (virtio case), #1 (v2 budget).
 
 Work items:
-1. **IN PROGRESS — PROTOCOL MODEL PROVED:** Gate v2 transition engine
+1. **IN PROGRESS — FIRST LIVE TRANSITION SLICE:** Gate v2 transition engine
    (DESIGN.md §10): `prepare/activate/ack/finalize`, generation state machine,
    structural validation (gate-range untouchability, exclusive ownership, fresh
-   generation, page hashes), predecessor freeze, deadline rollback. The old
+   generation, whole-cell SHA-256), predecessor freeze, deadline rollback. The
+   RISC-V gate now performs that sequence for one PMP-confined successor hart:
+   it snapshots every predecessor context, enters the candidate with a fixed
+   register ABI, distinguishes acknowledgement from finalization, and restores
+   exact predecessor progress on timeout. Ordinary mutating verbs are fenced
+   throughout provisional and acknowledged phases; direct routes are refused
+   until device continuation exists. V1 does not yet receive a predecessor
+   region map, so it cannot mechanically prove the staged cell was unused by a
+   flat-address predecessor; the local constructor/region handoff must close
+   that part of exclusive ownership before M5 exit. The old
    four-state sketch was inconsistent with separate `ack` and `finalize`;
    `formal/Maxwell/Transition.lean` now gives the executable five-phase
    reference. Lean proves its transition invariant, phase-consistent exclusive
    authority, structural validation before provisional authority, durable
    counter monotonicity, and exact rollback behavior. Gate budget: total < 4
    kloc, CI-enforced.
-2. **IN PROGRESS — V1 WIRE FORM LANDED:** `harness/become.py` defines a fixed
-   64-byte, generation-specific successor descriptor and a self-checking opaque
+2. **LANDED — V1 WIRE FORM AND OPERATOR SURFACE:** `harness/become.py` defines a fixed
+   96-byte, generation-specific successor descriptor and a self-checking opaque
    continuation capsule directory for obligations, pending events, device
    continuations, a versioned ledger, and shared immutable references. V1 is
    deliberately one PMP-confined successor hart with one hashed cell; widening
-   to multi-hart regions happens only after the transition core is live.
+   to multi-hart regions happens only after the transition core is live. The
+   protocol, CLI, MCP surface, transcripts, replay, golden frames, and live gate
+   all expose the same twelve-verb interface.
 3. `workloads/constructor0`: deterministic local builder — stages a successor world with a *different* layout and a modified tiny-mux, invokes `become`.
-4. Negative tests: bad successor (no ack) → rollback; replayed descriptor → refused; double-activate → refused; commit sequence numbers verified unique across rollback (DESIGN.md §10.2).
+4. **IN PROGRESS:** live tests now prove bad successor (no ack) → rollback,
+   replayed descriptor → refused, superseded capability → refused,
+   double-activate → refused, capsule byte integrity, and a carried commit
+   sequence floor. Proving externally committed sequence numbers unique across
+   rollback remains (DESIGN.md §10.2).
 5. **W5 FIRST PROOF LANDED:** the executable Lean transition state machine and
    transition-safety theorem are in `formal/Maxwell/Transition.lean`.
    Sovereignty remains the next invariant to connect to the concrete gate.
 6. Device continuation for virtio-net across a transition (quiesce, carry ring state in capsule, resume).
 
 Exit (DESIGN.md §14 M5): successor entered and finalized with capsule intact; bad successor rolls back; no duplicated authority; budgets green.
+
+Current gate: **2575/4000**. This is a mechanism slice, not M5 exit: the local
+constructor and virtio-net quiesce/carry/resume path have not landed.
 
 ### M6 — Metal — ~4–8 weeks
 

@@ -33,7 +33,7 @@ pub const MAX_HARTS: usize = 8;
 
 /// Build identity reported in `hello`.  Bumped by hand; the gate has no build
 /// system opinions and no version negotiation.
-pub const GATE_VER: u16 = 2;
+pub const GATE_VER: u16 = 3;
 
 extern "C" {
     static __gate_start: u8;

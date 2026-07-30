@@ -384,6 +384,69 @@
     "tag": 20
   },
   {
+    "blen": 0,
+    "body_fields": {},
+    "body_hex": "",
+    "crc32": 1392758444,
+    "description": "allocate a fresh successor generation and capability",
+    "hex": "4d58574c020109002000000000000000acce0353",
+    "kind": "cmd",
+    "kind_num": 1,
+    "name": "cmd_prepare",
+    "op": 9,
+    "op_name": "prepare",
+    "tag": 32
+  },
+  {
+    "blen": 104,
+    "body_fields": {
+      "capability": 7,
+      "descriptor": "94b9de03284d7297bce1062b50759abfe4092e53789dc2e70c31567ba0c5ea0f34597ea3c8ed12375c81a6cbf0153a5f84a9cef3183d6287acd1f61b40658aafd4f91e43688db2d7fc21466b90b5daff24496e93b8dd02274c7196bbe0052a4f"
+    },
+    "body_hex": "070000000000000094b9de03284d7297bce1062b50759abfe4092e53789dc2e70c31567ba0c5ea0f34597ea3c8ed12375c81a6cbf0153a5f84a9cef3183d6287acd1f61b40658aafd4f91e43688db2d7fc21466b90b5daff24496e93b8dd02274c7196bbe0052a4f",
+    "crc32": 3541914475,
+    "description": "seal and activate one generation-bound descriptor",
+    "hex": "4d58574c02010a0021000000680000006b531dd3070000000000000094b9de03284d7297bce1062b50759abfe4092e53789dc2e70c31567ba0c5ea0f34597ea3c8ed12375c81a6cbf0153a5f84a9cef3183d6287acd1f61b40658aafd4f91e43688db2d7fc21466b90b5daff24496e93b8dd02274c7196bbe0052a4f",
+    "kind": "cmd",
+    "kind_num": 1,
+    "name": "cmd_activate",
+    "op": 10,
+    "op_name": "activate",
+    "tag": 33
+  },
+  {
+    "blen": 8,
+    "body_fields": {
+      "generation": 8
+    },
+    "body_hex": "0800000000000000",
+    "crc32": 2857905506,
+    "description": "the provisional successor acknowledges inherited state",
+    "hex": "4d58574c02010b002200000008000000622d58aa0800000000000000",
+    "kind": "cmd",
+    "kind_num": 1,
+    "name": "cmd_ack",
+    "op": 11,
+    "op_name": "ack",
+    "tag": 34
+  },
+  {
+    "blen": 8,
+    "body_fields": {
+      "generation": 8
+    },
+    "body_hex": "0800000000000000",
+    "crc32": 3843995287,
+    "description": "release the acknowledged predecessor",
+    "hex": "4d58574c02010c00230000000800000097b61ee50800000000000000",
+    "kind": "cmd",
+    "kind_num": 1,
+    "name": "cmd_finalize",
+    "op": 12,
+    "op_name": "finalize",
+    "tag": 35
+  },
+  {
     "blen": 28,
     "body_fields": {
       "data": "68656c6c6f2066726f6d206d617877656c6c20776f726b6c6f61640a"
@@ -674,6 +737,65 @@
     "op": 8,
     "op_name": "sysreg",
     "tag": 19
+  },
+  {
+    "blen": 16,
+    "body_fields": {
+      "capability": 7,
+      "generation": 8
+    },
+    "body_hex": "08000000000000000700000000000000",
+    "crc32": 2347889523,
+    "description": "the allocated generation and its one-shot capability",
+    "hex": "4d58574c02020900200000001000000073f3f18b08000000000000000700000000000000",
+    "kind": "reply",
+    "kind_num": 2,
+    "name": "reply_prepare",
+    "op": 9,
+    "op_name": "prepare",
+    "tag": 32
+  },
+  {
+    "blen": 0,
+    "body_fields": {},
+    "body_hex": "",
+    "crc32": 3984331568,
+    "description": "candidate authority installed",
+    "hex": "4d58574c02020a00210000000000000030137ced",
+    "kind": "reply",
+    "kind_num": 2,
+    "name": "reply_activate",
+    "op": 10,
+    "op_name": "activate",
+    "tag": 33
+  },
+  {
+    "blen": 0,
+    "body_fields": {},
+    "body_hex": "",
+    "crc32": 2352054253,
+    "description": "successor acknowledgement accepted",
+    "hex": "4d58574c02020b002200000000000000ed7f318c",
+    "kind": "reply",
+    "kind_num": 2,
+    "name": "reply_ack",
+    "op": 11,
+    "op_name": "ack",
+    "tag": 34
+  },
+  {
+    "blen": 0,
+    "body_fields": {},
+    "body_hex": "",
+    "crc32": 2722587658,
+    "description": "predecessor storage may now be released",
+    "hex": "4d58574c02020c0023000000000000000a6447a2",
+    "kind": "reply",
+    "kind_num": 2,
+    "name": "reply_finalize",
+    "op": 12,
+    "op_name": "finalize",
+    "tag": 35
   },
   {
     "blen": 48,
@@ -990,5 +1112,53 @@
     "op": 12,
     "op_name": "access_fault",
     "tag": 31
+  },
+  {
+    "blen": 8,
+    "body_fields": {
+      "detail": 0
+    },
+    "body_hex": "0000000000000000",
+    "crc32": 450522636,
+    "description": "ack is impossible before activation",
+    "hex": "4d58574c02040d0024000000080000000c6eda1a0000000000000000",
+    "kind": "nak",
+    "kind_num": 4,
+    "name": "nak_bad_state",
+    "op": 13,
+    "op_name": "bad_state",
+    "tag": 36
+  },
+  {
+    "blen": 8,
+    "body_fields": {
+      "detail": 305419896
+    },
+    "body_hex": "7856341200000000",
+    "crc32": 3830445326,
+    "description": "the staged cell no longer matches its descriptor",
+    "hex": "4d58574c02040e0025000000080000000ef54fe47856341200000000",
+    "kind": "nak",
+    "kind_num": 4,
+    "name": "nak_hash_mismatch",
+    "op": 14,
+    "op_name": "hash_mismatch",
+    "tag": 37
+  },
+  {
+    "blen": 8,
+    "body_fields": {
+      "detail": 7
+    },
+    "body_hex": "0700000000000000",
+    "crc32": 2456496629,
+    "description": "a consumed transition capability was replayed",
+    "hex": "4d58574c02040f002600000008000000f5296b920700000000000000",
+    "kind": "nak",
+    "kind_num": 4,
+    "name": "nak_stale",
+    "op": 15,
+    "op_name": "stale",
+    "tag": 38
   }
 ]

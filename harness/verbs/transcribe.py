@@ -37,10 +37,20 @@ from __future__ import annotations
 
 from typing import Any, Callable, Mapping
 
+from ..become import WorldDescriptor
 from ..protocol.codec import Snapshot
 from ..protocol.schema import Priv
 from ..transcript.writer import Transcript, TranscriptError
-from .api import Event, Hello, Rig, RigClosed, RouteTarget, VerbError, VerbUnsupported
+from .api import (
+    Event,
+    Hello,
+    Rig,
+    RigClosed,
+    RouteTarget,
+    TransitionIdentity,
+    VerbError,
+    VerbUnsupported,
+)
 
 
 class TranscribingRig(Rig):
@@ -139,7 +149,7 @@ class TranscribingRig(Rig):
             if self.close_transcript:
                 self.transcript.close()
 
-    # -- the eight verbs ---------------------------------------------------
+    # -- the Stage-I verbs -------------------------------------------------
 
     def peek(self, addr: int, length: int) -> bytes:
         return self._call("peek", {"addr": addr, "length": length},
@@ -173,6 +183,25 @@ class TranscribingRig(Rig):
         args = {"csr": csr, "rw": rw, "value": value, "hart": hart}
         return self._call("sysreg", args,
                           lambda: self.inner.sysreg(csr, rw, value, hart))
+
+    def prepare(self) -> TransitionIdentity:
+        return self._call("prepare", {}, self.inner.prepare)
+
+    def activate(self, capability: int, descriptor: WorldDescriptor) -> None:
+        args = {"capability": capability, "descriptor": descriptor.to_json()}
+        return self._call(
+            "activate",
+            args,
+            lambda: self.inner.activate(capability, descriptor),
+        )
+
+    def ack(self, generation: int) -> None:
+        return self._call("ack", {"generation": generation},
+                          lambda: self.inner.ack(generation))
+
+    def finalize(self, generation: int) -> None:
+        return self._call("finalize", {"generation": generation},
+                          lambda: self.inner.finalize(generation))
 
     # -- events ------------------------------------------------------------
 

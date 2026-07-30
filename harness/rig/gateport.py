@@ -33,6 +33,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from typing import Callable, Iterator, Mapping
 
+from ..become import WorldDescriptor
 from ..protocol import codec, schema
 from ..protocol.codec import Frame, FrameDecoder, Snapshot
 from ..protocol.schema import Kind, Nak, Priv, RouteKind, Verb
@@ -45,6 +46,7 @@ from ..verbs.api import (
     Rig,
     RigClosed,
     RouteTarget,
+    TransitionIdentity,
     VerbError,
     reg_sets,
 )
@@ -302,7 +304,7 @@ class GatePortRig(Rig):
                     return codec.decode_reply(verb, frame.body)
         raise RigClosed(f"{verb.name.lower()} got no answer in {self.cfg.timeout}s")
 
-    # -- the eight verbs ---------------------------------------------------
+    # -- the Stage-I verbs -------------------------------------------------
 
     def peek(self, addr: int, length: int) -> bytes:
         if length > schema.MAX_PAYLOAD:
@@ -356,6 +358,34 @@ class GatePortRig(Rig):
             raise VerbError(Nak.BAD_ARGS, "sysreg write needs a value")
         return self._txn(Verb.SYSREG, codec.encode_cmd(
             Verb.SYSREG, hart=hart, csr=num, rw=rw, value=value or 0))
+
+    def prepare(self) -> TransitionIdentity:
+        generation, capability = self._txn(
+            Verb.PREPARE, codec.encode_cmd(Verb.PREPARE)
+        )
+        return TransitionIdentity(generation, capability)
+
+    def activate(self, capability: int, descriptor: WorldDescriptor) -> None:
+        self._txn(
+            Verb.ACTIVATE,
+            codec.encode_cmd(
+                Verb.ACTIVATE,
+                capability=capability,
+                descriptor=descriptor.encode(),
+            ),
+        )
+
+    def ack(self, generation: int) -> None:
+        self._txn(
+            Verb.ACK,
+            codec.encode_cmd(Verb.ACK, generation=generation),
+        )
+
+    def finalize(self, generation: int) -> None:
+        self._txn(
+            Verb.FINALIZE,
+            codec.encode_cmd(Verb.FINALIZE, generation=generation),
+        )
 
     # -- events ------------------------------------------------------------
 

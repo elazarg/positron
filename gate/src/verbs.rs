@@ -1,10 +1,10 @@
 //! Verb dispatch — the whole of what the machine will do for the operator.
 //!
-//! Eight verbs, and every one of them is an actuator: it performs the operation
-//! or it says mechanically why it could not. There is no arm here that weighs one
-//! request against another, no admission test, and no interpretation of what the
-//! operator "meant". Anti-requirement §9.1 is satisfied by there being nothing to
-//! choose between.
+//! Twelve verbs, and every one of them is an actuator: it performs the operation
+//! or it says mechanically why it could not. There is no arm here that weighs
+//! one request against another, no admission test, and no interpretation of what
+//! the operator "meant". Anti-requirement §9.1 is satisfied by there being
+//! nothing to choose between.
 //!
 //! Every refusal is a `NAK` carrying the original tag. An unanswered tag is a
 //! hung mind, so a frame is never dropped silently — not even one naming a verb
@@ -14,7 +14,7 @@ use core::sync::atomic::Ordering;
 
 use crate::platform::gate_range;
 use crate::port::{get16, get32, get64, put32, put64, Frame, MAX_PAYLOAD};
-use crate::{clint, csr, harts, port, route};
+use crate::{clint, csr, harts, port, route, transition};
 
 // Verb opcodes, from harness/protocol/schema.py.
 const PEEK: u16 = 0x01;
@@ -25,6 +25,10 @@ const PARK: u16 = 0x05;
 const ROUTE: u16 = 0x06;
 const TICK: u16 = 0x07;
 const SYSREG: u16 = 0x08;
+const PREPARE: u16 = 0x09;
+const ACTIVATE: u16 = 0x0a;
+const ACK: u16 = 0x0b;
+const FINALIZE: u16 = 0x0c;
 
 // Nak reasons, likewise.
 pub const NAK_BAD_LENGTH: u16 = 2;
@@ -39,6 +43,9 @@ pub const NAK_BUSY: u16 = 11;
 /// The address does not exist.  An *answer*, not a failure: probing an address
 /// you are not sure about is the first thing an operator does (DESIGN.md §8).
 pub const NAK_ACCESS_FAULT: u16 = 12;
+pub const NAK_BAD_STATE: u16 = 13;
+pub const NAK_HASH_MISMATCH: u16 = 14;
+pub const NAK_STALE: u16 = 15;
 
 /// The number of registers `run` will accept in one frame.  Bounded because the
 /// gate parses into no storage it did not reserve at link time.
@@ -54,7 +61,77 @@ pub fn dispatch(f: &Frame, body: &[u8]) {
         ROUTE => route_verb(f, body),
         TICK => tick(f, body),
         SYSREG => sysreg(f, body),
+        PREPARE => prepare(f, body),
+        ACTIVATE => activate(f, body),
+        ACK => ack(f, body),
+        FINALIZE => finalize(f, body),
         _ => port::nak(f.tag, NAK_UNKNOWN_VERB, f.op as u64),
+    }
+}
+
+// -- Stage-II transition -----------------------------------------------------
+
+fn transition_nak(f: &Frame, refusal: transition::Refusal) {
+    let (reason, detail) = match refusal {
+        transition::Refusal::BadState(detail) => (NAK_BAD_STATE, detail),
+        transition::Refusal::BadArgs(detail) => (NAK_BAD_ARGS, detail),
+        transition::Refusal::Stale(detail) => (NAK_STALE, detail),
+        transition::Refusal::HashMismatch(detail) => (NAK_HASH_MISMATCH, detail),
+        transition::Refusal::AccessFault(detail) => (NAK_ACCESS_FAULT, detail),
+        transition::Refusal::Busy(detail) => (NAK_BUSY, detail),
+    };
+    port::nak(f.tag, reason, detail);
+}
+
+fn mutation_blocked(f: &Frame) -> bool {
+    match transition::ordinary_mutation() {
+        Ok(()) => false,
+        Err(refusal) => {
+            transition_nak(f, refusal);
+            true
+        }
+    }
+}
+
+fn prepare(f: &Frame, body: &[u8]) {
+    if !body.is_empty() {
+        return port::nak(f.tag, NAK_BAD_LENGTH, body.len() as u64);
+    }
+    match transition::prepare() {
+        Ok((generation, capability)) => {
+            let tx = port::tx();
+            put64(tx, 0, generation);
+            put64(tx, 8, capability);
+            port::reply(f.op, f.tag, 16);
+        }
+        Err(refusal) => transition_nak(f, refusal),
+    }
+}
+
+fn activate(f: &Frame, body: &[u8]) {
+    match transition::activate(body) {
+        Ok(()) => port::reply(f.op, f.tag, 0),
+        Err(refusal) => transition_nak(f, refusal),
+    }
+}
+
+fn ack(f: &Frame, body: &[u8]) {
+    if body.len() != 8 {
+        return port::nak(f.tag, NAK_BAD_LENGTH, body.len() as u64);
+    }
+    match transition::ack(get64(body, 0)) {
+        Ok(()) => port::reply(f.op, f.tag, 0),
+        Err(refusal) => transition_nak(f, refusal),
+    }
+}
+
+fn finalize(f: &Frame, body: &[u8]) {
+    if body.len() != 8 {
+        return port::nak(f.tag, NAK_BAD_LENGTH, body.len() as u64);
+    }
+    match transition::finalize(get64(body, 0)) {
+        Ok(()) => port::reply(f.op, f.tag, 0),
+        Err(refusal) => transition_nak(f, refusal),
     }
 }
 
@@ -102,6 +179,9 @@ fn poke(f: &Frame, body: &[u8]) {
         // exists: nothing installable may rewrite the thing that guarantees the
         // operator can come back.
         return port::nak(f.tag, NAK_GATE_RANGE, gs);
+    }
+    if mutation_blocked(f) {
+        return;
     }
     // Staged through the tx buffer so the copy-out helper has a stable source: the
     // rx buffer it arrived in is the same one the decoder is still holding.
@@ -154,6 +234,9 @@ fn run(f: &Frame, body: &[u8]) {
         .find(|&&(r, _)| r == 32)
         .map(|&(_, v)| v)
         .unwrap_or(0);
+    if mutation_blocked(f) {
+        return;
+    }
 
     match harts::run(hart, pc, privl, &sets[..nsets]) {
         Ok(()) => port::reply(f.op, f.tag, 0),
@@ -170,6 +253,9 @@ fn park(f: &Frame, body: &[u8]) {
         return port::nak(f.tag, NAK_BAD_LENGTH, body.len() as u64);
     }
     let hart = get32(body, 0) as usize;
+    if mutation_blocked(f) {
+        return;
+    }
     match harts::park(hart) {
         Ok(harts::Parked::Done) => {
             let n = port::write_snapshot(harts::ctl(hart), 0);
@@ -199,6 +285,9 @@ fn route_verb(f: &Frame, body: &[u8]) {
     let kind = body[2];
     let privl = body[3];
     let pc = get64(body, 4);
+    if mutation_blocked(f) {
+        return;
+    }
     match route::set(vec, kind, pc, privl) {
         Ok(()) => port::reply(f.op, f.tag, 0),
         Err(route::Refusal::BadArgs) => port::nak(f.tag, NAK_BAD_ARGS, vec as u64),
@@ -212,6 +301,9 @@ fn tick(f: &Frame, body: &[u8]) {
         return port::nak(f.tag, NAK_BAD_LENGTH, body.len() as u64);
     }
     let want = get32(body, 0);
+    if mutation_blocked(f) {
+        return;
+    }
     let got = clint::clamp(want);
     harts::TICK_US.store(got, Ordering::Relaxed);
     clint::arm(csr::hartid(), got);
@@ -234,6 +326,9 @@ fn sysreg(f: &Frame, body: &[u8]) {
     let num = get16(body, 4);
     let write = body[6] != 0;
     let value = get64(body, 8);
+    if write && mutation_blocked(f) {
+        return;
+    }
     match harts::sysreg(hart, num, write, value) {
         Ok(v) => {
             let tx = port::tx();

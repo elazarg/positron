@@ -1,0 +1,503 @@
+//! Stage-II transactional world replacement.
+//!
+//! Version 1 is deliberately narrow: one successor hart, one PMP-confined
+//! power-of-two cell, one opaque capsule inside that cell, and no delegated
+//! device route. That is enough to make authority transfer and rollback real
+//! before device continuation widens the descriptor.
+
+use core::sync::atomic::{AtomicBool, Ordering};
+
+use crate::platform::MAX_HARTS;
+use crate::{clint, csr, harts, pmp, port, route, trap, Shared};
+
+const RUNNING: u32 = 0;
+const PREPARED: u32 = 1;
+const PROVISIONAL: u32 = 2;
+const ACKNOWLEDGED: u32 = 3;
+
+const DESCRIPTOR_LEN: usize = 96;
+const ACTIVATE_LEN: usize = 8 + DESCRIPTOR_LEN;
+const DESCRIPTOR_VERSION: u16 = 1;
+const CELL_MAX_SHIFT: u32 = 24;
+const DEADLINE_MIN_US: u32 = 1_000;
+const DEADLINE_MAX_US: u32 = 10_000_000;
+
+#[derive(Clone, Copy)]
+struct Descriptor {
+    generation: u64,
+    cell: u64,
+    pc: u64,
+    sp: u64,
+    capsule_addr: u64,
+    capsule_len: u32,
+    cell_hash: [u8; 32],
+    deadline_us: u32,
+    hart: usize,
+    privl: u64,
+}
+
+impl Descriptor {
+    const fn empty() -> Self {
+        Descriptor {
+            generation: 0,
+            cell: 0,
+            pc: 0,
+            sp: 0,
+            capsule_addr: 0,
+            capsule_len: 0,
+            cell_hash: [0; 32],
+            deadline_us: 0,
+            hart: 0,
+            privl: 0,
+        }
+    }
+
+    fn parse(body: &[u8]) -> Result<(u64, Self), Refusal> {
+        if body.len() != ACTIVATE_LEN {
+            return Err(Refusal::BadArgs(body.len() as u64));
+        }
+        let raw = &body[8..];
+        if port::get16(raw, 0) != DESCRIPTOR_VERSION
+            || port::get16(raw, 2) as usize != DESCRIPTOR_LEN
+            || port::get32(raw, 4) != 0
+            || raw[59] != 0
+            || port::get32(raw, 60) != 0
+        {
+            return Err(Refusal::BadArgs(0));
+        }
+        let mut cell_hash = [0u8; 32];
+        cell_hash.copy_from_slice(&raw[64..96]);
+        let descriptor = Descriptor {
+            generation: port::get64(raw, 8),
+            cell: port::get64(raw, 16),
+            pc: port::get64(raw, 24),
+            sp: port::get64(raw, 32),
+            capsule_addr: port::get64(raw, 40),
+            capsule_len: port::get32(raw, 48),
+            deadline_us: port::get32(raw, 52),
+            hart: port::get16(raw, 56) as usize,
+            privl: raw[58] as u64,
+            cell_hash,
+        };
+        Ok((port::get64(body, 0), descriptor))
+    }
+
+    fn validate(&self, expected_generation: u64) -> Result<(u64, u64), Refusal> {
+        if self.generation != expected_generation {
+            return Err(Refusal::Stale(self.generation));
+        }
+        if !harts::present(self.hart) || self.hart == csr::hartid() {
+            return Err(Refusal::BadArgs(self.hart as u64));
+        }
+        if self.privl != 0 && self.privl != 1 {
+            return Err(Refusal::BadArgs(self.privl));
+        }
+        if self.pc & 3 != 0
+            || self.sp & 15 != 0
+            || !(DEADLINE_MIN_US..=DEADLINE_MAX_US).contains(&self.deadline_us)
+        {
+            return Err(Refusal::BadArgs(self.pc));
+        }
+        let shift = (self.cell & 0x3f) as u32;
+        if shift > CELL_MAX_SHIFT {
+            return Err(Refusal::BadArgs(self.cell));
+        }
+        let (start, end) = pmp::cell_range(self.cell).ok_or(Refusal::BadArgs(self.cell))?;
+        let capsule_end = self
+            .capsule_addr
+            .checked_add(self.capsule_len as u64)
+            .ok_or(Refusal::BadArgs(self.capsule_addr))?;
+        if !(start <= self.pc && self.pc < end)
+            || !(start < self.sp && self.sp <= end)
+            || self.capsule_len == 0
+            || !(start <= self.capsule_addr && capsule_end <= end)
+        {
+            return Err(Refusal::BadArgs(start));
+        }
+        if route::has_direct() {
+            // V1 carries no device continuation. Silently inheriting a route
+            // would be hidden cross-world state, so it is a structural refusal.
+            return Err(Refusal::BadArgs(1));
+        }
+        Ok((start, end))
+    }
+}
+
+#[derive(Clone, Copy)]
+struct SavedHart {
+    valid: bool,
+    state: u32,
+    regs: [u64; 32],
+    pc: u64,
+    privl: u64,
+    cause: u64,
+    tval: u64,
+    epc: u64,
+    snap_mstatus: u64,
+    snap_mie: u64,
+    snap_mip: u64,
+    snap_satp: u64,
+    pmpcell: u64,
+    reported: u32,
+}
+
+impl SavedHart {
+    const fn empty() -> Self {
+        SavedHart {
+            valid: false,
+            state: harts::ST_PARKED,
+            regs: [0; 32],
+            pc: 0,
+            privl: 1,
+            cause: 0,
+            tval: 0,
+            epc: 0,
+            snap_mstatus: 0,
+            snap_mie: 0,
+            snap_mip: 0,
+            snap_satp: 0,
+            pmpcell: 0,
+            reported: 0,
+        }
+    }
+}
+
+struct State {
+    phase: u32,
+    current_generation: u64,
+    next_generation: u64,
+    next_capability: u64,
+    successor_generation: u64,
+    capability: u64,
+    descriptor: Descriptor,
+    deadline: u64,
+    saved: [SavedHart; MAX_HARTS],
+}
+
+impl State {
+    const fn new() -> Self {
+        State {
+            phase: RUNNING,
+            current_generation: 0,
+            next_generation: 1,
+            next_capability: 1,
+            successor_generation: 0,
+            capability: 0,
+            descriptor: Descriptor::empty(),
+            deadline: 0,
+            saved: [SavedHart::empty(); MAX_HARTS],
+        }
+    }
+}
+
+static STATE: Shared<State> = Shared::new(State::new());
+static LOCK: AtomicBool = AtomicBool::new(false);
+
+struct Guard;
+impl Guard {
+    fn take() -> Result<Self, Refusal> {
+        LOCK.compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed)
+            .map(|_| Guard)
+            .map_err(|_| Refusal::Busy(0))
+    }
+}
+impl Drop for Guard {
+    fn drop(&mut self) {
+        LOCK.store(false, Ordering::Release);
+    }
+}
+
+pub enum Refusal {
+    BadState(u64),
+    BadArgs(u64),
+    Stale(u64),
+    HashMismatch(u64),
+    AccessFault(u64),
+    Busy(u64),
+}
+
+pub fn prepare() -> Result<(u64, u64), Refusal> {
+    let _guard = Guard::take()?;
+    let state = STATE.get();
+    if state.phase != RUNNING && state.phase != PREPARED {
+        return Err(Refusal::BadState(state.phase as u64));
+    }
+    let generation = state.next_generation;
+    let capability = state.next_capability;
+    let next_generation = generation
+        .checked_add(1)
+        .ok_or(Refusal::BadState(generation))?;
+    let next_capability = capability
+        .checked_add(1)
+        .ok_or(Refusal::BadState(capability))?;
+    state.next_generation = next_generation;
+    state.next_capability = next_capability;
+    state.successor_generation = generation;
+    state.capability = capability;
+    state.phase = PREPARED;
+    Ok((generation, capability))
+}
+
+pub fn ordinary_mutation() -> Result<(), Refusal> {
+    let _guard = Guard::take()?;
+    let phase = STATE.get().phase;
+    if phase == RUNNING || phase == PREPARED {
+        Ok(())
+    } else {
+        Err(Refusal::BadState(phase as u64))
+    }
+}
+
+fn park_and_capture(state: &mut State) -> Result<(), Refusal> {
+    let mut prior = [harts::ST_ABSENT; MAX_HARTS];
+    for (hart, slot) in prior.iter_mut().enumerate() {
+        if harts::present(hart) {
+            *slot = harts::ctl(hart).state.load(Ordering::Acquire);
+        }
+    }
+    for (hart, &old_state) in prior.iter().enumerate() {
+        if old_state == harts::ST_RUNNING {
+            match harts::park(hart) {
+                Ok(harts::Parked::Done)
+                    if harts::ctl(hart).state.load(Ordering::Acquire) == harts::ST_PARKED => {}
+                _ => {
+                    for (resume, &resume_state) in prior.iter().enumerate() {
+                        if resume_state == harts::ST_RUNNING
+                            && harts::ctl(resume).state.load(Ordering::Acquire) == harts::ST_PARKED
+                        {
+                            let (pc, privl) = {
+                                let c = harts::ctl(resume);
+                                (c.pc, c.privl)
+                            };
+                            let _ = harts::run(resume, pc, privl, &[]);
+                        }
+                    }
+                    return Err(Refusal::Busy(hart as u64));
+                }
+            }
+        }
+    }
+    for (hart, &old_state) in prior.iter().enumerate() {
+        if old_state == harts::ST_ABSENT {
+            state.saved[hart] = SavedHart::empty();
+            continue;
+        }
+        let c = harts::ctl(hart);
+        state.saved[hart] = SavedHart {
+            valid: true,
+            state: old_state,
+            regs: c.regs,
+            pc: c.pc,
+            privl: c.privl,
+            cause: c.cause,
+            tval: c.tval,
+            epc: c.epc,
+            snap_mstatus: c.snap_mstatus,
+            snap_mie: c.snap_mie,
+            snap_mip: c.snap_mip,
+            snap_satp: c.snap_satp,
+            pmpcell: c.pmpcell,
+            reported: c.reported.load(Ordering::Acquire),
+        };
+    }
+    Ok(())
+}
+
+fn hash_range(start: u64, end: u64) -> Result<[u8; 32], Refusal> {
+    let mut at = start;
+    let mut hash = crate::sha256::Sha256::new();
+    while at < end {
+        let n = ((end - at) as usize).min(port::MAX_BODY);
+        let tx = port::tx();
+        let width = trap::access_width(at, n);
+        let got = unsafe { trap::__gate_copy(tx.as_mut_ptr() as u64, at, n, width) };
+        if got != n {
+            return Err(Refusal::AccessFault(at + got as u64));
+        }
+        hash.update(&tx[..n]);
+        at += n as u64;
+    }
+    Ok(hash.finish())
+}
+
+fn restore_predecessor(state: &mut State) {
+    let target = state.descriptor.hart;
+    if harts::present(target)
+        && harts::ctl(target).state.load(Ordering::Acquire) == harts::ST_RUNNING
+    {
+        let _ = harts::park(target);
+    }
+    for hart in 0..MAX_HARTS {
+        let saved = state.saved[hart];
+        if !saved.valid {
+            continue;
+        }
+        harts::ctl(hart)
+            .state
+            .store(harts::ST_PARKED, Ordering::Release);
+        let _ = harts::sysreg(hart, pmp::CELL_CSR, true, saved.pmpcell);
+        let c = harts::ctl(hart);
+        c.regs = saved.regs;
+        c.pc = saved.pc;
+        c.privl = saved.privl;
+        c.cause = saved.cause;
+        c.tval = saved.tval;
+        c.epc = saved.epc;
+        c.snap_mstatus = saved.snap_mstatus;
+        c.snap_mie = saved.snap_mie;
+        c.snap_mip = saved.snap_mip;
+        c.snap_satp = saved.snap_satp;
+        c.reported.store(saved.reported, Ordering::Release);
+        c.state.store(
+            if saved.state == harts::ST_FROZEN {
+                harts::ST_FROZEN
+            } else {
+                harts::ST_PARKED
+            },
+            Ordering::Release,
+        );
+    }
+    for hart in 0..MAX_HARTS {
+        let saved = state.saved[hart];
+        if saved.valid && saved.state == harts::ST_RUNNING {
+            let _ = harts::run(hart, saved.pc, saved.privl, &[]);
+        }
+        state.saved[hart] = SavedHart::empty();
+    }
+    state.phase = RUNNING;
+    state.successor_generation = 0;
+    state.capability = 0;
+    state.descriptor = Descriptor::empty();
+    state.deadline = 0;
+}
+
+fn install_successor(descriptor: Descriptor) -> Result<(), Refusal> {
+    let hart = descriptor.hart;
+    let (cell_start, _) =
+        pmp::cell_range(descriptor.cell).ok_or(Refusal::BadArgs(descriptor.cell))?;
+    harts::sysreg(hart, pmp::CELL_CSR, true, descriptor.cell)
+        .map_err(|_| Refusal::BadArgs(descriptor.cell))?;
+    let c = harts::ctl(hart);
+    c.regs = [0; 32];
+    c.regs[2] = descriptor.sp;
+    c.regs[10] = descriptor.capsule_addr;
+    c.regs[11] = descriptor.generation;
+    c.regs[12] = descriptor.capsule_len as u64;
+    c.regs[13] = cell_start;
+    c.pc = descriptor.pc;
+    c.privl = descriptor.privl;
+    c.cause = 0;
+    c.tval = 0;
+    c.epc = 0;
+    c.snap_mstatus = 0;
+    c.snap_mie = 0;
+    c.snap_mip = 0;
+    c.snap_satp = 0;
+    harts::run(hart, descriptor.pc, descriptor.privl, &[]).map_err(|_| Refusal::Busy(hart as u64))
+}
+
+pub fn activate(body: &[u8]) -> Result<(), Refusal> {
+    let _guard = Guard::take()?;
+    if !harts::in_actuator(csr::hartid()) {
+        return Err(Refusal::Busy(csr::hartid() as u64));
+    }
+    let (capability, descriptor) = Descriptor::parse(body)?;
+    let state = STATE.get();
+    if state.phase != PREPARED {
+        return Err(Refusal::BadState(state.phase as u64));
+    }
+    if capability != state.capability {
+        return Err(Refusal::Stale(capability));
+    }
+    let (start, end) = descriptor.validate(state.successor_generation)?;
+    park_and_capture(state)?;
+    let got = match hash_range(start, end) {
+        Ok(got) => got,
+        Err(refusal) => {
+            restore_predecessor(state);
+            return Err(refusal);
+        }
+    };
+    if got != descriptor.cell_hash {
+        restore_predecessor(state);
+        return Err(Refusal::HashMismatch(port::get64(&got, 0)));
+    }
+    state.descriptor = descriptor;
+    state.phase = PROVISIONAL;
+    state.deadline = clint::mtime().wrapping_add(clint::us_to_ticks(descriptor.deadline_us));
+    if let Err(refusal) = install_successor(descriptor) {
+        restore_predecessor(state);
+        return Err(refusal);
+    }
+    Ok(())
+}
+
+pub fn ack(generation: u64) -> Result<(), Refusal> {
+    let _guard = Guard::take()?;
+    let state = STATE.get();
+    if state.phase != PROVISIONAL {
+        return Err(Refusal::BadState(state.phase as u64));
+    }
+    if generation != state.successor_generation {
+        return Err(Refusal::Stale(generation));
+    }
+    state.phase = ACKNOWLEDGED;
+    state.deadline = 0;
+    Ok(())
+}
+
+fn clear_parked(hart: usize) {
+    if !harts::present(hart) {
+        return;
+    }
+    if harts::ctl(hart).state.load(Ordering::Acquire) == harts::ST_RUNNING {
+        return;
+    }
+    let _ = harts::sysreg(hart, pmp::CELL_CSR, true, 0);
+    let c = harts::ctl(hart);
+    c.regs = [0; 32];
+    c.pc = 0;
+    c.privl = 1;
+    c.cause = 0;
+    c.tval = 0;
+    c.epc = 0;
+    c.snap_mstatus = 0;
+    c.snap_mie = 0;
+    c.snap_mip = 0;
+    c.snap_satp = 0;
+    c.reported.store(0, Ordering::Release);
+    c.state.store(harts::ST_PARKED, Ordering::Release);
+}
+
+pub fn finalize(generation: u64) -> Result<(), Refusal> {
+    let _guard = Guard::take()?;
+    let state = STATE.get();
+    if state.phase != ACKNOWLEDGED {
+        return Err(Refusal::BadState(state.phase as u64));
+    }
+    if generation != state.successor_generation {
+        return Err(Refusal::Stale(generation));
+    }
+    for hart in 0..MAX_HARTS {
+        if hart != state.descriptor.hart {
+            clear_parked(hart);
+        }
+        state.saved[hart] = SavedHart::empty();
+    }
+    state.current_generation = generation;
+    state.successor_generation = 0;
+    state.capability = 0;
+    state.descriptor = Descriptor::empty();
+    state.phase = RUNNING;
+    Ok(())
+}
+
+pub fn poll_timeout() {
+    let Ok(_guard) = Guard::take() else {
+        return;
+    };
+    let state = STATE.get();
+    if state.phase == PROVISIONAL && clint::mtime() >= state.deadline {
+        restore_predecessor(state);
+    }
+}

@@ -1,7 +1,8 @@
 """Maxwell port protocol — the shared truth between mind and gate.
 
-DESIGN.md §4 defines eight verbs and four events.  This module defines their
-wire encoding.  It is *declarative on purpose*: `harness/protocol/codec.py`,
+DESIGN.md §4 defines eight Stage-I verbs and §10 adds four transition verbs.
+This module defines their wire encoding.  It is *declarative on purpose*:
+`harness/protocol/codec.py`,
 the Rust gate (`gate/src/port.rs`), and the golden-frame tests all derive from
 the tables here, so the two implementations cannot drift silently.
 
@@ -54,7 +55,7 @@ class Kind(enum.IntEnum):
 
 
 class Verb(enum.IntEnum):
-    """The complete Stage-I verb set (DESIGN.md §4)."""
+    """The complete verb set through Stage II (DESIGN.md §4, §10)."""
 
     PEEK = 0x01
     POKE = 0x02
@@ -64,6 +65,10 @@ class Verb(enum.IntEnum):
     ROUTE = 0x06
     TICK = 0x07
     SYSREG = 0x08
+    PREPARE = 0x09
+    ACTIVATE = 0x0A
+    ACK = 0x0B
+    FINALIZE = 0x0C
 
 
 class Event(enum.IntEnum):
@@ -94,6 +99,9 @@ class Nak(enum.IntEnum):
     #: probing an address it is not yet sure about is DESIGN.md §8 step 1, and the
     #: gate survives being asked.  `detail` carries the faulting address.
     ACCESS_FAULT = 12
+    BAD_STATE = 13  # transition verb is not legal in the current phase
+    HASH_MISMATCH = 14  # staged bytes changed or were not the declared bytes
+    STALE = 15  # generation/capability was already consumed or never current
 
 
 # --------------------------------------------------------------------------
@@ -256,6 +264,10 @@ CMD_BODY: dict[Verb, tuple[tuple[str, str], ...]] = {
     Verb.TICK: (("period_us", "u32"),),
     Verb.SYSREG: (("hart", "u32"), ("csr", "u16"), ("rw", "u8"),
                   ("_pad", "u8"), ("value", "u64")),
+    Verb.PREPARE: (),
+    Verb.ACTIVATE: (("capability", "u64"), ("descriptor", "bytes")),
+    Verb.ACK: (("generation", "u64"),),
+    Verb.FINALIZE: (("generation", "u64"),),
 }
 
 REPLY_BODY: dict[Verb, tuple[tuple[str, str], ...]] = {
@@ -267,6 +279,10 @@ REPLY_BODY: dict[Verb, tuple[tuple[str, str], ...]] = {
     Verb.ROUTE: (),
     Verb.TICK: (("period_us", "u32"),),
     Verb.SYSREG: (("value", "u64"),),
+    Verb.PREPARE: (("generation", "u64"), ("capability", "u64")),
+    Verb.ACTIVATE: (),
+    Verb.ACK: (),
+    Verb.FINALIZE: (),
 }
 
 EVENT_BODY: dict[Event, tuple[tuple[str, str], ...]] = {
@@ -292,7 +308,10 @@ NAK_BODY: tuple[tuple[str, str], ...] = (("detail", "u64"),)
 
 #: Verbs whose *effect* is a state change the transcript must be able to replay
 #: byte-for-byte.  (peek/regs are observations; the rest mutate the world.)
-MUTATING = frozenset({Verb.POKE, Verb.RUN, Verb.PARK, Verb.ROUTE, Verb.TICK})
+MUTATING = frozenset({
+    Verb.POKE, Verb.RUN, Verb.PARK, Verb.ROUTE, Verb.TICK, Verb.SYSREG,
+    Verb.PREPARE, Verb.ACTIVATE, Verb.ACK, Verb.FINALIZE,
+})
 
 #: Verbs whose *reply* reports observed machine state rather than a function of
 #: the command.  This is a different question from `MUTATING` and `park` is why:

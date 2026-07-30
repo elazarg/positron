@@ -11,6 +11,10 @@ The fixed descriptor is small enough to cross in one port frame and simple
 enough for the no-allocation Rust gate to validate without a parser framework.
 M5 starts with one PMP-confined successor hart. Multi-hart and device
 continuations extend the descriptor version; they do not weaken version 1.
+
+The v1 successor entry state is fixed mechanism: ``a0`` is the capsule address,
+``a1`` the successor generation, ``a2`` the capsule length, and ``a3`` the cell
+base; all other general registers are zero except ``sp``.
 """
 
 from __future__ import annotations
@@ -23,9 +27,9 @@ from dataclasses import dataclass
 from .protocol.schema import Priv
 
 DESCRIPTOR_VERSION = 1
-DESCRIPTOR_LEN = 64
+DESCRIPTOR_LEN = 96
 DESCRIPTOR_FLAGS = 0
-DESCRIPTOR = struct.Struct("<HHIQQQQQIIIHBB")
+DESCRIPTOR = struct.Struct("<HHIQQQQQIIHBBI32s")
 assert DESCRIPTOR.size == DESCRIPTOR_LEN
 
 CAPSULE_MAGIC = b"MXCP"
@@ -40,6 +44,7 @@ DEADLINE_MIN_US = 1_000
 DEADLINE_MAX_US = 10_000_000
 CELL_SHIFT_MASK = 0x3F
 CELL_MIN_SHIFT = 12
+CELL_MAX_SHIFT = 24
 U64_LIMIT = 1 << 64
 
 
@@ -71,8 +76,10 @@ def cell_range(setting: int) -> tuple[int, int]:
     if not 0 < setting < U64_LIMIT:
         raise TransitionFormatError("cell setting must be a nonzero u64")
     shift = setting & CELL_SHIFT_MASK
-    if not CELL_MIN_SHIFT <= shift < 64:
-        raise TransitionFormatError(f"cell shift {shift} is outside [12, 64)")
+    if not CELL_MIN_SHIFT <= shift <= CELL_MAX_SHIFT:
+        raise TransitionFormatError(
+            f"v1 cell shift {shift} is outside [{CELL_MIN_SHIFT}, {CELL_MAX_SHIFT}]"
+        )
     size = 1 << shift
     start = setting & ~CELL_SHIFT_MASK
     if start & (size - 1):
@@ -91,10 +98,34 @@ class WorldDescriptor:
     sp: int
     capsule_addr: int
     capsule_len: int
-    cell_crc32: int
+    cell_hash: bytes
     deadline_us: int
     hart: int
     priv: Priv = Priv.S
+
+    def to_json(self) -> dict:
+        return {
+            "generation": self.generation,
+            "cell": self.cell,
+            "pc": self.pc,
+            "sp": self.sp,
+            "capsule_addr": self.capsule_addr,
+            "capsule_len": self.capsule_len,
+            "cell_hash": self.cell_hash.hex(),
+            "deadline_us": self.deadline_us,
+            "hart": self.hart,
+            "priv": int(self.priv),
+        }
+
+    @classmethod
+    def from_json(cls, value: dict) -> "WorldDescriptor":
+        fields = dict(value)
+        fields["priv"] = Priv(fields.get("priv", int(Priv.S)))
+        cell_hash = fields["cell_hash"]
+        fields["cell_hash"] = (
+            bytes.fromhex(cell_hash) if isinstance(cell_hash, str) else bytes(cell_hash)
+        )
+        return cls(**fields)
 
     def problems(self, gate_range: tuple[int, int] | None = None) -> list[str]:
         problems: list[str] = []
@@ -104,7 +135,6 @@ class WorldDescriptor:
             ("sp", self.sp, U64_LIMIT),
             ("capsule_addr", self.capsule_addr, U64_LIMIT),
             ("capsule_len", self.capsule_len, 1 << 32),
-            ("cell_crc32", self.cell_crc32, 1 << 32),
             ("deadline_us", self.deadline_us, 1 << 32),
             ("hart", self.hart, 1 << 16),
         ):
@@ -112,6 +142,8 @@ class WorldDescriptor:
                 problems.append(f"{name} is outside its wire range")
         if self.generation == 0:
             problems.append("generation zero is the boot world, not a successor")
+        if len(self.cell_hash) != 32:
+            problems.append("cell_hash must be exactly 32 bytes of SHA-256")
         if self.priv not in (Priv.U, Priv.S):
             problems.append("successor privilege must be U or S")
         if self.pc & 3:
@@ -158,11 +190,12 @@ class WorldDescriptor:
             self.sp,
             self.capsule_addr,
             self.capsule_len,
-            self.cell_crc32,
             self.deadline_us,
             self.hart,
             int(self.priv),
             0,
+            0,
+            self.cell_hash,
         )
 
     @classmethod
@@ -181,17 +214,18 @@ class WorldDescriptor:
             sp,
             capsule_addr,
             capsule_len,
-            cell_crc,
             deadline_us,
             hart,
             priv,
             reserved,
+            reserved2,
+            cell_hash,
         ) = DESCRIPTOR.unpack(raw)
         if version != DESCRIPTOR_VERSION or length != DESCRIPTOR_LEN:
             raise TransitionFormatError(
                 f"unsupported descriptor version/length {version}/{length}"
             )
-        if flags != DESCRIPTOR_FLAGS or reserved != 0:
+        if flags != DESCRIPTOR_FLAGS or reserved != 0 or reserved2 != 0:
             raise TransitionFormatError("descriptor flags/reserved fields are nonzero")
         try:
             privilege = Priv(priv)
@@ -204,7 +238,7 @@ class WorldDescriptor:
             sp=sp,
             capsule_addr=capsule_addr,
             capsule_len=capsule_len,
-            cell_crc32=cell_crc,
+            cell_hash=cell_hash,
             deadline_us=deadline_us,
             hart=hart,
             priv=privilege,

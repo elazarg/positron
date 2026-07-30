@@ -215,7 +215,13 @@ def _reply(name: str, description: str, verb: Verb, tag: int, value: Any = None)
     that name is the one the export uses."""
     body = encode_reply(verb, value)
     fields = schema.REPLY_BODY[verb]
-    body_fields = {fields[0][0]: _jsonable(value)} if fields else {}
+    if len(fields) > 1:
+        body_fields = {
+            field[0]: _jsonable(item)
+            for field, item in zip(fields, value, strict=True)
+        }
+    else:
+        body_fields = {fields[0][0]: _jsonable(value)} if fields else {}
     return GoldenCase(name, description, Kind.REPLY, int(verb), tag,
                       encode_frame(Kind.REPLY, int(verb), tag, body), body,
                       body_fields, value)
@@ -300,6 +306,14 @@ CASES: tuple[GoldenCase, ...] = (
     _cmd("cmd_sysreg_write", "write hart 2 scounteren (CSR 0x106)",
          Verb.SYSREG, tag=20, hart=2, csr=0x106, rw="w",
          value=0x0000_0000_0000_0007),
+    _cmd("cmd_prepare", "allocate a fresh successor generation and capability",
+         Verb.PREPARE, tag=32),
+    _cmd("cmd_activate", "seal and activate one generation-bound descriptor",
+         Verb.ACTIVATE, tag=33, capability=7, descriptor=pattern(96, seed=3)),
+    _cmd("cmd_ack", "the provisional successor acknowledges inherited state",
+         Verb.ACK, tag=34, generation=8),
+    _cmd("cmd_finalize", "release the acknowledged predecessor",
+         Verb.FINALIZE, tag=35, generation=8),
 
     # ---- replies: gate -> mind, success ------------------------------------
     _reply("reply_peek", "the line workloads/hello prints, read back out of RAM",
@@ -322,6 +336,14 @@ CASES: tuple[GoldenCase, ...] = (
            Verb.TICK, tag=17, value=schema.TICK_MIN_US),
     _reply("reply_sysreg", "an all-ones CSR read: the 64-bit boundary",
            Verb.SYSREG, tag=19, value=0xFFFF_FFFF_FFFF_FFFF),
+    _reply("reply_prepare", "the allocated generation and its one-shot capability",
+           Verb.PREPARE, tag=32, value=(8, 7)),
+    _reply("reply_activate", "candidate authority installed",
+           Verb.ACTIVATE, tag=33),
+    _reply("reply_ack", "successor acknowledgement accepted",
+           Verb.ACK, tag=34),
+    _reply("reply_finalize", "predecessor storage may now be released",
+           Verb.FINALIZE, tag=35),
 
     # ---- events: gate -> mind, unsolicited ---------------------------------
     _event("evt_hello", "power-on: the reference machine, before any decision",
@@ -363,6 +385,12 @@ CASES: tuple[GoldenCase, ...] = (
          "the address does not exist: the gate faulted reaching it and recovered, "
          "and `detail` is the address it got to",
          Nak.ACCESS_FAULT, tag=31, detail=0x0000_0000_C000_0000),
+    _nak("nak_bad_state", "ack is impossible before activation",
+         Nak.BAD_STATE, tag=36, detail=0),
+    _nak("nak_hash_mismatch", "the staged cell no longer matches its descriptor",
+         Nak.HASH_MISMATCH, tag=37, detail=0x1234_5678),
+    _nak("nak_stale", "a consumed transition capability was replayed",
+         Nak.STALE, tag=38, detail=7),
 )
 
 
@@ -426,7 +454,11 @@ def build_body(kind: int, op: int, fields: Mapping[str, Any]) -> bytes:
         return encode_cmd(Verb(op), **native)
     if kind is Kind.REPLY:
         spec = schema.REPLY_BODY[Verb(op)]
-        return encode_reply(Verb(op), native[spec[0][0]] if spec else None)
+        if len(spec) > 1:
+            value = tuple(native[field[0]] for field in spec)
+        else:
+            value = native[spec[0][0]] if spec else None
+        return encode_reply(Verb(op), value)
     if kind is Kind.EVENT:
         return encode_event(Event(op), **native)
     return encode_nak(Nak(op), int(native["detail"]))

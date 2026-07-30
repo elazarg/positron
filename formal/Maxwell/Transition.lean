@@ -93,6 +93,13 @@ def step (machine : Machine) (action : Action) : Option Machine :=
       nextGeneration := machine.nextGeneration + 1
       nextCapability := machine.nextCapability + 1
     }
+  | .prepared predecessor _ _, .prepare =>
+    some {
+      machine with
+      phase := .prepared predecessor machine.nextGeneration machine.nextCapability
+      nextGeneration := machine.nextGeneration + 1
+      nextCapability := machine.nextCapability + 1
+    }
   | .prepared predecessor successor issued, .activate supplied candidate =>
     if supplied = issued &&
         candidate.generation = successor &&

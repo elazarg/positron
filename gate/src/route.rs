@@ -246,6 +246,13 @@ pub static WANT_MEDELEG: core::sync::atomic::AtomicU64 = core::sync::atomic::Ato
 /// no routes installed.
 pub static ANY_ROUTE: AtomicBool = AtomicBool::new(false);
 
+pub fn has_direct() -> bool {
+    ROUTES
+        .get()
+        .iter()
+        .any(|entry| entry.used && entry.kind == KIND_DIRECT)
+}
+
 fn delegate_irq(irq: u16, on: bool) {
     let bit = 1u64 << irq;
     let cur = WANT_MIDELEG.load(Ordering::Acquire);
