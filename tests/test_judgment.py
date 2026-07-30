@@ -26,7 +26,14 @@ from __future__ import annotations
 import unittest
 
 from bench.judgment import tasks as T
-from bench.judgment.arms import MIND_PEEK_WINDOW, MindCmdArm, RecordedArm, _jsonable, _last_json
+from bench.judgment.arms import (
+    MIND_PEEK_WINDOW,
+    MindCmdArm,
+    RecordedArm,
+    _absorb_usage,
+    _jsonable,
+    _last_json,
+)
 from harness.planner0.keyword import KeywordArm
 from harness.planner0.planner import Planner0
 
@@ -303,6 +310,19 @@ class TestNarrationTolerantParsing(unittest.TestCase):
         arm = MindCmdArm("true")
         self.assertEqual(arm.kind, "mind")
         self.assertEqual(arm.cost()["calls"], 0)
+        _absorb_usage(
+            arm._cost,
+            {
+                "usage": {
+                    "input_tokens": 2,
+                    "output_tokens": 19,
+                    "cache_creation_input_tokens": 100,
+                    "cache_read_input_tokens": 200,
+                }
+            },
+        )
+        self.assertEqual(arm.cost()["cache_creation_input_tokens"], 100)
+        self.assertEqual(arm.cost()["cache_read_input_tokens"], 200)
 
 
 class TestRecordedArms(unittest.TestCase):

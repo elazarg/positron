@@ -204,9 +204,18 @@ def _looks_like_plan(obj) -> bool:
 
 def _absorb_usage(cost: dict, envelope: dict) -> None:
     usage = envelope.get("usage") or {}
-    for key in ("input_tokens", "output_tokens", "total_tokens"):
-        if key in usage:
-            cost[key] = cost.get(key, 0) + int(usage[key])
+    # Provider envelopes increasingly split prompt tokens into uncached,
+    # cache-creation, and cache-read buckets. Keeping only `input_tokens` can
+    # report a two-token prompt beside a nontrivial bill. Preserve every scalar
+    # token counter so reports can reconstruct the actual total and new cache
+    # categories do not disappear silently.
+    for key, value in usage.items():
+        if (
+            key.endswith("_tokens")
+            and isinstance(value, (int, float))
+            and not isinstance(value, bool)
+        ):
+            cost[key] = cost.get(key, 0) + int(value)
     if "total_cost_usd" in envelope:
         cost["usd"] = round(cost.get("usd", 0.0) + float(envelope["total_cost_usd"]), 6)
 

@@ -20,7 +20,7 @@ from bench.judgment.diagnosis import (
     TunedDiagnosisArm,
 )
 from bench.m4_diagnosis import DECLARED_INVENTORY, GATE, WORKLOAD, run
-from bench.m4_diagnosis_compare import _report
+from bench.m4_diagnosis_compare import _report, _tokens
 
 needs_qemu = unittest.skipIf(
     os.environ.get("MAXWELL_NO_QEMU"), "MAXWELL_NO_QEMU is set"
@@ -133,6 +133,18 @@ class M4DiagnosisScoreTests(unittest.TestCase):
         self.assertEqual(score["passed"], score["total"] - 2)
 
     def test_control_report_compares_balanced_scenarios(self):
+        self.assertEqual(
+            _tokens(
+                {
+                    "input_tokens": 2,
+                    "output_tokens": 19,
+                    "cache_creation_input_tokens": 100,
+                    "cache_read_input_tokens": 200,
+                }
+            ),
+            321,
+        )
+
         def result(arm, kind, scenario, candidate, observed):
             ctx = context(target=11 if scenario == "c0" else 22)
             return {

@@ -59,12 +59,17 @@ def _report(document: dict) -> str:
         score = outcome["score"]
         cost = result.get("arm_cost") or {}
         tokens = cost.get("total_tokens", cost.get("tokens"))
-        if tokens is None and (
-            "input_tokens" in cost or "output_tokens" in cost
-        ):
-            tokens = int(cost.get("input_tokens", 0)) + int(
-                cost.get("output_tokens", 0)
-            )
+        if tokens is None:
+            parts = [
+                value
+                for key, value in cost.items()
+                if key.endswith("_tokens")
+                and key != "total_tokens"
+                and isinstance(value, (int, float))
+                and not isinstance(value, bool)
+            ]
+            if parts:
+                tokens = sum(int(value) for value in parts)
         if tokens is None:
             tokens = "—"
         lines.append(
