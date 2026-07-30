@@ -1,0 +1,46 @@
+{
+  "backend": "gateport-uart",
+  "channels": {},
+  "components": {},
+  "created": 1785423721.724403,
+  "hello": {
+    "backend": "gateport-uart",
+    "boot_hart": 0,
+    "dtb_addr": 3219128320,
+    "dtb_len": 0,
+    "gate_len": 61440,
+    "gate_start": 2147483648,
+    "gate_ver": 2,
+    "nharts": 4,
+    "proto_ver": 2,
+    "tick_us": 100000
+  },
+  "jobs": {},
+  "journal": [],
+  "machine": "m4-diagnosis:c0:planner0:adjacent",
+  "memory": [],
+  "obligations": {},
+  "reflexes": {},
+  "resources": {
+    "hart0": {
+      "extent": {},
+      "kind": "hart",
+      "name": "hart0",
+      "note": "",
+      "owner": "probe-repair",
+      "since_seq": null
+    },
+    "ram:probe-result": {
+      "extent": {
+        "base": 2152792064,
+        "length": 16
+      },
+      "kind": "ram",
+      "name": "ram:probe-result",
+      "note": "",
+      "owner": "probe-repair",
+      "since_seq": null
+    }
+  },
+  "schema_version": 1
+}

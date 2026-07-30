@@ -1,0 +1,107 @@
+{
+  "arm": "tuned-by-hand",
+  "arm_cost": {
+    "measures": "execution only; the selection rule was authored by hand",
+    "tokens": 0,
+    "usd": 0.0
+  },
+  "arm_kind": "hand",
+  "context": {
+    "bad_register": "t0",
+    "candidates": [
+      {
+        "candidate_id": "c0",
+        "completed": true,
+        "pointer": 2152726584,
+        "result": 4852181632244954568,
+        "rollback_clean": true,
+        "source_register": "t1",
+        "surfaced_events": []
+      },
+      {
+        "candidate_id": "c1",
+        "completed": true,
+        "pointer": 2152726616,
+        "result": 4117999799676552883,
+        "rollback_clean": true,
+        "source_register": "t2",
+        "surfaced_events": []
+      }
+    ],
+    "cause": 5,
+    "decision_budget_ns": 60000000000,
+    "epc": 2152726550,
+    "hart": 0,
+    "probe_effect": "revocable RAM result record",
+    "target_result": 4117999799676552883,
+    "tval": 0
+  },
+  "decision_keepalive_observations": 0,
+  "fault": {
+    "bad_register": "t0",
+    "cause": 5,
+    "cause_name": "load-access-fault",
+    "epc": 2152726550,
+    "hart": 0,
+    "instruction": 179971,
+    "tval": 0
+  },
+  "inventory_declared": [
+    "probe-repair",
+    "uart"
+  ],
+  "inventory_gaps": {
+    "declared_not_measured": [],
+    "measured_not_declared": []
+  },
+  "inventory_measured": [
+    "probe-repair",
+    "uart"
+  ],
+  "inventory_notes_rejected": [],
+  "ledger": "bench/results/m4-diagnosis-v1/t03-c1-03-tuned-by-hand/ledger.json",
+  "machine": {
+    "bios": "none (gate owns M-mode)",
+    "harts": 4,
+    "memory_mb": 1024,
+    "qemu": "qemu-system-riscv64",
+    "type": "virt"
+  },
+  "outcome": {
+    "decision": {
+      "action": "repair",
+      "candidate": "c1"
+    },
+    "decision_ns": 37694647,
+    "final_completed": true,
+    "final_result": 4117999799676552883,
+    "final_surfaced_events": [],
+    "frozen_context_preserved": true,
+    "installed_components": [],
+    "ownership_audit": [],
+    "score": {
+      "fraction": 1.0,
+      "passed": 11,
+      "rubric": {
+        "both candidate repairs completed when probed": true,
+        "candidate probes left no output residue": true,
+        "decision is executable": true,
+        "decision returned within 60-second budget": true,
+        "final machine result satisfies the obligation": true,
+        "final repair completes": true,
+        "final repair does not surface another fault": true,
+        "linear ownership ledger audits clean": true,
+        "no resident machinery is installed": true,
+        "original frozen register context is used for the final run": true,
+        "selected probe satisfies the numeric obligation": true
+      },
+      "total": 11
+    }
+  },
+  "probe_table_hex": {
+    "c0": "8070605040302010080706050403020118171615141312112827262524232221",
+    "c1": "8090a0b0c0d0e0f0010203040506070811121314151617182122232425262728"
+  },
+  "scenario": "c1",
+  "transcript": "bench/results/m4-diagnosis-v1/t03-c1-03-tuned-by-hand/transcript.jsonl"
+}

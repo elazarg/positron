@@ -1,10 +1,20 @@
-# Maxwell — a machine run by a mind
+# Maxwell — a machine run by an operator
 
 *An operator-based operating system with no other built-in abstractions.*
 
-Named for Maxwell's demon: an intelligence at a gate, replacing statistical policy with per-event judgment, converting information into order.
+Named for Maxwell's demon: an observer at a gate, using information to replace
+generic policy with machine-specific control.
 
 > **How to read this document.** §1–2 — the vision and the success criteria — are the stable content; they define the project. Everything from §3 onward is **provisional**: one credible realization of the vision, kept only until a more radical, simpler, or more buildable one replaces it. Disagreement with the design is expected and useful; disagreement with the vision is the interesting kind. (Superseded drafts and their cross-review are archived in `brainstorm/`.)
+
+> **M4 research revision (2026-07-30).** This revision intentionally changes
+> part of the formerly stable vision because its falsification test fired.
+> Adaptation beat static policy in two live families, but an LLM-grade operator
+> added no configuration quality over small deterministic planners. The
+> reference operator is therefore an evidence-driven control stack: invariants
+> and planners first, reversible machine experiments next, model or human
+> judgment only to generate hypotheses when those mechanisms have no answer.
+> See `bench/results/M4-exit.md`.
 
 ---
 
@@ -12,15 +22,29 @@ Named for Maxwell's demon: an intelligence at a gate, replacing statistical poli
 
 A traditional kernel is a bundle of frozen decisions. Scheduling policy, memory layout, page replacement, file formats, driver structure — all decided decades ago, for an average workload that exists nowhere, and burned into code because deciding at runtime used to require a human. The 1950s machine room *had* that human: the operator, who read the job cards, chose what ran next, mounted the tapes, and watched the console. Operating systems exist because human judgment was too slow and too expensive to stay in the loop.
 
-That constraint has fallen. Maxwell puts judgment back in charge of the machine:
+Cheap external computation and exact machine observability have changed that
+constraint. Maxwell puts an adaptive operator back in charge of the machine:
 
-> **The kernel is a stub. The OS is a mind. Everything in between is cargo the mind installs.**
+> **The kernel is a stub. The OS is the operator's evolving, evidenced world.
+> Everything resident between them is optional cargo.**
 
-One intelligent **operator** (the *mind*) holds total authority over every resource: every byte of RAM, every hart, every device, every interrupt vector. The only machine-resident code the operator did not choose is the **gate**: a stub whose entire job is (1) hand the powered-on machine to the operator and (2) guarantee the operator can always take it back. The gate makes **no decisions, ever**.
+One **operator control plane** holds total authority over every resource: every
+byte of RAM, every hart, every device, every interrupt vector. It may contain
+fixed checkers, planners, search, models, and a human escalation path; none has
+privilege except through the same verb interface and transcript. The only
+machine-resident code the operator did not choose is the **gate**: a stub whose
+entire job is (1) hand the powered-on machine to the operator and (2) guarantee
+the operator can always take it back. The gate makes **no decisions, ever**.
 
 **What "no built-in abstractions" means — precisely.** Not that abstractions may never appear: installed code may contain any structure whatsoever; forbidding that would forbid compilation itself. It means **no software abstraction is mandatory**. Processes, address spaces, threads, files, sockets, schedulers, syscall interfaces — each exists on a given machine only where the operator built it, for a stated reason, and each is removable. The operator is the one built-in abstraction.
 
-**The operator is any sufficiently smart agent.** An LLM-based agent is today's obvious embodiment, but the design binds only to the interface in §3–4: anything that can speak the port protocol and exercise judgment qualifies — a single model, a society of specialized agents, or (as the degenerate case that proves the interface honest) a human at a console. Where the mind physically runs — on the machine or tethered to it — is an implementation detail hidden behind the port.
+**The operator is a protocol role, not a model identity.** Anything that can
+speak the port protocol and uphold the obligations may occupy it: a small
+program, a solver, an LLM, a society of specialized agents, or a human at a
+console. M4 measured the default ordering: use a deterministic mechanism when
+one reaches the hand-tuned ceiling; use reversible probes to turn uncertainty
+into data; invoke open-ended judgment only for the residue. Where any component
+physically runs — on the machine or tethered to it — is hidden behind the port.
 
 **The north-star deployment is an embodied machine.** A robot — eventually a
 federation of cooperating machine bodies — makes every claim here concrete:
@@ -52,22 +76,24 @@ Negative results are results: if the model fails one of §13's criteria, that id
 ## 3. The model
 
 ```
-             port (framed messages, fully transcribed)
-  ┌────────┐ ─────────────────────────────────────────► ┌──────────────────┐
-  │  MIND  │   verbs: peek poke run park route …        │  GATE (~2 kloc)  │
-  │ (agent)│ ◄───────────────────────────────────────── │  on the machine  │
-  └────────┘   events: hello trap irq tick              └───────┬──────────┘
-   location                                                     │ installs
-   transparent                                        ┌─────────▼───────────┐
-   (tethered                                          │ REFLEXES + WORKLOADS │
-   at first)                                          │ (all operator-chosen │
-                                                      │  code and data)      │
-                                                      └──────────────────────┘
+                 port (framed messages, fully transcribed)
+  ┌────────────────────┐ ─────────────────────────────► ┌──────────────────┐
+  │ OPERATOR CONTROL   │ verbs: peek poke run …         │  GATE (~2 kloc)  │
+  │ check/plan/probe/  │ ◄───────────────────────────── │  on the machine  │
+  │ model/human        │ events: hello trap irq tick    └───────┬──────────┘
+  └────────────────────┘                                        │ installs
+   location transparent                               ┌─────────▼───────────┐
+   (tethered at first)                                 │ REFLEXES + WORKLOADS │
+                                                       │ (operator-chosen     │
+                                                       │  code and data)      │
+                                                       └──────────────────────┘
 ```
 
 Three parts, two of them trivial:
 
-- **The mind** — the intelligent operator (§5). Everything the machine *is* — its policies, services, layout — lives in the mind's decisions and durable notes.
+- **The operator** — the adaptive control plane (§5). Everything the machine
+  *is* — policies, services, layout — lives in its evidenced decisions and
+  durable notes. A model is an optional component, not the reference monitor.
 - **The gate** — the machine-resident actuator stub (§4). An event loop: execute verbs arriving on the port, forward events to the port. It never chooses among alternatives; it has no policies to consult.
 - **The port** — the wire between them, plus its transcript.
 
@@ -79,10 +105,11 @@ Three parts, two of them trivial:
 
 For an embodied deployment, the reflex tier is the robot's spinal cord: sensor
 ingestion, motor loops, deadline monitors, and communications continue without
-the mind. The mind is the slower adaptive tier that changes the cord. Carrying
-the mind onboard is desirable for independence but does not change the
-architecture; inference runtimes and accelerators are workloads, never additions
-to the gate.
+the remote control plane. Deterministic planners and verified transition code
+are the ordinary adaptive tier; a model may propose a new cord but does not
+authorize an actuator effect. Carrying inference onboard is useful for
+independence but does not change the architecture; inference runtimes and
+accelerators are workloads, never additions to the gate or safety root.
 
 ---
 
@@ -352,6 +379,14 @@ The architecture is substantially weakened if experiments show:
 
 Each of these, if it fires, is publishable: it locates the boundary between historically contingent and genuinely irreducible OS structure.
 
+**M4 result:** criterion #4's LLM-grade-judgment clause fired, while its
+static-adaptation clause did not. Adaptive controls beat static defaults, but
+live Sonnet tied tiny planners on both credible M4 families at much greater
+latency and nonzero cost. The original “OS is a mind” thesis is therefore
+withdrawn. The mechanism thesis—an external operator constructing minimal,
+specialized, auditable worlds through a tiny gate—continues to M5 without
+assuming that operator intelligence is an LLM.
+
 ---
 
 ## 14. Implementation plan
@@ -364,7 +399,7 @@ Reference target: QEMU `virt` RISC-V64 — cleanest boot, PMP, hardware interrup
 | 1 | **Gate** | the real stub (~1.5–2 kloc) | Boot to `hello`; mind installs a UART echo reflex via `route`; watchdog demonstrably recovers from a hostile spin-loop reflex. |
 | 2 | **Service** | unchanged | virtio-net reflex + TCP recipe serve HTTP. Steady-state p50/p99 within 2× of minimal Linux+epoll on the same VM; zero mind tokens in steady state. |
 | 3 | **Society** | + bounded per-hart PMP-cell control (78 lines; the earlier “unchanged” estimate was false), then 16 lines of context/watchdog/interrupt repairs exposed by the society | Three workloads, one untrusted (operator picks the isolation: PMP cell or wasm). Injected reflex crash → autonomous heal < 5 min, no human. **Met: 25.040 ms.** |
-| 4 | **Judgment** | unchanged | Workload shift (batch job arrives mid-load). Measure time-to-reconfigure and configuration quality vs. static defaults; publish abstraction inventories per deployment. |
+| 4 | **Judgment** | unchanged | **Met, with a negative central result.** Workload shift and ambiguous live repair both beat static policy through adaptation; live Sonnet tied deterministic planners in quality and lost sharply on latency/cost. Falsification #4's LLM clause fired; evidence is `bench/results/M4-exit.md`. |
 | 5 | **Become** | + transition engine (gate < 4 kloc) | Local constructor builds a successor world (new layout, new local autonomy), `become`s into it, capsule intact, predecessor released only after ack. A deliberately bad successor misses its deadline and rolls back. Sequence numbers provably do not repeat across the rollback. |
 | 6 | **Metal** | ports | x86-64 (or physical RISC-V board) with IOMMU: one DMA-capable device delegated to an untrusted partition, and moved across a world transition without duplicated authority. |
 | 7 | **Embody** | unchanged generic gate; separate constitutional safety root | A physical sensor→control→actuator loop runs entirely in reflexes at its declared deadline. Actuator commands are epoch-fenced. Fixed code plus hardware accepts only fresh, correctly scoped, externally signed allowed heartbeats; stale and replayed permission fail closed. |
@@ -394,7 +429,11 @@ The first target to mechanize is transition safety; sovereignty is the invariant
 
 ## 16. Risks and open problems
 
-- **Mind quality is the ceiling.** A dumb operator makes a slow, broken machine. The floor (sovereignty, transcript, workshop) bounds damage; it cannot supply judgment. This is the bet the project exists to test.
+- **Operator evidence is the ceiling.** M4 rejected “model quality” as the
+  default answer. A controller with incomplete observations still makes bad
+  choices; sovereignty, transcripts, reversible probes, checkers, and explicit
+  obligations bound and expose them. Open-ended model judgment remains an
+  escalation mechanism, not a source of authority.
 - **Prompt injection through telemetry** (§12) — an OS whose root authority reads attacker-influenced bytes is a new security genre.
 - **Reflex assurance.** Mind-written interrupt handlers will have bugs. Workshop + library-first + manifests today; verifier recipes and proof-carrying reflexes tomorrow; the honest description is "tested and sovereign-recoverable, not verified."
 - **Device quiescence.** Real devices keep DMAing after CPUs stop, and some device state cannot be read back. M5–M6 use one carefully chosen device; unsupported devices are non-migratable resources, stated as such.

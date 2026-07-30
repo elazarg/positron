@@ -21,7 +21,8 @@ Fixed now so work can start (revisit only with a reason):
 | Transcript | JSONL, append-only: `{seq, t_wall, dir: cmd\|evt\|note, name, args, result_digest}`; replayer ignores `t_wall`. `note` is operator prose and is never replayed. Events are *awaited* rather than re-injected, and `uart`/`tick` are streams whose count carries no information (see `harness/transcript/replay.py`) |
 | Dev host | Windows native for harness (Python/Rust present); QEMU either native Windows or inside WSL2 — decide at M0 setup by which installs cleanly first. Beware CRLF when editing files that WSL shells execute (workspace lesson) |
 | Repo | `git init` at M0; every milestone lands as reviewable commits |
-| Embodied north star | Keep robot control out of the gate: fast loops are reflexes, adaptation is the mind, and irreversible actuator effects use epoch-fenced commit paths |
+| Embodied north star | Keep robot control out of the gate: fast loops are reflexes, adaptation is the operator control plane, and irreversible actuator effects use epoch-fenced commit paths |
+| Reference operator after M4 | Invariant/checker → deterministic planner → reversible machine probe/search → optional model or human escalation. Models propose; machine-checked code commits |
 
 Deferred decisions, with their decision points:
 
@@ -197,7 +198,7 @@ and limits are in `bench/results/M3-exit.md`.
 **Proves or kills:** the point of the whole design — falsification #4 in full, #3 strengthened.
 
 Work items:
-1. **IN PROGRESS:** the live scenario driver keeps exact HTTP hot while two
+1. **DONE:** the live scenario driver keeps exact HTTP hot while two
    measured batch residents occupy the remaining harts, then presents an
    arriving numeric work obligation. An arm may wait or temporarily borrow one
    resident's hart; the runner measures progress, maximum pause, exact context
@@ -210,19 +211,30 @@ Work items:
    switching-cost input and the missing independent keepalive while a model
    deliberates. Evidence and invalid-run accounting are in
    `bench/results/M4-progress.md`.
-3. **IN PROGRESS — DIAGNOSIS FOUNDATION LANDED:** `probe-repair` freezes with
+3. **DONE — DIAGNOSIS EVIDENCE PUBLISHED:** `probe-repair` freezes with
    two aligned immutable in-image pointer candidates. Either repair completes;
    only the RAM result distinguishes which one satisfies the per-run numeric
    obligation. The runner tries both against revocable output, clears the
    residue, restores the original frozen register file, and executes the arm's
-   final choice. The old M0 adjacency policy loses the nonadjacent case (9/11);
-   `planner0:probe` gets 11/11. Repeated fresh-machine control and live-mind
-   trials remain before the verdict. Repeating resource inequalities would
-   merely restate v1's negative result.
-4. **Go/no-go review**: written verdict against falsification #2/#3/#4 with all data so far. If judgment doesn't pay here, stop and publish that.
-5. **Re-pose T3 before it can carry any weight.** Its M0 result was withdrawn (a keyword scanner ties the mind arm) because the task handed every arm pre-digested English and graded output keys. A usable T3 needs latent semantics — a manifest in real units from which "this job may wait" must be derived — and grading against measured behaviour under load rather than against JSON keys. `harness/planner0/keyword.py` is the control it must beat.
+   final choice. Across 30 fresh machines, the old M0 adjacency and static
+   policies score 11/11 on `c0` and 9/11 on `c1`; `planner0:probe`, disclosed
+   hand, and live Sonnet score 11/11 throughout. Sonnet uses 58,118 billed/cache
+   tokens and $0.061144 for identical quality. Evidence:
+   `bench/results/m4-diagnosis-v1/`.
+4. **DONE — PARTIAL NO-GO:** the review in `bench/results/M4-exit.md` finds that
+   adaptation pays over static policy, but LLM-grade judgment adds nothing over
+   small deterministic controls on every credible task so far. Stop expanding
+   M4 and withdraw “the OS is a mind” as the reference architecture. Continue
+   M5 because transactional world replacement tests independent mechanism
+   claims #5/#6; use deterministic construction by default.
+5. **CLOSED, NOT RE-POSED FOR A BETTER RESULT.** M0 T3 remains withdrawn because
+   a keyword scanner ties the mind. A future external corpus may test latent
+   intent, but this milestone will not invent a friendlier semantic task after
+   its promised go/no-go.
 
-Exit: reconfiguration < 60 s mind time with config quality ≥ static defaults; review document committed.
+Exit: **MET, CENTRAL HYPOTHESIS WEAKENED.** Reconfiguration stayed below 60 s
+and met or beat static quality; the review commits the negative LLM result and
+the operator-cascade revision.
 
 ### M5 — Become — ~3–5 weeks
 
@@ -314,7 +326,7 @@ an embodied continuation capsule.
 | M1 | #1 budget watch begins — gate **1801**/2000. Grew 1406 → 1425 → 1554 → 1801 across three rounds of bug-fixing, all mechanism (nested-trap stack, per-hart delegation and CSR execution, snapshot capture, fault fixup, actuator election, transactional routes). Counted per round in `bench/results/M1-exit.md`; the remaining 199-line margin is now narrow and explicit. |
 | M2 | #2, #3 first data |
 | M3 | #2, #7; PMP-cell safety needed **78 new gate lines**, contrary to the original “unchanged” estimate. The society run exposed four further context/watchdog/interrupt bugs; their fixes bring the gate to **1895**/2000. Live probes cover confinement, code repair, parked-context integrity, delegated interrupt preservation, and gate-owned device delivery. |
-| M4 | #4 verdict, #3 strengthened — **go/no-go** |
+| M4 | #4 verdict, #3 strengthened — **LLM clause fired.** Adaptation beat static controls, but live Sonnet tied `planner0` on both credible families at far greater latency/cost. The reference operator is now checker/planner/probe first, model/human escalation last. See `bench/results/M4-exit.md`. |
 | M5 | #5, #6 (emulated device), #1 (v2 budget) |
 | M6 | #6 (real device), pre-embodiment review of #1–#7 |
 | M7–M8 / R track | #5, #6, #8 under physical effects and network partitions |

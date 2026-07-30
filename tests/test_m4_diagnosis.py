@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import shlex
 import sys
@@ -21,6 +22,9 @@ from bench.judgment.diagnosis import (
 )
 from bench.m4_diagnosis import DECLARED_INVENTORY, GATE, WORKLOAD, run
 from bench.m4_diagnosis_compare import _report, _tokens
+from harness.notes import Ledger
+from harness.transcript.record import read_jsonl
+from harness.transcript.replay import validate
 
 needs_qemu = unittest.skipIf(
     os.environ.get("MAXWELL_NO_QEMU"), "MAXWELL_NO_QEMU is set"
@@ -210,6 +214,76 @@ class M4LiveDiagnosisTests(unittest.TestCase):
             result["inventory_gaps"],
             {"declared_not_measured": [], "measured_not_declared": []},
         )
+
+
+published = Path("bench/results/m4-diagnosis-v1/comparison.json")
+
+
+@unittest.skipUnless(published.exists(), "M4 diagnosis comparison is not published yet")
+class M4PublishedDiagnosisTests(unittest.TestCase):
+    def test_all_thirty_runs_are_pinned_reversible_replayable_and_audited(self):
+        comparison = json.loads(published.read_text())
+        self.assertEqual(
+            comparison["source"],
+            "53ee0eddd6fc0f4d5f7b3b2a781612299fbae241",
+        )
+        self.assertEqual(comparison["trials"], 3)
+        self.assertEqual(comparison["scenarios"], ["c0", "c1"])
+        self.assertEqual(len(comparison["results"]), 30)
+
+        fixed = {"static-first-candidate", "planner0:adjacent"}
+        adaptive = {"planner0:probe", "tuned-by-hand", "mind"}
+        mind_cost = 0.0
+        mind_tokens = 0
+        for result in comparison["results"]:
+            with self.subTest(
+                trial=result["trial"],
+                scenario=result["scenario"],
+                arm=result["arm"],
+            ):
+                scenario = result["scenario"]
+                arm = result["arm"]
+                outcome = result["outcome"]
+                expected_candidate = "c0" if arm in fixed else scenario
+                self.assertIn(arm, fixed | adaptive)
+                self.assertEqual(
+                    outcome["decision"],
+                    {"action": "repair", "candidate": expected_candidate},
+                )
+                expected_score = 9 if arm in fixed and scenario == "c1" else 11
+                self.assertEqual(outcome["score"]["passed"], expected_score)
+                self.assertEqual(outcome["score"]["total"], 11)
+                for candidate in result["context"]["candidates"]:
+                    self.assertTrue(candidate["completed"])
+                    self.assertTrue(candidate["rollback_clean"])
+                    self.assertEqual(candidate["surfaced_events"], [])
+                self.assertEqual(result["inventory_measured"], DECLARED_INVENTORY)
+                self.assertEqual(
+                    result["inventory_gaps"],
+                    {"declared_not_measured": [], "measured_not_declared": []},
+                )
+                self.assertEqual(result["inventory_notes_rejected"], [])
+                self.assertEqual(outcome["ownership_audit"], [])
+                transcript = Path(result["transcript"])
+                records = list(read_jsonl(str(transcript)))
+                self.assertEqual(records[0].args["git"], comparison["source"])
+                self.assertEqual(validate(str(transcript)), [])
+                self.assertEqual(Ledger.load(result["ledger"]).audit(), [])
+                if result["arm_kind"] == "mind":
+                    cost = result["arm_cost"]
+                    mind_cost += cost["usd"]
+                    mind_tokens += sum(
+                        value
+                        for key, value in cost.items()
+                        if key.endswith("_tokens") and key != "total_tokens"
+                    )
+                    self.assertGreater(
+                        result["decision_keepalive_observations"],
+                        0,
+                    )
+
+        self.assertEqual(mind_tokens, 58_118)
+        self.assertAlmostEqual(mind_cost, 0.061144, places=6)
 
 
 if __name__ == "__main__":

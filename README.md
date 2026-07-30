@@ -2,7 +2,8 @@
 
 *An operator-based operating system with no other built-in abstractions.*
 
-> The kernel is a stub. The OS is a mind. Everything in between is cargo the mind installs.
+> The kernel is a stub. The OS is the operator's evolving, evidenced world.
+> Everything resident between them is optional cargo.
 
 `DESIGN.md` is the design and the authority. `PLAN.md` is the execution plan. This file is the
 map of what exists in the tree today, and how to run it.
@@ -17,7 +18,7 @@ map of what exists in the tree today, and how to run it.
 | **M1 — Gate** (the real stub: 1895 lines, budget 2000) | implemented |
 | **M2 — Service** (virtio-net transport + TCP/HTTP + native command shell; within 2× Linux p50/p99) | implemented |
 | **M3 — Society** (three workloads; PMP cell; autonomous NIC repair in 25.040 ms) | implemented |
-| **M4 — Judgment** (numeric live workload-shift benchmark) | in progress |
+| **M4 — Judgment** (two live adaptive benchmarks; LLM clause falsified) | implemented |
 | M5–M8 | not started |
 
 See `bench/results/` for what was actually measured, and `notes/` for the operator's own account of
@@ -26,14 +27,14 @@ each machine it built.
 ## Layout
 
 ```
-harness/          the mind's side of the port — Python, standard library only
+harness/          the operator side of the port — Python, standard library only
   protocol/         frame schema + codec + golden frames (shared truth with gate/)
   rig/              backends: rsp.py + qmp.py + machine.py (QEMU), puppet.py (M0), gateport.py (M1)
   verbs/            the backend-agnostic verb API, and the transcribing wrapper
   transcript/       writer, replayer, differ
   mcp/              MCP server exposing exactly the verb set to an agent
   planner0/         the scripted control arm for the judgment benchmark
-  dtb.py elf.py     the mind parses device trees and ELF *in its own head* (DESIGN §3, §8)
+  dtb.py elf.py     operator-side device-tree and ELF parsers (DESIGN §3, §8)
   notes.py          the operator's durable ledger: ownership, channels, jobs, obligations
 gate/             the machine-side stub (Rust no_std + asm). Budget: < 2 kloc Stage I
 recipes/          the operator's corpus: source + blob + sidecar + assurance note per recipe
