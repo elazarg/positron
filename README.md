@@ -1,9 +1,16 @@
-# Maxwell
+# POSITRON
+
+**Plastic Operating System Instantiating Total Raw Operational Nondependence**
 
 *An operator-based operating system with no other built-in abstractions.*
 
 > The kernel is a stub. The OS is the operator's evolving, evidenced world.
 > Everything resident between them is optional cargo.
+
+The implementation still uses **Maxwell** as its internal codename. Renaming
+paths, protocol identities, formal namespaces, and historical evidence is a
+separate migration; this README names the operating system POSITRON now without
+rewriting recorded history.
 
 `DESIGN.md` is the design and the authority. `PLAN.md` is the execution plan. This file is the
 map of what exists in the tree today, and how to run it.
