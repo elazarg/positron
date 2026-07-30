@@ -15,8 +15,8 @@ map of what exists in the tree today, and how to run it.
 |---|---|
 | **M0 — Puppet** (zero machine-side code; QEMU's gdbstub stands in for the gate) | implemented |
 | **M1 — Gate** (the real stub: 1801 lines, budget 2000) | implemented |
-| **M2 — Service** (virtio-net transport + TCP/HTTP + native command shell; benchmark pending) | in progress |
-| M3–M8 | not started |
+| **M2 — Service** (virtio-net transport + TCP/HTTP + native command shell; within 2× Linux p50/p99) | implemented |
+| M3–M8 | not started; M3 is next |
 
 See `bench/results/` for what was actually measured, and `notes/` for the operator's own account of
 each machine it built.
@@ -52,6 +52,8 @@ and the real gate from M1 on. The M0 rig is never thrown away — it is the perm
 - `qemu-system-riscv64` ≥ 8 (`-M virt`)
 - For building the gate, recipes and workloads: `rustup target add riscv64imac-unknown-none-elf`
   and `cargo install cargo-binutils`
+- For rebuilding the M2 Linux baseline: Clang with RISC-V code generation,
+  `rust-lld`, and `dpkg-deb`; its kernel inputs are pinned and fetched on demand
 
 If you have no root, QEMU can be installed under `~/.local` without touching the system —
 see `tools/install-qemu.sh`.
@@ -64,6 +66,8 @@ see `tools/install-qemu.sh`.
 ./mx demo m0              # M0 exit criterion: poke and run `hello` purely through verbs
 ./mx demo m1              # M1 exit criterion: real gate, uart-echo reflex, watchdog comeback
 ./mx bench judgment       # planner0 control arm vs. the mind, per DESIGN §14 M0
+python3 -m bench.m2_compare --workdir /tmp/m2 --ledger /tmp/m2-ledger.json
+                          # controlled Maxwell/Linux M2 comparison
 ./mx replay <transcript>  # re-execute a transcript and diff the results
 ./mx verb peek 0x80000000 32     # drive the machine by hand: the degenerate operator
 ./mx mcp                  # serve the verb set to an agent over MCP (stdio)

@@ -18,6 +18,7 @@ one file is not still load-bearing in another.
 
 from __future__ import annotations
 
+import glob
 import json
 import os
 import re
@@ -75,9 +76,8 @@ class TestQuotedNumbersMatchTheArtifacts(unittest.TestCase):
 
         n = ut.defaultTestLoader.discover(
             os.path.join(REPO, "tests"), top_level_dir=REPO).countTestCases()
-        for name, path in REPORTS.items():
-            if not os.path.exists(path):
-                continue
+        for path in glob.glob(os.path.join(RESULTS, "M*-exit.md")):
+            name = os.path.basename(path)
             for m in re.finditer(r"suite: (\d+) tests", read(path)):
                 with self.subTest(report=name):
                     self.assertEqual(int(m.group(1)), n,

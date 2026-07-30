@@ -1,0 +1,120 @@
+{
+  "linux": {
+    "elapsed_ns": 237317037,
+    "p50_ns": 711550,
+    "p99_ns": 1962658,
+    "qemu_cpu_ns": 352081345,
+    "qemu_cpu_ns_per_request": 1760406.725,
+    "requests": 200,
+    "response_sha256": "sha256:2dac12d8c83e0629711f63983461948621d8ca303d1a8b5b1d757f3be2cace0b",
+    "warmups": 20
+  },
+  "linux_artifacts": {
+    "debian_initrd": {
+      "path": "build/bench/linux/debian-initrd-10e24d55db91b7d6.gz",
+      "sha256": "sha256:10e24d55db91b7d6afa4979d735866d63f031557b9b48d55846500d3b725379a"
+    },
+    "initramfs": {
+      "path": "build/bench/linux/initramfs.cpio.gz",
+      "sha256": "sha256:e14246a69ed9e3319b1c1c69f153b78ed39c9ef7dd6c3c9773474835d75d33e5"
+    },
+    "kernel": {
+      "path": "build/bench/linux/linux-6ee827a27e45cc4a",
+      "sha256": "sha256:6ee827a27e45cc4a359b63d32a20a5e09b724f2ca2736447673988c756b4e304"
+    },
+    "opensbi": {
+      "path": "build/bench/linux/opensbi-8f34d231fde9554e.bin",
+      "sha256": "sha256:8f34d231fde9554e1a3c511bb1efac489da310ab0462504c512994601e12d213"
+    },
+    "server": {
+      "path": "build/bench/linux/server",
+      "sha256": "sha256:fbbedb56ed312baf141d31ab45bcf0f1367975d6b357cd1aa606f387e919a498"
+    }
+  },
+  "linux_evidence": {
+    "console": "bench/results/m2-exit/linux/serial.log",
+    "verdict": "bench/results/m2-exit/linux/verdict.json"
+  },
+  "maxwell": {
+    "elapsed_ns": 226277438,
+    "p50_ns": 802283,
+    "p99_ns": 1193264,
+    "qemu_cpu_ns": 446933545,
+    "qemu_cpu_ns_per_request": 2234667.725,
+    "requests": 200,
+    "response_sha256": "sha256:2dac12d8c83e0629711f63983461948621d8ca303d1a8b5b1d757f3be2cace0b",
+    "warmups": 20
+  },
+  "maxwell_evidence": {
+    "inventory": [
+      "ethernet-ring-v1",
+      "http-wiring",
+      "uart",
+      "virtio-net-reflex"
+    ],
+    "ledger": "notes/m2-exit/ledger.json",
+    "mind_invocations_during_window": 0,
+    "mind_tokens_during_window": 0,
+    "operator_commands_during_window": 0,
+    "transcript": "bench/results/m2-exit/maxwell/transcript.jsonl"
+  },
+  "necessary_boot_difference": {
+    "linux": "build/bench/linux/opensbi-8f34d231fde9554e.bin",
+    "maxwell": "none (gate owns M-mode)"
+  },
+  "ok": true,
+  "percentile_method": "nearest-rank observed sample",
+  "qemu_version": "QEMU emulator version 10.1.0 (Debian 1:10.1.0+ds-5ubuntu2.7)",
+  "ratios": {
+    "p50": 1.127514580844635,
+    "p99": 0.6079836629713379,
+    "qemu_cpu_per_request": 1.2694042196413444
+  },
+  "requests": 200,
+  "shared_machine": {
+    "cpu": {
+      "linux": "rv64",
+      "maxwell": "rv64"
+    },
+    "guest_ip": {
+      "linux": "10.0.2.15/24",
+      "maxwell": "10.0.2.15/24"
+    },
+    "harts": {
+      "linux": 4,
+      "maxwell": 4
+    },
+    "mac": {
+      "linux": "52:54:00:12:34:56",
+      "maxwell": "52:54:00:12:34:56"
+    },
+    "memory_mb": {
+      "linux": 1024,
+      "maxwell": 1024
+    },
+    "nic": {
+      "linux": "virtio-net-device/socket",
+      "maxwell": "virtio-net-device/socket"
+    },
+    "qemu": {
+      "linux": "qemu-system-riscv64",
+      "maxwell": "qemu-system-riscv64"
+    },
+    "type": {
+      "linux": "virt",
+      "maxwell": "virt"
+    }
+  },
+  "verdict": {
+    "Linux baseline serves exact responses": true,
+    "Maxwell deployment and evidence pass": true,
+    "Maxwell p50 is within 2x Linux": true,
+    "Maxwell p99 is within 2x Linux": true,
+    "response bytes are identical": true,
+    "shared QEMU machine and network configuration": true,
+    "zero steady-state mind invocations": true,
+    "zero steady-state mind tokens": true,
+    "zero steady-state operator commands": true
+  },
+  "warmups": 20
+}

@@ -1,0 +1,4343 @@
+{
+  "backend": "gateport-uart",
+  "channels": {
+    "network": {
+      "commit_path": "reflex:virtio-net/ethernet-ring-v1",
+      "committed": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        56,
+        57,
+        58,
+        59,
+        60,
+        61,
+        62,
+        63,
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82,
+        83,
+        84,
+        85,
+        86,
+        87,
+        88,
+        89,
+        90,
+        91,
+        92,
+        93,
+        94,
+        95,
+        96,
+        97,
+        98,
+        99,
+        100,
+        101,
+        102,
+        103,
+        104,
+        105,
+        106,
+        107,
+        108,
+        109,
+        110,
+        111,
+        112,
+        113,
+        114,
+        115,
+        116,
+        117,
+        118,
+        119,
+        120,
+        121,
+        122,
+        123,
+        124,
+        125,
+        126,
+        127,
+        128,
+        129,
+        130,
+        131,
+        132,
+        133,
+        134,
+        135,
+        136,
+        137,
+        138,
+        139,
+        140,
+        141,
+        142,
+        143,
+        144,
+        145,
+        146,
+        147,
+        148,
+        149,
+        150,
+        151,
+        152,
+        153,
+        154,
+        155,
+        156,
+        157,
+        158,
+        159,
+        160,
+        161,
+        162,
+        163,
+        164,
+        165,
+        166,
+        167,
+        168,
+        169,
+        170,
+        171,
+        172,
+        173,
+        174,
+        175,
+        176,
+        177,
+        178,
+        179,
+        180,
+        181,
+        182,
+        183,
+        184,
+        185,
+        186,
+        187,
+        188,
+        189,
+        190,
+        191,
+        192,
+        193,
+        194,
+        195,
+        196,
+        197,
+        198,
+        199,
+        200,
+        201,
+        202,
+        203,
+        204,
+        205,
+        206,
+        207,
+        208,
+        209,
+        210,
+        211,
+        212,
+        213,
+        214,
+        215,
+        216,
+        217,
+        218,
+        219,
+        220,
+        221,
+        222,
+        223,
+        224,
+        225,
+        226,
+        227,
+        228,
+        229,
+        230,
+        231,
+        232,
+        233,
+        234,
+        235,
+        236,
+        237,
+        238,
+        239,
+        240,
+        241,
+        242,
+        243,
+        244,
+        245,
+        246,
+        247,
+        248,
+        249,
+        250,
+        251,
+        252,
+        253,
+        254,
+        255,
+        256,
+        257,
+        258,
+        259,
+        260,
+        261,
+        262,
+        263,
+        264,
+        265,
+        266,
+        267,
+        268,
+        269,
+        270,
+        271,
+        272,
+        273,
+        274,
+        275,
+        276,
+        277,
+        278,
+        279,
+        280,
+        281,
+        282,
+        283,
+        284,
+        285,
+        286,
+        287,
+        288,
+        289,
+        290,
+        291,
+        292,
+        293,
+        294,
+        295,
+        296,
+        297,
+        298,
+        299,
+        300,
+        301,
+        302,
+        303,
+        304,
+        305,
+        306,
+        307,
+        308,
+        309,
+        310,
+        311,
+        312,
+        313,
+        314,
+        315,
+        316,
+        317,
+        318,
+        319,
+        320,
+        321,
+        322,
+        323,
+        324,
+        325,
+        326,
+        327,
+        328,
+        329,
+        330,
+        331,
+        332,
+        333,
+        334,
+        335,
+        336,
+        337,
+        338,
+        339,
+        340,
+        341,
+        342,
+        343,
+        344,
+        345,
+        346,
+        347,
+        348,
+        349,
+        350,
+        351,
+        352,
+        353,
+        354,
+        355,
+        356,
+        357,
+        358,
+        359,
+        360,
+        361,
+        362,
+        363,
+        364,
+        365,
+        366,
+        367,
+        368,
+        369,
+        370,
+        371,
+        372,
+        373,
+        374,
+        375,
+        376,
+        377,
+        378,
+        379,
+        380,
+        381,
+        382,
+        383,
+        384,
+        385,
+        386,
+        387,
+        388,
+        389,
+        390,
+        391,
+        392,
+        393,
+        394,
+        395,
+        396,
+        397,
+        398,
+        399,
+        400,
+        401,
+        402,
+        403,
+        404,
+        405,
+        406,
+        407,
+        408,
+        409,
+        410,
+        411,
+        412,
+        413,
+        414,
+        415,
+        416,
+        417,
+        418,
+        419,
+        420,
+        421,
+        422,
+        423,
+        424,
+        425,
+        426,
+        427,
+        428,
+        429,
+        430,
+        431,
+        432,
+        433,
+        434,
+        435,
+        436,
+        437,
+        438,
+        439,
+        440,
+        441,
+        442,
+        443,
+        444,
+        445,
+        446,
+        447,
+        448,
+        449,
+        450,
+        451,
+        452,
+        453,
+        454,
+        455,
+        456,
+        457,
+        458,
+        459,
+        460,
+        461,
+        462,
+        463,
+        464,
+        465,
+        466,
+        467,
+        468,
+        469,
+        470,
+        471,
+        472,
+        473,
+        474,
+        475,
+        476,
+        477,
+        478,
+        479,
+        480,
+        481,
+        482,
+        483,
+        484,
+        485,
+        486,
+        487,
+        488,
+        489,
+        490,
+        491,
+        492,
+        493,
+        494,
+        495,
+        496,
+        497,
+        498,
+        499,
+        500,
+        501,
+        502,
+        503,
+        504,
+        505,
+        506,
+        507,
+        508,
+        509,
+        510,
+        511,
+        512,
+        513,
+        514,
+        515,
+        516,
+        517,
+        518,
+        519,
+        520,
+        521,
+        522,
+        523,
+        524,
+        525,
+        526,
+        527,
+        528,
+        529,
+        530,
+        531,
+        532,
+        533,
+        534,
+        535,
+        536,
+        537,
+        538,
+        539,
+        540,
+        541,
+        542,
+        543,
+        544,
+        545,
+        546,
+        547,
+        548,
+        549,
+        550,
+        551,
+        552,
+        553,
+        554,
+        555,
+        556,
+        557,
+        558,
+        559,
+        560,
+        561,
+        562,
+        563,
+        564,
+        565,
+        566,
+        567,
+        568,
+        569,
+        570,
+        571,
+        572,
+        573,
+        574,
+        575,
+        576,
+        577,
+        578,
+        579,
+        580,
+        581,
+        582,
+        583,
+        584,
+        585,
+        586,
+        587,
+        588,
+        589,
+        590,
+        591,
+        592,
+        593,
+        594,
+        595,
+        596,
+        597,
+        598,
+        599,
+        600,
+        601,
+        602,
+        603,
+        604,
+        605,
+        606,
+        607,
+        608,
+        609,
+        610,
+        611,
+        612,
+        613,
+        614,
+        615,
+        616,
+        617,
+        618,
+        619,
+        620,
+        621,
+        622,
+        623,
+        624,
+        625,
+        626,
+        627,
+        628,
+        629,
+        630,
+        631,
+        632,
+        633,
+        634,
+        635,
+        636,
+        637,
+        638,
+        639,
+        640,
+        641,
+        642,
+        643,
+        644,
+        645,
+        646,
+        647,
+        648,
+        649,
+        650,
+        651,
+        652,
+        653,
+        654,
+        655,
+        656,
+        657,
+        658,
+        659,
+        660
+      ],
+      "irreversibility": "irreversible",
+      "name": "network",
+      "next_seq": 661,
+      "note": "TX ring producer sequence is the unique commit marker; once the driver submits a frame to virtio it cannot be rolled back"
+    }
+  },
+  "components": {
+    "ethernet-ring-v1": {
+      "evidence": "transcript pokes fully initialize 0x81600000 and 0x81605000; TX sequences 0..660 are committed",
+      "kind": "protocol",
+      "name": "ethernet-ring-v1",
+      "note": ""
+    },
+    "uart": {
+      "evidence": "transcript session backend is gateport-uart",
+      "kind": "transport",
+      "name": "uart",
+      "note": "the gate's operator port, not a workload console"
+    }
+  },
+  "created": 1785414887.1220784,
+  "hello": {
+    "backend": "gateport-uart",
+    "boot_hart": 0,
+    "dtb_addr": 3219128320,
+    "dtb_len": 0,
+    "gate_len": 57344,
+    "gate_start": 2147483648,
+    "gate_ver": 2,
+    "nharts": 4,
+    "proto_ver": 2,
+    "tick_us": 100000
+  },
+  "jobs": {
+    "http": {
+      "channels": [
+        "network"
+      ],
+      "entry": 2149842944,
+      "harts": [
+        2
+      ],
+      "isolation": "none",
+      "name": "http",
+      "note": "trusted static service in flat physical memory; no page tables",
+      "obligations": [
+        "steady-state-no-mind",
+        "network-commit"
+      ],
+      "priv": "S",
+      "regions": [
+        {
+          "filesz": 20030,
+          "memsz": 20030,
+          "paddr": 2149842944,
+          "perm": "r-x"
+        },
+        {
+          "filesz": 1520,
+          "memsz": 1520,
+          "paddr": 2149862976,
+          "perm": "r--"
+        },
+        {
+          "filesz": 0,
+          "memsz": 136,
+          "paddr": 2149864496,
+          "perm": "rw-"
+        }
+      ]
+    },
+    "virtio-net-owner": {
+      "channels": [],
+      "entry": 2149711872,
+      "harts": [
+        1
+      ],
+      "isolation": "none",
+      "name": "virtio-net-owner",
+      "note": "trusted cargo on a dedicated hart; owns NIC, queues, buffers, and rings",
+      "obligations": [],
+      "priv": "S",
+      "regions": [
+        {
+          "filesz": 1370,
+          "memsz": 1370,
+          "paddr": 2149711872,
+          "perm": "r-x"
+        },
+        {
+          "filesz": 8,
+          "memsz": 8,
+          "paddr": 2149713248,
+          "perm": "r--"
+        },
+        {
+          "filesz": 0,
+          "memsz": 144,
+          "paddr": 2149713256,
+          "perm": "rw-"
+        }
+      ]
+    }
+  },
+  "journal": [
+    {
+      "t": 1785414887.12213,
+      "text": "commit network#0",
+      "what": "TX ring sequence 0 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221325,
+      "text": "commit network#1",
+      "what": "TX ring sequence 1 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221335,
+      "text": "commit network#2",
+      "what": "TX ring sequence 2 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221342,
+      "text": "commit network#3",
+      "what": "TX ring sequence 3 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122135,
+      "text": "commit network#4",
+      "what": "TX ring sequence 4 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221359,
+      "text": "commit network#5",
+      "what": "TX ring sequence 5 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221364,
+      "text": "commit network#6",
+      "what": "TX ring sequence 6 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221366,
+      "text": "commit network#7",
+      "what": "TX ring sequence 7 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122137,
+      "text": "commit network#8",
+      "what": "TX ring sequence 8 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221375,
+      "text": "commit network#9",
+      "what": "TX ring sequence 9 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122138,
+      "text": "commit network#10",
+      "what": "TX ring sequence 10 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122139,
+      "text": "commit network#11",
+      "what": "TX ring sequence 11 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221392,
+      "text": "commit network#12",
+      "what": "TX ring sequence 12 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221397,
+      "text": "commit network#13",
+      "what": "TX ring sequence 13 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.12214,
+      "text": "commit network#14",
+      "what": "TX ring sequence 14 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221406,
+      "text": "commit network#15",
+      "what": "TX ring sequence 15 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221411,
+      "text": "commit network#16",
+      "what": "TX ring sequence 16 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221416,
+      "text": "commit network#17",
+      "what": "TX ring sequence 17 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221418,
+      "text": "commit network#18",
+      "what": "TX ring sequence 18 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221426,
+      "text": "commit network#19",
+      "what": "TX ring sequence 19 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221433,
+      "text": "commit network#20",
+      "what": "TX ring sequence 20 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221437,
+      "text": "commit network#21",
+      "what": "TX ring sequence 21 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122144,
+      "text": "commit network#22",
+      "what": "TX ring sequence 22 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221445,
+      "text": "commit network#23",
+      "what": "TX ring sequence 23 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122145,
+      "text": "commit network#24",
+      "what": "TX ring sequence 24 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221457,
+      "text": "commit network#25",
+      "what": "TX ring sequence 25 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221461,
+      "text": "commit network#26",
+      "what": "TX ring sequence 26 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221466,
+      "text": "commit network#27",
+      "what": "TX ring sequence 27 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122147,
+      "text": "commit network#28",
+      "what": "TX ring sequence 28 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221476,
+      "text": "commit network#29",
+      "what": "TX ring sequence 29 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221478,
+      "text": "commit network#30",
+      "what": "TX ring sequence 30 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221483,
+      "text": "commit network#31",
+      "what": "TX ring sequence 31 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221488,
+      "text": "commit network#32",
+      "what": "TX ring sequence 32 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221497,
+      "text": "commit network#33",
+      "what": "TX ring sequence 33 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.12215,
+      "text": "commit network#34",
+      "what": "TX ring sequence 34 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221504,
+      "text": "commit network#35",
+      "what": "TX ring sequence 35 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122151,
+      "text": "commit network#36",
+      "what": "TX ring sequence 36 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221514,
+      "text": "commit network#37",
+      "what": "TX ring sequence 37 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221585,
+      "text": "commit network#38",
+      "what": "TX ring sequence 38 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122159,
+      "text": "commit network#39",
+      "what": "TX ring sequence 39 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.12216,
+      "text": "commit network#40",
+      "what": "TX ring sequence 40 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221607,
+      "text": "commit network#41",
+      "what": "TX ring sequence 41 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221611,
+      "text": "commit network#42",
+      "what": "TX ring sequence 42 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221616,
+      "text": "commit network#43",
+      "what": "TX ring sequence 43 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122162,
+      "text": "commit network#44",
+      "what": "TX ring sequence 44 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221626,
+      "text": "commit network#45",
+      "what": "TX ring sequence 45 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221633,
+      "text": "commit network#46",
+      "what": "TX ring sequence 46 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221638,
+      "text": "commit network#47",
+      "what": "TX ring sequence 47 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221642,
+      "text": "commit network#48",
+      "what": "TX ring sequence 48 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221647,
+      "text": "commit network#49",
+      "what": "TX ring sequence 49 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221654,
+      "text": "commit network#50",
+      "what": "TX ring sequence 50 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122166,
+      "text": "commit network#51",
+      "what": "TX ring sequence 51 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221669,
+      "text": "commit network#52",
+      "what": "TX ring sequence 52 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221678,
+      "text": "commit network#53",
+      "what": "TX ring sequence 53 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221683,
+      "text": "commit network#54",
+      "what": "TX ring sequence 54 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221688,
+      "text": "commit network#55",
+      "what": "TX ring sequence 55 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221693,
+      "text": "commit network#56",
+      "what": "TX ring sequence 56 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221702,
+      "text": "commit network#57",
+      "what": "TX ring sequence 57 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221707,
+      "text": "commit network#58",
+      "what": "TX ring sequence 58 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221712,
+      "text": "commit network#59",
+      "what": "TX ring sequence 59 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221719,
+      "text": "commit network#60",
+      "what": "TX ring sequence 60 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221724,
+      "text": "commit network#61",
+      "what": "TX ring sequence 61 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221728,
+      "text": "commit network#62",
+      "what": "TX ring sequence 62 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221735,
+      "text": "commit network#63",
+      "what": "TX ring sequence 63 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221755,
+      "text": "commit network#64",
+      "what": "TX ring sequence 64 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122177,
+      "text": "commit network#65",
+      "what": "TX ring sequence 65 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221774,
+      "text": "commit network#66",
+      "what": "TX ring sequence 66 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221778,
+      "text": "commit network#67",
+      "what": "TX ring sequence 67 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221786,
+      "text": "commit network#68",
+      "what": "TX ring sequence 68 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122179,
+      "text": "commit network#69",
+      "what": "TX ring sequence 69 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122181,
+      "text": "commit network#70",
+      "what": "TX ring sequence 70 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221817,
+      "text": "commit network#71",
+      "what": "TX ring sequence 71 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221824,
+      "text": "commit network#72",
+      "what": "TX ring sequence 72 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221828,
+      "text": "commit network#73",
+      "what": "TX ring sequence 73 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221833,
+      "text": "commit network#74",
+      "what": "TX ring sequence 74 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221843,
+      "text": "commit network#75",
+      "what": "TX ring sequence 75 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221855,
+      "text": "commit network#76",
+      "what": "TX ring sequence 76 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221864,
+      "text": "commit network#77",
+      "what": "TX ring sequence 77 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221874,
+      "text": "commit network#78",
+      "what": "TX ring sequence 78 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221879,
+      "text": "commit network#79",
+      "what": "TX ring sequence 79 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221886,
+      "text": "commit network#80",
+      "what": "TX ring sequence 80 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221902,
+      "text": "commit network#81",
+      "what": "TX ring sequence 81 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221912,
+      "text": "commit network#82",
+      "what": "TX ring sequence 82 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221917,
+      "text": "commit network#83",
+      "what": "TX ring sequence 83 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221924,
+      "text": "commit network#84",
+      "what": "TX ring sequence 84 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122193,
+      "text": "commit network#85",
+      "what": "TX ring sequence 85 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221936,
+      "text": "commit network#86",
+      "what": "TX ring sequence 86 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221945,
+      "text": "commit network#87",
+      "what": "TX ring sequence 87 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122195,
+      "text": "commit network#88",
+      "what": "TX ring sequence 88 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221957,
+      "text": "commit network#89",
+      "what": "TX ring sequence 89 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221962,
+      "text": "commit network#90",
+      "what": "TX ring sequence 90 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122197,
+      "text": "commit network#91",
+      "what": "TX ring sequence 91 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221983,
+      "text": "commit network#92",
+      "what": "TX ring sequence 92 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1221993,
+      "text": "commit network#93",
+      "what": "TX ring sequence 93 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222,
+      "text": "commit network#94",
+      "what": "TX ring sequence 94 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222007,
+      "text": "commit network#95",
+      "what": "TX ring sequence 95 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222014,
+      "text": "commit network#96",
+      "what": "TX ring sequence 96 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222022,
+      "text": "commit network#97",
+      "what": "TX ring sequence 97 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222029,
+      "text": "commit network#98",
+      "what": "TX ring sequence 98 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222034,
+      "text": "commit network#99",
+      "what": "TX ring sequence 99 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122204,
+      "text": "commit network#100",
+      "what": "TX ring sequence 100 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122205,
+      "text": "commit network#101",
+      "what": "TX ring sequence 101 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222057,
+      "text": "commit network#102",
+      "what": "TX ring sequence 102 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222064,
+      "text": "commit network#103",
+      "what": "TX ring sequence 103 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122207,
+      "text": "commit network#104",
+      "what": "TX ring sequence 104 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222076,
+      "text": "commit network#105",
+      "what": "TX ring sequence 105 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222086,
+      "text": "commit network#106",
+      "what": "TX ring sequence 106 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222093,
+      "text": "commit network#107",
+      "what": "TX ring sequence 107 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222107,
+      "text": "commit network#108",
+      "what": "TX ring sequence 108 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222117,
+      "text": "commit network#109",
+      "what": "TX ring sequence 109 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222126,
+      "text": "commit network#110",
+      "what": "TX ring sequence 110 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222131,
+      "text": "commit network#111",
+      "what": "TX ring sequence 111 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222138,
+      "text": "commit network#112",
+      "what": "TX ring sequence 112 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222146,
+      "text": "commit network#113",
+      "what": "TX ring sequence 113 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222155,
+      "text": "commit network#114",
+      "what": "TX ring sequence 114 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222162,
+      "text": "commit network#115",
+      "what": "TX ring sequence 115 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122217,
+      "text": "commit network#116",
+      "what": "TX ring sequence 116 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222177,
+      "text": "commit network#117",
+      "what": "TX ring sequence 117 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222186,
+      "text": "commit network#118",
+      "what": "TX ring sequence 118 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222196,
+      "text": "commit network#119",
+      "what": "TX ring sequence 119 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222205,
+      "text": "commit network#120",
+      "what": "TX ring sequence 120 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222212,
+      "text": "commit network#121",
+      "what": "TX ring sequence 121 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222222,
+      "text": "commit network#122",
+      "what": "TX ring sequence 122 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122224,
+      "text": "commit network#123",
+      "what": "TX ring sequence 123 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222248,
+      "text": "commit network#124",
+      "what": "TX ring sequence 124 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122226,
+      "text": "commit network#125",
+      "what": "TX ring sequence 125 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222267,
+      "text": "commit network#126",
+      "what": "TX ring sequence 126 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222274,
+      "text": "commit network#127",
+      "what": "TX ring sequence 127 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222284,
+      "text": "commit network#128",
+      "what": "TX ring sequence 128 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222296,
+      "text": "commit network#129",
+      "what": "TX ring sequence 129 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222303,
+      "text": "commit network#130",
+      "what": "TX ring sequence 130 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222312,
+      "text": "commit network#131",
+      "what": "TX ring sequence 131 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122232,
+      "text": "commit network#132",
+      "what": "TX ring sequence 132 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122233,
+      "text": "commit network#133",
+      "what": "TX ring sequence 133 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222336,
+      "text": "commit network#134",
+      "what": "TX ring sequence 134 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222343,
+      "text": "commit network#135",
+      "what": "TX ring sequence 135 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222353,
+      "text": "commit network#136",
+      "what": "TX ring sequence 136 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222363,
+      "text": "commit network#137",
+      "what": "TX ring sequence 137 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122237,
+      "text": "commit network#138",
+      "what": "TX ring sequence 138 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222377,
+      "text": "commit network#139",
+      "what": "TX ring sequence 139 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222384,
+      "text": "commit network#140",
+      "what": "TX ring sequence 140 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222396,
+      "text": "commit network#141",
+      "what": "TX ring sequence 141 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222403,
+      "text": "commit network#142",
+      "what": "TX ring sequence 142 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122241,
+      "text": "commit network#143",
+      "what": "TX ring sequence 143 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222417,
+      "text": "commit network#144",
+      "what": "TX ring sequence 144 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122247,
+      "text": "commit network#145",
+      "what": "TX ring sequence 145 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222477,
+      "text": "commit network#146",
+      "what": "TX ring sequence 146 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222486,
+      "text": "commit network#147",
+      "what": "TX ring sequence 147 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222498,
+      "text": "commit network#148",
+      "what": "TX ring sequence 148 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222508,
+      "text": "commit network#149",
+      "what": "TX ring sequence 149 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222515,
+      "text": "commit network#150",
+      "what": "TX ring sequence 150 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222525,
+      "text": "commit network#151",
+      "what": "TX ring sequence 151 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222534,
+      "text": "commit network#152",
+      "what": "TX ring sequence 152 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222544,
+      "text": "commit network#153",
+      "what": "TX ring sequence 153 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122255,
+      "text": "commit network#154",
+      "what": "TX ring sequence 154 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222558,
+      "text": "commit network#155",
+      "what": "TX ring sequence 155 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122257,
+      "text": "commit network#156",
+      "what": "TX ring sequence 156 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122259,
+      "text": "commit network#157",
+      "what": "TX ring sequence 157 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222596,
+      "text": "commit network#158",
+      "what": "TX ring sequence 158 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222608,
+      "text": "commit network#159",
+      "what": "TX ring sequence 159 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222615,
+      "text": "commit network#160",
+      "what": "TX ring sequence 160 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222625,
+      "text": "commit network#161",
+      "what": "TX ring sequence 161 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222632,
+      "text": "commit network#162",
+      "what": "TX ring sequence 162 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222644,
+      "text": "commit network#163",
+      "what": "TX ring sequence 163 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222653,
+      "text": "commit network#164",
+      "what": "TX ring sequence 164 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222672,
+      "text": "commit network#165",
+      "what": "TX ring sequence 165 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222682,
+      "text": "commit network#166",
+      "what": "TX ring sequence 166 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222692,
+      "text": "commit network#167",
+      "what": "TX ring sequence 167 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222699,
+      "text": "commit network#168",
+      "what": "TX ring sequence 168 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122271,
+      "text": "commit network#169",
+      "what": "TX ring sequence 169 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122272,
+      "text": "commit network#170",
+      "what": "TX ring sequence 170 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222727,
+      "text": "commit network#171",
+      "what": "TX ring sequence 171 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222742,
+      "text": "commit network#172",
+      "what": "TX ring sequence 172 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122275,
+      "text": "commit network#173",
+      "what": "TX ring sequence 173 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222758,
+      "text": "commit network#174",
+      "what": "TX ring sequence 174 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222768,
+      "text": "commit network#175",
+      "what": "TX ring sequence 175 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122278,
+      "text": "commit network#176",
+      "what": "TX ring sequence 176 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222796,
+      "text": "commit network#177",
+      "what": "TX ring sequence 177 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222806,
+      "text": "commit network#178",
+      "what": "TX ring sequence 178 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222818,
+      "text": "commit network#179",
+      "what": "TX ring sequence 179 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222827,
+      "text": "commit network#180",
+      "what": "TX ring sequence 180 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222837,
+      "text": "commit network#181",
+      "what": "TX ring sequence 181 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222847,
+      "text": "commit network#182",
+      "what": "TX ring sequence 182 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222856,
+      "text": "commit network#183",
+      "what": "TX ring sequence 183 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222866,
+      "text": "commit network#184",
+      "what": "TX ring sequence 184 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222875,
+      "text": "commit network#185",
+      "what": "TX ring sequence 185 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222887,
+      "text": "commit network#186",
+      "what": "TX ring sequence 186 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222897,
+      "text": "commit network#187",
+      "what": "TX ring sequence 187 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222906,
+      "text": "commit network#188",
+      "what": "TX ring sequence 188 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222928,
+      "text": "commit network#189",
+      "what": "TX ring sequence 189 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222937,
+      "text": "commit network#190",
+      "what": "TX ring sequence 190 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122295,
+      "text": "commit network#191",
+      "what": "TX ring sequence 191 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222959,
+      "text": "commit network#192",
+      "what": "TX ring sequence 192 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222968,
+      "text": "commit network#193",
+      "what": "TX ring sequence 193 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1222978,
+      "text": "commit network#194",
+      "what": "TX ring sequence 194 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122299,
+      "text": "commit network#195",
+      "what": "TX ring sequence 195 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1223,
+      "text": "commit network#196",
+      "what": "TX ring sequence 196 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1223009,
+      "text": "commit network#197",
+      "what": "TX ring sequence 197 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122303,
+      "text": "commit network#198",
+      "what": "TX ring sequence 198 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122304,
+      "text": "commit network#199",
+      "what": "TX ring sequence 199 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122305,
+      "text": "commit network#200",
+      "what": "TX ring sequence 200 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1223063,
+      "text": "commit network#201",
+      "what": "TX ring sequence 201 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1223073,
+      "text": "commit network#202",
+      "what": "TX ring sequence 202 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1223083,
+      "text": "commit network#203",
+      "what": "TX ring sequence 203 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1223094,
+      "text": "commit network#204",
+      "what": "TX ring sequence 204 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1223104,
+      "text": "commit network#205",
+      "what": "TX ring sequence 205 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1223114,
+      "text": "commit network#206",
+      "what": "TX ring sequence 206 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1223125,
+      "text": "commit network#207",
+      "what": "TX ring sequence 207 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1223145,
+      "text": "commit network#208",
+      "what": "TX ring sequence 208 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1223166,
+      "text": "commit network#209",
+      "what": "TX ring sequence 209 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1223178,
+      "text": "commit network#210",
+      "what": "TX ring sequence 210 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1223187,
+      "text": "commit network#211",
+      "what": "TX ring sequence 211 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.12232,
+      "text": "commit network#212",
+      "what": "TX ring sequence 212 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122321,
+      "text": "commit network#213",
+      "what": "TX ring sequence 213 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122322,
+      "text": "commit network#214",
+      "what": "TX ring sequence 214 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1223233,
+      "text": "commit network#215",
+      "what": "TX ring sequence 215 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1223242,
+      "text": "commit network#216",
+      "what": "TX ring sequence 216 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1223252,
+      "text": "commit network#217",
+      "what": "TX ring sequence 217 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1223266,
+      "text": "commit network#218",
+      "what": "TX ring sequence 218 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1223276,
+      "text": "commit network#219",
+      "what": "TX ring sequence 219 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1223288,
+      "text": "commit network#220",
+      "what": "TX ring sequence 220 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122331,
+      "text": "commit network#221",
+      "what": "TX ring sequence 221 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1223319,
+      "text": "commit network#222",
+      "what": "TX ring sequence 222 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1223333,
+      "text": "commit network#223",
+      "what": "TX ring sequence 223 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1223342,
+      "text": "commit network#224",
+      "what": "TX ring sequence 224 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1223354,
+      "text": "commit network#225",
+      "what": "TX ring sequence 225 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1223366,
+      "text": "commit network#226",
+      "what": "TX ring sequence 226 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1223376,
+      "text": "commit network#227",
+      "what": "TX ring sequence 227 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1223388,
+      "text": "commit network#228",
+      "what": "TX ring sequence 228 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1223397,
+      "text": "commit network#229",
+      "what": "TX ring sequence 229 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122341,
+      "text": "commit network#230",
+      "what": "TX ring sequence 230 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122342,
+      "text": "commit network#231",
+      "what": "TX ring sequence 231 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1223435,
+      "text": "commit network#232",
+      "what": "TX ring sequence 232 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122345,
+      "text": "commit network#233",
+      "what": "TX ring sequence 233 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122346,
+      "text": "commit network#234",
+      "what": "TX ring sequence 234 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1223474,
+      "text": "commit network#235",
+      "what": "TX ring sequence 235 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1223483,
+      "text": "commit network#236",
+      "what": "TX ring sequence 236 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1223495,
+      "text": "commit network#237",
+      "what": "TX ring sequence 237 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1223507,
+      "text": "commit network#238",
+      "what": "TX ring sequence 238 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122352,
+      "text": "commit network#239",
+      "what": "TX ring sequence 239 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122354,
+      "text": "commit network#240",
+      "what": "TX ring sequence 240 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1223552,
+      "text": "commit network#241",
+      "what": "TX ring sequence 241 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1223562,
+      "text": "commit network#242",
+      "what": "TX ring sequence 242 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1223576,
+      "text": "commit network#243",
+      "what": "TX ring sequence 243 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1223588,
+      "text": "commit network#244",
+      "what": "TX ring sequence 244 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.12236,
+      "text": "commit network#245",
+      "what": "TX ring sequence 245 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1223612,
+      "text": "commit network#246",
+      "what": "TX ring sequence 246 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1223624,
+      "text": "commit network#247",
+      "what": "TX ring sequence 247 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1223636,
+      "text": "commit network#248",
+      "what": "TX ring sequence 248 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1223648,
+      "text": "commit network#249",
+      "what": "TX ring sequence 249 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122366,
+      "text": "commit network#250",
+      "what": "TX ring sequence 250 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1223683,
+      "text": "commit network#251",
+      "what": "TX ring sequence 251 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1223702,
+      "text": "commit network#252",
+      "what": "TX ring sequence 252 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1223717,
+      "text": "commit network#253",
+      "what": "TX ring sequence 253 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1223729,
+      "text": "commit network#254",
+      "what": "TX ring sequence 254 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122374,
+      "text": "commit network#255",
+      "what": "TX ring sequence 255 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1223755,
+      "text": "commit network#256",
+      "what": "TX ring sequence 256 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122377,
+      "text": "commit network#257",
+      "what": "TX ring sequence 257 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1223786,
+      "text": "commit network#258",
+      "what": "TX ring sequence 258 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.12238,
+      "text": "commit network#259",
+      "what": "TX ring sequence 259 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1223812,
+      "text": "commit network#260",
+      "what": "TX ring sequence 260 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1223826,
+      "text": "commit network#261",
+      "what": "TX ring sequence 261 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1223838,
+      "text": "commit network#262",
+      "what": "TX ring sequence 262 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1223848,
+      "text": "commit network#263",
+      "what": "TX ring sequence 263 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1223862,
+      "text": "commit network#264",
+      "what": "TX ring sequence 264 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1223874,
+      "text": "commit network#265",
+      "what": "TX ring sequence 265 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1223888,
+      "text": "commit network#266",
+      "what": "TX ring sequence 266 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.12239,
+      "text": "commit network#267",
+      "what": "TX ring sequence 267 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1223915,
+      "text": "commit network#268",
+      "what": "TX ring sequence 268 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122393,
+      "text": "commit network#269",
+      "what": "TX ring sequence 269 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1223943,
+      "text": "commit network#270",
+      "what": "TX ring sequence 270 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1223958,
+      "text": "commit network#271",
+      "what": "TX ring sequence 271 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122398,
+      "text": "commit network#272",
+      "what": "TX ring sequence 272 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1223996,
+      "text": "commit network#273",
+      "what": "TX ring sequence 273 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1224008,
+      "text": "commit network#274",
+      "what": "TX ring sequence 274 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122402,
+      "text": "commit network#275",
+      "what": "TX ring sequence 275 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1224034,
+      "text": "commit network#276",
+      "what": "TX ring sequence 276 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1224046,
+      "text": "commit network#277",
+      "what": "TX ring sequence 277 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1224062,
+      "text": "commit network#278",
+      "what": "TX ring sequence 278 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1224074,
+      "text": "commit network#279",
+      "what": "TX ring sequence 279 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1224086,
+      "text": "commit network#280",
+      "what": "TX ring sequence 280 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.12241,
+      "text": "commit network#281",
+      "what": "TX ring sequence 281 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1224115,
+      "text": "commit network#282",
+      "what": "TX ring sequence 282 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1224127,
+      "text": "commit network#283",
+      "what": "TX ring sequence 283 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122415,
+      "text": "commit network#284",
+      "what": "TX ring sequence 284 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1224167,
+      "text": "commit network#285",
+      "what": "TX ring sequence 285 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122418,
+      "text": "commit network#286",
+      "what": "TX ring sequence 286 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1224194,
+      "text": "commit network#287",
+      "what": "TX ring sequence 287 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1224208,
+      "text": "commit network#288",
+      "what": "TX ring sequence 288 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122422,
+      "text": "commit network#289",
+      "what": "TX ring sequence 289 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1224248,
+      "text": "commit network#290",
+      "what": "TX ring sequence 290 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1224263,
+      "text": "commit network#291",
+      "what": "TX ring sequence 291 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122428,
+      "text": "commit network#292",
+      "what": "TX ring sequence 292 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122431,
+      "text": "commit network#293",
+      "what": "TX ring sequence 293 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1224322,
+      "text": "commit network#294",
+      "what": "TX ring sequence 294 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122434,
+      "text": "commit network#295",
+      "what": "TX ring sequence 295 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1224353,
+      "text": "commit network#296",
+      "what": "TX ring sequence 296 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1224365,
+      "text": "commit network#297",
+      "what": "TX ring sequence 297 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1224382,
+      "text": "commit network#298",
+      "what": "TX ring sequence 298 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1224394,
+      "text": "commit network#299",
+      "what": "TX ring sequence 299 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1224408,
+      "text": "commit network#300",
+      "what": "TX ring sequence 300 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1224422,
+      "text": "commit network#301",
+      "what": "TX ring sequence 301 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1224437,
+      "text": "commit network#302",
+      "what": "TX ring sequence 302 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122445,
+      "text": "commit network#303",
+      "what": "TX ring sequence 303 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1224473,
+      "text": "commit network#304",
+      "what": "TX ring sequence 304 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122449,
+      "text": "commit network#305",
+      "what": "TX ring sequence 305 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1224504,
+      "text": "commit network#306",
+      "what": "TX ring sequence 306 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122452,
+      "text": "commit network#307",
+      "what": "TX ring sequence 307 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1224537,
+      "text": "commit network#308",
+      "what": "TX ring sequence 308 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1224554,
+      "text": "commit network#309",
+      "what": "TX ring sequence 309 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1224566,
+      "text": "commit network#310",
+      "what": "TX ring sequence 310 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1224582,
+      "text": "commit network#311",
+      "what": "TX ring sequence 311 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1224597,
+      "text": "commit network#312",
+      "what": "TX ring sequence 312 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1224608,
+      "text": "commit network#313",
+      "what": "TX ring sequence 313 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1224625,
+      "text": "commit network#314",
+      "what": "TX ring sequence 314 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1224637,
+      "text": "commit network#315",
+      "what": "TX ring sequence 315 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1224663,
+      "text": "commit network#316",
+      "what": "TX ring sequence 316 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1224678,
+      "text": "commit network#317",
+      "what": "TX ring sequence 317 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1224694,
+      "text": "commit network#318",
+      "what": "TX ring sequence 318 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1224709,
+      "text": "commit network#319",
+      "what": "TX ring sequence 319 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1224725,
+      "text": "commit network#320",
+      "what": "TX ring sequence 320 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122474,
+      "text": "commit network#321",
+      "what": "TX ring sequence 321 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1224751,
+      "text": "commit network#322",
+      "what": "TX ring sequence 322 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1224768,
+      "text": "commit network#323",
+      "what": "TX ring sequence 323 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1224782,
+      "text": "commit network#324",
+      "what": "TX ring sequence 324 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.12248,
+      "text": "commit network#325",
+      "what": "TX ring sequence 325 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1224813,
+      "text": "commit network#326",
+      "what": "TX ring sequence 326 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122483,
+      "text": "commit network#327",
+      "what": "TX ring sequence 327 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1224842,
+      "text": "commit network#328",
+      "what": "TX ring sequence 328 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1224859,
+      "text": "commit network#329",
+      "what": "TX ring sequence 329 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1224873,
+      "text": "commit network#330",
+      "what": "TX ring sequence 330 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1224887,
+      "text": "commit network#331",
+      "what": "TX ring sequence 331 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1224904,
+      "text": "commit network#332",
+      "what": "TX ring sequence 332 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1224918,
+      "text": "commit network#333",
+      "what": "TX ring sequence 333 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1224935,
+      "text": "commit network#334",
+      "what": "TX ring sequence 334 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122496,
+      "text": "commit network#335",
+      "what": "TX ring sequence 335 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1224983,
+      "text": "commit network#336",
+      "what": "TX ring sequence 336 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1225002,
+      "text": "commit network#337",
+      "what": "TX ring sequence 337 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1225016,
+      "text": "commit network#338",
+      "what": "TX ring sequence 338 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1225035,
+      "text": "commit network#339",
+      "what": "TX ring sequence 339 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122505,
+      "text": "commit network#340",
+      "what": "TX ring sequence 340 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1225064,
+      "text": "commit network#341",
+      "what": "TX ring sequence 341 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1225083,
+      "text": "commit network#342",
+      "what": "TX ring sequence 342 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1225097,
+      "text": "commit network#343",
+      "what": "TX ring sequence 343 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1225116,
+      "text": "commit network#344",
+      "what": "TX ring sequence 344 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122513,
+      "text": "commit network#345",
+      "what": "TX ring sequence 345 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122515,
+      "text": "commit network#346",
+      "what": "TX ring sequence 346 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1225164,
+      "text": "commit network#347",
+      "what": "TX ring sequence 347 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122519,
+      "text": "commit network#348",
+      "what": "TX ring sequence 348 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1225207,
+      "text": "commit network#349",
+      "what": "TX ring sequence 349 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1225224,
+      "text": "commit network#350",
+      "what": "TX ring sequence 350 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122524,
+      "text": "commit network#351",
+      "what": "TX ring sequence 351 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1225255,
+      "text": "commit network#352",
+      "what": "TX ring sequence 352 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1225283,
+      "text": "commit network#353",
+      "what": "TX ring sequence 353 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1225297,
+      "text": "commit network#354",
+      "what": "TX ring sequence 354 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1225317,
+      "text": "commit network#355",
+      "what": "TX ring sequence 355 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122533,
+      "text": "commit network#356",
+      "what": "TX ring sequence 356 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1225348,
+      "text": "commit network#357",
+      "what": "TX ring sequence 357 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1225364,
+      "text": "commit network#358",
+      "what": "TX ring sequence 358 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122538,
+      "text": "commit network#359",
+      "what": "TX ring sequence 359 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1225395,
+      "text": "commit network#360",
+      "what": "TX ring sequence 360 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122541,
+      "text": "commit network#361",
+      "what": "TX ring sequence 361 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1225429,
+      "text": "commit network#362",
+      "what": "TX ring sequence 362 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1225443,
+      "text": "commit network#363",
+      "what": "TX ring sequence 363 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122546,
+      "text": "commit network#364",
+      "what": "TX ring sequence 364 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1225476,
+      "text": "commit network#365",
+      "what": "TX ring sequence 365 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1225493,
+      "text": "commit network#366",
+      "what": "TX ring sequence 366 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1225507,
+      "text": "commit network#367",
+      "what": "TX ring sequence 367 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1225533,
+      "text": "commit network#368",
+      "what": "TX ring sequence 368 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122555,
+      "text": "commit network#369",
+      "what": "TX ring sequence 369 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122557,
+      "text": "commit network#370",
+      "what": "TX ring sequence 370 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1225584,
+      "text": "commit network#371",
+      "what": "TX ring sequence 371 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1225603,
+      "text": "commit network#372",
+      "what": "TX ring sequence 372 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1225617,
+      "text": "commit network#373",
+      "what": "TX ring sequence 373 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1225636,
+      "text": "commit network#374",
+      "what": "TX ring sequence 374 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122565,
+      "text": "commit network#375",
+      "what": "TX ring sequence 375 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122567,
+      "text": "commit network#376",
+      "what": "TX ring sequence 376 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1225684,
+      "text": "commit network#377",
+      "what": "TX ring sequence 377 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122571,
+      "text": "commit network#378",
+      "what": "TX ring sequence 378 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1225743,
+      "text": "commit network#379",
+      "what": "TX ring sequence 379 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1225762,
+      "text": "commit network#380",
+      "what": "TX ring sequence 380 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1225777,
+      "text": "commit network#381",
+      "what": "TX ring sequence 381 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1225796,
+      "text": "commit network#382",
+      "what": "TX ring sequence 382 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1225812,
+      "text": "commit network#383",
+      "what": "TX ring sequence 383 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1225832,
+      "text": "commit network#384",
+      "what": "TX ring sequence 384 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1225846,
+      "text": "commit network#385",
+      "what": "TX ring sequence 385 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1225863,
+      "text": "commit network#386",
+      "what": "TX ring sequence 386 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1225882,
+      "text": "commit network#387",
+      "what": "TX ring sequence 387 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.12259,
+      "text": "commit network#388",
+      "what": "TX ring sequence 388 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1225915,
+      "text": "commit network#389",
+      "what": "TX ring sequence 389 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1225932,
+      "text": "commit network#390",
+      "what": "TX ring sequence 390 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122595,
+      "text": "commit network#391",
+      "what": "TX ring sequence 391 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1225965,
+      "text": "commit network#392",
+      "what": "TX ring sequence 392 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1225984,
+      "text": "commit network#393",
+      "what": "TX ring sequence 393 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1226,
+      "text": "commit network#394",
+      "what": "TX ring sequence 394 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122602,
+      "text": "commit network#395",
+      "what": "TX ring sequence 395 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1226034,
+      "text": "commit network#396",
+      "what": "TX ring sequence 396 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1226053,
+      "text": "commit network#397",
+      "what": "TX ring sequence 397 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122607,
+      "text": "commit network#398",
+      "what": "TX ring sequence 398 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122609,
+      "text": "commit network#399",
+      "what": "TX ring sequence 399 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1226118,
+      "text": "commit network#400",
+      "what": "TX ring sequence 400 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1226134,
+      "text": "commit network#401",
+      "what": "TX ring sequence 401 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1226153,
+      "text": "commit network#402",
+      "what": "TX ring sequence 402 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122617,
+      "text": "commit network#403",
+      "what": "TX ring sequence 403 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122619,
+      "text": "commit network#404",
+      "what": "TX ring sequence 404 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1226206,
+      "text": "commit network#405",
+      "what": "TX ring sequence 405 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1226225,
+      "text": "commit network#406",
+      "what": "TX ring sequence 406 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1226242,
+      "text": "commit network#407",
+      "what": "TX ring sequence 407 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122626,
+      "text": "commit network#408",
+      "what": "TX ring sequence 408 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1226277,
+      "text": "commit network#409",
+      "what": "TX ring sequence 409 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1226296,
+      "text": "commit network#410",
+      "what": "TX ring sequence 410 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1226325,
+      "text": "commit network#411",
+      "what": "TX ring sequence 411 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1226344,
+      "text": "commit network#412",
+      "what": "TX ring sequence 412 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1226363,
+      "text": "commit network#413",
+      "what": "TX ring sequence 413 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122638,
+      "text": "commit network#414",
+      "what": "TX ring sequence 414 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.12264,
+      "text": "commit network#415",
+      "what": "TX ring sequence 415 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1226416,
+      "text": "commit network#416",
+      "what": "TX ring sequence 416 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1226444,
+      "text": "commit network#417",
+      "what": "TX ring sequence 417 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1226466,
+      "text": "commit network#418",
+      "what": "TX ring sequence 418 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1226482,
+      "text": "commit network#419",
+      "what": "TX ring sequence 419 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1226501,
+      "text": "commit network#420",
+      "what": "TX ring sequence 420 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1226532,
+      "text": "commit network#421",
+      "what": "TX ring sequence 421 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122655,
+      "text": "commit network#422",
+      "what": "TX ring sequence 422 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1226568,
+      "text": "commit network#423",
+      "what": "TX ring sequence 423 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1226587,
+      "text": "commit network#424",
+      "what": "TX ring sequence 424 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1226606,
+      "text": "commit network#425",
+      "what": "TX ring sequence 425 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1226623,
+      "text": "commit network#426",
+      "what": "TX ring sequence 426 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1226642,
+      "text": "commit network#427",
+      "what": "TX ring sequence 427 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1226664,
+      "text": "commit network#428",
+      "what": "TX ring sequence 428 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122668,
+      "text": "commit network#429",
+      "what": "TX ring sequence 429 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.12267,
+      "text": "commit network#430",
+      "what": "TX ring sequence 430 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1226716,
+      "text": "commit network#431",
+      "what": "TX ring sequence 431 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1226747,
+      "text": "commit network#432",
+      "what": "TX ring sequence 432 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1226764,
+      "text": "commit network#433",
+      "what": "TX ring sequence 433 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1226783,
+      "text": "commit network#434",
+      "what": "TX ring sequence 434 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1226804,
+      "text": "commit network#435",
+      "what": "TX ring sequence 435 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122682,
+      "text": "commit network#436",
+      "what": "TX ring sequence 436 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1226842,
+      "text": "commit network#437",
+      "what": "TX ring sequence 437 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122686,
+      "text": "commit network#438",
+      "what": "TX ring sequence 438 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122688,
+      "text": "commit network#439",
+      "what": "TX ring sequence 439 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1226897,
+      "text": "commit network#440",
+      "what": "TX ring sequence 440 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1226916,
+      "text": "commit network#441",
+      "what": "TX ring sequence 441 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1226935,
+      "text": "commit network#442",
+      "what": "TX ring sequence 442 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122697,
+      "text": "commit network#443",
+      "what": "TX ring sequence 443 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1226993,
+      "text": "commit network#444",
+      "what": "TX ring sequence 444 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1227012,
+      "text": "commit network#445",
+      "what": "TX ring sequence 445 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122703,
+      "text": "commit network#446",
+      "what": "TX ring sequence 446 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122705,
+      "text": "commit network#447",
+      "what": "TX ring sequence 447 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122707,
+      "text": "commit network#448",
+      "what": "TX ring sequence 448 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1227088,
+      "text": "commit network#449",
+      "what": "TX ring sequence 449 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1227107,
+      "text": "commit network#450",
+      "what": "TX ring sequence 450 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1227126,
+      "text": "commit network#451",
+      "what": "TX ring sequence 451 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1227145,
+      "text": "commit network#452",
+      "what": "TX ring sequence 452 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1227164,
+      "text": "commit network#453",
+      "what": "TX ring sequence 453 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1227186,
+      "text": "commit network#454",
+      "what": "TX ring sequence 454 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1227202,
+      "text": "commit network#455",
+      "what": "TX ring sequence 455 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1227226,
+      "text": "commit network#456",
+      "what": "TX ring sequence 456 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1227243,
+      "text": "commit network#457",
+      "what": "TX ring sequence 457 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1227264,
+      "text": "commit network#458",
+      "what": "TX ring sequence 458 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1227283,
+      "text": "commit network#459",
+      "what": "TX ring sequence 459 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1227303,
+      "text": "commit network#460",
+      "what": "TX ring sequence 460 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1227324,
+      "text": "commit network#461",
+      "what": "TX ring sequence 461 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1227343,
+      "text": "commit network#462",
+      "what": "TX ring sequence 462 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1227374,
+      "text": "commit network#463",
+      "what": "TX ring sequence 463 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1227405,
+      "text": "commit network#464",
+      "what": "TX ring sequence 464 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1227422,
+      "text": "commit network#465",
+      "what": "TX ring sequence 465 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1227443,
+      "text": "commit network#466",
+      "what": "TX ring sequence 466 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1227465,
+      "text": "commit network#467",
+      "what": "TX ring sequence 467 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1227484,
+      "text": "commit network#468",
+      "what": "TX ring sequence 468 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1227505,
+      "text": "commit network#469",
+      "what": "TX ring sequence 469 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1227524,
+      "text": "commit network#470",
+      "what": "TX ring sequence 470 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1227543,
+      "text": "commit network#471",
+      "what": "TX ring sequence 471 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1227562,
+      "text": "commit network#472",
+      "what": "TX ring sequence 472 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1227584,
+      "text": "commit network#473",
+      "what": "TX ring sequence 473 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1227605,
+      "text": "commit network#474",
+      "what": "TX ring sequence 474 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122764,
+      "text": "commit network#475",
+      "what": "TX ring sequence 475 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122766,
+      "text": "commit network#476",
+      "what": "TX ring sequence 476 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1227682,
+      "text": "commit network#477",
+      "what": "TX ring sequence 477 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.12277,
+      "text": "commit network#478",
+      "what": "TX ring sequence 478 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1227722,
+      "text": "commit network#479",
+      "what": "TX ring sequence 479 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1227744,
+      "text": "commit network#480",
+      "what": "TX ring sequence 480 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1227775,
+      "text": "commit network#481",
+      "what": "TX ring sequence 481 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1227794,
+      "text": "commit network#482",
+      "what": "TX ring sequence 482 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1227815,
+      "text": "commit network#483",
+      "what": "TX ring sequence 483 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1227834,
+      "text": "commit network#484",
+      "what": "TX ring sequence 484 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1227856,
+      "text": "commit network#485",
+      "what": "TX ring sequence 485 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1227875,
+      "text": "commit network#486",
+      "what": "TX ring sequence 486 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1227896,
+      "text": "commit network#487",
+      "what": "TX ring sequence 487 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1227918,
+      "text": "commit network#488",
+      "what": "TX ring sequence 488 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122794,
+      "text": "commit network#489",
+      "what": "TX ring sequence 489 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122796,
+      "text": "commit network#490",
+      "what": "TX ring sequence 490 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122798,
+      "text": "commit network#491",
+      "what": "TX ring sequence 491 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1228,
+      "text": "commit network#492",
+      "what": "TX ring sequence 492 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1228023,
+      "text": "commit network#493",
+      "what": "TX ring sequence 493 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1228042,
+      "text": "commit network#494",
+      "what": "TX ring sequence 494 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1228073,
+      "text": "commit network#495",
+      "what": "TX ring sequence 495 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1228094,
+      "text": "commit network#496",
+      "what": "TX ring sequence 496 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1228116,
+      "text": "commit network#497",
+      "what": "TX ring sequence 497 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1228137,
+      "text": "commit network#498",
+      "what": "TX ring sequence 498 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1228158,
+      "text": "commit network#499",
+      "what": "TX ring sequence 499 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122818,
+      "text": "commit network#500",
+      "what": "TX ring sequence 500 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1228201,
+      "text": "commit network#501",
+      "what": "TX ring sequence 501 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1228223,
+      "text": "commit network#502",
+      "what": "TX ring sequence 502 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1228244,
+      "text": "commit network#503",
+      "what": "TX ring sequence 503 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1228266,
+      "text": "commit network#504",
+      "what": "TX ring sequence 504 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1228297,
+      "text": "commit network#505",
+      "what": "TX ring sequence 505 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122833,
+      "text": "commit network#506",
+      "what": "TX ring sequence 506 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122835,
+      "text": "commit network#507",
+      "what": "TX ring sequence 507 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1228373,
+      "text": "commit network#508",
+      "what": "TX ring sequence 508 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1228392,
+      "text": "commit network#509",
+      "what": "TX ring sequence 509 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1228416,
+      "text": "commit network#510",
+      "what": "TX ring sequence 510 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1228437,
+      "text": "commit network#511",
+      "what": "TX ring sequence 511 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1228456,
+      "text": "commit network#512",
+      "what": "TX ring sequence 512 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122848,
+      "text": "commit network#513",
+      "what": "TX ring sequence 513 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.12285,
+      "text": "commit network#514",
+      "what": "TX ring sequence 514 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1228523,
+      "text": "commit network#515",
+      "what": "TX ring sequence 515 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1228545,
+      "text": "commit network#516",
+      "what": "TX ring sequence 516 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1228564,
+      "text": "commit network#517",
+      "what": "TX ring sequence 517 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1228588,
+      "text": "commit network#518",
+      "what": "TX ring sequence 518 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122861,
+      "text": "commit network#519",
+      "what": "TX ring sequence 519 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1228633,
+      "text": "commit network#520",
+      "what": "TX ring sequence 520 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1228657,
+      "text": "commit network#521",
+      "what": "TX ring sequence 521 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1228678,
+      "text": "commit network#522",
+      "what": "TX ring sequence 522 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.12287,
+      "text": "commit network#523",
+      "what": "TX ring sequence 523 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122872,
+      "text": "commit network#524",
+      "what": "TX ring sequence 524 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1228743,
+      "text": "commit network#525",
+      "what": "TX ring sequence 525 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1228764,
+      "text": "commit network#526",
+      "what": "TX ring sequence 526 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1228797,
+      "text": "commit network#527",
+      "what": "TX ring sequence 527 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1228821,
+      "text": "commit network#528",
+      "what": "TX ring sequence 528 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1228843,
+      "text": "commit network#529",
+      "what": "TX ring sequence 529 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1228867,
+      "text": "commit network#530",
+      "what": "TX ring sequence 530 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122889,
+      "text": "commit network#531",
+      "what": "TX ring sequence 531 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1228912,
+      "text": "commit network#532",
+      "what": "TX ring sequence 532 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1228936,
+      "text": "commit network#533",
+      "what": "TX ring sequence 533 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122896,
+      "text": "commit network#534",
+      "what": "TX ring sequence 534 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1228979,
+      "text": "commit network#535",
+      "what": "TX ring sequence 535 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1229002,
+      "text": "commit network#536",
+      "what": "TX ring sequence 536 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1229026,
+      "text": "commit network#537",
+      "what": "TX ring sequence 537 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122906,
+      "text": "commit network#538",
+      "what": "TX ring sequence 538 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122908,
+      "text": "commit network#539",
+      "what": "TX ring sequence 539 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1229105,
+      "text": "commit network#540",
+      "what": "TX ring sequence 540 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122913,
+      "text": "commit network#541",
+      "what": "TX ring sequence 541 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122915,
+      "text": "commit network#542",
+      "what": "TX ring sequence 542 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1229174,
+      "text": "commit network#543",
+      "what": "TX ring sequence 543 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1229198,
+      "text": "commit network#544",
+      "what": "TX ring sequence 544 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122923,
+      "text": "commit network#545",
+      "what": "TX ring sequence 545 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1229253,
+      "text": "commit network#546",
+      "what": "TX ring sequence 546 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122928,
+      "text": "commit network#547",
+      "what": "TX ring sequence 547 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1229312,
+      "text": "commit network#548",
+      "what": "TX ring sequence 548 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1229334,
+      "text": "commit network#549",
+      "what": "TX ring sequence 549 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1229358,
+      "text": "commit network#550",
+      "what": "TX ring sequence 550 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1229382,
+      "text": "commit network#551",
+      "what": "TX ring sequence 551 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1229403,
+      "text": "commit network#552",
+      "what": "TX ring sequence 552 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1229427,
+      "text": "commit network#553",
+      "what": "TX ring sequence 553 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1229453,
+      "text": "commit network#554",
+      "what": "TX ring sequence 554 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1229477,
+      "text": "commit network#555",
+      "what": "TX ring sequence 555 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1229498,
+      "text": "commit network#556",
+      "what": "TX ring sequence 556 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1229522,
+      "text": "commit network#557",
+      "what": "TX ring sequence 557 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1229546,
+      "text": "commit network#558",
+      "what": "TX ring sequence 558 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1229577,
+      "text": "commit network#559",
+      "what": "TX ring sequence 559 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.12296,
+      "text": "commit network#560",
+      "what": "TX ring sequence 560 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1229627,
+      "text": "commit network#561",
+      "what": "TX ring sequence 561 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122965,
+      "text": "commit network#562",
+      "what": "TX ring sequence 562 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1229672,
+      "text": "commit network#563",
+      "what": "TX ring sequence 563 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1229699,
+      "text": "commit network#564",
+      "what": "TX ring sequence 564 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1229722,
+      "text": "commit network#565",
+      "what": "TX ring sequence 565 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1229744,
+      "text": "commit network#566",
+      "what": "TX ring sequence 566 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1229768,
+      "text": "commit network#567",
+      "what": "TX ring sequence 567 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1229794,
+      "text": "commit network#568",
+      "what": "TX ring sequence 568 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1229815,
+      "text": "commit network#569",
+      "what": "TX ring sequence 569 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1229851,
+      "text": "commit network#570",
+      "what": "TX ring sequence 570 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1229875,
+      "text": "commit network#571",
+      "what": "TX ring sequence 571 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.12299,
+      "text": "commit network#572",
+      "what": "TX ring sequence 572 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1229923,
+      "text": "commit network#573",
+      "what": "TX ring sequence 573 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.122995,
+      "text": "commit network#574",
+      "what": "TX ring sequence 574 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1229973,
+      "text": "commit network#575",
+      "what": "TX ring sequence 575 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1229997,
+      "text": "commit network#576",
+      "what": "TX ring sequence 576 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.123002,
+      "text": "commit network#577",
+      "what": "TX ring sequence 577 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1230044,
+      "text": "commit network#578",
+      "what": "TX ring sequence 578 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.123007,
+      "text": "commit network#579",
+      "what": "TX ring sequence 579 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1230092,
+      "text": "commit network#580",
+      "what": "TX ring sequence 580 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1230118,
+      "text": "commit network#581",
+      "what": "TX ring sequence 581 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1230142,
+      "text": "commit network#582",
+      "what": "TX ring sequence 582 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1230164,
+      "text": "commit network#583",
+      "what": "TX ring sequence 583 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.123019,
+      "text": "commit network#584",
+      "what": "TX ring sequence 584 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1230214,
+      "text": "commit network#585",
+      "what": "TX ring sequence 585 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1230235,
+      "text": "commit network#586",
+      "what": "TX ring sequence 586 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1230261,
+      "text": "commit network#587",
+      "what": "TX ring sequence 587 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1230285,
+      "text": "commit network#588",
+      "what": "TX ring sequence 588 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1230311,
+      "text": "commit network#589",
+      "what": "TX ring sequence 589 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1230335,
+      "text": "commit network#590",
+      "what": "TX ring sequence 590 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1230388,
+      "text": "commit network#591",
+      "what": "TX ring sequence 591 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1230423,
+      "text": "commit network#592",
+      "what": "TX ring sequence 592 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.123045,
+      "text": "commit network#593",
+      "what": "TX ring sequence 593 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1230474,
+      "text": "commit network#594",
+      "what": "TX ring sequence 594 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.12305,
+      "text": "commit network#595",
+      "what": "TX ring sequence 595 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1230526,
+      "text": "commit network#596",
+      "what": "TX ring sequence 596 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1230552,
+      "text": "commit network#597",
+      "what": "TX ring sequence 597 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1230576,
+      "text": "commit network#598",
+      "what": "TX ring sequence 598 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1230602,
+      "text": "commit network#599",
+      "what": "TX ring sequence 599 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1230628,
+      "text": "commit network#600",
+      "what": "TX ring sequence 600 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1230652,
+      "text": "commit network#601",
+      "what": "TX ring sequence 601 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1230688,
+      "text": "commit network#602",
+      "what": "TX ring sequence 602 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1230714,
+      "text": "commit network#603",
+      "what": "TX ring sequence 603 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.123074,
+      "text": "commit network#604",
+      "what": "TX ring sequence 604 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1230767,
+      "text": "commit network#605",
+      "what": "TX ring sequence 605 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.123079,
+      "text": "commit network#606",
+      "what": "TX ring sequence 606 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1230817,
+      "text": "commit network#607",
+      "what": "TX ring sequence 607 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1230853,
+      "text": "commit network#608",
+      "what": "TX ring sequence 608 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.123088,
+      "text": "commit network#609",
+      "what": "TX ring sequence 609 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1230905,
+      "text": "commit network#610",
+      "what": "TX ring sequence 610 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.123093,
+      "text": "commit network#611",
+      "what": "TX ring sequence 611 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1230955,
+      "text": "commit network#612",
+      "what": "TX ring sequence 612 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.123098,
+      "text": "commit network#613",
+      "what": "TX ring sequence 613 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1231005,
+      "text": "commit network#614",
+      "what": "TX ring sequence 614 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.123103,
+      "text": "commit network#615",
+      "what": "TX ring sequence 615 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1231055,
+      "text": "commit network#616",
+      "what": "TX ring sequence 616 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1231081,
+      "text": "commit network#617",
+      "what": "TX ring sequence 617 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1231108,
+      "text": "commit network#618",
+      "what": "TX ring sequence 618 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1231132,
+      "text": "commit network#619",
+      "what": "TX ring sequence 619 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1231158,
+      "text": "commit network#620",
+      "what": "TX ring sequence 620 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1231184,
+      "text": "commit network#621",
+      "what": "TX ring sequence 621 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1231208,
+      "text": "commit network#622",
+      "what": "TX ring sequence 622 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1231248,
+      "text": "commit network#623",
+      "what": "TX ring sequence 623 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1231272,
+      "text": "commit network#624",
+      "what": "TX ring sequence 624 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1231298,
+      "text": "commit network#625",
+      "what": "TX ring sequence 625 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1231327,
+      "text": "commit network#626",
+      "what": "TX ring sequence 626 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1231353,
+      "text": "commit network#627",
+      "what": "TX ring sequence 627 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1231377,
+      "text": "commit network#628",
+      "what": "TX ring sequence 628 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1231403,
+      "text": "commit network#629",
+      "what": "TX ring sequence 629 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.123143,
+      "text": "commit network#630",
+      "what": "TX ring sequence 630 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1231456,
+      "text": "commit network#631",
+      "what": "TX ring sequence 631 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1231482,
+      "text": "commit network#632",
+      "what": "TX ring sequence 632 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.123153,
+      "text": "commit network#633",
+      "what": "TX ring sequence 633 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1231554,
+      "text": "commit network#634",
+      "what": "TX ring sequence 634 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1231582,
+      "text": "commit network#635",
+      "what": "TX ring sequence 635 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1231608,
+      "text": "commit network#636",
+      "what": "TX ring sequence 636 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1231637,
+      "text": "commit network#637",
+      "what": "TX ring sequence 637 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1231663,
+      "text": "commit network#638",
+      "what": "TX ring sequence 638 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1231687,
+      "text": "commit network#639",
+      "what": "TX ring sequence 639 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1231716,
+      "text": "commit network#640",
+      "what": "TX ring sequence 640 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1231742,
+      "text": "commit network#641",
+      "what": "TX ring sequence 641 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.123177,
+      "text": "commit network#642",
+      "what": "TX ring sequence 642 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1231794,
+      "text": "commit network#643",
+      "what": "TX ring sequence 643 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.123182,
+      "text": "commit network#644",
+      "what": "TX ring sequence 644 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.123185,
+      "text": "commit network#645",
+      "what": "TX ring sequence 645 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1231875,
+      "text": "commit network#646",
+      "what": "TX ring sequence 646 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1231902,
+      "text": "commit network#647",
+      "what": "TX ring sequence 647 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1231928,
+      "text": "commit network#648",
+      "what": "TX ring sequence 648 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1231956,
+      "text": "commit network#649",
+      "what": "TX ring sequence 649 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1231983,
+      "text": "commit network#650",
+      "what": "TX ring sequence 650 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1232007,
+      "text": "commit network#651",
+      "what": "TX ring sequence 651 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1232035,
+      "text": "commit network#652",
+      "what": "TX ring sequence 652 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1232064,
+      "text": "commit network#653",
+      "what": "TX ring sequence 653 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.123209,
+      "text": "commit network#654",
+      "what": "TX ring sequence 654 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1232128,
+      "text": "commit network#655",
+      "what": "TX ring sequence 655 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1232154,
+      "text": "commit network#656",
+      "what": "TX ring sequence 656 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.123218,
+      "text": "commit network#657",
+      "what": "TX ring sequence 657 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.123221,
+      "text": "commit network#658",
+      "what": "TX ring sequence 658 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1232238,
+      "text": "commit network#659",
+      "what": "TX ring sequence 659 submitted to virtio-net"
+    },
+    {
+      "t": 1785414887.1232264,
+      "text": "commit network#660",
+      "what": "TX ring sequence 660 submitted to virtio-net"
+    },
+    {
+      "no_page_tables": true,
+      "t": 1785414887.123356,
+      "text": "M2 service deployment",
+      "transcript": "bench/results/m2-exit/maxwell/transcript.jsonl"
+    }
+  ],
+  "machine": "m2-service",
+  "memory": [
+    {
+      "base": 2147483648,
+      "size": 1073741824
+    }
+  ],
+  "obligations": {
+    "network-commit": {
+      "assumptions": [
+        "coherent RAM honors the ring's Acquire/Release ordering",
+        "virtio-net accepts a descriptor at most once per avail sequence"
+      ],
+      "assurance": "guarded",
+      "evidence": "network channel committed sequences 0..660",
+      "id": "network-commit",
+      "residual_risk": "the protocol is tested, not proved; hardware below the virtio model remains trusted",
+      "statement": "each irreversible Ethernet transmission has one committed ring sequence",
+      "subject": "virtio-net-reflex"
+    },
+    "steady-state-no-mind": {
+      "assumptions": [
+        "QEMU socket netdev accurately models virtio-net delivery"
+      ],
+      "assurance": "tested",
+      "evidence": "verdict.json operator_commands_during_window == 0",
+      "id": "steady-state-no-mind",
+      "residual_risk": "busy polling and one connection are not yet performance-qualified",
+      "statement": "HTTP request handling requires no operator or gate command",
+      "subject": "http"
+    }
+  },
+  "reflexes": {
+    "virtio-net-reflex": {
+      "addr": 2149711872,
+      "assurance": "tested",
+      "entry": 2149711888,
+      "length": 1370,
+      "name": "virtio-net-reflex",
+      "note": "sole NIC owner; IRQ path publishes bounded Ethernet frames",
+      "priv": "S",
+      "recipe": "recipes/virtio-net",
+      "sha256": "sha256:2fe07a2a791c7f926375de8ebe82090d203a491446e238050f7e1a92cf0c3fb8",
+      "vectors": [
+        264
+      ]
+    }
+  },
+  "resources": {
+    "hart0": {
+      "extent": {},
+      "kind": "hart",
+      "name": "hart0",
+      "note": "",
+      "owner": "gate",
+      "since_seq": 89
+    },
+    "hart1": {
+      "extent": {},
+      "kind": "hart",
+      "name": "hart1",
+      "note": "",
+      "owner": "virtio-net-owner",
+      "since_seq": 89
+    },
+    "hart2": {
+      "extent": {},
+      "kind": "hart",
+      "name": "hart2",
+      "note": "",
+      "owner": "http",
+      "since_seq": 89
+    },
+    "hart3": {
+      "extent": {},
+      "kind": "hart",
+      "name": "hart3",
+      "note": "",
+      "owner": null,
+      "since_seq": null
+    },
+    "ram:http-image:0": {
+      "extent": {
+        "base": 2149842944,
+        "length": 20030
+      },
+      "kind": "ram",
+      "name": "ram:http-image:0",
+      "note": "",
+      "owner": "http",
+      "since_seq": null
+    },
+    "ram:http-image:1": {
+      "extent": {
+        "base": 2149862976,
+        "length": 1520
+      },
+      "kind": "ram",
+      "name": "ram:http-image:1",
+      "note": "",
+      "owner": "http",
+      "since_seq": null
+    },
+    "ram:http-image:2": {
+      "extent": {
+        "base": 2149864496,
+        "length": 136
+      },
+      "kind": "ram",
+      "name": "ram:http-image:2",
+      "note": "",
+      "owner": "http",
+      "since_seq": null
+    },
+    "ram:http-stack": {
+      "extent": {
+        "base": 2171600896,
+        "length": 65536
+      },
+      "kind": "ram",
+      "name": "ram:http-stack",
+      "note": "flat physical RAM; no page table",
+      "owner": "http",
+      "since_seq": null
+    },
+    "ram:rx-buffers": {
+      "extent": {
+        "base": 2168520704,
+        "length": 16384
+      },
+      "kind": "ram",
+      "name": "ram:rx-buffers",
+      "note": "flat physical RAM; no page table",
+      "owner": "virtio-net-owner",
+      "since_seq": null
+    },
+    "ram:rx-ethernet-ring": {
+      "extent": {
+        "base": 2170552320,
+        "length": 16448
+      },
+      "kind": "ram",
+      "name": "ram:rx-ethernet-ring",
+      "note": "flat physical RAM; no page table",
+      "owner": "virtio-net-owner",
+      "since_seq": null
+    },
+    "ram:rx-virtqueue": {
+      "extent": {
+        "base": 2168455168,
+        "length": 16384
+      },
+      "kind": "ram",
+      "name": "ram:rx-virtqueue",
+      "note": "flat physical RAM; no page table",
+      "owner": "virtio-net-owner",
+      "since_seq": null
+    },
+    "ram:tx-buffers": {
+      "extent": {
+        "base": 2168586240,
+        "length": 16384
+      },
+      "kind": "ram",
+      "name": "ram:tx-buffers",
+      "note": "flat physical RAM; no page table",
+      "owner": "virtio-net-owner",
+      "since_seq": null
+    },
+    "ram:tx-ethernet-ring": {
+      "extent": {
+        "base": 2170572800,
+        "length": 16448
+      },
+      "kind": "ram",
+      "name": "ram:tx-ethernet-ring",
+      "note": "flat physical RAM; no page table",
+      "owner": "virtio-net-owner",
+      "since_seq": null
+    },
+    "ram:tx-virtqueue": {
+      "extent": {
+        "base": 2168471552,
+        "length": 16384
+      },
+      "kind": "ram",
+      "name": "ram:tx-virtqueue",
+      "note": "flat physical RAM; no page table",
+      "owner": "virtio-net-owner",
+      "since_seq": null
+    },
+    "ram:virtio-net-image:0": {
+      "extent": {
+        "base": 2149711872,
+        "length": 1370
+      },
+      "kind": "ram",
+      "name": "ram:virtio-net-image:0",
+      "note": "",
+      "owner": "virtio-net-owner",
+      "since_seq": null
+    },
+    "ram:virtio-net-image:1": {
+      "extent": {
+        "base": 2149713248,
+        "length": 8
+      },
+      "kind": "ram",
+      "name": "ram:virtio-net-image:1",
+      "note": "",
+      "owner": "virtio-net-owner",
+      "since_seq": null
+    },
+    "ram:virtio-net-image:2": {
+      "extent": {
+        "base": 2149713256,
+        "length": 144
+      },
+      "kind": "ram",
+      "name": "ram:virtio-net-image:2",
+      "note": "",
+      "owner": "virtio-net-owner",
+      "since_seq": null
+    },
+    "ram:virtio-net-stack": {
+      "extent": {
+        "base": 2171535360,
+        "length": 65536
+      },
+      "kind": "ram",
+      "name": "ram:virtio-net-stack",
+      "note": "flat physical RAM; no page table",
+      "owner": "virtio-net-owner",
+      "since_seq": null
+    },
+    "vector:264": {
+      "extent": {
+        "irq": 8
+      },
+      "kind": "vector",
+      "name": "vector:264",
+      "note": "",
+      "owner": "virtio-net-reflex",
+      "since_seq": 89
+    },
+    "virtio-net@0x10008000": {
+      "extent": {
+        "base": 268468224
+      },
+      "kind": "device",
+      "name": "virtio-net@0x10008000",
+      "note": "sole MMIO/virtqueue owner is the installed NIC cargo",
+      "owner": "virtio-net-owner",
+      "since_seq": 89
+    }
+  },
+  "schema_version": 1
+}

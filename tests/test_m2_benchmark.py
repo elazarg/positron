@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import gzip
+import json
 import os
 import socket
 import unittest
@@ -10,9 +11,12 @@ from pathlib import Path
 
 from bench.linux.build import (
     DEBIAN_INITRD,
+    DEBIAN_INITRD_SHA256,
     INITRAMFS,
     KERNEL,
+    KERNEL_SHA256,
     OPENSBI,
+    OPENSBI_SHA256,
     _newc_files,
     build,
     initramfs_with_modules,
@@ -20,6 +24,10 @@ from bench.linux.build import (
 from bench.linux.run import run as run_linux
 from bench.perf import nearest_rank
 from bench.rawnet import RawHttpPeer
+from harness.notes import Ledger, check_against_transcript
+from harness.transcript.record import read_jsonl
+from harness.transcript.replay import validate
+from tools.inventory import inventory_from_transcript
 
 
 class TestNearestRank(unittest.TestCase):
@@ -108,6 +116,64 @@ class TestMinimalLinuxImage(unittest.TestCase):
             )
         self.assertTrue(result["ok"])
         self.assertEqual(len(result["latency_ns"]), 2)
+
+
+class TestCommittedM2Exit(unittest.TestCase):
+    def test_published_comparison_recomputes_and_audits(self) -> None:
+        root = Path("bench/results/m2-exit")
+        comparison = json.loads((root / "verdict.json").read_text())
+        maxwell = json.loads((root / "maxwell/verdict.json").read_text())
+        linux = json.loads((root / "linux/verdict.json").read_text())
+        transcript_path = root / "maxwell/transcript.jsonl"
+        records = list(read_jsonl(transcript_path))
+        ledger = Ledger.load("notes/m2-exit/ledger.json")
+        inventory = inventory_from_transcript(str(transcript_path))
+
+        self.assertTrue(comparison["ok"], comparison["verdict"])
+        self.assertTrue(maxwell["ok"], maxwell["verdict"])
+        self.assertTrue(linux["ok"])
+        self.assertEqual(comparison["requests"], 200)
+        self.assertEqual(comparison["warmups"], 20)
+        for name, detailed in (("maxwell", maxwell), ("linux", linux)):
+            summary = comparison[name]
+            self.assertEqual(summary["p50_ns"], nearest_rank(detailed["latency_ns"], 50))
+            self.assertEqual(summary["p99_ns"], nearest_rank(detailed["latency_ns"], 99))
+        self.assertAlmostEqual(
+            comparison["ratios"]["p50"],
+            comparison["maxwell"]["p50_ns"] / comparison["linux"]["p50_ns"],
+        )
+        self.assertAlmostEqual(
+            comparison["ratios"]["p99"],
+            comparison["maxwell"]["p99_ns"] / comparison["linux"]["p99_ns"],
+        )
+
+        self.assertEqual(validate(str(transcript_path)), [])
+        self.assertEqual(records[0].args["git"][:7], "bec1e2e")
+        self.assertEqual(ledger.audit(), [])
+        self.assertEqual(check_against_transcript(ledger, records), [])
+        self.assertEqual(inventory["inventory_notes_rejected"], [])
+        self.assertEqual(inventory["inventory"], ledger.inventory())
+        self.assertEqual(inventory["inventory"], maxwell["inventory_measured"])
+        self.assertEqual(maxwell["operator_commands_during_window"], 0)
+        self.assertEqual(maxwell["mind_invocations_during_window"], 0)
+        self.assertEqual(maxwell["mind_tokens_during_window"], 0)
+
+        expected_inputs = {
+            "kernel": KERNEL_SHA256,
+            "opensbi": OPENSBI_SHA256,
+            "debian_initrd": DEBIAN_INITRD_SHA256,
+        }
+        for name, digest in expected_inputs.items():
+            self.assertEqual(
+                linux["artifacts"][name]["sha256"],
+                "sha256:" + digest,
+            )
+
+        report = (root.parent / "M2-exit.md").read_text()
+        self.assertIn("| Maxwell | 0.802 ms | 1.193 ms | 2.235 ms |", report)
+        self.assertIn("| Linux | 0.712 ms | 1.963 ms | 1.760 ms |", report)
+        self.assertIn("**1.128×**", report)
+        self.assertIn("**0.608×**", report)
 
 
 if __name__ == "__main__":

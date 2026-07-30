@@ -107,7 +107,7 @@ Work items:
 
 Exit: boot→`hello`; echo reflex works with zero gate involvement per interrupt; hostile reflex recovered without QEMU reset; transcripts replay.
 
-### M2 — Service — ~2–3 weeks
+### M2 — Service — **DONE** (`bench/results/M2-exit.md`)
 
 **Proves:** reflex-only steady state at competitive performance — falsification #2, #3 first data.
 
@@ -138,14 +138,21 @@ Work items:
 6. **DONE:** `notes/m2-service/ledger.json` declares network egress
    irreversible and names Ethernet ring v1 as its commit path. The committed
    run reconciles unique TX sequences `0..3` with driver output and the ledger.
-7. `bench/`: Linux baseline (buildroot/Alpine + epoll server) on identical QEMU config; load generator; p50/p99 + CPU; token meter on the mind (steady state must be ~0).
+7. **DONE:** `bench/linux` builds a freestanding epoll PID 1 and deterministic
+   initramfs around a SHA-256-pinned Debian stable RISC-V kernel and its exact
+   virtio module closure. `bench/m2_compare.py` uses the same QEMU machine,
+   socket NIC, raw client, response bytes, warmup, and 200-request window for
+   both guests. Maxwell measured p50/p99 ratios of `1.128×/0.608×`, QEMU CPU
+   `1.269×`, and exactly zero operator commands, mind invocations, or mind
+   tokens in the window.
 8. **DONE:** `tools/inventory` accepts semantic component names only when their
    claimed poke/entry/route/backend evidence exists in the transcript. The M2
    measured and declared inventories agree with no gap.
 
-Exit: p50/p99 within 2× of the Linux baseline; zero steady-state mind tokens;
-inventory = `{ethernet-ring-v1, http-wiring, uart, virtio-net-reflex}`; report
-in `bench/results/`.
+Exit: **MET.** p50/p99 are within 2× of the Linux baseline; steady-state mind
+tokens are zero; inventory =
+`{ethernet-ring-v1, http-wiring, uart, virtio-net-reflex}`. Evidence and limits
+are published in `bench/results/M2-exit.md`.
 
 ### M3 — Society — ~2–3 weeks
 
