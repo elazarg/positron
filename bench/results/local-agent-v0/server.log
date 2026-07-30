@@ -1,0 +1,3 @@
+opctl: machine up (gateport-uart), transcript at /home/elazarg/os/run/local-agent-v0-final/transcript.jsonl
+opctl: listening on /home/elazarg/os/run/local-agent-v0-final/op.sock
+opctl: machine closed

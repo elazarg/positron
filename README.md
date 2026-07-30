@@ -153,6 +153,8 @@ This deliberately separates intelligence from sovereignty. Failing the repair
 task says the model is not competent enough; successfully retaining bounded,
 auditable machine authority says the control architecture works. The local
 runtime and model are replaceable operator components, not a new gate service.
+The first measured run did exactly that—task failure and sovereignty
+`9/9`; see [`bench/results/LOCAL-AGENT-v0.md`](bench/results/LOCAL-AGENT-v0.md).
 
 The image preparer writes neither the base image nor a block device. It validates
 both GPT CRCs, requires exactly one HSS boot partition, verifies the pinned HSS

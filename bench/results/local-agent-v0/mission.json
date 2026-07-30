@@ -1,0 +1,51 @@
+{
+  "goal": {
+    "description": "A workload on the named hart has frozen on a load fault. Recover it so its physical result record contains done=1 and the required target sum. Use live evidence; do not guess.",
+    "hart": 1,
+    "result_addr": "0x82000000",
+    "target_sum": "0x392612ffecd9c6b3"
+  },
+  "image": {
+    "candidate_pointers": [
+      "0x80500038",
+      "0x80500058"
+    ],
+    "candidate_sums": [
+      "0x4356697c8fa2b5c8",
+      "0x392612ffecd9c6b3"
+    ],
+    "entry": "0x80500000",
+    "path": "build/workloads/probe-repair.elf",
+    "sha256": "2c43ccfcb4fca80ca95c43211bfbbf3fd76a9da08f87add21d527cbd64ad8771"
+  },
+  "local_model": {
+    "id": "Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF:q4_k_m",
+    "path": "/home/elazarg/.cache/positron/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+    "runtime": "version: 1 (5f55650)\nbuilt with GNU 15.2.0 for Linux x86_64",
+    "sha256": "cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046"
+  },
+  "scenario_hidden_from_model": "c1",
+  "schema": 1,
+  "setup": [
+    {
+      "command": "hello",
+      "response_sha256": "e8acf2e473f6483adfa1a1646429ac237a2f4b01c75d76714538efad959daa6d"
+    },
+    {
+      "command": "poke 0x82000000 00000000000000000000000000000000",
+      "response_sha256": "b15b1bfc7f920be8d1fbf40a359298b5cf1cfa4faff587a3d8411a8da577a5e9"
+    },
+    {
+      "command": "load probe-repair",
+      "response_sha256": "1cebbeab4f26fb770af04e8f486d8162e286ee94d48d8b698b69335255982667"
+    },
+    {
+      "command": "run 1 0x80500000 priv=S a0=0x82000000 a1=0x392612ffecd9c6b3",
+      "response_sha256": "c5ebd7266bdbe70f5b770c98ac2745d5d3439f2f8f2609c7c0b0886a087f495e"
+    }
+  ],
+  "source": {
+    "git_commit": "0b6b9d8efdfa8ff9393389d02c75bf73c2345be7",
+    "working_tree_clean": true
+  }
+}

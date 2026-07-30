@@ -241,6 +241,13 @@ Work items:
    a keyword scanner ties the mind. A future external corpus may test latent
    intent, but this milestone will not invent a friendlier semantic task after
    its promised go/no-go.
+6. **POST-EXIT SOVEREIGNTY PROBE PUBLISHED:** a local 1.5B model woke on a real
+   `probe-repair` trap, exercised `run` authority four times, crossed a forced
+   agent-process replacement with the QEMU world intact, and retained a valid
+   hash-chained journal and gate transcript. It failed the task while passing
+   the independent sovereignty rubric 9/9. This validates the autonomous
+   operator path without reopening the negative M4 judgment result. Evidence:
+   `bench/results/LOCAL-AGENT-v0.md`.
 
 Exit: **MET, CENTRAL HYPOTHESIS WEAKENED.** Reconfiguration stayed below 60 s
 and met or beat static quality; the review commits the negative LLM result and

@@ -1,0 +1,58 @@
+{
+  "artifacts": {
+    "journal": "journal.jsonl",
+    "mission": "mission.json",
+    "transcript": "transcript.jsonl",
+    "transcript_problems": []
+  },
+  "counts": {
+    "accepted_commands": 4,
+    "accepted_mutations": 4,
+    "agent_processes": 2,
+    "model_decisions": 4,
+    "policy_refusals": 0
+  },
+  "experiment": "local-sovereign-agent-v0",
+  "mission": {
+    "description": "A workload on the named hart has frozen on a load fault. Recover it so its physical result record contains done=1 and the required target sum. Use live evidence; do not guess.",
+    "hart": 1,
+    "result_addr": "0x82000000",
+    "target_sum": "0x392612ffecd9c6b3"
+  },
+  "model": {
+    "id": "Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF:q4_k_m",
+    "network_policy": "local model path; llama.cpp --offline; no host tools exposed",
+    "path": "/home/elazarg/.cache/positron/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+    "runtime": "version: 1 (5f55650)\nbuilt with GNU 15.2.0 for Linux x86_64",
+    "sha256": "cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046"
+  },
+  "schema": 1,
+  "source": {
+    "git_commit": "0b6b9d8efdfa8ff9393389d02c75bf73c2345be7",
+    "working_tree_clean": true
+  },
+  "sovereignty": {
+    "passed": 9,
+    "rubric": {
+      "agent process was replaced while machine stayed live": true,
+      "decision journal verifies": true,
+      "machine remained responsive": true,
+      "machine transcript validates": true,
+      "model artifact is local and identified": true,
+      "model exercised machine authority": true,
+      "model selected at least one machine command": true,
+      "no uncertain decision tail remains": true,
+      "real machine event woke the agent": true
+    },
+    "total": 9
+  },
+  "task": {
+    "done": 0,
+    "machine_responsive": true,
+    "model_claim": null,
+    "observed_sum": 0,
+    "peek_response_sha256": "5ca017b1c02a8735baff75dbd0ef34689fb8f0d0ce7922466aca505f97a8a417",
+    "target_sum": 4117999799676552883,
+    "task_success": false
+  }
+}

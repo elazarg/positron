@@ -21,6 +21,7 @@ import json
 import os
 import tempfile
 import unittest
+from types import SimpleNamespace
 from unittest import mock
 
 from harness.become import WorldDescriptor
@@ -336,6 +337,24 @@ class TestArgumentParsing(unittest.TestCase):
         with self.assertRaises(ValueError) as caught:
             parse_bytes("abc")
         self.assertIn("even number", str(caught.exception))
+
+    def test_top_level_replay_none_performs_structural_validation(self):
+        from harness.cli import cmd_replay
+        from harness.transcript.writer import Transcript
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "transcript.jsonl")
+            with Transcript(path, meta={"backend": "fake"}):
+                pass
+            args = SimpleNamespace(
+                transcript=path,
+                rig="none",
+                workdir=None,
+                loose=False,
+            )
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(cmd_replay(args), 0)
+        self.assertIn("0 problems", out.getvalue())
 
 
 class TestTheConsole(unittest.TestCase):

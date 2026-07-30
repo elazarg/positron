@@ -150,12 +150,17 @@ def cmd_mcp(args) -> int:
 
 def cmd_replay(args) -> int:
     from harness.rig.factory import open_rig
-    from harness.transcript.replay import replay
+    from harness.transcript.replay import main as replay_main, replay
+
+    if args.rig == "none":
+        # Keep the top-level `mx` surface identical to the transcript module's
+        # tested structural-validation CLI. Passing None into `replay()` would
+        # attempt the first live verb against no machine at all.
+        return replay_main([args.transcript, "--rig", "none"])
 
     rig = None
     try:
-        if args.rig != "none":
-            rig = open_rig(args.rig, workdir=args.workdir)
+        rig = open_rig(args.rig, workdir=args.workdir)
         result = replay(args.transcript, rig, strict=not args.loose)
     finally:
         if rig is not None:
