@@ -1,7 +1,7 @@
 # BeagleV-Fire target dossier
 
-Status: **selected M6 reference target; source-audited, not yet run on a
-physical board.**
+Status: **selected M6 reference target; source-audited profile and deterministic
+HSS boot payload built, not yet run on a physical board.**
 
 This is a port decision, not a hardware result. It pins the facts the first
 physical image will be built against and names the retained authority that must
@@ -181,6 +181,20 @@ with both profiles—or neither—is rejected. Its ELF, flat image, and sidecar 
 written as `build/gate/gate-beaglev-fire.*` and
 `gate/gate-beaglev-fire.json`; its Cargo target directory is isolated from the
 QEMU build so switching profiles cannot silently reuse the wrong final image.
+
+The exact four-hart HSS handoff is
+[`beaglev-fire-hss.yaml`](beaglev-fire-hss.yaml). Given a clean checkout at the
+pinned HSS revision, build and inspect the unsigned development payload with:
+
+```sh
+python3 tools/build_beaglev_fire.py --hss-source /path/to/hart-software-services
+```
+
+The wrapper refuses a different revision or a dirty vendor tree, builds the
+vendor's own payload generator, rebuilds the isolated gate profile, and records
+both input and output hashes. The payload is deliberately marked unsigned:
+HSS image authentication and the future externally signed allowed-heartbeat
+authority are different protocols and must not be blurred together.
 
 ## Future embodiment
 

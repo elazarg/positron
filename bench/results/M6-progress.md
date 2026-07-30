@@ -1,0 +1,72 @@
+# M6 progress — selected metal and boot handoff
+
+Date: 2026-07-30
+
+This is pre-hardware evidence. It selects and source-audits the physical target,
+builds a distinct gate profile, and packages the exact vendor boot handoff. It
+does **not** claim that Maxwell has run on the board.
+
+## Target and trust boundary
+
+BeagleV-Fire / PolarFire SoC is the M6 reference target. The source snapshot and
+rejection criteria are recorded in `gate/targets/beaglev-fire.md`.
+
+The four U54 application harts can enter a `skip-opensbi` payload in M-mode.
+The separate E51 continues running HSS and can access shared DRAM and machine
+controllers, so stock HSS remains a provisional TCB dependency. M6 exit still
+requires replacing or reducing it to an explicit, auditable constitutional
+root.
+
+## Artifacts
+
+The ordinary and physical profiles use isolated Cargo and output paths:
+
+| Image | ELF SHA-256 | Flat image SHA-256 | Size |
+|---|---|---|---:|
+| QEMU `gate` | `2b419a3d9646c418b0f30c05f641097ed5859de3a087abf84779463cb350f746` | `6622958b87b93f02315b7d28b068952f467a728434f339340bb9b8b07cc7d556` | 37,432 |
+| BeagleV-Fire gate | `eca1679d57fbcfe9e8f2a04d54d94297e753a0f033dde7221381c5b7997b7eab` | `b519905bdca4114e1dfce7b6cff853eb06391dee36216e4fc461db085c56ac01` | 37,368 |
+| HSS development payload | input ELF above | `6dbe7ebbbf95cd57e95c74487ef332b4aba4b8c70bc222f14f3d168bf37b1908` | 30,896 |
+
+The HSS payload is unsigned and is identified as such in
+`gate/gate-beaglev-fire.hss.json`. Boot-image authentication is separate from
+the later externally signed allowed-heartbeat protocol.
+
+## Handoff inspection
+
+Microchip's payload generator `v0.99.53`, built from the pinned HSS commit
+`c8e60a911688f2359c91ad7601e2422ee68ed1fe`, reports:
+
+- U54_1 through U54_4 entry: `0x80000000`;
+- all four privilege modes: `3` (`PRV_M`);
+- all four flags: `0x40` (`SKIP_OPENSBI`);
+- U54_1 owns three load chunks and one zero-initialized chunk;
+- U54_2 through U54_4 own no duplicate bytes; and
+- image magic `0xb007c0de`, format version 1.
+
+Two complete wrapper runs produced the same 30,896-byte payload hash. The
+wrapper refuses a dirty HSS checkout or a revision other than the audited one.
+
+## Verification
+
+- both platform feature sets compile;
+- selecting both platform features, or neither, fails compilation;
+- disassembly shows QEMU chooses boot hart 0 and BeagleV-Fire chooses boot hart
+  1 at `_start`;
+- 76 live QEMU gate tests pass after the reset-path change;
+- 82 focused build, report, and operator-surface tests pass; and
+- current gate: **3116/4000**.
+
+## Not yet evidence
+
+No physical claim follows until a cold board boot establishes:
+
+1. HSS really transfers all four U54s with writable M-mode CSRs and at least
+   seven writable PMP entries;
+2. MMUART0 is exclusive and the first `hello` is received;
+3. the 1 MHz machine timer returns from a hostile S-mode spin;
+4. the physical PLIC context mapping delivers a direct S-mode interrupt;
+5. GEM DMA is stopped and confined by its per-master IOPMP; and
+6. the retained E51 root is reduced and the entire suite repeats.
+
+The next acceptance event is therefore not another QEMU showcase. It is the
+first serial `hello` after a cold BeagleV-Fire boot.

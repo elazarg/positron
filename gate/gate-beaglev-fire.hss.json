@@ -1,0 +1,15 @@
+{
+ "format": "polarfire-hss-payload",
+ "signed": false,
+ "hss_revision": "c8e60a911688f2359c91ad7601e2422ee68ed1fe",
+ "config": "gate/targets/beaglev-fire-hss.yaml",
+ "gate_elf": {
+  "path": "build/gate/gate-beaglev-fire.elf",
+  "sha256": "sha256:eca1679d57fbcfe9e8f2a04d54d94297e753a0f033dde7221381c5b7997b7eab"
+ },
+ "payload": {
+  "path": "build/gate/gate-beaglev-fire.hss.bin",
+  "size": 30896,
+  "sha256": "sha256:6dbe7ebbbf95cd57e95c74487ef332b4aba4b8c70bc222f14f3d168bf37b1908"
+ }
+}

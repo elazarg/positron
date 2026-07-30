@@ -161,6 +161,21 @@ class EnvironmentTests(unittest.TestCase):
         with self.assertRaises(buildtool.BuildError):
             buildtool.select_gate_platform([], "imaginary")
 
+    def test_beaglev_hss_handoff_is_four_hart_m_mode_without_opensbi(self) -> None:
+        config = (
+            REPO / "gate" / "targets" / "beaglev-fire-hss.yaml"
+        ).read_text(encoding="utf-8")
+        entry_points = config.split("hart-entry-points:", 1)[1].split(
+            "payloads:", 1
+        )[0]
+        for hart in range(1, 5):
+            self.assertIn(f"u54_{hart}: '0x80000000'", entry_points)
+        self.assertIn("owner-hart: u54_1", config)
+        for hart in range(2, 5):
+            self.assertIn(f"secondary-hart: u54_{hart}", config)
+        self.assertIn("priv-mode: prv_m", config)
+        self.assertIn("skip-opensbi: true", config)
+
 
 class TableTests(unittest.TestCase):
     def test_table_reports_sidecar_facts(self) -> None:

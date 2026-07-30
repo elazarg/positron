@@ -50,7 +50,7 @@ restoration of the interrupt fast path.
 
 Evidence is `tests/test_net_become.py`. It passed five consecutive
 fresh-machine runs; the focused current network/HTTP/transition set is green.
-The full regression suite is 634 tests, green. Descriptor, PMP, rollback, and
+The full regression suite is 635 tests, green. Descriptor, PMP, rollback, and
 network tests cover v3. The Stage-II gate is 3044/4000 lines.
 
 ## What remains after M5
