@@ -197,8 +197,16 @@ and limits are in `bench/results/M3-exit.md`.
 **Proves or kills:** the point of the whole design — falsification #4 in full, #3 strengthened.
 
 Work items:
-1. Scenario driver: workload arrival/shift mid-load (batch job lands while http is hot).
-2. Measure: time-to-reconfigure (mind wall-clock + tokens), configuration quality vs. (a) static defaults, (b) `planner0`, (c) tuned-by-hand.
+1. **IN PROGRESS:** the live scenario driver keeps exact HTTP hot while two
+   measured batch residents occupy the remaining harts, then presents an
+   arriving numeric work obligation. An arm may wait or temporarily borrow one
+   resident's hart; the runner measures progress, maximum pause, exact context
+   restoration, HTTP p99/exactness, reconfiguration time, and inventory.
+2. **CONTROL DATA LANDED:** static and the frozen M0 keyword scanner score 8/9;
+   numeric `planner0:slack` and disclosed hand tuning score 9/9. Planner0 makes
+   the same borrow decision as the hand control in tens of microseconds. These
+   are development runs, not published exit evidence; the live mind comparison,
+   tokens/cost, repeated trials, and final verdict remain.
 3. Judgment benchmark v1: extend M0's tasks with live-machine tasks; publish the full comparison.
 4. **Go/no-go review**: written verdict against falsification #2/#3/#4 with all data so far. If judgment doesn't pay here, stop and publish that.
 5. **Re-pose T3 before it can carry any weight.** Its M0 result was withdrawn (a keyword scanner ties the mind arm) because the task handed every arm pre-digested English and graded output keys. A usable T3 needs latent semantics — a manifest in real units from which "this job may wait" must be derived — and grading against measured behaviour under load rather than against JSON keys. `harness/planner0/keyword.py` is the control it must beat.
