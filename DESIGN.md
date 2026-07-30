@@ -67,7 +67,13 @@ Hoped-for corollaries — worth measuring, but not the bar:
 1. **Pay-as-you-go abstraction.** General-purpose OSes charge every workload for every facility. Maxwell charges for what is installed. A single-app machine (most cloud instances) runs at unikernel-or-better overhead with no human specialization effort.
 2. **Specialization performance.** Load-time binary specialization, semantic scheduling ("the backup can wait"), memory placement with known lifetimes — optimizations only a judge with context can make.
 3. **A machine that heals.** Faults become conversations with an intelligence holding full state.
-4. **Total auditability.** Every mutation the machine ever underwent is a frame in the port transcript — replayable, diffable, explainable in prose by the mind that wrote it.
+4. **Bounded auditability.** Every completed operator verb and every observed
+   event is a frame in the port transcript — replayable, diffable, and
+   explainable. A control-plane crash during a verb leaves one explicitly
+   uncertain in-flight tail: the machine may have changed before the result
+   could be appended. Recovery must first reconcile live state. A future
+   write-ahead command protocol may close that bound; the current implementation
+   must not call it total.
 
 Negative results are results: if the model fails one of §13's criteria, that identifies which OS abstractions are genuinely irreducible rather than historically contingent.
 
@@ -190,6 +196,13 @@ Normative for the reference operator; deliberately **not** platform. A workload 
 
 Buildable today: a coding agent whose tools are exactly the verb set, exposed by a QEMU-attached harness; prompt + recipe corpus + transcript store. No new AI infrastructure is required to start. The mind's internal structure is free — one model, a planner/driver-writer/auditor society, or a human — all behind the same port.
 
+The human embodiment is `./mx shell`. It adds no machine verb: its ELF
+inspection, verified loading, symbol lookup, and launch commands are transparent
+operator-side compositions that print their physical plan and expand to
+transcribed `poke`/`peek`/`run` operations. This is the usable proof of the
+boundary: a person gets high-level leverage without teaching the machine what an
+ELF, process, file, or shell command is.
+
 ---
 
 ## 6. Effects, ownership, and irreversibility
@@ -250,7 +263,11 @@ Goal stated by the human: *"serve HTTP on port 80; give me a shell."* QEMU `virt
 1. Gate boots, parks harts, sends `hello` with the DTB. The mind parses it and notes UART, virtio-net, virtio-blk, 1 GB RAM at `0x8000_0000`.
 2. The mind plans the machine in its notes: gate keeps hart 0; the NIC owner gets hart 1; HTTP gets hart 2; shell gets hart 3. No untrusted code → **no page tables anywhere**; flat physical addressing. The network channel is declared *irreversible* (packets, once sent, are sent); its commit path is the NIC reflex's sequence-marked ring protocol.
 3. The mind pokes its virtio-net reflex (recipe corpus) at a chosen address, allocates its bounded RX/TX rings, narrows the PLIC source to hart 1, and `route`s the NIC IRQ to it. Likewise a UART console reflex.
-4. The mind loads the HTTP server: parses the ELF *in its own head*, pokes segments, wires the two Ethernet rings to it, sets entry registers, `run(hart2, entry, S-mode)`. The server never sees a virtqueue or device register.
+4. The operator loads the HTTP server: its external ELF parser displays the
+   physical plan, pokes and verifies each segment, wires the two Ethernet rings,
+   sets entry registers, then `run(hart2, entry, S-mode)`. Each primitive call is
+   visible in the transcript; no loader is resident on the machine. The server
+   never sees a virtqueue or device register.
 5. Shell likewise on hart 3, wired to the UART ring.
 6. Steady state: mind idle. Packets flow NIC → reflex → ring → server with no kernel, no context switches, no syscalls. The transcript records nothing but watchdog ticks.
 7. A week later the server hits a null read. Trap → no route → context frozen, mind wakes: reads registers, peeks the code, recognizes an off-by-one, patches the binary, files a note, resumes the hart. Downtime: one conversation.

@@ -6,16 +6,17 @@ a console". This is that console. If a person can bring a machine up through
 these commands, the port protocol is honest; if it needs a model to be usable,
 something has leaked into the interface that should not be there.
 
-The verb REPL exposes the Stage-I eight plus Stage-II's four transition verbs,
-and nothing that composes them. There is
-deliberately no `load` command: parsing an ELF and poking its segments is the
-mind's work (DESIGN.md §8 step 4), and a console that did it for you would be
-the first millimetre of an operating system.
+The shell exposes the primitive verbs and a small set of transparent operator
+compositions. `load` and `exec` parse an ELF on the operator side, print the
+physical plan, expand it into ordinary `poke`/`peek`/`run` calls, and leave those
+calls in the transcript. Convenience belongs above the port; hiding authority
+changes below it would be the first millimetre of an operating system.
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import shlex
@@ -30,6 +31,7 @@ if REPO not in sys.path:
 
 from harness import ingest  # noqa: E402
 from harness.become import WorldDescriptor  # noqa: E402
+from harness.elf import ElfImage  # noqa: E402
 from harness.protocol.schema import Priv  # noqa: E402
 from harness.verbs.api import Event, Rig, RigClosed, RouteTarget, VerbError  # noqa: E402
 
@@ -234,16 +236,17 @@ def cmd_bench(args) -> int:
 # the verb REPL
 # --------------------------------------------------------------------------
 
-BANNER = """maxwell console — you are the operator of this machine.
+BANNER = """POSITRON shell — you are the operator of this machine.
 
 backend: {backend}
 transcript: {transcript}
 
-The twelve verbs: peek poke regs run park route tick sysreg prepare activate ack finalize
+Machine verbs: peek poke regs run park route tick sysreg prepare activate ack finalize
+Operator compositions: inspect load exec launch build symbols loaded watch
 Also: hello, events [timeout], serial, dtb, describe, reset, help, quit
 
-Nothing here composes verbs for you. Loading a program means peeking its ELF
-yourself and poking the segments — there is no loader, and that is the point.
+Compositions are expanded into the primitive transcript. There is still no
+loader, process model, or command interpreter resident on the machine.
 """
 
 HELP = """peek  <addr> <len>              read physical memory / MMIO
@@ -259,6 +262,16 @@ activate <cap> <json|@file>     enter a v1 descriptor provisionally
 ack <generation>                end the rollback window
 finalize <generation>           release the predecessor
 
+inspect <elf|name>              show the physical ELF load plan; change nothing
+load <elf|name> [noverify]      poke every PT_LOAD byte and read it back
+exec <elf|name> [hart=N] [entry=addr|symbol] [priv=S] [reg=value...]
+                                load, verify, then enter real code on a parked hart
+launch <package> [exec options] build a repository cargo, then exec it
+build <package...>              compile operator cargo without touching the machine
+symbols <elf|name> [prefix]     list addresses exported by an image
+loaded                          images installed during this shell session
+watch [hart=N] [timeout=10]     wait for a trap while heartbeats continue
+
 hello                           the machine as it was at power-on
 events [timeout]                drain machine -> mind events
 serial                          everything the machine has printed
@@ -271,7 +284,7 @@ reset                           power-cycle back to hello
 def _prompt_lines() -> Iterable[str]:
     while True:
         try:
-            yield input("mx> ")
+            yield input("positron> ")
         except (EOFError, KeyboardInterrupt):
             print()
             return
@@ -281,6 +294,7 @@ class Repl:
     def __init__(self, session: Session):
         self.s = session
         self.rig = session.rig
+        self.loaded: dict[str, dict[str, Any]] = {}
 
     def run(self, lines: Iterable[str]) -> int:
         rc = 0
@@ -381,6 +395,228 @@ class Repl:
         value = _i(generation)
         self.rig.finalize(value)
         return f"generation {value} finalized"
+
+    # -- transparent operator compositions ---------------------------------
+
+    def _image_path(self, name: str) -> str:
+        direct = os.path.abspath(os.path.expanduser(name))
+        if os.path.isfile(direct):
+            return direct
+        stem = name[:-4] if name.endswith(".elf") else name
+        for kind in ("workloads", "recipes"):
+            candidate = os.path.join(REPO, "build", kind, f"{stem}.elf")
+            if os.path.isfile(candidate):
+                return candidate
+        raise FileNotFoundError(
+            f"no ELF {name!r}; use a path or run 'build {stem}' for repository cargo"
+        )
+
+    def _image(self, name: str) -> tuple[str, ElfImage]:
+        path = self._image_path(name)
+        image = ElfImage.from_file(path)
+        if not image.entry_loaded:
+            raise ValueError(f"entry 0x{image.entry:x} is outside every PT_LOAD segment")
+        return path, image
+
+    def _check_gate_overlap(self, image: ElfImage) -> None:
+        hello = self.rig.hello()
+        gate_end = hello.gate_start + hello.gate_len
+        for segment in image.segments:
+            if segment.paddr < gate_end and segment.end > hello.gate_start:
+                raise ValueError(
+                    f"segment 0x{segment.paddr:x}..0x{segment.end:x} overlaps "
+                    f"the gate 0x{hello.gate_start:x}..0x{gate_end:x}"
+                )
+
+    def _install(self, name: str, *, verify: bool = True) -> tuple[str, ElfImage, dict]:
+        path, image = self._image(name)
+        self._check_gate_overlap(image)
+        plan = image.load_plan()
+        installed = hashlib.sha256()
+        for addr, data in plan:
+            installed.update(addr.to_bytes(8, "little"))
+            installed.update(len(data).to_bytes(8, "little"))
+            installed.update(data)
+        record = {
+            "path": path,
+            "entry": image.entry,
+            "start": image.load_addr,
+            "end": image.end_addr,
+            "bytes": sum(segment.memsz for segment in image.segments),
+            "segments": len(image.segments),
+            "writes": 0,
+            "reads": 0,
+            "verified": False,
+            "status": "partial",
+            "load_digest": installed.hexdigest(),
+        }
+        # Publish the conservative state before the first mutation. If a poke,
+        # read-back, or transport fails, `loaded` must show the uncertain partial
+        # installation rather than making it disappear from the operator's notes.
+        self.loaded[path] = record
+        for addr, data in plan:
+            self.rig.poke_chunked(addr, data)
+            record["writes"] += 1
+            if verify:
+                observed = self.rig.peek_chunked(addr, len(data))
+                record["reads"] += 1
+                if observed != data:
+                    mismatch = next(
+                        (i for i, (want, got) in enumerate(zip(data, observed)) if want != got),
+                        min(len(data), len(observed)),
+                    )
+                    raise RuntimeError(
+                        f"verification failed at 0x{addr + mismatch:x} "
+                        f"while installing {os.path.basename(path)}"
+                    )
+        record["verified"] = verify
+        record["status"] = "installed"
+        return path, image, record
+
+    @staticmethod
+    def _image_summary(path: str, image: ElfImage) -> str:
+        lines = [
+            f"{path}",
+            f"  machine  {image.machine_name}",
+            f"  entry    0x{image.entry:x}",
+            f"  range    0x{image.load_addr:x}..0x{image.end_addr:x}",
+            f"  bytes    file={sum(s.filesz for s in image.segments)} "
+            f"memory={sum(s.memsz for s in image.segments)} "
+            f"bss={sum(s.zero_len for s in image.segments)}",
+        ]
+        for index, segment in enumerate(image.segments):
+            lines.append(
+                f"  segment {index}: 0x{segment.paddr:x}..0x{segment.end:x} "
+                f"{segment.perm} ({segment.filesz}+{segment.zero_len} bytes)"
+            )
+        if image.relocated:
+            lines.append("  warning  virtual and physical addresses differ; no translation is installed")
+        return "\n".join(lines)
+
+    def do_inspect(self, name: str) -> str:
+        path, image = self._image(name)
+        return self._image_summary(path, image)
+
+    def do_load(self, name: str, mode: str = "verify") -> str:
+        if mode not in ("verify", "noverify"):
+            raise ValueError("load mode must be 'verify' or 'noverify'")
+        path, image, record = self._install(name, verify=mode == "verify")
+        return (
+            self._image_summary(path, image)
+            + f"\n  installed {record['bytes']} bytes in {record['writes']} segment writes; "
+            + ("read-back verified" if record["verified"] else "NOT verified")
+        )
+
+    def do_exec(self, name: str, *options: str) -> str:
+        hello = self.rig.hello()
+        hart = next(
+            (candidate for candidate in range(hello.nharts) if candidate != hello.boot_hart),
+            hello.boot_hart,
+        )
+        priv = Priv.S
+        entry_text: str | None = None
+        verify = True
+        regs: dict[str, int] = {}
+        for option in options:
+            key, sep, value = option.partition("=")
+            if not sep:
+                hart = _i(option)
+            elif key == "hart":
+                hart = _i(value)
+            elif key == "priv":
+                priv = Priv[value.upper()]
+            elif key == "entry":
+                entry_text = value
+            elif key == "verify":
+                verify = value.lower() not in ("0", "false", "no")
+            else:
+                regs[key] = _i(value)
+
+        # Refuse replacement by accident. `park N` makes destructive intent
+        # visible and leaves the displaced context in the transcript.
+        self.rig.regs(hart)
+        path, image, record = self._install(name, verify=verify)
+        if entry_text is None:
+            entry = image.entry
+        else:
+            symbol = image.symbol(entry_text)
+            entry = symbol if symbol is not None else _i(entry_text)
+        if not any(segment.paddr <= entry < segment.end for segment in image.segments):
+            raise ValueError(f"entry 0x{entry:x} is outside the installed image")
+        self.rig.run(hart, entry, regs, priv)
+        return (
+            self._image_summary(path, image)
+            + f"\n  installed {record['bytes']} bytes "
+            f"({'verified' if verify else 'unverified'})\n"
+            f"hart {hart} entered 0x{entry:x} in {priv.name}-mode"
+            + (f" with {', '.join(f'{k}=0x{v:x}' for k, v in regs.items())}" if regs else "")
+        )
+
+    def do_build(self, *targets: str) -> str:
+        if not targets:
+            raise ValueError("build needs at least one package name")
+        proc = subprocess.run(
+            [sys.executable, os.path.join(REPO, "tools", "build.py"), *targets],
+            cwd=REPO,
+            capture_output=True,
+            text=True,
+        )
+        text = "\n".join(part.strip() for part in (proc.stdout, proc.stderr) if part.strip())
+        if proc.returncode != 0:
+            raise RuntimeError(text or f"build failed with status {proc.returncode}")
+        return text
+
+    def do_launch(self, package: str, *options: str) -> str:
+        self.do_build(package)
+        return self.do_exec(package, *options)
+
+    def do_symbols(self, name: str, prefix: str = "") -> str:
+        path, image = self._image(name)
+        matches = sorted((symbol, value) for symbol, value in image.symbols.items()
+                         if symbol.startswith(prefix))
+        if not matches:
+            return f"{path}: no symbols beginning {prefix!r}"
+        return "\n".join(f"0x{value:016x}  {symbol}" for symbol, value in matches)
+
+    def do_loaded(self) -> str:
+        if not self.loaded:
+            return "no images loaded in this session"
+        return "\n".join(
+            f"0x{record['start']:x}..0x{record['end']:x} "
+            f"{record['status']} "
+            f"{'verified' if record['verified'] else 'unverified'} "
+            f"{record['writes']}/{record['segments']} segments "
+            f"sha256:{record['load_digest'][:12]}  {path}"
+            for path, record in self.loaded.items()
+        )
+
+    def do_watch(self, *options: str) -> str:
+        hart: int | None = None
+        timeout = 10.0
+        for option in options:
+            key, sep, value = option.partition("=")
+            if sep and key == "hart":
+                hart = _i(value)
+            elif sep and key == "timeout":
+                timeout = float(value)
+            elif not sep:
+                timeout = float(option)
+            else:
+                raise ValueError(f"unknown watch option {option!r}")
+        deadline = time.monotonic() + timeout
+        observed: list[Event] = []
+        while time.monotonic() < deadline:
+            for event in self.rig.poll_events(min(0.2, deadline - time.monotonic())):
+                if event.name == "tick":
+                    continue
+                observed.append(event)
+                if event.name == "trap" and (
+                    hart is None or event.fields.get("hart") == hart
+                ):
+                    return "\n".join(fmt_event(item) for item in observed)
+        if observed:
+            return "\n".join(fmt_event(item) for item in observed) + "\n(no matching trap)"
+        return "no trap"
 
     # -- observation -------------------------------------------------------
 
@@ -518,8 +754,8 @@ def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="mx", description=__doc__.splitlines()[0])
     sub = p.add_subparsers(dest="cmd", required=True)
 
-    def machine_opts(sp):
-        sp.add_argument("--backend", default="puppet",
+    def machine_opts(sp, *, default_backend: str = "puppet"):
+        sp.add_argument("--backend", default=default_backend,
                         help="puppet | gate | serial:path=/dev/tty...,baud=115200")
         sp.add_argument("--kernel", default=None, help="ELF to load at reset")
         sp.add_argument("--harts", type=int, default=None)
@@ -553,6 +789,14 @@ def build_parser() -> argparse.ArgumentParser:
 
     sp = machine_opts(sub.add_parser("console", help="drive the machine by hand"))
     sp.add_argument("--script", default=None, help="run verbs from a file")
+    sp.add_argument("-c", "--command", action="append", default=[])
+    sp.set_defaults(func=cmd_console)
+
+    sp = machine_opts(
+        sub.add_parser("shell", help="interactive POSITRON operator shell"),
+        default_backend="gate",
+    )
+    sp.add_argument("--script", default=None, help="run shell commands from a file")
     sp.add_argument("-c", "--command", action="append", default=[])
     sp.set_defaults(func=cmd_console)
 

@@ -30,7 +30,7 @@ map of what exists in the tree today, and how to run it.
 | **M6 — Metal** (BeagleV-Fire selected; physical port and per-master DMA confinement) | in progress |
 | M7–M8 | not started |
 
-Current gate: **3116/4000** lines of Rust and assembly.
+Current gate: **3317/4000** lines of Rust and assembly.
 
 See `bench/results/` for what was actually measured, and `notes/` for the operator's own account of
 each machine it built.
@@ -98,13 +98,41 @@ python3 tools/prepare_beaglev_fire_image.py --base /path/to/sdcard.img \
 python3 -m bench.m2_compare --workdir /tmp/m2 --ledger /tmp/m2-ledger.json
                           # controlled Maxwell/Linux M2 comparison
 ./mx replay <transcript>  # re-execute a transcript and diff the results
-./mx verb peek 0x80000000 32     # drive the machine by hand: the degenerate operator
+./mx shell                # human operator shell on the real gate/QEMU backend
+./mx console              # the same surface on the zero-gate puppet workshop
 ./mx mcp                  # serve the verb set to an agent over MCP (stdio)
 ./mx kloc                 # gate budget, red/green
 ```
 
 Every one of those writes a transcript. Transcripts that back a claim in `bench/results/` are
 committed with it; the rest are scratch.
+
+### A shell you can use now
+
+`./mx shell` is the POSITRON operator shell. It is intentionally outside the
+machine: convenience does not become a hidden kernel ABI. `inspect`, `load`,
+and `exec` parse ELF on the operator side, display the physical plan, and expand
+into the same transcribed `poke`, `peek`, and `run` verbs available individually.
+The gate still knows nothing about ELF, processes, commands, or files.
+
+This is a complete live session:
+
+```text
+$ ./mx shell
+positron> launch batch hart=1 entry=_batch_start a0=0x82000000 a1=1000 a2=1 sp=0x82100000
+positron> events 0.4
+positron> peek 0x82000000 16
+positron> park 1
+positron> quit
+```
+
+It builds ordinary freestanding Rust, verifies every loaded byte by reading it
+back, enters the program in S-mode with the register contract you chose,
+observes its changing progress record while it runs, and finally reclaims the
+hart with its full register/CSR state. Use `inspect <path.elf>`, `symbols
+<path.elf>`, and `exec <path.elf> ...` for your own statically linked RISC-V
+ELF. An unrouted exception freezes rather than kills the program; `watch`,
+`regs`, `peek`, `poke`, and `run` are the bare-metal debugger/recovery loop.
 
 The image preparer writes neither the base image nor a block device. It validates
 both GPT CRCs, requires exactly one HSS boot partition, verifies the pinned HSS

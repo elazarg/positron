@@ -21,8 +21,10 @@ import json
 import os
 import tempfile
 import unittest
+from unittest import mock
 
 from harness.become import WorldDescriptor
+from harness.elf import EM_RISCV, PF_R, PF_X, ElfImage, Segment
 from harness.mcp.server import PortServer, parse_bytes, parse_int
 from harness.protocol.codec import Snapshot
 from harness.protocol.schema import Nak, Priv, TICK_MIN_US
@@ -377,16 +379,85 @@ class TestTheConsole(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(self.repl.run(iter(["", "# just thinking", "  "])), 0)
 
-    def test_there_is_deliberately_no_load_command(self):
-        """DESIGN.md §8 step 4: the mind parses the ELF in its own head. A console
-        that did it for you would be the first millimetre of an operating system."""
-        for forbidden in ("load", "boot", "start", "exec"):
-            self.assertFalse(hasattr(self.repl, f"do_{forbidden}"), forbidden)
+    @staticmethod
+    def image(addr=0x8100_0000):
+        segment = Segment(
+            vaddr=addr,
+            paddr=addr,
+            filesz=4,
+            memsz=8,
+            flags=PF_R | PF_X,
+            data=b"\x13\x00\x00\x00",
+        )
+        return ElfImage(
+            entry=addr,
+            machine=EM_RISCV,
+            segments=(segment,),
+            symbols={"start": addr},
+        )
+
+    def test_exec_is_a_visible_poke_verify_run_composition(self):
+        """Human convenience stays above the wire and exercises the real verbs."""
+        image = self.image()
+        with tempfile.NamedTemporaryFile() as elf, mock.patch(
+            "harness.cli.ElfImage.from_file", return_value=image
+        ):
+            out = self.repl.dispatch([
+                "exec", elf.name, "hart=2", "entry=start", "a0=7", "sp=0x81100000"
+            ])
+
+        self.assertEqual(
+            self.rig.calls,
+            [
+                ("poke", 0x8100_0000, b"\x13\x00\x00\x00\x00\x00\x00\x00"),
+                ("run", 2, 0x8100_0000, {"a0": 7, "sp": 0x8110_0000}, int(Priv.S)),
+            ],
+        )
+        self.assertIn("verified", out)
+        self.assertEqual(self.rig.peek(0x8100_0000, 8), image.segments[0].image())
+
+    def test_exec_refuses_an_image_that_overlaps_the_gate(self):
+        image = self.image(0x8000_0000)
+        with tempfile.NamedTemporaryFile() as elf, mock.patch(
+            "harness.cli.ElfImage.from_file", return_value=image
+        ):
+            with self.assertRaisesRegex(ValueError, "overlaps the gate"):
+                self.repl.dispatch(["exec", elf.name])
+        self.assertEqual(self.rig.calls, [], "refusal must happen before the first write")
+
+    def test_inspect_changes_nothing(self):
+        image = self.image()
+        with tempfile.NamedTemporaryFile() as elf, mock.patch(
+            "harness.cli.ElfImage.from_file", return_value=image
+        ):
+            out = self.repl.dispatch(["inspect", elf.name])
+        self.assertIn("0x81000000..0x81000008", out)
+        self.assertEqual(self.rig.calls, [])
+
+    def test_a_failed_verification_remains_visible_as_a_partial_install(self):
+        image = self.image()
+        with tempfile.NamedTemporaryFile() as elf, mock.patch(
+            "harness.cli.ElfImage.from_file", return_value=image
+        ), mock.patch.object(self.rig, "peek", return_value=b"\xff" * 8):
+            with self.assertRaisesRegex(RuntimeError, "verification failed"):
+                self.repl.dispatch(["load", elf.name])
+            loaded = self.repl.dispatch(["loaded"])
+        self.assertIn("partial unverified", loaded)
+        self.assertIn("1/1 segments", loaded)
 
     def test_help_lists_the_verbs(self):
         text = self.repl.dispatch(["help"])
-        for verb in ("peek", "poke", "regs", "run", "park", "route", "tick", "sysreg"):
+        for verb in (
+            "peek", "poke", "regs", "run", "park", "route", "tick", "sysreg",
+            "inspect", "load", "exec", "watch",
+        ):
             self.assertIn(verb, text)
+
+    def test_shell_defaults_to_the_real_gate(self):
+        from harness.cli import build_parser
+
+        args = build_parser().parse_args(["shell"])
+        self.assertEqual(args.backend, "gate")
 
     def test_an_unknown_command_says_so_rather_than_failing_silently(self):
         self.assertIn("unknown", self.repl.dispatch(["frobnicate"]))

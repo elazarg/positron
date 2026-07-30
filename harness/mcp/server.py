@@ -6,11 +6,12 @@
 *Exactly* the verb set is the design constraint, and it is worth restating why:
 the moment this server grows a `load_elf` tool or a `start_http_server` tool,
 the mind stops being an operator holding a machine at debugger level and starts
-being a client of somebody else's OS. Loading an ELF is something the mind does
-*in its own head* and then pokes (§8, step 4). So the tools here are the Stage-I
-eight plus Stage-II's four transition verbs, the event stream, and the
-workshop's reset button — nothing that makes a
-decision, nothing that bundles several verbs into one convenient abstraction.
+being a client of somebody else's OS. Agent-side code may use the same external
+ELF parser and explicit load plan as the human POSITRON shell, but this MCP
+surface remains the primitive authority boundary. So the tools here are the
+Stage-I eight plus Stage-II's four transition verbs, the event stream, and the
+workshop's reset button — nothing that makes a decision or hides several
+authority changes behind one call.
 
 Three tools are not verbs and are marked as such in their descriptions:
 `hello` (the opening event, re-readable), `poll_events`, and `workshop_reset`.
@@ -561,15 +562,16 @@ Backend: {backend}
 Available verbs: {caps}
 
 The machine-resident stub (the "gate") makes no decisions. It executes the verbs you send and
-forwards events. It will refuse exactly two kinds of thing, and both refusals protect you: writes
-into its own memory range, and anything that would surrender its ability to take the machine back.
+forwards events. It gives typed refusals for malformed or structurally impossible requests and
+for authority changes that would overwrite the gate or surrender its ability to take the machine
+back.
 
 How to work:
 
 * At power-on the machine knows nothing. Call `hello`, then `peek` the device tree blob and parse
   it yourself. Nothing on the machine knows what a device tree is.
-* To run code, `poke` the bytes and `run` a hart at that address. You parse the ELF in your own
-  head; there is no loader.
+* To run code, use the external ELF parser to produce an explicit physical load plan, `poke` and
+  verify its bytes, then `run` a hart at its entry. There is no loader on the machine.
 * An unrouted trap freezes the faulting context and wakes you with full registers and memory. It is
   not a death: read the state, decide, and either patch and resume or take the job down.
 * When something must happen at hardware speed, write a small program, test it, `poke` it, and

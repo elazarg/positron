@@ -1,8 +1,11 @@
 """Transcript writer — the append-only history the whole project rests on.
 
-DESIGN.md §2 claim 4 promises "total auditability": *every* mutation the machine
-ever underwent is a frame in the port transcript, replayable and diffable.  That
-promise is worth exactly what this file is worth, so it is written defensively:
+DESIGN.md §2 claim 4 promises bounded auditability: every *completed* operator
+verb is a replayable, diffable record. A host killed after the machine changes
+but before the wrapper appends its result can leave one uncertain in-flight
+tail; `verbs/transcribe.py` names that bound rather than pretending a
+post-response log is write-ahead. Within that honest boundary this file is
+written defensively:
 
 * **Append-only, line-buffered, LF.**  A session that dies mid-verb must still
   leave every completed record on disk.  Text mode with ``newline="\\n"`` keeps

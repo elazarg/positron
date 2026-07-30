@@ -1,4 +1,4 @@
-# Maxwell — implementation plan
+# POSITRON — implementation plan
 
 Execution plan for `DESIGN.md`. The design is the authority; where this plan and the design disagree, the design wins and this file gets fixed. The plan is *more* provisional than the design: milestones M2+ should be re-planned from the measurements of the milestones before them.
 
@@ -19,6 +19,8 @@ Fixed now so work can start (revisit only with a reason):
 | M0 control channel | Hand-rolled minimal gdbstub (RSP) client + QMP socket. No gdb dependency |
 | Port protocol (M1+) | Length-prefixed binary frames, versioned; one schema file, hand-implemented on both sides, kept honest by golden frames replayed across the real wire (see M1 item 3) |
 | Transcript | JSONL, append-only: `{seq, t_wall, dir: cmd\|evt\|note, name, args, result_digest}`; replayer ignores `t_wall`. `note` is operator prose and is never replayed. Events are *awaited* rather than re-injected, and `uart`/`tick` are streams whose count carries no information (see `harness/transcript/replay.py`) |
+| Transcript boundary | Completed verbs and observed events are exact; a control-plane death during a verb leaves one uncertain in-flight tail because recording follows the machine reply. Reconcile live state before continuing; do not claim write-ahead auditability |
+| Human operator surface | `./mx shell`: transparent operator-side ELF inspection, verified loading, symbol lookup, entry-state construction, launch, observation, and recovery. It expands to primitive verbs and adds no machine ABI |
 | Dev host | Windows native for harness (Python/Rust present); QEMU either native Windows or inside WSL2 — decide at M0 setup by which installs cleanly first. Beware CRLF when editing files that WSL shells execute (workspace lesson) |
 | Repo | `git init` at M0; every milestone lands as reviewable commits |
 | Embodied north star | Keep robot control out of the gate: fast loops are reflexes, adaptation is the operator control plane, and irreversible actuator effects use epoch-fenced commit paths |
@@ -347,7 +349,7 @@ Work items:
 
 Exit (DESIGN.md §14 M5): successor entered and finalized with capsule intact; bad successor rolls back; no duplicated authority; budgets green.
 
-Current gate: **3116/4000**. M5 exit is met on the QEMU `virt` reference
+Current gate: **3317/4000**. M5 exit is met on the QEMU `virt` reference
 platform: the local constructor builds and enters one fixed-layout successor
 with exact CPU-memory ownership, the virtio-net owner crosses a tested
 reset-safe continuation boundary, bad successors roll back, and provisional

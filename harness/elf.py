@@ -1,11 +1,11 @@
-"""ELF64 reader — the loader, because the machine does not have one.
+"""ELF64 reader — the operator-side loader, because the machine has none.
 
-DESIGN.md §8 step 4: the mind "parses the ELF *in its own head*, pokes
-segments, wires a shared ring, sets entry registers, `run`s".  There is no
-loader on the machine and there is never going to be one — a loader is exactly
-the kind of mandatory on-machine component §9.7 forbids.  So this module *is*
-the loader, and `load_plan()` is not a description of a load: it is literally
-the ordered list of `poke(addr, data)` calls the mind issues.
+DESIGN.md §8 step 4 has the operator display the ELF's physical plan, poke and
+verify its segments, set entry registers, then `run`. There is no loader on the
+machine and there is never going to be a mandatory one — that would be exactly
+the kind of resident ontology §9.7 forbids. This module is a transparent
+operator composition: `load_plan()` is literally the ordered list of
+`poke(addr, data)` calls issued through the ordinary port.
 
 Two details decide whether a workload boots or sits silently in a trap loop,
 and both are easy to get wrong in a way that only shows up as a dead machine:
