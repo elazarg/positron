@@ -31,7 +31,7 @@ import unittest
 from harness.dtb import Dtb
 from harness.elf import ElfImage
 from harness.protocol import codec, schema
-from harness.protocol.schema import Kind, Nak, Priv, Verb, vec_exc, vec_irq
+from harness.protocol.schema import Kind, Nak, Priv, Verb, vec_exc, vec_irq, vec_plic
 from harness.rig.gateport import GatePortConfig, GatePortRig
 from harness.verbs.api import Hello, RouteTarget, VerbError
 
@@ -419,14 +419,40 @@ class TestGateHarts(GateCase):
         self.assertEqual(trap.fields["cause"], 5, "load access fault")
         self.assertEqual(trap.fields["tval"], 0)
         self.assertEqual(trap.fields["epc"], SCRATCH + 0x380)
+        snap = trap.fields["snapshot"]
+        self.assertEqual((snap.csrs["mstatus"] >> 11) & 3, int(Priv.S),
+                         "snapshot CSRs must come from the frozen hart, not the port hart")
         # Still readable afterwards: that is what "frozen, not dead" means.
         self.assertEqual(self.rig.regs(1).pc, SCRATCH + 0x380)
 
     def test_sysreg_reads_and_writes(self):
-        self.assertEqual(self.rig.sysreg("mhartid"), 0)
+        for hart in range(self.rig.hello().nharts):
+            self.assertEqual(self.rig.sysreg("mhartid", hart=hart), hart)
         self.assertNotEqual(self.rig.sysreg("misa"), 0)
-        self.rig.sysreg("mscratch", "w", 0x1234_5678)
-        self.assertEqual(self.rig.sysreg("mscratch"), 0x1234_5678)
+        before = self.rig.sysreg("scounteren", hart=2)
+        self.assertEqual(self.rig.sysreg("scounteren", "w", 7, hart=2), 7)
+        self.assertEqual(self.rig.sysreg("scounteren", hart=2), 7)
+        self.rig.sysreg("scounteren", "w", before, hart=2)
+
+        # The same mailbox path must work while the target is executing, when
+        # its CSR bank is reachable only by taking an IPI on that hart.
+        pc = SCRATCH + 0x3C0
+        self.rig.poke(pc, SPIN)
+        self.rig.run(2, pc, {}, Priv.S)
+        try:
+            self.assertEqual(self.rig.sysreg("mhartid", hart=2), 2)
+        finally:
+            self.rig.park(2)
+
+    def test_sysreg_cannot_rewrite_the_gates_own_mechanisms(self):
+        """Raw M-mode CSR access must not be another spelling of "turn off the gate"."""
+        for csr in ("mstatus", "mie", "mtvec", "mscratch", "mideleg", "medeleg",
+                    "pmpcfg0", "pmpaddr0"):
+            with self.subTest(csr=csr), self.assertRaises(VerbError) as caught:
+                self.rig.sysreg(csr, "w", 0)
+            self.assertEqual(caught.exception.reason, Nak.SOVEREIGNTY)
+        # Every refused write was side-effect free; the port and watchdog live.
+        self.assertEqual(self.rig.sysreg("mhartid"), 0)
 
     def test_an_unknown_csr_is_refused_not_zero(self):
         with self.assertRaises(VerbError) as caught:
@@ -524,6 +550,46 @@ class TestGateRoute(unittest.TestCase):
             self.rig.route(vec_exc(9), RouteTarget(schema.RouteKind.DIRECT,
                                                    self.sym["_reflex"], Priv.M))
         self.assertEqual(caught.exception.reason, Nak.SOVEREIGNTY)
+
+    def test_a_direct_route_cannot_claim_u_mode_and_enter_s_mode(self):
+        with self.assertRaises(VerbError) as caught:
+            self.rig.route(vec_exc(9), RouteTarget.direct(self.sym["_reflex"], Priv.U))
+        self.assertEqual(caught.exception.reason, Nak.BAD_ARGS)
+
+    def test_releasing_one_plic_source_keeps_the_other_delegated(self):
+        pc = self.sym["_reflex"]
+        self.rig.route(vec_plic(11), RouteTarget.direct(pc, Priv.S))
+        self.rig.route(vec_plic(12), RouteTarget.direct(pc, Priv.S))
+        self.rig.route(vec_plic(11), RouteTarget.port())
+        self.assertNotEqual(self.rig.sysreg("mideleg") & (1 << schema.IRQ_S_EXT), 0)
+
+        # The raw SEI vector is another spelling of the same delegation bit.
+        self.rig.route(vec_irq(schema.IRQ_S_EXT), RouteTarget.direct(pc, Priv.S))
+        self.rig.route(vec_plic(12), RouteTarget.port())
+        self.assertNotEqual(self.rig.sysreg("mideleg") & (1 << schema.IRQ_S_EXT), 0)
+        self.rig.route(vec_plic(12), RouteTarget.direct(pc, Priv.S))
+        self.rig.route(vec_irq(schema.IRQ_S_EXT), RouteTarget.port())
+        self.assertNotEqual(self.rig.sysreg("mideleg") & (1 << schema.IRQ_S_EXT), 0)
+        self.rig.route(vec_plic(12), RouteTarget.port())
+        self.assertEqual(self.rig.sysreg("mideleg") & (1 << schema.IRQ_S_EXT), 0)
+
+    def test_a_full_route_table_refuses_before_touching_hardware(self):
+        pc = self.sym["_reflex"]
+        for cause in range(64):
+            self.rig.route(vec_exc(cause), RouteTarget.direct(pc, Priv.S))
+        for source in range(1, 33):
+            self.rig.route(vec_plic(source), RouteTarget.direct(pc, Priv.S))
+
+        # Hart 0 S-mode PLIC enable word containing source 33.
+        enable = 0x0C00_0000 + 0x2000 + 0x80 + 4
+        before = struct.unpack("<I", self.rig.peek(enable, 4))[0]
+        self.assertEqual(before & (1 << 1), 0)
+        with self.assertRaises(VerbError) as caught:
+            self.rig.route(vec_plic(33), RouteTarget.direct(pc, Priv.S))
+        self.assertEqual(caught.exception.reason, Nak.OUT_OF_RANGE)
+        after = struct.unpack("<I", self.rig.peek(enable, 4))[0]
+        self.assertEqual(after & (1 << 1), 0,
+                         "a refused route must not enable its PLIC source")
 
 
 @needs_qemu

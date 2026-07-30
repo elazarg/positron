@@ -1,6 +1,6 @@
 # gate — the machine-resident stub
 
-*~1575 lines of Rust and assembly. Everything else on this machine, the operator put there.*
+*1801 lines of Rust and assembly. Everything else on this machine, the operator put there.*
 
 The gate is an actuator. It executes verbs arriving on the port and forwards events to the port.
 It never chooses among alternatives. If you find a policy in here, that is a bug against
@@ -8,13 +8,13 @@ It never chooses among alternatives. If you find a policy in here, that is a bug
 
 ```
 src/
-  port.rs      framing, CRC32, the resynchronising decoder, every event 319
-  harts.rs     the hart table, the parking loop, run/park, election    265
-  trap.rs      the M-mode vector, and the fixup for operator addresses 233
-  route.rs     the route table, mideleg/medeleg, the PLIC              199
-  verbs.rs     dispatch of the eight verbs                             188
+  port.rs      framing, CRC32, the resynchronising decoder, every event 344
+  harts.rs     the hart table, parking, run/park, CSR mailboxes         390
+  trap.rs      the M-mode vector, fault fixup, target-hart snapshots    246
+  route.rs     transactional routes, mideleg/medeleg, the PLIC          241
+  verbs.rs     dispatch of the eight verbs                              192
   main.rs      entry, the boot handshake, hello, the actuator loop     119
-  csr.rs       the curated CSR table for `sysreg`                      119
+  csr.rs       the curated and sovereignty-safe CSR table              137
   clint.rs     the one timer, and the IPI                               46
   uart.rs      the port's transport, and nothing else                   42
   pmp.rs       locking the gate's own range against S/U                 25
@@ -64,8 +64,11 @@ These are real, they were discovered by building it, and none of them is hidden 
 number as an *immediate*: there is no `csrr rd, rs`. Generic access to an arbitrary CSR would
 require the gate to generate an instruction at run time, which anti-requirement 8 forbids outright.
 So `csr.rs` is a `match` over the ~40 CSRs this gate can name, and an unknown one is refused with
-`Nak::BAD_ARGS` rather than answered with a silent zero. A mind that needs a CSR outside the table
-is asking for a gate rebuild. That is the price of not generating code, and it is worth paying.
+`Nak::BAD_ARGS` rather than answered with a silent zero. Reads run on the hart named by the verb.
+Writes are narrower: supervisor state plus a few lower-privilege controls are configurable, while
+the gate-owned trap, interrupt, delegation, and PMP registers answer `Nak::SOVEREIGNTY`. A mind
+that needs a CSR outside the table is asking for a gate rebuild. That is the price of not
+generating code, and it is worth paying.
 
 **2. The `L` bit is not set on the PMP entries, and "locked" in §4 does not mean what it sounds
 like.** `L` means "enforced against M-mode too, and immutable until reset". Setting it on the gate's
@@ -86,7 +89,8 @@ which nothing returns control to the gate. Under the **recoverable constitution*
 one used before M5) `run(priv=M)` and `route(..., M)` answer `Nak::SOVEREIGNTY`.
 
 Nothing is lost: reflexes run at S-mode and reach the metal just as fast, `route` delegates straight
-to S-mode, and `sysreg` gives the mind M-mode *register* access without any M-mode *code* existing.
+to S-mode, and `sysreg` provides curated audit and lower-privilege configuration access without
+letting installed code execute at M-mode.
 This is not a policy about workloads — it is the constitution, which §11 defines as a build-time
 configuration of the gate, and it is the one place the gate is permitted an opinion.
 
@@ -126,14 +130,12 @@ fault on hart 0 left the machine unreachable with every hart alive.
 How it works now: the watchdog services the port from whatever hart is executing,
 so a machine with every hart delegated is still reachable. When a hart goes idle it
 elects itself the actuator by compare-exchange — exactly one winner. The boot hart
-takes the first turn deterministically, because `sysreg` reaches only the servicing
-hart and a nondeterministic actuator would make `sysreg mhartid` a nondeterministic
-answer. The heartbeat is emitted once per watchdog epoch by whoever gets there
-first.
+takes the first turn deterministically; every later turn is contested. The heartbeat
+is emitted once per watchdog epoch by whoever gets there first.
 
-## Five things that were wrong, and how they were found
+## Eight things that were wrong, and how they were found
 
-Recorded because a 1.4 kloc trusted base earns trust by saying what went wrong in it.
+Recorded because a 1.8 kloc trusted base earns trust by saying what went wrong in it.
 
 0. **A faulting `peek` bricked the machine permanently, and the fix is the
    `HartCtl.fixup` mechanism.** `peek` dereferenced the operator's address inside
@@ -159,13 +161,30 @@ Recorded because a 1.4 kloc trusted base earns trust by saying what went wrong i
    parked never reached hart 1 — the reflex simply never fired. Bindings are now recorded once and
    adopted by each hart in `resume` (immediately, so `route` then `run` works in that order) and on
    its next watchdog tick (so an already-running hart catches up).
+4. **`sysreg` could dismantle the gate.** Blanket writes included `mtvec`, `mie`,
+   `mscratch`, delegation, and PMP. Writing zero to `mtvec` made the next watchdog
+   trap lose the machine. Reads remain available, but gate-owned writes now answer
+   `Nak::SOVEREIGNTY`.
+5. **`sysreg(hart=...)` and trap snapshots observed the wrong hart.** CSR banks are
+   per-hart, but both paths read on whichever hart serviced the port. A bounded
+   IPI mailbox now executes `sysreg` on the named hart, and trap entry captures
+   snapshot CSRs before another hart serialises the event.
+6. **Route refusal was not transactional.** A full table could still mutate the
+   PLIC, releasing one direct PLIC source cleared shared `SEIE` for every other
+   source, and a claimed U-mode target actually entered S-mode. Routes are now
+   validated and recorded before hardware changes, shared delegation is derived
+   from committed entries, and direct U-mode targets are refused.
+7. **Unpolled events vanished from transcripts.** Events ingested while waiting
+   for a reply lived only in the backend queue. The backend now exposes an
+   observation sink, and the transcriber records each ingested event exactly once
+   even if the caller never explicitly polls.
 
 ## Building and testing
 
 ```sh
 python3 tools/build.py gate      # -> build/gate/gate.elf, .bin, sidecar
 python3 tools/kloc.py            # budget, red/green
-python3 -m unittest tests.test_gate_boot   # 37 tests, all against a booted gate
+python3 -m unittest tests.test_gate_boot   # 53 tests, all against a booted gate
 ./mx demo m1                     # the M1 exit demonstration
 ```
 

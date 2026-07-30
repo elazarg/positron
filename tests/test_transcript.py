@@ -480,6 +480,41 @@ class TestTranscribingRig(TranscriptCase):
         self.assertEqual([r.args["addr"] for r in pokes],
                          [0x8000_0000, 0x8000_0080, 0x8000_0100])
 
+    def test_ingested_event_is_recorded_without_explicit_poll(self):
+        """A wire event is history even when the caller never drains its queue."""
+        from harness.verbs.transcribe import TranscribingRig
+
+        class SinkRig(FakeRig):
+            def __init__(self):
+                super().__init__()
+                self.sink = None
+
+            def set_event_sink(self, sink):
+                self.sink = sink
+                return True
+
+            def peek(self, addr: int, length: int) -> bytes:
+                value = super().peek(addr, length)
+                event = Event("trap", {"hart": 2, "cause": 5})
+                self.events.append(event)
+                if self.sink is not None:
+                    self.sink(event)
+                return value
+
+        path = self.path("unsolicited.jsonl")
+        t = Transcript(path)
+        w = TranscribingRig(SinkRig(), t)
+        w.peek(0x8000_0000, 4)
+        # Draining later must not transcribe the same observed event twice.
+        self.assertEqual(len(w.poll_events()), 1)
+        w.close()
+        t.close()
+
+        records = read_transcript(path)
+        interesting = [(r.dir, r.name) for r in records
+                       if r.name in {"peek", "trap"}]
+        self.assertEqual(interesting, [("cmd", "peek"), ("evt", "trap")])
+
 
 # --------------------------------------------------------------------------
 # Replay

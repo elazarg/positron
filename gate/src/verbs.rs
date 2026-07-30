@@ -161,6 +161,7 @@ fn run(f: &Frame, body: &[u8]) {
         Err(harts::Refusal::Running) => port::nak(f.tag, NAK_HART_RUNNING, hart as u64),
         Err(harts::Refusal::Busy) => port::nak(f.tag, NAK_BUSY, hart as u64),
         Err(harts::Refusal::Sovereignty) => port::nak(f.tag, NAK_SOVEREIGNTY, privl),
+        Err(harts::Refusal::BadArgs) => port::nak(f.tag, NAK_BAD_ARGS, hart as u64),
     }
 }
 
@@ -226,21 +227,22 @@ fn tick(f: &Frame, body: &[u8]) {
 }
 
 fn sysreg(f: &Frame, body: &[u8]) {
-    if body.len() != 12 {
+    if body.len() != 16 {
         return port::nak(f.tag, NAK_BAD_LENGTH, body.len() as u64);
     }
-    let num = get16(body, 0);
-    let write = body[2] != 0;
-    let value = get64(body, 4);
-    let got = if write { csr::write(num, value) } else { csr::read(num) };
-    match got {
-        Some(v) => {
+    let hart = get32(body, 0) as usize;
+    let num = get16(body, 4);
+    let write = body[6] != 0;
+    let value = get64(body, 8);
+    match harts::sysreg(hart, num, write, value) {
+        Ok(v) => {
             let tx = port::tx();
             put64(tx, 0, v);
             port::reply(f.op, f.tag, 8);
         }
-        // Not a silent zero: this gate genuinely cannot name that register, and
-        // the reason is §9.8 forbidding it from generating the instruction.
-        None => port::nak(f.tag, NAK_BAD_ARGS, num as u64),
+        Err(harts::Refusal::BadHart) => port::nak(f.tag, NAK_BAD_HART, hart as u64),
+        Err(harts::Refusal::Sovereignty) => port::nak(f.tag, NAK_SOVEREIGNTY, num as u64),
+        Err(harts::Refusal::Busy) => port::nak(f.tag, NAK_BUSY, hart as u64),
+        Err(_) => port::nak(f.tag, NAK_BAD_ARGS, num as u64),
     }
 }

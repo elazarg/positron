@@ -53,6 +53,14 @@ pub const ST_FROZEN: u32 = 3;
 pub const CMD_NONE: u32 = 0;
 pub const CMD_RUN: u32 = 1;
 pub const CMD_PARK: u32 = 2;
+pub const CMD_SYSREG: u32 = 3;
+
+const SYSREG_PENDING: u32 = 0;
+const SYSREG_EXECUTING: u32 = 1;
+const SYSREG_OK: u32 = 2;
+const SYSREG_BAD_ARGS: u32 = 3;
+const SYSREG_SOVEREIGNTY: u32 = 4;
+const SYSREG_CANCELLED: u32 = 5;
 
 /// Which guarantees survive a wrong operator (DESIGN.md §11).
 #[derive(PartialEq, Eq)]
@@ -83,6 +91,12 @@ pub struct HartCtl {
     pub cause: u64,
     pub tval: u64,
     pub epc: u64,
+    /// Per-hart CSR state captured on entry from S/U mode.  Reading these while
+    /// another hart serialises the snapshot would read the *servicing* hart.
+    pub snap_mstatus: u64,
+    pub snap_mie: u64,
+    pub snap_mip: u64,
+    pub snap_satp: u64,
     pub stack: u64,
     /// Where to resume if an exception happens *while the gate is touching an
     /// address the operator supplied*.  Zero means "no fixup: a fault here is a
@@ -100,6 +114,14 @@ pub struct HartCtl {
     /// Set by a hart that froze; cleared by the actuator loop once it has told
     /// the mind.  A frozen hart must never be forgotten silently.
     pub reported: AtomicU32,
+    /// Cross-hart `sysreg` mailbox. Plain fields are published by `cmd`'s
+    /// Release store and consumed after its Acquire load; status publishes the
+    /// result in the other direction.
+    pub sysreg_num: u64,
+    pub sysreg_value: u64,
+    pub sysreg_result: u64,
+    pub sysreg_write: u32,
+    pub sysreg_status: AtomicU32,
 }
 
 impl HartCtl {
@@ -111,18 +133,26 @@ impl HartCtl {
             cause: 0,
             tval: 0,
             epc: 0,
+            snap_mstatus: 0,
+            snap_mie: 0,
+            snap_mip: 0,
+            snap_satp: 0,
             stack: 0,
             fixup: 0,
             state: AtomicU32::new(ST_ABSENT),
             cmd: AtomicU32::new(CMD_NONE),
             present: AtomicU32::new(0),
             reported: AtomicU32::new(0),
+            sysreg_num: 0,
+            sysreg_value: 0,
+            sysreg_result: 0,
+            sysreg_write: 0,
+            sysreg_status: AtomicU32::new(SYSREG_PENDING),
         }
     }
 }
 
-static HARTS: Shared<[HartCtl; MAX_HARTS]> =
-    Shared::new([const { HartCtl::new() }; MAX_HARTS]);
+static HARTS: Shared<[HartCtl; MAX_HARTS]> = Shared::new([const { HartCtl::new() }; MAX_HARTS]);
 
 /// Watchdog period currently installed, in microseconds.  Shared because every
 /// hart re-arms its own timer from it inside the timer trap.
@@ -141,10 +171,8 @@ pub static TICK_EPOCH: AtomicU64 = AtomicU64::new(0);
 ///
 /// Without it the initial election is a race every hart enters at once, and *which*
 /// hart ends up serving the port varies from boot to boot. That is harmless to the
-/// gate and unpleasant for everyone else: `sysreg` reaches only the servicing hart,
-/// so a nondeterministic actuator makes a nondeterministic answer to `sysreg
-/// mhartid`. The boot hart takes the first turn; every later turn is contested
-/// honestly.
+/// gate but makes the opening event and port ownership needlessly variable. The
+/// boot hart takes the first turn; every later turn is contested honestly.
 pub static BOOT_DONE: AtomicU32 = AtomicU32::new(0);
 
 /// Bit per hart currently sitting in the actuator loop.
@@ -239,9 +267,13 @@ pub fn park_loop(state: u32) -> ! {
         csr::set_mie(csr::MIE_MSIE);
         csr::wfi();
         clint::clear_ipi(hart);
-        if c.cmd.swap(CMD_NONE, Ordering::AcqRel) == CMD_RUN {
+        if c.cmd
+            .compare_exchange(CMD_RUN, CMD_NONE, Ordering::AcqRel, Ordering::Acquire)
+            .is_ok()
+        {
             resume(hart);
         }
+        service_sysreg(c);
     }
 }
 
@@ -343,10 +375,118 @@ fn wait_for(hart: usize, want: u32) -> bool {
 }
 
 pub enum Refusal {
+    BadArgs,
     BadHart,
     Running,
     Sovereignty,
     Busy,
+}
+
+fn csr_access(num: u16, write: bool, value: u64) -> Result<u64, Refusal> {
+    if !write {
+        return crate::csr::read(num).ok_or(Refusal::BadArgs);
+    }
+    match crate::csr::write(num, value) {
+        Ok(v) => Ok(v),
+        Err(crate::csr::WriteError::Sovereignty) => Err(Refusal::Sovereignty),
+        Err(crate::csr::WriteError::Unknown | crate::csr::WriteError::ReadOnly) => {
+            Err(Refusal::BadArgs)
+        }
+    }
+}
+
+/// Execute a pending cross-hart CSR operation on the hart whose CSR bank it
+/// names.  Called from both the parked mailbox loop and the running trap path.
+pub fn service_sysreg(c: &mut HartCtl) -> bool {
+    if c.cmd.load(Ordering::Acquire) != CMD_SYSREG {
+        return false;
+    }
+    if c.sysreg_status
+        .compare_exchange(
+            SYSREG_PENDING,
+            SYSREG_EXECUTING,
+            Ordering::AcqRel,
+            Ordering::Acquire,
+        )
+        .is_err()
+    {
+        // The requester timed out before this hart took the IPI.  Remove the
+        // cancelled command without performing a mutation after its refusal.
+        if c.sysreg_status.load(Ordering::Acquire) == SYSREG_CANCELLED {
+            let _ =
+                c.cmd
+                    .compare_exchange(CMD_SYSREG, CMD_NONE, Ordering::AcqRel, Ordering::Acquire);
+            return true;
+        }
+        return false;
+    }
+    c.cmd.store(CMD_NONE, Ordering::Release);
+    let outcome = csr_access(c.sysreg_num as u16, c.sysreg_write != 0, c.sysreg_value);
+    let status = match outcome {
+        Ok(v) => {
+            c.sysreg_result = v;
+            SYSREG_OK
+        }
+        Err(Refusal::Sovereignty) => SYSREG_SOVEREIGNTY,
+        Err(_) => SYSREG_BAD_ARGS,
+    };
+    c.sysreg_status.store(status, Ordering::Release);
+    true
+}
+
+/// `sysreg(hart, id, rw, value)`: execute against the named hart, not whichever
+/// hart happened to win the port lock.
+pub fn sysreg(hart: usize, num: u16, write: bool, value: u64) -> Result<u64, Refusal> {
+    if !present(hart) {
+        return Err(Refusal::BadHart);
+    }
+    if hart == csr::hartid() {
+        return csr_access(num, write, value);
+    }
+
+    let c = ctl(hart);
+    c.sysreg_num = num as u64;
+    c.sysreg_value = value;
+    c.sysreg_write = write as u32;
+    c.sysreg_status.store(SYSREG_PENDING, Ordering::Relaxed);
+    if c.cmd
+        .compare_exchange(CMD_NONE, CMD_SYSREG, Ordering::Release, Ordering::Acquire)
+        .is_err()
+    {
+        return Err(Refusal::Busy);
+    }
+    clint::send_ipi(hart);
+
+    let deadline = clint::mtime().wrapping_add(HANDSHAKE_TICKS);
+    loop {
+        match c.sysreg_status.load(Ordering::Acquire) {
+            SYSREG_OK => return Ok(c.sysreg_result),
+            SYSREG_BAD_ARGS => return Err(Refusal::BadArgs),
+            SYSREG_SOVEREIGNTY => return Err(Refusal::Sovereignty),
+            SYSREG_EXECUTING => {}
+            SYSREG_PENDING if clint::mtime() >= deadline => {
+                if c.sysreg_status
+                    .compare_exchange(
+                        SYSREG_PENDING,
+                        SYSREG_CANCELLED,
+                        Ordering::AcqRel,
+                        Ordering::Acquire,
+                    )
+                    .is_ok()
+                {
+                    let _ = c.cmd.compare_exchange(
+                        CMD_SYSREG,
+                        CMD_NONE,
+                        Ordering::AcqRel,
+                        Ordering::Acquire,
+                    );
+                    return Err(Refusal::Busy);
+                }
+            }
+            _ => {}
+        }
+        core::hint::spin_loop();
+    }
 }
 
 /// `run(hart, pc, regs, priv)`.

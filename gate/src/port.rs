@@ -5,7 +5,7 @@
 //!
 //! **There is no host-target unit test of this codec, and the claim that there was
 //! one has been removed rather than quietly left standing.** An earlier version of
-//! this comment described a `#[cfg(test)]` block replaying all 46 golden frames on
+//! this comment described a `#[cfg(test)]` block replaying all golden frames on
 //! the host. That block was deleted when it turned out never to have compiled —
 //! `cargo test` on a `no_std` target cannot find the `test` crate, and `service`
 //! called `send`/`poll`, which were `#[cfg(not(test))]`.
@@ -16,7 +16,7 @@
 //! corrupted CRC, and an unknown verb that must still be NAKed with its tag. That
 //! is stronger evidence than a host recompilation would have been — it tests the
 //! bytes that ship — and it is weaker in exactly one way, which is worth stating:
-//! it exercises the frames the harness happens to send, not all 46 golden cases.
+//! it exercises the frames the harness happens to send, not every golden case.
 //!
 //! Two static buffers only (§9.2 — no allocation, ever): the decoder owns one
 //! frame's worth of receive buffer, and `TX` holds the body of the frame being
@@ -25,7 +25,7 @@
 use crate::Shared;
 
 pub const MAGIC: [u8; 4] = *b"MXWL";
-pub const PROTO_VERSION: u8 = 1;
+pub const PROTO_VERSION: u8 = 2;
 pub const HEADER_LEN: usize = 20;
 pub const MAX_BODY: usize = 4096;
 /// Largest `peek` a single frame can answer, and largest `poke` payload.
@@ -42,9 +42,22 @@ pub const NAK: u8 = 4;
 /// .rodata to save a few hundred nanoseconds on a wire that is already the
 /// slowest thing in the system; 16 entries is the honest trade.
 const CRC_TAB: [u32; 16] = [
-    0x0000_0000, 0x1db7_1064, 0x3b6e_20c8, 0x26d9_30ac, 0x76dc_4190, 0x6b6b_51f4, 0x4db2_6158,
-    0x5005_713c, 0xedb8_8320, 0xf00f_9344, 0xd6d6_a3e8, 0xcb61_b38c, 0x9b64_c2b0, 0x86d3_d2d4,
-    0xa00a_e278, 0xbdbd_f21c,
+    0x0000_0000,
+    0x1db7_1064,
+    0x3b6e_20c8,
+    0x26d9_30ac,
+    0x76dc_4190,
+    0x6b6b_51f4,
+    0x4db2_6158,
+    0x5005_713c,
+    0xedb8_8320,
+    0xf00f_9344,
+    0xd6d6_a3e8,
+    0xcb61_b38c,
+    0x9b64_c2b0,
+    0x86d3_d2d4,
+    0xa00a_e278,
+    0xbdbd_f21c,
 ];
 
 fn crc_feed(mut crc: u32, data: &[u8]) -> u32 {
@@ -127,7 +140,13 @@ pub struct Decoder {
 
 impl Decoder {
     pub const fn new() -> Self {
-        Decoder { buf: [0; FRAME_MAX], len: 0, consume: 0, dropped: 0, bad_crc: 0 }
+        Decoder {
+            buf: [0; FRAME_MAX],
+            len: 0,
+            consume: 0,
+            dropped: 0,
+            bad_crc: 0,
+        }
     }
 
     fn shift(&mut self, n: usize) {
@@ -195,7 +214,12 @@ impl Decoder {
                 continue;
             }
             self.consume = total;
-            return Some(Frame { kind, op: get16(&self.buf, 6), tag: get32(&self.buf, 8), blen });
+            return Some(Frame {
+                kind,
+                op: get16(&self.buf, 6),
+                tag: get32(&self.buf, 8),
+                blen,
+            });
         }
     }
 
@@ -253,7 +277,6 @@ pub fn poll() -> Option<Frame> {
     }
 }
 
-
 // --------------------------------------------------------------------------
 // Replies, refusals and events.
 //
@@ -287,7 +310,8 @@ pub const SNAPSHOT_LEN: usize = SNAPSHOT_WORDS * 8;
 static LOCK: AtomicBool = AtomicBool::new(false);
 
 fn try_lock() -> bool {
-    LOCK.compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed).is_ok()
+    LOCK.compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed)
+        .is_ok()
 }
 
 fn unlock() {
@@ -330,16 +354,16 @@ pub fn write_snapshot(c: &HartCtl, off: usize) -> usize {
     put64(tx, off + 8 * 32, c.pc);
     put64(tx, off + 8 * 33, c.privl);
     // The seven CSRs the mind needs to diagnose a frozen context without a second
-    // round trip.  Read live rather than from the saved context: they belong to
-    // the hart, and for a frozen hart they still hold what froze it.
+    // round trip.  Four are captured on the target hart at trap entry; reading
+    // them live here would read the hart currently serving the UART instead.
     let csrs = [
-        crate::csr::read(0x300).unwrap_or(0), // mstatus
+        c.snap_mstatus,
         c.cause,
         c.epc,
         c.tval,
-        crate::csr::read(0x304).unwrap_or(0), // mie
-        crate::csr::read(0x344).unwrap_or(0), // mip
-        crate::csr::read(0x180).unwrap_or(0), // satp
+        c.snap_mie,
+        c.snap_mip,
+        c.snap_satp,
     ];
     for (i, v) in csrs.iter().enumerate() {
         put64(tx, off + 8 * (34 + i), *v);

@@ -12,10 +12,11 @@
 //! mind that needs a CSR missing from this list is asking for a gate rebuild,
 //! which is the honest price of §9.8.
 //!
-//! The list is the privileged registers a mind actually needs to plan a machine:
-//! the trap and delegation registers, the PMP window, the S-mode mirror set, and
-//! the read-only identity/counter registers. Two lines each, so the table costs
-//! the budget almost nothing.
+//! The list is the privileged registers a mind actually needs to inspect or
+//! configure a machine: the trap and delegation registers, the PMP window, the
+//! S-mode mirror set, and the read-only identity/counter registers. Reads expose
+//! the whole curated table; writes are narrower because the gate cannot hand out
+//! the registers that implement its own recovery and protection.
 
 use core::arch::asm;
 
@@ -32,13 +33,7 @@ macro_rules! csr_table {
             Some(v)
         }
 
-        /// Write a CSR by number, then read it back.
-        ///
-        /// The read-back is the point: most privileged registers are WARL (write
-        /// any, read legal), so the value the operator asked for and the value the
-        /// machine accepted are routinely different. Returning the *accepted*
-        /// value means a mind is never wrong about the machine it is holding.
-        pub fn write(csr: u16, val: u64) -> Option<u64> {
+        fn write_raw(csr: u16, val: u64) -> Option<u64> {
             match csr {
                 $($num => unsafe { asm!(concat!("csrw ", stringify!($num), ", {0}"),
                                         in(reg) val, options(nomem, nostack)) },)*
@@ -58,8 +53,7 @@ csr_table!(
     // Supervisor mirror set: what a mind needs to place S-mode reflexes.
     0x100, 0x104, 0x105, 0x106, 0x140, 0x141, 0x142, 0x143, 0x144, 0x180,
     // Machine trap setup and handling.
-    0x300, 0x301, 0x302, 0x303, 0x304, 0x305, 0x306,
-    0x340, 0x341, 0x342, 0x343, 0x344,
+    0x300, 0x301, 0x302, 0x303, 0x304, 0x305, 0x306, 0x340, 0x341, 0x342, 0x343, 0x344,
     // menvcfg — a real M-mode configuration register with no route to it before
     // this: page-based memory type bits (PBMTE), hardware A/D-bit updates
     // (ADUE), cache-block-operation enables, and STCE, the gate on the Sstc
@@ -82,15 +76,56 @@ csr_table!(
     // this gate, and is recorded rather than silently absorbed into a claim
     // that turned out to be untestable. See bench/results/OPERATOR-SMOKE.md.
     0x30a,
-    // Physical memory protection: the mind may read these to audit the gate's
-    // own lock, and write them to build PMP cells for untrusted jobs.
-    0x3a0, 0x3a1, 0x3a2, 0x3a3,
-    0x3b0, 0x3b1, 0x3b2, 0x3b3, 0x3b4, 0x3b5, 0x3b6, 0x3b7,
-    // Counters and identity.  Read-only in practice; a write is accepted by the
-    // table and discarded by the hardware, which the read-back then reports.
-    0xc00, 0xc01, 0xc02,
-    0xf11, 0xf12, 0xf13, 0xf14,
+    // Physical memory protection: readable so the mind can audit the gate's
+    // lock. Writes are constitution-protected below; safely rebuilding a PMP
+    // layout needs structural validation, not a raw register write.
+    // On RV64 only the even-numbered pmpcfg CSRs exist.
+    0x3a0, 0x3a2, 0x3b0, 0x3b1, 0x3b2, 0x3b3, 0x3b4, 0x3b5, 0x3b6, 0x3b7,
+    // Counters and identity. Writes are explicitly refused below.
+    0xc00, 0xc01, 0xc02, 0xf11, 0xf12, 0xf13, 0xf14,
 );
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum WriteError {
+    Unknown,
+    ReadOnly,
+    /// This CSR is part of the recoverable constitution.  Letting `sysreg`
+    /// rewrite it would be another spelling of "turn the gate off".
+    Sovereignty,
+}
+
+/// Write a CSR the operator is allowed to configure, then read back the WARL
+/// value the hardware accepted.
+///
+/// The table above deliberately contains more *readable* than *writable* CSRs.
+/// In particular, the gate's trap vector, interrupt enables, trap scratch state,
+/// delegation state and PMP entries are its sovereignty mechanism.  An earlier
+/// implementation exposed all of them through the same blanket `csrw`; one
+/// `sysreg(mtvec, 0)` made the next watchdog interrupt lose the machine, and a
+/// `pmpcfg0` write removed the gate's own protection.  The recoverable
+/// constitution cannot delegate the ability to dismantle itself.
+pub fn write(csr: u16, val: u64) -> Result<u64, WriteError> {
+    match csr {
+        // Supervisor state belongs to the world installed on this hart.
+        0x100 | 0x104 | 0x105 | 0x106 | 0x140 | 0x141 | 0x142 | 0x143 | 0x144 | 0x180
+        // These machine registers configure lower-privilege execution without
+        // changing how the gate itself takes traps or protects its memory.
+        | 0x306 | 0x30a => write_raw(csr, val).ok_or(WriteError::Unknown),
+
+        // The gate owns these under DESIGN.md §3/§11.  `route` is the safe,
+        // machine-wide interface to delegation; PMP layout needs a future
+        // structural operation that can prove the gate range stays denied.
+        0x300 | 0x302 | 0x303 | 0x304 | 0x305
+        | 0x340 | 0x341 | 0x342 | 0x343 | 0x344
+        | 0x3a0 | 0x3a2
+        | 0x3b0 | 0x3b1 | 0x3b2 | 0x3b3 | 0x3b4 | 0x3b5 | 0x3b6 | 0x3b7 => {
+            Err(WriteError::Sovereignty)
+        }
+
+        _ if known(csr) => Err(WriteError::ReadOnly),
+        _ => Err(WriteError::Unknown),
+    }
+}
 
 // --------------------------------------------------------------------------
 // The handful of CSRs the gate itself manipulates, by name and inline.

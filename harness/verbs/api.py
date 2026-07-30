@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import abc
 from dataclasses import dataclass, field
-from typing import Iterable, Mapping, Sequence
+from typing import Callable, Iterable, Mapping, Sequence
 
 from ..protocol import schema
 from ..protocol.codec import Snapshot
@@ -162,6 +162,16 @@ class Rig(abc.ABC):
     def reset(self) -> Hello:
         """Power-cycle back to the `hello` state.  The workshop's reset button."""
         raise VerbUnsupported("reset", self.name)
+
+    def set_event_sink(self, sink: Callable[[Event], None] | None) -> bool:
+        """Observe events when the backend ingests them.
+
+        Backends without an asynchronous receive queue return ``False`` and keep
+        the ordinary ``poll_events`` behavior.  A queued transport can opt in so
+        a transcriber does not lose an event merely because the session closed
+        before the caller explicitly drained it.
+        """
+        return False
 
     # -- the eight verbs ---------------------------------------------------
 

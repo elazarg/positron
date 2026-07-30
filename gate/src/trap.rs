@@ -15,9 +15,7 @@
 use core::arch::global_asm;
 use core::sync::atomic::Ordering;
 
-use crate::harts::{
-    self, HartCtl, CMD_NONE, CMD_PARK, OFF_FIXUP, OFF_PC, OFF_REGS, OFF_STACK,
-};
+use crate::harts::{self, HartCtl, CMD_NONE, CMD_PARK, OFF_FIXUP, OFF_PC, OFF_REGS, OFF_STACK};
 use crate::{clint, csr, port, route};
 
 global_asm!(
@@ -264,6 +262,7 @@ extern "C" fn trap_rust(ctl: *mut HartCtl) {
     let cause = csr::mcause();
     let tval = csr::mtval();
     let epc = c.pc;
+    let mstatus = csr::mstatus();
 
     if cause >> 63 == 0 {
         // Was the gate itself touching an address the operator supplied?  Then this
@@ -275,6 +274,24 @@ extern "C" fn trap_rust(ctl: *mut HartCtl) {
             c.pc = fixup;
             return;
         }
+    }
+
+    // The snapshot belongs to the hart that trapped, so capture its CSR bank
+    // here, while executing on that hart.  Serialising it later from the port
+    // hart used to splice two harts into one plausible-looking snapshot.
+    let from_priv = (mstatus & csr::MSTATUS_MPP_MASK) >> csr::MSTATUS_MPP_SHIFT;
+    if from_priv != 3 {
+        c.privl = from_priv;
+        c.cause = cause;
+        c.tval = tval;
+        c.epc = epc;
+        c.snap_mstatus = mstatus;
+        c.snap_mie = csr::read(0x304).unwrap_or(0);
+        c.snap_mip = csr::read(0x344).unwrap_or(0);
+        c.snap_satp = csr::read(0x180).unwrap_or(0);
+    }
+
+    if cause >> 63 == 0 {
         // An exception with no installed route.  Freeze the context exactly as it
         // is and let the mind hold the conversation (DESIGN.md §7).  Nothing is
         // killed, nothing is "handled", and nothing is resumed on a guess.
@@ -303,6 +320,10 @@ extern "C" fn trap_rust(ctl: *mut HartCtl) {
             harts::freeze(hart, (1u64 << 63) | other, tval, epc);
         }
     }
+
+    // A `sysreg` mailbox is serviced on this hart so per-hart CSRs are not read
+    // from whichever hart happened to receive the UART frame.
+    harts::service_sysreg(c);
 
     // Whatever brought us here, honour a pending park request before returning.
     // This is the second half of the sovereignty guarantee: the IPI is the fast

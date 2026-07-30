@@ -216,7 +216,8 @@ def encode_cmd(verb: Verb, **kw) -> bytes:
     if verb is Verb.TICK:
         return struct.pack("<I", kw["period_us"])
     if verb is Verb.SYSREG:
-        return struct.pack("<HBBQ", kw["csr"], 1 if kw["rw"] == "w" else 0, 0,
+        return struct.pack("<IHBBQ", kw.get("hart", 0), kw["csr"],
+                           1 if kw["rw"] == "w" else 0, 0,
                            kw.get("value", 0) or 0)
     raise ProtocolError(f"unknown verb {verb!r}")
 
@@ -250,8 +251,8 @@ def decode_cmd(verb: Verb, body: bytes) -> dict:
         (period,) = struct.unpack("<I", body)
         return {"period_us": period}
     if verb is Verb.SYSREG:
-        csr, rw, _pad, val = struct.unpack("<HBBQ", body)
-        return {"csr": csr, "rw": "w" if rw else "r", "value": val}
+        hart, csr, rw, _pad, val = struct.unpack("<IHBBQ", body)
+        return {"hart": hart, "csr": csr, "rw": "w" if rw else "r", "value": val}
     raise ProtocolError(f"unknown verb {verb!r}")
 
 

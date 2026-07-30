@@ -53,6 +53,20 @@ class TranscribingRig(Rig):
         self.record_events = record_events
         self.close_transcript = close_transcript
         self._noted_close = False
+        self._observed: list[Event] = []
+        self._has_event_sink = inner.set_event_sink(self._observe_event)
+
+    def _observe_event(self, event: Event) -> None:
+        # `hello()` already records the opening event as its result, and the
+        # backend consumes that one frame while bootstrapping the connection.
+        if event.name != "hello":
+            self._observed.append(event)
+
+    def _flush_observed(self) -> None:
+        pending, self._observed = self._observed, []
+        if self.record_events:
+            for event in pending:
+                self.transcript.event(event.name, event.fields)
 
     # -- identity passes straight through ----------------------------------
 
@@ -73,23 +87,28 @@ class TranscribingRig(Rig):
         except VerbUnsupported as exc:
             self.transcript.cmd(name, args, ok=False, error="unsupported",
                                 meta={"backend": self.inner.name, "message": str(exc)})
+            self._flush_observed()
             raise
         except VerbError as exc:
             self.transcript.cmd(name, args, ok=False, error=exc.reason.name.lower(),
                                 meta={"detail": exc.detail, "message": str(exc)})
+            self._flush_observed()
             raise
         except RigClosed as exc:
             # The machine went away mid-verb.  The last thing a transcript can
             # honestly say is *when* it went away.
             self.transcript.cmd(name, args, ok=False, error="rig-closed",
                                 meta={"message": str(exc)})
+            self._flush_observed()
             raise
         except Exception as exc:
             # Not a refusal — a broken backend.  Still history.
             self.transcript.cmd(name, args, ok=False, error="exception",
                                 meta={"type": type(exc).__name__, "message": str(exc)})
+            self._flush_observed()
             raise
         self.transcript.cmd(name, args, result=result)
+        self._flush_observed()
         return result
 
     # -- lifecycle ---------------------------------------------------------
@@ -101,15 +120,22 @@ class TranscribingRig(Rig):
         return self._call("reset", {}, self.inner.reset)
 
     def close(self) -> None:
-        if not self._noted_close:
-            self._noted_close = True
-            try:
-                self.transcript.note("rig closed", backend=self.inner.name)
-            except TranscriptError:
-                pass  # the transcript was closed first; `close` stays idempotent
         try:
             self.inner.close()
         finally:
+            if self._has_event_sink:
+                try:
+                    self._flush_observed()
+                except TranscriptError:
+                    pass
+                self.inner.set_event_sink(None)
+                self._has_event_sink = False
+            if not self._noted_close:
+                self._noted_close = True
+                try:
+                    self.transcript.note("rig closed", backend=self.inner.name)
+                except TranscriptError:
+                    pass  # the transcript was closed first; `close` stays idempotent
             if self.close_transcript:
                 self.transcript.close()
 
@@ -152,7 +178,9 @@ class TranscribingRig(Rig):
 
     def poll_events(self, timeout: float = 0.0) -> list[Event]:
         events = self.inner.poll_events(timeout)
-        if self.record_events:
+        if self._has_event_sink:
+            self._flush_observed()
+        elif self.record_events:
             for ev in events:
                 self.transcript.event(ev.name, ev.fields)
         return events

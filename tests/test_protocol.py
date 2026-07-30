@@ -445,11 +445,12 @@ class TestBodyCodecs(unittest.TestCase):
                          {"hart": 2, "priv": int(schema.Priv.S), "sets": sets})
 
     def test_sysreg_rw_flag(self):
-        r = codec.encode_cmd(Verb.SYSREG, csr=0x300, rw="r", value=0)
-        w = codec.encode_cmd(Verb.SYSREG, csr=0x300, rw="w", value=1)
-        self.assertEqual(r[2], 0)
-        self.assertEqual(w[2], 1)
-        self.assertEqual(decode_cmd(Verb.SYSREG, w)["rw"], "w")
+        r = codec.encode_cmd(Verb.SYSREG, hart=2, csr=0x300, rw="r", value=0)
+        w = codec.encode_cmd(Verb.SYSREG, hart=2, csr=0x300, rw="w", value=1)
+        self.assertEqual(r[6], 0)
+        self.assertEqual(w[6], 1)
+        self.assertEqual(decode_cmd(Verb.SYSREG, w),
+                         {"hart": 2, "csr": 0x300, "rw": "w", "value": 1})
 
     def test_tick_clamp_values_encode(self):
         for us in (schema.TICK_MIN_US, schema.TICK_DEFAULT_US, schema.TICK_MAX_US):

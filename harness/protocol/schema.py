@@ -37,7 +37,7 @@ from __future__ import annotations
 import enum
 
 MAGIC = b"MXWL"
-PROTO_VERSION = 1
+PROTO_VERSION = 2
 HEADER_LEN = 20
 MAX_BODY = 4096
 #: Largest `peek` a single frame can answer, and largest `poke` payload.
@@ -254,7 +254,8 @@ CMD_BODY: dict[Verb, tuple[tuple[str, str], ...]] = {
     Verb.PARK: (("hart", "u32"),),
     Verb.ROUTE: (("vec", "u16"), ("kind", "u8"), ("priv", "u8"), ("pc", "u64")),
     Verb.TICK: (("period_us", "u32"),),
-    Verb.SYSREG: (("csr", "u16"), ("rw", "u8"), ("_pad", "u8"), ("value", "u64")),
+    Verb.SYSREG: (("hart", "u32"), ("csr", "u16"), ("rw", "u8"),
+                  ("_pad", "u8"), ("value", "u64")),
 }
 
 REPLY_BODY: dict[Verb, tuple[tuple[str, str], ...]] = {

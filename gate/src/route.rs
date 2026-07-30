@@ -64,7 +64,12 @@ fn plic_enable(hart: usize, supervisor: bool, source: u16, on: bool) {
 }
 
 fn plic_priority(source: u16, prio: u32) {
-    unsafe { write_volatile((PLIC + PLIC_PRIORITY + 4 * source as usize) as *mut u32, prio) }
+    unsafe {
+        write_volatile(
+            (PLIC + PLIC_PRIORITY + 4 * source as usize) as *mut u32,
+            prio,
+        )
+    }
 }
 
 fn plic_threshold(hart: usize, supervisor: bool, value: u32) {
@@ -95,7 +100,13 @@ pub struct Entry {
 
 impl Entry {
     const fn empty() -> Self {
-        Entry { vec: 0, kind: KIND_PORT, privl: 1, pc: 0, used: false }
+        Entry {
+            vec: 0,
+            kind: KIND_PORT,
+            privl: 1,
+            pc: 0,
+            used: false,
+        }
     }
 }
 
@@ -104,9 +115,6 @@ impl Entry {
 /// a `virt` machine has.
 pub const MAX_ROUTES: usize = 96;
 static ROUTES: Shared<[Entry; MAX_ROUTES]> = Shared::new([Entry::empty(); MAX_ROUTES]);
-
-/// The single S-mode entry point every DIRECT route shares.  0 means unset.
-static STVEC_PC: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
 
 pub enum Refusal {
     BadArgs,
@@ -121,61 +129,78 @@ pub fn set(vec: u16, kind: u8, pc: u64, privl: u8) -> Result<(), Refusal> {
     if vec == IRQ_M_TIMER || vec == IRQ_M_SOFT {
         return Err(Refusal::Sovereignty);
     }
+    if kind != KIND_PORT && kind != KIND_DIRECT {
+        return Err(Refusal::BadArgs);
+    }
+    if (VEC_EXC_BASE + 64..VEC_PLIC_BASE).contains(&vec) {
+        return Err(Refusal::BadArgs);
+    }
+    if vec >= VEC_PLIC_BASE {
+        let source = vec - VEC_PLIC_BASE;
+        if source == 0 || source > PLIC_MAX_SOURCE {
+            return Err(Refusal::BadArgs);
+        }
+    }
     if kind == KIND_DIRECT {
         // Same argument as `run`: M-mode code can mask the gate out of existence.
         if privl == 3 {
             return Err(Refusal::Sovereignty);
         }
+        // RISC-V delegation enters through S-mode's `stvec`; it cannot enter
+        // U-mode directly. Accepting U here used to silently grant the reflex S
+        // privilege instead.
+        if privl != 1 {
+            return Err(Refusal::BadArgs);
+        }
         if vec < VEC_EXC_BASE && !matches!(vec, IRQ_S_SOFT | IRQ_S_TIMER | IRQ_S_EXT) {
             // The ISA only lets M-mode delegate these three.
             return Err(Refusal::BadArgs);
         }
-        if vec >= VEC_PLIC_BASE && vec - VEC_PLIC_BASE > PLIC_MAX_SOURCE {
+        if pc == 0 || pc & 3 != 0 {
             return Err(Refusal::BadArgs);
         }
-        if pc & 3 != 0 {
-            return Err(Refusal::BadArgs);
-        }
-        let cur = STVEC_PC.load(Ordering::Acquire);
-        if cur != 0 && cur != pc {
+        let conflict = ROUTES
+            .get()
+            .iter()
+            .any(|e| e.used && e.vec != vec && e.kind == KIND_DIRECT && e.pc != pc);
+        if conflict {
             // The one-`stvec` constraint.  See the module docstring: the gate does
             // not grow a demux table.
             return Err(Refusal::BadArgs);
         }
-        STVEC_PC.store(pc, Ordering::Release);
-        apply_stvec(pc);
     }
 
-    apply(vec, kind, pc, privl)?;
+    // Reserve the representation before touching hardware. A full table must be
+    // a refusal with no side effects, not a live route whose transcript says it
+    // failed.
     record(vec, kind, pc, privl)?;
+    apply(vec, kind);
 
-    // Routing the last DIRECT vector back to the port releases `stvec`.
-    //
-    // Without this, the first DIRECT route pinned the machine's single S-mode
-    // entry point for the rest of its life: the operator could hand every vector
-    // back to the port and still not install a reflex anywhere else. That breaks
-    // the heal loop DESIGN.md §5.3 describes — "reflex faults -> mind diagnoses ->
-    // patches -> reinstalls" — for any repair that *moves* the reflex rather than
-    // patching it where it sits, and M3's exit criterion is an autonomous heal.
-    //
-    // The one-`stvec` argument justifies refusing two *simultaneous* entry points.
-    // It never justified refusing to ever change the one.
-    if !any_direct() {
-        STVEC_PC.store(0, Ordering::Release);
-        PENDING_STVEC.store(0, Ordering::Release);
-    }
+    // All direct routes share the one S-mode entry. Recompute it from committed
+    // table state, including zero when the last direct route is released.
+    let next_pc = ROUTES
+        .get()
+        .iter()
+        .find(|e| e.used && e.kind == KIND_DIRECT)
+        .map(|e| e.pc)
+        .unwrap_or(0);
+    apply_stvec(next_pc);
     Ok(())
 }
 
-/// Is any vector still bound directly into a reflex?
-fn any_direct() -> bool {
-    ROUTES
-        .get()
-        .iter()
-        .any(|e| e.used && e.kind == KIND_DIRECT)
+/// Does any committed route still need this delegated interrupt cause?
+///
+/// PLIC source vectors and the raw supervisor-external vector all share SEIE,
+/// so neither spelling may clear it while the other remains direct.
+fn any_direct_irq(irq: u16) -> bool {
+    ROUTES.get().iter().any(|e| {
+        e.used
+            && e.kind == KIND_DIRECT
+            && (e.vec == irq || (irq == IRQ_S_EXT && e.vec >= VEC_PLIC_BASE))
+    })
 }
 
-fn apply(vec: u16, kind: u8, pc: u64, _privl: u8) -> Result<(), Refusal> {
+fn apply(vec: u16, kind: u8) {
     let direct = kind == KIND_DIRECT;
     if vec >= VEC_PLIC_BASE {
         let source = vec - VEC_PLIC_BASE;
@@ -195,16 +220,16 @@ fn apply(vec: u16, kind: u8, pc: u64, _privl: u8) -> Result<(), Refusal> {
             plic_enable(h, false, source, !direct);
         }
         // A PLIC source reaches S-mode only if the external interrupt is delegated.
-        delegate_irq(IRQ_S_EXT, direct);
-        return Ok(());
+        // Every PLIC source shares supervisor-external cause 9. Releasing one
+        // source must not clear delegation while another source remains direct.
+        delegate_irq(IRQ_S_EXT, any_direct_irq(IRQ_S_EXT));
+        return;
     }
     if vec >= VEC_EXC_BASE {
         delegate_exc(vec - VEC_EXC_BASE, direct);
-        return Ok(());
+        return;
     }
-    delegate_irq(vec, direct);
-    let _ = pc;
-    Ok(())
+    delegate_irq(vec, any_direct_irq(vec));
 }
 
 // `mideleg`, `medeleg` and `stvec` are **per-hart** CSRs, and `route` is a
@@ -215,10 +240,8 @@ fn apply(vec: u16, kind: u8, pc: u64, _privl: u8) -> Result<(), Refusal> {
 // the port would be a route that worked or not depending on which hart the
 // operator's frame landed on, which is exactly the kind of hidden state
 // DESIGN.md §10.3 says must not exist.
-pub static WANT_MIDELEG: core::sync::atomic::AtomicU64 =
-    core::sync::atomic::AtomicU64::new(0);
-pub static WANT_MEDELEG: core::sync::atomic::AtomicU64 =
-    core::sync::atomic::AtomicU64::new(0);
+pub static WANT_MIDELEG: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
+pub static WANT_MEDELEG: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
 /// Set once anything has been bound, so `sync()` costs nothing on a machine with
 /// no routes installed.
 pub static ANY_ROUTE: AtomicBool = AtomicBool::new(false);
@@ -253,10 +276,7 @@ pub fn sync() {
     }
     crate::csr::set_mideleg(WANT_MIDELEG.load(Ordering::Acquire));
     crate::csr::set_medeleg(WANT_MEDELEG.load(Ordering::Acquire));
-    let want = PENDING_STVEC.load(Ordering::Acquire);
-    if want != 0 {
-        crate::csr::set_stvec(want);
-    }
+    crate::csr::set_stvec(PENDING_STVEC.load(Ordering::Acquire));
 }
 
 /// `stvec` is per-hart state, so every hart must install it.  The hart doing the
@@ -267,22 +287,41 @@ fn apply_stvec(pc: u64) {
     PENDING_STVEC.store(pc, Ordering::Release);
 }
 
-pub static PENDING_STVEC: core::sync::atomic::AtomicU64 =
-    core::sync::atomic::AtomicU64::new(0);
-
-
+pub static PENDING_STVEC: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
 
 fn record(vec: u16, kind: u8, pc: u64, privl: u8) -> Result<(), Refusal> {
     let table = ROUTES.get();
     for e in table.iter_mut() {
         if e.used && e.vec == vec {
-            *e = Entry { vec, kind, privl, pc, used: true };
+            *e = if kind == KIND_PORT {
+                Entry::empty()
+            } else {
+                Entry {
+                    vec,
+                    kind,
+                    privl,
+                    pc,
+                    used: true,
+                }
+            };
             return Ok(());
         }
     }
+    // PORT is the default and consumes no table entry. This also means a
+    // bind/release heal loop can run forever without exhausting a historical
+    // list of vectors that are no longer installed.
+    if kind == KIND_PORT {
+        return Ok(());
+    }
     for e in table.iter_mut() {
         if !e.used {
-            *e = Entry { vec, kind, privl, pc, used: true };
+            *e = Entry {
+                vec,
+                kind,
+                privl,
+                pc,
+                used: true,
+            };
             return Ok(());
         }
     }
@@ -290,7 +329,11 @@ fn record(vec: u16, kind: u8, pc: u64, privl: u8) -> Result<(), Refusal> {
 }
 
 pub fn lookup(vec: u16) -> Option<Entry> {
-    ROUTES.get().iter().copied().find(|e| e.used && e.vec == vec)
+    ROUTES
+        .get()
+        .iter()
+        .copied()
+        .find(|e| e.used && e.vec == vec)
 }
 
 /// A machine external interrupt reached the gate, which means the operator left

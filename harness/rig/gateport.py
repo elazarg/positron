@@ -1,7 +1,7 @@
 """The real port — framed verbs over the gate's UART (M1).
 
 This is the backend the design is actually about. Everything the mind does here
-crosses a 20-byte-framed wire to ~1.4 kloc of machine-resident Rust that
+crosses a 20-byte-framed wire to 1.8 kloc of machine-resident Rust that
 executes verbs and forwards events, and there is nothing else on the machine.
 
 What changes from the M0 puppet, and why it matters:
@@ -29,7 +29,7 @@ import socket
 import tempfile
 import time
 from dataclasses import dataclass, field, replace
-from typing import Mapping
+from typing import Callable, Mapping
 
 from ..protocol import codec, schema
 from ..protocol.codec import Frame, FrameDecoder, Snapshot
@@ -91,6 +91,7 @@ class GatePortRig(Rig):
         self._log = None
         self._dtb: object | None = None
         self._last_tick = 0.0
+        self._event_sink: Callable[[Event], None] | None = None
 
     # -- lifecycle ---------------------------------------------------------
 
@@ -168,6 +169,13 @@ class GatePortRig(Rig):
     def close(self) -> None:
         if self._sock is not None:
             try:
+                # Ingest bytes already waiting in the host socket before it is
+                # closed. An installed transcript sink observes these even when
+                # the operator never issued a final `events` command.
+                try:
+                    self._pump(0.0)
+                except RigClosed:
+                    pass
                 self._sock.close()
             finally:
                 self._sock = None
@@ -184,6 +192,10 @@ class GatePortRig(Rig):
 
     def __exit__(self, *exc) -> None:
         self.close()
+
+    def set_event_sink(self, sink: Callable[[Event], None] | None) -> bool:
+        self._event_sink = sink
+        return True
 
     # -- the wire ----------------------------------------------------------
 
@@ -226,19 +238,24 @@ class GatePortRig(Rig):
         try:
             ev = schema.Event(frame.op)
         except ValueError:
-            self._events.append(Event("unknown-event", {"op": frame.op}))
+            self._queue_event(Event("unknown-event", {"op": frame.op}))
             return
         try:
             fields = codec.decode_event(ev, frame.body)
         except Exception as exc:  # noqa: BLE001 - a short body is a wire problem
             # A truncated event body is a fact about the wire, not a Python error to
             # let escape as a bare struct.error nothing classifies.
-            self._events.append(Event("malformed-event", {
+            self._queue_event(Event("malformed-event", {
                 "op": frame.op, "blen": len(frame.body), "error": str(exc)}))
             return
         if ev is schema.Event.TRAP:
             fields["cause_name"] = _cause_name(fields["cause"])
-        self._events.append(Event(ev.name.lower(), fields))
+        self._queue_event(Event(ev.name.lower(), fields))
+
+    def _queue_event(self, event: Event) -> None:
+        self._events.append(event)
+        if self._event_sink is not None:
+            self._event_sink(event)
 
     def _await_kind(self, kind: Kind, op: int, timeout: float) -> Frame:
         deadline = time.monotonic() + timeout
@@ -335,7 +352,7 @@ class GatePortRig(Rig):
             # value would be the worst of both worlds.
             raise VerbError(Nak.BAD_ARGS, "sysreg write needs a value")
         return self._txn(Verb.SYSREG, codec.encode_cmd(
-            Verb.SYSREG, csr=num, rw=rw, value=value or 0))
+            Verb.SYSREG, hart=hart, csr=num, rw=rw, value=value or 0))
 
     # -- events ------------------------------------------------------------
 
@@ -409,7 +426,8 @@ class GatePortRig(Rig):
         if interval <= 0 or time.monotonic() - self._last_sent < interval:
             return
         try:
-            self._txn(Verb.SYSREG, codec.encode_cmd(Verb.SYSREG, csr=0xF14, rw="r", value=0))
+            self._txn(Verb.SYSREG, codec.encode_cmd(
+                Verb.SYSREG, hart=0, csr=0xF14, rw="r", value=0))
         except (VerbError, RigClosed):
             pass
 
@@ -497,7 +515,7 @@ CSR_NUMBERS: dict[str, int] = {
     "mie": 0x304, "mtvec": 0x305, "mcounteren": 0x306, "menvcfg": 0x30A,
     "mscratch": 0x340, "mepc": 0x341, "mcause": 0x342, "mtval": 0x343,
     "mip": 0x344,
-    "pmpcfg0": 0x3A0, "pmpcfg1": 0x3A1, "pmpcfg2": 0x3A2, "pmpcfg3": 0x3A3,
+    "pmpcfg0": 0x3A0, "pmpcfg2": 0x3A2,
     "pmpaddr0": 0x3B0, "pmpaddr1": 0x3B1, "pmpaddr2": 0x3B2, "pmpaddr3": 0x3B3,
     "pmpaddr4": 0x3B4, "pmpaddr5": 0x3B5, "pmpaddr6": 0x3B6, "pmpaddr7": 0x3B7,
     "cycle": 0xC00, "time": 0xC01, "instret": 0xC02,

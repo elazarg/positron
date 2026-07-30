@@ -32,7 +32,8 @@ It never compiled and has been removed; see that file.) So the JSON stays free o
   - a `bytes` field (schema type `"bytes"`) is a lowercase hex string;
   - a `snapshot` field is `{"x": [32 ints], "pc", "priv", "csrs": {name: int}}`,
     and the CSR wire order is `schema.SNAPSHOT_CSRS`, not the JSON key order;
-  - `sysreg.rw` is `"r"` or `"w"`; the wire byte is 0 or 1;
+  - `sysreg.hart` selects the hart whose CSR bank is accessed;
+    `sysreg.rw` is `"r"` or `"w"`; the wire byte is 0 or 1;
   - counts that the encoder derives are *omitted* (`poke.length` is
     `len(data)`, `run.nsets` is `len(sets)`) so the JSON can never contradict
     itself.  Padding fields are omitted for the same reason: they are zero.
@@ -294,10 +295,11 @@ CASES: tuple[GoldenCase, ...] = (
          Verb.TICK, tag=17, period_us=schema.TICK_MIN_US),
     _cmd("cmd_tick_max", "the slowest watchdog the clamp allows",
          Verb.TICK, tag=18, period_us=schema.TICK_MAX_US),
-    _cmd("cmd_sysreg_read", "read mstatus (CSR 0x300)",
-         Verb.SYSREG, tag=19, csr=0x300, rw="r", value=0),
-    _cmd("cmd_sysreg_write", "write mie (CSR 0x304), enabling the machine timer",
-         Verb.SYSREG, tag=20, csr=0x304, rw="w", value=0x0000_0000_0000_0080),
+    _cmd("cmd_sysreg_read", "read hart 0 mstatus (CSR 0x300)",
+         Verb.SYSREG, tag=19, hart=0, csr=0x300, rw="r", value=0),
+    _cmd("cmd_sysreg_write", "write hart 2 scounteren (CSR 0x106)",
+         Verb.SYSREG, tag=20, hart=2, csr=0x106, rw="w",
+         value=0x0000_0000_0000_0007),
 
     # ---- replies: gate -> mind, success ------------------------------------
     _reply("reply_peek", "the line workloads/hello prints, read back out of RAM",
@@ -323,7 +325,7 @@ CASES: tuple[GoldenCase, ...] = (
 
     # ---- events: gate -> mind, unsolicited ---------------------------------
     _event("evt_hello", "power-on: the reference machine, before any decision",
-           Event.HELLO, proto_ver=schema.PROTO_VERSION, gate_ver=1, nharts=4,
+           Event.HELLO, proto_ver=schema.PROTO_VERSION, gate_ver=2, nharts=4,
            boot_hart=0, gate_start=0x8000_0000, gate_len=0x0002_0000,
            dtb_addr=0x8FE0_0000, dtb_len=8124, tick_us=schema.TICK_DEFAULT_US),
     _event("evt_trap", "a load access fault at address 0 on hart 1",
