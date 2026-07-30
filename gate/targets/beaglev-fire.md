@@ -214,6 +214,51 @@ both input and output hashes. The payload is deliberately marked unsigned:
 HSS image authentication and the future externally signed allowed-heartbeat
 authority are different protocols and must not be blurred together.
 
+## Boot media and cold boot
+
+Pinned HSS does not open a file named `payload.bin`. Its eMMC boot service
+validates the primary GPT and partition-entry CRCs, finds the partition with
+type GUID `21686148-6449-6e6f-744e-656564454649`, and reads the payload from
+that partition's first LBA. The GUID's on-disk bytes spell
+`Hah!IdontNeedEFI`. If GPT discovery fails, this HSS revision still attempts
+LBA 0; Maxwell's preparation path rejects the image instead of reproducing
+that fallback.
+
+Prepare an ordinary output file from a BeagleV-Fire `sdcard.img`:
+
+```sh
+python3 tools/prepare_beaglev_fire_image.py \
+  --base /path/to/beaglev-fire-sdcard.img \
+  --output run/beaglev-fire-maxwell.img
+```
+
+The tool requires regular input files and a new regular output path. It refuses
+devices and existing outputs, validates both primary GPT CRCs and the exact HSS
+partition geometry consumed by pinned firmware, verifies the payload against
+`gate/gate-beaglev-fire.hss.json`, and verifies the installed bytes. Only the
+HSS partition changes; its unused tail is cleared so an older, longer payload
+cannot remain latent. The adjacent `.maxwell.json` manifest records the base,
+payload, and resulting image hashes. This is still an unsigned development
+image.
+
+The physical operation then follows BeagleBoard's
+[eMMC flashing procedure](https://docs.beagleboard.org/boards/beaglev/fire/demos-and-tutorials/flashing-board.html):
+
+1. connect a 3.3 V USB-UART adapter at 115200 baud and interrupt HSS;
+2. select `mmc`, then run `usbdmsc` to expose eMMC over the board's USB-C port;
+3. on the host, positively identify and unmount the newly exposed device;
+4. write the entire prepared image to that device using the documented imaging
+   method—never pass the device path to Maxwell's preparation tool;
+5. finish and remove the mass-storage connection, then power the board off;
+6. start `./mx hello --backend
+   serial:path=/dev/ttyUSB0,baud=115200,timeout=30 --workdir
+   run/beaglev-first`; and
+7. cold-power the board while that listener is already waiting.
+
+The listener's frame decoder discards HSS's textual boot preamble and accepts
+the first valid Maxwell `HELLO`. No physical reset capability is claimed until
+a reset line is actually wired.
+
 ## Future embodiment
 
 FPGA fabric makes the board a useful bridge rather than the final robot. A

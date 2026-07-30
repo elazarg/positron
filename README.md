@@ -79,6 +79,9 @@ see `tools/install-qemu.sh`.
 ./mx demo m1              # M1 exit criterion: real gate, uart-echo reflex, watchdog comeback
 ./mx bench judgment       # planner0 control arm vs. the mind, per DESIGN §14 M0
 ./mx bench transition --workdir /tmp/m5  # on-machine handoff/rollback timing
+python3 tools/prepare_beaglev_fire_image.py --base /path/to/sdcard.img \
+  --output run/beaglev-fire-maxwell.img
+                          # validate GPT + payload, create a flashable regular file
 ./mx bench metal-preflight --backend serial:path=/dev/ttyUSB0,baud=115200 \
   --workdir run/beaglev-preflight
                           # read-only first physical acceptance, start before reset
@@ -92,6 +95,13 @@ python3 -m bench.m2_compare --workdir /tmp/m2 --ledger /tmp/m2-ledger.json
 
 Every one of those writes a transcript. Transcripts that back a claim in `bench/results/` are
 committed with it; the rest are scratch.
+
+The image preparer writes neither the base image nor a block device. It validates
+both GPT CRCs, requires exactly one HSS boot partition, verifies the pinned HSS
+payload manifest and header CRC, replaces only that partition in a new image,
+zeroes its unused tail, and emits hashes in a preparation manifest. See the
+[target dossier](gate/targets/beaglev-fire.md#boot-media-and-cold-boot) before
+flashing.
 
 For a first physical BeagleV-Fire boot, start the listener before cold-resetting
 the board so it cannot miss the one-shot `HELLO`:

@@ -377,7 +377,9 @@ Work items (target per standing decision at M5 exit):
    four-hart HSS payload now build and inspect correctly. The standard-library
    physical tty backend speaks the existing framed verb protocol and listens
    before reset without pretending to control an unwired reset line; first
-   receive a cold physical `hello`, then reduce that root.
+   receive a cold physical `hello`, then reduce that root. The boot-media path
+   validates the exact GPT partition HSS consumes and produces a separate,
+   hashed image while refusing devices and HSS's unsafe LBA-0 fallback.
 2. Per-master IOPMP as the DMA delegation mechanism; install and read back a
    GEM Ethernet DMA cell, then delegate the device to an untrusted partition
    and prove an out-of-cell DMA attempt is denied. This is protection rather

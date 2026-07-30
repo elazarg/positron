@@ -31,6 +31,21 @@ The HSS payload is unsigned and is identified as such in
 `gate/gate-beaglev-fire.hss.json`. Boot-image authentication is separate from
 the later externally signed allowed-heartbeat protocol.
 
+## Boot-media preparation
+
+The pinned eMMC path reads the payload raw from the first LBA of the GPT
+BIOS-boot/HSS partition; it does not search a filesystem. Its failure path can
+fall back to LBA 0. `tools/prepare_beaglev_fire_image.py` deliberately accepts
+neither that ambiguity nor direct device writes.
+
+It validates the primary GPT header and full partition-entry-array CRCs,
+requires exactly one in-bounds HSS partition, checks the payload's pinned-build
+manifest, embedded length, and HSS header CRC, then creates a new regular image.
+Only the named partition is replaced, its stale tail is zeroed, and the result
+is reread before base/payload/output hashes are published. Twelve synthetic
+image tests cover the successful byte boundary and the malformed, duplicate,
+oversize, stale-hash, existing-output, and device-input refusal paths.
+
 ## Handoff inspection
 
 Microchip's payload generator `v0.99.53`, built from the pinned HSS commit
@@ -87,9 +102,9 @@ bytes unchanged.
 - disassembly shows QEMU chooses boot hart 0 and BeagleV-Fire chooses boot hart
   1 at `_start`;
 - 76 live QEMU gate tests pass with the shared transport changes;
-- all 653 discovered tests pass in the host-only profile (158 QEMU-dependent
-  cases skipped there), including the six physical-port and nine pre-interface
-  IOPMP probe tests; and
+- all 665 discovered tests pass in the host-only profile (158 QEMU-dependent
+  cases skipped there), including the six physical-port, nine pre-interface
+  IOPMP probe, and twelve boot-media preparation tests; and
 - current gate: **3116/4000**.
 
 ## Not yet evidence
