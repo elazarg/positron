@@ -1,0 +1,82 @@
+"""The concurrent M3 deployment and its autonomous NIC-cargo repair."""
+
+from __future__ import annotations
+
+import json
+import os
+import tempfile
+import unittest
+from pathlib import Path
+
+from bench.m3_society import BATCH, CHECKSUM, DRIVER, GATE, HTTP, run
+from harness.notes import Ledger, check_against_transcript
+from harness.transcript.record import read_jsonl
+from harness.transcript.replay import validate
+from tools.inventory import inventory_from_transcript
+
+needs_qemu = unittest.skipIf(
+    os.environ.get("MAXWELL_NO_QEMU"), "MAXWELL_NO_QEMU is set"
+)
+needs_images = unittest.skipUnless(
+    all(path.exists() for path in (GATE, DRIVER, HTTP, BATCH, CHECKSUM)),
+    "build the gate, NIC recipe, and M3 workloads first",
+)
+
+
+@needs_qemu
+@needs_images
+class TestM3Society(unittest.TestCase):
+    def test_three_workloads_survive_an_autonomously_repaired_nic_fault(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            result = run(
+                root / "run",
+                root / "ledger.json",
+                requests=1,
+                warmups=0,
+            )
+
+        self.assertTrue(result["ok"], result["verdict"])
+        self.assertEqual(result["human_interventions"], 0)
+        self.assertLess(result["recovery_seconds"], 300)
+        self.assertEqual(
+            result["inventory_measured"],
+            [
+                "batch-worker",
+                "checksum-worker",
+                "ethernet-ring-v1",
+                "http-wiring",
+                "isolation:pmp-cell",
+                "uart",
+                "virtio-net-reflex",
+            ],
+        )
+
+
+published = Path("bench/results/m3-society/verdict.json")
+
+
+@unittest.skipUnless(published.exists(), "M3 society evidence is not published yet")
+class TestCommittedM3Society(unittest.TestCase):
+    def test_published_exit_run_replays_and_audits(self):
+        root = published.parent
+        verdict = json.loads(published.read_text())
+        transcript = root / "transcript.jsonl"
+        records = list(read_jsonl(transcript))
+        ledger = Ledger.load("notes/m3-society/ledger.json")
+        inventory = inventory_from_transcript(str(transcript))
+
+        self.assertTrue(verdict["ok"], verdict["verdict"])
+        self.assertEqual(verdict["human_interventions"], 0)
+        self.assertLess(verdict["recovery_seconds"], 300)
+        self.assertEqual(verdict["repair"]["changed_bytes"], 4)
+        self.assertEqual(validate(str(transcript)), [])
+        self.assertEqual(ledger.audit(), [])
+        self.assertEqual(check_against_transcript(ledger, records), [])
+        self.assertEqual(inventory["inventory_notes_rejected"], [])
+        self.assertEqual(inventory["inventory"], ledger.inventory())
+        self.assertEqual(inventory["inventory"], verdict["inventory_measured"])
+
+
+if __name__ == "__main__":
+    unittest.main()

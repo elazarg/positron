@@ -261,8 +261,12 @@ an embodied continuation capsule.
 - **W1 Harness & workshop** — grows every milestone; the M0 rig stays the test cell for every novel reflex before live install (DESIGN.md §5.3).
 - **W2 Gate** — M1 and M5 were the expected growth points. M3 falsified that
   estimate: a safe PMP cell required 78 lines of bounded mechanism, taking the
-  Stage-I gate from 1801 to 1879/2000. Until M5, further growth is for bugs only;
-  any exception is another falsification-#1 data point.
+  Stage-I gate from 1801 to 1879/2000. The M3 society then exposed three gate
+  correctness bugs whose fixes took it to 1894/2000: hart-count-dependent
+  backstop timing, actuator overwrite of parked contexts, and `run` losing both
+  instruction synchronization and delegated interrupt enables. Until M5,
+  further growth is for bugs only; any exception is another
+  falsification-#1 data point.
 - **W3 Recipe corpus** — every recipe ships source + blob + sidecar + a note stating its assurance level; corpus versioned with the mind, never resident on the machine (checklist §9.7).
 - **W4 Measurement** — `bench/results/` is append-only; every milestone's exit numbers land there with the transcript that produced them. The scoreboard tracks the §14 metrics table.
 - **W5 Formal (Lean)** — starts after M1 freezes the protocol: executable model of the gate's state (harts, PMP range, routes, watchdog) → sovereignty invariant → M5's transition machine → transition safety, commit uniqueness, exclusive ownership (DESIGN.md §15, in that order of mechanization: transition safety first is the design's call; sovereignty is its precondition, so model it first, prove transition safety first against it).
@@ -279,7 +283,7 @@ an embodied continuation capsule.
 | M0 | #4 first data — **measured: judgment paid on nothing.** `planner0:decode` reaches 3/3 on the repair task and a 40-line `keyword-scanner` reaches 7/7 on the layout task, both with no model. T3's published result is **withdrawn**: the task pre-translated the semantics it claimed to test. See `bench/results/M0-exit.md`. |
 | M1 | #1 budget watch begins — gate **1801**/2000. Grew 1406 → 1425 → 1554 → 1801 across three rounds of bug-fixing, all mechanism (nested-trap stack, per-hart delegation and CSR execution, snapshot capture, fault fixup, actuator election, transactional routes). Counted per round in `bench/results/M1-exit.md`; the remaining 199-line margin is now narrow and explicit. |
 | M2 | #2, #3 first data |
-| M3 | #2, #7; first data: PMP-cell safety needed **78 new gate lines**, contrary to the original “unchanged” estimate. Gate now **1879**/2000; live probes prove in-range write, out-of-range execution refusal, and out-of-range store fault with preserved evidence. |
+| M3 | #2, #7; PMP-cell safety needed **78 new gate lines**, contrary to the original “unchanged” estimate. The society run exposed three further context/watchdog bugs; their fixes bring the gate to **1894**/2000. Live probes cover confinement, code repair, parked-context integrity, and delegated interrupt preservation. |
 | M4 | #4 verdict, #3 strengthened — **go/no-go** |
 | M5 | #5, #6 (emulated device), #1 (v2 budget) |
 | M6 | #6 (real device), pre-embodiment review of #1–#7 |

@@ -175,20 +175,28 @@ extern "C" fn boot_main(_hart: usize, stack_top: u64) -> ! {
 pub(crate) fn actuator_loop() -> ! {
     let hart = csr::hartid();
     let c = harts::ctl(hart);
-    // The actuator hart keeps its own watchdog armed and its interrupts enabled.
-    // It is not exempt from the comeback it provides for everyone else: without a
-    // live timer here there would be no heartbeat, no unreachable-operator
-    // backstop, and no way for this hart to notice that it has become the last one
-    // able to serve the port.
-    clint::arm(hart, harts::TICK_US.load(Ordering::Relaxed));
-    csr::set_mie(csr::MIE_MSIE | csr::MIE_MTIE | csr::MIE_MEIE);
-    csr::set_mstatus(csr::mstatus() | csr::MSTATUS_MIE);
+    // We are already inside the gate, polling the only things an interrupt would
+    // bring us back to poll. Do not take nested M-mode interrupts here. The trap
+    // stub's HartCtl is the parked workload context; using it as a nested gate
+    // frame would overwrite the very snapshot `park` promised to preserve. A
+    // running workload still gets the hardware watchdog interrupt in `resume`;
+    // the actuator instead advances the same watchdog epochs directly from
+    // `mtime`, while keeping its parked context untouched.
+    clint::disarm(hart);
+    csr::set_mie(0);
+    csr::set_mstatus(csr::mstatus() & !csr::MSTATUS_MIE);
+    let mut seen_epoch = u64::MAX;
     loop {
+        let epoch = harts::watchdog_epoch();
+        if epoch != seen_epoch {
+            seen_epoch = epoch;
+            trap::watchdog(hart);
+        }
         // Probe without the lock.  Spinning *inside* the lock would starve the
         // heartbeat and the frozen-hart reports, which both need a turn on the
-        // wire and both arrive from a timer trap on this same hart.
+        // wire.
         if uart::has_byte() && port::service(usize::MAX) {
-            harts::LAST_HEARD.store(harts::TICKS.load(Ordering::Relaxed), Ordering::Relaxed);
+            harts::LAST_HEARD.store(clint::mtime(), Ordering::Relaxed);
         }
         harts::drain_reports();
         // A `run` naming this hart cannot resume from inside the verb — the reply

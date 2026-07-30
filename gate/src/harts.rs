@@ -34,6 +34,7 @@
 //! this, and it is left unimplemented on purpose: a build that can renounce
 //! rescue must be a deliberate act, not a flag someone flipped.
 
+use core::arch::asm;
 use core::mem::offset_of;
 use core::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 
@@ -163,8 +164,13 @@ static HARTS: Shared<[HartCtl; MAX_HARTS]> = Shared::new([const { HartCtl::new()
 /// hart re-arms its own timer from it inside the timer trap.
 pub static TICK_US: AtomicU32 = AtomicU32::new(clint::TICK_DEFAULT_US);
 
-/// Watchdog ticks since boot, and the tick at which the port last heard from the
-/// operator.  Together they are the unreachable-operator backstop (§3).
+/// Per-hart watchdog trap entries since boot, and the absolute `mtime` at which
+/// the port last heard from the operator.
+///
+/// `TICKS` is useful telemetry, but it is not elapsed time: on four running
+/// harts it advances roughly four times per period. The backstop therefore uses
+/// `LAST_HEARD` as a clock sample, so "100 ticks" remains ten seconds at the
+/// default period independent of hart count or a change of watchdog period.
 pub static TICKS: AtomicU64 = AtomicU64::new(0);
 pub static LAST_HEARD: AtomicU64 = AtomicU64::new(0);
 
@@ -198,6 +204,12 @@ pub static ACTUATOR: AtomicU64 = AtomicU64::new(0);
 /// sides agreeing is what keeps the backstop from firing on an operator that is
 /// merely thinking.
 pub const UNREACHABLE_TICKS: u64 = 100;
+
+#[inline]
+pub fn watchdog_epoch() -> u64 {
+    let period = TICK_US.load(Ordering::Relaxed);
+    clint::mtime() / clint::us_to_ticks(period).max(1)
+}
 
 pub fn ctl(hart: usize) -> &'static mut HartCtl {
     &mut HARTS.get()[hart]
@@ -351,9 +363,21 @@ fn resume(hart: usize) -> ! {
     // included so a device source the operator routed to the port can actually
     // reach the gate; a parked hart deliberately does *not* enable it, because a
     // pending external interrupt would make its `wfi` return forever.
-    csr::set_mie(csr::MIE_MSIE | csr::MIE_MTIE | csr::MIE_MEIE);
+    // `mie` also physically carries delegated supervisor-enable bits. The NIC
+    // reflex, for example, sets `sie.SEIE`, which appears as bit 9 here. Replacing
+    // the register with the gate's three M-mode bits on every resume silently
+    // disabled that reflex after the first park. Retain the captured context and
+    // force only the constitutional M timer/IPI/external enables on.
+    csr::set_mie(c.snap_mie | csr::MIE_MSIE | csr::MIE_MTIE | csr::MIE_MEIE);
     clint::arm(hart, TICK_US.load(Ordering::Relaxed));
     c.state.store(ST_RUNNING, Ordering::Release);
+    // `poke` may have installed or repaired instructions while this hart was
+    // parked. RISC-V does not make data writes visible to instruction fetch
+    // without a local FENCE.I, and QEMU correctly retains the old translated
+    // block otherwise. Every `run` is the target hart's synchronization point:
+    // by executing the fence here, the port's ordinary poke-then-run contract
+    // also works for code that this hart executed before it was parked.
+    unsafe { asm!("fence.i", options(nomem, nostack)) };
     unsafe { crate::trap::restore_and_mret() }
 }
 

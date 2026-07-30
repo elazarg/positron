@@ -18,6 +18,7 @@ These workloads exist to make the milestones falsifiable:
 | [`http`](http/) | ARP, IPv4, TCP, and static HTTP can be ordinary heapless cargo with no steady-state mind calls | M2 |
 | [`shell`](shell/) | a host can receive a prompt and execute native commands without turning the gate into a syscall layer | M2 |
 | [`checksum`](checksum/) | an ordinary batch job can run with one hardware-confined RAM cell and no device authority | M3 |
+| [`batch`](batch/) | independent CPU work keeps making observable progress while the rest of the machine remains live | M3/M4 |
 
 ## What a workload may assume
 

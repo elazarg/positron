@@ -1,0 +1,37 @@
+{
+ "args": {},
+ "bss_bytes": 0,
+ "built_from": "workloads/batch",
+ "elf_sha256": "sha256:b6e45e046aa832ed4b1e95be001dba00661e675840e2d05c336e6d572384f2c3",
+ "entry": 2150629376,
+ "load_addr": 2150629376,
+ "machine": "riscv64",
+ "name": "batch",
+ "notes": "batch \u2014 a device-free CPU load with observable progress",
+ "priv": "M",
+ "segments": [
+  {
+   "len": 90,
+   "paddr": 2150629376,
+   "perm": "r-x",
+   "zeros": 0
+  },
+  {
+   "len": 16,
+   "paddr": 2150629472,
+   "perm": "r--",
+   "zeros": 0
+  }
+ ],
+ "sha256": "sha256:8b270ee1231e2650de7e31cdc524466e4d68182499c3a70ed181c66b409309ea",
+ "sidecar_version": 1,
+ "size": 112,
+ "symbols": {
+  "LOAD_ADDR": 2150629376,
+  "__bss_end": 2150629488,
+  "__bss_start": 2150629488,
+  "_batch_end": 2150629488,
+  "_batch_start": 2150629376,
+  "batch_start": 2150629390
+ }
+}

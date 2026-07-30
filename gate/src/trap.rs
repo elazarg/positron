@@ -342,14 +342,16 @@ extern "C" fn trap_rust(ctl: *mut HartCtl) {
 }
 
 /// The watchdog tick.  "Runs the actuator loop regardless of what is executing."
-fn watchdog(hart: usize) {
+pub(crate) fn watchdog(hart: usize) {
     let n = harts::TICKS.fetch_add(1, Ordering::Relaxed) + 1;
+    let now = clint::mtime();
+    let epoch = harts::watchdog_epoch();
 
     // Service the port from whichever hart got here, under a lock.  This is why
     // the gate needs no hart of its own: the operator is reachable while any
     // hart is executing anything at all.
     if port::service(4) {
-        harts::LAST_HEARD.store(n, Ordering::Relaxed);
+        harts::LAST_HEARD.store(now, Ordering::Relaxed);
     }
     harts::drain_reports();
 
@@ -357,12 +359,12 @@ fn watchdog(hart: usize) {
     // in this period — *not* by hart 0, which the operator may have been given.
     // One event per period on a machine of any size: the epoch is derived from
     // `mtime`, so four harts ticking do not produce four heartbeats.
-    let period = harts::TICK_US.load(Ordering::Relaxed);
-    let epoch = clint::mtime() / clint::us_to_ticks(period).max(1);
     if harts::TICK_EPOCH.swap(epoch, Ordering::AcqRel) != epoch {
         port::send_tick(n);
         let last = harts::LAST_HEARD.load(Ordering::Relaxed);
-        if n.wrapping_sub(last) > harts::UNREACHABLE_TICKS {
+        let period = harts::TICK_US.load(Ordering::Relaxed);
+        let silence = clint::us_to_ticks(period).saturating_mul(harts::UNREACHABLE_TICKS);
+        if now.wrapping_sub(last) > silence {
             harts::park_everything();
         }
     }

@@ -1,6 +1,6 @@
 # gate — the machine-resident stub
 
-*1879 lines of Rust and assembly. Everything else on this machine, the operator put there.*
+*1894 lines of Rust and assembly. Everything else on this machine, the operator put there.*
 
 The gate is an actuator. It executes verbs arriving on the port and forwards events to the port.
 It never chooses among alternatives. If you find a policy in here, that is a bug against
@@ -9,11 +9,11 @@ It never chooses among alternatives. If you find a policy in here, that is a bug
 ```
 src/
   port.rs      framing, CRC32, the resynchronising decoder, every event 344
-  harts.rs     the hart table, parking, run/park, CSR mailboxes         419
-  trap.rs      the M-mode vector, fault fixup, target-hart snapshots    246
+  harts.rs     the hart table, parking, run/park, CSR mailboxes         426
+  trap.rs      the M-mode vector, fault fixup, target-hart snapshots    248
   route.rs     transactional routes, mideleg/medeleg, the PLIC          241
   verbs.rs     dispatch of the eight verbs                              193
-  main.rs      entry, the boot handshake, hello, the actuator loop     119
+  main.rs      entry, the boot handshake, hello, the actuator loop     125
   csr.rs       the curated and sovereignty-safe CSR table              137
   clint.rs     the one timer, and the IPI                               46
   uart.rs      the port's transport, and nothing else                   42
@@ -140,7 +140,7 @@ elects itself the actuator by compare-exchange — exactly one winner. The boot 
 takes the first turn deterministically; every later turn is contested. The heartbeat
 is emitted once per watchdog epoch by whoever gets there first.
 
-## Eight things that were wrong, and how they were found
+## Eleven things that were wrong, and how they were found
 
 Recorded because a 1.8 kloc trusted base earns trust by saying what went wrong in it.
 
@@ -185,6 +185,24 @@ Recorded because a 1.8 kloc trusted base earns trust by saying what went wrong i
    for a reply lived only in the backend queue. The backend now exposes an
    observation sink, and the transcriber records each ingested event exactly once
    even if the caller never explicitly polls.
+8. **The unreachable-operator window shrank with hart count.** The gate compared
+   silence against a counter incremented by every hart's timer trap. Four running
+   harts therefore turned the documented ten-second window into roughly 2.5
+   seconds. The backstop now compares wall-clock watchdog epochs; aggregate trap
+   count remains telemetry only.
+9. **A newly parked hart could erase its own cargo snapshot.** With every hart
+   delegated, that hart could win actuator election immediately. Its next nested
+   M-mode timer trap saved the actuator loop over the `HartCtl` context that
+   `park` had just promised to preserve. A polling actuator is already inside the
+   gate, so it now advances the same `mtime` epochs directly with M interrupts
+   disabled; workload contexts still take the hardware watchdog.
+10. **Live code repair and interrupt state did not survive `run`.** RISC-V
+    requires a local `FENCE.I` after another context writes instructions, and
+    `run` rebuilt `mie` from only the gate's three bits, erasing delegated
+    `sie.SEIE`. The M3 society first kept executing stale reflex bytes, then
+    resumed a repaired NIC that could never receive another packet. `run` is now
+    the target-hart instruction synchronization point and retains captured
+    lower-privilege interrupt enables.
 
 ## Building and testing
 

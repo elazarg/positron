@@ -56,6 +56,11 @@ CELL_SETTING = CELL_BASE | (CELL_SIZE.bit_length() - 1)
 # memory effect followed by a stable place for the operator to park the hart.
 STORE_AND_SPIN = struct.pack("<II", 0x00B5_3023, 0x0000_006F)
 
+# `li t0, 0x200; csrs sie, t0; j .` — enable supervisor external
+# interrupts once, then stop touching the enable bit. A park/resume cycle must
+# preserve it as part of the captured lower-privilege context.
+ENABLE_SEIE_SPIN = struct.pack("<III", 0x2000_0293, 0x1042_A073, 0x0000_006F)
+
 needs_qemu = unittest.skipIf(os.environ.get("MAXWELL_NO_QEMU"), "MAXWELL_NO_QEMU is set")
 needs_gate = unittest.skipUnless(
     os.path.exists(GATE), f"no gate image at {GATE} (python3 tools/build.py gate)"
@@ -348,6 +353,34 @@ class TestGateBackstop(unittest.TestCase):
         self.rig.run(1, SCRATCH + 0x540, {}, Priv.S)
         self.rig.park(1)
 
+    def test_the_silent_window_does_not_shrink_with_four_running_harts(self):
+        """Elapsed watchdog epochs, not per-hart trap entries, define silence."""
+        period = 5_000
+        self.rig.tick(period)
+        for hart in range(4):
+            pc = SCRATCH + 0x580 + 0x10 * hart
+            self.rig.poke(pc, SPIN)
+            self.rig.run(hart, pc, {}, Priv.S)
+        try:
+            # Four harts produce 100 aggregate timer entries in about 125 ms,
+            # but the promised 100-period window is 500 ms.
+            time.sleep(0.25)
+            with self.assertRaises(VerbError) as caught:
+                self.rig.regs(1)
+            self.assertEqual(caught.exception.reason, Nak.HART_RUNNING)
+
+            # Changing the period changes the epoch quotient discontinuously.
+            # Silence is measured from absolute mtime, so increasing it cannot
+            # wrap a smaller epoch past LAST_HEARD and park the world.
+            self.rig.tick(schema.TICK_DEFAULT_US)
+            time.sleep(0.2)
+            with self.assertRaises(VerbError) as caught:
+                self.rig.regs(1)
+            self.assertEqual(caught.exception.reason, Nak.HART_RUNNING)
+        finally:
+            for hart in range(4):
+                self.rig.park(hart)
+
 
 class TestKeepaliveMatchesTheWindow(unittest.TestCase):
     """The obligation the gate places on the mind, derived rather than guessed.
@@ -406,6 +439,80 @@ class TestGateHarts(GateCase):
         snap = self.rig.park(2)
         self.assertEqual(snap.x[10], 0xDEAD, "a0")
         self.assertEqual(snap.x[2], 0x8030_0000, "sp")
+
+    def test_resume_preserves_delegated_supervisor_interrupt_enables(self):
+        pc = SCRATCH + 0x360
+        self.rig.poke(pc, ENABLE_SEIE_SPIN)
+        self.rig.route(vec_irq(9), RouteTarget.direct(pc, Priv.S))
+        try:
+            self.rig.run(2, pc, {}, Priv.S)
+            first = self.rig.park(2)
+            self.assertEqual(first.csrs["mie"] & 0x200, 0x200)
+
+            # Resume at the stable `j .`, after the one instruction that set
+            # SEIE. If `run` reconstructs mie instead of restoring it, nothing
+            # in the workload can hide the loss.
+            self.rig.run(2, first.pc, {}, Priv.S)
+            second = self.rig.park(2)
+            self.assertEqual(second.csrs["mie"] & 0x200, 0x200)
+        finally:
+            self.rig.route(vec_irq(9), RouteTarget.port())
+
+    def test_run_synchronizes_a_live_code_patch_to_instruction_fetch(self):
+        pc = SCRATCH + 0x3A0
+        self.rig.poke(pc, SPIN)
+        self.rig.run(1, pc, {}, Priv.S)
+        self.rig.park(1)
+
+        # This address has already been fetched. Without a target-hart FENCE.I,
+        # QEMU correctly keeps executing its old translation after the poke.
+        self.rig.poke(pc, b"\0\0\0\0")
+        self.rig.run(1, pc, {}, Priv.S)
+        deadline = time.monotonic() + 3.0
+        trap = None
+        while time.monotonic() < deadline and trap is None:
+            trap = next(
+                (
+                    event
+                    for event in self.rig.poll_events(0.1)
+                    if event.name == "trap" and event.fields["hart"] == 1
+                ),
+                None,
+            )
+        self.assertIsNotNone(trap)
+        self.assertEqual(trap.fields["cause"], 2)
+        self.assertEqual(trap.fields["epc"], pc)
+
+        # Leave the shared class machine with an ordinary parked context.
+        self.rig.poke(pc, SPIN)
+        self.rig.run(1, pc, {}, Priv.S)
+        self.rig.park(1)
+
+    def test_an_elected_actuator_does_not_overwrite_the_parked_context(self):
+        pcs = [SCRATCH + 0x700 + 0x10 * hart for hart in range(4)]
+        for hart, pc in enumerate(pcs):
+            self.rig.poke(pc, SPIN)
+            self.rig.run(
+                hart,
+                pc,
+                {"a0": 0xA000 + hart, "sp": 0x8190_0000 + 0x1000 * hart},
+                Priv.S,
+            )
+        try:
+            parked = self.rig.park(1)
+            # With every other hart delegated, the newly parked hart may become
+            # the polling actuator. Multiple watchdog epochs must not turn its
+            # cargo snapshot into a snapshot of the gate's actuator loop.
+            deadline = time.monotonic() + 0.3
+            while time.monotonic() < deadline:
+                self.rig.poll_events(0.05)
+            after = self.rig.regs(1)
+            self.assertEqual(after.pc, parked.pc)
+            self.assertEqual(after.x[10], 0xA001)
+            self.assertEqual(after.x[2], 0x8190_1000)
+        finally:
+            for hart in (0, 2, 3):
+                self.rig.park(hart)
 
     def test_a_nonexistent_hart_is_refused(self):
         with self.assertRaises(VerbError) as caught:
