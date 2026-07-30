@@ -42,3 +42,35 @@ complete, reusing an occupied slot, accepting an out-of-range length, or
 observing more than eight outstanding entries is a protocol violation. The
 driver contains malformed TX entries by dropping them without DMA and records
 the observation in `STATS`.
+
+## Device continuation v1
+
+The Ethernet-ring counters are the semantic queue state across a device reset.
+The virtqueue descriptor tables and 16-bit available/used indices are
+implementation state and are rebuilt from zero by the new owner. After draining
+TX and resetting the device, the old owner publishes this 96-byte little-endian
+record:
+
+| offset | width | meaning |
+|---:|---:|---|
+| `0x00` | 8 | magic `MXNETC1\0` |
+| `0x08` | 2 | version `1` |
+| `0x0a` | 2 | record length `96` |
+| `0x0c` | 4 | flags, zero |
+| `0x10` | 8 | negotiated feature bits |
+| `0x18` | 8 | MAC in the low six bytes; high bytes zero |
+| `0x20` | 8 | RX-ring producer |
+| `0x28` | 8 | RX-ring consumer |
+| `0x30` | 8 | TX-ring producer |
+| `0x38` | 8 | TX-ring consumer |
+| `0x40` | 8 | cumulative NIC RX observations |
+| `0x48` | 8 | cumulative NIC TX submissions |
+| `0x50` | 8 | cumulative drops |
+| `0x58` | 4 | IEEE CRC-32 over bytes `0x00..0x57` |
+| `0x5c` | 4 | reserved zero |
+
+The constructor must stop the TX producer before asking the device owner to
+quiesce. At acknowledgement, both producer/consumer distances must be valid and
+TX must be empty. The record can then be carried as an opaque device
+continuation in the world capsule. The successor validates it, rebuilds the
+legacy virtqueues, and resumes at the shared rings' existing 64-bit sequences.

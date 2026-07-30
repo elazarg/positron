@@ -282,10 +282,14 @@ pub fn park_loop(state: u32) -> ! {
     }
     loop {
         clint::disarm(hart);
-        clint::clear_ipi(hart);
         csr::set_mstatus(csr::mstatus() & !csr::MSTATUS_MIE);
         csr::set_mie(csr::MIE_MSIE);
-        csr::wfi();
+        // Clear the wakeup *before* inspecting the mailbox. If a sender
+        // published a command just before this iteration, clearing its IPI is
+        // harmless because the command is now observed below. If it publishes
+        // after the inspection, MSIP remains pending and the following WFI
+        // returns. Clearing immediately before WFI, as this loop once did,
+        // admitted a lost-wakeup race that could strand a PMP sysreg command.
         clint::clear_ipi(hart);
         if c.cmd
             .compare_exchange(CMD_RUN, CMD_NONE, Ordering::AcqRel, Ordering::Acquire)
@@ -294,6 +298,7 @@ pub fn park_loop(state: u32) -> ! {
             resume(hart);
         }
         service_sysreg(c);
+        csr::wfi();
     }
 }
 

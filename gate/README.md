@@ -1,6 +1,6 @@
 # gate — the machine-resident stub
 
-*Current Stage-II gate: **2851/4000** lines of Rust and assembly. Everything
+*Current Stage-II gate: **2850/4000** lines of Rust and assembly. Everything
 else on this machine, the operator put there.*
 
 The gate is an actuator. It executes verbs arriving on the port and forwards events to the port.
@@ -195,9 +195,9 @@ elects itself the actuator by compare-exchange — exactly one winner. The boot 
 takes the first turn deterministically; every later turn is contested. The heartbeat
 is emitted once per watchdog epoch by whoever gets there first.
 
-## Thirteen things that were wrong, and how they were found
+## Fourteen things that were wrong, and how they were found
 
-Recorded because a 1.8 kloc trusted base earns trust by saying what went wrong in it.
+Recorded because a small trusted base earns trust by saying what went wrong in it.
 
 0. **A faulting `peek` bricked the machine permanently, and the fix is the
    `HartCtl.fixup` mechanism.** `peek` dereferenced the operator's address inside
@@ -274,6 +274,14 @@ Recorded because a 1.8 kloc trusted base earns trust by saying what went wrong i
     command in the gap. A timed-out run also cancels its command, so a refusal
     cannot execute late. The v2 local-handoff test exposed the race
     intermittently under the full suite and then in repeated isolated boots.
+13. **A parked hart could lose the IPI for a published mailbox command.** Its
+    loop cleared MSIP and then slept before inspecting `cmd`. If the sender had
+    published just before that clear, the command remained in RAM with no
+    wakeup, and successor PMP installation timed out intermittently. The loop
+    now clears MSIP, inspects and executes its mailbox, and only then enters
+    `wfi`; a later publication leaves MSIP pending. The full suite exposed this
+    in transition rollback, it reproduced on the second isolated boot, and the
+    corrected ordering survived fifteen consecutive fresh boots.
 
 ## Building and testing
 

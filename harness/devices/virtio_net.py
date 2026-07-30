@@ -18,6 +18,7 @@ features are refused explicitly.
 
 from __future__ import annotations
 
+import binascii
 import struct
 import time
 from dataclasses import dataclass
@@ -66,9 +67,136 @@ NET_HEADER = 10  # legacy virtio_net_hdr, with no negotiated extensions
 MAX_FRAME = 1514
 BUFFER_SIZE = 2048
 
+# Device continuation v1. This is recipe cargo carried in a become capsule, not
+# a gate ABI. Keep the byte form in exact agreement with recipes/virtio-net.
+NET_CONTINUATION_MAGIC = int.from_bytes(b"MXNETC1\0", "little")
+NET_CONTINUATION_VERSION = 1
+NET_CONTINUATION_BYTES = 96
+_NET_CONTINUATION = struct.Struct("<QHHIQQ7QII")
+assert _NET_CONTINUATION.size == NET_CONTINUATION_BYTES
+
 
 class VirtioNetError(Exception):
     """The NIC or its transport refused an operation."""
+
+
+@dataclass(frozen=True)
+class VirtioNetContinuation:
+    """Semantic virtio-net state that survives a legacy device reset."""
+
+    features: int
+    mac: bytes
+    rx_producer: int
+    rx_consumer: int
+    tx_producer: int
+    tx_consumer: int
+    nic_rx: int
+    nic_tx: int
+    drops: int
+
+    @staticmethod
+    def _validate_ring(name: str, producer: int, consumer: int) -> None:
+        occupied = (producer - consumer) & 0xFFFF_FFFF_FFFF_FFFF
+        if occupied > 8:
+            raise VirtioNetError(
+                f"{name} continuation has {occupied} entries in an eight-slot ring"
+            )
+
+    def _validate(self) -> None:
+        if not self.features & F_MAC:
+            raise VirtioNetError("virtio-net continuation omits VIRTIO_NET_F_MAC")
+        if len(self.mac) != 6:
+            raise VirtioNetError("virtio-net continuation MAC must be six bytes")
+        values = (
+            self.features,
+            self.rx_producer,
+            self.rx_consumer,
+            self.tx_producer,
+            self.tx_consumer,
+            self.nic_rx,
+            self.nic_tx,
+            self.drops,
+        )
+        if any(value < 0 or value > 0xFFFF_FFFF_FFFF_FFFF for value in values):
+            raise VirtioNetError("virtio-net continuation fields must fit u64")
+        self._validate_ring("RX", self.rx_producer, self.rx_consumer)
+        self._validate_ring("TX", self.tx_producer, self.tx_consumer)
+
+    def encode(self) -> bytes:
+        self._validate()
+        raw = _NET_CONTINUATION.pack(
+            NET_CONTINUATION_MAGIC,
+            NET_CONTINUATION_VERSION,
+            NET_CONTINUATION_BYTES,
+            0,
+            self.features,
+            int.from_bytes(self.mac, "little"),
+            self.rx_producer,
+            self.rx_consumer,
+            self.tx_producer,
+            self.tx_consumer,
+            self.nic_rx,
+            self.nic_tx,
+            self.drops,
+            0,
+            0,
+        )
+        checksum = binascii.crc32(raw[:88]) & 0xFFFF_FFFF
+        return raw[:88] + struct.pack("<II", checksum, 0)
+
+    @classmethod
+    def decode(cls, raw: bytes) -> VirtioNetContinuation:
+        if len(raw) != NET_CONTINUATION_BYTES:
+            raise VirtioNetError(
+                f"virtio-net continuation is {len(raw)} bytes, "
+                f"expected {NET_CONTINUATION_BYTES}"
+            )
+        (
+            magic,
+            version,
+            length,
+            flags,
+            features,
+            mac,
+            rx_producer,
+            rx_consumer,
+            tx_producer,
+            tx_consumer,
+            nic_rx,
+            nic_tx,
+            drops,
+            checksum,
+            reserved,
+        ) = _NET_CONTINUATION.unpack(raw)
+        if magic != NET_CONTINUATION_MAGIC:
+            raise VirtioNetError("bad virtio-net continuation magic")
+        if version != NET_CONTINUATION_VERSION or length != NET_CONTINUATION_BYTES:
+            raise VirtioNetError(
+                f"unsupported virtio-net continuation v{version}/{length}"
+            )
+        if flags != 0 or reserved != 0:
+            raise VirtioNetError("virtio-net continuation reserved fields are nonzero")
+        expected = binascii.crc32(raw[:88]) & 0xFFFF_FFFF
+        if checksum != expected:
+            raise VirtioNetError(
+                f"virtio-net continuation CRC is 0x{checksum:08x}, "
+                f"expected 0x{expected:08x}"
+            )
+        if mac >> 48:
+            raise VirtioNetError("virtio-net continuation MAC has nonzero padding")
+        continuation = cls(
+            features=features,
+            mac=mac.to_bytes(8, "little")[:6],
+            rx_producer=rx_producer,
+            rx_consumer=rx_consumer,
+            tx_producer=tx_producer,
+            tx_consumer=tx_consumer,
+            nic_rx=nic_rx,
+            nic_tx=nic_tx,
+            drops=drops,
+        )
+        continuation._validate()
+        return continuation
 
 
 @dataclass(frozen=True)

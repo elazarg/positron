@@ -366,6 +366,16 @@ Rollback restores *internal* state only. Effects already committed on compensabl
 
 What crosses the transition is **semantic state, not implementation stacks**: schema version, generations, pending obligations and events, device continuations, the versioned mutable ledger — plus immutable bulk (e.g., model weights) shared physically by both worlds. Preserving an exact instruction pointer is allowed when implementations happen to be compatible; it is not the contract. The governing principle: **hidden state is incompatible with self-replacement.** Any state that cannot be named in the capsule — in devices, in generated mechanisms, in the gate — is a bug in the design, and finding such state is one of Stage II's measurements.
 
+The first concrete device record follows that rule narrowly. The virtio-net
+owner drains a stopped Ethernet TX producer and all submitted descriptors,
+resets the legacy device to withdraw its queue PFNs, harvests final RX already
+in RAM, and carries negotiated features, MAC, semantic ring sequences, and
+monotonic observations in a CRC-covered record. Virtqueue indices and
+descriptor tables do not cross: a successor rebuilds them. The gate sees only
+the descriptor's checked I/O range and opaque capsule bytes. Interrupt routing
+is separate owned state and must also be withdrawn or installed before the
+successor is authoritative.
+
 ### 10.4 Honesty about local intelligence
 
 Stage II demonstrates **self-replacing worlds**: local constructor code — reflex-grade, deterministic — building and entering its own successor with rollback protection. It does not put inference on the metal; an on-machine LLM-grade mind implies accelerator drivers and an inference runtime on bare hardware, which is out of scope. The port makes mind location transparent, so nothing in Stage II's results depends on where intelligence lives; "the machine that rebuilds itself while the mind that commands it stays elsewhere" is the honest description, and it is enough.

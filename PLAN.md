@@ -292,18 +292,25 @@ Work items:
 5. **W5 FIRST PROOF LANDED:** the executable Lean transition state machine and
    transition-safety theorem are in `formal/Maxwell/Transition.lean`.
    Sovereignty remains the next invariant to connect to the concrete gate.
-6. **IN PROGRESS — I/O AUTHORITY MECHANISM LANDED:** Device continuation for
-   virtio-net across a transition. Descriptor v2 transfers one exact MMIO range
-   while denying predecessor RAM; the remaining cargo work is quiesce, carry
-   Ethernet-ring sequence state in the capsule, reset/rebuild the legacy
-   virtqueues, and resume.
+6. **IN PROGRESS — DEVICE BOUNDARY AND CONTINUATION LANDED:** Device
+   continuation for virtio-net across a transition. Descriptor v2 transfers one
+   exact MMIO range while denying predecessor RAM. The resident owner now
+   disables interrupts, drains a stopped TX producer and every device TX
+   completion, resets the legacy device to a measured no-DMA boundary, performs
+   a final RX harvest, and publishes a CRC-covered semantic continuation. It
+   can rebuild implementation-specific virtqueues and resume on the unchanged
+   64-bit Ethernet-ring sequences. The remaining work is to carry that record
+   through an actual local `become`, replace the predecessor's direct PLIC
+   route, and have distinct successor cargo validate and consume it.
 
 Exit (DESIGN.md §14 M5): successor entered and finalized with capsule intact; bad successor rolls back; no duplicated authority; budgets green.
 
-Current gate: **2851/4000**. This is a mechanism slice, not M5 exit: the local
+Current gate: **2850/4000**. This is a mechanism slice, not M5 exit: the local
 constructor builds and enters one fixed-layout successor with an exact
-CPU-memory ownership handoff, but the virtio-net quiesce/carry/resume path and
-externally committed sequence-number proof have not landed.
+CPU-memory ownership handoff, and the virtio-net owner has a tested reset-safe
+continuation boundary. The NIC record has not yet crossed a real world
+transition, its direct route is not yet transferred, and the externally
+committed sequence-number proof has not landed.
 
 ### M6 — Metal — ~4–8 weeks
 

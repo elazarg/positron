@@ -16,8 +16,10 @@ import unittest
 from harness.elf import ElfImage
 from harness.devices.virtio_net import (
     DEVICE_ID_NET,
+    NET_CONTINUATION_BYTES,
     VIRTIO_MAGIC,
     VirtioNet,
+    VirtioNetContinuation,
     VirtioNetError,
 )
 from harness.dtb import Dtb
@@ -46,6 +48,9 @@ RING_PAYLOAD = RING_STRIDE - 16
 RING_BYTES = RING_HEADER + RING_CAPACITY * RING_STRIDE
 RING_PRODUCER = 24
 RING_CONSUMER = 32
+CONTROL_QUIESCE = 1
+CONTROL_QUIESCED = 2
+CONTROL_RESUME = 3
 
 needs_qemu = unittest.skipIf(os.environ.get("MAXWELL_NO_QEMU"), "MAXWELL_NO_QEMU is set")
 needs_gate = unittest.skipUnless(os.path.exists(GATE), f"no gate image at {GATE}")
@@ -397,6 +402,18 @@ class TestVirtioNetReflex(unittest.TestCase):
         finally:
             self.peer.settimeout(3.0)
 
+    @classmethod
+    def _wait_control(cls, want: int) -> None:
+        deadline = time.monotonic() + 3.0
+        while time.monotonic() < deadline:
+            got = struct.unpack(
+                "<Q", cls.rig.peek(cls.driver_symbols["CONTROL"], 8)
+            )[0]
+            if got == want:
+                return
+            time.sleep(0.01)
+        raise AssertionError(f"virtio-net control did not reach {want}")
+
     def test_driver_buffers_while_policy_is_parked(self):
         self.rig.park(self.CONSUMER_HART)
         producer, consumer = self._ring_counters(self.RX_RING)
@@ -470,6 +487,70 @@ class TestVirtioNetReflex(unittest.TestCase):
         self.assertEqual(tx_after[0], tx_after[1], "TX ring drained")
         for event in self.rig.poll_events(0.1):
             self.assertNotIn(event.name, {"irq", "trap"})
+
+    def test_quiesce_captures_semantics_stops_dma_and_resumes(self):
+        self.rig.park(self.CONSUMER_HART)
+        rx_before = self._ring_counters(self.RX_RING)
+        tx_before = self._ring_counters(self.TX_RING)
+        self.assertEqual(tx_before[0], tx_before[1], "TX producer must be stopped")
+
+        self.rig.poke(
+            self.driver_symbols["CONTROL"],
+            struct.pack("<Q", CONTROL_QUIESCE),
+        )
+        self._wait_control(CONTROL_QUIESCED)
+        continuation_raw = self.rig.peek(
+            self.driver_symbols["CONTINUATION"], NET_CONTINUATION_BYTES
+        )
+        continuation = VirtioNetContinuation.decode(continuation_raw)
+        self.assertEqual(continuation.encode(), continuation_raw)
+        damaged = bytearray(continuation_raw)
+        damaged[40] ^= 1
+        with self.assertRaises(VirtioNetError):
+            VirtioNetContinuation.decode(bytes(damaged))
+        self.assertNotEqual(continuation.features, 0)
+        self.assertEqual(continuation.mac, GUEST_MAC)
+        self.assertEqual(
+            (continuation.rx_producer, continuation.rx_consumer), rx_before
+        )
+        self.assertEqual(
+            (continuation.tx_producer, continuation.tx_consumer), tx_before
+        )
+        self.assertEqual(
+            struct.unpack("<I", self.rig.peek(self.base + 0x70, 4))[0],
+            0,
+            "virtio status zero is the legacy device reset/DMA boundary",
+        )
+
+        rx_used = self.RX_QUEUE + 0x1000 + 2
+        used_before = self.rig.peek(rx_used, 2)
+        paused = GUEST_MAC + HOST_MAC + b"\x88\xb5" + b"during quiescence"
+        _peer_send(self.peer, paused)
+        time.sleep(0.1)
+        self.assertEqual(self.rig.peek(rx_used, 2), used_before, "DMA continued after reset")
+
+        self.rig.poke(
+            self.driver_symbols["CONTROL"],
+            struct.pack("<Q", CONTROL_RESUME),
+        )
+        self._wait_control(0)
+        self._wait_driver_ready()
+        self._start_consumer()
+
+        fresh = GUEST_MAC + HOST_MAC + b"\x88\xb5" + b"after resume"
+        expected_fresh = HOST_MAC + GUEST_MAC + b"\x88\xb5" + b"after resume"
+        expected_paused = HOST_MAC + GUEST_MAC + b"\x88\xb5" + b"during quiescence"
+        _peer_send(self.peer, fresh)
+        echoes = []
+        for _ in range(2):
+            try:
+                echoes.append(_peer_recv(self.peer))
+            except socket.timeout:
+                break
+            if expected_fresh in echoes:
+                break
+        self.assertIn(expected_fresh, echoes)
+        self.assertTrue(all(frame in (expected_paused, expected_fresh) for frame in echoes))
 
 
 if __name__ == "__main__":

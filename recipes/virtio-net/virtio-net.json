@@ -1,8 +1,8 @@
 {
  "args": {},
- "bss_bytes": 144,
+ "bss_bytes": 248,
  "built_from": "recipes/virtio-net",
- "elf_sha256": "sha256:6e9a7e2c4bc208223255ff72ee11c75b43d60f7483d1a3e26a6697615a0e1d47",
+ "elf_sha256": "sha256:3a6cd7ed8594d504dec873b98f42dbc8b35c943d954166a5c88344f20989db4d",
  "entry": 2149711872,
  "load_addr": 2149711872,
  "machine": "riscv64",
@@ -11,38 +11,45 @@
  "priv": "M",
  "segments": [
   {
-   "len": 1370,
+   "len": 2484,
    "paddr": 2149711872,
    "perm": "r-x",
    "zeros": 0
   },
   {
-   "len": 8,
-   "paddr": 2149713248,
+   "len": 16,
+   "paddr": 2149714360,
    "perm": "r--",
    "zeros": 0
   },
   {
-   "len": 144,
-   "paddr": 2149713256,
+   "len": 248,
+   "paddr": 2149714376,
    "perm": "rw-",
-   "zeros": 144
+   "zeros": 248
   }
  ],
- "sha256": "sha256:2fe07a2a791c7f926375de8ebe82090d203a491446e238050f7e1a92cf0c3fb8",
+ "sha256": "sha256:7ab24aa909c160c36df26cc481047ab29272f280c254e308d3a0dff8a3ae0998",
  "sidecar_version": 1,
- "size": 1528,
+ "size": 2752,
  "symbols": {
-  "CONFIG": 2149713256,
+  "CONFIG": 2149714376,
+  "CONTINUATION": 2149714440,
+  "CONTROL": 2149714536,
   "LOAD_ADDR": 2149711872,
-  "STATS": 2149713320,
-  "_ZN10virtio_net13install_queue17h1fde18456dc1a1e8E": 2149712024,
-  "__bss_end": 2149713400,
-  "__bss_start": 2149713256,
-  "_net_end": 2149713400,
+  "STATS": 2149714544,
+  "_ZN10virtio_net12start_device17h78781ec28ed230b9E": 2149712024,
+  "_ZN10virtio_net13install_queue17h1fde18456dc1a1e8E": 2149712340,
+  "_ZN10virtio_net15drain_device_rx17hafb1a64cf8d997efE": 2149712398,
+  "_ZN10virtio_net15drain_shared_tx17h391d9c922f5747a0E": 2149712746,
+  "_ZN17compiler_builtins3mem6memcpy17hd3bfd3dfa3193fd0E": 2149713910,
+  "__bss_end": 2149714624,
+  "__bss_start": 2149714376,
+  "_net_end": 2149714624,
   "_net_reflex": 2149711888,
   "_net_start": 2149711872,
-  "net_interrupt": 2149712082,
-  "net_start": 2149712516
+  "memcpy": 2149713902,
+  "net_interrupt": 2149713036,
+  "net_start": 2149713178
  }
 }

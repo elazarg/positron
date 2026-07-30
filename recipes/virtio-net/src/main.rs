@@ -31,6 +31,7 @@ const QUEUE_NOTIFY: usize = 0x050;
 const INTERRUPT_STATUS: usize = 0x060;
 const INTERRUPT_ACK: usize = 0x064;
 const STATUS: usize = 0x070;
+const NET_CONFIG: usize = 0x100;
 
 const S_ACKNOWLEDGE: u32 = 1;
 const S_DRIVER: u32 = 2;
@@ -56,6 +57,13 @@ const RING_STRIDE: u64 = 2048;
 const RING_PAYLOAD: usize = (RING_STRIDE as usize) - 16;
 const RING_PRODUCER: u64 = 24;
 const RING_CONSUMER: u64 = 32;
+
+const CONTROL_RUNNING: u64 = 0;
+const CONTROL_QUIESCE: u64 = 1;
+const CONTROL_QUIESCED: u64 = 2;
+const CONTROL_RESUME: u64 = 3;
+const CONTINUATION_MAGIC: u64 = u64::from_le_bytes(*b"MXNETC1\0");
+const CONTINUATION_VERSION: u16 = 1;
 
 global_asm!(
     ".section .text.entry",
@@ -186,6 +194,52 @@ pub static STATS: [AtomicU64; 10] = [
     AtomicU64::new(0),
 ];
 
+/// Operator/constructor request and driver acknowledgement for device transfer.
+#[used]
+#[no_mangle]
+pub static CONTROL: AtomicU64 = AtomicU64::new(CONTROL_RUNNING);
+
+/// Semantic state that survives resetting and rebuilding the virtqueues.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct NetContinuation {
+    magic: u64,
+    version: u16,
+    length: u16,
+    flags: u32,
+    features: u64,
+    mac: u64,
+    rx_producer: u64,
+    rx_consumer: u64,
+    tx_producer: u64,
+    tx_consumer: u64,
+    nic_rx: u64,
+    nic_tx: u64,
+    drops: u64,
+    crc32: u32,
+    reserved: u32,
+}
+
+#[used]
+#[no_mangle]
+pub static mut CONTINUATION: NetContinuation = NetContinuation {
+    magic: 0,
+    version: 0,
+    length: 0,
+    flags: 0,
+    features: 0,
+    mac: 0,
+    rx_producer: 0,
+    rx_consumer: 0,
+    tx_producer: 0,
+    tx_consumer: 0,
+    nic_rx: 0,
+    nic_tx: 0,
+    drops: 0,
+    crc32: 0,
+    reserved: 0,
+};
+
 #[inline]
 fn config() -> Config {
     unsafe {
@@ -257,6 +311,17 @@ fn fail(code: u64) -> ! {
     }
 }
 
+fn crc32(data: &[u8]) -> u32 {
+    let mut crc = !0u32;
+    for &byte in data {
+        crc ^= byte as u32;
+        for _ in 0..8 {
+            crc = (crc >> 1) ^ (0xedb8_8320 & 0u32.wrapping_sub(crc & 1));
+        }
+    }
+    !crc
+}
+
 unsafe fn clear_virtqueue(queue: u64) {
     let mut off = 0;
     while off < RING_CLEAR_BYTES {
@@ -308,6 +373,125 @@ fn io_fence() {
     unsafe { asm!("fence iorw, iorw", options(nostack)) }
 }
 
+unsafe fn start_device(c: &Config) -> u64 {
+    STATS[0].store(0, Ordering::Release);
+    {
+        w32(c.mmio, STATUS, 0);
+        w32(c.mmio, STATUS, S_ACKNOWLEDGE);
+        w32(c.mmio, STATUS, S_ACKNOWLEDGE | S_DRIVER);
+        w32(c.mmio, DEVICE_FEATURES_SEL, 0);
+        if r32(c.mmio, DEVICE_FEATURES) & F_MAC == 0 {
+            return 3;
+        }
+        w32(c.mmio, DRIVER_FEATURES_SEL, 0);
+        w32(c.mmio, DRIVER_FEATURES, F_MAC);
+        w32(c.mmio, GUEST_PAGE_SIZE, 4096);
+        if !install_queue(c.mmio, RX_QUEUE, c.rx_queue)
+            || !install_queue(c.mmio, TX_QUEUE, c.tx_queue)
+        {
+            return 4;
+        }
+        // Queue-local cursors do not cross reset. Semantic Ethernet-ring
+        // cursors remain in their shared headers and are merely mirrored here.
+        STATS[5].store(0, Ordering::Relaxed);
+        STATS[6].store(0, Ordering::Relaxed);
+        STATS[7].store(
+            atomic(c.rx_ring + RING_PRODUCER).load(Ordering::Acquire),
+            Ordering::Relaxed,
+        );
+        STATS[8].store(
+            atomic(c.tx_ring + RING_CONSUMER).load(Ordering::Acquire),
+            Ordering::Relaxed,
+        );
+        // The polling owner reclaims TX by used index. Completion interrupts
+        // would only add contention to the NIC's shared interrupt source.
+        write_u16(avail(c.tx_queue), AVAIL_NO_INTERRUPT);
+        post_all_rx(&c);
+        w32(c.mmio, STATUS, S_ACKNOWLEDGE | S_DRIVER | S_DRIVER_OK);
+        let status = r32(c.mmio, STATUS);
+        if status & S_FAILED != 0 || status & S_DRIVER_OK == 0 {
+            return 5;
+        }
+        STATS[0].store(1, Ordering::Release);
+
+        // Use an allocator-visible operand. Naming `t0` only in the assembly
+        // text hides the clobber from LLVM; in an active polling loop it may
+        // legitimately keep a live pointer there.
+        asm!(
+            "csrs sie, {mask}",
+            "csrsi sstatus, 2",
+            mask = in(reg) 0x200usize,
+            options(nomem, nostack)
+        );
+        0
+    }
+}
+
+unsafe fn mac_word(mmio: u64) -> u64 {
+    let mut mac = 0u64;
+    for i in 0..6 {
+        mac |= (read_volatile((mmio + NET_CONFIG as u64 + i) as *const u8) as u64) << (8 * i);
+    }
+    mac
+}
+
+unsafe fn publish_continuation(c: &Config, features: u64, mac: u64) {
+    let mut continuation = NetContinuation {
+        magic: CONTINUATION_MAGIC,
+        version: CONTINUATION_VERSION,
+        length: core::mem::size_of::<NetContinuation>() as u16,
+        flags: 0,
+        features,
+        mac,
+        rx_producer: atomic(c.rx_ring + RING_PRODUCER).load(Ordering::Acquire),
+        rx_consumer: atomic(c.rx_ring + RING_CONSUMER).load(Ordering::Acquire),
+        tx_producer: atomic(c.tx_ring + RING_PRODUCER).load(Ordering::Acquire),
+        tx_consumer: atomic(c.tx_ring + RING_CONSUMER).load(Ordering::Acquire),
+        nic_rx: STATS[2].load(Ordering::Acquire),
+        nic_tx: STATS[3].load(Ordering::Acquire),
+        drops: STATS[4].load(Ordering::Acquire),
+        crc32: 0,
+        reserved: 0,
+    };
+    let covered = core::slice::from_raw_parts(
+        &continuation as *const NetContinuation as *const u8,
+        core::mem::size_of::<NetContinuation>() - 8,
+    );
+    continuation.crc32 = crc32(covered);
+    write_volatile(core::ptr::addr_of_mut!(CONTINUATION), continuation);
+    io_fence();
+}
+
+unsafe fn quiesce(c: &Config) {
+    asm!("csrc sie, {0}", in(reg) 0x200usize, options(nomem, nostack));
+    STATS[0].store(0, Ordering::Release);
+
+    // The producer must already be stopped by the world constructor. Consume
+    // every published frame, and wait until the device has used every submitted
+    // descriptor, before reset can be a truthful DMA boundary.
+    loop {
+        while drain_shared_tx(c) {}
+        let producer = atomic(c.tx_ring + RING_PRODUCER).load(Ordering::Acquire);
+        let consumer = atomic(c.tx_ring + RING_CONSUMER).load(Ordering::Acquire);
+        let submitted = STATS[6].load(Ordering::Acquire) as u16;
+        let completed = read_u16(used(c.tx_queue) + 2);
+        if producer == consumer && submitted == completed {
+            break;
+        }
+        core::hint::spin_loop();
+    }
+
+    let features = F_MAC as u64;
+    let mac = mac_word(c.mmio);
+    w32(c.mmio, STATUS, 0);
+    io_fence();
+    // Reset has synchronously withdrawn the queue PFNs. No new DMA can race
+    // this final harvest of completions already written to RAM.
+    drain_device_rx(c);
+    publish_continuation(c, features, mac);
+    CONTROL.store(CONTROL_QUIESCED, Ordering::Release);
+}
+
 #[no_mangle]
 pub extern "C" fn net_start() -> ! {
     let c = config();
@@ -323,50 +507,30 @@ pub extern "C" fn net_start() -> ! {
     if unsafe { !valid_ring(c.rx_ring) || !valid_ring(c.tx_ring) } {
         fail(2);
     }
+    let error = unsafe { start_device(&c) };
+    if error != 0 {
+        fail(error);
+    }
 
-    unsafe {
-        w32(c.mmio, STATUS, 0);
-        w32(c.mmio, STATUS, S_ACKNOWLEDGE);
-        w32(c.mmio, STATUS, S_ACKNOWLEDGE | S_DRIVER);
-        w32(c.mmio, DEVICE_FEATURES_SEL, 0);
-        if r32(c.mmio, DEVICE_FEATURES) & F_MAC == 0 {
-            fail(3);
-        }
-        w32(c.mmio, DRIVER_FEATURES_SEL, 0);
-        w32(c.mmio, DRIVER_FEATURES, F_MAC);
-        w32(c.mmio, GUEST_PAGE_SIZE, 4096);
-        if !install_queue(c.mmio, RX_QUEUE, c.rx_queue)
-            || !install_queue(c.mmio, TX_QUEUE, c.tx_queue)
-        {
-            fail(4);
-        }
-        // The polling owner reclaims TX by used index. Completion interrupts
-        // would only add contention to the NIC's shared interrupt source.
-        write_u16(avail(c.tx_queue), AVAIL_NO_INTERRUPT);
-        post_all_rx(&c);
-        w32(c.mmio, STATUS, S_ACKNOWLEDGE | S_DRIVER | S_DRIVER_OK);
-        let status = r32(c.mmio, STATUS);
-        if status & S_FAILED != 0 || status & S_DRIVER_OK == 0 {
-            fail(5);
-        }
-        STATS[0].store(1, Ordering::Release);
-
-        // Use an allocator-visible operand. Naming `t0` only in the assembly
-        // text hides the clobber from LLVM; in an active polling loop it may
-        // legitimately keep a live pointer there.
-        asm!(
-            "csrs sie, {mask}",
-            "csrsi sstatus, 2",
-            mask = in(reg) 0x200usize,
-            options(nomem, nostack)
-        );
-        // Shared RAM has no architectural doorbell. Polling here is an explicit
-        // M2 trade: it keeps the device single-owner and the gate out of the ABI.
-        // A later timer/IPI recipe can sleep this hart without changing RING.md.
-        loop {
-            if !drain_shared_tx(&c) {
-                core::hint::spin_loop();
+    // Shared RAM has no architectural doorbell. Polling here is an explicit
+    // M2 trade: it keeps the device single-owner and the gate out of the ABI.
+    loop {
+        match CONTROL.load(Ordering::Acquire) {
+            CONTROL_RUNNING => {
+                if unsafe { !drain_shared_tx(&c) } {
+                    core::hint::spin_loop();
+                }
             }
+            CONTROL_QUIESCE => unsafe { quiesce(&c) },
+            CONTROL_QUIESCED => core::hint::spin_loop(),
+            CONTROL_RESUME => {
+                let error = unsafe { start_device(&c) };
+                if error != 0 {
+                    fail(error);
+                }
+                CONTROL.store(CONTROL_RUNNING, Ordering::Release);
+            }
+            _ => fail(6),
         }
     }
 }

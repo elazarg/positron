@@ -4,7 +4,7 @@
 //! power-of-two RAM cell, one opaque capsule inside that cell, and no delegated
 //! device route. Version 2 appends one non-executable I/O cell while keeping
 //! device meaning opaque. That is enough to make register authority transferable
-//! before device-specific quiescence lands in ordinary cargo.
+//! without importing device-specific quiescence from ordinary cargo.
 
 use core::sync::atomic::{AtomicBool, Ordering};
 

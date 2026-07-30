@@ -47,6 +47,30 @@ The recipe negotiates only `VIRTIO_NET_F_MAC`. `STATS` contains ten 64-bit words
 ready, startup error, NIC RX, NIC TX, drops, RX used index, TX available index,
 RX-ring producer, TX-ring consumer, and malformed-ring observations.
 
+## Quiescence and continuation
+
+`CONTROL` is a four-state request/acknowledgement word: running (`0`), quiesce
+requested (`1`), quiesced (`2`), and resume requested (`3`). Before requesting
+quiescence, a constructor must stop the TX-ring producer and keep it stopped.
+The driver then consumes all published TX frames, waits for every submitted
+descriptor to complete, disables its external interrupt, and writes virtio
+status zero. For this legacy transport, status zero synchronously withdraws the
+queue PFNs and is the DMA boundary. The driver performs one final harvest of RX
+completions already present in RAM, publishes `CONTINUATION`, and acknowledges
+state `2`.
+
+`CONTINUATION` is a CRC-covered 96-byte device-specific record containing the
+negotiated features and MAC, both Ethernet-ring cursor pairs, and monotonic NIC
+RX/TX/drop observations. Its exact layout is in [`RING.md`](RING.md); the host
+codec is `VirtioNetContinuation` in `harness/devices/virtio_net.py`. It is
+ordinary `DEVICE_CONTINUATIONS` capsule payload, not a gate structure.
+
+Resume resets and rebuilds both implementation-specific virtqueues and RX
+postings, but preserves the semantic Ethernet rings and their sequence
+counters. A frame arriving at the host-facing device while reset may be queued
+or dropped by the platform; no promise is made about it. Fresh traffic after
+resume uses the preserved ring state.
+
 Malformed TX entries are consumed and dropped before a virtio descriptor is
 published, so an untrusted length cannot become DMA. This is bounds containment,
 not isolation: both programs can still address the same physical RAM until an
@@ -69,8 +93,12 @@ operator installs PMP or paging.
 The two-hart path is exercised against QEMU's real virtio-net device. The test
 parks policy without resetting the NIC, injects malformed TX metadata, and wraps
 both rings across 32 frames with no port call in the packet window. It also
-exposed a hidden inline-assembly register clobber when the old idle loop first
-became active; the interrupt-enable operand is now visible to the compiler.
+quiesces with a stopped producer, validates and round-trips the continuation,
+observes no queue DMA while reset, resumes, and carries fresh traffic. It exposed
+a hidden inline-assembly register clobber when the old idle loop first became
+active; the interrupt-enable operand is now visible to the compiler.
 
 The recipe remains sovereign-recoverable, not proved and not a general NIC
-driver.
+driver. Its direct PLIC route is still predecessor-world state: an actual
+`become` must withdraw or transfer that route before this is a complete
+cross-world device handoff.
