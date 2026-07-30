@@ -1,0 +1,6 @@
+name = "maxwell_formal"
+version = "0.1.0"
+defaultTargets = ["Maxwell"]
+
+[[lean_lib]]
+name = "Maxwell"

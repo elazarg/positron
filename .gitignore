@@ -3,6 +3,7 @@
 # the blobs that matter are committed under recipes/, not here).
 /build/
 target/
+/formal/.lake/
 
 # Session artifacts. Transcripts that back a measurement live in bench/results/
 # and ARE committed; scratch runs are not.

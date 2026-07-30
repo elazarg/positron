@@ -1,0 +1,270 @@
+/-!
+The executable reference model for DESIGN.md §10.
+
+This is deliberately smaller than the future Rust implementation, but it keeps
+the state that is easiest to get subtly wrong:
+
+* the current transition phase;
+* the independently stored authoritative generation;
+* whether predecessor storage is still reserved for rollback;
+* monotonically allocated generation and capability numbers; and
+* the next sequence number for irreversible external commits.
+
+`step` is the specification. An invalid or stale command has no transition.
+-/
+
+namespace Maxwell.Transition
+
+abbrev Generation := Nat
+abbrev Capability := Nat
+abbrev CommitSeq := Nat
+
+structure Candidate where
+  generation : Generation
+  gateUntouched : Bool
+  entriesLegal : Bool
+  ownershipExclusive : Bool
+  pagesMatch : Bool
+deriving DecidableEq, Repr
+
+def Candidate.valid (candidate : Candidate) : Bool :=
+  candidate.gateUntouched &&
+  candidate.entriesLegal &&
+  candidate.ownershipExclusive &&
+  candidate.pagesMatch
+
+inductive Phase where
+  | running (generation : Generation)
+  | prepared
+      (predecessor : Generation)
+      (candidate : Candidate)
+      (capability : Capability)
+  | provisional (predecessor : Generation) (candidate : Candidate)
+  | acknowledged (predecessor : Generation) (candidate : Candidate)
+deriving DecidableEq, Repr
+
+structure Machine where
+  phase : Phase
+  /-- Stored independently so transition code must update it correctly. -/
+  authority : Generation
+  /-- True exactly while rollback still requires the predecessor image. -/
+  predecessorReserved : Bool
+  /-- The next generation to allocate; failed generations remain below it. -/
+  nextGeneration : Generation
+  /-- The next linear capability to allocate; consumed capabilities remain below it. -/
+  nextCapability : Capability
+  /-- Durable across rollback: already committed effects are never uncommitted. -/
+  nextCommit : CommitSeq
+deriving DecidableEq, Repr
+
+def Machine.boot (generation : Generation := 0) : Machine where
+  phase := .running generation
+  authority := generation
+  predecessorReserved := false
+  nextGeneration := generation + 1
+  nextCapability := 0
+  nextCommit := 0
+
+inductive Action where
+  | prepare
+      (gateUntouched : Bool)
+      (entriesLegal : Bool)
+      (ownershipExclusive : Bool)
+      (pagesMatch : Bool)
+  | activate (capability : Capability)
+  | ack (generation : Generation)
+  | finalize (generation : Generation)
+  | timeout
+  /-- A world may commit only while its generation is authoritative. -/
+  | commit (actor : Generation)
+deriving DecidableEq, Repr
+
+/--
+The transition protocol. `none` is a mechanical refusal and leaves the real
+machine unchanged.
+
+`prepare` allocates generation and capability numbers immediately. Consequently
+neither number can be reused if validation later fails or a provisional
+successor times out.
+-/
+def step (machine : Machine) (action : Action) : Option Machine :=
+  match machine.phase, action with
+  | .running predecessor,
+      .prepare gateUntouched entriesLegal ownershipExclusive pagesMatch =>
+    let candidate : Candidate := {
+      generation := machine.nextGeneration
+      gateUntouched
+      entriesLegal
+      ownershipExclusive
+      pagesMatch
+    }
+    some {
+      machine with
+      phase := .prepared predecessor candidate machine.nextCapability
+      nextGeneration := machine.nextGeneration + 1
+      nextCapability := machine.nextCapability + 1
+    }
+  | .prepared predecessor candidate issued, .activate supplied =>
+    if supplied = issued && candidate.valid then
+      some {
+        machine with
+        phase := .provisional predecessor candidate
+        authority := candidate.generation
+        predecessorReserved := true
+      }
+    else
+      none
+  | .provisional predecessor candidate, .ack generation =>
+    if generation = candidate.generation then
+      some { machine with phase := .acknowledged predecessor candidate }
+    else
+      none
+  | .acknowledged _ candidate, .finalize generation =>
+    if generation = candidate.generation then
+      some {
+        machine with
+        phase := .running candidate.generation
+        predecessorReserved := false
+      }
+    else
+      none
+  | .prepared predecessor _ _, .timeout =>
+    some { machine with phase := .running predecessor }
+  | .provisional predecessor _, .timeout =>
+    some {
+      machine with
+      phase := .running predecessor
+      authority := predecessor
+      predecessorReserved := false
+    }
+  | _, .commit actor =>
+    if actor = machine.authority then
+      some { machine with nextCommit := machine.nextCommit + 1 }
+    else
+      none
+  | _, _ => none
+
+/--
+The representation invariant. In particular, authority is checked against the
+phase rather than defined by it.
+-/
+def Invariant (machine : Machine) : Prop :=
+  match machine.phase with
+  | .running generation =>
+      machine.authority = generation ∧
+      machine.predecessorReserved = false ∧
+      generation < machine.nextGeneration
+  | .prepared predecessor candidate capability =>
+      machine.authority = predecessor ∧
+      machine.predecessorReserved = false ∧
+      predecessor < candidate.generation ∧
+      candidate.generation < machine.nextGeneration ∧
+      capability < machine.nextCapability
+  | .provisional predecessor candidate =>
+      machine.authority = candidate.generation ∧
+      machine.predecessorReserved = true ∧
+      predecessor < candidate.generation ∧
+      candidate.generation < machine.nextGeneration ∧
+      candidate.valid = true
+  | .acknowledged predecessor candidate =>
+      machine.authority = candidate.generation ∧
+      machine.predecessorReserved = true ∧
+      predecessor < candidate.generation ∧
+      candidate.generation < machine.nextGeneration ∧
+      candidate.valid = true
+
+theorem boot_invariant (generation : Generation) :
+    Invariant (Machine.boot generation) := by
+  simp [Invariant, Machine.boot]
+
+theorem step_preserves_invariant
+    {machine next : Machine}
+    {action : Action}
+    (safe : Invariant machine)
+    (ran : step machine action = some next) :
+    Invariant next := by
+  cases machine with
+  | mk phase authority reserved nextGeneration nextCapability nextCommit =>
+    cases phase <;> cases action
+    all_goals simp only [step] at ran
+    all_goals try split at ran
+    all_goals simp at ran
+    all_goals subst next
+    all_goals simp_all [Invariant, Candidate.valid]
+    all_goals exact Nat.lt_trans safe.2.2.1 safe.2.2.2.1
+
+inductive Reachable : Machine → Prop where
+  | boot (generation : Generation) : Reachable (Machine.boot generation)
+  | next
+      {machine next : Machine}
+      {action : Action}
+      (before : Reachable machine)
+      (ran : step machine action = some next) :
+      Reachable next
+
+theorem reachable_invariant {machine : Machine} (reachable : Reachable machine) :
+    Invariant machine := by
+  induction reachable with
+  | boot generation => exact boot_invariant generation
+  | next before ran ih => exact step_preserves_invariant ih ran
+
+/--
+The phase-specific transition-safety statement used by the Rust implementation:
+exactly the named world is authoritative, and the predecessor is retained
+exactly during the interval in which rollback or finalization still needs it.
+-/
+theorem transition_safety {machine : Machine} (reachable : Reachable machine) :
+    match machine.phase with
+    | .running generation =>
+        machine.authority = generation ∧
+        machine.predecessorReserved = false
+    | .prepared predecessor _ _ =>
+        machine.authority = predecessor ∧
+        machine.predecessorReserved = false
+    | .provisional _ candidate =>
+        candidate.valid = true ∧
+        machine.authority = candidate.generation ∧
+        machine.predecessorReserved = true
+    | .acknowledged _ candidate =>
+        candidate.valid = true ∧
+        machine.authority = candidate.generation ∧
+        machine.predecessorReserved = true := by
+  have safe := reachable_invariant reachable
+  cases phase : machine.phase <;>
+    simp_all [Invariant]
+
+/-- No accepted command rewinds the durable external-effect counter. -/
+theorem commit_counter_monotone
+    {machine next : Machine}
+    {action : Action}
+    (ran : step machine action = some next) :
+    machine.nextCommit ≤ next.nextCommit := by
+  cases machine with
+  | mk phase authority reserved nextGeneration nextCapability nextCommit =>
+    cases phase <;> cases action
+    all_goals simp only [step] at ran
+    all_goals try split at ran
+    all_goals simp at ran
+    all_goals subst next
+    all_goals simp
+
+/--
+Rollback restores predecessor authority without rewinding generation,
+capability, or external-effect sequence allocation.
+-/
+theorem rollback_preserves_durable_counters
+    {machine next : Machine}
+    {predecessor : Generation}
+    {candidate : Candidate}
+    (phase : machine.phase = .provisional predecessor candidate)
+    (ran : step machine .timeout = some next) :
+    next.phase = .running predecessor ∧
+    next.authority = predecessor ∧
+    next.nextGeneration = machine.nextGeneration ∧
+    next.nextCapability = machine.nextCapability ∧
+    next.nextCommit = machine.nextCommit := by
+  simp only [step, phase, Option.some.injEq] at ran
+  subst next
+  simp
+
+end Maxwell.Transition

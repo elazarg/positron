@@ -241,11 +241,22 @@ the operator-cascade revision.
 **Proves:** transactional self-replacement — falsification #5, #6 (virtio case), #1 (v2 budget).
 
 Work items:
-1. Gate v2 transition engine (DESIGN.md §10): `prepare/activate/ack/finalize`, generation state machine, structural validation (gate-range untouchability, exclusive ownership, fresh generation, page hashes), predecessor freeze, deadline rollback. Budget: gate total < 4 kloc, CI-enforced.
+1. **IN PROGRESS — PROTOCOL MODEL PROVED:** Gate v2 transition engine
+   (DESIGN.md §10): `prepare/activate/ack/finalize`, generation state machine,
+   structural validation (gate-range untouchability, exclusive ownership, fresh
+   generation, page hashes), predecessor freeze, deadline rollback. The old
+   four-state sketch was inconsistent with separate `ack` and `finalize`;
+   `formal/Maxwell/Transition.lean` now gives the executable five-phase
+   reference. Lean proves its transition invariant, phase-consistent exclusive
+   authority, structural validation before provisional authority, durable
+   counter monotonicity, and exact rollback behavior. Gate budget: total < 4
+   kloc, CI-enforced.
 2. Capsule schema (`schema_version`, generations, obligations, pending events, device continuations, versioned ledger; shared immutable bulk).
 3. `workloads/constructor0`: deterministic local builder — stages a successor world with a *different* layout and a modified tiny-mux, invokes `become`.
 4. Negative tests: bad successor (no ack) → rollback; replayed descriptor → refused; double-activate → refused; commit sequence numbers verified unique across rollback (DESIGN.md §10.2).
-5. **W5 formal first proof lands here** (see workstreams): transition state machine model + transition-safety theorem; sovereignty invariant stated.
+5. **W5 FIRST PROOF LANDED:** the executable Lean transition state machine and
+   transition-safety theorem are in `formal/Maxwell/Transition.lean`.
+   Sovereignty remains the next invariant to connect to the concrete gate.
 6. Device continuation for virtio-net across a transition (quiesce, carry ring state in capsule, resume).
 
 Exit (DESIGN.md §14 M5): successor entered and finalized with capsule intact; bad successor rolls back; no duplicated authority; budgets green.

@@ -37,6 +37,7 @@ harness/          the operator side of the port — Python, standard library onl
   dtb.py elf.py     operator-side device-tree and ELF parsers (DESIGN §3, §8)
   notes.py          the operator's durable ledger: ownership, channels, jobs, obligations
 gate/             the machine-side stub (Rust no_std + asm). Budget: < 2 kloc Stage I
+formal/           executable Lean mechanism models (`cd formal && lake build`)
 recipes/          the operator's corpus: source + blob + sidecar + assurance note per recipe
 workloads/        hello, crash, hostile-spin, ether-echo, http, shell, ...
 bench/            judgment benchmark, perf rigs, append-only results/
@@ -55,6 +56,8 @@ and the real gate from M1 on. The M0 rig is never thrown away — it is the perm
 - `qemu-system-riscv64` ≥ 8 (`-M virt`)
 - For building the gate, recipes and workloads: `rustup target add riscv64imac-unknown-none-elf`
   and `cargo install cargo-binutils`
+- For checking the M5 mechanism proofs: Lean 4 via `elan` (`lake build` in
+  `formal/`; the exact toolchain is pinned)
 - For rebuilding the M2 Linux baseline: Clang with RISC-V code generation,
   `rust-lld`, and `dpkg-deb`; its kernel inputs are pinned and fetched on demand
 
@@ -66,6 +69,7 @@ see `tools/install-qemu.sh`.
 ```sh
 ./mx test                 # the whole suite
 ./mx build                # gate + recipes + workloads -> build/
+(cd formal && lake build) # executable M5 mechanism model and proofs
 ./mx demo m0              # M0 exit criterion: poke and run `hello` purely through verbs
 ./mx demo m1              # M1 exit criterion: real gate, uart-echo reflex, watchdog comeback
 ./mx bench judgment       # planner0 control arm vs. the mind, per DESIGN §14 M0

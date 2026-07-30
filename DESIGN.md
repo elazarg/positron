@@ -286,18 +286,34 @@ A constructor (the mind, or local code acting for it) builds the successor world
 become(transition_capability, successor_descriptor, continuation_capsule) -> !
 ```
 
-Gate verbs added in Stage II: `prepare(descriptor) → capability`, `activate(gen)`, `ack(gen)`, `finalize(gen)`; rollback is automatic on failure or deadline.
+Gate verbs added in Stage II: `prepare(descriptor) → (generation,
+capability)`, `activate(capability)`, `ack(generation)`,
+`finalize(generation)`; abort/rollback is automatic on failed validation or a
+deadline. A capability is linear because the gate allocates it monotonically
+and accepts it only in the one prepared state that names it; it is not a secret
+or an authentication token.
 
-**The transition capability is linear**: generation-bound and one-shot. It makes the following impossible by construction: two branches both becoming the successor; replay of an old descriptor; one device owned by two worlds; authoritative commits from both old and new worlds; stale acknowledgement.
+**The transition capability is linear**: generation-bound and one-shot. It makes the following impossible by construction: two branches both becoming the successor; replay of an old descriptor; one device owned by two worlds; authoritative commits from both old and new worlds; stale acknowledgement. Generation and capability numbers are consumed by `prepare`, not by successful finalization, so a rejected or rolled-back candidate is never issued again.
 
 ```
-Running(g) --prepare--> Prepared(g, g+1) --activate--> Provisional(g+1) --ack--> Running(g+1)
-                                                       Provisional(g+1) --failure/timeout--> Running(g)
+Running(g) --prepare--> Prepared(g,n,cap) --activate(cap)--> Provisional(g,n)
+    ^                    | failure/timeout                    | failure/timeout
+    |____________________|                                    v
+    |_____________________________________________________ Running(g)
+
+Provisional(g,n) --ack(n)--> Acknowledged(g,n) --finalize(n)--> Running(n)
 ```
 
 ### 10.2 Activation and rollback
 
-On `activate`, the gate: seals and structurally validates the candidate (it touches no gate memory; entry states are legal; ownership assignments are exclusive; the generation is fresh; referenced pages match their hashes — validation is *structural only*; whether the successor is any good is the constructor's problem); forces all harts out of the old world and snapshots them; blocks or redirects DMA; freezes the predecessor's mutable pages; installs the successor's translation roots and CPU images; enters the successor; and starts the acknowledgement deadline. The successor validates its inherited state and `ack`s; only `finalize` releases the predecessor's pages. A successor that never acknowledges is rolled back to the preserved predecessor.
+On `activate`, the gate: seals and structurally validates the candidate (it touches no gate memory; entry states are legal; ownership assignments are exclusive; the generation is fresh; referenced pages match their hashes — validation is *structural only*; whether the successor is any good is the constructor's problem); forces all harts out of the old world and snapshots them; blocks or redirects DMA; freezes the predecessor's mutable pages; installs the successor's translation roots and CPU images; enters the successor; and starts the acknowledgement deadline. The successor validates its inherited state and `ack`s. A successor that never acknowledges is rolled back to the preserved predecessor.
+
+Acknowledgement ends the rollback window but does not free storage. The
+separate `Acknowledged` state makes that fact observable: only `finalize`
+releases the predecessor pages and returns to ordinary `Running`. A duplicate
+activation, stale acknowledgement, rollback after acknowledgement, or duplicate
+finalization is mechanically refused by its phase. The reference state machine
+and its preservation theorem are in `formal/Maxwell/Transition.lean`.
 
 Rollback restores *internal* state only. Effects already committed on compensable or irreversible channels (§6) stay committed — sequence numbers do not repeat across rollback, and the design must never pretend otherwise.
 
