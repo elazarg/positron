@@ -25,7 +25,11 @@ Fixed now so work can start (revisit only with a reason):
 
 Deferred decisions, with their decision points:
 
-- **TCP recipe**: port `smoltcp` vs. minimal custom TCP — decide at M2 start after measuring blob size and wiring friction.
+- **TCP recipe — DECIDED at M2:** pinned, feature-minimal `smoltcp` 0.13.1.
+  Ethernet + IPv4 + one heapless TCP socket produced a 21,688-byte installed
+  HTTP blob and fit the existing rings without allocator or gate changes. A
+  custom TCP state machine would save some cargo at the cost of owning much
+  harder protocol state; revisit only if the M2 benchmark finds this material.
 - **Untrusted-code isolation flavor**: PMP cell (required) and optionally wasm/SFI — pick the optional second at M3 start.
 - **M6 target**: x86-64 UEFI vs. physical RISC-V board — decide at M5 exit from the IOMMU story available in each (DESIGN.md §14 M6).
 - **Formal tooling**: Lean assumed (DESIGN.md §15); model style (executable gate model + proofs) fixed when W5 starts.
@@ -117,11 +121,20 @@ Work items:
    independently, contains malformed TX before DMA, and wraps both rings across
    32 packets with no gate or mind call. TX currently busy-polls; a wakeup recipe
    is a measured optimization, not a ring redesign.
-3. TCP: decide smoltcp-vs-custom (standing decision); `workloads/http` returning a static 200.
-4. Operator flow end-to-end per DESIGN.md §8: parse DTB, plan layout in `notes/`, install, wire, run — no page tables anywhere.
-5. Commit discipline minimal embodiment (DESIGN.md §6): net channel declared irreversible in `notes/`; the ring protocol is its commit path; sequence numbers logged.
-6. `bench/`: Linux baseline (buildroot/Alpine + epoll server) on identical QEMU config; load generator; p50/p99 + CPU; token meter on the mind (steady state must be ~0).
-7. `tools/inventory`: compute the abstraction inventory of a deployment from its transcript (DESIGN.md §2, §14 metrics).
+3. **DONE:** pinned, feature-minimal `smoltcp` 0.13.1 supplies ARP, IPv4,
+   and one heapless TCP socket inside `workloads/http`. The installed blob is
+   21,688 bytes. A raw-wire test performs ARP, the TCP handshake, and a static
+   HTTP 200 with no gate or mind calls in the exchange.
+4. **First shell checkpoint:** `workloads/shell` is an alternate consumer of
+   the proven Ethernet rings. A shell is declared runnable only when a host
+   opens TCP, receives a prompt, executes a bounded command, and receives its
+   result with no mind calls in that exchange. Source that merely builds does
+   not count. This native command workload is not BusyBox and creates no gate
+   ABI; Linux-ABI compatibility remains M3+ cargo.
+5. Operator flow end-to-end per DESIGN.md §8: parse DTB, plan layout in `notes/`, install, wire, run — no page tables anywhere.
+6. Commit discipline minimal embodiment (DESIGN.md §6): net channel declared irreversible in `notes/`; the ring protocol is its commit path; sequence numbers logged.
+7. `bench/`: Linux baseline (buildroot/Alpine + epoll server) on identical QEMU config; load generator; p50/p99 + CPU; token meter on the mind (steady state must be ~0).
+8. `tools/inventory`: compute the abstraction inventory of a deployment from its transcript (DESIGN.md §2, §14 metrics).
 
 Exit: p50/p99 within 2× of the Linux baseline; zero steady-state mind tokens; inventory = `{uart, virtio-net, tcp/http wiring}`; report in `bench/results/`.
 

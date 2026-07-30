@@ -28,18 +28,20 @@ NO_QEMU = bool(os.environ.get("MAXWELL_NO_QEMU"))
 HAVE_CARGO = shutil.which("cargo") is not None
 HAVE_QEMU = shutil.which("qemu-system-riscv64") is not None
 M0_WORKLOADS = ("crash", "hello", "hostile-spin")
-WORKLOADS = M0_WORKLOADS + ("ether-echo",)
+WORKLOADS = M0_WORKLOADS + ("ether-echo", "http")
 LOAD_ADDRS = {
     "crash": 0x8000_0000,
     "hello": 0x8000_0000,
     "hostile-spin": 0x8000_0000,
     "ether-echo": 0x8023_0000,
+    "http": 0x8024_0000,
 }
 ENTRY_SYMBOLS = {
     "crash": "_start",
     "hello": "_start",
     "hostile-spin": "_start",
     "ether-echo": "_ether_echo_start",
+    "http": "_http_start",
 }
 
 
