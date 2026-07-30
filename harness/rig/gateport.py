@@ -600,6 +600,7 @@ CSR_NUMBERS: dict[str, int] = {
     # Structurally checked gate control, not a raw hardware CSR.  The value is
     # `base | log2(size)`; zero restores the ordinary trusted layout.
     "pmpcell": 0x7C0,
+    "pmpio": 0x7C1,
     "cycle": 0xC00, "time": 0xC01, "instret": 0xC02,
     "mvendorid": 0xF11, "marchid": 0xF12, "mimpid": 0xF13, "mhartid": 0xF14,
 }

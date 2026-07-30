@@ -7,10 +7,11 @@ pending events, or device state. Those semantic objects live in the capsule,
 whose directory is parsed by constructors and successor cargo on the operator
 side of the trust boundary.
 
-The fixed descriptor is small enough to cross in one port frame and simple
-enough for the no-allocation Rust gate to validate without a parser framework.
-M5 starts with one PMP-confined successor hart. Multi-hart and device
-continuations extend the descriptor version; they do not weaken version 1.
+The descriptor is small enough to cross in one port frame and simple enough for
+the no-allocation Rust gate to validate without a parser framework. V1 names
+one PMP-confined RAM cell. V2 appends one optional non-executable I/O cell so a
+provisional device owner can reach MMIO without gaining write access to
+predecessor RAM; the gate still knows nothing about the device.
 
 The v1 successor entry state is fixed mechanism: ``a0`` is the capsule address,
 ``a1`` the successor generation, ``a2`` the capsule length, and ``a3`` the cell
@@ -28,9 +29,13 @@ from .protocol.schema import Priv
 
 DESCRIPTOR_VERSION = 1
 DESCRIPTOR_LEN = 96
+DESCRIPTOR_V2_VERSION = 2
+DESCRIPTOR_V2_LEN = 104
 DESCRIPTOR_FLAGS = 0
 DESCRIPTOR = struct.Struct("<HHIQQQQQIIHBBI32s")
+DESCRIPTOR_V2_TAIL = struct.Struct("<Q")
 assert DESCRIPTOR.size == DESCRIPTOR_LEN
+assert DESCRIPTOR.size + DESCRIPTOR_V2_TAIL.size == DESCRIPTOR_V2_LEN
 
 # Fixed a7 value for the one local Stage-II gate entry. It is an instruction
 # selector, not a secret or authority token; a0 carries the prepared capability,
@@ -107,6 +112,7 @@ class WorldDescriptor:
     deadline_us: int
     hart: int
     priv: Priv = Priv.S
+    io_cell: int = 0
 
     def to_json(self) -> dict:
         return {
@@ -120,6 +126,7 @@ class WorldDescriptor:
             "deadline_us": self.deadline_us,
             "hart": self.hart,
             "priv": int(self.priv),
+            "io_cell": self.io_cell,
         }
 
     @classmethod
@@ -142,6 +149,7 @@ class WorldDescriptor:
             ("capsule_len", self.capsule_len, 1 << 32),
             ("deadline_us", self.deadline_us, 1 << 32),
             ("hart", self.hart, 1 << 16),
+            ("io_cell", self.io_cell, U64_LIMIT),
         ):
             if not 0 <= value < limit:
                 problems.append(f"{name} is outside its wire range")
@@ -179,15 +187,32 @@ class WorldDescriptor:
             gate_start, gate_end = gate_range
             if start < gate_end and end > gate_start:
                 problems.append("successor cell overlaps the gate")
+        if self.io_cell:
+            try:
+                io_start, io_end = cell_range(self.io_cell)
+            except TransitionFormatError as exc:
+                problems.append(f"I/O {exc}")
+            else:
+                if start < io_end and io_start < end:
+                    problems.append("I/O cell overlaps the successor RAM cell")
+                if gate_range is not None:
+                    gate_start, gate_end = gate_range
+                    if io_start < gate_end and io_end > gate_start:
+                        problems.append("I/O cell overlaps the gate")
         return problems
 
     def encode(self) -> bytes:
         problems = self.problems()
         if problems:
             raise TransitionFormatError("; ".join(problems))
-        return DESCRIPTOR.pack(
-            DESCRIPTOR_VERSION,
-            DESCRIPTOR_LEN,
+        version, length = (
+            (DESCRIPTOR_V2_VERSION, DESCRIPTOR_V2_LEN)
+            if self.io_cell
+            else (DESCRIPTOR_VERSION, DESCRIPTOR_LEN)
+        )
+        raw = DESCRIPTOR.pack(
+            version,
+            length,
             DESCRIPTOR_FLAGS,
             self.generation,
             self.cell,
@@ -202,12 +227,16 @@ class WorldDescriptor:
             0,
             self.cell_hash,
         )
+        if self.io_cell:
+            raw += DESCRIPTOR_V2_TAIL.pack(self.io_cell)
+        return raw
 
     @classmethod
     def decode(cls, raw: bytes) -> "WorldDescriptor":
-        if len(raw) != DESCRIPTOR_LEN:
+        if len(raw) not in (DESCRIPTOR_LEN, DESCRIPTOR_V2_LEN):
             raise TransitionFormatError(
-                f"descriptor is {len(raw)} bytes, expected {DESCRIPTOR_LEN}"
+                f"descriptor is {len(raw)} bytes, expected "
+                f"{DESCRIPTOR_LEN} or {DESCRIPTOR_V2_LEN}"
             )
         (
             version,
@@ -225,8 +254,12 @@ class WorldDescriptor:
             reserved,
             reserved2,
             cell_hash,
-        ) = DESCRIPTOR.unpack(raw)
-        if version != DESCRIPTOR_VERSION or length != DESCRIPTOR_LEN:
+        ) = DESCRIPTOR.unpack(raw[:DESCRIPTOR_LEN])
+        expected = {
+            DESCRIPTOR_VERSION: DESCRIPTOR_LEN,
+            DESCRIPTOR_V2_VERSION: DESCRIPTOR_V2_LEN,
+        }.get(version)
+        if expected is None or length != expected or len(raw) != expected:
             raise TransitionFormatError(
                 f"unsupported descriptor version/length {version}/{length}"
             )
@@ -247,6 +280,11 @@ class WorldDescriptor:
             deadline_us=deadline_us,
             hart=hart,
             priv=privilege,
+            io_cell=(
+                DESCRIPTOR_V2_TAIL.unpack_from(raw, DESCRIPTOR_LEN)[0]
+                if version == DESCRIPTOR_V2_VERSION
+                else 0
+            ),
         )
         problems = result.problems()
         if problems:

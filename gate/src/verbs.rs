@@ -234,11 +234,13 @@ fn run(f: &Frame, body: &[u8]) {
         .find(|&&(r, _)| r == 32)
         .map(|&(_, v)| v)
         .unwrap_or(0);
-    let Some(_mutation) = mutation_guard(f) else {
+    let Some(mutation) = mutation_guard(f) else {
         return;
     };
-
-    match harts::run(hart, pc, privl, &sets[..nsets]) {
+    let staged = harts::stage_run(hart, pc, privl, &sets[..nsets]);
+    drop(mutation);
+    let outcome = staged.and_then(harts::commit_run);
+    match outcome {
         Ok(()) => port::reply(f.op, f.tag, 0),
         Err(harts::Refusal::BadHart) => port::nak(f.tag, NAK_BAD_HART, hart as u64),
         Err(harts::Refusal::Running) => port::nak(f.tag, NAK_HART_RUNNING, hart as u64),

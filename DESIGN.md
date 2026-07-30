@@ -317,6 +317,10 @@ dishonest—anti-requirement §9.5 is therefore stated narrowly.
 all lie inside it; the descriptor's successor cell must be the other exact
 child of the caller's installed PMP cell. Thus rollback code and data cannot be
 overwritten by a provisional successor, and no unnamed gap changes ownership.
+Descriptor v2 may also name one checked I/O cell. PMP grants that range RW but
+not execute, denies every unnamed interval, and requires the local caller to
+hold the identical I/O cell before handoff. The range has no device type in the
+gate: quiescence and the semantic continuation remain ordinary cargo concerns.
 
 Gate verbs added in Stage II: `prepare() → (generation, capability)`,
 `activate(capability, descriptor)`, `ack(generation)`,

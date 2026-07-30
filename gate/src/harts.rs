@@ -127,6 +127,8 @@ pub struct HartCtl {
     /// Zero selects the ordinary gate-protected world.  Nonzero is the checked
     /// `pmpcell` setting installed on this hart before its next `mret`.
     pub pmpcell: u64,
+    /// Optional checked, non-executable I/O cell installed beside `pmpcell`.
+    pub pmpio: u64,
 }
 
 impl HartCtl {
@@ -154,6 +156,7 @@ impl HartCtl {
             sysreg_write: 0,
             sysreg_status: AtomicU32::new(SYSREG_PENDING),
             pmpcell: 0,
+            pmpio: 0,
         }
     }
 }
@@ -412,24 +415,40 @@ pub enum Refusal {
 }
 
 fn csr_access(c: &mut HartCtl, num: u16, write: bool, value: u64) -> Result<u64, Refusal> {
-    if num == crate::pmp::CELL_CSR {
+    if num == crate::pmp::CELL_CSR || num == crate::pmp::IO_CSR {
         if !write {
-            return Ok(c.pmpcell);
+            return Ok(if num == crate::pmp::CELL_CSR {
+                c.pmpcell
+            } else {
+                c.pmpio
+            });
         }
         if c.state.load(Ordering::Acquire) == ST_RUNNING {
             return Err(Refusal::Running);
         }
-        if value != 0 && crate::pmp::cell_range(value).is_none() {
+        if (value != 0 && crate::pmp::cell_range(value).is_none())
+            || (num == crate::pmp::CELL_CSR && value == 0 && c.pmpio != 0)
+            || (num == crate::pmp::IO_CSR && value != 0 && c.pmpcell == 0)
+        {
             return Err(Refusal::BadArgs);
         }
-        if !crate::pmp::install(value) {
+        let (cell, io) = if num == crate::pmp::CELL_CSR {
+            (value, c.pmpio)
+        } else {
+            (c.pmpcell, value)
+        };
+        if !crate::pmp::install(cell, io) {
             // PMP fields are WARL. If this machine rounded the requested cell,
             // restore the exact layout that was already accepted before refusing;
             // no lower-privilege instruction runs between these two writes.
-            let _ = crate::pmp::install(c.pmpcell);
+            let _ = crate::pmp::install(c.pmpcell, c.pmpio);
             return Err(Refusal::BadArgs);
         }
-        c.pmpcell = value;
+        if num == crate::pmp::CELL_CSR {
+            c.pmpcell = value;
+        } else {
+            c.pmpio = value;
+        }
         return Ok(value);
     }
     if !write {
@@ -490,7 +509,9 @@ pub fn sysreg(hart: usize, num: u16, write: bool, value: u64) -> Result<u64, Ref
     if !present(hart) {
         return Err(Refusal::BadHart);
     }
-    if num == crate::pmp::CELL_CSR && write && ctl(hart).state.load(Ordering::Acquire) == ST_RUNNING
+    if (num == crate::pmp::CELL_CSR || num == crate::pmp::IO_CSR)
+        && write
+        && ctl(hart).state.load(Ordering::Acquire) == ST_RUNNING
     {
         return Err(Refusal::Running);
     }
@@ -544,8 +565,23 @@ pub fn sysreg(hart: usize, num: u16, write: bool, value: u64) -> Result<u64, Ref
     }
 }
 
-/// `run(hart, pc, regs, priv)`.
-pub fn run(hart: usize, pc: u64, privl: u64, sets: &[(u16, u64)]) -> Result<(), Refusal> {
+/// A fully validated run command published in the target mailbox but not kicked.
+///
+/// Port dispatch stages this while holding the transition mutation lease, then
+/// drops the lease before the target executes. A local constructor may invoke
+/// `become` as its first instruction without racing the lease; conversely an
+/// activation that wins between stage and kick sees `CMD_RUN` and refuses.
+pub struct StagedRun {
+    hart: usize,
+    requester: usize,
+}
+
+pub fn stage_run(
+    hart: usize,
+    pc: u64,
+    privl: u64,
+    sets: &[(u16, u64)],
+) -> Result<StagedRun, Refusal> {
     if !present(hart) {
         return Err(Refusal::BadHart);
     }
@@ -584,8 +620,16 @@ pub fn run(hart: usize, pc: u64, privl: u64, sets: &[(u16, u64)]) -> Result<(), 
     c.privl = privl;
     c.reported.store(0, Ordering::Release);
     c.cmd.store(CMD_RUN, Ordering::Release);
+    Ok(StagedRun {
+        hart,
+        requester: me,
+    })
+}
 
-    if hart == me {
+pub fn commit_run(staged: StagedRun) -> Result<(), Refusal> {
+    let hart = staged.hart;
+    let c = ctl(hart);
+    if hart == staged.requester {
         if ACTUATOR.load(Ordering::Acquire) & (1 << hart) != 0 {
             // In the actuator loop: leave it in the mailbox and let the loop pick
             // it up on its way round.  See `main::actuator`.
@@ -600,8 +644,25 @@ pub fn run(hart: usize, pc: u64, privl: u64, sets: &[(u16, u64)]) -> Result<(), 
     if wait_for(hart, ST_RUNNING) {
         Ok(())
     } else {
-        Err(Refusal::Busy)
+        // A refused run must not remain armed and start later. If the target
+        // consumed the command concurrently, give it one last bounded chance
+        // to publish RUNNING before reporting the outcome.
+        if c.cmd
+            .compare_exchange(CMD_RUN, CMD_NONE, Ordering::AcqRel, Ordering::Acquire)
+            .is_err()
+            && wait_for(hart, ST_RUNNING)
+        {
+            Ok(())
+        } else {
+            Err(Refusal::Busy)
+        }
     }
+}
+
+/// Internal transition paths already hold the transition lock for their whole
+/// operation, so they can use the combined form.
+pub fn run(hart: usize, pc: u64, privl: u64, sets: &[(u16, u64)]) -> Result<(), Refusal> {
+    commit_run(stage_run(hart, pc, privl, sets)?)
 }
 
 /// What `park` decided.  `SelfAfterReply` exists because a hart cannot park

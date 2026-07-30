@@ -65,6 +65,9 @@ RECOVERY_BASE = CELL_BASE + CELL_SIZE
 RECOVERY_SETTING = RECOVERY_BASE | (CELL_SIZE.bit_length() - 1)
 BUILDER_SIZE = CELL_SIZE * 2
 BUILDER_SETTING = CELL_BASE | (BUILDER_SIZE.bit_length() - 1)
+IO_BASE = 0x1000
+IO_SIZE = 0x1000
+IO_SETTING = IO_BASE | (IO_SIZE.bit_length() - 1)
 
 # `sd a1, 0(a0); j .` — the smallest useful confinement probe: one observable
 # memory effect followed by a stable place for the operator to park the hart.
@@ -90,6 +93,9 @@ LOCAL_BECOME = struct.pack("<II", 0x0000_0073, 0x0000_006F)
 LOCAL_BECOME_ROLLBACK = struct.pack(
     "<III", 0x0000_0073, 0x00F7_3023, 0x0000_006F
 )
+
+# `lw a1,0(a0); sd a1,0(a2); j .`: read a separately confined physical cell.
+READ_IO_AND_SPIN = struct.pack("<III", 0x0005_2583, 0x00B6_3023, 0x0000_006F)
 
 needs_qemu = unittest.skipIf(os.environ.get("MAXWELL_NO_QEMU"), "MAXWELL_NO_QEMU is set")
 needs_gate = unittest.skipUnless(
@@ -656,6 +662,7 @@ class TestGatePmpCell(GateCase):
         # Every test returns the hart to the ordinary trusted world.  A denied
         # access leaves it frozen, which is still a state where this structural
         # setting may be changed.
+        self.rig.sysreg("pmpio", "w", 0, hart=self.HART)
         self.rig.sysreg("pmpcell", "w", 0, hart=self.HART)
 
     def _install(self) -> None:
@@ -708,6 +715,36 @@ class TestGatePmpCell(GateCase):
         )
         # TOR deny / TOR RWX / TOR deny, one byte per entry.
         self.assertEqual(self.rig.sysreg("pmpcfg0", hart=self.HART) & 0xFF_FFFF, 0x08_0F_08)
+
+    def test_a_second_non_executable_cell_can_name_mmio(self):
+        code = CELL_BASE
+        result = CELL_BASE + 0x100
+        self.rig.poke(code, READ_IO_AND_SPIN)
+        self.rig.poke(result, b"\0" * 8)
+        expected = int.from_bytes(self.rig.peek(IO_BASE, 4), "little")
+        self._install()
+        self.assertEqual(
+            self.rig.sysreg("pmpio", "w", IO_SETTING, hart=self.HART),
+            IO_SETTING,
+        )
+
+        self.rig.run(
+            self.HART,
+            code,
+            {"a0": IO_BASE, "a2": result},
+            Priv.S,
+        )
+        self.rig.park(self.HART)
+        self.assertEqual(int.from_bytes(self.rig.peek(result, 8), "little"), expected)
+        self.assertEqual(self.rig.sysreg("pmpio", hart=self.HART), IO_SETTING)
+        self.assertEqual(
+            self.rig.sysreg("pmpcfg0", hart=self.HART) & 0xFF_FFFF_FFFF,
+            0x08_0F_08_0B_08,
+            "I/O is RW, RAM is RWX, and every unnamed interval is denied",
+        )
+        with self.assertRaises(VerbError) as execute_io:
+            self.rig.run(self.HART, IO_BASE, {}, Priv.S)
+        self.assertEqual(execute_io.exception.reason, Nak.BAD_ARGS)
 
     def test_invalid_or_gate_overlapping_cells_are_refused(self):
         bad = (
@@ -1215,11 +1252,13 @@ class TestGateTransition(GateCase):
     def test_an_s_mode_constructor_can_invoke_the_final_handoff(self):
         identity = self.rig.prepare()
         descriptor, _ = self._stage(identity.generation, PUBLISH_GENERATION)
+        descriptor = replace(descriptor, io_cell=IO_SETTING)
         code_addr = RECOVERY_BASE
         descriptor_addr = RECOVERY_BASE + 0x1000
         self.rig.poke(descriptor_addr, descriptor.encode())
         self.rig.poke(code_addr, LOCAL_BECOME)
         self.rig.sysreg("pmpcell", "w", BUILDER_SETTING, hart=1)
+        self.rig.sysreg("pmpio", "w", IO_SETTING, hart=1)
 
         self.rig.run(1, code_addr, {
             "a0": identity.capability,
@@ -1233,6 +1272,7 @@ class TestGateTransition(GateCase):
             self._wait_word(CELL_BASE, lambda value: value == identity.generation),
             identity.generation,
         )
+        self.assertEqual(self.rig.sysreg("pmpio", hart=2), IO_SETTING)
         self.rig.ack(identity.generation)
         self.rig.finalize(identity.generation)
 

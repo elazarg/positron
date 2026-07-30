@@ -1,9 +1,10 @@
 //! Stage-II transactional world replacement.
 //!
 //! Version 1 is deliberately narrow: one successor hart, one PMP-confined
-//! power-of-two cell, one opaque capsule inside that cell, and no delegated
-//! device route. That is enough to make authority transfer and rollback real
-//! before device continuation widens the descriptor.
+//! power-of-two RAM cell, one opaque capsule inside that cell, and no delegated
+//! device route. Version 2 appends one non-executable I/O cell while keeping
+//! device meaning opaque. That is enough to make register authority transferable
+//! before device-specific quiescence lands in ordinary cargo.
 
 use core::sync::atomic::{AtomicBool, Ordering};
 
@@ -15,9 +16,9 @@ const PREPARED: u32 = 1;
 const PROVISIONAL: u32 = 2;
 const ACKNOWLEDGED: u32 = 3;
 
-const DESCRIPTOR_LEN: usize = 96;
-const ACTIVATE_LEN: usize = 8 + DESCRIPTOR_LEN;
-const DESCRIPTOR_VERSION: u16 = 1;
+const DESCRIPTOR_V1_LEN: usize = 96;
+const DESCRIPTOR_V2_LEN: usize = 104;
+const ACTIVATE_MAX_LEN: usize = 8 + DESCRIPTOR_V2_LEN;
 const CELL_MAX_SHIFT: u32 = 24;
 const DEADLINE_MIN_US: u32 = 1_000;
 const DEADLINE_MAX_US: u32 = 10_000_000;
@@ -27,6 +28,7 @@ pub const LOCAL_BECOME_MAGIC: u64 = 0x4d58_4245_434f_4d45;
 struct Descriptor {
     generation: u64,
     cell: u64,
+    io_cell: u64,
     pc: u64,
     sp: u64,
     capsule_addr: u64,
@@ -42,6 +44,7 @@ impl Descriptor {
         Descriptor {
             generation: 0,
             cell: 0,
+            io_cell: 0,
             pc: 0,
             sp: 0,
             capsule_addr: 0,
@@ -54,12 +57,18 @@ impl Descriptor {
     }
 
     fn parse(body: &[u8]) -> Result<(u64, Self), Refusal> {
-        if body.len() != ACTIVATE_LEN {
+        if body.len() < 8 + DESCRIPTOR_V1_LEN {
             return Err(Refusal::BadArgs(body.len() as u64));
         }
         let raw = &body[8..];
-        if port::get16(raw, 0) != DESCRIPTOR_VERSION
-            || port::get16(raw, 2) as usize != DESCRIPTOR_LEN
+        let version = port::get16(raw, 0);
+        let expected_len = match version {
+            1 => DESCRIPTOR_V1_LEN,
+            2 => DESCRIPTOR_V2_LEN,
+            _ => return Err(Refusal::BadArgs(version as u64)),
+        };
+        if raw.len() != expected_len
+            || port::get16(raw, 2) as usize != expected_len
             || port::get32(raw, 4) != 0
             || raw[59] != 0
             || port::get32(raw, 60) != 0
@@ -71,6 +80,11 @@ impl Descriptor {
         let descriptor = Descriptor {
             generation: port::get64(raw, 8),
             cell: port::get64(raw, 16),
+            io_cell: if version == 2 {
+                port::get64(raw, DESCRIPTOR_V1_LEN)
+            } else {
+                0
+            },
             pc: port::get64(raw, 24),
             sp: port::get64(raw, 32),
             capsule_addr: port::get64(raw, 40),
@@ -104,6 +118,17 @@ impl Descriptor {
             return Err(Refusal::BadArgs(self.cell));
         }
         let (start, end) = pmp::cell_range(self.cell).ok_or(Refusal::BadArgs(self.cell))?;
+        if self.io_cell != 0 {
+            let shift = (self.io_cell & 0x3f) as u32;
+            if shift > CELL_MAX_SHIFT {
+                return Err(Refusal::BadArgs(self.io_cell));
+            }
+            let (io_start, io_end) =
+                pmp::cell_range(self.io_cell).ok_or(Refusal::BadArgs(self.io_cell))?;
+            if start < io_end && io_start < end {
+                return Err(Refusal::BadArgs(self.io_cell));
+            }
+        }
         let capsule_end = self
             .capsule_addr
             .checked_add(self.capsule_len as u64)
@@ -116,8 +141,8 @@ impl Descriptor {
             return Err(Refusal::BadArgs(start));
         }
         if route::has_direct() {
-            // V1 carries no device continuation. Silently inheriting a route
-            // would be hidden cross-world state, so it is a structural refusal.
+            // Neither descriptor version carries a route continuation. Silently
+            // inheriting one would be hidden cross-world state.
             return Err(Refusal::BadArgs(1));
         }
         Ok((start, end))
@@ -139,6 +164,7 @@ struct SavedHart {
     snap_mip: u64,
     snap_satp: u64,
     pmpcell: u64,
+    pmpio: u64,
     reported: u32,
 }
 
@@ -158,6 +184,7 @@ impl SavedHart {
             snap_mip: 0,
             snap_satp: 0,
             pmpcell: 0,
+            pmpio: 0,
             reported: 0,
         }
     }
@@ -311,6 +338,7 @@ fn park_and_capture(state: &mut State, local_caller: Option<usize>) -> Result<()
             snap_mip: c.snap_mip,
             snap_satp: c.snap_satp,
             pmpcell: c.pmpcell,
+            pmpio: c.pmpio,
             reported: c.reported.load(Ordering::Acquire),
         };
     }
@@ -337,19 +365,21 @@ fn hash_range(start: u64, end: u64) -> Result<[u8; 32], Refusal> {
 fn validate_local_ownership(
     caller: usize,
     descriptor_addr: u64,
+    descriptor_len: usize,
     recovery_cell: u64,
-    successor_cell: u64,
+    descriptor: Descriptor,
 ) -> Result<(), Refusal> {
     let caller_ctl = harts::ctl(caller);
     if caller_ctl.state.load(Ordering::Acquire) != harts::ST_RUNNING
-        || !pmp::partitions(caller_ctl.pmpcell, recovery_cell, successor_cell)
+        || !pmp::partitions(caller_ctl.pmpcell, recovery_cell, descriptor.cell)
+        || caller_ctl.pmpio != descriptor.io_cell
     {
         return Err(Refusal::BadArgs(caller_ctl.pmpcell));
     }
     let (recovery_start, recovery_end) =
         pmp::cell_range(recovery_cell).ok_or(Refusal::BadArgs(recovery_cell))?;
     let descriptor_end = descriptor_addr
-        .checked_add(DESCRIPTOR_LEN as u64)
+        .checked_add(descriptor_len as u64)
         .ok_or(Refusal::BadArgs(descriptor_addr))?;
     if !(recovery_start <= caller_ctl.pc && caller_ctl.pc < recovery_end)
         || !(recovery_start < caller_ctl.regs[2] && caller_ctl.regs[2] <= recovery_end)
@@ -373,6 +403,36 @@ fn validate_local_ownership(
         if start < builder_end && builder_start < end {
             return Err(Refusal::BadArgs(hart as u64));
         }
+        if descriptor.io_cell != 0 {
+            let (io_start, io_end) =
+                pmp::cell_range(descriptor.io_cell).ok_or(Refusal::BadArgs(descriptor.io_cell))?;
+            if start < io_end && io_start < end {
+                return Err(Refusal::BadArgs(hart as u64));
+            }
+        }
+        if ctl.pmpio != 0 {
+            let (io_start, io_end) =
+                pmp::cell_range(ctl.pmpio).ok_or(Refusal::BadArgs(hart as u64))?;
+            if io_start < builder_end && builder_start < io_end {
+                return Err(Refusal::BadArgs(hart as u64));
+            }
+            if descriptor.io_cell != 0 {
+                let (successor_io_start, successor_io_end) = pmp::cell_range(descriptor.io_cell)
+                    .ok_or(Refusal::BadArgs(descriptor.io_cell))?;
+                if io_start < successor_io_end && successor_io_start < io_end {
+                    return Err(Refusal::BadArgs(hart as u64));
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+fn install_pmp_world(hart: usize, cell: u64, io_cell: u64) -> Result<(), Refusal> {
+    harts::sysreg(hart, pmp::IO_CSR, true, 0).map_err(|_| Refusal::BadArgs(io_cell))?;
+    harts::sysreg(hart, pmp::CELL_CSR, true, cell).map_err(|_| Refusal::BadArgs(cell))?;
+    if io_cell != 0 {
+        harts::sysreg(hart, pmp::IO_CSR, true, io_cell).map_err(|_| Refusal::BadArgs(io_cell))?;
     }
     Ok(())
 }
@@ -392,7 +452,7 @@ fn restore_predecessor(state: &mut State, local_caller: Option<usize>) {
         harts::ctl(hart)
             .state
             .store(harts::ST_PARKED, Ordering::Release);
-        let _ = harts::sysreg(hart, pmp::CELL_CSR, true, saved.pmpcell);
+        let _ = install_pmp_world(hart, saved.pmpcell, saved.pmpio);
         let c = harts::ctl(hart);
         c.regs = saved.regs;
         c.pc = saved.pc;
@@ -437,8 +497,7 @@ fn install_successor(descriptor: Descriptor) -> Result<(), Refusal> {
     let hart = descriptor.hart;
     let (cell_start, _) =
         pmp::cell_range(descriptor.cell).ok_or(Refusal::BadArgs(descriptor.cell))?;
-    harts::sysreg(hart, pmp::CELL_CSR, true, descriptor.cell)
-        .map_err(|_| Refusal::BadArgs(descriptor.cell))?;
+    install_pmp_world(hart, descriptor.cell, descriptor.io_cell)?;
     let c = harts::ctl(hart);
     c.regs = [0; 32];
     c.regs[2] = descriptor.sp;
@@ -517,10 +576,10 @@ pub fn activate_local(
     recovery_cell: u64,
 ) -> Result<(), Refusal> {
     let _guard = Guard::take()?;
-    if descriptor_len != DESCRIPTOR_LEN {
+    if descriptor_len != DESCRIPTOR_V1_LEN && descriptor_len != DESCRIPTOR_V2_LEN {
         return Err(Refusal::BadArgs(descriptor_len as u64));
     }
-    let mut body = [0u8; ACTIVATE_LEN];
+    let mut body = [0u8; ACTIVATE_MAX_LEN];
     port::put64(&mut body, 0, capability);
     let width = trap::access_width(descriptor_addr, descriptor_len);
     let got = unsafe {
@@ -534,14 +593,16 @@ pub fn activate_local(
     if got != descriptor_len {
         return Err(Refusal::AccessFault(descriptor_addr + got as u64));
     }
-    let (_, descriptor) = Descriptor::parse(&body)?;
+    let body = &body[..8 + descriptor_len];
+    let (_, descriptor) = Descriptor::parse(body)?;
     validate_local_ownership(
         csr::hartid(),
         descriptor_addr,
+        descriptor_len,
         recovery_cell,
-        descriptor.cell,
+        descriptor,
     )?;
-    activate_locked(&body, Some(csr::hartid()))
+    activate_locked(body, Some(csr::hartid()))
 }
 
 pub fn ack(generation: u64) -> Result<(), Refusal> {
@@ -565,7 +626,7 @@ fn clear_parked(hart: usize) {
     if harts::ctl(hart).state.load(Ordering::Acquire) == harts::ST_RUNNING {
         return;
     }
-    let _ = harts::sysreg(hart, pmp::CELL_CSR, true, 0);
+    let _ = install_pmp_world(hart, 0, 0);
     let c = harts::ctl(hart);
     c.regs = [0; 32];
     c.pc = 0;

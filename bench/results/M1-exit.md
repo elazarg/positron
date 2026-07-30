@@ -6,14 +6,14 @@ PLAN.md §2 M1 exit criterion:
 > without QEMU reset; transcripts replay.
 
 **Met**, with one documented substitution (the reflex's device — see below). Reproduce with
-`./mx demo m1`; regression net is `python3 -m unittest tests.test_gate_boot` (73 tests).
+`./mx demo m1`; regression net is `python3 -m unittest tests.test_gate_boot` (74 tests).
 
 - environment: QEMU 10.1.0 `-M virt` RISC-V64, 4 harts, 1 GiB, `-bios none`
 - post-M3 Stage-I freeze: **1895 lines** of Rust + assembly, budget 2000;
   the M1 exit artifact and count table below remain 1801
 - artifacts: `m1-exit/transcript.jsonl`, `m1-exit/port.bin` (every byte in both directions),
   `m1-exit/verdict.json`, `notes/m1-gate/ledger.json`
-- suite: 619 tests, green
+- suite: 620 tests, green
 
 ## What the gate is
 

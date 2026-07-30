@@ -242,6 +242,12 @@ class PortServer:
                                 "deadline_us": {"type": ["string", "integer"]},
                                 "hart": {"type": ["string", "integer"]},
                                 "priv": {"type": "string", "enum": ["U", "S"]},
+                                "io_cell": {
+                                    "type": ["string", "integer"],
+                                    "description": (
+                                        "optional v2 non-executable PMP I/O cell"
+                                    ),
+                                },
                             },
                             "required": [
                                 "generation", "cell", "pc", "sp", "capsule_addr",
@@ -373,10 +379,11 @@ class PortServer:
         raw = dict(args["descriptor"])
         numeric = (
             "generation", "cell", "pc", "sp", "capsule_addr", "capsule_len",
-            "deadline_us", "hart",
+            "deadline_us", "hart", "io_cell",
         )
         for name in numeric:
-            raw[name] = parse_int(raw[name], f"descriptor.{name}")
+            if name in raw:
+                raw[name] = parse_int(raw[name], f"descriptor.{name}")
         raw["cell_hash"] = bytes.fromhex(raw["cell_hash"])
         priv = raw.get("priv", "S")
         raw["priv"] = Priv[priv] if isinstance(priv, str) else Priv(parse_int(priv, "priv"))

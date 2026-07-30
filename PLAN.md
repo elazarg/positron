@@ -267,7 +267,10 @@ Work items:
    deliberately one PMP-confined successor hart with one hashed cell; widening
    to multi-hart regions happens only after the transition core is live. The
    protocol, CLI, MCP surface, transcripts, replay, golden frames, and live gate
-   all expose the same twelve-verb interface.
+   all expose the same twelve-verb interface. Descriptor v2 is the compatible
+   104-byte extension: one optional checked, non-executable I/O cell, with no
+   device identity or driver semantics in the gate. Live tests transfer it
+   locally and audit the installed PMP layout.
 3. **LANDED — FIRST LOCAL CONSTRUCTOR AND OWNERSHIP HANDOFF:** one narrowly recognized S-mode
    `ecall` now invokes the same prepared-capability/descriptor transition
    mechanism without the external port; every ordinary `ecall` still freezes.
@@ -289,11 +292,15 @@ Work items:
 5. **W5 FIRST PROOF LANDED:** the executable Lean transition state machine and
    transition-safety theorem are in `formal/Maxwell/Transition.lean`.
    Sovereignty remains the next invariant to connect to the concrete gate.
-6. Device continuation for virtio-net across a transition (quiesce, carry ring state in capsule, resume).
+6. **IN PROGRESS — I/O AUTHORITY MECHANISM LANDED:** Device continuation for
+   virtio-net across a transition. Descriptor v2 transfers one exact MMIO range
+   while denying predecessor RAM; the remaining cargo work is quiesce, carry
+   Ethernet-ring sequence state in the capsule, reset/rebuild the legacy
+   virtqueues, and resume.
 
 Exit (DESIGN.md §14 M5): successor entered and finalized with capsule intact; bad successor rolls back; no duplicated authority; budgets green.
 
-Current gate: **2700/4000**. This is a mechanism slice, not M5 exit: the local
+Current gate: **2851/4000**. This is a mechanism slice, not M5 exit: the local
 constructor builds and enters one fixed-layout successor with an exact
 CPU-memory ownership handoff, but the virtio-net quiesce/carry/resume path and
 externally committed sequence-number proof have not landed.

@@ -1,6 +1,6 @@
 # gate — the machine-resident stub
 
-*Current Stage-II gate: **2700/4000** lines of Rust and assembly. Everything
+*Current Stage-II gate: **2851/4000** lines of Rust and assembly. Everything
 else on this machine, the operator put there.*
 
 The gate is an actuator. It executes verbs arriving on the port and forwards events to the port.
@@ -9,16 +9,16 @@ It never chooses among alternatives. If you find a policy in here, that is a bug
 
 ```
 src/
-  transition.rs transactional world handoff and exact rollback             569
-  harts.rs     the hart table, parking, run/park, CSR mailboxes         433
+  transition.rs transactional world handoff and exact rollback             628
+  harts.rs     the hart table, parking, run/park, CSR mailboxes         481
   port.rs      framing, CRC32, the resynchronising decoder, every event 344
-  verbs.rs     dispatch of the twelve verbs                           286
+  verbs.rs     dispatch of the twelve verbs                           289
   trap.rs      the M-mode vector, fault fixup, target-hart snapshots    255
   route.rs     transactional routes, mideleg/medeleg, the PLIC          247
   csr.rs       the curated and sovereignty-safe CSR table              137
   main.rs      entry, the boot handshake, hello, the actuator loop     129
   sha256.rs    collision-resistant successor-cell sealing             108
-  pmp.rs       gate protection + checked per-hart PMP cells             85
+  pmp.rs       gate protection + checked per-hart PMP cells            126
   clint.rs     the one timer, and the IPI                               46
   uart.rs      the port's transport, and nothing else                   42
   platform.rs  the four addresses the gate is born knowing              19
@@ -95,6 +95,10 @@ target hart must be parked or frozen, the range may not overlap the gate, and
 `run` must begin inside it. The resulting PMP layout denies every lower-privilege
 CPU access outside that range. The gate neither allocates the range nor knows
 whether it is RAM, and clearing the setting restores the ordinary M1 layout.
+Stage II's optional `pmpio` names one second checked range. Hardware grants it
+RW without execute, keeps RAM RWX, and denies every interval between and around
+them. It cannot exist without `pmpcell` and must be cleared first. This transfers
+CPU authority to device registers; it does not quiesce DMA or identify a device.
 
 **4. The gate refuses to place a hart at M-mode.** This is the most consequential decision in the
 tree, so it is argued in full in `harts.rs`. In short: the sovereignty invariant's mechanism is the
@@ -159,6 +163,12 @@ half. External `activate` deliberately remains the operator's workshop path and
 therefore takes staging ownership from the operator ledger. Device continuation
 is still visible work in PLAN.md M5, not an implied feature.
 
+Descriptor v2 appends one `pmpio` value to v1. Local activation requires the
+constructor already hold that exact I/O cell, rejects overlap with every other
+live RAM/I/O cell, snapshots it for rollback, and installs it non-executable on
+the successor. Direct routes remain refused: v2 transfers register authority,
+not interrupt or DMA state, and recipe cargo must still prove the device quiet.
+
 ## What the milestone text asked for, and what is here instead
 
 PLAN.md M1 asks for a "UART echo reflex". This tree ships `recipes/ecall-reflex` instead, and the
@@ -185,7 +195,7 @@ elects itself the actuator by compare-exchange — exactly one winner. The boot 
 takes the first turn deterministically; every later turn is contested. The heartbeat
 is emitted once per watchdog epoch by whoever gets there first.
 
-## Twelve things that were wrong, and how they were found
+## Thirteen things that were wrong, and how they were found
 
 Recorded because a 1.8 kloc trusted base earns trust by saying what went wrong in it.
 
@@ -254,13 +264,23 @@ Recorded because a 1.8 kloc trusted base earns trust by saying what went wrong i
     The polling actuator now drains gate-owned PLIC sources once per watchdog
     epoch. Running workloads still use the interrupt path; the parked actuator
     keeps its cargo frame intact.
+12. **The transition fence checked a mutation, then unlocked before performing
+    it—and the first repair raced a constructor's first instruction.** A port
+    `run` could pass the phase check while local `become` began on another hart.
+    Holding a mutation lease through the operation closed that gap, but then a
+    newly started constructor could reach `ecall` before the port hart dropped
+    the lease and freeze on `BUSY`. `run` now publishes `CMD_RUN` under the
+    lease, drops it, then kicks the target; activation refuses the pending
+    command in the gap. A timed-out run also cancels its command, so a refusal
+    cannot execute late. The v2 local-handoff test exposed the race
+    intermittently under the full suite and then in repeated isolated boots.
 
 ## Building and testing
 
 ```sh
 python3 tools/build.py gate      # -> build/gate/gate.elf, .bin, sidecar
 python3 tools/kloc.py --stage stage2       # current budget, red/green
-python3 -m unittest tests.test_gate_boot   # 73 tests, all against a booted gate
+python3 -m unittest tests.test_gate_boot   # 74 tests, all against a booted gate
 ./mx demo m1                     # the M1 exit demonstration
 ```
 

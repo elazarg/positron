@@ -46,6 +46,10 @@ class DescriptorTests(unittest.TestCase):
         self.assertEqual(len(encoded), 96)
         self.assertEqual(WorldDescriptor.decode(encoded), descriptor())
         self.assertEqual(WorldDescriptor.from_json(descriptor().to_json()), descriptor())
+        with_io = descriptor(io_cell=0x1000_1000 | 12)
+        encoded_v2 = with_io.encode()
+        self.assertEqual(len(encoded_v2), 104)
+        self.assertEqual(WorldDescriptor.decode(encoded_v2), with_io)
 
     def test_cell_encoding_has_one_exact_interpretation(self):
         self.assertEqual(cell_range(CELL), (CELL_BASE, CELL_BASE + (1 << CELL_SHIFT)))
@@ -72,6 +76,10 @@ class DescriptorTests(unittest.TestCase):
         self.assertIn(
             "successor cell overlaps the gate",
             descriptor().problems((CELL_BASE, CELL_BASE + 0x1000)),
+        )
+        self.assertIn(
+            "I/O cell overlaps the successor RAM cell",
+            descriptor(io_cell=CELL).problems(),
         )
 
     def test_reserved_wire_bits_cannot_acquire_later_meaning_silently(self):
