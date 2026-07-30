@@ -362,6 +362,13 @@ and its preservation theorem are in `formal/Maxwell/Transition.lean`.
 
 Rollback restores *internal* state only. Effects already committed on compensable or irreversible channels (§6) stay committed — sequence numbers do not repeat across rollback, and the design must never pretend otherwise.
 
+The executable model now proves strict sequence growth across arbitrary
+accepted steps, including timeout rollback, assuming its `nextCommit` state is
+durable. The current gate has no corresponding semantic counter—it deliberately
+does not parse cargo—so the implementation must still provide a non-rewinding
+shared commit cell or mechanically fence provisional effects. Until then this
+is a proved protocol obligation, not a completed concrete guarantee.
+
 ### 10.3 The continuation capsule
 
 What crosses the transition is **semantic state, not implementation stacks**: schema version, generations, pending obligations and events, device continuations, the versioned mutable ledger — plus immutable bulk (e.g., model weights) shared physically by both worlds. Preserving an exact instruction pointer is allowed when implementations happen to be compatible; it is not the contract. The governing principle: **hidden state is incompatible with self-replacement.** Any state that cannot be named in the capsule — in devices, in generated mechanisms, in the gate — is a bug in the design, and finding such state is one of Stage II's measurements.

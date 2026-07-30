@@ -276,6 +276,76 @@ theorem commit_counter_monotone
     all_goals simp
 
 /--
+A finite accepted execution. Refused actions do not appear because `step`
+returns `none`; this is the same convention as `Reachable`.
+-/
+inductive Steps : Machine → List Action → Machine → Prop where
+  | nil (machine : Machine) : Steps machine [] machine
+  | cons
+      {machine next final : Machine}
+      {action : Action}
+      {actions : List Action}
+      (ran : step machine action = some next)
+      (rest : Steps next actions final) :
+      Steps machine (action :: actions) final
+
+theorem steps_commit_counter_monotone
+    {machine next : Machine}
+    {actions : List Action}
+    (ran : Steps machine actions next) :
+    machine.nextCommit ≤ next.nextCommit := by
+  induction ran with
+  | nil => exact Nat.le_refl _
+  | cons one _ ih =>
+      exact Nat.le_trans (commit_counter_monotone one) ih
+
+/-- An accepted commit is authorized and allocates exactly the current floor. -/
+theorem accepted_commit_allocates
+    {machine next : Machine}
+    {actor : Generation}
+    (ran : step machine (.commit actor) = some next) :
+    actor = machine.authority ∧
+    next.nextCommit = machine.nextCommit + 1 := by
+  cases machine with
+  | mk phase authority reserved nextGeneration nextCapability nextCommit =>
+    cases phase <;> simp only [step] at ran
+    all_goals split at ran
+    all_goals simp at ran
+    all_goals subst next
+    all_goals simp_all
+
+/-- The sequence visible at one successful external commit transition. -/
+def CommitTransition
+    (before : Machine)
+    (actor : Generation)
+    (sequence : CommitSeq)
+    (after : Machine) : Prop :=
+  sequence = before.nextCommit ∧
+  step before (.commit actor) = some after
+
+/--
+Any later accepted commit has a strictly greater sequence, even when the
+intervening execution contains a provisional timeout and rollback.
+-/
+theorem committed_sequences_strictly_increase
+    {before afterFirst beforeSecond afterSecond : Machine}
+    {actorFirst actorSecond : Generation}
+    {first second : CommitSeq}
+    {between : List Action}
+    (committedFirst :
+      CommitTransition before actorFirst first afterFirst)
+    (ranBetween : Steps afterFirst between beforeSecond)
+    (committedSecond :
+      CommitTransition beforeSecond actorSecond second afterSecond) :
+    first < second := by
+  rcases committedFirst with ⟨rfl, firstRan⟩
+  rcases committedSecond with ⟨rfl, _⟩
+  have allocated := (accepted_commit_allocates firstRan).2
+  have monotone := steps_commit_counter_monotone ranBetween
+  apply Nat.lt_of_succ_le
+  simpa [allocated] using monotone
+
+/--
 Rollback restores predecessor authority without rewinding generation,
 capability, or external-effect sequence allocation.
 -/

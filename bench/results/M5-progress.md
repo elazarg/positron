@@ -45,7 +45,9 @@ The full regression suite is 623 tests, green. The Stage-II gate remains
 
 ## What remains before M5 exit
 
-- externally committed sequence numbers must be proved unique across rollback;
+- the Lean model proves accepted commit sequences strictly increase across
+  rollback, but its durable counter still needs a concrete non-rewinding
+  storage or provisional-effect fence;
 - the executable transition proof must be connected to the concrete gate's
   sovereignty invariant;
 - transition downtime and rollback reliability need published measurements;

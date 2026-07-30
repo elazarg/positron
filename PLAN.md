@@ -285,13 +285,18 @@ Work items:
    finalization, rollback with the recovery cell intact, and refusal while an
    overlapping unconfined hart is live. This is self-construction, not yet
    general world composition.
-4. **IN PROGRESS:** live tests now prove bad successor (no ack) → rollback,
+4. **IN PROGRESS — UNIQUENESS THEOREM LANDED, CONCRETE ROOT OPEN:** live tests
+   prove bad successor (no ack) → rollback,
    replayed descriptor → refused, superseded capability → refused,
    double-activate → refused, capsule byte integrity, and a carried commit
-   sequence floor. Proving externally committed sequence numbers unique across
-   rollback remains (DESIGN.md §10.2).
-5. **W5 FIRST PROOF LANDED:** the executable Lean transition state machine and
-   transition-safety theorem are in `formal/Maxwell/Transition.lean`.
+   sequence floor. Lean now proves that any two accepted commits have strictly
+   increasing sequences across arbitrary accepted intervening steps, including
+   timeout rollback. Its durable `nextCommit` is still an abstract assumption:
+   concrete cargo needs a non-rewinding shared counter, or hardware must prevent
+   provisional external effects, before this closes DESIGN.md §10.2.
+5. **W5 TRANSITION AND COMMIT PROOFS LANDED:** the executable Lean transition
+   state machine, transition-safety theorem, rollback counter preservation, and
+   commit-uniqueness theorem are in `formal/Maxwell/Transition.lean`.
    Sovereignty remains the next invariant to connect to the concrete gate.
 6. **LANDED — FIRST END-TO-END DEVICE TRANSITION:** Descriptor v2 transfers one
    exact MMIO range while denying predecessor RAM. The resident virtio-net
@@ -320,8 +325,9 @@ constructor builds and enters one fixed-layout successor with an exact
 CPU-memory ownership handoff, and the virtio-net owner has a tested reset-safe
 continuation boundary that now crosses a real local world transition. The
 successor resumes by polling rather than inheriting the predecessor's direct
-route. The externally committed sequence-number proof and concrete sovereignty
-connection have not landed.
+route. Commit uniqueness is proved for the abstract durable counter but lacks a
+concrete non-rewinding storage mapping; the concrete sovereignty connection has
+also not landed.
 
 ### M6 — Metal — ~4–8 weeks
 

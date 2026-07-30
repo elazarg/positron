@@ -12,10 +12,17 @@ The first target is the M5 transition engine:
   authoritative world, a provisional predecessor remains reserved, activation
   requires all four structural checks, failed generations and capabilities are
   not rewound, prepared candidates can be abandoned without consuming their
-  numbers again, and the external commit counter cannot decrease across
-  rollback.
+  numbers again, and any two accepted external commits receive strictly
+  increasing sequences across arbitrary intervening steps, including rollback.
 
 The model intentionally keeps `authority` as a separate state field instead of
 deriving it from the phase. The preservation proof therefore checks that each
 transition updates authority correctly rather than making the theorem true by
 representation alone.
+
+`nextCommit` is a semantic durability assumption in this model. The concrete
+gate does not parse device records or allocate packet sequences. M5 must still
+map this counter to state that cannot rewind with predecessor RAM, or
+mechanically prevent provisional worlds from committing external effects. The
+theorem proves the protocol obligation once that mapping exists; it is not
+evidence that opaque cargo already obeys it.
