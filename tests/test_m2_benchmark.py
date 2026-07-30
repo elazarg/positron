@@ -174,6 +174,9 @@ class TestCommittedM2Exit(unittest.TestCase):
         self.assertIn("| Linux | 0.712 ms | 1.963 ms | 1.760 ms |", report)
         self.assertIn("**1.128×**", report)
         self.assertIn("**0.608×**", report)
+        console = (root / "linux/serial.log").read_text()
+        self.assertIn("Linux version 6.12.86+deb13-riscv64", console)
+        self.assertIn("MAXWELL_LINUX_READY", console)
 
 
 if __name__ == "__main__":
