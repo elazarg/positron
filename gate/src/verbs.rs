@@ -83,12 +83,12 @@ fn transition_nak(f: &Frame, refusal: transition::Refusal) {
     port::nak(f.tag, reason, detail);
 }
 
-fn mutation_blocked(f: &Frame) -> bool {
+fn mutation_guard(f: &Frame) -> Option<transition::Mutation> {
     match transition::ordinary_mutation() {
-        Ok(()) => false,
+        Ok(guard) => Some(guard),
         Err(refusal) => {
             transition_nak(f, refusal);
-            true
+            None
         }
     }
 }
@@ -180,9 +180,9 @@ fn poke(f: &Frame, body: &[u8]) {
         // operator can come back.
         return port::nak(f.tag, NAK_GATE_RANGE, gs);
     }
-    if mutation_blocked(f) {
+    let Some(_mutation) = mutation_guard(f) else {
         return;
-    }
+    };
     // Staged through the tx buffer so the copy-out helper has a stable source: the
     // rx buffer it arrived in is the same one the decoder is still holding.
     let tx = port::tx();
@@ -234,9 +234,9 @@ fn run(f: &Frame, body: &[u8]) {
         .find(|&&(r, _)| r == 32)
         .map(|&(_, v)| v)
         .unwrap_or(0);
-    if mutation_blocked(f) {
+    let Some(_mutation) = mutation_guard(f) else {
         return;
-    }
+    };
 
     match harts::run(hart, pc, privl, &sets[..nsets]) {
         Ok(()) => port::reply(f.op, f.tag, 0),
@@ -253,9 +253,9 @@ fn park(f: &Frame, body: &[u8]) {
         return port::nak(f.tag, NAK_BAD_LENGTH, body.len() as u64);
     }
     let hart = get32(body, 0) as usize;
-    if mutation_blocked(f) {
+    let Some(mutation) = mutation_guard(f) else {
         return;
-    }
+    };
     match harts::park(hart) {
         Ok(harts::Parked::Done) => {
             let n = port::write_snapshot(harts::ctl(hart), 0);
@@ -267,6 +267,7 @@ fn park(f: &Frame, body: &[u8]) {
             let n = port::write_snapshot(harts::ctl(hart), 0);
             port::reply(f.op, f.tag, n);
             port::release();
+            drop(mutation);
             harts::park_loop(harts::ST_PARKED);
         }
         Err(harts::Refusal::BadHart) => port::nak(f.tag, NAK_BAD_HART, hart as u64),
@@ -285,9 +286,9 @@ fn route_verb(f: &Frame, body: &[u8]) {
     let kind = body[2];
     let privl = body[3];
     let pc = get64(body, 4);
-    if mutation_blocked(f) {
+    let Some(_mutation) = mutation_guard(f) else {
         return;
-    }
+    };
     match route::set(vec, kind, pc, privl) {
         Ok(()) => port::reply(f.op, f.tag, 0),
         Err(route::Refusal::BadArgs) => port::nak(f.tag, NAK_BAD_ARGS, vec as u64),
@@ -301,9 +302,9 @@ fn tick(f: &Frame, body: &[u8]) {
         return port::nak(f.tag, NAK_BAD_LENGTH, body.len() as u64);
     }
     let want = get32(body, 0);
-    if mutation_blocked(f) {
+    let Some(_mutation) = mutation_guard(f) else {
         return;
-    }
+    };
     let got = clint::clamp(want);
     harts::TICK_US.store(got, Ordering::Relaxed);
     clint::arm(csr::hartid(), got);
@@ -326,9 +327,14 @@ fn sysreg(f: &Frame, body: &[u8]) {
     let num = get16(body, 4);
     let write = body[6] != 0;
     let value = get64(body, 8);
-    if write && mutation_blocked(f) {
-        return;
-    }
+    let _mutation = if write {
+        let Some(guard) = mutation_guard(f) else {
+            return;
+        };
+        Some(guard)
+    } else {
+        None
+    };
     match harts::sysreg(hart, num, write, value) {
         Ok(v) => {
             let tx = port::tx();

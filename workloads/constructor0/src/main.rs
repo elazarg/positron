@@ -6,6 +6,7 @@
 mod sha256;
 
 use core::arch::{asm, global_asm};
+use core::mem::size_of;
 use core::panic::PanicInfo;
 use core::ptr::{read_volatile, write_volatile};
 
@@ -33,12 +34,18 @@ struct Config {
     code_len: u32,
     deadline_us: u32,
     cell: u64,
+    recovery_cell: u64,
     descriptor_addr: u64,
     status_addr: u64,
     target_hart: u16,
     privl: u8,
     reserved0: u8,
     reserved1: u32,
+}
+
+extern "C" {
+    static _constructor0_start: u8;
+    static _constructor0_end: u8;
 }
 
 global_asm!(
@@ -72,6 +79,25 @@ fn crc32(data: &[u8]) -> u32 {
         }
     }
     !crc
+}
+
+fn cell_range(setting: u64) -> Option<(u64, u64)> {
+    let shift = (setting & CELL_SHIFT_MASK) as u32;
+    if !(12..=24).contains(&shift) {
+        return None;
+    }
+    let size = 1u64 << shift;
+    let start = setting & !CELL_SHIFT_MASK;
+    if start & (size - 1) != 0 {
+        return None;
+    }
+    Some((start, start.checked_add(size)?))
+}
+
+fn range_inside(cell: (u64, u64), start: u64, len: u64) -> bool {
+    start
+        .checked_add(len)
+        .is_some_and(|end| cell.0 <= start && end <= cell.1)
 }
 
 fn build_capsule(base: u64, cfg: &Config) {
@@ -126,10 +152,19 @@ fn build_descriptor(base: u64, size: u64, cfg: &Config, digest: &[u8; 32]) {
 extern "C" fn constructor0_start(config_addr: u64) -> ! {
     let cfg = unsafe { &*(config_addr as *const Config) };
     put64(cfg.status_addr, BUILDING);
-    let shift = (cfg.cell & CELL_SHIFT_MASK) as u32;
-    let base = cfg.cell & !CELL_SHIFT_MASK;
-    let valid = (12..=24).contains(&shift)
-        && base & ((1u64 << shift) - 1) == 0
+    let successor = cell_range(cfg.cell);
+    let recovery = cell_range(cfg.recovery_cell);
+    let image_start = unsafe { &_constructor0_start as *const u8 as u64 };
+    let image_end = unsafe { &_constructor0_end as *const u8 as u64 };
+    let recovery_valid = recovery.is_some_and(|range| {
+        range_inside(range, config_addr, size_of::<Config>() as u64)
+            && range_inside(range, cfg.code_src, cfg.code_len as u64)
+            && range_inside(range, cfg.descriptor_addr, DESCRIPTOR_LEN)
+            && range_inside(range, cfg.status_addr, 8)
+            && range_inside(range, image_start, image_end - image_start)
+    });
+    let valid = successor.is_some()
+        && recovery_valid
         && cfg.code_len > 0
         && cfg.code_len as u64 <= CAPSULE_OFFSET - ENTRY_OFFSET
         && cfg.successor_generation > cfg.predecessor_generation
@@ -143,7 +178,8 @@ extern "C" fn constructor0_start(config_addr: u64) -> ! {
             unsafe { asm!("wfi", options(nomem, nostack)) }
         }
     }
-    let size = 1u64 << shift;
+    let (base, end) = successor.unwrap();
+    let size = end - base;
     for offset in 0..size {
         unsafe { write_volatile((base + offset) as *mut u8, 0) }
     }
@@ -164,6 +200,7 @@ extern "C" fn constructor0_start(config_addr: u64) -> ! {
             in("a0") cfg.capability,
             in("a1") cfg.descriptor_addr,
             in("a2") DESCRIPTOR_LEN,
+            in("a3") cfg.recovery_cell,
             in("a7") LOCAL_BECOME_MAGIC,
             options(nostack),
         );

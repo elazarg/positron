@@ -23,9 +23,38 @@ structure Candidate where
   generation : Generation
   gateUntouched : Bool
   entriesLegal : Bool
+  /--
+  The concrete local gate establishes this with an exact two-child PMP
+  partition and disjoint cells for every other running hart.
+  -/
   ownershipExclusive : Bool
   pagesMatch : Bool
 deriving DecidableEq, Repr
+
+structure Region where
+  start : Nat
+  stop : Nat
+deriving DecidableEq, Repr
+
+def Region.Disjoint (left right : Region) : Prop :=
+  left.stop ≤ right.start ∨ right.stop ≤ left.start
+
+def Region.ExactPartition
+    (parent recovery successor : Region) : Prop :=
+  (recovery.start = parent.start ∧
+      recovery.stop = successor.start ∧
+      successor.stop = parent.stop) ∨
+  (successor.start = parent.start ∧
+      successor.stop = recovery.start ∧
+      recovery.stop = parent.stop)
+
+theorem exact_partition_disjoint
+    {parent recovery successor : Region}
+    (exact : Region.ExactPartition parent recovery successor) :
+    Region.Disjoint recovery successor := by
+  rcases exact with recoveryFirst | successorFirst
+  · exact Or.inl (Nat.le_of_eq recoveryFirst.2.1)
+  · exact Or.inr (Nat.le_of_eq successorFirst.2.1)
 
 def Candidate.valid (candidate : Candidate) : Bool :=
   candidate.gateUntouched &&

@@ -36,7 +36,9 @@
 //! (the low six bits carry the exponent), with zero meaning the ordinary layout.
 //! The cell layout denies everything below and above that range.  This is a
 //! mechanism, not an allocator: the operator remains responsible for choosing
-//! disjoint RAM and for assigning no DMA-capable device to the cell.
+//! disjoint RAM and for assigning no DMA-capable device to the cell. Stage II's
+//! local transition is narrower: it accepts only an exact recovery/successor
+//! partition and rejects every overlapping live hart cell before handoff.
 
 use core::arch::asm;
 
@@ -86,6 +88,24 @@ pub fn cell_range(setting: u64) -> Option<(u64, u64)> {
 
 pub fn contains(setting: u64, addr: u64) -> bool {
     cell_range(setting).is_some_and(|(start, end)| start <= addr && addr < end)
+}
+
+/// Whether two checked cells exactly and without overlap cover one parent cell.
+///
+/// Stage-II local replacement uses this to split one constructor authority
+/// cell into an old-world recovery half and a successor staging half. Requiring
+/// an exact cover leaves no unnamed byte whose ownership changes implicitly.
+pub fn partitions(parent: u64, left: u64, right: u64) -> bool {
+    let (
+        Some((parent_start, parent_end)),
+        Some((left_start, left_end)),
+        Some((right_start, right_end)),
+    ) = (cell_range(parent), cell_range(left), cell_range(right))
+    else {
+        return false;
+    };
+    (left_start == parent_start && left_end == right_start && right_end == parent_end)
+        || (right_start == parent_start && right_end == left_start && left_end == parent_end)
 }
 
 fn write_layout(a0: u64, a1: u64, a2: u64, cfg0: u8, cfg1: u8, cfg2: u8) -> bool {

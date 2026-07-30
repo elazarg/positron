@@ -293,7 +293,7 @@ extern "C" fn trap_rust(ctl: *mut HartCtl) {
     }
 
     if cause == EXC_ECALL_S && from_priv == 1 && c.regs[17] == transition::LOCAL_BECOME_MAGIC {
-        match transition::activate_local(c.regs[10], c.regs[11], c.regs[12] as usize) {
+        match transition::activate_local(c.regs[10], c.regs[11], c.regs[12] as usize, c.regs[13]) {
             Ok(()) => harts::park_loop(harts::ST_PARKED),
             Err(_) => harts::freeze(hart, cause, tval, epc),
         }

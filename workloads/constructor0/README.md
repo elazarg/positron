@@ -16,7 +16,9 @@ descriptor, or digest. A provisional timeout returns after the consumed `ecall`
 and publishes `ROLLED_BACK`; successful handoff never returns.
 
 This first constructor deliberately understands exactly one layout and no
-devices. It proves that construction and final invocation can both live inside
-the predecessor world. It does not yet prove that the staging cell was absent
-from every predecessor ownership map; that requires the region handoff still
-listed in PLAN.md M5.
+devices. Its 64 KiB recovery cell at `0x80410000` and the 64 KiB successor cell
+at `0x80400000` exactly partition one 128 KiB PMP builder cell. The local
+`become` ABI names recovery separately; the gate verifies that the trapped pc,
+stack, and descriptor are inside it and that no other running hart can reach
+either child. Thus a provisional successor can mutate staging without
+overwriting the code and state rollback resumes.

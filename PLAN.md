@@ -250,10 +250,10 @@ Work items:
    register ABI, distinguishes acknowledgement from finalization, and restores
    exact predecessor progress on timeout. Ordinary mutating verbs are fenced
    throughout provisional and acknowledged phases; direct routes are refused
-   until device continuation exists. V1 does not yet receive a predecessor
-   region map, so it cannot mechanically prove the staged cell was unused by a
-   flat-address predecessor; the local constructor/region handoff must close
-   that part of exclusive ownership before M5 exit. The old
+   until device continuation exists. Local activation now proves its CPU-memory
+   handoff from the caller's exact recovery/successor PMP partition and refuses
+   any overlapping live hart authority. External activation remains an
+   operator workshop path with ledger-supplied staging ownership. The old
    four-state sketch was inconsistent with separate `ack` and `finalize`;
    `formal/Maxwell/Transition.lean` now gives the executable five-phase
    reference. Lean proves its transition invariant, phase-consistent exclusive
@@ -268,16 +268,19 @@ Work items:
    to multi-hart regions happens only after the transition core is live. The
    protocol, CLI, MCP surface, transcripts, replay, golden frames, and live gate
    all expose the same twelve-verb interface.
-3. **LANDED — FIRST LOCAL CONSTRUCTOR:** one narrowly recognized S-mode
+3. **LANDED — FIRST LOCAL CONSTRUCTOR AND OWNERSHIP HANDOFF:** one narrowly recognized S-mode
    `ecall` now invokes the same prepared-capability/descriptor transition
    mechanism without the external port; every ordinary `ecall` still freezes.
    `workloads/constructor0` is the deterministic local builder for the fixed v1
    layout: it clears and fills a physically separate cell, assembles the
    continuation capsule, SHA-256 seals the complete image, writes the
-   descriptor, and consumes the prepared capability through `become`. Its live
-   test gives the operator only a small successor program plus physical choices,
-   then verifies the locally built capsule, descriptor, digest, entry, and
-   finalization. This is self-construction, not yet general world composition.
+   descriptor, and consumes the prepared capability through `become`. The
+   constructor's PMP cell is exactly split into a recovery child containing its
+   pc, stack, and descriptor and a successor child containing staging; all other
+   live hart cells must be disjoint. Live tests verify construction,
+   finalization, rollback with the recovery cell intact, and refusal while an
+   overlapping unconfined hart is live. This is self-construction, not yet
+   general world composition.
 4. **IN PROGRESS:** live tests now prove bad successor (no ack) → rollback,
    replayed descriptor → refused, superseded capability → refused,
    double-activate → refused, capsule byte integrity, and a carried commit
@@ -290,10 +293,10 @@ Work items:
 
 Exit (DESIGN.md §14 M5): successor entered and finalized with capsule intact; bad successor rolls back; no duplicated authority; budgets green.
 
-Current gate: **2628/4000**. This is a mechanism slice, not M5 exit: the local
-constructor builds and enters one fixed-layout successor, but the
-predecessor/staging region-ownership proof and virtio-net
-quiesce/carry/resume path have not landed.
+Current gate: **2700/4000**. This is a mechanism slice, not M5 exit: the local
+constructor builds and enters one fixed-layout successor with an exact
+CPU-memory ownership handoff, but the virtio-net quiesce/carry/resume path and
+externally committed sequence-number proof have not landed.
 
 ### M6 — Metal — ~4–8 weeks
 

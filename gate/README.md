@@ -1,6 +1,6 @@
 # gate — the machine-resident stub
 
-*Current Stage-II gate: **2628/4000** lines of Rust and assembly. Everything
+*Current Stage-II gate: **2700/4000** lines of Rust and assembly. Everything
 else on this machine, the operator put there.*
 
 The gate is an actuator. It executes verbs arriving on the port and forwards events to the port.
@@ -9,16 +9,16 @@ It never chooses among alternatives. If you find a policy in here, that is a bug
 
 ```
 src/
-  transition.rs transactional world handoff and exact rollback             515
+  transition.rs transactional world handoff and exact rollback             569
   harts.rs     the hart table, parking, run/park, CSR mailboxes         433
   port.rs      framing, CRC32, the resynchronising decoder, every event 344
-  verbs.rs     dispatch of the twelve verbs                           280
+  verbs.rs     dispatch of the twelve verbs                           286
   trap.rs      the M-mode vector, fault fixup, target-hart snapshots    255
   route.rs     transactional routes, mideleg/medeleg, the PLIC          247
   csr.rs       the curated and sovereignty-safe CSR table              137
   main.rs      entry, the boot handshake, hello, the actuator loop     129
   sha256.rs    collision-resistant successor-cell sealing             108
-  pmp.rs       gate protection + checked per-hart PMP cells             73
+  pmp.rs       gate protection + checked per-hart PMP cells             85
   clint.rs     the one timer, and the IPI                               46
   uart.rs      the port's transport, and nothing else                   42
   platform.rs  the four addresses the gate is born knowing              19
@@ -146,11 +146,18 @@ duplicate or strand authority. `constructor0` now exercises the local entry
 end-to-end: it clears and fills a successor cell, constructs the continuation
 capsule, hashes the complete cell, writes the descriptor, and enters `become`
 from ordinary S-mode code. The operator supplies the code bytes and physical
-layout, but no preassembled capsule, digest, or descriptor. Without a
-predecessor region map, the gate still cannot prove that a flat-address
-predecessor regarded the staging cell as unused; v1 relies on the operator's
-ledger for that fact. Device continuation and that ownership proof are visible
-work in PLAN.md M5, not implied features.
+layout, but no preassembled capsule, digest, or descriptor.
+
+The local path now has a concrete ownership proof rather than a claimed
+flat-address convention. The constructor runs in one PMP cell that must be
+exactly partitioned into adjacent recovery and successor children. Its trapped
+pc, stack, and descriptor must be in recovery; every other running hart must
+have a checked cell disjoint from the whole builder cell. Only after those
+checks does the gate park and snapshot the predecessor, hash staging, and enter
+the successor. On rollback the successor cannot have overwritten the recovery
+half. External `activate` deliberately remains the operator's workshop path and
+therefore takes staging ownership from the operator ledger. Device continuation
+is still visible work in PLAN.md M5, not an implied feature.
 
 ## What the milestone text asked for, and what is here instead
 
@@ -253,7 +260,7 @@ Recorded because a 1.8 kloc trusted base earns trust by saying what went wrong i
 ```sh
 python3 tools/build.py gate      # -> build/gate/gate.elf, .bin, sidecar
 python3 tools/kloc.py --stage stage2       # current budget, red/green
-python3 -m unittest tests.test_gate_boot   # 72 tests, all against a booted gate
+python3 -m unittest tests.test_gate_boot   # 73 tests, all against a booted gate
 ./mx demo m1                     # the M1 exit demonstration
 ```
 

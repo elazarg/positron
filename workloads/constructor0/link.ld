@@ -1,6 +1,6 @@
-/* The first local world constructor, outside its 0x80400000 successor cell. */
+/* Recovery half beside, and outside, the 0x80400000 successor cell. */
 ENTRY(_constructor0_start)
-LOAD_ADDR = DEFINED(LOAD_ADDR) ? LOAD_ADDR : 0x80600000;
+LOAD_ADDR = DEFINED(LOAD_ADDR) ? LOAD_ADDR : 0x80410000;
 SECTIONS
 {
     . = LOAD_ADDR;

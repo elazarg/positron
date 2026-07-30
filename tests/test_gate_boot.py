@@ -61,6 +61,10 @@ SPIN = struct.pack("<I", 0x0000_006F)
 CELL_BASE = 0x8040_0000
 CELL_SIZE = 0x1_0000
 CELL_SETTING = CELL_BASE | (CELL_SIZE.bit_length() - 1)
+RECOVERY_BASE = CELL_BASE + CELL_SIZE
+RECOVERY_SETTING = RECOVERY_BASE | (CELL_SIZE.bit_length() - 1)
+BUILDER_SIZE = CELL_SIZE * 2
+BUILDER_SETTING = CELL_BASE | (BUILDER_SIZE.bit_length() - 1)
 
 # `sd a1, 0(a0); j .` — the smallest useful confinement probe: one observable
 # memory effect followed by a stable place for the operator to park the hart.
@@ -82,9 +86,9 @@ COUNT_FOREVER = struct.pack("<III", 0x0015_8593, 0x00B5_3023, 0xFF9F_F06F)
 # `ecall; j .`: on success the fixed local become entry never returns.
 LOCAL_BECOME = struct.pack("<II", 0x0000_0073, 0x0000_006F)
 
-# `ecall; sd a4,0(a3); j .`: timeout must return after the consumed ecall.
+# `ecall; sd a5,0(a4); j .`: timeout must return after the consumed ecall.
 LOCAL_BECOME_ROLLBACK = struct.pack(
-    "<III", 0x0000_0073, 0x00E6_B023, 0x0000_006F
+    "<III", 0x0000_0073, 0x00F7_3023, 0x0000_006F
 )
 
 needs_qemu = unittest.skipIf(os.environ.get("MAXWELL_NO_QEMU"), "MAXWELL_NO_QEMU is set")
@@ -1211,14 +1215,18 @@ class TestGateTransition(GateCase):
     def test_an_s_mode_constructor_can_invoke_the_final_handoff(self):
         identity = self.rig.prepare()
         descriptor, _ = self._stage(identity.generation, PUBLISH_GENERATION)
-        descriptor_addr = SCRATCH + 0x2000
+        code_addr = RECOVERY_BASE
+        descriptor_addr = RECOVERY_BASE + 0x1000
         self.rig.poke(descriptor_addr, descriptor.encode())
-        self.rig.poke(SCRATCH, LOCAL_BECOME)
+        self.rig.poke(code_addr, LOCAL_BECOME)
+        self.rig.sysreg("pmpcell", "w", BUILDER_SETTING, hart=1)
 
-        self.rig.run(1, SCRATCH, {
+        self.rig.run(1, code_addr, {
             "a0": identity.capability,
             "a1": descriptor_addr,
             "a2": len(descriptor.encode()),
+            "a3": RECOVERY_SETTING,
+            "sp": RECOVERY_BASE + CELL_SIZE,
             "a7": LOCAL_BECOME_MAGIC,
         }, Priv.S)
         self.assertEqual(
@@ -1228,21 +1236,66 @@ class TestGateTransition(GateCase):
         self.rig.ack(identity.generation)
         self.rig.finalize(identity.generation)
 
-    def test_local_timeout_returns_after_the_consumed_become(self):
+    def test_local_handoff_refuses_overlapping_live_authority(self):
         identity = self.rig.prepare()
-        descriptor, _ = self._stage(identity.generation, SPIN, deadline_us=20_000)
-        descriptor_addr = SCRATCH + 0x2000
-        marker_addr = SCRATCH + 0x2800
+        descriptor, _ = self._stage(identity.generation, PUBLISH_GENERATION)
+        code_addr = RECOVERY_BASE
+        descriptor_addr = RECOVERY_BASE + 0x1000
+        self.rig.poke(code_addr, LOCAL_BECOME)
         self.rig.poke(descriptor_addr, descriptor.encode())
-        self.rig.poke(marker_addr, b"\0" * 8)
-        self.rig.poke(SCRATCH, LOCAL_BECOME_ROLLBACK)
+        self.rig.sysreg("pmpcell", "w", BUILDER_SETTING, hart=1)
 
-        self.rig.run(1, SCRATCH, {
+        # An unconfined running hart can reach every non-gate RAM byte,
+        # including both halves of the constructor cell. The local surgeon must
+        # refuse before granting the successor any authority.
+        self.rig.poke(SCRATCH, SPIN)
+        self.rig.run(3, SCRATCH, {}, Priv.S)
+        self.rig.run(1, code_addr, {
             "a0": identity.capability,
             "a1": descriptor_addr,
             "a2": len(descriptor.encode()),
-            "a3": marker_addr,
-            "a4": 0xBEEF,
+            "a3": RECOVERY_SETTING,
+            "sp": RECOVERY_BASE + CELL_SIZE,
+            "a7": LOCAL_BECOME_MAGIC,
+        }, Priv.S)
+        trap = None
+        deadline = time.monotonic() + 3.0
+        while trap is None and time.monotonic() < deadline:
+            trap = next(
+                (
+                    event
+                    for event in self.rig.poll_events(0.1)
+                    if event.name == "trap" and event.fields["hart"] == 1
+                ),
+                None,
+            )
+        self.assertIsNotNone(trap)
+        self.assertEqual(trap.fields["cause"], 9)
+        self.assertEqual(trap.fields["epc"], code_addr)
+        self.assertEqual(int.from_bytes(self.rig.peek(CELL_BASE, 8), "little"), 0)
+        replacement = self.rig.prepare()
+        self.assertEqual(replacement.generation, identity.generation + 1)
+        self.rig.park(3)
+
+    def test_local_timeout_returns_after_the_consumed_become(self):
+        identity = self.rig.prepare()
+        descriptor, _ = self._stage(identity.generation, SPIN, deadline_us=20_000)
+        code_addr = RECOVERY_BASE
+        descriptor_addr = RECOVERY_BASE + 0x1000
+        marker_addr = RECOVERY_BASE + 0x1800
+        self.rig.poke(descriptor_addr, descriptor.encode())
+        self.rig.poke(marker_addr, b"\0" * 8)
+        self.rig.poke(code_addr, LOCAL_BECOME_ROLLBACK)
+        self.rig.sysreg("pmpcell", "w", BUILDER_SETTING, hart=1)
+
+        self.rig.run(1, code_addr, {
+            "a0": identity.capability,
+            "a1": descriptor_addr,
+            "a2": len(descriptor.encode()),
+            "a3": RECOVERY_SETTING,
+            "a4": marker_addr,
+            "a5": 0xBEEF,
+            "sp": RECOVERY_BASE + CELL_SIZE,
             "a7": LOCAL_BECOME_MAGIC,
         }, Priv.S)
         self.assertEqual(
@@ -1250,6 +1303,8 @@ class TestGateTransition(GateCase):
             0xBEEF,
             "rollback replayed or froze at the consumed ecall",
         )
+        self.rig.park(1)
+        self.assertEqual(self.rig.sysreg("pmpcell", hart=1), BUILDER_SETTING)
         with self.assertRaises(VerbError) as late_ack:
             self.rig.ack(identity.generation)
         self.assertEqual(late_ack.exception.reason, Nak.BAD_STATE)
@@ -1262,14 +1317,14 @@ class TestGateTransition(GateCase):
             self.rig.poke_chunked(paddr, data)
 
         identity = self.rig.prepare()
-        code_addr = SCRATCH + 0x4000
-        descriptor_addr = SCRATCH + 0x5000
-        status_addr = SCRATCH + 0x5100
-        config_addr = SCRATCH + 0x5200
+        code_addr = RECOVERY_BASE + 0x4000
+        descriptor_addr = RECOVERY_BASE + 0x5000
+        status_addr = RECOVERY_BASE + 0x5100
+        config_addr = RECOVERY_BASE + 0x5200
         self.rig.poke(code_addr, PUBLISH_GENERATION)
         self.rig.poke(status_addr, b"\0" * 8)
         config = struct.pack(
-            "<QQQQQIIQQQHBBI",
+            "<QQQQQIIQQQQHBBI",
             identity.capability,
             0,
             identity.generation,
@@ -1278,6 +1333,7 @@ class TestGateTransition(GateCase):
             len(PUBLISH_GENERATION),
             5_000_000,
             CELL_SETTING,
+            RECOVERY_SETTING,
             descriptor_addr,
             status_addr,
             2,
@@ -1286,10 +1342,11 @@ class TestGateTransition(GateCase):
             0,
         )
         self.rig.poke(config_addr, config)
+        self.rig.sysreg("pmpcell", "w", BUILDER_SETTING, hart=1)
         self.rig.run(
             1,
             constructor.symbols["_constructor0_start"],
-            {"a0": config_addr, "sp": 0x81A0_0000},
+            {"a0": config_addr, "sp": RECOVERY_BASE + CELL_SIZE},
             Priv.S,
         )
 

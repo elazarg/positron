@@ -239,11 +239,18 @@ pub fn prepare() -> Result<(u64, u64), Refusal> {
     Ok((generation, capability))
 }
 
-pub fn ordinary_mutation() -> Result<(), Refusal> {
-    let _guard = Guard::take()?;
+/// Lease held by an ordinary mutating verb through its actual machine change.
+///
+/// Checking the phase and then dropping the transition lock before `poke` or
+/// `run` leaves a race with local `become` on another hart. The unnameable field
+/// makes the only operation on this value "keep it alive, then drop it".
+pub struct Mutation(Guard);
+
+pub fn ordinary_mutation() -> Result<Mutation, Refusal> {
+    let guard = Guard::take()?;
     let phase = STATE.get().phase;
     if phase == RUNNING || phase == PREPARED {
-        Ok(())
+        Ok(Mutation(guard))
     } else {
         Err(Refusal::BadState(phase as u64))
     }
@@ -253,6 +260,9 @@ fn park_and_capture(state: &mut State, local_caller: Option<usize>) -> Result<()
     let mut prior = [harts::ST_ABSENT; MAX_HARTS];
     for (hart, slot) in prior.iter_mut().enumerate() {
         if harts::present(hart) {
+            if harts::ctl(hart).cmd.load(Ordering::Acquire) != harts::CMD_NONE {
+                return Err(Refusal::Busy(hart as u64));
+            }
             *slot = harts::ctl(hart).state.load(Ordering::Acquire);
         }
     }
@@ -322,6 +332,49 @@ fn hash_range(start: u64, end: u64) -> Result<[u8; 32], Refusal> {
         at += n as u64;
     }
     Ok(hash.finish())
+}
+
+fn validate_local_ownership(
+    caller: usize,
+    descriptor_addr: u64,
+    recovery_cell: u64,
+    successor_cell: u64,
+) -> Result<(), Refusal> {
+    let caller_ctl = harts::ctl(caller);
+    if caller_ctl.state.load(Ordering::Acquire) != harts::ST_RUNNING
+        || !pmp::partitions(caller_ctl.pmpcell, recovery_cell, successor_cell)
+    {
+        return Err(Refusal::BadArgs(caller_ctl.pmpcell));
+    }
+    let (recovery_start, recovery_end) =
+        pmp::cell_range(recovery_cell).ok_or(Refusal::BadArgs(recovery_cell))?;
+    let descriptor_end = descriptor_addr
+        .checked_add(DESCRIPTOR_LEN as u64)
+        .ok_or(Refusal::BadArgs(descriptor_addr))?;
+    if !(recovery_start <= caller_ctl.pc && caller_ctl.pc < recovery_end)
+        || !(recovery_start < caller_ctl.regs[2] && caller_ctl.regs[2] <= recovery_end)
+        || !(recovery_start <= descriptor_addr && descriptor_end <= recovery_end)
+    {
+        return Err(Refusal::BadArgs(recovery_cell));
+    }
+    let (builder_start, builder_end) =
+        pmp::cell_range(caller_ctl.pmpcell).ok_or(Refusal::BadArgs(caller_ctl.pmpcell))?;
+    for hart in 0..MAX_HARTS {
+        if hart == caller || !harts::present(hart) {
+            continue;
+        }
+        let ctl = harts::ctl(hart);
+        if ctl.state.load(Ordering::Acquire) != harts::ST_RUNNING {
+            continue;
+        }
+        let Some((start, end)) = pmp::cell_range(ctl.pmpcell) else {
+            return Err(Refusal::BadArgs(hart as u64));
+        };
+        if start < builder_end && builder_start < end {
+            return Err(Refusal::BadArgs(hart as u64));
+        }
+    }
+    Ok(())
 }
 
 fn restore_predecessor(state: &mut State, local_caller: Option<usize>) {
@@ -461,6 +514,7 @@ pub fn activate_local(
     capability: u64,
     descriptor_addr: u64,
     descriptor_len: usize,
+    recovery_cell: u64,
 ) -> Result<(), Refusal> {
     let _guard = Guard::take()?;
     if descriptor_len != DESCRIPTOR_LEN {
@@ -480,6 +534,13 @@ pub fn activate_local(
     if got != descriptor_len {
         return Err(Refusal::AccessFault(descriptor_addr + got as u64));
     }
+    let (_, descriptor) = Descriptor::parse(&body)?;
+    validate_local_ownership(
+        csr::hartid(),
+        descriptor_addr,
+        recovery_cell,
+        descriptor.cell,
+    )?;
     activate_locked(&body, Some(csr::hartid()))
 }
 

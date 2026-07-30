@@ -291,7 +291,12 @@ The key decomposition: an agent can control its own future execution *provided a
 
 ### 10.1 The `become` operation
 
-A constructor (the mind, or local code acting for it) builds the successor world in staging pages disjoint from the active world, then invokes the non-returning primitive:
+A constructor (the mind, or local code acting for it) builds the successor world
+inside a hardware-confined builder cell. For the local RISC-V path that cell is
+the exact union of two adjacent PMP children: a recovery cell holding the live
+constructor and a disjoint staging cell holding the successor. The gate checks
+that partition and that every other running hart has disjoint PMP authority,
+then invokes the non-returning primitive:
 
 ```
 become(transition_capability, successor_descriptor, continuation_capsule) -> !
@@ -308,6 +313,10 @@ instruction after `ecall`: replaying the consumed capability would immediately
 turn recovery into a stale-call fault. Calling it a syscall would hide the
 important distinction, but denying that it is a workload-to-gate entry would be
 dishonest—anti-requirement §9.5 is therefore stated narrowly.
+`a3` names the recovery child cell. The trapped pc, stack, and descriptor must
+all lie inside it; the descriptor's successor cell must be the other exact
+child of the caller's installed PMP cell. Thus rollback code and data cannot be
+overwritten by a provisional successor, and no unnamed gap changes ownership.
 
 Gate verbs added in Stage II: `prepare() → (generation, capability)`,
 `activate(capability, descriptor)`, `ack(generation)`,
@@ -338,7 +347,7 @@ Provisional(g,n) --ack(n)--> Acknowledged(g,n) --finalize(n)--> Running(n)
 
 ### 10.2 Activation and rollback
 
-On `activate`, the gate: seals and structurally validates the candidate (it touches no gate memory; entry states are legal; ownership assignments are exclusive; the generation is fresh; referenced pages match their hashes — validation is *structural only*; whether the successor is any good is the constructor's problem); forces all harts out of the old world and snapshots them; blocks or redirects DMA; freezes the predecessor's mutable pages; installs the successor's translation roots and CPU images; enters the successor; and starts the acknowledgement deadline. The successor validates its inherited state and `ack`s. A successor that never acknowledges is rolled back to the preserved predecessor.
+On `activate`, the gate: seals and structurally validates the candidate (it touches no gate memory; entry states are legal; ownership assignments are exclusive; the generation is fresh; referenced pages match their hashes — validation is *structural only*; whether the successor is any good is the constructor's problem); forces all harts out of the old world and snapshots them; blocks or redirects DMA; freezes the predecessor's mutable pages; installs the successor's translation roots and CPU images; enters the successor; and starts the acknowledgement deadline. The local v1 implementation establishes CPU-memory exclusivity from the exact recovery/staging PMP partition before it parks the constructor; external activation remains an operator workshop path whose staging ownership is ledger-supplied. The successor validates its inherited state and `ack`s. A successor that never acknowledges is rolled back to the preserved predecessor.
 
 Acknowledgement ends the rollback window but does not free storage. The
 separate `Acknowledged` state makes that fact observable: only `finalize`
