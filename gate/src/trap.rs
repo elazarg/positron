@@ -250,6 +250,7 @@ pub fn access_width(addr: u64, len: usize) -> usize {
 const IRQ_M_SOFT: u64 = 3;
 const IRQ_M_TIMER: u64 = 7;
 const IRQ_M_EXT: u64 = 11;
+const EXC_ECALL_U: u64 = 8;
 const EXC_ECALL_S: u64 = 9;
 
 /// Called with this hart's `HartCtl` already fully saved.
@@ -295,6 +296,21 @@ extern "C" fn trap_rust(ctl: *mut HartCtl) {
     if cause == EXC_ECALL_S && from_priv == 1 && c.regs[17] == transition::LOCAL_BECOME_MAGIC {
         match transition::activate_local(c.regs[10], c.regs[11], c.regs[12] as usize, c.regs[13]) {
             Ok(()) => harts::park_loop(harts::ST_PARKED),
+            Err(_) => harts::freeze(hart, cause, tval, epc),
+        }
+    }
+
+    let local_ack = (cause == EXC_ECALL_U && from_priv == 0
+        || cause == EXC_ECALL_S && from_priv == 1)
+        && c.regs[17] == transition::LOCAL_ACK_MAGIC;
+    if local_ack {
+        match transition::ack_local(c.regs[10]) {
+            Ok(()) => {
+                c.regs[10] = 0;
+                c.pc = c.pc.wrapping_add(4);
+                c.epc = c.epc.wrapping_add(4);
+                return;
+            }
             Err(_) => harts::freeze(hart, cause, tval, epc),
         }
     }

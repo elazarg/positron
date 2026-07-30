@@ -319,8 +319,17 @@ child of the caller's installed PMP cell. Thus rollback code and data cannot be
 overwritten by a provisional successor, and no unnamed gap changes ownership.
 Descriptor v2 may also name one checked I/O cell. PMP grants that range RW but
 not execute, denies every unnamed interval, and requires the local caller to
-hold the identical I/O cell before handoff. The range has no device type in the
-gate: quiescence and the semantic continuation remain ordinary cargo concerns.
+hold the identical I/O cell before handoff. Activation validates and records
+the range but deliberately withholds it from the provisional successor. After
+validating inherited state using only its RAM and shared cell, the successor
+invokes a second narrow lower-privilege `ecall`: `a7=MXACKNOW`,
+`a0=generation`. The gate checks that the caller is the named provisional hart,
+installs the recorded I/O PMP range on that same hart, ends the rollback window,
+and returns after the `ecall`. External `ack` remains available for RAM-only
+transitions but is refused for an I/O-bearing descriptor; remotely changing PMP
+on a running hart would create the race this boundary exists to remove. The
+range has no device type in the gate: quiescence and the semantic continuation
+remain ordinary cargo concerns.
 
 Gate verbs added in Stage II: `prepare() → (generation, capability)`,
 `activate(capability, descriptor)`, `ack(generation)`,
@@ -351,25 +360,34 @@ Provisional(g,n) --ack(n)--> Acknowledged(g,n) --finalize(n)--> Running(n)
 
 ### 10.2 Activation and rollback
 
-On `activate`, the gate: seals and structurally validates the candidate (it touches no gate memory; entry states are legal; ownership assignments are exclusive; the generation is fresh; referenced pages match their hashes — validation is *structural only*; whether the successor is any good is the constructor's problem); forces all harts out of the old world and snapshots them; freezes the predecessor's mutable pages; installs the successor's CPU images and PMP cells; enters the successor; and starts the acknowledgement deadline. The local implementation establishes CPU-memory exclusivity from the exact recovery/staging PMP partition before it parks the constructor; descriptor v3 can also transfer opaque non-executable I/O and shared-state cells. External activation remains an operator workshop path whose staging ownership is ledger-supplied. DMA blocking is not yet gate mechanism: current device cargo must establish a device-specific quiescent boundary, while general untrusted DMA waits for M6's IOMMU platform. The successor validates its inherited state and `ack`s. A successor that never acknowledges is rolled back to the preserved predecessor.
+On `activate`, the gate: seals and structurally validates the candidate (it touches no gate memory; entry states are legal; ownership assignments are exclusive; the generation is fresh; referenced pages match their hashes — validation is *structural only*; whether the successor is any good is the constructor's problem); forces all harts out of the old world and snapshots them; freezes the predecessor's mutable pages; installs the successor's CPU image plus rollback-safe RAM authority; enters the successor; and starts the acknowledgement deadline. The local implementation establishes CPU-memory exclusivity from the exact recovery/staging PMP partition before it parks the constructor; descriptor v3 can also transfer an opaque shared-state cell provisionally, but recorded I/O authority remains withheld. External activation remains an operator workshop path whose staging ownership is ledger-supplied. DMA blocking is not yet general gate mechanism: current device cargo must establish a device-specific quiescent boundary before activation, while general untrusted DMA waits for M6's IOMMU platform. The successor validates its inherited state and locally `ack`s; the gate then installs I/O authority and makes rollback impossible before returning. A successor that never acknowledges cannot touch descriptor MMIO and is rolled back to the preserved predecessor.
 
-Acknowledgement ends the rollback window but does not free storage. The
-separate `Acknowledged` state makes that fact observable: only `finalize`
-releases the predecessor pages and returns to ordinary `Running`. A duplicate
+Acknowledgement ends the rollback window but does not free storage. For an
+I/O-bearing transition, granting that external-effect authority and entering
+`Acknowledged` are one machine-side operation while the successor is trapped:
+no lower-privilege instruction executes between them. The separate
+`Acknowledged` state makes retained predecessor storage observable: only
+`finalize` releases those pages and returns to ordinary `Running`. A duplicate
 activation, stale acknowledgement, rollback after acknowledgement, or duplicate
 finalization is mechanically refused by its phase. The reference state machine
 and its preservation theorem are in `formal/Maxwell/Transition.lean`.
 
 Rollback restores *internal* state only. Effects already committed on compensable or irreversible channels (§6) stay committed — sequence numbers do not repeat across rollback, and the design must never pretend otherwise.
 
-The executable model now proves strict sequence growth across arbitrary
-accepted steps, including timeout rollback, assuming its `nextCommit` state is
-durable. Descriptor v3 supplies trusted cargo a non-rewinding physical shared
-cell, and a live timeout proves its bytes survive restoration of predecessor
-authority. The gate deliberately does not parse that state or prevent hostile
-cargo from decreasing it, so machine-enforced monotonic writes or a
-provisional-effect fence remains required. This is a proved protocol obligation
-with a concrete honest-cargo mapping, not yet an adversarial guarantee.
+The executable model proves strict sequence growth across arbitrary accepted
+steps, including timeout rollback, assuming its `nextCommit` state is durable.
+Descriptor v3 supplies trusted cargo a non-rewinding physical shared cell, and
+a live timeout proves its bytes survive restoration of predecessor authority.
+The gate deliberately does not parse that state or prevent committed cargo from
+lying about an application counter. Instead it now enforces the other sufficient
+boundary: the model's independent `effectsEnabled` bit is false in
+`Provisional`, and concrete PMP withholds all descriptor I/O until local
+acknowledgement simultaneously ends rollback. A live candidate faults when it
+tries MMIO before that point; the NIC successor validates RAM first and touches
+the device only after acknowledgement returns. This prevents effects from a
+world the machine may later roll back. It does not make a committed malicious
+driver honest, and it remains conditional on the predecessor's device-specific
+DMA quiescence until M6 supplies general IOMMU confinement.
 
 ### 10.3 The continuation capsule
 

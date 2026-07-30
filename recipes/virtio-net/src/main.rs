@@ -64,12 +64,16 @@ const CONTROL_QUIESCED: u64 = 2;
 const CONTROL_RESUME: u64 = 3;
 const CONTINUATION_MAGIC: u64 = u64::from_le_bytes(*b"MXNETC1\0");
 const CONTINUATION_VERSION: u16 = 1;
+const LOCAL_ACK_MAGIC: u64 = 0x4d58_4143_4b4e_4f57; // "MXACKNOW"
 
 global_asm!(
     ".section .text.entry",
     ".globl _net_start",
     ".balign 4",
     "_net_start:",
+    // Stage-II entry supplies the successor generation in a1. Ordinary
+    // operator starts leave it zero; only continuation entry consumes it.
+    "    mv a0, a1",
     "    call net_start",
     "1:  wfi",
     "    j 1b",
@@ -315,6 +319,22 @@ fn fail(code: u64) -> ! {
     }
 }
 
+fn acknowledge_transition(generation: u64) {
+    let result: u64;
+    unsafe {
+        asm!(
+            "fence rw, rw",
+            "ecall",
+            inlateout("a0") generation => result,
+            in("a7") LOCAL_ACK_MAGIC,
+            options(nostack),
+        );
+    }
+    if result != 0 {
+        fail(9);
+    }
+}
+
 fn crc32(data: &[u8]) -> u32 {
     let mut crc = !0u32;
     for &byte in data {
@@ -548,7 +568,7 @@ unsafe fn quiesce(c: &Config) {
 }
 
 #[no_mangle]
-pub extern "C" fn net_start() -> ! {
+pub extern "C" fn net_start(generation: u64) -> ! {
     let c = config();
     if c.mmio == 0 || c.rx_queue == 0 || c.tx_queue == 0 || c.rx_buffers == 0 || c.tx_buffers == 0 {
         fail(1);
@@ -560,6 +580,12 @@ pub extern "C" fn net_start() -> ! {
         Ok(inherited) => inherited,
         Err(error) => fail(error),
     };
+    if inherited.is_some() {
+        // Everything above is RAM-only validation. This ecall ends the rollback
+        // window and atomically grants the descriptor's withheld MMIO range;
+        // no device register is touched while the successor is provisional.
+        acknowledge_transition(generation);
+    }
     let error = unsafe { start_device(&c, inherited.as_ref()) };
     if error != 0 {
         fail(error);

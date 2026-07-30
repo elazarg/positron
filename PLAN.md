@@ -241,7 +241,7 @@ the operator-cascade revision.
 **Proves:** transactional self-replacement — falsification #5, #6 (virtio case), #1 (v2 budget).
 
 Work items:
-1. **IN PROGRESS — FIRST LIVE TRANSITION SLICE:** Gate v2 transition engine
+1. **LANDED — TRANSACTIONAL TRANSITION ENGINE:** Gate v2 transition engine
    (DESIGN.md §10): `prepare/activate/ack/finalize`, generation state machine,
    structural validation (gate-range untouchability, exclusive ownership, fresh
    generation, whole-cell SHA-256), predecessor freeze, deadline rollback. The
@@ -258,9 +258,9 @@ Work items:
    four-state sketch was inconsistent with separate `ack` and `finalize`;
    `formal/Maxwell/Transition.lean` now gives the executable five-phase
    reference. Lean proves its transition invariant, phase-consistent exclusive
-   authority, structural validation before provisional authority, durable
-   counter monotonicity, and exact rollback behavior. Gate budget: total < 4
-   kloc, CI-enforced.
+   authority, structural validation before provisional authority, independently
+   fenced external effects, durable counter monotonicity, and exact rollback
+   behavior. Gate budget: total < 4 kloc, CI-enforced.
 2. **LANDED — V1 WIRE FORM AND OPERATOR SURFACE:** `harness/become.py` defines a fixed
    96-byte, generation-specific successor descriptor and a self-checking opaque
    continuation capsule directory for obligations, pending events, device
@@ -270,7 +270,9 @@ Work items:
    protocol, CLI, MCP surface, transcripts, replay, golden frames, and live gate
    all expose the same twelve-verb interface. Descriptor v2 is the compatible
    104-byte extension: one optional checked, non-executable I/O cell, with no
-   device identity or driver semantics in the gate. Descriptor v3 is the
+   device identity or driver semantics in the gate. It is validated at
+   activation but withheld until a generation-bound successor-local
+   acknowledgement. Descriptor v3 is the
    112-byte extension: one additional checked, non-executable shared cell whose
    authority moves with the world while its bytes remain outside rollbackable
    RAM. Live tests transfer both locally and audit the installed PMP layout.
@@ -287,7 +289,7 @@ Work items:
    finalization, rollback with the recovery cell intact, and refusal while an
    overlapping unconfined hart is live. This is self-construction, not yet
    general world composition.
-4. **IN PROGRESS — UNIQUENESS THEOREM AND PHYSICAL MAPPING LANDED:** live tests
+4. **LANDED — UNIQUENESS, PHYSICAL MAPPING, AND EFFECT FENCE:** live tests
    prove bad successor (no ack) → rollback,
    replayed descriptor → refused, superseded capability → refused,
    double-activate → refused, capsule byte integrity, and a carried commit
@@ -296,9 +298,11 @@ Work items:
    timeout rollback. Descriptor v3 now maps trusted cargo's semantic rings into
    one physical shared cell that is not copied or restored on rollback; a live
    provisional successor writes it and recovery observes the same bytes.
-   This closes the accidental copy-rewind bug, but not hostile rollback of a
-   counter value: machine-enforced monotonic state or a provisional external
-   effect fence is still required before this closes DESIGN.md §10.2.
+   This closes accidental copy rewind. The gate now also withholds descriptor
+   I/O PMP authority throughout `Provisional`; `MXACKNOW` installs it on the
+   calling successor hart while atomically ending rollback. Lean proves
+   `provisional_cannot_commit`, and a live attempted MMIO load faults with
+   `pmpio == 0`.
 5. **W5 TRANSITION, COMMIT, AND SOVEREIGNTY PROOFS LANDED:** the executable Lean transition
    state machine, transition-safety theorem, rollback counter preservation, and
    commit-uniqueness theorem are in `formal/Maxwell/Transition.lean`.
@@ -308,40 +312,46 @@ Work items:
    within one watchdog period under the explicit platform premise that physical
    time advances and the reserved interrupt is delivered. The live rollback
    test observes a heartbeat while a provisional successor remains fenced.
-6. **LANDED — FIRST END-TO-END DEVICE TRANSITION:** Descriptor v3 transfers one
-   exact MMIO range and one shared-state range while denying predecessor RAM.
+6. **LANDED — FIRST END-TO-END DEVICE TRANSITION:** Descriptor v3 records one
+   exact MMIO range and transfers one shared-state range while denying
+   predecessor RAM.
    The resident virtio-net
    owner disables interrupts, drains a stopped TX producer and every device TX
    completion, resets the legacy device to a measured no-DMA boundary, performs
    a final RX harvest, and publishes a CRC-covered semantic continuation.
    `workloads/constructor-net` carries that exact record as capsule payload,
    assembles and seals a distinct 128 KiB successor, and invokes local
-   `become`. The confined successor validates the record against the same
-   physical rings and device identity, rebuilds implementation-specific
+   `become`. The confined successor validates the record and physical ring
+   cursors without MMIO, locally acknowledges to receive the withheld device
+   range, then validates device identity, rebuilds implementation-specific
    virtqueues, and exchanges traffic on the unchanged 64-bit sequences. Five
    consecutive fresh-machine runs passed. The predecessor's direct route is
    explicitly withdrawn; the successor polls because its one I/O cell cannot
    also reach the separate PLIC claim page.
-7. **IN PROGRESS — CLOSE M5:** choose a machine-enforced monotonic root or fence
-   for externally committed sequence numbers. Guest-clocked mechanism
-   measurements are now published: 30/30 successful 64 KiB handoffs at
-   2.435 ms p50 / 3.865 ms p99, and 100/100 forced rollbacks at 7.424 ms p50 /
-   8.230 ms p99 including a 5 ms deadline. A later descriptor may transfer a
+7. **LANDED — M5 CLOSED:** the provisional external-effect fence supplies the
+   concrete enforcement required by the uniqueness theorem without teaching
+   the gate application sequence formats. Guest-clocked mechanism measurements
+   are published: 30/30 successful 64 KiB handoffs at
+   1.583 ms p50 / 2.699 ms p99, and 100/100 forced rollbacks at 6.912 ms p50 /
+   8.194 ms p99 including a 5 ms deadline. A later descriptor may transfer a
    bounded generic route plus its separate I/O authority atomically; M5 does not
    smuggle PLIC access into the current one-cell descriptor merely to restore
    the fast path.
 
 Exit (DESIGN.md §14 M5): successor entered and finalized with capsule intact; bad successor rolls back; no duplicated authority; budgets green.
 
-Current gate: **2954/4000**. This is a mechanism slice, not M5 exit: the local
-constructor builds and enters one fixed-layout successor with an exact
-CPU-memory ownership handoff, and the virtio-net owner has a tested reset-safe
-continuation boundary that now crosses a real local world transition. The
-successor resumes by polling rather than inheriting the predecessor's direct
-route. Commit uniqueness is proved and trusted cargo now has a concrete
-non-rewinding physical mapping, but monotonic writes are not machine-enforced.
-The sovereignty theorem is now connected to named gate mechanisms and a live
-provisional-heartbeat/rollback test, conditional on the stated hardware premise.
+Current gate: **3044/4000**. M5 exit is met on the QEMU `virt` reference
+platform: the local constructor builds and enters one fixed-layout successor
+with exact CPU-memory ownership, the virtio-net owner crosses a tested
+reset-safe continuation boundary, bad successors roll back, and provisional
+cargo has no descriptor MMIO authority. The successor resumes by polling rather
+than inheriting the predecessor's direct route. Commit uniqueness and
+provisional effect exclusion are proved in the executable model; shared cargo
+has one physical non-rewinding mapping. The sovereignty theorem is connected to
+named gate mechanisms and a live provisional-heartbeat/rollback test,
+conditional on the stated hardware premise. Physical hardware, general DMA
+confinement, and interrupt-route transfer remain M6 work rather than hidden M5
+claims.
 
 ### M6 — Metal — ~4–8 weeks
 

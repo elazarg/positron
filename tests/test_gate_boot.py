@@ -34,6 +34,7 @@ from harness.become import (
     CapsuleKind,
     CapsuleSection,
     ContinuationCapsule,
+    LOCAL_ACK_MAGIC,
     LOCAL_BECOME_MAGIC,
     WorldDescriptor,
 )
@@ -106,6 +107,31 @@ LOCAL_BECOME_ROLLBACK = struct.pack(
 
 # `lw a1,0(a0); sd a1,0(a2); j .`: read a separately confined physical cell.
 READ_IO_AND_SPIN = struct.pack("<III", 0x0005_2583, 0x00B6_3023, 0x0000_006F)
+
+# Prove the provisional fence with an attempted load from a descriptor I/O cell:
+# `auipc a0,0; ld a0,16(a0); lwu a1,0(a0); j .; .quad IO_BASE`.
+READ_LITERAL_IO = struct.pack(
+    "<IIIIQ", 0x0000_0517, 0x0105_3503, 0x0005_6583, 0x0000_006F, IO_BASE
+)
+
+# Publish generation, invoke `MXACKNOW`, then read the newly granted I/O cell
+# and publish the result. The two literals are reached PC-relatively so the
+# same bytes remain valid in any successor cell.
+LOCAL_ACK_AND_READ = struct.pack(
+    "<10IQQ",
+    0x00B6_B023,  # sd a1,0(a3)
+    0x0005_8513,  # mv a0,a1
+    0x0000_0897,  # auipc a7,0
+    0x0208_B883,  # ld a7,32(a7)
+    0x0000_0073,  # ecall
+    0x0000_0717,  # auipc a4,0
+    0x01C7_3703,  # ld a4,28(a4)
+    0x0007_6783,  # lwu a5,0(a4)
+    0x00F6_B423,  # sd a5,8(a3)
+    0x0000_006F,  # j .
+    LOCAL_ACK_MAGIC,
+    IO_BASE,
+)
 
 needs_qemu = unittest.skipIf(os.environ.get("MAXWELL_NO_QEMU"), "MAXWELL_NO_QEMU is set")
 needs_gate = unittest.skipUnless(
@@ -1322,7 +1348,8 @@ class TestGateTransition(GateCase):
 
     def test_an_s_mode_constructor_can_invoke_the_final_handoff(self):
         identity = self.rig.prepare()
-        descriptor, _ = self._stage(identity.generation, PUBLISH_GENERATION)
+        expected_io = int.from_bytes(self.rig.peek(IO_BASE, 4), "little")
+        descriptor, _ = self._stage(identity.generation, LOCAL_ACK_AND_READ)
         descriptor = replace(descriptor, io_cell=IO_SETTING)
         code_addr = RECOVERY_BASE
         descriptor_addr = RECOVERY_BASE + 0x1000
@@ -1340,12 +1367,46 @@ class TestGateTransition(GateCase):
             "a7": LOCAL_BECOME_MAGIC,
         }, Priv.S)
         self.assertEqual(
-            self._wait_word(CELL_BASE, lambda value: value == identity.generation),
-            identity.generation,
+            self._wait_word(CELL_BASE + 8, lambda value: value == expected_io),
+            expected_io,
+            "successor touched MMIO only after its local acknowledgement returned",
         )
         self.assertEqual(self.rig.sysreg("pmpio", hart=2), IO_SETTING)
-        self.rig.ack(identity.generation)
+        with self.assertRaises(VerbError) as duplicate_ack:
+            self.rig.ack(identity.generation)
+        self.assertEqual(duplicate_ack.exception.reason, Nak.BAD_STATE)
         self.rig.finalize(identity.generation)
+
+    def test_provisional_successor_cannot_touch_descriptor_io(self):
+        identity = self.rig.prepare()
+        descriptor, _ = self._stage(
+            identity.generation,
+            READ_LITERAL_IO,
+            deadline_us=500_000,
+        )
+        descriptor = replace(descriptor, io_cell=IO_SETTING)
+        self.rig.activate(identity.capability, descriptor)
+
+        trap = None
+        deadline = time.monotonic() + 0.3
+        while trap is None and time.monotonic() < deadline:
+            trap = next(
+                (
+                    event
+                    for event in self.rig.poll_events(0.05)
+                    if event.name == "trap" and event.fields["hart"] == 2
+                ),
+                None,
+            )
+        self.assertIsNotNone(trap, "withheld MMIO load did not fault")
+        self.assertEqual(self.rig.sysreg("pmpio", hart=2), 0)
+        with self.assertRaises(VerbError) as remote_ack:
+            self.rig.ack(identity.generation)
+        self.assertEqual(remote_ack.exception.reason, Nak.BAD_ARGS)
+
+        time.sleep(0.55)
+        replacement = self.rig.prepare()
+        self.assertEqual(replacement.generation, identity.generation + 1)
 
     def test_local_handoff_refuses_overlapping_live_authority(self):
         identity = self.rig.prepare()

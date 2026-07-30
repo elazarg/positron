@@ -1,6 +1,6 @@
 # gate — the machine-resident stub
 
-*Current Stage-II gate: **2954/4000** lines of Rust and assembly. Everything
+*Current Stage-II gate: **3044/4000** lines of Rust and assembly. Everything
 else on this machine, the operator put there.*
 
 The gate is an actuator. It executes verbs arriving on the port and forwards events to the port.
@@ -9,16 +9,16 @@ It never chooses among alternatives. If you find a policy in here, that is a bug
 
 ```
 src/
-  transition.rs transactional world handoff and exact rollback             628
-  harts.rs     the hart table, parking, run/park, CSR mailboxes         481
+  transition.rs transactional world handoff and exact rollback             739
+  harts.rs     the hart table, parking, run/park, CSR mailboxes         484
   port.rs      framing, CRC32, the resynchronising decoder, every event 344
   verbs.rs     dispatch of the twelve verbs                           289
-  trap.rs      the M-mode vector, fault fixup, target-hart snapshots    255
+  trap.rs      the M-mode vector, fault fixup, target-hart snapshots    270
   route.rs     transactional routes, mideleg/medeleg, the PLIC          247
   csr.rs       the curated and sovereignty-safe CSR table              137
   main.rs      entry, the boot handshake, hello, the actuator loop     129
   sha256.rs    collision-resistant successor-cell sealing             108
-  pmp.rs       gate protection + checked per-hart PMP cells            126
+  pmp.rs       gate protection + checked per-hart PMP cells            190
   clint.rs     the one timer, and the IPI                               46
   uart.rs      the port's transport, and nothing else                   42
   platform.rs  the four addresses the gate is born knowing              19
@@ -95,10 +95,14 @@ target hart must be parked or frozen, the range may not overlap the gate, and
 `run` must begin inside it. The resulting PMP layout denies every lower-privilege
 CPU access outside that range. The gate neither allocates the range nor knows
 whether it is RAM, and clearing the setting restores the ordinary M1 layout.
-Stage II's optional `pmpio` names one second checked range. Hardware grants it
-RW without execute, keeps RAM RWX, and denies every interval between and around
-them. It cannot exist without `pmpcell` and must be cleared first. This transfers
-CPU authority to device registers; it does not quiesce DMA or identify a device.
+Stage II's optional `pmpio` names one second checked range. Hardware eventually
+grants it RW without execute, keeps RAM RWX, and denies every interval between
+and around them. During transactional activation the gate validates and records
+that range but withholds it from the provisional successor. Only the successor's
+generation-bound `MXACKNOW` ecall installs it on that same hart and ends the
+rollback window. It cannot exist without `pmpcell` and must be cleared first.
+This transfers CPU authority to device registers; it does not quiesce DMA or
+identify a device.
 Descriptor v3 adds `pmpshared` with the same non-executable permissions. Its
 authority follows the world, but its bytes are outside the rollbackable
 recovery/successor partition. Rollback therefore restores who may access the
@@ -165,20 +169,27 @@ checks does the gate park and snapshot the predecessor, hash staging, and enter
 the successor. On rollback the successor cannot have overwritten the recovery
 half. External `activate` deliberately remains the operator's workshop path and
 therefore takes staging ownership from the operator ledger. Device continuation
-is still visible work in PLAN.md M5, not an implied feature.
+remains ordinary recipe cargo: the gate transfers opaque ranges and never
+learns the virtio-net record that now exercises this path end to end.
 
 Descriptor v2 appends one `pmpio` value to v1. Local activation requires the
 constructor already hold that exact I/O cell, rejects overlap with every other
-live RAM/I/O cell, snapshots it for rollback, and installs it non-executable on
-the successor. Direct routes remain refused: v2 transfers register authority,
-not interrupt or DMA state, and recipe cargo must still prove the device quiet.
+live RAM/I/O cell, and snapshots it for rollback. The provisional successor
+receives no `pmpio`; `MXACKNOW` installs it non-executable on the calling
+successor hart immediately before acknowledgement becomes irreversible.
+External `ack` is refused for I/O-bearing descriptors because changing a
+running remote hart's PMP would race it. Direct routes remain refused: v2
+transfers register authority, not interrupt or DMA state, and recipe cargo must
+still prove the device quiet.
 
 Descriptor v3 appends one `pmpshared` value. Local activation likewise requires
 the constructor already hold it and checks it against every live hart's RAM,
 I/O, and shared cells. The successor and a rolled-back predecessor see the same
 physical bytes rather than separate snapshots. The gate does not parse those
 bytes or prevent hostile cargo from decreasing a counter; trusted cargo still
-has to validate its semantic continuation.
+has to validate its semantic continuation before locally acknowledging. Unlike
+I/O, shared RAM is available provisionally because its writes are recoverable
+state rather than an externally irreversible effect.
 
 ## What the milestone text asked for, and what is here instead
 

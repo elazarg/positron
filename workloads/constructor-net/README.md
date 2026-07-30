@@ -18,11 +18,14 @@ The fixed successor layout is:
 | `0x20000` | — | initial stack top |
 
 The constructor and successor are the two exact 128 KiB halves of a 256 KiB
-builder PMP cell. The virtio-mmio range crosses as `pmpio`, while `pmpshared`
-transfers a distinct non-executable cell containing both rings. A failed
-provisional world returns that cell's authority to recovery without rewinding
-its bytes, so sequence cursors have one physical history across rollback. The
-gate treats both auxiliary cells opaquely.
+builder PMP cell. The virtio-mmio range is named by `pmpio`, while `pmpshared`
+transfers a distinct non-executable cell containing both rings. The gate
+withholds `pmpio` while the successor validates the capsule and ring cursors
+using RAM alone. Its generation-bound `MXACKNOW` ecall atomically ends rollback
+and grants MMIO before device initialization. A failed provisional world returns
+the shared cell's authority to recovery without rewinding its bytes, so sequence
+cursors have one physical history across rollback. The gate treats both
+auxiliary cells opaquely.
 
 The PLIC is a separate physical range, so the successor starts with RX polling
 and no direct route. That is a safe functional handoff, not the final interrupt

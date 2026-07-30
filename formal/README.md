@@ -13,8 +13,9 @@ constitution:
   authoritative world, a provisional predecessor remains reserved, activation
   requires all four structural checks, failed generations and capabilities are
   not rewound, prepared candidates can be abandoned without consuming their
-  numbers again, and any two accepted external commits receive strictly
-  increasing sequences across arbitrary intervening steps, including rollback.
+  numbers again, provisional worlds have no external-effect authority, and any
+  two accepted external commits receive strictly increasing sequences across
+  arbitrary intervening steps, including rollback.
 - `Maxwell/Sovereignty.lean` places that protocol inside a runtime that keeps
   gate memory, the M-mode timer/trap vector, and the operator port as independent
   reserves. It proves every accepted transition preserves those reserves and,
@@ -27,12 +28,14 @@ deriving it from the phase. The preservation proof therefore checks that each
 transition updates authority correctly rather than making the theorem true by
 representation alone.
 
-Descriptor v3 now maps trusted cargo's commit cursors into a shared physical
-cell whose bytes are not restored with predecessor RAM. `nextCommit` nevertheless
-remains a semantic monotonicity assumption: the concrete gate does not parse
-device records, allocate packet sequences, or prevent hostile cargo from
-writing a smaller value. The theorem proves the protocol obligation once
-monotonic writes or an external-effect fence exists.
+Descriptor v3 maps trusted cargo's commit cursors into a shared physical cell
+whose bytes are not restored with predecessor RAM. `nextCommit` remains a
+semantic monotonicity assumption: the concrete gate does not parse device
+records or allocate packet sequences. The concrete enforcement corresponding
+to `effectsEnabled`, however, is now present: activation withholds descriptor
+I/O authority, the successor validates its semantic state using RAM, and only
+its generation-bound local acknowledgement installs MMIO while ending rollback.
+The theorem `provisional_cannot_commit` makes that boundary explicit.
 
 The sovereignty liveness result also has an explicit boundary. Lean proves the
 gate/runtime implication, not the hardware premise: it cannot establish that

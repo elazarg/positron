@@ -26,7 +26,10 @@ const ACTIVATE_MAX_LEN: usize = 8 + DESCRIPTOR_V3_LEN;
 const CELL_MAX_SHIFT: u32 = 24;
 const DEADLINE_MIN_US: u32 = 1_000;
 const DEADLINE_MAX_US: u32 = 10_000_000;
+const LOCAL_LOCK_WAIT_US: u32 = 10_000;
 pub const LOCAL_BECOME_MAGIC: u64 = 0x4d58_4245_434f_4d45;
+/// Successor-only acknowledgement aperture: `a0=generation`, `a7=MXACKNOW`.
+pub const LOCAL_ACK_MAGIC: u64 = 0x4d58_4143_4b4e_4f57;
 
 #[derive(Clone, Copy)]
 struct Descriptor {
@@ -250,6 +253,24 @@ impl Guard {
         LOCK.compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed)
             .map(|_| Guard)
             .map_err(|_| Refusal::Busy(0))
+    }
+
+    /// A local acknowledgement can collide with a watchdog's very short
+    /// timeout poll. Give that critical section a bounded chance to finish;
+    /// one unlucky compare-exchange must not turn a valid successor into a
+    /// fault. The bound also prevents a port operation waiting on this hart
+    /// from deadlocking against its ecall.
+    fn take_local() -> Result<Self, Refusal> {
+        let deadline = clint::mtime().wrapping_add(clint::us_to_ticks(LOCAL_LOCK_WAIT_US));
+        loop {
+            if let Ok(guard) = Self::take() {
+                return Ok(guard);
+            }
+            if clint::mtime() >= deadline {
+                return Err(Refusal::Busy(0));
+            }
+            core::hint::spin_loop();
+        }
     }
 }
 impl Drop for Guard {
@@ -524,14 +545,18 @@ fn restore_predecessor(state: &mut State, local_caller: Option<usize>) {
     state.deadline = 0;
 }
 
-fn install_successor(descriptor: Descriptor) -> Result<(), Refusal> {
+fn stage_successor(descriptor: Descriptor) -> Result<harts::StagedRun, Refusal> {
     let hart = descriptor.hart;
     let (cell_start, _) =
         pmp::cell_range(descriptor.cell).ok_or(Refusal::BadArgs(descriptor.cell))?;
     install_pmp_world(
         hart,
         descriptor.cell,
-        descriptor.io_cell,
+        // Device authority is the transaction's irreversible-effect boundary.
+        // The provisional successor gets sealed RAM and shared semantic state,
+        // but not MMIO. Its local acknowledgement installs this already
+        // validated range atomically before returning to lower privilege.
+        0,
         descriptor.shared_cell,
     )?;
     let c = harts::ctl(hart);
@@ -550,10 +575,11 @@ fn install_successor(descriptor: Descriptor) -> Result<(), Refusal> {
     c.snap_mie = 0;
     c.snap_mip = 0;
     c.snap_satp = 0;
-    harts::run(hart, descriptor.pc, descriptor.privl, &[]).map_err(|_| Refusal::Busy(hart as u64))
+    harts::stage_run(hart, descriptor.pc, descriptor.privl, &[])
+        .map_err(|_| Refusal::Busy(hart as u64))
 }
 
-fn activate_locked(body: &[u8], local_caller: Option<usize>) -> Result<(), Refusal> {
+fn activate_locked(body: &[u8], local_caller: Option<usize>) -> Result<harts::StagedRun, Refusal> {
     let (capability, descriptor) = Descriptor::parse(body)?;
     let state = STATE.get();
     if state.phase != PREPARED {
@@ -583,10 +609,13 @@ fn activate_locked(body: &[u8], local_caller: Option<usize>) -> Result<(), Refus
             .state
             .store(harts::ST_PARKED, Ordering::Release);
     }
-    if let Err(refusal) = install_successor(descriptor) {
-        restore_predecessor(state, local_caller);
-        return Err(refusal);
-    }
+    let staged = match stage_successor(descriptor) {
+        Ok(staged) => staged,
+        Err(refusal) => {
+            restore_predecessor(state, local_caller);
+            return Err(refusal);
+        }
+    };
     if let Some(hart) = local_caller {
         // Success never returns through the ecall. If the provisional world
         // later times out, however, the predecessor must continue *after* the
@@ -594,15 +623,31 @@ fn activate_locked(body: &[u8], local_caller: Option<usize>) -> Result<(), Refus
         state.saved[hart].pc = state.saved[hart].pc.wrapping_add(4);
         state.saved[hart].epc = state.saved[hart].epc.wrapping_add(4);
     }
-    Ok(())
+    Ok(staged)
+}
+
+fn commit_successor(staged: harts::StagedRun, local_caller: Option<usize>) -> Result<(), Refusal> {
+    if harts::commit_run(staged).is_ok() {
+        return Ok(());
+    }
+    let _guard = Guard::take()?;
+    let state = STATE.get();
+    let target = state.descriptor.hart;
+    if state.phase == PROVISIONAL {
+        restore_predecessor(state, local_caller);
+    }
+    Err(Refusal::Busy(target as u64))
 }
 
 pub fn activate(body: &[u8]) -> Result<(), Refusal> {
-    let _guard = Guard::take()?;
-    if !harts::in_actuator(csr::hartid()) {
-        return Err(Refusal::Busy(csr::hartid() as u64));
-    }
-    activate_locked(body, None)
+    let staged = {
+        let _guard = Guard::take()?;
+        if !harts::in_actuator(csr::hartid()) {
+            return Err(Refusal::Busy(csr::hartid() as u64));
+        }
+        activate_locked(body, None)?
+    };
+    commit_successor(staged, None)
 }
 
 pub fn activate_local(
@@ -611,37 +656,41 @@ pub fn activate_local(
     descriptor_len: usize,
     recovery_cell: u64,
 ) -> Result<(), Refusal> {
-    let _guard = Guard::take()?;
-    if descriptor_len != DESCRIPTOR_V1_LEN
-        && descriptor_len != DESCRIPTOR_V2_LEN
-        && descriptor_len != DESCRIPTOR_V3_LEN
-    {
-        return Err(Refusal::BadArgs(descriptor_len as u64));
-    }
-    let mut body = [0u8; ACTIVATE_MAX_LEN];
-    port::put64(&mut body, 0, capability);
-    let width = trap::access_width(descriptor_addr, descriptor_len);
-    let got = unsafe {
-        trap::__gate_copy(
-            body[8..].as_mut_ptr() as u64,
+    let caller = csr::hartid();
+    let staged = {
+        let _guard = Guard::take()?;
+        if descriptor_len != DESCRIPTOR_V1_LEN
+            && descriptor_len != DESCRIPTOR_V2_LEN
+            && descriptor_len != DESCRIPTOR_V3_LEN
+        {
+            return Err(Refusal::BadArgs(descriptor_len as u64));
+        }
+        let mut body = [0u8; ACTIVATE_MAX_LEN];
+        port::put64(&mut body, 0, capability);
+        let width = trap::access_width(descriptor_addr, descriptor_len);
+        let got = unsafe {
+            trap::__gate_copy(
+                body[8..].as_mut_ptr() as u64,
+                descriptor_addr,
+                descriptor_len,
+                width,
+            )
+        };
+        if got != descriptor_len {
+            return Err(Refusal::AccessFault(descriptor_addr + got as u64));
+        }
+        let body = &body[..8 + descriptor_len];
+        let (_, descriptor) = Descriptor::parse(body)?;
+        validate_local_ownership(
+            caller,
             descriptor_addr,
             descriptor_len,
-            width,
-        )
+            recovery_cell,
+            descriptor,
+        )?;
+        activate_locked(body, Some(caller))?
     };
-    if got != descriptor_len {
-        return Err(Refusal::AccessFault(descriptor_addr + got as u64));
-    }
-    let body = &body[..8 + descriptor_len];
-    let (_, descriptor) = Descriptor::parse(body)?;
-    validate_local_ownership(
-        csr::hartid(),
-        descriptor_addr,
-        descriptor_len,
-        recovery_cell,
-        descriptor,
-    )?;
-    activate_locked(body, Some(csr::hartid()))
+    commit_successor(staged, Some(caller))
 }
 
 pub fn ack(generation: u64) -> Result<(), Refusal> {
@@ -653,6 +702,54 @@ pub fn ack(generation: u64) -> Result<(), Refusal> {
     if generation != state.successor_generation {
         return Err(Refusal::Stale(generation));
     }
+    if clint::mtime() >= state.deadline {
+        return Err(Refusal::BadState(PROVISIONAL as u64));
+    }
+    if state.descriptor.io_cell != 0 {
+        // Installing PMP on a running remote hart would race its execution.
+        // I/O-bearing successors must acknowledge from their own ecall trap.
+        return Err(Refusal::BadArgs(state.descriptor.io_cell));
+    }
+    state.phase = ACKNOWLEDGED;
+    state.deadline = 0;
+    Ok(())
+}
+
+/// Acknowledge from the provisional successor while its hart is trapped here.
+///
+/// The descriptor's I/O range was structurally validated before activation but
+/// deliberately withheld. No lower-privilege instruction executes between the
+/// PMP write and ending the rollback window.
+pub fn ack_local(generation: u64) -> Result<(), Refusal> {
+    let _guard = Guard::take_local()?;
+    let hart = csr::hartid();
+    let state = STATE.get();
+    if state.phase != PROVISIONAL {
+        return Err(Refusal::BadState(state.phase as u64));
+    }
+    if generation != state.successor_generation {
+        return Err(Refusal::Stale(generation));
+    }
+    if clint::mtime() >= state.deadline {
+        return Err(Refusal::BadState(PROVISIONAL as u64));
+    }
+    if hart != state.descriptor.hart {
+        return Err(Refusal::BadArgs(hart as u64));
+    }
+    let c = harts::ctl(hart);
+    if c.pmpcell != state.descriptor.cell
+        || c.pmpio != 0
+        || c.pmpshared != state.descriptor.shared_cell
+    {
+        return Err(Refusal::BadArgs(state.descriptor.io_cell));
+    }
+    if !pmp::install(c.pmpcell, state.descriptor.io_cell, c.pmpshared) {
+        // PMP fields are WARL. A rounded/refused grant must leave the candidate
+        // on the exact provisional layout, even though this ecall will freeze.
+        let _ = pmp::install(c.pmpcell, 0, c.pmpshared);
+        return Err(Refusal::BadArgs(state.descriptor.io_cell));
+    }
+    c.pmpio = state.descriptor.io_cell;
     state.phase = ACKNOWLEDGED;
     state.deadline = 0;
     Ok(())

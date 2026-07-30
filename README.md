@@ -19,10 +19,10 @@ map of what exists in the tree today, and how to run it.
 | **M2 — Service** (virtio-net transport + TCP/HTTP + native command shell; within 2× Linux p50/p99) | implemented |
 | **M3 — Society** (three workloads; PMP cell; autonomous NIC repair in 25.040 ms) | implemented |
 | **M4 — Judgment** (two live adaptive benchmarks; LLM clause falsified) | implemented |
-| **M5 — Become** (local world replacement + first sequence-continuous NIC handoff) | in progress |
+| **M5 — Become** (transactional replacement + fenced sequence-continuous NIC handoff) | implemented |
 | M6–M8 | not started |
 
-Current gate: **2954/4000** lines of Rust and assembly.
+Current gate: **3044/4000** lines of Rust and assembly.
 
 See `bench/results/` for what was actually measured, and `notes/` for the operator's own account of
 each machine it built.

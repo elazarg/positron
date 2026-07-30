@@ -70,9 +70,12 @@ codec is `VirtioNetContinuation` in `harness/devices/virtio_net.py`. It is
 ordinary `DEVICE_CONTINUATIONS` capsule payload, not a gate structure.
 
 At world entry, a nonzero `CONFIG.continuation` is checked for exact format and
-CRC, offered features and MAC, valid ring distances, an empty TX ring, and exact
-agreement with both copied ring headers. Only then does the successor rebuild
-the implementation-specific virtqueues and RX postings. A same-world resume
+CRC, valid ring distances, an empty TX ring, and exact agreement with both
+physical ring headers. These checks touch RAM only. The successor then invokes
+the gate's generation-bound `MXACKNOW` aperture, which ends rollback and grants
+its previously withheld MMIO cell. Only then does it read offered features and
+MAC, confirm device identity, and rebuild the implementation-specific
+virtqueues and RX postings. A same-world resume
 uses its already-live ring headers rather than replaying the inherited record.
 A frame arriving at the host-facing device while reset may be queued or dropped
 by the platform; no promise is made about it.
@@ -107,7 +110,8 @@ active; the interrupt-enable operand is now visible to the compiler.
 `tests/test_net_become.py` then withdraws the old direct route, gives a local
 S-mode constructor exact builder and NIC authority, enters a distinct confined
 copy of this driver through `become`, decodes the NIC record from the live
-capsule, finalizes, and exchanges another frame on the next ring sequences. The
+capsule, locally acknowledges before its first MMIO access, finalizes, and
+exchanges another frame on the next ring sequences. The
 recipe remains sovereign-recoverable, not proved and not a general NIC driver.
 The successor polls: atomic transfer of the direct PLIC path remains separate
 work because the PLIC claim page is not inside descriptor v2's one I/O cell.

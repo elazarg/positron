@@ -7,6 +7,7 @@ the state that is easiest to get subtly wrong:
 * the current transition phase;
 * the independently stored authoritative generation;
 * whether predecessor storage is still reserved for rollback;
+* whether irreversible external-effect authority is installed;
 * monotonically allocated generation and capability numbers; and
 * the next sequence number for irreversible external commits.
 
@@ -89,6 +90,11 @@ structure Machine where
   authority : Generation
   /-- True exactly while rollback still requires the predecessor image. -/
   predecessorReserved : Bool
+  /--
+  Whether the authoritative world has hardware authority for irreversible
+  external effects. Activation withholds it until acknowledgement.
+  -/
+  effectsEnabled : Bool
   /-- The next generation to allocate; failed generations remain below it. -/
   nextGeneration : Generation
   /-- The next linear capability to allocate; consumed capabilities remain below it. -/
@@ -101,6 +107,7 @@ def Machine.boot (generation : Generation := 0) : Machine where
   phase := .running generation
   authority := generation
   predecessorReserved := false
+  effectsEnabled := true
   nextGeneration := generation + 1
   nextCapability := 0
   nextCommit := 0
@@ -111,7 +118,10 @@ inductive Action where
   | ack (generation : Generation)
   | finalize (generation : Generation)
   | timeout
-  /-- A world may commit only while its generation is authoritative. -/
+  /--
+  A world may commit only while its generation is authoritative and the
+  acknowledgement boundary has installed external-effect authority.
+  -/
   | commit (actor : Generation)
 deriving DecidableEq, Repr
 
@@ -149,12 +159,17 @@ def step (machine : Machine) (action : Action) : Option Machine :=
         phase := .provisional predecessor candidate
         authority := candidate.generation
         predecessorReserved := true
+        effectsEnabled := false
       }
     else
       none
   | .provisional predecessor candidate, .ack generation =>
     if generation = candidate.generation then
-      some { machine with phase := .acknowledged predecessor candidate }
+      some {
+        machine with
+        phase := .acknowledged predecessor candidate
+        effectsEnabled := true
+      }
     else
       none
   | .acknowledged _ candidate, .finalize generation =>
@@ -169,14 +184,15 @@ def step (machine : Machine) (action : Action) : Option Machine :=
   | .prepared predecessor _ _, .timeout =>
     some { machine with phase := .running predecessor }
   | .provisional predecessor _, .timeout =>
-    some {
-      machine with
-      phase := .running predecessor
-      authority := predecessor
-      predecessorReserved := false
-    }
+      some {
+        machine with
+        phase := .running predecessor
+        authority := predecessor
+        predecessorReserved := false
+        effectsEnabled := true
+      }
   | _, .commit actor =>
-    if actor = machine.authority then
+    if actor = machine.authority && machine.effectsEnabled then
       some { machine with nextCommit := machine.nextCommit + 1 }
     else
       none
@@ -191,22 +207,26 @@ def Invariant (machine : Machine) : Prop :=
   | .running generation =>
       machine.authority = generation ∧
       machine.predecessorReserved = false ∧
+      machine.effectsEnabled = true ∧
       generation < machine.nextGeneration
   | .prepared predecessor successor capability =>
       machine.authority = predecessor ∧
       machine.predecessorReserved = false ∧
+      machine.effectsEnabled = true ∧
       predecessor < successor ∧
       successor < machine.nextGeneration ∧
       capability < machine.nextCapability
   | .provisional predecessor candidate =>
       machine.authority = candidate.generation ∧
       machine.predecessorReserved = true ∧
+      machine.effectsEnabled = false ∧
       predecessor < candidate.generation ∧
       candidate.generation < machine.nextGeneration ∧
       candidate.valid = true
   | .acknowledged predecessor candidate =>
       machine.authority = candidate.generation ∧
       machine.predecessorReserved = true ∧
+      machine.effectsEnabled = true ∧
       predecessor < candidate.generation ∧
       candidate.generation < machine.nextGeneration ∧
       candidate.valid = true
@@ -222,14 +242,14 @@ theorem step_preserves_invariant
     (ran : step machine action = some next) :
     Invariant next := by
   cases machine with
-  | mk phase authority reserved nextGeneration nextCapability nextCommit =>
+  | mk phase authority reserved effects nextGeneration nextCapability nextCommit =>
     cases phase <;> cases action
     all_goals simp only [step] at ran
     all_goals try split at ran
     all_goals simp at ran
     all_goals subst next
     all_goals simp_all [Invariant, Candidate.valid]
-    all_goals exact Nat.lt_trans safe.2.2.1 safe.2.2.2.1
+    all_goals exact Nat.lt_trans safe.2.2.2.1 safe.2.2.2.2.1
 
 inductive Reachable : Machine → Prop where
   | boot (generation : Generation) : Reachable (Machine.boot generation)
@@ -255,18 +275,22 @@ theorem transition_safety {machine : Machine} (reachable : Reachable machine) :
     match machine.phase with
     | .running generation =>
         machine.authority = generation ∧
-        machine.predecessorReserved = false
+        machine.predecessorReserved = false ∧
+        machine.effectsEnabled = true
     | .prepared predecessor _ _ =>
         machine.authority = predecessor ∧
-        machine.predecessorReserved = false
+        machine.predecessorReserved = false ∧
+        machine.effectsEnabled = true
     | .provisional _ candidate =>
         candidate.valid = true ∧
         machine.authority = candidate.generation ∧
-        machine.predecessorReserved = true
+        machine.predecessorReserved = true ∧
+        machine.effectsEnabled = false
     | .acknowledged _ candidate =>
         candidate.valid = true ∧
         machine.authority = candidate.generation ∧
-        machine.predecessorReserved = true := by
+        machine.predecessorReserved = true ∧
+        machine.effectsEnabled = true := by
   have safe := reachable_invariant reachable
   cases phase : machine.phase <;>
     simp_all [Invariant]
@@ -278,7 +302,7 @@ theorem commit_counter_monotone
     (ran : step machine action = some next) :
     machine.nextCommit ≤ next.nextCommit := by
   cases machine with
-  | mk phase authority reserved nextGeneration nextCapability nextCommit =>
+  | mk phase authority reserved effects nextGeneration nextCapability nextCommit =>
     cases phase <;> cases action
     all_goals simp only [step] at ran
     all_goals try split at ran
@@ -318,12 +342,26 @@ theorem accepted_commit_allocates
     actor = machine.authority ∧
     next.nextCommit = machine.nextCommit + 1 := by
   cases machine with
-  | mk phase authority reserved nextGeneration nextCapability nextCommit =>
+  | mk phase authority reserved effects nextGeneration nextCapability nextCommit =>
     cases phase <;> simp only [step] at ran
     all_goals split at ran
     all_goals simp at ran
     all_goals subst next
     all_goals simp_all
+
+/--
+Even the generation named as authoritative during validation cannot commit an
+irreversible effect before acknowledgement installs its hardware authority.
+-/
+theorem provisional_cannot_commit
+    {machine : Machine}
+    {predecessor actor : Generation}
+    {candidate : Candidate}
+    (safe : Invariant machine)
+    (phase : machine.phase = .provisional predecessor candidate) :
+    step machine (.commit actor) = none := by
+  simp only [Invariant, phase] at safe
+  simp [step, phase, safe.2.2]
 
 /-- The sequence visible at one successful external commit transition. -/
 def CommitTransition

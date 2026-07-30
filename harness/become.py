@@ -9,11 +9,11 @@ side of the trust boundary.
 
 The descriptor is small enough to cross in one port frame and simple enough for
 the no-allocation Rust gate to validate without a parser framework. V1 names
-one PMP-confined RAM cell. V2 appends one optional non-executable I/O cell so a
-provisional device owner can reach MMIO without gaining write access to
-predecessor RAM; the gate still knows nothing about the device. V3 appends one
-non-executable shared cell whose authority follows the world while its bytes
-remain outside the rollbackable RAM partition.
+one PMP-confined RAM cell. V2 appends one optional non-executable I/O cell. The
+gate validates it at activation but withholds it from the provisional successor
+until that successor acknowledges locally; the gate still knows nothing about
+the device. V3 appends one non-executable shared cell whose authority follows
+the world while its bytes remain outside the rollbackable RAM partition.
 
 The v1 successor entry state is fixed mechanism: ``a0`` is the capsule address,
 ``a1`` the successor generation, ``a2`` the capsule length, and ``a3`` the cell
@@ -47,6 +47,9 @@ assert DESCRIPTOR.size + DESCRIPTOR_V3_TAIL.size == DESCRIPTOR_V3_LEN
 # selector, not a secret or authority token; a0 carries the prepared capability,
 # a1 the descriptor address, and a2 its exact length.
 LOCAL_BECOME_MAGIC = 0x4D58_4245_434F_4D45  # "MXBECOME"
+# Fixed successor acknowledgement selector. ``a0`` carries the generation.
+# This is the commit boundary for any descriptor-carried I/O authority.
+LOCAL_ACK_MAGIC = 0x4D58_4143_4B4E_4F57  # "MXACKNOW"
 
 CAPSULE_MAGIC = b"MXCP"
 CAPSULE_VERSION = 1

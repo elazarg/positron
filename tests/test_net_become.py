@@ -12,10 +12,10 @@ from harness.become import CapsuleKind, ContinuationCapsule, WorldDescriptor
 from harness.devices.virtio_net import NET_CONTINUATION_BYTES, VirtioNet, VirtioNetContinuation
 from harness.dtb import Dtb
 from harness.elf import ElfImage
-from harness.protocol.schema import Priv, vec_plic
+from harness.protocol.schema import Nak, Priv, vec_plic
 from harness.rig.gateport import GatePortConfig, GatePortRig
 from harness.rig.machine import MachineConfig
-from harness.verbs.api import RouteTarget
+from harness.verbs.api import RouteTarget, VerbError
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GATE = os.path.join(REPO, "build", "gate", "gate.elf")
@@ -314,7 +314,9 @@ class TestVirtioNetBecome(unittest.TestCase):
         self.assertEqual(inherited_stats[3], continuation.nic_tx)
         self.assertEqual(inherited_stats[4], continuation.drops)
 
-        rig.ack(identity.generation)
+        with self.assertRaises(VerbError) as duplicate_ack:
+            rig.ack(identity.generation)
+        self.assertEqual(duplicate_ack.exception.reason, Nak.BAD_STATE)
         rig.finalize(identity.generation)
         rig.poke(
             consumer.symbols["CONFIG"], struct.pack("<2Q", OLD_RX_RING, OLD_TX_RING)
