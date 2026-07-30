@@ -15,7 +15,7 @@ map of what exists in the tree today, and how to run it.
 |---|---|
 | **M0 — Puppet** (zero machine-side code; QEMU's gdbstub stands in for the gate) | implemented |
 | **M1 — Gate** (the real stub: 1801 lines, budget 2000) | implemented |
-| **M2 — Service** (virtio-net transport + cross-hart rings + static TCP/HTTP; benchmark pending) | in progress |
+| **M2 — Service** (virtio-net transport + TCP/HTTP + native command shell; benchmark pending) | in progress |
 | M3–M8 | not started |
 
 See `bench/results/` for what was actually measured, and `notes/` for the operator's own account of
@@ -35,7 +35,7 @@ harness/          the mind's side of the port — Python, standard library only
   notes.py          the operator's durable ledger: ownership, channels, jobs, obligations
 gate/             the machine-side stub (Rust no_std + asm). Budget: < 2 kloc Stage I
 recipes/          the operator's corpus: source + blob + sidecar + assurance note per recipe
-workloads/        hello, crash, hostile-spin, ether-echo, http, ...
+workloads/        hello, crash, hostile-spin, ether-echo, http, shell, ...
 bench/            judgment benchmark, perf rigs, append-only results/
 tools/            blobpack, build, kloc budget, inventory, ci
 notes/            the operator's ledgers and assurance manifests

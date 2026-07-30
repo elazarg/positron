@@ -12,7 +12,7 @@ PLAN.md §2 M1 exit criterion:
 - machine-side code: **1801 lines** of Rust + assembly, budget 2000 (`./mx kloc`)
 - artifacts: `m1-exit/transcript.jsonl`, `m1-exit/port.bin` (every byte in both directions),
   `m1-exit/verdict.json`, `notes/m1-gate/ledger.json`
-- suite: 534 tests, green
+- suite: 535 tests, green
 
 ## What the gate is
 

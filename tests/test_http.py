@@ -160,11 +160,15 @@ def _parse_tcp(frame: bytes) -> tuple[int, int, int, bytes]:
     return sequence, acknowledgement, offset_flags & 0x01FF, tcp[offset:]
 
 
-@needs_qemu
-@needs_images
-class TestStaticHttp(unittest.TestCase):
+class _NetworkServiceCase(unittest.TestCase):
+    """Install one Ethernet-ring service behind the resident NIC owner."""
+
+    SERVICE: str
+    ENTRY: str
+    PORT: int
+    SERVICE_NAME: str
     DRIVER_HART = 1
-    HTTP_HART = 2
+    SERVICE_HART = 2
     RX_QUEUE = 0x8140_0000
     TX_QUEUE = 0x8140_4000
     RX_BUFFERS = 0x8141_0000
@@ -172,7 +176,7 @@ class TestStaticHttp(unittest.TestCase):
     RX_RING = 0x8160_0000
     TX_RING = 0x8160_5000
     DRIVER_STACK = 0x8170_0000
-    HTTP_STACK = 0x8171_0000
+    SERVICE_STACK = 0x8171_0000
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -232,10 +236,10 @@ class TestStaticHttp(unittest.TestCase):
         for address, data in driver_image.load_plan():
             cls.rig.poke_chunked(address, data)
 
-        with open(HTTP, "rb") as handle:
-            http_image = ElfImage.parse(handle.read())
-        cls.http_symbols = http_image.symbols
-        for address, data in http_image.load_plan():
+        with open(cls.SERVICE, "rb") as handle:
+            service_image = ElfImage.parse(handle.read())
+        cls.service_symbols = service_image.symbols
+        for address, data in service_image.load_plan():
             cls.rig.poke_chunked(address, data)
 
         ring_header = struct.pack(
@@ -273,7 +277,7 @@ class TestStaticHttp(unittest.TestCase):
             ),
         )
         cls.rig.poke(
-            cls.http_symbols["CONFIG"],
+            cls.service_symbols["CONFIG"],
             struct.pack(
                 "<9Q",
                 cls.RX_RING,
@@ -281,7 +285,7 @@ class TestStaticHttp(unittest.TestCase):
                 int.from_bytes(GUEST_MAC, "little"),
                 int.from_bytes(GUEST_IP, "little"),
                 24,
-                80,
+                cls.PORT,
                 cls.mtime,
                 cls.timebase_hz,
                 0x4D_41_58_57_45_4C_4C,
@@ -302,9 +306,9 @@ class TestStaticHttp(unittest.TestCase):
             cls.rig.poke(enable, struct.pack("<I", wanted))
 
         cls.rig.run(
-            cls.HTTP_HART,
-            cls.http_symbols["_http_start"],
-            {"sp": cls.HTTP_STACK},
+            cls.SERVICE_HART,
+            cls.service_symbols[cls.ENTRY],
+            {"sp": cls.SERVICE_STACK},
             Priv.S,
         )
         cls.rig.run(
@@ -317,7 +321,7 @@ class TestStaticHttp(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls) -> None:
-        for hart in (cls.DRIVER_HART, cls.HTTP_HART):
+        for hart in (cls.DRIVER_HART, cls.SERVICE_HART):
             try:
                 cls.rig.park(hart)
             except Exception:
@@ -333,9 +337,9 @@ class TestStaticHttp(unittest.TestCase):
         )
 
     @classmethod
-    def _http_stats(cls) -> tuple[int, ...]:
+    def _service_stats(cls) -> tuple[int, ...]:
         return struct.unpack(
-            "<8Q", cls.rig.peek(cls.http_symbols["STATS"], 8 * 8)
+            "<8Q", cls.rig.peek(cls.service_symbols["STATS"], 8 * 8)
         )
 
     @classmethod
@@ -343,19 +347,32 @@ class TestStaticHttp(unittest.TestCase):
         deadline = time.monotonic() + 3.0
         while time.monotonic() < deadline:
             driver = cls._driver_stats()
-            http = cls._http_stats()
+            service = cls._service_stats()
             if driver[1]:
                 raise AssertionError(f"virtio-net reflex failed with code {driver[1]}")
-            if http[1]:
-                raise AssertionError(f"http failed with code {http[1]}")
-            if driver[0] and http[0]:
+            if service[1]:
+                raise AssertionError(
+                    f"{cls.SERVICE_NAME} failed with code {service[1]}"
+                )
+            if driver[0] and service[0]:
                 return
             time.sleep(0.01)
-        raise AssertionError("virtio-net/http pair did not become ready")
+        raise AssertionError(
+            f"virtio-net/{cls.SERVICE_NAME} pair did not become ready"
+        )
+
+
+@needs_qemu
+@needs_images
+class TestStaticHttp(_NetworkServiceCase):
+    SERVICE = HTTP
+    ENTRY = "_http_start"
+    PORT = 80
+    SERVICE_NAME = "http"
 
     def test_static_http_over_raw_ethernet_without_mind_calls(self) -> None:
         driver_before = self._driver_stats()
-        http_before = self._http_stats()
+        http_before = self._service_stats()
 
         # No Rig call occurs until the complete response has crossed the wire.
         _peer_send(self.peer, _arp_request())
@@ -403,7 +420,7 @@ class TestStaticHttp(unittest.TestCase):
         )
 
         driver_after = self._driver_stats()
-        http_after = self._http_stats()
+        http_after = self._service_stats()
         self.assertGreater(driver_after[2] - driver_before[2], 3, "NIC RX")
         self.assertGreater(driver_after[3] - driver_before[3], 2, "NIC TX")
         self.assertEqual(driver_after[4] - driver_before[4], 0, "driver drops")

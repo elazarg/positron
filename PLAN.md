@@ -125,12 +125,12 @@ Work items:
    and one heapless TCP socket inside `workloads/http`. The installed blob is
    21,688 bytes. A raw-wire test performs ARP, the TCP handshake, and a static
    HTTP 200 with no gate or mind calls in the exchange.
-4. **First shell checkpoint:** `workloads/shell` is an alternate consumer of
-   the proven Ethernet rings. A shell is declared runnable only when a host
-   opens TCP, receives a prompt, executes a bounded command, and receives its
-   result with no mind calls in that exchange. Source that merely builds does
-   not count. This native command workload is not BusyBox and creates no gate
-   ABI; Linux-ABI compatibility remains M3+ cargo.
+4. **DONE (first shell checkpoint):** `workloads/shell` is a 22,696-byte
+   alternate consumer of the proven Ethernet rings. A raw host peer opens TCP
+   port 2323, receives `maxwell> `, executes `id` and `echo`, and receives their
+   results with no mind calls in the exchange. It exposes five bounded built-ins
+   and creates no gate ABI. This is a native shell, not BusyBox; Linux-ABI
+   compatibility remains M3+ cargo.
 5. Operator flow end-to-end per DESIGN.md §8: parse DTB, plan layout in `notes/`, install, wire, run — no page tables anywhere.
 6. Commit discipline minimal embodiment (DESIGN.md §6): net channel declared irreversible in `notes/`; the ring protocol is its commit path; sequence numbers logged.
 7. `bench/`: Linux baseline (buildroot/Alpine + epoll server) on identical QEMU config; load generator; p50/p99 + CPU; token meter on the mind (steady state must be ~0).

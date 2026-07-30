@@ -16,6 +16,7 @@ These workloads exist to make the milestones falsifiable:
 | [`hostile-spin`](hostile-spin/) | the operator can always take the machine back | M1 exit |
 | [`ether-echo`](ether-echo/) | device ownership and Ethernet policy can live on different harts behind a bounded ring | M2 |
 | [`http`](http/) | ARP, IPv4, TCP, and static HTTP can be ordinary heapless cargo with no steady-state mind calls | M2 |
+| [`shell`](shell/) | a host can receive a prompt and execute native commands without turning the gate into a syscall layer | M2 |
 
 ## What a workload may assume
 
@@ -24,8 +25,8 @@ Almost nothing, and deliberately so.
 * **No syscalls.** There is no call into the gate; the gate has no on-machine
   clients (DESIGN.md §4). A workload that wants a service talks to a reflex or a
   shared-memory ring the operator wired for it, or it drives a device itself.
-  The M0 workloads drive the 16550 directly; `ether-echo` and `http` instead use
-  the exact two-ring contract the operator wired.
+  The M0 workloads drive the 16550 directly; `ether-echo`, `http`, and `shell`
+  instead use the exact two-ring contract the operator wired.
 * **No loader on the machine.** For direct M0 boot, a workload initializes its
   own state. Under the gate, the mind's ELF load plan explicitly writes `.bss`,
   chooses a stack, and sets the entry registers.
