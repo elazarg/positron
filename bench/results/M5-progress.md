@@ -1,0 +1,57 @@
+# M5 progress — one NIC crosses a local world transition
+
+Date: 2026-07-30
+
+This is the first complete device-cargo slice, not M5 exit. A legacy virtio-net
+owner now reaches a checked no-DMA boundary, and a distinct PMP-confined world
+resumes the same semantic Ethernet streams after local `become`.
+
+## What crossed
+
+The predecessor stops its TX producer, drains every published frame and device
+completion, disables its interrupt, writes virtio status zero, harvests final RX
+already in RAM, and publishes a CRC-covered 96-byte continuation. The record
+contains negotiated features, MAC, both 64-bit Ethernet-ring cursor pairs, and
+monotonic RX/TX/drop observations. Virtqueue descriptor tables and 16-bit
+indices do not cross.
+
+`workloads/constructor-net` runs as ordinary S-mode cargo inside the recovery
+half of an exact 256 KiB builder cell. It copies the semantic rings, embeds the
+device record as the capsule's `DEVICE_CONTINUATIONS` payload, patches a
+relocated driver image, hashes the complete 128 KiB successor, and invokes the
+same local descriptor-v2 handoff as `constructor0`. The gate sees one RAM cell,
+one I/O cell, entry state, capsule bytes, and a hash—no NIC type or queue state.
+
+The successor validates the inner CRC, feature and MAC identity, valid ring
+distances, empty TX state, and exact agreement between the record and copied
+ring headers before enabling the device. It rebuilds fresh virtqueues and
+continues at the inherited semantic sequences. The live test sends one frame
+before and one after replacement and observes both ring pairs advance exactly
+once.
+
+## Authority boundary
+
+The predecessor's direct PLIC route is explicitly withdrawn before activation.
+Descriptor v2 transfers the exact 4 KiB virtio-mmio cell and denies predecessor
+RAM. The successor polls RX: the PLIC claim page is a separate physical range
+and cannot honestly fit inside the descriptor's one I/O cell. Thus this result
+establishes exclusive functional device ownership, not atomic restoration of
+the interrupt fast path.
+
+Evidence is `tests/test_net_become.py`. It passed five consecutive
+fresh-machine runs; the focused current network/HTTP/transition set is green.
+The full regression suite is 623 tests, green. The Stage-II gate remains
+2850/4000 lines.
+
+## What remains before M5 exit
+
+- externally committed sequence numbers must be proved unique across rollback;
+- the executable transition proof must be connected to the concrete gate's
+  sovereignty invariant;
+- transition downtime and rollback reliability need published measurements;
+- local code still constructs and invokes the handoff, while the external
+  operator supplies `prepare`, acknowledgement, and finalization;
+- a direct-route successor needs a generic route continuation plus separately
+  checked PLIC authority, not device semantics hidden in the gate;
+- PMP does not constrain DMA; moving an untrusted DMA owner waits for M6's
+  physical platform and IOMMU.

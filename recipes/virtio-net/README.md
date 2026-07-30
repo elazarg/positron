@@ -32,16 +32,20 @@ legacy virtqueues, their buffers, and two initialized ring-v1 regions, then fill
 | field | meaning |
 |---|---|
 | `mmio` | legacy virtio-mmio NIC base |
-| `claim` | PLIC claim/complete address for the driver hart's S-mode context |
+| `claim` | PLIC claim/complete address, or zero for route-independent polling |
 | `rx_queue`, `tx_queue` | page-aligned queue regions |
 | `rx_buffers`, `tx_buffers` | eight 2048-byte virtio buffers each |
 | `rx_ring`, `tx_ring` | ring-v1 bases for ordinary Ethernet frames |
+| `continuation` | optional 96-byte device continuation consumed at world entry |
 
 `route` is machine-wide and initially enables a PLIC source in every S-mode
 context. A multi-hart deployment therefore narrows that source's PLIC enable bit
 to the chosen driver hart, as `tests/test_virtio_net.py` demonstrates. The
-operator routes the source to `_net_reflex`, runs `_net_start` on that hart, and
-runs a consumer with the two ring addresses.
+operator normally routes the source to `_net_reflex`, runs `_net_start` on that
+hart, and runs a consumer with the two ring addresses. RX is also polled with
+`SEIE` masked around the non-reentrant queue walker. A successor with
+`claim = 0` therefore needs only the NIC MMIO cell and can start before an
+interrupt route exists.
 
 The recipe negotiates only `VIRTIO_NET_F_MAC`. `STATS` contains ten 64-bit words:
 ready, startup error, NIC RX, NIC TX, drops, RX used index, TX available index,
@@ -65,11 +69,13 @@ RX/TX/drop observations. Its exact layout is in [`RING.md`](RING.md); the host
 codec is `VirtioNetContinuation` in `harness/devices/virtio_net.py`. It is
 ordinary `DEVICE_CONTINUATIONS` capsule payload, not a gate structure.
 
-Resume resets and rebuilds both implementation-specific virtqueues and RX
-postings, but preserves the semantic Ethernet rings and their sequence
-counters. A frame arriving at the host-facing device while reset may be queued
-or dropped by the platform; no promise is made about it. Fresh traffic after
-resume uses the preserved ring state.
+At world entry, a nonzero `CONFIG.continuation` is checked for exact format and
+CRC, offered features and MAC, valid ring distances, an empty TX ring, and exact
+agreement with both copied ring headers. Only then does the successor rebuild
+the implementation-specific virtqueues and RX postings. A same-world resume
+uses its already-live ring headers rather than replaying the inherited record.
+A frame arriving at the host-facing device while reset may be queued or dropped
+by the platform; no promise is made about it.
 
 Malformed TX entries are consumed and dropped before a virtio descriptor is
 published, so an untrusted length cannot become DMA. This is bounds containment,
@@ -81,8 +87,8 @@ operator installs PMP or paging.
 - legacy virtio-mmio version 1 only;
 - Ethernet frames only, no IP or TCP;
 - one queue pair and two eight-slot rings;
-- TX busy-polls because shared RAM has no wakeup primitive; a later timer/IPI
-  recipe can sleep the hart without changing the ring contract;
+- RX and TX poll because shared RAM has no wakeup primitive; direct RX
+  interrupts reduce latency but do not change the ring contract;
 - RX ring overflow drops rather than applying policy;
 - the interrupt wrapper preserves the complete integer context, but no floating
   point or vector context;
@@ -98,7 +104,10 @@ observes no queue DMA while reset, resumes, and carries fresh traffic. It expose
 a hidden inline-assembly register clobber when the old idle loop first became
 active; the interrupt-enable operand is now visible to the compiler.
 
-The recipe remains sovereign-recoverable, not proved and not a general NIC
-driver. Its direct PLIC route is still predecessor-world state: an actual
-`become` must withdraw or transfer that route before this is a complete
-cross-world device handoff.
+`tests/test_net_become.py` then withdraws the old direct route, gives a local
+S-mode constructor exact builder and NIC authority, enters a distinct confined
+copy of this driver through `become`, decodes the NIC record from the live
+capsule, finalizes, and exchanges another frame on the next ring sequences. The
+recipe remains sovereign-recoverable, not proved and not a general NIC driver.
+The successor polls: atomic transfer of the direct PLIC path remains separate
+work because the PLIC claim page is not inside descriptor v2's one I/O cell.

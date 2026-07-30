@@ -1,55 +1,55 @@
 {
  "args": {},
- "bss_bytes": 248,
+ "bss_bytes": 256,
  "built_from": "recipes/virtio-net",
- "elf_sha256": "sha256:3a6cd7ed8594d504dec873b98f42dbc8b35c943d954166a5c88344f20989db4d",
+ "elf_sha256": "sha256:dc6b84ce337f9ac9cb86532c94999194c12e54ca953e7e8513556bdd4dc80768",
  "entry": 2149711872,
  "load_addr": 2149711872,
  "machine": "riscv64",
  "name": "virtio-net",
  "notes": "virtio-net \u2014 a single-owner NIC behind Ethernet rings",
- "priv": "M",
+ "priv": "S",
  "segments": [
   {
-   "len": 2484,
+   "len": 3008,
    "paddr": 2149711872,
    "perm": "r-x",
    "zeros": 0
   },
   {
    "len": 16,
-   "paddr": 2149714360,
+   "paddr": 2149714880,
    "perm": "r--",
    "zeros": 0
   },
   {
-   "len": 248,
-   "paddr": 2149714376,
+   "len": 256,
+   "paddr": 2149714896,
    "perm": "rw-",
-   "zeros": 248
+   "zeros": 256
   }
  ],
- "sha256": "sha256:7ab24aa909c160c36df26cc481047ab29272f280c254e308d3a0dff8a3ae0998",
+ "sha256": "sha256:cc91f877a8d479b9798ba8e3c3f28e170483cf76974e250199e3e3e96f271c96",
  "sidecar_version": 1,
- "size": 2752,
+ "size": 3280,
  "symbols": {
-  "CONFIG": 2149714376,
-  "CONTINUATION": 2149714440,
-  "CONTROL": 2149714536,
+  "CONFIG": 2149714896,
+  "CONTINUATION": 2149714968,
+  "CONTROL": 2149715064,
   "LOAD_ADDR": 2149711872,
-  "STATS": 2149714544,
-  "_ZN10virtio_net12start_device17h78781ec28ed230b9E": 2149712024,
-  "_ZN10virtio_net13install_queue17h1fde18456dc1a1e8E": 2149712340,
-  "_ZN10virtio_net15drain_device_rx17hafb1a64cf8d997efE": 2149712398,
-  "_ZN10virtio_net15drain_shared_tx17h391d9c922f5747a0E": 2149712746,
-  "_ZN17compiler_builtins3mem6memcpy17hd3bfd3dfa3193fd0E": 2149713910,
-  "__bss_end": 2149714624,
-  "__bss_start": 2149714376,
-  "_net_end": 2149714624,
+  "STATS": 2149715072,
+  "_ZN10virtio_net12start_device17ha2f051633eb7b8acE": 2149712024,
+  "_ZN10virtio_net13install_queue17h1fde18456dc1a1e8E": 2149712448,
+  "_ZN10virtio_net15drain_device_rx17h2ae18b6aa27adbb8E": 2149712506,
+  "_ZN10virtio_net15drain_shared_tx17h4cd1b98e66e454acE": 2149712854,
+  "_ZN17compiler_builtins3mem6memcpy17hd3bfd3dfa3193fd0E": 2149714434,
+  "__bss_end": 2149715152,
+  "__bss_start": 2149714896,
+  "_net_end": 2149715152,
   "_net_reflex": 2149711888,
   "_net_start": 2149711872,
-  "memcpy": 2149713902,
-  "net_interrupt": 2149713036,
-  "net_start": 2149713178
+  "memcpy": 2149714426,
+  "net_interrupt": 2149713144,
+  "net_start": 2149713290
  }
 }

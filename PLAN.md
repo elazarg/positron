@@ -249,8 +249,9 @@ Work items:
    it snapshots every predecessor context, enters the candidate with a fixed
    register ABI, distinguishes acknowledgement from finalization, and restores
    exact predecessor progress on timeout. Ordinary mutating verbs are fenced
-   throughout provisional and acknowledged phases; direct routes are refused
-   until device continuation exists. Local activation now proves its CPU-memory
+   throughout provisional and acknowledged phases; descriptor v1/v2
+   transitions refuse direct routes because neither wire form carries them.
+   Local activation now proves its CPU-memory
    handoff from the caller's exact recovery/successor PMP partition and refuses
    any overlapping live hart authority. External activation remains an
    operator workshop path with ledger-supplied staging ownership. The old
@@ -292,25 +293,35 @@ Work items:
 5. **W5 FIRST PROOF LANDED:** the executable Lean transition state machine and
    transition-safety theorem are in `formal/Maxwell/Transition.lean`.
    Sovereignty remains the next invariant to connect to the concrete gate.
-6. **IN PROGRESS — DEVICE BOUNDARY AND CONTINUATION LANDED:** Device
-   continuation for virtio-net across a transition. Descriptor v2 transfers one
-   exact MMIO range while denying predecessor RAM. The resident owner now
-   disables interrupts, drains a stopped TX producer and every device TX
+6. **LANDED — FIRST END-TO-END DEVICE TRANSITION:** Descriptor v2 transfers one
+   exact MMIO range while denying predecessor RAM. The resident virtio-net
+   owner disables interrupts, drains a stopped TX producer and every device TX
    completion, resets the legacy device to a measured no-DMA boundary, performs
-   a final RX harvest, and publishes a CRC-covered semantic continuation. It
-   can rebuild implementation-specific virtqueues and resume on the unchanged
-   64-bit Ethernet-ring sequences. The remaining work is to carry that record
-   through an actual local `become`, replace the predecessor's direct PLIC
-   route, and have distinct successor cargo validate and consume it.
+   a final RX harvest, and publishes a CRC-covered semantic continuation.
+   `workloads/constructor-net` carries that exact record as capsule payload,
+   assembles and seals a distinct 128 KiB successor, and invokes local
+   `become`. The confined successor validates the record against its copied
+   rings and physical device identity, rebuilds implementation-specific
+   virtqueues, and exchanges traffic on the unchanged 64-bit sequences. Five
+   consecutive fresh-machine runs passed. The predecessor's direct route is
+   explicitly withdrawn; the successor polls because its one I/O cell cannot
+   also reach the separate PLIC claim page.
+7. **IN PROGRESS — CLOSE M5:** prove externally committed sequence numbers
+   unique across rollback and connect the concrete gate's sovereignty invariant
+   to the Lean transition model. A later descriptor may transfer a bounded
+   generic route plus its separate I/O authority atomically; M5 does not smuggle
+   PLIC access into the current one-cell descriptor merely to restore the fast
+   path.
 
 Exit (DESIGN.md §14 M5): successor entered and finalized with capsule intact; bad successor rolls back; no duplicated authority; budgets green.
 
 Current gate: **2850/4000**. This is a mechanism slice, not M5 exit: the local
 constructor builds and enters one fixed-layout successor with an exact
 CPU-memory ownership handoff, and the virtio-net owner has a tested reset-safe
-continuation boundary. The NIC record has not yet crossed a real world
-transition, its direct route is not yet transferred, and the externally
-committed sequence-number proof has not landed.
+continuation boundary that now crosses a real local world transition. The
+successor resumes by polling rather than inheriting the predecessor's direct
+route. The externally committed sequence-number proof and concrete sovereignty
+connection have not landed.
 
 ### M6 — Metal — ~4–8 weeks
 

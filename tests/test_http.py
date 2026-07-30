@@ -168,7 +168,7 @@ class _NetworkServiceCase(unittest.TestCase):
         cls.rig.poke(
             cls.driver_symbols["CONFIG"],
             struct.pack(
-                "<8Q",
+                "<9Q",
                 cls.base,
                 claim,
                 cls.RX_QUEUE,
@@ -177,6 +177,7 @@ class _NetworkServiceCase(unittest.TestCase):
                 cls.TX_BUFFERS,
                 cls.RX_RING,
                 cls.TX_RING,
+                0,
             ),
         )
         cls.rig.poke(

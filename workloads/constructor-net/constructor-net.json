@@ -1,0 +1,51 @@
+{
+ "args": {},
+ "bss_bytes": 0,
+ "built_from": "workloads/constructor-net",
+ "elf_sha256": "sha256:55bd50739b989d00976653f55458375e549fdfa8d347cbed47c65ef69f9c0cf3",
+ "entry": 2151809024,
+ "load_addr": 2151809024,
+ "machine": "riscv64",
+ "name": "constructor-net",
+ "notes": "constructor-net \u2014 build a reset-safe NIC successor locally",
+ "priv": "S",
+ "segments": [
+  {
+   "len": 3164,
+   "paddr": 2151809024,
+   "perm": "r-x",
+   "zeros": 0
+  },
+  {
+   "len": 344,
+   "paddr": 2151812192,
+   "perm": "r--",
+   "zeros": 0
+  }
+ ],
+ "sha256": "sha256:d697d228b218e10e9af36c34c85dcfc31efa75f537f3b57ba8e20267d4df8c7e",
+ "sidecar_version": 1,
+ "size": 3512,
+ "symbols": {
+  "LOAD_ADDR": 2151809024,
+  "_ZN15constructor_net10valid_ring17hcedac01410fb0ef5E": 2151809038,
+  "_ZN15constructor_net12patch_driver17hc4f2ab013ca60c51E": 2151809106,
+  "_ZN15constructor_net13build_capsule17h7d2b5e57127eaa26E": 2151809190,
+  "_ZN15constructor_net16build_descriptor17h643a6c206d054706E": 2151809534,
+  "_ZN15constructor_net18valid_continuation17hc9ea6a7e264bee5cE": 2151809650,
+  "_ZN15constructor_net6sha2566Sha2566finish17h2f9b1ab9d06cbc08E": 2151809820,
+  "_ZN15constructor_net6sha2566Sha2566update17h5fffde70964e7b88E": 2151810144,
+  "_ZN15constructor_net6sha2566Sha2568compress17hc4402877aa86c3f2E": 2151810286,
+  "_ZN17compiler_builtins3mem6memcpy17hd3bfd3dfa3193fd0E": 2151811742,
+  "_ZN4core5slice5index16slice_index_fail17hc338582e5f317772E": 2151811578,
+  "_ZN4core9panicking18panic_bounds_check17h5fadfc98d2f667e8E": 2151811600,
+  "_ZN4core9panicking9panic_fmt17h0765cebb7e8be13cE": 2151811594,
+  "__bss_end": 2151812536,
+  "__bss_start": 2151812536,
+  "_constructor_net_end": 2151812536,
+  "_constructor_net_start": 2151809024,
+  "constructor_net_start": 2151810776,
+  "memcpy": 2151811734,
+  "memset": 2151811616
+ }
+}

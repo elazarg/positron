@@ -19,7 +19,7 @@ map of what exists in the tree today, and how to run it.
 | **M2 — Service** (virtio-net transport + TCP/HTTP + native command shell; within 2× Linux p50/p99) | implemented |
 | **M3 — Society** (three workloads; PMP cell; autonomous NIC repair in 25.040 ms) | implemented |
 | **M4 — Judgment** (two live adaptive benchmarks; LLM clause falsified) | implemented |
-| **M5 — Become** (checked RAM/I/O ownership, exact rollback, quiesced NIC continuation) | in progress |
+| **M5 — Become** (local world replacement + first sequence-continuous NIC handoff) | in progress |
 | M6–M8 | not started |
 
 Current gate: **2850/4000** lines of Rust and assembly.

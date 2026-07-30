@@ -374,7 +374,12 @@ monotonic observations in a CRC-covered record. Virtqueue indices and
 descriptor tables do not cross: a successor rebuilds them. The gate sees only
 the descriptor's checked I/O range and opaque capsule bytes. Interrupt routing
 is separate owned state and must also be withdrawn or installed before the
-successor is authoritative.
+successor is authoritative. The first live device transition withdraws the
+predecessor route and starts the confined successor by polling: one checked I/O
+cell reaches the NIC MMIO but not the physically separate PLIC claim page. This
+preserves functional ownership without hidden authority. Restoring the direct
+fast path atomically requires a later generic route continuation and enough
+checked I/O ranges to name both resources.
 
 ### 10.4 Honesty about local intelligence
 

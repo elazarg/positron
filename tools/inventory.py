@@ -175,7 +175,16 @@ def _coalesce(pokes: list[tuple[int, int]]) -> list[tuple[int, int]]:
 
 def _covered_by(addr: int, length: int, regions: list[tuple[int, int]]) -> bool:
     end = addr + length
-    return any(lo <= addr and end <= hi for lo, hi in regions)
+    cursor = addr
+    for lo, hi in sorted(regions):
+        if hi <= cursor:
+            continue
+        if lo > cursor:
+            return False
+        cursor = max(cursor, hi)
+        if cursor >= end:
+            return True
+    return cursor >= end
 
 
 def _validate_inventory_claims(

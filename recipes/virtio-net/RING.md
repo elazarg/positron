@@ -74,3 +74,6 @@ quiesce. At acknowledgement, both producer/consumer distances must be valid and
 TX must be empty. The record can then be carried as an opaque device
 continuation in the world capsule. The successor validates it, rebuilds the
 legacy virtqueues, and resumes at the shared rings' existing 64-bit sequences.
+`constructor-net` is the first concrete producer of that capsule section, and
+`tests/test_net_become.py` verifies that the next post-transition frame advances
+both carried sequence pairs exactly once.

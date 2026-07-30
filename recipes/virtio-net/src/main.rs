@@ -162,6 +162,8 @@ pub struct Config {
     pub rx_ring: u64,
     /// Consumer-produced Ethernet frames.
     pub tx_ring: u64,
+    /// Optional device-continuation-v1 input inside the successor capsule.
+    pub continuation: u64,
 }
 
 #[used]
@@ -175,6 +177,7 @@ pub static mut CONFIG: Config = Config {
     tx_buffers: 0,
     rx_ring: 0,
     tx_ring: 0,
+    continuation: 0,
 };
 
 // ready, startup error, NIC RX, NIC TX, drops, RX used, TX avail,
@@ -252,6 +255,7 @@ fn config() -> Config {
             tx_buffers: read_volatile(addr_of!(CONFIG.tx_buffers)),
             rx_ring: read_volatile(addr_of!(CONFIG.rx_ring)),
             tx_ring: read_volatile(addr_of!(CONFIG.tx_ring)),
+            continuation: read_volatile(addr_of!(CONFIG.continuation)),
         }
     }
 }
@@ -373,7 +377,46 @@ fn io_fence() {
     unsafe { asm!("fence iorw, iorw", options(nostack)) }
 }
 
-unsafe fn start_device(c: &Config) -> u64 {
+unsafe fn load_continuation(c: &Config) -> Result<Option<NetContinuation>, u64> {
+    if c.continuation == 0 {
+        return Ok(None);
+    }
+    if c.continuation & 7 != 0 {
+        return Err(7);
+    }
+    let continuation = read_volatile(c.continuation as *const NetContinuation);
+    let covered = core::slice::from_raw_parts(
+        &continuation as *const NetContinuation as *const u8,
+        core::mem::size_of::<NetContinuation>() - 8,
+    );
+    if continuation.magic != CONTINUATION_MAGIC
+        || continuation.version != CONTINUATION_VERSION
+        || continuation.length as usize != core::mem::size_of::<NetContinuation>()
+        || continuation.flags != 0
+        || continuation.reserved != 0
+        || continuation.crc32 != crc32(covered)
+        || continuation.features != F_MAC as u64
+        || continuation.mac >> 48 != 0
+        || continuation.rx_producer != atomic(c.rx_ring + RING_PRODUCER).load(Ordering::Acquire)
+        || continuation.rx_consumer != atomic(c.rx_ring + RING_CONSUMER).load(Ordering::Acquire)
+        || continuation.tx_producer != atomic(c.tx_ring + RING_PRODUCER).load(Ordering::Acquire)
+        || continuation.tx_consumer != atomic(c.tx_ring + RING_CONSUMER).load(Ordering::Acquire)
+        || continuation
+            .rx_producer
+            .wrapping_sub(continuation.rx_consumer)
+            > RING_CAPACITY
+        || continuation
+            .tx_producer
+            .wrapping_sub(continuation.tx_consumer)
+            > RING_CAPACITY
+        || continuation.tx_producer != continuation.tx_consumer
+    {
+        return Err(7);
+    }
+    Ok(Some(continuation))
+}
+
+unsafe fn start_device(c: &Config, inherited: Option<&NetContinuation>) -> u64 {
     STATS[0].store(0, Ordering::Release);
     {
         w32(c.mmio, STATUS, 0);
@@ -385,6 +428,11 @@ unsafe fn start_device(c: &Config) -> u64 {
         }
         w32(c.mmio, DRIVER_FEATURES_SEL, 0);
         w32(c.mmio, DRIVER_FEATURES, F_MAC);
+        let mac = mac_word(c.mmio);
+        if inherited.is_some_and(|state| state.features != F_MAC as u64 || state.mac != mac) {
+            w32(c.mmio, STATUS, 0);
+            return 8;
+        }
         w32(c.mmio, GUEST_PAGE_SIZE, 4096);
         if !install_queue(c.mmio, RX_QUEUE, c.rx_queue)
             || !install_queue(c.mmio, TX_QUEUE, c.tx_queue)
@@ -412,17 +460,24 @@ unsafe fn start_device(c: &Config) -> u64 {
         if status & S_FAILED != 0 || status & S_DRIVER_OK == 0 {
             return 5;
         }
+        if let Some(state) = inherited {
+            STATS[2].store(state.nic_rx, Ordering::Relaxed);
+            STATS[3].store(state.nic_tx, Ordering::Relaxed);
+            STATS[4].store(state.drops, Ordering::Relaxed);
+        }
         STATS[0].store(1, Ordering::Release);
 
         // Use an allocator-visible operand. Naming `t0` only in the assembly
         // text hides the clobber from LLVM; in an active polling loop it may
         // legitimately keep a live pointer there.
-        asm!(
-            "csrs sie, {mask}",
-            "csrsi sstatus, 2",
-            mask = in(reg) 0x200usize,
-            options(nomem, nostack)
-        );
+        if c.claim != 0 {
+            asm!(
+                "csrs sie, {mask}",
+                "csrsi sstatus, 2",
+                mask = in(reg) 0x200usize,
+                options(nomem, nostack)
+            );
+        }
         0
     }
 }
@@ -495,19 +550,17 @@ unsafe fn quiesce(c: &Config) {
 #[no_mangle]
 pub extern "C" fn net_start() -> ! {
     let c = config();
-    if c.mmio == 0
-        || c.claim == 0
-        || c.rx_queue == 0
-        || c.tx_queue == 0
-        || c.rx_buffers == 0
-        || c.tx_buffers == 0
-    {
+    if c.mmio == 0 || c.rx_queue == 0 || c.tx_queue == 0 || c.rx_buffers == 0 || c.tx_buffers == 0 {
         fail(1);
     }
     if unsafe { !valid_ring(c.rx_ring) || !valid_ring(c.tx_ring) } {
         fail(2);
     }
-    let error = unsafe { start_device(&c) };
+    let inherited = match unsafe { load_continuation(&c) } {
+        Ok(inherited) => inherited,
+        Err(error) => fail(error),
+    };
+    let error = unsafe { start_device(&c, inherited.as_ref()) };
     if error != 0 {
         fail(error);
     }
@@ -517,6 +570,16 @@ pub extern "C" fn net_start() -> ! {
     loop {
         match CONTROL.load(Ordering::Acquire) {
             CONTROL_RUNNING => {
+                unsafe {
+                    // Polling is the route-independent recovery path. Masking
+                    // SEIE around the drain prevents the direct reflex on this
+                    // same hart from entering the non-reentrant queue walker.
+                    asm!("csrc sie, {0}", in(reg) 0x200usize, options(nomem, nostack));
+                    drain_device_rx(&c);
+                    if c.claim != 0 {
+                        asm!("csrs sie, {0}", in(reg) 0x200usize, options(nomem, nostack));
+                    }
+                }
                 if unsafe { !drain_shared_tx(&c) } {
                     core::hint::spin_loop();
                 }
@@ -524,7 +587,9 @@ pub extern "C" fn net_start() -> ! {
             CONTROL_QUIESCE => unsafe { quiesce(&c) },
             CONTROL_QUIESCED => core::hint::spin_loop(),
             CONTROL_RESUME => {
-                let error = unsafe { start_device(&c) };
+                // The inherited record is consumed only at world entry. A
+                // same-world device restart continues from live ring headers.
+                let error = unsafe { start_device(&c, None) };
                 if error != 0 {
                     fail(error);
                 }

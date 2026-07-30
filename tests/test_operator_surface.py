@@ -559,6 +559,36 @@ class TestInventory(unittest.TestCase):
         self.assertEqual(len(inv["installed_code"]), 1)
         self.assertEqual(inv["installed_code"][0]["len"], 32)
 
+    def test_adjacent_named_segments_cover_one_coalesced_image(self):
+        from tools.inventory import inventory_from_transcript
+
+        path = self._transcript([
+            {"dir": "cmd", "name": "poke", "args": {"addr": 0x8022_0000,
+                                                    "data": {"len": 16}}},
+            {"dir": "cmd", "name": "poke", "args": {"addr": 0x8022_0010,
+                                                    "data": {"len": 16}}},
+            {"dir": "cmd", "name": "run", "args": {"hart": 1, "pc": 0x8022_0000,
+                                                   "priv": 1}},
+            {"dir": "cmd", "name": "run", "args": {"hart": 1, "pc": 0x8022_0008,
+                                                   "priv": 1}},
+            {"dir": "note", "name": "note", "args": {
+                "text": "name adjacent image segments",
+                "inventory": {
+                    "item": "resident-cargo",
+                    "evidence": {
+                        "regions": [
+                            {"addr": 0x8022_0000, "len": 16},
+                            {"addr": 0x8022_0010, "len": 16},
+                        ],
+                        "entries": [0x8022_0000],
+                    },
+                },
+            }},
+        ])
+        inv = inventory_from_transcript(path)
+        self.assertEqual(inv["inventory"], ["resident-cargo"])
+        self.assertEqual(inv["inventory_notes_rejected"], [])
+
     def test_semantic_inventory_names_require_machine_evidence(self):
         from tools.inventory import inventory_from_transcript
 

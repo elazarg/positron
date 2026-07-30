@@ -431,7 +431,7 @@ def run(
         rig.poke(
             driver_symbols["CONFIG"],
             struct.pack(
-                "<8Q",
+                "<9Q",
                 base,
                 claim,
                 RX_QUEUE,
@@ -440,6 +440,7 @@ def run(
                 TX_BUFFERS,
                 RX_RING,
                 TX_RING,
+                0,
             ),
         )
         rig.poke(
