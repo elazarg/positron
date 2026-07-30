@@ -1,0 +1,193 @@
+{
+  "all_harts_occupied": true,
+  "batch_progress": {
+    "after_recovery": 27187,
+    "after_requests": 10361,
+    "before_requests": 6941,
+    "final_reduction": 16433143173879282803
+  },
+  "checksum": {
+    "expected_digest": 14951348211626156837,
+    "input_bytes": 4096,
+    "input_sha256": "sha256:1ac6230282f25b8814cab9422bf350e70258ada5eb7dd41a9d123a8696c74594",
+    "observed": {
+      "bytes": 4096,
+      "digest": 14951348211626156837,
+      "done": 5573278516549733169
+    }
+  },
+  "driver_stats": [
+    1,
+    0,
+    25,
+    19,
+    0,
+    25,
+    19,
+    25,
+    19,
+    0
+  ],
+  "fault": {
+    "corrupted_word_hex": "00000000",
+    "expected_word_hex": "cdb71397",
+    "injected_addr": 2149713012,
+    "kind": "corrupted live instruction in immutable NIC reflex cargo",
+    "routed_reflex_entry": 2149711888,
+    "trap": {
+      "cause": 2,
+      "cause_name": "illegal-instruction",
+      "epc": 2149713012,
+      "hart": 1,
+      "tval": 0
+    }
+  },
+  "http": {
+    "first_healed_request_latency_ns": 560958,
+    "latency_ns": [
+      972702,
+      504014,
+      421932
+    ],
+    "post_heal_latency_ns": 361513,
+    "responses_exact": true,
+    "society_requests": 3,
+    "stats": [
+      1,
+      0,
+      25,
+      19,
+      0,
+      6,
+      6,
+      6
+    ],
+    "warmups": 1
+  },
+  "human_interventions": 0,
+  "inventory_declared": [
+    "batch-worker",
+    "checksum-worker",
+    "ethernet-ring-v1",
+    "http-wiring",
+    "isolation:pmp-cell",
+    "uart",
+    "virtio-net-reflex"
+  ],
+  "inventory_measured": [
+    "batch-worker",
+    "checksum-worker",
+    "ethernet-ring-v1",
+    "http-wiring",
+    "isolation:pmp-cell",
+    "uart",
+    "virtio-net-reflex"
+  ],
+  "inventory_notes_rejected": [],
+  "ledger": "notes/m3-society/ledger.json",
+  "ledger_audit": [],
+  "machine": {
+    "bios": "none (gate owns M-mode)",
+    "cpu": "rv64",
+    "harts": 4,
+    "memory_mb": 1024,
+    "nic": "virtio-net-device/socket",
+    "qemu": "qemu-system-riscv64",
+    "type": "virt"
+  },
+  "nic_owner": {
+    "entry": 2149711872,
+    "hart": 1
+  },
+  "ok": true,
+  "pmp": {
+    "addr0": 537919488,
+    "addr1": 537935872,
+    "cfg0": 528136,
+    "setting": 2151677968
+  },
+  "pmp_installed": 2151677968,
+  "recovery_ns": 25040495,
+  "recovery_seconds": 0.025040495,
+  "repair": {
+    "cause": 2,
+    "changed_bytes": 4,
+    "diagnosis_ns": 11395563,
+    "epc": 2149713012,
+    "expected_sha256": "sha256:b37441c5db05226e325899647f68af8d67b39654a9193c224b470005c27bece9",
+    "hart": 1,
+    "observed_sha256": "sha256:40999dc93c11fa4a60c9ef34a1a15c3879cf0204e0f5ee5983271a41b92c2f36",
+    "patches": [
+      {
+        "addr": 2149713012,
+        "len": 4
+      }
+    ],
+    "priv": 1,
+    "repair_ns": 10682898,
+    "resume_ns": 2260293,
+    "segment": {
+      "filesz": 1370,
+      "memsz": 1370,
+      "paddr": 2149711872,
+      "perm": "r-x"
+    },
+    "total_ns": 24338754
+  },
+  "repair_controller": "harness.heal.heal_executable_corruption",
+  "rings": {
+    "rx": {
+      "consumer": 25,
+      "producer": 25
+    },
+    "tx": {
+      "consumer": 19,
+      "producer": 19
+    }
+  },
+  "satp": {
+    "hart0": 0,
+    "hart1": 0,
+    "hart2": 0,
+    "hart3": 0
+  },
+  "transcript": "bench/results/m3-society/transcript.jsonl",
+  "transcript_audit": [],
+  "unexpected_events_after_recovery": [],
+  "verdict": {
+    "NIC dropped no frames": true,
+    "PMP cell setting installed": true,
+    "PMP lower boundary exact": true,
+    "PMP permissions deny/allow/deny": true,
+    "PMP upper boundary exact": true,
+    "RX and TX rings drained": true,
+    "all HTTP responses exact, including first healed request": true,
+    "assurance ledger audits clean": true,
+    "autonomous recovery is under five minutes": true,
+    "batch advances during service and recovery": true,
+    "confined checksum result exact": true,
+    "fault is the injected NIC reflex instruction": true,
+    "inventory evidence accepted": true,
+    "ledger matches transcript": true,
+    "measured and declared inventories agree": true,
+    "no page tables on any workload hart": true,
+    "no unexpected surfaced fault after recovery": true,
+    "repair changed and verified the corrupted executable": true,
+    "three workloads and one NIC owner occupy all four harts": true
+  },
+  "workloads": {
+    "batch": {
+      "entry": 2150629376,
+      "hart": 0
+    },
+    "checksum": {
+      "entry": 2151677952,
+      "hart": 3,
+      "isolation": "pmp-cell"
+    },
+    "http": {
+      "entry": 2149842944,
+      "hart": 2
+    }
+  }
+}

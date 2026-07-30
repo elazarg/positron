@@ -66,6 +66,11 @@ class TestCommittedM3Society(unittest.TestCase):
         ledger = Ledger.load("notes/m3-society/ledger.json")
         inventory = inventory_from_transcript(str(transcript))
 
+        self.assertEqual(
+            records[0].args["git"],
+            "18701d9bfecd591a3bb3cc121a31b4c2854a1bc5",
+            "published evidence must identify the corrected mechanism commit",
+        )
         self.assertTrue(verdict["ok"], verdict["verdict"])
         self.assertEqual(verdict["human_interventions"], 0)
         self.assertLess(verdict["recovery_seconds"], 300)

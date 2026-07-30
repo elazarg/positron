@@ -16,7 +16,7 @@ map of what exists in the tree today, and how to run it.
 | **M0 — Puppet** (zero machine-side code; QEMU's gdbstub stands in for the gate) | implemented |
 | **M1 — Gate** (the real stub: 1895 lines, budget 2000) | implemented |
 | **M2 — Service** (virtio-net transport + TCP/HTTP + native command shell; within 2× Linux p50/p99) | implemented |
-| **M3 — Society** (three workloads; PMP cell; autonomous NIC repair in 28.957 ms) | implemented |
+| **M3 — Society** (three workloads; PMP cell; autonomous NIC repair in 25.040 ms) | implemented |
 | M4–M8 | not started |
 
 See `bench/results/` for what was actually measured, and `notes/` for the operator's own account of

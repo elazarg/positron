@@ -1,0 +1,701 @@
+{
+  "backend": "gateport-uart",
+  "channels": {
+    "network": {
+      "commit_path": "reflex:virtio-net/ethernet-ring-v1",
+      "committed": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18
+      ],
+      "irreversibility": "irreversible",
+      "name": "network",
+      "next_seq": 19,
+      "note": "TX ring producer sequence is the unique commit marker; once the driver submits a frame to virtio it cannot be rolled back"
+    }
+  },
+  "components": {
+    "batch-worker": {
+      "evidence": "transcript pokes and enters the batch ELF on hart0",
+      "kind": "workload",
+      "name": "batch-worker",
+      "note": ""
+    },
+    "checksum-worker": {
+      "evidence": "transcript pokes and enters the checksum ELF on hart3",
+      "kind": "workload",
+      "name": "checksum-worker",
+      "note": ""
+    },
+    "ethernet-ring-v1": {
+      "evidence": "transcript pokes fully initialize 0x81600000 and 0x81605000; TX sequences 0..18 are committed",
+      "kind": "protocol",
+      "name": "ethernet-ring-v1",
+      "note": ""
+    },
+    "isolation:pmp-cell": {
+      "evidence": "transcript writes pmpcell=0x80400010 on hart3 before entering the checksum image",
+      "kind": "isolation",
+      "name": "isolation:pmp-cell",
+      "note": ""
+    },
+    "uart": {
+      "evidence": "transcript session backend is gateport-uart",
+      "kind": "transport",
+      "name": "uart",
+      "note": "the gate's operator port, not a workload console"
+    }
+  },
+  "created": 1785419566.6677794,
+  "hello": {
+    "backend": "gateport-uart",
+    "boot_hart": 0,
+    "dtb_addr": 3219128320,
+    "dtb_len": 0,
+    "gate_len": 61440,
+    "gate_start": 2147483648,
+    "gate_ver": 2,
+    "nharts": 4,
+    "proto_ver": 2,
+    "tick_us": 100000
+  },
+  "jobs": {
+    "batch": {
+      "channels": [],
+      "entry": 2150629376,
+      "harts": [
+        0
+      ],
+      "isolation": "none",
+      "isolation_config": {},
+      "name": "batch",
+      "note": "trusted CPU-bound cargo; no device, route, channel, or page table",
+      "obligations": [
+        "batch-progress"
+      ],
+      "priv": "S",
+      "regions": [
+        {
+          "filesz": 90,
+          "memsz": 90,
+          "paddr": 2150629376,
+          "perm": "r-x"
+        },
+        {
+          "filesz": 16,
+          "memsz": 16,
+          "paddr": 2150629472,
+          "perm": "r--"
+        },
+        {
+          "addr": 2150645760,
+          "len": 16,
+          "role": "progress"
+        }
+      ]
+    },
+    "checksum": {
+      "channels": [],
+      "entry": 2151677952,
+      "harts": [
+        3
+      ],
+      "isolation": "pmp-cell",
+      "isolation_config": {
+        "base": 2151677952,
+        "hart": 3,
+        "length": 65536,
+        "setting": 2151677968
+      },
+      "name": "checksum",
+      "note": "untrusted device-free cargo; no device, queue, vector, channel, or DMA authority",
+      "obligations": [
+        "checksum-correctness",
+        "checksum-confinement"
+      ],
+      "priv": "S",
+      "regions": [
+        {
+          "filesz": 82,
+          "memsz": 82,
+          "paddr": 2151677952,
+          "perm": "r-x"
+        },
+        {
+          "filesz": 16,
+          "memsz": 16,
+          "paddr": 2151678040,
+          "perm": "r--"
+        },
+        {
+          "addr": 2151694336,
+          "len": 4096,
+          "role": "input"
+        },
+        {
+          "addr": 2151702528,
+          "len": 24,
+          "role": "result"
+        }
+      ]
+    },
+    "http": {
+      "channels": [
+        "network"
+      ],
+      "entry": 2149842944,
+      "harts": [
+        2
+      ],
+      "isolation": "none",
+      "isolation_config": {},
+      "name": "http",
+      "note": "trusted static service in flat physical memory; no page tables",
+      "obligations": [
+        "steady-state-no-mind",
+        "network-commit"
+      ],
+      "priv": "S",
+      "regions": [
+        {
+          "filesz": 20030,
+          "memsz": 20030,
+          "paddr": 2149842944,
+          "perm": "r-x"
+        },
+        {
+          "filesz": 1520,
+          "memsz": 1520,
+          "paddr": 2149862976,
+          "perm": "r--"
+        },
+        {
+          "filesz": 0,
+          "memsz": 136,
+          "paddr": 2149864496,
+          "perm": "rw-"
+        }
+      ]
+    },
+    "virtio-net-owner": {
+      "channels": [],
+      "entry": 2149711872,
+      "harts": [
+        1
+      ],
+      "isolation": "none",
+      "isolation_config": {},
+      "name": "virtio-net-owner",
+      "note": "trusted cargo on a dedicated hart; owns NIC, queues, buffers, and rings",
+      "obligations": [
+        "reflex-recovery"
+      ],
+      "priv": "S",
+      "regions": [
+        {
+          "filesz": 1370,
+          "memsz": 1370,
+          "paddr": 2149711872,
+          "perm": "r-x"
+        },
+        {
+          "filesz": 8,
+          "memsz": 8,
+          "paddr": 2149713248,
+          "perm": "r--"
+        },
+        {
+          "filesz": 0,
+          "memsz": 144,
+          "paddr": 2149713256,
+          "perm": "rw-"
+        }
+      ]
+    }
+  },
+  "journal": [
+    {
+      "t": 1785419566.6678958,
+      "text": "commit network#0",
+      "what": "TX ring sequence 0 submitted to virtio-net"
+    },
+    {
+      "t": 1785419566.6679003,
+      "text": "commit network#1",
+      "what": "TX ring sequence 1 submitted to virtio-net"
+    },
+    {
+      "t": 1785419566.6679027,
+      "text": "commit network#2",
+      "what": "TX ring sequence 2 submitted to virtio-net"
+    },
+    {
+      "t": 1785419566.667904,
+      "text": "commit network#3",
+      "what": "TX ring sequence 3 submitted to virtio-net"
+    },
+    {
+      "t": 1785419566.6679058,
+      "text": "commit network#4",
+      "what": "TX ring sequence 4 submitted to virtio-net"
+    },
+    {
+      "t": 1785419566.667907,
+      "text": "commit network#5",
+      "what": "TX ring sequence 5 submitted to virtio-net"
+    },
+    {
+      "t": 1785419566.6679082,
+      "text": "commit network#6",
+      "what": "TX ring sequence 6 submitted to virtio-net"
+    },
+    {
+      "t": 1785419566.6679094,
+      "text": "commit network#7",
+      "what": "TX ring sequence 7 submitted to virtio-net"
+    },
+    {
+      "t": 1785419566.6679106,
+      "text": "commit network#8",
+      "what": "TX ring sequence 8 submitted to virtio-net"
+    },
+    {
+      "t": 1785419566.667912,
+      "text": "commit network#9",
+      "what": "TX ring sequence 9 submitted to virtio-net"
+    },
+    {
+      "t": 1785419566.6679132,
+      "text": "commit network#10",
+      "what": "TX ring sequence 10 submitted to virtio-net"
+    },
+    {
+      "t": 1785419566.6679149,
+      "text": "commit network#11",
+      "what": "TX ring sequence 11 submitted to virtio-net"
+    },
+    {
+      "t": 1785419566.667916,
+      "text": "commit network#12",
+      "what": "TX ring sequence 12 submitted to virtio-net"
+    },
+    {
+      "t": 1785419566.6679173,
+      "text": "commit network#13",
+      "what": "TX ring sequence 13 submitted to virtio-net"
+    },
+    {
+      "t": 1785419566.6679184,
+      "text": "commit network#14",
+      "what": "TX ring sequence 14 submitted to virtio-net"
+    },
+    {
+      "t": 1785419566.6679196,
+      "text": "commit network#15",
+      "what": "TX ring sequence 15 submitted to virtio-net"
+    },
+    {
+      "t": 1785419566.6679208,
+      "text": "commit network#16",
+      "what": "TX ring sequence 16 submitted to virtio-net"
+    },
+    {
+      "t": 1785419566.6679225,
+      "text": "commit network#17",
+      "what": "TX ring sequence 17 submitted to virtio-net"
+    },
+    {
+      "t": 1785419566.6679237,
+      "text": "commit network#18",
+      "what": "TX ring sequence 18 submitted to virtio-net"
+    },
+    {
+      "no_page_tables": true,
+      "t": 1785419566.668127,
+      "text": "M2 service deployment",
+      "transcript": "bench/results/m3-society/transcript.jsonl"
+    },
+    {
+      "all_harts_occupied": true,
+      "human_interventions": 0,
+      "t": 1785419566.668207,
+      "text": "M3 society deployment",
+      "transcript": "bench/results/m3-society/transcript.jsonl"
+    }
+  ],
+  "machine": "m3-society",
+  "memory": [
+    {
+      "base": 2147483648,
+      "size": 1073741824
+    }
+  ],
+  "obligations": {
+    "batch-progress": {
+      "assumptions": [
+        "the epoch store is a faithful completion boundary"
+      ],
+      "assurance": "tested",
+      "evidence": "verdict records increasing epochs before and after recovery",
+      "id": "batch-progress",
+      "residual_risk": "liveness was observed in this run, not proved for all cargo",
+      "statement": "the independent batch job advances while the network society is live",
+      "subject": "batch"
+    },
+    "checksum-confinement": {
+      "assumptions": [
+        "PMP read-back matches the requested deny/allow/deny layout",
+        "the workload executes below M-mode",
+        "the workload owns no DMA-capable device"
+      ],
+      "assurance": "isolated",
+      "evidence": "bench/results/m3-society/transcript.jsonl pmpcell write/read-back; tests.test_gate_boot.TestGatePmpCell boundary probes",
+      "id": "checksum-confinement",
+      "residual_risk": "PMP does not constrain DMA and does not promise availability; this job was assigned neither DMA nor an availability obligation",
+      "statement": "lower-privilege CPU accesses cannot leave the checksum's 64 KiB cell",
+      "subject": "checksum"
+    },
+    "checksum-correctness": {
+      "assumptions": [
+        "host and workload use the named FNV-1a variant"
+      ],
+      "assurance": "tested",
+      "evidence": "verdict independently recomputes the supplied input",
+      "id": "checksum-correctness",
+      "residual_risk": "one deterministic corpus is tested, not all inputs",
+      "statement": "the confined job publishes the host-computed FNV-1a result",
+      "subject": "checksum"
+    },
+    "network-commit": {
+      "assumptions": [
+        "coherent RAM honors the ring's Acquire/Release ordering",
+        "virtio-net accepts a descriptor at most once per avail sequence"
+      ],
+      "assurance": "guarded",
+      "evidence": "network channel committed sequences 0..18",
+      "id": "network-commit",
+      "residual_risk": "the protocol is tested, not proved; hardware below the virtio model remains trusted",
+      "statement": "each irreversible Ethernet transmission has one committed ring sequence",
+      "subject": "virtio-net-reflex"
+    },
+    "reflex-recovery": {
+      "assumptions": [
+        "the committed recipe image is the intended immutable executable",
+        "the gate snapshot preserves the interrupted supervisor context"
+      ],
+      "assurance": "tested",
+      "evidence": "verdict records an illegal-instruction trap, byte diff, verified repair, exact post-repair response, and 25040495 ns recovery",
+      "id": "reflex-recovery",
+      "residual_risk": "the policy handles evidenced executable corruption, not arbitrary driver-state or hardware faults",
+      "statement": "a corrupted immutable NIC reflex is diagnosed, repaired, and resumed",
+      "subject": "virtio-net-reflex"
+    },
+    "steady-state-no-mind": {
+      "assumptions": [
+        "QEMU socket netdev accurately models virtio-net delivery"
+      ],
+      "assurance": "tested",
+      "evidence": "verdict.json operator_commands_during_window == 0",
+      "id": "steady-state-no-mind",
+      "residual_risk": "busy polling and one connection are not yet performance-qualified",
+      "statement": "HTTP request handling requires no operator or gate command",
+      "subject": "http"
+    }
+  },
+  "reflexes": {
+    "virtio-net-reflex": {
+      "addr": 2149711872,
+      "assurance": "tested",
+      "entry": 2149711888,
+      "length": 1370,
+      "name": "virtio-net-reflex",
+      "note": "sole NIC owner; IRQ path publishes bounded Ethernet frames",
+      "priv": "S",
+      "recipe": "recipes/virtio-net",
+      "sha256": "sha256:2fe07a2a791c7f926375de8ebe82090d203a491446e238050f7e1a92cf0c3fb8",
+      "vectors": [
+        264
+      ]
+    }
+  },
+  "resources": {
+    "hart0": {
+      "extent": {},
+      "kind": "hart",
+      "name": "hart0",
+      "note": "",
+      "owner": "batch",
+      "since_seq": null
+    },
+    "hart1": {
+      "extent": {},
+      "kind": "hart",
+      "name": "hart1",
+      "note": "",
+      "owner": "virtio-net-owner",
+      "since_seq": 208
+    },
+    "hart2": {
+      "extent": {},
+      "kind": "hart",
+      "name": "hart2",
+      "note": "",
+      "owner": "http",
+      "since_seq": 208
+    },
+    "hart3": {
+      "extent": {},
+      "kind": "hart",
+      "name": "hart3",
+      "note": "",
+      "owner": "checksum",
+      "since_seq": null
+    },
+    "ram:batch-image:0": {
+      "extent": {
+        "base": 2150629376,
+        "length": 90
+      },
+      "kind": "ram",
+      "name": "ram:batch-image:0",
+      "note": "trusted flat physical image; no page table",
+      "owner": "batch",
+      "since_seq": null
+    },
+    "ram:batch-image:1": {
+      "extent": {
+        "base": 2150629472,
+        "length": 16
+      },
+      "kind": "ram",
+      "name": "ram:batch-image:1",
+      "note": "trusted flat physical image; no page table",
+      "owner": "batch",
+      "since_seq": null
+    },
+    "ram:batch-progress": {
+      "extent": {
+        "base": 2150645760,
+        "length": 16
+      },
+      "kind": "ram",
+      "name": "ram:batch-progress",
+      "note": "epoch and deterministic reduction, published by the workload",
+      "owner": "batch",
+      "since_seq": null
+    },
+    "ram:batch-stack": {
+      "extent": {
+        "base": 2172583936,
+        "length": 65536
+      },
+      "kind": "ram",
+      "name": "ram:batch-stack",
+      "note": "trusted flat physical stack; no page table",
+      "owner": "batch",
+      "since_seq": null
+    },
+    "ram:checksum-cell": {
+      "extent": {
+        "base": 2151677952,
+        "length": 65536
+      },
+      "kind": "ram",
+      "name": "ram:checksum-cell",
+      "note": "one aligned physical range installed as hart3's PMP view",
+      "owner": "checksum",
+      "since_seq": null
+    },
+    "ram:http-image:0": {
+      "extent": {
+        "base": 2149842944,
+        "length": 20030
+      },
+      "kind": "ram",
+      "name": "ram:http-image:0",
+      "note": "",
+      "owner": "http",
+      "since_seq": null
+    },
+    "ram:http-image:1": {
+      "extent": {
+        "base": 2149862976,
+        "length": 1520
+      },
+      "kind": "ram",
+      "name": "ram:http-image:1",
+      "note": "",
+      "owner": "http",
+      "since_seq": null
+    },
+    "ram:http-image:2": {
+      "extent": {
+        "base": 2149864496,
+        "length": 136
+      },
+      "kind": "ram",
+      "name": "ram:http-image:2",
+      "note": "",
+      "owner": "http",
+      "since_seq": null
+    },
+    "ram:http-stack": {
+      "extent": {
+        "base": 2171600896,
+        "length": 65536
+      },
+      "kind": "ram",
+      "name": "ram:http-stack",
+      "note": "flat physical RAM; no page table",
+      "owner": "http",
+      "since_seq": null
+    },
+    "ram:rx-buffers": {
+      "extent": {
+        "base": 2168520704,
+        "length": 16384
+      },
+      "kind": "ram",
+      "name": "ram:rx-buffers",
+      "note": "flat physical RAM; no page table",
+      "owner": "virtio-net-owner",
+      "since_seq": null
+    },
+    "ram:rx-ethernet-ring": {
+      "extent": {
+        "base": 2170552320,
+        "length": 16448
+      },
+      "kind": "ram",
+      "name": "ram:rx-ethernet-ring",
+      "note": "flat physical RAM; no page table",
+      "owner": "virtio-net-owner",
+      "since_seq": null
+    },
+    "ram:rx-virtqueue": {
+      "extent": {
+        "base": 2168455168,
+        "length": 16384
+      },
+      "kind": "ram",
+      "name": "ram:rx-virtqueue",
+      "note": "flat physical RAM; no page table",
+      "owner": "virtio-net-owner",
+      "since_seq": null
+    },
+    "ram:tx-buffers": {
+      "extent": {
+        "base": 2168586240,
+        "length": 16384
+      },
+      "kind": "ram",
+      "name": "ram:tx-buffers",
+      "note": "flat physical RAM; no page table",
+      "owner": "virtio-net-owner",
+      "since_seq": null
+    },
+    "ram:tx-ethernet-ring": {
+      "extent": {
+        "base": 2170572800,
+        "length": 16448
+      },
+      "kind": "ram",
+      "name": "ram:tx-ethernet-ring",
+      "note": "flat physical RAM; no page table",
+      "owner": "virtio-net-owner",
+      "since_seq": null
+    },
+    "ram:tx-virtqueue": {
+      "extent": {
+        "base": 2168471552,
+        "length": 16384
+      },
+      "kind": "ram",
+      "name": "ram:tx-virtqueue",
+      "note": "flat physical RAM; no page table",
+      "owner": "virtio-net-owner",
+      "since_seq": null
+    },
+    "ram:virtio-net-image:0": {
+      "extent": {
+        "base": 2149711872,
+        "length": 1370
+      },
+      "kind": "ram",
+      "name": "ram:virtio-net-image:0",
+      "note": "",
+      "owner": "virtio-net-owner",
+      "since_seq": null
+    },
+    "ram:virtio-net-image:1": {
+      "extent": {
+        "base": 2149713248,
+        "length": 8
+      },
+      "kind": "ram",
+      "name": "ram:virtio-net-image:1",
+      "note": "",
+      "owner": "virtio-net-owner",
+      "since_seq": null
+    },
+    "ram:virtio-net-image:2": {
+      "extent": {
+        "base": 2149713256,
+        "length": 144
+      },
+      "kind": "ram",
+      "name": "ram:virtio-net-image:2",
+      "note": "",
+      "owner": "virtio-net-owner",
+      "since_seq": null
+    },
+    "ram:virtio-net-stack": {
+      "extent": {
+        "base": 2171535360,
+        "length": 65536
+      },
+      "kind": "ram",
+      "name": "ram:virtio-net-stack",
+      "note": "flat physical RAM; no page table",
+      "owner": "virtio-net-owner",
+      "since_seq": null
+    },
+    "vector:264": {
+      "extent": {
+        "irq": 8
+      },
+      "kind": "vector",
+      "name": "vector:264",
+      "note": "",
+      "owner": "virtio-net-reflex",
+      "since_seq": 208
+    },
+    "virtio-net@0x10008000": {
+      "extent": {
+        "base": 268468224
+      },
+      "kind": "device",
+      "name": "virtio-net@0x10008000",
+      "note": "sole MMIO/virtqueue owner is the installed NIC cargo",
+      "owner": "virtio-net-owner",
+      "since_seq": 208
+    }
+  },
+  "schema_version": 1
+}

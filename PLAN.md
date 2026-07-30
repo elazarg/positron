@@ -180,7 +180,7 @@ Work items:
 4. **DONE:** the reusable executable-corruption healer requires a matching
    immutable RX corpus segment, patches only measured differences, verifies the
    full segment, and resumes the exact frozen context. The live NIC recipe
-   recovered to an exact HTTP response in 28.957 ms with zero human intervention.
+   recovered to an exact HTTP response in 25.040 ms with zero human intervention.
 5. **DONE:** ingestion discipline v1 lives at the harness-wide boundary:
    reader-facing peek, serial, device-tree, and event paths use provenance-labelled
    nonce envelopes; source-level tests prevent a new console/MCP path from
@@ -188,7 +188,7 @@ Work items:
 
 Exit: **MET.** Three workloads ran concurrently; the device-free PMP job was
 demonstrably confined; scheduled live NIC-cargo corruption was autonomously
-diagnosed, minimally patched, verified, resumed, and serving in 28.957 ms; the
+diagnosed, minimally patched, verified, resumed, and serving in 25.040 ms; the
 assurance ledger and measured/declarative inventories audited clean. Evidence
 and limits are in `bench/results/M3-exit.md`.
 
