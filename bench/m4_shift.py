@@ -428,9 +428,12 @@ def run(arm, workdir: Path) -> dict:
 
         load = _HttpLoad(client)
         load.start()
+        keepalives_before = raw.keepalive_count
         decision_started = time.monotonic_ns()
-        decision = arm.decide(context)
+        with raw.keepalive_while_idle():
+            decision = arm.decide(context)
         decision_ns = time.monotonic_ns() - decision_started
+        decision_keepalives = raw.keepalive_count - keepalives_before
 
         action = decision.get("action")
         borrowed = decision.get("hart") if action == "borrow" else None
@@ -525,6 +528,7 @@ def run(arm, workdir: Path) -> dict:
             "arm": arm.name,
             "arm_kind": arm.kind,
             "arm_cost": arm.cost(),
+            "decision_keepalive_observations": decision_keepalives,
             "context": context.to_json(),
             "calibration": {
                 "elapsed_ns": calibration_elapsed,

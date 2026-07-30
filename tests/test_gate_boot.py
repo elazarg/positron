@@ -404,6 +404,14 @@ class TestKeepaliveMatchesTheWindow(unittest.TestCase):
     def test_an_explicit_interval_still_wins(self):
         rig = GatePortRig(GatePortConfig(keepalive_s=1.5))
         self.assertEqual(rig.keepalive_interval, 1.5)
+        calls = []
+        rig._hello = Hello(proto_ver=1, gate_ver=1, nharts=1, boot_hart=0,
+                           gate_start=0, gate_len=0, dtb_addr=0, dtb_len=0,
+                           tick_us=schema.TICK_DEFAULT_US)
+        rig.poll_events = lambda timeout=0.0: calls.append(timeout) or []
+        with rig.keepalive_while_idle():
+            time.sleep(0.02)
+        self.assertGreaterEqual(len(calls), 1)
 
     def test_the_two_sides_agree_on_the_number(self):
         """`schema.UNREACHABLE_TICKS` and the gate's constant must be the same, or

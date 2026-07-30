@@ -27,9 +27,11 @@ from __future__ import annotations
 import os
 import socket
 import tempfile
+import threading
 import time
+from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
-from typing import Callable, Mapping
+from typing import Callable, Iterator, Mapping
 
 from ..protocol import codec, schema
 from ..protocol.codec import Frame, FrameDecoder, Snapshot
@@ -92,6 +94,7 @@ class GatePortRig(Rig):
         self._dtb: object | None = None
         self._last_tick = 0.0
         self._event_sink: Callable[[Event], None] | None = None
+        self._keepalives = 0
 
     # -- lifecycle ---------------------------------------------------------
 
@@ -428,8 +431,54 @@ class GatePortRig(Rig):
         try:
             self._txn(Verb.SYSREG, codec.encode_cmd(
                 Verb.SYSREG, hart=0, csr=0xF14, rw="r", value=0))
+            self._keepalives += 1
         except (VerbError, RigClosed):
             pass
+
+    @property
+    def keepalive_count(self) -> int:
+        return self._keepalives
+
+    @contextmanager
+    def keepalive_while_idle(self) -> Iterator[None]:
+        """Sustain the port while the caller is thinking outside the rig.
+
+        Ordinary calls and ``poll_events`` already run ``_keepalive``. A model
+        subprocess can spend seconds without making either call, which used to
+        let the unreachable-operator backstop park a healthy world mid-thought.
+        This bounded helper polls from one background thread for exactly that
+        idle interval. The caller must not issue concurrent rig operations.
+        """
+
+        self.hello()
+        stopped = threading.Event()
+        failures: list[BaseException] = []
+        poll_s = min(0.25, max(0.005, self.keepalive_interval / 2))
+
+        def sustain() -> None:
+            while not stopped.is_set():
+                try:
+                    self.poll_events(0.0)
+                except BaseException as exc:  # noqa: BLE001
+                    failures.append(exc)
+                    return
+                stopped.wait(poll_s)
+
+        thread = threading.Thread(
+            target=sustain,
+            name="maxwell-gate-keepalive",
+            daemon=True,
+        )
+        thread.start()
+        try:
+            yield
+        finally:
+            stopped.set()
+            thread.join(max(1.0, poll_s * 4))
+        if thread.is_alive():
+            raise RigClosed("idle keepalive thread did not stop")
+        if failures:
+            raise failures[0]
 
     # -- what the operator should know about this backend ------------------
 
