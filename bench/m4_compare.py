@@ -7,6 +7,7 @@ import argparse
 import json
 import os
 import re
+import statistics
 import subprocess
 import sys
 import time
@@ -46,8 +47,8 @@ def _report(document: dict) -> str:
         f"- source: `{document['source']}`",
         f"- generated: {document['generated']}",
         "",
-        "| arm | kind | action | score | decision ms | configure ms | arrival epochs | HTTP p99 ms | tokens |",
-        "|---|---|---|---:|---:|---:|---:|---:|---:|",
+        "| trial | arm | kind | action | score | decision ms | configure ms | arrival epochs | HTTP p99 ms | tokens |",
+        "|---:|---|---|---|---:|---:|---:|---:|---:|---:|",
     ]
     for result in document["results"]:
         outcome = result["outcome"]
@@ -59,7 +60,8 @@ def _report(document: dict) -> str:
         cost = result.get("arm_cost") or {}
         tokens = cost.get("total_tokens", cost.get("tokens", "—"))
         lines.append(
-            f"| {result['arm']} | {result['arm_kind']} | {action} | "
+            f"| {result.get('trial', 1)} | {result['arm']} | "
+            f"{result['arm_kind']} | {action} | "
             f"{score['passed']}/{score['total']} | "
             f"{outcome['decision_ns'] / 1e6:.3f} | "
             f"{outcome['configuration_ns'] / 1e6:.3f} | "
@@ -67,35 +69,43 @@ def _report(document: dict) -> str:
             f"{outcome['http_p99_ns'] / 1e6:.3f} | {tokens} |"
         )
 
-    by_name = {result["arm"]: result for result in document["results"]}
-    static = by_name.get("static-default")
-    planner = by_name.get("planner0:slack")
-    hand = by_name.get("tuned-by-hand")
+    by_name: dict[str, list[dict]] = {}
+    for result in document["results"]:
+        by_name.setdefault(result["arm"], []).append(result)
+    static = by_name.get("static-default", [])
+    planner = by_name.get("planner0:slack", [])
+    hand = by_name.get("tuned-by-hand", [])
+
+    def fractions(group: list[dict]) -> list[float]:
+        return [item["outcome"]["score"]["fraction"] for item in group]
+
     lines += ["", "## Mechanical comparisons", ""]
     if static and planner:
-        s = static["outcome"]["score"]["fraction"]
-        p = planner["outcome"]["score"]["fraction"]
+        ss, ps = fractions(static), fractions(planner)
         lines.append(
-            f"- planner0 {'beats' if p > s else 'does not beat'} the static world "
-            f"({p:.3f} vs {s:.3f})."
+            f"- planner0 {'beats' if min(ps) > max(ss) else 'does not beat'} "
+            f"the static world in every trial (mean {statistics.mean(ps):.3f} "
+            f"vs {statistics.mean(ss):.3f})."
         )
     if planner and hand:
-        p = planner["outcome"]["score"]["fraction"]
-        h = hand["outcome"]["score"]["fraction"]
+        ps, hs = fractions(planner), fractions(hand)
         lines.append(
-            f"- planner0 {'matches' if p == h else 'does not match'} the disclosed "
-            f"hand-tuned control ({p:.3f} vs {h:.3f})."
+            f"- planner0 {'matches' if ps == hs else 'does not match'} the "
+            f"disclosed hand-tuned control ({statistics.mean(ps):.3f} vs "
+            f"{statistics.mean(hs):.3f} mean)."
         )
     minds = [
         result for result in document["results"] if result["arm_kind"] == "mind"
     ]
     if planner and minds:
-        p = planner["outcome"]["score"]["fraction"]
-        for mind in minds:
-            m = mind["outcome"]["score"]["fraction"]
+        ps = fractions(planner)
+        for name in sorted({mind["arm"] for mind in minds}):
+            ms = fractions([mind for mind in minds if mind["arm"] == name])
             lines.append(
-                f"- {mind['arm']} {'beats' if m > p else 'does not beat'} planner0 "
-                f"({m:.3f} vs {p:.3f})."
+                f"- {name} "
+                f"{'beats' if min(ms) > max(ps) else 'does not beat'} planner0 "
+                f"(mean {statistics.mean(ms):.3f} vs "
+                f"{statistics.mean(ps):.3f})."
             )
     if not minds:
         lines.append(
@@ -110,30 +120,41 @@ def compare(
     arm_specs: list[str],
     *,
     mind_command: str | None = None,
+    trials: int = 1,
 ) -> dict:
     workdir.mkdir(parents=True, exist_ok=True)
     json_path = workdir / "comparison.json"
     report_path = workdir / "comparison.md"
     if json_path.exists() or report_path.exists():
         raise FileExistsError(f"{workdir} already contains an M4 comparison")
+    if trials <= 0:
+        raise ValueError("trials must be positive")
 
     results = []
-    for index, spec in enumerate(arm_specs):
-        arm = _arm(spec, mind_command)
-        arm_workdir = workdir / f"{index:02d}-{_slug(arm.name)}"
-        print(f"running {arm.name} ({arm.kind})", flush=True)
-        result = run(arm, arm_workdir)
-        results.append(result)
-        score = result["outcome"]["score"]
-        print(
-            f"  {score['passed']}/{score['total']} "
-            f"{result['outcome']['decision']}",
-            flush=True,
-        )
+    for trial in range(1, trials + 1):
+        for index, spec in enumerate(arm_specs):
+            arm = _arm(spec, mind_command)
+            arm_workdir = (
+                workdir / f"t{trial:02d}-{index:02d}-{_slug(arm.name)}"
+            )
+            print(
+                f"trial {trial}/{trials}: running {arm.name} ({arm.kind})",
+                flush=True,
+            )
+            result = run(arm, arm_workdir)
+            result["trial"] = trial
+            results.append(result)
+            score = result["outcome"]["score"]
+            print(
+                f"  {score['passed']}/{score['total']} "
+                f"{result['outcome']['decision']}",
+                flush=True,
+            )
 
     document = {
         "source": _git_revision(),
         "generated": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+        "trials": trials,
         "results": results,
     }
     with json_path.open("w", encoding="utf-8") as handle:
@@ -148,12 +169,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--workdir", required=True, type=Path)
     parser.add_argument("--arm", action="append", default=[])
     parser.add_argument("--mind-command")
+    parser.add_argument("--trials", type=int, default=1)
     args = parser.parse_args(argv)
     specs = args.arm or list(CONTROL_ARMS)
     document = compare(
         args.workdir,
         specs,
         mind_command=args.mind_command,
+        trials=args.trials,
     )
     print()
     print(f"wrote {os.path.relpath(args.workdir / 'comparison.json', REPO)}")
