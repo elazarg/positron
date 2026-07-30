@@ -1,0 +1,36 @@
+{
+ "args": {},
+ "bss_bytes": 0,
+ "built_from": "workloads/probe-repair",
+ "elf_sha256": "sha256:2c43ccfcb4fca80ca95c43211bfbbf3fd76a9da08f87add21d527cbd64ad8771",
+ "entry": 2152726528,
+ "load_addr": 2152726528,
+ "machine": "riscv64",
+ "name": "probe-repair",
+ "notes": "probe-repair \u2014 a reversible ambiguous-pointer diagnosis target",
+ "priv": "M",
+ "segments": [
+  {
+   "len": 56,
+   "paddr": 2152726528,
+   "perm": "r-x",
+   "zeros": 0
+  },
+  {
+   "len": 64,
+   "paddr": 2152726584,
+   "perm": "r--",
+   "zeros": 0
+  }
+ ],
+ "sha256": "sha256:5d424e805b8fcb57d4c676212673a33b8d1b5d92c2456568536ffcb6b965f195",
+ "sidecar_version": 1,
+ "size": 120,
+ "symbols": {
+  "LOAD_ADDR": 2152726528,
+  "__bss_end": 2152726648,
+  "__bss_start": 2152726648,
+  "_probe_repair_end": 2152726648,
+  "_probe_repair_start": 2152726528
+ }
+}

@@ -210,9 +210,14 @@ Work items:
    switching-cost input and the missing independent keepalive while a model
    deliberates. Evidence and invalid-run accounting are in
    `bench/results/M4-progress.md`.
-3. **IN PROGRESS:** judgment benchmark v1 next adds a held-out live diagnosis
-   family where multiple repairs are mechanically possible and only observed
-   workload behavior distinguishes them. Repeating resource inequalities would
+3. **IN PROGRESS — DIAGNOSIS FOUNDATION LANDED:** `probe-repair` freezes with
+   two aligned immutable in-image pointer candidates. Either repair completes;
+   only the RAM result distinguishes which one satisfies the per-run numeric
+   obligation. The runner tries both against revocable output, clears the
+   residue, restores the original frozen register file, and executes the arm's
+   final choice. The old M0 adjacency policy loses the nonadjacent case (9/11);
+   `planner0:probe` gets 11/11. Repeated fresh-machine control and live-mind
+   trials remain before the verdict. Repeating resource inequalities would
    merely restate v1's negative result.
 4. **Go/no-go review**: written verdict against falsification #2/#3/#4 with all data so far. If judgment doesn't pay here, stop and publish that.
 5. **Re-pose T3 before it can carry any weight.** Its M0 result was withdrawn (a keyword scanner ties the mind arm) because the task handed every arm pre-digested English and graded output keys. A usable T3 needs latent semantics — a manifest in real units from which "this job may wait" must be derived — and grading against measured behaviour under load rather than against JSON keys. `harness/planner0/keyword.py` is the control it must beat.
