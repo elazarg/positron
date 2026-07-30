@@ -22,7 +22,9 @@
 //! frame's worth of receive buffer, and `TX` holds the body of the frame being
 //! sent.  Anything larger than `MAX_PAYLOAD` is chunked by the mind.
 
-use crate::Shared;
+use core::sync::atomic::{AtomicU32, Ordering};
+
+use crate::{harts::HartCtl, Shared};
 
 pub const MAGIC: [u8; 4] = *b"MXWL";
 pub const PROTO_VERSION: u8 = 2;
@@ -37,6 +39,17 @@ pub const CMD: u8 = 1;
 pub const REPLY: u8 = 2;
 pub const EVENT: u8 = 3;
 pub const NAK: u8 = 4;
+
+// Event opcodes, from harness/protocol/schema.py.
+const EV_HELLO: u16 = 0x81;
+const EV_TRAP: u16 = 0x82;
+const EV_IRQ: u16 = 0x83;
+const EV_TICK: u16 = 0x84;
+
+/// Snapshot layout, mirrored from `schema.SNAPSHOT_CSRS`: 32 x-registers, pc,
+/// priv, then mstatus mcause mepc mtval mie mip satp in that order.
+pub const SNAPSHOT_WORDS: usize = 41;
+pub const SNAPSHOT_LEN: usize = SNAPSHOT_WORDS * 8;
 
 /// zlib/IEEE CRC-32, nibble at a time.  A 256-entry table would be 1 KiB of
 /// .rodata to save a few hundred nanoseconds on a wire that is already the
@@ -67,10 +80,6 @@ fn crc_feed(mut crc: u32, data: &[u8]) -> u32 {
         crc = (crc >> 4) ^ CRC_TAB[(crc & 0xf) as usize];
     }
     crc
-}
-
-pub fn crc32(data: &[u8]) -> u32 {
-    !crc_feed(!0, data)
 }
 
 // Little-endian accessors.  RISC-V is little-endian and so is the wire; these
@@ -226,12 +235,6 @@ impl Decoder {
     pub fn body(&self, f: &Frame) -> &[u8] {
         &self.buf[HEADER_LEN..HEADER_LEN + f.blen]
     }
-
-    /// True while a frame is half-received.  The actuator loop uses this to stay
-    /// awake mid-frame instead of sleeping until the next watchdog tick.
-    pub fn partial(&self) -> bool {
-        self.len > self.consume
-    }
 }
 
 // --------------------------------------------------------------------------
@@ -247,17 +250,25 @@ static TX: Shared<TxBuf> = Shared::new(TxBuf([0; MAX_BODY]));
 
 /// The transmit body buffer.  A verb fills it and then calls `reply`/`event`
 /// with the number of bytes it wrote.
-pub fn tx() -> &'static mut [u8; MAX_BODY] {
-    &mut TX.get().0
+/// Use the transmit scratch while the caller owns `LOCK`.
+///
+/// # Safety
+///
+/// The caller must hold the port lock until the closure returns. Transition
+/// hashing has its own buffer and must not use this one. The closure shape keeps
+/// the mutable borrow scoped instead of manufacturing `&'static mut`.
+pub unsafe fn with_tx<R>(f: impl FnOnce(&mut [u8; MAX_BODY]) -> R) -> R {
+    f(unsafe { &mut (*TX.as_ptr()).0 })
 }
 
-pub fn rx() -> &'static mut Decoder {
-    RX.get()
+/// Use the decoder while the caller owns `LOCK`.
+unsafe fn with_rx<R>(f: impl FnOnce(&mut Decoder) -> R) -> R {
+    f(unsafe { &mut *RX.as_ptr() })
 }
 
 #[cfg(not(test))]
 pub fn send(kind: u8, op: u16, tag: u32, blen: usize) {
-    let body = &TX.get().0[..blen];
+    let body = unsafe { &(&(*TX.as_ptr()).0)[..blen] };
     crate::uart::put(&header(kind, op, tag, body));
     crate::uart::put(body);
 }
@@ -265,40 +276,68 @@ pub fn send(kind: u8, op: u16, tag: u32, blen: usize) {
 /// At most one frame per call, so the actuator loop keeps its turn short.
 #[cfg(not(test))]
 pub fn poll() -> Option<Frame> {
-    let d = RX.get();
-    loop {
-        if let Some(f) = d.next_frame() {
-            return Some(f);
-        }
-        match crate::uart::getb() {
-            Some(b) => d.push(b),
-            None => return None,
-        }
+    unsafe {
+        with_rx(|d| loop {
+            if let Some(f) = d.next_frame() {
+                return Some(f);
+            }
+            match crate::uart::getb() {
+                Some(b) => d.push(b),
+                None => return None,
+            }
+        })
     }
+}
+
+fn write_snapshot_into(tx: &mut [u8; MAX_BODY], c: &HartCtl, off: usize) -> usize {
+    let regs = c.regs();
+    for (i, value) in regs.iter().enumerate() {
+        // x0 reads as zero on any real machine and must read as zero here too:
+        // a snapshot that showed something else in x0 would be a lie about the ISA.
+        put64(tx, off + 8 * i, if i == 0 { 0 } else { *value });
+    }
+    put64(tx, off + 8 * 32, c.pc());
+    put64(tx, off + 8 * 33, c.privl());
+    let csrs = [
+        c.snap_mstatus(),
+        c.cause(),
+        c.epc(),
+        c.tval(),
+        c.snap_mie(),
+        c.snap_mip(),
+        c.snap_satp(),
+    ];
+    for (i, v) in csrs.iter().enumerate() {
+        put64(tx, off + 8 * (34 + i), *v);
+    }
+    off + SNAPSHOT_LEN
+}
+
+/// Write a hart's register file into the tx buffer at `off`.  Returns the length.
+///
+/// Called only while verb dispatch owns the port lock.
+pub unsafe fn write_snapshot(c: &HartCtl, off: usize) -> usize {
+    unsafe { with_tx(|tx| write_snapshot_into(tx, c, off)) }
+}
+
+fn fill_tx(f: impl FnOnce(&mut [u8; MAX_BODY])) {
+    unsafe {
+        with_tx(|tx| {
+            f(tx);
+        })
+    }
+}
+
+fn fill_tx_result<R>(f: impl FnOnce(&mut [u8; MAX_BODY]) -> R) -> R {
+    unsafe { with_tx(f) }
 }
 
 // --------------------------------------------------------------------------
 // Replies, refusals and events.
 //
 // Every frame the gate sends goes through here, and every one of them is either
-// an answer to a tag or an unsolicited fact about the machine.  There is no
-// third category: the gate does not have opinions to broadcast.
+// under LOCK or is the panic path that has forcibly claimed it.
 // --------------------------------------------------------------------------
-
-use core::sync::atomic::{AtomicBool, Ordering};
-
-use crate::harts::HartCtl;
-
-// Event opcodes, from harness/protocol/schema.py.
-const EV_HELLO: u16 = 0x81;
-const EV_TRAP: u16 = 0x82;
-const EV_IRQ: u16 = 0x83;
-const EV_TICK: u16 = 0x84;
-
-/// Snapshot layout, mirrored from `schema.SNAPSHOT_CSRS`: 32 x-registers, pc,
-/// priv, then mstatus mcause mepc mtval mie mip satp in that order.
-pub const SNAPSHOT_WORDS: usize = 41;
-pub const SNAPSHOT_LEN: usize = SNAPSHOT_WORDS * 8;
 
 /// Mutual exclusion on the wire, not on the machine.
 ///
@@ -307,24 +346,21 @@ pub const SNAPSHOT_LEN: usize = SNAPSHOT_WORDS * 8;
 /// once.  This lock serialises *the device*, and it is a `try` lock everywhere:
 /// a hart that cannot have the port right now returns and gets it a tick later.
 /// A blocking lock in a trap handler would be a way to lose a hart.
-static LOCK: AtomicBool = AtomicBool::new(false);
+/// Zero means free; otherwise the value is `mhartid + 1`.
+///
+/// Recording the owner lets the panic path distinguish "this hart failed while
+/// holding the port" (safe to reuse its buffers) from "another hart owns the
+/// port" (touching the buffers would be a data race).
+static LOCK: AtomicU32 = AtomicU32::new(0);
 
 fn try_lock() -> bool {
-    LOCK.compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed)
+    let owner = crate::csr::hartid() as u32 + 1;
+    LOCK.compare_exchange(0, owner, Ordering::Acquire, Ordering::Relaxed)
         .is_ok()
 }
 
 fn unlock() {
-    LOCK.store(false, Ordering::Release);
-}
-
-/// Hand the port back from a verb that is about to stop executing.
-///
-/// Exactly one verb needs this — `park` of the hart that is servicing the port —
-/// and it exists because a lock held by a hart that has stopped is the whole of
-/// how this gate could lose a machine while every hart is still alive.
-pub fn release() {
-    unlock();
+    LOCK.store(0, Ordering::Release);
 }
 
 /// Send a reply for `tag`, with `blen` bytes already in the tx buffer.
@@ -338,37 +374,8 @@ pub fn reply(op: u16, tag: u32, blen: usize) {
 /// structurally impossible.  It always carries the original tag: an unanswered
 /// tag is a hung mind.
 pub fn nak(tag: u32, reason: u16, detail: u64) {
-    let tx = tx();
-    put64(tx, 0, detail);
+    fill_tx(|tx| put64(tx, 0, detail));
     send(NAK, reason, tag, 8);
-}
-
-/// Write a hart's register file into the tx buffer at `off`.  Returns the length.
-pub fn write_snapshot(c: &HartCtl, off: usize) -> usize {
-    let tx = tx();
-    for i in 0..32 {
-        // x0 reads as zero on any real machine and must read as zero here too:
-        // a snapshot that showed something else in x0 would be a lie about the ISA.
-        put64(tx, off + 8 * i, if i == 0 { 0 } else { c.regs[i] });
-    }
-    put64(tx, off + 8 * 32, c.pc);
-    put64(tx, off + 8 * 33, c.privl);
-    // The seven CSRs the mind needs to diagnose a frozen context without a second
-    // round trip.  Four are captured on the target hart at trap entry; reading
-    // them live here would read the hart currently serving the UART instead.
-    let csrs = [
-        c.snap_mstatus,
-        c.cause,
-        c.epc,
-        c.tval,
-        c.snap_mie,
-        c.snap_mip,
-        c.snap_satp,
-    ];
-    for (i, v) in csrs.iter().enumerate() {
-        put64(tx, off + 8 * (34 + i), *v);
-    }
-    off + SNAPSHOT_LEN
 }
 
 /// The opening event.  Everything the machine knows about itself, which is very
@@ -378,20 +385,18 @@ pub fn send_hello(nharts: usize, boot_hart: usize, dtb_addr: u64) -> bool {
         return false;
     }
     let (gs, ge) = crate::platform::gate_range();
-    let tx = tx();
-    put16(tx, 0, PROTO_VERSION as u16);
-    put16(tx, 2, crate::platform::GATE_VER);
-    put32(tx, 4, nharts as u32);
-    put32(tx, 8, boot_hart as u32);
-    put32(tx, 12, 0);
-    put64(tx, 16, gs);
-    put64(tx, 24, ge - gs);
-    put64(tx, 32, dtb_addr);
-    // dtb_len = 0, and this is not an omission to be fixed later: the gate does
-    // not know what a device tree is (§9.4).  The mind reads the FDT header —
-    // magic 0xd00dfeed, totalsize at offset 4, big-endian — for itself.
-    put32(tx, 40, 0);
-    put32(tx, 44, crate::harts::TICK_US.load(Ordering::Relaxed));
+    fill_tx(|tx| {
+        put16(tx, 0, PROTO_VERSION as u16);
+        put16(tx, 2, crate::platform::GATE_VER);
+        put32(tx, 4, nharts as u32);
+        put32(tx, 8, boot_hart as u32);
+        put32(tx, 12, 0);
+        put64(tx, 16, gs);
+        put64(tx, 24, ge - gs);
+        put64(tx, 32, dtb_addr);
+        put32(tx, 40, 0);
+        put32(tx, 44, crate::harts::TICK_US.load(Ordering::Relaxed));
+    });
     send(EVENT, EV_HELLO, 0, 48);
     unlock();
     true
@@ -403,13 +408,14 @@ pub fn send_trap(hart: usize, c: &HartCtl) -> bool {
     if !try_lock() {
         return false;
     }
-    let tx = tx();
-    put32(tx, 0, hart as u32);
-    put32(tx, 4, 0);
-    put64(tx, 8, c.cause);
-    put64(tx, 16, c.tval);
-    put64(tx, 24, c.epc);
-    let n = write_snapshot(c, 32);
+    let n = fill_tx_result(|tx| {
+        put32(tx, 0, hart as u32);
+        put32(tx, 4, 0);
+        put64(tx, 8, c.cause());
+        put64(tx, 16, c.tval());
+        put64(tx, 24, c.epc());
+        write_snapshot_into(tx, c, 32)
+    });
     send(EVENT, EV_TRAP, 0, n);
     unlock();
     true
@@ -419,9 +425,10 @@ pub fn send_irq(source: u32, hart: u32) -> bool {
     if !try_lock() {
         return false;
     }
-    let tx = tx();
-    put32(tx, 0, source);
-    put32(tx, 4, hart);
+    fill_tx(|tx| {
+        put32(tx, 0, source);
+        put32(tx, 4, hart);
+    });
     send(EVENT, EV_IRQ, 0, 8);
     unlock();
     true
@@ -434,9 +441,10 @@ pub fn send_tick(count: u64) {
         return;
     }
     let mask = crate::harts::running_mask();
-    let tx = tx();
-    put64(tx, 0, count);
-    put64(tx, 8, mask);
+    fill_tx(|tx| {
+        put64(tx, 0, count);
+        put64(tx, 8, mask);
+    });
     send(EVENT, EV_TICK, 0, 16);
     unlock();
 }
@@ -448,19 +456,30 @@ pub fn send_tick(count: u64) {
 /// gate itself failed, which is different from a workload failing and needs a
 /// different response.
 pub fn send_gate_panic() {
-    // A panic does not ask permission: the lock is taken by force because the
-    // hart that held it is, by hypothesis, the one that just failed.
-    LOCK.store(true, Ordering::Release);
-    let tx = tx();
-    put32(tx, 0, crate::csr::hartid() as u32);
-    put32(tx, 4, 0);
-    put64(tx, 8, 0x8000_0000_0000_00ff);
-    put64(tx, 16, 0);
-    put64(tx, 24, 0);
-    for i in 0..SNAPSHOT_WORDS {
-        put64(tx, 32 + 8 * i, 0);
+    let owner = crate::csr::hartid() as u32 + 1;
+    match LOCK.compare_exchange(0, owner, Ordering::Acquire, Ordering::Relaxed) {
+        Ok(_) => {}
+        Err(current) if current == owner => {
+            // This hart panicked inside port service; its existing lease and
+            // scratch borrows are no longer live once unwinding aborted.
+        }
+        Err(_) => return, // another hart is still using RX/TX; do not race it
     }
+    fill_tx(|tx| {
+        put32(tx, 0, crate::csr::hartid() as u32);
+        put32(tx, 4, 0);
+        put64(tx, 8, 0x8000_0000_0000_00ff);
+        put64(tx, 16, 0);
+        put64(tx, 24, 0);
+        for i in 0..SNAPSHOT_WORDS {
+            put64(tx, 32 + 8 * i, 0);
+        }
+    });
     send(EVENT, EV_TRAP, 0, 32 + SNAPSHOT_LEN);
+    // A panic aborts rather than unwinds, so any RX/TX borrow on this hart never
+    // ends. Keep the lease forever after the final diagnostic instead of
+    // letting another hart create an alias. Reset is the only sound recovery
+    // from a trusted-base panic.
 }
 
 /// Drain up to `budget` frames from the port, executing each.
@@ -489,12 +508,14 @@ pub fn service(budget: usize) -> bool {
         }
         // The body is borrowed out of the decoder, and dispatch writes into the
         // separate tx buffer, so there is no aliasing between the two.
-        let body: &[u8] = {
-            let d = rx();
-            let b = d.body(&f);
-            unsafe { core::slice::from_raw_parts(b.as_ptr(), b.len()) }
-        };
-        crate::verbs::dispatch(&f, body);
+        let after = unsafe { with_rx(|d| crate::verbs::dispatch(&f, d.body(&f))) };
+        if matches!(after, crate::verbs::AfterDispatch::ParkSelf) {
+            // The dispatch closure has returned, so its RX borrow is over. The
+            // reply is already on the wire; now release the port before this
+            // hart stops executing.
+            unlock();
+            crate::harts::park_loop(crate::harts::ST_PARKED);
+        }
     }
     unlock();
     heard

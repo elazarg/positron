@@ -39,7 +39,7 @@ use core::mem::offset_of;
 use core::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 
 use crate::platform::MAX_HARTS;
-use crate::{clint, csr, port, Shared};
+use crate::{clint, csr, port};
 
 // -- states ---------------------------------------------------------------
 
@@ -85,21 +85,21 @@ pub const CONSTITUTION: Constitution = Constitution::Recoverable;
 #[repr(C, align(64))]
 pub struct HartCtl {
     /// x0..x31 as the trap stub saved them.  `regs[0]` is never restored.
-    pub regs: [u64; 32],
-    pub pc: u64,
+    regs: [AtomicU64; 32],
+    pc: AtomicU64,
     /// Privilege to enter on the next `run`, and the privilege the frozen context
     /// was at.  Encoded as the ISA encodes it: 0=U, 1=S, 3=M.
-    pub privl: u64,
-    pub cause: u64,
-    pub tval: u64,
-    pub epc: u64,
+    privl: AtomicU64,
+    cause: AtomicU64,
+    tval: AtomicU64,
+    epc: AtomicU64,
     /// Per-hart CSR state captured on entry from S/U mode.  Reading these while
     /// another hart serialises the snapshot would read the *servicing* hart.
-    pub snap_mstatus: u64,
-    pub snap_mie: u64,
-    pub snap_mip: u64,
-    pub snap_satp: u64,
-    pub stack: u64,
+    snap_mstatus: AtomicU64,
+    snap_mie: AtomicU64,
+    snap_mip: AtomicU64,
+    snap_satp: AtomicU64,
+    stack: AtomicU64,
     /// Where to resume if an exception happens *while the gate is touching an
     /// address the operator supplied*.  Zero means "no fixup: a fault here is a
     /// real fault and the context freezes".
@@ -109,7 +109,11 @@ pub struct HartCtl {
     /// section, the servicing hart freezes, the lock is never released, and the
     /// machine is gone — from the single most ordinary thing an operator does
     /// (DESIGN.md §8 step 1: probing an address you are not yet sure about).
-    pub fixup: u64,
+    fixup: AtomicU64,
+    /// A distinct M-mode trap frame. Gate-internal faults and nested M-mode
+    /// interrupts must never overwrite the parked/running cargo image above.
+    gate_regs: [AtomicU64; 32],
+    gate_pc: AtomicU64,
     pub state: AtomicU32,
     pub cmd: AtomicU32,
     pub present: AtomicU32,
@@ -119,52 +123,106 @@ pub struct HartCtl {
     /// Cross-hart `sysreg` mailbox. Plain fields are published by `cmd`'s
     /// Release store and consumed after its Acquire load; status publishes the
     /// result in the other direction.
-    pub sysreg_num: u64,
-    pub sysreg_value: u64,
-    pub sysreg_result: u64,
-    pub sysreg_write: u32,
+    sysreg_num: AtomicU64,
+    sysreg_value: AtomicU64,
+    sysreg_result: AtomicU64,
+    sysreg_write: AtomicU32,
     pub sysreg_status: AtomicU32,
     /// Zero selects the ordinary gate-protected world.  Nonzero is the checked
     /// `pmpcell` setting installed on this hart before its next `mret`.
-    pub pmpcell: u64,
+    pmpcell: AtomicU64,
     /// Optional checked, non-executable I/O cell installed beside `pmpcell`.
-    pub pmpio: u64,
+    pmpio: AtomicU64,
     /// Optional checked, non-executable cell retained across world rollback.
-    pub pmpshared: u64,
+    pmpshared: AtomicU64,
+}
+
+macro_rules! field_accessors {
+    ($($get:ident, $set:ident, $field:ident);+ $(;)?) => {
+        $(
+            pub fn $get(&self) -> u64 {
+                self.$field.load(Ordering::Relaxed)
+            }
+            pub fn $set(&self, value: u64) {
+                self.$field.store(value, Ordering::Relaxed);
+            }
+        )+
+    };
 }
 
 impl HartCtl {
     pub const fn new() -> Self {
         HartCtl {
-            regs: [0; 32],
-            pc: 0,
-            privl: 1,
-            cause: 0,
-            tval: 0,
-            epc: 0,
-            snap_mstatus: 0,
-            snap_mie: 0,
-            snap_mip: 0,
-            snap_satp: 0,
-            stack: 0,
-            fixup: 0,
+            regs: [const { AtomicU64::new(0) }; 32],
+            pc: AtomicU64::new(0),
+            privl: AtomicU64::new(1),
+            cause: AtomicU64::new(0),
+            tval: AtomicU64::new(0),
+            epc: AtomicU64::new(0),
+            snap_mstatus: AtomicU64::new(0),
+            snap_mie: AtomicU64::new(0),
+            snap_mip: AtomicU64::new(0),
+            snap_satp: AtomicU64::new(0),
+            stack: AtomicU64::new(0),
+            fixup: AtomicU64::new(0),
+            gate_regs: [const { AtomicU64::new(0) }; 32],
+            gate_pc: AtomicU64::new(0),
             state: AtomicU32::new(ST_ABSENT),
             cmd: AtomicU32::new(CMD_NONE),
             present: AtomicU32::new(0),
             reported: AtomicU32::new(0),
-            sysreg_num: 0,
-            sysreg_value: 0,
-            sysreg_result: 0,
-            sysreg_write: 0,
+            sysreg_num: AtomicU64::new(0),
+            sysreg_value: AtomicU64::new(0),
+            sysreg_result: AtomicU64::new(0),
+            sysreg_write: AtomicU32::new(0),
             sysreg_status: AtomicU32::new(SYSREG_PENDING),
-            pmpcell: 0,
-            pmpio: 0,
-            pmpshared: 0,
+            pmpcell: AtomicU64::new(0),
+            pmpio: AtomicU64::new(0),
+            pmpshared: AtomicU64::new(0),
         }
+    }
+
+    pub fn regs(&self) -> [u64; 32] {
+        core::array::from_fn(|i| self.regs[i].load(Ordering::Relaxed))
+    }
+
+    pub fn set_regs(&self, regs: [u64; 32]) {
+        for (slot, value) in self.regs.iter().zip(regs) {
+            slot.store(value, Ordering::Relaxed);
+        }
+    }
+
+    pub fn reg(&self, index: usize) -> u64 {
+        self.regs[index].load(Ordering::Relaxed)
+    }
+
+    pub fn set_reg(&self, index: usize, value: u64) {
+        self.regs[index].store(value, Ordering::Relaxed);
+    }
+
+    field_accessors! {
+        pc, set_pc, pc;
+        privl, set_privl, privl;
+        cause, set_cause, cause;
+        tval, set_tval, tval;
+        epc, set_epc, epc;
+        snap_mstatus, set_snap_mstatus, snap_mstatus;
+        snap_mie, set_snap_mie, snap_mie;
+        snap_mip, set_snap_mip, snap_mip;
+        snap_satp, set_snap_satp, snap_satp;
+        fixup, set_fixup, fixup;
+        gate_pc, set_gate_pc, gate_pc;
+        pmpcell, set_pmpcell, pmpcell;
+        pmpio, set_pmpio, pmpio;
+        pmpshared, set_pmpshared, pmpshared;
+    }
+
+    pub fn set_stack(&self, value: u64) {
+        self.stack.store(value, Ordering::Relaxed);
     }
 }
 
-static HARTS: Shared<[HartCtl; MAX_HARTS]> = Shared::new([const { HartCtl::new() }; MAX_HARTS]);
+static HARTS: [HartCtl; MAX_HARTS] = [const { HartCtl::new() }; MAX_HARTS];
 
 /// Watchdog period currently installed, in microseconds.  Shared because every
 /// hart re-arms its own timer from it inside the timer trap.
@@ -217,8 +275,8 @@ pub fn watchdog_epoch() -> u64 {
     clint::mtime() / clint::us_to_ticks(period).max(1)
 }
 
-pub fn ctl(hart: usize) -> &'static mut HartCtl {
-    &mut HARTS.get()[hart]
+pub fn ctl(hart: usize) -> &'static HartCtl {
+    &HARTS[hart]
 }
 
 pub fn present(hart: usize) -> bool {
@@ -235,6 +293,8 @@ pub const OFF_REGS: usize = offset_of!(HartCtl, regs);
 pub const OFF_PC: usize = offset_of!(HartCtl, pc);
 pub const OFF_STACK: usize = offset_of!(HartCtl, stack);
 pub const OFF_FIXUP: usize = offset_of!(HartCtl, fixup);
+pub const OFF_GATE_REGS: usize = offset_of!(HartCtl, gate_regs);
+pub const OFF_GATE_PC: usize = offset_of!(HartCtl, gate_pc);
 
 // -- per-hart bring-up ----------------------------------------------------
 
@@ -244,15 +304,17 @@ pub const OFF_FIXUP: usize = offset_of!(HartCtl, fixup);
 /// the `BSS_READY` handshake in `main.rs`. Doing it on itself rather than having
 /// the boot hart do it for everyone means `mscratch` and `mtvec`, which are
 /// per-hart CSRs, are written by the only hart that can write them.
-pub fn init_self(stack_top: u64) -> &'static mut HartCtl {
+pub fn init_self(stack_top: u64) -> bool {
     let hart = csr::hartid();
     let c = ctl(hart);
-    c.stack = stack_top;
-    csr::set_mscratch(c as *mut HartCtl as u64);
+    c.set_stack(stack_top);
+    csr::set_mscratch(c as *const HartCtl as u64);
     csr::set_mtvec(crate::trap::stub_addr());
-    let _ = crate::pmp::lock();
+    if !crate::pmp::lock() {
+        return false;
+    }
     c.present.store(1, Ordering::Release);
-    c
+    true
 }
 
 // -- the parking loop -----------------------------------------------------
@@ -362,10 +424,10 @@ fn resume(hart: usize) -> ! {
     let c = ctl(hart);
     let mut ms = csr::mstatus();
     ms &= !csr::MSTATUS_MPP_MASK;
-    ms |= (c.privl & 3) << csr::MSTATUS_MPP_SHIFT;
+    ms |= (c.privl() & 3) << csr::MSTATUS_MPP_SHIFT;
     ms |= csr::MSTATUS_MPIE;
     csr::set_mstatus(ms);
-    csr::set_mepc(c.pc);
+    csr::set_mepc(c.pc());
     // Adopt every binding the operator made while this hart was parked.  Doing it
     // here rather than only on the next tick is what makes `route` then `run` work
     // in that order, which is the order an operator naturally uses.
@@ -379,7 +441,7 @@ fn resume(hart: usize) -> ! {
     // the register with the gate's three M-mode bits on every resume silently
     // disabled that reflex after the first park. Retain the captured context and
     // force only the constitutional M timer/IPI/external enables on.
-    csr::set_mie(c.snap_mie | csr::MIE_MSIE | csr::MIE_MTIE | csr::MIE_MEIE);
+    csr::set_mie(c.snap_mie() | csr::MIE_MSIE | csr::MIE_MTIE | csr::MIE_MEIE);
     clint::arm(hart, TICK_US.load(Ordering::Relaxed));
     c.state.store(ST_RUNNING, Ordering::Release);
     // `poke` may have installed or repaired instructions while this hart was
@@ -422,42 +484,49 @@ pub enum Refusal {
     Busy,
 }
 
-fn csr_access(c: &mut HartCtl, num: u16, write: bool, value: u64) -> Result<u64, Refusal> {
+fn csr_access(c: &HartCtl, num: u16, write: bool, value: u64) -> Result<u64, Refusal> {
     if num == crate::pmp::CELL_CSR || num == crate::pmp::IO_CSR || num == crate::pmp::SHARED_CSR {
+        let old_cell = c.pmpcell();
+        let old_io = c.pmpio();
+        let old_shared = c.pmpshared();
         if !write {
             return Ok(match num {
-                crate::pmp::CELL_CSR => c.pmpcell,
-                crate::pmp::IO_CSR => c.pmpio,
-                _ => c.pmpshared,
+                crate::pmp::CELL_CSR => old_cell,
+                crate::pmp::IO_CSR => old_io,
+                _ => old_shared,
             });
         }
         if c.state.load(Ordering::Acquire) == ST_RUNNING {
             return Err(Refusal::Running);
         }
         if (value != 0 && crate::pmp::cell_range(value).is_none())
-            || (num == crate::pmp::CELL_CSR && value == 0 && (c.pmpio != 0 || c.pmpshared != 0))
+            || (num == crate::pmp::CELL_CSR && value == 0 && (old_io != 0 || old_shared != 0))
             || ((num == crate::pmp::IO_CSR || num == crate::pmp::SHARED_CSR)
                 && value != 0
-                && c.pmpcell == 0)
+                && old_cell == 0)
         {
             return Err(Refusal::BadArgs);
         }
         let (cell, io, shared) = match num {
-            crate::pmp::CELL_CSR => (value, c.pmpio, c.pmpshared),
-            crate::pmp::IO_CSR => (c.pmpcell, value, c.pmpshared),
-            _ => (c.pmpcell, c.pmpio, value),
+            crate::pmp::CELL_CSR => (value, old_io, old_shared),
+            crate::pmp::IO_CSR => (old_cell, value, old_shared),
+            _ => (old_cell, old_io, value),
         };
         if !crate::pmp::install(cell, io, shared) {
             // PMP fields are WARL. If this machine rounded the requested cell,
             // restore the exact layout that was already accepted before refusing;
             // no lower-privilege instruction runs between these two writes.
-            let _ = crate::pmp::install(c.pmpcell, c.pmpio, c.pmpshared);
+            if !crate::pmp::install(old_cell, old_io, old_shared) {
+                // The prior authority could not be re-established.  Do not let
+                // this hart execute lower privilege under an unknown layout.
+                c.state.store(ST_FROZEN, Ordering::Release);
+            }
             return Err(Refusal::BadArgs);
         }
         match num {
-            crate::pmp::CELL_CSR => c.pmpcell = value,
-            crate::pmp::IO_CSR => c.pmpio = value,
-            _ => c.pmpshared = value,
+            crate::pmp::CELL_CSR => c.set_pmpcell(value),
+            crate::pmp::IO_CSR => c.set_pmpio(value),
+            _ => c.set_pmpshared(value),
         }
         return Ok(value);
     }
@@ -475,7 +544,7 @@ fn csr_access(c: &mut HartCtl, num: u16, write: bool, value: u64) -> Result<u64,
 
 /// Execute a pending cross-hart CSR operation on the hart whose CSR bank it
 /// names.  Called from both the parked mailbox loop and the running trap path.
-pub fn service_sysreg(c: &mut HartCtl) -> bool {
+pub fn service_sysreg(c: &HartCtl) -> bool {
     if c.cmd.load(Ordering::Acquire) != CMD_SYSREG {
         return false;
     }
@@ -499,10 +568,15 @@ pub fn service_sysreg(c: &mut HartCtl) -> bool {
         return false;
     }
     c.cmd.store(CMD_NONE, Ordering::Release);
-    let outcome = csr_access(c, c.sysreg_num as u16, c.sysreg_write != 0, c.sysreg_value);
+    let outcome = csr_access(
+        c,
+        c.sysreg_num.load(Ordering::Relaxed) as u16,
+        c.sysreg_write.load(Ordering::Relaxed) != 0,
+        c.sysreg_value.load(Ordering::Relaxed),
+    );
     let status = match outcome {
         Ok(v) => {
-            c.sysreg_result = v;
+            c.sysreg_result.store(v, Ordering::Relaxed);
             SYSREG_OK
         }
         Err(Refusal::Sovereignty) => SYSREG_SOVEREIGNTY,
@@ -530,9 +604,9 @@ pub fn sysreg(hart: usize, num: u16, write: bool, value: u64) -> Result<u64, Ref
     }
 
     let c = ctl(hart);
-    c.sysreg_num = num as u64;
-    c.sysreg_value = value;
-    c.sysreg_write = write as u32;
+    c.sysreg_num.store(num as u64, Ordering::Relaxed);
+    c.sysreg_value.store(value, Ordering::Relaxed);
+    c.sysreg_write.store(write as u32, Ordering::Relaxed);
     c.sysreg_status.store(SYSREG_PENDING, Ordering::Relaxed);
     if c.cmd
         .compare_exchange(CMD_NONE, CMD_SYSREG, Ordering::Release, Ordering::Acquire)
@@ -545,7 +619,7 @@ pub fn sysreg(hart: usize, num: u16, write: bool, value: u64) -> Result<u64, Ref
     let deadline = clint::mtime().wrapping_add(HANDSHAKE_TICKS);
     loop {
         match c.sysreg_status.load(Ordering::Acquire) {
-            SYSREG_OK => return Ok(c.sysreg_result),
+            SYSREG_OK => return Ok(c.sysreg_result.load(Ordering::Relaxed)),
             SYSREG_BAD_ARGS => return Err(Refusal::BadArgs),
             SYSREG_SOVEREIGNTY => return Err(Refusal::Sovereignty),
             SYSREG_RUNNING => return Err(Refusal::Running),
@@ -606,12 +680,31 @@ pub fn stage_run(
     if c.state.load(Ordering::Acquire) == ST_RUNNING {
         return Err(Refusal::Running);
     }
+    // Validate the complete candidate before changing even one saved register.
+    // A malformed or out-of-cell RUN is a refusal, and a refused operation must
+    // leave the parked context byte-for-byte available to the operator.
+    if sets.iter().any(|&(reg, _)| reg > 32) {
+        return Err(Refusal::BadHart);
+    }
+    let next_pc = sets
+        .iter()
+        .rev()
+        .find(|&&(reg, _)| reg == 32)
+        .map(|&(_, value)| value)
+        .unwrap_or(pc);
+    if !sets.iter().any(|&(reg, _)| reg == 32) && next_pc == 0 {
+        return Err(Refusal::BadHart);
+    }
+    let pmpcell = c.pmpcell();
+    if pmpcell != 0 && !crate::pmp::contains(pmpcell, next_pc) {
+        return Err(Refusal::BadArgs);
+    }
     for &(reg, val) in sets {
         match reg {
             0 => {} // x0 is hardwired; a mind that sets it is not corrected, just ignored
-            1..=31 => c.regs[reg as usize] = val,
-            32 => c.pc = val,
-            _ => return Err(Refusal::BadHart),
+            1..=31 => c.set_reg(reg as usize, val),
+            32 => c.set_pc(val),
+            _ => unreachable!(),
         }
     }
     // A `run` frame that names no pc used to leave `c.pc` at whatever it held —
@@ -622,12 +715,9 @@ pub fn stage_run(
         if pc == 0 {
             return Err(Refusal::BadHart);
         }
-        c.pc = pc;
+        c.set_pc(pc);
     }
-    if c.pmpcell != 0 && !crate::pmp::contains(c.pmpcell, c.pc) {
-        return Err(Refusal::BadArgs);
-    }
-    c.privl = privl;
+    c.set_privl(privl);
     c.reported.store(0, Ordering::Release);
     c.cmd.store(CMD_RUN, Ordering::Release);
     Ok(StagedRun {
@@ -728,9 +818,9 @@ pub fn park(hart: usize) -> Result<Parked, Refusal> {
 /// Record a frozen context and stop fetching.  Called from the trap handler.
 pub fn freeze(hart: usize, cause: u64, tval: u64, epc: u64) -> ! {
     let c = ctl(hart);
-    c.cause = cause;
-    c.tval = tval;
-    c.epc = epc;
+    c.set_cause(cause);
+    c.set_tval(tval);
+    c.set_epc(epc);
     c.reported.store(1, Ordering::Release);
     park_loop(ST_FROZEN)
 }

@@ -38,24 +38,27 @@ mod uart;
 mod verbs;
 
 use core::arch::{asm, global_asm};
-use core::sync::atomic::{AtomicU32, Ordering};
+use core::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 
-/// The gate's one concession to interior mutability.
+/// Interior storage for the few gate objects protected by an explicit lock.
 ///
-/// Every gate static is touched by exactly one hart at a time — a hart's own
-/// `HartCtl`, the port buffers under `port::LOCK`, or the transition state under
-/// its single lock — and the places where two harts genuinely meet use atomics
-/// inside the shared object. A general mutex would need a lock order, and a lock
-/// order in a small trusted base is a deadlock waiting to lose the machine.
+/// This type intentionally exposes only a raw pointer.  The old safe `get()`
+/// manufactured an unrestricted `&'static mut T` on every call; two harts could
+/// therefore create aliased mutable references even when the publication
+/// protocol made their actual loads and stores non-overlapping.  That is undefined
+/// behaviour in Rust before hardware ordering is even considered.
+///
+/// Each owner now has to establish its lock invariant at the unsafe dereference:
+/// the port uses `port::LOCK`, and transition state uses `transition::Guard`.
 pub struct Shared<T>(core::cell::UnsafeCell<T>);
-unsafe impl<T> Sync for Shared<T> {}
+unsafe impl<T: Send> Sync for Shared<T> {}
 impl<T> Shared<T> {
     pub const fn new(v: T) -> Self {
         Shared(core::cell::UnsafeCell::new(v))
     }
-    #[allow(clippy::mut_from_ref)]
-    pub fn get(&'static self) -> &'static mut T {
-        unsafe { &mut *self.0.get() }
+
+    pub const fn as_ptr(&self) -> *mut T {
+        self.0.get()
     }
 }
 
@@ -124,21 +127,25 @@ global_asm!(
 /// the boot hart zeroes `.bss` after this has been written.
 #[used]
 #[link_section = ".data.boot"]
-static DTB_PTR: Shared<u64> = Shared::new(0);
+static DTB_PTR: AtomicU64 = AtomicU64::new(0);
 
 fn dtb_ptr() -> u64 {
-    *DTB_PTR.get()
+    DTB_PTR.load(Ordering::Relaxed)
 }
 
 #[no_mangle]
 extern "C" fn secondary_main(_hart: usize, stack_top: u64) -> ! {
-    harts::init_self(stack_top);
+    if !harts::init_self(stack_top) {
+        fail_stop();
+    }
     harts::park_loop(harts::ST_PARKED)
 }
 
 #[no_mangle]
 extern "C" fn boot_main(_hart: usize, stack_top: u64) -> ! {
-    harts::init_self(stack_top);
+    if !harts::init_self(stack_top) {
+        fail_stop();
+    }
     uart::init();
 
     // Give the secondaries a bounded window to mark themselves present.  This is
@@ -162,6 +169,17 @@ extern "C" fn boot_main(_hart: usize, stack_top: u64) -> ! {
         actuator_loop()
     }
     harts::park_loop(harts::ST_PARKED)
+}
+
+/// A hart whose gate protection did not read back exactly must never advertise
+/// itself or enter lower privilege.  There may not be a working UART yet, so the
+/// only honest boot failure is a local, non-present stop.
+fn fail_stop() -> ! {
+    csr::set_mie(0);
+    csr::set_mstatus(csr::mstatus() & !csr::MSTATUS_MIE);
+    loop {
+        csr::wfi();
+    }
 }
 
 /// The actuator loop.

@@ -51,13 +51,18 @@ pub const NAK_STALE: u16 = 15;
 /// gate parses into no storage it did not reserve at link time.
 const MAX_SETS: usize = 34;
 
-pub fn dispatch(f: &Frame, body: &[u8]) {
+pub enum AfterDispatch {
+    Continue,
+    ParkSelf,
+}
+
+pub fn dispatch(f: &Frame, body: &[u8]) -> AfterDispatch {
     match f.op {
         PEEK => peek(f, body),
         POKE => poke(f, body),
         REGS => regs(f, body),
         RUN => run(f, body),
-        PARK => park(f, body),
+        PARK => return park(f, body),
         ROUTE => route_verb(f, body),
         TICK => tick(f, body),
         SYSREG => sysreg(f, body),
@@ -67,6 +72,7 @@ pub fn dispatch(f: &Frame, body: &[u8]) {
         FINALIZE => finalize(f, body),
         _ => port::nak(f.tag, NAK_UNKNOWN_VERB, f.op as u64),
     }
+    AfterDispatch::Continue
 }
 
 // -- Stage-II transition -----------------------------------------------------
@@ -99,9 +105,12 @@ fn prepare(f: &Frame, body: &[u8]) {
     }
     match transition::prepare() {
         Ok((generation, capability)) => {
-            let tx = port::tx();
-            put64(tx, 0, generation);
-            put64(tx, 8, capability);
+            unsafe {
+                port::with_tx(|tx| {
+                    put64(tx, 0, generation);
+                    put64(tx, 8, capability);
+                });
+            }
             port::reply(f.op, f.tag, 16);
         }
         Err(refusal) => transition_nak(f, refusal),
@@ -152,9 +161,10 @@ fn peek(f: &Frame, body: &[u8]) {
     // The copy goes through the fault-tolerant helper: the operator is allowed to
     // ask about an address that does not exist, and the answer to that question
     // must be a NAK rather than a frozen hart and a permanently held port lock.
-    let tx = port::tx();
     let w = crate::trap::access_width(addr, len);
-    let got = unsafe { crate::trap::__gate_copy(tx.as_mut_ptr() as u64, addr, len, w) };
+    let got = unsafe {
+        port::with_tx(|tx| crate::trap::__gate_copy(tx.as_mut_ptr() as u64, addr, len, w))
+    };
     if got != len {
         return port::nak(f.tag, NAK_ACCESS_FAULT, addr + got as u64);
     }
@@ -185,10 +195,13 @@ fn poke(f: &Frame, body: &[u8]) {
     };
     // Staged through the tx buffer so the copy-out helper has a stable source: the
     // rx buffer it arrived in is the same one the decoder is still holding.
-    let tx = port::tx();
-    tx[..len].copy_from_slice(data);
     let w = crate::trap::access_width(addr, len);
-    let got = unsafe { crate::trap::__gate_copy(addr, tx.as_ptr() as u64, len, w) };
+    let got = unsafe {
+        port::with_tx(|tx| {
+            tx[..len].copy_from_slice(data);
+            crate::trap::__gate_copy(addr, tx.as_ptr() as u64, len, w)
+        })
+    };
     if got != len {
         return port::nak(f.tag, NAK_ACCESS_FAULT, addr + got as u64);
     }
@@ -210,7 +223,7 @@ fn regs(f: &Frame, body: &[u8]) {
         // anything.  Saying so beats handing the mind a plausible fiction.
         return port::nak(f.tag, NAK_HART_RUNNING, hart as u64);
     }
-    let n = port::write_snapshot(harts::ctl(hart), 0);
+    let n = unsafe { port::write_snapshot(harts::ctl(hart), 0) };
     port::reply(f.op, f.tag, n);
 }
 
@@ -225,9 +238,9 @@ fn run(f: &Frame, body: &[u8]) {
         return port::nak(f.tag, NAK_BAD_LENGTH, nsets as u64);
     }
     let mut sets = [(0u16, 0u64); MAX_SETS];
-    for i in 0..nsets {
+    for (i, slot) in sets.iter_mut().enumerate().take(nsets) {
         let off = 8 + 16 * i;
-        sets[i] = (get16(body, off), get64(body, off + 8));
+        *slot = (get16(body, off), get64(body, off + 8));
     }
     let pc = sets[..nsets]
         .iter()
@@ -250,31 +263,41 @@ fn run(f: &Frame, body: &[u8]) {
     }
 }
 
-fn park(f: &Frame, body: &[u8]) {
+fn park(f: &Frame, body: &[u8]) -> AfterDispatch {
     if body.len() != 4 {
-        return port::nak(f.tag, NAK_BAD_LENGTH, body.len() as u64);
+        port::nak(f.tag, NAK_BAD_LENGTH, body.len() as u64);
+        return AfterDispatch::Continue;
     }
     let hart = get32(body, 0) as usize;
     let Some(mutation) = mutation_guard(f) else {
-        return;
+        return AfterDispatch::Continue;
     };
     match harts::park(hart) {
         Ok(harts::Parked::Done) => {
-            let n = port::write_snapshot(harts::ctl(hart), 0);
+            let n = unsafe { port::write_snapshot(harts::ctl(hart), 0) };
             port::reply(f.op, f.tag, n);
+            AfterDispatch::Continue
         }
         Ok(harts::Parked::SelfAfterReply) => {
-            // Answer first, then stop.  The lock must go before we park, or the
-            // port would be held by a hart that is no longer executing.
-            let n = port::write_snapshot(harts::ctl(hart), 0);
+            // Answer now, but let `port::service` end its decoder borrow and
+            // release the wire before stopping this hart.
+            let n = unsafe { port::write_snapshot(harts::ctl(hart), 0) };
             port::reply(f.op, f.tag, n);
-            port::release();
             drop(mutation);
-            harts::park_loop(harts::ST_PARKED);
+            AfterDispatch::ParkSelf
         }
-        Err(harts::Refusal::BadHart) => port::nak(f.tag, NAK_BAD_HART, hart as u64),
-        Err(harts::Refusal::Busy) => port::nak(f.tag, NAK_BUSY, hart as u64),
-        Err(_) => port::nak(f.tag, NAK_BAD_ARGS, hart as u64),
+        Err(harts::Refusal::BadHart) => {
+            port::nak(f.tag, NAK_BAD_HART, hart as u64);
+            AfterDispatch::Continue
+        }
+        Err(harts::Refusal::Busy) => {
+            port::nak(f.tag, NAK_BUSY, hart as u64);
+            AfterDispatch::Continue
+        }
+        Err(_) => {
+            port::nak(f.tag, NAK_BAD_ARGS, hart as u64);
+            AfterDispatch::Continue
+        }
     }
 }
 
@@ -310,8 +333,9 @@ fn tick(f: &Frame, body: &[u8]) {
     let got = clint::clamp(want);
     harts::TICK_US.store(got, Ordering::Relaxed);
     clint::arm(csr::hartid(), got);
-    let tx = port::tx();
-    put32(tx, 0, got);
+    unsafe {
+        port::with_tx(|tx| put32(tx, 0, got));
+    }
     // The reply carries what was *installed*, not what was asked for.  The
     // watchdog can be moved inside its window and can never be switched off, and
     // an operator who asked for zero is told what it actually got.
@@ -339,8 +363,9 @@ fn sysreg(f: &Frame, body: &[u8]) {
     };
     match harts::sysreg(hart, num, write, value) {
         Ok(v) => {
-            let tx = port::tx();
-            put64(tx, 0, v);
+            unsafe {
+                port::with_tx(|tx| put64(tx, 0, v));
+            }
             port::reply(f.op, f.tag, 8);
         }
         Err(harts::Refusal::BadHart) => port::nak(f.tag, NAK_BAD_HART, hart as u64),

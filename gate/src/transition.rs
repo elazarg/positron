@@ -157,11 +157,10 @@ impl Descriptor {
             .capsule_addr
             .checked_add(self.capsule_len as u64)
             .ok_or(Refusal::BadArgs(self.capsule_addr))?;
-        if !(start <= self.pc && self.pc < end)
-            || !(start < self.sp && self.sp <= end)
-            || self.capsule_len == 0
-            || !(start <= self.capsule_addr && capsule_end <= end)
-        {
+        let pc_inside = start <= self.pc && self.pc < end;
+        let stack_inside = start < self.sp && self.sp <= end;
+        let capsule_inside = start <= self.capsule_addr && capsule_end <= end;
+        if !pc_inside || !stack_inside || self.capsule_len == 0 || !capsule_inside {
             return Err(Refusal::BadArgs(start));
         }
         if route::has_direct() {
@@ -272,6 +271,13 @@ impl Guard {
             core::hint::spin_loop();
         }
     }
+
+    /// The transition state is mutable only while this unique lease is held.
+    fn state(&mut self) -> &mut State {
+        // SAFETY: `Guard::take` is the only constructor and `LOCK` admits one
+        // live guard. The returned borrow cannot outlive that guard.
+        unsafe { &mut *STATE.as_ptr() }
+    }
 }
 impl Drop for Guard {
     fn drop(&mut self) {
@@ -289,8 +295,8 @@ pub enum Refusal {
 }
 
 pub fn prepare() -> Result<(u64, u64), Refusal> {
-    let _guard = Guard::take()?;
-    let state = STATE.get();
+    let mut guard = Guard::take()?;
+    let state = guard.state();
     if state.phase != RUNNING && state.phase != PREPARED {
         return Err(Refusal::BadState(state.phase as u64));
     }
@@ -318,8 +324,8 @@ pub fn prepare() -> Result<(u64, u64), Refusal> {
 pub struct Mutation(Guard);
 
 pub fn ordinary_mutation() -> Result<Mutation, Refusal> {
-    let guard = Guard::take()?;
-    let phase = STATE.get().phase;
+    let mut guard = Guard::take()?;
+    let phase = guard.state().phase;
     if phase == RUNNING || phase == PREPARED {
         Ok(Mutation(guard))
     } else {
@@ -352,7 +358,7 @@ fn park_and_capture(state: &mut State, local_caller: Option<usize>) -> Result<()
                         {
                             let (pc, privl) = {
                                 let c = harts::ctl(resume);
-                                (c.pc, c.privl)
+                                (c.pc(), c.privl())
                             };
                             let _ = harts::run(resume, pc, privl, &[]);
                         }
@@ -371,19 +377,19 @@ fn park_and_capture(state: &mut State, local_caller: Option<usize>) -> Result<()
         state.saved[hart] = SavedHart {
             valid: true,
             state: old_state,
-            regs: c.regs,
-            pc: c.pc,
-            privl: c.privl,
-            cause: c.cause,
-            tval: c.tval,
-            epc: c.epc,
-            snap_mstatus: c.snap_mstatus,
-            snap_mie: c.snap_mie,
-            snap_mip: c.snap_mip,
-            snap_satp: c.snap_satp,
-            pmpcell: c.pmpcell,
-            pmpio: c.pmpio,
-            pmpshared: c.pmpshared,
+            regs: c.regs(),
+            pc: c.pc(),
+            privl: c.privl(),
+            cause: c.cause(),
+            tval: c.tval(),
+            epc: c.epc(),
+            snap_mstatus: c.snap_mstatus(),
+            snap_mie: c.snap_mie(),
+            snap_mip: c.snap_mip(),
+            snap_satp: c.snap_satp(),
+            pmpcell: c.pmpcell(),
+            pmpio: c.pmpio(),
+            pmpshared: c.pmpshared(),
             reported: c.reported.load(Ordering::Acquire),
         };
     }
@@ -393,15 +399,15 @@ fn park_and_capture(state: &mut State, local_caller: Option<usize>) -> Result<()
 fn hash_range(start: u64, end: u64) -> Result<[u8; 32], Refusal> {
     let mut at = start;
     let mut hash = crate::sha256::Sha256::new();
+    let mut scratch = [0u8; 256];
     while at < end {
-        let n = ((end - at) as usize).min(port::MAX_BODY);
-        let tx = port::tx();
+        let n = ((end - at) as usize).min(scratch.len());
         let width = trap::access_width(at, n);
-        let got = unsafe { trap::__gate_copy(tx.as_mut_ptr() as u64, at, n, width) };
+        let got = unsafe { trap::__gate_copy(scratch.as_mut_ptr() as u64, at, n, width) };
         if got != n {
             return Err(Refusal::AccessFault(at + got as u64));
         }
-        hash.update(&tx[..n]);
+        hash.update(&scratch[..n]);
         at += n as u64;
     }
     Ok(hash.finish())
@@ -415,29 +421,28 @@ fn validate_local_ownership(
     descriptor: Descriptor,
 ) -> Result<(), Refusal> {
     let caller_ctl = harts::ctl(caller);
+    let caller_cell = caller_ctl.pmpcell();
+    let caller_io = caller_ctl.pmpio();
+    let caller_shared = caller_ctl.pmpshared();
     if caller_ctl.state.load(Ordering::Acquire) != harts::ST_RUNNING
-        || !pmp::partitions(caller_ctl.pmpcell, recovery_cell, descriptor.cell)
-        || caller_ctl.pmpio != descriptor.io_cell
-        || caller_ctl.pmpshared != descriptor.shared_cell
+        || !pmp::partitions(caller_cell, recovery_cell, descriptor.cell)
+        || caller_io != descriptor.io_cell
+        || caller_shared != descriptor.shared_cell
     {
-        return Err(Refusal::BadArgs(caller_ctl.pmpcell));
+        return Err(Refusal::BadArgs(caller_cell));
     }
     let (recovery_start, recovery_end) =
         pmp::cell_range(recovery_cell).ok_or(Refusal::BadArgs(recovery_cell))?;
     let descriptor_end = descriptor_addr
         .checked_add(descriptor_len as u64)
         .ok_or(Refusal::BadArgs(descriptor_addr))?;
-    if !(recovery_start <= caller_ctl.pc && caller_ctl.pc < recovery_end)
-        || !(recovery_start < caller_ctl.regs[2] && caller_ctl.regs[2] <= recovery_end)
-        || !(recovery_start <= descriptor_addr && descriptor_end <= recovery_end)
-    {
+    let pc_inside = recovery_start <= caller_ctl.pc() && caller_ctl.pc() < recovery_end;
+    let stack_inside = recovery_start < caller_ctl.reg(2) && caller_ctl.reg(2) <= recovery_end;
+    let descriptor_inside = recovery_start <= descriptor_addr && descriptor_end <= recovery_end;
+    if !pc_inside || !stack_inside || !descriptor_inside {
         return Err(Refusal::BadArgs(recovery_cell));
     }
-    let successor_authority = [
-        caller_ctl.pmpcell,
-        descriptor.io_cell,
-        descriptor.shared_cell,
-    ];
+    let successor_authority = [caller_cell, descriptor.io_cell, descriptor.shared_cell];
     for hart in 0..MAX_HARTS {
         if hart == caller || !harts::present(hart) {
             continue;
@@ -446,10 +451,10 @@ fn validate_local_ownership(
         if ctl.state.load(Ordering::Acquire) != harts::ST_RUNNING {
             continue;
         }
-        if pmp::cell_range(ctl.pmpcell).is_none() {
+        if pmp::cell_range(ctl.pmpcell()).is_none() {
             return Err(Refusal::BadArgs(hart as u64));
         }
-        for other in [ctl.pmpcell, ctl.pmpio, ctl.pmpshared] {
+        for other in [ctl.pmpcell(), ctl.pmpio(), ctl.pmpshared()] {
             if other == 0 {
                 continue;
             }
@@ -470,12 +475,7 @@ fn validate_local_ownership(
     Ok(())
 }
 
-fn install_pmp_world(
-    hart: usize,
-    cell: u64,
-    io_cell: u64,
-    shared_cell: u64,
-) -> Result<(), Refusal> {
+fn write_pmp_world(hart: usize, cell: u64, io_cell: u64, shared_cell: u64) -> Result<(), Refusal> {
     harts::sysreg(hart, pmp::SHARED_CSR, true, 0).map_err(|_| Refusal::BadArgs(shared_cell))?;
     harts::sysreg(hart, pmp::IO_CSR, true, 0).map_err(|_| Refusal::BadArgs(io_cell))?;
     harts::sysreg(hart, pmp::CELL_CSR, true, cell).map_err(|_| Refusal::BadArgs(cell))?;
@@ -489,13 +489,44 @@ fn install_pmp_world(
     Ok(())
 }
 
-fn restore_predecessor(state: &mut State, local_caller: Option<usize>) {
-    let target = state.descriptor.hart;
-    if harts::present(target)
-        && harts::ctl(target).state.load(Ordering::Acquire) == harts::ST_RUNNING
-    {
-        let _ = harts::park(target);
+fn install_pmp_world(
+    hart: usize,
+    cell: u64,
+    io_cell: u64,
+    shared_cell: u64,
+) -> Result<(), Refusal> {
+    let ctl = harts::ctl(hart);
+    let old = (ctl.pmpcell(), ctl.pmpio(), ctl.pmpshared());
+    if let Err(refusal) = write_pmp_world(hart, cell, io_cell, shared_cell) {
+        if write_pmp_world(hart, old.0, old.1, old.2).is_err() {
+            // The hart is kept out of lower privilege until an operator can
+            // inspect/reset it; continuing under a partially known PMP layout
+            // would turn a refused transition into an authority change.
+            ctl.state.store(harts::ST_FROZEN, Ordering::Release);
+        }
+        return Err(refusal);
     }
+    Ok(())
+}
+
+fn restore_predecessor(state: &mut State, local_caller: Option<usize>) -> Result<(), Refusal> {
+    // A previous retry may have resumed part of the predecessor before another
+    // hart failed. Re-establish a fully quiescent boundary on every attempt.
+    for hart in 0..MAX_HARTS {
+        if !state.saved[hart].valid || local_caller == Some(hart) {
+            continue;
+        }
+        if harts::ctl(hart).state.load(Ordering::Acquire) == harts::ST_RUNNING {
+            match harts::park(hart) {
+                Ok(harts::Parked::Done) => {}
+                _ => return Err(Refusal::Busy(hart as u64)),
+            }
+        }
+    }
+
+    // No lower-privilege instruction may run while authority and context are
+    // being restored. This includes a local caller currently executing its ecall
+    // trap in M-mode.
     for hart in 0..MAX_HARTS {
         let saved = state.saved[hart];
         if !saved.valid {
@@ -504,18 +535,26 @@ fn restore_predecessor(state: &mut State, local_caller: Option<usize>) {
         harts::ctl(hart)
             .state
             .store(harts::ST_PARKED, Ordering::Release);
-        let _ = install_pmp_world(hart, saved.pmpcell, saved.pmpio, saved.pmpshared);
+        install_pmp_world(hart, saved.pmpcell, saved.pmpio, saved.pmpshared)
+            .map_err(|_| Refusal::BadArgs(hart as u64))?;
+    }
+
+    for hart in 0..MAX_HARTS {
+        let saved = state.saved[hart];
+        if !saved.valid {
+            continue;
+        }
         let c = harts::ctl(hart);
-        c.regs = saved.regs;
-        c.pc = saved.pc;
-        c.privl = saved.privl;
-        c.cause = saved.cause;
-        c.tval = saved.tval;
-        c.epc = saved.epc;
-        c.snap_mstatus = saved.snap_mstatus;
-        c.snap_mie = saved.snap_mie;
-        c.snap_mip = saved.snap_mip;
-        c.snap_satp = saved.snap_satp;
+        c.set_regs(saved.regs);
+        c.set_pc(saved.pc);
+        c.set_privl(saved.privl);
+        c.set_cause(saved.cause);
+        c.set_tval(saved.tval);
+        c.set_epc(saved.epc);
+        c.set_snap_mstatus(saved.snap_mstatus);
+        c.set_snap_mie(saved.snap_mie);
+        c.set_snap_mip(saved.snap_mip);
+        c.set_snap_satp(saved.snap_satp);
         c.reported.store(saved.reported, Ordering::Release);
         c.state.store(
             if saved.state == harts::ST_FROZEN {
@@ -528,21 +567,40 @@ fn restore_predecessor(state: &mut State, local_caller: Option<usize>) {
     }
     for hart in 0..MAX_HARTS {
         let saved = state.saved[hart];
-        if saved.valid && saved.state == harts::ST_RUNNING && local_caller != Some(hart) {
-            let _ = harts::run(hart, saved.pc, saved.privl, &[]);
+        if saved.valid
+            && saved.state == harts::ST_RUNNING
+            && local_caller != Some(hart)
+            && harts::run(hart, saved.pc, saved.privl, &[]).is_err()
+        {
+            // Bring back any predecessor harts already resumed during this
+            // attempt. Saved images remain intact, so the next timeout poll
+            // can retry from a quiescent boundary.
+            for prior in 0..hart {
+                if state.saved[prior].valid
+                    && state.saved[prior].state == harts::ST_RUNNING
+                    && local_caller != Some(prior)
+                    && harts::ctl(prior).state.load(Ordering::Acquire) == harts::ST_RUNNING
+                {
+                    let _ = harts::park(prior);
+                }
+            }
+            return Err(Refusal::Busy(hart as u64));
         }
-        state.saved[hart] = SavedHart::empty();
     }
     if let Some(hart) = local_caller {
         harts::ctl(hart)
             .state
             .store(harts::ST_RUNNING, Ordering::Release);
     }
+    for saved in &mut state.saved {
+        *saved = SavedHart::empty();
+    }
     state.phase = RUNNING;
     state.successor_generation = 0;
     state.capability = 0;
     state.descriptor = Descriptor::empty();
     state.deadline = 0;
+    Ok(())
 }
 
 fn stage_successor(descriptor: Descriptor) -> Result<harts::StagedRun, Refusal> {
@@ -560,28 +618,31 @@ fn stage_successor(descriptor: Descriptor) -> Result<harts::StagedRun, Refusal> 
         descriptor.shared_cell,
     )?;
     let c = harts::ctl(hart);
-    c.regs = [0; 32];
-    c.regs[2] = descriptor.sp;
-    c.regs[10] = descriptor.capsule_addr;
-    c.regs[11] = descriptor.generation;
-    c.regs[12] = descriptor.capsule_len as u64;
-    c.regs[13] = cell_start;
-    c.pc = descriptor.pc;
-    c.privl = descriptor.privl;
-    c.cause = 0;
-    c.tval = 0;
-    c.epc = 0;
-    c.snap_mstatus = 0;
-    c.snap_mie = 0;
-    c.snap_mip = 0;
-    c.snap_satp = 0;
+    c.set_regs([0; 32]);
+    c.set_reg(2, descriptor.sp);
+    c.set_reg(10, descriptor.capsule_addr);
+    c.set_reg(11, descriptor.generation);
+    c.set_reg(12, descriptor.capsule_len as u64);
+    c.set_reg(13, cell_start);
+    c.set_pc(descriptor.pc);
+    c.set_privl(descriptor.privl);
+    c.set_cause(0);
+    c.set_tval(0);
+    c.set_epc(0);
+    c.set_snap_mstatus(0);
+    c.set_snap_mie(0);
+    c.set_snap_mip(0);
+    c.set_snap_satp(0);
     harts::stage_run(hart, descriptor.pc, descriptor.privl, &[])
         .map_err(|_| Refusal::Busy(hart as u64))
 }
 
-fn activate_locked(body: &[u8], local_caller: Option<usize>) -> Result<harts::StagedRun, Refusal> {
+fn activate_locked(
+    state: &mut State,
+    body: &[u8],
+    local_caller: Option<usize>,
+) -> Result<harts::StagedRun, Refusal> {
     let (capability, descriptor) = Descriptor::parse(body)?;
-    let state = STATE.get();
     if state.phase != PREPARED {
         return Err(Refusal::BadState(state.phase as u64));
     }
@@ -593,12 +654,12 @@ fn activate_locked(body: &[u8], local_caller: Option<usize>) -> Result<harts::St
     let got = match hash_range(start, end) {
         Ok(got) => got,
         Err(refusal) => {
-            restore_predecessor(state, local_caller);
+            restore_predecessor(state, local_caller)?;
             return Err(refusal);
         }
     };
     if got != descriptor.cell_hash {
-        restore_predecessor(state, local_caller);
+        restore_predecessor(state, local_caller)?;
         return Err(Refusal::HashMismatch(port::get64(&got, 0)));
     }
     state.descriptor = descriptor;
@@ -612,7 +673,7 @@ fn activate_locked(body: &[u8], local_caller: Option<usize>) -> Result<harts::St
     let staged = match stage_successor(descriptor) {
         Ok(staged) => staged,
         Err(refusal) => {
-            restore_predecessor(state, local_caller);
+            restore_predecessor(state, local_caller)?;
             return Err(refusal);
         }
     };
@@ -630,22 +691,22 @@ fn commit_successor(staged: harts::StagedRun, local_caller: Option<usize>) -> Re
     if harts::commit_run(staged).is_ok() {
         return Ok(());
     }
-    let _guard = Guard::take()?;
-    let state = STATE.get();
+    let mut guard = Guard::take()?;
+    let state = guard.state();
     let target = state.descriptor.hart;
     if state.phase == PROVISIONAL {
-        restore_predecessor(state, local_caller);
+        restore_predecessor(state, local_caller)?;
     }
     Err(Refusal::Busy(target as u64))
 }
 
 pub fn activate(body: &[u8]) -> Result<(), Refusal> {
     let staged = {
-        let _guard = Guard::take()?;
+        let mut guard = Guard::take()?;
         if !harts::in_actuator(csr::hartid()) {
             return Err(Refusal::Busy(csr::hartid() as u64));
         }
-        activate_locked(body, None)?
+        activate_locked(guard.state(), body, None)?
     };
     commit_successor(staged, None)
 }
@@ -658,7 +719,7 @@ pub fn activate_local(
 ) -> Result<(), Refusal> {
     let caller = csr::hartid();
     let staged = {
-        let _guard = Guard::take()?;
+        let mut guard = Guard::take()?;
         if descriptor_len != DESCRIPTOR_V1_LEN
             && descriptor_len != DESCRIPTOR_V2_LEN
             && descriptor_len != DESCRIPTOR_V3_LEN
@@ -688,14 +749,14 @@ pub fn activate_local(
             recovery_cell,
             descriptor,
         )?;
-        activate_locked(body, Some(caller))?
+        activate_locked(guard.state(), body, Some(caller))?
     };
     commit_successor(staged, Some(caller))
 }
 
 pub fn ack(generation: u64) -> Result<(), Refusal> {
-    let _guard = Guard::take()?;
-    let state = STATE.get();
+    let mut guard = Guard::take()?;
+    let state = guard.state();
     if state.phase != PROVISIONAL {
         return Err(Refusal::BadState(state.phase as u64));
     }
@@ -721,9 +782,9 @@ pub fn ack(generation: u64) -> Result<(), Refusal> {
 /// deliberately withheld. No lower-privilege instruction executes between the
 /// PMP write and ending the rollback window.
 pub fn ack_local(generation: u64) -> Result<(), Refusal> {
-    let _guard = Guard::take_local()?;
+    let mut guard = Guard::take_local()?;
     let hart = csr::hartid();
-    let state = STATE.get();
+    let state = guard.state();
     if state.phase != PROVISIONAL {
         return Err(Refusal::BadState(state.phase as u64));
     }
@@ -737,50 +798,53 @@ pub fn ack_local(generation: u64) -> Result<(), Refusal> {
         return Err(Refusal::BadArgs(hart as u64));
     }
     let c = harts::ctl(hart);
-    if c.pmpcell != state.descriptor.cell
-        || c.pmpio != 0
-        || c.pmpshared != state.descriptor.shared_cell
+    if c.pmpcell() != state.descriptor.cell
+        || c.pmpio() != 0
+        || c.pmpshared() != state.descriptor.shared_cell
     {
         return Err(Refusal::BadArgs(state.descriptor.io_cell));
     }
-    if !pmp::install(c.pmpcell, state.descriptor.io_cell, c.pmpshared) {
+    if !pmp::install(c.pmpcell(), state.descriptor.io_cell, c.pmpshared()) {
         // PMP fields are WARL. A rounded/refused grant must leave the candidate
         // on the exact provisional layout, even though this ecall will freeze.
-        let _ = pmp::install(c.pmpcell, 0, c.pmpshared);
+        if !pmp::install(c.pmpcell(), 0, c.pmpshared()) {
+            c.state.store(harts::ST_FROZEN, Ordering::Release);
+        }
         return Err(Refusal::BadArgs(state.descriptor.io_cell));
     }
-    c.pmpio = state.descriptor.io_cell;
+    c.set_pmpio(state.descriptor.io_cell);
     state.phase = ACKNOWLEDGED;
     state.deadline = 0;
     Ok(())
 }
 
-fn clear_parked(hart: usize) {
+fn clear_parked(hart: usize) -> Result<(), Refusal> {
     if !harts::present(hart) {
-        return;
+        return Ok(());
     }
     if harts::ctl(hart).state.load(Ordering::Acquire) == harts::ST_RUNNING {
-        return;
+        return Err(Refusal::Busy(hart as u64));
     }
-    let _ = install_pmp_world(hart, 0, 0, 0);
+    install_pmp_world(hart, 0, 0, 0).map_err(|_| Refusal::BadArgs(hart as u64))?;
     let c = harts::ctl(hart);
-    c.regs = [0; 32];
-    c.pc = 0;
-    c.privl = 1;
-    c.cause = 0;
-    c.tval = 0;
-    c.epc = 0;
-    c.snap_mstatus = 0;
-    c.snap_mie = 0;
-    c.snap_mip = 0;
-    c.snap_satp = 0;
+    c.set_regs([0; 32]);
+    c.set_pc(0);
+    c.set_privl(1);
+    c.set_cause(0);
+    c.set_tval(0);
+    c.set_epc(0);
+    c.set_snap_mstatus(0);
+    c.set_snap_mie(0);
+    c.set_snap_mip(0);
+    c.set_snap_satp(0);
     c.reported.store(0, Ordering::Release);
     c.state.store(harts::ST_PARKED, Ordering::Release);
+    Ok(())
 }
 
 pub fn finalize(generation: u64) -> Result<(), Refusal> {
-    let _guard = Guard::take()?;
-    let state = STATE.get();
+    let mut guard = Guard::take()?;
+    let state = guard.state();
     if state.phase != ACKNOWLEDGED {
         return Err(Refusal::BadState(state.phase as u64));
     }
@@ -789,8 +853,10 @@ pub fn finalize(generation: u64) -> Result<(), Refusal> {
     }
     for hart in 0..MAX_HARTS {
         if hart != state.descriptor.hart {
-            clear_parked(hart);
+            clear_parked(hart)?;
         }
+    }
+    for hart in 0..MAX_HARTS {
         state.saved[hart] = SavedHart::empty();
     }
     state.current_generation = generation;
@@ -802,11 +868,14 @@ pub fn finalize(generation: u64) -> Result<(), Refusal> {
 }
 
 pub fn poll_timeout() {
-    let Ok(_guard) = Guard::take() else {
+    let Ok(mut guard) = Guard::take() else {
         return;
     };
-    let state = STATE.get();
+    let state = guard.state();
     if state.phase == PROVISIONAL && clint::mtime() >= state.deadline {
-        restore_predecessor(state, None);
+        // Failure leaves the state provisional and every successfully reached
+        // hart parked. The next actuator turn retries; no phase is advanced on a
+        // partial rollback.
+        let _ = restore_predecessor(state, None);
     }
 }

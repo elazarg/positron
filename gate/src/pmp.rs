@@ -274,8 +274,3 @@ pub fn install(setting: u64, io_setting: u64, shared_setting: u64) -> bool {
         ],
     )
 }
-
-/// What the gate protected, for `hello` and for a mind auditing its own TCB.
-pub fn protected() -> (u64, u64) {
-    gate_range()
-}

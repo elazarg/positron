@@ -1,6 +1,6 @@
 # gate — the machine-resident stub
 
-*Current Stage-II gate: **3116/4000** lines of Rust and assembly. Everything
+*Current Stage-II gate: **3317/4000** lines of Rust and assembly. Everything
 else on this machine, the operator put there.*
 
 The gate is an actuator. It executes verbs arriving on the port and forwards events to the port.

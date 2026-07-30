@@ -295,6 +295,8 @@ class TestGateSurvival(GateCase):
         """
         before = self._count_ticks(1.0)
         self.assertGreater(before, 3, "the heartbeat must be running to begin with")
+        actuator = self.rig.hello().boot_hart
+        parked = self.rig.regs(actuator)
 
         with self.assertRaises(VerbError) as caught:
             self.rig.peek(0x0, 4)
@@ -303,6 +305,12 @@ class TestGateSurvival(GateCase):
 
         self.assertGreater(self._count_ticks(1.0), 3, "the watchdog must survive")
         self.assertEqual(self.rig.sysreg("mhartid"), 0, "and so must the port")
+        self.assertEqual(
+            self.rig.regs(actuator),
+            parked,
+            "a gate-internal access fault must use the M-mode scratch frame, "
+            "not overwrite the actuator hart's parked cargo context",
+        )
 
     def test_poke_of_an_unmapped_address_answers_and_the_machine_lives(self):
         with self.assertRaises(VerbError) as caught:
@@ -837,9 +845,20 @@ class TestGatePmpCell(GateCase):
 
     def test_run_cannot_start_outside_the_cell(self):
         self._install()
+        before = self.rig.regs(self.HART)
         with self.assertRaises(VerbError) as caught:
-            self.rig.run(self.HART, SCRATCH, {}, Priv.S)
+            self.rig.run(
+                self.HART,
+                SCRATCH,
+                {"a0": 0xBAD0_BAD0, "sp": CELL_BASE + CELL_SIZE},
+                Priv.S,
+            )
         self.assertEqual(caught.exception.reason, Nak.BAD_ARGS)
+        self.assertEqual(
+            self.rig.regs(self.HART),
+            before,
+            "a refused RUN must not corrupt the parked continuation",
+        )
 
     def test_store_outside_the_cell_freezes_with_evidence(self):
         code = CELL_BASE

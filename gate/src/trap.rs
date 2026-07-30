@@ -15,8 +15,13 @@
 use core::arch::global_asm;
 use core::sync::atomic::Ordering;
 
-use crate::harts::{self, HartCtl, CMD_NONE, CMD_PARK, OFF_FIXUP, OFF_PC, OFF_REGS, OFF_STACK};
+use crate::harts::{
+    self, HartCtl, CMD_NONE, CMD_PARK, OFF_FIXUP, OFF_GATE_PC, OFF_GATE_REGS, OFF_PC, OFF_REGS,
+    OFF_STACK,
+};
 use crate::{clint, csr, port, route, transition};
+
+const _: () = assert!(OFF_PC - OFF_REGS == OFF_GATE_PC - OFF_GATE_REGS);
 
 global_asm!(
     ".section .text",
@@ -27,45 +32,59 @@ global_asm!(
     // a scratch register and a pointer without touching the interrupted stack —
     // which may not be a stack at all.
     "    csrrw t0, mscratch, t0",
-    "    sd x1,  {r}+8(t0)",
-    "    sd x2,  {r}+16(t0)",
-    "    sd x3,  {r}+24(t0)",
-    "    sd x4,  {r}+32(t0)",
-    "    sd x6,  {r}+48(t0)",
-    "    sd x7,  {r}+56(t0)",
-    "    sd x8,  {r}+64(t0)",
-    "    sd x9,  {r}+72(t0)",
-    "    sd x10, {r}+80(t0)",
-    "    sd x11, {r}+88(t0)",
-    "    sd x12, {r}+96(t0)",
-    "    sd x13, {r}+104(t0)",
-    "    sd x14, {r}+112(t0)",
-    "    sd x15, {r}+120(t0)",
-    "    sd x16, {r}+128(t0)",
-    "    sd x17, {r}+136(t0)",
-    "    sd x18, {r}+144(t0)",
-    "    sd x19, {r}+152(t0)",
-    "    sd x20, {r}+160(t0)",
-    "    sd x21, {r}+168(t0)",
-    "    sd x22, {r}+176(t0)",
-    "    sd x23, {r}+184(t0)",
-    "    sd x24, {r}+192(t0)",
-    "    sd x25, {r}+200(t0)",
-    "    sd x26, {r}+208(t0)",
-    "    sd x27, {r}+216(t0)",
-    "    sd x28, {r}+224(t0)",
-    "    sd x29, {r}+232(t0)",
-    "    sd x30, {r}+240(t0)",
-    "    sd x31, {r}+248(t0)",
-    // Recover the interrupted t0 from mscratch, store it, and put &HartCtl back
-    // where it lives.  After this mscratch is an invariant again.
+    // We need three temporaries to select a frame, so preserve their interrupted
+    // values in the M-mode scratch frame before touching them.
+    "    sd    t1, {gr}+48(t0)",
+    "    sd    t2, {gr}+56(t0)",
+    "    sd    t3, {gr}+224(t0)",
+    "    csrr  t1, mstatus",
+    "    li    t2, 0x1800",
+    "    and   t1, t1, t2",
+    "    beq   t1, t2, 7f",
+    "    addi  t3, t0, {r}",
+    "    j     6f",
+    "7:  addi  t3, t0, {gr}",
+    "6:",
+    // Save into the selected cargo or gate frame. t0/t1/t2/t3 are recovered
+    // below from mscratch/the temporary gate slots.
+    "    sd x1,  8(t3)",
+    "    sd x2,  16(t3)",
+    "    sd x3,  24(t3)",
+    "    sd x4,  32(t3)",
+    "    sd x8,  64(t3)",
+    "    sd x9,  72(t3)",
+    "    sd x10, 80(t3)",
+    "    sd x11, 88(t3)",
+    "    sd x12, 96(t3)",
+    "    sd x13, 104(t3)",
+    "    sd x14, 112(t3)",
+    "    sd x15, 120(t3)",
+    "    sd x16, 128(t3)",
+    "    sd x17, 136(t3)",
+    "    sd x18, 144(t3)",
+    "    sd x19, 152(t3)",
+    "    sd x20, 160(t3)",
+    "    sd x21, 168(t3)",
+    "    sd x22, 176(t3)",
+    "    sd x23, 184(t3)",
+    "    sd x24, 192(t3)",
+    "    sd x25, 200(t3)",
+    "    sd x26, 208(t3)",
+    "    sd x27, 216(t3)",
+    "    sd x29, 232(t3)",
+    "    sd x30, 240(t3)",
+    "    sd x31, 248(t3)",
+    "    ld    t1, {gr}+48(t0)",
+    "    sd    t1, 48(t3)",
+    "    ld    t1, {gr}+56(t0)",
+    "    sd    t1, 56(t3)",
+    "    ld    t1, {gr}+224(t0)",
+    "    sd    t1, 224(t3)",
     "    csrr  t1, mscratch",
-    "    sd    t1, {r}+40(t0)",
+    "    sd    t1, 40(t3)",
     "    csrw  mscratch, t0",
-    // The interrupted pc.  Saved into the same field `run` sets, so a frozen
-    // context and a fresh one are described identically.
     "    csrr  t1, mepc",
-    "    sd    t1, {pc}(t0)",
+    "    sd    t1, {pcd}(t3)",
     // Onto the gate's own stack for this hart — but only if we were not already
     // on it.  A hart interrupted *inside gate code* (the actuator loop taking its
     // own watchdog tick) must keep its current stack and nest, because resetting
@@ -84,43 +103,51 @@ global_asm!(
     ".globl __trap_return",
     "__trap_return:",
     "    csrr  t0, mscratch",
-    "    ld    t1, {pc}(t0)",
+    "    csrr  t1, mstatus",
+    "    li    t2, 0x1800",
+    "    and   t1, t1, t2",
+    "    beq   t1, t2, 7f",
+    "    addi  t3, t0, {r}",
+    "    j     6f",
+    "7:  addi  t3, t0, {gr}",
+    "6:  ld    t1, {pcd}(t3)",
     "    csrw  mepc, t1",
-    "    ld x1,  {r}+8(t0)",
-    "    ld x2,  {r}+16(t0)",
-    "    ld x3,  {r}+24(t0)",
-    "    ld x4,  {r}+32(t0)",
-    "    ld x6,  {r}+48(t0)",
-    "    ld x7,  {r}+56(t0)",
-    "    ld x8,  {r}+64(t0)",
-    "    ld x9,  {r}+72(t0)",
-    "    ld x10, {r}+80(t0)",
-    "    ld x11, {r}+88(t0)",
-    "    ld x12, {r}+96(t0)",
-    "    ld x13, {r}+104(t0)",
-    "    ld x14, {r}+112(t0)",
-    "    ld x15, {r}+120(t0)",
-    "    ld x16, {r}+128(t0)",
-    "    ld x17, {r}+136(t0)",
-    "    ld x18, {r}+144(t0)",
-    "    ld x19, {r}+152(t0)",
-    "    ld x20, {r}+160(t0)",
-    "    ld x21, {r}+168(t0)",
-    "    ld x22, {r}+176(t0)",
-    "    ld x23, {r}+184(t0)",
-    "    ld x24, {r}+192(t0)",
-    "    ld x25, {r}+200(t0)",
-    "    ld x26, {r}+208(t0)",
-    "    ld x27, {r}+216(t0)",
-    "    ld x28, {r}+224(t0)",
-    "    ld x29, {r}+232(t0)",
-    "    ld x30, {r}+240(t0)",
-    "    ld x31, {r}+248(t0)",
-    // t0 last: it is the pointer everything above was reached through.
-    "    ld x5,  {r}+40(t0)",
+    "    ld x1,  8(t3)",
+    "    ld x2,  16(t3)",
+    "    ld x3,  24(t3)",
+    "    ld x4,  32(t3)",
+    "    ld x8,  64(t3)",
+    "    ld x9,  72(t3)",
+    "    ld x10, 80(t3)",
+    "    ld x11, 88(t3)",
+    "    ld x12, 96(t3)",
+    "    ld x13, 104(t3)",
+    "    ld x14, 112(t3)",
+    "    ld x15, 120(t3)",
+    "    ld x16, 128(t3)",
+    "    ld x17, 136(t3)",
+    "    ld x18, 144(t3)",
+    "    ld x19, 152(t3)",
+    "    ld x20, 160(t3)",
+    "    ld x21, 168(t3)",
+    "    ld x22, 176(t3)",
+    "    ld x23, 184(t3)",
+    "    ld x24, 192(t3)",
+    "    ld x25, 200(t3)",
+    "    ld x26, 208(t3)",
+    "    ld x27, 216(t3)",
+    "    ld x29, 232(t3)",
+    "    ld x30, 240(t3)",
+    "    ld x31, 248(t3)",
+    "    ld x6,  48(t3)",
+    "    ld x7,  56(t3)",
+    // t0 and t3 last: they are the pointers everything above was reached through.
+    "    ld x5,  40(t3)",
+    "    ld x28, 224(t3)",
     "    mret",
     r = const OFF_REGS,
-    pc = const OFF_PC,
+    gr = const OFF_GATE_REGS,
+    pcd = const OFF_PC - OFF_REGS,
     st = const OFF_STACK,
 );
 
@@ -236,11 +263,11 @@ pub unsafe fn restore_and_mret() -> ! {
 /// byte registers is read one byte at a time because the mind asks for one byte.
 pub fn access_width(addr: u64, len: usize) -> usize {
     let bits = addr | len as u64;
-    if bits % 8 == 0 {
+    if bits.is_multiple_of(8) {
         8
-    } else if bits % 4 == 0 {
+    } else if bits.is_multiple_of(4) {
         4
-    } else if bits % 2 == 0 {
+    } else if bits.is_multiple_of(2) {
         2
     } else {
         1
@@ -259,21 +286,22 @@ const EXC_ECALL_S: u64 = 9;
 /// frozen or parked instead.
 #[no_mangle]
 extern "C" fn trap_rust(ctl: *mut HartCtl) {
-    let c = unsafe { &mut *ctl };
+    let c = unsafe { &*ctl };
     let hart = csr::hartid();
     let cause = csr::mcause();
     let tval = csr::mtval();
-    let epc = c.pc;
     let mstatus = csr::mstatus();
+    let from_priv = (mstatus & csr::MSTATUS_MPP_MASK) >> csr::MSTATUS_MPP_SHIFT;
+    let epc = if from_priv == 3 { c.gate_pc() } else { c.pc() };
 
     if cause >> 63 == 0 {
         // Was the gate itself touching an address the operator supplied?  Then this
         // is not a fault in a workload, it is an answer to a question: the address
         // does not exist.  Resume at the fixup so the verb can say so.
-        let fixup = c.fixup;
+        let fixup = c.fixup();
         if fixup != 0 {
-            c.fixup = 0;
-            c.pc = fixup;
+            c.set_fixup(0);
+            c.set_gate_pc(fixup);
             return;
         }
     }
@@ -281,20 +309,19 @@ extern "C" fn trap_rust(ctl: *mut HartCtl) {
     // The snapshot belongs to the hart that trapped, so capture its CSR bank
     // here, while executing on that hart.  Serialising it later from the port
     // hart used to splice two harts into one plausible-looking snapshot.
-    let from_priv = (mstatus & csr::MSTATUS_MPP_MASK) >> csr::MSTATUS_MPP_SHIFT;
     if from_priv != 3 {
-        c.privl = from_priv;
-        c.cause = cause;
-        c.tval = tval;
-        c.epc = epc;
-        c.snap_mstatus = mstatus;
-        c.snap_mie = csr::read(0x304).unwrap_or(0);
-        c.snap_mip = csr::read(0x344).unwrap_or(0);
-        c.snap_satp = csr::read(0x180).unwrap_or(0);
+        c.set_privl(from_priv);
+        c.set_cause(cause);
+        c.set_tval(tval);
+        c.set_epc(epc);
+        c.set_snap_mstatus(mstatus);
+        c.set_snap_mie(csr::read(0x304).unwrap_or(0));
+        c.set_snap_mip(csr::read(0x344).unwrap_or(0));
+        c.set_snap_satp(csr::read(0x180).unwrap_or(0));
     }
 
-    if cause == EXC_ECALL_S && from_priv == 1 && c.regs[17] == transition::LOCAL_BECOME_MAGIC {
-        match transition::activate_local(c.regs[10], c.regs[11], c.regs[12] as usize, c.regs[13]) {
+    if cause == EXC_ECALL_S && from_priv == 1 && c.reg(17) == transition::LOCAL_BECOME_MAGIC {
+        match transition::activate_local(c.reg(10), c.reg(11), c.reg(12) as usize, c.reg(13)) {
             Ok(()) => harts::park_loop(harts::ST_PARKED),
             Err(_) => harts::freeze(hart, cause, tval, epc),
         }
@@ -302,13 +329,13 @@ extern "C" fn trap_rust(ctl: *mut HartCtl) {
 
     let local_ack = (cause == EXC_ECALL_U && from_priv == 0
         || cause == EXC_ECALL_S && from_priv == 1)
-        && c.regs[17] == transition::LOCAL_ACK_MAGIC;
+        && c.reg(17) == transition::LOCAL_ACK_MAGIC;
     if local_ack {
-        match transition::ack_local(c.regs[10]) {
+        match transition::ack_local(c.reg(10)) {
             Ok(()) => {
-                c.regs[10] = 0;
-                c.pc = c.pc.wrapping_add(4);
-                c.epc = c.epc.wrapping_add(4);
+                c.set_reg(10, 0);
+                c.set_pc(c.pc().wrapping_add(4));
+                c.set_epc(c.epc().wrapping_add(4));
                 return;
             }
             Err(_) => harts::freeze(hart, cause, tval, epc),

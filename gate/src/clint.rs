@@ -77,11 +77,5 @@ pub fn disarm(hart: usize) {
 /// asked for something impossible is told, rather than left believing it.
 #[inline]
 pub fn clamp(period_us: u32) -> u32 {
-    if period_us < TICK_MIN_US {
-        TICK_MIN_US
-    } else if period_us > TICK_MAX_US {
-        TICK_MAX_US
-    } else {
-        period_us
-    }
+    period_us.clamp(TICK_MIN_US, TICK_MAX_US)
 }

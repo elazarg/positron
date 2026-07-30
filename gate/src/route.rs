@@ -20,7 +20,7 @@
 //! growing a table indexed by a name the gate invented (§9.4). Demultiplexing is
 //! a reflex's job. The gate binds; the reflex sorts.
 
-use core::sync::atomic::{AtomicBool, Ordering};
+use core::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
 use crate::platform::{self, MAX_HARTS};
 use crate::{harts, port, Shared};
@@ -45,7 +45,6 @@ pub const KIND_DIRECT: u8 = 1;
 pub struct Entry {
     pub vec: u16,
     pub kind: u8,
-    pub privl: u8,
     pub pc: u64,
     pub used: bool,
 }
@@ -55,7 +54,6 @@ impl Entry {
         Entry {
             vec: 0,
             kind: KIND_PORT,
-            privl: 1,
             pc: 0,
             used: false,
         }
@@ -67,6 +65,35 @@ impl Entry {
 /// a `virt` machine has.
 pub const MAX_ROUTES: usize = 96;
 static ROUTES: Shared<[Entry; MAX_ROUTES]> = Shared::new([Entry::empty(); MAX_ROUTES]);
+static ROUTES_LOCK: AtomicBool = AtomicBool::new(false);
+static PENDING_IRQ: [AtomicU32; MAX_HARTS] = [const { AtomicU32::new(0) }; MAX_HARTS];
+
+fn with_routes<R>(f: impl FnOnce(&[Entry; MAX_ROUTES]) -> R) -> R {
+    while ROUTES_LOCK
+        .compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed)
+        .is_err()
+    {
+        core::hint::spin_loop();
+    }
+    // SAFETY: ROUTES_LOCK is held until after `f` returns, and the closure cannot
+    // return a reference tied to this temporary borrow.
+    let result = f(unsafe { &*ROUTES.as_ptr() });
+    ROUTES_LOCK.store(false, Ordering::Release);
+    result
+}
+
+fn with_routes_mut<R>(f: impl FnOnce(&mut [Entry; MAX_ROUTES]) -> R) -> R {
+    while ROUTES_LOCK
+        .compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed)
+        .is_err()
+    {
+        core::hint::spin_loop();
+    }
+    // SAFETY: this is the unique borrow admitted by ROUTES_LOCK.
+    let result = f(unsafe { &mut *ROUTES.as_ptr() });
+    ROUTES_LOCK.store(false, Ordering::Release);
+    result
+}
 
 pub enum Refusal {
     BadArgs,
@@ -111,10 +138,11 @@ pub fn set(vec: u16, kind: u8, pc: u64, privl: u8) -> Result<(), Refusal> {
         if pc == 0 || pc & 3 != 0 {
             return Err(Refusal::BadArgs);
         }
-        let conflict = ROUTES
-            .get()
-            .iter()
-            .any(|e| e.used && e.vec != vec && e.kind == KIND_DIRECT && e.pc != pc);
+        let conflict = with_routes(|routes| {
+            routes
+                .iter()
+                .any(|e| e.used && e.vec != vec && e.kind == KIND_DIRECT && e.pc != pc)
+        });
         if conflict {
             // The one-`stvec` constraint.  See the module docstring: the gate does
             // not grow a demux table.
@@ -125,17 +153,18 @@ pub fn set(vec: u16, kind: u8, pc: u64, privl: u8) -> Result<(), Refusal> {
     // Reserve the representation before touching hardware. A full table must be
     // a refusal with no side effects, not a live route whose transcript says it
     // failed.
-    record(vec, kind, pc, privl)?;
+    record(vec, kind, pc)?;
     apply(vec, kind);
 
     // All direct routes share the one S-mode entry. Recompute it from committed
     // table state, including zero when the last direct route is released.
-    let next_pc = ROUTES
-        .get()
-        .iter()
-        .find(|e| e.used && e.kind == KIND_DIRECT)
-        .map(|e| e.pc)
-        .unwrap_or(0);
+    let next_pc = with_routes(|routes| {
+        routes
+            .iter()
+            .find(|e| e.used && e.kind == KIND_DIRECT)
+            .map(|e| e.pc)
+            .unwrap_or(0)
+    });
     apply_stvec(next_pc);
     Ok(())
 }
@@ -145,10 +174,12 @@ pub fn set(vec: u16, kind: u8, pc: u64, privl: u8) -> Result<(), Refusal> {
 /// PLIC source vectors and the raw supervisor-external vector all share SEIE,
 /// so neither spelling may clear it while the other remains direct.
 fn any_direct_irq(irq: u16) -> bool {
-    ROUTES.get().iter().any(|e| {
-        e.used
-            && e.kind == KIND_DIRECT
-            && (e.vec == irq || (irq == IRQ_S_EXT && e.vec >= VEC_PLIC_BASE))
+    with_routes(|routes| {
+        routes.iter().any(|e| {
+            e.used
+                && e.kind == KIND_DIRECT
+                && (e.vec == irq || (irq == IRQ_S_EXT && e.vec >= VEC_PLIC_BASE))
+        })
     })
 }
 
@@ -199,10 +230,11 @@ pub static WANT_MEDELEG: core::sync::atomic::AtomicU64 = core::sync::atomic::Ato
 pub static ANY_ROUTE: AtomicBool = AtomicBool::new(false);
 
 pub fn has_direct() -> bool {
-    ROUTES
-        .get()
-        .iter()
-        .any(|entry| entry.used && entry.kind == KIND_DIRECT)
+    with_routes(|routes| {
+        routes
+            .iter()
+            .any(|entry| entry.used && entry.kind == KIND_DIRECT)
+    })
 }
 
 fn delegate_irq(irq: u16, on: bool) {
@@ -248,51 +280,42 @@ fn apply_stvec(pc: u64) {
 
 pub static PENDING_STVEC: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
 
-fn record(vec: u16, kind: u8, pc: u64, privl: u8) -> Result<(), Refusal> {
-    let table = ROUTES.get();
-    for e in table.iter_mut() {
-        if e.used && e.vec == vec {
-            *e = if kind == KIND_PORT {
-                Entry::empty()
-            } else {
-                Entry {
+fn record(vec: u16, kind: u8, pc: u64) -> Result<(), Refusal> {
+    with_routes_mut(|table| {
+        for e in table.iter_mut() {
+            if e.used && e.vec == vec {
+                *e = if kind == KIND_PORT {
+                    Entry::empty()
+                } else {
+                    Entry {
+                        vec,
+                        kind,
+                        pc,
+                        used: true,
+                    }
+                };
+                return Ok(());
+            }
+        }
+        // PORT is the default and consumes no table entry. This also means a
+        // bind/release heal loop can run forever without exhausting a historical
+        // list of vectors that are no longer installed.
+        if kind == KIND_PORT {
+            return Ok(());
+        }
+        for e in table.iter_mut() {
+            if !e.used {
+                *e = Entry {
                     vec,
                     kind,
-                    privl,
                     pc,
                     used: true,
-                }
-            };
-            return Ok(());
+                };
+                return Ok(());
+            }
         }
-    }
-    // PORT is the default and consumes no table entry. This also means a
-    // bind/release heal loop can run forever without exhausting a historical
-    // list of vectors that are no longer installed.
-    if kind == KIND_PORT {
-        return Ok(());
-    }
-    for e in table.iter_mut() {
-        if !e.used {
-            *e = Entry {
-                vec,
-                kind,
-                privl,
-                pc,
-                used: true,
-            };
-            return Ok(());
-        }
-    }
-    Err(Refusal::Full)
-}
-
-pub fn lookup(vec: u16) -> Option<Entry> {
-    ROUTES
-        .get()
-        .iter()
-        .copied()
-        .find(|e| e.used && e.vec == vec)
+        Err(Refusal::Full)
+    })
 }
 
 /// A machine external interrupt reached the gate, which means the operator left
@@ -301,12 +324,26 @@ pub fn lookup(vec: u16) -> Option<Entry> {
 /// Note what is *not* here: no handler table, no device knowledge, no attempt to
 /// do anything about it. The gate's entire contribution is "source `n` fired".
 pub fn service_external(hart: usize) {
+    let pending = PENDING_IRQ[hart].load(Ordering::Acquire);
+    if pending != 0 {
+        if !port::send_irq(pending, hart as u32) {
+            return;
+        }
+        platform::plic_complete(hart, false, pending);
+        PENDING_IRQ[hart].store(0, Ordering::Release);
+    }
     loop {
         let source = platform::plic_claim(hart, false);
         if source == 0 {
             return;
         }
-        port::send_irq(source, hart as u32);
+        if !port::send_irq(source, hart as u32) {
+            // Claiming removes the source from delivery until completion. Retain
+            // that ownership and retry on the next actuator/watchdog turn instead
+            // of completing an event the mind never saw.
+            PENDING_IRQ[hart].store(source, Ordering::Release);
+            return;
+        }
         platform::plic_complete(hart, false, source);
     }
 }

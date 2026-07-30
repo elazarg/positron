@@ -172,13 +172,6 @@ pub fn set_mie(v: u64) {
 }
 
 #[inline(always)]
-pub fn mie() -> u64 {
-    let v: u64;
-    unsafe { asm!("csrr {0}, mie", out(reg) v, options(nomem, nostack)) };
-    v
-}
-
-#[inline(always)]
 pub fn set_mepc(v: u64) {
     unsafe { asm!("csrw mepc, {0}", in(reg) v, options(nomem, nostack)) };
 }
@@ -213,22 +206,8 @@ pub fn set_stvec(v: u64) {
 }
 
 #[inline(always)]
-pub fn mideleg() -> u64 {
-    let v: u64;
-    unsafe { asm!("csrr {0}, mideleg", out(reg) v, options(nomem, nostack)) };
-    v
-}
-
-#[inline(always)]
 pub fn set_mideleg(v: u64) {
     unsafe { asm!("csrw mideleg, {0}", in(reg) v, options(nomem, nostack)) };
-}
-
-#[inline(always)]
-pub fn medeleg() -> u64 {
-    let v: u64;
-    unsafe { asm!("csrr {0}, medeleg", out(reg) v, options(nomem, nostack)) };
-    v
 }
 
 #[inline(always)]
