@@ -9,7 +9,7 @@ PLAN.md §2 M1 exit criterion:
 `./mx demo m1`; regression net is `python3 -m unittest tests.test_gate_boot` (53 tests).
 
 - environment: QEMU 10.1.0 `-M virt` RISC-V64, 4 harts, 1 GiB, `-bios none`
-- current machine-side code: **1894 lines** of Rust + assembly, budget 2000
+- current machine-side code: **1895 lines** of Rust + assembly, budget 2000
   (`./mx kloc`); the M1 exit artifact and count table below remain 1801
 - artifacts: `m1-exit/transcript.jsonl`, `m1-exit/port.bin` (every byte in both directions),
   `m1-exit/verdict.json`, `notes/m1-gate/ledger.json`

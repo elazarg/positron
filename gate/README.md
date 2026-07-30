@@ -1,6 +1,6 @@
 # gate — the machine-resident stub
 
-*1894 lines of Rust and assembly. Everything else on this machine, the operator put there.*
+*1895 lines of Rust and assembly. Everything else on this machine, the operator put there.*
 
 The gate is an actuator. It executes verbs arriving on the port and forwards events to the port.
 It never chooses among alternatives. If you find a policy in here, that is a bug against
@@ -140,7 +140,7 @@ elects itself the actuator by compare-exchange — exactly one winner. The boot 
 takes the first turn deterministically; every later turn is contested. The heartbeat
 is emitted once per watchdog epoch by whoever gets there first.
 
-## Eleven things that were wrong, and how they were found
+## Twelve things that were wrong, and how they were found
 
 Recorded because a 1.8 kloc trusted base earns trust by saying what went wrong in it.
 
@@ -203,6 +203,12 @@ Recorded because a 1.8 kloc trusted base earns trust by saying what went wrong i
     resumed a repaired NIC that could never receive another packet. `run` is now
     the target-hart instruction synchronization point and retains captured
     lower-privilege interrupt enables.
+11. **Preserving the parked snapshot initially hid port-routed device
+    interrupts.** Disabling nested M-mode interrupts in the actuator fixed item 9,
+    but also disabled the ordinary PLIC trap path when no workload was running.
+    The polling actuator now drains gate-owned PLIC sources once per watchdog
+    epoch. Running workloads still use the interrupt path; the parked actuator
+    keeps its cargo frame intact.
 
 ## Building and testing
 

@@ -191,6 +191,11 @@ pub(crate) fn actuator_loop() -> ! {
         if epoch != seen_epoch {
             seen_epoch = epoch;
             trap::watchdog(hart);
+            // A parked actuator cannot take a nested M external interrupt
+            // without overwriting the parked cargo frame in HartCtl.  Drain
+            // gate-owned PLIC sources here instead; running harts still take
+            // the ordinary hardware interrupt path.
+            route::service_external(hart);
         }
         // Probe without the lock.  Spinning *inside* the lock would starve the
         // heartbeat and the frozen-hart reports, which both need a turn on the

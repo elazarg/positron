@@ -157,7 +157,7 @@ tokens are zero; inventory =
 `{ethernet-ring-v1, http-wiring, uart, virtio-net-reflex}`. Evidence and limits
 are published in `bench/results/M2-exit.md`.
 
-### M3 — Society — ~2–3 weeks
+### M3 — Society — **DONE** (`bench/results/M3-exit.md`)
 
 **Proves:** chosen-per-job isolation and autonomous healing — falsification #2 continued, #7 starts (assurance honesty).
 
@@ -169,18 +169,28 @@ Work items:
    `recipes/pmp-cell`: PMP is an M-mode mechanism, not installable S-mode cargo.
    No DMA-capable device may be delegated to the cell (DESIGN.md §7 isolation row).
 2. Optional wasm/SFI flavor deferred per the standing decision above.
-3. **IN PROGRESS:** the first ordinary job, `workloads/checksum`, runs to an
+3. **DONE:** the first ordinary job, `workloads/checksum`, runs to an
    independently recomputed result inside a 64 KiB cell with no device, queue,
    vector, page table, or DMA authority. Its transcript, verdict, and per-
    obligation assurance ledger are published in `bench/results/m3-checksum/`
-   and `notes/m3-checksum/`. Next, run it concurrently with HTTP and a separate
-   batch workload; operator chooses and documents isolation per job in an
-   **assurance manifest v1** (`notes/` schema per DESIGN.md §5.3: obligation →
-   mechanism → assumptions → residual risk).
-4. Fault-injection rig: corrupt a reflex / trigger crashes on schedule; heal loop measured (freeze → diagnose → patch → reinstall).
-5. Ingestion discipline v1: reflexes pre-digest telemetry into structured events; harness enforces the data/instruction boundary on everything peeked (DESIGN.md §5.3, §12).
+   and `notes/m3-checksum/`. The exit run occupies all four harts with HTTP,
+   a separate continuously progressing batch workload, the confined checksum,
+   and the NIC owner. The per-obligation society ledger is published in
+   `notes/m3-society/`.
+4. **DONE:** the reusable executable-corruption healer requires a matching
+   immutable RX corpus segment, patches only measured differences, verifies the
+   full segment, and resumes the exact frozen context. The live NIC recipe
+   recovered to an exact HTTP response in 28.957 ms with zero human intervention.
+5. **DONE:** ingestion discipline v1 lives at the harness-wide boundary:
+   reader-facing peek, serial, device-tree, and event paths use provenance-labelled
+   nonce envelopes; source-level tests prevent a new console/MCP path from
+   bypassing it. This is a mitigation, not a claim that prompt injection is solved.
 
-Exit: injected reflex crash healed autonomously < 5 min, no human; untrusted workload demonstrably confined (probe suite); manifests audit clean (no "judgment" entry claiming "proved").
+Exit: **MET.** Three workloads ran concurrently; the device-free PMP job was
+demonstrably confined; scheduled live NIC-cargo corruption was autonomously
+diagnosed, minimally patched, verified, resumed, and serving in 28.957 ms; the
+assurance ledger and measured/declarative inventories audited clean. Evidence
+and limits are in `bench/results/M3-exit.md`.
 
 ### M4 — Judgment — ~1–2 weeks
 
@@ -261,10 +271,11 @@ an embodied continuation capsule.
 - **W1 Harness & workshop** — grows every milestone; the M0 rig stays the test cell for every novel reflex before live install (DESIGN.md §5.3).
 - **W2 Gate** — M1 and M5 were the expected growth points. M3 falsified that
   estimate: a safe PMP cell required 78 lines of bounded mechanism, taking the
-  Stage-I gate from 1801 to 1879/2000. The M3 society then exposed three gate
-  correctness bugs whose fixes took it to 1894/2000: hart-count-dependent
+  Stage-I gate from 1801 to 1879/2000. The M3 society then exposed four gate
+  correctness bugs whose fixes took it to 1895/2000: hart-count-dependent
   backstop timing, actuator overwrite of parked contexts, and `run` losing both
-  instruction synchronization and delegated interrupt enables. Until M5,
+  instruction synchronization and delegated interrupt enables, followed by the
+  polling actuator failing to drain gate-owned device interrupts. Until M5,
   further growth is for bugs only; any exception is another
   falsification-#1 data point.
 - **W3 Recipe corpus** — every recipe ships source + blob + sidecar + a note stating its assurance level; corpus versioned with the mind, never resident on the machine (checklist §9.7).
@@ -283,7 +294,7 @@ an embodied continuation capsule.
 | M0 | #4 first data — **measured: judgment paid on nothing.** `planner0:decode` reaches 3/3 on the repair task and a 40-line `keyword-scanner` reaches 7/7 on the layout task, both with no model. T3's published result is **withdrawn**: the task pre-translated the semantics it claimed to test. See `bench/results/M0-exit.md`. |
 | M1 | #1 budget watch begins — gate **1801**/2000. Grew 1406 → 1425 → 1554 → 1801 across three rounds of bug-fixing, all mechanism (nested-trap stack, per-hart delegation and CSR execution, snapshot capture, fault fixup, actuator election, transactional routes). Counted per round in `bench/results/M1-exit.md`; the remaining 199-line margin is now narrow and explicit. |
 | M2 | #2, #3 first data |
-| M3 | #2, #7; PMP-cell safety needed **78 new gate lines**, contrary to the original “unchanged” estimate. The society run exposed three further context/watchdog bugs; their fixes bring the gate to **1894**/2000. Live probes cover confinement, code repair, parked-context integrity, and delegated interrupt preservation. |
+| M3 | #2, #7; PMP-cell safety needed **78 new gate lines**, contrary to the original “unchanged” estimate. The society run exposed four further context/watchdog/interrupt bugs; their fixes bring the gate to **1895**/2000. Live probes cover confinement, code repair, parked-context integrity, delegated interrupt preservation, and gate-owned device delivery. |
 | M4 | #4 verdict, #3 strengthened — **go/no-go** |
 | M5 | #5, #6 (emulated device), #1 (v2 budget) |
 | M6 | #6 (real device), pre-embodiment review of #1–#7 |
