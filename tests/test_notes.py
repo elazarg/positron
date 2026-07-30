@@ -27,6 +27,7 @@ import unittest
 
 from harness.notes import (
     Assurance,
+    Component,
     Irreversibility,
     Job,
     Ledger,
@@ -251,6 +252,21 @@ class TestInventory(unittest.TestCase):
         self.assertIn("http-wiring", inv)
         self.assertIn("isolation:pmp-cell", inv)
 
+    def test_protocols_and_transports_are_inventory_components(self):
+        led = Ledger(machine="t")
+        led.components["uart"] = Component(
+            name="uart", kind="transport", evidence="transcript backend"
+        )
+        led.components["ring"] = Component(
+            name="ethernet-ring-v1", kind="protocol", evidence="poked ring ranges"
+        )
+        self.assertEqual(led.inventory(), ["ethernet-ring-v1", "uart"])
+
+    def test_an_unevidenced_component_is_dishonest(self):
+        led = Ledger(machine="t")
+        led.components["ghost"] = Component(name="ghost", kind="protocol", evidence="")
+        self.assertTrue(any("no evidence" in p for p in led.audit()), led.audit())
+
 
 class TestAgainstTheTranscript(unittest.TestCase):
     """PLAN.md §5 item 4: the notes must be consistent with what actually happened.
@@ -290,6 +306,15 @@ class TestAgainstTheTranscript(unittest.TestCase):
         problems = check_against_transcript(led, [])
         self.assertTrue(any("no matching run" in p for p in problems), problems)
 
+    def test_a_job_region_nobody_poked_is_caught(self):
+        led = Ledger(machine="t")
+        led.jobs["http"] = Job(
+            name="http",
+            regions=[{"paddr": 0x8024_0000, "memsz": 64}],
+        )
+        problems = check_against_transcript(led, [])
+        self.assertTrue(any("no poke covering it" in p for p in problems), problems)
+
     def test_refused_commands_do_not_count_as_having_happened(self):
         led = Ledger(machine="t")
         led.reflexes["real"] = Reflex(name="real", recipe="r", addr=0x8020_0000,
@@ -311,6 +336,9 @@ class TestPersistence(unittest.TestCase):
         led.undertake("x", "y", Assurance.TESTED, assumptions=["a"], evidence="e")
         led.reflexes["r"] = Reflex(name="r", recipe="rr", addr=1, length=2, entry=1,
                                    vectors=[25], assurance=Assurance.ISOLATED)
+        led.components["ring"] = Component(
+            name="ring", kind="protocol", evidence="transcript seq 4"
+        )
         # The job must own the hart it claims, or `audit` will rightly object —
         # which it did, the first time this test was written.
         led.jobs["http"] = Job(name="http", harts=[1])
@@ -327,6 +355,7 @@ class TestPersistence(unittest.TestCase):
         self.assertIs(back.channels["net"].irreversibility, Irreversibility.IRREVERSIBLE)
         self.assertIs(back.obligations["x"].assurance, Assurance.TESTED)
         self.assertIs(back.reflexes["r"].assurance, Assurance.ISOLATED)
+        self.assertEqual(back.components["ring"].kind, "protocol")
         self.assertEqual(back.jobs["http"].harts, [1])
         self.assertEqual(back.audit(), [])
 

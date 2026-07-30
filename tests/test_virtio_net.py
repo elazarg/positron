@@ -43,6 +43,7 @@ RING_CAPACITY = 8
 RING_HEADER = 64
 RING_STRIDE = 2048
 RING_PAYLOAD = RING_STRIDE - 16
+RING_BYTES = RING_HEADER + RING_CAPACITY * RING_STRIDE
 RING_PRODUCER = 24
 RING_CONSUMER = 32
 
@@ -264,8 +265,9 @@ class TestVirtioNetReflex(unittest.TestCase):
             0,
             0,
         )
-        cls.rig.poke(cls.RX_RING, ring_header)
-        cls.rig.poke(cls.TX_RING, ring_header)
+        ring_image = ring_header + bytes(RING_BYTES - len(ring_header))
+        cls.rig.poke_chunked(cls.RX_RING, ring_image)
+        cls.rig.poke_chunked(cls.TX_RING, ring_image)
 
         claim = (
             cls.plic

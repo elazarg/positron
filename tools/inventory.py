@@ -40,13 +40,17 @@ def inventory_from_transcript(path: str) -> dict:
     ticks: list[int] = []
     sysregs: set[str] = set()
     events: dict[str, int] = {}
+    inventory_claims: list[dict] = []
     backend = "unknown"
     caps: list[str] = []
 
     for rec in read_jsonl(path):
-        if rec.dir == "note" and rec.name == "session":
-            backend = rec.args.get("backend", backend)
-            caps = rec.args.get("capabilities", caps)
+        if rec.dir == "note":
+            if rec.name == "session":
+                backend = rec.args.get("backend", backend)
+                caps = rec.args.get("capabilities", caps)
+            elif rec.name == "note" and isinstance(rec.args.get("inventory"), dict):
+                inventory_claims.append(rec.args["inventory"])
             continue
         if rec.dir == "evt":
             events[rec.name] = events.get(rec.name, 0) + 1
@@ -89,9 +93,26 @@ def inventory_from_transcript(path: str) -> dict:
         if t.get("kind") == "direct"
     ]
 
-    items: list[str] = []
-    items += [f"reflex:{r['name']}" for r in reflexes]
-    items += [f"code@0x{i['addr']:x}" for i in installed]
+    semantic, rejected, named_regions, named_entries, named_vectors = (
+        _validate_inventory_claims(
+            inventory_claims,
+            backend=backend,
+            poked_regions=regions,
+            entered=entered,
+            routes=routes,
+        )
+    )
+
+    items: list[str] = list(semantic)
+    items += [
+        f"reflex:{r['name']}" for r in reflexes if r["vec"] not in named_vectors
+    ]
+    items += [
+        f"code@0x{i['addr']:x}"
+        for i in installed
+        if not _covered_by(i["addr"], i["len"], named_regions)
+        and not set(i["entered_at"]) <= named_entries
+    ]
     if ticks:
         items.append(f"watchdog@{ticks[-1]}us")
 
@@ -99,7 +120,8 @@ def inventory_from_transcript(path: str) -> dict:
         "transcript": os.path.relpath(path, REPO) if path.startswith(REPO) else path,
         "backend": backend,
         "capabilities": caps,
-        "inventory": items,
+        "inventory": sorted(set(items)),
+        "inventory_notes_rejected": rejected,
         "installed_code": installed,
         "reflexes": reflexes,
         "vectors_routed_to_port": [
@@ -139,6 +161,102 @@ def _coalesce(pokes: list[tuple[int, int]]) -> list[tuple[int, int]]:
         else:
             out.append([lo, hi])
     return [(lo, hi) for lo, hi in out]
+
+
+def _covered_by(addr: int, length: int, regions: list[tuple[int, int]]) -> bool:
+    end = addr + length
+    return any(lo <= addr and end <= hi for lo, hi in regions)
+
+
+def _validate_inventory_claims(
+    claims: list[dict],
+    *,
+    backend: str,
+    poked_regions: list[tuple[int, int]],
+    entered: set[int],
+    routes: dict[int, dict],
+) -> tuple[list[str], list[dict], list[tuple[int, int]], set[int], set[int]]:
+    """Accept semantic names only when their transcript evidence exists."""
+    accepted: list[str] = []
+    rejected: list[dict] = []
+    named_regions: list[tuple[int, int]] = []
+    named_entries: set[int] = set()
+    named_vectors: set[int] = set()
+
+    for claim in claims:
+        item = claim.get("item")
+        evidence = claim.get("evidence")
+        reason = ""
+        claim_regions: list[tuple[int, int]] = []
+        claim_entries: set[int] = set()
+        claim_vectors: set[int] = set()
+        if not isinstance(item, str) or not item:
+            reason = "item must be a non-empty string"
+        elif not isinstance(evidence, dict) or not evidence:
+            reason = "evidence must be a non-empty object"
+        elif set(evidence) - {"backend", "regions", "entries", "routes"}:
+            reason = "evidence contains an unknown key"
+        elif "backend" in evidence and evidence["backend"] != backend:
+            reason = f"backend is {backend!r}, not {evidence['backend']!r}"
+
+        if not reason:
+            for region in evidence.get("regions", []):
+                if (
+                    not isinstance(region, dict)
+                    or not isinstance(region.get("addr"), int)
+                    or not isinstance(region.get("len"), int)
+                    or region["len"] <= 0
+                ):
+                    reason = "region evidence must contain positive integer addr/len"
+                    break
+                lo, hi = region["addr"], region["addr"] + region["len"]
+                if not _covered_by(lo, region["len"], poked_regions):
+                    reason = f"no successful poke covers 0x{lo:x}+{region['len']}"
+                    break
+                claim_regions.append((lo, hi))
+
+        if not reason:
+            raw_entries = evidence.get("entries", [])
+            if not isinstance(raw_entries, list) or not all(
+                isinstance(entry, int) for entry in raw_entries
+            ):
+                reason = "entries evidence must be a list of integers"
+            else:
+                claim_entries = set(raw_entries)
+                missing = claim_entries - entered
+                if missing:
+                    reason = (
+                        "entries were never run or routed: "
+                        + ", ".join(f"0x{entry:x}" for entry in sorted(missing))
+                    )
+
+        if not reason:
+            for route in evidence.get("routes", []):
+                if (
+                    not isinstance(route, dict)
+                    or not isinstance(route.get("vec"), int)
+                    or not isinstance(route.get("pc"), int)
+                ):
+                    reason = "route evidence must contain integer vec/pc"
+                    break
+                actual = routes.get(route["vec"], {})
+                if actual.get("kind") != "direct" or actual.get("pc") != route["pc"]:
+                    reason = (
+                        f"vector {route['vec']} is not routed direct to "
+                        f"0x{route['pc']:x}"
+                    )
+                    break
+                claim_vectors.add(route["vec"])
+
+        if reason:
+            rejected.append({"item": item, "reason": reason})
+            continue
+        accepted.append(item)
+        named_regions.extend(claim_regions)
+        named_entries.update(claim_entries)
+        named_vectors.update(claim_vectors)
+
+    return accepted, rejected, named_regions, named_entries, named_vectors
 
 
 def main(argv: list[str] | None = None) -> int:

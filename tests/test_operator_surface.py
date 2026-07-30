@@ -471,6 +471,47 @@ class TestInventory(unittest.TestCase):
         self.assertEqual(len(inv["installed_code"]), 1)
         self.assertEqual(inv["installed_code"][0]["len"], 32)
 
+    def test_semantic_inventory_names_require_machine_evidence(self):
+        from tools.inventory import inventory_from_transcript
+
+        path = self._transcript([
+            {"dir": "cmd", "name": "poke", "args": {"addr": 0x8022_0000,
+                                                    "data": {"len": 64}}},
+            {"dir": "cmd", "name": "run", "args": {"hart": 1, "pc": 0x8022_0000,
+                                                   "priv": 1}},
+            {"dir": "note", "name": "note", "args": {
+                "text": "name installed cargo",
+                "inventory": {
+                    "item": "virtio-net-reflex",
+                    "evidence": {
+                        "regions": [{"addr": 0x8022_0000, "len": 64}],
+                        "entries": [0x8022_0000],
+                    },
+                },
+            }},
+        ])
+        inv = inventory_from_transcript(path)
+        self.assertEqual(inv["inventory"], ["virtio-net-reflex"])
+        self.assertEqual(inv["inventory_notes_rejected"], [])
+
+    def test_a_semantic_name_without_its_claimed_poke_is_rejected(self):
+        from tools.inventory import inventory_from_transcript
+
+        path = self._transcript([
+            {"dir": "note", "name": "note", "args": {
+                "text": "wishful naming",
+                "inventory": {
+                    "item": "ghost-ring",
+                    "evidence": {
+                        "regions": [{"addr": 0x8160_0000, "len": 16448}],
+                    },
+                },
+            }},
+        ])
+        inv = inventory_from_transcript(path)
+        self.assertEqual(inv["inventory"], [])
+        self.assertIn("no successful poke", inv["inventory_notes_rejected"][0]["reason"])
+
     def test_the_committed_demo_transcripts_still_compute(self):
         from tools.inventory import inventory_from_transcript
 

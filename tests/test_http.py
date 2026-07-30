@@ -13,6 +13,21 @@ import struct
 import time
 import unittest
 
+from bench.rawnet import (
+    GUEST_IP,
+    GUEST_MAC,
+    HOST_IP,
+    HOST_MAC,
+    TCP_ACK,
+    TCP_PSH,
+    TCP_SYN,
+    RawHttpPeer,
+    arp_request as _arp_request,
+    parse_tcp as _parse_tcp,
+    peer_recv as _peer_recv,
+    peer_send as _peer_send,
+    tcp_frame as _tcp_frame,
+)
 from harness.devices.virtio_net import VirtioNet
 from harness.dtb import Dtb
 from harness.elf import ElfImage
@@ -26,19 +41,10 @@ GATE = os.path.join(REPO, "build", "gate", "gate.elf")
 DRIVER = os.path.join(REPO, "build", "recipes", "virtio-net.elf")
 HTTP = os.path.join(REPO, "build", "workloads", "http.elf")
 
-GUEST_MAC = b"\x52\x54\x00\x12\x34\x56"
-HOST_MAC = b"\x52\x54\x00\x65\x43\x21"
-GUEST_IP = b"\x0a\x00\x02\x0f"
-HOST_IP = b"\x0a\x00\x02\x02"
-
 RING_MAGIC = 0x3147_4E49_5257_584D
 RING_CAPACITY = 8
 RING_STRIDE = 2048
-
-TCP_FIN = 0x01
-TCP_SYN = 0x02
-TCP_PSH = 0x08
-TCP_ACK = 0x10
+RING_BYTES = 64 + RING_CAPACITY * RING_STRIDE
 
 OK_RESPONSE = (
     b"HTTP/1.1 200 OK\r\n"
@@ -54,110 +60,6 @@ needs_images = unittest.skipUnless(
     all(os.path.exists(path) for path in (GATE, DRIVER, HTTP)),
     "build gate, recipes/virtio-net, and workloads/http first",
 )
-
-
-def _recv_exact(sock: socket.socket, length: int) -> bytes:
-    out = bytearray()
-    while len(out) < length:
-        part = sock.recv(length - len(out))
-        if not part:
-            raise EOFError("QEMU closed the network peer")
-        out += part
-    return bytes(out)
-
-
-def _peer_send(sock: socket.socket, frame: bytes) -> None:
-    sock.sendall(struct.pack(">I", len(frame)) + frame)
-
-
-def _peer_recv(sock: socket.socket) -> bytes:
-    length = struct.unpack(">I", _recv_exact(sock, 4))[0]
-    if length > 65536:
-        raise AssertionError(f"implausible QEMU packet length {length}")
-    return _recv_exact(sock, length)
-
-
-def _checksum(data: bytes) -> int:
-    if len(data) & 1:
-        data += b"\0"
-    words = struct.unpack(f"!{len(data) // 2}H", data)
-    total = sum(words)
-    while total >> 16:
-        total = (total & 0xFFFF) + (total >> 16)
-    return (~total) & 0xFFFF
-
-
-def _arp_request() -> bytes:
-    arp = struct.pack(
-        "!HHBBH6s4s6s4s",
-        1,
-        0x0800,
-        6,
-        4,
-        1,
-        HOST_MAC,
-        HOST_IP,
-        bytes(6),
-        GUEST_IP,
-    )
-    return b"\xff" * 6 + HOST_MAC + b"\x08\x06" + arp
-
-
-def _tcp_frame(
-    sequence: int,
-    acknowledgement: int,
-    flags: int,
-    payload: bytes = b"",
-    *,
-    source_port: int = 49152,
-    destination_port: int = 80,
-) -> bytes:
-    tcp_length = 20 + len(payload)
-    offset_flags = (5 << 12) | flags
-    tcp = struct.pack(
-        "!HHIIHHHH",
-        source_port,
-        destination_port,
-        sequence,
-        acknowledgement,
-        offset_flags,
-        65535,
-        0,
-        0,
-    )
-    pseudo = HOST_IP + GUEST_IP + struct.pack("!BBH", 0, 6, tcp_length)
-    tcp_checksum = _checksum(pseudo + tcp + payload)
-    tcp = tcp[:16] + struct.pack("!H", tcp_checksum) + tcp[18:]
-
-    ip = struct.pack(
-        "!BBHHHBBH4s4s",
-        0x45,
-        0,
-        20 + tcp_length,
-        0x4D58,
-        0,
-        64,
-        6,
-        0,
-        HOST_IP,
-        GUEST_IP,
-    )
-    ip = ip[:10] + struct.pack("!H", _checksum(ip)) + ip[12:]
-    return GUEST_MAC + HOST_MAC + b"\x08\x00" + ip + tcp + payload
-
-
-def _parse_tcp(frame: bytes) -> tuple[int, int, int, bytes]:
-    if len(frame) < 54 or frame[:6] != HOST_MAC or frame[12:14] != b"\x08\x00":
-        raise AssertionError(f"not an IPv4 frame for the peer: {frame.hex()}")
-    ip = frame[14:]
-    ihl = (ip[0] & 0x0F) * 4
-    total = struct.unpack("!H", ip[2:4])[0]
-    if ip[9] != 6 or ip[12:16] != GUEST_IP or ip[16:20] != HOST_IP:
-        raise AssertionError(f"not guest-to-peer TCP: {frame.hex()}")
-    tcp = ip[ihl:total]
-    sequence, acknowledgement, offset_flags = struct.unpack("!IIH", tcp[4:14])
-    offset = (offset_flags >> 12) * 4
-    return sequence, acknowledgement, offset_flags & 0x01FF, tcp[offset:]
 
 
 class _NetworkServiceCase(unittest.TestCase):
@@ -253,8 +155,9 @@ class _NetworkServiceCase(unittest.TestCase):
             0,
             0,
         )
-        cls.rig.poke(cls.RX_RING, ring_header)
-        cls.rig.poke(cls.TX_RING, ring_header)
+        ring_image = ring_header + bytes(RING_BYTES - len(ring_header))
+        cls.rig.poke_chunked(cls.RX_RING, ring_image)
+        cls.rig.poke_chunked(cls.TX_RING, ring_image)
 
         claim = (
             cls.plic
@@ -375,49 +278,9 @@ class TestStaticHttp(_NetworkServiceCase):
         http_before = self._service_stats()
 
         # No Rig call occurs until the complete response has crossed the wire.
-        _peer_send(self.peer, _arp_request())
-        arp_reply = _peer_recv(self.peer)
-        self.assertEqual(arp_reply[:14], HOST_MAC + GUEST_MAC + b"\x08\x06")
-        arp = struct.unpack("!HHBBH6s4s6s4s", arp_reply[14:42])
-        self.assertEqual(arp, (1, 0x0800, 6, 4, 2, GUEST_MAC, GUEST_IP, HOST_MAC, HOST_IP))
-
-        client_sequence = 1000
-        _peer_send(self.peer, _tcp_frame(client_sequence, 0, TCP_SYN))
-        server_sequence, acknowledgement, flags, payload = _parse_tcp(_peer_recv(self.peer))
-        self.assertEqual(acknowledgement, client_sequence + 1)
-        self.assertEqual(flags & (TCP_SYN | TCP_ACK), TCP_SYN | TCP_ACK)
-        self.assertEqual(payload, b"")
-
-        client_sequence += 1
-        server_next = server_sequence + 1
-        _peer_send(
-            self.peer,
-            _tcp_frame(client_sequence, server_next, TCP_ACK),
-        )
-        request = b"GET / HTTP/1.1\r\nHost: maxwell\r\n\r\n"
-        _peer_send(
-            self.peer,
-            _tcp_frame(client_sequence, server_next, TCP_PSH | TCP_ACK, request),
-        )
-        client_sequence += len(request)
-
-        response = bytearray()
-        for _attempt in range(8):
-            sequence, acknowledgement, flags, payload = _parse_tcp(_peer_recv(self.peer))
-            self.assertEqual(acknowledgement, client_sequence)
-            if payload:
-                self.assertEqual(sequence, server_next)
-                response += payload
-                server_next += len(payload)
-            if flags & TCP_FIN:
-                server_next += 1
-            if bytes(response) == OK_RESPONSE:
-                break
-        self.assertEqual(bytes(response), OK_RESPONSE)
-        _peer_send(
-            self.peer,
-            _tcp_frame(client_sequence, server_next, TCP_ACK),
-        )
+        result = RawHttpPeer(self.peer).get()
+        self.assertEqual(result.response, OK_RESPONSE)
+        self.assertGreater(result.latency_ns, 0)
 
         driver_after = self._driver_stats()
         http_after = self._service_stats()

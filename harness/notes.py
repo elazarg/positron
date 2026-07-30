@@ -148,6 +148,21 @@ class Job:
 
 
 @dataclass
+class Component:
+    """A named abstraction that is neither a reflex nor job wiring.
+
+    Protocols and control transports are real parts of a deployment even when
+    they have no entry point of their own. `evidence` names the transcript fact
+    that supports carrying the component in the declared inventory.
+    """
+
+    name: str
+    kind: str  # "transport" | "protocol" | operator-chosen vocabulary
+    evidence: str
+    note: str = ""
+
+
+@dataclass
 class Ledger:
     """The whole of what the operator knows about one machine."""
 
@@ -162,6 +177,7 @@ class Ledger:
     obligations: dict[str, Obligation] = field(default_factory=dict)
     reflexes: dict[str, Reflex] = field(default_factory=dict)
     jobs: dict[str, Job] = field(default_factory=dict)
+    components: dict[str, Component] = field(default_factory=dict)
     journal: list[dict[str, Any]] = field(default_factory=list)
 
     # -- linear ownership ---------------------------------------------------
@@ -275,12 +291,13 @@ class Ledger:
         DESIGN.md §8 ends with `{uart-reflex, virtio-net-reflex, http-wiring,
         tiny-mux}`. This is that list, computed rather than claimed.
         """
-        items = sorted(f"{r.name}" for r in self.reflexes.values())
+        items = sorted(c.name for c in self.components.values())
+        items += sorted(f"{r.name}" for r in self.reflexes.values())
         items += sorted(f"{j.name}-wiring" for j in self.jobs.values() if j.channels)
         items += sorted(
             f"isolation:{j.isolation}" for j in self.jobs.values() if j.isolation != "none"
         )
-        return items
+        return sorted(set(items))
 
     # -- audit ---------------------------------------------------------------
 
@@ -319,6 +336,12 @@ class Ledger:
             if ob.assurance is Assurance.JUDGMENT and not ob.residual_risk:
                 problems.append(
                     f"obligation {ob.id} rests on judgment alone but states no residual risk"
+                )
+
+        for component in self.components.values():
+            if not component.evidence:
+                problems.append(
+                    f"component {component.name} is in the inventory with no evidence"
                 )
 
         for job in self.jobs.values():
@@ -362,6 +385,7 @@ class Ledger:
             "obligations": {k: enc(asdict(v)) for k, v in self.obligations.items()},
             "reflexes": {k: enc(asdict(v)) for k, v in self.reflexes.items()},
             "jobs": {k: asdict(v) for k, v in self.jobs.items()},
+            "components": {k: asdict(v) for k, v in self.components.items()},
             "journal": self.journal,
         }
 
@@ -390,6 +414,9 @@ class Ledger:
             for k, v in d.get("reflexes", {}).items()
         }
         led.jobs = {k: Job(**v) for k, v in d.get("jobs", {}).items()}
+        led.components = {
+            k: Component(**v) for k, v in d.get("components", {}).items()
+        }
         return led
 
     def save(self, path: str) -> None:
@@ -464,6 +491,19 @@ def check_against_transcript(ledger: Ledger, records: Iterable[Any]) -> list[str
                 )
 
     for job in ledger.jobs.values():
+        for region in job.regions:
+            addr = region.get("paddr", region.get("addr"))
+            length = region.get("memsz", region.get("len"))
+            if (
+                isinstance(addr, int)
+                and isinstance(length, int)
+                and length > 0
+                and not covered(addr, length)
+            ):
+                problems.append(
+                    f"job {job.name} claims {length}B at 0x{addr:x}, "
+                    "but the transcript contains no poke covering it"
+                )
         for hart in job.harts:
             if job.entry and (hart, job.entry) not in ran:
                 problems.append(

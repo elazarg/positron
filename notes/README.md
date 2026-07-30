@@ -60,3 +60,13 @@ Per obligation, not per program. One workload may hold three obligations by thre
 `Ledger.audit()` fails on a `proved` with no evidence and on a `judgment` with no stated residual
 risk. That is DESIGN.md §13.7 — "assurance dishonesty" — made into a test that can go red. If it
 never goes red across the project, that is itself a result worth reporting.
+
+## Abstraction inventory
+
+Reflexes and channel-wired jobs name executable abstractions. Protocols and
+control transports have no entry point of their own, so the ledger records them
+as `components`, each with an evidence sentence. An unevidenced component makes
+`Ledger.audit()` fail. The transcript carries the corresponding structured
+inventory notes; `tools/inventory.py` accepts a semantic name only when the
+successful pokes, entries, routes, or backend named as its evidence actually
+occurred.

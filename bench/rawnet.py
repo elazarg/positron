@@ -1,0 +1,288 @@
+"""Small raw-Ethernet peer used by M2 acceptance tests and benchmarks.
+
+QEMU's socket netdev carries each Ethernet frame behind a four-byte big-endian
+length.  This module implements that cable framing plus only the ARP/IPv4/TCP
+client behavior Maxwell's static HTTP service needs.  It is deliberately not a
+general host network stack.
+"""
+
+from __future__ import annotations
+
+import socket
+import struct
+import time
+from dataclasses import dataclass
+
+GUEST_MAC = b"\x52\x54\x00\x12\x34\x56"
+HOST_MAC = b"\x52\x54\x00\x65\x43\x21"
+GUEST_IP = b"\x0a\x00\x02\x0f"
+HOST_IP = b"\x0a\x00\x02\x02"
+
+TCP_FIN = 0x01
+TCP_SYN = 0x02
+TCP_PSH = 0x08
+TCP_ACK = 0x10
+
+
+def recv_exact(sock: socket.socket, length: int) -> bytes:
+    out = bytearray()
+    while len(out) < length:
+        part = sock.recv(length - len(out))
+        if not part:
+            raise EOFError("QEMU closed the network peer")
+        out += part
+    return bytes(out)
+
+
+def peer_send(sock: socket.socket, frame: bytes) -> None:
+    sock.sendall(struct.pack(">I", len(frame)) + frame)
+
+
+def peer_recv(sock: socket.socket) -> bytes:
+    length = struct.unpack(">I", recv_exact(sock, 4))[0]
+    if length > 65536:
+        raise ValueError(f"implausible QEMU packet length {length}")
+    return recv_exact(sock, length)
+
+
+def checksum(data: bytes) -> int:
+    if len(data) & 1:
+        data += b"\0"
+    words = struct.unpack(f"!{len(data) // 2}H", data)
+    total = sum(words)
+    while total >> 16:
+        total = (total & 0xFFFF) + (total >> 16)
+    return (~total) & 0xFFFF
+
+
+def arp_request() -> bytes:
+    arp = struct.pack(
+        "!HHBBH6s4s6s4s",
+        1,
+        0x0800,
+        6,
+        4,
+        1,
+        HOST_MAC,
+        HOST_IP,
+        bytes(6),
+        GUEST_IP,
+    )
+    return b"\xff" * 6 + HOST_MAC + b"\x08\x06" + arp
+
+
+def tcp_frame(
+    sequence: int,
+    acknowledgement: int,
+    flags: int,
+    payload: bytes = b"",
+    *,
+    source_port: int = 49152,
+    destination_port: int = 80,
+) -> bytes:
+    tcp_length = 20 + len(payload)
+    offset_flags = (5 << 12) | flags
+    tcp = struct.pack(
+        "!HHIIHHHH",
+        source_port,
+        destination_port,
+        sequence,
+        acknowledgement,
+        offset_flags,
+        65535,
+        0,
+        0,
+    )
+    pseudo = HOST_IP + GUEST_IP + struct.pack("!BBH", 0, 6, tcp_length)
+    tcp_checksum = checksum(pseudo + tcp + payload)
+    tcp = tcp[:16] + struct.pack("!H", tcp_checksum) + tcp[18:]
+
+    ip = struct.pack(
+        "!BBHHHBBH4s4s",
+        0x45,
+        0,
+        20 + tcp_length,
+        0x4D58,
+        0,
+        64,
+        6,
+        0,
+        HOST_IP,
+        GUEST_IP,
+    )
+    ip = ip[:10] + struct.pack("!H", checksum(ip)) + ip[12:]
+    return GUEST_MAC + HOST_MAC + b"\x08\x00" + ip + tcp + payload
+
+
+def parse_tcp(frame: bytes) -> tuple[int, int, int, bytes]:
+    if len(frame) < 54 or frame[:6] != HOST_MAC or frame[12:14] != b"\x08\x00":
+        raise ValueError(f"not an IPv4 frame for the peer: {frame.hex()}")
+    ip = frame[14:]
+    ihl = (ip[0] & 0x0F) * 4
+    total = struct.unpack("!H", ip[2:4])[0]
+    if ip[9] != 6 or ip[12:16] != GUEST_IP or ip[16:20] != HOST_IP:
+        raise ValueError(f"not guest-to-peer TCP: {frame.hex()}")
+    tcp = ip[ihl:total]
+    sequence, acknowledgement, offset_flags = struct.unpack("!IIH", tcp[4:14])
+    offset = (offset_flags >> 12) * 4
+    return sequence, acknowledgement, offset_flags & 0x01FF, tcp[offset:]
+
+
+def parse_arp_reply(frame: bytes) -> tuple:
+    if len(frame) < 42 or frame[:14] != HOST_MAC + GUEST_MAC + b"\x08\x06":
+        raise ValueError(f"not the expected ARP reply: {frame.hex()}")
+    return struct.unpack("!HHBBH6s4s6s4s", frame[14:42])
+
+
+@dataclass(frozen=True)
+class HttpResult:
+    response: bytes
+    latency_ns: int
+    source_port: int
+
+
+class RawHttpPeer:
+    """One deterministic HTTP/1.1 client on QEMU's raw Ethernet cable."""
+
+    def __init__(self, sock: socket.socket, *, destination_port: int = 80):
+        self.sock = sock
+        self.destination_port = destination_port
+        self._resolved = False
+        self._connections = 0
+
+    def resolve(self) -> None:
+        if self._resolved:
+            return
+        peer_send(self.sock, arp_request())
+        arp = parse_arp_reply(peer_recv(self.sock))
+        expected = (1, 0x0800, 6, 4, 2, GUEST_MAC, GUEST_IP, HOST_MAC, HOST_IP)
+        if arp != expected:
+            raise ValueError(f"unexpected ARP fields: {arp!r}")
+        self._resolved = True
+
+    def get(self, path: bytes = b"/") -> HttpResult:
+        """Open one connection, GET one path, and close it cleanly."""
+        if not path.startswith(b"/") or b" " in path or b"\r" in path or b"\n" in path:
+            raise ValueError(f"unsafe HTTP path {path!r}")
+        self.resolve()
+
+        index = self._connections
+        self._connections += 1
+        source_port = 49152 + (index % 8192)
+        client_sequence = 1000 + index * 4096
+
+        started = time.perf_counter_ns()
+        peer_send(
+            self.sock,
+            tcp_frame(
+                client_sequence,
+                0,
+                TCP_SYN,
+                source_port=source_port,
+                destination_port=self.destination_port,
+            ),
+        )
+        server_sequence, acknowledgement, flags, payload = parse_tcp(
+            peer_recv(self.sock)
+        )
+        if acknowledgement != client_sequence + 1:
+            raise ValueError(
+                f"SYN-ACK acknowledged {acknowledgement}, expected {client_sequence + 1}"
+            )
+        if flags & (TCP_SYN | TCP_ACK) != TCP_SYN | TCP_ACK or payload:
+            raise ValueError(f"unexpected SYN-ACK flags/payload: 0x{flags:x}, {payload!r}")
+
+        client_sequence += 1
+        server_sequence += 1
+        peer_send(
+            self.sock,
+            tcp_frame(
+                client_sequence,
+                server_sequence,
+                TCP_ACK,
+                source_port=source_port,
+                destination_port=self.destination_port,
+            ),
+        )
+        request = b"GET " + path + b" HTTP/1.1\r\nHost: maxwell\r\n\r\n"
+        peer_send(
+            self.sock,
+            tcp_frame(
+                client_sequence,
+                server_sequence,
+                TCP_PSH | TCP_ACK,
+                request,
+                source_port=source_port,
+                destination_port=self.destination_port,
+            ),
+        )
+        client_sequence += len(request)
+
+        response = bytearray()
+        complete = False
+        saw_fin = False
+        completed_ns = 0
+        for _attempt in range(32):
+            sequence, acknowledgement, flags, payload = parse_tcp(peer_recv(self.sock))
+            if acknowledgement != client_sequence:
+                raise ValueError(
+                    f"server acknowledged {acknowledgement}, expected {client_sequence}"
+                )
+            if payload:
+                if sequence != server_sequence:
+                    raise ValueError(
+                        f"server sequence {sequence}, expected {server_sequence}"
+                    )
+                response += payload
+                server_sequence += len(payload)
+            if flags & TCP_FIN:
+                server_sequence += 1
+                saw_fin = True
+            if payload or flags & TCP_FIN:
+                reply_flags = TCP_ACK | (TCP_FIN if flags & TCP_FIN else 0)
+                peer_send(
+                    self.sock,
+                    tcp_frame(
+                        client_sequence,
+                        server_sequence,
+                        reply_flags,
+                        source_port=source_port,
+                        destination_port=self.destination_port,
+                    ),
+                )
+                if flags & TCP_FIN:
+                    client_sequence += 1
+            complete = _http_complete(response)
+            if complete and not completed_ns:
+                completed_ns = time.perf_counter_ns()
+            if complete and saw_fin:
+                break
+        if not complete:
+            raise ValueError(f"incomplete HTTP response after {len(response)} bytes")
+        if not saw_fin:
+            raise ValueError("HTTP server did not close the connection")
+        _sequence, acknowledgement, flags, payload = parse_tcp(peer_recv(self.sock))
+        if acknowledgement != client_sequence or flags & TCP_ACK == 0 or payload:
+            raise ValueError(
+                f"unexpected final close ACK: ack={acknowledgement} "
+                f"flags=0x{flags:x} payload={payload!r}"
+            )
+        return HttpResult(bytes(response), completed_ns - started, source_port)
+
+
+def _http_complete(response: bytes | bytearray) -> bool:
+    marker = response.find(b"\r\n\r\n")
+    if marker < 0:
+        return False
+    headers = bytes(response[:marker]).split(b"\r\n")
+    content_length = None
+    for header in headers[1:]:
+        name, separator, value = header.partition(b":")
+        if separator and name.lower() == b"content-length":
+            try:
+                content_length = int(value.strip())
+            except ValueError as exc:
+                raise ValueError(f"invalid Content-Length {value!r}") from exc
+    if content_length is None:
+        raise ValueError("HTTP response has no Content-Length")
+    return len(response) >= marker + 4 + content_length
