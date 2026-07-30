@@ -1,0 +1,64 @@
+{
+  "backend": "gateport-uart",
+  "channels": {},
+  "components": {},
+  "created": 1785421541.8180902,
+  "hello": {
+    "backend": "gateport-uart",
+    "boot_hart": 0,
+    "dtb_addr": 3219128320,
+    "dtb_len": 0,
+    "gate_len": 61440,
+    "gate_start": 2147483648,
+    "gate_ver": 2,
+    "nharts": 4,
+    "proto_ver": 2,
+    "tick_us": 100000
+  },
+  "jobs": {},
+  "journal": [],
+  "machine": "m4-shift:planner0:slack",
+  "memory": [
+    {
+      "base": 2147483648,
+      "size": 1073741824
+    }
+  ],
+  "obligations": {},
+  "reflexes": {},
+  "resources": {
+    "hart0": {
+      "extent": {},
+      "kind": "hart",
+      "name": "hart0",
+      "note": "",
+      "owner": "j0",
+      "since_seq": null
+    },
+    "hart1": {
+      "extent": {},
+      "kind": "hart",
+      "name": "hart1",
+      "note": "",
+      "owner": "r0",
+      "since_seq": null
+    },
+    "hart2": {
+      "extent": {},
+      "kind": "hart",
+      "name": "hart2",
+      "note": "",
+      "owner": "r1",
+      "since_seq": null
+    },
+    "hart3": {
+      "extent": {},
+      "kind": "hart",
+      "name": "hart3",
+      "note": "",
+      "owner": "j1",
+      "since_seq": null
+    }
+  },
+  "schema_version": 1
+}

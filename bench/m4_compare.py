@@ -42,7 +42,7 @@ def _report(document: dict) -> str:
         "",
         "Every arm received a fresh machine and an independently measured numeric",
         "context. Decisions were executed while exact HTTP requests continued.",
-        "This is control data, not yet the M4 go/no-go verdict.",
+        "This is M4-v1 evidence, not yet the multi-task go/no-go verdict.",
         "",
         f"- source: `{document['source']}`",
         f"- generated: {document['generated']}",
@@ -58,7 +58,15 @@ def _report(document: dict) -> str:
             action += f" hart{decision.get('hart')}"
         score = outcome["score"]
         cost = result.get("arm_cost") or {}
-        tokens = cost.get("total_tokens", cost.get("tokens", "—"))
+        tokens = cost.get("total_tokens", cost.get("tokens"))
+        if tokens is None and (
+            "input_tokens" in cost or "output_tokens" in cost
+        ):
+            tokens = int(cost.get("input_tokens", 0)) + int(
+                cost.get("output_tokens", 0)
+            )
+        if tokens is None:
+            tokens = "—"
         lines.append(
             f"| {result.get('trial', 1)} | {result['arm']} | "
             f"{result['arm_kind']} | {action} | "

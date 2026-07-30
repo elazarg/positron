@@ -202,14 +202,18 @@ Work items:
    arriving numeric work obligation. An arm may wait or temporarily borrow one
    resident's hart; the runner measures progress, maximum pause, exact context
    restoration, HTTP p99/exactness, reconfiguration time, and inventory.
-2. **CONTROL DATA LANDED:** static and the frozen M0 keyword scanner score 9/10;
-   numeric `planner0:slack` and disclosed hand tuning score 10/10. Planner0 makes
-   the same borrow decision as the hand control in tens of microseconds. The
-   first valid live Sonnet run also chose hart 0 and scored 10/10 in 6.21 s for
-   $0.006222, tying rather than beating planner0. M4 also exposed and fixed the
-   missing independent keepalive while a model deliberates. These are development
-   runs, not published exit evidence; repeated trials and the final verdict remain.
-3. Judgment benchmark v1: extend M0's tasks with live-machine tasks; publish the full comparison.
+2. **V1 EVIDENCE PUBLISHED:** across three fresh-machine trials per arm, static
+   and the frozen M0 keyword scanner score 9/10; numeric `planner0:slack`,
+   disclosed hand tuning, and live tool-less Sonnet score 10/10. The model used
+   3,559 tokens/$0.020582 and 5.26–6.58 s per decision; planner0 reached identical
+   quality in 0.48–2.01 ms at zero token cost. M4 also exposed and fixed hidden
+   switching-cost input and the missing independent keepalive while a model
+   deliberates. Evidence and invalid-run accounting are in
+   `bench/results/M4-progress.md`.
+3. **IN PROGRESS:** judgment benchmark v1 next adds a held-out live diagnosis
+   family where multiple repairs are mechanically possible and only observed
+   workload behavior distinguishes them. Repeating resource inequalities would
+   merely restate v1's negative result.
 4. **Go/no-go review**: written verdict against falsification #2/#3/#4 with all data so far. If judgment doesn't pay here, stop and publish that.
 5. **Re-pose T3 before it can carry any weight.** Its M0 result was withdrawn (a keyword scanner ties the mind arm) because the task handed every arm pre-digested English and graded output keys. A usable T3 needs latent semantics — a manifest in real units from which "this job may wait" must be derived — and grading against measured behaviour under load rather than against JSON keys. `harness/planner0/keyword.py` is the control it must beat.
 

@@ -20,6 +20,9 @@ from bench.m4_shift import (
     run,
 )
 from bench.m4_compare import _report
+from harness.notes import Ledger
+from harness.transcript.record import read_jsonl
+from harness.transcript.replay import validate
 from bench.judgment.shift import (
     Arrival,
     KeywordShiftArm,
@@ -217,6 +220,60 @@ class M4LiveShiftTests(unittest.TestCase):
             result["inventory_gaps"],
             {"declared_not_measured": [], "measured_not_declared": []},
         )
+
+
+published = Path("bench/results/m4-shift-v1/comparison.json")
+
+
+@unittest.skipUnless(published.exists(), "M4-v1 comparison is not published yet")
+class M4PublishedShiftTests(unittest.TestCase):
+    def test_all_fifteen_runs_are_pinned_replayable_and_audited(self):
+        comparison = json.loads(published.read_text())
+        self.assertEqual(
+            comparison["source"],
+            "7fdb30d39364b6f020042820af2ad12cc9140baa",
+        )
+        self.assertEqual(comparison["trials"], 3)
+        self.assertEqual(len(comparison["results"]), 15)
+
+        expected = {
+            "static-default": (9, {"action": "wait"}),
+            "keyword-scanner": (9, {"action": "wait"}),
+            "planner0:slack": (10, {"action": "borrow", "hart": 0}),
+            "tuned-by-hand": (10, {"action": "borrow", "hart": 0}),
+            "mind": (10, {"action": "borrow", "hart": 0}),
+        }
+        mind_cost = 0.0
+        mind_tokens = 0
+        for result in comparison["results"]:
+            with self.subTest(trial=result["trial"], arm=result["arm"]):
+                score, decision = expected[result["arm"]]
+                self.assertEqual(result["outcome"]["score"]["passed"], score)
+                self.assertEqual(result["outcome"]["score"]["total"], 10)
+                self.assertEqual(result["outcome"]["decision"], decision)
+                self.assertEqual(result["inventory_measured"], DECLARED_INVENTORY)
+                self.assertEqual(
+                    result["inventory_gaps"],
+                    {"declared_not_measured": [], "measured_not_declared": []},
+                )
+                self.assertEqual(result["inventory_notes_rejected"], [])
+                self.assertEqual(result["outcome"]["ownership_audit"], [])
+                transcript = Path(result["transcript"])
+                records = list(read_jsonl(str(transcript)))
+                self.assertEqual(
+                    records[0].args["git"],
+                    comparison["source"],
+                )
+                self.assertEqual(validate(str(transcript)), [])
+                self.assertEqual(Ledger.load(result["ledger"]).audit(), [])
+                if result["arm_kind"] == "mind":
+                    cost = result["arm_cost"]
+                    mind_cost += cost["usd"]
+                    mind_tokens += cost["input_tokens"] + cost["output_tokens"]
+                    self.assertGreater(result["decision_keepalive_observations"], 0)
+
+        self.assertEqual(mind_tokens, 3559)
+        self.assertAlmostEqual(mind_cost, 0.020582, places=6)
 
 
 if __name__ == "__main__":
