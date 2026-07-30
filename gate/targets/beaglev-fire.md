@@ -148,6 +148,18 @@ machine interface is a checked synthetic register or a transition descriptor
 field will be decided after direct hardware read/write and violation tests; the
 gate will not grow a generic device model in anticipation.
 
+The pre-interface probe is `harness/platforms/polarfire_mpu.py`. It reproduces
+the pinned HAL's raw 64-bit NAPOT encoding and operates only through the
+existing `peek`/`poke` verbs. Its exclusive sequence refuses any
+access-granting locked region, disables and reads back every mutable GEM region
+before enabling one, and attempts immediate revocation if the enabling readback
+fails. This is preparation for the direct hardware experiment, not evidence
+that silicon enforces it.
+
+One vendor-source discrepancy is intentionally unresolved in code: the status
+bitfield places `failed` at bit 43, while the adjacent comment names bit 42.
+The probe reports both until a physical violation identifies the real bit.
+
 ## Acceptance sequence
 
 The physical work proceeds in this order:

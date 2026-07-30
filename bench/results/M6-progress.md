@@ -59,6 +59,20 @@ timeouts, tty restoration, frame resynchronization through boot noise, the U54_1
 boot-hart identity, backend selection, and the absence of fictional reset
 control.
 
+## Pre-interface IOPMP probe
+
+The pinned PolarFire HAL reduces each external-master MPU entry to one 64-bit
+NAPOT register. An operator-side probe now reproduces that encoding for all ten
+masters without adding a gate verb. Its GEM0 sequence preflights all eight
+regions, refuses any locked access grant before mutation, revokes and reads back
+every mutable region, stages the new range while disabled, and only then enables
+it. A bad enabling readback triggers immediate revocation.
+
+This is checked ordering, not physical protection evidence. Direct silicon must
+still establish the register's access semantics, resolve whether the vendor's
+failure indication is bit 42 or 43, and show that out-of-range DMA leaves guarded
+bytes unchanged.
+
 ## Verification
 
 - both platform feature sets compile;
@@ -66,8 +80,9 @@ control.
 - disassembly shows QEMU chooses boot hart 0 and BeagleV-Fire chooses boot hart
   1 at `_start`;
 - 76 live QEMU gate tests pass with the shared transport changes;
-- all 641 discovered tests pass in the host-only profile (158 QEMU-dependent
-  cases skipped there), including the six physical-port tests; and
+- all 650 discovered tests pass in the host-only profile (158 QEMU-dependent
+  cases skipped there), including the six physical-port and nine pre-interface
+  IOPMP probe tests; and
 - current gate: **3116/4000**.
 
 ## Not yet evidence

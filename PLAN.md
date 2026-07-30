@@ -382,7 +382,10 @@ Work items (target per standing decision at M5 exit):
    GEM Ethernet DMA cell, then delegate the device to an untrusted partition
    and prove an out-of-cell DMA attempt is denied. This is protection rather
    than address translation, which is sufficient and smaller for Maxwell's flat
-   physical namespace.
+   physical namespace. A pinned, operator-side raw-register probe now provides
+   fail-closed disable/stage/enable/readback ordering without adding a gate
+   interface prematurely; direct silicon must resolve the vendor status-bit
+   discrepancy and validate denial before the trusted representation is chosen.
 3. Move that device across a world transition without duplicated authority; document per-device quiescence machinery honestly (falsification #6 evidence either way).
 4. Platform-reality appendix: what implicit state (APIC/MTRR/firmware) had to be confronted and where it lives — none of it in the gate's decision surface (checklist §9 audit).
 
