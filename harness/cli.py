@@ -31,7 +31,7 @@ if REPO not in sys.path:
 from harness import ingest  # noqa: E402
 from harness.become import WorldDescriptor  # noqa: E402
 from harness.protocol.schema import Priv  # noqa: E402
-from harness.verbs.api import Event, Rig, RouteTarget, VerbError  # noqa: E402
+from harness.verbs.api import Event, Rig, RigClosed, RouteTarget, VerbError  # noqa: E402
 
 
 # --------------------------------------------------------------------------
@@ -219,6 +219,7 @@ def cmd_bench(args) -> int:
     module = {
         "judgment": "bench.judgment.run",
         "transition": "bench.m5_transition",
+        "metal-preflight": "bench.m6_preflight",
     }.get(args.which)
     if module is None:
         print(f"no such benchmark: {args.which}", file=sys.stderr)
@@ -391,7 +392,10 @@ class Repl:
         return "\n".join(fmt_event(e) for e in evs) if evs else "no events"
 
     def do_serial(self) -> str:
-        m = getattr(self.s.raw, "machine", None)
+        try:
+            m = getattr(self.s.raw, "machine", None)
+        except RigClosed:
+            m = None
         if m is None:
             return "(this backend has no serial log)"
         return ingest.SESSION.text(
@@ -583,7 +587,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.set_defaults(func=cmd_demo)
 
     sp = sub.add_parser("bench", help="benchmarks")
-    sp.add_argument("which", choices=["judgment", "transition"])
+    sp.add_argument("which", choices=["judgment", "transition", "metal-preflight"])
     sp.add_argument("rest", nargs=argparse.REMAINDER)
     sp.set_defaults(func=cmd_bench)
 

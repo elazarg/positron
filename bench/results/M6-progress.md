@@ -59,6 +59,13 @@ timeouts, tty restoration, frame resynchronization through boot noise, the U54_1
 boot-hart identity, backend selection, and the absence of fictional reset
 control.
 
+The first real connection can immediately run `bench/m6_preflight.py`. It
+records a transcript and verdict while performing reads only: `hello`, all four
+physical hart IDs and ISA reports, physical-time progress, CPU PMP visibility,
+and all eight GEM0 IOPMP entries. Three instrument tests show that the expected
+machine passes, a wrong hart identity fails, and an immutable GEM grant rejects
+the substrate without a write.
+
 ## Pre-interface IOPMP probe
 
 The pinned PolarFire HAL reduces each external-master MPU entry to one 64-bit
@@ -80,7 +87,7 @@ bytes unchanged.
 - disassembly shows QEMU chooses boot hart 0 and BeagleV-Fire chooses boot hart
   1 at `_start`;
 - 76 live QEMU gate tests pass with the shared transport changes;
-- all 650 discovered tests pass in the host-only profile (158 QEMU-dependent
+- all 653 discovered tests pass in the host-only profile (158 QEMU-dependent
   cases skipped there), including the six physical-port and nine pre-interface
   IOPMP probe tests; and
 - current gate: **3116/4000**.

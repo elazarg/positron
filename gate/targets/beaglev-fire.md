@@ -160,6 +160,12 @@ One vendor-source discrepancy is intentionally unresolved in code: the status
 bitfield places `failed` at bit 43, while the adjacent comment names bit 42.
 The probe reports both until a physical violation identifies the real bit.
 
+Before that mutating probe, `bench/m6_preflight.py` records a read-only first
+boot verdict: the four physical hart identities and ISA privilege extensions,
+advancing physical time, eight addressable CPU PMP entries, and the complete
+GEM0 IOPMP reset state. A locked GEM0 access grant rejects the substrate without
+attempting to rewrite it.
+
 ## Acceptance sequence
 
 The physical work proceeds in this order:

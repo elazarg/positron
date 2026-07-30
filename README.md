@@ -79,6 +79,9 @@ see `tools/install-qemu.sh`.
 ./mx demo m1              # M1 exit criterion: real gate, uart-echo reflex, watchdog comeback
 ./mx bench judgment       # planner0 control arm vs. the mind, per DESIGN §14 M0
 ./mx bench transition --workdir /tmp/m5  # on-machine handoff/rollback timing
+./mx bench metal-preflight --backend serial:path=/dev/ttyUSB0,baud=115200 \
+  --workdir run/beaglev-preflight
+                          # read-only first physical acceptance, start before reset
 python3 -m bench.m2_compare --workdir /tmp/m2 --ledger /tmp/m2-ledger.json
                           # controlled Maxwell/Linux M2 comparison
 ./mx replay <transcript>  # re-execute a transcript and diff the results
