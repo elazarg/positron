@@ -55,8 +55,6 @@ network tests cover v3. The Stage-II gate is 2954/4000 lines.
 - descriptor v3 now gives trusted cargo a concrete non-rewinding physical
   mapping, but machine-enforced monotonic writes or a provisional-effect fence
   remains open;
-- the executable transition proof must be connected to the concrete gate's
-  sovereignty invariant;
 - transition downtime and rollback reliability need published measurements;
 - local code still constructs and invokes the handoff, while the external
   operator supplies `prepare`, acknowledgement, and finalization;
@@ -64,3 +62,11 @@ network tests cover v3. The Stage-II gate is 2954/4000 lines.
   checked PLIC authority, not device semantics hidden in the gate;
 - PMP does not constrain DMA; moving an untrusted DMA owner waits for M6's
   physical platform and IOMMU.
+
+The sovereignty connection is now modeled separately in
+`formal/Maxwell/Sovereignty.lean`: accepted transition steps preserve the
+recoverable gate's timer, trap-vector, port, and protected-memory reserves, and
+an actuator opportunity occurs within one watchdog period under the explicit
+hardware timer-delivery premise. The corresponding live test sees a heartbeat
+while a provisional successor is still fenced, followed by rollback and resumed
+predecessor progress.

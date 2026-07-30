@@ -1271,9 +1271,29 @@ class TestGateTransition(GateCase):
         before = self._wait_word(counter, lambda value: value > 100)
 
         identity = self.rig.prepare()
-        descriptor, _ = self._stage(identity.generation, SPIN, deadline_us=20_000)
+        descriptor, _ = self._stage(identity.generation, SPIN, deadline_us=500_000)
+        self.rig.poll_events(0)  # discard heartbeats from staging
+        activated_at = time.monotonic()
         self.rig.activate(identity.capability, descriptor)
-        time.sleep(0.08)
+        tick = None
+        tick_deadline = time.monotonic() + 0.35
+        while tick is None and time.monotonic() < tick_deadline:
+            tick = next(
+                (
+                    event
+                    for event in self.rig.poll_events(0.05)
+                    if event.name == "tick"
+                ),
+                None,
+            )
+        self.assertIsNotNone(
+            tick,
+            "the provisional successor suppressed the reserved machine timer",
+        )
+        with self.assertRaises(VerbError) as still_provisional:
+            self.rig.poke(SCRATCH, b"\x5a")
+        self.assertEqual(still_provisional.exception.reason, Nak.BAD_STATE)
+        time.sleep(max(0.0, activated_at + 0.6 - time.monotonic()))
         after = self._wait_word(counter, lambda value: value > before)
         self.assertGreater(after, before, "the exact predecessor context resumed")
 

@@ -299,10 +299,15 @@ Work items:
    This closes the accidental copy-rewind bug, but not hostile rollback of a
    counter value: machine-enforced monotonic state or a provisional external
    effect fence is still required before this closes DESIGN.md §10.2.
-5. **W5 TRANSITION AND COMMIT PROOFS LANDED:** the executable Lean transition
+5. **W5 TRANSITION, COMMIT, AND SOVEREIGNTY PROOFS LANDED:** the executable Lean transition
    state machine, transition-safety theorem, rollback counter preservation, and
    commit-uniqueness theorem are in `formal/Maxwell/Transition.lean`.
-   Sovereignty remains the next invariant to connect to the concrete gate.
+   `formal/Maxwell/Sovereignty.lean` makes the gate's protected memory,
+   M-mode timer/trap vector, and operator port independent reserves, proves that
+   accepted transition steps preserve them, and proves an actuator opportunity
+   within one watchdog period under the explicit platform premise that physical
+   time advances and the reserved interrupt is delivered. The live rollback
+   test observes a heartbeat while a provisional successor remains fenced.
 6. **LANDED — FIRST END-TO-END DEVICE TRANSITION:** Descriptor v3 transfers one
    exact MMIO range and one shared-state range while denying predecessor RAM.
    The resident virtio-net
@@ -317,9 +322,9 @@ Work items:
    consecutive fresh-machine runs passed. The predecessor's direct route is
    explicitly withdrawn; the successor polls because its one I/O cell cannot
    also reach the separate PLIC claim page.
-7. **IN PROGRESS — CLOSE M5:** connect the concrete gate's sovereignty invariant
-   to the Lean transition model, then choose a machine-enforced monotonic root
-   or fence for externally committed sequence numbers. A later descriptor may transfer a bounded
+7. **IN PROGRESS — CLOSE M5:** choose a machine-enforced monotonic root or fence
+   for externally committed sequence numbers, and publish transition downtime
+   and rollback reliability. A later descriptor may transfer a bounded
    generic route plus its separate I/O authority atomically; M5 does not smuggle
    PLIC access into the current one-cell descriptor merely to restore the fast
    path.
@@ -332,8 +337,9 @@ CPU-memory ownership handoff, and the virtio-net owner has a tested reset-safe
 continuation boundary that now crosses a real local world transition. The
 successor resumes by polling rather than inheriting the predecessor's direct
 route. Commit uniqueness is proved and trusted cargo now has a concrete
-non-rewinding physical mapping, but monotonic writes are not machine-enforced;
-the concrete sovereignty connection has also not landed.
+non-rewinding physical mapping, but monotonic writes are not machine-enforced.
+The sovereignty theorem is now connected to named gate mechanisms and a live
+provisional-heartbeat/rollback test, conditional on the stated hardware premise.
 
 ### M6 — Metal — ~4–8 weeks
 

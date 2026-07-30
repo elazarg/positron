@@ -351,7 +351,7 @@ Provisional(g,n) --ack(n)--> Acknowledged(g,n) --finalize(n)--> Running(n)
 
 ### 10.2 Activation and rollback
 
-On `activate`, the gate: seals and structurally validates the candidate (it touches no gate memory; entry states are legal; ownership assignments are exclusive; the generation is fresh; referenced pages match their hashes — validation is *structural only*; whether the successor is any good is the constructor's problem); forces all harts out of the old world and snapshots them; blocks or redirects DMA; freezes the predecessor's mutable pages; installs the successor's translation roots and CPU images; enters the successor; and starts the acknowledgement deadline. The local v1 implementation establishes CPU-memory exclusivity from the exact recovery/staging PMP partition before it parks the constructor; external activation remains an operator workshop path whose staging ownership is ledger-supplied. The successor validates its inherited state and `ack`s. A successor that never acknowledges is rolled back to the preserved predecessor.
+On `activate`, the gate: seals and structurally validates the candidate (it touches no gate memory; entry states are legal; ownership assignments are exclusive; the generation is fresh; referenced pages match their hashes — validation is *structural only*; whether the successor is any good is the constructor's problem); forces all harts out of the old world and snapshots them; freezes the predecessor's mutable pages; installs the successor's CPU images and PMP cells; enters the successor; and starts the acknowledgement deadline. The local implementation establishes CPU-memory exclusivity from the exact recovery/staging PMP partition before it parks the constructor; descriptor v3 can also transfer opaque non-executable I/O and shared-state cells. External activation remains an operator workshop path whose staging ownership is ledger-supplied. DMA blocking is not yet gate mechanism: current device cargo must establish a device-specific quiescent boundary, while general untrusted DMA waits for M6's IOMMU platform. The successor validates its inherited state and `ack`s. A successor that never acknowledges is rolled back to the preserved predecessor.
 
 Acknowledgement ends the rollback window but does not free storage. The
 separate `Acknowledged` state makes that fact observable: only `finalize`
@@ -364,10 +364,12 @@ Rollback restores *internal* state only. Effects already committed on compensabl
 
 The executable model now proves strict sequence growth across arbitrary
 accepted steps, including timeout rollback, assuming its `nextCommit` state is
-durable. The current gate has no corresponding semantic counter—it deliberately
-does not parse cargo—so the implementation must still provide a non-rewinding
-shared commit cell or mechanically fence provisional effects. Until then this
-is a proved protocol obligation, not a completed concrete guarantee.
+durable. Descriptor v3 supplies trusted cargo a non-rewinding physical shared
+cell, and a live timeout proves its bytes survive restoration of predecessor
+authority. The gate deliberately does not parse that state or prevent hostile
+cargo from decreasing it, so machine-enforced monotonic writes or a
+provisional-effect fence remains required. This is a proved protocol obligation
+with a concrete honest-cargo mapping, not yet an adversarial guarantee.
 
 ### 10.3 The continuation capsule
 
@@ -506,7 +508,10 @@ Small, mechanizable statements about the *mechanisms* — deliberately not about
   scoped allowed heartbeat; after expiry or epoch transfer, the old authority
   cannot commit another effect.
 
-The first target to mechanize is transition safety; sovereignty is the invariant everything else stands on.
+Transition safety and its sovereignty precondition are now executable Lean
+models. The bounded sovereignty result explicitly assumes that physical time
+advances and the reserved M-mode timer interrupt is delivered; the gate-side
+conclusion is not presented as a proof of silicon or hidden firmware.
 
 ---
 

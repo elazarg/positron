@@ -21,7 +21,9 @@ abbrev CommitSeq := Nat
 
 structure Candidate where
   generation : Generation
+  /-- The successor RAM cell is disjoint from the protected gate image. -/
   gateUntouched : Bool
+  /-- Entry pc, stack, capsule, and descriptor ranges are structurally legal. -/
   entriesLegal : Bool
   /--
   The concrete local gate establishes this with an exact two-child PMP
@@ -29,6 +31,12 @@ structure Candidate where
   -/
   ownershipExclusive : Bool
   pagesMatch : Bool
+  /-- The gate will enter only U- or S-mode, never an installable M-mode world. -/
+  successorLowerPrivilege : Bool
+  /-- Current descriptors carry no interrupt-route continuation. -/
+  directRoutesAbsent : Bool
+  /-- The acknowledgement timeout lies inside the gate's fixed wire bounds. -/
+  deadlineBounded : Bool
 deriving DecidableEq, Repr
 
 structure Region where
@@ -60,7 +68,10 @@ def Candidate.valid (candidate : Candidate) : Bool :=
   candidate.gateUntouched &&
   candidate.entriesLegal &&
   candidate.ownershipExclusive &&
-  candidate.pagesMatch
+  candidate.pagesMatch &&
+  candidate.successorLowerPrivilege &&
+  candidate.directRoutesAbsent &&
+  candidate.deadlineBounded
 
 inductive Phase where
   | running (generation : Generation)

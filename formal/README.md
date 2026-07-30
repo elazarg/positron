@@ -4,7 +4,8 @@ This directory models the small machine-side mechanisms whose correctness is
 part of Maxwell's claim. It does not prove that a successor workload is useful,
 that a model chose well, or that QEMU implements RISC-V correctly.
 
-The first target is the M5 transition engine:
+The current targets are the M5 transition engine and its recoverable
+constitution:
 
 - `Maxwell/Transition.lean` is an executable state machine for
   `prepare/activate/ack/finalize`, deadline rollback, and authoritative commits;
@@ -14,15 +15,37 @@ The first target is the M5 transition engine:
   not rewound, prepared candidates can be abandoned without consuming their
   numbers again, and any two accepted external commits receive strictly
   increasing sequences across arbitrary intervening steps, including rollback.
+- `Maxwell/Sovereignty.lean` places that protocol inside a runtime that keeps
+  gate memory, the M-mode timer/trap vector, and the operator port as independent
+  reserves. It proves every accepted transition preserves those reserves and,
+  if physical time advances and the reserved M-mode timer interrupt is
+  delivered, an actuator opportunity occurs within one configured watchdog
+  period from every well-formed state.
 
 The model intentionally keeps `authority` as a separate state field instead of
 deriving it from the phase. The preservation proof therefore checks that each
 transition updates authority correctly rather than making the theorem true by
 representation alone.
 
-`nextCommit` is a semantic durability assumption in this model. The concrete
-gate does not parse device records or allocate packet sequences. M5 must still
-map this counter to state that cannot rewind with predecessor RAM, or
-mechanically prevent provisional worlds from committing external effects. The
-theorem proves the protocol obligation once that mapping exists; it is not
-evidence that opaque cargo already obeys it.
+Descriptor v3 now maps trusted cargo's commit cursors into a shared physical
+cell whose bytes are not restored with predecessor RAM. `nextCommit` nevertheless
+remains a semantic monotonicity assumption: the concrete gate does not parse
+device records, allocate packet sequences, or prevent hostile cargo from
+writing a smaller value. The theorem proves the protocol obligation once
+monotonic writes or an external-effect fence exists.
+
+The sovereignty liveness result also has an explicit boundary. Lean proves the
+gate/runtime implication, not the hardware premise: it cannot establish that
+silicon advances `mtime`, delivers M-mode interrupts, or lacks a hidden firmware
+layer. Concrete correspondence is:
+
+| Model field | Gate mechanism |
+|---|---|
+| `gateMemoryProtected` | `pmp::lock` and refusal of gate-overlapping cells |
+| `machineTimerOwned` | `clint::arm`; `tick` is clamped and never disables it |
+| `machineTrapVectorOwned` | M-mode `mtvec`; installable code is U/S only |
+| `operatorPortOwned` | `trap::watchdog` services the UART port on every tick |
+| candidate recovery path | U/S privilege, absent direct routes, bounded deadline |
+
+The live transition test observes a heartbeat while a provisional successor is
+still fenced, then observes automatic rollback and resumed predecessor progress.
