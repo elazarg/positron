@@ -37,7 +37,7 @@ inductive Phase where
   | running (generation : Generation)
   | prepared
       (predecessor : Generation)
-      (candidate : Candidate)
+      (successor : Generation)
       (capability : Capability)
   | provisional (predecessor : Generation) (candidate : Candidate)
   | acknowledged (predecessor : Generation) (candidate : Candidate)
@@ -67,11 +67,7 @@ def Machine.boot (generation : Generation := 0) : Machine where
 
 inductive Action where
   | prepare
-      (gateUntouched : Bool)
-      (entriesLegal : Bool)
-      (ownershipExclusive : Bool)
-      (pagesMatch : Bool)
-  | activate (capability : Capability)
+  | activate (capability : Capability) (candidate : Candidate)
   | ack (generation : Generation)
   | finalize (generation : Generation)
   | timeout
@@ -83,29 +79,24 @@ deriving DecidableEq, Repr
 The transition protocol. `none` is a mechanical refusal and leaves the real
 machine unchanged.
 
-`prepare` allocates generation and capability numbers immediately. Consequently
-neither number can be reused if validation later fails or a provisional
-successor times out.
+`prepare` allocates generation and capability numbers immediately. The
+constructor can then put that generation in the capsule before `activate`
+supplies and seals the descriptor. Consequently neither number can be reused if
+validation later fails or a provisional successor times out.
 -/
 def step (machine : Machine) (action : Action) : Option Machine :=
   match machine.phase, action with
-  | .running predecessor,
-      .prepare gateUntouched entriesLegal ownershipExclusive pagesMatch =>
-    let candidate : Candidate := {
-      generation := machine.nextGeneration
-      gateUntouched
-      entriesLegal
-      ownershipExclusive
-      pagesMatch
-    }
+  | .running predecessor, .prepare =>
     some {
       machine with
-      phase := .prepared predecessor candidate machine.nextCapability
+      phase := .prepared predecessor machine.nextGeneration machine.nextCapability
       nextGeneration := machine.nextGeneration + 1
       nextCapability := machine.nextCapability + 1
     }
-  | .prepared predecessor candidate issued, .activate supplied =>
-    if supplied = issued && candidate.valid then
+  | .prepared predecessor successor issued, .activate supplied candidate =>
+    if supplied = issued &&
+        candidate.generation = successor &&
+        candidate.valid then
       some {
         machine with
         phase := .provisional predecessor candidate
@@ -154,11 +145,11 @@ def Invariant (machine : Machine) : Prop :=
       machine.authority = generation ∧
       machine.predecessorReserved = false ∧
       generation < machine.nextGeneration
-  | .prepared predecessor candidate capability =>
+  | .prepared predecessor successor capability =>
       machine.authority = predecessor ∧
       machine.predecessorReserved = false ∧
-      predecessor < candidate.generation ∧
-      candidate.generation < machine.nextGeneration ∧
+      predecessor < successor ∧
+      successor < machine.nextGeneration ∧
       capability < machine.nextCapability
   | .provisional predecessor candidate =>
       machine.authority = candidate.generation ∧

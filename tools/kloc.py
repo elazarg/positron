@@ -116,7 +116,8 @@ def count_tree(root: str) -> dict[str, int]:
             path = os.path.join(dirpath, fn)
             rel = os.path.relpath(path, REPO)
             try:
-                text = open(path, "r", encoding="utf-8", errors="replace").read()
+                with open(path, "r", encoding="utf-8", errors="replace") as handle:
+                    text = handle.read()
             except OSError:
                 continue
             if fn.endswith(RUST_EXT):

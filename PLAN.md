@@ -251,7 +251,12 @@ Work items:
    authority, structural validation before provisional authority, durable
    counter monotonicity, and exact rollback behavior. Gate budget: total < 4
    kloc, CI-enforced.
-2. Capsule schema (`schema_version`, generations, obligations, pending events, device continuations, versioned ledger; shared immutable bulk).
+2. **IN PROGRESS — V1 WIRE FORM LANDED:** `harness/become.py` defines a fixed
+   64-byte, generation-specific successor descriptor and a self-checking opaque
+   continuation capsule directory for obligations, pending events, device
+   continuations, a versioned ledger, and shared immutable references. V1 is
+   deliberately one PMP-confined successor hart with one hashed cell; widening
+   to multi-hart regions happens only after the transition core is live.
 3. `workloads/constructor0`: deterministic local builder — stages a successor world with a *different* layout and a modified tiny-mux, invokes `become`.
 4. Negative tests: bad successor (no ack) → rollback; replayed descriptor → refused; double-activate → refused; commit sequence numbers verified unique across rollback (DESIGN.md §10.2).
 5. **W5 FIRST PROOF LANDED:** the executable Lean transition state machine and

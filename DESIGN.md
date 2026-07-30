@@ -286,17 +286,24 @@ A constructor (the mind, or local code acting for it) builds the successor world
 become(transition_capability, successor_descriptor, continuation_capsule) -> !
 ```
 
-Gate verbs added in Stage II: `prepare(descriptor) → (generation,
-capability)`, `activate(capability)`, `ack(generation)`,
+Gate verbs added in Stage II: `prepare() → (generation, capability)`,
+`activate(capability, descriptor)`, `ack(generation)`,
 `finalize(generation)`; abort/rollback is automatic on failed validation or a
 deadline. A capability is linear because the gate allocates it monotonically
 and accepts it only in the one prepared state that names it; it is not a secret
 or an authentication token.
 
+Identity is allocated before the descriptor is sealed for a concrete reason:
+the continuation capsule names both generations, and its bytes are covered by
+the descriptor's hashes. Returning the successor generation from `prepare`
+lets the constructor finish that capsule before `activate` validates it; taking
+the descriptor in `prepare` would create a hash/allocation cycle or require the
+gate to understand and patch semantic capsule state.
+
 **The transition capability is linear**: generation-bound and one-shot. It makes the following impossible by construction: two branches both becoming the successor; replay of an old descriptor; one device owned by two worlds; authoritative commits from both old and new worlds; stale acknowledgement. Generation and capability numbers are consumed by `prepare`, not by successful finalization, so a rejected or rolled-back candidate is never issued again.
 
 ```
-Running(g) --prepare--> Prepared(g,n,cap) --activate(cap)--> Provisional(g,n)
+Running(g) --prepare()--> Prepared(g,n,cap) --activate(cap,desc)--> Provisional(g,n)
     ^                    | failure/timeout                    | failure/timeout
     |____________________|                                    v
     |_____________________________________________________ Running(g)
