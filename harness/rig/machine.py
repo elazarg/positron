@@ -175,8 +175,7 @@ class Machine:
         deadline = time.monotonic() + timeout
         try:
             QmpClient.wait_for_socket(self.qmp_path, deadline)
-            self._qmp = QmpClient(self.qmp_path, timeout=max(1.0, timeout / 2))
-            self._qmp.connect()
+            self._connect_qmp(deadline, timeout)
             _wait_port(port, deadline, self._proc)
             self._rsp = RspClient("127.0.0.1", port, timeout=max(1.0, timeout / 2))
             self._rsp.connect()
@@ -184,6 +183,33 @@ class Machine:
             raise MachineError(f"QEMU failed to come up: {exc}\n{self.log_tail()}") from exc
         if self._proc.poll() is not None:
             raise MachineError(f"QEMU exited immediately:\n{self.log_tail()}")
+
+    def _connect_qmp(self, deadline: float, timeout: float) -> None:
+        """Connect after the socket path appears, tolerating its pre-listen gap."""
+        # Creating the Unix socket pathname and entering listen(2) are not
+        # atomic. Under a full suite QEMU occasionally exposes the path for a
+        # few milliseconds while connect still returns ECONNREFUSED. Path
+        # existence is readiness to try, not proof that the cable is live.
+        if self._proc is None:  # internal lifecycle invariant
+            raise MachineError("QEMU process is missing during QMP startup")
+        while True:
+            self._qmp = QmpClient(
+                self.qmp_path,
+                timeout=max(1.0, min(timeout / 2, deadline - time.monotonic())),
+            )
+            try:
+                self._qmp.connect()
+                return
+            except ConnectionRefusedError:
+                self._qmp.close()
+                self._qmp = None
+                if self._proc.poll() is not None:
+                    raise MachineError(
+                        f"QEMU exited before QMP listened:\n{self.log_tail()}"
+                    )
+                if time.monotonic() >= deadline:
+                    raise
+                time.sleep(0.01)
 
     def stop(self, grace: float = 2.0) -> None:
         """Terminate the machine and release everything.  Idempotent."""

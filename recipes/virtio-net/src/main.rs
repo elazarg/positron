@@ -1,13 +1,13 @@
-//! A minimal virtio-net Ethernet echo reflex.
+//! A legacy virtio-net driver with a bounded shared-memory Ethernet interface.
 //!
-//! The mind supplies physical addresses in `CONFIG`, binds the NIC's PLIC source
-//! to `_net_reflex`, and runs `_net_start` on the same S-mode hart. Thereafter a
-//! received Ethernet frame is echoed entirely on the machine: no gate code and
-//! no operator verb executes per packet.
+//! The resident code owns the device queues and nothing above Ethernet. RX
+//! interrupts publish frames to an SPSC ring; a separately installed workload
+//! publishes frames to the TX ring; the driver's idle context submits them to
+//! virtio. Neither the gate nor the mind executes per frame.
 //!
-//! This is deliberately below IP. It establishes the resident queue and
-//! interrupt mechanism that later TCP and robot-control rings will use, without
-//! confusing that mechanism with a protocol stack.
+//! The ring layout is deliberately tiny and fixed. It is documented in
+//! `RING.md` and consumed by `workloads/ether-echo` as the first independent
+//! policy process.
 
 #![no_main]
 #![no_std]
@@ -48,6 +48,15 @@ const ETHER_HEADER: usize = 14;
 const BUFFER_SIZE: usize = 2048;
 const RING_CLEAR_BYTES: usize = 8192;
 
+// Shared ring v1. Keep in exact agreement with RING.md and ether-echo.
+const RING_MAGIC: u64 = 0x3147_4e49_5257_584d; // little-endian "MXWRING1"
+const RING_CAPACITY: u64 = 8;
+const RING_HEADER: u64 = 64;
+const RING_STRIDE: u64 = 2048;
+const RING_PAYLOAD: usize = (RING_STRIDE as usize) - 16;
+const RING_PRODUCER: u64 = 24;
+const RING_CONSUMER: u64 = 32;
+
 global_asm!(
     ".section .text.entry",
     ".globl _net_start",
@@ -58,16 +67,76 @@ global_asm!(
     "    j 1b",
 );
 
+// The reflex may now interrupt an active Rust polling loop, not merely `wfi`.
+// Preserve the complete integer context (except x0 and sp) before calling Rust.
 global_asm!(
     ".section .text.reflex",
     ".globl _net_reflex",
     ".balign 4",
     "_net_reflex:",
-    "    addi sp, sp, -16",
-    "    sd   ra, 0(sp)",
+    "    addi sp, sp, -256",
+    "    sd ra,   0(sp)",
+    "    sd gp,   8(sp)",
+    "    sd tp,  16(sp)",
+    "    sd t0,  24(sp)",
+    "    sd t1,  32(sp)",
+    "    sd t2,  40(sp)",
+    "    sd s0,  48(sp)",
+    "    sd s1,  56(sp)",
+    "    sd a0,  64(sp)",
+    "    sd a1,  72(sp)",
+    "    sd a2,  80(sp)",
+    "    sd a3,  88(sp)",
+    "    sd a4,  96(sp)",
+    "    sd a5, 104(sp)",
+    "    sd a6, 112(sp)",
+    "    sd a7, 120(sp)",
+    "    sd s2, 128(sp)",
+    "    sd s3, 136(sp)",
+    "    sd s4, 144(sp)",
+    "    sd s5, 152(sp)",
+    "    sd s6, 160(sp)",
+    "    sd s7, 168(sp)",
+    "    sd s8, 176(sp)",
+    "    sd s9, 184(sp)",
+    "    sd s10,192(sp)",
+    "    sd s11,200(sp)",
+    "    sd t3, 208(sp)",
+    "    sd t4, 216(sp)",
+    "    sd t5, 224(sp)",
+    "    sd t6, 232(sp)",
     "    call net_interrupt",
-    "    ld   ra, 0(sp)",
-    "    addi sp, sp, 16",
+    "    ld ra,   0(sp)",
+    "    ld gp,   8(sp)",
+    "    ld tp,  16(sp)",
+    "    ld t0,  24(sp)",
+    "    ld t1,  32(sp)",
+    "    ld t2,  40(sp)",
+    "    ld s0,  48(sp)",
+    "    ld s1,  56(sp)",
+    "    ld a0,  64(sp)",
+    "    ld a1,  72(sp)",
+    "    ld a2,  80(sp)",
+    "    ld a3,  88(sp)",
+    "    ld a4,  96(sp)",
+    "    ld a5, 104(sp)",
+    "    ld a6, 112(sp)",
+    "    ld a7, 120(sp)",
+    "    ld s2, 128(sp)",
+    "    ld s3, 136(sp)",
+    "    ld s4, 144(sp)",
+    "    ld s5, 152(sp)",
+    "    ld s6, 160(sp)",
+    "    ld s7, 168(sp)",
+    "    ld s8, 176(sp)",
+    "    ld s9, 184(sp)",
+    "    ld s10,192(sp)",
+    "    ld s11,200(sp)",
+    "    ld t3, 208(sp)",
+    "    ld t4, 216(sp)",
+    "    ld t5, 224(sp)",
+    "    ld t6, 232(sp)",
+    "    addi sp, sp, 256",
     "    sret",
 );
 
@@ -75,12 +144,16 @@ global_asm!(
 pub struct Config {
     /// Legacy virtio-mmio register base.
     pub mmio: u64,
-    /// PLIC claim/complete register for this hart's S-mode context.
+    /// PLIC claim/complete register for the NIC owner's S-mode context.
     pub claim: u64,
     pub rx_queue: u64,
     pub tx_queue: u64,
     pub rx_buffers: u64,
     pub tx_buffers: u64,
+    /// Driver-produced Ethernet frames.
+    pub rx_ring: u64,
+    /// Consumer-produced Ethernet frames.
+    pub tx_ring: u64,
 }
 
 #[used]
@@ -92,12 +165,18 @@ pub static mut CONFIG: Config = Config {
     tx_queue: 0,
     rx_buffers: 0,
     tx_buffers: 0,
+    rx_ring: 0,
+    tx_ring: 0,
 };
 
-// ready, error, rx frames, tx frames, drops, rx-used index, tx-avail index.
+// ready, startup error, NIC RX, NIC TX, drops, RX used, TX avail,
+// RX-ring producer, TX-ring consumer, malformed-ring observations.
 #[used]
 #[no_mangle]
-pub static STATS: [AtomicU64; 7] = [
+pub static STATS: [AtomicU64; 10] = [
+    AtomicU64::new(0),
+    AtomicU64::new(0),
+    AtomicU64::new(0),
     AtomicU64::new(0),
     AtomicU64::new(0),
     AtomicU64::new(0),
@@ -117,6 +196,8 @@ fn config() -> Config {
             tx_queue: read_volatile(addr_of!(CONFIG.tx_queue)),
             rx_buffers: read_volatile(addr_of!(CONFIG.rx_buffers)),
             tx_buffers: read_volatile(addr_of!(CONFIG.tx_buffers)),
+            rx_ring: read_volatile(addr_of!(CONFIG.rx_ring)),
+            tx_ring: read_volatile(addr_of!(CONFIG.tx_ring)),
         }
     }
 }
@@ -151,6 +232,24 @@ unsafe fn write_u16(addr: u64, value: u16) {
     write_volatile(addr as *mut u16, value)
 }
 
+#[inline]
+unsafe fn atomic(addr: u64) -> &'static AtomicU64 {
+    &*(addr as *const AtomicU64)
+}
+
+#[inline]
+fn ring_slot(base: u64, sequence: u64) -> u64 {
+    base + RING_HEADER + (sequence % RING_CAPACITY) * RING_STRIDE
+}
+
+unsafe fn valid_ring(base: u64) -> bool {
+    base != 0
+        && base & 7 == 0
+        && read_volatile(base as *const u64) == RING_MAGIC
+        && read_volatile((base + 8) as *const u64) == RING_CAPACITY
+        && read_volatile((base + 16) as *const u64) == RING_STRIDE
+}
+
 fn fail(code: u64) -> ! {
     STATS[1].store(code, Ordering::Release);
     loop {
@@ -158,7 +257,7 @@ fn fail(code: u64) -> ! {
     }
 }
 
-unsafe fn clear_ring(queue: u64) {
+unsafe fn clear_virtqueue(queue: u64) {
     let mut off = 0;
     while off < RING_CLEAR_BYTES {
         write_volatile((queue + off as u64) as *mut u64, 0);
@@ -176,7 +275,7 @@ unsafe fn install_queue(mmio: u64, index: u32, queue: u64) -> bool {
     }
     w32(mmio, QUEUE_NUM, QUEUE_SIZE as u32);
     w32(mmio, QUEUE_ALIGN, 4096);
-    clear_ring(queue);
+    clear_virtqueue(queue);
     w32(mmio, QUEUE_PFN, (queue >> 12) as u32);
     true
 }
@@ -200,12 +299,12 @@ unsafe fn post_all_rx(c: &Config) {
         );
         write_u16(avail(c.rx_queue) + 4 + (2 * id) as u64, id as u16);
     }
-    fence();
+    io_fence();
     write_u16(avail(c.rx_queue) + 2, QUEUE_SIZE as u16);
 }
 
 #[inline]
-fn fence() {
+fn io_fence() {
     unsafe { asm!("fence iorw, iorw", options(nostack)) }
 }
 
@@ -221,6 +320,9 @@ pub extern "C" fn net_start() -> ! {
     {
         fail(1);
     }
+    if unsafe { !valid_ring(c.rx_ring) || !valid_ring(c.tx_ring) } {
+        fail(2);
+    }
 
     unsafe {
         w32(c.mmio, STATUS, 0);
@@ -228,7 +330,7 @@ pub extern "C" fn net_start() -> ! {
         w32(c.mmio, STATUS, S_ACKNOWLEDGE | S_DRIVER);
         w32(c.mmio, DEVICE_FEATURES_SEL, 0);
         if r32(c.mmio, DEVICE_FEATURES) & F_MAC == 0 {
-            fail(2);
+            fail(3);
         }
         w32(c.mmio, DRIVER_FEATURES_SEL, 0);
         w32(c.mmio, DRIVER_FEATURES, F_MAC);
@@ -236,73 +338,139 @@ pub extern "C" fn net_start() -> ! {
         if !install_queue(c.mmio, RX_QUEUE, c.rx_queue)
             || !install_queue(c.mmio, TX_QUEUE, c.tx_queue)
         {
-            fail(3);
+            fail(4);
         }
-        // TX completions are reclaimed by index before the next enqueue. They
-        // need no interrupt of their own; suppressing it also keeps the shared
-        // virtio IRQ line from remaining asserted across an RX completion.
+        // The polling owner reclaims TX by used index. Completion interrupts
+        // would only add contention to the NIC's shared interrupt source.
         write_u16(avail(c.tx_queue), AVAIL_NO_INTERRUPT);
         post_all_rx(&c);
         w32(c.mmio, STATUS, S_ACKNOWLEDGE | S_DRIVER | S_DRIVER_OK);
         let status = r32(c.mmio, STATUS);
         if status & S_FAILED != 0 || status & S_DRIVER_OK == 0 {
-            fail(4);
+            fail(5);
         }
         STATS[0].store(1, Ordering::Release);
 
-        // This context owns the one stvec the operator routed and keeps no live
-        // registers across wfi, so the reflex wrapper only has to preserve sp/ra.
-        asm!("li t0, 0x200", "csrs sie, t0", "csrsi sstatus, 2");
+        // Use an allocator-visible operand. Naming `t0` only in the assembly
+        // text hides the clobber from LLVM; in an active polling loop it may
+        // legitimately keep a live pointer there.
+        asm!(
+            "csrs sie, {mask}",
+            "csrsi sstatus, 2",
+            mask = in(reg) 0x200usize,
+            options(nomem, nostack)
+        );
+        // Shared RAM has no architectural doorbell. Polling here is an explicit
+        // M2 trade: it keeps the device single-owner and the gate out of the ABI.
+        // A later timer/IPI recipe can sleep this hart without changing RING.md.
         loop {
-            asm!("wfi", options(nomem, nostack));
+            if !drain_shared_tx(&c) {
+                core::hint::spin_loop();
+            }
         }
     }
 }
 
-unsafe fn copy_echo(c: &Config, rx_id: usize, length: usize) -> bool {
-    if length < NET_HEADER + ETHER_HEADER || length > BUFFER_SIZE {
+unsafe fn publish_rx(c: &Config, rx_id: usize, device_length: usize) -> bool {
+    if device_length < NET_HEADER + ETHER_HEADER || device_length > BUFFER_SIZE {
         return false;
     }
+    let producer = atomic(c.rx_ring + RING_PRODUCER).load(Ordering::Relaxed);
+    let consumer = atomic(c.rx_ring + RING_CONSUMER).load(Ordering::Acquire);
+    let occupied = producer.wrapping_sub(consumer);
+    if occupied > RING_CAPACITY {
+        STATS[9].fetch_max(1, Ordering::Relaxed);
+        return false;
+    }
+    if occupied == RING_CAPACITY {
+        return false;
+    }
+
+    let length = device_length - NET_HEADER;
+    if length > RING_PAYLOAD {
+        return false;
+    }
+    let src = c.rx_buffers + (rx_id * BUFFER_SIZE + NET_HEADER) as u64;
+    let slot = ring_slot(c.rx_ring, producer);
+    write_volatile(slot as *mut u64, producer.wrapping_add(1));
+    write_volatile((slot + 8) as *mut u64, length as u64);
+    for i in 0..length {
+        write_volatile(
+            (slot + 16 + i as u64) as *mut u8,
+            read_volatile((src + i as u64) as *const u8),
+        );
+    }
+    let next = producer.wrapping_add(1);
+    atomic(c.rx_ring + RING_PRODUCER).store(next, Ordering::Release);
+    STATS[7].store(next, Ordering::Relaxed);
+    true
+}
+
+unsafe fn submit_tx(c: &Config, frame: u64, frame_length: usize) -> bool {
     let tx_avail = STATS[6].load(Ordering::Relaxed) as u16;
     let tx_used = read_u16(used(c.tx_queue) + 2);
     if tx_avail.wrapping_sub(tx_used) as usize >= QUEUE_SIZE {
         return false;
     }
     let tx_id = tx_avail as usize % QUEUE_SIZE;
-    let src = c.rx_buffers + (rx_id * BUFFER_SIZE) as u64;
     let dst = c.tx_buffers + (tx_id * BUFFER_SIZE) as u64;
-
-    // The transmit header requests no offload. Copy only the Ethernet frame:
-    // receive-side header bits describe what the device did and are not a
-    // transmit request.
     for i in 0..NET_HEADER {
         write_volatile((dst + i as u64) as *mut u8, 0);
     }
-    for i in NET_HEADER..length {
+    for i in 0..frame_length {
         write_volatile(
-            (dst + i as u64) as *mut u8,
-            read_volatile((src + i as u64) as *const u8),
+            (dst + NET_HEADER as u64 + i as u64) as *mut u8,
+            read_volatile((frame + i as u64) as *const u8),
         );
     }
-    // Echo to the sender: destination <- old source, source <- old destination.
-    for i in 0..6 {
-        let old_dst = read_volatile((src + NET_HEADER as u64 + i) as *const u8);
-        let old_src = read_volatile((src + NET_HEADER as u64 + 6 + i) as *const u8);
-        write_volatile((dst + NET_HEADER as u64 + i) as *mut u8, old_src);
-        write_volatile((dst + NET_HEADER as u64 + 6 + i) as *mut u8, old_dst);
-    }
 
-    write_desc(c.tx_queue, tx_id, dst, length as u32, 0);
+    write_desc(
+        c.tx_queue,
+        tx_id,
+        dst,
+        (NET_HEADER + frame_length) as u32,
+        0,
+    );
     write_u16(
         avail(c.tx_queue) + 4 + (2 * (tx_avail as usize % QUEUE_SIZE)) as u64,
         tx_id as u16,
     );
-    fence();
+    io_fence();
     write_u16(avail(c.tx_queue) + 2, tx_avail.wrapping_add(1));
-    fence();
+    io_fence();
     w32(c.mmio, QUEUE_NOTIFY, TX_QUEUE);
     STATS[6].store(tx_avail.wrapping_add(1) as u64, Ordering::Relaxed);
     STATS[3].fetch_add(1, Ordering::Relaxed);
+    true
+}
+
+unsafe fn drain_shared_tx(c: &Config) -> bool {
+    let consumer = atomic(c.tx_ring + RING_CONSUMER).load(Ordering::Relaxed);
+    let producer = atomic(c.tx_ring + RING_PRODUCER).load(Ordering::Acquire);
+    let pending = producer.wrapping_sub(consumer);
+    if pending == 0 {
+        return false;
+    }
+    if pending > RING_CAPACITY {
+        STATS[9].fetch_max(1, Ordering::Relaxed);
+        return false;
+    }
+
+    let slot = ring_slot(c.tx_ring, consumer);
+    let sequence = read_volatile(slot as *const u64);
+    let length = read_volatile((slot + 8) as *const u64) as usize;
+    let valid =
+        sequence == consumer.wrapping_add(1) && (ETHER_HEADER..=RING_PAYLOAD).contains(&length);
+    if valid && !submit_tx(c, slot + 16, length) {
+        return false;
+    }
+    if !valid {
+        STATS[4].fetch_add(1, Ordering::Relaxed);
+        STATS[9].fetch_add(1, Ordering::Relaxed);
+    }
+    let next = consumer.wrapping_add(1);
+    atomic(c.tx_ring + RING_CONSUMER).store(next, Ordering::Release);
+    STATS[8].store(next, Ordering::Relaxed);
     true
 }
 
@@ -312,11 +480,11 @@ unsafe fn requeue_rx(c: &Config, id: usize) {
         avail(c.rx_queue) + 4 + (2 * (idx as usize % QUEUE_SIZE)) as u64,
         id as u16,
     );
-    fence();
+    io_fence();
     write_u16(avail(c.rx_queue) + 2, idx.wrapping_add(1));
 }
 
-unsafe fn drain_rx(c: &Config) {
+unsafe fn drain_device_rx(c: &Config) {
     let mut next = STATS[5].load(Ordering::Relaxed) as u16;
     let complete = read_u16(used(c.rx_queue) + 2);
     while next != complete {
@@ -325,7 +493,7 @@ unsafe fn drain_rx(c: &Config) {
         let length = read_volatile((elem + 4) as *const u32) as usize;
         if id < QUEUE_SIZE {
             STATS[2].fetch_add(1, Ordering::Relaxed);
-            if !copy_echo(c, id, length) {
+            if !publish_rx(c, id, length) {
                 STATS[4].fetch_add(1, Ordering::Relaxed);
             }
             requeue_rx(c, id);
@@ -343,16 +511,14 @@ pub extern "C" fn net_interrupt() {
     unsafe {
         let source = read_volatile(c.claim as *const u32);
         loop {
-            // Acknowledge before draining. If another frame arrives while the
-            // queue is being drained, the device then raises a fresh status bit;
-            // acknowledging afterwards would erase that wakeup while leaving
-            // work in the ring.
+            // Acknowledge before draining so a frame arriving during the drain
+            // raises a fresh status bit instead of losing its wakeup.
             let pending = r32(c.mmio, INTERRUPT_STATUS);
             if pending != 0 {
                 w32(c.mmio, INTERRUPT_ACK, pending);
             }
-            drain_rx(&c);
-            fence();
+            drain_device_rx(&c);
+            io_fence();
             let software = STATS[5].load(Ordering::Relaxed) as u16;
             let device = read_u16(used(c.rx_queue) + 2);
             if software == device && r32(c.mmio, INTERRUPT_STATUS) == 0 {

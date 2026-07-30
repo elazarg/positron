@@ -7,13 +7,14 @@ workload is bytes at a physical address plus a pc the operator started a hart
 on, and the platform imposes nothing else (DESIGN.md §9.9: no mandatory
 admission ontology).
 
-These three exist to make the milestones falsifiable:
+These workloads exist to make the milestones falsifiable:
 
 | workload | what it proves | milestone |
 |---|---|---|
 | [`hello`](hello/) | the control loop closes: poke, run, observe | M0 exit |
 | [`crash`](crash/) | a fault is a conversation: diagnose from `mcause`/`mtval`/`mepc`, repair, resume | M0 judgment task T2 |
 | [`hostile-spin`](hostile-spin/) | the operator can always take the machine back | M1 exit |
+| [`ether-echo`](ether-echo/) | device ownership and Ethernet policy can live on different harts behind a bounded ring | M2 |
 
 ## What a workload may assume
 
@@ -22,15 +23,15 @@ Almost nothing, and deliberately so.
 * **No syscalls.** There is no call into the gate; the gate has no on-machine
   clients (DESIGN.md §4). A workload that wants a service talks to a reflex or a
   shared-memory ring the operator wired for it, or it drives a device itself.
-  These three drive the 16550 directly, because at M0 nothing else exists.
-* **No loader.** Nothing relocated the image, zeroed `.bss`, or set up a stack.
-  Each workload does its own `.bss` zeroing and takes its stack from a region
-  `link.ld` carved past the end of the image.
-* **No boot protocol.** They read `mhartid` instead of trusting `a0`/`a1`,
-  because at M1 the *gate* starts them and promises nothing about registers.
-* **Only the harts it was given.** Every hart arrives at the entry point on a
-  `-kernel` boot; the non-boot ones park in `wfi` immediately. Taking a hart
-  nobody delegated is the workload deciding policy, which is not its job.
+  The M0 workloads drive the 16550 directly; `ether-echo` instead uses the exact
+  two-ring contract the operator wired.
+* **No loader on the machine.** For direct M0 boot, a workload initializes its
+  own state. Under the gate, the mind's ELF load plan explicitly writes `.bss`,
+  chooses a stack, and sets the entry registers.
+* **No boot protocol.** Direct-boot workloads read `mhartid` rather than trusting
+  `a0`/`a1`; later workloads document the register and memory wiring they expect.
+* **Only the harts it was given.** Direct-boot images park unwanted reset harts;
+  gate-loaded images start only on the hart named by the operator.
 
 ## Anatomy
 
@@ -39,7 +40,7 @@ workloads/<name>/
 ├── Cargo.toml           # a standalone crate: no deps, no build script, no runtime
 ├── Cargo.lock           # cargo writes it; it lists exactly one package — itself
 ├── .cargo/config.toml   # target triple + `-Tlink.ld`, so `cargo build` alone works
-├── link.ld              # ENTRY(_start), image at 0x8000_0000, 4 KiB stack per hart
+├── link.ld              # fixed, operator-visible physical layout and entry
 ├── src/main.rs          # `#![no_std] #![no_main]`, entry in `.text.start`
 ├── README.md            # what it proves, and what it was observed to do
 └── <name>.json          # the sidecar — generated, committed
@@ -56,11 +57,11 @@ which emits `build/workloads/<name>.elf`, `<name>.bin` (the flat image) and
 refreshes `workloads/<name>/<name>.json`. Nothing else in the source tree is
 touched. `build/` is not committed; the sidecar is.
 
-Each workload is its own crate rather than one crate with three binaries or a
-shared "workload runtime" library. The cost is a duplicated eight-line UART
-helper; the benefit is that every workload can be read, rebuilt, diffed and
-handed to someone in isolation, and that there is no mandatory anything in the
-middle. That is the same trade the whole system makes.
+Each workload is its own crate rather than one crate with several binaries or a
+shared runtime library. Small helpers and negotiated protocol constants may be
+duplicated; the benefit is that every workload can be read, rebuilt, diffed and
+handed to someone in isolation, with no mandatory layer in the middle. Live
+tests guard shared contracts such as `virtio-net/RING.md` against drift.
 
 ## Why the sidecar is cargo, not a kernel format
 

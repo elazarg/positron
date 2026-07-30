@@ -38,7 +38,7 @@ fail.
 |---|---|---|---|
 | `ecall-reflex` | exception 9 (`ecall` from S-mode) | a reflex on the metal with the gate off the path; a *syscall* as an operator's installation rather than a platform facility | `tested` |
 | `rtc-tick` | PLIC source 11 (goldfish RTC) | the same property through a real **device** interrupt: RTC → PLIC → `mideleg` → `stvec` → reflex, with the gate executing nothing per interrupt | `tested` |
-| `virtio-net` | a discovered virtio NIC's PLIC source | Ethernet RX→echo→TX with both the mind and gate off the per-packet path; the first M2 resident service mechanism | `tested` |
+| `virtio-net` | a discovered virtio NIC's PLIC source | sole device ownership behind bounded Ethernet RX/TX rings; policy runs as a separate workload with both mind and gate off the per-packet path | `tested` |
 
 ## The UART echo reflex, and why it is not here
 

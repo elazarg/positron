@@ -1,4 +1,4 @@
-"""Tests for tools/build.py and the three M0 workloads.
+"""Tests for tools/build.py, the workload corpus, and the three M0 workloads.
 
 The unit tests cover the parts of the build that decide *what* gets built and
 where it goes — a wrong answer there produces an image that looks fine and loads
@@ -27,7 +27,20 @@ from tools import build as buildtool  # noqa: E402
 NO_QEMU = bool(os.environ.get("MAXWELL_NO_QEMU"))
 HAVE_CARGO = shutil.which("cargo") is not None
 HAVE_QEMU = shutil.which("qemu-system-riscv64") is not None
-WORKLOADS = ("crash", "hello", "hostile-spin")
+M0_WORKLOADS = ("crash", "hello", "hostile-spin")
+WORKLOADS = M0_WORKLOADS + ("ether-echo",)
+LOAD_ADDRS = {
+    "crash": 0x8000_0000,
+    "hello": 0x8000_0000,
+    "hostile-spin": 0x8000_0000,
+    "ether-echo": 0x8023_0000,
+}
+ENTRY_SYMBOLS = {
+    "crash": "_start",
+    "hello": "_start",
+    "hostile-spin": "_start",
+    "ether-echo": "_ether_echo_start",
+}
 
 
 def boot(elf: Path, seconds: float) -> tuple[str, bool]:
@@ -67,7 +80,7 @@ def boot(elf: Path, seconds: float) -> tuple[str, bool]:
 
 
 class DiscoveryTests(unittest.TestCase):
-    def test_finds_the_three_workloads(self) -> None:
+    def test_finds_every_workload(self) -> None:
         found = {pkg.name: pkg for pkg in buildtool.discover()}
         for name in WORKLOADS:
             self.assertIn(name, found)
@@ -169,20 +182,27 @@ class BuildAndBootTests(unittest.TestCase):
                 (REPO / "workloads" / name / f"{name}.json").read_text(encoding="utf-8")
             )
             self.assertEqual(sidecar["name"], name)
-            self.assertEqual(sidecar["load_addr"], 0x8000_0000)
-            self.assertEqual(sidecar["entry"], 0x8000_0000)
+            self.assertEqual(sidecar["load_addr"], LOAD_ADDRS[name])
+            self.assertEqual(sidecar["entry"], LOAD_ADDRS[name])
             self.assertEqual(sidecar["size"], (self.out / f"{name}.bin").stat().st_size)
-            self.assertIn("_start", sidecar["symbols"])
+            self.assertIn(ENTRY_SYMBOLS[name], sidecar["symbols"])
 
     def test_blobpack_and_objcopy_agree(self) -> None:
         for name in WORKLOADS:
             cross = self.out / f"{name}.objcopy.bin"
             if not cross.is_file():
                 self.skipTest("no objcopy available for the cross-check")
+            packed = (self.out / f"{name}.bin").read_bytes()
+            objcopied = cross.read_bytes()
             self.assertEqual(
-                (self.out / f"{name}.bin").read_bytes(),
-                cross.read_bytes(),
-                f"{name}: flat image differs between blobpack and objcopy",
+                packed[:len(objcopied)],
+                objcopied,
+                f"{name}: loaded prefix differs between blobpack and objcopy",
+            )
+            self.assertEqual(
+                packed[len(objcopied):],
+                bytes(len(packed) - len(objcopied)),
+                f"{name}: blobpack's .bss tail is not zero",
             )
 
     def test_build_is_idempotent(self) -> None:

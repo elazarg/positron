@@ -111,9 +111,12 @@ Work items:
 1. **DONE:** `harness/devices/virtio_net.py` drives a discovered legacy
    virtio-mmio NIC entirely through verbs. Bidirectional real Ethernet frames and
    round-trip cost are the zero-resident baseline.
-2. **DONE (first resident slice):** `recipes/virtio-net` owns RX/TX queues and
-   echoes Ethernet through a delegated PLIC reflex with no gate or mind call per
-   packet. Next: replace echo with a shared-memory consumer ring.
+2. **DONE (resident transport):** `recipes/virtio-net` is the sole virtqueue/MMIO
+   owner and exports bounded sequence-committed Ethernet RX/TX rings.
+   `workloads/ether-echo` runs policy on a second hart. The test parks policy
+   independently, contains malformed TX before DMA, and wraps both rings across
+   32 packets with no gate or mind call. TX currently busy-polls; a wakeup recipe
+   is a measured optimization, not a ring redesign.
 3. TCP: decide smoltcp-vs-custom (standing decision); `workloads/http` returning a static 200.
 4. Operator flow end-to-end per DESIGN.md §8: parse DTB, plan layout in `notes/`, install, wire, run — no page tables anywhere.
 5. Commit discipline minimal embodiment (DESIGN.md §6): net channel declared irreversible in `notes/`; the ring protocol is its commit path; sequence numbers logged.

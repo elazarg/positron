@@ -209,15 +209,15 @@ The unifying rule: **every abstraction is pay-as-you-go**, and omission — whic
 Goal stated by the human: *"serve HTTP on port 80; give me a shell."* QEMU `virt`, 4 harts, 1 GB.
 
 1. Gate boots, parks harts, sends `hello` with the DTB. The mind parses it and notes UART, virtio-net, virtio-blk, 1 GB RAM at `0x8000_0000`.
-2. The mind plans the machine in its notes: gate keeps hart 0; HTTP gets hart 1; shell gets hart 2; hart 3 reserved. No untrusted code → **no page tables anywhere**; flat physical addressing. The network channel is declared *irreversible* (packets, once sent, are sent); its commit path is the NIC reflex's ring protocol.
-3. The mind pokes its virtio-net reflex (recipe corpus) at a chosen address and `route`s the NIC IRQ to it. Likewise a UART console reflex.
-4. The mind loads the HTTP server: parses the ELF *in its own head*, pokes segments, wires a shared ring to the NIC reflex, sets entry registers, `run(hart1, entry, S-mode)`.
-5. Shell likewise on hart 2, wired to the UART ring.
+2. The mind plans the machine in its notes: gate keeps hart 0; the NIC owner gets hart 1; HTTP gets hart 2; shell gets hart 3. No untrusted code → **no page tables anywhere**; flat physical addressing. The network channel is declared *irreversible* (packets, once sent, are sent); its commit path is the NIC reflex's sequence-marked ring protocol.
+3. The mind pokes its virtio-net reflex (recipe corpus) at a chosen address, allocates its bounded RX/TX rings, narrows the PLIC source to hart 1, and `route`s the NIC IRQ to it. Likewise a UART console reflex.
+4. The mind loads the HTTP server: parses the ELF *in its own head*, pokes segments, wires the two Ethernet rings to it, sets entry registers, `run(hart2, entry, S-mode)`. The server never sees a virtqueue or device register.
+5. Shell likewise on hart 3, wired to the UART ring.
 6. Steady state: mind idle. Packets flow NIC → reflex → ring → server with no kernel, no context switches, no syscalls. The transcript records nothing but watchdog ticks.
 7. A week later the server hits a null read. Trap → no route → context frozen, mind wakes: reads registers, peeks the code, recognizes an off-by-one, patches the binary, files a note, resumes the hart. Downtime: one conversation.
 8. Load doubles. The mind moves the shell to a small time-multiplexing reflex on hart 3's timer and gives the server harts 2–3. Total machinery added: one reflex, because and only because it became necessary.
 
-Abstraction inventory of this machine, week two: `{uart-reflex, virtio-net-reflex, http-wiring, tiny-mux}`.
+Abstraction inventory of this machine, week two: `{uart-reflex, virtio-net-reflex, ethernet-ring-v1, http-wiring, tiny-mux}`.
 
 ---
 

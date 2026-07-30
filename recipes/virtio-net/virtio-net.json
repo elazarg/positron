@@ -1,42 +1,48 @@
 {
  "args": {},
- "bss_bytes": 104,
+ "bss_bytes": 144,
  "built_from": "recipes/virtio-net",
- "elf_sha256": "sha256:c1168e316dd20ea0eb0f9b4494e8b58f2c49af67add81e702dbd226d9eddafae",
+ "elf_sha256": "sha256:6e9a7e2c4bc208223255ff72ee11c75b43d60f7483d1a3e26a6697615a0e1d47",
  "entry": 2149711872,
  "load_addr": 2149711872,
  "machine": "riscv64",
  "name": "virtio-net",
- "notes": "virtio-net \u2014 Ethernet echo with the mind and gate off the packet path",
+ "notes": "virtio-net \u2014 a single-owner NIC behind Ethernet rings",
  "priv": "M",
  "segments": [
   {
-   "len": 952,
+   "len": 1370,
    "paddr": 2149711872,
    "perm": "r-x",
    "zeros": 0
   },
   {
-   "len": 104,
-   "paddr": 2149712824,
+   "len": 8,
+   "paddr": 2149713248,
+   "perm": "r--",
+   "zeros": 0
+  },
+  {
+   "len": 144,
+   "paddr": 2149713256,
    "perm": "rw-",
-   "zeros": 104
+   "zeros": 144
   }
  ],
- "sha256": "sha256:fcf5d3c0b0bd3c664b495522a82fdac498c80f495c8e174b7548944e094d5db3",
+ "sha256": "sha256:2fe07a2a791c7f926375de8ebe82090d203a491446e238050f7e1a92cf0c3fb8",
  "sidecar_version": 1,
- "size": 1056,
+ "size": 1528,
  "symbols": {
-  "CONFIG": 2149712824,
+  "CONFIG": 2149713256,
   "LOAD_ADDR": 2149711872,
-  "STATS": 2149712872,
-  "_ZN10virtio_net13install_queue17h1fde18456dc1a1e8E": 2149711908,
-  "__bss_end": 2149712928,
-  "__bss_start": 2149712824,
-  "_net_end": 2149712928,
+  "STATS": 2149713320,
+  "_ZN10virtio_net13install_queue17h1fde18456dc1a1e8E": 2149712024,
+  "__bss_end": 2149713400,
+  "__bss_start": 2149713256,
+  "_net_end": 2149713400,
   "_net_reflex": 2149711888,
   "_net_start": 2149711872,
-  "net_interrupt": 2149711966,
-  "net_start": 2149712488
+  "net_interrupt": 2149712082,
+  "net_start": 2149712516
  }
 }
