@@ -170,6 +170,18 @@ writable PMP entries survive the handoff, the E51 root cannot be made
 auditable, GEM can bypass its named IOPMP, or recovery requires opaque mutable
 firmware.
 
+The first profile is buildable without the board:
+
+```sh
+./mx build gate --platform beaglev-fire
+```
+
+It is a compile-time hardware profile, not runtime device discovery. A build
+with both profiles—or neither—is rejected. Its ELF, flat image, and sidecar are
+written as `build/gate/gate-beaglev-fire.*` and
+`gate/gate-beaglev-fire.json`; its Cargo target directory is isolated from the
+QEMU build so switching profiles cannot silently reuse the wrong final image.
+
 ## Future embodiment
 
 FPGA fabric makes the board a useful bridge rather than the final robot. A

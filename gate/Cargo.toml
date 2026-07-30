@@ -12,6 +12,13 @@ publish = false
 
 [dependencies]
 
+[features]
+# The ordinary workshop remains the default. A physical build must name its
+# board deliberately; selecting both profiles is rejected in platform.rs.
+default = ["qemu-virt"]
+qemu-virt = []
+beaglev-fire = []
+
 # `panic = "abort"`: there is no runtime to unwind into.  `strip = false` keeps
 # `.symtab`, which is how the mind learns where the gate's own symbols are — a
 # mind that cannot read its own trusted base cannot audit it.

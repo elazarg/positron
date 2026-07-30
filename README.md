@@ -23,7 +23,7 @@ map of what exists in the tree today, and how to run it.
 | **M6 — Metal** (BeagleV-Fire selected; physical port and per-master DMA confinement) | in progress |
 | M7–M8 | not started |
 
-Current gate: **3075/4000** lines of Rust and assembly.
+Current gate: **3116/4000** lines of Rust and assembly.
 
 See `bench/results/` for what was actually measured, and `notes/` for the operator's own account of
 each machine it built.

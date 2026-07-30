@@ -48,7 +48,7 @@ import shutil
 import subprocess
 import sys
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -56,6 +56,7 @@ TARGET_TRIPLE = "riscv64imac-unknown-none-elf"
 BUILD_DIR = REPO / "build"
 CARGO_TARGET_DIR = BUILD_DIR / "cargo"
 BLOBPACK = REPO / "tools" / "blobpack.py"
+GATE_PLATFORMS = ("qemu-virt", "beaglev-fire")
 
 #: Where standalone crates live.  `gate/` is a package in its own right and is
 #: built when it exists (it does not until M1).
@@ -90,6 +91,12 @@ class Package:
 
     priv: str = "M"
     """Descriptive default privilege written to the operator-side sidecar."""
+
+    features: tuple[str, ...] = ()
+    """Cargo features selected for this image; empty means package defaults."""
+
+    target_dir: Path | None = None
+    """Optional isolated Cargo target directory, required for feature variants."""
 
     @property
     def outdir(self) -> Path:
@@ -190,7 +197,7 @@ def find_objcopy() -> str | None:
     return None
 
 
-def cargo_env() -> dict[str, str]:
+def cargo_env(target_dir: Path = CARGO_TARGET_DIR) -> dict[str, str]:
     """The environment cargo is run with.
 
     `CARGO_TARGET_DIR` is forced (see the module docstring).  `RUSTFLAGS` is
@@ -200,10 +207,38 @@ def cargo_env() -> dict[str, str]:
     link at the wrong address and look fine until it was poked into a machine.
     """
     env = dict(os.environ)
-    env["CARGO_TARGET_DIR"] = str(CARGO_TARGET_DIR)
+    env["CARGO_TARGET_DIR"] = str(target_dir)
     for name in ("RUSTFLAGS", "CARGO_ENCODED_RUSTFLAGS"):
         env.pop(name, None)
     return env
+
+
+def select_gate_platform(packages: list[Package], platform: str) -> list[Package]:
+    """Give a non-default gate profile distinct artifacts and Cargo state.
+
+    Cargo's final executable path does not include the feature set. Reusing one
+    target directory while alternating platform features can therefore leave a
+    fresh-but-wrong `release/gate` at that path. A physical profile gets both a
+    distinct output name and a distinct target directory.
+    """
+    if platform not in GATE_PLATFORMS:
+        raise BuildError(f"unknown gate platform: {platform}")
+    if platform == "qemu-virt":
+        return packages
+    selected: list[Package] = []
+    for package in packages:
+        if package.kind == GATE_ROOT:
+            selected.append(
+                replace(
+                    package,
+                    name=f"{package.name}-{platform}",
+                    features=(platform,),
+                    target_dir=BUILD_DIR / f"cargo-{platform}",
+                )
+            )
+        else:
+            selected.append(package)
+    return selected
 
 
 def run(cmd: list[str], *, cwd: Path | None = None, env: dict[str, str] | None = None,
@@ -248,13 +283,17 @@ def build_package(package: Package, *, objcopy: str | None, verbose: bool = Fals
     result = Result(package=package)
     package.outdir.mkdir(parents=True, exist_ok=True)
 
+    cargo_cmd = ["cargo", "build", "--release", "--target", TARGET_TRIPLE]
+    if package.features:
+        cargo_cmd += ["--no-default-features", "--features", ",".join(package.features)]
+    target_dir = package.target_dir or CARGO_TARGET_DIR
     run(
-        ["cargo", "build", "--release", "--target", TARGET_TRIPLE],
+        cargo_cmd,
         cwd=package.src,
-        env=cargo_env(),
+        env=cargo_env(target_dir),
         verbose=verbose,
     )
-    built = CARGO_TARGET_DIR / TARGET_TRIPLE / "release" / package.bin_name
+    built = target_dir / TARGET_TRIPLE / "release" / package.bin_name
     if not built.is_file():
         raise BuildError(f"cargo reported success but {built} is missing")
 
@@ -368,6 +407,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("names", nargs="*", help="package names to build (default: all)")
     parser.add_argument("--list", action="store_true", help="list packages and exit")
+    parser.add_argument(
+        "--platform",
+        choices=GATE_PLATFORMS,
+        default="qemu-virt",
+        help="gate hardware profile (default: qemu-virt)",
+    )
     parser.add_argument("-v", "--verbose", action="store_true", help="show every command")
     args = parser.parse_args(argv)
 
@@ -390,6 +435,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"build.py: known packages: {known}", file=sys.stderr)
             return 2
         packages = [by_name[name] for name in args.names]
+
+    packages = select_gate_platform(packages, args.platform)
 
     if not packages:
         print("build.py: nothing to build", file=sys.stderr)

@@ -131,6 +131,36 @@ class EnvironmentTests(unittest.TestCase):
         finally:
             os.environ.pop("RUSTFLAGS", None)
 
+    def test_physical_gate_has_isolated_artifact_and_cargo_paths(self) -> None:
+        gate = next(pkg for pkg in buildtool.discover() if pkg.kind == "gate")
+        selected = buildtool.select_gate_platform([gate], "beaglev-fire")[0]
+        self.assertEqual(selected.name, "gate-beaglev-fire")
+        self.assertEqual(selected.bin_name, "gate")
+        self.assertEqual(selected.features, ("beaglev-fire",))
+        self.assertEqual(
+            selected.target_dir,
+            REPO / "build" / "cargo-beaglev-fire",
+        )
+        self.assertEqual(
+            selected.sidecar,
+            REPO / "gate" / "gate-beaglev-fire.json",
+        )
+        self.assertEqual(
+            buildtool.cargo_env(selected.target_dir)["CARGO_TARGET_DIR"],
+            str(REPO / "build" / "cargo-beaglev-fire"),
+        )
+
+    def test_default_gate_keeps_the_workshop_paths(self) -> None:
+        packages = buildtool.discover()
+        self.assertEqual(
+            buildtool.select_gate_platform(packages, "qemu-virt"),
+            packages,
+        )
+
+    def test_unknown_gate_platform_is_refused(self) -> None:
+        with self.assertRaises(buildtool.BuildError):
+            buildtool.select_gate_platform([], "imaginary")
+
 
 class TableTests(unittest.TestCase):
     def test_table_reports_sidecar_facts(self) -> None:

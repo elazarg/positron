@@ -86,7 +86,12 @@ def cmd_test(args) -> int:
 
 
 def cmd_build(args) -> int:
-    argv = [sys.executable, os.path.join(REPO, "tools", "build.py")] + list(args.targets)
+    argv = [
+        sys.executable,
+        os.path.join(REPO, "tools", "build.py"),
+        "--platform",
+        args.platform,
+    ] + list(args.targets)
     return subprocess.call(argv, cwd=REPO)
 
 
@@ -524,6 +529,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     sp = sub.add_parser("build", help="build gate, recipes and workloads")
     sp.add_argument("targets", nargs="*")
+    sp.add_argument(
+        "--platform",
+        default="qemu-virt",
+        choices=["qemu-virt", "beaglev-fire"],
+        help="gate hardware profile",
+    )
     sp.set_defaults(func=cmd_build)
 
     sp = sub.add_parser("kloc", help="gate size budget")

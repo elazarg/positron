@@ -16,9 +16,17 @@
 
 use core::ptr::{read_volatile, write_volatile};
 
-/// 16550 UART, QEMU `virt`.  Also PLIC source 10, which the gate never enables
-/// for itself — see `uart::init`.
+#[cfg(all(feature = "qemu-virt", feature = "beaglev-fire"))]
+compile_error!("select exactly one gate platform");
+#[cfg(not(any(feature = "qemu-virt", feature = "beaglev-fire")))]
+compile_error!("select one gate platform");
+
+/// 16550 UART. QEMU uses byte registers; PolarFire MMUART0 uses 32-bit
+/// registers at a four-byte stride.
+#[cfg(feature = "qemu-virt")]
 pub const UART0: usize = 0x1000_0000;
+#[cfg(feature = "beaglev-fire")]
+pub const UART0: usize = 0x2000_0000;
 
 /// CLINT: `msip[h]` at +0, `mtimecmp[h]` at +0x4000, `mtime` at +0xBFF8.
 pub const CLINT: usize = 0x0200_0000;
@@ -26,15 +34,26 @@ pub const CLINT: usize = 0x0200_0000;
 /// PLIC: priority at +0, enable at +0x2000, threshold/claim at +0x200000.
 pub const PLIC: usize = 0x0c00_0000;
 
-/// `timebase-frequency` on QEMU `virt`.  A platform constant of exactly the same
+/// A platform constant of exactly the same
 /// kind as `UART0`: the gate could read it from the DTB, but reading the DTB
 /// means parsing the DTB, and a gate that parses device trees has grown a
 /// driver framework (§9.6, falsification #1).
+#[cfg(feature = "qemu-virt")]
 pub const TIMEBASE_HZ: u64 = 10_000_000;
+#[cfg(feature = "beaglev-fire")]
+pub const TIMEBASE_HZ: u64 = 1_000_000;
 
 /// Size of the hart table, fixed at link time (§9.2 — the gate's own footprint
 /// is fixed; it allocates for no one).  Keep in sync with `MAX_HARTS` in link.ld.
 pub const MAX_HARTS: usize = 8;
+
+/// The hart that initializes shared memory and emits the opening hello. Physical
+/// hart ids remain the gate's names; BeagleV-Fire leaves index zero absent
+/// because its E51 monitor is a separate constitutional root.
+#[cfg(feature = "qemu-virt")]
+pub const BOOT_HART: usize = 0;
+#[cfg(feature = "beaglev-fire")]
+pub const BOOT_HART: usize = 1;
 
 /// Build identity reported in `hello`.  Bumped by hand; the gate has no build
 /// system opinions and no version negotiation.
@@ -50,38 +69,57 @@ const UART_LSR: usize = 5;
 const UART_LSR_DR: u8 = 0x01;
 const UART_LSR_THRE: u8 = 0x20;
 
+#[cfg(feature = "qemu-virt")]
 #[inline]
-fn uart_reg(offset: usize) -> *mut u8 {
-    (UART0 + offset) as *mut u8
+unsafe fn uart_read(offset: usize) -> u8 {
+    read_volatile((UART0 + offset) as *const u8)
+}
+
+#[cfg(feature = "qemu-virt")]
+#[inline]
+unsafe fn uart_write(offset: usize, value: u8) {
+    write_volatile((UART0 + offset) as *mut u8, value)
+}
+
+#[cfg(feature = "beaglev-fire")]
+#[inline]
+unsafe fn uart_read(offset: usize) -> u8 {
+    read_volatile((UART0 + 4 * offset) as *const u32) as u8
+}
+
+#[cfg(feature = "beaglev-fire")]
+#[inline]
+unsafe fn uart_write(offset: usize, value: u8) {
+    write_volatile((UART0 + 4 * offset) as *mut u32, value as u32)
 }
 
 pub fn uart_init() {
     unsafe {
-        write_volatile(uart_reg(UART_IER), 0);
-        write_volatile(uart_reg(UART_LCR), 0x03);
-        write_volatile(uart_reg(UART_FCR), 0x07);
+        uart_write(UART_IER, 0);
+        uart_write(UART_LCR, 0x03);
+        uart_write(UART_FCR, 0x07);
     }
 }
 
 pub fn uart_putb(byte: u8) {
     unsafe {
-        while read_volatile(uart_reg(UART_LSR)) & UART_LSR_THRE == 0 {}
-        write_volatile(uart_reg(UART_THR), byte);
+        while uart_read(UART_LSR) & UART_LSR_THRE == 0 {}
+        uart_write(UART_THR, byte);
     }
 }
 
 pub fn uart_getb() -> Option<u8> {
     unsafe {
-        if read_volatile(uart_reg(UART_LSR)) & UART_LSR_DR == 0 {
+        if uart_read(UART_LSR) & UART_LSR_DR == 0 {
             None
         } else {
-            Some(read_volatile(uart_reg(UART_THR)))
+            Some(uart_read(UART_THR))
         }
     }
 }
 
 pub fn uart_has_byte() -> bool {
-    unsafe { read_volatile(uart_reg(UART_LSR)) & UART_LSR_DR != 0 }
+    unsafe { uart_read(UART_LSR) & UART_LSR_DR != 0 }
 }
 
 // -- sovereignty clock and IPI: QEMU virt SiFive-compatible CLINT ------------
@@ -115,12 +153,23 @@ pub fn clear_ipi(hart: usize) {
 const PLIC_PRIORITY: usize = 0x0000;
 const PLIC_ENABLE: usize = 0x2000;
 const PLIC_CONTEXT: usize = 0x20_0000;
+#[cfg(feature = "qemu-virt")]
 pub const PLIC_MAX_SOURCE: u16 = 1023;
+#[cfg(feature = "beaglev-fire")]
+pub const PLIC_MAX_SOURCE: u16 = 186;
 
 /// QEMU `virt` exposes two PLIC contexts per hart: M-mode then S-mode.
+#[cfg(feature = "qemu-virt")]
 #[inline]
 fn plic_context(hart: usize, supervisor: bool) -> usize {
     2 * hart + supervisor as usize
+}
+
+/// PolarFire has one M context for E51, followed by M/S pairs for U54 harts.
+#[cfg(feature = "beaglev-fire")]
+#[inline]
+fn plic_context(hart: usize, supervisor: bool) -> usize {
+    2 * hart - 1 + supervisor as usize
 }
 
 pub fn plic_enable(hart: usize, supervisor: bool, source: u16, on: bool) {

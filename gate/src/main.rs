@@ -86,7 +86,8 @@ global_asm!(
     "    addi  t1, a0, 1",
     "    slli  t1, t1, 12",
     "    sub   sp, sp, t1",
-    "    bnez  a0, 2f",
+    "    li    t0, {boothart}",
+    "    bne   a0, t0, 2f",
     // Boot hart: zero .bss, then release the others.
     "    la    t0, __bss_start",
     "    la    t1, __bss_end",
@@ -112,6 +113,7 @@ global_asm!(
     "9:  wfi",
     "    j     9b",
     maxharts = const platform::MAX_HARTS,
+    boothart = const platform::BOOT_HART,
     ready = sym BSS_READY,
     dtb = sym DTB_PTR,
 );
