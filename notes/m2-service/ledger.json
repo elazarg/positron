@@ -1,0 +1,401 @@
+{
+  "backend": "gateport-uart",
+  "channels": {
+    "network": {
+      "commit_path": "reflex:virtio-net/ethernet-ring-v1",
+      "committed": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "irreversibility": "irreversible",
+      "name": "network",
+      "next_seq": 4,
+      "note": "TX ring producer sequence is the unique commit marker; once the driver submits a frame to virtio it cannot be rolled back"
+    }
+  },
+  "components": {
+    "ethernet-ring-v1": {
+      "evidence": "transcript pokes fully initialize 0x81600000 and 0x81605000; TX sequences 0..3 are committed",
+      "kind": "protocol",
+      "name": "ethernet-ring-v1",
+      "note": ""
+    },
+    "uart": {
+      "evidence": "transcript session backend is gateport-uart",
+      "kind": "transport",
+      "name": "uart",
+      "note": "the gate's operator port, not a workload console"
+    }
+  },
+  "created": 1785413228.4671562,
+  "hello": {
+    "backend": "gateport-uart",
+    "boot_hart": 0,
+    "dtb_addr": 3219128320,
+    "dtb_len": 0,
+    "gate_len": 57344,
+    "gate_start": 2147483648,
+    "gate_ver": 2,
+    "nharts": 4,
+    "proto_ver": 2,
+    "tick_us": 100000
+  },
+  "jobs": {
+    "http": {
+      "channels": [
+        "network"
+      ],
+      "entry": 2149842944,
+      "harts": [
+        2
+      ],
+      "isolation": "none",
+      "name": "http",
+      "note": "trusted static service in flat physical memory; no page tables",
+      "obligations": [
+        "steady-state-no-mind",
+        "network-commit"
+      ],
+      "priv": "S",
+      "regions": [
+        {
+          "filesz": 20030,
+          "memsz": 20030,
+          "paddr": 2149842944,
+          "perm": "r-x"
+        },
+        {
+          "filesz": 1520,
+          "memsz": 1520,
+          "paddr": 2149862976,
+          "perm": "r--"
+        },
+        {
+          "filesz": 0,
+          "memsz": 136,
+          "paddr": 2149864496,
+          "perm": "rw-"
+        }
+      ]
+    },
+    "virtio-net-owner": {
+      "channels": [],
+      "entry": 2149711872,
+      "harts": [
+        1
+      ],
+      "isolation": "none",
+      "name": "virtio-net-owner",
+      "note": "trusted cargo on a dedicated hart; owns NIC, queues, buffers, and rings",
+      "obligations": [],
+      "priv": "S",
+      "regions": [
+        {
+          "filesz": 1370,
+          "memsz": 1370,
+          "paddr": 2149711872,
+          "perm": "r-x"
+        },
+        {
+          "filesz": 8,
+          "memsz": 8,
+          "paddr": 2149713248,
+          "perm": "r--"
+        },
+        {
+          "filesz": 0,
+          "memsz": 144,
+          "paddr": 2149713256,
+          "perm": "rw-"
+        }
+      ]
+    }
+  },
+  "journal": [
+    {
+      "t": 1785413228.4672053,
+      "text": "commit network#0",
+      "what": "TX ring sequence 0 submitted to virtio-net"
+    },
+    {
+      "t": 1785413228.467208,
+      "text": "commit network#1",
+      "what": "TX ring sequence 1 submitted to virtio-net"
+    },
+    {
+      "t": 1785413228.4672089,
+      "text": "commit network#2",
+      "what": "TX ring sequence 2 submitted to virtio-net"
+    },
+    {
+      "t": 1785413228.4672098,
+      "text": "commit network#3",
+      "what": "TX ring sequence 3 submitted to virtio-net"
+    },
+    {
+      "no_page_tables": true,
+      "t": 1785413228.467314,
+      "text": "M2 service deployment",
+      "transcript": "bench/results/m2-service/transcript.jsonl"
+    }
+  ],
+  "machine": "m2-service",
+  "memory": [
+    {
+      "base": 2147483648,
+      "size": 1073741824
+    }
+  ],
+  "obligations": {
+    "network-commit": {
+      "assumptions": [
+        "coherent RAM honors the ring's Acquire/Release ordering",
+        "virtio-net accepts a descriptor at most once per avail sequence"
+      ],
+      "assurance": "guarded",
+      "evidence": "network channel committed sequences 0..3",
+      "id": "network-commit",
+      "residual_risk": "the protocol is tested, not proved; hardware below the virtio model remains trusted",
+      "statement": "each irreversible Ethernet transmission has one committed ring sequence",
+      "subject": "virtio-net-reflex"
+    },
+    "steady-state-no-mind": {
+      "assumptions": [
+        "QEMU socket netdev accurately models virtio-net delivery"
+      ],
+      "assurance": "tested",
+      "evidence": "verdict.json operator_commands_during_window == 0",
+      "id": "steady-state-no-mind",
+      "residual_risk": "busy polling and one connection are not yet performance-qualified",
+      "statement": "HTTP request handling requires no operator or gate command",
+      "subject": "http"
+    }
+  },
+  "reflexes": {
+    "virtio-net-reflex": {
+      "addr": 2149711872,
+      "assurance": "tested",
+      "entry": 2149711888,
+      "length": 1370,
+      "name": "virtio-net-reflex",
+      "note": "sole NIC owner; IRQ path publishes bounded Ethernet frames",
+      "priv": "S",
+      "recipe": "recipes/virtio-net",
+      "sha256": "sha256:2fe07a2a791c7f926375de8ebe82090d203a491446e238050f7e1a92cf0c3fb8",
+      "vectors": [
+        264
+      ]
+    }
+  },
+  "resources": {
+    "hart0": {
+      "extent": {},
+      "kind": "hart",
+      "name": "hart0",
+      "note": "",
+      "owner": "gate",
+      "since_seq": 82
+    },
+    "hart1": {
+      "extent": {},
+      "kind": "hart",
+      "name": "hart1",
+      "note": "",
+      "owner": "virtio-net-owner",
+      "since_seq": 82
+    },
+    "hart2": {
+      "extent": {},
+      "kind": "hart",
+      "name": "hart2",
+      "note": "",
+      "owner": "http",
+      "since_seq": 82
+    },
+    "hart3": {
+      "extent": {},
+      "kind": "hart",
+      "name": "hart3",
+      "note": "",
+      "owner": null,
+      "since_seq": null
+    },
+    "ram:http-image:0": {
+      "extent": {
+        "base": 2149842944,
+        "length": 20030
+      },
+      "kind": "ram",
+      "name": "ram:http-image:0",
+      "note": "",
+      "owner": "http",
+      "since_seq": null
+    },
+    "ram:http-image:1": {
+      "extent": {
+        "base": 2149862976,
+        "length": 1520
+      },
+      "kind": "ram",
+      "name": "ram:http-image:1",
+      "note": "",
+      "owner": "http",
+      "since_seq": null
+    },
+    "ram:http-image:2": {
+      "extent": {
+        "base": 2149864496,
+        "length": 136
+      },
+      "kind": "ram",
+      "name": "ram:http-image:2",
+      "note": "",
+      "owner": "http",
+      "since_seq": null
+    },
+    "ram:http-stack": {
+      "extent": {
+        "base": 2171600896,
+        "length": 65536
+      },
+      "kind": "ram",
+      "name": "ram:http-stack",
+      "note": "flat physical RAM; no page table",
+      "owner": "http",
+      "since_seq": null
+    },
+    "ram:rx-buffers": {
+      "extent": {
+        "base": 2168520704,
+        "length": 16384
+      },
+      "kind": "ram",
+      "name": "ram:rx-buffers",
+      "note": "flat physical RAM; no page table",
+      "owner": "virtio-net-owner",
+      "since_seq": null
+    },
+    "ram:rx-ethernet-ring": {
+      "extent": {
+        "base": 2170552320,
+        "length": 16448
+      },
+      "kind": "ram",
+      "name": "ram:rx-ethernet-ring",
+      "note": "flat physical RAM; no page table",
+      "owner": "virtio-net-owner",
+      "since_seq": null
+    },
+    "ram:rx-virtqueue": {
+      "extent": {
+        "base": 2168455168,
+        "length": 16384
+      },
+      "kind": "ram",
+      "name": "ram:rx-virtqueue",
+      "note": "flat physical RAM; no page table",
+      "owner": "virtio-net-owner",
+      "since_seq": null
+    },
+    "ram:tx-buffers": {
+      "extent": {
+        "base": 2168586240,
+        "length": 16384
+      },
+      "kind": "ram",
+      "name": "ram:tx-buffers",
+      "note": "flat physical RAM; no page table",
+      "owner": "virtio-net-owner",
+      "since_seq": null
+    },
+    "ram:tx-ethernet-ring": {
+      "extent": {
+        "base": 2170572800,
+        "length": 16448
+      },
+      "kind": "ram",
+      "name": "ram:tx-ethernet-ring",
+      "note": "flat physical RAM; no page table",
+      "owner": "virtio-net-owner",
+      "since_seq": null
+    },
+    "ram:tx-virtqueue": {
+      "extent": {
+        "base": 2168471552,
+        "length": 16384
+      },
+      "kind": "ram",
+      "name": "ram:tx-virtqueue",
+      "note": "flat physical RAM; no page table",
+      "owner": "virtio-net-owner",
+      "since_seq": null
+    },
+    "ram:virtio-net-image:0": {
+      "extent": {
+        "base": 2149711872,
+        "length": 1370
+      },
+      "kind": "ram",
+      "name": "ram:virtio-net-image:0",
+      "note": "",
+      "owner": "virtio-net-owner",
+      "since_seq": null
+    },
+    "ram:virtio-net-image:1": {
+      "extent": {
+        "base": 2149713248,
+        "length": 8
+      },
+      "kind": "ram",
+      "name": "ram:virtio-net-image:1",
+      "note": "",
+      "owner": "virtio-net-owner",
+      "since_seq": null
+    },
+    "ram:virtio-net-image:2": {
+      "extent": {
+        "base": 2149713256,
+        "length": 144
+      },
+      "kind": "ram",
+      "name": "ram:virtio-net-image:2",
+      "note": "",
+      "owner": "virtio-net-owner",
+      "since_seq": null
+    },
+    "ram:virtio-net-stack": {
+      "extent": {
+        "base": 2171535360,
+        "length": 65536
+      },
+      "kind": "ram",
+      "name": "ram:virtio-net-stack",
+      "note": "flat physical RAM; no page table",
+      "owner": "virtio-net-owner",
+      "since_seq": null
+    },
+    "vector:264": {
+      "extent": {
+        "irq": 8
+      },
+      "kind": "vector",
+      "name": "vector:264",
+      "note": "",
+      "owner": "virtio-net-reflex",
+      "since_seq": 82
+    },
+    "virtio-net@0x10008000": {
+      "extent": {
+        "base": 268468224
+      },
+      "kind": "device",
+      "name": "virtio-net@0x10008000",
+      "note": "sole MMIO/virtqueue owner is the installed NIC cargo",
+      "owner": "virtio-net-owner",
+      "since_seq": 82
+    }
+  },
+  "schema_version": 1
+}

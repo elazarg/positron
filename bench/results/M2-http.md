@@ -2,9 +2,9 @@
 
 Date: 2026-07-30
 
-This is an intermediate M2 result, not the M2 exit claim. The latency/CPU
-comparison with Linux, end-to-end operator ledger, and inventory report remain
-open.
+This is an intermediate M2 result, not the M2 exit claim. The end-to-end
+operator ledger and inventory were subsequently completed in
+`M2-service.md`; the latency/CPU comparison with Linux remains open.
 
 ## Claim
 

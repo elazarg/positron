@@ -131,12 +131,21 @@ Work items:
    results with no mind calls in the exchange. It exposes five bounded built-ins
    and creates no gate ABI. This is a native shell, not BusyBox; Linux-ABI
    compatibility remains M3+ cargo.
-5. Operator flow end-to-end per DESIGN.md §8: parse DTB, plan layout in `notes/`, install, wire, run — no page tables anywhere.
-6. Commit discipline minimal embodiment (DESIGN.md §6): net channel declared irreversible in `notes/`; the ring protocol is its commit path; sequence numbers logged.
+5. **DONE:** `bench/m2_service.py` performs the end-to-end operator flow:
+   parse the DTB, choose and record the physical layout, load both ELFs, fully
+   initialize the rings, narrow the PLIC source, and run the NIC owner and HTTP
+   in S-mode. The committed run records `satp=0` on both cargo harts.
+6. **DONE:** `notes/m2-service/ledger.json` declares network egress
+   irreversible and names Ethernet ring v1 as its commit path. The committed
+   run reconciles unique TX sequences `0..3` with driver output and the ledger.
 7. `bench/`: Linux baseline (buildroot/Alpine + epoll server) on identical QEMU config; load generator; p50/p99 + CPU; token meter on the mind (steady state must be ~0).
-8. `tools/inventory`: compute the abstraction inventory of a deployment from its transcript (DESIGN.md §2, §14 metrics).
+8. **DONE:** `tools/inventory` accepts semantic component names only when their
+   claimed poke/entry/route/backend evidence exists in the transcript. The M2
+   measured and declared inventories agree with no gap.
 
-Exit: p50/p99 within 2× of the Linux baseline; zero steady-state mind tokens; inventory = `{uart, virtio-net, tcp/http wiring}`; report in `bench/results/`.
+Exit: p50/p99 within 2× of the Linux baseline; zero steady-state mind tokens;
+inventory = `{ethernet-ring-v1, http-wiring, uart, virtio-net-reflex}`; report
+in `bench/results/`.
 
 ### M3 — Society — ~2–3 weeks
 

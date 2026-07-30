@@ -1,0 +1,89 @@
+{
+  "driver_delta": [
+    0,
+    0,
+    5,
+    4,
+    0,
+    5,
+    4,
+    5,
+    4,
+    0
+  ],
+  "http_delta": [
+    0,
+    0,
+    5,
+    4,
+    0,
+    1,
+    1,
+    1
+  ],
+  "inventory_declared": [
+    "ethernet-ring-v1",
+    "http-wiring",
+    "uart",
+    "virtio-net-reflex"
+  ],
+  "inventory_gaps": [],
+  "inventory_measured": [
+    "ethernet-ring-v1",
+    "http-wiring",
+    "uart",
+    "virtio-net-reflex"
+  ],
+  "inventory_notes_rejected": [],
+  "latency_ns": [
+    44323907
+  ],
+  "ledger": "notes/m2-service/ledger.json",
+  "ledger_audit": [],
+  "network_committed_sequences": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "ok": true,
+  "operator_commands_during_window": 0,
+  "requests": 1,
+  "response_sha256": "sha256:2dac12d8c83e0629711f63983461948621d8ca303d1a8b5b1d757f3be2cace0b",
+  "responses_exact": true,
+  "rx_ring": {
+    "consumer": 5,
+    "producer": 5
+  },
+  "satp": {
+    "driver": 0,
+    "http": 0
+  },
+  "surfaced_events": [],
+  "transcript": "bench/results/m2-service/transcript.jsonl",
+  "transcript_audit": [],
+  "tx_ring": {
+    "consumer": 4,
+    "producer": 4
+  },
+  "verdict": {
+    "HTTP accepted every connection": true,
+    "HTTP committed every response": true,
+    "HTTP completed every request": true,
+    "RX ring drained": true,
+    "TX ring drained": true,
+    "driver TX count matches committed sequences": true,
+    "driver dropped no frames": true,
+    "driver received every request path packet": true,
+    "driver transmitted response path packets": true,
+    "exact HTTP responses": true,
+    "ledger audits clean": true,
+    "ledger matches transcript": true,
+    "measured and declared inventories agree": true,
+    "network sequences recorded exactly once": true,
+    "no page tables on either cargo hart": true,
+    "no surfaced IRQ or trap": true,
+    "semantic inventory evidence accepted": true,
+    "zero operator commands in steady state": true
+  }
+}

@@ -211,7 +211,7 @@ class TestAssuranceHonesty(unittest.TestCase):
 
     def test_the_committed_ledgers_audit_clean(self):
         """The demos write these; a red one means a demo lied."""
-        for machine in ("m0-puppet", "m1-gate"):
+        for machine in ("m0-puppet", "m1-gate", "m2-service"):
             path = os.path.join("notes", machine, "ledger.json")
             if not os.path.exists(path):
                 continue
