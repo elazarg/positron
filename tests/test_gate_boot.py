@@ -34,6 +34,7 @@ from harness.become import (
     CapsuleKind,
     CapsuleSection,
     ContinuationCapsule,
+    LOCAL_BECOME_MAGIC,
     WorldDescriptor,
 )
 from harness.dtb import Dtb
@@ -76,6 +77,14 @@ PUBLISH_GENERATION = struct.pack("<II", 0x00B6_B023, 0x0000_006F)
 # `addi a1,a1,1; sd a1,0(a0); j -8`: a predecessor whose progress can prove
 # that deadline rollback restored the old register file and resumed it.
 COUNT_FOREVER = struct.pack("<III", 0x0015_8593, 0x00B5_3023, 0xFF9F_F06F)
+
+# `ecall; j .`: on success the fixed local become entry never returns.
+LOCAL_BECOME = struct.pack("<II", 0x0000_0073, 0x0000_006F)
+
+# `ecall; sd a4,0(a3); j .`: timeout must return after the consumed ecall.
+LOCAL_BECOME_ROLLBACK = struct.pack(
+    "<III", 0x0000_0073, 0x00E6_B023, 0x0000_006F
+)
 
 needs_qemu = unittest.skipIf(os.environ.get("MAXWELL_NO_QEMU"), "MAXWELL_NO_QEMU is set")
 needs_gate = unittest.skipUnless(
@@ -563,6 +572,25 @@ class TestGateHarts(GateCase):
                          "snapshot CSRs must come from the frozen hart, not the port hart")
         # Still readable afterwards: that is what "frozen, not dead" means.
         self.assertEqual(self.rig.regs(1).pc, SCRATCH + 0x380)
+
+    def test_an_ordinary_ecall_is_still_an_unrouted_fault(self):
+        pc = SCRATCH + 0x390
+        self.rig.poke(pc, struct.pack("<I", 0x0000_0073))
+        self.rig.run(1, pc, {"a7": 0}, Priv.S)
+        trap = None
+        deadline = time.monotonic() + 3.0
+        while trap is None and time.monotonic() < deadline:
+            trap = next(
+                (
+                    event
+                    for event in self.rig.poll_events(0.1)
+                    if event.name == "trap" and event.fields["hart"] == 1
+                ),
+                None,
+            )
+        self.assertIsNotNone(trap)
+        self.assertEqual(trap.fields["cause"], 9)
+        self.assertEqual(trap.fields["epc"], pc)
 
     def test_sysreg_reads_and_writes(self):
         for hart in range(self.rig.hello().nharts):
@@ -1178,6 +1206,52 @@ class TestGateTransition(GateCase):
         replacement = self.rig.prepare()
         self.assertEqual(replacement.generation, identity.generation + 1)
         self.assertEqual(replacement.capability, identity.capability + 1)
+
+    def test_an_s_mode_constructor_can_invoke_the_final_handoff(self):
+        identity = self.rig.prepare()
+        descriptor, _ = self._stage(identity.generation, PUBLISH_GENERATION)
+        descriptor_addr = SCRATCH + 0x2000
+        self.rig.poke(descriptor_addr, descriptor.encode())
+        self.rig.poke(SCRATCH, LOCAL_BECOME)
+
+        self.rig.run(1, SCRATCH, {
+            "a0": identity.capability,
+            "a1": descriptor_addr,
+            "a2": len(descriptor.encode()),
+            "a7": LOCAL_BECOME_MAGIC,
+        }, Priv.S)
+        self.assertEqual(
+            self._wait_word(CELL_BASE, lambda value: value == identity.generation),
+            identity.generation,
+        )
+        self.rig.ack(identity.generation)
+        self.rig.finalize(identity.generation)
+
+    def test_local_timeout_returns_after_the_consumed_become(self):
+        identity = self.rig.prepare()
+        descriptor, _ = self._stage(identity.generation, SPIN, deadline_us=20_000)
+        descriptor_addr = SCRATCH + 0x2000
+        marker_addr = SCRATCH + 0x2800
+        self.rig.poke(descriptor_addr, descriptor.encode())
+        self.rig.poke(marker_addr, b"\0" * 8)
+        self.rig.poke(SCRATCH, LOCAL_BECOME_ROLLBACK)
+
+        self.rig.run(1, SCRATCH, {
+            "a0": identity.capability,
+            "a1": descriptor_addr,
+            "a2": len(descriptor.encode()),
+            "a3": marker_addr,
+            "a4": 0xBEEF,
+            "a7": LOCAL_BECOME_MAGIC,
+        }, Priv.S)
+        self.assertEqual(
+            self._wait_word(marker_addr, lambda value: value == 0xBEEF),
+            0xBEEF,
+            "rollback replayed or froze at the consumed ecall",
+        )
+        with self.assertRaises(VerbError) as late_ack:
+            self.rig.ack(identity.generation)
+        self.assertEqual(late_ack.exception.reason, Nak.BAD_STATE)
 
     def test_reprepare_fences_old_identity_and_duplicate_activation(self):
         abandoned = self.rig.prepare()

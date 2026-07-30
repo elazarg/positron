@@ -94,7 +94,10 @@ Three parts, two of them trivial:
 - **The operator** — the adaptive control plane (§5). Everything the machine
   *is* — policies, services, layout — lives in its evidenced decisions and
   durable notes. A model is an optional component, not the reference monitor.
-- **The gate** — the machine-resident actuator stub (§4). An event loop: execute verbs arriving on the port, forward events to the port. It never chooses among alternatives; it has no policies to consult.
+- **The gate** — the machine-resident actuator stub (§4). An event loop: execute
+  verbs arriving on the port, forward events to the port. Stage II adds one
+  non-returning local entry for the final world handoff. It never chooses among
+  alternatives; it has no policies to consult.
 - **The port** — the wire between them, plus its transcript.
 
 **The sovereignty invariant — the single built-in policy (default constitution, §11).** The gate guarantees: *the operator can always regain control.* The gate keeps for itself exactly one timer, one trap vector, the port device, and its own write-protected memory range. A watchdog tick (default 100 ms, adjustable within [1 ms, 10 s], never off) runs the actuator loop regardless of what is executing; a trap with no installed route freezes the trapping context and becomes an event; if the operator is unreachable for N ticks, all harts park and the machine waits. Nothing installable can lock the operator out. **The operator wins.**
@@ -130,7 +133,7 @@ The complete Stage-I verb set (mind → gate):
 
 Events (gate → mind): `hello`, `trap{hart, cause, tval, regs}`, `irq{n}`, `tick`.
 
-That is the entire machine-side interface. Estimated size: ~200 lines of boot assembly + ~1,300 lines of freestanding Rust (port codec, verb dispatch, park/IPI plumbing, watchdog). It is morally a debugger stub: **Maxwell is a machine exposed at debugger level to an intelligence** — the mind has both eyes (`peek`, `regs`, events) and hands (`poke`, `run`, `route`) on the live machine at all times.
+That is the entire Stage-I machine-side interface. Estimated size: ~200 lines of boot assembly + ~1,300 lines of freestanding Rust (port codec, verb dispatch, park/IPI plumbing, watchdog). It is morally a debugger stub: **Maxwell is a machine exposed at debugger level to an intelligence** — the mind has both eyes (`peek`, `regs`, events) and hands (`poke`, `run`, `route`) on the live machine at all times.
 
 **Reference target: QEMU `virt`, RISC-V64.** RISC-V makes the gate almost disappear into mechanisms the hardware already has:
 
@@ -144,7 +147,11 @@ That is the entire machine-side interface. Estimated size: ~200 lines of boot as
 - Port transport: the 16550 UART (~50 lines) for bring-up; virtio-console when bandwidth matters. The transport carries no cryptography while it is a local wire; authentication enters the TCB only when the port leaves the desk (networked operation), not before.
 - Parked harts sit in `wfi`; `run`/`park` are IPIs.
 
-The gate has **no clients on the machine**. Workloads cannot call it — there is no syscall into the gate. Workloads talk to reflexes and shared-memory rings the operator wired for them. The gate's only client is the port.
+In Stage I the gate has **no clients on the machine**. Workloads cannot call it;
+they talk to reflexes and shared-memory rings the operator wired for them, and
+the gate's only client is the port. Stage II makes exactly one exception:
+authoritative local code may invoke the non-returning, mechanically fenced
+`become` handoff described in §10.1. It is not a service surface.
 
 x86-64 is a later port (§14, M6). It needs page tables merely to reach long mode and lacks a PMP analogue, so its gate carries one static identity map and is somewhat fatter; nothing in the model changes.
 
@@ -261,7 +268,11 @@ Falsifiable, and binding on every future revision of this design. The **gate** m
 2. **A memory policy.** No allocator for others, no mapping on behalf of workloads, no layout opinions. Its own footprint is fixed at link time. (The Stage-II transition engine's staging/predecessor bookkeeping is mechanism under this rule: it tracks ownership as instructed and allots nothing.)
 3. **Persistent state or formats.** The gate never touches the disk. Stateless across reboot.
 4. **A namespace.** No PIDs, FDs, paths, or ports — only physical names: addresses, hart ids, vector numbers (plus, in Stage II, world generation numbers, which the transition protocol requires).
-5. **A workload-facing interface.** No syscalls into the gate. Its only client is the port.
+5. **A general workload-facing interface.** No files, messages, allocation,
+   clocks, or other services are callable in the gate. Stage II has exactly one
+   non-returning local `become` entry; it accepts the same prepared capability
+   and descriptor as the port verb, performs no semantic work, and either
+   transfers the whole world or freezes the caller.
 6. **Drivers**, beyond the port transport and its one timer.
 7. **Mandatory on-machine components.** The recipe library ships with the mind, not the machine; a Maxwell machine with zero recipes installed is valid (and useless, like a lathe without a machinist).
 8. **Self-modification.** The gate is fixed at build; it never generates or patches code. Gate upgrades are operator-driven replacement through an A/B slot-and-reset path — which relocates the trust floor, never removes it.
@@ -285,6 +296,18 @@ A constructor (the mind, or local code acting for it) builds the successor world
 ```
 become(transition_capability, successor_descriptor, continuation_capsule) -> !
 ```
+
+On RISC-V the local spelling is one S-mode `ecall`: `a7` is the fixed
+`MXBECOME` selector, `a0` is the prepared capability, and `a1/a2` identify the
+fixed descriptor bytes. This is the unavoidable one-instruction aperture
+between an on-machine constructor and the dumb surgeon. It is deliberately
+non-returning on success and offers no sub-operations; a malformed, stale, or
+synchronously failed local request freezes like any other unrouted fault. If a
+provisional successor later times out, rollback resumes the predecessor at the
+instruction after `ecall`: replaying the consumed capability would immediately
+turn recovery into a stale-call fault. Calling it a syscall would hide the
+important distinction, but denying that it is a workload-to-gate entry would be
+dishonest—anti-requirement §9.5 is therefore stated narrowly.
 
 Gate verbs added in Stage II: `prepare() → (generation, capability)`,
 `activate(capability, descriptor)`, `ack(generation)`,

@@ -1,6 +1,6 @@
 # gate — the machine-resident stub
 
-*Current Stage-II gate: **2575/4000** lines of Rust and assembly. Everything
+*Current Stage-II gate: **2628/4000** lines of Rust and assembly. Everything
 else on this machine, the operator put there.*
 
 The gate is an actuator. It executes verbs arriving on the port and forwards events to the port.
@@ -9,11 +9,11 @@ It never chooses among alternatives. If you find a policy in here, that is a bug
 
 ```
 src/
-  transition.rs transactional world handoff and exact rollback             469
+  transition.rs transactional world handoff and exact rollback             515
   harts.rs     the hart table, parking, run/park, CSR mailboxes         433
   port.rs      framing, CRC32, the resynchronising decoder, every event 344
   verbs.rs     dispatch of the twelve verbs                           280
-  trap.rs      the M-mode vector, fault fixup, target-hart snapshots    248
+  trap.rs      the M-mode vector, fault fixup, target-hart snapshots    255
   route.rs     transactional routes, mideleg/medeleg, the PLIC          247
   csr.rs       the curated and sovereignty-safe CSR table              137
   main.rs      entry, the boot handshake, hello, the actuator loop     129
@@ -54,7 +54,7 @@ prioritise and no notion of importance.
 | 2 | **A memory policy** | satisfied | No allocator, and none for anyone else. Every buffer is fixed at link time: `[HartCtl; 8]`, `[Entry; 96]`, two `[u8; 4116]` port buffers, eight 4 KiB stacks, and the transition engine's eight predecessor snapshots. `poke` writes where it is told and maps nothing; `activate` accepts a cell the operator already chose. |
 | 3 | **Persistent state or formats** | satisfied | The gate never touches a disk and has no disk driver to touch one with. Stateless across reboot: `hello` is recomputed every time. |
 | 4 | **A namespace** | satisfied | Physical names only: addresses, hart ids, and vector numbers that are the ISA's own cause numbers plus a fixed offset (`route.rs`, mirroring `schema.py`). Stage II adds only monotonically allocated generation and transition-capability fence identities, exactly the exception named by DESIGN.md §9.4; they name no workload object and disappear on reset. No PIDs, FDs, paths, or service namespace. |
-| 5 | **A workload-facing interface** | satisfied | There is no way for S/U-mode code to call the gate. It has no `ecall` handler of its own — an `ecall` from S-mode is an exception like any other, and it freezes the context unless the *operator* routed it somewhere. The gate's only client is the port. |
+| 5 | **A general workload-facing interface** | satisfied, narrowed at Stage II | Ordinary S/U `ecall`s still freeze or follow the operator's route. One exact S-mode selector enters the non-returning transition surgeon with a prepared capability and fixed descriptor; it provides no service or sub-operation. DESIGN.md §9.5 records this necessary local aperture explicitly. |
 | 6 | **Drivers** | satisfied | Two: the 16550 the port speaks through, and the CLINT that is its one timer. The PLIC is configured but not driven — `route` writes enable bits and `service_external` claims and completes, which is the minimum for "source *n* fired" and carries no device knowledge. |
 | 7 | **Mandatory on-machine components** | satisfied | A gate with zero recipes installed boots, sends `hello`, and answers verbs. That is what `./mx demo m1` step 1 shows. |
 | 8 | **Self-modification** | satisfied | Nothing generates or patches code. This is *why* `sysreg` is a curated table — see below. |
@@ -134,13 +134,20 @@ From activation through finalization, ordinary mutating verbs are mechanically
 refused; reads remain available for diagnosis. Otherwise the port itself could
 rewrite sealed pages or resume a preserved predecessor and duplicate authority.
 
+The same activation can arrive over the port or through the single S-mode local
+`become` entry. The local form is the final non-returning handoff a constructor
+needs; malformed or synchronously refused calls freeze rather than becoming a
+general syscall API. A later provisional timeout resumes the predecessor after
+the consumed `ecall`, never at it, so rollback cannot replay the capability.
+
 Version 1 refuses a transition while a direct device route exists. The
 descriptor has no device continuation yet, so inheriting one would silently
-duplicate or strand authority. It also has no local constructor: today an
-external operator stages the successor. Without a predecessor region map, the
-gate also cannot prove that a flat-address predecessor regarded the staging cell
-as unused; v1 relies on the operator's ledger for that fact. These limitations
-are visible work in PLAN.md M5, not implied features.
+duplicate or strand authority. The local entry exists, but the current live
+probe still has the external operator stage the successor; `constructor0` does
+not yet build it locally. Without a predecessor region map, the gate also cannot
+prove that a flat-address predecessor regarded the staging cell as unused; v1
+relies on the operator's ledger for that fact. These limitations are visible
+work in PLAN.md M5, not implied features.
 
 ## What the milestone text asked for, and what is here instead
 
@@ -243,7 +250,7 @@ Recorded because a 1.8 kloc trusted base earns trust by saying what went wrong i
 ```sh
 python3 tools/build.py gate      # -> build/gate/gate.elf, .bin, sidecar
 python3 tools/kloc.py --stage stage2       # current budget, red/green
-python3 -m unittest tests.test_gate_boot   # 68 tests, all against a booted gate
+python3 -m unittest tests.test_gate_boot   # 71 tests, all against a booted gate
 ./mx demo m1                     # the M1 exit demonstration
 ```
 

@@ -21,6 +21,7 @@ const DESCRIPTOR_VERSION: u16 = 1;
 const CELL_MAX_SHIFT: u32 = 24;
 const DEADLINE_MIN_US: u32 = 1_000;
 const DEADLINE_MAX_US: u32 = 10_000_000;
+pub const LOCAL_BECOME_MAGIC: u64 = 0x4d58_4245_434f_4d45;
 
 #[derive(Clone, Copy)]
 struct Descriptor {
@@ -248,7 +249,7 @@ pub fn ordinary_mutation() -> Result<(), Refusal> {
     }
 }
 
-fn park_and_capture(state: &mut State) -> Result<(), Refusal> {
+fn park_and_capture(state: &mut State, local_caller: Option<usize>) -> Result<(), Refusal> {
     let mut prior = [harts::ST_ABSENT; MAX_HARTS];
     for (hart, slot) in prior.iter_mut().enumerate() {
         if harts::present(hart) {
@@ -257,6 +258,9 @@ fn park_and_capture(state: &mut State) -> Result<(), Refusal> {
     }
     for (hart, &old_state) in prior.iter().enumerate() {
         if old_state == harts::ST_RUNNING {
+            if local_caller == Some(hart) {
+                continue;
+            }
             match harts::park(hart) {
                 Ok(harts::Parked::Done)
                     if harts::ctl(hart).state.load(Ordering::Acquire) == harts::ST_PARKED => {}
@@ -320,7 +324,7 @@ fn hash_range(start: u64, end: u64) -> Result<[u8; 32], Refusal> {
     Ok(hash.finish())
 }
 
-fn restore_predecessor(state: &mut State) {
+fn restore_predecessor(state: &mut State, local_caller: Option<usize>) {
     let target = state.descriptor.hart;
     if harts::present(target)
         && harts::ctl(target).state.load(Ordering::Acquire) == harts::ST_RUNNING
@@ -359,10 +363,15 @@ fn restore_predecessor(state: &mut State) {
     }
     for hart in 0..MAX_HARTS {
         let saved = state.saved[hart];
-        if saved.valid && saved.state == harts::ST_RUNNING {
+        if saved.valid && saved.state == harts::ST_RUNNING && local_caller != Some(hart) {
             let _ = harts::run(hart, saved.pc, saved.privl, &[]);
         }
         state.saved[hart] = SavedHart::empty();
+    }
+    if let Some(hart) = local_caller {
+        harts::ctl(hart)
+            .state
+            .store(harts::ST_RUNNING, Ordering::Release);
     }
     state.phase = RUNNING;
     state.successor_generation = 0;
@@ -396,11 +405,7 @@ fn install_successor(descriptor: Descriptor) -> Result<(), Refusal> {
     harts::run(hart, descriptor.pc, descriptor.privl, &[]).map_err(|_| Refusal::Busy(hart as u64))
 }
 
-pub fn activate(body: &[u8]) -> Result<(), Refusal> {
-    let _guard = Guard::take()?;
-    if !harts::in_actuator(csr::hartid()) {
-        return Err(Refusal::Busy(csr::hartid() as u64));
-    }
+fn activate_locked(body: &[u8], local_caller: Option<usize>) -> Result<(), Refusal> {
     let (capability, descriptor) = Descriptor::parse(body)?;
     let state = STATE.get();
     if state.phase != PREPARED {
@@ -410,26 +415,72 @@ pub fn activate(body: &[u8]) -> Result<(), Refusal> {
         return Err(Refusal::Stale(capability));
     }
     let (start, end) = descriptor.validate(state.successor_generation)?;
-    park_and_capture(state)?;
+    park_and_capture(state, local_caller)?;
     let got = match hash_range(start, end) {
         Ok(got) => got,
         Err(refusal) => {
-            restore_predecessor(state);
+            restore_predecessor(state, local_caller);
             return Err(refusal);
         }
     };
     if got != descriptor.cell_hash {
-        restore_predecessor(state);
+        restore_predecessor(state, local_caller);
         return Err(Refusal::HashMismatch(port::get64(&got, 0)));
     }
     state.descriptor = descriptor;
     state.phase = PROVISIONAL;
     state.deadline = clint::mtime().wrapping_add(clint::us_to_ticks(descriptor.deadline_us));
+    if let Some(hart) = local_caller {
+        harts::ctl(hart)
+            .state
+            .store(harts::ST_PARKED, Ordering::Release);
+    }
     if let Err(refusal) = install_successor(descriptor) {
-        restore_predecessor(state);
+        restore_predecessor(state, local_caller);
         return Err(refusal);
     }
+    if let Some(hart) = local_caller {
+        // Success never returns through the ecall. If the provisional world
+        // later times out, however, the predecessor must continue *after* the
+        // consumed invocation rather than replaying its now-stale capability.
+        state.saved[hart].pc = state.saved[hart].pc.wrapping_add(4);
+        state.saved[hart].epc = state.saved[hart].epc.wrapping_add(4);
+    }
     Ok(())
+}
+
+pub fn activate(body: &[u8]) -> Result<(), Refusal> {
+    let _guard = Guard::take()?;
+    if !harts::in_actuator(csr::hartid()) {
+        return Err(Refusal::Busy(csr::hartid() as u64));
+    }
+    activate_locked(body, None)
+}
+
+pub fn activate_local(
+    capability: u64,
+    descriptor_addr: u64,
+    descriptor_len: usize,
+) -> Result<(), Refusal> {
+    let _guard = Guard::take()?;
+    if descriptor_len != DESCRIPTOR_LEN {
+        return Err(Refusal::BadArgs(descriptor_len as u64));
+    }
+    let mut body = [0u8; ACTIVATE_LEN];
+    port::put64(&mut body, 0, capability);
+    let width = trap::access_width(descriptor_addr, descriptor_len);
+    let got = unsafe {
+        trap::__gate_copy(
+            body[8..].as_mut_ptr() as u64,
+            descriptor_addr,
+            descriptor_len,
+            width,
+        )
+    };
+    if got != descriptor_len {
+        return Err(Refusal::AccessFault(descriptor_addr + got as u64));
+    }
+    activate_locked(&body, Some(csr::hartid()))
 }
 
 pub fn ack(generation: u64) -> Result<(), Refusal> {
@@ -498,6 +549,6 @@ pub fn poll_timeout() {
     };
     let state = STATE.get();
     if state.phase == PROVISIONAL && clint::mtime() >= state.deadline {
-        restore_predecessor(state);
+        restore_predecessor(state, None);
     }
 }

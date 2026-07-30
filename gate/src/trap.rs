@@ -16,7 +16,7 @@ use core::arch::global_asm;
 use core::sync::atomic::Ordering;
 
 use crate::harts::{self, HartCtl, CMD_NONE, CMD_PARK, OFF_FIXUP, OFF_PC, OFF_REGS, OFF_STACK};
-use crate::{clint, csr, port, route};
+use crate::{clint, csr, port, route, transition};
 
 global_asm!(
     ".section .text",
@@ -250,6 +250,7 @@ pub fn access_width(addr: u64, len: usize) -> usize {
 const IRQ_M_SOFT: u64 = 3;
 const IRQ_M_TIMER: u64 = 7;
 const IRQ_M_EXT: u64 = 11;
+const EXC_ECALL_S: u64 = 9;
 
 /// Called with this hart's `HartCtl` already fully saved.
 ///
@@ -289,6 +290,13 @@ extern "C" fn trap_rust(ctl: *mut HartCtl) {
         c.snap_mie = csr::read(0x304).unwrap_or(0);
         c.snap_mip = csr::read(0x344).unwrap_or(0);
         c.snap_satp = csr::read(0x180).unwrap_or(0);
+    }
+
+    if cause == EXC_ECALL_S && from_priv == 1 && c.regs[17] == transition::LOCAL_BECOME_MAGIC {
+        match transition::activate_local(c.regs[10], c.regs[11], c.regs[12] as usize) {
+            Ok(()) => harts::park_loop(harts::ST_PARKED),
+            Err(_) => harts::freeze(hart, cause, tval, epc),
+        }
     }
 
     if cause >> 63 == 0 {

@@ -32,6 +32,11 @@ DESCRIPTOR_FLAGS = 0
 DESCRIPTOR = struct.Struct("<HHIQQQQQIIHBBI32s")
 assert DESCRIPTOR.size == DESCRIPTOR_LEN
 
+# Fixed a7 value for the one local Stage-II gate entry. It is an instruction
+# selector, not a secret or authority token; a0 carries the prepared capability,
+# a1 the descriptor address, and a2 its exact length.
+LOCAL_BECOME_MAGIC = 0x4D58_4245_434F_4D45  # "MXBECOME"
+
 CAPSULE_MAGIC = b"MXCP"
 CAPSULE_VERSION = 1
 CAPSULE_HEADER_LEN = 48
