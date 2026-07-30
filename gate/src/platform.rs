@@ -9,7 +9,12 @@
 //! tree, which the *mind* parses.  The gate does not know what a device tree is
 //! (§9.4: the gate's only names are physical ones).
 //!
-//! A port to real hardware replaces this file and nothing else.
+//! This file also owns the device geometry behind those facts: UART register
+//! layout, timer/IPI offsets, and PLIC context numbering. A runtime port to
+//! another RV64 machine replaces this file; `PLATFORM.md` names the separate
+//! link-address and reset-entry contract that no Rust module can abstract away.
+
+use core::ptr::{read_volatile, write_volatile};
 
 /// 16550 UART, QEMU `virt`.  Also PLIC source 10, which the gate never enables
 /// for itself — see `uart::init`.
@@ -34,6 +39,128 @@ pub const MAX_HARTS: usize = 8;
 /// Build identity reported in `hello`.  Bumped by hand; the gate has no build
 /// system opinions and no version negotiation.
 pub const GATE_VER: u16 = 3;
+
+// -- port transport: QEMU virt 16550, byte registers -------------------------
+
+const UART_THR: usize = 0;
+const UART_IER: usize = 1;
+const UART_FCR: usize = 2;
+const UART_LCR: usize = 3;
+const UART_LSR: usize = 5;
+const UART_LSR_DR: u8 = 0x01;
+const UART_LSR_THRE: u8 = 0x20;
+
+#[inline]
+fn uart_reg(offset: usize) -> *mut u8 {
+    (UART0 + offset) as *mut u8
+}
+
+pub fn uart_init() {
+    unsafe {
+        write_volatile(uart_reg(UART_IER), 0);
+        write_volatile(uart_reg(UART_LCR), 0x03);
+        write_volatile(uart_reg(UART_FCR), 0x07);
+    }
+}
+
+pub fn uart_putb(byte: u8) {
+    unsafe {
+        while read_volatile(uart_reg(UART_LSR)) & UART_LSR_THRE == 0 {}
+        write_volatile(uart_reg(UART_THR), byte);
+    }
+}
+
+pub fn uart_getb() -> Option<u8> {
+    unsafe {
+        if read_volatile(uart_reg(UART_LSR)) & UART_LSR_DR == 0 {
+            None
+        } else {
+            Some(read_volatile(uart_reg(UART_THR)))
+        }
+    }
+}
+
+pub fn uart_has_byte() -> bool {
+    unsafe { read_volatile(uart_reg(UART_LSR)) & UART_LSR_DR != 0 }
+}
+
+// -- sovereignty clock and IPI: QEMU virt SiFive-compatible CLINT ------------
+
+const CLINT_MSIP: usize = 0x0000;
+const CLINT_MTIMECMP: usize = 0x4000;
+const CLINT_MTIME: usize = 0xBFF8;
+
+#[inline]
+pub fn mtime() -> u64 {
+    unsafe { read_volatile((CLINT + CLINT_MTIME) as *const u64) }
+}
+
+#[inline]
+pub fn set_mtimecmp(hart: usize, when: u64) {
+    unsafe { write_volatile((CLINT + CLINT_MTIMECMP + 8 * hart) as *mut u64, when) }
+}
+
+#[inline]
+pub fn send_ipi(hart: usize) {
+    unsafe { write_volatile((CLINT + CLINT_MSIP + 4 * hart) as *mut u32, 1) }
+}
+
+#[inline]
+pub fn clear_ipi(hart: usize) {
+    unsafe { write_volatile((CLINT + CLINT_MSIP + 4 * hart) as *mut u32, 0) }
+}
+
+// -- routed external interrupts: QEMU virt PLIC ------------------------------
+
+const PLIC_PRIORITY: usize = 0x0000;
+const PLIC_ENABLE: usize = 0x2000;
+const PLIC_CONTEXT: usize = 0x20_0000;
+pub const PLIC_MAX_SOURCE: u16 = 1023;
+
+/// QEMU `virt` exposes two PLIC contexts per hart: M-mode then S-mode.
+#[inline]
+fn plic_context(hart: usize, supervisor: bool) -> usize {
+    2 * hart + supervisor as usize
+}
+
+pub fn plic_enable(hart: usize, supervisor: bool, source: u16, on: bool) {
+    let context = plic_context(hart, supervisor);
+    let word = (PLIC + PLIC_ENABLE + 0x80 * context + 4 * (source as usize / 32)) as *mut u32;
+    let bit = 1u32 << (source % 32);
+    unsafe {
+        let current = read_volatile(word);
+        write_volatile(word, if on { current | bit } else { current & !bit });
+    }
+}
+
+pub fn plic_priority(source: u16, priority: u32) {
+    unsafe {
+        write_volatile(
+            (PLIC + PLIC_PRIORITY + 4 * source as usize) as *mut u32,
+            priority,
+        )
+    }
+}
+
+pub fn plic_threshold(hart: usize, supervisor: bool, value: u32) {
+    let context = plic_context(hart, supervisor);
+    unsafe { write_volatile((PLIC + PLIC_CONTEXT + 0x1000 * context) as *mut u32, value) }
+}
+
+pub fn plic_claim(hart: usize, supervisor: bool) -> u32 {
+    let context = plic_context(hart, supervisor);
+    unsafe { read_volatile((PLIC + PLIC_CONTEXT + 0x1000 * context + 4) as *const u32) }
+}
+
+pub fn plic_complete(hart: usize, supervisor: bool, source: u32) {
+    let context = plic_context(hart, supervisor);
+    unsafe {
+        write_volatile(
+            (PLIC + PLIC_CONTEXT + 0x1000 * context + 4) as *mut u32,
+            source,
+        )
+    }
+}
 
 extern "C" {
     static __gate_start: u8;

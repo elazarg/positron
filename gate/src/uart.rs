@@ -11,35 +11,12 @@
 //! the next watchdog tick.  See `main::actuator_loop` for the short spin that
 //! keeps a *burst* of frames flowing at wire speed once one byte has arrived.
 
-use crate::platform::UART0;
-use core::ptr::{read_volatile, write_volatile};
-
-const THR: usize = 0; // write: transmit holding.  read: receive buffer (RBR)
-const IER: usize = 1;
-const FCR: usize = 2;
-const LCR: usize = 3;
-const LSR: usize = 5;
-
-const LSR_DR: u8 = 0x01; // receive data ready
-const LSR_THRE: u8 = 0x20; // transmit holding register empty
-
-fn reg(off: usize) -> *mut u8 {
-    (UART0 + off) as *mut u8
-}
-
 pub fn init() {
-    unsafe {
-        write_volatile(reg(IER), 0x00); // polled: the gate takes no UART IRQ
-        write_volatile(reg(LCR), 0x03); // 8N1
-        write_volatile(reg(FCR), 0x07); // enable FIFOs, clear both
-    }
+    crate::platform::uart_init()
 }
 
 pub fn putb(b: u8) {
-    unsafe {
-        while read_volatile(reg(LSR)) & LSR_THRE == 0 {}
-        write_volatile(reg(THR), b);
-    }
+    crate::platform::uart_putb(b)
 }
 
 pub fn put(bytes: &[u8]) {
@@ -51,18 +28,12 @@ pub fn put(bytes: &[u8]) {
 /// One byte, or `None` if the receive FIFO is empty.  Never blocks: the actuator
 /// loop must stay able to reach `wfi` even on a silent wire.
 pub fn getb() -> Option<u8> {
-    unsafe {
-        if read_volatile(reg(LSR)) & LSR_DR == 0 {
-            None
-        } else {
-            Some(read_volatile(reg(THR)))
-        }
-    }
+    crate::platform::uart_getb()
 }
 
 /// Is there a byte waiting?  Read-only, no side effects, and safe to call without
 /// holding the port lock — which is what lets the actuator loop spin here instead
 /// of inside the lock, leaving the heartbeat able to get a turn.
 pub fn has_byte() -> bool {
-    unsafe { read_volatile(reg(LSR)) & LSR_DR != 0 }
+    crate::platform::uart_has_byte()
 }

@@ -340,7 +340,7 @@ Work items:
 
 Exit (DESIGN.md §14 M5): successor entered and finalized with capsule intact; bad successor rolls back; no duplicated authority; budgets green.
 
-Current gate: **3044/4000**. M5 exit is met on the QEMU `virt` reference
+Current gate: **3075/4000**. M5 exit is met on the QEMU `virt` reference
 platform: the local constructor builds and enters one fixed-layout successor
 with exact CPU-memory ownership, the virtio-net owner crosses a tested
 reset-safe continuation boundary, bad successors roll back, and provisional
@@ -358,7 +358,15 @@ claims.
 **Proves:** the model survives real hardware — falsification #6 in full.
 
 Work items (target per standing decision at M5 exit):
-1. Gate port: x86-64 variant (static identity map, UEFI entry) or physical RISC-V board (SBI/OpenSBI coexistence or replacement — decide then).
+1. **IN PROGRESS — PHYSICAL RV64 PORT:** stay on the proved RISC-V mechanism
+   rather than multiplying the trusted base with an x86-64 rewrite before any
+   physical result. `gate/PLATFORM.md` now makes the boot privilege, reset ABI,
+   PMP capacity, port, timer/IPI, PLIC, RAM, firmware, and cold-boot acceptance
+   contract explicit. QEMU-specific runtime geometry has been concentrated in
+   `platform.rs`; the compiled gate image is byte-for-byte unchanged. A board
+   choice must now be made against this contract, with replacement of retained
+   M-mode firmware preferred over pretending an OpenSBI-hosted S-mode payload
+   owns the machine.
 2. IOMMU as delegation mechanism (`sysreg`-level verbs + recipe); one DMA-capable device delegated to an untrusted partition.
 3. Move that device across a world transition without duplicated authority; document per-device quiescence machinery honestly (falsification #6 evidence either way).
 4. Platform-reality appendix: what implicit state (APIC/MTRR/firmware) had to be confronted and where it lives — none of it in the gate's decision surface (checklist §9 audit).

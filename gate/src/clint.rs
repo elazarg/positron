@@ -14,13 +14,7 @@
 //! uses to summon a hart. Anti-requirement §9.6 permits "the port transport and
 //! its one timer" and nothing else, and there is nothing else here.
 
-use core::ptr::{read_volatile, write_volatile};
-
-use crate::platform::{CLINT, TIMEBASE_HZ};
-
-const MSIP: usize = 0x0000;
-const MTIMECMP: usize = 0x4000;
-const MTIME: usize = 0xBFF8;
+use crate::platform::TIMEBASE_HZ;
 
 /// Clamps from `harness/protocol/schema.py`.  Mirrored, not invented here: the
 /// mind and the gate must agree on what `tick` will do before it is called.
@@ -30,22 +24,22 @@ pub const TICK_DEFAULT_US: u32 = 100_000;
 
 #[inline]
 pub fn mtime() -> u64 {
-    unsafe { read_volatile((CLINT + MTIME) as *const u64) }
+    crate::platform::mtime()
 }
 
 #[inline]
 pub fn set_mtimecmp(hart: usize, when: u64) {
-    unsafe { write_volatile((CLINT + MTIMECMP + 8 * hart) as *mut u64, when) }
+    crate::platform::set_mtimecmp(hart, when)
 }
 
 #[inline]
 pub fn send_ipi(hart: usize) {
-    unsafe { write_volatile((CLINT + MSIP + 4 * hart) as *mut u32, 1) }
+    crate::platform::send_ipi(hart)
 }
 
 #[inline]
 pub fn clear_ipi(hart: usize) {
-    unsafe { write_volatile((CLINT + MSIP + 4 * hart) as *mut u32, 0) }
+    crate::platform::clear_ipi(hart)
 }
 
 /// Microseconds to timer ticks.  Integer maths only: the gate has no FPU state

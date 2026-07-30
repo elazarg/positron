@@ -20,10 +20,9 @@
 //! growing a table indexed by a name the gate invented (§9.4). Demultiplexing is
 //! a reflex's job. The gate binds; the reflex sorts.
 
-use core::ptr::{read_volatile, write_volatile};
 use core::sync::atomic::{AtomicBool, Ordering};
 
-use crate::platform::{MAX_HARTS, PLIC};
+use crate::platform::{self, MAX_HARTS};
 use crate::{harts, port, Shared};
 
 // -- the vector namespace, mirrored from harness/protocol/schema.py -----------
@@ -39,53 +38,6 @@ pub const IRQ_S_EXT: u16 = 9;
 
 pub const KIND_PORT: u8 = 0;
 pub const KIND_DIRECT: u8 = 1;
-
-// -- PLIC ---------------------------------------------------------------------
-
-const PLIC_PRIORITY: usize = 0x0000;
-const PLIC_ENABLE: usize = 0x2000;
-const PLIC_CONTEXT: usize = 0x20_0000;
-const PLIC_MAX_SOURCE: u16 = 1023;
-
-/// On QEMU `virt` the PLIC has two contexts per hart: M-mode then S-mode.
-#[inline]
-fn context(hart: usize, supervisor: bool) -> usize {
-    2 * hart + supervisor as usize
-}
-
-fn plic_enable(hart: usize, supervisor: bool, source: u16, on: bool) {
-    let ctx = context(hart, supervisor);
-    let word = (PLIC + PLIC_ENABLE + 0x80 * ctx + 4 * (source as usize / 32)) as *mut u32;
-    let bit = 1u32 << (source % 32);
-    unsafe {
-        let cur = read_volatile(word);
-        write_volatile(word, if on { cur | bit } else { cur & !bit });
-    }
-}
-
-fn plic_priority(source: u16, prio: u32) {
-    unsafe {
-        write_volatile(
-            (PLIC + PLIC_PRIORITY + 4 * source as usize) as *mut u32,
-            prio,
-        )
-    }
-}
-
-fn plic_threshold(hart: usize, supervisor: bool, value: u32) {
-    let ctx = context(hart, supervisor);
-    unsafe { write_volatile((PLIC + PLIC_CONTEXT + 0x1000 * ctx) as *mut u32, value) }
-}
-
-fn plic_claim(hart: usize, supervisor: bool) -> u32 {
-    let ctx = context(hart, supervisor);
-    unsafe { read_volatile((PLIC + PLIC_CONTEXT + 0x1000 * ctx + 4) as *const u32) }
-}
-
-fn plic_complete(hart: usize, supervisor: bool, source: u32) {
-    let ctx = context(hart, supervisor);
-    unsafe { write_volatile((PLIC + PLIC_CONTEXT + 0x1000 * ctx + 4) as *mut u32, source) }
-}
 
 // -- the route table ----------------------------------------------------------
 
@@ -137,7 +89,7 @@ pub fn set(vec: u16, kind: u8, pc: u64, privl: u8) -> Result<(), Refusal> {
     }
     if vec >= VEC_PLIC_BASE {
         let source = vec - VEC_PLIC_BASE;
-        if source == 0 || source > PLIC_MAX_SOURCE {
+        if source == 0 || source > platform::PLIC_MAX_SOURCE {
             return Err(Refusal::BadArgs);
         }
     }
@@ -206,18 +158,18 @@ fn apply(vec: u16, kind: u8) {
         let source = vec - VEC_PLIC_BASE;
         // Priority 1: any non-zero priority is "enabled" on this PLIC, and the
         // gate has no opinion about relative importance (§9.1).
-        plic_priority(source, 1);
+        platform::plic_priority(source, 1);
         for h in 0..MAX_HARTS {
             if !harts::present(h) {
                 continue;
             }
-            plic_threshold(h, true, 0);
-            plic_threshold(h, false, 0);
+            platform::plic_threshold(h, true, 0);
+            platform::plic_threshold(h, false, 0);
             // Exactly one context is enabled for a source, ever: either the gate
             // claims it (PORT) or the reflex does (DIRECT).  Enabling both would
             // be two owners for one queue, which §6 forbids.
-            plic_enable(h, true, source, direct);
-            plic_enable(h, false, source, !direct);
+            platform::plic_enable(h, true, source, direct);
+            platform::plic_enable(h, false, source, !direct);
         }
         // A PLIC source reaches S-mode only if the external interrupt is delegated.
         // Every PLIC source shares supervisor-external cause 9. Releasing one
@@ -350,11 +302,11 @@ pub fn lookup(vec: u16) -> Option<Entry> {
 /// do anything about it. The gate's entire contribution is "source `n` fired".
 pub fn service_external(hart: usize) {
     loop {
-        let source = plic_claim(hart, false);
+        let source = platform::plic_claim(hart, false);
         if source == 0 {
             return;
         }
         port::send_irq(source, hart as u32);
-        plic_complete(hart, false, source);
+        platform::plic_complete(hart, false, source);
     }
 }

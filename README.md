@@ -22,7 +22,7 @@ map of what exists in the tree today, and how to run it.
 | **M5 — Become** (transactional replacement + fenced sequence-continuous NIC handoff) | implemented |
 | M6–M8 | not started |
 
-Current gate: **3044/4000** lines of Rust and assembly.
+Current gate: **3075/4000** lines of Rust and assembly.
 
 See `bench/results/` for what was actually measured, and `notes/` for the operator's own account of
 each machine it built.

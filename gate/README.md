@@ -1,6 +1,6 @@
 # gate — the machine-resident stub
 
-*Current Stage-II gate: **3044/4000** lines of Rust and assembly. Everything
+*Current Stage-II gate: **3075/4000** lines of Rust and assembly. Everything
 else on this machine, the operator put there.*
 
 The gate is an actuator. It executes verbs arriving on the port and forwards events to the port.
@@ -14,14 +14,14 @@ src/
   port.rs      framing, CRC32, the resynchronising decoder, every event 344
   verbs.rs     dispatch of the twelve verbs                           289
   trap.rs      the M-mode vector, fault fixup, target-hart snapshots    270
-  route.rs     transactional routes, mideleg/medeleg, the PLIC          247
+  route.rs     transactional routes, mideleg/medeleg, the PLIC          209
   csr.rs       the curated and sovereignty-safe CSR table              137
   main.rs      entry, the boot handshake, hello, the actuator loop     129
   sha256.rs    collision-resistant successor-cell sealing             108
   pmp.rs       gate protection + checked per-hart PMP cells            190
-  clint.rs     the one timer, and the IPI                               46
-  uart.rs      the port's transport, and nothing else                   42
-  platform.rs  the four addresses the gate is born knowing              19
+  platform.rs  the RV64 runtime hardware boundary                      117
+  clint.rs     watchdog timing policy over the platform clock            42
+  uart.rs      byte transport semantics over the platform port           17
 ```
 
 `python3 tools/kloc.py --stage stage2` enforces the budget. Stage I froze at
