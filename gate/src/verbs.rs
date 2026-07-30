@@ -241,6 +241,7 @@ fn sysreg(f: &Frame, body: &[u8]) {
             port::reply(f.op, f.tag, 8);
         }
         Err(harts::Refusal::BadHart) => port::nak(f.tag, NAK_BAD_HART, hart as u64),
+        Err(harts::Refusal::Running) => port::nak(f.tag, NAK_HART_RUNNING, hart as u64),
         Err(harts::Refusal::Sovereignty) => port::nak(f.tag, NAK_SOVEREIGNTY, num as u64),
         Err(harts::Refusal::Busy) => port::nak(f.tag, NAK_BUSY, hart as u64),
         Err(_) => port::nak(f.tag, NAK_BAD_ARGS, num as u64),

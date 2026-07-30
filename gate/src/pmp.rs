@@ -3,7 +3,7 @@
 //! > "The gate runs in M-mode; its range is locked with **PMP**, so protecting the
 //! > TCB needs *no page tables at all*. Paging is purely an operator recipe."
 //!
-//! Three top-of-range entries do the whole job:
+//! Three top-of-range entries do the whole job.  The ordinary, trusted layout is:
 //!
 //! ```text
 //!   pmpaddr0 = __gate_start >> 2   cfg = TOR | R W X    ->  [0, gate_start)      allowed
@@ -30,6 +30,13 @@
 //! DMA-capable device delegated to an untrusted job writes wherever its
 //! descriptors say, gate range included. DESIGN.md §7 and §12 both say so; M1
 //! delegates no DMA device, and M6 is where an IOMMU has to answer for it.
+//!
+//! M3 adds one structural control, not raw PMP access: `pmpcell` names one
+//! aligned power-of-two RAM range for one hart.  Its encoding is `base | log2(size)`
+//! (the low six bits carry the exponent), with zero meaning the ordinary layout.
+//! The cell layout denies everything below and above that range.  This is a
+//! mechanism, not an allocator: the operator remains responsible for choosing
+//! disjoint RAM and for assigning no DMA-capable device to the cell.
 
 use core::arch::asm;
 
@@ -42,10 +49,66 @@ const X: u8 = 1 << 2;
 /// Address-matching mode: top of range, i.e. `[pmpaddr[i-1], pmpaddr[i])`.
 const TOR: u8 = 1 << 3;
 
+/// Synthetic `sysreg` number for the structurally checked per-hart cell.
+///
+/// This is in RISC-V's custom M-mode CSR range, but is intercepted by the gate:
+/// no instruction attempts to access a hardware CSR at this number.
+pub const CELL_CSR: u16 = 0x7c0;
+
+const CELL_MIN_SHIFT: u32 = 12;
+const CELL_SHIFT_MASK: u64 = 0x3f;
+
+/// Decode and validate `base | log2(size)`.
+///
+/// Power-of-two cells make the entire range machine-checkable in one 64-bit
+/// write.  Requiring page alignment is a representational constraint, not a
+/// claim that the gate knows what a page or a RAM bank is.
+pub fn cell_range(setting: u64) -> Option<(u64, u64)> {
+    if setting == 0 {
+        return None;
+    }
+    let shift = (setting & CELL_SHIFT_MASK) as u32;
+    if !(CELL_MIN_SHIFT..64).contains(&shift) {
+        return None;
+    }
+    let size = 1u64.checked_shl(shift)?;
+    let start = setting & !CELL_SHIFT_MASK;
+    if start & (size - 1) != 0 {
+        return None;
+    }
+    let end = start.checked_add(size)?;
+    let (gate_start, gate_end) = gate_range();
+    if start < gate_end && end > gate_start {
+        return None;
+    }
+    Some((start, end))
+}
+
+pub fn contains(setting: u64, addr: u64) -> bool {
+    cell_range(setting).is_some_and(|(start, end)| start <= addr && addr < end)
+}
+
+fn write_layout(a0: u64, a1: u64, a2: u64, cfg0: u8, cfg1: u8, cfg2: u8) -> bool {
+    let pmpcfg0 = cfg0 as u64 | ((cfg1 as u64) << 8) | ((cfg2 as u64) << 16);
+    unsafe {
+        // Addresses before config: an entry is inert until its cfg names a mode,
+        // and this code executes in M-mode, which these unlocked entries do not
+        // constrain while the layout is changing.
+        asm!("csrw 0x3b0, {0}", in(reg) a0, options(nomem, nostack));
+        asm!("csrw 0x3b1, {0}", in(reg) a1, options(nomem, nostack));
+        asm!("csrw 0x3b2, {0}", in(reg) a2, options(nomem, nostack));
+        asm!("csrw 0x3a0, {0}", in(reg) pmpcfg0, options(nomem, nostack));
+    }
+    crate::csr::read(0x3b0) == Some(a0)
+        && crate::csr::read(0x3b1) == Some(a1)
+        && crate::csr::read(0x3b2) == Some(a2)
+        && crate::csr::read(0x3a0).is_some_and(|got| got & 0xff_ffff == pmpcfg0)
+}
+
 /// Install the gate's own protection.  Called once per hart at boot, because PMP
 /// is per-hart state and a hart with no PMP entries grants S/U mode nothing at
 /// all — which would be safe but useless.
-pub fn lock() {
+pub fn lock() -> bool {
     let (start, end) = gate_range();
 
     // Entry 0 ends where the gate begins: everything below is open.
@@ -56,20 +119,30 @@ pub fn lock() {
     // computed top: there is no "top of RAM" the gate is entitled to know.
     let a2 = u64::MAX >> 2;
 
-    let cfg0 = (TOR | R | W | X) as u64;
-    let cfg1 = (TOR) as u64; // matched, and nothing permitted
-    let cfg2 = (TOR | R | W | X) as u64;
-    let pmpcfg0 = cfg0 | (cfg1 << 8) | (cfg2 << 16);
+    write_layout(a0, a1, a2, TOR | R | W | X, TOR, TOR | R | W | X)
+}
 
-    unsafe {
-        // Addresses before config: an entry is inert until its cfg names a mode,
-        // so writing addresses first can never leave a half-formed window that
-        // denies the gate its own code between two instructions.
-        asm!("csrw 0x3b0, {0}", in(reg) a0, options(nomem, nostack));
-        asm!("csrw 0x3b1, {0}", in(reg) a1, options(nomem, nostack));
-        asm!("csrw 0x3b2, {0}", in(reg) a2, options(nomem, nostack));
-        asm!("csrw 0x3a0, {0}", in(reg) pmpcfg0, options(nomem, nostack));
+/// Install the desired lower-privilege world on the current hart.
+///
+/// Only a validated setting reaches this function.  Keeping zero as the trusted
+/// layout makes clearing a cell explicit and restores the M1 behaviour exactly.
+pub fn install(setting: u64) -> bool {
+    if setting == 0 {
+        return lock();
     }
+    if let Some((start, end)) = cell_range(setting) {
+        if write_layout(
+            start >> 2,
+            end >> 2,
+            u64::MAX >> 2,
+            TOR,
+            TOR | R | W | X,
+            TOR,
+        ) {
+            return true;
+        }
+    }
+    false
 }
 
 /// What the gate protected, for `hello` and for a mind auditing its own TCB.

@@ -113,8 +113,8 @@ pub fn write(csr: u16, val: u64) -> Result<u64, WriteError> {
         | 0x306 | 0x30a => write_raw(csr, val).ok_or(WriteError::Unknown),
 
         // The gate owns these under DESIGN.md §3/§11.  `route` is the safe,
-        // machine-wide interface to delegation; PMP layout needs a future
-        // structural operation that can prove the gate range stays denied.
+        // machine-wide interface to delegation; `pmpcell` in pmp.rs/harts.rs is
+        // the structural operation that proves the gate range stays denied.
         0x300 | 0x302 | 0x303 | 0x304 | 0x305
         | 0x340 | 0x341 | 0x342 | 0x343 | 0x344
         | 0x3a0 | 0x3a2

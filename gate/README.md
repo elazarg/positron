@@ -1,6 +1,6 @@
 # gate — the machine-resident stub
 
-*1801 lines of Rust and assembly. Everything else on this machine, the operator put there.*
+*1879 lines of Rust and assembly. Everything else on this machine, the operator put there.*
 
 The gate is an actuator. It executes verbs arriving on the port and forwards events to the port.
 It never chooses among alternatives. If you find a policy in here, that is a bug against
@@ -9,15 +9,15 @@ It never chooses among alternatives. If you find a policy in here, that is a bug
 ```
 src/
   port.rs      framing, CRC32, the resynchronising decoder, every event 344
-  harts.rs     the hart table, parking, run/park, CSR mailboxes         390
+  harts.rs     the hart table, parking, run/park, CSR mailboxes         419
   trap.rs      the M-mode vector, fault fixup, target-hart snapshots    246
   route.rs     transactional routes, mideleg/medeleg, the PLIC          241
-  verbs.rs     dispatch of the eight verbs                              192
+  verbs.rs     dispatch of the eight verbs                              193
   main.rs      entry, the boot handshake, hello, the actuator loop     119
   csr.rs       the curated and sovereignty-safe CSR table              137
   clint.rs     the one timer, and the IPI                               46
   uart.rs      the port's transport, and nothing else                   42
-  pmp.rs       locking the gate's own range against S/U                 25
+  pmp.rs       gate protection + checked per-hart PMP cells             73
   platform.rs  the four addresses the gate is born knowing              19
 ```
 
@@ -81,6 +81,13 @@ would only defend against *untrusted M-mode code*, and there is none — see lim
 wherever its descriptors say, gate range included. `DESIGN.md` §7 and §12 both say so. M1 delegates
 no DMA device; M6 is where an IOMMU has to answer for it. Nothing in this gate should be read as
 protecting against a device.
+
+M3's `pmpcell` control is deliberately narrower than raw PMP access. In one
+machine-checkable write it names an aligned power-of-two physical range; the
+target hart must be parked or frozen, the range may not overlap the gate, and
+`run` must begin inside it. The resulting PMP layout denies every lower-privilege
+CPU access outside that range. The gate neither allocates the range nor knows
+whether it is RAM, and clearing the setting restores the ordinary M1 layout.
 
 **4. The gate refuses to place a hart at M-mode.** This is the most consequential decision in the
 tree, so it is argued in full in `harts.rs`. In short: the sovereignty invariant's mechanism is the
@@ -184,7 +191,7 @@ Recorded because a 1.8 kloc trusted base earns trust by saying what went wrong i
 ```sh
 python3 tools/build.py gate      # -> build/gate/gate.elf, .bin, sidecar
 python3 tools/kloc.py            # budget, red/green
-python3 -m unittest tests.test_gate_boot   # 53 tests, all against a booted gate
+python3 -m unittest tests.test_gate_boot   # 60 tests, all against a booted gate
 ./mx demo m1                     # the M1 exit demonstration
 ```
 

@@ -30,7 +30,10 @@ Deferred decisions, with their decision points:
   HTTP blob and fit the existing rings without allocator or gate changes. A
   custom TCP state machine would save some cargo at the cost of owning much
   harder protocol state; revisit only if the M2 benchmark finds this material.
-- **Untrusted-code isolation flavor**: PMP cell (required) and optionally wasm/SFI — pick the optional second at M3 start.
+- **Untrusted-code isolation flavor — DECIDED at M3 start:** the required PMP
+  cell comes first. wasm/SFI is deferred until a real workload needs sub-page
+  sharing or more cells than harts; adding a second boundary merely for variety
+  would not strengthen the M3 claim.
 - **M6 target**: x86-64 UEFI vs. physical RISC-V board — decide at M5 exit from the IOMMU story available in each (DESIGN.md §14 M6).
 - **Formal tooling**: Lean assumed (DESIGN.md §15); model style (executable gate model + proofs) fixed when W5 starts.
 - **Allowed heartbeat root (M7, not before)**: machine-checkable fixed code plus
@@ -93,7 +96,7 @@ Work items:
 
 Exit (DESIGN.md §14 M0): agent pokes+runs `hello` purely through verbs; transcript replays to identical UART output; benchmark report committed to `bench/results/`.
 
-### M1 — Gate — **DONE** (`bench/results/M1-exit.md`, gate 1801/2000 lines)
+### M1 — Gate — **DONE** (`bench/results/M1-exit.md`, 1801/2000 lines at exit)
 
 **Proves:** the real substrate at budget; starts falsification #1 watch (gate growth).
 
@@ -159,8 +162,13 @@ are published in `bench/results/M2-exit.md`.
 **Proves:** chosen-per-job isolation and autonomous healing — falsification #2 continued, #7 starts (assurance honesty).
 
 Work items:
-1. `recipes/pmp-cell`: hart + RAM-range partition for untrusted code; no DMA-capable device delegated to it (DESIGN.md §7 isolation row).
-2. Optional second flavor (wasm/SFI) per standing decision.
+1. **DONE:** structurally checked `pmpcell` setting over the existing `sysreg`
+   verb: one parked/frozen hart + one aligned power-of-two physical range; raw
+   PMP writes remain refused; `run` outside the range is refused; CPU accesses
+   outside it fault with a preserved context. There is deliberately no
+   `recipes/pmp-cell`: PMP is an M-mode mechanism, not installable S-mode cargo.
+   No DMA-capable device may be delegated to the cell (DESIGN.md §7 isolation row).
+2. Optional wasm/SFI flavor deferred per the standing decision above.
 3. Three concurrent workloads (http, batch, untrusted); operator chooses and documents isolation per job in an **assurance manifest v1** (`notes/` schema per DESIGN.md §5.3: obligation → mechanism → assumptions → residual risk).
 4. Fault-injection rig: corrupt a reflex / trigger crashes on schedule; heal loop measured (freeze → diagnose → patch → reinstall).
 5. Ingestion discipline v1: reflexes pre-digest telemetry into structured events; harness enforces the data/instruction boundary on everything peeked (DESIGN.md §5.3, §12).
@@ -244,7 +252,10 @@ an embodied continuation capsule.
 ## 3. Continuous workstreams
 
 - **W1 Harness & workshop** — grows every milestone; the M0 rig stays the test cell for every novel reflex before live install (DESIGN.md §5.3).
-- **W2 Gate** — M1 and M5 only; between them the gate changes *only* for bugs. Any other growth is a falsification-#1 data point and gets logged as such.
+- **W2 Gate** — M1 and M5 were the expected growth points. M3 falsified that
+  estimate: a safe PMP cell required 78 lines of bounded mechanism, taking the
+  Stage-I gate from 1801 to 1879/2000. Until M5, further growth is for bugs only;
+  any exception is another falsification-#1 data point.
 - **W3 Recipe corpus** — every recipe ships source + blob + sidecar + a note stating its assurance level; corpus versioned with the mind, never resident on the machine (checklist §9.7).
 - **W4 Measurement** — `bench/results/` is append-only; every milestone's exit numbers land there with the transcript that produced them. The scoreboard tracks the §14 metrics table.
 - **W5 Formal (Lean)** — starts after M1 freezes the protocol: executable model of the gate's state (harts, PMP range, routes, watchdog) → sovereignty invariant → M5's transition machine → transition safety, commit uniqueness, exclusive ownership (DESIGN.md §15, in that order of mechanization: transition safety first is the design's call; sovereignty is its precondition, so model it first, prove transition safety first against it).
@@ -261,7 +272,7 @@ an embodied continuation capsule.
 | M0 | #4 first data — **measured: judgment paid on nothing.** `planner0:decode` reaches 3/3 on the repair task and a 40-line `keyword-scanner` reaches 7/7 on the layout task, both with no model. T3's published result is **withdrawn**: the task pre-translated the semantics it claimed to test. See `bench/results/M0-exit.md`. |
 | M1 | #1 budget watch begins — gate **1801**/2000. Grew 1406 → 1425 → 1554 → 1801 across three rounds of bug-fixing, all mechanism (nested-trap stack, per-hart delegation and CSR execution, snapshot capture, fault fixup, actuator election, transactional routes). Counted per round in `bench/results/M1-exit.md`; the remaining 199-line margin is now narrow and explicit. |
 | M2 | #2, #3 first data |
-| M3 | #2, #7 |
+| M3 | #2, #7; first data: PMP-cell safety needed **78 new gate lines**, contrary to the original “unchanged” estimate. Gate now **1879**/2000; live probes prove in-range write, out-of-range execution refusal, and out-of-range store fault with preserved evidence. |
 | M4 | #4 verdict, #3 strengthened — **go/no-go** |
 | M5 | #5, #6 (emulated device), #1 (v2 budget) |
 | M6 | #6 (real device), pre-embodiment review of #1–#7 |

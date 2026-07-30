@@ -61,6 +61,7 @@ const SYSREG_OK: u32 = 2;
 const SYSREG_BAD_ARGS: u32 = 3;
 const SYSREG_SOVEREIGNTY: u32 = 4;
 const SYSREG_CANCELLED: u32 = 5;
+const SYSREG_RUNNING: u32 = 6;
 
 /// Which guarantees survive a wrong operator (DESIGN.md §11).
 #[derive(PartialEq, Eq)]
@@ -122,6 +123,9 @@ pub struct HartCtl {
     pub sysreg_result: u64,
     pub sysreg_write: u32,
     pub sysreg_status: AtomicU32,
+    /// Zero selects the ordinary gate-protected world.  Nonzero is the checked
+    /// `pmpcell` setting installed on this hart before its next `mret`.
+    pub pmpcell: u64,
 }
 
 impl HartCtl {
@@ -148,6 +152,7 @@ impl HartCtl {
             sysreg_result: 0,
             sysreg_write: 0,
             sysreg_status: AtomicU32::new(SYSREG_PENDING),
+            pmpcell: 0,
         }
     }
 }
@@ -227,7 +232,7 @@ pub fn init_self(stack_top: u64) -> &'static mut HartCtl {
     c.stack = stack_top;
     csr::set_mscratch(c as *mut HartCtl as u64);
     csr::set_mtvec(crate::trap::stub_addr());
-    crate::pmp::lock();
+    let _ = crate::pmp::lock();
     c.present.store(1, Ordering::Release);
     c
 }
@@ -382,7 +387,27 @@ pub enum Refusal {
     Busy,
 }
 
-fn csr_access(num: u16, write: bool, value: u64) -> Result<u64, Refusal> {
+fn csr_access(c: &mut HartCtl, num: u16, write: bool, value: u64) -> Result<u64, Refusal> {
+    if num == crate::pmp::CELL_CSR {
+        if !write {
+            return Ok(c.pmpcell);
+        }
+        if c.state.load(Ordering::Acquire) == ST_RUNNING {
+            return Err(Refusal::Running);
+        }
+        if value != 0 && crate::pmp::cell_range(value).is_none() {
+            return Err(Refusal::BadArgs);
+        }
+        if !crate::pmp::install(value) {
+            // PMP fields are WARL. If this machine rounded the requested cell,
+            // restore the exact layout that was already accepted before refusing;
+            // no lower-privilege instruction runs between these two writes.
+            let _ = crate::pmp::install(c.pmpcell);
+            return Err(Refusal::BadArgs);
+        }
+        c.pmpcell = value;
+        return Ok(value);
+    }
     if !write {
         return crate::csr::read(num).ok_or(Refusal::BadArgs);
     }
@@ -421,13 +446,14 @@ pub fn service_sysreg(c: &mut HartCtl) -> bool {
         return false;
     }
     c.cmd.store(CMD_NONE, Ordering::Release);
-    let outcome = csr_access(c.sysreg_num as u16, c.sysreg_write != 0, c.sysreg_value);
+    let outcome = csr_access(c, c.sysreg_num as u16, c.sysreg_write != 0, c.sysreg_value);
     let status = match outcome {
         Ok(v) => {
             c.sysreg_result = v;
             SYSREG_OK
         }
         Err(Refusal::Sovereignty) => SYSREG_SOVEREIGNTY,
+        Err(Refusal::Running) => SYSREG_RUNNING,
         Err(_) => SYSREG_BAD_ARGS,
     };
     c.sysreg_status.store(status, Ordering::Release);
@@ -440,8 +466,12 @@ pub fn sysreg(hart: usize, num: u16, write: bool, value: u64) -> Result<u64, Ref
     if !present(hart) {
         return Err(Refusal::BadHart);
     }
+    if num == crate::pmp::CELL_CSR && write && ctl(hart).state.load(Ordering::Acquire) == ST_RUNNING
+    {
+        return Err(Refusal::Running);
+    }
     if hart == csr::hartid() {
-        return csr_access(num, write, value);
+        return csr_access(ctl(hart), num, write, value);
     }
 
     let c = ctl(hart);
@@ -463,6 +493,7 @@ pub fn sysreg(hart: usize, num: u16, write: bool, value: u64) -> Result<u64, Ref
             SYSREG_OK => return Ok(c.sysreg_result),
             SYSREG_BAD_ARGS => return Err(Refusal::BadArgs),
             SYSREG_SOVEREIGNTY => return Err(Refusal::Sovereignty),
+            SYSREG_RUNNING => return Err(Refusal::Running),
             SYSREG_EXECUTING => {}
             SYSREG_PENDING if clint::mtime() >= deadline => {
                 if c.sysreg_status
@@ -522,6 +553,9 @@ pub fn run(hart: usize, pc: u64, privl: u64, sets: &[(u16, u64)]) -> Result<(), 
             return Err(Refusal::BadHart);
         }
         c.pc = pc;
+    }
+    if c.pmpcell != 0 && !crate::pmp::contains(c.pmpcell, c.pc) {
+        return Err(Refusal::BadArgs);
     }
     c.privl = privl;
     c.reported.store(0, Ordering::Release);

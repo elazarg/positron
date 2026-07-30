@@ -48,6 +48,14 @@ SCRATCH = 0x8010_0000
 #: mistake look like a gate bug when it is a test bug.
 SPIN = struct.pack("<I", 0x0000_006F)
 
+CELL_BASE = 0x8040_0000
+CELL_SIZE = 0x1_0000
+CELL_SETTING = CELL_BASE | (CELL_SIZE.bit_length() - 1)
+
+# `sd a1, 0(a0); j .` — the smallest useful confinement probe: one observable
+# memory effect followed by a stable place for the operator to park the hart.
+STORE_AND_SPIN = struct.pack("<II", 0x00B5_3023, 0x0000_006F)
+
 needs_qemu = unittest.skipIf(os.environ.get("MAXWELL_NO_QEMU"), "MAXWELL_NO_QEMU is set")
 needs_gate = unittest.skipUnless(
     os.path.exists(GATE), f"no gate image at {GATE} (python3 tools/build.py gate)"
@@ -473,6 +481,113 @@ class TestGateHarts(GateCase):
         got = self.rig.sysreg("menvcfg", "w", before | STCE)
         self.assertEqual(got & STCE, STCE, "the write must be visible in the read-back")
         self.rig.sysreg("menvcfg", "w", before)  # leave the machine as found
+
+
+class TestGatePmpCell(GateCase):
+    """M3's first boundary: one hart can touch exactly one assigned RAM cell."""
+
+    HART = 1
+
+    def tearDown(self) -> None:
+        # Every test returns the hart to the ordinary trusted world.  A denied
+        # access leaves it frozen, which is still a state where this structural
+        # setting may be changed.
+        self.rig.sysreg("pmpcell", "w", 0, hart=self.HART)
+
+    def _install(self) -> None:
+        got = self.rig.sysreg("pmpcell", "w", CELL_SETTING, hart=self.HART)
+        self.assertEqual(got, CELL_SETTING)
+
+    def _wait_for_trap(self):
+        deadline = time.monotonic() + 8.0
+        while time.monotonic() < deadline:
+            for event in self.rig.poll_events(0.25):
+                if event.name == "trap" and event.fields["hart"] == self.HART:
+                    return event
+        self.fail("the confined hart did not report its access fault")
+
+    def test_allowed_memory_is_writable(self):
+        code = CELL_BASE
+        data = CELL_BASE + 0x100
+        value = 0xCAFE_BABE_DEAD_BEEF
+        self.rig.poke(code, STORE_AND_SPIN)
+        self.rig.poke(data, b"\x00" * 8)
+        self._install()
+
+        self.rig.run(self.HART, code, {"a0": data, "a1": value}, Priv.S)
+        self.rig.park(self.HART)
+
+        self.assertEqual(struct.unpack("<Q", self.rig.peek(data, 8))[0], value)
+
+    def test_clearing_restores_the_ordinary_world(self):
+        self._install()
+        self.assertEqual(self.rig.sysreg("pmpcell", "w", 0, hart=self.HART), 0)
+        hello = self.rig.hello()
+        self.assertEqual(self.rig.sysreg("pmpaddr0", hart=self.HART), hello.gate_start >> 2)
+        self.assertEqual(
+            self.rig.sysreg("pmpaddr1", hart=self.HART),
+            (hello.gate_start + hello.gate_len) >> 2,
+        )
+        self.assertEqual(self.rig.sysreg("pmpcfg0", hart=self.HART) & 0xFF_FFFF, 0x0F_08_0F)
+
+        self.rig.poke(SCRATCH, SPIN)
+        self.rig.run(self.HART, SCRATCH, {}, Priv.S)
+        self.rig.park(self.HART)
+
+    def test_installed_layout_is_auditable(self):
+        self._install()
+        self.assertEqual(self.rig.sysreg("pmpcell", hart=self.HART), CELL_SETTING)
+        self.assertEqual(self.rig.sysreg("pmpaddr0", hart=self.HART), CELL_BASE >> 2)
+        self.assertEqual(
+            self.rig.sysreg("pmpaddr1", hart=self.HART),
+            (CELL_BASE + CELL_SIZE) >> 2,
+        )
+        # TOR deny / TOR RWX / TOR deny, one byte per entry.
+        self.assertEqual(self.rig.sysreg("pmpcfg0", hart=self.HART) & 0xFF_FFFF, 0x08_0F_08)
+
+    def test_invalid_or_gate_overlapping_cells_are_refused(self):
+        bad = (
+            CELL_BASE | 11,  # smaller than the representation's 4 KiB floor
+            (CELL_BASE + 0x1000) | 16,  # not aligned to its encoded 64 KiB size
+            0x8000_0000 | 20,  # contains the gate
+        )
+        for setting in bad:
+            with self.subTest(setting=setting), self.assertRaises(VerbError) as caught:
+                self.rig.sysreg("pmpcell", "w", setting, hart=self.HART)
+            self.assertEqual(caught.exception.reason, Nak.BAD_ARGS)
+        self.assertEqual(self.rig.sysreg("pmpcell", hart=self.HART), 0)
+
+    def test_run_cannot_start_outside_the_cell(self):
+        self._install()
+        with self.assertRaises(VerbError) as caught:
+            self.rig.run(self.HART, SCRATCH, {}, Priv.S)
+        self.assertEqual(caught.exception.reason, Nak.BAD_ARGS)
+
+    def test_store_outside_the_cell_freezes_with_evidence(self):
+        code = CELL_BASE
+        outside = CELL_BASE + CELL_SIZE
+        self.rig.poke(code, STORE_AND_SPIN)
+        self._install()
+
+        self.rig.run(self.HART, code, {"a0": outside, "a1": 0xBAD}, Priv.S)
+        trap = self._wait_for_trap()
+
+        self.assertEqual(trap.fields["cause"], 7, "store/AMO access fault")
+        self.assertEqual(trap.fields["tval"], outside)
+        self.assertEqual(trap.fields["epc"], code)
+        self.assertEqual(self.rig.sysreg("pmpcell", hart=self.HART), CELL_SETTING)
+
+    def test_a_running_hart_cannot_have_its_boundary_moved(self):
+        code = CELL_BASE
+        self.rig.poke(code, SPIN)
+        self._install()
+        self.rig.run(self.HART, code, {}, Priv.S)
+        try:
+            with self.assertRaises(VerbError) as caught:
+                self.rig.sysreg("pmpcell", "w", 0, hart=self.HART)
+            self.assertEqual(caught.exception.reason, Nak.HART_RUNNING)
+        finally:
+            self.rig.park(self.HART)
 
 
 @needs_qemu

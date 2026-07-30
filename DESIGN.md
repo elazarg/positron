@@ -99,7 +99,7 @@ The complete Stage-I verb set (mind → gate):
 | `park(hart) → snapshot` | force a hart back to the gate (IPI), return its state |
 | `route(vec, target)` | bind a trap/IRQ vector: `port` (default — forward as event) or `(pc, priv)` (enter reflex directly) |
 | `tick(period)` | adjust the sovereignty watchdog within its clamp |
-| `sysreg(id, rw, val?)` | privileged register access not reachable by `poke` |
+| `sysreg(id, rw, val?)` | curated privileged-register access plus bounded structural controls not reachable by `poke` |
 
 Events (gate → mind): `hello`, `trap{hart, cause, tval, regs}`, `irq{n}`, `tick`.
 
@@ -108,6 +108,11 @@ That is the entire machine-side interface. Estimated size: ~200 lines of boot as
 **Reference target: QEMU `virt`, RISC-V64.** RISC-V makes the gate almost disappear into mechanisms the hardware already has:
 
 - The gate runs in M-mode; its range is locked with **PMP**, so protecting the TCB needs *no page tables at all*. Paging is purely an operator recipe.
+- One structurally checked `pmpcell` setting can replace a parked hart's ordinary
+  lower-privilege view with exactly one aligned power-of-two physical range.
+  Raw PMP writes remain constitution-protected. The setting is mechanism, not an
+  allocator: the operator chooses the range and remains responsible for assigning
+  no DMA-capable device to that hart.
 - `route(vec, (pc, priv))` compiles to `mideleg`/`medeleg` + PLIC configuration: delegated interrupts enter reflexes **directly at hardware speed, with the gate not on the path**. The gate is not a microkernel forwarding messages; it sees only what defaults to it.
 - Port transport: the 16550 UART (~50 lines) for bring-up; virtio-console when bandwidth matters. The transport carries no cryptography while it is a local wire; authentication enters the TCB only when the port leaves the desk (networked operation), not before.
 - Parked harts sit in `wfi`; `run`/`park` are IPIs.
@@ -196,7 +201,7 @@ already committed motion can be rolled back.
 | **Drivers** | Recipes. The mind reads the device tree from `hello`, picks or writes drivers, installs them as reflexes, wires their rings to consumers. |
 | **Syscalls / ABI** | None. There is no fixed interface between a workload and "the OS" — there is a **negotiation**. An app states its needs (a manifest, or a sentence); the operator wires exactly that: rings mapped, entry registers set. Optionally the operator *specializes the binary at load time* — patching I/O call sites to jump straight into reflex entry points, erasing the user/kernel boundary tax for trusted code. |
 | **Faults / signals** | Any unrouted trap freezes the context and wakes the mind with full registers and memory access. The mind *is* the pager, the OOM killer, and the debugger — with intelligence. A segfault stops being a death sentence and becomes a conversation: map the page, patch the bug, kill the job, or ask the human. |
-| **Isolation** | Chosen per threat model, priced per job: PMP partitioning (this hart + this RAM range is yours; near-zero cost), software fault isolation / wasm sandbox recipe, or full paging. A DMA-capable device delegated to an untrusted job bypasses CPU-side protection: such jobs get no DMA devices unless the platform has an IOMMU, whose translation structures are then part of the delegation. |
+| **Isolation** | Chosen per threat model, priced per job: the gate's bounded PMP-cell control (this hart + one aligned physical range is yours; near-zero cost), software fault isolation / wasm sandbox recipe, or full paging. A DMA-capable device delegated to an untrusted job bypasses CPU-side protection: such jobs get no DMA devices unless the platform has an IOMMU, whose translation structures are then part of the delegation. |
 | **Users / security model** | One machine, one operator, root of all authority. Human owners state intent to the mind; the mind is the reference monitor. Multi-tenant machines are federations of partitions whose contracts the operator enforces. |
 | **Legacy** | Run Linux itself as a guest in a partition — the operator as hypervisor-brain — while native workloads enjoy the bare machine. Compatibility is a workload, not a constraint on the design. |
 
@@ -358,14 +363,14 @@ Reference target: QEMU `virt` RISC-V64 — cleanest boot, PMP, hardware interrup
 | 0 | **Puppet** | **zero** — stock QEMU's gdbstub/QMP stands in for the gate | The mind pokes a bare-metal program into a running QEMU and executes it; the transcript replays deterministically. From day one this rig also runs the *judgment benchmark*: scripted planner vs. LLM operator on the same tasks (falsification #4). The rig stays forever as the workshop. |
 | 1 | **Gate** | the real stub (~1.5–2 kloc) | Boot to `hello`; mind installs a UART echo reflex via `route`; watchdog demonstrably recovers from a hostile spin-loop reflex. |
 | 2 | **Service** | unchanged | virtio-net reflex + TCP recipe serve HTTP. Steady-state p50/p99 within 2× of minimal Linux+epoll on the same VM; zero mind tokens in steady state. |
-| 3 | **Society** | unchanged | Three workloads, one untrusted (operator picks the isolation: PMP cell or wasm). Injected reflex crash → autonomous heal < 5 min, no human. |
+| 3 | **Society** | + bounded per-hart PMP-cell control (78 lines; the earlier “unchanged” estimate was false) | Three workloads, one untrusted (operator picks the isolation: PMP cell or wasm). Injected reflex crash → autonomous heal < 5 min, no human. |
 | 4 | **Judgment** | unchanged | Workload shift (batch job arrives mid-load). Measure time-to-reconfigure and configuration quality vs. static defaults; publish abstraction inventories per deployment. |
 | 5 | **Become** | + transition engine (gate < 4 kloc) | Local constructor builds a successor world (new layout, new local autonomy), `become`s into it, capsule intact, predecessor released only after ack. A deliberately bad successor misses its deadline and rolls back. Sequence numbers provably do not repeat across the rollback. |
 | 6 | **Metal** | ports | x86-64 (or physical RISC-V board) with IOMMU: one DMA-capable device delegated to an untrusted partition, and moved across a world transition without duplicated authority. |
 | 7 | **Embody** | unchanged generic gate; separate constitutional safety root | A physical sensor→control→actuator loop runs entirely in reflexes at its declared deadline. Actuator commands are epoch-fenced. Fixed code plus hardware accepts only fresh, correctly scoped, externally signed allowed heartbeats; stale and replayed permission fail closed. |
 | 8 | **Federate** | unchanged per-machine gates | Two independently sovereign machines coordinate one mission; resource authority transfers across a world and network transition without duplicate actuator ownership. Network partition behavior and the causal transcript are explicit and measured. |
 
-Metrics (targets, honestly not yet results): gate < 2 kloc Stage I, < 4 kloc with transitions; steady-state overhead ≤ 1× the specialized fixed baseline by M3; reconfiguration < 60 s of mind time; heal < 5 min; mind cost ≈ $0/day in steady state, measured per reconfiguration otherwise; transition downtime and rollback reliability at M5; abstraction inventory enumerated for every deployment; control-loop worst-case jitter and missed deadlines at M7; safe-stop latency, stale-heartbeat rejection, and duplicate-authority attempts at M7–M8.
+Metrics (targets, honestly not yet results): gate < 2 kloc Stage I (currently 1,879); < 4 kloc with transitions; steady-state overhead ≤ 1× the specialized fixed baseline by M3; reconfiguration < 60 s of mind time; heal < 5 min; mind cost ≈ $0/day in steady state, measured per reconfiguration otherwise; transition downtime and rollback reliability at M5; abstraction inventory enumerated for every deployment; control-loop worst-case jitter and missed deadlines at M7; safe-stop latency, stale-heartbeat rejection, and duplicate-authority attempts at M7–M8.
 
 ---
 
