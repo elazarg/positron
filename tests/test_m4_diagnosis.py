@@ -20,6 +20,7 @@ from bench.judgment.diagnosis import (
     TunedDiagnosisArm,
 )
 from bench.m4_diagnosis import DECLARED_INVENTORY, GATE, WORKLOAD, run
+from bench.m4_diagnosis_compare import _report
 
 needs_qemu = unittest.skipIf(
     os.environ.get("MAXWELL_NO_QEMU"), "MAXWELL_NO_QEMU is set"
@@ -130,6 +131,43 @@ class M4DiagnosisScoreTests(unittest.TestCase):
             score["rubric"]["final machine result satisfies the obligation"]
         )
         self.assertEqual(score["passed"], score["total"] - 2)
+
+    def test_control_report_compares_balanced_scenarios(self):
+        def result(arm, kind, scenario, candidate, observed):
+            ctx = context(target=11 if scenario == "c0" else 22)
+            return {
+                "trial": 1,
+                "scenario": scenario,
+                "arm": arm,
+                "arm_kind": kind,
+                "arm_cost": {"tokens": 0},
+                "outcome": DiagnosisOutcome(
+                    decision={"action": "repair", "candidate": candidate},
+                    decision_ns=1_000_000,
+                    final_completed=True,
+                    final_result=observed,
+                    frozen_context_preserved=True,
+                ).to_json(ctx),
+            }
+
+        results = [
+            result("static-first-candidate", "static", "c0", "c0", 11),
+            result("static-first-candidate", "static", "c1", "c0", 11),
+            result("planner0:probe", "scripted", "c0", "c0", 11),
+            result("planner0:probe", "scripted", "c1", "c1", 22),
+            result("tuned-by-hand", "hand", "c0", "c0", 11),
+            result("tuned-by-hand", "hand", "c1", "c1", 22),
+        ]
+        text = _report(
+            {
+                "source": "deadbeef",
+                "generated": "now",
+                "results": results,
+            }
+        )
+        self.assertIn("probe planner beats the static", text)
+        self.assertIn("probe planner matches the disclosed hand", text)
+        self.assertIn("No live mind arm", text)
 
 
 @needs_qemu
