@@ -1,0 +1,30 @@
+{
+ "args": {},
+ "bss_bytes": 0,
+ "built_from": "workloads/transition-probe",
+ "elf_sha256": "sha256:a2014afdd619955d747a103d83f1a7d4c69f407184a956dbf8ca02007c856edc",
+ "entry": 2151677952,
+ "load_addr": 2151677952,
+ "machine": "riscv64",
+ "name": "transition-probe",
+ "notes": "transition-probe \u2014 on-machine M5 timing instrument",
+ "priv": "S",
+ "segments": [
+  {
+   "len": 90,
+   "paddr": 2151677952,
+   "perm": "r-x",
+   "zeros": 0
+  }
+ ],
+ "sha256": "sha256:0ba250d143c0dd0998aa5fbc0e74959ac3f3f9ed6fadd2402fe5324b4d225cc0",
+ "sidecar_version": 1,
+ "size": 90,
+ "symbols": {
+  "LOAD_ADDR": 2151677952,
+  "__bss_end": 2151678048,
+  "__bss_start": 2151678048,
+  "_transition_probe_end": 2151678048,
+  "_transition_probe_start": 2151677952
+ }
+}

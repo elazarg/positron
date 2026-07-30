@@ -43,7 +43,7 @@ gate/             the machine-side stub (Rust no_std + asm). Budgets: <2k Stage 
 formal/           executable Lean mechanism models (`cd formal && lake build`)
 recipes/          the operator's corpus: source + blob + sidecar + assurance note per recipe
 workloads/        hello, shell, isolated cargo, and the Stage-II constructor
-bench/            judgment benchmark, perf rigs, append-only results/
+bench/            judgment/transition benchmarks, perf rigs, append-only results/
 tools/            blobpack, build, kloc budget, inventory, ci
 notes/            the operator's ledgers and assurance manifests
 tests/            unittest suite (no third-party dependencies)
@@ -77,6 +77,7 @@ see `tools/install-qemu.sh`.
 ./mx demo m0              # M0 exit criterion: poke and run `hello` purely through verbs
 ./mx demo m1              # M1 exit criterion: real gate, uart-echo reflex, watchdog comeback
 ./mx bench judgment       # planner0 control arm vs. the mind, per DESIGN §14 M0
+./mx bench transition --workdir /tmp/m5  # on-machine handoff/rollback timing
 python3 -m bench.m2_compare --workdir /tmp/m2 --ledger /tmp/m2-ledger.json
                           # controlled Maxwell/Linux M2 comparison
 ./mx replay <transcript>  # re-execute a transcript and diff the results

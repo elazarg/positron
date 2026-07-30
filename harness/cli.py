@@ -211,11 +211,15 @@ def cmd_demo(args) -> int:
 
 
 def cmd_bench(args) -> int:
-    if args.which != "judgment":
+    module = {
+        "judgment": "bench.judgment.run",
+        "transition": "bench.m5_transition",
+    }.get(args.which)
+    if module is None:
         print(f"no such benchmark: {args.which}", file=sys.stderr)
         return 2
     return subprocess.call(
-        [sys.executable, "-m", "bench.judgment.run"] + list(args.rest), cwd=REPO
+        [sys.executable, "-m", module] + list(args.rest), cwd=REPO
     )
 
 
@@ -568,7 +572,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.set_defaults(func=cmd_demo)
 
     sp = sub.add_parser("bench", help="benchmarks")
-    sp.add_argument("which", choices=["judgment"])
+    sp.add_argument("which", choices=["judgment", "transition"])
     sp.add_argument("rest", nargs=argparse.REMAINDER)
     sp.set_defaults(func=cmd_bench)
 

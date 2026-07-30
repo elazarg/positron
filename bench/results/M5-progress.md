@@ -47,7 +47,7 @@ restoration of the interrupt fast path.
 
 Evidence is `tests/test_net_become.py`. It passed five consecutive
 fresh-machine runs; the focused current network/HTTP/transition set is green.
-The full regression suite is 624 tests, green. Descriptor, PMP, rollback, and
+The full regression suite is 630 tests, green. Descriptor, PMP, rollback, and
 network tests cover v3. The Stage-II gate is 2954/4000 lines.
 
 ## What remains before M5 exit
@@ -55,7 +55,6 @@ network tests cover v3. The Stage-II gate is 2954/4000 lines.
 - descriptor v3 now gives trusted cargo a concrete non-rewinding physical
   mapping, but machine-enforced monotonic writes or a provisional-effect fence
   remains open;
-- transition downtime and rollback reliability need published measurements;
 - local code still constructs and invokes the handoff, while the external
   operator supplies `prepare`, acknowledgement, and finalization;
 - a direct-route successor needs a generic route continuation plus separately
@@ -70,3 +69,9 @@ an actuator opportunity occurs within one watchdog period under the explicit
 hardware timer-delivery premise. The corresponding live test sees a heartbeat
 while a provisional successor is still fenced, followed by rollback and resumed
 predecessor progress.
+
+`bench/results/M5-transition.md` now publishes guest-clocked mechanism timing:
+30/30 successful 64 KiB handoffs (p50 2.435 ms, p99 3.865 ms) and 100/100
+forced 5 ms-deadline rollbacks (total p50 7.424 ms, p99 8.230 ms; deadline
+overshoot p99 3.230 ms). This closes the missing measurement, scoped to QEMU
+TCG and the gate core rather than NIC quiescence or physical hardware.

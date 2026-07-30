@@ -323,11 +323,13 @@ Work items:
    explicitly withdrawn; the successor polls because its one I/O cell cannot
    also reach the separate PLIC claim page.
 7. **IN PROGRESS — CLOSE M5:** choose a machine-enforced monotonic root or fence
-   for externally committed sequence numbers, and publish transition downtime
-   and rollback reliability. A later descriptor may transfer a bounded
-   generic route plus its separate I/O authority atomically; M5 does not smuggle
-   PLIC access into the current one-cell descriptor merely to restore the fast
-   path.
+   for externally committed sequence numbers. Guest-clocked mechanism
+   measurements are now published: 30/30 successful 64 KiB handoffs at
+   2.435 ms p50 / 3.865 ms p99, and 100/100 forced rollbacks at 7.424 ms p50 /
+   8.230 ms p99 including a 5 ms deadline. A later descriptor may transfer a
+   bounded generic route plus its separate I/O authority atomically; M5 does not
+   smuggle PLIC access into the current one-cell descriptor merely to restore
+   the fast path.
 
 Exit (DESIGN.md §14 M5): successor entered and finalized with capsule intact; bad successor rolls back; no duplicated authority; budgets green.
 
