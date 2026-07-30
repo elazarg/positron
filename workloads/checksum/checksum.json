@@ -1,0 +1,37 @@
+{
+ "args": {},
+ "bss_bytes": 0,
+ "built_from": "workloads/checksum",
+ "elf_sha256": "sha256:d601f0df2aa66be875eeef871ecff2661da390c44207aba7b0955df0fe96eab2",
+ "entry": 2151677952,
+ "load_addr": 2151677952,
+ "machine": "riscv64",
+ "name": "checksum",
+ "notes": "checksum \u2014 a device-free batch worker for a confined cell",
+ "priv": "M",
+ "segments": [
+  {
+   "len": 82,
+   "paddr": 2151677952,
+   "perm": "r-x",
+   "zeros": 0
+  },
+  {
+   "len": 16,
+   "paddr": 2151678040,
+   "perm": "r--",
+   "zeros": 0
+  }
+ ],
+ "sha256": "sha256:6ec2358f51d06c4a59794ba82cabf51579bbc40ec3baa54ea0c3ca01e93c7d07",
+ "sidecar_version": 1,
+ "size": 104,
+ "symbols": {
+  "LOAD_ADDR": 2151677952,
+  "__bss_end": 2151678056,
+  "__bss_start": 2151678056,
+  "_checksum_end": 2151678056,
+  "_checksum_start": 2151677952,
+  "checksum_start": 2151677966
+ }
+}

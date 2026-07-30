@@ -17,6 +17,7 @@ These workloads exist to make the milestones falsifiable:
 | [`ether-echo`](ether-echo/) | device ownership and Ethernet policy can live on different harts behind a bounded ring | M2 |
 | [`http`](http/) | ARP, IPv4, TCP, and static HTTP can be ordinary heapless cargo with no steady-state mind calls | M2 |
 | [`shell`](shell/) | a host can receive a prompt and execute native commands without turning the gate into a syscall layer | M2 |
+| [`checksum`](checksum/) | an ordinary batch job can run with one hardware-confined RAM cell and no device authority | M3 |
 
 ## What a workload may assume
 

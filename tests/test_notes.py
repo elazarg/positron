@@ -191,6 +191,20 @@ class TestAssuranceHonesty(unittest.TestCase):
                       Assurance.PROVED, evidence="certificate sha256:ab...")
         self.assertEqual(led.audit(), [])
 
+    def test_isolation_needs_evidence_and_assumptions(self):
+        led = Ledger(machine="t")
+        led.undertake("confined", "the workload cannot leave its cell",
+                      Assurance.ISOLATED)
+        self.assertTrue(any("hardware isolation" in p for p in led.audit()))
+        led.undertake(
+            "confined",
+            "the workload cannot leave its cell",
+            Assurance.ISOLATED,
+            assumptions=["CPU accesses only; no DMA authority"],
+            evidence="transcript seq 4 pmpcell + probe test",
+        )
+        self.assertEqual(led.audit(), [])
+
     def test_judgment_without_a_stated_residual_risk_is_a_problem(self):
         led = Ledger(machine="t")
         led.undertake("looks-fine", "it seemed all right", Assurance.JUDGMENT)
@@ -235,6 +249,55 @@ class TestDanglingReferences(unittest.TestCase):
                                       length=8, entry=0x8020_0000, vectors=[25])
         problems = led.audit()
         self.assertTrue(any("vector 25" in p for p in problems), problems)
+
+
+class TestPmpCellManifest(unittest.TestCase):
+    def _ledger(self) -> Ledger:
+        led = Ledger(machine="t")
+        led.declare("hart", "hart1")
+        led.claim("hart1", "checksum")
+        led.jobs["checksum"] = Job(
+            name="checksum",
+            harts=[1],
+            regions=[{"addr": 0x8040_0000, "len": 0x1000}],
+            entry=0x8040_0000,
+            priv="S",
+            isolation="pmp-cell",
+            isolation_config={
+                "hart": 1,
+                "base": 0x8040_0000,
+                "length": 0x1_0000,
+                "setting": 0x8040_0010,
+            },
+        )
+        return led
+
+    def test_one_aligned_cell_and_no_device_audits_clean(self):
+        self.assertEqual(self._ledger().audit(), [])
+
+    def test_memory_outside_the_cell_is_rejected(self):
+        led = self._ledger()
+        led.jobs["checksum"].regions.append({"addr": 0x8050_0000, "len": 8})
+        self.assertTrue(any("outside its PMP cell" in p for p in led.audit()))
+
+    def test_a_dma_device_owned_by_the_job_is_rejected(self):
+        led = self._ledger()
+        led.declare("device", "nic", dma_capable=True)
+        led.claim("nic", "checksum")
+        self.assertTrue(any("DMA-capable" in p for p in led.audit()))
+
+    def test_setting_hart_privilege_and_alignment_are_checked(self):
+        edits = (
+            lambda job: job.harts.append(2),
+            lambda job: setattr(job, "priv", "M"),
+            lambda job: job.isolation_config.update(setting=0x8040_0011),
+            lambda job: job.isolation_config.update(base=0x8040_1000),
+        )
+        for edit in edits:
+            led = self._ledger()
+            edit(led.jobs["checksum"])
+            with self.subTest(job=led.jobs["checksum"]):
+                self.assertTrue(any("malformed PMP-cell" in p for p in led.audit()))
 
 
 class TestInventory(unittest.TestCase):
@@ -305,6 +368,31 @@ class TestAgainstTheTranscript(unittest.TestCase):
         led.jobs["http"] = Job(name="http", harts=[1], entry=0x8000_0000)
         problems = check_against_transcript(led, [])
         self.assertTrue(any("no matching run" in p for p in problems), problems)
+
+    def test_a_pmp_cell_must_be_installed_before_the_job_runs(self):
+        led = Ledger(machine="t")
+        led.jobs["checksum"] = Job(
+            name="checksum",
+            harts=[1],
+            entry=0x8040_0000,
+            priv="S",
+            isolation="pmp-cell",
+            isolation_config={"setting": 0x8040_0010},
+        )
+        run = self._rec(
+            "run",
+            {"hart": 1, "pc": 0x8040_0000, "regs": {}, "priv": 1},
+            seq=2,
+        )
+        problems = check_against_transcript(led, [run])
+        self.assertTrue(any("does not install it before run" in p for p in problems))
+
+        install = self._rec(
+            "sysreg",
+            {"csr": "pmpcell", "rw": "w", "value": 0x8040_0010, "hart": 1},
+            seq=1,
+        )
+        self.assertEqual(check_against_transcript(led, [install, run]), [])
 
     def test_a_job_region_nobody_poked_is_caught(self):
         led = Ledger(machine="t")

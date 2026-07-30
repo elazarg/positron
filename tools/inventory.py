@@ -39,6 +39,7 @@ def inventory_from_transcript(path: str) -> dict:
     refusals: dict[str, int] = {}
     ticks: list[int] = []
     sysregs: set[str] = set()
+    sysreg_writes: set[tuple[str, int, int]] = set()
     events: dict[str, int] = {}
     inventory_claims: list[dict] = []
     backend = "unknown"
@@ -74,6 +75,14 @@ def inventory_from_transcript(path: str) -> dict:
             ticks.append(rec.args.get("period_us", 0))
         elif rec.name == "sysreg":
             sysregs.add(str(rec.args.get("csr")))
+            if rec.args.get("rw") == "w":
+                sysreg_writes.add(
+                    (
+                        str(rec.args.get("csr")),
+                        rec.args.get("hart", -1),
+                        rec.args.get("value", -1),
+                    )
+                )
 
     # Installed code is a poked region that some vector or some hart entered.
     entered = {r["pc"] for r in runs if isinstance(r.get("pc"), int)}
@@ -100,6 +109,7 @@ def inventory_from_transcript(path: str) -> dict:
             poked_regions=regions,
             entered=entered,
             routes=routes,
+            sysreg_writes=sysreg_writes,
         )
     )
 
@@ -175,6 +185,7 @@ def _validate_inventory_claims(
     poked_regions: list[tuple[int, int]],
     entered: set[int],
     routes: dict[int, dict],
+    sysreg_writes: set[tuple[str, int, int]],
 ) -> tuple[list[str], list[dict], list[tuple[int, int]], set[int], set[int]]:
     """Accept semantic names only when their transcript evidence exists."""
     accepted: list[str] = []
@@ -194,7 +205,7 @@ def _validate_inventory_claims(
             reason = "item must be a non-empty string"
         elif not isinstance(evidence, dict) or not evidence:
             reason = "evidence must be a non-empty object"
-        elif set(evidence) - {"backend", "regions", "entries", "routes"}:
+        elif set(evidence) - {"backend", "regions", "entries", "routes", "sysregs"}:
             reason = "evidence contains an unknown key"
         elif "backend" in evidence and evidence["backend"] != backend:
             reason = f"backend is {backend!r}, not {evidence['backend']!r}"
@@ -247,6 +258,24 @@ def _validate_inventory_claims(
                     )
                     break
                 claim_vectors.add(route["vec"])
+
+        if not reason:
+            for write in evidence.get("sysregs", []):
+                if (
+                    not isinstance(write, dict)
+                    or not isinstance(write.get("csr"), (str, int))
+                    or not isinstance(write.get("hart"), int)
+                    or not isinstance(write.get("value"), int)
+                ):
+                    reason = "sysreg evidence must contain csr and integer hart/value"
+                    break
+                wanted = (str(write["csr"]), write["hart"], write["value"])
+                if wanted not in sysreg_writes:
+                    reason = (
+                        f"no successful sysreg write matches {write['csr']} "
+                        f"on hart{write['hart']} = 0x{write['value']:x}"
+                    )
+                    break
 
         if reason:
             rejected.append({"item": item, "reason": reason})

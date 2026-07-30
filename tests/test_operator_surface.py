@@ -512,6 +512,29 @@ class TestInventory(unittest.TestCase):
         self.assertEqual(inv["inventory"], [])
         self.assertIn("no successful poke", inv["inventory_notes_rejected"][0]["reason"])
 
+    def test_a_pmp_inventory_name_requires_the_exact_sysreg_write(self):
+        from tools.inventory import inventory_from_transcript
+
+        path = self._transcript([
+            {"dir": "cmd", "name": "sysreg",
+             "args": {"csr": "pmpcell", "rw": "w", "value": 0x8040_0010, "hart": 1}},
+            {"dir": "note", "name": "note", "args": {
+                "text": "name the installed boundary",
+                "inventory": {
+                    "item": "isolation:pmp-cell",
+                    "evidence": {
+                        "sysregs": [
+                            {"csr": "pmpcell", "hart": 1, "value": 0x8040_0010},
+                        ],
+                    },
+                },
+            }},
+        ])
+        self.assertEqual(
+            inventory_from_transcript(path)["inventory"],
+            ["isolation:pmp-cell"],
+        )
+
     def test_the_committed_demo_transcripts_still_compute(self):
         from tools.inventory import inventory_from_transcript
 

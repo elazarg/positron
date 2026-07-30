@@ -142,6 +142,7 @@ class Job:
     entry: int = 0
     priv: str = "M"
     isolation: str = "none"  # "none" | "pmp-cell" | "wasm" | "paging"
+    isolation_config: dict[str, Any] = field(default_factory=dict)
     channels: list[str] = field(default_factory=list)
     obligations: list[str] = field(default_factory=list)
     note: str = ""
@@ -333,6 +334,13 @@ class Ledger:
                     f"obligation {ob.id} claims 'proved' with no evidence — "
                     "this is exactly the confidence inflation §13.7 predicts"
                 )
+            if ob.assurance is Assurance.ISOLATED and (
+                not ob.evidence or not ob.assumptions
+            ):
+                problems.append(
+                    f"obligation {ob.id} claims hardware isolation without "
+                    "both evidence and stated assumptions"
+                )
             if ob.assurance is Assurance.JUDGMENT and not ob.residual_risk:
                 problems.append(
                     f"obligation {ob.id} rests on judgment alone but states no residual risk"
@@ -357,6 +365,47 @@ class Ledger:
             for ob in job.obligations:
                 if ob not in self.obligations:
                     problems.append(f"job {job.name} names undeclared obligation {ob}")
+            if job.isolation == "pmp-cell":
+                cfg = job.isolation_config
+                base, length = cfg.get("base"), cfg.get("length")
+                valid = (
+                    len(job.harts) == 1
+                    and cfg.get("hart") == job.harts[0]
+                    and job.priv in ("S", "U")
+                    and isinstance(base, int)
+                    and isinstance(length, int)
+                    and length >= 4096
+                    and length & (length - 1) == 0
+                    and base & (length - 1) == 0
+                    and cfg.get("setting") == base | (length.bit_length() - 1)
+                )
+                if not valid:
+                    problems.append(
+                        f"job {job.name} has a malformed PMP-cell configuration"
+                    )
+                elif any(
+                    isinstance(region.get("paddr", region.get("addr")), int)
+                    and isinstance(region.get("memsz", region.get("len")), int)
+                    and (
+                        region.get("paddr", region.get("addr")) < base
+                        or region.get("paddr", region.get("addr"))
+                        + region.get("memsz", region.get("len"))
+                        > base + length
+                    )
+                    for region in job.regions
+                ):
+                    problems.append(
+                        f"job {job.name} names memory outside its PMP cell"
+                    )
+                if any(
+                    resource.owner == job.name
+                    and resource.kind == "device"
+                    and resource.extent.get("dma_capable", True)
+                    for resource in self.resources.values()
+                ):
+                    problems.append(
+                        f"job {job.name} owns a DMA-capable device despite PMP-only isolation"
+                    )
 
         for rx in self.reflexes.values():
             for vec in rx.vectors:
@@ -448,6 +497,8 @@ def check_against_transcript(ledger: Ledger, records: Iterable[Any]) -> list[str
     poked: list[tuple[int, int]] = []
     ran: list[tuple[int, int]] = []
     routed: dict[int, Any] = {}
+    pmpcells: dict[tuple[int, int], int] = {}
+    run_seq: dict[tuple[int, int], int] = {}
 
     for rec in records:
         if rec.dir != "cmd" or not rec.ok:
@@ -458,9 +509,17 @@ def check_against_transcript(ledger: Ledger, records: Iterable[Any]) -> list[str
             if isinstance(addr, int):
                 poked.append((addr, length))
         elif rec.name == "run":
-            ran.append((rec.args.get("hart", -1), rec.args.get("pc", -1)))
+            pair = (rec.args.get("hart", -1), rec.args.get("pc", -1))
+            ran.append(pair)
+            run_seq[pair] = rec.seq
         elif rec.name == "route":
             routed[rec.args.get("vec", -1)] = rec.args.get("target")
+        elif (
+            rec.name == "sysreg"
+            and rec.args.get("csr") in ("pmpcell", 0x7C0)
+            and rec.args.get("rw") == "w"
+        ):
+            pmpcells[(rec.args.get("hart", -1), rec.args.get("value", -1))] = rec.seq
 
     def covered(addr: int, length: int) -> bool:
         remaining = length
@@ -510,6 +569,15 @@ def check_against_transcript(ledger: Ledger, records: Iterable[Any]) -> list[str
                     f"job {job.name} claims hart{hart} entered at 0x{job.entry:x}, "
                     "but the transcript contains no matching run"
                 )
+            if job.isolation == "pmp-cell":
+                setting = job.isolation_config.get("setting", -1)
+                installed = pmpcells.get((hart, setting))
+                entered = run_seq.get((hart, job.entry))
+                if installed is None or entered is None or installed >= entered:
+                    problems.append(
+                        f"job {job.name} claims PMP cell 0x{setting:x} on hart{hart}, "
+                        "but the transcript does not install it before run"
+                    )
     return problems
 
 
