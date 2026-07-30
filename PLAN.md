@@ -268,12 +268,16 @@ Work items:
    to multi-hart regions happens only after the transition core is live. The
    protocol, CLI, MCP surface, transcripts, replay, golden frames, and live gate
    all expose the same twelve-verb interface.
-3. **IN PROGRESS — LOCAL HANDOFF LANDED:** one narrowly recognized S-mode
+3. **LANDED — FIRST LOCAL CONSTRUCTOR:** one narrowly recognized S-mode
    `ecall` now invokes the same prepared-capability/descriptor transition
    mechanism without the external port; every ordinary `ecall` still freezes.
-   `workloads/constructor0` remains: deterministic local builder — stage a
-   successor world with a *different* layout and a modified tiny-mux, then use
-   this entry to invoke `become`.
+   `workloads/constructor0` is the deterministic local builder for the fixed v1
+   layout: it clears and fills a physically separate cell, assembles the
+   continuation capsule, SHA-256 seals the complete image, writes the
+   descriptor, and consumes the prepared capability through `become`. Its live
+   test gives the operator only a small successor program plus physical choices,
+   then verifies the locally built capsule, descriptor, digest, entry, and
+   finalization. This is self-construction, not yet general world composition.
 4. **IN PROGRESS:** live tests now prove bad successor (no ack) → rollback,
    replayed descriptor → refused, superseded capability → refused,
    double-activate → refused, capsule byte integrity, and a carried commit
@@ -286,10 +290,10 @@ Work items:
 
 Exit (DESIGN.md §14 M5): successor entered and finalized with capsule intact; bad successor rolls back; no duplicated authority; budgets green.
 
-Current gate: **2628/4000**. This is a mechanism slice, not M5 exit: the
-constructor can perform the final handoff but does not yet build the successor;
-the region-ownership proof and virtio-net quiesce/carry/resume path have not
-landed.
+Current gate: **2628/4000**. This is a mechanism slice, not M5 exit: the local
+constructor builds and enters one fixed-layout successor, but the
+predecessor/staging region-ownership proof and virtio-net
+quiesce/carry/resume path have not landed.
 
 ### M6 — Metal — ~4–8 weeks
 

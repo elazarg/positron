@@ -88,6 +88,9 @@ class Package:
     src: Path
     """Directory holding `Cargo.toml`."""
 
+    priv: str = "M"
+    """Descriptive default privilege written to the operator-side sidecar."""
+
     @property
     def outdir(self) -> Path:
         return BUILD_DIR / self.kind
@@ -131,6 +134,26 @@ def read_manifest(manifest: Path) -> tuple[str, str]:
     return name, bin_name
 
 
+def read_priv(manifest: Path) -> str:
+    """Read optional operator-side execution metadata, defaulting to M.
+
+    This is descriptive sidecar input, never a format consumed by the machine.
+    Most early cargo starts at reset in M-mode; Stage-II constructors are the
+    first workload for which claiming that default would be actively wrong.
+    """
+    with manifest.open("rb") as handle:
+        data = tomllib.load(handle)
+    priv = str(
+        data.get("package", {})
+        .get("metadata", {})
+        .get("maxwell", {})
+        .get("priv", "M")
+    )
+    if priv not in {"M", "S", "U"}:
+        raise BuildError(f"{manifest}: package.metadata.maxwell.priv must be M, S, or U")
+    return priv
+
+
 def discover(repo: Path = REPO) -> list[Package]:
     """Find every buildable package, in a stable order.
 
@@ -148,11 +171,13 @@ def discover(repo: Path = REPO) -> list[Package]:
             manifest = child / "Cargo.toml"
             if manifest.is_file():
                 name, bin_name = read_manifest(manifest)
-                found.append(Package(name, bin_name, kind, child))
+                found.append(Package(name, bin_name, kind, child, read_priv(manifest)))
     gate_manifest = repo / GATE_ROOT / "Cargo.toml"
     if gate_manifest.is_file():
         name, bin_name = read_manifest(gate_manifest)
-        found.append(Package(name, bin_name, GATE_ROOT, repo / GATE_ROOT))
+        found.append(
+            Package(name, bin_name, GATE_ROOT, repo / GATE_ROOT, read_priv(gate_manifest))
+        )
     return found
 
 
@@ -262,6 +287,8 @@ def build_package(package: Package, *, objcopy: str | None, verbose: bool = Fals
         package.name,
         "--built-from",
         package.rel_src,
+        "--priv",
+        package.priv,
     ]
     notes = summary_line(package)
     if notes:

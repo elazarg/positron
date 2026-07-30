@@ -19,7 +19,7 @@ map of what exists in the tree today, and how to run it.
 | **M2 — Service** (virtio-net transport + TCP/HTTP + native command shell; within 2× Linux p50/p99) | implemented |
 | **M3 — Society** (three workloads; PMP cell; autonomous NIC repair in 25.040 ms) | implemented |
 | **M4 — Judgment** (two live adaptive benchmarks; LLM clause falsified) | implemented |
-| **M5 — Become** (live local handoff + exact rollback; current gate **2628/4000**) | in progress |
+| **M5 — Become** (local successor construction + exact rollback; current gate **2628/4000**) | in progress |
 | M6–M8 | not started |
 
 See `bench/results/` for what was actually measured, and `notes/` for the operator's own account of
@@ -40,7 +40,7 @@ harness/          the operator side of the port — Python, standard library onl
 gate/             the machine-side stub (Rust no_std + asm). Budgets: <2k Stage I, <4k Stage II
 formal/           executable Lean mechanism models (`cd formal && lake build`)
 recipes/          the operator's corpus: source + blob + sidecar + assurance note per recipe
-workloads/        hello, crash, hostile-spin, ether-echo, http, shell, ...
+workloads/        hello, shell, isolated cargo, and the Stage-II constructor
 bench/            judgment benchmark, perf rigs, append-only results/
 tools/            blobpack, build, kloc budget, inventory, ci
 notes/            the operator's ledgers and assurance manifests

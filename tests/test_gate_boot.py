@@ -47,6 +47,7 @@ from harness.verbs.api import Hello, RouteTarget, VerbError
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GATE = os.path.join(REPO, "build", "gate", "gate.elf")
 REFLEX = os.path.join(REPO, "build", "recipes", "ecall-reflex.elf")
+CONSTRUCTOR0 = os.path.join(REPO, "build", "workloads", "constructor0.elf")
 
 SCRATCH = 0x8010_0000
 
@@ -1252,6 +1253,68 @@ class TestGateTransition(GateCase):
         with self.assertRaises(VerbError) as late_ack:
             self.rig.ack(identity.generation)
         self.assertEqual(late_ack.exception.reason, Nak.BAD_STATE)
+
+    @unittest.skipUnless(os.path.exists(CONSTRUCTOR0), "build workloads/constructor0 first")
+    def test_constructor0_builds_capsule_descriptor_and_cell_locally(self):
+        with open(CONSTRUCTOR0, "rb") as handle:
+            constructor = ElfImage.parse(handle.read())
+        for paddr, data in constructor.load_plan():
+            self.rig.poke_chunked(paddr, data)
+
+        identity = self.rig.prepare()
+        code_addr = SCRATCH + 0x4000
+        descriptor_addr = SCRATCH + 0x5000
+        status_addr = SCRATCH + 0x5100
+        config_addr = SCRATCH + 0x5200
+        self.rig.poke(code_addr, PUBLISH_GENERATION)
+        self.rig.poke(status_addr, b"\0" * 8)
+        config = struct.pack(
+            "<QQQQQIIQQQHBBI",
+            identity.capability,
+            0,
+            identity.generation,
+            77,
+            code_addr,
+            len(PUBLISH_GENERATION),
+            5_000_000,
+            CELL_SETTING,
+            descriptor_addr,
+            status_addr,
+            2,
+            int(Priv.S),
+            0,
+            0,
+        )
+        self.rig.poke(config_addr, config)
+        self.rig.run(
+            1,
+            constructor.symbols["_constructor0_start"],
+            {"a0": config_addr, "sp": 0x81A0_0000},
+            Priv.S,
+        )
+
+        self.assertEqual(
+            self._wait_word(CELL_BASE, lambda value: value == identity.generation),
+            identity.generation,
+        )
+        descriptor = WorldDescriptor.decode(self.rig.peek(descriptor_addr, 96))
+        self.assertEqual(descriptor.generation, identity.generation)
+        self.assertEqual(descriptor.cell, CELL_SETTING)
+        self.assertEqual(descriptor.pc, CELL_BASE + 0x100)
+        self.assertEqual(
+            int.from_bytes(self.rig.peek(status_addr, 8), "little"),
+            0x4D58_5245_4144_5930,
+            "constructor did not reach its locally sealed handoff",
+        )
+        capsule = ContinuationCapsule.decode(self.rig.peek(CELL_BASE + 0x800, 128))
+        self.assertEqual(capsule.successor_generation, identity.generation)
+        self.assertEqual(capsule.next_commit, 77)
+        cell = bytearray(self.rig.peek_chunked(CELL_BASE, CELL_SIZE))
+        cell[:8] = b"\0" * 8  # undo the successor's one post-entry publication
+        self.assertEqual(hashlib.sha256(cell).digest(), descriptor.cell_hash)
+
+        self.rig.ack(identity.generation)
+        self.rig.finalize(identity.generation)
 
     def test_reprepare_fences_old_identity_and_duplicate_activation(self):
         abandoned = self.rig.prepare()

@@ -20,16 +20,20 @@ These workloads exist to make the milestones falsifiable:
 | [`checksum`](checksum/) | an ordinary batch job can run with one hardware-confined RAM cell and no device authority | M3 |
 | [`batch`](batch/) | independent CPU work keeps making observable progress while the rest of the machine remains live | M3/M4 |
 | [`probe-repair`](probe-repair/) | two plausible repairs can be tried against revocable RAM behavior before one is committed | M4 |
+| [`constructor0`](constructor0/) | ordinary S-mode cargo can build, seal, and enter a successor world through the one non-returning transition aperture | M5 |
 
 ## What a workload may assume
 
 Almost nothing, and deliberately so.
 
-* **No syscalls.** There is no call into the gate; the gate has no on-machine
-  clients (DESIGN.md §4). A workload that wants a service talks to a reflex or a
-  shared-memory ring the operator wired for it, or it drives a device itself.
-  The M0 workloads drive the 16550 directly; `ether-echo`, `http`, and `shell`
-  instead use the exact two-ring contract the operator wired.
+* **No service syscalls.** Stage-I workloads never call into the gate. A
+  workload that wants a service talks to a reflex or a shared-memory ring the
+  operator wired for it, or it drives a device itself. The M0 workloads drive
+  the 16550 directly; `ether-echo`, `http`, and `shell` instead use the exact
+  two-ring contract the operator wired. Stage II adds exactly one exception:
+  `constructor0` may consume a prepared capability through the non-returning
+  local `become` entry. It offers no operation except whole-world replacement;
+  every ordinary `ecall` still freezes.
 * **No loader on the machine.** For direct M0 boot, a workload initializes its
   own state. Under the gate, the mind's ELF load plan explicitly writes `.bss`,
   chooses a stack, and sets the entry registers.

@@ -1,0 +1,48 @@
+{
+ "args": {},
+ "bss_bytes": 0,
+ "built_from": "workloads/constructor0",
+ "elf_sha256": "sha256:62e4f8757a1ed2da069c925710223db4bb3664dfff47e466006585e396210f77",
+ "entry": 2153775104,
+ "load_addr": 2153775104,
+ "machine": "riscv64",
+ "name": "constructor0",
+ "notes": "constructor0 \u2014 the first local successor-world builder",
+ "priv": "S",
+ "segments": [
+  {
+   "len": 2218,
+   "paddr": 2153775104,
+   "perm": "r-x",
+   "zeros": 0
+  },
+  {
+   "len": 328,
+   "paddr": 2153777328,
+   "perm": "r--",
+   "zeros": 0
+  }
+ ],
+ "sha256": "sha256:4631192f86d39d364a42b39b9af978831145951622362b50c61e3b9091002b24",
+ "sidecar_version": 1,
+ "size": 2552,
+ "symbols": {
+  "LOAD_ADDR": 2153775104,
+  "_ZN12constructor013build_capsule17hf032d1a3a84e9707E": 2153775118,
+  "_ZN12constructor016build_descriptor17hc1ff00642b30d80aE": 2153775306,
+  "_ZN12constructor06sha2566Sha2566finish17ha1b8cd615b3ab12dE": 2153775412,
+  "_ZN12constructor06sha2566Sha2566update17h8b0c51c7469a3e3fE": 2153775736,
+  "_ZN12constructor06sha2566Sha2568compress17h7574d25b582c3d28E": 2153775876,
+  "_ZN17compiler_builtins3mem6memcpy17hd3bfd3dfa3193fd0E": 2153776876,
+  "_ZN4core5slice5index16slice_index_fail17hc338582e5f317772E": 2153776712,
+  "_ZN4core9panicking18panic_bounds_check17h5fadfc98d2f667e8E": 2153776734,
+  "_ZN4core9panicking9panic_fmt17h0765cebb7e8be13cE": 2153776728,
+  "__bss_end": 2153777656,
+  "__bss_start": 2153777656,
+  "_constructor0_end": 2153777656,
+  "_constructor0_start": 2153775104,
+  "constructor0_start": 2153776366,
+  "memcpy": 2153776868,
+  "memset": 2153776750
+ }
+}

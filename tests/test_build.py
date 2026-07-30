@@ -93,9 +93,13 @@ class DiscoveryTests(unittest.TestCase):
             self.assertEqual(pkg.src, REPO / "workloads" / name)
             self.assertEqual(pkg.sidecar, REPO / "workloads" / name / f"{name}.json")
             self.assertEqual(pkg.outdir, REPO / "build" / "workloads")
+        self.assertEqual(found["constructor0"].priv, "S")
 
     def test_manifest_names_match_directories(self) -> None:
-        for name in WORKLOADS:
+        for pkg in buildtool.discover():
+            if pkg.kind != "workloads":
+                continue
+            name = pkg.name
             pkg_name, bin_name = buildtool.read_manifest(
                 REPO / "workloads" / name / "Cargo.toml"
             )
@@ -103,7 +107,10 @@ class DiscoveryTests(unittest.TestCase):
             self.assertEqual(bin_name, name)
 
     def test_every_workload_has_the_full_kit(self) -> None:
-        for name in WORKLOADS:
+        for pkg in buildtool.discover():
+            if pkg.kind != "workloads":
+                continue
+            name = pkg.name
             root = REPO / "workloads" / name
             for member in ("Cargo.toml", ".cargo/config.toml", "link.ld",
                            "src/main.rs", "README.md"):

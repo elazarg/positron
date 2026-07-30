@@ -142,11 +142,14 @@ the consumed `ecall`, never at it, so rollback cannot replay the capability.
 
 Version 1 refuses a transition while a direct device route exists. The
 descriptor has no device continuation yet, so inheriting one would silently
-duplicate or strand authority. The local entry exists, but the current live
-probe still has the external operator stage the successor; `constructor0` does
-not yet build it locally. Without a predecessor region map, the gate also cannot
-prove that a flat-address predecessor regarded the staging cell as unused; v1
-relies on the operator's ledger for that fact. These limitations are visible
+duplicate or strand authority. `constructor0` now exercises the local entry
+end-to-end: it clears and fills a successor cell, constructs the continuation
+capsule, hashes the complete cell, writes the descriptor, and enters `become`
+from ordinary S-mode code. The operator supplies the code bytes and physical
+layout, but no preassembled capsule, digest, or descriptor. Without a
+predecessor region map, the gate still cannot prove that a flat-address
+predecessor regarded the staging cell as unused; v1 relies on the operator's
+ledger for that fact. Device continuation and that ownership proof are visible
 work in PLAN.md M5, not implied features.
 
 ## What the milestone text asked for, and what is here instead
@@ -250,7 +253,7 @@ Recorded because a 1.8 kloc trusted base earns trust by saying what went wrong i
 ```sh
 python3 tools/build.py gate      # -> build/gate/gate.elf, .bin, sidecar
 python3 tools/kloc.py --stage stage2       # current budget, red/green
-python3 -m unittest tests.test_gate_boot   # 71 tests, all against a booted gate
+python3 -m unittest tests.test_gate_boot   # 72 tests, all against a booted gate
 ./mx demo m1                     # the M1 exit demonstration
 ```
 
