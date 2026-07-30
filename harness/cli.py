@@ -220,6 +220,7 @@ def cmd_bench(args) -> int:
         "judgment": "bench.judgment.run",
         "transition": "bench.m5_transition",
         "metal-preflight": "bench.m6_preflight",
+        "metal-iopmp": "bench.m6_iopmp_roundtrip",
     }.get(args.which)
     if module is None:
         print(f"no such benchmark: {args.which}", file=sys.stderr)
@@ -587,7 +588,10 @@ def build_parser() -> argparse.ArgumentParser:
     sp.set_defaults(func=cmd_demo)
 
     sp = sub.add_parser("bench", help="benchmarks")
-    sp.add_argument("which", choices=["judgment", "transition", "metal-preflight"])
+    sp.add_argument(
+        "which",
+        choices=["judgment", "transition", "metal-preflight", "metal-iopmp"],
+    )
     sp.add_argument("rest", nargs=argparse.REMAINDER)
     sp.set_defaults(func=cmd_bench)
 

@@ -104,6 +104,16 @@ class Violation:
         return bool(self.global_status & (1 << int(self.master)))
 
 
+@dataclass(frozen=True)
+class DisabledRoundTrip:
+    """One denied register value was changed and restored exactly."""
+
+    index: int
+    before: int
+    staged: int
+    restored: int
+
+
 def region_address(master: Master, index: int) -> int:
     count = REGION_COUNTS[master]
     if not 0 <= index < count:
@@ -256,6 +266,59 @@ class MpuProbe:
                 f"{self.master.name} readback was not one exclusive region"
             )
         return grants[0]
+
+    def roundtrip_disabled(self, *, region: int | None = None) -> DisabledRoundTrip:
+        """Change only a denied address field, read it back, and restore it.
+
+        This is the first safe mutating silicon probe, not a grant operation.
+        The mode and permission byte remains zero throughout. Any exception
+        after the probe write triggers a best-effort exact restoration.
+        """
+
+        if region is None:
+            region = REGION_COUNTS[self.master] - 1
+        address = region_address(self.master, region)
+        before = self.snapshot()
+        target = before[region]
+        if target.locked:
+            raise MpuProbeError(
+                f"{self.master.name} region {region} is locked; refusing write probe"
+            )
+        if (target.raw >> MODE_SHIFT) & 0xFF:
+            raise MpuProbeError(
+                f"{self.master.name} region {region} is not fully disabled; "
+                "refusing write probe"
+            )
+
+        staged = encode_napot(0x8000_0000, MIN_REGION_SIZE) & PMP_MASK
+        if staged == target.raw:
+            staged = encode_napot(0x8000_1000, MIN_REGION_SIZE) & PMP_MASK
+        try:
+            self._write_exact(address, staged, "stage disabled IOPMP write probe")
+        except BaseException:
+            try:
+                self._write_exact(address, target.raw, "restore failed IOPMP write probe")
+            except BaseException as restore_error:
+                raise MpuProbeError(
+                    "disabled IOPMP write probe failed and its original raw value "
+                    "did not restore"
+                ) from restore_error
+            raise
+
+        try:
+            self._write_exact(address, target.raw, "restore IOPMP write probe")
+        except BaseException as restore_error:
+            raise MpuProbeError(
+                "disabled IOPMP write probe read back, but its original raw value "
+                "did not restore"
+            ) from restore_error
+
+        after = self.snapshot()
+        if tuple(entry.raw for entry in after) != tuple(entry.raw for entry in before):
+            raise MpuProbeError(
+                f"{self.master.name} state changed during the disabled write probe"
+            )
+        return DisabledRoundTrip(region, target.raw, staged, after[region].raw)
 
     def violation(self) -> Violation:
         global_status = int.from_bytes(self.rig.peek(VIOLATION_STATUS, 4), "little")

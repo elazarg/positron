@@ -166,6 +166,22 @@ advancing physical time, eight addressable CPU PMP entries, and the complete
 GEM0 IOPMP reset state. A locked GEM0 access grant rejects the substrate without
 attempting to rewrite it.
 
+Only after that preflight passes, the `metal-iopmp` instrument performs the
+first write:
+
+```sh
+./mx bench metal-iopmp \
+  --backend serial:path=/dev/ttyUSB0,baud=115200 \
+  --workdir run/beaglev-iopmp
+```
+
+It changes the address field of the final GEM0 region while its address mode and
+permissions remain zero, reads the 64-bit register back, restores its exact
+original raw value, and verifies the complete eight-region snapshot is
+unchanged. A locked or enabled target is refused before mutation; failed
+readback attempts an exact restore. This establishes register reachability
+only. It grants no DMA, quiesces no device, and is not evidence of confinement.
+
 ## Acceptance sequence
 
 The physical work proceeds in this order:

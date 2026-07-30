@@ -81,6 +81,14 @@ and all eight GEM0 IOPMP entries. Three instrument tests show that the expected
 machine passes, a wrong hart identity fails, and an immutable GEM grant rejects
 the substrate without a write.
 
+If that verdict passes, `bench/m6_iopmp_roundtrip.py` is the deliberately narrow
+first mutating experiment. It writes only the address field of a disabled,
+unlocked GEM0 region, reads it back as one 64-bit access, restores the exact raw
+value, and compares all eight regions with the starting snapshot. It refuses an
+enabled or locked target and attempts restoration after bad readback. It neither
+enables access nor starts DMA, so a passing synthetic test is preparation rather
+than physical evidence.
+
 ## Pre-interface IOPMP probe
 
 The pinned PolarFire HAL reduces each external-master MPU entry to one 64-bit
@@ -102,9 +110,10 @@ bytes unchanged.
 - disassembly shows QEMU chooses boot hart 0 and BeagleV-Fire chooses boot hart
   1 at `_start`;
 - 76 live QEMU gate tests pass with the shared transport changes;
-- all 665 discovered tests pass in the host-only profile (158 QEMU-dependent
+- all 671 discovered tests pass in the host-only profile (158 QEMU-dependent
   cases skipped there), including the six physical-port, nine pre-interface
-  IOPMP probe, and twelve boot-media preparation tests; and
+  IOPMP probe, six disabled-roundtrip, and twelve boot-media preparation
+  tests; and
 - current gate: **3116/4000**.
 
 ## Not yet evidence

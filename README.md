@@ -85,6 +85,9 @@ python3 tools/prepare_beaglev_fire_image.py --base /path/to/sdcard.img \
 ./mx bench metal-preflight --backend serial:path=/dev/ttyUSB0,baud=115200 \
   --workdir run/beaglev-preflight
                           # read-only first physical acceptance, start before reset
+./mx bench metal-iopmp --backend serial:path=/dev/ttyUSB0,baud=115200 \
+  --workdir run/beaglev-iopmp
+                          # first mutating probe: disabled write/read/restore only
 python3 -m bench.m2_compare --workdir /tmp/m2 --ledger /tmp/m2-ledger.json
                           # controlled Maxwell/Linux M2 comparison
 ./mx replay <transcript>  # re-execute a transcript and diff the results

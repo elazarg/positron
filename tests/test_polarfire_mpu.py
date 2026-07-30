@@ -26,6 +26,7 @@ class MemoryRig:
         self.memory: dict[int, int] = {}
         self.writes: list[tuple[int, bytes]] = []
         self.corrupt_enabled_readback = False
+        self.corrupt_disabled_readbacks = 0
 
     def peek(self, address: int, length: int) -> bytes:
         value = self.memory.get(address, 0)
@@ -34,6 +35,9 @@ class MemoryRig:
             and length == 8
             and ((value >> MODE_SHIFT) & 0x7)
         ):
+            value ^= 1
+        if self.corrupt_disabled_readbacks and self.writes and length == 8:
+            self.corrupt_disabled_readbacks -= 1
             value ^= 1
         return value.to_bytes(length, "little")
 
@@ -148,6 +152,50 @@ class TestPolarFireMpuProbe(unittest.TestCase):
                 0x9000_0000, 0x1_0000, Permission(0),
             )
         self.assertEqual(self.rig.writes, [])
+
+    def test_disabled_register_roundtrip_restores_exact_state(self):
+        address = region_address(Master.GEM0, 7)
+        self.rig.memory[address] = 0x1234
+        result = self.probe.roundtrip_disabled()
+        self.assertEqual(result.index, 7)
+        self.assertNotEqual(result.staged, result.before)
+        self.assertEqual(result.restored, result.before)
+        self.assertEqual(self.rig.memory[address], 0x1234)
+        self.assertEqual(
+            [int.from_bytes(data, "little") for _, data in self.rig.writes],
+            [result.staged, result.before],
+        )
+
+    def test_roundtrip_refuses_enabled_or_locked_target_before_write(self):
+        address = region_address(Master.GEM0, 7)
+        for raw, message in (
+            (encode_napot(0x8000_0000, 0x1000), "not fully disabled"),
+            (
+                encode_napot(
+                    0x8000_0000,
+                    0x1000,
+                    permissions=Permission(0),
+                ),
+                "not fully disabled",
+            ),
+            (0x1234 | (0x80 << MODE_SHIFT), "is locked"),
+        ):
+            with self.subTest(message=message):
+                self.rig.memory[address] = raw
+                with self.assertRaisesRegex(MpuProbeError, message):
+                    self.probe.roundtrip_disabled()
+                self.assertEqual(self.rig.writes, [])
+
+    def test_bad_disabled_readback_attempts_exact_restoration(self):
+        address = region_address(Master.GEM0, 7)
+        self.rig.memory[address] = 0x1234
+        self.rig.corrupt_disabled_readbacks = 1
+        with self.assertRaisesRegex(MpuProbeError, "stage disabled"):
+            self.probe.roundtrip_disabled()
+        self.assertEqual(
+            int.from_bytes(self.rig.writes[-1][1], "little"),
+            0x1234,
+        )
 
     def test_violation_preserves_the_vendor_failed_bit_discrepancy(self):
         self.rig.memory[VIOLATION_STATUS] = 1 << int(Master.GEM0)
