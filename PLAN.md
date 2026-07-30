@@ -169,7 +169,14 @@ Work items:
    `recipes/pmp-cell`: PMP is an M-mode mechanism, not installable S-mode cargo.
    No DMA-capable device may be delegated to the cell (DESIGN.md §7 isolation row).
 2. Optional wasm/SFI flavor deferred per the standing decision above.
-3. Three concurrent workloads (http, batch, untrusted); operator chooses and documents isolation per job in an **assurance manifest v1** (`notes/` schema per DESIGN.md §5.3: obligation → mechanism → assumptions → residual risk).
+3. **IN PROGRESS:** the first ordinary job, `workloads/checksum`, runs to an
+   independently recomputed result inside a 64 KiB cell with no device, queue,
+   vector, page table, or DMA authority. Its transcript, verdict, and per-
+   obligation assurance ledger are published in `bench/results/m3-checksum/`
+   and `notes/m3-checksum/`. Next, run it concurrently with HTTP and a separate
+   batch workload; operator chooses and documents isolation per job in an
+   **assurance manifest v1** (`notes/` schema per DESIGN.md §5.3: obligation →
+   mechanism → assumptions → residual risk).
 4. Fault-injection rig: corrupt a reflex / trigger crashes on schedule; heal loop measured (freeze → diagnose → patch → reinstall).
 5. Ingestion discipline v1: reflexes pre-digest telemetry into structured events; harness enforces the data/instruction boundary on everything peeked (DESIGN.md §5.3, §12).
 

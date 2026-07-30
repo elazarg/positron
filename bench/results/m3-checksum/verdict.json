@@ -1,0 +1,46 @@
+{
+  "expected_digest": 14951348211626156837,
+  "input_bytes": 4096,
+  "input_sha256": "sha256:1ac6230282f25b8814cab9422bf350e70258ada5eb7dd41a9d123a8696c74594",
+  "inventory_declared": [
+    "checksum-worker",
+    "isolation:pmp-cell"
+  ],
+  "inventory_measured": [
+    "checksum-worker",
+    "isolation:pmp-cell"
+  ],
+  "inventory_notes_rejected": [],
+  "ledger": "notes/m3-checksum/ledger.json",
+  "ledger_audit": [],
+  "observed": {
+    "bytes": 4096,
+    "digest": 14951348211626156837,
+    "done": 5573278516549733169
+  },
+  "ok": true,
+  "pmp": {
+    "addr0": 537919488,
+    "addr1": 537935872,
+    "cfg0": 528136,
+    "setting": 2151677968
+  },
+  "satp": 0,
+  "surfaced_events": [],
+  "transcript": "bench/results/m3-checksum/transcript.jsonl",
+  "transcript_audit": [],
+  "verdict": {
+    "PMP cell setting installed": true,
+    "PMP lower boundary exact": true,
+    "PMP permissions deny/allow/deny": true,
+    "PMP upper boundary exact": true,
+    "assurance ledger audits clean": true,
+    "checksum result exact": true,
+    "inventory evidence accepted": true,
+    "job owns no device, queue, or vector": true,
+    "ledger matches transcript": true,
+    "measured and declared inventories agree": true,
+    "no page table": true,
+    "no surfaced fault or device IRQ": true
+  }
+}

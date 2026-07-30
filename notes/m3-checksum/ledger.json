@@ -1,0 +1,160 @@
+{
+  "backend": "gateport-uart",
+  "channels": {},
+  "components": {
+    "checksum-worker": {
+      "evidence": "transcript pokes and enters the checksum ELF",
+      "kind": "workload",
+      "name": "checksum-worker",
+      "note": ""
+    },
+    "isolation:pmp-cell": {
+      "evidence": "transcript writes pmpcell=0x80400010 on hart1 before the workload enters",
+      "kind": "isolation",
+      "name": "isolation:pmp-cell",
+      "note": ""
+    }
+  },
+  "created": 1785416600.3666122,
+  "hello": {
+    "backend": "gateport-uart",
+    "boot_hart": 0,
+    "dtb_addr": 3219128320,
+    "dtb_len": 0,
+    "gate_len": 61440,
+    "gate_start": 2147483648,
+    "gate_ver": 2,
+    "nharts": 4,
+    "proto_ver": 2,
+    "tick_us": 100000
+  },
+  "jobs": {
+    "checksum": {
+      "channels": [],
+      "entry": 2151677952,
+      "harts": [
+        1
+      ],
+      "isolation": "pmp-cell",
+      "isolation_config": {
+        "base": 2151677952,
+        "control": "sysreg:pmpcell",
+        "hart": 1,
+        "length": 65536,
+        "setting": 2151677968
+      },
+      "name": "checksum",
+      "note": "device-free batch cargo; no availability obligation and no device, queue, vector, or DMA authority",
+      "obligations": [
+        "checksum-correctness",
+        "checksum-confinement"
+      ],
+      "priv": "S",
+      "regions": [
+        {
+          "filesz": 82,
+          "memsz": 82,
+          "paddr": 2151677952,
+          "perm": "r-x"
+        },
+        {
+          "filesz": 16,
+          "memsz": 16,
+          "paddr": 2151678040,
+          "perm": "r--"
+        },
+        {
+          "addr": 2151694336,
+          "len": 4096,
+          "role": "input"
+        },
+        {
+          "addr": 2151702528,
+          "len": 24,
+          "role": "result"
+        }
+      ]
+    }
+  },
+  "journal": [],
+  "machine": "m3-checksum-cell",
+  "memory": [
+    {
+      "base": 2147483648,
+      "size": 1073741824
+    }
+  ],
+  "obligations": {
+    "checksum-confinement": {
+      "assumptions": [
+        "PMP read-back exactly matches the requested TOR layout",
+        "the job runs below M-mode",
+        "the job owns no DMA-capable device"
+      ],
+      "assurance": "isolated",
+      "evidence": "bench/results/m3-checksum/transcript.jsonl pmpcell write/read-back; tests.test_gate_boot.TestGatePmpCell probes both sides of the boundary",
+      "id": "checksum-confinement",
+      "residual_risk": "PMP constrains CPU accesses only; denial of service inside the assigned hart and cell remains possible",
+      "statement": "lower-privilege CPU accesses by the job cannot leave its 64 KiB cell",
+      "subject": "checksum"
+    },
+    "checksum-correctness": {
+      "assumptions": [
+        "the host reference and workload implement the same FNV-1a variant"
+      ],
+      "assurance": "tested",
+      "evidence": "verdict recomputes the digest independently on the host",
+      "id": "checksum-correctness",
+      "residual_risk": "tested on one deterministic corpus; not a proof for every input",
+      "statement": "the published digest matches FNV-1a over the supplied bytes",
+      "subject": "checksum"
+    }
+  },
+  "reflexes": {},
+  "resources": {
+    "hart0": {
+      "extent": {},
+      "kind": "hart",
+      "name": "hart0",
+      "note": "",
+      "owner": "gate",
+      "since_seq": null
+    },
+    "hart1": {
+      "extent": {},
+      "kind": "hart",
+      "name": "hart1",
+      "note": "",
+      "owner": "checksum",
+      "since_seq": null
+    },
+    "hart2": {
+      "extent": {},
+      "kind": "hart",
+      "name": "hart2",
+      "note": "",
+      "owner": null,
+      "since_seq": null
+    },
+    "hart3": {
+      "extent": {},
+      "kind": "hart",
+      "name": "hart3",
+      "note": "",
+      "owner": null,
+      "since_seq": null
+    },
+    "ram:checksum-cell": {
+      "extent": {
+        "base": 2151677952,
+        "length": 65536
+      },
+      "kind": "ram",
+      "name": "ram:checksum-cell",
+      "note": "one aligned physical range installed as this hart's PMP view",
+      "owner": "checksum",
+      "since_seq": null
+    }
+  },
+  "schema_version": 1
+}
