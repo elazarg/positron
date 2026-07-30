@@ -12,6 +12,8 @@ Spec syntax, deliberately shell-friendly::
     puppet:kernel=build/gate/gate.elf     ... booting something at reset
     gate                          the real gate over its port (M1+)
     gate:kernel=build/gate/gate.elf,harts=4
+    serial:path=/dev/ttyUSB0,baud=115200,timeout=30
+                                    a physical gate (start before cold reset)
 """
 
 from __future__ import annotations
@@ -70,15 +72,35 @@ def open_rig(spec: str = "puppet", workdir: str | None = None, **over: Any) -> R
         cfg = GatePortConfig(
             machine=_machine_config(opts, **over),
             workdir=workdir,
+            timeout=float(opts.get("timeout", 10.0)),
+        )
+        return GatePortRig.launch(cfg)
+
+    if name in ("serial", "metal"):
+        from .gateport import GatePortConfig, GatePortRig
+
+        path = opts.get("path")
+        if not path:
+            raise ValueError(
+                "the serial backend needs path=/dev/tty...; start it before "
+                "cold-resetting the board"
+            )
+        cfg = GatePortConfig(
+            workdir=workdir,
+            serial_path=path,
+            baud=int(opts.get("baud", "115200"), 0),
+            timeout=float(opts.get("timeout", "30")),
         )
         return GatePortRig.launch(cfg)
 
     raise ValueError(
-        f"unknown backend {name!r}. Known: puppet (M0 workshop), gate (the real stub)"
+        f"unknown backend {name!r}. Known: puppet (M0 workshop), "
+        "gate (QEMU gate), serial (physical gate)"
     )
 
 
 BACKENDS = {
     "puppet": "QEMU's gdbstub standing in for the gate (M0). No route, no tick.",
     "gate": "the real machine-side stub over its port (M1+). All twelve verbs.",
+    "serial": "the physical machine-side gate over a POSIX tty. All twelve verbs.",
 }

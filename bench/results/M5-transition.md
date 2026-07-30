@@ -45,5 +45,5 @@ worlds or real hardware share these exact timings.
 
 The checked verdict is
 `bench/results/m5-transition/verdict.json`; the complete wire history,
-`port.bin`, and QEMU log are in the same directory. The measuring instrument is
-tested by `tests/test_m5_transition.py`.
+`port.bin`, QEMU log, and the exact gate and probe ELF inputs are in the same
+directory. The measuring instrument is tested by `tests/test_m5_transition.py`.

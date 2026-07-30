@@ -46,14 +46,28 @@ Microchip's payload generator `v0.99.53`, built from the pinned HSS commit
 Two complete wrapper runs produced the same 30,896-byte payload hash. The
 wrapper refuses a dirty HSS checkout or a revision other than the audited one.
 
+## Physical port
+
+The host now opens an ordinary POSIX tty as raw 8N1 using only the Python
+standard library and feeds it into the same framed GatePort decoder used for
+QEMU. The backend must be listening before cold reset so it cannot miss the
+one-shot `hello`. It does not advertise `reset`, because no physical reset line
+is wired yet.
+
+Six pseudo-terminal tests exercise byte-exact traffic in both directions,
+timeouts, tty restoration, frame resynchronization through boot noise, the U54_1
+boot-hart identity, backend selection, and the absence of fictional reset
+control.
+
 ## Verification
 
 - both platform feature sets compile;
 - selecting both platform features, or neither, fails compilation;
 - disassembly shows QEMU chooses boot hart 0 and BeagleV-Fire chooses boot hart
   1 at `_start`;
-- 76 live QEMU gate tests pass after the reset-path change;
-- 82 focused build, report, and operator-surface tests pass; and
+- 76 live QEMU gate tests pass with the shared transport changes;
+- all 641 discovered tests pass in the host-only profile (158 QEMU-dependent
+  cases skipped there), including the six physical-port tests; and
 - current gate: **3116/4000**.
 
 ## Not yet evidence

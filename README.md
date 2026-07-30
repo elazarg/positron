@@ -33,7 +33,7 @@ each machine it built.
 ```
 harness/          the operator side of the port — Python, standard library only
   protocol/         frame schema + codec + golden frames (shared truth with gate/)
-  rig/              backends: rsp.py + qmp.py + machine.py (QEMU), puppet.py (M0), gateport.py (M1)
+  rig/              QEMU workshop and physical tty backends for the same gate port
   verbs/            the backend-agnostic verb API, and the transcribing wrapper
   transcript/       writer, replayer, differ
   mcp/              MCP server exposing exactly the verb set to an agent
@@ -89,6 +89,18 @@ python3 -m bench.m2_compare --workdir /tmp/m2 --ledger /tmp/m2-ledger.json
 
 Every one of those writes a transcript. Transcripts that back a claim in `bench/results/` are
 committed with it; the rest are scratch.
+
+For a first physical BeagleV-Fire boot, start the listener before cold-resetting
+the board so it cannot miss the one-shot `HELLO`:
+
+```sh
+./mx hello --backend serial:path=/dev/ttyUSB0,baud=115200,timeout=30 \
+  --workdir run/beaglev-first
+```
+
+The physical backend intentionally does not advertise `reset`: until a reset
+line is wired, power control remains an explicit operator action rather than a
+fiction in the harness.
 
 ## The one thing to understand
 

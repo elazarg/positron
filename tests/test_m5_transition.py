@@ -96,10 +96,12 @@ class PublishedTransitionBenchmarkTests(unittest.TestCase):
 
     def test_published_artifacts_and_wire_counts_match_the_verdict(self):
         result = self.result
-        for key, path in (
-            ("gate", m5.GATE),
-            ("transition_probe", m5.PROBE),
+        for key, path_key in (
+            ("gate", "gate_image"),
+            ("transition_probe", "transition_probe_image"),
         ):
+            path = PUBLISHED.parent / result["artifacts"][path_key]
+            self.assertTrue(path.exists(), f"published evidence is missing {path.name}")
             self.assertEqual(result["artifacts"][key], m5._sha256(path))
         transcript = REPO / result["artifacts"]["transcript"]
         records = list(read_jsonl(str(transcript)))

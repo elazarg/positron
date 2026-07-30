@@ -515,7 +515,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     def machine_opts(sp):
         sp.add_argument("--backend", default="puppet",
-                        help="puppet (M0 workshop) | gate (the real stub)")
+                        help="puppet | gate | serial:path=/dev/tty...,baud=115200")
         sp.add_argument("--kernel", default=None, help="ELF to load at reset")
         sp.add_argument("--harts", type=int, default=None)
         sp.add_argument("--workdir", default=None)

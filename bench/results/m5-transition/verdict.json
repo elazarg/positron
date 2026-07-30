@@ -1,8 +1,10 @@
 {
   "artifacts": {
     "gate": "sha256:17c55438d6529c647b3c2776d89041ba6999be72dbd3030cd3c929db4bdb4a4c",
+    "gate_image": "gate.elf",
     "transcript": "bench/results/m5-transition/transcript.jsonl",
-    "transition_probe": "sha256:a2014afdd619955d747a103d83f1a7d4c69f407184a956dbf8ca02007c856edc"
+    "transition_probe": "sha256:a2014afdd619955d747a103d83f1a7d4c69f407184a956dbf8ca02007c856edc",
+    "transition_probe_image": "transition-probe.elf"
   },
   "checks": {
     "all failed candidates rolled back": true,

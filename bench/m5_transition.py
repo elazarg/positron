@@ -7,6 +7,7 @@ import argparse
 import hashlib
 import json
 import os
+import shutil
 import struct
 import subprocess
 import sys
@@ -204,8 +205,17 @@ def run(
     workdir.mkdir(parents=True, exist_ok=True)
     transcript_path = workdir / "transcript.jsonl"
     verdict_path = workdir / "verdict.json"
-    if transcript_path.exists() or verdict_path.exists():
+    gate_archive = workdir / "gate.elf"
+    probe_archive = workdir / "transition-probe.elf"
+    if any(path.exists() for path in (
+        transcript_path, verdict_path, gate_archive, probe_archive,
+    )):
         raise FileExistsError(f"{workdir} already contains an M5 transition run")
+    # A benchmark input is evidence, not scratch build output.  Later milestones
+    # legitimately rebuild these paths; archive the bytes this run actually used
+    # so its hashes remain independently checkable.
+    shutil.copyfile(GATE, gate_archive)
+    shutil.copyfile(PROBE, probe_archive)
 
     raw = GatePortRig(GatePortConfig(kernel=str(GATE), workdir=str(workdir)))
     transcript = Transcript(
@@ -364,7 +374,9 @@ def run(
             },
             "artifacts": {
                 "gate": _sha256(GATE),
+                "gate_image": gate_archive.name,
                 "transition_probe": _sha256(PROBE),
+                "transition_probe_image": probe_archive.name,
                 "transcript": os.path.relpath(transcript_path, REPO),
             },
             "successful_handoff_ticks": success_ticks,

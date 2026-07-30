@@ -374,8 +374,10 @@ Work items (target per standing decision at M5 exit):
    BeagleV-Fire is now selected from a pinned-source audit: HSS can enter a
    `skip-opensbi` payload in M-mode, but the separate E51 monitor remains an
    explicit TCB dependency. The isolated U54 profile and deterministic
-   four-hart HSS payload now build and inspect correctly; first receive a cold
-   physical `hello`, then reduce that root.
+   four-hart HSS payload now build and inspect correctly. The standard-library
+   physical tty backend speaks the existing framed verb protocol and listens
+   before reset without pretending to control an unwired reset line; first
+   receive a cold physical `hello`, then reduce that root.
 2. Per-master IOPMP as the DMA delegation mechanism; install and read back a
    GEM Ethernet DMA cell, then delegate the device to an untrusted partition
    and prove an out-of-cell DMA attempt is denied. This is protection rather

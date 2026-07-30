@@ -31,7 +31,7 @@ import threading
 import time
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
-from typing import Callable, Iterator, Mapping
+from typing import Callable, Iterator, Mapping, Protocol
 
 from ..become import WorldDescriptor
 from ..protocol import codec, schema
@@ -53,6 +53,13 @@ from ..verbs.api import (
 from .machine import Machine, MachineConfig
 
 
+class _Wire(Protocol):
+    def settimeout(self, timeout: float | None) -> None: ...
+    def sendall(self, data: bytes) -> None: ...
+    def recv(self, length: int) -> bytes: ...
+    def close(self) -> None: ...
+
+
 @dataclass
 class GatePortConfig:
     machine: MachineConfig = field(default_factory=MachineConfig)
@@ -61,6 +68,10 @@ class GatePortConfig:
     kernel: str | None = None
     #: How long to wait for a reply before deciding the machine is not answering.
     timeout: float = 10.0
+    #: A POSIX tty carrying the physical gate protocol.  When absent, launch the
+    #: QEMU workshop and connect to its Unix serial socket.
+    serial_path: str | None = None
+    baud: int = 115200
     #: Send something harmless if the port has been quiet this long, so the gate's
     #: unreachable-operator backstop (DESIGN.md §3) does not fire on a merely
     #: *quiet* operator. This is an obligation the gate places on the mind, and it
@@ -84,9 +95,15 @@ class GatePortRig(Rig):
     def __init__(self, cfg: GatePortConfig | None = None):
         self.cfg = cfg or GatePortConfig()
         # Every verb, for the first time in the project.
-        self.capabilities = frozenset(set(ALL_VERB_CAPS) | {CAP_RESET, CAP_TRAP_EVENTS})
+        caps = set(ALL_VERB_CAPS) | {CAP_TRAP_EVENTS}
+        if self.cfg.serial_path is None:
+            caps.add(CAP_RESET)
+        self.capabilities = frozenset(caps)
+        if self.cfg.serial_path is not None:
+            self.name = "gateport-serial"
         self._machine: Machine | None = None
-        self._sock: socket.socket | None = None
+        self._sock: _Wire | None = None
+        self._workdir: str | None = self.cfg.workdir
         self._dec = FrameDecoder()
         self._events: list[Event] = []
         self._tag = 0
@@ -108,8 +125,11 @@ class GatePortRig(Rig):
 
     @property
     def machine(self) -> Machine:
+        if self.cfg.serial_path is not None:
+            raise RigClosed("a physical serial gate has no host-managed QEMU machine")
         if self._machine is None:
             workdir = self.cfg.workdir or tempfile.mkdtemp(prefix="maxwell-gate-")
+            self._workdir = workdir
             kernel = self.cfg.kernel or self.cfg.machine.kernel or _default_gate()
             mcfg = MachineConfig(
                 machine=self.cfg.machine.machine,
@@ -134,6 +154,9 @@ class GatePortRig(Rig):
         return self._hello
 
     def _boot(self) -> Hello:
+        if self.cfg.serial_path is not None:
+            return self._boot_serial()
+
         m = self.machine
         # Connect *before* releasing the machine: the gate sends `hello` as soon
         # as it can talk, and a harness that attached afterwards would have
@@ -164,7 +187,40 @@ class GatePortRig(Rig):
             backend=self.name,
         )
 
+    def _boot_serial(self) -> Hello:
+        from .ttywire import SerialWire
+
+        assert self.cfg.serial_path is not None
+        self._workdir = self.cfg.workdir or tempfile.mkdtemp(prefix="maxwell-metal-")
+        os.makedirs(self._workdir, exist_ok=True)
+        try:
+            wire = SerialWire(self.cfg.serial_path, self.cfg.baud)
+        except (OSError, ValueError) as exc:
+            raise RigClosed(
+                f"cannot open serial gate at {self.cfg.serial_path}: {exc}"
+            ) from exc
+        wire.settimeout(0.05)
+        self._sock = wire
+        try:
+            self._log = open(os.path.join(self._workdir, "port.bin"), "wb")
+            frame = self._await_kind(Kind.EVENT, schema.Event.HELLO, self.cfg.timeout)
+        except BaseException:
+            self.close()
+            raise
+        f = codec.decode_event(schema.Event.HELLO, frame.body)
+        return Hello(
+            proto_ver=f["proto_ver"], gate_ver=f["gate_ver"], nharts=f["nharts"],
+            boot_hart=f["boot_hart"], gate_start=f["gate_start"], gate_len=f["gate_len"],
+            dtb_addr=f["dtb_addr"], dtb_len=f["dtb_len"], tick_us=f["tick_us"],
+            backend=self.name,
+        )
+
     def reset(self) -> Hello:
+        if self.cfg.serial_path is not None:
+            raise RigClosed(
+                "physical reset is not wired: leave this listener running, then "
+                "cold-reset or power-cycle the board"
+            )
         self.close()
         self._hello = None
         self._dec = FrameDecoder()
@@ -209,7 +265,10 @@ class GatePortRig(Rig):
             raise RigClosed("the port is closed")
         self._tag = (self._tag + 1) & 0xFFFF_FFFF
         frame = codec.encode_frame(Kind.CMD, int(verb), self._tag, body)
-        self._sock.sendall(frame)
+        try:
+            self._sock.sendall(frame)
+        except OSError as exc:
+            raise RigClosed(f"the port dropped: {exc}") from exc
         if self._log is not None:
             self._log.write(b">" + frame)
         self._last_sent = time.monotonic()
@@ -460,7 +519,7 @@ class GatePortRig(Rig):
             return
         try:
             self._txn(Verb.SYSREG, codec.encode_cmd(
-                Verb.SYSREG, hart=0, csr=0xF14, rw="r", value=0))
+                Verb.SYSREG, hart=self._hello.boot_hart, csr=0xF14, rw="r", value=0))
             self._keepalives += 1
         except (VerbError, RigClosed):
             pass
@@ -521,6 +580,8 @@ class GatePortRig(Rig):
         if h is not None:
             lines.append(f"  gate         : v{h.gate_ver}, "
                          f"0x{h.gate_start:x} + 0x{h.gate_len:x}, watchdog {h.tick_us} us")
+        if self.cfg.serial_path is not None:
+            lines.append(f"  transport    : {self.cfg.serial_path} at {self.cfg.baud} baud")
         lines.append(f"  wire         : {self._dec.dropped} bytes dropped, "
                      f"{self._dec.bad_crc} bad CRCs")
         return "\n".join(lines)
