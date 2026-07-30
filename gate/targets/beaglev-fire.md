@@ -1,0 +1,182 @@
+# BeagleV-Fire target dossier
+
+Status: **selected M6 reference target; source-audited, not yet run on a
+physical board.**
+
+This is a port decision, not a hardware result. It pins the facts the first
+physical image will be built against and names the retained authority that must
+be removed before Maxwell can claim complete control of the machine.
+
+## Why this target
+
+BeagleV-Fire combines the mechanisms M6 needs on one die:
+
+- four RV64GC U54 application harts with M/S/U privilege and PMP;
+- one RV64IMAC E51 monitor hart;
+- a PLIC and CLINT close to the QEMU `virt` mechanisms already proved;
+- per-master memory-protection units for real DMA engines; and
+- FPGA fabric on the same SoC, providing a plausible eventual home for the
+  actuator cutoff and signed allowed-heartbeat verifier without putting either
+  policy into the generic gate.
+
+The last two properties decide the target. A cheaper RISC-V Linux board might
+boot Maxwell, but would not answer the DMA or embodied-hardware questions that
+make M6 worth doing.
+
+## Evidence snapshot
+
+The audit on 2026-07-30 used these upstream revisions:
+
+| Source | Revision | Fact used |
+|---|---|---|
+| [Hart Software Services](https://github.com/polarfire-soc/hart-software-services/tree/c8e60a911688f2359c91ad7601e2422ee68ed1fe) | `c8e60a9` | reset/boot split, M-mode payload launch, board configuration |
+| [PolarFire SoC platform](https://github.com/polarfire-soc/platform/tree/6b77f42f2fef5b6044f6ca1ce6e03c90ec07cdab) | `6b77f42` | vendor HAL and controller register geometry |
+| [BeagleV-Fire sources](https://github.com/beagleboard/beaglev-fire/tree/cdbd4b6892cebc5eab2d73c5a098b73aa0c2612c) | `cdbd4b6` | board identity and gateware source boundary |
+
+The port must be re-audited if these inputs change. Copying constants out of a
+moving vendor tree without recording the revision would make the resulting
+physical claim irreproducible.
+
+## Boot and privilege boundary
+
+The stock chain is:
+
+```text
+mask ROM
+  -> eNVM decompressor
+  -> HSS superloop on E51
+  -> HSS M-mode IPI/trap path on U54 harts
+  -> selected payload
+```
+
+HSS's payload format accepts `priv-mode: prv_m` with `skip-opensbi: true`.
+Its documented and implemented path launches that payload with `mret`, so
+Maxwell can become the U54 harts' M-mode owner without OpenSBI remaining above
+it. The first instructions in Maxwell must replace `mtvec`, disable inherited
+interrupt state, and install its own PMP layout before accepting work.
+
+That is necessary but not sufficient. HSS continues on the E51, which can
+write shared DRAM and machine controllers outside the U54s' per-hart PMP
+checks. Stock HSS is therefore initially part of the trusted base. Calling the
+U54 payload “bare metal” does not remove this authority.
+
+The intended topology is:
+
+```text
+E51:    minimal constitutional root and cold-recovery owner
+         |
+         +-- releases and can reset the U54 group
+         +-- future: controls the fabric actuator-authority boundary
+
+U54 1..4: Maxwell gate peers; ordinary worlds run below them in S/U mode
+```
+
+The E51 is not a fifth ordinary gate hart: it is a different core, lacks the
+U54 application-hart role, and must never be included in the delegable hart
+set. The physical port therefore uses `mhartid` values 1 through 4, with U54_1
+as the BSS/hello boot hart. Index zero remains absent in the fixed hart table.
+
+M6 may begin with a source-pinned HSS build to get measurements, but it cannot
+exit while the whole HSS monitor is an unnamed trusted dependency. Exit
+requires either:
+
+1. replacing HSS after immutable initialization with a small reviewed E51
+   root whose only retained powers are explicit; or
+2. reducing and pinning HSS to an equivalently auditable root, with its
+   authority represented in the constitution and formal model.
+
+DDR training and immutable mask-ROM behavior may remain platform premises, but
+their code/data provenance and recovery path must be published.
+
+## Runtime profile
+
+These values come from the pinned BeagleV-Fire HSS board description and
+PolarFire SoC HAL:
+
+| Mechanism | Physical realization |
+|---|---|
+| Gate load candidate | cached DDR beginning at `0x8000_0000` |
+| Port | MMUART0 at `0x2000_0000`, NS16550-compatible, 32-bit register accesses, register shift 2 |
+| Clock/IPI | CLINT at `0x0200_0000`; standard MSIP/MTIMECMP/MTIME offsets; 1 MHz timebase |
+| External IRQ | PLIC at `0x0c00_0000`; sources 1–186 |
+| PLIC contexts | E51 M=0; U54_1 M/S=1/2; U54_2=3/4; U54_3=5/6; U54_4=7/8 |
+| U54 harts | physical IDs 1–4; U54_1 is Maxwell's boot hart |
+| Discovery input | HSS payload ancillary pointer in `a1`, normally a DTB |
+
+The CLINT base and offsets match QEMU `virt`; its frequency does not. The PLIC
+base matches but its context function does not. The UART is register-compatible
+only after applying its four-byte stride and access width. These are precisely
+the mechanics isolated in `platform.rs`; none requires a new gate verb.
+
+## DMA authority: I/O PMP, not translation
+
+PolarFire SoC has memory-protection units on its external master ports. The
+pinned HAL exposes NAPOT regions with read/write/execute permissions, a minimum
+4 KiB power-of-two range, violation status, and an optional reset-persistent
+lock:
+
+| Master | Regions |
+|---|---:|
+| FIC0 / FIC1 / FIC2 | 16 / 16 / 8 |
+| GEM0 / GEM1 Ethernet | 8 / 8 |
+| crypto | 4 |
+| USB | 4 |
+| MMC | 4 |
+| system-controller bus | 8 |
+| trace | 2 |
+
+This is an **I/O PMP (IOPMP)**: it confines a master's physical accesses but
+does not translate addresses. Translation is not an M6 requirement; exclusive,
+revocable DMA reachability is. Keeping physical addresses unchanged also
+avoids adding a second address namespace to the gate.
+
+The first DMA experiment will use one GEM Ethernet master. Before any untrusted
+world receives its MMIO cell:
+
+1. the operator quiesces the GEM using device-specific recipe code;
+2. the machine-side mechanism installs and reads back an IOPMP range containing
+   only the world's ring/buffer cell;
+3. the world receives GEM registers and the corresponding interrupt;
+4. out-of-cell DMA is attempted and must produce a protection violation without
+   changing protected bytes; and
+5. transition revocation occurs before provisional successor entry, with
+   regrant only on authoritative acknowledgement.
+
+The IOPMP register block is authority, not ordinary device cargo. Lower
+privilege code must never receive it inside `pmpio`. Whether the smallest sound
+machine interface is a checked synthetic register or a transition descriptor
+field will be decided after direct hardware read/write and violation tests; the
+gate will not grow a generic device model in anticipation.
+
+## Acceptance sequence
+
+The physical work proceeds in this order:
+
+1. build a distinct BeagleV-Fire image with U54 hart geometry, linker address,
+   MMUART stride, timer frequency, and PLIC contexts;
+2. cold boot through a pinned M-mode/`skip-opensbi` payload and receive `hello`
+   on the dedicated MMUART;
+3. run the existing hostile-spin watchdog and PMP denial tests on all four
+   U54s;
+4. bind one real PLIC source directly to an S-mode reflex;
+5. exercise GEM quiescence and IOPMP denial before designing its transition
+   representation;
+6. repeat successful and forced-rollback world transitions with DMA confined;
+   and
+7. replace or reduce the E51 monitor, then repeat the cold-boot suite.
+
+The target is rejected if U54 M-mode ownership is incomplete, fewer than seven
+writable PMP entries survive the handoff, the E51 root cannot be made
+auditable, GEM can bypass its named IOPMP, or recovery requires opaque mutable
+firmware.
+
+## Future embodiment
+
+FPGA fabric makes the board a useful bridge rather than the final robot. A
+later fixed block can place actuator writes behind an epoch/freshness gate and
+accept only externally signed allowed heartbeats. The E51 root can supervise
+that block's boot and fail-safe reset without becoming the policy engine.
+
+This is only an architectural affordance today. M6 must establish physical
+authority and timing first; no cryptographic or actuator-safety claim follows
+from the presence of FPGA fabric alone.

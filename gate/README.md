@@ -86,7 +86,7 @@ would only defend against *untrusted M-mode code*, and there is none — see lim
 
 **3. PMP does not constrain DMA.** A DMA-capable device delegated to an untrusted job writes
 wherever its descriptors say, gate range included. `DESIGN.md` §7 and §12 both say so. M1 delegates
-no DMA device; M6 is where an IOMMU has to answer for it. Nothing in this gate should be read as
+no DMA device; M6 is where an IOMMU or per-master IOPMP has to answer for it. Nothing in this gate should be read as
 protecting against a device.
 
 M3's `pmpcell` control is deliberately narrower than raw PMP access. In one

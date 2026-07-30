@@ -35,7 +35,14 @@ Deferred decisions, with their decision points:
   cell comes first. wasm/SFI is deferred until a real workload needs sub-page
   sharing or more cells than harts; adding a second boundary merely for variety
   would not strengthen the M3 claim.
-- **M6 target**: x86-64 UEFI vs. physical RISC-V board — decide at M5 exit from the IOMMU story available in each (DESIGN.md §14 M6).
+- **M6 target — DECIDED at M5 exit:** BeagleV-Fire / PolarFire SoC. Its four
+  U54 application harts preserve the proved RISC-V M-mode/PMP mechanism; its
+  per-external-master IOPMPs can confine real DMA without inventing a translated
+  address namespace; and its FPGA fabric is a plausible later home for the
+  machine-checkable actuator cutoff. The stock E51 HSS monitor remains powerful
+  mutable firmware and is therefore an explicit provisional TCB dependency, not
+  “invisible firmware.” M6 cannot exit until it is replaced or reduced to a
+  small audited constitutional root. See `gate/targets/beaglev-fire.md`.
 - **Formal tooling**: Lean assumed (DESIGN.md §15); model style (executable gate model + proofs) fixed when W5 starts.
 - **Allowed heartbeat root (M7, not before)**: machine-checkable fixed code plus
   hardware gates actuator authority on fresh externally signed permission. Key
@@ -363,11 +370,15 @@ Work items (target per standing decision at M5 exit):
    physical result. `gate/PLATFORM.md` now makes the boot privilege, reset ABI,
    PMP capacity, port, timer/IPI, PLIC, RAM, firmware, and cold-boot acceptance
    contract explicit. QEMU-specific runtime geometry has been concentrated in
-   `platform.rs`; the compiled gate image is byte-for-byte unchanged. A board
-   choice must now be made against this contract, with replacement of retained
-   M-mode firmware preferred over pretending an OpenSBI-hosted S-mode payload
-   owns the machine.
-2. IOMMU as delegation mechanism (`sysreg`-level verbs + recipe); one DMA-capable device delegated to an untrusted partition.
+   `platform.rs`; the compiled gate image is byte-for-byte unchanged.
+   BeagleV-Fire is now selected from a pinned-source audit: HSS can enter a
+   `skip-opensbi` payload in M-mode, but the separate E51 monitor remains an
+   explicit TCB dependency. First port U54 harts 1–4, then reduce that root.
+2. Per-master IOPMP as the DMA delegation mechanism; install and read back a
+   GEM Ethernet DMA cell, then delegate the device to an untrusted partition
+   and prove an out-of-cell DMA attempt is denied. This is protection rather
+   than address translation, which is sufficient and smaller for Maxwell's flat
+   physical namespace.
 3. Move that device across a world transition without duplicated authority; document per-device quiescence machinery honestly (falsification #6 evidence either way).
 4. Platform-reality appendix: what implicit state (APIC/MTRR/firmware) had to be confronted and where it lives — none of it in the gate's decision surface (checklist §9 audit).
 

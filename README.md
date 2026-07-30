@@ -20,7 +20,8 @@ map of what exists in the tree today, and how to run it.
 | **M3 — Society** (three workloads; PMP cell; autonomous NIC repair in 25.040 ms) | implemented |
 | **M4 — Judgment** (two live adaptive benchmarks; LLM clause falsified) | implemented |
 | **M5 — Become** (transactional replacement + fenced sequence-continuous NIC handoff) | implemented |
-| M6–M8 | not started |
+| **M6 — Metal** (BeagleV-Fire selected; physical port and per-master DMA confinement) | in progress |
+| M7–M8 | not started |
 
 Current gate: **3075/4000** lines of Rust and assembly.
 

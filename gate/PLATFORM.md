@@ -2,7 +2,9 @@
 
 The gate currently targets QEMU `virt`, but M6 requires the same sovereignty
 claims on a physical RV64 machine. This file separates the contract a board must
-satisfy from the accidental geometry of the reference emulator.
+satisfy from the accidental geometry of the reference emulator. The selected
+M6 target and its retained-firmware audit are in
+[`targets/beaglev-fire.md`](targets/beaglev-fire.md).
 
 ## Three port surfaces
 
@@ -26,7 +28,7 @@ constant.
 | Boundary | Required property | QEMU `virt` realization |
 |---|---|---|
 | ISA | RV64IMAC; writable `mtvec`, `mie`, `mideleg`, `medeleg`, and PMP CSRs | `riscv64imac-unknown-none-elf` |
-| Entry | every usable hart enters `_start` in M-mode with a unique `mhartid` | reset ROM jumps to `-kernel`; `-bios none` |
+| Entry | every usable hart enters `_start` in M-mode with a unique `mhartid`; the configured boot hart is one of them | reset ROM jumps to `-kernel`; `-bios none`; boot hart 0 |
 | Memory | linked image is writable during BSS init and executable; at least seven writable TOR PMP entries protect it and transition cells | RAM at `0x8000_0000`; 16 PMP entries |
 | Port | gate-exclusive, nonblocking byte RX plus blocking byte TX; usable with interrupts disabled | polled byte-stride 16550 at `0x1000_0000` |
 | Clock | monotonic physical counter continues under hostile S/U code | CLINT `mtime`, 10 MHz |
@@ -63,8 +65,8 @@ cycle:
 - bind and release one real external interrupt directly to an S-mode reflex;
 - complete successful and forced-rollback `become` repetitions without
   duplicated RAM, MMIO, or interrupt ownership;
-- show the device-specific DMA-quiescence boundary, then repeat with IOMMU
-  confinement before untrusted DMA is claimed; and
+- show the device-specific DMA-quiescence boundary, then repeat with IOMMU or
+  per-master IOPMP confinement before untrusted DMA is claimed; and
 - publish the complete immutable/mutable firmware chain and recovery path.
 
 The future signed allowed-heartbeat root belongs below actuator authority in
