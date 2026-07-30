@@ -21,6 +21,8 @@ from harness.protocol.schema import Priv
 CELL_BASE = 0x8040_0000
 CELL_SHIFT = 16
 CELL = CELL_BASE | CELL_SHIFT
+IO_CELL = 0x1000_1000 | 12
+SHARED_CELL = 0x8180_0000 | 16
 
 
 def descriptor(**changes) -> WorldDescriptor:
@@ -46,10 +48,18 @@ class DescriptorTests(unittest.TestCase):
         self.assertEqual(len(encoded), 96)
         self.assertEqual(WorldDescriptor.decode(encoded), descriptor())
         self.assertEqual(WorldDescriptor.from_json(descriptor().to_json()), descriptor())
-        with_io = descriptor(io_cell=0x1000_1000 | 12)
+        with_io = descriptor(io_cell=IO_CELL)
         encoded_v2 = with_io.encode()
         self.assertEqual(len(encoded_v2), 104)
         self.assertEqual(WorldDescriptor.decode(encoded_v2), with_io)
+        with_shared = descriptor(io_cell=IO_CELL, shared_cell=SHARED_CELL)
+        encoded_v3 = with_shared.encode()
+        self.assertEqual(len(encoded_v3), 112)
+        self.assertEqual(WorldDescriptor.decode(encoded_v3), with_shared)
+        self.assertEqual(
+            WorldDescriptor.from_json(with_shared.to_json()),
+            with_shared,
+        )
 
     def test_cell_encoding_has_one_exact_interpretation(self):
         self.assertEqual(cell_range(CELL), (CELL_BASE, CELL_BASE + (1 << CELL_SHIFT)))
@@ -80,6 +90,14 @@ class DescriptorTests(unittest.TestCase):
         self.assertIn(
             "I/O cell overlaps the successor RAM cell",
             descriptor(io_cell=CELL).problems(),
+        )
+        self.assertIn(
+            "shared cell overlaps the successor RAM cell",
+            descriptor(shared_cell=CELL).problems(),
+        )
+        self.assertIn(
+            "shared cell overlaps the I/O cell",
+            descriptor(io_cell=IO_CELL, shared_cell=IO_CELL).problems(),
         )
 
     def test_reserved_wire_bits_cannot_acquire_later_meaning_silently(self):

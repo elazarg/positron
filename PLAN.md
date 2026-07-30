@@ -249,7 +249,7 @@ Work items:
    it snapshots every predecessor context, enters the candidate with a fixed
    register ABI, distinguishes acknowledgement from finalization, and restores
    exact predecessor progress on timeout. Ordinary mutating verbs are fenced
-   throughout provisional and acknowledged phases; descriptor v1/v2
+   throughout provisional and acknowledged phases; descriptor v1/v2/v3
    transitions refuse direct routes because neither wire form carries them.
    Local activation now proves its CPU-memory
    handoff from the caller's exact recovery/successor PMP partition and refuses
@@ -270,8 +270,10 @@ Work items:
    protocol, CLI, MCP surface, transcripts, replay, golden frames, and live gate
    all expose the same twelve-verb interface. Descriptor v2 is the compatible
    104-byte extension: one optional checked, non-executable I/O cell, with no
-   device identity or driver semantics in the gate. Live tests transfer it
-   locally and audit the installed PMP layout.
+   device identity or driver semantics in the gate. Descriptor v3 is the
+   112-byte extension: one additional checked, non-executable shared cell whose
+   authority moves with the world while its bytes remain outside rollbackable
+   RAM. Live tests transfer both locally and audit the installed PMP layout.
 3. **LANDED — FIRST LOCAL CONSTRUCTOR AND OWNERSHIP HANDOFF:** one narrowly recognized S-mode
    `ecall` now invokes the same prepared-capability/descriptor transition
    mechanism without the external port; every ordinary `ecall` still freezes.
@@ -285,49 +287,53 @@ Work items:
    finalization, rollback with the recovery cell intact, and refusal while an
    overlapping unconfined hart is live. This is self-construction, not yet
    general world composition.
-4. **IN PROGRESS — UNIQUENESS THEOREM LANDED, CONCRETE ROOT OPEN:** live tests
+4. **IN PROGRESS — UNIQUENESS THEOREM AND PHYSICAL MAPPING LANDED:** live tests
    prove bad successor (no ack) → rollback,
    replayed descriptor → refused, superseded capability → refused,
    double-activate → refused, capsule byte integrity, and a carried commit
    sequence floor. Lean now proves that any two accepted commits have strictly
    increasing sequences across arbitrary accepted intervening steps, including
-   timeout rollback. Its durable `nextCommit` is still an abstract assumption:
-   concrete cargo needs a non-rewinding shared counter, or hardware must prevent
-   provisional external effects, before this closes DESIGN.md §10.2.
+   timeout rollback. Descriptor v3 now maps trusted cargo's semantic rings into
+   one physical shared cell that is not copied or restored on rollback; a live
+   provisional successor writes it and recovery observes the same bytes.
+   This closes the accidental copy-rewind bug, but not hostile rollback of a
+   counter value: machine-enforced monotonic state or a provisional external
+   effect fence is still required before this closes DESIGN.md §10.2.
 5. **W5 TRANSITION AND COMMIT PROOFS LANDED:** the executable Lean transition
    state machine, transition-safety theorem, rollback counter preservation, and
    commit-uniqueness theorem are in `formal/Maxwell/Transition.lean`.
    Sovereignty remains the next invariant to connect to the concrete gate.
-6. **LANDED — FIRST END-TO-END DEVICE TRANSITION:** Descriptor v2 transfers one
-   exact MMIO range while denying predecessor RAM. The resident virtio-net
+6. **LANDED — FIRST END-TO-END DEVICE TRANSITION:** Descriptor v3 transfers one
+   exact MMIO range and one shared-state range while denying predecessor RAM.
+   The resident virtio-net
    owner disables interrupts, drains a stopped TX producer and every device TX
    completion, resets the legacy device to a measured no-DMA boundary, performs
    a final RX harvest, and publishes a CRC-covered semantic continuation.
    `workloads/constructor-net` carries that exact record as capsule payload,
    assembles and seals a distinct 128 KiB successor, and invokes local
-   `become`. The confined successor validates the record against its copied
-   rings and physical device identity, rebuilds implementation-specific
+   `become`. The confined successor validates the record against the same
+   physical rings and device identity, rebuilds implementation-specific
    virtqueues, and exchanges traffic on the unchanged 64-bit sequences. Five
    consecutive fresh-machine runs passed. The predecessor's direct route is
    explicitly withdrawn; the successor polls because its one I/O cell cannot
    also reach the separate PLIC claim page.
-7. **IN PROGRESS — CLOSE M5:** prove externally committed sequence numbers
-   unique across rollback and connect the concrete gate's sovereignty invariant
-   to the Lean transition model. A later descriptor may transfer a bounded
+7. **IN PROGRESS — CLOSE M5:** connect the concrete gate's sovereignty invariant
+   to the Lean transition model, then choose a machine-enforced monotonic root
+   or fence for externally committed sequence numbers. A later descriptor may transfer a bounded
    generic route plus its separate I/O authority atomically; M5 does not smuggle
    PLIC access into the current one-cell descriptor merely to restore the fast
    path.
 
 Exit (DESIGN.md §14 M5): successor entered and finalized with capsule intact; bad successor rolls back; no duplicated authority; budgets green.
 
-Current gate: **2850/4000**. This is a mechanism slice, not M5 exit: the local
+Current gate: **2954/4000**. This is a mechanism slice, not M5 exit: the local
 constructor builds and enters one fixed-layout successor with an exact
 CPU-memory ownership handoff, and the virtio-net owner has a tested reset-safe
 continuation boundary that now crosses a real local world transition. The
 successor resumes by polling rather than inheriting the predecessor's direct
-route. Commit uniqueness is proved for the abstract durable counter but lacks a
-concrete non-rewinding storage mapping; the concrete sovereignty connection has
-also not landed.
+route. Commit uniqueness is proved and trusted cargo now has a concrete
+non-rewinding physical mapping, but monotonic writes are not machine-enforced;
+the concrete sovereignty connection has also not landed.
 
 ### M6 — Metal — ~4–8 weeks
 

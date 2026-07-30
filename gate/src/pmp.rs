@@ -34,12 +34,12 @@
 //! M3 adds one structural control, not raw PMP access: `pmpcell` names one
 //! aligned power-of-two RAM range for one hart. Its encoding is
 //! `base | log2(size)` (the low six bits carry the exponent), with zero meaning
-//! the ordinary layout. Stage II adds an optional `pmpio` range with RW but no
-//! execute permission. Every address outside those named cells is denied. This
-//! is mechanism, not an allocator: the operator still chooses both ranges and
-//! must quiesce DMA. Local transition is narrower still: it accepts only an
-//! exact recovery/successor RAM partition, transfers the same I/O cell, and
-//! rejects every overlapping live hart authority before handoff.
+//! the ordinary layout. Stage II adds optional `pmpio` and `pmpshared` ranges
+//! with RW but no execute permission. Every address outside those named cells
+//! is denied. This is mechanism, not an allocator: the operator still chooses
+//! the ranges and must quiesce DMA. Local transition is narrower still: it
+//! accepts only an exact recovery/successor RAM partition, transfers the same
+//! auxiliary cells, and rejects every overlapping live hart authority.
 
 use core::arch::asm;
 
@@ -59,6 +59,8 @@ const TOR: u8 = 1 << 3;
 pub const CELL_CSR: u16 = 0x7c0;
 /// Optional second checked cell for non-executable MMIO during Stage II.
 pub const IO_CSR: u16 = 0x7c1;
+/// Optional non-executable cell whose bytes survive predecessor rollback.
+pub const SHARED_CSR: u16 = 0x7c2;
 
 const CELL_MIN_SHIFT: u32 = 12;
 const CELL_SHIFT_MASK: u64 = 0x3f;
@@ -148,6 +150,28 @@ fn write_layout5(addrs: [u64; 5], cfgs: [u8; 5]) -> bool {
         && crate::csr::read(0x3a0).is_some_and(|got| got & 0xff_ffff_ffff == pmpcfg0)
 }
 
+fn write_layout7(addrs: [u64; 7], cfgs: [u8; 7]) -> bool {
+    let pmpcfg0 = cfgs
+        .iter()
+        .enumerate()
+        .fold(0u64, |word, (i, cfg)| word | ((*cfg as u64) << (8 * i)));
+    unsafe {
+        asm!("csrw 0x3b0, {0}", in(reg) addrs[0], options(nomem, nostack));
+        asm!("csrw 0x3b1, {0}", in(reg) addrs[1], options(nomem, nostack));
+        asm!("csrw 0x3b2, {0}", in(reg) addrs[2], options(nomem, nostack));
+        asm!("csrw 0x3b3, {0}", in(reg) addrs[3], options(nomem, nostack));
+        asm!("csrw 0x3b4, {0}", in(reg) addrs[4], options(nomem, nostack));
+        asm!("csrw 0x3b5, {0}", in(reg) addrs[5], options(nomem, nostack));
+        asm!("csrw 0x3b6, {0}", in(reg) addrs[6], options(nomem, nostack));
+        asm!("csrw 0x3a0, {0}", in(reg) pmpcfg0, options(nomem, nostack));
+    }
+    addrs
+        .iter()
+        .enumerate()
+        .all(|(i, want)| crate::csr::read(0x3b0 + i as u16) == Some(*want))
+        && crate::csr::read(0x3a0).is_some_and(|got| got & 0xff_ffff_ffff_ffff == pmpcfg0)
+}
+
 /// Install the gate's own protection.  Called once per hart at boot, because PMP
 /// is per-hart state and a hart with no PMP entries grants S/U mode nothing at
 /// all — which would be safe but useless.
@@ -169,14 +193,14 @@ pub fn lock() -> bool {
 ///
 /// Only a validated setting reaches this function.  Keeping zero as the trusted
 /// layout makes clearing a cell explicit and restores the M1 behaviour exactly.
-pub fn install(setting: u64, io_setting: u64) -> bool {
+pub fn install(setting: u64, io_setting: u64, shared_setting: u64) -> bool {
     if setting == 0 {
-        return io_setting == 0 && lock();
+        return io_setting == 0 && shared_setting == 0 && lock();
     }
     let Some((start, end)) = cell_range(setting) else {
         return false;
     };
-    if io_setting == 0 {
+    if io_setting == 0 && shared_setting == 0 {
         return write_layout3(
             start >> 2,
             end >> 2,
@@ -186,26 +210,68 @@ pub fn install(setting: u64, io_setting: u64) -> bool {
             TOR,
         );
     }
+    if io_setting == 0 || shared_setting == 0 {
+        let auxiliary = if io_setting != 0 {
+            io_setting
+        } else {
+            shared_setting
+        };
+        let Some((aux_start, aux_end)) = cell_range(auxiliary) else {
+            return false;
+        };
+        if start < aux_end && aux_start < end {
+            return false;
+        }
+        let (low_start, low_end, low_perm, high_start, high_end, high_perm) = if aux_start < start {
+            (aux_start, aux_end, R | W, start, end, R | W | X)
+        } else {
+            (start, end, R | W | X, aux_start, aux_end, R | W)
+        };
+        return write_layout5(
+            [
+                low_start >> 2,
+                low_end >> 2,
+                high_start >> 2,
+                high_end >> 2,
+                u64::MAX >> 2,
+            ],
+            [TOR, TOR | low_perm, TOR, TOR | high_perm, TOR],
+        );
+    }
     let Some((io_start, io_end)) = cell_range(io_setting) else {
         return false;
     };
-    if start < io_end && io_start < end {
+    let Some((shared_start, shared_end)) = cell_range(shared_setting) else {
+        return false;
+    };
+    let mut ranges = [
+        (start, end, R | W | X),
+        (io_start, io_end, R | W),
+        (shared_start, shared_end, R | W),
+    ];
+    ranges.sort_unstable_by_key(|range| range.0);
+    if ranges[0].1 > ranges[1].0 || ranges[1].1 > ranges[2].0 {
         return false;
     }
-    let (low_start, low_end, low_perm, high_start, high_end, high_perm) = if io_start < start {
-        (io_start, io_end, R | W, start, end, R | W | X)
-    } else {
-        (start, end, R | W | X, io_start, io_end, R | W)
-    };
-    write_layout5(
+    write_layout7(
         [
-            low_start >> 2,
-            low_end >> 2,
-            high_start >> 2,
-            high_end >> 2,
+            ranges[0].0 >> 2,
+            ranges[0].1 >> 2,
+            ranges[1].0 >> 2,
+            ranges[1].1 >> 2,
+            ranges[2].0 >> 2,
+            ranges[2].1 >> 2,
             u64::MAX >> 2,
         ],
-        [TOR, TOR | low_perm, TOR, TOR | high_perm, TOR],
+        [
+            TOR,
+            TOR | ranges[0].2,
+            TOR,
+            TOR | ranges[1].2,
+            TOR,
+            TOR | ranges[2].2,
+            TOR,
+        ],
     )
 }
 

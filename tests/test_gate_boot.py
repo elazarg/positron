@@ -68,6 +68,9 @@ BUILDER_SETTING = CELL_BASE | (BUILDER_SIZE.bit_length() - 1)
 IO_BASE = 0x1000
 IO_SIZE = 0x1000
 IO_SETTING = IO_BASE | (IO_SIZE.bit_length() - 1)
+SHARED_BASE = 0x8180_0000
+SHARED_SIZE = 0x1_0000
+SHARED_SETTING = SHARED_BASE | (SHARED_SIZE.bit_length() - 1)
 
 # `sd a1, 0(a0); j .` — the smallest useful confinement probe: one observable
 # memory effect followed by a stable place for the operator to park the hart.
@@ -81,6 +84,13 @@ ENABLE_SEIE_SPIN = struct.pack("<III", 0x2000_0293, 0x1042_A073, 0x0000_006F)
 # `sd a1, 0(a3); j .`: publish the generation from the fixed M5 entry
 # registers at the cell base, without mutating the continuation capsule.
 PUBLISH_GENERATION = struct.pack("<II", 0x00B6_B023, 0x0000_006F)
+
+# `auipc t0,0x1400; addi t0,t0,-0x100; sd a1,0(t0); j .` — when
+# entered at CELL_BASE+0x100, publish the fixed generation register into
+# SHARED_BASE, outside both halves of the rollbackable builder cell.
+PUBLISH_SHARED_GENERATION = struct.pack(
+    "<IIII", 0x0140_0297, 0xF002_8293, 0x00B2_B023, 0x0000_006F
+)
 
 # `addi a1,a1,1; sd a1,0(a0); j -8`: a predecessor whose progress can prove
 # that deadline rollback restored the old register file and resumed it.
@@ -662,6 +672,7 @@ class TestGatePmpCell(GateCase):
         # Every test returns the hart to the ordinary trusted world.  A denied
         # access leaves it frozen, which is still a state where this structural
         # setting may be changed.
+        self.rig.sysreg("pmpshared", "w", 0, hart=self.HART)
         self.rig.sysreg("pmpio", "w", 0, hart=self.HART)
         self.rig.sysreg("pmpcell", "w", 0, hart=self.HART)
 
@@ -745,6 +756,46 @@ class TestGatePmpCell(GateCase):
         with self.assertRaises(VerbError) as execute_io:
             self.rig.run(self.HART, IO_BASE, {}, Priv.S)
         self.assertEqual(execute_io.exception.reason, Nak.BAD_ARGS)
+
+    def test_a_shared_cell_is_a_third_auditable_non_executable_range(self):
+        code = CELL_BASE
+        self.rig.poke(code, STORE_AND_SPIN)
+        self.rig.poke(SHARED_BASE, b"\0" * 8)
+        self._install()
+        self.rig.sysreg("pmpio", "w", IO_SETTING, hart=self.HART)
+        self.assertEqual(
+            self.rig.sysreg("pmpshared", "w", SHARED_SETTING, hart=self.HART),
+            SHARED_SETTING,
+        )
+
+        self.rig.run(
+            self.HART,
+            code,
+            {"a0": SHARED_BASE, "a1": 0xC0DE_CAFE},
+            Priv.S,
+        )
+        self.rig.park(self.HART)
+        self.assertEqual(
+            int.from_bytes(self.rig.peek(SHARED_BASE, 8), "little"),
+            0xC0DE_CAFE,
+        )
+        expected_addrs = (
+            IO_BASE,
+            IO_BASE + IO_SIZE,
+            CELL_BASE,
+            CELL_BASE + CELL_SIZE,
+            SHARED_BASE,
+            SHARED_BASE + SHARED_SIZE,
+        )
+        for index, address in enumerate(expected_addrs):
+            self.assertEqual(
+                self.rig.sysreg(f"pmpaddr{index}", hart=self.HART),
+                address >> 2,
+            )
+        self.assertEqual(
+            self.rig.sysreg("pmpcfg0", hart=self.HART) & 0xFF_FFFF_FFFF_FFFF,
+            0x08_0B_08_0F_08_0B_08,
+        )
 
     def test_invalid_or_gate_overlapping_cells_are_refused(self):
         bad = (
@@ -1319,14 +1370,21 @@ class TestGateTransition(GateCase):
 
     def test_local_timeout_returns_after_the_consumed_become(self):
         identity = self.rig.prepare()
-        descriptor, _ = self._stage(identity.generation, SPIN, deadline_us=20_000)
+        descriptor, _ = self._stage(
+            identity.generation,
+            PUBLISH_SHARED_GENERATION,
+            deadline_us=20_000,
+        )
+        descriptor = replace(descriptor, shared_cell=SHARED_SETTING)
         code_addr = RECOVERY_BASE
         descriptor_addr = RECOVERY_BASE + 0x1000
         marker_addr = RECOVERY_BASE + 0x1800
+        self.rig.poke(SHARED_BASE, b"\0" * 8)
         self.rig.poke(descriptor_addr, descriptor.encode())
         self.rig.poke(marker_addr, b"\0" * 8)
         self.rig.poke(code_addr, LOCAL_BECOME_ROLLBACK)
         self.rig.sysreg("pmpcell", "w", BUILDER_SETTING, hart=1)
+        self.rig.sysreg("pmpshared", "w", SHARED_SETTING, hart=1)
 
         self.rig.run(1, code_addr, {
             "a0": identity.capability,
@@ -1345,6 +1403,12 @@ class TestGateTransition(GateCase):
         )
         self.rig.park(1)
         self.assertEqual(self.rig.sysreg("pmpcell", hart=1), BUILDER_SETTING)
+        self.assertEqual(self.rig.sysreg("pmpshared", hart=1), SHARED_SETTING)
+        self.assertEqual(
+            int.from_bytes(self.rig.peek(SHARED_BASE, 8), "little"),
+            identity.generation,
+            "rollback restored authority but must not rewind shared bytes",
+        )
         with self.assertRaises(VerbError) as late_ack:
             self.rig.ack(identity.generation)
         self.assertEqual(late_ack.exception.reason, Nak.BAD_STATE)

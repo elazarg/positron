@@ -129,6 +129,8 @@ pub struct HartCtl {
     pub pmpcell: u64,
     /// Optional checked, non-executable I/O cell installed beside `pmpcell`.
     pub pmpio: u64,
+    /// Optional checked, non-executable cell retained across world rollback.
+    pub pmpshared: u64,
 }
 
 impl HartCtl {
@@ -157,6 +159,7 @@ impl HartCtl {
             sysreg_status: AtomicU32::new(SYSREG_PENDING),
             pmpcell: 0,
             pmpio: 0,
+            pmpshared: 0,
         }
     }
 }
@@ -420,39 +423,41 @@ pub enum Refusal {
 }
 
 fn csr_access(c: &mut HartCtl, num: u16, write: bool, value: u64) -> Result<u64, Refusal> {
-    if num == crate::pmp::CELL_CSR || num == crate::pmp::IO_CSR {
+    if num == crate::pmp::CELL_CSR || num == crate::pmp::IO_CSR || num == crate::pmp::SHARED_CSR {
         if !write {
-            return Ok(if num == crate::pmp::CELL_CSR {
-                c.pmpcell
-            } else {
-                c.pmpio
+            return Ok(match num {
+                crate::pmp::CELL_CSR => c.pmpcell,
+                crate::pmp::IO_CSR => c.pmpio,
+                _ => c.pmpshared,
             });
         }
         if c.state.load(Ordering::Acquire) == ST_RUNNING {
             return Err(Refusal::Running);
         }
         if (value != 0 && crate::pmp::cell_range(value).is_none())
-            || (num == crate::pmp::CELL_CSR && value == 0 && c.pmpio != 0)
-            || (num == crate::pmp::IO_CSR && value != 0 && c.pmpcell == 0)
+            || (num == crate::pmp::CELL_CSR && value == 0 && (c.pmpio != 0 || c.pmpshared != 0))
+            || ((num == crate::pmp::IO_CSR || num == crate::pmp::SHARED_CSR)
+                && value != 0
+                && c.pmpcell == 0)
         {
             return Err(Refusal::BadArgs);
         }
-        let (cell, io) = if num == crate::pmp::CELL_CSR {
-            (value, c.pmpio)
-        } else {
-            (c.pmpcell, value)
+        let (cell, io, shared) = match num {
+            crate::pmp::CELL_CSR => (value, c.pmpio, c.pmpshared),
+            crate::pmp::IO_CSR => (c.pmpcell, value, c.pmpshared),
+            _ => (c.pmpcell, c.pmpio, value),
         };
-        if !crate::pmp::install(cell, io) {
+        if !crate::pmp::install(cell, io, shared) {
             // PMP fields are WARL. If this machine rounded the requested cell,
             // restore the exact layout that was already accepted before refusing;
             // no lower-privilege instruction runs between these two writes.
-            let _ = crate::pmp::install(c.pmpcell, c.pmpio);
+            let _ = crate::pmp::install(c.pmpcell, c.pmpio, c.pmpshared);
             return Err(Refusal::BadArgs);
         }
-        if num == crate::pmp::CELL_CSR {
-            c.pmpcell = value;
-        } else {
-            c.pmpio = value;
+        match num {
+            crate::pmp::CELL_CSR => c.pmpcell = value,
+            crate::pmp::IO_CSR => c.pmpio = value,
+            _ => c.pmpshared = value,
         }
         return Ok(value);
     }
@@ -514,7 +519,7 @@ pub fn sysreg(hart: usize, num: u16, write: bool, value: u64) -> Result<u64, Ref
     if !present(hart) {
         return Err(Refusal::BadHart);
     }
-    if (num == crate::pmp::CELL_CSR || num == crate::pmp::IO_CSR)
+    if (num == crate::pmp::CELL_CSR || num == crate::pmp::IO_CSR || num == crate::pmp::SHARED_CSR)
         && write
         && ctl(hart).state.load(Ordering::Acquire) == ST_RUNNING
     {

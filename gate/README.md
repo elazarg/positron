@@ -1,6 +1,6 @@
 # gate — the machine-resident stub
 
-*Current Stage-II gate: **2850/4000** lines of Rust and assembly. Everything
+*Current Stage-II gate: **2954/4000** lines of Rust and assembly. Everything
 else on this machine, the operator put there.*
 
 The gate is an actuator. It executes verbs arriving on the port and forwards events to the port.
@@ -99,6 +99,10 @@ Stage II's optional `pmpio` names one second checked range. Hardware grants it
 RW without execute, keeps RAM RWX, and denies every interval between and around
 them. It cannot exist without `pmpcell` and must be cleared first. This transfers
 CPU authority to device registers; it does not quiesce DMA or identify a device.
+Descriptor v3 adds `pmpshared` with the same non-executable permissions. Its
+authority follows the world, but its bytes are outside the rollbackable
+recovery/successor partition. Rollback therefore restores who may access the
+range without silently restoring an old copy of its commit cursors.
 
 **4. The gate refuses to place a hart at M-mode.** This is the most consequential decision in the
 tree, so it is argued in full in `harts.rs`. In short: the sovereignty invariant's mechanism is the
@@ -144,7 +148,7 @@ needs; malformed or synchronously refused calls freeze rather than becoming a
 general syscall API. A later provisional timeout resumes the predecessor after
 the consumed `ecall`, never at it, so rollback cannot replay the capability.
 
-Version 1 refuses a transition while a direct device route exists. The
+Every current descriptor version refuses a transition while a direct device route exists. The
 descriptor has no device continuation yet, so inheriting one would silently
 duplicate or strand authority. `constructor0` now exercises the local entry
 end-to-end: it clears and fills a successor cell, constructs the continuation
@@ -168,6 +172,13 @@ constructor already hold that exact I/O cell, rejects overlap with every other
 live RAM/I/O cell, snapshots it for rollback, and installs it non-executable on
 the successor. Direct routes remain refused: v2 transfers register authority,
 not interrupt or DMA state, and recipe cargo must still prove the device quiet.
+
+Descriptor v3 appends one `pmpshared` value. Local activation likewise requires
+the constructor already hold it and checks it against every live hart's RAM,
+I/O, and shared cells. The successor and a rolled-back predecessor see the same
+physical bytes rather than separate snapshots. The gate does not parse those
+bytes or prevent hostile cargo from decreasing a counter; trusted cargo still
+has to validate its semantic continuation.
 
 ## What the milestone text asked for, and what is here instead
 

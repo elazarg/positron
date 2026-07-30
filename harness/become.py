@@ -11,7 +11,9 @@ The descriptor is small enough to cross in one port frame and simple enough for
 the no-allocation Rust gate to validate without a parser framework. V1 names
 one PMP-confined RAM cell. V2 appends one optional non-executable I/O cell so a
 provisional device owner can reach MMIO without gaining write access to
-predecessor RAM; the gate still knows nothing about the device.
+predecessor RAM; the gate still knows nothing about the device. V3 appends one
+non-executable shared cell whose authority follows the world while its bytes
+remain outside the rollbackable RAM partition.
 
 The v1 successor entry state is fixed mechanism: ``a0`` is the capsule address,
 ``a1`` the successor generation, ``a2`` the capsule length, and ``a3`` the cell
@@ -31,11 +33,15 @@ DESCRIPTOR_VERSION = 1
 DESCRIPTOR_LEN = 96
 DESCRIPTOR_V2_VERSION = 2
 DESCRIPTOR_V2_LEN = 104
+DESCRIPTOR_V3_VERSION = 3
+DESCRIPTOR_V3_LEN = 112
 DESCRIPTOR_FLAGS = 0
 DESCRIPTOR = struct.Struct("<HHIQQQQQIIHBBI32s")
 DESCRIPTOR_V2_TAIL = struct.Struct("<Q")
+DESCRIPTOR_V3_TAIL = struct.Struct("<QQ")
 assert DESCRIPTOR.size == DESCRIPTOR_LEN
 assert DESCRIPTOR.size + DESCRIPTOR_V2_TAIL.size == DESCRIPTOR_V2_LEN
+assert DESCRIPTOR.size + DESCRIPTOR_V3_TAIL.size == DESCRIPTOR_V3_LEN
 
 # Fixed a7 value for the one local Stage-II gate entry. It is an instruction
 # selector, not a secret or authority token; a0 carries the prepared capability,
@@ -88,7 +94,7 @@ def cell_range(setting: int) -> tuple[int, int]:
     shift = setting & CELL_SHIFT_MASK
     if not CELL_MIN_SHIFT <= shift <= CELL_MAX_SHIFT:
         raise TransitionFormatError(
-            f"v1 cell shift {shift} is outside [{CELL_MIN_SHIFT}, {CELL_MAX_SHIFT}]"
+            f"cell shift {shift} is outside [{CELL_MIN_SHIFT}, {CELL_MAX_SHIFT}]"
         )
     size = 1 << shift
     start = setting & ~CELL_SHIFT_MASK
@@ -113,6 +119,7 @@ class WorldDescriptor:
     hart: int
     priv: Priv = Priv.S
     io_cell: int = 0
+    shared_cell: int = 0
 
     def to_json(self) -> dict:
         return {
@@ -127,6 +134,7 @@ class WorldDescriptor:
             "hart": self.hart,
             "priv": int(self.priv),
             "io_cell": self.io_cell,
+            "shared_cell": self.shared_cell,
         }
 
     @classmethod
@@ -150,6 +158,7 @@ class WorldDescriptor:
             ("deadline_us", self.deadline_us, 1 << 32),
             ("hart", self.hart, 1 << 16),
             ("io_cell", self.io_cell, U64_LIMIT),
+            ("shared_cell", self.shared_cell, U64_LIMIT),
         ):
             if not 0 <= value < limit:
                 problems.append(f"{name} is outside its wire range")
@@ -199,17 +208,38 @@ class WorldDescriptor:
                     gate_start, gate_end = gate_range
                     if io_start < gate_end and io_end > gate_start:
                         problems.append("I/O cell overlaps the gate")
+        if self.shared_cell:
+            try:
+                shared_start, shared_end = cell_range(self.shared_cell)
+            except TransitionFormatError as exc:
+                problems.append(f"shared {exc}")
+            else:
+                if start < shared_end and shared_start < end:
+                    problems.append("shared cell overlaps the successor RAM cell")
+                if self.io_cell:
+                    try:
+                        io_start, io_end = cell_range(self.io_cell)
+                    except TransitionFormatError:
+                        pass
+                    else:
+                        if io_start < shared_end and shared_start < io_end:
+                            problems.append("shared cell overlaps the I/O cell")
+                if gate_range is not None:
+                    gate_start, gate_end = gate_range
+                    if shared_start < gate_end and shared_end > gate_start:
+                        problems.append("shared cell overlaps the gate")
         return problems
 
     def encode(self) -> bytes:
         problems = self.problems()
         if problems:
             raise TransitionFormatError("; ".join(problems))
-        version, length = (
-            (DESCRIPTOR_V2_VERSION, DESCRIPTOR_V2_LEN)
-            if self.io_cell
-            else (DESCRIPTOR_VERSION, DESCRIPTOR_LEN)
-        )
+        if self.shared_cell:
+            version, length = DESCRIPTOR_V3_VERSION, DESCRIPTOR_V3_LEN
+        elif self.io_cell:
+            version, length = DESCRIPTOR_V2_VERSION, DESCRIPTOR_V2_LEN
+        else:
+            version, length = DESCRIPTOR_VERSION, DESCRIPTOR_LEN
         raw = DESCRIPTOR.pack(
             version,
             length,
@@ -227,16 +257,18 @@ class WorldDescriptor:
             0,
             self.cell_hash,
         )
-        if self.io_cell:
+        if self.shared_cell:
+            raw += DESCRIPTOR_V3_TAIL.pack(self.io_cell, self.shared_cell)
+        elif self.io_cell:
             raw += DESCRIPTOR_V2_TAIL.pack(self.io_cell)
         return raw
 
     @classmethod
     def decode(cls, raw: bytes) -> "WorldDescriptor":
-        if len(raw) not in (DESCRIPTOR_LEN, DESCRIPTOR_V2_LEN):
+        if len(raw) not in (DESCRIPTOR_LEN, DESCRIPTOR_V2_LEN, DESCRIPTOR_V3_LEN):
             raise TransitionFormatError(
                 f"descriptor is {len(raw)} bytes, expected "
-                f"{DESCRIPTOR_LEN} or {DESCRIPTOR_V2_LEN}"
+                f"{DESCRIPTOR_LEN}, {DESCRIPTOR_V2_LEN}, or {DESCRIPTOR_V3_LEN}"
             )
         (
             version,
@@ -258,6 +290,7 @@ class WorldDescriptor:
         expected = {
             DESCRIPTOR_VERSION: DESCRIPTOR_LEN,
             DESCRIPTOR_V2_VERSION: DESCRIPTOR_V2_LEN,
+            DESCRIPTOR_V3_VERSION: DESCRIPTOR_V3_LEN,
         }.get(version)
         if expected is None or length != expected or len(raw) != expected:
             raise TransitionFormatError(
@@ -282,7 +315,12 @@ class WorldDescriptor:
             priv=privilege,
             io_cell=(
                 DESCRIPTOR_V2_TAIL.unpack_from(raw, DESCRIPTOR_LEN)[0]
-                if version == DESCRIPTOR_V2_VERSION
+                if version >= DESCRIPTOR_V2_VERSION
+                else 0
+            ),
+            shared_cell=(
+                DESCRIPTOR_V3_TAIL.unpack_from(raw, DESCRIPTOR_LEN)[1]
+                if version == DESCRIPTOR_V3_VERSION
                 else 0
             ),
         )

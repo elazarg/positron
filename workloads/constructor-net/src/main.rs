@@ -13,7 +13,7 @@ use core::ptr::{read_volatile, write_volatile};
 
 use sha256::Sha256;
 
-const DESCRIPTOR_LEN: u64 = 104;
+const DESCRIPTOR_LEN: u64 = 112;
 const LOCAL_BECOME_MAGIC: u64 = 0x4d58_4245_434f_4d45;
 const CELL_SHIFT_MASK: u64 = 0x3f;
 const CELL_BYTES: u64 = 0x2_0000;
@@ -23,8 +23,6 @@ const RX_QUEUE: u64 = 0x1000;
 const TX_QUEUE: u64 = 0x3000;
 const RX_BUFFERS: u64 = 0x5000;
 const TX_BUFFERS: u64 = 0x9000;
-const RX_RING: u64 = 0xd000;
-const TX_RING: u64 = 0x1_2000;
 const RING_BYTES: u64 = 0x4040;
 const CAPSULE: u64 = 0x1_7000;
 const CAPSULE_LEN: u32 = 224;
@@ -59,6 +57,7 @@ struct Config {
     cell: u64,
     recovery_cell: u64,
     io_cell: u64,
+    shared_cell: u64,
     descriptor_addr: u64,
     status_addr: u64,
     target_hart: u16,
@@ -138,6 +137,10 @@ fn range_inside(cell: (u64, u64), start: u64, len: u64) -> bool {
     start
         .checked_add(len)
         .is_some_and(|end| cell.0 <= start && end <= cell.1)
+}
+
+fn ranges_overlap(left: (u64, u64), right: (u64, u64)) -> bool {
+    left.0 < right.1 && right.0 < left.1
 }
 
 fn copy(dst: u64, src: u64, len: u64) {
@@ -233,8 +236,8 @@ fn patch_driver(base: u64, cfg: &Config) {
         base + TX_QUEUE,
         base + RX_BUFFERS,
         base + TX_BUFFERS,
-        base + RX_RING,
-        base + TX_RING,
+        cfg.rx_ring_src,
+        cfg.tx_ring_src,
         base + DEVICE_PAYLOAD,
     ]
     .into_iter()
@@ -246,7 +249,7 @@ fn patch_driver(base: u64, cfg: &Config) {
 
 fn build_descriptor(base: u64, cfg: &Config, digest: &[u8; 32]) {
     let out = cfg.descriptor_addr;
-    put16(out, 2);
+    put16(out, 3);
     put16(out + 2, DESCRIPTOR_LEN as u16);
     put32(out + 4, 0);
     put64(out + 8, cfg.successor_generation);
@@ -264,6 +267,7 @@ fn build_descriptor(base: u64, cfg: &Config, digest: &[u8; 32]) {
         put8(out + 64 + i as u64, byte);
     }
     put64(out + 96, cfg.io_cell);
+    put64(out + 104, cfg.shared_cell);
 }
 
 #[no_mangle]
@@ -272,21 +276,39 @@ extern "C" fn constructor_net_start(config_addr: u64) -> ! {
     put64(cfg.status_addr, BUILDING);
     let successor = cell_range(cfg.cell);
     let recovery = cell_range(cfg.recovery_cell);
+    let io = cell_range(cfg.io_cell);
+    let shared = cell_range(cfg.shared_cell);
     let image_start = unsafe { &_constructor_net_start as *const u8 as u64 };
     let image_end = unsafe { &_constructor_net_end as *const u8 as u64 };
     let recovery_valid = recovery.is_some_and(|range| {
         range_inside(range, config_addr, size_of::<Config>() as u64)
             && range_inside(range, cfg.image_src, cfg.image_len as u64)
-            && range_inside(range, cfg.rx_ring_src, RING_BYTES)
-            && range_inside(range, cfg.tx_ring_src, RING_BYTES)
             && range_inside(range, cfg.continuation_src, CONTINUATION_BYTES)
             && range_inside(range, cfg.descriptor_addr, DESCRIPTOR_LEN)
             && range_inside(range, cfg.status_addr, 8)
             && range_inside(range, image_start, image_end - image_start)
     });
-    let valid = successor.is_some_and(|(start, end)| end - start == CELL_BYTES)
+    let cells_valid = match (successor, recovery, io, shared) {
+        (Some(successor), Some(recovery), Some(io), Some(shared)) => {
+            successor.1 - successor.0 == CELL_BYTES
+                && recovery.1 - recovery.0 == CELL_BYTES
+                && (successor.1 == recovery.0 || recovery.1 == successor.0)
+                && !ranges_overlap(successor, io)
+                && !ranges_overlap(successor, shared)
+                && !ranges_overlap(recovery, io)
+                && !ranges_overlap(recovery, shared)
+                && !ranges_overlap(io, shared)
+                && range_inside(shared, cfg.rx_ring_src, RING_BYTES)
+                && range_inside(shared, cfg.tx_ring_src, RING_BYTES)
+                && cfg
+                    .rx_ring_src
+                    .checked_add(RING_BYTES)
+                    .is_some_and(|rx_end| rx_end <= cfg.tx_ring_src)
+        }
+        _ => false,
+    };
+    let valid = cells_valid
         && recovery_valid
-        && cell_range(cfg.io_cell).is_some()
         && cfg.image_len > 0
         && cfg.image_len as u64 <= RX_QUEUE
         && cfg.image_entry_offset < cfg.image_len
@@ -314,8 +336,6 @@ extern "C" fn constructor_net_start(config_addr: u64) -> ! {
         put8(base + offset, 0);
     }
     copy(base, cfg.image_src, cfg.image_len as u64);
-    copy(base + RX_RING, cfg.rx_ring_src, RING_BYTES);
-    copy(base + TX_RING, cfg.tx_ring_src, RING_BYTES);
     build_capsule(base, cfg);
     patch_driver(base, cfg);
 

@@ -3,8 +3,11 @@
 //! Version 1 is deliberately narrow: one successor hart, one PMP-confined
 //! power-of-two RAM cell, one opaque capsule inside that cell, and no delegated
 //! device route. Version 2 appends one non-executable I/O cell while keeping
-//! device meaning opaque. That is enough to make register authority transferable
-//! without importing device-specific quiescence from ordinary cargo.
+//! device meaning opaque. Version 3 appends one more non-executable shared cell:
+//! its authority is transferred with the world, but its bytes are deliberately
+//! outside the rollbackable recovery/successor RAM partition. That gives trusted
+//! cargo a physical home for commit cursors without teaching the gate their
+//! meaning.
 
 use core::sync::atomic::{AtomicBool, Ordering};
 
@@ -18,7 +21,8 @@ const ACKNOWLEDGED: u32 = 3;
 
 const DESCRIPTOR_V1_LEN: usize = 96;
 const DESCRIPTOR_V2_LEN: usize = 104;
-const ACTIVATE_MAX_LEN: usize = 8 + DESCRIPTOR_V2_LEN;
+const DESCRIPTOR_V3_LEN: usize = 112;
+const ACTIVATE_MAX_LEN: usize = 8 + DESCRIPTOR_V3_LEN;
 const CELL_MAX_SHIFT: u32 = 24;
 const DEADLINE_MIN_US: u32 = 1_000;
 const DEADLINE_MAX_US: u32 = 10_000_000;
@@ -29,6 +33,7 @@ struct Descriptor {
     generation: u64,
     cell: u64,
     io_cell: u64,
+    shared_cell: u64,
     pc: u64,
     sp: u64,
     capsule_addr: u64,
@@ -45,6 +50,7 @@ impl Descriptor {
             generation: 0,
             cell: 0,
             io_cell: 0,
+            shared_cell: 0,
             pc: 0,
             sp: 0,
             capsule_addr: 0,
@@ -65,6 +71,7 @@ impl Descriptor {
         let expected_len = match version {
             1 => DESCRIPTOR_V1_LEN,
             2 => DESCRIPTOR_V2_LEN,
+            3 => DESCRIPTOR_V3_LEN,
             _ => return Err(Refusal::BadArgs(version as u64)),
         };
         if raw.len() != expected_len
@@ -80,8 +87,13 @@ impl Descriptor {
         let descriptor = Descriptor {
             generation: port::get64(raw, 8),
             cell: port::get64(raw, 16),
-            io_cell: if version == 2 {
+            io_cell: if version >= 2 {
                 port::get64(raw, DESCRIPTOR_V1_LEN)
+            } else {
+                0
+            },
+            shared_cell: if version == 3 {
+                port::get64(raw, DESCRIPTOR_V2_LEN)
             } else {
                 0
             },
@@ -118,16 +130,25 @@ impl Descriptor {
             return Err(Refusal::BadArgs(self.cell));
         }
         let (start, end) = pmp::cell_range(self.cell).ok_or(Refusal::BadArgs(self.cell))?;
-        if self.io_cell != 0 {
-            let shift = (self.io_cell & 0x3f) as u32;
+        let mut prior = [(start, end); 3];
+        let mut count = 1;
+        for setting in [self.io_cell, self.shared_cell] {
+            if setting == 0 {
+                continue;
+            }
+            let shift = (setting & 0x3f) as u32;
             if shift > CELL_MAX_SHIFT {
-                return Err(Refusal::BadArgs(self.io_cell));
+                return Err(Refusal::BadArgs(setting));
             }
-            let (io_start, io_end) =
-                pmp::cell_range(self.io_cell).ok_or(Refusal::BadArgs(self.io_cell))?;
-            if start < io_end && io_start < end {
-                return Err(Refusal::BadArgs(self.io_cell));
+            let range = pmp::cell_range(setting).ok_or(Refusal::BadArgs(setting))?;
+            if prior[..count]
+                .iter()
+                .any(|&(old_start, old_end)| old_start < range.1 && range.0 < old_end)
+            {
+                return Err(Refusal::BadArgs(setting));
             }
+            prior[count] = range;
+            count += 1;
         }
         let capsule_end = self
             .capsule_addr
@@ -141,7 +162,7 @@ impl Descriptor {
             return Err(Refusal::BadArgs(start));
         }
         if route::has_direct() {
-            // Neither descriptor version carries a route continuation. Silently
+            // No descriptor version carries a route continuation. Silently
             // inheriting one would be hidden cross-world state.
             return Err(Refusal::BadArgs(1));
         }
@@ -165,6 +186,7 @@ struct SavedHart {
     snap_satp: u64,
     pmpcell: u64,
     pmpio: u64,
+    pmpshared: u64,
     reported: u32,
 }
 
@@ -185,6 +207,7 @@ impl SavedHart {
             snap_satp: 0,
             pmpcell: 0,
             pmpio: 0,
+            pmpshared: 0,
             reported: 0,
         }
     }
@@ -339,6 +362,7 @@ fn park_and_capture(state: &mut State, local_caller: Option<usize>) -> Result<()
             snap_satp: c.snap_satp,
             pmpcell: c.pmpcell,
             pmpio: c.pmpio,
+            pmpshared: c.pmpshared,
             reported: c.reported.load(Ordering::Acquire),
         };
     }
@@ -373,6 +397,7 @@ fn validate_local_ownership(
     if caller_ctl.state.load(Ordering::Acquire) != harts::ST_RUNNING
         || !pmp::partitions(caller_ctl.pmpcell, recovery_cell, descriptor.cell)
         || caller_ctl.pmpio != descriptor.io_cell
+        || caller_ctl.pmpshared != descriptor.shared_cell
     {
         return Err(Refusal::BadArgs(caller_ctl.pmpcell));
     }
@@ -387,8 +412,11 @@ fn validate_local_ownership(
     {
         return Err(Refusal::BadArgs(recovery_cell));
     }
-    let (builder_start, builder_end) =
-        pmp::cell_range(caller_ctl.pmpcell).ok_or(Refusal::BadArgs(caller_ctl.pmpcell))?;
+    let successor_authority = [
+        caller_ctl.pmpcell,
+        descriptor.io_cell,
+        descriptor.shared_cell,
+    ];
     for hart in 0..MAX_HARTS {
         if hart == caller || !harts::present(hart) {
             continue;
@@ -397,29 +425,22 @@ fn validate_local_ownership(
         if ctl.state.load(Ordering::Acquire) != harts::ST_RUNNING {
             continue;
         }
-        let Some((start, end)) = pmp::cell_range(ctl.pmpcell) else {
-            return Err(Refusal::BadArgs(hart as u64));
-        };
-        if start < builder_end && builder_start < end {
+        if pmp::cell_range(ctl.pmpcell).is_none() {
             return Err(Refusal::BadArgs(hart as u64));
         }
-        if descriptor.io_cell != 0 {
-            let (io_start, io_end) =
-                pmp::cell_range(descriptor.io_cell).ok_or(Refusal::BadArgs(descriptor.io_cell))?;
-            if start < io_end && io_start < end {
-                return Err(Refusal::BadArgs(hart as u64));
+        for other in [ctl.pmpcell, ctl.pmpio, ctl.pmpshared] {
+            if other == 0 {
+                continue;
             }
-        }
-        if ctl.pmpio != 0 {
-            let (io_start, io_end) =
-                pmp::cell_range(ctl.pmpio).ok_or(Refusal::BadArgs(hart as u64))?;
-            if io_start < builder_end && builder_start < io_end {
-                return Err(Refusal::BadArgs(hart as u64));
-            }
-            if descriptor.io_cell != 0 {
-                let (successor_io_start, successor_io_end) = pmp::cell_range(descriptor.io_cell)
-                    .ok_or(Refusal::BadArgs(descriptor.io_cell))?;
-                if io_start < successor_io_end && successor_io_start < io_end {
+            let (other_start, other_end) =
+                pmp::cell_range(other).ok_or(Refusal::BadArgs(hart as u64))?;
+            for owned in successor_authority {
+                if owned == 0 {
+                    continue;
+                }
+                let (owned_start, owned_end) =
+                    pmp::cell_range(owned).ok_or(Refusal::BadArgs(owned))?;
+                if other_start < owned_end && owned_start < other_end {
                     return Err(Refusal::BadArgs(hart as u64));
                 }
             }
@@ -428,11 +449,21 @@ fn validate_local_ownership(
     Ok(())
 }
 
-fn install_pmp_world(hart: usize, cell: u64, io_cell: u64) -> Result<(), Refusal> {
+fn install_pmp_world(
+    hart: usize,
+    cell: u64,
+    io_cell: u64,
+    shared_cell: u64,
+) -> Result<(), Refusal> {
+    harts::sysreg(hart, pmp::SHARED_CSR, true, 0).map_err(|_| Refusal::BadArgs(shared_cell))?;
     harts::sysreg(hart, pmp::IO_CSR, true, 0).map_err(|_| Refusal::BadArgs(io_cell))?;
     harts::sysreg(hart, pmp::CELL_CSR, true, cell).map_err(|_| Refusal::BadArgs(cell))?;
     if io_cell != 0 {
         harts::sysreg(hart, pmp::IO_CSR, true, io_cell).map_err(|_| Refusal::BadArgs(io_cell))?;
+    }
+    if shared_cell != 0 {
+        harts::sysreg(hart, pmp::SHARED_CSR, true, shared_cell)
+            .map_err(|_| Refusal::BadArgs(shared_cell))?;
     }
     Ok(())
 }
@@ -452,7 +483,7 @@ fn restore_predecessor(state: &mut State, local_caller: Option<usize>) {
         harts::ctl(hart)
             .state
             .store(harts::ST_PARKED, Ordering::Release);
-        let _ = install_pmp_world(hart, saved.pmpcell, saved.pmpio);
+        let _ = install_pmp_world(hart, saved.pmpcell, saved.pmpio, saved.pmpshared);
         let c = harts::ctl(hart);
         c.regs = saved.regs;
         c.pc = saved.pc;
@@ -497,7 +528,12 @@ fn install_successor(descriptor: Descriptor) -> Result<(), Refusal> {
     let hart = descriptor.hart;
     let (cell_start, _) =
         pmp::cell_range(descriptor.cell).ok_or(Refusal::BadArgs(descriptor.cell))?;
-    install_pmp_world(hart, descriptor.cell, descriptor.io_cell)?;
+    install_pmp_world(
+        hart,
+        descriptor.cell,
+        descriptor.io_cell,
+        descriptor.shared_cell,
+    )?;
     let c = harts::ctl(hart);
     c.regs = [0; 32];
     c.regs[2] = descriptor.sp;
@@ -576,7 +612,10 @@ pub fn activate_local(
     recovery_cell: u64,
 ) -> Result<(), Refusal> {
     let _guard = Guard::take()?;
-    if descriptor_len != DESCRIPTOR_V1_LEN && descriptor_len != DESCRIPTOR_V2_LEN {
+    if descriptor_len != DESCRIPTOR_V1_LEN
+        && descriptor_len != DESCRIPTOR_V2_LEN
+        && descriptor_len != DESCRIPTOR_V3_LEN
+    {
         return Err(Refusal::BadArgs(descriptor_len as u64));
     }
     let mut body = [0u8; ACTIVATE_MAX_LEN];
@@ -626,7 +665,7 @@ fn clear_parked(hart: usize) {
     if harts::ctl(hart).state.load(Ordering::Acquire) == harts::ST_RUNNING {
         return;
     }
-    let _ = install_pmp_world(hart, 0, 0);
+    let _ = install_pmp_world(hart, 0, 0, 0);
     let c = harts::ctl(hart);
     c.regs = [0; 32];
     c.pc = 0;

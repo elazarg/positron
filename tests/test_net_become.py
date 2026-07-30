@@ -38,6 +38,7 @@ OLD_RX_BUFFERS = 0x8141_0000
 OLD_TX_BUFFERS = 0x8142_0000
 OLD_RX_RING = 0x8160_0000
 OLD_TX_RING = 0x8160_5000
+SHARED_CELL = OLD_RX_RING | 16
 OLD_DRIVER_STACK = 0x8170_0000
 OLD_CONSUMER_STACK = 0x8171_0000
 NEW_CONSUMER_STACK = 0x8172_0000
@@ -52,15 +53,11 @@ RECOVERY_CELL = RECOVERY_BASE | 17
 BUILDER_CELL = SUCCESSOR_BASE | 18
 
 IMAGE_SRC = RECOVERY_BASE + 0x4000
-RX_RING_SRC = RECOVERY_BASE + 0x5000
-TX_RING_SRC = RECOVERY_BASE + 0xA000
 CONTINUATION_SRC = RECOVERY_BASE + 0xF000
 DESCRIPTOR_ADDR = RECOVERY_BASE + 0xF100
 STATUS_ADDR = RECOVERY_BASE + 0xF200
 CONFIG_ADDR = RECOVERY_BASE + 0xF300
 
-NEW_RX_RING = SUCCESSOR_BASE + 0xD000
-NEW_TX_RING = SUCCESSOR_BASE + 0x1_2000
 CAPSULE_ADDR = SUCCESSOR_BASE + 0x1_7000
 
 CONTROL_QUIESCE = 1
@@ -242,9 +239,6 @@ class TestVirtioNetBecome(unittest.TestCase):
         self.assertEqual(
             (continuation.tx_producer, continuation.tx_consumer), old_tx
         )
-        rx_snapshot = rig.peek_chunked(OLD_RX_RING, RING_BYTES)
-        tx_snapshot = rig.peek_chunked(OLD_TX_RING, RING_BYTES)
-
         rig.park(1)
         rig.route(vec_plic(irq), RouteTarget.port())
         identity = rig.prepare()
@@ -255,8 +249,6 @@ class TestVirtioNetBecome(unittest.TestCase):
         self.assertEqual(image_base, driver.load_addr)
         self.assertLessEqual(len(driver_image), 0x1000)
         rig.poke_chunked(IMAGE_SRC, driver_image)
-        rig.poke_chunked(RX_RING_SRC, rx_snapshot)
-        rig.poke_chunked(TX_RING_SRC, tx_snapshot)
         rig.poke(CONTINUATION_SRC, continuation_raw)
         rig.poke(STATUS_ADDR, bytes(8))
 
@@ -264,7 +256,7 @@ class TestVirtioNetBecome(unittest.TestCase):
         config_offset = driver.symbols["CONFIG"] - driver.load_addr
         entry_offset = driver.entry - driver.load_addr
         config = struct.pack(
-            "<5Q4I9QHBBI",
+            "<5Q4I10QHBBI",
             identity.capability,
             0,
             identity.generation,
@@ -274,13 +266,14 @@ class TestVirtioNetBecome(unittest.TestCase):
             5_000_000,
             config_offset,
             entry_offset,
-            RX_RING_SRC,
-            TX_RING_SRC,
+            OLD_RX_RING,
+            OLD_TX_RING,
             CONTINUATION_SRC,
             mmio,
             SUCCESSOR_CELL,
             RECOVERY_CELL,
             io_cell,
+            SHARED_CELL,
             DESCRIPTOR_ADDR,
             STATUS_ADDR,
             2,
@@ -288,10 +281,11 @@ class TestVirtioNetBecome(unittest.TestCase):
             0,
             0,
         )
-        self.assertEqual(len(config), 136)
+        self.assertEqual(len(config), 144)
         rig.poke(CONFIG_ADDR, config)
         rig.sysreg("pmpcell", "w", BUILDER_CELL, hart=1)
         rig.sysreg("pmpio", "w", io_cell, hart=1)
+        rig.sysreg("pmpshared", "w", SHARED_CELL, hart=1)
         rig.run(
             1,
             constructor.symbols["_constructor_net_start"],
@@ -301,8 +295,9 @@ class TestVirtioNetBecome(unittest.TestCase):
 
         new_stats = SUCCESSOR_BASE + (driver.symbols["STATS"] - driver.load_addr)
         self._wait_word(rig, new_stats, lambda value: value == 1, "successor not ready")
-        descriptor = WorldDescriptor.decode(rig.peek(DESCRIPTOR_ADDR, 104))
+        descriptor = WorldDescriptor.decode(rig.peek(DESCRIPTOR_ADDR, 112))
         self.assertEqual(descriptor.io_cell, io_cell)
+        self.assertEqual(descriptor.shared_cell, SHARED_CELL)
         self.assertEqual(descriptor.cell, SUCCESSOR_CELL)
         capsule = ContinuationCapsule.decode(
             rig.peek(CAPSULE_ADDR, descriptor.capsule_len)
@@ -322,7 +317,7 @@ class TestVirtioNetBecome(unittest.TestCase):
         rig.ack(identity.generation)
         rig.finalize(identity.generation)
         rig.poke(
-            consumer.symbols["CONFIG"], struct.pack("<2Q", NEW_RX_RING, NEW_TX_RING)
+            consumer.symbols["CONFIG"], struct.pack("<2Q", OLD_RX_RING, OLD_TX_RING)
         )
         rig.poke(consumer.symbols["STATS"], bytes(32))
         rig.run(
@@ -341,8 +336,8 @@ class TestVirtioNetBecome(unittest.TestCase):
             _peer_recv(peer),
             HOST_MAC + GUEST_MAC + b"\x88\xb5" + b"after become",
         )
-        new_rx = self._wait_ring_empty(rig, NEW_RX_RING)
-        new_tx = self._wait_ring_empty(rig, NEW_TX_RING)
+        new_rx = self._wait_ring_empty(rig, OLD_RX_RING)
+        new_tx = self._wait_ring_empty(rig, OLD_TX_RING)
         self.assertEqual(new_rx, (old_rx[0] + 1, old_rx[1] + 1))
         self.assertEqual(new_tx, (old_tx[0] + 1, old_tx[1] + 1))
 
