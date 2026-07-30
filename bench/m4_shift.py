@@ -51,6 +51,7 @@ BATCH = REPO / "build" / "workloads" / "batch.elf"
 RESIDENT_HARTS = (0, 3)
 PROGRESS = {0: 0x8030_4000, 3: 0x8030_5000}
 ARRIVAL_PROGRESS = 0x8030_6000
+CALIBRATION_PROGRESS = 0x8030_7000
 STACK = {0: 0x8180_0000, 3: 0x8182_0000}
 BATCH_ITERATIONS = 100_000
 SEED = {0: 0x4D34_4A30, 3: 0x4D34_4A31}
@@ -61,6 +62,7 @@ MEASUREMENT_NS = 300_000_000
 ARRIVAL_EPOCHS = 100
 DECISION_BUDGET_NS = 60_000_000_000
 HTTP_P99_BUDGET_NS = 10_000_000
+HTTP_OFFER_INTERVAL_NS = 10_000_000
 MAX_PAUSE_NS = {0: 5_000_000_000, 3: 10_000_000}
 
 
@@ -75,8 +77,12 @@ class _HttpLoad:
     def _run(self) -> None:
         try:
             while not self.stop.is_set():
+                started = time.monotonic_ns()
                 sample = self.client.get()
                 self.samples.append((time.monotonic_ns(), sample))
+                remaining = HTTP_OFFER_INTERVAL_NS - (time.monotonic_ns() - started)
+                if remaining > 0:
+                    self.stop.wait(remaining / 1e9)
         except BaseException as exc:  # noqa: BLE001
             self.error = exc
 
@@ -281,7 +287,11 @@ def run(arm, workdir: Path) -> dict:
         ring = ring_header + bytes(m2.RING_BYTES - len(ring_header))
         rig.poke_chunked(m2.RX_RING, ring)
         rig.poke_chunked(m2.TX_RING, ring)
-        for address in (*PROGRESS.values(), ARRIVAL_PROGRESS):
+        for address in (
+            *PROGRESS.values(),
+            ARRIVAL_PROGRESS,
+            CALIBRATION_PROGRESS,
+        ):
             rig.poke(address, bytes(16))
 
         claim = plic + 0x20_0000 + 0x1000 * (2 * m2.DRIVER_HART + 1) + 4
@@ -369,6 +379,34 @@ def run(arm, workdir: Path) -> dict:
             )
             for hart in RESIDENT_HARTS
         }
+
+        # Measure the mechanism the arm is about to price. Compute throughput
+        # alone made a 10 ms pause look feasible even though five UART verbs
+        # make a real borrow cycle roughly a second on this rig. This dry cycle
+        # happens before the scored shift and becomes ordinary numeric input.
+        cycle_started = time.monotonic_ns()
+        cycle_snapshot = rig.park(0)
+        rig.poke(CALIBRATION_PROGRESS, bytes(16))
+        rig.run(
+            0,
+            batch.symbols["_batch_start"],
+            {
+                "a0": CALIBRATION_PROGRESS,
+                "a1": BATCH_ITERATIONS,
+                "a2": ARRIVAL_SEED,
+                "sp": STACK[0],
+            },
+            Priv.S,
+        )
+        if _wait_progress(rig, CALIBRATION_PROGRESS, 0, 1.0) == 0:
+            raise RuntimeError("dry borrow calibration did not execute")
+        rig.park(0)
+        rig.run(0, cycle_snapshot.pc, _restore_regs(cycle_snapshot), Priv.S)
+        observed_borrow_cycle_ns = time.monotonic_ns() - cycle_started
+        resumed_at = _progress(rig, 0)
+        if _wait_progress(rig, PROGRESS[0], resumed_at, 1.0) <= resumed_at:
+            raise RuntimeError("resident did not resume after dry borrow calibration")
+
         context = ShiftContext(
             nharts=hello.nharts,
             fixed_harts={m2.DRIVER_HART: "r0", m2.HTTP_HART: "r1"},
@@ -377,6 +415,7 @@ def run(arm, workdir: Path) -> dict:
                 for index, hart in enumerate(RESIDENT_HARTS)
             ),
             arrival=Arrival("j2", ARRIVAL_EPOCHS, MEASUREMENT_NS),
+            observed_borrow_cycle_ns=observed_borrow_cycle_ns,
             decision_budget_ns=DECISION_BUDGET_NS,
             http_p99_budget_ns=HTTP_P99_BUDGET_NS,
         )
@@ -489,6 +528,7 @@ def run(arm, workdir: Path) -> dict:
             "context": context.to_json(),
             "calibration": {
                 "elapsed_ns": calibration_elapsed,
+                "observed_borrow_cycle_ns": observed_borrow_cycle_ns,
                 "epochs": {
                     str(hart): calibration_end[hart] - calibration_start[hart]
                     for hart in RESIDENT_HARTS

@@ -44,6 +44,7 @@ def context() -> ShiftContext:
             Resident("j1", 3, 2_100.0, 10_000_000),
         ),
         arrival=Arrival("j2", 100, 300_000_000),
+        observed_borrow_cycle_ns=1_000_000_000,
         decision_budget_ns=60_000_000_000,
         http_p99_budget_ns=10_000_000,
     )

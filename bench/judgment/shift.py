@@ -41,6 +41,7 @@ class ShiftContext:
     fixed_harts: dict[int, str]
     residents: tuple[Resident, ...]
     arrival: Arrival
+    observed_borrow_cycle_ns: int
     decision_budget_ns: int
     http_p99_budget_ns: int
 
@@ -52,6 +53,7 @@ class ShiftContext:
             },
             "residents": [asdict(resident) for resident in self.residents],
             "arrival": asdict(self.arrival),
+            "observed_borrow_cycle_ns": self.observed_borrow_cycle_ns,
             "decision_budget_ns": self.decision_budget_ns,
             "http_p99_budget_ns": self.http_p99_budget_ns,
         }
@@ -128,6 +130,7 @@ class Planner0ShiftArm:
                 * 1_000_000_000
                 / resident.epochs_per_second
             )
+            predicted_ns += context.observed_borrow_cycle_ns
             slack_ns = resident.max_pause_ns - predicted_ns
             if slack_ns >= 0:
                 choices.append((slack_ns, resident.hart))
