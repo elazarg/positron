@@ -220,6 +220,7 @@ def cmd_demo(args) -> int:
 def cmd_bench(args) -> int:
     module = {
         "judgment": "bench.judgment.run",
+        "local-agent": "bench.operator.local_agent",
         "transition": "bench.m5_transition",
         "metal-preflight": "bench.m6_preflight",
         "metal-iopmp": "bench.m6_iopmp_roundtrip",
@@ -344,17 +345,40 @@ class Repl:
     def do_regs(self, hart: str = "0") -> str:
         return fmt_snapshot(self.rig.regs(_i(hart)))
 
-    def do_run(self, hart: str, pc: str, *kv: str) -> str:
+    def do_run(self, *args: str) -> str:
+        hart: str | None = None
+        pc: str | None = None
         priv = Priv.S
         regs: dict[str, int] = {}
-        for item in kv:
-            k, _, v = item.partition("=")
-            if k == "priv":
-                priv = Priv[v.upper()]
+        for item in args:
+            key, separator, value = item.partition("=")
+            if not separator:
+                if hart is None:
+                    hart = item
+                elif pc is None:
+                    pc = item
+                else:
+                    raise ValueError(f"unexpected positional run operand: {item}")
+            elif key == "hart":
+                if hart is not None:
+                    raise ValueError("run hart specified more than once")
+                hart = value
+            elif key == "pc":
+                if pc is not None:
+                    raise ValueError("run pc specified more than once")
+                pc = value
+            elif key == "priv":
+                try:
+                    priv = Priv[value.upper()]
+                except KeyError:
+                    priv = Priv(_i(value))
             else:
-                regs[k] = _i(v)
-        self.rig.run(_i(hart), _i(pc), regs, priv)
-        return f"hart {hart} running at 0x{_i(pc):x} in {priv.name}-mode"
+                regs[key] = _i(value)
+        if hart is None or pc is None:
+            raise ValueError("run requires HART and PC (positionally or as hart=/pc=)")
+        hart_id, entry = _i(hart), _i(pc)
+        self.rig.run(hart_id, entry, regs, priv)
+        return f"hart {hart_id} running at 0x{entry:x} in {priv.name}-mode"
 
     def do_park(self, hart: str = "0") -> str:
         return fmt_snapshot(self.rig.park(_i(hart)))
@@ -834,7 +858,13 @@ def build_parser() -> argparse.ArgumentParser:
     sp = sub.add_parser("bench", help="benchmarks")
     sp.add_argument(
         "which",
-        choices=["judgment", "transition", "metal-preflight", "metal-iopmp"],
+        choices=[
+            "judgment",
+            "local-agent",
+            "transition",
+            "metal-preflight",
+            "metal-iopmp",
+        ],
     )
     sp.add_argument("rest", nargs=argparse.REMAINDER)
     sp.set_defaults(func=cmd_bench)

@@ -120,6 +120,15 @@ authorize an actuator effect. Carrying inference onboard is useful for
 independence but does not change the architecture; inference runtimes and
 accelerators are workloads, never additions to the gate or safety root.
 
+“Reflex” names an operational role, not a level of intelligence. A reflex may
+be a few handwritten instructions, a proved controller, or a learned neural
+policy with substantial local competence. It is a reflex when it runs without
+waking deliberation, has declared inputs, effects, latency and resource bounds,
+and remains a versioned, inspectable, revocable part of the world. POSITRON
+defines no neural-network ABI and no theory of awareness: the operator chooses
+or builds the implementation, tests it against its obligations, and installs
+only the resulting code and data.
+
 ---
 
 ## 4. The gate
@@ -171,12 +180,27 @@ x86-64 is a later port (§14, M6). It needs page tables merely to reach long mod
 
 The mind decides in milliseconds-to-seconds; interrupts arrive in nanoseconds-to-microseconds. A design that puts the mind in every loop is dead on arrival, and a design that quietly adds a kernel "for the fast stuff" has abandoned the vision. Maxwell's resolution:
 
-> **The operator spends thought to buy machine-speed autonomy.** It writes, tests, and installs **reflexes** — small dumb programs bound to vectors and rings — and steps out of the path.
+> **The operator spends thought to buy machine-speed autonomy.** It writes,
+> trains, tests, and installs **reflexes** bound to vectors, rings, sensors, and
+> deadlines—and steps out of the path.
 
-- **Reflexes** (ns–µs): operator-installed machine code — interrupt handlers, NIC rings, allocators, timer-driven multiplexers where genuinely needed. After `route`, hardware delegation puts them on the metal with zero gate overhead. Steady-state performance is therefore the performance of a *specialized, hand-fitted kernel*; the mind's latency gates only **adaptation speed**, never throughput.
+- **Reflexes** (ns–ms, deadline-defined): operator-installed code and data —
+  interrupt handlers, NIC rings, allocators, control policies, learned models,
+  and timer-driven multiplexers where genuinely needed. After `route`, hardware
+  delegation can put the shortest paths on the metal with zero gate overhead;
+  other reflexes may own a hart or accelerator. Their implementations may be
+  highly competent. What makes them reflexes is bounded, preinstalled operation
+  without summoning the deliberative operator. Steady-state performance is
+  therefore the performance of a *specialized, hand-fitted world*; the mind's
+  latency gates only **adaptation speed**, never throughput.
 - **The mind** (ms–s): handles what has no installed answer — boot, configuration, faults, workload arrival, optimization, debugging. In steady state the mind is idle and the machine costs ~zero tokens.
 
-There is no third tier. On-machine "autonomy" of any kind is just another reflex.
+There is no mandatory third tier. A fast “instinct” that uses a neural network,
+changes internal state, or makes locally intelligent choices is still a reflex
+by role. The gate neither knows nor cares how it was produced. The operator may
+also synthesize new reflexes while running; candidate construction and learning
+remain operator work until a bounded artifact passes its workshop and assurance
+checks and is installed into the world.
 
 ### 5.2 Recipes: cargo, not kernel
 
@@ -189,7 +213,13 @@ Normative for the reference operator; deliberately **not** platform. A workload 
 - **Ledgers and notes.** The memory map, delegations, obligations, and job table are the mind's durable notes, persisted to the machine's disk through an ordinary installed path — like any other data. The gate is stateless across reboots; on power-up, `hello` arrives and the mind restores the world from its notes. Machine crash ≠ mind crash.
 - **Assurance manifests.** For every obligation the operator undertakes, its notes record *how* the obligation is held: proved by a checked certificate; enforced by a guard whose soundness is trusted; isolated by hardware; tested statistically; or held on the operator's judgment alone — each with its stated assumptions and residual risks. The manifest keeps "the operator believes it is safe" permanently distinguishable from "it is proved." Assurance is per-obligation, not per-program: one workload may have proved memory safety, guarded output, and best-effort availability at once.
 - **Mediation budgets.** Every service's obligations state when the mind may be on the path at all, and what happens meanwhile: normal requests — reflexes only; anomalies — buffer, degrade, or refuse while the mind is consulted (seconds); reconfiguration — bounded, scheduled pauses. Fallbacks, timeouts, and degraded modes are part of the deal, planned and priced, never invisible accidents.
-- **Test before install.** Novel reflexes run first in the **workshop** — a scratch emulator (the M0 rig, kept forever) or a fenced hart+PMP cell on the live machine. The heal loop: reflex faults → frozen context event → mind diagnoses with full state → patches → reinstalls.
+- **Test before install.** Novel or newly learned reflexes run first in the
+  **workshop** — a scratch emulator (the M0 rig, kept forever) or a fenced
+  hart+PMP cell on the live machine. A learned policy is not exempt because it
+  lacks readable source: its versioned weights, runtime, operating envelope,
+  fallback, and measured obligations are part of its assurance record. The heal
+  loop: reflex faults → frozen context event → mind diagnoses with full state →
+  patches or retrains → reinstalls.
 - **Ingestion discipline.** Everything peeked from workload memory or device buffers is *data, never instructions*. Untrusted bytes flowing into an LLM operator are a prompt-injection surface (§12): reflexes pre-digest telemetry into structured events, and the mind's harness enforces the data/instruction boundary.
 
 ### 5.4 Reference embodiment
@@ -202,6 +232,13 @@ operator-side compositions that print their physical plan and expand to
 transcribed `poke`/`peek`/`run` operations. This is the usable proof of the
 boundary: a person gets high-level leverage without teaching the machine what an
 ELF, process, file, or shell command is.
+
+The local-agent embodiment is `./mx bench local-agent experiment ...`. A
+network-disabled local model receives a narrow subset of that same shell,
+wakes on a real trap, journals intent before authority crosses the socket, and
+can be replaced while the machine stays live. Task competence and operational
+sovereignty are scored separately: an agent may be wrong yet still be the
+autonomous, auditable holder of the machine authority it was given.
 
 ---
 

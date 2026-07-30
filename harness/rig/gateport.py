@@ -537,17 +537,29 @@ class GatePortRig(Rig):
         let the unreachable-operator backstop park a healthy world mid-thought.
         This bounded helper polls from one background thread for exactly that
         idle interval. The caller must not issue concurrent rig operations.
+
+        Semantic events observed while the caller is idle are put back at the
+        head of the delivery queue after the thread stops.  Watchdog ticks are
+        liveness observations, not operator work, so retaining them would grow
+        the queue without bound during a long inference.  All events have already
+        reached the transcript sink; re-queueing a trap does not record it twice,
+        it only keeps the helper from eating the event that woke the operator.
         """
 
         self.hello()
         stopped = threading.Event()
         failures: list[BaseException] = []
+        held_events: list[Event] = []
         poll_s = min(0.25, max(0.005, self.keepalive_interval / 2))
 
         def sustain() -> None:
             while not stopped.is_set():
                 try:
-                    self.poll_events(0.0)
+                    held_events.extend(
+                        event
+                        for event in self.poll_events(0.0)
+                        if event.name != "tick"
+                    )
                 except BaseException as exc:  # noqa: BLE001
                     failures.append(exc)
                     return
@@ -566,6 +578,8 @@ class GatePortRig(Rig):
             thread.join(max(1.0, poll_s * 4))
         if thread.is_alive():
             raise RigClosed("idle keepalive thread did not stop")
+        if held_events:
+            self._events[0:0] = held_events
         if failures:
             raise failures[0]
 

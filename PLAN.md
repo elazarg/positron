@@ -24,6 +24,7 @@ Fixed now so work can start (revisit only with a reason):
 | Dev host | Windows native for harness (Python/Rust present); QEMU either native Windows or inside WSL2 — decide at M0 setup by which installs cleanly first. Beware CRLF when editing files that WSL shells execute (workspace lesson) |
 | Repo | `git init` at M0; every milestone lands as reviewable commits |
 | Embodied north star | Keep robot control out of the gate: fast loops are reflexes, adaptation is the operator control plane, and irreversible actuator effects use epoch-fenced commit paths |
+| Reflex definition | Operational, not cognitive: bounded inputs, effects, latency, resources, and revocation. A reflex may be handwritten, proved, learned, or locally intelligent; the operator builds and assures it, while POSITRON defines no NN abstraction |
 | Reference operator after M4 | Invariant/checker → deterministic planner → reversible machine probe/search → optional model or human escalation. Models propose; machine-checked code commits |
 
 Deferred decisions, with their decision points:

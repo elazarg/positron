@@ -367,6 +367,14 @@ class TestTheConsole(unittest.TestCase):
         self.assertEqual((hart, pc, priv), (1, 0x8000_0000, int(Priv.S)))
         self.assertEqual(regs["a0"], 7)
 
+    def test_run_accepts_named_operands_and_numeric_isa_privilege(self):
+        self.repl.dispatch(
+            ["run", "hart=1", "pc=0x80000000", "priv=1", "t0=0x1234"]
+        )
+        _, hart, pc, regs, priv = self.rig.calls[-1]
+        self.assertEqual((hart, pc, priv), (1, 0x8000_0000, int(Priv.S)))
+        self.assertEqual(regs["t0"], 0x1234)
+
     def test_a_refusal_is_reported_and_the_repl_survives(self):
         with contextlib.redirect_stdout(io.StringIO()) as out:
             rc = self.repl.run(iter(["route 266 port", "peek 0x80000000 4"]))

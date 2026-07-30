@@ -6,24 +6,19 @@ console` both assume the opposite — a single process holding the rig open for 
 whole session — so neither is directly usable by an agent whose only handle on the
 world is "run a shell command and read its output."
 
-This is the bridge. `opctl.py serve` boots the machine once and holds it open behind
-a Unix socket; `opctl.py send <command>` is a one-shot client an agent can call from
-an ordinary Bash tool call, as many times as it likes, each one a full round trip to
-the same live machine. The command syntax is exactly the console's — `peek 0x1000
-16`, `poke 0x80000000 deadbeef`, `run 1 0x80200000 priv=S` — because it is the same
+This is the bridge. `opctl.py serve` boots the machine once and holds it open
+behind a Unix socket; `opctl.py send <command>` is a one-shot client an agent
+can call as many times as it likes, each one a full round trip to the same live
+machine. The command syntax is exactly the console's — `peek 0x1000 16`, `poke
+0x80000000 deadbeef`, `run 1 0x80200000 priv=S` — because it is the same
 `harness.cli.Repl` dispatching it; nothing here reimplements a verb.
 
-**What "trigger" means at this stage.** The mechanism is synchronous and
-agent-initiated: the agent decides when to look, sends one command, gets one answer.
-There is no reactive half — nothing wakes the agent when the *machine* produces an
-event (a trap, a watchdog tick) between the agent's own calls. `opctl.py send
-events <timeout>` (the console's own `events` verb) lets the agent poll for what
-arrived since it last asked, which is sufficient for a cold bring-up task where
-nothing needs the machine's attention while the agent is thinking. It is not sufficient for M3's autonomous-heal loop, where a fault has to
-summon the operator rather than wait to be asked — that needs a real wake trigger
-(a webhook, a blocking read with a timeout the orchestrator waits on, or handing the
-agent a long-lived process instead of one-shot calls) and is out of scope here. Said
-plainly rather than left implicit, per this project's own standard.
+The bridge itself remains synchronous, but the console's blocking `watch`
+composition is a real event trigger: a worker can wait for a trap and only then
+invoke its adaptive policy. The daemon independently sustains gate liveness
+while no worker exists or a model is thinking, and retains semantic events
+collected during that interval. Process supervision—deciding when to create or
+replace an agent worker—remains above this deliberately small transport.
 """
 
 from __future__ import annotations
@@ -41,6 +36,44 @@ if REPO not in sys.path:
     sys.path.insert(0, REPO)
 
 SENTINEL = b"\n<<<OPCTL-END>>>\n"
+
+
+def send_command(socket_path: str, command: str, timeout: float = 15.0) -> str:
+    """Send one POSITRON shell command to a persistent operator daemon."""
+
+    deadline = time.monotonic() + timeout
+    last_err: OSError | None = None
+    while time.monotonic() < deadline:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+            client.settimeout(max(0.1, deadline - time.monotonic()))
+            try:
+                client.connect(socket_path)
+            except (ConnectionRefusedError, FileNotFoundError) as exc:
+                last_err = exc
+                time.sleep(0.1)
+                continue
+
+            # Once delivery starts, retrying here could execute a mutating
+            # command twice. A broken reply is an explicitly uncertain outcome
+            # for the durable agent journal to reconcile, never a reconnect.
+            try:
+                client.sendall(command.encode("utf-8") + b"\n")
+                buf = b""
+                while not buf.endswith(SENTINEL):
+                    chunk = client.recv(65536)
+                    if not chunk:
+                        break
+                    buf += chunk
+            except OSError as exc:
+                raise OSError(
+                    "command delivery/reply is uncertain; not retried"
+                ) from exc
+            if not buf.endswith(SENTINEL):
+                raise OSError(
+                    "command delivery/reply is uncertain: response lacked sentinel"
+                )
+            return buf[: -len(SENTINEL)].decode("utf-8", errors="replace")
+    raise OSError(f"could not reach {socket_path}: {last_err}")
 
 
 def cmd_serve(args: argparse.Namespace) -> int:
@@ -88,7 +121,14 @@ def cmd_serve(args: argparse.Namespace) -> int:
                 out = f"REFUSED ({exc.reason.name.lower()}): {exc}"
             except Exception as exc:  # noqa: BLE001 - report, never crash the daemon
                 out = f"{type(exc).__name__}: {exc}"
-            conn.sendall((out or "").encode("utf-8", errors="replace") + SENTINEL)
+            try:
+                conn.sendall(
+                    (out or "").encode("utf-8", errors="replace") + SENTINEL
+                )
+            except OSError:
+                # The command may already have changed the machine. A vanished
+                # client must not also tear down the daemon and its live world.
+                pass
         finally:
             conn.close()
 
@@ -96,7 +136,12 @@ def cmd_serve(args: argparse.Namespace) -> int:
         srv.settimeout(0.5)
         while not stop.is_set():
             try:
-                conn, _ = srv.accept()
+                # The machine must remain live while no agent process exists or a
+                # local model is thinking.  Events collected by this helper are
+                # preserved, so the connection that arrives because of a trap can
+                # still receive that trap through `events`.
+                with session.raw.keepalive_while_idle():
+                    conn, _ = srv.accept()
             except socket.timeout:
                 continue
             handle(conn)
@@ -111,29 +156,12 @@ def cmd_serve(args: argparse.Namespace) -> int:
 
 def cmd_send(args: argparse.Namespace) -> int:
     command = " ".join(args.command)
-    deadline = time.monotonic() + args.timeout
-    last_err = None
-    while time.monotonic() < deadline:
-        try:
-            s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-            s.settimeout(args.timeout)
-            s.connect(args.socket)
-            s.sendall(command.encode("utf-8") + b"\n")
-            buf = b""
-            while not buf.endswith(SENTINEL):
-                chunk = s.recv(65536)
-                if not chunk:
-                    break
-                buf += chunk
-            s.close()
-            text = buf[: -len(SENTINEL)].decode("utf-8", errors="replace")
-            print(text)
-            return 0
-        except (ConnectionRefusedError, FileNotFoundError, OSError) as exc:
-            last_err = exc
-            time.sleep(0.1)
-    print(f"opctl: could not reach {args.socket}: {last_err}", file=sys.stderr)
-    return 1
+    try:
+        print(send_command(args.socket, command, args.timeout))
+    except OSError as exc:
+        print(f"opctl: {exc}", file=sys.stderr)
+        return 1
+    return 0
 
 
 def cmd_stop(args: argparse.Namespace) -> int:

@@ -72,6 +72,8 @@ away — it is the permanent workshop (DESIGN §5.3).
   `formal/`; the exact toolchain is pinned)
 - For rebuilding the M2 Linux baseline: Clang with RISC-V code generation,
   `rust-lld`, and `dpkg-deb`; its kernel inputs are pinned and fetched on demand
+- Optional, for the local-agent sovereignty experiment: a local `llama-cli`
+  and GGUF model. They are external operator cargo, not project dependencies
 
 If you have no root, QEMU can be installed under `~/.local` without touching the system —
 see `tools/install-qemu.sh`.
@@ -101,6 +103,9 @@ python3 -m bench.m2_compare --workdir /tmp/m2 --ledger /tmp/m2-ledger.json
 ./mx shell                # human operator shell on the real gate/QEMU backend
 ./mx console              # the same surface on the zero-gate puppet workshop
 ./mx mcp                  # serve the verb set to an agent over MCP (stdio)
+./mx bench local-agent experiment --workdir run/local-agent-trial \
+  --llama-cli /path/to/llama-cli --model /path/to/model.gguf
+                          # local model, real trap, restart, durable authority
 ./mx kloc                 # gate budget, red/green
 ```
 
@@ -133,6 +138,21 @@ hart with its full register/CSR state. Use `inspect <path.elf>`, `symbols
 <path.elf>`, and `exec <path.elf> ...` for your own statically linked RISC-V
 ELF. An unrouted exception freezes rather than kills the program; `watch`,
 `regs`, `peek`, `poke`, and `run` are the bare-metal debugger/recovery loop.
+
+### A local agent can hold authority now
+
+`./mx bench local-agent experiment ...` runs a model entirely from a local GGUF
+through llama.cpp `--offline`. The model has no host shell and can issue only a
+narrow set of POSITRON commands. A real workload fault wakes it; every selected
+action is written to a hash-chained, fsynced journal before execution; a second
+agent process resumes from that journal while the same QEMU machine remains
+live. Result bytes, journal integrity, machine responsiveness, and the wire
+transcript are independently verified.
+
+This deliberately separates intelligence from sovereignty. Failing the repair
+task says the model is not competent enough; successfully retaining bounded,
+auditable machine authority says the control architecture works. The local
+runtime and model are replaceable operator components, not a new gate service.
 
 The image preparer writes neither the base image nor a block device. It validates
 both GPT CRCs, requires exactly one HSS boot partition, verifies the pinned HSS

@@ -43,7 +43,7 @@ from harness.elf import ElfImage
 from harness.protocol import codec, schema
 from harness.protocol.schema import Kind, Nak, Priv, Verb, vec_exc, vec_irq, vec_plic
 from harness.rig.gateport import GatePortConfig, GatePortRig
-from harness.verbs.api import Hello, RouteTarget, VerbError
+from harness.verbs.api import Event, Hello, RouteTarget, VerbError
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GATE = os.path.join(REPO, "build", "gate", "gate.elf")
@@ -492,6 +492,27 @@ class TestKeepaliveMatchesTheWindow(unittest.TestCase):
         with rig.keepalive_while_idle():
             time.sleep(0.02)
         self.assertGreaterEqual(len(calls), 1)
+
+    def test_idle_keepalive_does_not_eat_the_event_that_wakes_the_mind(self):
+        rig = GatePortRig(GatePortConfig(keepalive_s=1.5))
+        rig._hello = Hello(proto_ver=1, gate_ver=1, nharts=1, boot_hart=0,
+                           gate_start=0, gate_len=0, dtb_addr=0, dtb_len=0,
+                           tick_us=schema.TICK_DEFAULT_US)
+        event = Event("trap", {"hart": 0, "cause": 5})
+        tick = Event("tick", {"epoch": 1})
+        delivered = False
+
+        def poll(_timeout=0.0):
+            nonlocal delivered
+            if delivered:
+                return []
+            delivered = True
+            return [tick, event]
+
+        rig.poll_events = poll
+        with rig.keepalive_while_idle():
+            time.sleep(0.02)
+        self.assertEqual(rig._events, [event])
 
     def test_the_two_sides_agree_on_the_number(self):
         """`schema.UNREACHABLE_TICKS` and the gate's constant must be the same, or
