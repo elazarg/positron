@@ -119,6 +119,13 @@ class Machine:
 
     # -- lifecycle ---------------------------------------------------------
 
+    @property
+    def pid(self) -> int:
+        """Host PID of the live QEMU process, for external accounting."""
+        if self._proc is None or self._proc.poll() is not None:
+            raise MachineError("machine process is not running")
+        return self._proc.pid
+
     def start(self, timeout: float = 20.0) -> None:
         """Launch QEMU paused, with the gdb and QMP sockets connected.
 

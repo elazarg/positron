@@ -22,6 +22,7 @@ if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
 from bench.rawnet import GUEST_IP, GUEST_MAC, RawHttpPeer  # noqa: E402
+from bench.perf import process_cpu_ns  # noqa: E402
 from harness.devices.virtio_net import VirtioNet  # noqa: E402
 from harness.dtb import Dtb  # noqa: E402
 from harness.elf import ElfImage  # noqa: E402
@@ -162,6 +163,7 @@ def _make_ledger(
     http_image: ElfImage,
     http_symbols: dict[str, int],
     tx_sequences: int,
+    transcript_path: str,
 ) -> Ledger:
     ledger = Ledger(
         machine="m2-service",
@@ -320,18 +322,24 @@ def _make_ledger(
     )
     ledger.note(
         "M2 service deployment",
-        transcript="bench/results/m2-service/transcript.jsonl",
+        transcript=transcript_path,
         no_page_tables=True,
     )
     return ledger
 
 
-def run(workdir: Path, ledger_path: Path, *, requests: int = 1) -> dict:
+def run(
+    workdir: Path,
+    ledger_path: Path,
+    *,
+    requests: int = 1,
+    warmups: int = 0,
+) -> dict:
     for path in (GATE, DRIVER, HTTP, DRIVER_SIDECAR, HTTP_SIDECAR):
         if not path.is_file():
             raise FileNotFoundError(f"missing {path}; run ./mx build first")
-    if requests <= 0:
-        raise ValueError("requests must be positive")
+    if requests <= 0 or warmups < 0:
+        raise ValueError("requests must be positive and warmups non-negative")
     workdir.mkdir(parents=True, exist_ok=True)
     transcript_path = workdir / "transcript.jsonl"
     verdict_path = workdir / "verdict.json"
@@ -477,6 +485,14 @@ def run(workdir: Path, ledger_path: Path, *, requests: int = 1) -> dict:
             Priv.S,
         )
         _wait_ready(rig, driver_symbols, http_symbols)
+
+        client = RawHttpPeer(peer)
+        warmup_samples = [client.get() for _ in range(warmups)]
+        if any(sample.response != OK_RESPONSE for sample in warmup_samples):
+            raise RuntimeError("Maxwell warmup returned a different HTTP response")
+        _wait_ring_drained(rig, TX_RING)
+        _wait_ring_drained(rig, RX_RING)
+
         driver_before = _stats(rig, driver_symbols, 10)
         http_before = _stats(rig, http_symbols, 8)
         tx_before = struct.unpack(
@@ -486,8 +502,11 @@ def run(workdir: Path, ledger_path: Path, *, requests: int = 1) -> dict:
         # The measured steady-state window: only Ethernet frames cross it.
         # The operator issues no verb and writes no transcript record.
         transcript_before = transcript.seq
-        client = RawHttpPeer(peer)
+        cpu_before = process_cpu_ns(raw.machine.pid)
+        started = time.perf_counter_ns()
         samples = [client.get() for _ in range(requests)]
+        elapsed = time.perf_counter_ns() - started
+        cpu_after = process_cpu_ns(raw.machine.pid)
         transcript_after = transcript.seq
 
         tx_after = _wait_ring_drained(rig, TX_RING)
@@ -502,7 +521,9 @@ def run(workdir: Path, ledger_path: Path, *, requests: int = 1) -> dict:
             if event.name in {"irq", "trap"}
         ]
 
-        tx_sequences = tx_after[0] - tx_before[0]
+        # The ledger covers warmup as well as measured egress: both are
+        # irreversible effects of this deployment.
+        tx_sequences = tx_after[0]
         ledger = _make_ledger(
             hello=hello,
             summary=summary,
@@ -514,6 +535,7 @@ def run(workdir: Path, ledger_path: Path, *, requests: int = 1) -> dict:
             http_image=http_image,
             http_symbols=http_symbols,
             tx_sequences=tx_sequences,
+            transcript_path=os.path.relpath(transcript_path, REPO),
         )
 
         transcript.note(
@@ -566,11 +588,16 @@ def run(workdir: Path, ledger_path: Path, *, requests: int = 1) -> dict:
         ledger_problems = ledger.audit()
         result = {
             "requests": requests,
+            "warmups": warmups,
             "latency_ns": [sample.latency_ns for sample in samples],
+            "elapsed_ns": elapsed,
+            "qemu_cpu_ns": cpu_after - cpu_before,
             "response_sha256": (
                 "sha256:" + hashlib.sha256(samples[0].response).hexdigest()
             ),
             "operator_commands_during_window": transcript_after - transcript_before,
+            "mind_invocations_during_window": 0,
+            "mind_tokens_during_window": 0,
             "driver_delta": [
                 after - before
                 for before, after in zip(driver_before, driver_after, strict=True)
@@ -581,11 +608,27 @@ def run(workdir: Path, ledger_path: Path, *, requests: int = 1) -> dict:
             ],
             "rx_ring": {"producer": rx_after[0], "consumer": rx_after[1]},
             "tx_ring": {"producer": tx_after[0], "consumer": tx_after[1]},
+            "tx_ring_before": {
+                "producer": tx_before[0],
+                "consumer": tx_before[1],
+            },
+            "driver_tx_total": driver_after[3],
             "network_committed_sequences": ledger.channels["network"].committed,
             "satp": {"driver": satp_driver, "http": satp_http},
             "surfaced_events": surfaced,
             "ledger_audit": ledger_problems,
             "responses_exact": all(sample.response == OK_RESPONSE for sample in samples),
+            "machine": {
+                "qemu": raw.machine.cfg.qemu,
+                "type": raw.machine.cfg.machine,
+                "memory_mb": raw.machine.cfg.memory_mb,
+                "harts": raw.machine.cfg.harts,
+                "cpu": raw.machine.cfg.cpu,
+                "nic": "virtio-net-device/socket",
+                "mac": "52:54:00:12:34:56",
+                "guest_ip": "10.0.2.15/24",
+                "bios": "none (gate owns M-mode)",
+            },
             "transcript": os.path.relpath(transcript_path, REPO),
             "ledger": os.path.relpath(ledger_path, REPO),
         }
@@ -632,7 +675,7 @@ def run(workdir: Path, ledger_path: Path, *, requests: int = 1) -> dict:
             "network_committed_sequences"
         ] == list(range(result["tx_ring"]["producer"])),
         "driver TX count matches committed sequences": (
-            result["driver_delta"][3] == len(result["network_committed_sequences"])
+            result["driver_tx_total"] == len(result["network_committed_sequences"])
         ),
         "no page tables on either cargo hart": not any(result["satp"].values()),
         "no surfaced IRQ or trap": not result["surfaced_events"],
@@ -656,8 +699,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--workdir", required=True, type=Path)
     parser.add_argument("--ledger", required=True, type=Path)
     parser.add_argument("--requests", type=int, default=1)
+    parser.add_argument("--warmups", type=int, default=0)
     args = parser.parse_args(argv)
-    result = run(args.workdir, args.ledger, requests=args.requests)
+    result = run(
+        args.workdir,
+        args.ledger,
+        requests=args.requests,
+        warmups=args.warmups,
+    )
     print(f"transcript: {result['transcript']}")
     print(f"ledger:     {result['ledger']}")
     print("inventory:  {" + ", ".join(result["inventory_measured"]) + "}")

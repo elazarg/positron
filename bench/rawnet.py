@@ -45,6 +45,54 @@ def peer_recv(sock: socket.socket) -> bytes:
     return recv_exact(sock, length)
 
 
+def _recv_matching(
+    sock: socket.socket,
+    predicate,
+    *,
+    description: str,
+) -> bytes:
+    """Demultiplex a raw cable without treating unrelated traffic as corruption."""
+    for _attempt in range(64):
+        frame = peer_recv(sock)
+        if predicate(frame):
+            return frame
+    raise ValueError(f"no {description} among 64 Ethernet frames")
+
+
+def recv_arp_reply(sock: socket.socket) -> bytes:
+    return _recv_matching(
+        sock,
+        lambda frame: (
+            len(frame) >= 14
+            and frame[:6] == HOST_MAC
+            and frame[12:14] == b"\x08\x06"
+        ),
+        description="ARP reply for the peer",
+    )
+
+
+def recv_tcp(sock: socket.socket) -> bytes:
+    def for_this_flow(frame: bytes) -> bool:
+        if (
+            len(frame) < 34
+            or frame[:6] != HOST_MAC
+            or frame[12:14] != b"\x08\x00"
+        ):
+            return False
+        ip = frame[14:]
+        return (
+            ip[9] == 6
+            and ip[12:16] == GUEST_IP
+            and ip[16:20] == HOST_IP
+        )
+
+    return _recv_matching(
+        sock,
+        for_this_flow,
+        description="guest-to-peer IPv4 TCP frame",
+    )
+
+
 def checksum(data: bytes) -> int:
     if len(data) & 1:
         data += b"\0"
@@ -146,6 +194,10 @@ class RawHttpPeer:
 
     def __init__(self, sock: socket.socket, *, destination_port: int = 80):
         self.sock = sock
+        # QEMU's socket netdev is itself carried over TCP. Without NODELAY the
+        # guest TCP ACK and request are two small writes in the outer stream,
+        # which creates a ~40 ms delayed-ACK floor unrelated to either guest.
+        self.sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         self.destination_port = destination_port
         self._resolved = False
         self._connections = 0
@@ -154,7 +206,7 @@ class RawHttpPeer:
         if self._resolved:
             return
         peer_send(self.sock, arp_request())
-        arp = parse_arp_reply(peer_recv(self.sock))
+        arp = parse_arp_reply(recv_arp_reply(self.sock))
         expected = (1, 0x0800, 6, 4, 2, GUEST_MAC, GUEST_IP, HOST_MAC, HOST_IP)
         if arp != expected:
             raise ValueError(f"unexpected ARP fields: {arp!r}")
@@ -183,7 +235,7 @@ class RawHttpPeer:
             ),
         )
         server_sequence, acknowledgement, flags, payload = parse_tcp(
-            peer_recv(self.sock)
+            recv_tcp(self.sock)
         )
         if acknowledgement != client_sequence + 1:
             raise ValueError(
@@ -223,7 +275,7 @@ class RawHttpPeer:
         saw_fin = False
         completed_ns = 0
         for _attempt in range(32):
-            sequence, acknowledgement, flags, payload = parse_tcp(peer_recv(self.sock))
+            sequence, acknowledgement, flags, payload = parse_tcp(recv_tcp(self.sock))
             if acknowledgement != client_sequence:
                 raise ValueError(
                     f"server acknowledged {acknowledgement}, expected {client_sequence}"
@@ -261,7 +313,7 @@ class RawHttpPeer:
             raise ValueError(f"incomplete HTTP response after {len(response)} bytes")
         if not saw_fin:
             raise ValueError("HTTP server did not close the connection")
-        _sequence, acknowledgement, flags, payload = parse_tcp(peer_recv(self.sock))
+        _sequence, acknowledgement, flags, payload = parse_tcp(recv_tcp(self.sock))
         if acknowledgement != client_sequence or flags & TCP_ACK == 0 or payload:
             raise ValueError(
                 f"unexpected final close ACK: ack={acknowledgement} "
