@@ -108,6 +108,8 @@ python3 -m bench.m2_compare --workdir /tmp/m2 --ledger /tmp/m2-ledger.json
 ./mx world interactive    # install interactive-v0 and enter its resident shell
 ./mx world doom --iwad /path/to/freedoom1.wad
                           # run the Doom cargo with the operator-supplied IWAD
+./mx world doom --iwad /path/to/freedoom1.wad --display /dev/fb0 --speaker
+                          # opt into physical framebuffer + ALSA reflexes
 ./mx mcp                  # serve the verb set to an agent over MCP (stdio)
 ./mx bench local-agent experiment --workdir run/local-agent-trial \
   --llama-cli /path/to/llama-cli --model /path/to/model.gguf

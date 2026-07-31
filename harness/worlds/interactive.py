@@ -674,6 +674,13 @@ def _doom_session(world: InteractiveWorld, client: RawTcpPeer) -> None:
     input_fd = sys.stdin.fileno()
     output_fd = sys.stdout.fileno()
     old_attributes = termios.tcgetattr(input_fd) if sys.stdin.isatty() else None
+    display = speaker = None
+    if os.environ.get("POSITRON_DOOM_DISPLAY") or os.environ.get("POSITRON_DOOM_SPEAKER"):
+        from harness.physical_media import FramebufferSink, SpeakerSink
+        if os.environ.get("POSITRON_DOOM_DISPLAY"):
+            display = FramebufferSink(os.environ["POSITRON_DOOM_DISPLAY"])
+        if os.environ.get("POSITRON_DOOM_SPEAKER"):
+            speaker = SpeakerSink(os.environ["POSITRON_DOOM_SPEAKER"])
     if old_attributes is not None:
         tty.setraw(input_fd)
     last = 0
@@ -722,6 +729,8 @@ def _doom_session(world: InteractiveWorld, client: RawTcpPeer) -> None:
                 )
                 lines.append(line + "\x1b[K\n")
             os.write(output_fd, "".join(lines).encode())
+            if display is not None:
+                display.write(pixels)
             last = published
             next_render = now + 0.5
             world.rig.poke(FRAME_RING + 48, struct.pack("<Q", published))
@@ -743,11 +752,17 @@ def _doom_session(world: InteractiveWorld, client: RawTcpPeer) -> None:
                         pcm.extend(world.rig.peek_chunked(AUDIO_RING + 64, available - first))
                     except RigClosed:
                         return
+                if speaker is not None:
+                    speaker.write(bytes(pcm[-available:]))
                 world.rig.poke(AUDIO_RING + 48, struct.pack("<Q", audio_c + available))
     finally:
         if old_attributes is not None:
             termios.tcsetattr(input_fd, termios.TCSADRAIN, old_attributes)
         (world.workdir / "doom-audio.pcm").write_bytes(pcm)
+        if display is not None:
+            display.close()
+        if speaker is not None:
+            speaker.close()
         os.write(output_fd, b"\r\n")
 
 

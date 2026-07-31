@@ -53,6 +53,19 @@ with keyboard forwarding; captured signed 16-bit PCM is written to
 acceptance and records frame/audio sequence evidence. The renderer is a
 replaceable host reflex, not a Doom or gate dependency.
 
+Physical host reflexes are opt-in:
+
+```sh
+./mx world doom --iwad /path/to/freedoom1.wad \
+  --display /dev/fb0 --speaker default
+```
+
+`--display` writes scaled RGB pixels through Linux fbdev (16- or 32-bit,
+minimum 320×200). `--speaker` streams the bounded PCM ring to ALSA `aplay`.
+Both devices are opened by the operator-side reflex, never by Doom or the
+gate; unsupported devices fail explicitly. On systems without fbdev/ALSA, use
+the ANSI/PCM presentation or install a different reflex against `media-v1`.
+
 QEMU's configured RAM and RISC-V CPU are ample for the original engine. The
 remaining work is a small platform/runtime port and a real pixel channel, not a
 new scheduler, syscall table, filesystem, or conventional kernel.
