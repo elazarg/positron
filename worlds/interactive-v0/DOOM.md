@@ -18,18 +18,18 @@ the gate:
 | `DG_GetKey` | bounded key-event input ring |
 | `DG_GetTicksMs` | the existing read-only monotonic counter |
 | `DG_SleepMs` | initially deadline polling; later a timer/wake reflex |
-| `DG_DrawFrame` | a new bounded 320×200 pixel/frame contract |
+| `DG_DrawFrame` | `media-v1`'s bounded 320×200 indexed frame ring |
 | WAD data | externally supplied immutable region first; storage cargo later |
 | allocation/C runtime | linked into the application cargo |
-| sound | optional later reflex; not required for first acceptance |
+| sound | `media-v1`'s bounded 44.1 kHz stereo PCM ring and host media stream |
 
-The missing primitive is efficient display output. Sending every frame through
-the 4 KiB terminal ring would work only as a pathological proof and would
-exercise the wrong design. The right next slice is a `framebuffer-v1` contract
-with ownership, dimensions, format, frame sequence, and bounded overwrite or
-backpressure semantics. On QEMU, a replaceable display reflex can initially
-present that buffer through a host window; later it can own virtio-gpu or a
-physical scanout device.
+The media contracts are now specified in [`protocols/media-v1.md`](../../protocols/media-v1.md)
+and covered by the host codec tests. Sending every frame through the 4 KiB
+terminal ring would work only as a pathological proof and would exercise the
+wrong design. The media reflex instead presents the two-slot frame region and
+drains PCM into a host window/audio sink (or an operator-selected physical
+device later). Overruns are observable drops, never hidden blocking or gate
+calls.
 
 First Doom acceptance should therefore require:
 

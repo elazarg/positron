@@ -140,7 +140,8 @@ For a recorded non-interactive run:
 The launcher writes `world.json`, `transcript.jsonl`, and `verdict.json` in the
 work directory. The declared starting state and trust boundary are in
 [`worlds/interactive-v0`](worlds/interactive-v0/); the concrete path to Doom is
-in [`DOOM.md`](worlds/interactive-v0/DOOM.md). The first clean-source run and
+in [`DOOM.md`](worlds/interactive-v0/DOOM.md), with the video/audio ABI in
+[`media-v1`](protocols/media-v1.md). The first clean-source run and
 its transcript are published in
 [`INTERACTIVE-v0.md`](bench/results/INTERACTIVE-v0.md).
 

@@ -179,6 +179,17 @@ tokens are zero; inventory =
 `{ethernet-ring-v1, http-wiring, uart, virtio-net-reflex}`. Evidence and limits
 are published in `bench/results/M2-exit.md`.
 
+### M2.5 — Media contracts — **IN PROGRESS**
+
+The Doom platform edge is now specified as operator cargo rather than a gate
+feature. `protocols/media-v1.md` defines two-slot indexed video and bounded
+PCM audio; `harness/media.py` provides the incremental host stream codec and
+golden unit tests. The remaining exit work is the resident media reflex, the
+operator-supplied IWAD region, and a compiled doomgeneric application image.
+The reflex must be removable/replaced without changing the gate or the Doom
+engine, and the acceptance run must show frame and audio sequences with zero
+gate commands in the steady-state loop.
+
 ### M3 — Society — **DONE** (`bench/results/M3-exit.md`)
 
 **Proves:** chosen-per-job isolation and autonomous healing — falsification #2 continued, #7 starts (assurance honesty).
