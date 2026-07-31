@@ -30,7 +30,7 @@ from harness.rig.gateport import GatePortConfig, GatePortRig  # noqa: E402
 from harness.rig.machine import MachineConfig  # noqa: E402
 from harness.transcript.replay import validate as validate_transcript  # noqa: E402
 from harness.transcript.writer import Transcript  # noqa: E402
-from harness.verbs.api import RouteTarget  # noqa: E402
+from harness.verbs.api import RigClosed, RouteTarget  # noqa: E402
 from harness.verbs.transcribe import TranscribingRig  # noqa: E402
 
 MANIFEST_PATH = REPO / "worlds" / "interactive-v0" / "world.json"
@@ -214,6 +214,12 @@ class InteractiveWorld:
                 ),
             )
         )
+        if DOOM_MODE:
+            # A full 320x200 frame is larger than one gate reply and is read
+            # as bounded chunks. QEMU's UART-backed gate can take several
+            # seconds to answer those media peeks; do not mistake that
+            # presentation bandwidth limit for a dead machine.
+            raw.cfg.timeout = 30.0
         transcript = Transcript(
             str(workdir / "transcript.jsonl"),
             meta={"backend": raw.name, "capabilities": sorted(raw.capabilities)},
@@ -697,9 +703,15 @@ def _doom_session(world: InteractiveWorld, client: RawTcpPeer) -> None:
             if published == 0 or published == last or now < next_render:
                 continue
             slot = (published - 1) & 1
-            pixels = world.rig.peek_chunked(
-                FRAME_RING + 128 + slot * 64000, 64000
-            )
+            try:
+                pixels = world.rig.peek_chunked(
+                    FRAME_RING + 128 + slot * 64000, 64000
+                )
+            except RigClosed:
+                # The gate is still authoritative: if the slow presentation
+                # read loses the transport, leave the world cleanly rather
+                # than turning a replaceable display reflex into a traceback.
+                return
             lines = ["\x1b[H"]
             ramp = " .:-=+*#%@"
             for y in range(0, 200, 4):
@@ -722,9 +734,15 @@ def _doom_session(world: InteractiveWorld, client: RawTcpPeer) -> None:
                 available = min(audio_p - audio_c, 4096)
                 offset = audio_c % AUDIO_CAPACITY
                 first = min(available, AUDIO_CAPACITY - offset)
-                pcm.extend(world.rig.peek_chunked(AUDIO_RING + 64 + offset, first))
+                try:
+                    pcm.extend(world.rig.peek_chunked(AUDIO_RING + 64 + offset, first))
+                except RigClosed:
+                    return
                 if first < available:
-                    pcm.extend(world.rig.peek_chunked(AUDIO_RING + 64, available - first))
+                    try:
+                        pcm.extend(world.rig.peek_chunked(AUDIO_RING + 64, available - first))
+                    except RigClosed:
+                        return
                 world.rig.poke(AUDIO_RING + 48, struct.pack("<Q", audio_c + available))
     finally:
         if old_attributes is not None:
