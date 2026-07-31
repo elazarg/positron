@@ -23,3 +23,7 @@ __pycache__/
 .idea/
 *.swp
 .DS_Store
+third_party/rvdoom/doom/build/
+third_party/rvdoom/doom/doomgeneric
+third_party/rvdoom/doom/doomgeneric.bin
+third_party/rvdoom/doom/*.wad
