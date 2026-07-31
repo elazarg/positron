@@ -160,10 +160,10 @@ void DG_SleepMs(uint32_t ms)
 
 uint32_t DG_GetTicksMs()
 {
-  uint64_t result;
-  asm volatile("rdtime %0;"
-               : "=r"(result));
-  return result / 1000;
+  /* S-mode cargo cannot assume scounteren; the operator wires the CLINT
+   * monotonic counter as ordinary read-only MMIO instead. */
+  volatile uint64_t *mtime = (volatile uint64_t *)0x0200bff8ULL;
+  return (uint32_t)(*mtime / 1000);
 }
 
 typedef struct

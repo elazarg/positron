@@ -58,7 +58,7 @@ clean:
 	-rm *.wad
 	-rm $(BIN_TO_C)
 
-$(OUTPUT):	$(OBJS)
+$(OUTPUT):	$(OBJS) baremetal.ld
 	@echo [Linking $@]
 	set -e
 	@if [ "$(MAKECMDGOALS)" != "linux" ]; then \

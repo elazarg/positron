@@ -7,6 +7,8 @@
 #include "rv64gc_config.h"
 #include "doom_iwad.h"
 
+asm(".globl _stream_shell_start\n_stream_shell_start = _start");
+
 void *_sbrk(int incr)
 {
     extern uint8_t _estack;
@@ -44,6 +46,7 @@ int _putc_r(struct _reent *u1, int ch, FILE *u2)
     return 0;
 }
 
+#if 0
 __attribute__((interrupt, aligned(4))) void trap_vector(void)
 {
     uint64_t mcause = 0;
@@ -65,17 +68,14 @@ __attribute__((interrupt, aligned(4))) void trap_vector(void)
                      : "r"(mepc));
     }
 }
+#endif
 
 __attribute__((section(".text.init"), noreturn)) void _start()
 {
     asm volatile(".option push;"
                  ".option norelax;"
                  "la gp, __global_pointer$;"
-                 ".option pop;"
-                 "csrw mtvec, %0;"
-                 "csrw fcsr, 1;"
-                 :
-                 : "r"((uintptr_t)trap_vector));
+                 ".option pop;");
 
     extern uint8_t _sidata;
 

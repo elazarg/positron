@@ -7,7 +7,7 @@ _estack = _sstack - 0xC00000; /*12MiB*/
 MEMORY
 {
   /* Keep the C heap below the operator-supplied IWAD/media regions. */
-  RAM (rwx)  : ORIGIN = 0x80000000, LENGTH = 24M
+  RAM (rwx)  : ORIGIN = 0x84000000, LENGTH = 24M
 }
 
 SECTIONS
@@ -84,6 +84,7 @@ SECTIONS
     _sdata = .;
     *(.data)
     *(.data*)
+    KEEP(*(.data.keep))
     . = ALIGN(8);
     _edata = .;
     PROVIDE(__global_pointer$ = . + 0x800);

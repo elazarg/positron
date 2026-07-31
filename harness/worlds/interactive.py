@@ -37,10 +37,17 @@ MANIFEST_PATH = REPO / "worlds" / "interactive-v0" / "world.json"
 with MANIFEST_PATH.open(encoding="utf-8") as _manifest_handle:
     MANIFEST = json.load(_manifest_handle)
 
+DOOM_MODE = os.environ.get("POSITRON_DOOM") == "1"
+DOOM_IWAD = Path(os.environ.get("POSITRON_IWAD", ""))
 GATE = REPO / MANIFEST["components"]["gate"]["image"]
 DRIVER = REPO / MANIFEST["components"]["virtio-net"]["image"]
 TERMINAL = REPO / MANIFEST["components"]["terminal-stream"]["image"]
-APPLICATION = REPO / MANIFEST["components"]["application"]["image"]
+APPLICATION = (
+    REPO / "third_party" / "rvdoom" / "doom" / "doomgeneric"
+    if DOOM_MODE
+    else REPO / MANIFEST["components"]["application"]["image"]
+)
+DOOM_BIN = REPO / "third_party" / "rvdoom" / "doom" / "doomgeneric.bin"
 
 DRIVER_HART = MANIFEST["components"]["virtio-net"]["hart"]
 TERMINAL_HART = MANIFEST["components"]["terminal-stream"]["hart"]
@@ -62,6 +69,10 @@ TERMINAL_STACK = _address("terminal_stack_top")
 APPLICATION_STACK = _address("application_stack_top")
 APPLICATION_INPUT = _address("application_input_ring")
 APPLICATION_OUTPUT = _address("application_output_ring")
+FRAME_RING = 0x83C00000
+AUDIO_RING = 0x83D00000
+AUDIO_CAPACITY = 65536
+DOOM_STACK = 0x857F0000
 
 ETHERNET_MAGIC = 0x3147_4E49_5257_584D
 ETHERNET_CAPACITY = 8
@@ -155,7 +166,10 @@ class InteractiveWorld:
 
     @classmethod
     def launch(cls, workdir: Path) -> "InteractiveWorld":
-        for path in (GATE, DRIVER, TERMINAL, APPLICATION):
+        required = (GATE, DRIVER, TERMINAL, APPLICATION)
+        if DOOM_MODE:
+            required += (DOOM_BIN,)
+        for path in required:
             if not path.is_file():
                 raise FileNotFoundError(f"missing {path}; run ./mx build first")
         workdir.mkdir(parents=True, exist_ok=True)
@@ -174,17 +188,29 @@ class InteractiveWorld:
         listener.bind(("127.0.0.1", 0))
         listener.listen(1)
         cable_port = listener.getsockname()[1]
+        extra_args = [
+            "-netdev",
+            f"socket,id=n0,connect=127.0.0.1:{cable_port}",
+            "-device",
+            "virtio-net-device,netdev=n0,mac=52:54:00:12:34:56",
+        ]
+        if DOOM_MODE:
+            if not DOOM_IWAD.is_file():
+                raise FileNotFoundError(
+                    "POSITRON_IWAD must point to an operator-supplied IWAD"
+                )
+            extra_args += [
+                "-device",
+                f"loader,file={DOOM_IWAD.resolve()},addr=0x82000000",
+                "-device",
+                f"loader,file={DOOM_BIN.resolve()},addr=0x84000000",
+            ]
         raw = GatePortRig(
             GatePortConfig(
                 kernel=str(GATE),
                 workdir=str(workdir),
                 machine=MachineConfig(
-                    extra_args=(
-                        "-netdev",
-                        f"socket,id=n0,connect=127.0.0.1:{cable_port}",
-                        "-device",
-                        "virtio-net-device,netdev=n0,mac=52:54:00:12:34:56",
-                    )
+                    extra_args=tuple(extra_args)
                 ),
             )
         )
@@ -236,7 +262,10 @@ class InteractiveWorld:
             driver_image = ElfImage.from_file(str(DRIVER))
             terminal_image = ElfImage.from_file(str(TERMINAL))
             application_image = ElfImage.from_file(str(APPLICATION))
-            for image in (driver_image, terminal_image, application_image):
+            images = (driver_image, terminal_image)
+            if not DOOM_MODE:
+                images = (driver_image, terminal_image, application_image)
+            for image in images:
                 _load(rig, image)
             driver_symbols = driver_image.symbols
             terminal_symbols = terminal_image.symbols
@@ -265,6 +294,18 @@ class InteractiveWorld:
             stream_ring = stream_header + bytes(STREAM_BYTES - len(stream_header))
             rig.poke_chunked(APPLICATION_INPUT, stream_ring)
             rig.poke_chunked(APPLICATION_OUTPUT, stream_ring)
+            if DOOM_MODE:
+                frame_header = struct.pack(
+                    "<8Q", 0x0031_5246_5849_5050, 320, 200, 1, 2, 0, 0, 0
+                )
+                # QEMU RAM is already zeroed; only the contract header needs a
+                # transcribed write. Slots remain operator-owned media memory.
+                rig.poke(FRAME_RING, frame_header)
+                audio_header = struct.pack(
+                    "<8Q", 0x0031_4455_5849_5050, 44_100, 2, 1,
+                    AUDIO_CAPACITY, 0, 0, 0
+                )
+                rig.poke(AUDIO_RING, audio_header)
 
             claim = plic + 0x20_0000 + 0x1000 * (2 * DRIVER_HART + 1) + 4
             rig.poke(
@@ -333,7 +374,7 @@ class InteractiveWorld:
             rig.run(
                 APPLICATION_HART,
                 application_symbols["_stream_shell_start"],
-                {"sp": APPLICATION_STACK},
+                {"sp": DOOM_STACK if DOOM_MODE else APPLICATION_STACK},
                 Priv.S,
             )
             rig.run(
@@ -453,6 +494,14 @@ class InteractiveWorld:
         application_output = struct.unpack(
             "<2Q", self.rig.peek(APPLICATION_OUTPUT + 16, 16)
         )
+        media = None
+        if DOOM_MODE:
+            media = {
+                "frame_published": struct.unpack("<Q", self.rig.peek(FRAME_RING + 40, 8))[0],
+                "frame_consumed": struct.unpack("<Q", self.rig.peek(FRAME_RING + 48, 8))[0],
+                "audio_producer": struct.unpack("<Q", self.rig.peek(AUDIO_RING + 40, 8))[0],
+                "audio_consumer": struct.unpack("<Q", self.rig.peek(AUDIO_RING + 48, 8))[0],
+            }
         satp = {
             str(hart): self.rig.sysreg("satp", hart=hart)
             for hart in (DRIVER_HART, TERMINAL_HART, APPLICATION_HART)
@@ -462,7 +511,7 @@ class InteractiveWorld:
             for event in self.rig.poll_events(0.1)
             if event.name in {"irq", "trap"}
         ]
-        return {
+        result = {
             "stats": {
                 "virtio-net": list(driver),
                 "terminal-stream": list(terminal),
@@ -489,6 +538,9 @@ class InteractiveWorld:
             "satp": satp,
             "surfaced_events": surfaced,
         }
+        if media is not None:
+            result["media"] = media
+        return result
 
     def close(self) -> None:
         if self._closed:
@@ -524,7 +576,9 @@ class InteractiveWorld:
                 stats.get("terminal-stream", [0] * 8)[7] >= 1
             ),
             "application produced output": (
-                stats.get("application", [0] * 4)[3] > 0
+                state.get("media", {}).get("frame_published", 0) > 0
+                if DOOM_MODE
+                else stats.get("application", [0] * 4)[3] > 0
             ),
             "no gate command during interaction": self.external_commands == 0,
             "cargo ran without page tables": not any(
@@ -604,6 +658,81 @@ def _interactive_session(client: RawTcpPeer) -> None:
             os.write(output_fd, b"\r\n")
 
 
+def _doom_session(world: InteractiveWorld, client: RawTcpPeer) -> None:
+    """Present indexed frames in a plain terminal while forwarding keys.
+
+    This is deliberately an operator-side presentation loop. The Doom hart
+    never calls the gate; the peeks are only the replaceable host display
+    reflex. PCM is retained as evidence because this host has no audio device.
+    """
+    input_fd = sys.stdin.fileno()
+    output_fd = sys.stdout.fileno()
+    old_attributes = termios.tcgetattr(input_fd) if sys.stdin.isatty() else None
+    if old_attributes is not None:
+        tty.setraw(input_fd)
+    last = 0
+    next_render = 0.0
+    pcm = bytearray()
+    try:
+        os.write(output_fd, b"\x1b[2J\x1b[H")
+        while not client.closed:
+            readable, _writable, _exceptional = select.select(
+                [input_fd, client.sock], [], [], 0.20
+            )
+            if client.sock in readable:
+                data = client.receive()
+                if data:
+                    os.write(output_fd, data)
+            if input_fd in readable:
+                data = os.read(input_fd, 1024)
+                if not data:
+                    return
+                before, separator, _after = data.partition(b"\x1d")
+                if before:
+                    client.send(before)
+                if separator:
+                    return
+            published = struct.unpack("<Q", world.rig.peek(FRAME_RING + 40, 8))[0]
+            now = time.monotonic()
+            if published == 0 or published == last or now < next_render:
+                continue
+            slot = (published - 1) & 1
+            pixels = world.rig.peek_chunked(
+                FRAME_RING + 128 + slot * 64000, 64000
+            )
+            lines = ["\x1b[H"]
+            ramp = " .:-=+*#%@"
+            for y in range(0, 200, 4):
+                row = pixels[y * 320 : (y + 4) * 320]
+                line = "".join(
+                    ramp[row[x * 4] * len(ramp) // 256]
+                    for x in range(80)
+                )
+                lines.append(line + "\x1b[K\n")
+            os.write(output_fd, "".join(lines).encode())
+            last = published
+            next_render = now + 0.5
+            world.rig.poke(FRAME_RING + 48, struct.pack("<Q", published))
+            audio_p = struct.unpack("<Q", world.rig.peek(AUDIO_RING + 40, 8))[0]
+            audio_c = struct.unpack("<Q", world.rig.peek(AUDIO_RING + 48, 8))[0]
+            if audio_p > audio_c:
+                # Keep each presentation tick bounded: the producer may have
+                # wrapped while the operator was away, but a giant historical
+                # drain would monopolize the gate and make Ctrl-] sluggish.
+                available = min(audio_p - audio_c, 4096)
+                offset = audio_c % AUDIO_CAPACITY
+                first = min(available, AUDIO_CAPACITY - offset)
+                pcm.extend(world.rig.peek_chunked(AUDIO_RING + 64 + offset, first))
+                if first < available:
+                    pcm.extend(world.rig.peek_chunked(AUDIO_RING + 64, available - first))
+                world.rig.poke(AUDIO_RING + 48, struct.pack("<Q", audio_c + available))
+    finally:
+        if old_attributes is not None:
+            termios.tcsetattr(input_fd, termios.TCSADRAIN, old_attributes)
+        (world.workdir / "doom-audio.pcm").write_bytes(pcm)
+        os.write(output_fd, b"\r\n")
+
+
 def run(workdir: Path, commands: list[str]) -> dict[str, Any]:
     world = InteractiveWorld.launch(workdir)
     try:
@@ -613,12 +742,14 @@ def run(workdir: Path, commands: list[str]) -> dict[str, Any]:
             client.connect()
             if commands:
                 _command_session(client, commands)
+            elif DOOM_MODE and os.environ.get("POSITRON_DOOM_SMOKE_SECONDS"):
+                time.sleep(float(os.environ["POSITRON_DOOM_SMOKE_SECONDS"]))
             else:
                 print(
                     "interactive-v0 is live; press Ctrl-] to leave",
                     file=sys.stderr,
                 )
-                _interactive_session(client)
+                _doom_session(world, client) if DOOM_MODE else _interactive_session(client)
         world.end_external_window(started)
     finally:
         world.close()

@@ -40,6 +40,19 @@ First Doom acceptance should therefore require:
 5. the gate can freeze and recover the complete running state;
 6. no proprietary WAD is committed—the operator supplies game data separately.
 
+That acceptance path is now runnable in QEMU. Build the freestanding cargo
+with `tools/build_doom.py`, then launch:
+
+```sh
+./mx world doom --iwad /path/to/freedoom1.wad
+```
+
+The default presentation is an operator-side ANSI renderer (80×50 grayscale)
+with keyboard forwarding; captured signed 16-bit PCM is written to
+`doom-audio.pcm` on exit. `--smoke-seconds N` runs the same world headlessly for
+acceptance and records frame/audio sequence evidence. The renderer is a
+replaceable host reflex, not a Doom or gate dependency.
+
 QEMU's configured RAM and RISC-V CPU are ample for the original engine. The
 remaining work is a small platform/runtime port and a real pixel channel, not a
 new scheduler, syscall table, filesystem, or conventional kernel.

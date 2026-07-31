@@ -179,18 +179,19 @@ tokens are zero; inventory =
 `{ethernet-ring-v1, http-wiring, uart, virtio-net-reflex}`. Evidence and limits
 are published in `bench/results/M2-exit.md`.
 
-### M2.5 — Media contracts — **IN PROGRESS**
+### M2.5 — Media contracts — **DONE**
 
 The Doom platform edge is now specified as operator cargo rather than a gate
 feature. `protocols/media-v1.md` defines two-slot indexed video and bounded
 PCM audio; `harness/media.py` provides the incremental host stream codec and
 golden unit tests. `recipes/media-sink` is now the first replaceable consumer:
-it validates and drains both rings with bounded drop accounting. The remaining
-exit work is a presentation/audio transport reflex, the operator-supplied IWAD
-region, and a compiled doomgeneric application image.
-The reflex must be removable/replaced without changing the gate or the Doom
-engine, and the acceptance run must show frame and audio sequences with zero
-gate commands in the steady-state loop.
+it validates and drains both rings with bounded drop accounting. The Doom cargo
+and `./mx world doom` now exercise the edge: the operator supplies the IWAD,
+the application publishes frames and PCM, and the host ANSI presentation
+reflex forwards keys while capturing audio. The reflex remains
+removable/replaced without changing the gate or Doom engine; smoke acceptance
+shows non-zero frame/audio sequences with zero gate commands in the steady-state
+loop. A physical display/audio reflex remains future work.
 
 ### M3 — Society — **DONE** (`bench/results/M3-exit.md`)
 

@@ -106,6 +106,8 @@ python3 -m bench.m2_compare --workdir /tmp/m2 --ledger /tmp/m2-ledger.json
 ./mx shell                # human operator shell on the real gate/QEMU backend
 ./mx console              # the same surface on the zero-gate puppet workshop
 ./mx world interactive    # install interactive-v0 and enter its resident shell
+./mx world doom --iwad /path/to/freedoom1.wad
+                          # run the Doom cargo with the operator-supplied IWAD
 ./mx mcp                  # serve the verb set to an agent over MCP (stdio)
 ./mx bench local-agent experiment --workdir run/local-agent-trial \
   --llama-cli /path/to/llama-cli --model /path/to/model.gguf
@@ -135,6 +137,13 @@ For a recorded non-interactive run:
 ```sh
 ./mx world interactive --workdir run/interactive-v0 \
   --command id --command uptime
+```
+
+For a Doom smoke acceptance (no interactive terminal required):
+
+```sh
+./mx world doom --iwad /path/to/freedoom1.wad --smoke-seconds 5 \
+  --workdir run/doom-v0
 ```
 
 The launcher writes `world.json`, `transcript.jsonl`, and `verdict.json` in the

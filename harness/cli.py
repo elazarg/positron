@@ -223,7 +223,10 @@ def cmd_demo(args) -> int:
 
 
 def cmd_world(args) -> int:
-    mod = {"interactive": "harness.worlds.interactive"}.get(args.which)
+    mod = {
+        "interactive": "harness.worlds.interactive",
+        "doom": "harness.worlds.doom",
+    }.get(args.which)
     if mod is None:
         print(f"no such world: {args.which}", file=sys.stderr)
         return 2
@@ -869,7 +872,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.set_defaults(func=cmd_demo)
 
     sp = sub.add_parser("world", help="install and enter a named starting world")
-    sp.add_argument("which", choices=["interactive"])
+    sp.add_argument("which", choices=["interactive", "doom"])
     sp.add_argument("rest", nargs=argparse.REMAINDER)
     sp.set_defaults(func=cmd_world)
 

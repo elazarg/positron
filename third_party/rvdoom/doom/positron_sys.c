@@ -3,6 +3,12 @@
 #include <stddef.h>
 #include <stdio.h>
 
+/* Compatibility block for the interactive world launcher. These are ordinary
+ * application data, not a syscall ABI; the Doom platform does not inspect
+ * them. */
+__attribute__((used, section(".data.keep"))) uint64_t CONFIG[4];
+__attribute__((used, section(".data.keep"))) uint64_t STATS[7] = { 1, 0, 0, 0, 0, 0, 0 };
+
 volatile unsigned char *positron_uart = (volatile unsigned char *)0x10000000;
 int _write(int fd, const char *data, int size)
 {
@@ -32,6 +38,13 @@ void *__tls_base = 0;
 #undef stdin
 #undef stdout
 #undef stderr
-FILE *const stdin = 0;
-FILE *const stdout = 0;
-FILE *const stderr = 0;
+/* The gate owns the UART. Doom diagnostics stay local/quiet rather than
+ * corrupting the operator protocol; a future console reflex can route them. */
+static int stream_put(char c, FILE *f) { (void)c; (void)f; return 0; }
+static int stream_get(FILE *f) { (void)f; return EOF; }
+static int stream_flush(FILE *f) { (void)f; return 0; }
+static FILE out_stream = { 0, __SWR, stream_put, stream_get, stream_flush };
+static FILE in_stream = { 0, __SRD, stream_put, stream_get, stream_flush };
+FILE *const stdin = &in_stream;
+FILE *const stdout = &out_stream;
+FILE *const stderr = &out_stream;
