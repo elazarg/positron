@@ -184,8 +184,10 @@ are published in `bench/results/M2-exit.md`.
 The Doom platform edge is now specified as operator cargo rather than a gate
 feature. `protocols/media-v1.md` defines two-slot indexed video and bounded
 PCM audio; `harness/media.py` provides the incremental host stream codec and
-golden unit tests. The remaining exit work is the resident media reflex, the
-operator-supplied IWAD region, and a compiled doomgeneric application image.
+golden unit tests. `recipes/media-sink` is now the first replaceable consumer:
+it validates and drains both rings with bounded drop accounting. The remaining
+exit work is a presentation/audio transport reflex, the operator-supplied IWAD
+region, and a compiled doomgeneric application image.
 The reflex must be removable/replaced without changing the gate or the Doom
 engine, and the acceptance run must show frame and audio sequences with zero
 gate commands in the steady-state loop.
