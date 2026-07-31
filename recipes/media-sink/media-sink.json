@@ -1,0 +1,43 @@
+{
+ "args": {},
+ "bss_bytes": 56,
+ "built_from": "recipes/media-sink",
+ "elf_sha256": "sha256:dfb4c5ad2259af66f46b0cb574e8041a1a78dd8bf10b340803b5acd00979ba78",
+ "entry": 2149777408,
+ "load_addr": 2149777408,
+ "machine": "riscv64",
+ "name": "media-sink",
+ "notes": "media-sink",
+ "priv": "S",
+ "segments": [
+  {
+   "len": 292,
+   "paddr": 2149777408,
+   "perm": "r-x",
+   "zeros": 0
+  },
+  {
+   "len": 16,
+   "paddr": 2149777704,
+   "perm": "r--",
+   "zeros": 0
+  },
+  {
+   "len": 56,
+   "paddr": 2149777720,
+   "perm": "rw-",
+   "zeros": 56
+  }
+ ],
+ "sha256": "sha256:f924821e5dc809b37fd595a4c997e379e31ece4ff5fdc041fd919cadf4e93aaa",
+ "sidecar_version": 1,
+ "size": 368,
+ "symbols": {
+  "CONFIG": 2149777720,
+  "LOAD_ADDR": 2149777408,
+  "STATS": 2149777736,
+  "_media_sink_end": 2149777776,
+  "_media_sink_start": 2149777408,
+  "media_sink_start": 2149777422
+ }
+}
