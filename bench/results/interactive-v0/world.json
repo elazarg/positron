@@ -1,0 +1,84 @@
+{
+  "assurance": {
+    "gate": "mechanism-proved and tested as documented by the repository",
+    "isolation": "none; trusted S-mode cargo shares flat physical memory",
+    "world": "tested"
+  },
+  "components": {
+    "application": {
+      "entry": "_stream_shell_start",
+      "hart": 3,
+      "image": "build/workloads/stream-shell.elf",
+      "role": "replaceable application"
+    },
+    "gate": {
+      "hart": 0,
+      "image": "build/gate/gate.elf",
+      "role": "constitutional recovery and port"
+    },
+    "terminal-stream": {
+      "entry": "_terminal_stream_start",
+      "hart": 2,
+      "image": "build/recipes/terminal-stream.elf",
+      "role": "TCP termination and bounded byte-stream reflex"
+    },
+    "virtio-net": {
+      "entry": "_net_start",
+      "hart": 1,
+      "image": "build/recipes/virtio-net.elf",
+      "role": "sole NIC owner and interrupt reflex"
+    }
+  },
+  "contracts": {
+    "application-config": [
+      "input_ring",
+      "output_ring",
+      "monotonic_counter",
+      "counter_hz"
+    ],
+    "terminal-stream->application": "stream-ring-v1",
+    "virtio-net->terminal-stream": "ethernet-ring-v1"
+  },
+  "description": "A recoverable four-hart interactive POSITRON starting world",
+  "memory": {
+    "application_input_ring": "0x81800000",
+    "application_output_ring": "0x81802000",
+    "application_stack_top": "0x81720000",
+    "ethernet_rx_ring": "0x81600000",
+    "ethernet_tx_ring": "0x81605000",
+    "rx_buffers": "0x81410000",
+    "rx_queue": "0x81400000",
+    "terminal_stack_top": "0x81710000",
+    "tx_buffers": "0x81420000",
+    "tx_queue": "0x81404000",
+    "virtio_net_stack_top": "0x81700000"
+  },
+  "minimum_harts": 4,
+  "name": "interactive-v0",
+  "network": {
+    "ipv4": "10.0.2.15",
+    "mac": "52:54:00:12:34:56",
+    "prefix": 24,
+    "tcp_port": 2323
+  },
+  "resolved": {
+    "backend": "gateport-uart",
+    "harts": 4,
+    "images": {
+      "build/gate/gate.elf": "sha256:0bf59143d8409c400bc89217188d15e4df30816e5ec8bccc4fd5d663ec091ea1",
+      "build/recipes/terminal-stream.elf": "sha256:ef1eeb595c6730437f94b73438f902764348b01a79257f6d82da41e043d5e825",
+      "build/recipes/virtio-net.elf": "sha256:3ac3ffbbd32ac47339eec1a1ad52fe3ccac7c438239590828cee6f97774f039a",
+      "build/workloads/stream-shell.elf": "sha256:a3366b252869e2001bd64c02ba74777d6a1f333be7160e258989c462dc12498b"
+    },
+    "mtime": "0x200bff8",
+    "timebase_hz": 10000000,
+    "virtio_net_base": "0x10008000",
+    "virtio_net_irq": 8
+  },
+  "schema": 1,
+  "source": {
+    "git_commit": "c571cf7a6cda0b43f617469708d55972248deff3",
+    "working_tree_clean": true
+  },
+  "status": "candidate"
+}

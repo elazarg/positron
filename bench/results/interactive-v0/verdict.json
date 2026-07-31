@@ -1,0 +1,82 @@
+{
+  "checks": {
+    "all components became ready": true,
+    "application produced output": true,
+    "cargo ran without page tables": true,
+    "clean shutdown": true,
+    "no component reported an error": true,
+    "no gate command during interaction": true,
+    "no surfaced IRQ or trap": true,
+    "terminal accepted a connection": true,
+    "transcript validates structurally": true
+  },
+  "close_errors": [],
+  "ok": true,
+  "operator_commands_during_interaction": 0,
+  "source": {
+    "git_commit": "c571cf7a6cda0b43f617469708d55972248deff3",
+    "working_tree_clean": true
+  },
+  "state": {
+    "rings": {
+      "application_input": {
+        "consumer": 46,
+        "producer": 46
+      },
+      "application_output": {
+        "consumer": 226,
+        "producer": 226
+      },
+      "ethernet_rx": {
+        "consumer": 15,
+        "producer": 15
+      },
+      "ethernet_tx": {
+        "consumer": 10,
+        "producer": 10
+      }
+    },
+    "satp": {
+      "1": 0,
+      "2": 0,
+      "3": 0
+    },
+    "stats": {
+      "application": [
+        1,
+        0,
+        46,
+        226,
+        4,
+        11,
+        0
+      ],
+      "terminal-stream": [
+        1,
+        0,
+        15,
+        10,
+        0,
+        46,
+        226,
+        1,
+        0
+      ],
+      "virtio-net": [
+        1,
+        0,
+        15,
+        10,
+        0,
+        15,
+        10,
+        15,
+        10,
+        0
+      ]
+    },
+    "surfaced_events": []
+  },
+  "transcript_problems": [],
+  "world": "interactive-v0"
+}
