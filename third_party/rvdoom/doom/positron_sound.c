@@ -42,7 +42,10 @@ sound_module_t positron_sound = {
     devices, 2, init_sound, shutdown_sound, get_lump, update_sound,
     update_params, start_sound, stop_sound, playing, cache_sounds
 };
-sound_module_t *DG_sound_module = &positron_sound;
+sound_module_t DG_sound_module = {
+    devices, 2, init_sound, shutdown_sound, get_lump, update_sound,
+    update_params, start_sound, stop_sound, playing, cache_sounds
+};
 
 static boolean music_init(void) { return true; }
 static void music_shutdown(void) { }
@@ -60,4 +63,8 @@ music_module_t positron_music = {
     music_resume, music_register, music_unregister, music_play, music_stop,
     music_playing, update_sound
 };
-music_module_t *DG_music_module = &positron_music;
+music_module_t DG_music_module = {
+    devices, 2, music_init, music_shutdown, music_volume, music_pause,
+    music_resume, music_register, music_unregister, music_play, music_stop,
+    music_playing, update_sound
+};

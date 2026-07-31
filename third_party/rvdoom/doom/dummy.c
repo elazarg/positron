@@ -48,6 +48,12 @@ void I_InitTimidityConfig(void)
 
 #endif
 
+#ifdef FEATURE_SOUND
+int use_libsamplerate = 0;
+float libsamplerate_scale = 1.0f;
+void I_InitTimidityConfig(void) { }
+#endif
+
 /*---------------------------------------------------------------------*
  *  eof                                                                *
  *---------------------------------------------------------------------*/

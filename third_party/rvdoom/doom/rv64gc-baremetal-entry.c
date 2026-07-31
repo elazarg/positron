@@ -26,6 +26,7 @@ void *_sbrk(int incr)
     return old_ptr;
 }
 
+#if 0
 int _write(int handle, char *data, int size)
 {
     for (int i = 0; i < size; i++)
@@ -35,6 +36,7 @@ int _write(int handle, char *data, int size)
 
     return size;
 }
+#endif
 
 int _putc_r(struct _reent *u1, int ch, FILE *u2)
 {

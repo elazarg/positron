@@ -11,11 +11,13 @@ else
 	VB=@
 endif
 
+.ONESHELL:
+
 
 CCLINUX=riscv64-unknown-linux-gnu-gcc
 CCBARE=riscv64-unknown-elf-gcc
 OBJCOPY=riscv64-unknown-elf-objcopy
-CFLAGS+= -O3 -mcmodel=medany -mabi=lp64d -march=rv64gc $(INCLUDES)
+CFLAGS+= -O3 -mcmodel=medany -mabi=lp64 -march=rv64imac_zicsr_zifencei $(INCLUDES)
 CFLAGS+= -Wall
 LDFLAGS += -Wl,--no-warn-rwx-segments -flto
 EMULATOR=rv64gc_emu
@@ -35,8 +37,7 @@ ifeq ("$(MAKECMDGOALS)","linux")
 	CFLAGS += -DLINUX_TARGET=1 -DBAREMETAL_TARGET=0 -lm -lc -lgcc -lc -static
 else
 	CFLAGS += -nostartfiles -DLINUX_TARGET=0 -DBAREMETAL_TARGET=1 -DFEATURE_SOUND
-	# picolibc's minimal crt0 supplies the C entry; the operator still owns the
-	# linked image and may replace it with a smaller hand-written start later.
+	SRC_DOOM += rv64gc-baremetal-entry.o
 	LDFLAGS += -Tbaremetal.ld
 	CC=$(CCBARE)
 endif
@@ -59,7 +60,7 @@ clean:
 
 $(OUTPUT):	$(OBJS)
 	@echo [Linking $@]
-	
+	set -e
 	@if [ "$(MAKECMDGOALS)" != "linux" ]; then \
 		$(CCBARE) $(CFLAGS) $(LDFLAGS) $(OBJS) -o $(OUTPUT); \
 		$(OBJCOPY) -O binary $(OUTPUT) $(OUTPUT).bin; \

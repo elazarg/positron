@@ -49,7 +49,7 @@ def main() -> int:
         f"-I{include}"
     )
     env["LDFLAGS"] = (
-        f"--specs={specs} --crt0=hosted -oslib=none -Tbaremetal.ld "
+        f"--specs={specs} --crt0=none -oslib=none "
         f"-Wl,--no-warn-rwx-segments -L{lib} -lm"
     )
     # The Makefile's iwad target is intentionally not used: it would embed the

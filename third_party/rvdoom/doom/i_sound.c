@@ -65,8 +65,8 @@ int snd_sfxdevice = SNDDEVICE_SB;
 
 extern void I_InitTimidityConfig(void);
 #ifdef FEATURE_SOUND
-extern sound_module_t* DG_sound_module;
-extern music_module_t* DG_music_module;
+extern sound_module_t DG_sound_module;
+extern music_module_t DG_music_module;
 #endif
 extern sound_module_t sound_pcsound_module;
 extern music_module_t music_opl_module;
