@@ -1,8 +1,8 @@
-"""Small raw-Ethernet peer used by M2 acceptance tests and benchmarks.
+"""Small raw-Ethernet peers used by acceptance tests and world launchers.
 
 QEMU's socket netdev carries each Ethernet frame behind a four-byte big-endian
-length.  This module implements that cable framing plus only the ARP/IPv4/TCP
-client behavior Maxwell's static HTTP service needs.  It is deliberately not a
+length. This module implements that cable framing plus the narrow ARP/IPv4/TCP
+client behavior POSITRON's static services need. It is deliberately not a
 general host network stack.
 """
 
@@ -320,6 +320,189 @@ class RawHttpPeer:
                 f"flags=0x{flags:x} payload={payload!r}"
             )
         return HttpResult(bytes(response), completed_ns - started, source_port)
+
+
+class RawTcpPeer:
+    """One persistent TCP byte stream on QEMU's raw Ethernet cable.
+
+    It exists because QEMU's socket netdev exposes Ethernet frames, not a host
+    TAP device or a host TCP port. The class is an operator-side cable adapter;
+    no part of it runs in the guest or becomes an ambient guest service.
+    """
+
+    def __init__(
+        self,
+        sock: socket.socket,
+        *,
+        destination_port: int,
+        source_port: int = 49152,
+        initial_sequence: int = 1000,
+    ):
+        if not 0 < destination_port <= 0xFFFF:
+            raise ValueError(f"invalid destination port {destination_port}")
+        if not 0 < source_port <= 0xFFFF:
+            raise ValueError(f"invalid source port {source_port}")
+        self.sock = sock
+        self.sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        self.destination_port = destination_port
+        self.source_port = source_port
+        self.client_sequence = initial_sequence
+        self.server_sequence = 0
+        self.connected = False
+        self.closed = False
+        self._resolved = False
+        self._buffer = bytearray()
+
+    def resolve(self) -> None:
+        if self._resolved:
+            return
+        peer_send(self.sock, arp_request())
+        arp = parse_arp_reply(recv_arp_reply(self.sock))
+        expected = (1, 0x0800, 6, 4, 2, GUEST_MAC, GUEST_IP, HOST_MAC, HOST_IP)
+        if arp != expected:
+            raise ValueError(f"unexpected ARP fields: {arp!r}")
+        self._resolved = True
+
+    def connect(self) -> None:
+        if self.connected:
+            return
+        if self.closed:
+            raise ValueError("TCP peer is closed")
+        self.resolve()
+        peer_send(
+            self.sock,
+            tcp_frame(
+                self.client_sequence,
+                0,
+                TCP_SYN,
+                source_port=self.source_port,
+                destination_port=self.destination_port,
+            ),
+        )
+        sequence, acknowledgement, flags, payload = parse_tcp(recv_tcp(self.sock))
+        expected_ack = self.client_sequence + 1
+        if acknowledgement != expected_ack:
+            raise ValueError(
+                f"SYN-ACK acknowledged {acknowledgement}, expected {expected_ack}"
+            )
+        if flags & (TCP_SYN | TCP_ACK) != TCP_SYN | TCP_ACK or payload:
+            raise ValueError(f"unexpected SYN-ACK: flags=0x{flags:x}, data={payload!r}")
+        self.client_sequence = expected_ack
+        self.server_sequence = sequence + 1
+        peer_send(
+            self.sock,
+            tcp_frame(
+                self.client_sequence,
+                self.server_sequence,
+                TCP_ACK,
+                source_port=self.source_port,
+                destination_port=self.destination_port,
+            ),
+        )
+        self.connected = True
+
+    def send(self, data: bytes) -> None:
+        if not self.connected or self.closed:
+            raise ValueError("TCP peer is not connected")
+        for offset in range(0, len(data), 1024):
+            chunk = data[offset : offset + 1024]
+            peer_send(
+                self.sock,
+                tcp_frame(
+                    self.client_sequence,
+                    self.server_sequence,
+                    TCP_PSH | TCP_ACK,
+                    chunk,
+                    source_port=self.source_port,
+                    destination_port=self.destination_port,
+                ),
+            )
+            self.client_sequence += len(chunk)
+
+    def receive(self) -> bytes:
+        """Receive one flow packet, acknowledge it, and return new payload."""
+        if not self.connected or self.closed:
+            raise ValueError("TCP peer is not connected")
+        sequence, acknowledgement, flags, payload = parse_tcp(recv_tcp(self.sock))
+        if acknowledgement > self.client_sequence:
+            raise ValueError(
+                f"server acknowledged unsent sequence {acknowledgement}, "
+                f"client is at {self.client_sequence}"
+            )
+
+        fresh = payload
+        if sequence < self.server_sequence:
+            overlap = self.server_sequence - sequence
+            fresh = payload[overlap:] if overlap < len(payload) else b""
+        elif sequence != self.server_sequence:
+            raise ValueError(
+                f"server sequence {sequence}, expected {self.server_sequence}"
+            )
+        self.server_sequence += len(fresh)
+
+        fin_sequence = sequence + len(payload)
+        fresh_fin = bool(flags & TCP_FIN) and fin_sequence == self.server_sequence
+        if fresh_fin:
+            self.server_sequence += 1
+            self.closed = True
+        if payload or flags & TCP_FIN:
+            peer_send(
+                self.sock,
+                tcp_frame(
+                    self.client_sequence,
+                    self.server_sequence,
+                    TCP_ACK,
+                    source_port=self.source_port,
+                    destination_port=self.destination_port,
+                ),
+            )
+        return fresh
+
+    def recv_until(
+        self,
+        marker: bytes,
+        *,
+        timeout: float = 3.0,
+        limit: int = 65536,
+    ) -> bytes:
+        """Return through `marker`, retaining any following bytes."""
+        if not marker:
+            raise ValueError("marker must not be empty")
+        deadline = time.monotonic() + timeout
+        previous_timeout = self.sock.gettimeout()
+        try:
+            while True:
+                end = self._buffer.find(marker)
+                if end >= 0:
+                    end += len(marker)
+                    result = bytes(self._buffer[:end])
+                    del self._buffer[:end]
+                    return result
+                if len(self._buffer) > limit:
+                    raise ValueError(
+                        f"TCP stream exceeded {limit} bytes without {marker!r}"
+                    )
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise TimeoutError(
+                        f"TCP stream did not produce {marker!r}; "
+                        f"received {bytes(self._buffer)!r}"
+                    )
+                self.sock.settimeout(remaining)
+                try:
+                    self._buffer += self.receive()
+                except socket.timeout as exc:
+                    raise TimeoutError(
+                        f"TCP stream did not produce {marker!r}; "
+                        f"received {bytes(self._buffer)!r}"
+                    ) from exc
+                if self.closed and marker not in self._buffer:
+                    raise EOFError(
+                        f"TCP stream closed before {marker!r}; "
+                        f"received {bytes(self._buffer)!r}"
+                    )
+        finally:
+            self.sock.settimeout(previous_timeout)
 
 
 def _http_complete(response: bytes | bytearray) -> bool:

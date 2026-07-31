@@ -39,6 +39,7 @@ fail.
 | `ecall-reflex` | exception 9 (`ecall` from S-mode) | a reflex on the metal with the gate off the path; a *syscall* as an operator's installation rather than a platform facility | `tested` |
 | `rtc-tick` | PLIC source 11 (goldfish RTC) | the same property through a real **device** interrupt: RTC → PLIC → `mideleg` → `stvec` → reflex, with the gate executing nothing per interrupt | `tested` |
 | `virtio-net` | a discovered virtio NIC's PLIC source | sole device ownership behind bounded Ethernet RX/TX rings; policy runs as a separate workload with both mind and gate off the per-packet path | `tested` |
+| `terminal-stream` | Ethernet rings plus two application byte rings | TCP is replaceable world cargo: a transport-independent application gets bounded input/output without inheriting a socket or device ABI | `tested` |
 
 ## The UART echo reflex, and why it is not here
 

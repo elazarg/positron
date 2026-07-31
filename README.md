@@ -28,6 +28,7 @@ map of what exists in the tree today, and how to run it.
 | **M4 — Judgment** (two live adaptive benchmarks; LLM clause falsified) | implemented |
 | **M5 — Become** (transactional replacement + fenced sequence-continuous NIC handoff) | implemented |
 | **M6 — Metal** (BeagleV-Fire selected; physical port and per-master DMA confinement) | in progress |
+| **interactive-v0** (named four-hart world; resident transport-independent shell) | candidate, runnable |
 | M7–M8 | not started |
 
 Current gate: **3317/4000** lines of Rust and assembly.
@@ -47,6 +48,7 @@ harness/          the operator side of the port — Python, standard library onl
   planner0/         the scripted control arm for the judgment benchmark
   dtb.py elf.py     operator-side device-tree and ELF parsers (DESIGN §3, §8)
   notes.py          the operator's durable ledger: ownership, channels, jobs, obligations
+  worlds/           reproducible compositions installed through ordinary verbs
 gate/             the machine-side stub (Rust no_std + asm). Budgets: <2k Stage I, <4k Stage II
 formal/           executable Lean mechanism models (`cd formal && lake build`)
 recipes/          the operator's corpus: source + blob + sidecar + assurance note per recipe
@@ -54,6 +56,7 @@ workloads/        hello, shell, isolated cargo, and the Stage-II constructor
 bench/            judgment/transition benchmarks, perf rigs, append-only results/
 tools/            blobpack, build, kloc budget, inventory, ci
 notes/            the operator's ledgers and assurance manifests
+worlds/           named initial states and their negotiated contracts
 tests/            unittest suite (no third-party dependencies)
 ```
 
@@ -102,6 +105,7 @@ python3 -m bench.m2_compare --workdir /tmp/m2 --ledger /tmp/m2-ledger.json
 ./mx replay <transcript>  # re-execute a transcript and diff the results
 ./mx shell                # human operator shell on the real gate/QEMU backend
 ./mx console              # the same surface on the zero-gate puppet workshop
+./mx world interactive    # install interactive-v0 and enter its resident shell
 ./mx mcp                  # serve the verb set to an agent over MCP (stdio)
 ./mx bench local-agent experiment --workdir run/local-agent-trial \
   --llama-cli /path/to/llama-cli --model /path/to/model.gguf
@@ -112,7 +116,33 @@ python3 -m bench.m2_compare --workdir /tmp/m2 --ledger /tmp/m2-ledger.json
 Every one of those writes a transcript. Transcripts that back a claim in `bench/results/` are
 committed with it; the rest are scratch.
 
-### A shell you can use now
+### A resident shell you can use now
+
+`./mx world interactive` boots a named four-hart initial world and connects
+your terminal to an application running on the emulated machine. The path is:
+
+```text
+human ↔ raw Ethernet/TCP ↔ virtio-net reflex ↔ terminal-stream reflex
+      ↔ bounded byte rings ↔ stream-shell application
+```
+
+The application does not contain a network stack or device driver. It receives
+only two bounded stream rings and a monotonic clock; the TCP terminal and NIC
+owner are independently replaceable cargo. The interaction continues with no
+gate or operator verb on its data path. Type `help`, and press Ctrl-] to leave.
+For a recorded non-interactive run:
+
+```sh
+./mx world interactive --workdir run/interactive-v0 \
+  --command id --command uptime
+```
+
+The launcher writes `world.json`, `transcript.jsonl`, and `verdict.json` in the
+work directory. The declared starting state and trust boundary are in
+[`worlds/interactive-v0`](worlds/interactive-v0/); the concrete path to Doom is
+in [`DOOM.md`](worlds/interactive-v0/DOOM.md).
+
+### The operator shell remains available
 
 `./mx shell` is the POSITRON operator shell. It is intentionally outside the
 machine: convenience does not become a hidden kernel ABI. `inspect`, `load`,

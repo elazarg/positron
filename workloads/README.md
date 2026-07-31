@@ -17,6 +17,7 @@ These workloads exist to make the milestones falsifiable:
 | [`ether-echo`](ether-echo/) | device ownership and Ethernet policy can live on different harts behind a bounded ring | M2 |
 | [`http`](http/) | ARP, IPv4, TCP, and static HTTP can be ordinary heapless cargo with no steady-state mind calls | M2 |
 | [`shell`](shell/) | a host can receive a prompt and execute native commands without turning the gate into a syscall layer | M2 |
+| [`stream-shell`](stream-shell/) | an interactive program can be independent of its TCP and NIC reflexes, using only bounded byte rings and a clock | interactive-v0 |
 | [`checksum`](checksum/) | an ordinary batch job can run with one hardware-confined RAM cell and no device authority | M3 |
 | [`batch`](batch/) | independent CPU work keeps making observable progress while the rest of the machine remains live | M3/M4 |
 | [`probe-repair`](probe-repair/) | two plausible repairs can be tried against revocable RAM behavior before one is committed | M4 |
@@ -30,7 +31,9 @@ Almost nothing, and deliberately so.
   workload that wants a service talks to a reflex or a shared-memory ring the
   operator wired for it, or it drives a device itself. The M0 workloads drive
   the 16550 directly; `ether-echo`, `http`, and `shell` instead use the exact
-  two-ring contract the operator wired. Stage II adds exactly one exception:
+  two-ring contract the operator wired. `stream-shell` is narrower still: TCP
+  lives in a separate terminal reflex and its only live contracts are two byte
+  rings and a clock. Stage II adds exactly one exception:
   `constructor0` may consume a prepared capability through the non-returning
   local `become` entry. It offers no operation except whole-world replacement;
   every ordinary `ecall` still freezes.

@@ -28,7 +28,7 @@ NO_QEMU = bool(os.environ.get("MAXWELL_NO_QEMU"))
 HAVE_CARGO = shutil.which("cargo") is not None
 HAVE_QEMU = shutil.which("qemu-system-riscv64") is not None
 M0_WORKLOADS = ("crash", "hello", "hostile-spin")
-WORKLOADS = M0_WORKLOADS + ("ether-echo", "http", "shell")
+WORKLOADS = M0_WORKLOADS + ("ether-echo", "http", "shell", "stream-shell")
 LOAD_ADDRS = {
     "crash": 0x8000_0000,
     "hello": 0x8000_0000,
@@ -36,6 +36,7 @@ LOAD_ADDRS = {
     "ether-echo": 0x8023_0000,
     "http": 0x8024_0000,
     "shell": 0x8025_0000,
+    "stream-shell": 0x8027_0000,
 }
 ENTRY_SYMBOLS = {
     "crash": "_start",
@@ -44,6 +45,7 @@ ENTRY_SYMBOLS = {
     "ether-echo": "_ether_echo_start",
     "http": "_http_start",
     "shell": "_shell_start",
+    "stream-shell": "_stream_shell_start",
 }
 
 
@@ -115,6 +117,24 @@ class DiscoveryTests(unittest.TestCase):
             for member in ("Cargo.toml", ".cargo/config.toml", "link.ld",
                            "src/main.rs", "README.md"):
                 self.assertTrue((root / member).is_file(), f"{name}/{member} missing")
+
+    def test_cargo_packages_select_the_installed_riscv_target(self) -> None:
+        for pkg in buildtool.discover():
+            if pkg.kind not in {"recipes", "workloads"}:
+                continue
+            config = (pkg.src / ".cargo" / "config.toml").read_text(
+                encoding="utf-8"
+            )
+            self.assertIn(
+                'target = "riscv64imac-unknown-none-elf"',
+                config,
+                f"{pkg.name} cannot be built directly from its crate directory",
+            )
+            self.assertNotIn(
+                "unknown-none-elf.json",
+                config,
+                f"{pkg.name} names a repository target file that does not exist",
+            )
 
 
 class EnvironmentTests(unittest.TestCase):

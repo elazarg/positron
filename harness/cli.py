@@ -222,6 +222,14 @@ def cmd_demo(args) -> int:
     return subprocess.call([sys.executable, "-m", mod] + list(args.rest), cwd=REPO)
 
 
+def cmd_world(args) -> int:
+    mod = {"interactive": "harness.worlds.interactive"}.get(args.which)
+    if mod is None:
+        print(f"no such world: {args.which}", file=sys.stderr)
+        return 2
+    return subprocess.call([sys.executable, "-m", mod] + list(args.rest), cwd=REPO)
+
+
 def cmd_bench(args) -> int:
     module = {
         "judgment": "bench.judgment.run",
@@ -859,6 +867,11 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("which", choices=["m0", "m1"])
     sp.add_argument("rest", nargs=argparse.REMAINDER)
     sp.set_defaults(func=cmd_demo)
+
+    sp = sub.add_parser("world", help="install and enter a named starting world")
+    sp.add_argument("which", choices=["interactive"])
+    sp.add_argument("rest", nargs=argparse.REMAINDER)
+    sp.set_defaults(func=cmd_world)
 
     sp = sub.add_parser("bench", help="benchmarks")
     sp.add_argument(

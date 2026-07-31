@@ -1,0 +1,14 @@
+# Worlds
+
+A world is a named, reproducible initial machine state assembled through the
+ordinary POSITRON port. It declares which cargo owns each hart and device, the
+memory regions shared between components, and the contracts negotiated across
+those regions.
+
+Worlds are deliberately outside the gate. They are useful starting points, not
+privileged distributions or permanent kernel ABIs. An operator or agent may
+inspect, replace, or discard every component while the gate retains the
+machine's recovery path.
+
+`interactive-v0` is the first candidate: a four-hart world with an Ethernet
+owner, a TCP terminal reflex, and a transport-independent application.

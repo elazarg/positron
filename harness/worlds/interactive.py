@@ -1,0 +1,657 @@
+"""Install and enter the `interactive-v0` POSITRON world."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import select
+import socket
+import struct
+import subprocess
+import sys
+import termios
+import time
+import tty
+from pathlib import Path
+from typing import Any
+
+REPO = Path(__file__).resolve().parents[2]
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
+
+from bench.rawnet import GUEST_IP, GUEST_MAC, RawTcpPeer  # noqa: E402
+from harness.devices.virtio_net import VirtioNet  # noqa: E402
+from harness.dtb import Dtb  # noqa: E402
+from harness.elf import ElfImage  # noqa: E402
+from harness.protocol.schema import Priv, vec_plic  # noqa: E402
+from harness.rig.gateport import GatePortConfig, GatePortRig  # noqa: E402
+from harness.rig.machine import MachineConfig  # noqa: E402
+from harness.transcript.replay import validate as validate_transcript  # noqa: E402
+from harness.transcript.writer import Transcript  # noqa: E402
+from harness.verbs.api import RouteTarget  # noqa: E402
+from harness.verbs.transcribe import TranscribingRig  # noqa: E402
+
+MANIFEST_PATH = REPO / "worlds" / "interactive-v0" / "world.json"
+with MANIFEST_PATH.open(encoding="utf-8") as _manifest_handle:
+    MANIFEST = json.load(_manifest_handle)
+
+GATE = REPO / MANIFEST["components"]["gate"]["image"]
+DRIVER = REPO / MANIFEST["components"]["virtio-net"]["image"]
+TERMINAL = REPO / MANIFEST["components"]["terminal-stream"]["image"]
+APPLICATION = REPO / MANIFEST["components"]["application"]["image"]
+
+DRIVER_HART = MANIFEST["components"]["virtio-net"]["hart"]
+TERMINAL_HART = MANIFEST["components"]["terminal-stream"]["hart"]
+APPLICATION_HART = MANIFEST["components"]["application"]["hart"]
+
+
+def _address(name: str) -> int:
+    return int(MANIFEST["memory"][name], 0)
+
+
+RX_QUEUE = _address("rx_queue")
+TX_QUEUE = _address("tx_queue")
+RX_BUFFERS = _address("rx_buffers")
+TX_BUFFERS = _address("tx_buffers")
+ETHERNET_RX = _address("ethernet_rx_ring")
+ETHERNET_TX = _address("ethernet_tx_ring")
+DRIVER_STACK = _address("virtio_net_stack_top")
+TERMINAL_STACK = _address("terminal_stack_top")
+APPLICATION_STACK = _address("application_stack_top")
+APPLICATION_INPUT = _address("application_input_ring")
+APPLICATION_OUTPUT = _address("application_output_ring")
+
+ETHERNET_MAGIC = 0x3147_4E49_5257_584D
+ETHERNET_CAPACITY = 8
+ETHERNET_STRIDE = 2048
+ETHERNET_BYTES = 64 + ETHERNET_CAPACITY * ETHERNET_STRIDE
+STREAM_MAGIC = 0x0031_4D52_5453_5850
+STREAM_CAPACITY = 4096
+STREAM_BYTES = 64 + STREAM_CAPACITY
+PROMPT = b"positron> "
+
+
+def _load(rig, image: ElfImage) -> None:
+    for address, data in image.load_plan():
+        rig.poke_chunked(address, data)
+
+
+def _stats(rig, symbols: dict[str, int], count: int) -> tuple[int, ...]:
+    return struct.unpack(f"<{count}Q", rig.peek(symbols["STATS"], count * 8))
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(block)
+    return "sha256:" + digest.hexdigest()
+
+
+def _source_identity() -> dict[str, Any]:
+    commit = subprocess.run(
+        ["git", "rev-parse", "HEAD"],
+        cwd=REPO,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+    status = subprocess.run(
+        ["git", "status", "--porcelain", "--untracked-files=normal"],
+        cwd=REPO,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    return {"git_commit": commit, "working_tree_clean": not bool(status.strip())}
+
+
+def _write_json(path: Path, value: Any) -> None:
+    temporary = path.with_name(path.name + ".tmp")
+    with temporary.open("w", encoding="utf-8") as handle:
+        json.dump(value, handle, indent=2, sort_keys=True)
+        handle.write("\n")
+        handle.flush()
+        os.fsync(handle.fileno())
+    os.replace(temporary, path)
+
+
+class InteractiveWorld:
+    """A live, resolved instance of the `interactive-v0` world."""
+
+    def __init__(
+        self,
+        *,
+        workdir: Path,
+        raw: GatePortRig,
+        rig: TranscribingRig,
+        transcript: Transcript,
+        peer_socket: socket.socket,
+        hello,
+        summary: dict,
+        base: int,
+        irq: int,
+        driver_symbols: dict[str, int],
+        terminal_symbols: dict[str, int],
+        application_symbols: dict[str, int],
+    ):
+        self.workdir = workdir
+        self.raw = raw
+        self.rig = rig
+        self.transcript = transcript
+        self.peer_socket = peer_socket
+        self.hello = hello
+        self.summary = summary
+        self.base = base
+        self.irq = irq
+        self.driver_symbols = driver_symbols
+        self.terminal_symbols = terminal_symbols
+        self.application_symbols = application_symbols
+        self.external_commands: int | None = None
+        self.verdict: dict[str, Any] | None = None
+        self._closed = False
+
+    @classmethod
+    def launch(cls, workdir: Path) -> "InteractiveWorld":
+        for path in (GATE, DRIVER, TERMINAL, APPLICATION):
+            if not path.is_file():
+                raise FileNotFoundError(f"missing {path}; run ./mx build first")
+        workdir.mkdir(parents=True, exist_ok=True)
+        occupied = [
+            workdir / "transcript.jsonl",
+            workdir / "world.json",
+            workdir / "verdict.json",
+        ]
+        if any(path.exists() for path in occupied):
+            raise FileExistsError(
+                f"{workdir} already contains an interactive world run"
+            )
+
+        listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        listener.bind(("127.0.0.1", 0))
+        listener.listen(1)
+        cable_port = listener.getsockname()[1]
+        raw = GatePortRig(
+            GatePortConfig(
+                kernel=str(GATE),
+                workdir=str(workdir),
+                machine=MachineConfig(
+                    extra_args=(
+                        "-netdev",
+                        f"socket,id=n0,connect=127.0.0.1:{cable_port}",
+                        "-device",
+                        "virtio-net-device,netdev=n0,mac=52:54:00:12:34:56",
+                    )
+                ),
+            )
+        )
+        transcript = Transcript(
+            str(workdir / "transcript.jsonl"),
+            meta={"backend": raw.name, "capabilities": sorted(raw.capabilities)},
+        )
+        rig = TranscribingRig(raw, transcript)
+        peer_socket: socket.socket | None = None
+        try:
+            hello = rig.hello()
+            if hello.nharts < MANIFEST["minimum_harts"]:
+                raise RuntimeError(
+                    f"interactive-v0 needs {MANIFEST['minimum_harts']} harts; "
+                    f"machine reports {hello.nharts}"
+                )
+            listener.settimeout(3.0)
+            peer_socket, _address_pair = listener.accept()
+            peer_socket.settimeout(3.0)
+            listener.close()
+
+            total = int.from_bytes(rig.peek(hello.dtb_addr, 8)[4:8], "big")
+            summary = Dtb.parse(
+                rig.peek_chunked(hello.dtb_addr, total)
+            ).summary()
+            probes = VirtioNet.find(rig, summary)
+            if len(probes) != 1:
+                raise RuntimeError(f"expected one virtio-net device, found {probes}")
+            base = probes[0].base
+            node = next(
+                device
+                for device in summary["devices"]
+                if any(base == address for address, _length in (device.get("reg") or []))
+            )
+            irq = node["interrupts"][0]
+            plic = next(
+                device
+                for device in summary["devices"]
+                if "riscv,plic0" in (device.get("compatible") or [])
+            )["reg"][0][0]
+            clint = next(
+                device
+                for device in summary["devices"]
+                if "riscv,clint0" in (device.get("compatible") or [])
+            )["reg"][0][0]
+            mtime = clint + 0xBFF8
+            clock_hz = summary["timebase_hz"]
+
+            driver_image = ElfImage.from_file(str(DRIVER))
+            terminal_image = ElfImage.from_file(str(TERMINAL))
+            application_image = ElfImage.from_file(str(APPLICATION))
+            for image in (driver_image, terminal_image, application_image):
+                _load(rig, image)
+            driver_symbols = driver_image.symbols
+            terminal_symbols = terminal_image.symbols
+            application_symbols = application_image.symbols
+
+            ethernet_header = struct.pack(
+                "<8Q",
+                ETHERNET_MAGIC,
+                ETHERNET_CAPACITY,
+                ETHERNET_STRIDE,
+                0,
+                0,
+                0,
+                0,
+                0,
+            )
+            ethernet_ring = ethernet_header + bytes(
+                ETHERNET_BYTES - len(ethernet_header)
+            )
+            rig.poke_chunked(ETHERNET_RX, ethernet_ring)
+            rig.poke_chunked(ETHERNET_TX, ethernet_ring)
+
+            stream_header = struct.pack(
+                "<8Q", STREAM_MAGIC, STREAM_CAPACITY, 0, 0, 0, 0, 0, 0
+            )
+            stream_ring = stream_header + bytes(STREAM_BYTES - len(stream_header))
+            rig.poke_chunked(APPLICATION_INPUT, stream_ring)
+            rig.poke_chunked(APPLICATION_OUTPUT, stream_ring)
+
+            claim = plic + 0x20_0000 + 0x1000 * (2 * DRIVER_HART + 1) + 4
+            rig.poke(
+                driver_symbols["CONFIG"],
+                struct.pack(
+                    "<9Q",
+                    base,
+                    claim,
+                    RX_QUEUE,
+                    TX_QUEUE,
+                    RX_BUFFERS,
+                    TX_BUFFERS,
+                    ETHERNET_RX,
+                    ETHERNET_TX,
+                    0,
+                ),
+            )
+            rig.poke(
+                terminal_symbols["CONFIG"],
+                struct.pack(
+                    "<11Q",
+                    ETHERNET_RX,
+                    ETHERNET_TX,
+                    APPLICATION_INPUT,
+                    APPLICATION_OUTPUT,
+                    int.from_bytes(GUEST_MAC, "little"),
+                    int.from_bytes(GUEST_IP, "little"),
+                    MANIFEST["network"]["prefix"],
+                    MANIFEST["network"]["tcp_port"],
+                    mtime,
+                    clock_hz,
+                    0x50_4F_53_49_54_52_4F_4E,
+                ),
+            )
+            rig.poke(
+                application_symbols["CONFIG"],
+                struct.pack(
+                    "<4Q",
+                    APPLICATION_INPUT,
+                    APPLICATION_OUTPUT,
+                    mtime,
+                    clock_hz,
+                ),
+            )
+
+            route_vector = vec_plic(irq)
+            rig.route(
+                route_vector,
+                RouteTarget.direct(driver_symbols["_net_reflex"], Priv.S),
+            )
+            word_offset = 4 * (irq // 32)
+            bit = 1 << (irq % 32)
+            for hart in range(hello.nharts):
+                context = 2 * hart + 1
+                enable = plic + 0x2000 + 0x80 * context + word_offset
+                current = struct.unpack("<I", rig.peek(enable, 4))[0]
+                wanted = current | bit if hart == DRIVER_HART else current & ~bit
+                rig.poke(enable, struct.pack("<I", wanted))
+
+            rig.run(
+                TERMINAL_HART,
+                terminal_symbols["_terminal_stream_start"],
+                {"sp": TERMINAL_STACK},
+                Priv.S,
+            )
+            rig.run(
+                APPLICATION_HART,
+                application_symbols["_stream_shell_start"],
+                {"sp": APPLICATION_STACK},
+                Priv.S,
+            )
+            rig.run(
+                DRIVER_HART,
+                driver_symbols["_net_start"],
+                {"sp": DRIVER_STACK},
+                Priv.S,
+            )
+            cls._wait_ready(
+                rig, driver_symbols, terminal_symbols, application_symbols
+            )
+
+            resolved = {
+                **MANIFEST,
+                "source": _source_identity(),
+                "resolved": {
+                    "backend": hello.backend,
+                    "harts": hello.nharts,
+                    "virtio_net_base": f"0x{base:x}",
+                    "virtio_net_irq": irq,
+                    "mtime": f"0x{mtime:x}",
+                    "timebase_hz": clock_hz,
+                    "images": {
+                        str(path.relative_to(REPO)): _sha256(path)
+                        for path in (GATE, DRIVER, TERMINAL, APPLICATION)
+                    },
+                },
+            }
+            _write_json(workdir / "world.json", resolved)
+            transcript.note(
+                "interactive-v0 installed",
+                world={
+                    "manifest": str(MANIFEST_PATH.relative_to(REPO)),
+                    "harts": {
+                        "gate": 0,
+                        "virtio-net": DRIVER_HART,
+                        "terminal-stream": TERMINAL_HART,
+                        "application": APPLICATION_HART,
+                    },
+                    "interfaces": ["ethernet-ring-v1", "stream-ring-v1"],
+                },
+            )
+            return cls(
+                workdir=workdir,
+                raw=raw,
+                rig=rig,
+                transcript=transcript,
+                peer_socket=peer_socket,
+                hello=hello,
+                summary=summary,
+                base=base,
+                irq=irq,
+                driver_symbols=driver_symbols,
+                terminal_symbols=terminal_symbols,
+                application_symbols=application_symbols,
+            )
+        except BaseException:
+            if peer_socket is not None:
+                peer_socket.close()
+            listener.close()
+            rig.close()
+            transcript.close()
+            raise
+
+    @staticmethod
+    def _wait_ready(
+        rig,
+        driver_symbols: dict[str, int],
+        terminal_symbols: dict[str, int],
+        application_symbols: dict[str, int],
+    ) -> None:
+        deadline = time.monotonic() + 3.0
+        latest: tuple[tuple[int, ...], ...] | None = None
+        while time.monotonic() < deadline:
+            latest = (
+                _stats(rig, driver_symbols, 10),
+                _stats(rig, terminal_symbols, 9),
+                _stats(rig, application_symbols, 7),
+            )
+            for name, stats in zip(
+                ("virtio-net", "terminal-stream", "application"),
+                latest,
+                strict=True,
+            ):
+                if stats[1]:
+                    raise RuntimeError(f"{name} failed with code {stats[1]}")
+            if all(stats[0] for stats in latest):
+                return
+            time.sleep(0.01)
+        raise RuntimeError(f"interactive-v0 did not become ready: {latest!r}")
+
+    def tcp_client(self) -> RawTcpPeer:
+        return RawTcpPeer(
+            self.peer_socket,
+            destination_port=MANIFEST["network"]["tcp_port"],
+        )
+
+    def begin_external_window(self) -> int:
+        return self.transcript.seq
+
+    def end_external_window(self, started: int) -> None:
+        self.external_commands = self.transcript.seq - started
+
+    def observe(self) -> dict[str, Any]:
+        driver = _stats(self.rig, self.driver_symbols, 10)
+        terminal = _stats(self.rig, self.terminal_symbols, 9)
+        application = _stats(self.rig, self.application_symbols, 7)
+        ethernet_rx = struct.unpack(
+            "<2Q", self.rig.peek(ETHERNET_RX + 24, 16)
+        )
+        ethernet_tx = struct.unpack(
+            "<2Q", self.rig.peek(ETHERNET_TX + 24, 16)
+        )
+        application_input = struct.unpack(
+            "<2Q", self.rig.peek(APPLICATION_INPUT + 16, 16)
+        )
+        application_output = struct.unpack(
+            "<2Q", self.rig.peek(APPLICATION_OUTPUT + 16, 16)
+        )
+        satp = {
+            str(hart): self.rig.sysreg("satp", hart=hart)
+            for hart in (DRIVER_HART, TERMINAL_HART, APPLICATION_HART)
+        }
+        surfaced = [
+            event.name
+            for event in self.rig.poll_events(0.1)
+            if event.name in {"irq", "trap"}
+        ]
+        return {
+            "stats": {
+                "virtio-net": list(driver),
+                "terminal-stream": list(terminal),
+                "application": list(application),
+            },
+            "rings": {
+                "ethernet_rx": {
+                    "producer": ethernet_rx[0],
+                    "consumer": ethernet_rx[1],
+                },
+                "ethernet_tx": {
+                    "producer": ethernet_tx[0],
+                    "consumer": ethernet_tx[1],
+                },
+                "application_input": {
+                    "producer": application_input[0],
+                    "consumer": application_input[1],
+                },
+                "application_output": {
+                    "producer": application_output[0],
+                    "consumer": application_output[1],
+                },
+            },
+            "satp": satp,
+            "surfaced_events": surfaced,
+        }
+
+    def close(self) -> None:
+        if self._closed:
+            return
+        self._closed = True
+        state: dict[str, Any] = {}
+        close_errors: list[str] = []
+        try:
+            state = self.observe()
+        except Exception as exc:  # noqa: BLE001
+            close_errors.append(f"observation: {type(exc).__name__}: {exc}")
+        for hart in (APPLICATION_HART, TERMINAL_HART, DRIVER_HART):
+            try:
+                self.rig.park(hart)
+            except Exception as exc:  # noqa: BLE001
+                close_errors.append(f"park hart {hart}: {type(exc).__name__}: {exc}")
+        try:
+            self.rig.close()
+        except Exception as exc:  # noqa: BLE001
+            close_errors.append(f"rig close: {type(exc).__name__}: {exc}")
+        self.transcript.close()
+        self.peer_socket.close()
+
+        stats = state.get("stats", {})
+        checks = {
+            "all components became ready": all(
+                values and values[0] == 1 for values in stats.values()
+            ),
+            "no component reported an error": all(
+                len(values) > 1 and values[1] == 0 for values in stats.values()
+            ),
+            "terminal accepted a connection": (
+                stats.get("terminal-stream", [0] * 8)[7] >= 1
+            ),
+            "application produced output": (
+                stats.get("application", [0] * 4)[3] > 0
+            ),
+            "no gate command during interaction": self.external_commands == 0,
+            "cargo ran without page tables": not any(
+                state.get("satp", {"unknown": 1}).values()
+            ),
+            "no surfaced IRQ or trap": not state.get("surfaced_events", ["unknown"]),
+            "clean shutdown": not close_errors,
+        }
+        transcript_problems = validate_transcript(
+            str(self.workdir / "transcript.jsonl")
+        )
+        checks["transcript validates structurally"] = not transcript_problems
+        self.verdict = {
+            "world": MANIFEST["name"],
+            "source": _source_identity(),
+            "operator_commands_during_interaction": self.external_commands,
+            "state": state,
+            "close_errors": close_errors,
+            "transcript_problems": transcript_problems,
+            "checks": checks,
+            "ok": all(checks.values()),
+        }
+        _write_json(self.workdir / "verdict.json", self.verdict)
+
+    def __enter__(self) -> "InteractiveWorld":
+        return self
+
+    def __exit__(self, _exc_type, _exc, _traceback) -> None:
+        self.close()
+
+
+def _command_session(client: RawTcpPeer, commands: list[str]) -> None:
+    output = client.recv_until(PROMPT)
+    sys.stdout.buffer.write(output)
+    sys.stdout.buffer.flush()
+    for command in commands:
+        wire = command.encode("utf-8")
+        if b"\r" in wire or b"\n" in wire:
+            raise ValueError("commands must not contain a newline")
+        sys.stdout.buffer.write(wire + b"\r\n")
+        sys.stdout.buffer.flush()
+        client.send(wire + b"\r\n")
+        output = client.recv_until(PROMPT)
+        sys.stdout.buffer.write(output)
+        sys.stdout.buffer.flush()
+
+
+def _interactive_session(client: RawTcpPeer) -> None:
+    input_fd = sys.stdin.fileno()
+    output_fd = sys.stdout.fileno()
+    old_attributes = termios.tcgetattr(input_fd) if sys.stdin.isatty() else None
+    if old_attributes is not None:
+        tty.setraw(input_fd)
+    try:
+        while not client.closed:
+            readable, _writable, _exceptional = select.select(
+                [input_fd, client.sock], [], []
+            )
+            if client.sock in readable:
+                data = client.receive()
+                if data:
+                    os.write(output_fd, data)
+            if input_fd in readable:
+                data = os.read(input_fd, 1024)
+                if not data:
+                    return
+                before, separator, _after = data.partition(b"\x1d")
+                if before:
+                    if old_attributes is not None:
+                        os.write(output_fd, before.replace(b"\r", b"\r\n"))
+                    client.send(before)
+                if separator:
+                    return
+    finally:
+        if old_attributes is not None:
+            termios.tcsetattr(input_fd, termios.TCSADRAIN, old_attributes)
+            os.write(output_fd, b"\r\n")
+
+
+def run(workdir: Path, commands: list[str]) -> dict[str, Any]:
+    world = InteractiveWorld.launch(workdir)
+    try:
+        client = world.tcp_client()
+        started = world.begin_external_window()
+        with world.raw.keepalive_while_idle():
+            client.connect()
+            if commands:
+                _command_session(client, commands)
+            else:
+                print(
+                    "interactive-v0 is live; press Ctrl-] to leave",
+                    file=sys.stderr,
+                )
+                _interactive_session(client)
+        world.end_external_window(started)
+    finally:
+        world.close()
+    assert world.verdict is not None
+    return world.verdict
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument(
+        "--workdir",
+        type=Path,
+        default=None,
+        help="fresh evidence directory (default: run/interactive-v0-TIMESTAMP)",
+    )
+    parser.add_argument(
+        "--command",
+        action="append",
+        default=[],
+        help="run one command non-interactively; may be repeated",
+    )
+    args = parser.parse_args(argv)
+    workdir = args.workdir or (
+        REPO / "run" / time.strftime("interactive-v0-%Y%m%d-%H%M%S")
+    )
+    result = run(workdir, args.command)
+    print(f"world:      {workdir / 'world.json'}", file=sys.stderr)
+    print(f"transcript: {workdir / 'transcript.jsonl'}", file=sys.stderr)
+    print(f"verdict:    {workdir / 'verdict.json'}", file=sys.stderr)
+    for name, passed in result["checks"].items():
+        print(f"{'PASS' if passed else 'FAIL'}  {name}", file=sys.stderr)
+    return 0 if result["ok"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

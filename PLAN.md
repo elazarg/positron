@@ -162,6 +162,17 @@ Work items:
 8. **DONE:** `tools/inventory` accepts semantic component names only when their
    claimed poke/entry/route/backend evidence exists in the transcript. The M2
    measured and declared inventories agree with no gap.
+9. **DONE (candidate initial world):** `interactive-v0` composes the gate,
+   `virtio-net`, a separate `terminal-stream` TCP reflex, and a 1.9 KiB
+   transport-independent application across four harts. `./mx world
+   interactive` installs the declared physical layout through ordinary
+   transcribed verbs and gives a person a resident shell. Its live acceptance
+   observes drained Ethernet and byte rings, `satp=0` on every cargo hart, no
+   surfaced trap, and zero gate commands during interaction. This is a reusable
+   starting world, not a new gate ABI. The next serious application target is a
+   Doom port: add a bounded pixel/frame contract and immutable WAD region, then
+   map doomgeneric's keys/time/frame edge to cargo; do not add display, files,
+   allocation, or scheduling to the gate merely to host it.
 
 Exit: **MET.** p50/p99 are within 2× of the Linux baseline; steady-state mind
 tokens are zero; inventory =

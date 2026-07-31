@@ -1,0 +1,28 @@
+[package]
+name = "terminal-stream"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[package.metadata.maxwell]
+priv = "S"
+
+[dependencies]
+smoltcp = { version = "=0.13.1", default-features = false, features = [
+    "medium-ethernet",
+    "proto-ipv4",
+    "socket-tcp",
+    "iface-max-addr-count-1",
+    "iface-max-route-count-0",
+    "iface-neighbor-cache-count-4",
+    "assembler-max-segment-count-4",
+] }
+
+[profile.release]
+panic = "abort"
+opt-level = "s"
+lto = true
+debug = false
+strip = false
+codegen-units = 1
+overflow-checks = false
