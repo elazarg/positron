@@ -1,0 +1,61 @@
+name: ci
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+jobs:
+  tests:
+    # The harness is standard-library Python, so this needs no install step.
+    # Tests that require an emulator skip themselves under POSITRON_NO_QEMU;
+    # they are covered locally by `./pos test` with QEMU present.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: unit tests
+        env:
+          POSITRON_NO_QEMU: '1'
+        run: python -m unittest discover -s tests -t . --verbose
+
+  formal:
+    # The M5 mechanism model and its proofs. Toolchain pinned in
+    # formal/lean-toolchain; elan reads it.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.elan
+            formal/.lake
+          key: lean-${{ hashFiles('formal/lean-toolchain', 'formal/lake-manifest.json') }}
+      - name: install elan
+        run: |
+          curl -sSfL https://github.com/leanprover/elan/releases/latest/download/elan-x86_64-unknown-linux-gnu.tar.gz \
+            | tar xz
+          ./elan-init -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: lake build
+        working-directory: formal
+        run: lake build
+
+  gate:
+    # The machine-side stub and the operator's corpus actually compile for
+    # RISC-V, and the built blobs match their committed sidecars.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: rust riscv target
+        run: |
+          rustup target add riscv64imac-unknown-none-elf
+          rustup component add llvm-tools-preview
+          cargo install cargo-binutils --locked
+      - name: build
+        run: ./pos build

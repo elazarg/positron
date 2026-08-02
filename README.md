@@ -222,3 +222,8 @@ layout, what a file is, whether this program may talk to that device — is deci
 holding a transcript and a ledger, and installed as ordinary code. If you find a policy inside
 `gate/`, that is a bug against `DESIGN.md` §9, and it is the most interesting kind of bug this
 project can have.
+
+## License
+
+MIT — see [`LICENSE`](LICENSE). `third_party/rvdoom/` is vendored and carries its
+own license.

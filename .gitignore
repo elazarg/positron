@@ -23,7 +23,11 @@ __pycache__/
 .idea/
 *.swp
 .DS_Store
+
+# Vendored Doom: build products and operator-supplied game data. The engine
+# source is committed; nothing generated from it is.
 third_party/rvdoom/doom/build/
 third_party/rvdoom/doom/doomgeneric
 third_party/rvdoom/doom/doomgeneric.bin
+third_party/rvdoom/doom/bin_to_c
 third_party/rvdoom/doom/*.wad
