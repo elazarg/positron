@@ -10,7 +10,7 @@ being tested; it is being asked to transcribe.
 ## What the operator arm gets
 
 * **The verb set**, exactly as `harness/verbs/api.py` defines it, reached through
-  `./pos console` (a REPL) or `./pos mcp` (MCP tools). Nothing more privileged than an
+  `./positron console` (a REPL) or `./positron mcp` (MCP tools). Nothing more privileged than an
   operator ever has in the design.
 * **The harness**: `harness/rig/`, `harness/protocol/`, `harness/transcript/`,
   `harness/mcp/`, `harness/cli.py` — the machinery a real operator would run, not

@@ -170,7 +170,7 @@ Only after that preflight passes, the `metal-iopmp` instrument performs the
 first write:
 
 ```sh
-./pos bench metal-iopmp \
+./positron bench metal-iopmp \
   --backend serial:path=/dev/ttyUSB0,baud=115200 \
   --workdir run/beaglev-iopmp
 ```
@@ -207,7 +207,7 @@ firmware.
 The first profile is buildable without the board:
 
 ```sh
-./pos build gate --platform beaglev-fire
+./positron build gate --platform beaglev-fire
 ```
 
 It is a compile-time hardware profile, not runtime device discovery. A build
@@ -266,9 +266,9 @@ The physical operation then follows BeagleBoard's
 4. write the entire prepared image to that device using the documented imaging
    method—never pass the device path to POSITRON's preparation tool;
 5. finish and remove the mass-storage connection, then power the board off;
-6. start `./pos hello --backend
-   serial:path=/dev/ttyUSB0,baud=115200,timeout=30 --workdir
-   run/beaglev-first`; and
+6. start `./positron hello --backend
+   serial:path=/dev/ttyUSB0,baud=115200,timeout=30 --workdir run/beaglev-first`;
+   and
 7. cold-power the board while that listener is already waiting.
 
 The listener's frame decoder discards HSS's textual boot preamble and accepts

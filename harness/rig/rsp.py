@@ -10,11 +10,14 @@ corners explicitly rather than papering over them: run-length encoding,
 enumeration, `qXfer` continuation with recursive `<xi:include>`, and stop
 replies that arrive *between* two unrelated commands.
 
-Empirically established against QEMU 10.1.0 `-M virt` (re-verify if surprised)
------------------------------------------------------------------------------
-`qSupported` answers `PacketSize=1000;qXfer:features:read+;vContSupported+;
-multiprocess+`.  `vCont?` answers `vCont;c;C;s;S` — note the absence of `t`
-and `r`.  No `QStartNoAckMode`, so every packet is acknowledged.
+Empirically established against QEMU 10.1.0 and 10.2.1 `-M virt`
+----------------------------------------------------------------
+(Re-verify if surprised.)  `qSupported` answers `PacketSize=<n>;
+qXfer:features:read+;vContSupported+;multiprocess+`.  `<n>` is **not** stable
+across QEMU releases — 10.1.0 answers `1000`, 10.2.1 answers `20020` — which is
+exactly why the negotiated value is read from the reply and never assumed.
+`vCont?` answers `vCont;c;C;s;S` — note the absence of `t` and `r`.  No
+`QStartNoAckMode`, so every packet is acknowledged.
 
 Thread ids come back **zero-padded** (`p01.01`, not `p1.1`) while the stub
 accepts either form.  `RspClient` normalises everything it returns to the

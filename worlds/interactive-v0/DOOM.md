@@ -40,23 +40,124 @@ First Doom acceptance should therefore require:
 5. the gate can freeze and recover the complete running state;
 6. no proprietary WAD is committed—the operator supplies game data separately.
 
-That acceptance path is now runnable in QEMU. Build the freestanding cargo
-with `tools/build_doom.py`, then launch:
+That acceptance path is now runnable in QEMU.
+
+## Running it
 
 ```sh
-./pos world doom --iwad /path/to/freedoom1.wad
+sh tools/install-doom-toolchain.sh   # once; no root, nothing outside $HOME
+WAD=~/.local/opt/freedoom/usr/share/games/doom/freedoom1.wad
+python3 tools/build_doom.py "$WAD"
+./positron world doom --iwad "$WAD"
 ```
 
-The default presentation is an operator-side ANSI renderer (80×50 grayscale)
-with keyboard forwarding; captured signed 16-bit PCM is written to
-`doom-audio.pcm` on exit. `--smoke-seconds N` runs the same world headlessly for
-acceptance and records frame/audio sequence evidence. The renderer is a
-replaceable host reflex, not a Doom or gate dependency.
+Doom is C, so unlike everything else in this tree it needs a C compiler and a C
+library for the bare machine — `riscv64-unknown-elf-gcc` and picolibc. The
+installer unpacks the distribution's own packages under `~/.local/opt`, the way
+`tools/install-qemu.sh` does for the workshop, and `tools/build_doom.py` looks
+there on its own: there is nothing to export. A system install (`sudo apt
+install gcc-riscv64-unknown-elf picolibc-riscv64-unknown-elf freedoom`) is
+found first if you have one, and `./positron doctor` reports which you have.
+
+The installer also fetches Freedoom, because it is the one Doom-compatible IWAD
+anyone can get without buying something. Pass `--no-iwad` and use your own with
+`--iwad`; either way the file stays yours, and nothing copies it into the tree
+or into the image. The build writes `doom_iwad.h` and `doom_iwad.c` from that
+file's length and name plus the world's `memory.doom_iwad` address, and nothing
+else about it. Rebuild when you change IWAD: the size is compiled in.
+
+## Actual graphics
+
+```sh
+./positron world doom --iwad "$WAD" --pixel-channel
+```
+
+Doom in colour, at emulation speed, drawn in the terminal that reads the keys —
+so there is no second window to lose the keyboard to. Each character cell is
+two pixels: `▀` with one colour above and another below. Without a 24-bit
+terminal (`COLORTERM=truecolor`) it falls back to a grey ramp.
+
+`--pixel-channel` is the frame rate. Without it each frame is a 64,000-byte
+`peek` through the gate's 16550, about two seconds, while the machine publishes
+several hundred a second. The flag backs QEMU's RAM with a shared file and maps
+it in the display reflex, the way a display controller reads a framebuffer out
+of memory. It adds no authority the operator did not have and Doom cannot tell
+the difference, but it is workshop-only: on a BeagleV-Fire there is no host to
+map anything.
+
+Colour comes from the `PLAYPAL` lump of your own IWAD, read on the host by
+`harness/wad.py`. `media-v1` frames are palette indices and the contract
+carries no palette. Doom swaps between fourteen of them for the damage and
+pickup washes; `media-v1` cannot say which is in force, so the reflex shows
+palette 0 — normal play, no red flash.
+
+Other displays:
+
+```sh
+./positron world doom --iwad "$WAD" --display window --pixel-channel
+./positron world doom --iwad "$WAD" --display /dev/fb0 --pixel-channel
+```
+
+`--display window` feeds an external player (`ffplay` unless `--player` says
+otherwise) raw RGB on stdin, the same arrangement `--speaker` has with `aplay`.
+Read the Controls section first: the window cannot take input, and ffplay
+answers several of Doom's keys itself. `--display /dev/fb0` writes to a Linux
+fbdev device; that needs the `video` group and a console the compositor is not
+holding.
+
+## Controls
+
+Keystrokes are read from stdin and forwarded over TCP. With `--display window`
+that means typing into the terminal, not the window: the player is a one-way
+sink for pixels, and `ffplay` answers the keyboard itself. Its bindings collide
+with Doom's — `q` and ESC quit it, `p` and space pause it, `s` frame-steps it —
+so a key pressed at the window looks like the game quitting, pausing or
+single-stepping while nothing reached the machine. The default terminal display
+has no such split.
+
+The keys are not the ones you would guess, and nothing rebinds them:
+
+| press | Doom sees |
+|---|---|
+| `W` `A` `S` `D` | up, left, down, right arrow |
+| `Q` | **Escape** — this is what opens the menu |
+| `O` | **Enter** — this is what selects |
+| space | fire |
+| `E` | use / open |
+| `Y` `N` | yes / no |
+| Ctrl-] | leave the world |
+
+Pressing the actual Escape or Return key does nothing: they are not in the
+table. Case does not matter.
+
+A terminal sends no key-up events, so the port infers them from time: a key is
+held for 200 ms after the last byte for it, and your terminal's auto-repeat
+refreshes that while you hold the key down. Tap to turn a little or fire once;
+hold to keep going. Several keys can be down at once, so you can move and fire
+together.
+
+Holding stutters once at the start, because a terminal waits about half a
+second before it begins repeating. That gap is longer than the hold, so the key
+releases and presses again. Shortening the terminal's repeat delay (`xset r
+rate 200 30`, or your emulator's setting) removes it.
+
+There is no mouse. `doomgeneric`'s whole platform edge is `DG_Init`,
+`DG_DrawFrame`, `DG_SleepMs`, `DG_GetTicksMs` and `DG_GetKey` — the table above
+maps the last of those, and there is no sixth function to map a mouse onto. The
+input contract in the table at the top of this file says the same thing: a
+bounded key-event ring, and nothing else. A mouse would need a second ring, a
+producer for it, and an `I_StartTic` that reads it.
+
+Captured signed 16-bit PCM is written to `doom-audio.pcm` on exit whichever
+presentation you pick. `--smoke-seconds N` runs the world headlessly for
+acceptance and records frame/audio sequence evidence; that is the run that
+demonstrates point 4 above, since the ANSI and window reflexes read frames
+themselves.
 
 Physical host reflexes are opt-in:
 
 ```sh
-./pos world doom --iwad /path/to/freedoom1.wad \
+./positron world doom --iwad /path/to/freedoom1.wad \
   --display /dev/fb0 --speaker default
 ```
 

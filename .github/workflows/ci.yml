@@ -9,7 +9,7 @@ jobs:
   tests:
     # The harness is standard-library Python, so this needs no install step.
     # Tests that require an emulator skip themselves under POSITRON_NO_QEMU;
-    # they are covered locally by `./pos test` with QEMU present.
+    # they are covered locally by `./positron test` with QEMU present.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -58,4 +58,4 @@ jobs:
           rustup component add llvm-tools-preview
           cargo install cargo-binutils --locked
       - name: build
-        run: ./pos build
+        run: ./positron build

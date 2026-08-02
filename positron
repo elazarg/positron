@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""pos — the operator's entry point. See harness/cli.py."""
+"""positron — the operator's entry point. See harness/cli.py."""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from harness.cli import main

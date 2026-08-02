@@ -46,7 +46,9 @@
     "terminal_stack_top": "0x81710000",
     "application_stack_top": "0x81720000",
     "application_input_ring": "0x81800000",
-    "application_output_ring": "0x81802000"
+    "application_output_ring": "0x81802000",
+    "doom_iwad": "0x82000000",
+    "doom_image": "0x84000000"
   },
   "contracts": {
     "virtio-net->terminal-stream": "ethernet-ring-v1",

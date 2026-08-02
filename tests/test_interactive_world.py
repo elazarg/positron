@@ -6,6 +6,7 @@ import json
 import os
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 from harness.worlds.interactive import (
@@ -75,6 +76,59 @@ class InteractiveWorldContractTests(unittest.TestCase):
                 right[0],
                 f"{left[2]} overlaps {right[2]}",
             )
+
+
+class DoomIwadReferenceTests(unittest.TestCase):
+    """The IWAD reference the Doom cargo is compiled against.
+
+    Upstream generates this by turning the whole WAD into a C array. POSITRON
+    generates it from the file's size and name alone and points at the world's
+    immutable region, so the image stays free of game data (DOOM.md, sixth
+    acceptance point). Three parties have to agree on that address: the
+    manifest, the launcher's `-device loader`, and this header. They did not
+    always — the header was never generated at all, so the Doom build failed on
+    a clean tree with `doom_iwad.h: No such file or directory`.
+    """
+
+    def test_the_generator_agrees_with_the_manifest(self) -> None:
+        from tools import build_doom
+
+        self.assertEqual(build_doom.iwad_address(), int(MANIFEST["memory"]["doom_iwad"], 0))
+
+    def test_the_reference_carries_the_size_and_name_but_no_game_data(self) -> None:
+        from tools import build_doom
+
+        with tempfile.TemporaryDirectory(prefix="positron-iwad-test-") as tmp:
+            iwad = Path(tmp) / "freedoom1.wad"
+            payload = b"IWAD" + bytes(range(256)) * 8
+            iwad.write_bytes(payload)
+            doom_dir = Path(tmp) / "doom"
+            doom_dir.mkdir()
+            with unittest.mock.patch.object(build_doom, "DOOM", doom_dir):
+                build_doom.write_iwad_reference(iwad, 0x82000000)
+            header = (doom_dir / "doom_iwad.h").read_text(encoding="utf-8")
+            source = (doom_dir / "doom_iwad.c").read_text(encoding="utf-8")
+
+        self.assertIn(f"#define DOOM_SIZE {len(payload)}", header)
+        self.assertIn('#define DOOM_FILENAME "freedoom1.wad"', header)
+        self.assertIn("extern const uint8_t* doom;", header)
+        self.assertIn("0x82000000", source)
+        # The whole point: no WAD bytes reach the tree or the image.
+        self.assertNotIn("0xFF,", source)
+        self.assertLess(len(source), 1024, "the source is naming an address, not embedding a WAD")
+
+    def test_the_launcher_loads_the_image_where_it_was_linked(self) -> None:
+        """`baremetal.ld`'s ORIGIN and the manifest must be the same address."""
+        script = (
+            Path(__file__).resolve().parents[1]
+            / "third_party" / "rvdoom" / "doom" / "baremetal.ld"
+        )
+        if not script.is_file():
+            self.skipTest("vendored Doom is not in this tree")
+        text = script.read_text(encoding="utf-8")
+        declared = int(MANIFEST["memory"]["doom_image"], 0)
+        self.assertIn(f"0x{declared:X}".lower(), text.lower(),
+                      "baremetal.ld does not link at the manifest's doom_image")
 
 
 @unittest.skipIf(NO_QEMU, "POSITRON_NO_QEMU is set")

@@ -337,7 +337,7 @@ def run(
 ) -> dict:
     for path in (GATE, DRIVER, HTTP, DRIVER_SIDECAR, HTTP_SIDECAR):
         if not path.is_file():
-            raise FileNotFoundError(f"missing {path}; run ./pos build first")
+            raise FileNotFoundError(f"missing {path}; run ./positron build first")
     if requests <= 0 or warmups < 0:
         raise ValueError("requests must be positive and warmups non-negative")
     workdir.mkdir(parents=True, exist_ok=True)

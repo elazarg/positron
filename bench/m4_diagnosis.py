@@ -146,7 +146,7 @@ def run(arm, workdir: Path, *, target_candidate: str) -> dict:
         raise ValueError("target_candidate must be c0 or c1")
     for path in (GATE, WORKLOAD):
         if not path.is_file():
-            raise FileNotFoundError(f"missing {path}; run ./pos build first")
+            raise FileNotFoundError(f"missing {path}; run ./positron build first")
     workdir.mkdir(parents=True, exist_ok=True)
     transcript_path = workdir / "transcript.jsonl"
     verdict_path = workdir / "verdict.json"

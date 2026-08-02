@@ -25,6 +25,7 @@ from bench.rawnet import GUEST_IP, GUEST_MAC, RawTcpPeer  # noqa: E402
 from harness.devices.virtio_net import VirtioNet  # noqa: E402
 from harness.dtb import Dtb  # noqa: E402
 from harness.elf import ElfImage  # noqa: E402
+from harness.physical_media import Palette, SharedRam, TerminalSink  # noqa: E402
 from harness.protocol.schema import Priv, vec_plic  # noqa: E402
 from harness.rig.gateport import GatePortConfig, GatePortRig  # noqa: E402
 from harness.rig.machine import MachineConfig  # noqa: E402
@@ -39,6 +40,10 @@ with MANIFEST_PATH.open(encoding="utf-8") as _manifest_handle:
 
 DOOM_MODE = os.environ.get("POSITRON_DOOM") == "1"
 DOOM_IWAD = Path(os.environ.get("POSITRON_IWAD", ""))
+#: Map the machine's RAM so the display reflex reads frames at memory speed
+#: instead of two seconds each through the gate's UART. Opt-in: it changes how
+#: QEMU is started, and the acceptance run should not depend on it.
+DOOM_PIXEL_CHANNEL = os.environ.get("POSITRON_DOOM_PIXEL_CHANNEL") == "1"
 GATE = REPO / MANIFEST["components"]["gate"]["image"]
 DRIVER = REPO / MANIFEST["components"]["virtio-net"]["image"]
 TERMINAL = REPO / MANIFEST["components"]["terminal-stream"]["image"]
@@ -171,7 +176,15 @@ class InteractiveWorld:
             required += (DOOM_BIN,)
         for path in required:
             if not path.is_file():
-                raise FileNotFoundError(f"missing {path}; run ./pos build first")
+                # The Doom cargo is built separately, by a different tool, from
+                # the operator's own IWAD. Sending someone to `./positron
+                # build` for it would be a wrong answer confidently given.
+                if DOOM_MODE and path in (APPLICATION, DOOM_BIN):
+                    raise FileNotFoundError(
+                        f"missing {path}; build the Doom cargo first:\n"
+                        f"    python3 tools/build_doom.py {DOOM_IWAD or '<iwad>'}"
+                    )
+                raise FileNotFoundError(f"missing {path}; run ./positron build first")
         workdir.mkdir(parents=True, exist_ok=True)
         occupied = [
             workdir / "transcript.jsonl",
@@ -199,12 +212,22 @@ class InteractiveWorld:
                 raise FileNotFoundError(
                     "POSITRON_IWAD must point to an operator-supplied IWAD"
                 )
+            # The same two addresses the cargo was built against:
+            # tools/build_doom.py reads them from this manifest as well.
             extra_args += [
                 "-device",
-                f"loader,file={DOOM_IWAD.resolve()},addr=0x82000000",
+                f"loader,file={DOOM_IWAD.resolve()},addr=0x{_address('doom_iwad'):x}",
                 "-device",
-                f"loader,file={DOOM_BIN.resolve()},addr=0x84000000",
+                f"loader,file={DOOM_BIN.resolve()},addr=0x{_address('doom_image'):x}",
             ]
+            if DOOM_PIXEL_CHANNEL:
+                # Back RAM with a file the display reflex can map. Nothing on
+                # the machine changes; see SharedRam for what this is and is
+                # not. Off by default so the acceptance runs on the same plain
+                # machine every other world gets.
+                extra_args += list(
+                    SharedRam.qemu_args(workdir / "ram.bin", MachineConfig.memory_mb)
+                )
         raw = GatePortRig(
             GatePortConfig(
                 kernel=str(GATE),
@@ -664,33 +687,81 @@ def _interactive_session(client: RawTcpPeer) -> None:
             os.write(output_fd, b"\r\n")
 
 
-def _doom_session(world: InteractiveWorld, client: RawTcpPeer) -> None:
-    """Present indexed frames in a plain terminal while forwarding keys.
+def _doom_palette() -> Palette:
+    """The operator's own IWAD says what the frame's indices mean."""
+    from harness.wad import WadError, playpal
 
-    This is deliberately an operator-side presentation loop. The Doom hart
-    never calls the gate; the peeks are only the replaceable host display
-    reflex. PCM is retained as evidence because this host has no audio device.
+    try:
+        return Palette(playpal(DOOM_IWAD))
+    except (OSError, WadError) as exc:
+        # Grey is legible and never lies about which pixel is which; a wrong
+        # palette would look like a working display showing the wrong game.
+        print(f"no palette from {DOOM_IWAD}: {exc}; presenting grey",
+              file=sys.stderr)
+        return Palette()
+
+
+def _doom_session(world: InteractiveWorld, client: RawTcpPeer) -> None:
+    """Present frames while forwarding keys, on whichever sinks were chosen.
+
+    This is deliberately an operator-side presentation loop, and every sink in
+    it is replaceable without Doom or the gate noticing. By default the frames
+    arrive through gate peeks, which costs about two seconds each — the
+    operator's slideshow. `--pixel-channel` maps the machine's RAM instead and
+    the same loop runs at emulation speed.
     """
     input_fd = sys.stdin.fileno()
     output_fd = sys.stdout.fileno()
     old_attributes = termios.tcgetattr(input_fd) if sys.stdin.isatty() else None
-    display = speaker = None
-    if os.environ.get("POSITRON_DOOM_DISPLAY") or os.environ.get("POSITRON_DOOM_SPEAKER"):
-        from harness.physical_media import FramebufferSink, SpeakerSink
-        if os.environ.get("POSITRON_DOOM_DISPLAY"):
-            display = FramebufferSink(os.environ["POSITRON_DOOM_DISPLAY"])
-        if os.environ.get("POSITRON_DOOM_SPEAKER"):
-            speaker = SpeakerSink(os.environ["POSITRON_DOOM_SPEAKER"])
+    from harness.physical_media import (
+        FramebufferSink, SpeakerSink, WindowSink,
+    )
+
+    display = speaker = ram = None
+    palette = _doom_palette()
+    chosen = os.environ.get("POSITRON_DOOM_DISPLAY") or "terminal"
+    if chosen == "window":
+        display = WindowSink(os.environ.get("POSITRON_DOOM_PLAYER") or None,
+                             palette=palette)
+        # The window looks like the game and answers to nothing. Say so
+        # before the first keystroke goes into it, not after.
+        print(
+            "\r\n"
+            "  The window shows pixels and reads nothing. Keys go HERE,\r\n"
+            "  in this terminal. Doom: Q menu, O select, WASD move,\r\n"
+            "  space fire, E use, Ctrl-] leave.\r\n"
+            f"  (Keys typed at the window go to the player: {WindowSink.PLAYER_KEYS}.)\r\n"
+            "  Drop --display window to play in this terminal instead, with\r\n"
+            "  no second window to lose the keyboard to.\r\n",
+            file=sys.stderr,
+        )
+    elif chosen == "terminal":
+        display = TerminalSink(palette, output_fd=output_fd)
+    else:
+        display = FramebufferSink(chosen, palette=palette)
+    if os.environ.get("POSITRON_DOOM_SPEAKER"):
+        speaker = SpeakerSink(os.environ["POSITRON_DOOM_SPEAKER"])
+    if DOOM_PIXEL_CHANNEL:
+        ram = SharedRam(world.workdir / "ram.bin")
     if old_attributes is not None:
         tty.setraw(input_fd)
     last = 0
     next_render = 0.0
+    #: Minimum gap between drawn frames. A terminal repaint is a few tens of
+    #: kilobytes of escape codes, so it gets a ceiling; the window and
+    #: framebuffer sinks drop what they cannot take and need none.
+    interval = 1 / 20 if isinstance(display, TerminalSink) else 0.0
+    #: How long to block waiting for a keystroke before looking at the frame
+    #: ring again. This is the loop's real frame-rate ceiling, so it has to be
+    #: shorter than a frame when frames are cheap: at 0.20s no pixel channel
+    #: can deliver more than five a second, however fast the machine draws.
+    poll = 0.005 if ram is not None else 0.20
     pcm = bytearray()
     try:
         os.write(output_fd, b"\x1b[2J\x1b[H")
         while not client.closed:
             readable, _writable, _exceptional = select.select(
-                [input_fd, client.sock], [], [], 0.20
+                [input_fd, client.sock], [], [], poll
             )
             if client.sock in readable:
                 data = client.receive()
@@ -705,37 +776,55 @@ def _doom_session(world: InteractiveWorld, client: RawTcpPeer) -> None:
                     client.send(before)
                 if separator:
                     return
-            published = struct.unpack("<Q", world.rig.peek(FRAME_RING + 40, 8))[0]
+            if ram is not None:
+                published = ram.u64(FRAME_RING + 40)
+            else:
+                published = struct.unpack("<Q", world.rig.peek(FRAME_RING + 40, 8))[0]
             now = time.monotonic()
             if published == 0 or published == last or now < next_render:
                 continue
             slot = (published - 1) & 1
-            try:
-                pixels = world.rig.peek_chunked(
-                    FRAME_RING + 128 + slot * 64000, 64000
-                )
-            except RigClosed:
-                # The gate is still authoritative: if the slow presentation
-                # read loses the transport, leave the world cleanly rather
-                # than turning a replaceable display reflex into a traceback.
-                return
-            lines = ["\x1b[H"]
-            ramp = " .:-=+*#%@"
-            for y in range(0, 200, 4):
-                row = pixels[y * 320 : (y + 4) * 320]
-                line = "".join(
-                    ramp[row[x * 4] * len(ramp) // 256]
-                    for x in range(80)
-                )
-                lines.append(line + "\x1b[K\n")
-            os.write(output_fd, "".join(lines).encode())
+            if ram is not None:
+                pixels = ram.read(FRAME_RING + 128 + slot * 64000, 64000)
+                # The producer alternates slots by sequence parity without
+                # waiting for us, so a slow read could straddle a publish. It
+                # takes microseconds and the engine draws at 35 Hz, but "almost
+                # never" is not a guarantee: re-read the sequence and drop the
+                # frame rather than show a torn one.
+                if ram.u64(FRAME_RING + 40) != published:
+                    continue
+            else:
+                try:
+                    pixels = world.rig.peek_chunked(
+                        FRAME_RING + 128 + slot * 64000, 64000
+                    )
+                except RigClosed:
+                    # The gate is still authoritative: if the slow presentation
+                    # read loses the transport, leave the world cleanly rather
+                    # than turning a replaceable display reflex into a traceback.
+                    return
             if display is not None:
                 display.write(pixels)
+                if getattr(display, "closed", False):
+                    # The player is gone, and the likeliest reason is a key
+                    # meant for Doom: `q` and ESC quit ffplay. Naming that here
+                    # is the difference between "the game quit on me" and
+                    # knowing where the keystroke went.
+                    from harness.physical_media import WindowSink
+
+                    print(f"\r\nthe display player exited ({WindowSink.PLAYER_KEYS}); "
+                          "leaving the world\r\n", file=sys.stderr)
+                    return
             last = published
-            next_render = now + 0.5
-            world.rig.poke(FRAME_RING + 48, struct.pack("<Q", published))
-            audio_p = struct.unpack("<Q", world.rig.peek(AUDIO_RING + 40, 8))[0]
-            audio_c = struct.unpack("<Q", world.rig.peek(AUDIO_RING + 48, 8))[0]
+            next_render = now + interval
+            if ram is not None:
+                ram.write_u64(FRAME_RING + 48, published)
+                audio_p = ram.u64(AUDIO_RING + 40)
+                audio_c = ram.u64(AUDIO_RING + 48)
+            else:
+                world.rig.poke(FRAME_RING + 48, struct.pack("<Q", published))
+                audio_p = struct.unpack("<Q", world.rig.peek(AUDIO_RING + 40, 8))[0]
+                audio_c = struct.unpack("<Q", world.rig.peek(AUDIO_RING + 48, 8))[0]
             if audio_p > audio_c:
                 # Keep each presentation tick bounded: the producer may have
                 # wrapped while the operator was away, but a giant historical
@@ -743,26 +832,44 @@ def _doom_session(world: InteractiveWorld, client: RawTcpPeer) -> None:
                 available = min(audio_p - audio_c, 4096)
                 offset = audio_c % AUDIO_CAPACITY
                 first = min(available, AUDIO_CAPACITY - offset)
-                try:
-                    pcm.extend(world.rig.peek_chunked(AUDIO_RING + 64 + offset, first))
-                except RigClosed:
-                    return
-                if first < available:
+                if ram is not None:
+                    pcm.extend(ram.read(AUDIO_RING + 64 + offset, first))
+                    if first < available:
+                        pcm.extend(ram.read(AUDIO_RING + 64, available - first))
+                else:
                     try:
-                        pcm.extend(world.rig.peek_chunked(AUDIO_RING + 64, available - first))
+                        pcm.extend(world.rig.peek_chunked(AUDIO_RING + 64 + offset, first))
                     except RigClosed:
                         return
+                    if first < available:
+                        try:
+                            pcm.extend(
+                                world.rig.peek_chunked(AUDIO_RING + 64, available - first)
+                            )
+                        except RigClosed:
+                            return
                 if speaker is not None:
                     speaker.write(bytes(pcm[-available:]))
-                world.rig.poke(AUDIO_RING + 48, struct.pack("<Q", audio_c + available))
+                if ram is not None:
+                    ram.write_u64(AUDIO_RING + 48, audio_c + available)
+                else:
+                    world.rig.poke(AUDIO_RING + 48, struct.pack("<Q", audio_c + available))
     finally:
         if old_attributes is not None:
             termios.tcsetattr(input_fd, termios.TCSADRAIN, old_attributes)
         (world.workdir / "doom-audio.pcm").write_bytes(pcm)
         if display is not None:
+            dropped = getattr(display, "dropped", 0)
             display.close()
+            if dropped:
+                # Visible, because a silent drop count is how a display that is
+                # quietly seconds behind passes for a display that works.
+                print(f"display dropped {dropped} frames the player could not "
+                      f"keep up with", file=sys.stderr)
         if speaker is not None:
             speaker.close()
+        if ram is not None:
+            ram.close()
         os.write(output_fd, b"\r\n")
 
 
@@ -771,18 +878,43 @@ def run(workdir: Path, commands: list[str]) -> dict[str, Any]:
     try:
         client = world.tcp_client()
         started = world.begin_external_window()
-        with world.raw.keepalive_while_idle():
+        smoke = os.environ.get("POSITRON_DOOM_SMOKE_SECONDS") if DOOM_MODE else None
+
+        def session() -> None:
             client.connect()
             if commands:
                 _command_session(client, commands)
-            elif DOOM_MODE and os.environ.get("POSITRON_DOOM_SMOKE_SECONDS"):
-                time.sleep(float(os.environ["POSITRON_DOOM_SMOKE_SECONDS"]))
+            elif smoke:
+                time.sleep(float(smoke))
             else:
                 print(
                     "interactive-v0 is live; press Ctrl-] to leave",
                     file=sys.stderr,
                 )
                 _doom_session(world, client) if DOOM_MODE else _interactive_session(client)
+
+        # `keepalive_while_idle` sustains a port nobody is using, and says in as
+        # many words that the caller must not issue rig operations while it
+        # runs. So the rule is exactly "does this session touch the rig?", and
+        # both answers have already been got wrong once:
+        #
+        #   - The shell, the command runner and the smoke window touch only the
+        #     TCP client, so they need it.
+        #   - Doom's ANSI presentation peeks the frame ring continuously: it
+        #     *is* the traffic. Running a keepalive alongside it put two writers
+        #     on one UART and killed the world with `peek got no answer in
+        #     30.0s` before a single frame reached the terminal.
+        #   - Doom with `--pixel-channel` reads frames from mapped memory and
+        #     so touches the rig no more than the shell does. Leaving it out
+        #     there let the port go quiet, the machine lost its NIC interrupts,
+        #     and keystrokes stopped arriving after the first one — a dead
+        #     keyboard, reported as "the game ignores me".
+        touches_the_rig = DOOM_MODE and not smoke and not DOOM_PIXEL_CHANNEL
+        if touches_the_rig:
+            session()
+        else:
+            with world.raw.keepalive_while_idle():
+                session()
         world.end_external_window(started)
     finally:
         world.close()

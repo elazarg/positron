@@ -20,7 +20,7 @@ retrying `run`, `poke`, or `park` would violate exactly-once reasoning.
 `local_agent.py` runs one grammar-constrained inference per decision:
 
 ```sh
-./pos bench local-agent experiment \
+./positron bench local-agent experiment \
   --workdir run/local-agent-trial \
   --llama-cli /path/to/llama-cli \
   --model /path/to/model.gguf

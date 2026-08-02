@@ -13,7 +13,7 @@ A physical port is deliberately confined to three places:
 1. `src/platform.rs` implements the runtime hardware mechanics: the polled port
    byte transport, physical clock, per-hart timer compare, IPI send/clear, and
    external-interrupt controller geometry. Its default `qemu-virt` Cargo feature
-   selects the workshop; `./pos build gate --platform beaglev-fire` selects the
+   selects the workshop; `./positron build gate --platform beaglev-fire` selects the
    physical profile in an isolated build directory.
 2. `link.ld` chooses the RAM address of the protected image and reserves its
    fixed per-hart stacks.

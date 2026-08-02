@@ -20,7 +20,7 @@ Fixed now so work can start (revisit only with a reason):
 | Port protocol (M1+) | Length-prefixed binary frames, versioned; one schema file, hand-implemented on both sides, kept honest by golden frames replayed across the real wire (see M1 item 3) |
 | Transcript | JSONL, append-only: `{seq, t_wall, dir: cmd\|evt\|note, name, args, result_digest}`; replayer ignores `t_wall`. `note` is operator prose and is never replayed. Events are *awaited* rather than re-injected, and `uart`/`tick` are streams whose count carries no information (see `harness/transcript/replay.py`) |
 | Transcript boundary | Completed verbs and observed events are exact; a control-plane death during a verb leaves one uncertain in-flight tail because recording follows the machine reply. Reconcile live state before continuing; do not claim write-ahead auditability |
-| Human operator surface | `./pos shell`: transparent operator-side ELF inspection, verified loading, symbol lookup, entry-state construction, launch, observation, and recovery. It expands to primitive verbs and adds no machine ABI |
+| Human operator surface | `./positron shell`: transparent operator-side ELF inspection, verified loading, symbol lookup, entry-state construction, launch, observation, and recovery. It expands to primitive verbs and adds no machine ABI |
 | Dev host | Windows native for harness (Python/Rust present); QEMU either native Windows or inside WSL2 — decide at M0 setup by which installs cleanly first. Beware CRLF when editing files that WSL shells execute (workspace lesson) |
 | Repo | `git init` at M0; every milestone lands as reviewable commits |
 | Embodied north star | Keep robot control out of the gate: fast loops are reflexes, adaptation is the operator control plane, and irreversible actuator effects use epoch-fenced commit paths |
@@ -164,7 +164,7 @@ Work items:
    measured and declared inventories agree with no gap.
 9. **DONE (candidate initial world):** `interactive-v0` composes the gate,
    `virtio-net`, a separate `terminal-stream` TCP reflex, and a 1.9 KiB
-   transport-independent application across four harts. `./pos world
+   transport-independent application across four harts. `./positron world
    interactive` installs the declared physical layout through ordinary
    transcribed verbs and gives a person a resident shell. Its live acceptance
    observes drained Ethernet and byte rings, `satp=0` on every cargo hart, no
@@ -186,7 +186,7 @@ feature. `protocols/media-v1.md` defines two-slot indexed video and bounded
 PCM audio; `harness/media.py` provides the incremental host stream codec and
 golden unit tests. `recipes/media-sink` is now the first replaceable consumer:
 it validates and drains both rings with bounded drop accounting. The Doom cargo
-and `./pos world doom` now exercise the edge: the operator supplies the IWAD,
+and `./positron world doom` now exercise the edge: the operator supplies the IWAD,
 the application publishes frames and PCM, and the host ANSI presentation
 reflex forwards keys while capturing audio. The reflex remains
 removable/replaced without changing the gate or Doom engine; smoke acceptance

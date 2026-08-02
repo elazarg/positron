@@ -1,9 +1,9 @@
 """Run the judgment benchmark and write the report.
 
-    ./pos bench judgment                       # the scripted control arm
-    ./pos bench judgment --arm recorded:bench/judgment/arms/mind-opus5.json
-    ./pos bench judgment --arm mind --mind-cmd 'claude -p --output-format json'
-    ./pos bench judgment --all                 # every arm with a recorded plan
+    ./positron bench judgment                       # the scripted control arm
+    ./positron bench judgment --arm recorded:bench/judgment/arms/mind-opus5.json
+    ./positron bench judgment --arm mind --mind-cmd 'claude -p --output-format json'
+    ./positron bench judgment --all                 # every arm with a recorded plan
 
 Results append to `bench/results/`, which is append-only by policy (PLAN.md §3
 W4): every milestone's numbers land there with the transcript that produced
@@ -51,7 +51,7 @@ def make_arm(spec: str, mind_cmd: str | None):
         if not mind_cmd:
             raise SystemExit(
                 "--arm mind needs --mind-cmd, e.g.\n"
-                "  ./pos bench judgment --arm mind --mind-cmd 'claude -p --output-format json'\n"
+                "  ./positron bench judgment --arm mind --mind-cmd 'claude -p --output-format json'\n"
                 "It costs tokens, which is why there is no default."
             )
         return MindCmdArm(mind_cmd)

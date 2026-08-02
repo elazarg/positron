@@ -31,3 +31,6 @@ third_party/rvdoom/doom/doomgeneric
 third_party/rvdoom/doom/doomgeneric.bin
 third_party/rvdoom/doom/bin_to_c
 third_party/rvdoom/doom/*.wad
+# Written by tools/build_doom.py from the operator's IWAD: its size and name.
+third_party/rvdoom/doom/doom_iwad.h
+third_party/rvdoom/doom/doom_iwad.c

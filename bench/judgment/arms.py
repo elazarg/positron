@@ -106,7 +106,7 @@ class MindCmdArm:
 
     Example (needs an authenticated CLI; costs tokens):
 
-        ./pos bench judgment --arm mind \\
+        ./positron bench judgment --arm mind \\
             --mind-cmd 'claude -p --output-format json'
     """
 

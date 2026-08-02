@@ -613,7 +613,14 @@ class QemuHandshakeTest(unittest.TestCase):
         cls.fix.close()
 
     def test_negotiated_features(self):
-        self.assertEqual(self.c.packet_size, 0x1000)
+        # The exact PacketSize is QEMU's business and it has changed: 0x1000
+        # through 10.1.0, 0x20020 by 10.2.1.  Pinning the number here only
+        # dated the suite.  What this test owes the rest of the tree is that
+        # the handshake *adopted* the stub's value instead of keeping the
+        # conservative 0x400 default, and that the value is big enough for the
+        # chunking in read_mem/write_mem to make progress.
+        self.assertEqual(self.c.packet_size, int(self.c.features["PacketSize"], 16))
+        self.assertGreaterEqual(self.c.packet_size, 0x1000)
         self.assertTrue(self.c.supports("qXfer:features:read"))
         self.assertTrue(self.c.supports("multiprocess"))
         self.assertTrue(self.c.supports("vContSupported"))

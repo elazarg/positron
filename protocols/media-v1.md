@@ -12,14 +12,21 @@ The frame region is little-endian and 64-byte aligned:
 
 | offset | size | meaning |
 |---:|---:|---|
-| 0 | 8 | magic `0x0031_5246_5849_5050` (`PXIFR1\0`) |
-| 8 | 8 | width, currently `320` |
-| 16 | 8 | height, currently `200` |
-| 24 | 8 | format `1` = indexed 8-bit pixels |
+| 0 | 8 | magic `0x0031_5246_5849_5050` (`PPIXFR1\0`) |
+| 8 | 4 | geometry: width in the low 16 bits, height in the high 16 |
+| 16 | 4 | producer-defined; the Doom port keeps its text geometry here |
+| 24 | 4 | channels: `1` = indexed 8-bit pixels |
 | 32 | 8 | slot count, currently `2` |
 | 40 | 8 | published sequence (release store) |
 | 48 | 8 | consumed sequence (release store) |
-| 64 | 64,000 × 2 | slot payloads, row-major pixels |
+| 128 | 64,000 × 2 | slot payloads, row-major pixels |
+
+Only the magic, the two sequences and the payload are load-bearing: they are
+what the reference producer, the `media-sink` recipe and the host reflex all
+agree on. The geometry fields are declarative, which is the only reason an
+earlier version of this table could describe them as three 64-bit fields, and
+put the payload at 64, without anything failing. A consumer that trusted the
+table read the wrong offset and got no pixels.
 
 Sequence zero means that no frame is published. To publish sequence `n`, the
 producer writes slot `(n - 1) % 2`, then release-stores `n` at offset 40. The

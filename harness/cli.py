@@ -1,4 +1,4 @@
-"""`pos` — the operator's console.
+"""`positron` — the operator's console.
 
 DESIGN.md §1 says the mind may be "a single model, a society of specialized
 agents, or (as the degenerate case that proves the interface honest) a human at
@@ -73,6 +73,12 @@ class Session:
 # --------------------------------------------------------------------------
 # commands
 # --------------------------------------------------------------------------
+
+
+def cmd_doctor(args) -> int:
+    from tools import doctor  # type: ignore
+
+    return doctor.main(["--json"] if args.json else [])
 
 
 def cmd_test(args) -> int:
@@ -153,7 +159,7 @@ def cmd_replay(args) -> int:
     from harness.transcript.replay import main as replay_main, replay
 
     if args.rig == "none":
-        # Keep the top-level `pos` surface identical to the transcript module's
+        # Keep the top-level `positron` surface identical to the transcript module's
         # tested structural-validation CLI. Passing None into `replay()` would
         # attempt the first live verb against no machine at all.
         return replay_main([args.transcript, "--rig", "none"])
@@ -791,7 +797,7 @@ def _over(args) -> dict:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="pos", description=__doc__.splitlines()[0])
+    p = argparse.ArgumentParser(prog="positron", description=__doc__.splitlines()[0])
     sub = p.add_subparsers(dest="cmd", required=True)
 
     def machine_opts(sp, *, default_backend: str = "puppet"):
@@ -801,6 +807,10 @@ def build_parser() -> argparse.ArgumentParser:
         sp.add_argument("--harts", type=int, default=None)
         sp.add_argument("--workdir", default=None)
         return sp
+
+    sp = sub.add_parser("doctor", help="check the prerequisites for build and test")
+    sp.add_argument("--json", action="store_true")
+    sp.set_defaults(func=cmd_doctor)
 
     sp = sub.add_parser("test", help="run the test suite")
     sp.add_argument("pattern", nargs="?")

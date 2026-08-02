@@ -199,7 +199,7 @@ def run(
         raise ValueError("rollback deadline is outside the descriptor bounds")
     for path in (GATE, PROBE):
         if not path.exists():
-            raise FileNotFoundError(f"missing {path}; run ./pos build first")
+            raise FileNotFoundError(f"missing {path}; run ./positron build first")
 
     workdir = workdir.resolve()
     workdir.mkdir(parents=True, exist_ok=True)

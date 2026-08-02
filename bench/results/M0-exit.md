@@ -5,13 +5,13 @@ PLAN.md §2 M0 exit criterion:
 > agent pokes+runs `hello` purely through verbs; transcript replays to identical
 > UART output; benchmark report committed to `bench/results/`.
 
-**Met.** Reproduce with `./pos demo m0` and `./pos bench judgment --all`.
+**Met.** Reproduce with `./positron demo m0` and `./positron bench judgment --all`.
 
 - environment: QEMU 10.1.0 `-M virt` RISC-V64, 4 harts, 1 GiB; Python 3.13.7, standard library only
 - machine-side code: **zero**, as the milestone requires
 - artifacts: `m0-exit/transcript.jsonl` (+ blobs), `m0-exit/verdict.json`,
   `judgment-v0-*.json` / `.md`, `notes/m0-puppet/ledger.json`
-- suite: 696 tests, green
+- suite: 743 tests, green
 
 ## What was demonstrated
 

@@ -12,9 +12,9 @@ Every prior interaction with the gate in this repository was either driven direc
 by hand-written Python (`bench/demo_m1.py` and friends) or by a single long-lived
 process holding the rig open for a whole `unittest` run. Neither fits an agent
 invoked through a tool-calling harness: each Bash-tool call an agent makes is an
-independent subprocess with no memory of the last one, and `./pos mcp` / `./pos
-console` both assume a single process holds the machine open for the session's
-entire duration.
+independent subprocess with no memory of the last one, and `./positron mcp` /
+`./positron console` both assume a single process holds the machine open for
+the session's entire duration.
 
 ## The mechanism: `bench/operator/opctl.py`
 

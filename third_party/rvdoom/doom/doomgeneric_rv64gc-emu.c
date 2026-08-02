@@ -161,9 +161,15 @@ void DG_SleepMs(uint32_t ms)
 uint32_t DG_GetTicksMs()
 {
   /* S-mode cargo cannot assume scounteren; the operator wires the CLINT
-   * monotonic counter as ordinary read-only MMIO instead. */
+   * monotonic counter as ordinary read-only MMIO instead.
+   *
+   * The counter is not in kHz. The world's device tree reports
+   * timebase-frequency = 10,000,000, so a millisecond is ten thousand ticks.
+   * Dividing by a thousand made this clock run ten times fast, which is not
+   * an obviously broken clock — it is a game that plays at ten times speed,
+   * because DG_SleepMs and Doom's tic counter are both derived from it. */
   volatile uint64_t *mtime = (volatile uint64_t *)0x0200bff8ULL;
-  return (uint32_t)(*mtime / 1000);
+  return (uint32_t)(*mtime / (CLINT_TICKS_PER_SECOND / 1000));
 }
 
 typedef struct
@@ -171,7 +177,24 @@ typedef struct
   char host_key;
   int doom_key;
   int state;
+  uint32_t deadline;
 } key;
+
+/* How long a key stays down after the last byte for it.
+ *
+ * A terminal delivers presses only: there is no release byte to read. The
+ * rule used to be "a key stays down until a *different* key arrives", and
+ * that is unplayable — one tap of A turns you through 360 degrees and one tap
+ * of space empties the magazine, because nothing ever releases the key. It
+ * also allowed exactly one key at a time, so moving cancelled firing.
+ *
+ * Each key now expires on its own, and the terminal's auto-repeat refreshes
+ * the deadline while you hold it. Tap for a short press, hold for a
+ * continuous one, and several keys can be down at once. This has to comfortably
+ * exceed the auto-repeat interval (tens of milliseconds) without leaving a tap
+ * hanging; the initial repeat delay is longer than this, so a hold presses,
+ * briefly releases, then stays down. */
+#define KEY_HOLD_MS 200
 
 key keys[] = {
     {.host_key = 'W',
@@ -212,52 +235,54 @@ int speed_toggle = 0;
 
 int DG_GetKey(int *pressed, unsigned char *doomKey)
 {
+  uint32_t now = DG_GetTicksMs();
+
   uint64_t consumer = *(volatile uint64_t *)(input_ring + 24);
   uint64_t producer = *(volatile uint64_t *)(input_ring + 16);
-  if (consumer == producer) return 0;
-  char c = *(volatile unsigned char *)(input_ring + 64 + (consumer & 4095));
-  *(volatile uint64_t *)(input_ring + 24) = consumer + 1;
-
-  c = toupper(c);
-
-  for (int i = 0; i < keys_size; i++)
+  if (consumer != producer)
   {
-    if (keys[i].state == 1)
+    char c = *(volatile unsigned char *)(input_ring + 64 + (consumer & 4095));
+    *(volatile uint64_t *)(input_ring + 24) = consumer + 1;
+    c = toupper(c);
+
+    for (int i = 0; i < keys_size; i++)
     {
-      if (keys[i].host_key == c)
-      {
-        continue;
-      }
-      else
-      {
-        keys[i].state = 0;
-        if (c == 'P')
-        {
-          return 0;
-        }
-        else
-        {
-          *doomKey = keys[i].doom_key;
-          *pressed = 0;
-          return 1;
-        }
-      }
-    }
-    else if (keys[i].host_key == c)
-    {
-      keys[i].state = 1;
+      if (keys[i].host_key != c) continue;
+      keys[i].deadline = now + KEY_HOLD_MS;
       if (c == 'P')
       {
-        speed_toggle = !speed_toggle;
+        /* Run/walk, read by g_game.c. A held P must toggle once, not once
+         * per auto-repeat, so this is edge-triggered on the way down. */
+        if (keys[i].state == 0)
+        {
+          keys[i].state = 1;
+          speed_toggle = !speed_toggle;
+        }
         return 0;
       }
-      else
+      if (keys[i].state == 0)
       {
+        keys[i].state = 1;
         *doomKey = keys[i].doom_key;
         *pressed = 1;
         return 1;
       }
+      return 0;   /* already down: this is auto-repeat, nothing new to say */
     }
+    return 0;     /* not a key this port maps */
+  }
+
+  /* Nothing waiting to be read, so release whatever has gone quiet. Signed
+   * difference, so a wrapped 32-bit millisecond counter still compares. */
+  for (int i = 0; i < keys_size; i++)
+  {
+    if (keys[i].state == 0) continue;
+    if ((int32_t)(now - keys[i].deadline) < 0) continue;
+    keys[i].state = 0;
+    if (keys[i].host_key == 'P') return 0;
+    *doomKey = keys[i].doom_key;
+    *pressed = 0;
+    return 1;
   }
 
   return 0;

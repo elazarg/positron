@@ -568,6 +568,139 @@ class TestKlocBudget(unittest.TestCase):
         self.assertGreater(total, 500, "a suspiciously small gate suggests miscounting")
 
 
+class TestDoctor(unittest.TestCase):
+    """The prerequisite check. It has to be right about a *broken* machine.
+
+    On a healthy machine every check trivially passes, which proves nothing.
+    The interesting cases are the two that cost this project real time: a
+    `rustup` whose shims resolve to no toolchain (so `which cargo` succeeds and
+    running it does not), and a missing `rust-objcopy` (which downgrades the
+    build's cross-check without failing it).
+    """
+
+    def test_a_cargo_shim_with_no_toolchain_is_not_ok(self):
+        from tools import doctor
+
+        with mock.patch.object(doctor.shutil, "which", return_value="/usr/bin/cargo"), \
+                mock.patch.object(doctor, "_run", return_value=(1, "error: rustup could "
+                                                                "not choose a version")):
+            c = doctor.check_cargo()
+        self.assertFalse(c.ok)
+        self.assertEqual(c.kind, doctor.REQUIRED)
+        self.assertIn("rustup default stable", c.fix)
+
+    def test_a_working_cargo_is_ok(self):
+        from tools import doctor
+
+        with mock.patch.object(doctor.shutil, "which", return_value="/usr/bin/cargo"), \
+                mock.patch.object(doctor, "_run", return_value=(0, "cargo 1.97.1")):
+            c = doctor.check_cargo()
+        self.assertTrue(c.ok)
+        self.assertEqual(c.detail, "cargo 1.97.1")
+
+    def test_a_missing_riscv_target_names_the_command_that_adds_it(self):
+        from tools import doctor
+
+        with mock.patch.object(doctor, "_run",
+                               return_value=(0, "x86_64-unknown-linux-gnu")):
+            c = doctor.check_riscv_target()
+        self.assertFalse(c.ok)
+        self.assertIn(f"rustup target add {doctor.RISCV_TARGET}", c.fix)
+
+    def test_a_missing_objcopy_is_a_warning_not_a_failure(self):
+        from tools import doctor
+
+        with mock.patch.object(doctor.shutil, "which", return_value=None):
+            c = doctor.check_objcopy()
+        self.assertFalse(c.ok)
+        self.assertEqual(c.kind, doctor.OPTIONAL, "objcopy must not block a build")
+        self.assertIn("cross-check", c.cost)
+
+    def test_the_objcopy_candidates_match_the_builds(self):
+        """Two lists in two files; a drift here makes the doctor lie."""
+        from tools import build, doctor
+
+        self.assertEqual(doctor.OBJCOPY_CANDIDATES, build.OBJCOPY_CANDIDATES)
+
+    def test_only_required_failures_set_the_exit_code(self):
+        from tools import doctor
+
+        healthy = doctor.Check("x", doctor.REQUIRED, True, "fine")
+        warned = doctor.Check("y", doctor.OPTIONAL, False, "absent", cost="less checking")
+        broken = doctor.Check("z", doctor.REQUIRED, False, "absent", cost="nothing builds")
+
+        for checks, expected in (([healthy, warned], 0), ([healthy, broken], 1)):
+            with mock.patch.object(doctor, "run_checks", return_value=checks):
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    code = doctor.main([])
+            self.assertEqual(code, expected, out.getvalue())
+
+    def test_json_is_machine_readable(self):
+        from tools import doctor
+
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            doctor.main(["--json"])
+        report = json.loads(out.getvalue())
+        self.assertIn("ok", report)
+        self.assertEqual({c["name"] for c in report["checks"]},
+                         {c.name for c in doctor.run_checks()})
+
+    def test_this_very_interpreter_satisfies_the_python_check(self):
+        from tools import doctor
+
+        self.assertTrue(doctor.check_python().ok,
+                        "the suite is running, so its Python must be new enough")
+
+    def test_the_doom_toolchain_names_both_halves_of_what_is_missing(self):
+        from tools import doctor
+
+        with mock.patch.object(doctor.build_doom, "find_tool", return_value=None), \
+                mock.patch.object(doctor.build_doom, "find_picolibc", return_value=None):
+            c = doctor.check_doom_toolchain()
+        self.assertFalse(c.ok)
+        self.assertEqual(c.kind, doctor.OPTIONAL, "Doom is operator cargo, not a dependency")
+        for tool in doctor.DOOM_TOOLS:
+            self.assertIn(tool, c.detail)
+        self.assertIn("picolibc", c.detail)
+        self.assertTrue(any("install-doom-toolchain" in line for line in c.fix))
+
+    def test_the_doom_checks_search_where_the_build_searches(self):
+        """The rootless prefix counts, not just PATH."""
+        from pathlib import Path
+        from tools import build_doom, doctor
+
+        with mock.patch.object(build_doom, "find_tool", side_effect=lambda n: "/x/" + n), \
+                mock.patch.object(build_doom, "find_picolibc",
+                                  return_value=Path("/x/picolibc/riscv64-unknown-elf")), \
+                mock.patch.object(doctor, "_run", return_value=(0, "14.2.0")):
+            c = doctor.check_doom_toolchain()
+        self.assertTrue(c.ok)
+        self.assertIn("14.2.0", c.detail)
+
+    def test_a_missing_iwad_does_not_ask_the_repository_to_ship_one(self):
+        from tools import doctor
+
+        with mock.patch.object(doctor.os.path, "isfile", return_value=False):
+            c = doctor.check_iwad()
+        self.assertFalse(c.ok)
+        self.assertEqual(c.kind, doctor.OPTIONAL)
+        self.assertTrue(any("freedoom" in line for line in c.fix))
+
+    def test_the_doom_tool_names_come_from_the_build(self):
+        """The doctor must report on what build_doom actually looks for."""
+        from tools import build_doom, doctor
+
+        self.assertEqual(
+            doctor.DOOM_TOOLS,
+            (build_doom.DEFAULT_GCC, build_doom.DEFAULT_OBJCOPY),
+        )
+        self.assertEqual(
+            doctor.DEFAULT_PICOLIBC_PREFIX, build_doom.DEFAULT_PICOLIBC_PREFIX
+        )
+
+
 class TestInventory(unittest.TestCase):
     """§14's metric: what a deployment is made of, computed from its history."""
 

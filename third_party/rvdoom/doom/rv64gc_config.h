@@ -11,6 +11,11 @@
 #define fb_consumer_addr (fb_render_addr + 48)
 #define audio_ring_addr ((volatile unsigned char *)0x83d00000)
 
+/* CLINT mtime rate for this world. `./positron hello --dtb` reports it as
+ * /cpus timebase-frequency; QEMU virt is 10 MHz. A port to another machine
+ * must change this with the addresses above. */
+#define CLINT_TICKS_PER_SECOND 10000000ULL
+
 #define uart_write_addr ((volatile unsigned char *)0x10000000)
 #define uart_read_addr ((volatile unsigned char *)0x10000000)
 

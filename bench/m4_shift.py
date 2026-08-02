@@ -217,7 +217,7 @@ def _inventory_notes(
 def run(arm, workdir: Path) -> dict:
     for path in (GATE, DRIVER, HTTP, BATCH):
         if not path.is_file():
-            raise FileNotFoundError(f"missing {path}; run ./pos build first")
+            raise FileNotFoundError(f"missing {path}; run ./positron build first")
     workdir.mkdir(parents=True, exist_ok=True)
     transcript_path = workdir / "transcript.jsonl"
     verdict_path = workdir / "verdict.json"

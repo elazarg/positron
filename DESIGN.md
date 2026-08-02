@@ -229,14 +229,14 @@ Normative for the reference operator; deliberately **not** platform. A workload 
 
 Buildable today: a coding agent whose tools are exactly the verb set, exposed by a QEMU-attached harness; prompt + recipe corpus + transcript store. No new AI infrastructure is required to start. The mind's internal structure is free — one model, a planner/driver-writer/auditor society, or a human — all behind the same port.
 
-The human embodiment is `./pos shell`. It adds no machine verb: its ELF
+The human embodiment is `./positron shell`. It adds no machine verb: its ELF
 inspection, verified loading, symbol lookup, and launch commands are transparent
 operator-side compositions that print their physical plan and expand to
 transcribed `poke`/`peek`/`run` operations. This is the usable proof of the
 boundary: a person gets high-level leverage without teaching the machine what an
 ELF, process, file, or shell command is.
 
-The local-agent embodiment is `./pos bench local-agent experiment ...`. A
+The local-agent embodiment is `./positron bench local-agent experiment ...`. A
 network-disabled local model receives a narrow subset of that same shell,
 wakes on a real trap, journals intent before authority crosses the socket, and
 can be replaced while the machine stays live. Task competence and operational

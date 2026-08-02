@@ -49,7 +49,7 @@ formal/           executable Lean mechanism models (`cd formal && lake build`)
 recipes/          the operator's corpus: source + blob + sidecar + assurance note per recipe
 workloads/        hello, shell, isolated cargo, and the Stage-II constructor
 bench/            judgment/transition benchmarks, perf rigs, append-only results/
-tools/            blobpack, build, kloc budget, inventory, image preparation
+tools/            doctor, blobpack, build, kloc budget, inventory, image preparation
 notes/            the operator's ledgers and assurance manifests
 worlds/           named initial states and their negotiated contracts
 tests/            unittest suite (no third-party dependencies)
@@ -62,10 +62,27 @@ away — it is the permanent workshop (DESIGN §5.3).
 
 ## Prerequisites
 
+Run `./positron doctor` first: it reports what is missing and the command that
+installs it. The rest of this section is the same list in prose.
+
 - Python 3.13+ (standard library only — there is nothing to `pip install`)
 - `qemu-system-riscv64` ≥ 8 (`-M virt`)
-- For building the gate, recipes and workloads: `rustup target add riscv64imac-unknown-none-elf`
-  and `cargo install cargo-binutils`
+- For building the gate, recipes and workloads:
+
+  ```sh
+  rustup default stable
+  rustup target add riscv64imac-unknown-none-elf
+  rustup component add llvm-tools-preview
+  cargo install cargo-binutils --locked
+  export PATH="$HOME/.cargo/bin:$PATH"
+  ```
+
+  `rustup default stable` is not redundant: a distribution `rustup` package
+  installs the shims with no toolchain behind them, so `which cargo` succeeds
+  while running it does not. `llvm-tools-preview` and `cargo-binutils` supply
+  `rust-objcopy`, which lands in `~/.cargo/bin` — hence the `export`. Without
+  it the build still succeeds, but skips the second, independent flattener that
+  cross-checks every blob.
 - For checking the M5 mechanism proofs: Lean 4 via `elan` (`lake build` in
   `formal/`; the exact toolchain is pinned)
 - For rebuilding the M2 Linux baseline: Clang with RISC-V code generation,
@@ -79,45 +96,53 @@ see `tools/install-qemu.sh`.
 ## Running
 
 ```sh
-./pos test                 # the whole suite
-./pos build                # gate + recipes + workloads -> build/
-(cd formal && lake build) # executable M5 mechanism model and proofs
-./pos demo m0              # M0 exit criterion: poke and run `hello` purely through verbs
-./pos demo m1              # M1 exit criterion: real gate, uart-echo reflex, watchdog comeback
-./pos bench judgment       # planner0 control arm vs. the mind, per DESIGN §14 M0
-./pos bench transition --workdir /tmp/m5  # on-machine handoff/rollback timing
+./positron doctor              # what a fresh clone still needs, and how to get it
+./positron test                # the whole suite
+./positron build               # gate + recipes + workloads -> build/
+(cd formal && lake build)      # executable M5 mechanism model and proofs
+./positron demo m0             # M0 exit criterion: poke and run `hello` purely through verbs
+./positron demo m1             # M1 exit criterion: real gate, uart-echo reflex, watchdog comeback
+./positron bench judgment      # planner0 control arm vs. the mind, per DESIGN §14 M0
+./positron bench transition --workdir /tmp/m5
+                               # on-machine handoff/rollback timing
 python3 tools/prepare_beaglev_fire_image.py --base /path/to/sdcard.img \
   --output run/beaglev-fire-positron.img
-                          # validate GPT + payload, create a flashable regular file
-./pos bench metal-preflight --backend serial:path=/dev/ttyUSB0,baud=115200 \
+                               # validate GPT + payload, create a flashable regular file
+./positron bench metal-preflight --backend serial:path=/dev/ttyUSB0,baud=115200 \
   --workdir run/beaglev-preflight
-                          # read-only first physical acceptance, start before reset
-./pos bench metal-iopmp --backend serial:path=/dev/ttyUSB0,baud=115200 \
+                               # read-only first physical acceptance, start before reset
+./positron bench metal-iopmp --backend serial:path=/dev/ttyUSB0,baud=115200 \
   --workdir run/beaglev-iopmp
-                          # first mutating probe: disabled write/read/restore only
+                               # first mutating probe: disabled write/read/restore only
 python3 -m bench.m2_compare --workdir /tmp/m2 --ledger /tmp/m2-ledger.json
-                          # controlled POSITRON/Linux M2 comparison
-./pos replay <transcript>  # re-execute a transcript and diff the results
-./pos shell                # human operator shell on the real gate/QEMU backend
-./pos console              # the same surface on the zero-gate puppet workshop
-./pos world interactive    # install interactive-v0 and enter its resident shell
-./pos world doom --iwad /path/to/freedoom1.wad
-                          # run the Doom cargo with the operator-supplied IWAD
-./pos world doom --iwad /path/to/freedoom1.wad --display /dev/fb0 --speaker
-                          # opt into physical framebuffer + ALSA reflexes
-./pos mcp                  # serve the verb set to an agent over MCP (stdio)
-./pos bench local-agent experiment --workdir run/local-agent-trial \
+                               # controlled POSITRON/Linux M2 comparison
+./positron replay <transcript> # re-execute a transcript and diff the results
+./positron shell               # human operator shell on the real gate/QEMU backend
+./positron console             # the same surface on the zero-gate puppet workshop
+./positron world interactive   # install interactive-v0 and enter its resident shell
+./positron world doom --iwad /path/to/freedoom1.wad
+                               # run the Doom cargo with the operator-supplied IWAD
+./positron world doom --iwad /path/to/freedoom1.wad --display /dev/fb0 --speaker
+                               # opt into physical framebuffer + ALSA reflexes
+./positron mcp                 # serve the verb set to an agent over MCP (stdio)
+./positron bench local-agent experiment --workdir run/local-agent-trial \
   --llama-cli /path/to/llama-cli --model /path/to/model.gguf
-                          # local model, real trap, restart, durable authority
-./pos kloc                 # gate budget, red/green
+                               # local model, real trap, restart, durable authority
+./positron kloc                # gate budget, red/green
 ```
 
 Every one of those writes a transcript. Transcripts that back a claim in `bench/results/` are
 committed with it; the rest are scratch.
 
+`./positron build` — and `./positron test`, which runs it — rewrites the tracked sidecars in
+`gate/`, `recipes/` and `workloads/` from the bytes it just produced. A different
+`rustc` produces different bytes, so a first run on a fresh clone can leave those
+files modified. That is the sidecar doing its job; `git checkout` them unless you
+mean to publish the new build.
+
 ### A resident shell you can use now
 
-`./pos world interactive` boots a named four-hart initial world and connects
+`./positron world interactive` boots a named four-hart initial world and connects
 your terminal to an application running on the emulated machine. The path is:
 
 ```text
@@ -132,14 +157,30 @@ gate or operator verb on its data path. Type `help`, and press Ctrl-] to leave.
 For a recorded non-interactive run:
 
 ```sh
-./pos world interactive --workdir run/interactive-v0 \
+./positron world interactive --workdir run/interactive-v0 \
   --command id --command uptime
 ```
 
-For a Doom smoke acceptance (no interactive terminal required):
+Doom is the one thing here written in C, so it needs a C compiler and C library
+for the bare machine, plus an IWAD. Neither is carried in the tree; both install
+under `$HOME` without root:
 
 ```sh
-./pos world doom --iwad /path/to/freedoom1.wad --smoke-seconds 5 \
+sh tools/install-doom-toolchain.sh
+WAD=~/.local/opt/freedoom/usr/share/games/doom/freedoom1.wad
+python3 tools/build_doom.py "$WAD"
+./positron world doom --iwad "$WAD" --pixel-channel
+```
+
+That draws the game in colour in the terminal that reads the keys, at emulation
+speed. `--display window` opens a separate window instead; read the Controls
+section of [`DOOM.md`](worlds/interactive-v0/DOOM.md) first, since that window
+cannot take input. `./positron doctor` covers the prerequisites.
+
+For a smoke acceptance instead (no interactive terminal required):
+
+```sh
+./positron world doom --iwad /path/to/freedoom1.wad --smoke-seconds 5 \
   --workdir run/doom-v0
 ```
 
@@ -153,7 +194,7 @@ its transcript are published in
 
 ### The operator shell remains available
 
-`./pos shell` is the POSITRON operator shell. It is intentionally outside the
+`./positron shell` is the POSITRON operator shell. It is intentionally outside the
 machine: convenience does not become a hidden kernel ABI. `inspect`, `load`,
 and `exec` parse ELF on the operator side, display the physical plan, and expand
 into the same transcribed `poke`, `peek`, and `run` verbs available individually.
@@ -162,7 +203,7 @@ The gate still knows nothing about ELF, processes, commands, or files.
 This is a complete live session:
 
 ```text
-$ ./pos shell
+$ ./positron shell
 positron> launch batch hart=1 entry=_batch_start a0=0x82000000 a1=1000 a2=1 sp=0x82100000
 positron> events 0.4
 positron> peek 0x82000000 16
@@ -180,7 +221,7 @@ ELF. An unrouted exception freezes rather than kills the program; `watch`,
 
 ### A local agent can hold authority now
 
-`./pos bench local-agent experiment ...` runs a model entirely from a local GGUF
+`./positron bench local-agent experiment ...` runs a model entirely from a local GGUF
 through llama.cpp `--offline`. The model has no host shell and can issue only a
 narrow set of POSITRON commands. A real workload fault wakes it; every selected
 action is written to a hash-chained, fsynced journal before execution; a second
@@ -206,7 +247,7 @@ For a first physical BeagleV-Fire boot, start the listener before cold-resetting
 the board so it cannot miss the one-shot `HELLO`:
 
 ```sh
-./pos hello --backend serial:path=/dev/ttyUSB0,baud=115200,timeout=30 \
+./positron hello --backend serial:path=/dev/ttyUSB0,baud=115200,timeout=30 \
   --workdir run/beaglev-first
 ```
 

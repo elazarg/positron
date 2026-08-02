@@ -9,7 +9,7 @@ M2 item 6 asks for it to be *computed from the transcript* rather than claimed.
 This is that computation. It reads a transcript and reports what the operator
 installed, which is the only honest way to answer "what is this machine made
 of": the notes say what the operator meant to build, the transcript says what it
-built. Where those two disagree, `./pos notes check` is the tool that says so.
+built. Where those two disagree, `./positron notes check` is the tool that says so.
 
 The point of measuring it at all: a general-purpose OS cannot produce this list,
 because the answer is always "everything". A POSITRON machine's answer is short,
