@@ -27,7 +27,7 @@ from harness.transcript.record import read_jsonl
 from harness.transcript.replay import validate
 
 needs_qemu = unittest.skipIf(
-    os.environ.get("MAXWELL_NO_QEMU"), "MAXWELL_NO_QEMU is set"
+    os.environ.get("POSITRON_NO_QEMU"), "POSITRON_NO_QEMU is set"
 )
 needs_images = unittest.skipUnless(
     all(path.exists() for path in (GATE, WORKLOAD)),

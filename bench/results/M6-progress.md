@@ -4,7 +4,7 @@ Date: 2026-07-30
 
 This is pre-hardware evidence. It selects and source-audits the physical target,
 builds a distinct gate profile, and packages the exact vendor boot handoff. It
-does **not** claim that Maxwell has run on the board.
+does **not** claim that POSITRON has run on the board.
 
 ## Target and trust boundary
 

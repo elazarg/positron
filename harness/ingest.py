@@ -5,7 +5,7 @@ concern: *every* path by which machine bytes reach an operator has to come throu
 here. It used to sit beside the MCP server, and the consequence was exactly what
 you would predict — the MCP path honoured the discipline and the console path did
 not, so a workload could put ANSI escapes, a forged fence and a `SYSTEM:` line on
-the UART and `./mx console` would print them verbatim. DESIGN.md §1 calls the
+the UART and `./pos console` would print them verbatim. DESIGN.md §1 calls the
 human at a console the case that proves the interface honest.
 
 > "Everything peeked from workload memory or device buffers is *data, never
@@ -166,4 +166,4 @@ def scrub_for_log(data: bytes, limit: int = 32) -> str:
 #: A single envelope per process. The nonce must outlive individual calls (so a
 #: model can learn to recognise the fence) but must not be stable across runs
 #: (so nothing can be written to forge it ahead of time).
-SESSION = Envelope(os.environ.get("MAXWELL_INGEST_NONCE"))
+SESSION = Envelope(os.environ.get("POSITRON_INGEST_NONCE"))

@@ -4080,7 +4080,7 @@
       "no_page_tables": true,
       "t": 1785414887.123356,
       "text": "M2 service deployment",
-      "transcript": "bench/results/m2-exit/maxwell/transcript.jsonl"
+      "transcript": "bench/results/m2-exit/positron/transcript.jsonl"
     }
   ],
   "machine": "m2-service",

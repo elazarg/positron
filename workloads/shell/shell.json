@@ -2,7 +2,7 @@
  "args": {},
  "bss_bytes": 136,
  "built_from": "workloads/shell",
- "elf_sha256": "sha256:fbc0f08bb1e7d115d36ea850fe1e9a56b2c9286f16d5ad233b95d5deff24a4b7",
+ "elf_sha256": "sha256:2fda5fc993ba3cc9971c723059a9fe180395521332970d80fb48cb84ab64a19c",
  "entry": 2149908480,
  "load_addr": 2149908480,
  "machine": "riscv64",
@@ -17,25 +17,25 @@
    "zeros": 0
   },
   {
-   "len": 1528,
+   "len": 1536,
    "paddr": 2149929512,
    "perm": "r--",
    "zeros": 0
   },
   {
    "len": 136,
-   "paddr": 2149931040,
+   "paddr": 2149931048,
    "perm": "rw-",
    "zeros": 136
   }
  ],
- "sha256": "sha256:3234d52136ddb7ef487919e340cdf90d9d8044ad58bf1361baa4e8acf22b9fe8",
+ "sha256": "sha256:738698b0932903a909d1f30daa402582ede6e2aee0d28f93362a6cd357356801",
  "sidecar_version": 1,
- "size": 22696,
+ "size": 22704,
  "symbols": {
-  "CONFIG": 2149931040,
+  "CONFIG": 2149931048,
   "LOAD_ADDR": 2149908480,
-  "STATS": 2149931112,
+  "STATS": 2149931120,
   "_ZN17compiler_builtins3mem6memcpy17hd3bfd3dfa3193fd0E": 2149929066,
   "_ZN4core4iter6traits8iterator8Iterator8for_each17h7eebc35460e81150E": 2149917794,
   "_ZN4core5slice20copy_from_slice_impl17len_mismatch_fail17hff3040f0ad9b704eE": 2149916120,
@@ -79,9 +79,9 @@
   "_ZN7smoltcp7storage11ring_buffer19RingBuffer$LT$T$GT$17write_unallocated17h0ac1521f9abf1f7dE": 2149927358,
   "_ZN7smoltcp7storage9assembler9Assembler21add_then_remove_front17hd151065a9bf513eaE": 2149926956,
   "_ZN8heapless10linear_map31LinearMapInner$LT$K$C$V$C$S$GT$6insert17haac7c8bd6bdfb11dE": 2149927624,
-  "__bss_end": 2149931176,
-  "__bss_start": 2149931040,
-  "_shell_end": 2149931176,
+  "__bss_end": 2149931184,
+  "__bss_start": 2149931048,
+  "_shell_end": 2149931184,
   "_shell_start": 2149908480,
   "memcmp": 2149928908,
   "memcpy": 2149929058,

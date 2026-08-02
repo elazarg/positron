@@ -1,7 +1,7 @@
 # shell — a native command loop, not a kernel interface
 
-This is Maxwell's first literal shell: connect to its operator-supplied TCP
-port, receive `maxwell> `, type a line, and receive a result and another prompt.
+This is POSITRON's first literal shell: connect to its operator-supplied TCP
+port, receive `positron> `, type a line, and receive a result and another prompt.
 It provides five deliberately bounded built-ins:
 
 ```text

@@ -1,5 +1,5 @@
 {
-  "first_console": "hello from maxwell workload\ncrash workload starting\naaaaaaaaaaaaaaaa\n",
+  "first_console": "hello from positron workload\ncrash workload starting\naaaaaaaaaaaaaaaa\n",
   "healed": true,
   "hello": {
     "backend": "puppet-qemu-rsp",

@@ -20,8 +20,8 @@ device registers.
 Run it:
 
 ```sh
-./mx build
-./mx world interactive
+./pos build
+./pos world interactive
 ```
 
 The command starts QEMU, installs the world through transcribed gate verbs, and
@@ -30,7 +30,7 @@ Ethernet cable. Type `help`; press Ctrl-] to return to the host. For a
 non-interactive acceptance run:
 
 ```sh
-./mx world interactive --command id --command uptime \
+./pos world interactive --command id --command uptime \
   --workdir run/interactive-v0
 ```
 

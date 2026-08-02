@@ -6,7 +6,7 @@ TCP/IP, and epoll behavior, not a distribution userspace. A freestanding PID 1
 is narrower and more reproducible: it has no shell, DHCP client, package
 manager, filesystem service, or background daemon.
 
-Linux necessarily boots behind OpenSBI. Maxwell necessarily uses `-bios none`
+Linux necessarily boots behind OpenSBI. POSITRON necessarily uses `-bios none`
 because its gate is the M-mode firmware. Everything below that unavoidable
 difference is matched: QEMU binary and machine, CPU, hart and memory counts,
 virtio device, MAC and IPv4 address, raw client, request, response, warmup, and
@@ -20,7 +20,7 @@ removed the shared ~40 ms floor. Only the subsequent sub-millisecond
 calibration and final committed run inform the exit verdict.
 
 The final run uses 20 warmups and 200 measured, sequential connections.
-Nearest-rank p99 is sample 198 after sorting. Sequential load matches Maxwell's
+Nearest-rank p99 is sample 198 after sorting. Sequential load matches POSITRON's
 one-socket M2 service; concurrency and throughput remain outside this claim.
 
 QEMU process CPU is measured from each host thread's scheduler runtime. It

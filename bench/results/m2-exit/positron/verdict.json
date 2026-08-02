@@ -932,7 +932,7 @@
     "http": 0
   },
   "surfaced_events": [],
-  "transcript": "bench/results/m2-exit/maxwell/transcript.jsonl",
+  "transcript": "bench/results/m2-exit/positron/transcript.jsonl",
   "transcript_audit": [],
   "tx_ring": {
     "consumer": 661,

@@ -1,4 +1,4 @@
-"""Maxwell port protocol — the shared truth between mind and gate.
+"""POSITRON port protocol — the shared truth between mind and gate.
 
 DESIGN.md §4 defines eight Stage-I verbs and §10 adds four transition verbs.
 This module defines their wire encoding.  It is *declarative on purpose*:

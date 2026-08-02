@@ -13,7 +13,7 @@ if this line does not appear, nothing else in the project means anything.
 2. Harts 1–3 park in `wfi` forever. A workload uses the harts it was given and
    no others; parking also makes the UART single-writer without a lock.
 3. Hart 0 zeroes `.bss` (nothing ran a loader for it), then writes
-   `hello from maxwell workload\n` byte by byte to the 16550 THR at
+   `hello from positron workload\n` byte by byte to the 16550 THR at
    `0x1000_0000`, polling LSR bit 5 (THRE) before each byte.
 4. Hart 0 parks in `wfi`. The workload never exits, because there is nothing to
    exit to — the operator decides what happens next.
@@ -23,7 +23,7 @@ if this line does not appear, nothing else in the project means anything.
 Exactly 28 bytes, once:
 
 ```
-hello from maxwell workload
+hello from positron workload
 ```
 
 Observed (QEMU 10.1.0, `-M virt -m 1024 -smp 4 -bios none -kernel hello.elf`):

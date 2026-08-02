@@ -1,4 +1,4 @@
-"""`mx` — the operator's console.
+"""`pos` — the operator's console.
 
 DESIGN.md §1 says the mind may be "a single model, a society of specialized
 agents, or (as the degenerate case that proves the interface honest) a human at
@@ -78,7 +78,7 @@ class Session:
 def cmd_test(args) -> int:
     env = dict(os.environ)
     if args.no_qemu:
-        env["MAXWELL_NO_QEMU"] = "1"
+        env["POSITRON_NO_QEMU"] = "1"
     argv = [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-t", "."]
     if args.pattern:
         argv += ["-k", args.pattern]
@@ -153,7 +153,7 @@ def cmd_replay(args) -> int:
     from harness.transcript.replay import main as replay_main, replay
 
     if args.rig == "none":
-        # Keep the top-level `mx` surface identical to the transcript module's
+        # Keep the top-level `pos` surface identical to the transcript module's
         # tested structural-validation CLI. Passing None into `replay()` would
         # attempt the first live verb against no machine at all.
         return replay_main([args.transcript, "--rig", "none"])
@@ -791,7 +791,7 @@ def _over(args) -> dict:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="mx", description=__doc__.splitlines()[0])
+    p = argparse.ArgumentParser(prog="pos", description=__doc__.splitlines()[0])
     sub = p.add_subparsers(dest="cmd", required=True)
 
     def machine_opts(sp, *, default_backend: str = "puppet"):

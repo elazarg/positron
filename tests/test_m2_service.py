@@ -14,7 +14,7 @@ from harness.notes import check_against_transcript
 from harness.transcript.record import read_jsonl
 from tools.inventory import inventory_from_transcript
 
-needs_qemu = unittest.skipIf(os.environ.get("MAXWELL_NO_QEMU"), "MAXWELL_NO_QEMU is set")
+needs_qemu = unittest.skipIf(os.environ.get("POSITRON_NO_QEMU"), "POSITRON_NO_QEMU is set")
 needs_images = unittest.skipUnless(
     all(path.exists() for path in (GATE, DRIVER, HTTP)),
     "build gate, recipes/virtio-net, and workloads/http first",

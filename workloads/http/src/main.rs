@@ -34,7 +34,7 @@ Content-Length: 19\r\n\
 Content-Type: text/plain\r\n\
 Connection: close\r\n\
 \r\n\
-hello from maxwell\n";
+hello from positron\n";
 const BAD_RESPONSE: &[u8] = b"HTTP/1.1 400 Bad Request\r\n\
 Content-Length: 12\r\n\
 Content-Type: text/plain\r\n\

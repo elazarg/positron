@@ -170,7 +170,7 @@ def diff(a_path: str, b_path: str) -> list[str]:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         prog="python3 -m harness.transcript.differ",
-        description="Diff two Maxwell transcripts, ignoring wall clock and numbering.")
+        description="Diff two POSITRON transcripts, ignoring wall clock and numbering.")
     ap.add_argument("a")
     ap.add_argument("b")
     args = ap.parse_args(argv)

@@ -16,7 +16,7 @@ functions the code has:
 * `TestGateRoute`      — hardware delegation, and the one-`stvec` constraint (§4)
 * `TestGateProtocol`   — resynchronisation and unknown verbs on a real wire
 
-`MAXWELL_NO_QEMU=1` skips the lot.
+`POSITRON_NO_QEMU=1` skips the lot.
 """
 
 from __future__ import annotations
@@ -133,7 +133,7 @@ LOCAL_ACK_AND_READ = struct.pack(
     IO_BASE,
 )
 
-needs_qemu = unittest.skipIf(os.environ.get("MAXWELL_NO_QEMU"), "MAXWELL_NO_QEMU is set")
+needs_qemu = unittest.skipIf(os.environ.get("POSITRON_NO_QEMU"), "POSITRON_NO_QEMU is set")
 needs_gate = unittest.skipUnless(
     os.path.exists(GATE), f"no gate image at {GATE} (python3 tools/build.py gate)"
 )

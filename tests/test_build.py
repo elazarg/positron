@@ -24,7 +24,7 @@ sys.path.insert(0, str(REPO))
 
 from tools import build as buildtool  # noqa: E402
 
-NO_QEMU = bool(os.environ.get("MAXWELL_NO_QEMU"))
+NO_QEMU = bool(os.environ.get("POSITRON_NO_QEMU"))
 HAVE_CARGO = shutil.which("cargo") is not None
 HAVE_QEMU = shutil.which("qemu-system-riscv64") is not None
 M0_WORKLOADS = ("crash", "hello", "hostile-spin")
@@ -222,7 +222,7 @@ class TableTests(unittest.TestCase):
         self.assertIn("?", table)
 
 
-@unittest.skipIf(NO_QEMU, "MAXWELL_NO_QEMU is set")
+@unittest.skipIf(NO_QEMU, "POSITRON_NO_QEMU is set")
 @unittest.skipUnless(HAVE_CARGO, "cargo is not installed")
 @unittest.skipUnless(HAVE_QEMU, "qemu-system-riscv64 is not installed")
 class BuildAndBootTests(unittest.TestCase):
@@ -302,7 +302,7 @@ class BuildAndBootTests(unittest.TestCase):
 
     def test_hello_prints_its_line_and_stays(self) -> None:
         text, alive = boot(self.out / "hello.elf", 2.0)
-        self.assertEqual(text, "hello from maxwell workload\n")
+        self.assertEqual(text, "hello from positron workload\n")
         self.assertTrue(alive, "hello exited; it must park")
 
     def test_crash_prints_then_traps(self) -> None:

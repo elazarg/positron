@@ -111,8 +111,8 @@ class ImageFixture(unittest.TestCase):
         self.base = root / "sdcard.img"
         self.payload = root / "payload.bin"
         self.manifest = root / "payload.json"
-        self.output = root / "maxwell.img"
-        self.report = root / "maxwell.img.json"
+        self.output = root / "positron.img"
+        self.report = root / "positron.img.json"
         self.first_lba, self.last_lba = fake_disk(self.base)
         fake_payload(self.payload)
         fake_manifest(self.manifest, self.payload)

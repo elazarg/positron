@@ -1,7 +1,7 @@
 """opctl — the event→invocation trigger for a live operator agent.
 
 An agent driven through this harness's Bash tool issues one independent subprocess
-per call; there is no standing connection between them. `./mx mcp` and `./mx
+per call; there is no standing connection between them. `./pos mcp` and `./pos
 console` both assume the opposite — a single process holding the rig open for the
 whole session — so neither is directly usable by an agent whose only handle on the
 world is "run a shell command and read its output."

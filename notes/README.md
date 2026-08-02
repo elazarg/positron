@@ -21,7 +21,7 @@ notes/
 ```
 
 A machine's directory is created the first time the mind brings it up and is updated on every
-reconfiguration. Nothing here is authoritative over the transcript: `./mx notes check <machine>`
+reconfiguration. Nothing here is authoritative over the transcript: `./pos notes check <machine>`
 cross-checks the ledger against the transcript that produced it, and a ledger claiming a reflex the
 transcript never installed is a bug in the mind, not in the tooling.
 

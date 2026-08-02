@@ -15,13 +15,13 @@ requires an operator call after installation.
 The observed session is:
 
 ```text
-Maxwell native shell
+POSITRON native shell
 Type 'help' for commands.
-maxwell> id
-maxwell native shell; no kernel ABI
-maxwell> echo embodied and awake
+positron> id
+positron native shell; no kernel ABI
+positron> echo embodied and awake
 embodied and awake
-maxwell>
+positron>
 ```
 
 ## Installed composition
@@ -59,7 +59,7 @@ python3 -m unittest -v tests.test_shell
 
 This shell dispatches a bounded native vocabulary; it does not launch ELF
 programs and offers no Linux process, file, pipe, signal, or device ABI.
-BusyBox becomes useful when Maxwell can either:
+BusyBox becomes useful when POSITRON can either:
 
 1. install a per-workload Linux-ABI compatibility recipe around selected
    applets (planned after isolation in M3); or

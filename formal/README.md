@@ -1,13 +1,13 @@
 # Formal mechanism models
 
 This directory models the small machine-side mechanisms whose correctness is
-part of Maxwell's claim. It does not prove that a successor workload is useful,
+part of POSITRON's claim. It does not prove that a successor workload is useful,
 that a model chose well, or that QEMU implements RISC-V correctly.
 
 The current targets are the M5 transition engine and its recoverable
 constitution:
 
-- `Maxwell/Transition.lean` is an executable state machine for
+- `Positron/Transition.lean` is an executable state machine for
   `prepare/activate/ack/finalize`, deadline rollback, and authoritative commits;
 - `lake build` checks that every reachable state has one phase-consistent
   authoritative world, a provisional predecessor remains reserved, activation
@@ -16,7 +16,7 @@ constitution:
   numbers again, provisional worlds have no external-effect authority, and any
   two accepted external commits receive strictly increasing sequences across
   arbitrary intervening steps, including rollback.
-- `Maxwell/Sovereignty.lean` places that protocol inside a runtime that keeps
+- `Positron/Sovereignty.lean` places that protocol inside a runtime that keeps
   gate memory, the M-mode timer/trap vector, and the operator port as independent
   reserves. It proves every accepted transition preserves those reserves and,
   if physical time advances and the reserved M-mode timer interrupt is

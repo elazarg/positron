@@ -81,7 +81,7 @@ class TestPhysicalGatePort(unittest.TestCase):
 
         def boot_board() -> None:
             time.sleep(0.03)
-            os.write(master, b"HSS noise before Maxwell\n" + hello)
+            os.write(master, b"HSS noise before POSITRON\n" + hello)
 
         thread = threading.Thread(target=boot_board)
         thread.start()

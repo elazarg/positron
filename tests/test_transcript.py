@@ -202,7 +202,7 @@ def drive(rig: Rig) -> list:
     """One fixed session, used for record, replay and pass-through comparison."""
     out = []
     out.append(rig.hello())
-    rig.poke(0x8000_0000, b"hello from maxwell\n")
+    rig.poke(0x8000_0000, b"hello from positron\n")
     rig.poke(0x8000_1000, BIG)
     out.append(rig.peek(0x8000_0000, 19))
     out.append(rig.peek(0x8000_1000, 200))
@@ -225,7 +225,7 @@ def drive(rig: Rig) -> list:
 
 class TranscriptCase(unittest.TestCase):
     def setUp(self) -> None:
-        self.dir = tempfile.mkdtemp(prefix="maxwell-transcript-")
+        self.dir = tempfile.mkdtemp(prefix="positron-transcript-")
         self.addCleanup(shutil.rmtree, self.dir, True)
 
     def path(self, name: str = "session.jsonl") -> str:

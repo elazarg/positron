@@ -1,6 +1,6 @@
 # The fairness spec — what the operator arm may and may not touch
 
-This governs every live run in which an agent acts as the Maxwell operator (DESIGN.md
+This governs every live run in which an agent acts as the POSITRON operator (DESIGN.md
 §1's "any sufficiently smart agent... a single model, a society of specialized
 agents, or... a human at a console"). It exists because the comparison this project
 runs — judgment vs. a script, DESIGN.md §13.4 — is only evidence if both arms answer
@@ -10,7 +10,7 @@ being tested; it is being asked to transcribe.
 ## What the operator arm gets
 
 * **The verb set**, exactly as `harness/verbs/api.py` defines it, reached through
-  `./mx console` (a REPL) or `./mx mcp` (MCP tools). Nothing more privileged than an
+  `./pos console` (a REPL) or `./pos mcp` (MCP tools). Nothing more privileged than an
   operator ever has in the design.
 * **The harness**: `harness/rig/`, `harness/protocol/`, `harness/transcript/`,
   `harness/mcp/`, `harness/cli.py` — the machinery a real operator would run, not

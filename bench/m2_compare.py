@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run and judge the controlled Maxwell-versus-Linux M2 comparison."""
+"""Run and judge the controlled POSITRON-versus-Linux M2 comparison."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
 from bench.linux.run import run as run_linux  # noqa: E402
-from bench.m2_service import run as run_maxwell  # noqa: E402
+from bench.m2_service import run as run_positron  # noqa: E402
 from bench.perf import nearest_rank  # noqa: E402
 
 SHARED_MACHINE_FIELDS = (
@@ -74,8 +74,8 @@ def run(
     if verdict_path.exists():
         raise FileExistsError(f"{verdict_path} already exists")
 
-    maxwell = run_maxwell(
-        workdir / "maxwell",
+    positron = run_positron(
+        workdir / "positron",
         ledger_path,
         requests=requests,
         warmups=warmups,
@@ -87,70 +87,70 @@ def run(
         download=download,
     )
 
-    maxwell_summary = _guest_summary(maxwell)
+    positron_summary = _guest_summary(positron)
     linux_summary = _guest_summary(linux)
     ratios = {
-        "p50": maxwell_summary["p50_ns"] / linux_summary["p50_ns"],
-        "p99": maxwell_summary["p99_ns"] / linux_summary["p99_ns"],
+        "p50": positron_summary["p50_ns"] / linux_summary["p50_ns"],
+        "p99": positron_summary["p99_ns"] / linux_summary["p99_ns"],
         "qemu_cpu_per_request": (
-            maxwell_summary["qemu_cpu_ns_per_request"]
+            positron_summary["qemu_cpu_ns_per_request"]
             / linux_summary["qemu_cpu_ns_per_request"]
         ),
     }
     shared_machine = {
         field: {
-            "maxwell": maxwell["machine"][field],
+            "positron": positron["machine"][field],
             "linux": linux["machine"][field],
         }
         for field in SHARED_MACHINE_FIELDS
     }
     machine_matches = all(
-        pair["maxwell"] == pair["linux"] for pair in shared_machine.values()
+        pair["positron"] == pair["linux"] for pair in shared_machine.values()
     )
 
     checks = {
-        "Maxwell deployment and evidence pass": maxwell["ok"],
+        "POSITRON deployment and evidence pass": positron["ok"],
         "Linux baseline serves exact responses": linux["ok"],
         "shared QEMU machine and network configuration": machine_matches,
         "response bytes are identical": (
-            maxwell["response_sha256"] == linux["response_sha256"]
+            positron["response_sha256"] == linux["response_sha256"]
         ),
-        "Maxwell p50 is within 2x Linux": ratios["p50"] <= 2.0,
-        "Maxwell p99 is within 2x Linux": ratios["p99"] <= 2.0,
+        "POSITRON p50 is within 2x Linux": ratios["p50"] <= 2.0,
+        "POSITRON p99 is within 2x Linux": ratios["p99"] <= 2.0,
         "zero steady-state operator commands": (
-            maxwell["operator_commands_during_window"] == 0
+            positron["operator_commands_during_window"] == 0
         ),
         "zero steady-state mind invocations": (
-            maxwell["mind_invocations_during_window"] == 0
+            positron["mind_invocations_during_window"] == 0
         ),
         "zero steady-state mind tokens": (
-            maxwell["mind_tokens_during_window"] == 0
+            positron["mind_tokens_during_window"] == 0
         ),
     }
     result = {
         "requests": requests,
         "warmups": warmups,
         "percentile_method": "nearest-rank observed sample",
-        "qemu_version": _qemu_version(maxwell["machine"]["qemu"]),
+        "qemu_version": _qemu_version(positron["machine"]["qemu"]),
         "shared_machine": shared_machine,
         "necessary_boot_difference": {
-            "maxwell": maxwell["machine"]["bios"],
+            "positron": positron["machine"]["bios"],
             "linux": linux["machine"]["bios"],
         },
-        "maxwell": maxwell_summary,
+        "positron": positron_summary,
         "linux": linux_summary,
         "ratios": ratios,
-        "maxwell_evidence": {
-            "transcript": maxwell["transcript"],
-            "ledger": maxwell["ledger"],
-            "inventory": maxwell["inventory_measured"],
-            "operator_commands_during_window": maxwell[
+        "positron_evidence": {
+            "transcript": positron["transcript"],
+            "ledger": positron["ledger"],
+            "inventory": positron["inventory_measured"],
+            "operator_commands_during_window": positron[
                 "operator_commands_during_window"
             ],
-            "mind_invocations_during_window": maxwell[
+            "mind_invocations_during_window": positron[
                 "mind_invocations_during_window"
             ],
-            "mind_tokens_during_window": maxwell["mind_tokens_during_window"],
+            "mind_tokens_during_window": positron["mind_tokens_during_window"],
         },
         "linux_artifacts": linux["artifacts"],
         "linux_evidence": {
@@ -185,7 +185,7 @@ def main(argv: list[str] | None = None) -> int:
         warmups=args.warmups,
         download=not args.offline,
     )
-    for guest in ("maxwell", "linux"):
+    for guest in ("positron", "linux"):
         summary = result[guest]
         print(
             f"{guest:7} p50={summary['p50_ns'] / 1e6:.3f} ms "

@@ -1,8 +1,8 @@
-# Maxwell — a machine run by a mind
+# POSITRON — a machine run by a mind
 
 *An operator-based operating system with no other built-in abstractions.*
 
-Status: independent design draft, 2026-07-26. Written **without** reading `DESIGN-GPT.md`, to be compared against it afterward. Named for Maxwell's demon: an intelligence sitting at a gate, replacing statistical policy with per-event judgment, converting information into order.
+Status: independent design draft, 2026-07-26. Written **without** reading `DESIGN-GPT.md`, to be compared against it afterward. The governing image is the demon at the gate: an intelligence, replacing statistical policy with per-event judgment, converting information into order.
 
 ---
 
@@ -10,7 +10,7 @@ Status: independent design draft, 2026-07-26. Written **without** reading `DESIG
 
 A traditional kernel is a bundle of frozen decisions. Scheduling policy, memory layout, page replacement, file formats, driver structure — all decided decades ago, for an average workload that exists nowhere, and burned into code because deciding at runtime used to require a human. The 1950s machine room *had* that human: the operator, who read the job cards, chose what ran next, mounted the tapes, and watched the console. Operating systems exist because human judgment was too slow and too expensive to stay in the loop.
 
-That constraint has fallen. Maxwell puts judgment back in charge of the machine:
+That constraint has fallen. POSITRON puts judgment back in charge of the machine:
 
 > **The kernel is a stub. The OS is a mind. Everything in between is cargo the mind installs.**
 
@@ -70,7 +70,7 @@ The complete verb set (mind → gate):
 
 Events (gate → mind): `hello`, `trap{hart, cause, tval, regs}`, `irq{n}`, `tick`.
 
-That is the entire machine-side interface. Estimated size: ~200 lines of boot assembly + ~1,300 lines of freestanding Rust (port codec, verb dispatch, park/IPI plumbing, watchdog). Comparable to a GDB stub, which is what it morally is: **Maxwell is a machine exposed at debugger level to an intelligence.**
+That is the entire machine-side interface. Estimated size: ~200 lines of boot assembly + ~1,300 lines of freestanding Rust (port codec, verb dispatch, park/IPI plumbing, watchdog). Comparable to a GDB stub, which is what it morally is: **POSITRON is a machine exposed at debugger level to an intelligence.**
 
 **Concretization (reference target: QEMU `virt`, RISC-V64).** RISC-V makes the gate almost disappear into hardware mechanisms that already exist:
 
@@ -87,7 +87,7 @@ x86-64 is a port target later (it needs page tables merely to be in long mode an
 
 ## 4. The two timescales — compiling intelligence into mechanism
 
-The mind decides in milliseconds-to-seconds; interrupts arrive in nanoseconds-to-microseconds. A design that puts the mind in every loop is dead on arrival, and a design that quietly adds a kernel "for the fast stuff" has abandoned the vision. Maxwell's resolution:
+The mind decides in milliseconds-to-seconds; interrupts arrive in nanoseconds-to-microseconds. A design that puts the mind in every loop is dead on arrival, and a design that quietly adds a kernel "for the fast stuff" has abandoned the vision. POSITRON's resolution:
 
 > **The operator spends thought to buy machine-speed autonomy.** It writes, tests, and installs **reflexes** — small dumb programs bound to vectors and rings — and steps out of the path.
 
@@ -102,7 +102,7 @@ There is no third tier. On-machine "autonomy" of any kind is just another reflex
 
 ## 5. Classic OS functions, re-derived as operator behavior
 
-| Traditional | Maxwell |
+| Traditional | POSITRON |
 |---|---|
 | **Scheduler** | None by default. Space-sharing first: modern machines have many harts, and most deployments have fewer hot jobs than cores — the 1960s reason for time-sharing (one expensive CPU) is gone. The operator assigns harts to jobs. If jobs exceed harts, the operator chooses: let the batch job wait (semantic priority — no machinery at all), or install a multiplexing reflex on a timer for exactly the harts that need it. **Time-sharing is a contingent historical policy, available as a recipe.** |
 | **Virtual memory** | None by default. Physical RAM is a pile; the allocation ledger lives in the *mind's notes*, not in machine data structures — the operator launched everything, so it knows every lifetime. A fast allocator reflex is installed only for hot churn. Page tables are a recipe with three honest use cases: isolation of untrusted code, overcommit, COW — installed for exactly the region/jobs that need them. |
@@ -159,7 +159,7 @@ The gate must **never** contain:
 4. **A namespace.** No PIDs, FDs, paths, or ports — only physical names: addresses, hart ids, vector numbers.
 5. **A workload-facing interface.** No syscalls into the gate. Its only client is the port.
 6. **Drivers**, beyond the port transport and its one timer.
-7. **Mandatory on-machine components.** The recipe library ships with the mind, not the machine; a Maxwell machine with zero recipes installed is valid (and useless, like a lathe without a machinist).
+7. **Mandatory on-machine components.** The recipe library ships with the mind, not the machine; a POSITRON machine with zero recipes installed is valid (and useless, like a lathe without a machinist).
 8. **Self-modification.** The gate is fixed at build; it never generates or patches code.
 
 This checklist is falsifiable and doubles as a review rubric for *any* design claiming this vision — including `DESIGN-GPT.md`, next.
@@ -184,7 +184,7 @@ Metrics that matter (targets, honestly not yet results): machine-side TCB < 2 kl
 
 ## 10. Why bother — expected payoffs
 
-1. **Pay-as-you-go abstraction.** General-purpose OSes charge every workload for every abstraction. Maxwell charges for what's installed. The single-app machine (most cloud instances!) runs at unikernel-or-better overhead *without* human specialization effort.
+1. **Pay-as-you-go abstraction.** General-purpose OSes charge every workload for every abstraction. POSITRON charges for what's installed. The single-app machine (most cloud instances!) runs at unikernel-or-better overhead *without* human specialization effort.
 2. **Specialization performance at runtime.** Load-time binary specialization, semantic scheduling ("the backup can wait"), memory placement with known lifetimes — optimizations only a judge with context can make.
 3. **A machine that heals.** Faults become conversations with an intelligence holding full state. Patch, remap, restart, or escalate — chosen, not hardcoded.
 4. **Total auditability.** Every mutation the machine ever underwent is a port frame. The transcript *is* the system state's derivation — replayable without the mind, diffable, explainable in prose by the mind that wrote it.
@@ -204,14 +204,14 @@ Metrics that matter (targets, honestly not yet results): machine-side TCB < 2 kl
 
 ## 12. Precedents, and the difference
 
-- **Human operators, 1955** — the model; Maxwell re-automates them at machine-compatible latency via installed reflexes.
-- **RC 4000 Nucleus / mechanism-policy separation** — the ancestor idea; Maxwell takes "policy elsewhere" to *all* policy, including the multiplexing itself.
-- **Exokernel** — closest kin; but exokernels still ship in-kernel secure-multiplexing policy (ownership tables, packet filters). Maxwell's ownership table is the mind's ledger; the machine holds mechanisms only.
-- **Synthesis (Massalin)** — runtime kernel-code specialization, without intelligence or generality; Maxwell's reflex installation is Synthesis with a mind.
-- **eBPF** — installed, checked fast paths *inside* a fixed kernel; Maxwell is reflexes all the way down, with no kernel around them.
+- **Human operators, 1955** — the model; POSITRON re-automates them at machine-compatible latency via installed reflexes.
+- **RC 4000 Nucleus / mechanism-policy separation** — the ancestor idea; POSITRON takes "policy elsewhere" to *all* policy, including the multiplexing itself.
+- **Exokernel** — closest kin; but exokernels still ship in-kernel secure-multiplexing policy (ownership tables, packet filters). POSITRON's ownership table is the mind's ledger; the machine holds mechanisms only.
+- **Synthesis (Massalin)** — runtime kernel-code specialization, without intelligence or generality; POSITRON's reflex installation is Synthesis with a mind.
+- **eBPF** — installed, checked fast paths *inside* a fixed kernel; POSITRON is reflexes all the way down, with no kernel around them.
 - **seL4** — the TCB-minimization gold standard, but a rich fixed abstraction (caps/IPC). The gate is smaller and abstraction-free; formal verification of it is a worthy future goal.
-- **Unikernels** — specialization decided by humans at build time; Maxwell decides at runtime, per machine, continuously.
-- **"LLM-as-OS" systems (AIOS et al., 2024–25)** — LLMs scheduling agent calls *on top of* Linux. Maxwell is the inverse: the mind sits *below* every abstraction, with no kernel to fall back on. That inversion is the thesis.
+- **Unikernels** — specialization decided by humans at build time; POSITRON decides at runtime, per machine, continuously.
+- **"LLM-as-OS" systems (AIOS et al., 2024–25)** — LLMs scheduling agent calls *on top of* Linux. POSITRON is the inverse: the mind sits *below* every abstraction, with no kernel to fall back on. That inversion is the thesis.
 
 ---
 

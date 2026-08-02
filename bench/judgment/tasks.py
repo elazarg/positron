@@ -138,7 +138,7 @@ class _Counter:
 # T1 — cold bring-up
 # --------------------------------------------------------------------------
 
-T1_EXPECT = "hello from maxwell workload"
+T1_EXPECT = "hello from positron workload"
 
 
 def task_t1(arm: Arm, rig: Rig, dtb_summary: dict) -> TaskResult:

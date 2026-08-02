@@ -35,7 +35,7 @@
     "console": "bench/results/m2-exit/linux/serial.log",
     "verdict": "bench/results/m2-exit/linux/verdict.json"
   },
-  "maxwell": {
+  "positron": {
     "elapsed_ns": 226277438,
     "p50_ns": 802283,
     "p99_ns": 1193264,
@@ -45,7 +45,7 @@
     "response_sha256": "sha256:2dac12d8c83e0629711f63983461948621d8ca303d1a8b5b1d757f3be2cace0b",
     "warmups": 20
   },
-  "maxwell_evidence": {
+  "positron_evidence": {
     "inventory": [
       "ethernet-ring-v1",
       "http-wiring",
@@ -56,11 +56,11 @@
     "mind_invocations_during_window": 0,
     "mind_tokens_during_window": 0,
     "operator_commands_during_window": 0,
-    "transcript": "bench/results/m2-exit/maxwell/transcript.jsonl"
+    "transcript": "bench/results/m2-exit/positron/transcript.jsonl"
   },
   "necessary_boot_difference": {
     "linux": "build/bench/linux/opensbi-8f34d231fde9554e.bin",
-    "maxwell": "none (gate owns M-mode)"
+    "positron": "none (gate owns M-mode)"
   },
   "ok": true,
   "percentile_method": "nearest-rank observed sample",
@@ -74,42 +74,42 @@
   "shared_machine": {
     "cpu": {
       "linux": "rv64",
-      "maxwell": "rv64"
+      "positron": "rv64"
     },
     "guest_ip": {
       "linux": "10.0.2.15/24",
-      "maxwell": "10.0.2.15/24"
+      "positron": "10.0.2.15/24"
     },
     "harts": {
       "linux": 4,
-      "maxwell": 4
+      "positron": 4
     },
     "mac": {
       "linux": "52:54:00:12:34:56",
-      "maxwell": "52:54:00:12:34:56"
+      "positron": "52:54:00:12:34:56"
     },
     "memory_mb": {
       "linux": 1024,
-      "maxwell": 1024
+      "positron": 1024
     },
     "nic": {
       "linux": "virtio-net-device/socket",
-      "maxwell": "virtio-net-device/socket"
+      "positron": "virtio-net-device/socket"
     },
     "qemu": {
       "linux": "qemu-system-riscv64",
-      "maxwell": "qemu-system-riscv64"
+      "positron": "qemu-system-riscv64"
     },
     "type": {
       "linux": "virt",
-      "maxwell": "virt"
+      "positron": "virt"
     }
   },
   "verdict": {
     "Linux baseline serves exact responses": true,
-    "Maxwell deployment and evidence pass": true,
-    "Maxwell p50 is within 2x Linux": true,
-    "Maxwell p99 is within 2x Linux": true,
+    "POSITRON deployment and evidence pass": true,
+    "POSITRON p50 is within 2x Linux": true,
+    "POSITRON p99 is within 2x Linux": true,
     "response bytes are identical": true,
     "shared QEMU machine and network configuration": true,
     "zero steady-state mind invocations": true,

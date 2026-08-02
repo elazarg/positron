@@ -101,13 +101,13 @@ class TestMinimalLinuxImage(unittest.TestCase):
 
     @unittest.skipUnless(
         all(path.exists() for path in (KERNEL, OPENSBI, DEBIAN_INITRD))
-        and not os.environ.get("MAXWELL_NO_QEMU"),
+        and not os.environ.get("POSITRON_NO_QEMU"),
         "pinned Linux inputs or QEMU are unavailable",
     )
     def test_linux_baseline_serves_the_exact_response(self) -> None:
         import tempfile
 
-        with tempfile.TemporaryDirectory(prefix="maxwell-linux-test-") as directory:
+        with tempfile.TemporaryDirectory(prefix="positron-linux-test-") as directory:
             result = run_linux(
                 Path(directory),
                 requests=2,
@@ -122,29 +122,29 @@ class TestCommittedM2Exit(unittest.TestCase):
     def test_published_comparison_recomputes_and_audits(self) -> None:
         root = Path("bench/results/m2-exit")
         comparison = json.loads((root / "verdict.json").read_text())
-        maxwell = json.loads((root / "maxwell/verdict.json").read_text())
+        positron = json.loads((root / "positron/verdict.json").read_text())
         linux = json.loads((root / "linux/verdict.json").read_text())
-        transcript_path = root / "maxwell/transcript.jsonl"
+        transcript_path = root / "positron/transcript.jsonl"
         records = list(read_jsonl(transcript_path))
         ledger = Ledger.load("notes/m2-exit/ledger.json")
         inventory = inventory_from_transcript(str(transcript_path))
 
         self.assertTrue(comparison["ok"], comparison["verdict"])
-        self.assertTrue(maxwell["ok"], maxwell["verdict"])
+        self.assertTrue(positron["ok"], positron["verdict"])
         self.assertTrue(linux["ok"])
         self.assertEqual(comparison["requests"], 200)
         self.assertEqual(comparison["warmups"], 20)
-        for name, detailed in (("maxwell", maxwell), ("linux", linux)):
+        for name, detailed in (("positron", positron), ("linux", linux)):
             summary = comparison[name]
             self.assertEqual(summary["p50_ns"], nearest_rank(detailed["latency_ns"], 50))
             self.assertEqual(summary["p99_ns"], nearest_rank(detailed["latency_ns"], 99))
         self.assertAlmostEqual(
             comparison["ratios"]["p50"],
-            comparison["maxwell"]["p50_ns"] / comparison["linux"]["p50_ns"],
+            comparison["positron"]["p50_ns"] / comparison["linux"]["p50_ns"],
         )
         self.assertAlmostEqual(
             comparison["ratios"]["p99"],
-            comparison["maxwell"]["p99_ns"] / comparison["linux"]["p99_ns"],
+            comparison["positron"]["p99_ns"] / comparison["linux"]["p99_ns"],
         )
 
         self.assertEqual(validate(str(transcript_path)), [])
@@ -153,10 +153,10 @@ class TestCommittedM2Exit(unittest.TestCase):
         self.assertEqual(check_against_transcript(ledger, records), [])
         self.assertEqual(inventory["inventory_notes_rejected"], [])
         self.assertEqual(inventory["inventory"], ledger.inventory())
-        self.assertEqual(inventory["inventory"], maxwell["inventory_measured"])
-        self.assertEqual(maxwell["operator_commands_during_window"], 0)
-        self.assertEqual(maxwell["mind_invocations_during_window"], 0)
-        self.assertEqual(maxwell["mind_tokens_during_window"], 0)
+        self.assertEqual(inventory["inventory"], positron["inventory_measured"])
+        self.assertEqual(positron["operator_commands_during_window"], 0)
+        self.assertEqual(positron["mind_invocations_during_window"], 0)
+        self.assertEqual(positron["mind_tokens_during_window"], 0)
 
         expected_inputs = {
             "kernel": KERNEL_SHA256,
@@ -170,13 +170,13 @@ class TestCommittedM2Exit(unittest.TestCase):
             )
 
         report = (root.parent / "M2-exit.md").read_text()
-        self.assertIn("| Maxwell | 0.802 ms | 1.193 ms | 2.235 ms |", report)
+        self.assertIn("| POSITRON | 0.802 ms | 1.193 ms | 2.235 ms |", report)
         self.assertIn("| Linux | 0.712 ms | 1.963 ms | 1.760 ms |", report)
         self.assertIn("**1.128×**", report)
         self.assertIn("**0.608×**", report)
         console = (root / "linux/serial.log").read_text()
         self.assertIn("Linux version 6.12.86+deb13-riscv64", console)
-        self.assertIn("MAXWELL_LINUX_READY", console)
+        self.assertIn("POSITRON_LINUX_READY", console)
 
 
 if __name__ == "__main__":

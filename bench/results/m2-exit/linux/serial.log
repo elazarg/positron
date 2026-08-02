@@ -74,4 +74,4 @@ Boot HART MEDELEG           : 0x0000000000f4b509
 [    0.000000] earlycon: sbi0 at I/O port 0x0 (options '')
 [    0.000000] printk: legacy bootconsole [sbi0] enabled
 [    0.494118] pci-host-generic 30000000.pci: Memory resource size exceeds max for 32 bits
-MAXWELL_LINUX_READY
+POSITRON_LINUX_READY

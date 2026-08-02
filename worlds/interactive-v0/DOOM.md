@@ -44,7 +44,7 @@ That acceptance path is now runnable in QEMU. Build the freestanding cargo
 with `tools/build_doom.py`, then launch:
 
 ```sh
-./mx world doom --iwad /path/to/freedoom1.wad
+./pos world doom --iwad /path/to/freedoom1.wad
 ```
 
 The default presentation is an operator-side ANSI renderer (80×50 grayscale)
@@ -56,7 +56,7 @@ replaceable host reflex, not a Doom or gate dependency.
 Physical host reflexes are opt-in:
 
 ```sh
-./mx world doom --iwad /path/to/freedoom1.wad \
+./pos world doom --iwad /path/to/freedoom1.wad \
   --display /dev/fb0 --speaker default
 ```
 

@@ -256,7 +256,7 @@ class RawHttpPeer:
                 destination_port=self.destination_port,
             ),
         )
-        request = b"GET " + path + b" HTTP/1.1\r\nHost: maxwell\r\n\r\n"
+        request = b"GET " + path + b" HTTP/1.1\r\nHost: positron\r\n\r\n"
         peer_send(
             self.sock,
             tcp_frame(

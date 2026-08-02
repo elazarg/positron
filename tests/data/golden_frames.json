@@ -447,14 +447,14 @@
     "tag": 35
   },
   {
-    "blen": 28,
+    "blen": 29,
     "body_fields": {
-      "data": "68656c6c6f2066726f6d206d617877656c6c20776f726b6c6f61640a"
+      "data": "68656c6c6f2066726f6d20706f736974726f6e20776f726b6c6f61640a"
     },
-    "body_hex": "68656c6c6f2066726f6d206d617877656c6c20776f726b6c6f61640a",
-    "crc32": 3598069799,
+    "body_hex": "68656c6c6f2066726f6d20706f736974726f6e20776f726b6c6f61640a",
+    "crc32": 2516860054,
     "description": "the line workloads/hello prints, read back out of RAM",
-    "hex": "4d58574c02020100010000001c000000273076d668656c6c6f2066726f6d206d617877656c6c20776f726b6c6f61640a",
+    "hex": "4d58574c02020100010000001d000000963c049668656c6c6f2066726f6d20706f736974726f6e20776f726b6c6f61640a",
     "kind": "reply",
     "kind_num": 2,
     "name": "reply_peek",

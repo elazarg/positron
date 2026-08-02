@@ -1,6 +1,6 @@
-name = "maxwell_formal"
+name = "positron_formal"
 version = "0.1.0"
-defaultTargets = ["Maxwell"]
+defaultTargets = ["Positron"]
 
 [[lean_lib]]
-name = "Maxwell"
+name = "Positron"

@@ -39,7 +39,7 @@ SECTORS = 2048
 QUEUE_AT = 0x8100_0000
 BUFFERS_AT = 0x8100_4000
 
-needs_qemu = unittest.skipIf(os.environ.get("MAXWELL_NO_QEMU"), "MAXWELL_NO_QEMU is set")
+needs_qemu = unittest.skipIf(os.environ.get("POSITRON_NO_QEMU"), "POSITRON_NO_QEMU is set")
 needs_gate = unittest.skipUnless(os.path.exists(GATE), f"no gate image at {GATE}")
 
 
@@ -54,10 +54,10 @@ class VirtioCase(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.tmp = tempfile.TemporaryDirectory(prefix="maxwell-disk-")
+        cls.tmp = tempfile.TemporaryDirectory(prefix="positron-disk-")
         cls.disk = os.path.join(cls.tmp.name, "disk.img")
         image = bytearray(SECTORS * SECTOR)
-        image[0:16] = b"MAXWELL DISK 0\n\x00"
+        image[0:16] = b"POSITRON DISK 0\n"
         image[SECTOR:SECTOR + 16] = b"second sector\n\x00\x00"
         with open(cls.disk, "wb") as f:
             f.write(image)
@@ -127,7 +127,7 @@ class TestTheDiskIsAByteArray(VirtioCase):
         self.assertEqual(self.capacity, SECTORS)
 
     def test_reading_the_sectors_the_image_was_built_with(self):
-        self.assertEqual(self.blk.read(0)[:14], b"MAXWELL DISK 0")
+        self.assertEqual(self.blk.read(0)[:15], b"POSITRON DISK 0")
         self.assertEqual(self.blk.read(1)[:13], b"second sector")
 
     def test_a_sector_round_trips(self):

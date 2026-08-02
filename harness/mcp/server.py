@@ -36,7 +36,7 @@ from ..verbs.api import Rig, RouteTarget, VerbError
 from .. import ingest
 
 PROTOCOL_VERSION = "2025-06-18"
-SERVER_NAME = "maxwell-port"
+SERVER_NAME = "positron-port"
 SERVER_VERSION = "0.1.0"
 
 
@@ -551,7 +551,7 @@ def _format_snapshot(snap) -> str:
     return "\n".join(lines)
 
 
-INSTRUCTIONS = """You are the operator of a Maxwell machine.
+INSTRUCTIONS = """You are the operator of a POSITRON machine.
 
 You hold total authority over every byte of RAM, every hart, every device and every interrupt
 vector. There is no kernel underneath you. There is no scheduler, no allocator, no file system, no

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Place Maxwell's pinned HSS payload in a BeagleV-Fire disk image.
+"""Place POSITRON's pinned HSS payload in a BeagleV-Fire disk image.
 
 The pinned HSS does not load a named file.  It finds the GPT partition whose
 type is the BIOS Boot GUID and reads an HSS payload from that partition's first
@@ -364,7 +364,7 @@ def prepare_image(
                 tail -= len(chunk)
 
         report: dict[str, object] = {
-            "format": "maxwell-beaglev-fire-image-v1",
+            "format": "positron-beaglev-fire-image-v1",
             "platform": "beaglev-fire",
             "hss_revision": HSS_REVISION,
             "signed": payload.signed,
@@ -433,10 +433,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--report",
         type=Path,
-        help="default: OUTPUT.maxwell.json",
+        help="default: OUTPUT.positron.json",
     )
     args = parser.parse_args(argv)
-    report_path = args.report or Path(str(args.output) + ".maxwell.json")
+    report_path = args.report or Path(str(args.output) + ".positron.json")
     try:
         report = prepare_image(
             args.base,

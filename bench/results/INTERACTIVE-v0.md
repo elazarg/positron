@@ -31,8 +31,8 @@ positron>
 Reproduce:
 
 ```sh
-./mx build
-./mx world interactive \
+./pos build
+./pos world interactive \
   --workdir run/interactive-v0-evidence \
   --command help \
   --command id \

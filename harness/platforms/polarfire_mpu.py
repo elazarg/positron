@@ -7,7 +7,7 @@ operation become part of the trusted transition interface.
 
 Register geometry and encoding come from Microchip's ``mss_mpu.[ch]`` at the
 platform revision pinned in that dossier. The vendor calls these blocks MPUs;
-Maxwell calls their role IOPMP to distinguish them from the U54s' CPU PMP.
+POSITRON calls their role IOPMP to distinguish them from the U54s' CPU PMP.
 """
 
 from __future__ import annotations

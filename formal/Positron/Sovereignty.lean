@@ -1,4 +1,4 @@
-import Maxwell.Transition
+import Positron.Transition
 
 /-!
 The recoverable constitution's machine-side sovereignty boundary.
@@ -16,9 +16,9 @@ Lean cannot prove that silicon advances `mtime`, that a firmware layer does not
 interpose, or that a broken implementation matches this model.
 -/
 
-namespace Maxwell.Sovereignty
+namespace Positron.Sovereignty
 
-open Maxwell.Transition
+open Positron.Transition
 
 abbrev Micros := Nat
 
@@ -269,4 +269,4 @@ theorem authoritative_candidate_keeps_recovery_path
   cases phase : machine.phase <;>
     simp_all [Invariant, Candidate.valid]
 
-end Maxwell.Sovereignty
+end Positron.Sovereignty

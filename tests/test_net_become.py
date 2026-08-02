@@ -63,7 +63,7 @@ CAPSULE_ADDR = SUCCESSOR_BASE + 0x1_7000
 CONTROL_QUIESCE = 1
 CONTROL_QUIESCED = 2
 
-needs_qemu = unittest.skipIf(os.environ.get("MAXWELL_NO_QEMU"), "MAXWELL_NO_QEMU is set")
+needs_qemu = unittest.skipIf(os.environ.get("POSITRON_NO_QEMU"), "POSITRON_NO_QEMU is set")
 needs_images = unittest.skipUnless(
     all(os.path.exists(path) for path in (GATE, DRIVER, CONSUMER, CONSTRUCTOR)),
     "build gate, virtio-net, ether-echo, and constructor-net first",

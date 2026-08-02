@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the pinned HSS boot payload for Maxwell on BeagleV-Fire.
+"""Build the pinned HSS boot payload for POSITRON on BeagleV-Fire.
 
 This host-side tool deliberately does not clone HSS or install its build
 dependencies. The caller supplies a checkout; the exact audited revision and a

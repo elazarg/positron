@@ -14,7 +14,7 @@ the state that is easiest to get subtly wrong:
 `step` is the specification. An invalid or stale command has no transition.
 -/
 
-namespace Maxwell.Transition
+namespace Positron.Transition
 
 abbrev Generation := Nat
 abbrev Capability := Nat
@@ -413,4 +413,4 @@ theorem rollback_preserves_durable_counters
   subst next
   simp
 
-end Maxwell.Transition
+end Positron.Transition

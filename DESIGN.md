@@ -1,9 +1,12 @@
-# Maxwell — a machine run by an operator
+# POSITRON — a machine run by an operator
+
+**P**lastic **O**perating **S**ystem **I**nstantiating **T**otal **R**aw **O**perational **N**ondependence
 
 *An operator-based operating system with no other built-in abstractions.*
 
-Named for Maxwell's demon: an observer at a gate, using information to replace
-generic policy with machine-specific control.
+The governing image is the demon at the gate: an observer that uses information,
+rather than generic policy, to decide what passes — machine-specific control in
+place of a fixed mechanism that must serve every workload equally badly.
 
 > **How to read this document.** §1–2 — the vision and the success criteria — are the stable content; they define the project. Everything from §3 onward is **provisional**: one credible realization of the vision, kept only until a more radical, simpler, or more buildable one replaces it. Disagreement with the design is expected and useful; disagreement with the vision is the interesting kind. (Superseded drafts and their cross-review are archived in `brainstorm/`.)
 
@@ -23,7 +26,7 @@ generic policy with machine-specific control.
 A traditional kernel is a bundle of frozen decisions. Scheduling policy, memory layout, page replacement, file formats, driver structure — all decided decades ago, for an average workload that exists nowhere, and burned into code because deciding at runtime used to require a human. The 1950s machine room *had* that human: the operator, who read the job cards, chose what ran next, mounted the tapes, and watched the console. Operating systems exist because human judgment was too slow and too expensive to stay in the loop.
 
 Cheap external computation and exact machine observability have changed that
-constraint. Maxwell puts an adaptive operator back in charge of the machine:
+constraint. POSITRON puts an adaptive operator back in charge of the machine:
 
 > **The kernel is a stub. The OS is the operator's evolving, evidenced world.
 > Everything resident between them is optional cargo.**
@@ -64,7 +67,7 @@ The goal is a **working research OS** that demonstrates the model on real (or fa
 
 Hoped-for corollaries — worth measuring, but not the bar:
 
-1. **Pay-as-you-go abstraction.** General-purpose OSes charge every workload for every facility. Maxwell charges for what is installed. A single-app machine (most cloud instances) runs at unikernel-or-better overhead with no human specialization effort.
+1. **Pay-as-you-go abstraction.** General-purpose OSes charge every workload for every facility. POSITRON charges for what is installed. A single-app machine (most cloud instances) runs at unikernel-or-better overhead with no human specialization effort.
 2. **Specialization performance.** Load-time binary specialization, semantic scheduling ("the backup can wait"), memory placement with known lifetimes — optimizations only a judge with context can make.
 3. **A machine that heals.** Faults become conversations with an intelligence holding full state.
 4. **Bounded auditability.** Every completed operator verb and every observed
@@ -148,7 +151,7 @@ The complete Stage-I verb set (mind → gate):
 
 Events (gate → mind): `hello`, `trap{hart, cause, tval, regs}`, `irq{n}`, `tick`.
 
-That is the entire Stage-I machine-side interface. Estimated size: ~200 lines of boot assembly + ~1,300 lines of freestanding Rust (port codec, verb dispatch, park/IPI plumbing, watchdog). It is morally a debugger stub: **Maxwell is a machine exposed at debugger level to an intelligence** — the mind has both eyes (`peek`, `regs`, events) and hands (`poke`, `run`, `route`) on the live machine at all times.
+That is the entire Stage-I machine-side interface. Estimated size: ~200 lines of boot assembly + ~1,300 lines of freestanding Rust (port codec, verb dispatch, park/IPI plumbing, watchdog). It is morally a debugger stub: **POSITRON is a machine exposed at debugger level to an intelligence** — the mind has both eyes (`peek`, `regs`, events) and hands (`poke`, `run`, `route`) on the live machine at all times.
 
 **Reference target: QEMU `virt`, RISC-V64.** RISC-V makes the gate almost disappear into mechanisms the hardware already has:
 
@@ -178,7 +181,7 @@ x86-64 is a later port (§14, M6). It needs page tables merely to reach long mod
 
 ### 5.1 The two timescales — compiling intelligence into mechanism
 
-The mind decides in milliseconds-to-seconds; interrupts arrive in nanoseconds-to-microseconds. A design that puts the mind in every loop is dead on arrival, and a design that quietly adds a kernel "for the fast stuff" has abandoned the vision. Maxwell's resolution:
+The mind decides in milliseconds-to-seconds; interrupts arrive in nanoseconds-to-microseconds. A design that puts the mind in every loop is dead on arrival, and a design that quietly adds a kernel "for the fast stuff" has abandoned the vision. POSITRON's resolution:
 
 > **The operator spends thought to buy machine-speed autonomy.** It writes,
 > trains, tests, and installs **reflexes** bound to vectors, rings, sensors, and
@@ -226,14 +229,14 @@ Normative for the reference operator; deliberately **not** platform. A workload 
 
 Buildable today: a coding agent whose tools are exactly the verb set, exposed by a QEMU-attached harness; prompt + recipe corpus + transcript store. No new AI infrastructure is required to start. The mind's internal structure is free — one model, a planner/driver-writer/auditor society, or a human — all behind the same port.
 
-The human embodiment is `./mx shell`. It adds no machine verb: its ELF
+The human embodiment is `./pos shell`. It adds no machine verb: its ELF
 inspection, verified loading, symbol lookup, and launch commands are transparent
 operator-side compositions that print their physical plan and expand to
 transcribed `poke`/`peek`/`run` operations. This is the usable proof of the
 boundary: a person gets high-level leverage without teaching the machine what an
 ELF, process, file, or shell command is.
 
-The local-agent embodiment is `./mx bench local-agent experiment ...`. A
+The local-agent embodiment is `./pos bench local-agent experiment ...`. A
 network-disabled local model receives a narrow subset of that same shell,
 wakes on a real trap, journals intent before authority crosses the socket, and
 can be replaced while the machine stays live. Task competence and operational
@@ -277,7 +280,7 @@ already committed motion can be rolled back.
 
 ## 7. Classic OS functions, re-derived as operator behavior
 
-| Traditional | Maxwell |
+| Traditional | POSITRON |
 |---|---|
 | **Scheduler** | None by default. Space-sharing first: modern machines have many harts, and most deployments have fewer hot jobs than cores — the 1960s reason for time-sharing (one expensive CPU) is gone. The operator assigns harts to jobs. If jobs exceed harts, the operator chooses: let the batch job wait (semantic priority — no machinery at all), or install a multiplexing reflex on a timer for exactly the harts that need it. **Time-sharing is a contingent historical policy, available as a recipe.** |
 | **Virtual memory** | None by default. Physical RAM is a pile; the allocation ledger lives in the mind's notes, not in machine data structures — the operator launched everything, so it knows every lifetime. A fast allocator reflex is installed only for hot churn. Page tables are a recipe with three honest use cases — isolation of untrusted code, overcommit, COW — installed for exactly the regions and jobs that need them. |
@@ -328,7 +331,7 @@ Falsifiable, and binding on every future revision of this design. The **gate** m
    and descriptor as the port verb, performs no semantic work, and either
    transfers the whole world or freezes the caller.
 6. **Drivers**, beyond the port transport and its one timer.
-7. **Mandatory on-machine components.** The recipe library ships with the mind, not the machine; a Maxwell machine with zero recipes installed is valid (and useless, like a lathe without a machinist).
+7. **Mandatory on-machine components.** The recipe library ships with the mind, not the machine; a POSITRON machine with zero recipes installed is valid (and useless, like a lathe without a machinist).
 8. **Self-modification.** The gate is fixed at build; it never generates or patches code. Gate upgrades are operator-driven replacement through an A/B slot-and-reset path — which relocates the trust floor, never removes it.
 
 And the **platform** must never contain:
@@ -424,7 +427,7 @@ no lower-privilege instruction executes between them. The separate
 `finalize` releases those pages and returns to ordinary `Running`. A duplicate
 activation, stale acknowledgement, rollback after acknowledgement, or duplicate
 finalization is mechanically refused by its phase. The reference state machine
-and its preservation theorem are in `formal/Maxwell/Transition.lean`.
+and its preservation theorem are in `formal/Positron/Transition.lean`.
 
 Rollback restores *internal* state only. Effects already committed on compensable or irreversible channels (§6) stay committed — sequence numbers do not repeat across rollback, and the design must never pretend otherwise.
 
@@ -470,7 +473,7 @@ The transition engine roughly doubles the gate (budget: < 4 kloc total). It is a
 
 ### 10.5 Beyond one machine
 
-A federation is a set of independently sovereign Maxwell machines, not one large
+A federation is a set of independently sovereign POSITRON machines, not one large
 gate. Each node retains local recovery and a local port. Fleet coordination,
 membership, placement, and consensus remain operator-installed cargo above those
 gates.
@@ -511,7 +514,7 @@ does not schedule, steer, or become a remote robot controller.
 
 - **A malicious or compromised operator.** Stage I's answer is the constitution (§11) plus the transcript; a genuinely adversarial mind is future work, and the design says so plainly.
 - **Prompt injection through telemetry.** The root authority is (today) a language model that reads workload-derived bytes — logs, packet contents, fault payloads. Adversarial content steering the operator is a first-class attack surface of this whole class of systems. Mitigations in §5.3 (ingestion discipline, structured pre-digestion); solving it is open research.
-- **Platform substrate.** SMM, management engines, device firmware, DRAM disturbance, microarchitectural side channels. A Maxwell machine is sovereign relative to the ISA privilege model while remaining subordinate to hidden firmware; claims are scoped accordingly.
+- **Platform substrate.** SMM, management engines, device firmware, DRAM disturbance, microarchitectural side channels. A POSITRON machine is sovereign relative to the ISA privilege model while remaining subordinate to hidden firmware; claims are scoped accordingly.
 - **Permission-service failure.** A signed allowed heartbeat makes external
   authorization machine-checkable, not infallible. Key compromise, clock failure,
   signer unavailability, and coercion are part of the safety and availability
@@ -614,17 +617,17 @@ conclusion is not presented as a proof of silicon or hidden firmware.
 
 ## 17. Precedents
 
-- **Human operators, 1955** — the model; Maxwell re-automates them at machine-compatible latency via installed reflexes.
-- **RC 4000 Nucleus** — mechanism/policy separation; Maxwell takes *all* policy out, including multiplexing itself.
-- **Exokernel** — closest kin, but exokernels ship in-kernel multiplexing policy (ownership tables, packet filters); Maxwell's ownership table is the mind's ledger.
+- **Human operators, 1955** — the model; POSITRON re-automates them at machine-compatible latency via installed reflexes.
+- **RC 4000 Nucleus** — mechanism/policy separation; POSITRON takes *all* policy out, including multiplexing itself.
+- **Exokernel** — closest kin, but exokernels ship in-kernel multiplexing policy (ownership tables, packet filters); POSITRON's ownership table is the mind's ledger.
 - **Synthesis (Massalin)** — runtime kernel specialization without intelligence; reflex installation is Synthesis with a mind.
-- **eBPF** — installed, checked fast paths inside a fixed kernel; Maxwell is reflexes all the way down.
+- **eBPF** — installed, checked fast paths inside a fixed kernel; POSITRON is reflexes all the way down.
 - **seL4** — the TCB-minimization gold standard with a rich fixed abstraction (caps/IPC); the gate is smaller and abstraction-free, and verifying it is a worthy successor goal.
-- **Unikernels** — specialization decided by humans at build time; Maxwell decides at runtime, per machine, continuously.
+- **Unikernels** — specialization decided by humans at build time; POSITRON decides at runtime, per machine, continuously.
 - **Theseus** — state management for live evolution; the no-hidden-state principle of §10.3 is its lesson taken to whole-world scope.
-- **Proof-carrying code** — expensive proof, cheap checking; in Maxwell this lives in the operator's toolbox (§5.2–5.3), not at the platform's front door.
+- **Proof-carrying code** — expensive proof, cheap checking; in POSITRON this lives in the operator's toolbox (§5.2–5.3), not at the platform's front door.
 - **kexec / live update** — whole-environment replacement without firmware reboot; `become` is kexec with linear ownership, a semantic capsule, and rollback.
-- **"LLM-as-OS" systems (AIOS et al.)** — LLMs scheduling agent calls *on top of* Linux. Maxwell is the inverse: the mind sits *below* every abstraction, with no kernel to fall back on. That inversion is the thesis.
+- **"LLM-as-OS" systems (AIOS et al.)** — LLMs scheduling agent calls *on top of* Linux. POSITRON is the inverse: the mind sits *below* every abstraction, with no kernel to fall back on. That inversion is the thesis.
 
 ---
 

@@ -1,6 +1,6 @@
 {"version": "1.2.0",
  "packagesDir": ".lake/packages",
  "packages": [],
- "name": "maxwell_formal",
+ "name": "positron_formal",
  "lakeDir": ".lake",
  "fixedToolchain": false}

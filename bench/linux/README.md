@@ -1,6 +1,6 @@
 # Minimal Linux baseline
 
-M2 compares Maxwell with Linux on the same QEMU `virt` machine and raw socket
+M2 compares POSITRON with Linux on the same QEMU `virt` machine and raw socket
 NIC. This directory keeps the Linux side intentionally narrow:
 
 - `server.c` is a freestanding RISC-V PID 1. It assigns `10.0.2.15/24` to

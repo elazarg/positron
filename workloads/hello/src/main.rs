@@ -31,7 +31,7 @@ const UART_LSR: usize = 0x05;
 const LSR_THRE: u8 = 0x20;
 
 /// The exact line the harness asserts on.  Do not "improve" it.
-const MESSAGE: &[u8] = b"hello from maxwell workload\n";
+const MESSAGE: &[u8] = b"hello from positron workload\n";
 
 global_asm!(
     ".section .text.start",

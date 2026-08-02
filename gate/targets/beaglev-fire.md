@@ -5,7 +5,7 @@ HSS boot payload built, not yet run on a physical board.**
 
 This is a port decision, not a hardware result. It pins the facts the first
 physical image will be built against and names the retained authority that must
-be removed before Maxwell can claim complete control of the machine.
+be removed before POSITRON can claim complete control of the machine.
 
 ## Why this target
 
@@ -20,7 +20,7 @@ BeagleV-Fire combines the mechanisms M6 needs on one die:
   policy into the generic gate.
 
 The last two properties decide the target. A cheaper RISC-V Linux board might
-boot Maxwell, but would not answer the DMA or embodied-hardware questions that
+boot POSITRON, but would not answer the DMA or embodied-hardware questions that
 make M6 worth doing.
 
 ## Evidence snapshot
@@ -51,8 +51,8 @@ mask ROM
 
 HSS's payload format accepts `priv-mode: prv_m` with `skip-opensbi: true`.
 Its documented and implemented path launches that payload with `mret`, so
-Maxwell can become the U54 harts' M-mode owner without OpenSBI remaining above
-it. The first instructions in Maxwell must replace `mtvec`, disable inherited
+POSITRON can become the U54 harts' M-mode owner without OpenSBI remaining above
+it. The first instructions in POSITRON must replace `mtvec`, disable inherited
 interrupt state, and install its own PMP layout before accepting work.
 
 That is necessary but not sufficient. HSS continues on the E51, which can
@@ -68,7 +68,7 @@ E51:    minimal constitutional root and cold-recovery owner
          +-- releases and can reset the U54 group
          +-- future: controls the fabric actuator-authority boundary
 
-U54 1..4: Maxwell gate peers; ordinary worlds run below them in S/U mode
+U54 1..4: POSITRON gate peers; ordinary worlds run below them in S/U mode
 ```
 
 The E51 is not a fifth ordinary gate hart: it is a different core, lacks the
@@ -100,7 +100,7 @@ PolarFire SoC HAL:
 | Clock/IPI | CLINT at `0x0200_0000`; standard MSIP/MTIMECMP/MTIME offsets; 1 MHz timebase |
 | External IRQ | PLIC at `0x0c00_0000`; sources 1–186 |
 | PLIC contexts | E51 M=0; U54_1 M/S=1/2; U54_2=3/4; U54_3=5/6; U54_4=7/8 |
-| U54 harts | physical IDs 1–4; U54_1 is Maxwell's boot hart |
+| U54 harts | physical IDs 1–4; U54_1 is POSITRON's boot hart |
 | Discovery input | HSS payload ancillary pointer in `a1`, normally a DTB |
 
 The CLINT base and offsets match QEMU `virt`; its frequency does not. The PLIC
@@ -170,7 +170,7 @@ Only after that preflight passes, the `metal-iopmp` instrument performs the
 first write:
 
 ```sh
-./mx bench metal-iopmp \
+./pos bench metal-iopmp \
   --backend serial:path=/dev/ttyUSB0,baud=115200 \
   --workdir run/beaglev-iopmp
 ```
@@ -207,7 +207,7 @@ firmware.
 The first profile is buildable without the board:
 
 ```sh
-./mx build gate --platform beaglev-fire
+./pos build gate --platform beaglev-fire
 ```
 
 It is a compile-time hardware profile, not runtime device discovery. A build
@@ -237,7 +237,7 @@ validates the primary GPT and partition-entry CRCs, finds the partition with
 type GUID `21686148-6449-6e6f-744e-656564454649`, and reads the payload from
 that partition's first LBA. The GUID's on-disk bytes spell
 `Hah!IdontNeedEFI`. If GPT discovery fails, this HSS revision still attempts
-LBA 0; Maxwell's preparation path rejects the image instead of reproducing
+LBA 0; POSITRON's preparation path rejects the image instead of reproducing
 that fallback.
 
 Prepare an ordinary output file from a BeagleV-Fire `sdcard.img`:
@@ -245,7 +245,7 @@ Prepare an ordinary output file from a BeagleV-Fire `sdcard.img`:
 ```sh
 python3 tools/prepare_beaglev_fire_image.py \
   --base /path/to/beaglev-fire-sdcard.img \
-  --output run/beaglev-fire-maxwell.img
+  --output run/beaglev-fire-positron.img
 ```
 
 The tool requires regular input files and a new regular output path. It refuses
@@ -253,7 +253,7 @@ devices and existing outputs, validates both primary GPT CRCs and the exact HSS
 partition geometry consumed by pinned firmware, verifies the payload against
 `gate/gate-beaglev-fire.hss.json`, and verifies the installed bytes. Only the
 HSS partition changes; its unused tail is cleared so an older, longer payload
-cannot remain latent. The adjacent `.maxwell.json` manifest records the base,
+cannot remain latent. The adjacent `.positron.json` manifest records the base,
 payload, and resulting image hashes. This is still an unsigned development
 image.
 
@@ -264,15 +264,15 @@ The physical operation then follows BeagleBoard's
 2. select `mmc`, then run `usbdmsc` to expose eMMC over the board's USB-C port;
 3. on the host, positively identify and unmount the newly exposed device;
 4. write the entire prepared image to that device using the documented imaging
-   method—never pass the device path to Maxwell's preparation tool;
+   method—never pass the device path to POSITRON's preparation tool;
 5. finish and remove the mass-storage connection, then power the board off;
-6. start `./mx hello --backend
+6. start `./pos hello --backend
    serial:path=/dev/ttyUSB0,baud=115200,timeout=30 --workdir
    run/beaglev-first`; and
 7. cold-power the board while that listener is already waiting.
 
 The listener's frame decoder discards HSS's textual boot preamble and accepts
-the first valid Maxwell `HELLO`. No physical reset capability is claimed until
+the first valid POSITRON `HELLO`. No physical reset capability is claimed until
 a reset line is actually wired.
 
 ## Future embodiment

@@ -38,7 +38,7 @@ from bench.judgment.shift import (
 )
 
 needs_qemu = unittest.skipIf(
-    os.environ.get("MAXWELL_NO_QEMU"), "MAXWELL_NO_QEMU is set"
+    os.environ.get("POSITRON_NO_QEMU"), "POSITRON_NO_QEMU is set"
 )
 needs_images = unittest.skipUnless(
     all(path.exists() for path in (GATE, DRIVER, HTTP, BATCH)),

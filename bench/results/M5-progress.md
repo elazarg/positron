@@ -63,7 +63,7 @@ network tests cover v3. The Stage-II gate is 3044/4000 lines.
   physical platform and IOMMU.
 
 The sovereignty connection is now modeled separately in
-`formal/Maxwell/Sovereignty.lean`: accepted transition steps preserve the
+`formal/Positron/Sovereignty.lean`: accepted transition steps preserve the
 recoverable gate's timer, trap-vector, port, and protected-memory reserves, and
 an actuator opportunity occurs within one watchdog period under the explicit
 hardware timer-delivery premise. The corresponding live test sees a heartbeat

@@ -644,7 +644,7 @@ def load_rig(spec: str) -> Rig | None:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         prog="python3 -m harness.transcript.replay",
-        description="Re-execute a Maxwell transcript and compare every result.")
+        description="Re-execute a POSITRON transcript and compare every result.")
     ap.add_argument("transcript")
     ap.add_argument("--rig", default="none",
                     help='"none" (validate structure only), "puppet", or module:Factory')

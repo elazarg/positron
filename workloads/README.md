@@ -1,6 +1,6 @@
 # workloads — programs the operator chose to run
 
-A **workload** is a program that exists on a Maxwell machine because the mind
+A **workload** is a program that exists on a POSITRON machine because the mind
 decided to put it there. That is the entire definition. There is no process, no
 address space, no loader, no entry ABI, no manifest the machine checks — a
 workload is bytes at a physical address plus a pc the operator started a hart

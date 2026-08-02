@@ -128,7 +128,7 @@ class GatePortRig(Rig):
         if self.cfg.serial_path is not None:
             raise RigClosed("a physical serial gate has no host-managed QEMU machine")
         if self._machine is None:
-            workdir = self.cfg.workdir or tempfile.mkdtemp(prefix="maxwell-gate-")
+            workdir = self.cfg.workdir or tempfile.mkdtemp(prefix="positron-gate-")
             self._workdir = workdir
             kernel = self.cfg.kernel or self.cfg.machine.kernel or _default_gate()
             mcfg = MachineConfig(
@@ -191,7 +191,7 @@ class GatePortRig(Rig):
         from .ttywire import SerialWire
 
         assert self.cfg.serial_path is not None
-        self._workdir = self.cfg.workdir or tempfile.mkdtemp(prefix="maxwell-metal-")
+        self._workdir = self.cfg.workdir or tempfile.mkdtemp(prefix="positron-metal-")
         os.makedirs(self._workdir, exist_ok=True)
         try:
             wire = SerialWire(self.cfg.serial_path, self.cfg.baud)
@@ -567,7 +567,7 @@ class GatePortRig(Rig):
 
         thread = threading.Thread(
             target=sustain,
-            name="maxwell-gate-keepalive",
+            name="positron-gate-keepalive",
             daemon=True,
         )
         thread.start()

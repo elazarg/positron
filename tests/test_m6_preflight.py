@@ -87,7 +87,7 @@ class TestM6Preflight(unittest.TestCase):
     def test_locked_wide_open_gem_region_rejects_the_substrate(self):
         rig = FirstBootRig()
         # NAPOT + RW + lock. The address is irrelevant to this read-only check:
-        # any immutable access grant prevents Maxwell from later narrowing GEM0.
+        # any immutable access grant prevents POSITRON from later narrowing GEM0.
         rig.memory[region_address(Master.GEM0, 3)] = (
             (0x80 | 0x18 | 0x03) << MODE_SHIFT
         )

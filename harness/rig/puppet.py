@@ -191,7 +191,7 @@ class PuppetRig(Rig):
     @property
     def machine(self) -> Machine:
         if self._machine is None:
-            workdir = self.cfg.workdir or tempfile.mkdtemp(prefix="maxwell-puppet-")
+            workdir = self.cfg.workdir or tempfile.mkdtemp(prefix="positron-puppet-")
             self._machine = Machine(self.cfg.machine, workdir)
             self._machine.start()
         return self._machine
@@ -579,7 +579,7 @@ class PuppetRig(Rig):
         """Make a hart executable again after it has run `wfi`.
 
         This is the ugliest thing in the puppet and it is worth explaining,
-        because it is a *fact about the emulator*, not about Maxwell.
+        because it is a *fact about the emulator*, not about POSITRON.
 
         A RISC-V hart that executes `wfi` stops fetching. In QEMU that is the
         vCPU's `halted` flag, and the flag is not cleared by writing the pc

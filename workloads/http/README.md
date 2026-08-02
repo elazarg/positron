@@ -6,7 +6,7 @@ one TCP socket. It listens on an operator-supplied address and port and returns:
 ```text
 HTTP/1.1 200 OK
 
-hello from maxwell
+hello from positron
 ```
 
 The NIC driver remains the only virtqueue/MMIO owner. `http` sees the same
@@ -27,5 +27,5 @@ or dynamic content. This is enough to measure the M2 transport boundary, not a
 general web server and not yet a shell.
 
 Assurance is **tested**. `smoltcp` 0.13.1 is pinned under its 0BSD license; its
-TCP state machine is third-party reviewed cargo, not part of Maxwell's trusted
+TCP state machine is third-party reviewed cargo, not part of POSITRON's trusted
 gate.

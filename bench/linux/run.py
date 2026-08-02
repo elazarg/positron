@@ -28,10 +28,10 @@ OK_RESPONSE = (
     b"Content-Type: text/plain\r\n"
     b"Connection: close\r\n"
     b"\r\n"
-    b"hello from maxwell\n"
+    b"hello from positron\n"
 )
-READY = "MAXWELL_LINUX_READY"
-FAILED = "MAXWELL_LINUX_FAILED"
+READY = "POSITRON_LINUX_READY"
+FAILED = "POSITRON_LINUX_FAILED"
 
 
 def _tail(path: Path, length: int = 8000) -> str:

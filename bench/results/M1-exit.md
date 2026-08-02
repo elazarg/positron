@@ -6,7 +6,7 @@ PLAN.md §2 M1 exit criterion:
 > without QEMU reset; transcripts replay.
 
 **Met**, with one documented substitution (the reflex's device — see below). Reproduce with
-`./mx demo m1`; regression net is `python3 -m unittest tests.test_gate_boot` (74 tests).
+`./pos demo m1`; regression net is `python3 -m unittest tests.test_gate_boot` (74 tests).
 
 - environment: QEMU 10.1.0 `-M virt` RISC-V64, 4 harts, 1 GiB, `-bios none`
 - post-M3 Stage-I freeze: **1895 lines** of Rust + assembly, budget 2000;

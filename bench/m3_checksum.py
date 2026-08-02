@@ -165,7 +165,7 @@ def _make_ledger(hello, memory: list[dict], image: ElfImage, transcript: Path) -
 def run(workdir: Path, ledger_path: Path, data: bytes = DEFAULT_INPUT) -> dict:
     for path in (GATE, CHECKSUM):
         if not path.exists():
-            raise FileNotFoundError(f"missing {path}; run ./mx build first")
+            raise FileNotFoundError(f"missing {path}; run ./pos build first")
     if data != DEFAULT_INPUT:
         raise ValueError("the evidence ledger currently describes DEFAULT_INPUT")
     workdir.mkdir(parents=True, exist_ok=True)

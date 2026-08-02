@@ -10,7 +10,7 @@ operator composition: `load_plan()` is literally the ordered list of
 Two details decide whether a workload boots or sits silently in a trap loop,
 and both are easy to get wrong in a way that only shows up as a dead machine:
 
-* **`p_paddr`, not `p_vaddr`.**  A Maxwell machine has no page tables until an
+* **`p_paddr`, not `p_vaddr`.**  A POSITRON machine has no page tables until an
   operator installs some (DESIGN.md §7), so a `poke` address is a physical
   address.  The ELF field that means "physical" is `p_paddr`; for a plain
   linker script the two coincide, but the moment a workload is linked to run

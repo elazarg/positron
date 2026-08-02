@@ -106,7 +106,7 @@ class MindCmdArm:
 
     Example (needs an authenticated CLI; costs tokens):
 
-        ./mx bench judgment --arm mind \\
+        ./pos bench judgment --arm mind \\
             --mind-cmd 'claude -p --output-format json'
     """
 
@@ -160,7 +160,7 @@ class MindCmdArm:
 
 
 PREAMBLE = (
-    "You are the operator of a Maxwell machine: an OS with no kernel, no scheduler, no "
+    "You are the operator of a POSITRON machine: an OS with no kernel, no scheduler, no "
     "allocator and no loader. You hold every hart, every byte and every interrupt vector, "
     "and you act only through eight verbs: peek poke regs run park route tick sysreg. "
     "Answer with a plan made only of those verbs. Prefer omission: any abstraction you "

@@ -2,7 +2,7 @@
 //!
 //! The shell, TCP stack, and command vocabulary are all replaceable workload
 //! cargo. Nothing here is a syscall, gate ABI, device driver, or mandatory
-//! Maxwell service.
+//! POSITRON service.
 
 #![no_main]
 #![no_std]
@@ -31,8 +31,8 @@ const ETHER_MTU: usize = 1514;
 
 const LINE_CAPACITY: usize = 256;
 const OUTPUT_CAPACITY: usize = 384;
-const PROMPT: &[u8] = b"maxwell> ";
-const GREETING: &[u8] = b"Maxwell native shell\r\nType 'help' for commands.\r\nmaxwell> ";
+const PROMPT: &[u8] = b"positron> ";
+const GREETING: &[u8] = b"POSITRON native shell\r\nType 'help' for commands.\r\npositron> ";
 
 global_asm!(
     ".section .text.entry",
@@ -326,7 +326,7 @@ fn render_command(
         append(
             output,
             &mut length,
-            b"maxwell native shell; no kernel ABI\r\n",
+            b"positron native shell; no kernel ABI\r\n",
         );
     } else if command == b"uptime" {
         append(output, &mut length, b"uptime ");

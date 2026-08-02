@@ -7,11 +7,6 @@
 > The kernel is a stub. The OS is the operator's evolving, evidenced world.
 > Everything resident between them is optional cargo.
 
-The implementation still uses **Maxwell** as its internal codename. Renaming
-paths, protocol identities, formal namespaces, and historical evidence is a
-separate migration; this README names the operating system POSITRON now without
-rewriting recorded history.
-
 `DESIGN.md` is the design and the authority. `PLAN.md` is the execution plan. This file is the
 map of what exists in the tree today, and how to run it.
 
@@ -54,7 +49,7 @@ formal/           executable Lean mechanism models (`cd formal && lake build`)
 recipes/          the operator's corpus: source + blob + sidecar + assurance note per recipe
 workloads/        hello, shell, isolated cargo, and the Stage-II constructor
 bench/            judgment/transition benchmarks, perf rigs, append-only results/
-tools/            blobpack, build, kloc budget, inventory, ci
+tools/            blobpack, build, kloc budget, inventory, image preparation
 notes/            the operator's ledgers and assurance manifests
 worlds/           named initial states and their negotiated contracts
 tests/            unittest suite (no third-party dependencies)
@@ -84,37 +79,37 @@ see `tools/install-qemu.sh`.
 ## Running
 
 ```sh
-./mx test                 # the whole suite
-./mx build                # gate + recipes + workloads -> build/
+./pos test                 # the whole suite
+./pos build                # gate + recipes + workloads -> build/
 (cd formal && lake build) # executable M5 mechanism model and proofs
-./mx demo m0              # M0 exit criterion: poke and run `hello` purely through verbs
-./mx demo m1              # M1 exit criterion: real gate, uart-echo reflex, watchdog comeback
-./mx bench judgment       # planner0 control arm vs. the mind, per DESIGN §14 M0
-./mx bench transition --workdir /tmp/m5  # on-machine handoff/rollback timing
+./pos demo m0              # M0 exit criterion: poke and run `hello` purely through verbs
+./pos demo m1              # M1 exit criterion: real gate, uart-echo reflex, watchdog comeback
+./pos bench judgment       # planner0 control arm vs. the mind, per DESIGN §14 M0
+./pos bench transition --workdir /tmp/m5  # on-machine handoff/rollback timing
 python3 tools/prepare_beaglev_fire_image.py --base /path/to/sdcard.img \
-  --output run/beaglev-fire-maxwell.img
+  --output run/beaglev-fire-positron.img
                           # validate GPT + payload, create a flashable regular file
-./mx bench metal-preflight --backend serial:path=/dev/ttyUSB0,baud=115200 \
+./pos bench metal-preflight --backend serial:path=/dev/ttyUSB0,baud=115200 \
   --workdir run/beaglev-preflight
                           # read-only first physical acceptance, start before reset
-./mx bench metal-iopmp --backend serial:path=/dev/ttyUSB0,baud=115200 \
+./pos bench metal-iopmp --backend serial:path=/dev/ttyUSB0,baud=115200 \
   --workdir run/beaglev-iopmp
                           # first mutating probe: disabled write/read/restore only
 python3 -m bench.m2_compare --workdir /tmp/m2 --ledger /tmp/m2-ledger.json
-                          # controlled Maxwell/Linux M2 comparison
-./mx replay <transcript>  # re-execute a transcript and diff the results
-./mx shell                # human operator shell on the real gate/QEMU backend
-./mx console              # the same surface on the zero-gate puppet workshop
-./mx world interactive    # install interactive-v0 and enter its resident shell
-./mx world doom --iwad /path/to/freedoom1.wad
+                          # controlled POSITRON/Linux M2 comparison
+./pos replay <transcript>  # re-execute a transcript and diff the results
+./pos shell                # human operator shell on the real gate/QEMU backend
+./pos console              # the same surface on the zero-gate puppet workshop
+./pos world interactive    # install interactive-v0 and enter its resident shell
+./pos world doom --iwad /path/to/freedoom1.wad
                           # run the Doom cargo with the operator-supplied IWAD
-./mx world doom --iwad /path/to/freedoom1.wad --display /dev/fb0 --speaker
+./pos world doom --iwad /path/to/freedoom1.wad --display /dev/fb0 --speaker
                           # opt into physical framebuffer + ALSA reflexes
-./mx mcp                  # serve the verb set to an agent over MCP (stdio)
-./mx bench local-agent experiment --workdir run/local-agent-trial \
+./pos mcp                  # serve the verb set to an agent over MCP (stdio)
+./pos bench local-agent experiment --workdir run/local-agent-trial \
   --llama-cli /path/to/llama-cli --model /path/to/model.gguf
                           # local model, real trap, restart, durable authority
-./mx kloc                 # gate budget, red/green
+./pos kloc                 # gate budget, red/green
 ```
 
 Every one of those writes a transcript. Transcripts that back a claim in `bench/results/` are
@@ -122,7 +117,7 @@ committed with it; the rest are scratch.
 
 ### A resident shell you can use now
 
-`./mx world interactive` boots a named four-hart initial world and connects
+`./pos world interactive` boots a named four-hart initial world and connects
 your terminal to an application running on the emulated machine. The path is:
 
 ```text
@@ -137,14 +132,14 @@ gate or operator verb on its data path. Type `help`, and press Ctrl-] to leave.
 For a recorded non-interactive run:
 
 ```sh
-./mx world interactive --workdir run/interactive-v0 \
+./pos world interactive --workdir run/interactive-v0 \
   --command id --command uptime
 ```
 
 For a Doom smoke acceptance (no interactive terminal required):
 
 ```sh
-./mx world doom --iwad /path/to/freedoom1.wad --smoke-seconds 5 \
+./pos world doom --iwad /path/to/freedoom1.wad --smoke-seconds 5 \
   --workdir run/doom-v0
 ```
 
@@ -158,7 +153,7 @@ its transcript are published in
 
 ### The operator shell remains available
 
-`./mx shell` is the POSITRON operator shell. It is intentionally outside the
+`./pos shell` is the POSITRON operator shell. It is intentionally outside the
 machine: convenience does not become a hidden kernel ABI. `inspect`, `load`,
 and `exec` parse ELF on the operator side, display the physical plan, and expand
 into the same transcribed `poke`, `peek`, and `run` verbs available individually.
@@ -167,7 +162,7 @@ The gate still knows nothing about ELF, processes, commands, or files.
 This is a complete live session:
 
 ```text
-$ ./mx shell
+$ ./pos shell
 positron> launch batch hart=1 entry=_batch_start a0=0x82000000 a1=1000 a2=1 sp=0x82100000
 positron> events 0.4
 positron> peek 0x82000000 16
@@ -185,7 +180,7 @@ ELF. An unrouted exception freezes rather than kills the program; `watch`,
 
 ### A local agent can hold authority now
 
-`./mx bench local-agent experiment ...` runs a model entirely from a local GGUF
+`./pos bench local-agent experiment ...` runs a model entirely from a local GGUF
 through llama.cpp `--offline`. The model has no host shell and can issue only a
 narrow set of POSITRON commands. A real workload fault wakes it; every selected
 action is written to a hash-chained, fsynced journal before execution; a second
@@ -211,7 +206,7 @@ For a first physical BeagleV-Fire boot, start the listener before cold-resetting
 the board so it cannot miss the one-shot `HELLO`:
 
 ```sh
-./mx hello --backend serial:path=/dev/ttyUSB0,baud=115200,timeout=30 \
+./pos hello --backend serial:path=/dev/ttyUSB0,baud=115200,timeout=30 \
   --workdir run/beaglev-first
 ```
 

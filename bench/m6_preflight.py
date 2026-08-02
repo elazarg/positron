@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read-only first-boot acceptance for Maxwell on BeagleV-Fire.
+"""Read-only first-boot acceptance for POSITRON on BeagleV-Fire.
 
 This stops deliberately before the hostile-spin, interrupt, or DMA tests. Its
 job is to preserve the first physical facts and reject an obviously wrong boot

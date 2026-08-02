@@ -190,7 +190,7 @@ class TestMcpProtocol(unittest.TestCase):
         reply = self.server.handle({"jsonrpc": "2.0", "id": 1, "method": "initialize",
                                     "params": {}})
         info = reply["result"]
-        self.assertEqual(info["serverInfo"]["name"], "maxwell-port")
+        self.assertEqual(info["serverInfo"]["name"], "positron-port")
         self.assertIn("fake", info["instructions"])
         self.assertIn("no kernel underneath you", info["instructions"])
         self.assertIn(self.server.env.nonce, info["instructions"],

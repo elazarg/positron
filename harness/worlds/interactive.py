@@ -171,7 +171,7 @@ class InteractiveWorld:
             required += (DOOM_BIN,)
         for path in required:
             if not path.is_file():
-                raise FileNotFoundError(f"missing {path}; run ./mx build first")
+                raise FileNotFoundError(f"missing {path}; run ./pos build first")
         workdir.mkdir(parents=True, exist_ok=True)
         occupied = [
             workdir / "transcript.jsonl",

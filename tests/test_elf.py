@@ -56,7 +56,7 @@ FIXTURE = os.path.join(HERE, "data", "elffix.elf")
 FIXTURE_LINE = b"elf fixture data=ok bss=ok"
 FIXTURE_LOAD = 0x8000_0000
 
-NO_QEMU = os.environ.get("MAXWELL_NO_QEMU")
+NO_QEMU = os.environ.get("POSITRON_NO_QEMU")
 
 
 # --------------------------------------------------------------------------
@@ -579,7 +579,7 @@ def run_qemu(extra: list[str], workdir: str, expect: bytes = FIXTURE_LINE,
             proc.wait()
 
 
-@unittest.skipIf(NO_QEMU, "MAXWELL_NO_QEMU is set")
+@unittest.skipIf(NO_QEMU, "POSITRON_NO_QEMU is set")
 class TestAgainstQemu(unittest.TestCase):
     """QEMU has its own ELF loader; ours must agree with it."""
 

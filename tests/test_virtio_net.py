@@ -52,7 +52,7 @@ CONTROL_QUIESCE = 1
 CONTROL_QUIESCED = 2
 CONTROL_RESUME = 3
 
-needs_qemu = unittest.skipIf(os.environ.get("MAXWELL_NO_QEMU"), "MAXWELL_NO_QEMU is set")
+needs_qemu = unittest.skipIf(os.environ.get("POSITRON_NO_QEMU"), "POSITRON_NO_QEMU is set")
 needs_gate = unittest.skipUnless(os.path.exists(GATE), f"no gate image at {GATE}")
 
 
@@ -151,12 +151,12 @@ class TestVirtioNetBaseline(unittest.TestCase):
         self.assertEqual(self.mac, GUEST_MAC)
 
     def test_a_frame_leaves_the_machine(self):
-        frame = HOST_MAC + GUEST_MAC + b"\x88\xb5" + b"maxwell outbound"
+        frame = HOST_MAC + GUEST_MAC + b"\x88\xb5" + b"positron outbound"
         self.net.send(frame)
         self.assertEqual(_peer_recv(self.peer), frame)
 
     def test_a_frame_enters_the_machine(self):
-        frame = GUEST_MAC + HOST_MAC + b"\x88\xb5" + b"maxwell inbound"
+        frame = GUEST_MAC + HOST_MAC + b"\x88\xb5" + b"positron inbound"
         _peer_send(self.peer, frame)
         self.assertEqual(self.net.receive(), frame)
 

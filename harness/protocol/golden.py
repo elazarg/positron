@@ -124,7 +124,7 @@ SNAP_COVER = Snapshot(
 
 #: The line `workloads/hello` prints; used as a `peek` reply so the golden set
 #: contains at least one payload a human can read in the hex dump.
-HELLO_LINE = b"hello from maxwell workload\n"
+HELLO_LINE = b"hello from positron workload\n"
 
 
 # --------------------------------------------------------------------------

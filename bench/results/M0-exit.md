@@ -5,7 +5,7 @@ PLAN.md §2 M0 exit criterion:
 > agent pokes+runs `hello` purely through verbs; transcript replays to identical
 > UART output; benchmark report committed to `bench/results/`.
 
-**Met.** Reproduce with `./mx demo m0` and `./mx bench judgment --all`.
+**Met.** Reproduce with `./pos demo m0` and `./pos bench judgment --all`.
 
 - environment: QEMU 10.1.0 `-M virt` RISC-V64, 4 harts, 1 GiB; Python 3.13.7, standard library only
 - machine-side code: **zero**, as the milestone requires
@@ -20,7 +20,7 @@ PLAN.md §2 M0 exit criterion:
 | power-on state | 4 harts, boot hart 0, device tree at `0xbfe00000` |
 | device tree | peeked out of the machine's own RAM via the reset ROM pointer, parsed by the mind |
 | load | `hello.elf` parsed in the mind's head, 2 pokes, no loader on the machine |
-| run | hart 0 at `0x80000000` in M-mode; console printed `hello from maxwell workload` |
+| run | hart 0 at `0x80000000` in M-mode; console printed `hello from positron workload` |
 | refusals | `route` and `tick` refused by the backend and recorded with `ok=false` |
 | fault | `crash` faulted; context **frozen, not killed**; `load-access-fault tval=0x0 epc=0x8000004a` |
 | repair | diagnosed from the frozen registers, resumed, machine printed `aaaaaaaaaaaaaaaa` |

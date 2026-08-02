@@ -76,7 +76,7 @@ OK_RESPONSE = (
     b"Content-Type: text/plain\r\n"
     b"Connection: close\r\n"
     b"\r\n"
-    b"hello from maxwell\n"
+    b"hello from positron\n"
 )
 
 
@@ -337,7 +337,7 @@ def run(
 ) -> dict:
     for path in (GATE, DRIVER, HTTP, DRIVER_SIDECAR, HTTP_SIDECAR):
         if not path.is_file():
-            raise FileNotFoundError(f"missing {path}; run ./mx build first")
+            raise FileNotFoundError(f"missing {path}; run ./pos build first")
     if requests <= 0 or warmups < 0:
         raise ValueError("requests must be positive and warmups non-negative")
     workdir.mkdir(parents=True, exist_ok=True)
@@ -490,7 +490,7 @@ def run(
         client = RawHttpPeer(peer)
         warmup_samples = [client.get() for _ in range(warmups)]
         if any(sample.response != OK_RESPONSE for sample in warmup_samples):
-            raise RuntimeError("Maxwell warmup returned a different HTTP response")
+            raise RuntimeError("POSITRON warmup returned a different HTTP response")
         _wait_ring_drained(rig, TX_RING)
         _wait_ring_drained(rig, RX_RING)
 

@@ -1,4 +1,4 @@
-"""Frame codec for the Maxwell port.
+"""Frame codec for the POSITRON port.
 
 Two layers, deliberately separate:
 

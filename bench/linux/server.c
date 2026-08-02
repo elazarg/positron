@@ -4,7 +4,7 @@
  * This binary is PID 1 in a minimal initramfs. It uses the Linux syscall ABI
  * directly so the benchmark does not depend on a cross libc, a distribution
  * userspace, or background daemons.  The machine configuration and raw Ethernet
- * client are shared with Maxwell; Linux supplies only its kernel TCP/IP stack.
+ * client are shared with POSITRON; Linux supplies only its kernel TCP/IP stack.
  */
 
 typedef unsigned char u8;
@@ -78,10 +78,10 @@ static const u8 RESPONSE[] =
     "Content-Type: text/plain\r\n"
     "Connection: close\r\n"
     "\r\n"
-    "hello from maxwell\n";
+    "hello from positron\n";
 
-static const u8 READY[] = "MAXWELL_LINUX_READY\n";
-static const u8 FAILED[] = "MAXWELL_LINUX_FAILED\n";
+static const u8 READY[] = "POSITRON_LINUX_READY\n";
+static const u8 FAILED[] = "POSITRON_LINUX_FAILED\n";
 
 static inline i64 syscall1(i64 number, i64 arg0)
 {

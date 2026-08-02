@@ -6,7 +6,7 @@ escaping, checksums, stop replies, register numbering).  The integration tests
 boot a real QEMU, because "the protocol looks right" and "the machine did what
 we asked" are different claims and only the second one matters at M0.
 
-Set `MAXWELL_NO_QEMU=1` to skip everything that needs an emulator.
+Set `POSITRON_NO_QEMU=1` to skip everything that needs an emulator.
 """
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ from harness.rig.rsp import (
     unescape_binary,
 )
 
-NO_QEMU = os.environ.get("MAXWELL_NO_QEMU")
+NO_QEMU = os.environ.get("POSITRON_NO_QEMU")
 
 # --------------------------------------------------------------------------
 # A tiny RISC-V assembler, enough for the resume-scope experiment.  Written
@@ -565,7 +565,7 @@ class QemuFixture:
     """
 
     def __init__(self, harts: int = 4, extra: tuple[str, ...] = ()):
-        self.tmp = tempfile.TemporaryDirectory(prefix="maxwell-rsp-")
+        self.tmp = tempfile.TemporaryDirectory(prefix="positron-rsp-")
         self.port = _free_port()
         argv = ["qemu-system-riscv64", "-M", "virt", "-cpu", "rv64",
                 "-m", "128M", "-smp", str(harts), "-display", "none",
@@ -601,7 +601,7 @@ class QemuFixture:
         self.tmp.cleanup()
 
 
-@unittest.skipIf(NO_QEMU, "MAXWELL_NO_QEMU is set")
+@unittest.skipIf(NO_QEMU, "POSITRON_NO_QEMU is set")
 class QemuHandshakeTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -652,7 +652,7 @@ class QemuHandshakeTest(unittest.TestCase):
 
     def test_unsupported_packet_is_distinguishable(self):
         with self.assertRaises(RspUnsupported):
-            self.c.cmd(b"qMaxwellNeverHeardOfThis")
+            self.c.cmd(b"qPositronNeverHeardOfThis")
 
     def test_binary_X_is_unsupported_on_this_build(self):
         """Documented fact, not a wish: QEMU 10.1.0 has no `X` handler."""
@@ -665,7 +665,7 @@ class QemuHandshakeTest(unittest.TestCase):
         self.assertEqual(vals[32], 0x1000)
 
 
-@unittest.skipIf(NO_QEMU, "MAXWELL_NO_QEMU is set")
+@unittest.skipIf(NO_QEMU, "POSITRON_NO_QEMU is set")
 class QemuMemoryTest(unittest.TestCase):
     RAM = 0x8000_0000
 
@@ -697,7 +697,7 @@ class QemuMemoryTest(unittest.TestCase):
         self.assertEqual(len(self.c.read_mem(0x1000_0005, 1)), 1)
 
 
-@unittest.skipIf(NO_QEMU, "MAXWELL_NO_QEMU is set")
+@unittest.skipIf(NO_QEMU, "POSITRON_NO_QEMU is set")
 class QemuRegisterTest(unittest.TestCase):
     def setUp(self):
         self.fix = QemuFixture()
@@ -735,7 +735,7 @@ class QemuRegisterTest(unittest.TestCase):
             self.c.read_reg(0x2710)
 
 
-@unittest.skipIf(NO_QEMU, "MAXWELL_NO_QEMU is set")
+@unittest.skipIf(NO_QEMU, "POSITRON_NO_QEMU is set")
 class VContScopeTest(unittest.TestCase):
     """**The** M0 experiment: what does `vCont;c:p1.N` actually resume?
 
@@ -817,7 +817,7 @@ class VContScopeTest(unittest.TestCase):
         self.assertEqual(self.counters(), first)
 
 
-@unittest.skipIf(NO_QEMU, "MAXWELL_NO_QEMU is set")
+@unittest.skipIf(NO_QEMU, "POSITRON_NO_QEMU is set")
 class VContUnderIcountTest(VContScopeTest):
     """The same experiment under `-icount`, which forces round-robin TCG.
 
@@ -856,7 +856,7 @@ class VContUnderIcountTest(VContScopeTest):
         self.assertEqual(counts[1:], [0, 0, 0], counts)
 
 
-@unittest.skipIf(NO_QEMU, "MAXWELL_NO_QEMU is set")
+@unittest.skipIf(NO_QEMU, "POSITRON_NO_QEMU is set")
 class QemuExecutionTest(unittest.TestCase):
     CODE = 0x8000_0000
     COUNTERS = 0x8000_2000

@@ -12,7 +12,7 @@ Two layers, on purpose:
   the format twice, independently, is the cheapest check that we read it right.
 
 The QEMU-dependent test re-dumps a blob at a different size and checks the same
-facts hold; it skips cleanly under `MAXWELL_NO_QEMU=1`, so the suite runs on a
+facts hold; it skips cleanly under `POSITRON_NO_QEMU=1`, so the suite runs on a
 machine with no emulator at all.
 """
 
@@ -47,7 +47,7 @@ PLIC_BASE = 0x0C00_0000
 VIRTIO_BASE = 0x1000_1000
 
 QEMU = shutil.which("qemu-system-riscv64")
-NO_QEMU = bool(os.environ.get("MAXWELL_NO_QEMU")) or QEMU is None
+NO_QEMU = bool(os.environ.get("POSITRON_NO_QEMU")) or QEMU is None
 
 
 # --------------------------------------------------------------------------
@@ -546,7 +546,7 @@ class TestRefusals(unittest.TestCase):
 # --------------------------------------------------------------------------
 
 
-@unittest.skipIf(NO_QEMU, "MAXWELL_NO_QEMU set or qemu-system-riscv64 not found")
+@unittest.skipIf(NO_QEMU, "POSITRON_NO_QEMU set or qemu-system-riscv64 not found")
 class TestAgainstLiveQemu(unittest.TestCase):
     """The golden blob is a snapshot; this proves it still describes reality."""
 

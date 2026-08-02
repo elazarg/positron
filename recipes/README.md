@@ -6,7 +6,7 @@
 > the machine. Nothing in it is privileged; nothing in it is mandatory; every installation is a
 > logged choice." — DESIGN.md §5.2
 
-Nothing here is part of the platform. A Maxwell machine with zero recipes installed is valid
+Nothing here is part of the platform. A POSITRON machine with zero recipes installed is valid
 (anti-requirement §9.7) — and useless, like a lathe without a machinist. Everything in this
 directory exists because some operator decided some machine needed it, and can be removed by
 deciding otherwise.

@@ -24,7 +24,7 @@ fi
 rm -rf "$DEST"
 mkdir -p "$DEST"
 
-cp "$REPO/mx" "$DEST/"
+cp "$REPO/pos" "$DEST/"
 cp -r "$REPO/harness" "$DEST/harness"
 mkdir -p "$DEST/build/gate"
 cp "$REPO/build/gate/gate.elf" "$DEST/build/gate/"

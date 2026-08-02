@@ -20,7 +20,7 @@ from harness.worlds.interactive import (
     InteractiveWorld,
 )
 
-NO_QEMU = bool(os.environ.get("MAXWELL_NO_QEMU"))
+NO_QEMU = bool(os.environ.get("POSITRON_NO_QEMU"))
 HAVE_IMAGES = all(path.is_file() for path in (GATE, DRIVER, TERMINAL, APPLICATION))
 
 
@@ -77,7 +77,7 @@ class InteractiveWorldContractTests(unittest.TestCase):
             )
 
 
-@unittest.skipIf(NO_QEMU, "MAXWELL_NO_QEMU is set")
+@unittest.skipIf(NO_QEMU, "POSITRON_NO_QEMU is set")
 @unittest.skipUnless(HAVE_IMAGES, "build interactive-v0 images first")
 class InteractiveWorldLiveTests(unittest.TestCase):
     def test_person_usable_shell_runs_without_gate_calls(self) -> None:

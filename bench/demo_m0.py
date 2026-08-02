@@ -50,7 +50,7 @@ from harness.transcript.record import read_jsonl  # noqa: E402
 from harness.transcript.replay import replay  # noqa: E402
 from harness.verbs.api import RouteTarget, VerbUnsupported  # noqa: E402
 
-HELLO_LINE = "hello from maxwell workload"
+HELLO_LINE = "hello from positron workload"
 CRASH_SUM = "aaaaaaaaaaaaaaaa"
 
 

@@ -153,11 +153,11 @@ def read_priv(manifest: Path) -> str:
     priv = str(
         data.get("package", {})
         .get("metadata", {})
-        .get("maxwell", {})
+        .get("positron", {})
         .get("priv", "M")
     )
     if priv not in {"M", "S", "U"}:
-        raise BuildError(f"{manifest}: package.metadata.maxwell.priv must be M, S, or U")
+        raise BuildError(f"{manifest}: package.metadata.positron.priv must be M, S, or U")
     return priv
 
 

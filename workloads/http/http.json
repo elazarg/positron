@@ -2,7 +2,7 @@
  "args": {},
  "bss_bytes": 136,
  "built_from": "workloads/http",
- "elf_sha256": "sha256:5c4402876bb9627ee00e0a35e6bf0ac3284f40b22f5ec6a38d1ff043fad79b74",
+ "elf_sha256": "sha256:8e47cae911970dea4ce9eff12df77802a459904c05b1c6b77eae976ba3c6e167",
  "entry": 2149842944,
  "load_addr": 2149842944,
  "machine": "riscv64",
@@ -29,7 +29,7 @@
    "zeros": 136
   }
  ],
- "sha256": "sha256:6f1b87885a104a2dcf3e6dd949138f8e75cfa180ec9b81998c2e2afbd3d62fc5",
+ "sha256": "sha256:75541db9c55b9658f3f27a45dc1e0b10b894cc38820d30e8ced239de3bcbf24d",
  "sidecar_version": 1,
  "size": 21688,
  "symbols": {

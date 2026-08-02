@@ -20,7 +20,7 @@ Fixed now so work can start (revisit only with a reason):
 | Port protocol (M1+) | Length-prefixed binary frames, versioned; one schema file, hand-implemented on both sides, kept honest by golden frames replayed across the real wire (see M1 item 3) |
 | Transcript | JSONL, append-only: `{seq, t_wall, dir: cmd\|evt\|note, name, args, result_digest}`; replayer ignores `t_wall`. `note` is operator prose and is never replayed. Events are *awaited* rather than re-injected, and `uart`/`tick` are streams whose count carries no information (see `harness/transcript/replay.py`) |
 | Transcript boundary | Completed verbs and observed events are exact; a control-plane death during a verb leaves one uncertain in-flight tail because recording follows the machine reply. Reconcile live state before continuing; do not claim write-ahead auditability |
-| Human operator surface | `./mx shell`: transparent operator-side ELF inspection, verified loading, symbol lookup, entry-state construction, launch, observation, and recovery. It expands to primitive verbs and adds no machine ABI |
+| Human operator surface | `./pos shell`: transparent operator-side ELF inspection, verified loading, symbol lookup, entry-state construction, launch, observation, and recovery. It expands to primitive verbs and adds no machine ABI |
 | Dev host | Windows native for harness (Python/Rust present); QEMU either native Windows or inside WSL2 — decide at M0 setup by which installs cleanly first. Beware CRLF when editing files that WSL shells execute (workspace lesson) |
 | Repo | `git init` at M0; every milestone lands as reviewable commits |
 | Embodied north star | Keep robot control out of the gate: fast loops are reflexes, adaptation is the operator control plane, and irreversible actuator effects use epoch-fenced commit paths |
@@ -141,7 +141,7 @@ Work items:
    HTTP 200 with no gate or mind calls in the exchange.
 4. **DONE (first shell checkpoint):** `workloads/shell` is a 22,696-byte
    alternate consumer of the proven Ethernet rings. A raw host peer opens TCP
-   port 2323, receives `maxwell> `, executes `id` and `echo`, and receives their
+   port 2323, receives `positron> `, executes `id` and `echo`, and receives their
    results with no mind calls in the exchange. It exposes five bounded built-ins
    and creates no gate ABI. This is a native shell, not BusyBox; Linux-ABI
    compatibility remains M3+ cargo.
@@ -156,7 +156,7 @@ Work items:
    initramfs around a SHA-256-pinned Debian stable RISC-V kernel and its exact
    virtio module closure. `bench/m2_compare.py` uses the same QEMU machine,
    socket NIC, raw client, response bytes, warmup, and 200-request window for
-   both guests. Maxwell measured p50/p99 ratios of `1.128×/0.608×`, QEMU CPU
+   both guests. POSITRON measured p50/p99 ratios of `1.128×/0.608×`, QEMU CPU
    `1.269×`, and exactly zero operator commands, mind invocations, or mind
    tokens in the window.
 8. **DONE:** `tools/inventory` accepts semantic component names only when their
@@ -164,7 +164,7 @@ Work items:
    measured and declared inventories agree with no gap.
 9. **DONE (candidate initial world):** `interactive-v0` composes the gate,
    `virtio-net`, a separate `terminal-stream` TCP reflex, and a 1.9 KiB
-   transport-independent application across four harts. `./mx world
+   transport-independent application across four harts. `./pos world
    interactive` installs the declared physical layout through ordinary
    transcribed verbs and gives a person a resident shell. Its live acceptance
    observes drained Ethernet and byte rings, `satp=0` on every cargo hart, no
@@ -186,7 +186,7 @@ feature. `protocols/media-v1.md` defines two-slot indexed video and bounded
 PCM audio; `harness/media.py` provides the incremental host stream codec and
 golden unit tests. `recipes/media-sink` is now the first replaceable consumer:
 it validates and drains both rings with bounded drop accounting. The Doom cargo
-and `./mx world doom` now exercise the edge: the operator supplies the IWAD,
+and `./pos world doom` now exercise the edge: the operator supplies the IWAD,
 the application publishes frames and PCM, and the host ANSI presentation
 reflex forwards keys while capturing audio. The reflex remains
 removable/replaced without changing the gate or Doom engine; smoke acceptance
@@ -298,7 +298,7 @@ Work items:
    any overlapping live hart authority. External activation remains an
    operator workshop path with ledger-supplied staging ownership. The old
    four-state sketch was inconsistent with separate `ack` and `finalize`;
-   `formal/Maxwell/Transition.lean` now gives the executable five-phase
+   `formal/Positron/Transition.lean` now gives the executable five-phase
    reference. Lean proves its transition invariant, phase-consistent exclusive
    authority, structural validation before provisional authority, independently
    fenced external effects, durable counter monotonicity, and exact rollback
@@ -347,8 +347,8 @@ Work items:
    `pmpio == 0`.
 5. **W5 TRANSITION, COMMIT, AND SOVEREIGNTY PROOFS LANDED:** the executable Lean transition
    state machine, transition-safety theorem, rollback counter preservation, and
-   commit-uniqueness theorem are in `formal/Maxwell/Transition.lean`.
-   `formal/Maxwell/Sovereignty.lean` makes the gate's protected memory,
+   commit-uniqueness theorem are in `formal/Positron/Transition.lean`.
+   `formal/Positron/Sovereignty.lean` makes the gate's protected memory,
    M-mode timer/trap vector, and operator port independent reserves, proves that
    accepted transition steps preserve them, and proves an actuator opportunity
    within one watchdog period under the explicit platform premise that physical
@@ -418,7 +418,7 @@ Work items (target per standing decision at M5 exit):
 2. Per-master IOPMP as the DMA delegation mechanism; install and read back a
    GEM Ethernet DMA cell, then delegate the device to an untrusted partition
    and prove an out-of-cell DMA attempt is denied. This is protection rather
-   than address translation, which is sufficient and smaller for Maxwell's flat
+   than address translation, which is sufficient and smaller for POSITRON's flat
    physical namespace. A pinned, operator-side raw-register probe now provides
    fail-closed disable/stage/enable/readback ordering without adding a gate
    interface prematurely. The first physical write instrument can exercise one

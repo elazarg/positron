@@ -1,4 +1,4 @@
-"""Raw-wire acceptance test for Maxwell's first TCP/HTTP workload.
+"""Raw-wire acceptance test for POSITRON's first TCP/HTTP workload.
 
 The test-side peer implements only enough ARP, IPv4, and TCP to speak to the
 guest.  During the network exchange it talks directly to QEMU's socket netdev:
@@ -52,10 +52,10 @@ OK_RESPONSE = (
     b"Content-Type: text/plain\r\n"
     b"Connection: close\r\n"
     b"\r\n"
-    b"hello from maxwell\n"
+    b"hello from positron\n"
 )
 
-needs_qemu = unittest.skipIf(os.environ.get("MAXWELL_NO_QEMU"), "MAXWELL_NO_QEMU is set")
+needs_qemu = unittest.skipIf(os.environ.get("POSITRON_NO_QEMU"), "POSITRON_NO_QEMU is set")
 needs_images = unittest.skipUnless(
     all(os.path.exists(path) for path in (GATE, DRIVER, HTTP)),
     "build gate, recipes/virtio-net, and workloads/http first",

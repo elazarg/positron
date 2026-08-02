@@ -1,4 +1,4 @@
-"""Acceptance test for the first genuinely interactive Maxwell shell."""
+"""Acceptance test for the first genuinely interactive POSITRON shell."""
 
 from __future__ import annotations
 
@@ -29,9 +29,9 @@ DRIVER = os.path.join(REPO, "build", "recipes", "virtio-net.elf")
 SHELL = os.path.join(REPO, "build", "workloads", "shell.elf")
 SHELL_PORT = 2323
 
-GREETING = b"Maxwell native shell\r\nType 'help' for commands.\r\nmaxwell> "
-ID_RESULT = b"maxwell native shell; no kernel ABI\r\nmaxwell> "
-ECHO_RESULT = b"embodied and awake\r\nmaxwell> "
+GREETING = b"POSITRON native shell\r\nType 'help' for commands.\r\npositron> "
+ID_RESULT = b"positron native shell; no kernel ABI\r\npositron> "
+ECHO_RESULT = b"embodied and awake\r\npositron> "
 
 needs_shell = unittest.skipUnless(
     all(os.path.exists(path) for path in (GATE, DRIVER, SHELL)),
