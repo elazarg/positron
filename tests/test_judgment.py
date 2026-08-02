@@ -23,6 +23,7 @@ test the instrument. Whether the *machine* does the right thing is
 
 from __future__ import annotations
 
+import os
 import unittest
 
 from bench.judgment import tasks as T
@@ -36,6 +37,13 @@ from bench.judgment.arms import (
 )
 from harness.planner0.keyword import KeywordArm
 from harness.planner0.planner import Planner0
+
+#: The one test here that is not self-contained: expanding a recorded plan's
+#: `elf_path` needs a real ELF on disk, so an unbuilt tree cannot run it.
+HELLO_ELF = "build/workloads/hello.elf"
+needs_hello = unittest.skipUnless(
+    os.path.exists(HELLO_ELF), f"no workload at {HELLO_ELF} (python3 tools/build.py)"
+)
 
 
 class TestT3IsStillBroken(unittest.TestCase):
@@ -338,10 +346,11 @@ class TestRecordedArms(unittest.TestCase):
         self.assertIn("replay time", arm.cost()["measures"],
                       "wall_s must be labelled as replay time, not thinking time")
 
+    @needs_hello
     def test_a_recorded_plan_may_name_an_elf_instead_of_megabytes_of_hex(self):
         arm = RecordedArm("bench/judgment/arms/mind-opus5.json")
         ctx = T.BringUpContext(goal="g", dtb_summary={},
-                               elf_path="build/workloads/hello.elf", hello={})
+                               elf_path=HELLO_ELF, hello={})
         plan = arm.bring_up(ctx)
         self.assertTrue(plan, "the plan must expand to something")
         self.assertTrue(all(op["op"] in ("poke", "run") for op in plan))
