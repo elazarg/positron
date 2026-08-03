@@ -2,7 +2,7 @@
  "args": {},
  "bss_bytes": 0,
  "built_from": "workloads/probe-repair",
- "elf_sha256": "sha256:2c43ccfcb4fca80ca95c43211bfbbf3fd76a9da08f87add21d527cbd64ad8771",
+ "elf_sha256": "sha256:8b16cdf134b1c677691f9a6bb3ad1cb125995c9a005e38628f7bd900a0fefd38",
  "entry": 2152726528,
  "load_addr": 2152726528,
  "machine": "riscv64",

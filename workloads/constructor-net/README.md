@@ -21,7 +21,7 @@ The constructor and successor are the two exact 128 KiB halves of a 256 KiB
 builder PMP cell. The virtio-mmio range is named by `pmpio`, while `pmpshared`
 transfers a distinct non-executable cell containing both rings. The gate
 withholds `pmpio` while the successor validates the capsule and ring cursors
-using RAM alone. Its generation-bound `MXACKNOW` ecall atomically ends rollback
+using RAM alone. Its generation-bound `PXACKNOW` ecall atomically ends rollback
 and grants MMIO before device initialization. A failed provisional world returns
 the shared cell's authority to recovery without rewinding its bytes, so sequence
 cursors have one physical history across rollback. The gate treats both

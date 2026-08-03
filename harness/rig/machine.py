@@ -121,7 +121,13 @@ class Machine:
 
     @property
     def pid(self) -> int:
-        """Host PID of the live QEMU process, for external accounting."""
+        """Host PID of the live QEMU process, for external accounting.
+
+        The liveness check is the point: `bench/m2_service.py` reads
+        /proc/<pid>/stat around its measurement window, and a dead machine has to
+        stop the benchmark rather than let a stale or absent PID's CPU time be
+        attributed to POSITRON.  There must be exactly one `pid` on this class.
+        """
         if self._proc is None or self._proc.poll() is not None:
             raise MachineError("machine process is not running")
         return self._proc.pid
@@ -287,10 +293,6 @@ class Machine:
         if self._qmp is None:
             raise MachineError("machine is not running")
         return self._qmp
-
-    @property
-    def pid(self) -> int | None:
-        return self._proc.pid if self._proc is not None else None
 
     @property
     def running(self) -> bool:

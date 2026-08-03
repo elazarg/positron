@@ -167,7 +167,7 @@ class TestWithdrawnClaimsStayWithdrawn(unittest.TestCase):
 
 
 class TestTheRustTestClaimIsHonest(unittest.TestCase):
-    """`cargo test` has never compiled in `gate/`. Four files used to say it did.
+    """`cargo test` cannot compile in `gate/`, so no file may promise that it does.
 
     The claim is fine to make — the golden frames *are* checked on both sides — but
     it has to describe the check that exists: every golden command frame replayed

@@ -17,7 +17,7 @@ These workloads exist to make the milestones falsifiable:
 | [`ether-echo`](ether-echo/) | device ownership and Ethernet policy can live on different harts behind a bounded ring | M2 |
 | [`http`](http/) | ARP, IPv4, TCP, and static HTTP can be ordinary heapless cargo with no steady-state mind calls | M2 |
 | [`shell`](shell/) | a host can receive a prompt and execute native commands without turning the gate into a syscall layer | M2 |
-| [`stream-shell`](stream-shell/) | an interactive program can be independent of its TCP and NIC reflexes, using only bounded byte rings and a clock | interactive-v0 |
+| [`stream-shell`](stream-shell/) | an interactive program can be independent of its TCP and NIC reflexes, using only bounded byte rings and a clock | interactive |
 | [`checksum`](checksum/) | an ordinary batch job can run with one hardware-confined RAM cell and no device authority | M3 |
 | [`batch`](batch/) | independent CPU work keeps making observable progress while the rest of the machine remains live | M3/M4 |
 | [`probe-repair`](probe-repair/) | two plausible repairs can be tried against revocable RAM behavior before one is committed | M4 |

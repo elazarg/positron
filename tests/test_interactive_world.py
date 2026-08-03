@@ -1,4 +1,4 @@
-"""Contract and live-wire acceptance for the interactive-v0 starting world."""
+"""Contract and live-wire acceptance for the interactive starting world."""
 
 from __future__ import annotations
 
@@ -118,21 +118,25 @@ class DoomIwadReferenceTests(unittest.TestCase):
         self.assertLess(len(source), 1024, "the source is naming an address, not embedding a WAD")
 
     def test_the_launcher_loads_the_image_where_it_was_linked(self) -> None:
-        """`baremetal.ld`'s ORIGIN and the manifest must be the same address."""
-        script = (
+        """`baremetal.ld`'s ORIGIN and the manifest must be the same address.
+
+        Read from the patch rather than a built tree: the engine is fetched, not
+        committed, and relinking it is POSITRON's own change, so the patch is
+        where the address actually lives. This check therefore runs on a clean
+        clone with no toolchain, which is when it is most likely to matter.
+        """
+        patch = (
             Path(__file__).resolve().parents[1]
-            / "third_party" / "rvdoom" / "doom" / "baremetal.ld"
+            / "workloads" / "doom" / "patches" / "0001-positron-port.patch"
         )
-        if not script.is_file():
-            self.skipTest("vendored Doom is not in this tree")
-        text = script.read_text(encoding="utf-8")
+        text = patch.read_text(encoding="utf-8")
         declared = int(MANIFEST["memory"]["doom_image"], 0)
-        self.assertIn(f"0x{declared:X}".lower(), text.lower(),
-                      "baremetal.ld does not link at the manifest's doom_image")
+        self.assertIn(f"ORIGIN = 0x{declared:X}".lower(), text.lower(),
+                      "the patch does not link Doom at the manifest's doom_image")
 
 
 @unittest.skipIf(NO_QEMU, "POSITRON_NO_QEMU is set")
-@unittest.skipUnless(HAVE_IMAGES, "build interactive-v0 images first")
+@unittest.skipUnless(HAVE_IMAGES, "build interactive images first")
 class InteractiveWorldLiveTests(unittest.TestCase):
     def test_person_usable_shell_runs_without_gate_calls(self) -> None:
         with tempfile.TemporaryDirectory(prefix="positron-interactive-test-") as tmp:
@@ -155,7 +159,7 @@ class InteractiveWorldLiveTests(unittest.TestCase):
             finally:
                 world.close()
 
-            self.assertIn(b"POSITRON interactive-v0", greeting)
+            self.assertIn(b"POSITRON interactive", greeting)
             self.assertIn(b"terminal transport is a reflex", identity)
             self.assertIn(b"autonomous\r\n", echoed)
             self.assertIn(b"line too long\r\n", overflow)

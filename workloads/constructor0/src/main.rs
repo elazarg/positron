@@ -1,4 +1,4 @@
-//! Deterministic local construction of one v1 successor world.
+//! Deterministic local construction of one successor world, using RAM alone.
 
 #![no_main]
 #![no_std]
@@ -12,17 +12,17 @@ use core::ptr::{read_volatile, write_volatile};
 
 use sha256::Sha256;
 
-const DESCRIPTOR_LEN: u64 = 96;
-const LOCAL_BECOME_MAGIC: u64 = 0x4d58_4245_434f_4d45;
+const DESCRIPTOR_LEN: u64 = 112;
+const LOCAL_BECOME_MAGIC: u64 = 0x5058_4245_434f_4d45;
 const CELL_SHIFT_MASK: u64 = 0x3f;
 const ENTRY_OFFSET: u64 = 0x100;
 const CAPSULE_OFFSET: u64 = 0x800;
 const CAPSULE_LEN: u32 = 128;
 
-pub const BUILDING: u64 = 0x4d58_434f_4e53_5430; // "MXCONST0"
-pub const READY: u64 = 0x4d58_5245_4144_5930; // "MXREADY0"
-pub const ROLLED_BACK: u64 = 0x4d58_524f_4c4c_4230; // "MXROLLB0"
-pub const BAD_CONFIG: u64 = 0x4d58_4241_4443_4647; // "MXBADCFG"
+pub const BUILDING: u64 = 0x5058_434f_4e53_5430; // "PXCONST0"
+pub const READY: u64 = 0x5058_5245_4144_5930; // "PXREADY0"
+pub const ROLLED_BACK: u64 = 0x5058_524f_4c4c_4230; // "PXROLLB0"
+pub const BAD_CONFIG: u64 = 0x5058_4241_4443_4647; // "PXBADCFG"
 
 #[repr(C)]
 struct Config {
@@ -100,6 +100,10 @@ fn range_inside(cell: (u64, u64), start: u64, len: u64) -> bool {
         .is_some_and(|end| cell.0 <= start && end <= cell.1)
 }
 
+fn ranges_overlap(a: (u64, u64), b: (u64, u64)) -> bool {
+    a.0 < b.1 && b.0 < a.1
+}
+
 fn build_capsule(base: u64, cfg: &Config) {
     let capsule = base + CAPSULE_OFFSET;
     for i in 0..4u64 {
@@ -112,7 +116,7 @@ fn build_capsule(base: u64, cfg: &Config) {
         put32(entry + 16, 0);
     }
     let body = unsafe { core::slice::from_raw_parts((capsule + 48) as *const u8, 80) };
-    put32(capsule, u32::from_le_bytes(*b"MXCP"));
+    put32(capsule, u32::from_le_bytes(*b"PXCP"));
     put16(capsule + 4, 1);
     put16(capsule + 6, 48);
     put64(capsule + 8, cfg.predecessor_generation);
@@ -146,6 +150,11 @@ fn build_descriptor(base: u64, size: u64, cfg: &Config, digest: &[u8; 32]) {
     for (i, &byte) in digest.iter().enumerate() {
         unsafe { write_volatile((out + 64 + i as u64) as *mut u8, byte) }
     }
+    // This constructor owns RAM alone: no I/O cell, no shared cell. The fields
+    // still have to be written, because the gate reads the whole descriptor and
+    // a stale byte here would be an authority nobody granted.
+    put64(out + 96, 0);
+    put64(out + 104, 0);
 }
 
 #[no_mangle]
@@ -163,7 +172,17 @@ extern "C" fn constructor0_start(config_addr: u64) -> ! {
             && range_inside(range, cfg.status_addr, 8)
             && range_inside(range, image_start, image_end - image_start)
     });
-    let valid = successor.is_some()
+    // The successor cell is about to be zeroed byte by byte.  If the blueprint
+    // names a successor that overlaps the recovery cell, that loop erases this
+    // program's own image, config and status word before it can report anything —
+    // the cell self-destructs instead of answering BAD_CONFIG.  The gate would
+    // still refuse the transition, but a constructor that cannot say *why* it
+    // refused is not a constructor.  `constructor-net` checks the same thing.
+    let cells_disjoint = match (successor, recovery) {
+        (Some(successor), Some(recovery)) => !ranges_overlap(successor, recovery),
+        _ => false,
+    };
+    let valid = cells_disjoint
         && recovery_valid
         && cfg.code_len > 0
         && cfg.code_len as u64 <= CAPSULE_OFFSET - ENTRY_OFFSET

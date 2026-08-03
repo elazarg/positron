@@ -10,7 +10,7 @@ header:
 
 | offset | width | value |
 |---:|---:|---|
-| `0x00` | 8 | magic `0x31474e495257584d` (little-endian `MXWRING1`) |
+| `0x00` | 8 | magic `0x31474e4952575850` (little-endian `PXWRING1`) |
 | `0x08` | 8 | capacity `8` |
 | `0x10` | 8 | slot stride `2048` |
 | `0x18` | 8 | producer sequence, initially `0` |
@@ -53,7 +53,7 @@ record:
 
 | offset | width | meaning |
 |---:|---:|---|
-| `0x00` | 8 | magic `MXNETC1\0` |
+| `0x00` | 8 | magic `PXNETC1\0` |
 | `0x08` | 2 | version `1` |
 | `0x0a` | 2 | record length `96` |
 | `0x0c` | 4 | flags, zero |

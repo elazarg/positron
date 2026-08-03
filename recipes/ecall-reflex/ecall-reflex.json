@@ -2,12 +2,12 @@
  "args": {},
  "bss_bytes": 0,
  "built_from": "recipes/ecall-reflex",
- "elf_sha256": "sha256:e04c8eb5f1210fddd672ec0752e71345a192d923effb4f57441409f15714170e",
+ "elf_sha256": "sha256:7133af6b62a5148c9a7e53ea9401f9dd359b06f489764eaf83f076795fe4d186",
  "entry": 2149580800,
  "load_addr": 2149580800,
  "machine": "riscv64",
  "name": "ecall-reflex",
- "notes": "",
+ "notes": "ecall-reflex \u2014 the operator deciding this machine should have a syscall",
  "priv": "M",
  "segments": [
   {

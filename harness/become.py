@@ -8,14 +8,17 @@ whose directory is parsed by constructors and successor cargo on the operator
 side of the trust boundary.
 
 The descriptor is small enough to cross in one port frame and simple enough for
-the no-allocation Rust gate to validate without a parser framework. V1 names
-one PMP-confined RAM cell. V2 appends one optional non-executable I/O cell. The
-gate validates it at activation but withholds it from the provisional successor
-until that successor acknowledges locally; the gate still knows nothing about
-the device. V3 appends one non-executable shared cell whose authority follows
-the world while its bytes remain outside the rollbackable RAM partition.
+the no-allocation Rust gate to validate without a parser framework. It names one
+PMP-confined RAM cell, plus two cells that may be zero: an optional
+non-executable I/O cell, which the gate validates at activation but withholds
+from the provisional successor until that successor acknowledges locally, and an
+optional non-executable shared cell, whose authority follows the world while its
+bytes remain outside the rollbackable RAM partition. The gate knows nothing
+about the devices behind either.
 
-The v1 successor entry state is fixed mechanism: ``a0`` is the capsule address,
+There is one descriptor layout, and both sides refuse anything else.
+
+The successor entry state is fixed mechanism: ``a0`` is the capsule address,
 ``a1`` the successor generation, ``a2`` the capsule length, and ``a3`` the cell
 base; all other general registers are zero except ``sp``.
 """
@@ -30,28 +33,20 @@ from dataclasses import dataclass
 from .protocol.schema import Priv
 
 DESCRIPTOR_VERSION = 1
-DESCRIPTOR_LEN = 96
-DESCRIPTOR_V2_VERSION = 2
-DESCRIPTOR_V2_LEN = 104
-DESCRIPTOR_V3_VERSION = 3
-DESCRIPTOR_V3_LEN = 112
+DESCRIPTOR_LEN = 112
 DESCRIPTOR_FLAGS = 0
-DESCRIPTOR = struct.Struct("<HHIQQQQQIIHBBI32s")
-DESCRIPTOR_V2_TAIL = struct.Struct("<Q")
-DESCRIPTOR_V3_TAIL = struct.Struct("<QQ")
+DESCRIPTOR = struct.Struct("<HHIQQQQQIIHBBI32sQQ")
 assert DESCRIPTOR.size == DESCRIPTOR_LEN
-assert DESCRIPTOR.size + DESCRIPTOR_V2_TAIL.size == DESCRIPTOR_V2_LEN
-assert DESCRIPTOR.size + DESCRIPTOR_V3_TAIL.size == DESCRIPTOR_V3_LEN
 
 # Fixed a7 value for the one local Stage-II gate entry. It is an instruction
 # selector, not a secret or authority token; a0 carries the prepared capability,
 # a1 the descriptor address, and a2 its exact length.
-LOCAL_BECOME_MAGIC = 0x4D58_4245_434F_4D45  # "MXBECOME"
+LOCAL_BECOME_MAGIC = 0x5058_4245_434F_4D45  # "PXBECOME"
 # Fixed successor acknowledgement selector. ``a0`` carries the generation.
 # This is the commit boundary for any descriptor-carried I/O authority.
-LOCAL_ACK_MAGIC = 0x4D58_4143_4B4E_4F57  # "MXACKNOW"
+LOCAL_ACK_MAGIC = 0x5058_4143_4B4E_4F57  # "PXACKNOW"
 
-CAPSULE_MAGIC = b"MXCP"
+CAPSULE_MAGIC = b"PXCP"
 CAPSULE_VERSION = 1
 CAPSULE_HEADER_LEN = 48
 CAPSULE_HEADER = struct.Struct("<4sHHQQHHIIQI")
@@ -237,15 +232,9 @@ class WorldDescriptor:
         problems = self.problems()
         if problems:
             raise TransitionFormatError("; ".join(problems))
-        if self.shared_cell:
-            version, length = DESCRIPTOR_V3_VERSION, DESCRIPTOR_V3_LEN
-        elif self.io_cell:
-            version, length = DESCRIPTOR_V2_VERSION, DESCRIPTOR_V2_LEN
-        else:
-            version, length = DESCRIPTOR_VERSION, DESCRIPTOR_LEN
-        raw = DESCRIPTOR.pack(
-            version,
-            length,
+        return DESCRIPTOR.pack(
+            DESCRIPTOR_VERSION,
+            DESCRIPTOR_LEN,
             DESCRIPTOR_FLAGS,
             self.generation,
             self.cell,
@@ -259,19 +248,15 @@ class WorldDescriptor:
             0,
             0,
             self.cell_hash,
+            self.io_cell,
+            self.shared_cell,
         )
-        if self.shared_cell:
-            raw += DESCRIPTOR_V3_TAIL.pack(self.io_cell, self.shared_cell)
-        elif self.io_cell:
-            raw += DESCRIPTOR_V2_TAIL.pack(self.io_cell)
-        return raw
 
     @classmethod
     def decode(cls, raw: bytes) -> "WorldDescriptor":
-        if len(raw) not in (DESCRIPTOR_LEN, DESCRIPTOR_V2_LEN, DESCRIPTOR_V3_LEN):
+        if len(raw) != DESCRIPTOR_LEN:
             raise TransitionFormatError(
-                f"descriptor is {len(raw)} bytes, expected "
-                f"{DESCRIPTOR_LEN}, {DESCRIPTOR_V2_LEN}, or {DESCRIPTOR_V3_LEN}"
+                f"descriptor is {len(raw)} bytes, expected {DESCRIPTOR_LEN}"
             )
         (
             version,
@@ -289,13 +274,10 @@ class WorldDescriptor:
             reserved,
             reserved2,
             cell_hash,
-        ) = DESCRIPTOR.unpack(raw[:DESCRIPTOR_LEN])
-        expected = {
-            DESCRIPTOR_VERSION: DESCRIPTOR_LEN,
-            DESCRIPTOR_V2_VERSION: DESCRIPTOR_V2_LEN,
-            DESCRIPTOR_V3_VERSION: DESCRIPTOR_V3_LEN,
-        }.get(version)
-        if expected is None or length != expected or len(raw) != expected:
+            io_cell,
+            shared_cell,
+        ) = DESCRIPTOR.unpack(raw)
+        if version != DESCRIPTOR_VERSION or length != DESCRIPTOR_LEN:
             raise TransitionFormatError(
                 f"unsupported descriptor version/length {version}/{length}"
             )
@@ -316,16 +298,8 @@ class WorldDescriptor:
             deadline_us=deadline_us,
             hart=hart,
             priv=privilege,
-            io_cell=(
-                DESCRIPTOR_V2_TAIL.unpack_from(raw, DESCRIPTOR_LEN)[0]
-                if version >= DESCRIPTOR_V2_VERSION
-                else 0
-            ),
-            shared_cell=(
-                DESCRIPTOR_V3_TAIL.unpack_from(raw, DESCRIPTOR_LEN)[1]
-                if version == DESCRIPTOR_V3_VERSION
-                else 0
-            ),
+            io_cell=io_cell,
+            shared_cell=shared_cell,
         )
         problems = result.problems()
         if problems:

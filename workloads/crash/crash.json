@@ -2,7 +2,7 @@
  "args": {},
  "bss_bytes": 0,
  "built_from": "workloads/crash",
- "elf_sha256": "sha256:d52a09c372b1881fd0edef50cbc5af40d955756d87e7267a93b9375861c7088c",
+ "elf_sha256": "sha256:806670566804123bc07db0b1ab65712804a6a2cb3d177860fe5df2122129f5c6",
  "entry": 2147483648,
  "load_addr": 2147483648,
  "machine": "riscv64",
@@ -11,7 +11,7 @@
  "priv": "M",
  "segments": [
   {
-   "len": 232,
+   "len": 228,
    "paddr": 2147483648,
    "perm": "r-x",
    "zeros": 0
@@ -23,7 +23,7 @@
    "zeros": 0
   }
  ],
- "sha256": "sha256:5edb5beab3e74ce7afbc93f2a47b0adfcc078c2d9b744693b8c346b7e7c72782",
+ "sha256": "sha256:3eb459edfe95ff94be4b9925d69256a6d0bdda3629f9a53c92e00bc7737715f4",
  "sidecar_version": 1,
  "size": 288,
  "symbols": {

@@ -3,12 +3,10 @@
 //! Byte-for-byte mirror of `harness/protocol/codec.py`.  When the two disagree,
 //! `tests/data/golden_frames.json` decides which one is wrong.
 //!
-//! **There is no host-target unit test of this codec, and the claim that there was
-//! one has been removed rather than quietly left standing.** An earlier version of
-//! this comment described a `#[cfg(test)]` block replaying all golden frames on
-//! the host. That block was deleted when it turned out never to have compiled —
-//! `cargo test` on a `no_std` target cannot find the `test` crate, and `service`
-//! called `send`/`poll`, which were `#[cfg(not(test))]`.
+//! **There is no host-target unit test of this codec, and there cannot be one
+//! shaped like a `#[cfg(test)]` block**: `cargo test` on a `no_std` target cannot
+//! find the `test` crate, and `service` calls `send`/`poll`, which are
+//! `#[cfg(not(test))]`.
 //!
 //! What checks this codec instead is `tests/test_gate_boot.py::TestGateProtocol`,
 //! which exchanges real frames with this code compiled for RISC-V and running
@@ -26,7 +24,7 @@ use core::sync::atomic::{AtomicU32, Ordering};
 
 use crate::{harts::HartCtl, Shared};
 
-pub const MAGIC: [u8; 4] = *b"MXWL";
+pub const MAGIC: [u8; 4] = *b"PXPT";
 pub const PROTO_VERSION: u8 = 2;
 pub const HEADER_LEN: usize = 20;
 pub const MAX_BODY: usize = 4096;

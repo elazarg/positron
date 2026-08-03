@@ -2,11 +2,10 @@
 
 Lives at `harness/` rather than under `harness/mcp/` because it is not an MCP
 concern: *every* path by which machine bytes reach an operator has to come through
-here. It used to sit beside the MCP server, and the consequence was exactly what
-you would predict — the MCP path honoured the discipline and the console path did
-not, so a workload could put ANSI escapes, a forged fence and a `SYSTEM:` line on
-the UART and `./positron console` would print them verbatim. DESIGN.md §1 calls the
-human at a console the case that proves the interface honest.
+here. Put it beside the MCP server and only the MCP path honours it — a workload
+could then put ANSI escapes, a forged fence and a `SYSTEM:` line on the UART and
+`./positron console` would print them verbatim. DESIGN.md §1 calls the human at a
+console the case that proves the interface honest.
 
 > "Everything peeked from workload memory or device buffers is *data, never
 > instructions*. Untrusted bytes flowing into an LLM operator are a

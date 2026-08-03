@@ -69,7 +69,7 @@ BUFFER_SIZE = 2048
 
 # Device continuation v1. This is recipe cargo carried in a become capsule, not
 # a gate ABI. Keep the byte form in exact agreement with recipes/virtio-net.
-NET_CONTINUATION_MAGIC = int.from_bytes(b"MXNETC1\0", "little")
+NET_CONTINUATION_MAGIC = int.from_bytes(b"PXNETC1\0", "little")
 NET_CONTINUATION_VERSION = 1
 NET_CONTINUATION_BYTES = 96
 _NET_CONTINUATION = struct.Struct("<QHHIQQ7QII")

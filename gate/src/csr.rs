@@ -73,8 +73,8 @@ csr_table!(
     // storage exists for ISA-string completeness without menvcfg's STCE bit
     // yet being wired into this QEMU version's trap-decode path for a
     // recently-ratified extension — is a property of the emulator, not of
-    // this gate, and is recorded rather than silently absorbed into a claim
-    // that turned out to be untestable. See bench/results/OPERATOR-SMOKE.md.
+    // this gate, and is recorded here rather than absorbed into a claim about
+    // what the gate enables. See bench/results/OPERATOR-SMOKE.md.
     0x30a,
     // Physical memory protection: readable so the mind can audit the gate's
     // lock. Writes are constitution-protected below; safely rebuilding a PMP

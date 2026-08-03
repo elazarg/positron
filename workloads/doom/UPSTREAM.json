@@ -1,0 +1,23 @@
+{
+  "comment": "The Doom engine is fetched at build time, never committed. tools/build_doom.py verifies this hash before unpacking anything.",
+  "name": "rv64gc-emu-software",
+  "url": "https://github.com/bane9/rv64gc-emu-software",
+  "commit": "9e6b574729595cf28f054e847b2d8bb5f7b60e2e",
+  "date": "2023-06-24",
+  "subdirectory": "doom",
+  "tarball": "https://github.com/bane9/rv64gc-emu-software/archive/9e6b574729595cf28f054e847b2d8bb5f7b60e2e.tar.gz",
+  "tarball_sha256": "ee8ce197168851fb2a1996ec6a938601d9b9ee0f34d6a0bdd1f6aef135a8047d",
+  "license": "GPL-3.0",
+  "inherits": [
+    {
+      "name": "doomgeneric",
+      "url": "https://gitlab.com/weinholt/doomgeneric",
+      "license": "GPL-2.0-or-later"
+    },
+    {
+      "name": "Chocolate Doom / DOOM",
+      "url": "https://github.com/id-Software/DOOM",
+      "license": "GPL-2.0-or-later"
+    }
+  ]
+}

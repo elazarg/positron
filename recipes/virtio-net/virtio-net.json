@@ -2,7 +2,7 @@
  "args": {},
  "bss_bytes": 256,
  "built_from": "recipes/virtio-net",
- "elf_sha256": "sha256:3ac3ffbbd32ac47339eec1a1ad52fe3ccac7c438239590828cee6f97774f039a",
+ "elf_sha256": "sha256:f42e6cf02be8dbb911e7d7761ea737ab844facf3d7d03131c67b9462fdc19c60",
  "entry": 2149711872,
  "load_addr": 2149711872,
  "machine": "riscv64",
@@ -11,45 +11,45 @@
  "priv": "S",
  "segments": [
   {
-   "len": 3034,
+   "len": 2998,
    "paddr": 2149711872,
    "perm": "r-x",
    "zeros": 0
   },
   {
    "len": 24,
-   "paddr": 2149714912,
+   "paddr": 2149714872,
    "perm": "r--",
    "zeros": 0
   },
   {
    "len": 256,
-   "paddr": 2149714936,
+   "paddr": 2149714896,
    "perm": "rw-",
    "zeros": 256
   }
  ],
- "sha256": "sha256:c5904e638bc38d26704046f5dd5b0dea57e8506093fc8482021a8253218c24d4",
+ "sha256": "sha256:caf23c1a069da70a0f6f52c6e5822560a019094e59e747ff20a038b77faebc02",
  "sidecar_version": 1,
- "size": 3320,
+ "size": 3280,
  "symbols": {
-  "CONFIG": 2149714936,
-  "CONTINUATION": 2149715008,
-  "CONTROL": 2149715104,
+  "CONFIG": 2149714896,
+  "CONTINUATION": 2149714968,
+  "CONTROL": 2149715064,
   "LOAD_ADDR": 2149711872,
-  "STATS": 2149715112,
-  "_ZN10virtio_net12start_device17ha2f051633eb7b8acE": 2149712024,
-  "_ZN10virtio_net13install_queue17h1fde18456dc1a1e8E": 2149712448,
-  "_ZN10virtio_net15drain_device_rx17h2ae18b6aa27adbb8E": 2149712506,
-  "_ZN10virtio_net15drain_shared_tx17h4cd1b98e66e454acE": 2149712854,
-  "_ZN17compiler_builtins3mem6memcpy17hd3bfd3dfa3193fd0E": 2149714460,
-  "__bss_end": 2149715192,
-  "__bss_start": 2149714936,
-  "_net_end": 2149715192,
+  "STATS": 2149715072,
+  "_RNvCs3eVRrCuxPK0_10virtio_net12start_device": 2149712024,
+  "_RNvCs3eVRrCuxPK0_10virtio_net13install_queue": 2149712448,
+  "_RNvCs3eVRrCuxPK0_10virtio_net15drain_device_rx": 2149712506,
+  "_RNvCs3eVRrCuxPK0_10virtio_net15drain_shared_tx": 2149712842,
+  "_RNvNtCsf0xtwyVVZZG_17compiler_builtins3mem6memcpy": 2149714444,
+  "__bss_end": 2149715152,
+  "__bss_start": 2149714896,
+  "_net_end": 2149715152,
   "_net_reflex": 2149711888,
   "_net_start": 2149711872,
-  "memcpy": 2149714452,
-  "net_interrupt": 2149713144,
-  "net_start": 2149713290
+  "memcpy": 2149714436,
+  "net_interrupt": 2149713132,
+  "net_start": 2149713278
  }
 }

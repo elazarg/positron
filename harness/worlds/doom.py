@@ -1,4 +1,4 @@
-"""Install Doom as the interactive-v0 application cargo."""
+"""Install Doom as the interactive application cargo."""
 
 from __future__ import annotations
 

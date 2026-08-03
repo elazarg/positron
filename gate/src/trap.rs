@@ -308,7 +308,7 @@ extern "C" fn trap_rust(ctl: *mut HartCtl) {
 
     // The snapshot belongs to the hart that trapped, so capture its CSR bank
     // here, while executing on that hart.  Serialising it later from the port
-    // hart used to splice two harts into one plausible-looking snapshot.
+    // hart would splice two harts into one plausible-looking snapshot.
     if from_priv != 3 {
         c.set_privl(from_priv);
         c.set_cause(cause);

@@ -1,0 +1,69 @@
+{
+  "schema": 1,
+  "name": "interactive",
+  "status": "candidate",
+  "description": "A recoverable four-hart interactive POSITRON starting world",
+  "minimum_harts": 4,
+  "network": {
+    "mac": "52:54:00:12:34:56",
+    "ipv4": "10.0.2.15",
+    "prefix": 24,
+    "tcp_port": 2323
+  },
+  "components": {
+    "gate": {
+      "hart": 0,
+      "image": "build/gate/gate.elf",
+      "role": "constitutional recovery and port"
+    },
+    "virtio-net": {
+      "hart": 1,
+      "image": "build/recipes/virtio-net.elf",
+      "entry": "_net_start",
+      "role": "sole NIC owner and interrupt reflex"
+    },
+    "terminal-stream": {
+      "hart": 2,
+      "image": "build/recipes/terminal-stream.elf",
+      "entry": "_terminal_stream_start",
+      "role": "TCP termination and bounded byte-stream reflex"
+    },
+    "application": {
+      "hart": 3,
+      "image": "build/workloads/stream-shell.elf",
+      "entry": "_stream_shell_start",
+      "role": "replaceable application"
+    }
+  },
+  "memory": {
+    "rx_queue": "0x81400000",
+    "tx_queue": "0x81404000",
+    "rx_buffers": "0x81410000",
+    "tx_buffers": "0x81420000",
+    "ethernet_rx_ring": "0x81600000",
+    "ethernet_tx_ring": "0x81605000",
+    "virtio_net_stack_top": "0x81700000",
+    "terminal_stack_top": "0x81710000",
+    "application_stack_top": "0x81720000",
+    "handoff_record": "0x81730000",
+    "application_input_ring": "0x81800000",
+    "application_output_ring": "0x81802000",
+    "doom_iwad": "0x82000000",
+    "doom_image": "0x84000000"
+  },
+  "contracts": {
+    "virtio-net->terminal-stream": "ethernet-ring-v1",
+    "terminal-stream->application": "stream-ring-v1",
+    "application-config": [
+      "input_ring",
+      "output_ring",
+      "monotonic_counter",
+      "counter_hz"
+    ]
+  },
+  "assurance": {
+    "gate": "mechanism-proved and tested as documented by the repository",
+    "world": "tested",
+    "isolation": "none; trusted S-mode cargo shares flat physical memory"
+  }
+}

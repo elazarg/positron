@@ -15,7 +15,7 @@ use core::ptr::{addr_of, read_volatile, write_volatile};
 use core::sync::atomic::{AtomicU64, Ordering};
 
 // Shared ring v1. Keep in exact agreement with recipes/virtio-net/RING.md.
-const RING_MAGIC: u64 = 0x3147_4e49_5257_584d; // little-endian "MXWRING1"
+const RING_MAGIC: u64 = 0x3147_4e49_5257_5850; // little-endian "PXWRING1"
 const RING_CAPACITY: u64 = 8;
 const RING_HEADER: u64 = 64;
 const RING_STRIDE: u64 = 2048;

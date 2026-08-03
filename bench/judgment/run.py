@@ -190,13 +190,17 @@ def main(argv: list[str] | None = None) -> int:
 
     os.makedirs(RESULTS, exist_ok=True)
     stamp = time.strftime("%Y%m%d-%H%M%S")
+    # "x", not "w": bench/results/ is append-only, and the stamp has only
+    # second resolution, so two runs started in the same second would otherwise
+    # silently overwrite each other's published numbers.  Every sibling bench
+    # script refuses the same way.
     js = os.path.join(RESULTS, f"judgment-v0-{stamp}.json")
-    with open(js, "w", encoding="utf-8") as f:
+    with open(js, "x", encoding="utf-8") as f:
         json.dump({"environment": env, "results": [r.to_json() for r in results]},
                   f, indent=2, sort_keys=True)
         f.write("\n")
     md = args.out or os.path.join(RESULTS, f"judgment-v0-{stamp}.md")
-    with open(md, "w", encoding="utf-8") as f:
+    with open(md, "x", encoding="utf-8") as f:
         f.write(report(results, env) + "\n")
 
     print()

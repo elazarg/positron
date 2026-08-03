@@ -1,6 +1,6 @@
 # gate — the machine-resident stub
 
-*Current Stage-II gate: **3317/4000** lines of Rust and assembly. Everything
+*Current Stage-II gate: **3307/4000** lines of Rust and assembly. Everything
 else on this machine, the operator put there.*
 
 The gate is an actuator. It executes verbs arriving on the port and forwards events to the port.
@@ -9,20 +9,25 @@ It never chooses among alternatives. If you find a policy in here, that is a bug
 
 ```
 src/
-  transition.rs transactional world handoff and exact rollback             739
-  harts.rs     the hart table, parking, run/park, CSR mailboxes         484
-  port.rs      framing, CRC32, the resynchronising decoder, every event 344
-  verbs.rs     dispatch of the twelve verbs                           289
-  trap.rs      the M-mode vector, fault fixup, target-hart snapshots    270
-  route.rs     transactional routes, mideleg/medeleg, the PLIC          209
-  csr.rs       the curated and sovereignty-safe CSR table              137
-  main.rs      entry, the boot handshake, hello, the actuator loop     129
-  sha256.rs    collision-resistant successor-cell sealing             108
-  pmp.rs       gate protection + checked per-hart PMP cells            190
-  platform.rs  the RV64 runtime hardware boundary                      117
-  clint.rs     watchdog timing policy over the platform clock            42
-  uart.rs      byte transport semantics over the platform port           17
+  transition.rs transactional world handoff and exact rollback            776
+  harts.rs      the hart table, parking, run/park, CSR mailboxes          560
+  port.rs       framing, CRC32, the resynchronising decoder, every event  358
+  verbs.rs      dispatch of the twelve verbs                              313
+  trap.rs       the M-mode vector, fault fixup, target-hart snapshots     296
+  route.rs      transactional routes, mideleg/medeleg, the PLIC           239
+  pmp.rs        gate protection + checked per-hart PMP cells              187
+  platform.rs   the RV64 runtime hardware boundary                        156
+  main.rs       entry, the boot handshake, hello, the actuator loop       142
+  csr.rs        the curated and sovereignty-safe CSR table                119
+  sha256.rs     collision-resistant successor-cell sealing                108
+  clint.rs      watchdog timing policy over the platform clock             36
+  uart.rs       byte transport semantics over the platform port            17
+                                                                         ----
+                                                                         3307
 ```
+
+The per-file numbers are `python3 tools/kloc.py --stage stage2`, in its order.
+They must sum to the header.
 
 `python3 tools/kloc.py --stage stage2` enforces the budget. Stage I froze at
 1895/2000 lines; the transition engine is the planned Stage-II growth point
@@ -99,7 +104,7 @@ Stage II's optional `pmpio` names one second checked range. Hardware eventually
 grants it RW without execute, keeps RAM RWX, and denies every interval between
 and around them. During transactional activation the gate validates and records
 that range but withholds it from the provisional successor. Only the successor's
-generation-bound `MXACKNOW` ecall installs it on that same hart and ends the
+generation-bound `PXACKNOW` ecall installs it on that same hart and ends the
 rollback window. It cannot exist without `pmpcell` and must be cleared first.
 This transfers CPU authority to device registers; it does not quiesce DMA or
 identify a device.
@@ -128,11 +133,11 @@ instructions — but they are four instructions of policy about who gets what, i
 indexed by a name the gate invented. The reflex reads `scause` and branches. **This refusal is where
 falsification #1 would begin**, and it is deliberately visible rather than quietly accommodated.
 
-*At a time* is load-bearing and was, at first, not true: the initial `DIRECT` route pinned `stvec`
-for the machine's whole life, and handing every vector back to the port did not release it. That
-turned a defensible constraint into an indefensible one — a reflex could be patched in place but never
-*moved*, and DESIGN.md §5.3's heal loop ("reflex faults → mind diagnoses → patches → reinstalls") plus
-M3's autonomous-heal criterion need moving. Releasing the last `DIRECT` route now clears it.
+*At a time* is load-bearing. Releasing the last `DIRECT` route clears `stvec`, and it has to: a route
+that pinned `stvec` for the machine's whole life would turn a defensible constraint into an
+indefensible one — a reflex could be patched in place but never *moved*, and DESIGN.md §5.3's heal
+loop ("reflex faults → mind diagnoses → patches → reinstalls") plus M3's autonomous-heal criterion
+need moving.
 
 ## The first Stage-II transition, and its deliberately narrow edge
 
@@ -152,9 +157,9 @@ needs; malformed or synchronously refused calls freeze rather than becoming a
 general syscall API. A later provisional timeout resumes the predecessor after
 the consumed `ecall`, never at it, so rollback cannot replay the capability.
 
-Every current descriptor version refuses a transition while a direct device route exists. The
-descriptor has no device continuation yet, so inheriting one would silently
-duplicate or strand authority. `constructor0` now exercises the local entry
+The descriptor refuses a transition while a direct device route exists. It
+carries no device continuation, so inheriting one would silently
+duplicate or strand authority. `constructor0` exercises the local entry
 end-to-end: it clears and fills a successor cell, constructs the continuation
 capsule, hashes the complete cell, writes the descriptor, and enters `become`
 from ordinary S-mode code. The operator supplies the code bytes and physical
@@ -175,7 +180,7 @@ learns the virtio-net record that now exercises this path end to end.
 Descriptor v2 appends one `pmpio` value to v1. Local activation requires the
 constructor already hold that exact I/O cell, rejects overlap with every other
 live RAM/I/O cell, and snapshots it for rollback. The provisional successor
-receives no `pmpio`; `MXACKNOW` installs it non-executable on the calling
+receives no `pmpio`; `PXACKNOW` installs it non-executable on the calling
 successor hart immediately before acknowledgement becomes irreversible.
 External `ack` is refused for I/O-bearing descriptors because changing a
 running remote hart's PMP would race it. Direct routes remain refused: v2
@@ -203,15 +208,15 @@ delegation, with no gate code executing per event — is measured, and is strong
 echo would have been: 3.2–3.5 million events per second, with the gate contributing ~3×10⁻⁶ frames
 per event (those being watchdog heartbeats, not involvement). See `bench/results/M1-exit.md`.
 
-## The gate does not keep a hart — and that took two attempts to be true
+## The gate does not keep a hart
 
 DESIGN.md §3 lists what the gate keeps: "one timer, one trap vector, the port
 device, and its own write-protected memory range." A hart is not on that list, and
-this file used to claim the property while the code did not have it: hart 0 was the
-only hart that ever served the port, so `park(0)` was permanently `BUSY` and a
-fault on hart 0 left the machine unreachable with every hart alive.
+the mechanism has to make that true rather than nearly true: pin the port to hart 0
+and `park(0)` is permanently `BUSY`, while a fault on hart 0 leaves the machine
+unreachable with every hart alive.
 
-How it works now: the watchdog services the port from whatever hart is executing,
+How it works: the watchdog services the port from whatever hart is executing,
 so a machine with every hart delegated is still reachable. When a hart goes idle it
 elects itself the actuator by compare-exchange — exactly one winner. The boot hart
 takes the first turn deterministically; every later turn is contested. The heartbeat

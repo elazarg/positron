@@ -2,7 +2,7 @@
  "args": {},
  "bss_bytes": 56,
  "built_from": "recipes/media-sink",
- "elf_sha256": "sha256:dfb4c5ad2259af66f46b0cb574e8041a1a78dd8bf10b340803b5acd00979ba78",
+ "elf_sha256": "sha256:232679ad887cfa20d7ba8b3c685b4e18aeb73c933b415fa2a0e0681416560655",
  "entry": 2149777408,
  "load_addr": 2149777408,
  "machine": "riscv64",

@@ -2,15 +2,14 @@
 
 DESIGN.md §5.1 splits the world into two timescales: the mind decides in
 milliseconds-to-seconds, and it is summoned — not polled — when something needs it.
-Nothing in this project had previously tested how an *agent*, as opposed to a
-Python script written by hand, actually gets invoked against a live machine. This
-is that mechanism, at its simplest useful version.
+This is the mechanism by which an *agent*, as opposed to a Python script written
+by hand, gets invoked against a live machine, at its simplest useful version.
 
 ## The problem
 
-Every prior interaction with the gate in this repository was either driven directly
-by hand-written Python (`bench/demo_m1.py` and friends) or by a single long-lived
-process holding the rig open for a whole `unittest` run. Neither fits an agent
+The other ways of driving the gate in this repository — hand-written Python
+(`bench/demo_m1.py` and friends), or a single long-lived
+process holding the rig open for a whole `unittest` run — do not fit an agent
 invoked through a tool-calling harness: each Bash-tool call an agent makes is an
 independent subprocess with no memory of the last one, and `./positron mcp` /
 `./positron console` both assume a single process holds the machine open for

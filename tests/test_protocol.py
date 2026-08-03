@@ -53,7 +53,7 @@ from harness.protocol.schema import (
 #: a frame cut one byte short) to appear thousands of times each.  The seed is
 #: fixed so a failure is reproducible from the failure message alone.
 FUZZ_ITERATIONS = 10_000
-FUZZ_SEED = 0x4D58_574C  # "MXWL"
+FUZZ_SEED = 0x5058_5054  # "PXPT"
 
 FRAMES = tuple(c.frame for c in golden.CASES)
 
@@ -352,11 +352,9 @@ class TestSchemaCoverage(unittest.TestCase):
     def test_bodies_cover_the_interesting_shapes(self):
         """Both ends of the range a verb can actually produce.
 
-        This used to require a body of exactly `MAX_BODY`, which `cmd_poke_max`
-        supplied by carrying `MAX_BODY - 12` bytes of payload — a frame the gate
-        NAKs, since it caps payloads at `MAX_PAYLOAD`. The golden case was fixed to
-        match the implementation, so no *reachable* frame has a `MAX_BODY` body any
-        more, and asserting one would be asserting an unreachable shape.
+        The bound is `MAX_PAYLOAD`, not `MAX_BODY`: the gate NAKs a frame whose
+        payload exceeds it, so no *reachable* frame carries a body of exactly
+        `MAX_BODY`, and asserting one would be asserting an unreachable shape.
 
         `MAX_BODY` itself is still exercised, on the side where it matters: encoding
         a larger body is rejected (`test_max_body_is_enforced_on_encode`) and the
@@ -474,7 +472,7 @@ class TestResynchronisation(unittest.TestCase):
     """Losing sync must cost bytes, never the stream."""
 
     def test_garbage_frame_truncation_frame(self):
-        garbage = bytes.fromhex("ff00deadbeef") * 3 + b"MXW"  # includes a near-magic
+        garbage = bytes.fromhex("ff00deadbeef") * 3 + b"PXP"  # includes a near-magic
         first = golden.by_name("cmd_peek").frame
         cut = golden.by_name("cmd_poke").frame
         truncated = cut[: HEADER_LEN + 4]  # header claims 28 body bytes, 4 present
@@ -509,7 +507,7 @@ class TestResynchronisation(unittest.TestCase):
             self.assertEqual(dec.dropped, 0)
 
     def test_duplicate_magic_prefix(self):
-        # "MXWLMXWL..." — the hunt must not mistake the first for a header.
+        # "PXPTPXPT..." — the hunt must not mistake the first for a header.
         case = golden.by_name("evt_irq")
         dec = FrameDecoder()
         (frame,) = dec.feed(MAGIC * 3 + case.frame)

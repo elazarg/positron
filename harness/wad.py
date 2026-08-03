@@ -1,6 +1,6 @@
 """Read named lumps out of the operator's IWAD. Host side, read only.
 
-`media-v1` publishes *indexed* pixels: one byte per pixel, and the byte is an
+`media` publishes *indexed* pixels: one byte per pixel, and the byte is an
 index into a palette the contract does not carry. That is the right split — the
 machine should not be shipping 768 bytes of colour table through a frame ring
 every time it draws — but it means a display reflex showing real colour has to
@@ -70,7 +70,7 @@ def playpal(path: Path | str, index: int = 0) -> bytes:
     """Return one 768-byte RGB palette from the WAD's `PLAYPAL`.
 
     Doom keeps fourteen of them and swaps between them for the damage and
-    item-pickup washes. `media-v1` has no channel for saying which is in force,
+    item-pickup washes. `media` has no channel for saying which is in force,
     so a reflex can only show palette 0 — normal play, without the red flash.
     Adding that channel is a protocol change, not a display fix.
     """

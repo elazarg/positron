@@ -1,9 +1,22 @@
 #!/usr/bin/env python3
-"""Build the vendored Doom cargo with an operator-supplied IWAD.
+"""Fetch and build the Doom cargo against an operator-supplied IWAD.
 
 This is intentionally not part of the gate build. It needs a RISC-V C
 toolchain and picolibc, both ordinary operator cargo. The generated executable
 contains no IWAD bytes; the world supplies those at runtime.
+
+**No engine source is committed to this repository.** POSITRON is MIT and the
+Doom engine is GPL, so the engine is treated exactly the way the IWAD already
+is: named, pinned, and fetched onto the operator's own machine. What this
+repository carries is only POSITRON's side of the port —
+`workloads/doom/port/` (MIT: no Doom header included, no Doom code derived) and
+`workloads/doom/patches/` (GPL: a patch against the pinned upstream, plus one
+new source file that does derive from the engine). `workloads/doom/README.md`
+states which is which and why.
+
+`workloads/doom/UPSTREAM.json` is the pin. The tarball's SHA-256 is verified
+before anything is unpacked: a build that silently accepted a different upstream
+would make every hash downstream of it meaningless.
 
 Upstream's `make iwad` runs `bin_to_c` and turns the whole WAD into a C array
 compiled into the binary. That is exactly what DOOM.md's sixth acceptance point
@@ -13,23 +26,28 @@ file that carry none of its content: how long it is, what it is called, and the
 address the world promises to have loaded it at. `w_file_stdc.c` then reads the
 WAD straight out of that immutable region.
 
-Those two files are generated on every build and are never committed: their
-size and name belong to whichever IWAD the operator supplied, not to the
-repository.
+Exit codes: 0 built; 2 a prerequisite is missing or the upstream did not verify.
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import shutil
 import subprocess
+import tarfile
+import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DOOM = ROOT / "third_party" / "rvdoom" / "doom"
-WORLD = ROOT / "worlds" / "interactive-v0" / "world.json"
+PORT = ROOT / "workloads" / "doom"
+UPSTREAM = PORT / "UPSTREAM.json"
+#: The fetched, patched working tree. Under build/, so it is gitignored and
+#: `./positron build`'s own outputs and this one are removed together.
+DOOM = ROOT / "build" / "doom"
+WORLD = ROOT / "worlds" / "interactive" / "world.json"
 
 #: `./positron doctor` reports on exactly these, so they live here rather than
 #: only in the argument parser's defaults.
@@ -77,6 +95,79 @@ def find_picolibc() -> Path | None:
     return None
 
 
+def upstream() -> dict:
+    with UPSTREAM.open(encoding="utf-8") as handle:
+        return json.load(handle)
+
+
+def fetch_source(pin: dict, cache: Path) -> Path:
+    """Download the pinned tarball, verify it, and return the local path.
+
+    The hash is checked before `tarfile` is allowed near the bytes. A cached
+    tarball is re-verified rather than trusted for having the right name.
+    """
+    cache.mkdir(parents=True, exist_ok=True)
+    archive = cache / f"{pin['name']}-{pin['commit']}.tar.gz"
+    if not archive.is_file():
+        print(f"fetching {pin['tarball']}")
+        with urllib.request.urlopen(pin["tarball"]) as response:
+            archive.write_bytes(response.read())
+    got = hashlib.sha256(archive.read_bytes()).hexdigest()
+    if got != pin["tarball_sha256"]:
+        archive.unlink()
+        raise SystemExit(
+            f"upstream tarball does not match the pin in {UPSTREAM.name}:\n"
+            f"  expected {pin['tarball_sha256']}\n"
+            f"  got      {got}\n"
+            "Refusing to build. Nothing was unpacked."
+        )
+    return archive
+
+
+def prepare_source() -> None:
+    """Produce `build/doom`: pinned upstream, plus POSITRON's port.
+
+    Rebuilt from scratch whenever the pin or the port files change, because a
+    half-applied patch is worse than a slow build.
+    """
+    pin = upstream()
+    stamp_text = pin["commit"] + "\n" + "\n".join(
+        f"{path.relative_to(PORT)}:{hashlib.sha256(path.read_bytes()).hexdigest()}"
+        for path in sorted(PORT.rglob("*"))
+        if path.is_file()
+    )
+    stamp = DOOM / ".positron-stamp"
+    if stamp.is_file() and stamp.read_text(encoding="utf-8") == stamp_text:
+        return
+
+    archive = fetch_source(pin, ROOT / "build" / "cache")
+    if DOOM.exists():
+        shutil.rmtree(DOOM)
+    DOOM.parent.mkdir(parents=True, exist_ok=True)
+    prefix = f"{pin['name']}-{pin['commit']}/{pin['subdirectory']}/"
+    with tarfile.open(archive) as tar:
+        members = []
+        for member in tar.getmembers():
+            if not member.name.startswith(prefix) or not member.isfile():
+                continue
+            member.name = member.name[len(prefix):]
+            members.append(member)
+        if not members:
+            raise SystemExit(f"{prefix} not found inside {archive.name}")
+        tar.extractall(DOOM, members=members, filter="data")
+
+    for path in sorted((PORT / "port").iterdir()):
+        shutil.copy2(path, DOOM / path.name)
+    shutil.copy2(PORT / "patches" / "positron_sound.c", DOOM / "positron_sound.c")
+    subprocess.run(
+        ["patch", "-p1", "--batch", "--forward",
+         "-i", str(PORT / "patches" / "0001-positron-port.patch")],
+        cwd=DOOM, check=True, stdout=subprocess.DEVNULL,
+    )
+    stamp.write_text(stamp_text, encoding="utf-8")
+    print(f"prepared {DOOM} from {pin['name']}@{pin['commit'][:12]} + workloads/doom")
+
+
 def iwad_address() -> int:
     """Where the world loads the operator's IWAD.
 
@@ -120,7 +211,7 @@ def write_iwad_reference(iwad: Path, address: int) -> None:
         f"{banner}"
         '#include "doom_iwad.h"\n'
         "\n"
-        "/* worlds/interactive-v0/world.json: memory.doom_iwad */\n"
+        "/* worlds/interactive/world.json: memory.doom_iwad */\n"
         f"const uint8_t* doom = (const uint8_t*)0x{address:x}UL;\n",
         encoding="utf-8",
     )
@@ -144,6 +235,7 @@ def main() -> int:
         )
     if not args.iwad.is_file():
         raise SystemExit(f"IWAD not found: {args.iwad}")
+    prepare_source()
     target = find_picolibc()
     if target is None:
         raise SystemExit(

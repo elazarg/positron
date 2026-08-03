@@ -399,11 +399,11 @@ class GatePortRig(Rig):
     def run(self, hart: int, pc: int, regs: Mapping[str, int] | None = None,
             priv: Priv = Priv.M) -> None:
         # `Priv.M`, matching `Rig.run`'s declared default and every other backend.
-        # This used to default to `Priv.S`, which meant `rig.run(hart, pc)` behaved
+        # Defaulting to `Priv.S` here would make `rig.run(hart, pc)` behave
         # differently depending on whether it went through the transcribing wrapper
         # (which forwards an explicit `Priv.M` and gets `SOVEREIGNTY`) or straight
-        # to the backend (which ran it in S-mode). A backend-agnostic API whose
-        # defaults are not backend-agnostic is not one.
+        # to the backend (which would run it in S-mode). A backend-agnostic API
+        # whose defaults are not backend-agnostic is not one.
         sets = reg_sets(pc, regs)
         self._txn(Verb.RUN, codec.encode_cmd(Verb.RUN, hart=hart, priv=int(priv), sets=sets))
 
@@ -523,12 +523,12 @@ class GatePortRig(Rig):
         that is gone from one that is merely thinking, so the mind has to say
         something occasionally.
 
-        **It must be an observation, not a mutation.** This used to send `tick`,
-        which sets the watchdog period — a mutation, issued below the transcribing
-        wrapper, so it never appeared in the transcript at all. That contradicted
-        DESIGN.md §2 claim 4 ("every mutation the machine ever underwent is a frame
-        in the port transcript") and made replay non-reproducible, because how many
-        of them were sent depended on how long the mind happened to pause.
+        **It must be an observation, not a mutation.** `tick` would not do: it sets
+        the watchdog period, and a mutation issued below the transcribing wrapper
+        never appears in the transcript at all. That would contradict DESIGN.md §2
+        claim 4 ("every mutation the machine ever underwent is a frame in the port
+        transcript") and make replay non-reproducible, because how many were sent
+        would depend on how long the mind happened to pause.
 
         `sysreg mhartid` is a read of a read-only register: it keeps the wire warm
         and changes nothing, so it is honest to leave out of the transcript.
@@ -554,16 +554,16 @@ class GatePortRig(Rig):
         """Sustain the port while the caller is thinking outside the rig.
 
         Ordinary calls and ``poll_events`` already run ``_keepalive``. A model
-        subprocess can spend seconds without making either call, which used to
-        let the unreachable-operator backstop park a healthy world mid-thought.
+        subprocess can spend seconds without making either call, which would let
+        the unreachable-operator backstop park a healthy world mid-thought.
         This bounded helper polls from one background thread for exactly that
         idle interval.
 
-        It used to add "the caller must not issue concurrent rig operations",
-        which was a request rather than an invariant, and three separate bugs
-        walked through it. Both this and `_txn` now take the port lock, so a
-        caller that does issue them is serialised rather than corrupted. What
-        is still worth choosing deliberately is whether to run this at all: a
+        Concurrent rig operations are safe here: both this and `_txn` take the
+        port lock, so a caller that issues them is serialised rather than
+        corrupted. Asking callers not to would be a request rather than an
+        invariant, and bugs walk through requests. What
+        is worth choosing deliberately is whether to run this at all: a
         session that already talks to the rig keeps the port alive by doing so,
         and does not need a second thread doing it too.
 

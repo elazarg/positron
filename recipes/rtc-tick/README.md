@@ -20,16 +20,17 @@ than the device merely not firing.
 `ecall-reflex` measures the same property with an exception and no device in the
 way; this one measures it through the interrupt controller. Both are worth having.
 
-## What it found
+## What it exercises in the gate
 
-`route`'s PLIC arm had never been executed by anything — `vec_plic` appeared in no
-test — and running it turned up two bugs in the trusted base:
+This recipe is the only thing that drives `route`'s PLIC arm end to end, and it
+depends on two gate properties that a purely exception-based reflex never
+touches:
 
-* **`poke` could not reach a word-only device.** The gate did MMIO a byte at a time,
-  and QEMU's goldfish RTC accepts only 4-byte accesses, so arming it was impossible.
-  `peek`/`poke` now use the width the address and length imply.
-* **`route(vec, PORT)` for a device source could never deliver.** `mie.MEIE` was
-  never enabled, so the `IRQ_M_EXT` arm of the gate's trap handler was dead code.
+* **`peek`/`poke` use the access width the address and length imply.** QEMU's
+  goldfish RTC accepts only 4-byte accesses, so a byte-at-a-time MMIO path cannot
+  arm the one interrupting device on this machine.
+* **`mie.MEIE` is enabled, so `route(vec, PORT)` can deliver a device source.**
+  Without it the `IRQ_M_EXT` arm of the gate's trap handler is unreachable.
 
 ## What the operator has to do first
 

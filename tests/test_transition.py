@@ -44,22 +44,26 @@ def descriptor(**changes) -> WorldDescriptor:
 
 class DescriptorTests(unittest.TestCase):
     def test_fixed_wire_form_round_trips(self):
+        """One layout, one length, whether or not the optional cells are used."""
         encoded = descriptor().encode()
-        self.assertEqual(len(encoded), 96)
+        self.assertEqual(len(encoded), 112)
         self.assertEqual(WorldDescriptor.decode(encoded), descriptor())
         self.assertEqual(WorldDescriptor.from_json(descriptor().to_json()), descriptor())
         with_io = descriptor(io_cell=IO_CELL)
-        encoded_v2 = with_io.encode()
-        self.assertEqual(len(encoded_v2), 104)
-        self.assertEqual(WorldDescriptor.decode(encoded_v2), with_io)
+        self.assertEqual(len(with_io.encode()), 112)
+        self.assertEqual(WorldDescriptor.decode(with_io.encode()), with_io)
         with_shared = descriptor(io_cell=IO_CELL, shared_cell=SHARED_CELL)
-        encoded_v3 = with_shared.encode()
-        self.assertEqual(len(encoded_v3), 112)
-        self.assertEqual(WorldDescriptor.decode(encoded_v3), with_shared)
+        self.assertEqual(len(with_shared.encode()), 112)
+        self.assertEqual(WorldDescriptor.decode(with_shared.encode()), with_shared)
         self.assertEqual(
             WorldDescriptor.from_json(with_shared.to_json()),
             with_shared,
         )
+
+    def test_a_short_descriptor_is_refused(self):
+        """The gate has one parser; an older, shorter layout is not a descriptor."""
+        with self.assertRaisesRegex(TransitionFormatError, "112"):
+            WorldDescriptor.decode(descriptor().encode()[:96])
 
     def test_cell_encoding_has_one_exact_interpretation(self):
         self.assertEqual(cell_range(CELL), (CELL_BASE, CELL_BASE + (1 << CELL_SHIFT)))

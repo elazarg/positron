@@ -323,12 +323,10 @@ def _await_event(rig: Rig, name: str, timeout: float,
 
     Events are *not* required in order — console output and watchdog ticks are
     not ordered against each other in any way the mind controls — but they must
-    not be **lost**, and an earlier version of this function lost them. It
-    returned on the first match and discarded the rest of the batch, and since the
-    gate ticks every 100 ms by design, a wait for a `tick` reliably swallowed any
-    `trap` that arrived beside it. The M1 demo therefore reported both of its
-    traps — the entire heal-loop demonstration — as never having happened, and
-    called the replay green.
+    not be **lost**. Returning on the first match and discarding the rest of the
+    batch would lose them: the gate ticks every 100 ms by design, so a wait for a
+    `tick` would reliably swallow any `trap` that arrived beside it, and a replay
+    that never saw a trap would call itself green.
 
     So everything drained goes into `pending`, and a later record can be satisfied
     from there. `pending` is the queue of things the machine really did that the
@@ -611,10 +609,9 @@ def load_rig(spec: str) -> Rig | None:
     """Resolve `--rig`: "none", a backend name, or "package.module:Factory".
 
     Backend names go through `harness.rig.factory`, which is the one place that
-    knows which machines exist. This used to guess from a hardcoded list of three
-    candidate module paths, two of which never existed — and it knew nothing about
-    the gate at all, so `--rig gate` could not replay a gate transcript, which is
-    the transcript most worth replaying.
+    knows which machines exist. Guessing at candidate module paths here instead
+    would leave `--rig gate` unable to replay a gate transcript, which is the
+    transcript most worth replaying.
     """
     if spec in ("none", "", None):
         return None

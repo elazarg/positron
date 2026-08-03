@@ -2,7 +2,7 @@
  "args": {},
  "bss_bytes": 0,
  "built_from": "recipes/rtc-tick",
- "elf_sha256": "sha256:57fe5fba54dd6d22aeb13836936325e14a7ee88aeabd34b3ff2ec06f8921b925",
+ "elf_sha256": "sha256:e421a636b3629950df8167ecea539a592e019f2a98db41c20f2debdb4189e393",
  "entry": 2149646336,
  "load_addr": 2149646336,
  "machine": "riscv64",

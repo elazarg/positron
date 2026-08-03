@@ -1,4 +1,4 @@
-"""The host side of media-v1: palettes, sinks, and the mapped frame ring.
+"""The host side of media: palettes, sinks, and the mapped frame ring.
 
 None of this is on the machine, and that is the point — every piece here is a
 replaceable display reflex. What the tests protect is the seam: the frame
@@ -153,11 +153,10 @@ class SharedRamTests(unittest.TestCase):
 class WindowSinkTests(unittest.TestCase):
     """A display that blocks is worse than one that drops.
 
-    `media-v1` says a stalled consumer may drop media but may not stop the
-    producer. The first version of this sink wrote to a blocking pipe, so a
-    player slower than the machine stalled the whole presentation loop —
-    including the keystrokes it reads — and the game appeared to respond only
-    to keys pressed seconds earlier.
+    `media` says a stalled consumer may drop media but may not stop the
+    producer. Write to a blocking pipe instead and a player slower than the
+    machine stalls the whole presentation loop — including the keystrokes it
+    reads — so the game appears to respond only to keys pressed seconds earlier.
     """
 
     def _sink(self, player: str) -> WindowSink:
@@ -274,17 +273,20 @@ class TerminalSinkTests(unittest.TestCase):
 class FrameRingLayoutTests(unittest.TestCase):
     """The offsets three separate implementations have to agree on.
 
-    `protocols/media-v1.md` once put the payload at 64 while the producer, the
-    `media-sink` recipe and the host reflex all used 128. Nothing failed,
-    because nothing read the document. This does.
+    A document nobody reads cannot be wrong in a way that fails, so a payload
+    offset of 64 in `protocols/media.md` against 128 in the producer, the
+    `media-sink` recipe and the host reflex costs nothing until a fourth
+    implementation trusts the document. This test is what reads it.
+
+    The producer's side is `workloads/doom/port/positron_world.h`, which is
+    POSITRON's own MIT header rather than fetched engine source — so this runs
+    on a clean clone, with no Doom toolchain and nothing downloaded.
     """
 
-    CONFIG = Path(__file__).resolve().parents[1] / "third_party" / "rvdoom" / "doom" / "rv64gc_config.h"
-    SPEC = Path(__file__).resolve().parents[1] / "protocols" / "media-v1.md"
+    CONFIG = Path(__file__).resolve().parents[1] / "workloads" / "doom" / "port" / "positron_world.h"
+    SPEC = Path(__file__).resolve().parents[1] / "protocols" / "media.md"
 
     def test_the_producer_and_the_spec_agree_on_the_offsets(self) -> None:
-        if not self.CONFIG.is_file():
-            self.skipTest("vendored Doom is not in this tree")
         config = self.CONFIG.read_text(encoding="utf-8")
         for macro, offset in (
             ("fb_sequence_addr", 40),
@@ -294,7 +296,7 @@ class FrameRingLayoutTests(unittest.TestCase):
             self.assertIn(f"{macro} (fb_render_addr + {offset})", config)
         spec = self.SPEC.read_text(encoding="utf-8")
         for offset in ("| 40 |", "| 48 |", "| 128 |"):
-            self.assertIn(offset, spec, f"media-v1.md does not document offset {offset}")
+            self.assertIn(offset, spec, f"media.md does not document offset {offset}")
 
     def test_the_recipe_acknowledges_at_the_documented_offset(self) -> None:
         recipe = Path(__file__).resolve().parents[1] / "recipes" / "media-sink" / "src"
@@ -309,10 +311,10 @@ class FrameRingLayoutTests(unittest.TestCase):
 class DoomArgumentTests(unittest.TestCase):
     """`--iwad "$WAD"` with `WAD` unset is a shell accident, not a bug report.
 
-    argparse's `required=True` only means the flag appeared, so an empty string
-    used to travel all the way into `InteractiveWorld.launch` and come back as
-    a traceback that never said which path it had tried. These check the thing
-    the operator actually reads: the message.
+    argparse's `required=True` only means the flag appeared, so without these
+    checks an empty string travels all the way into `InteractiveWorld.launch` and
+    comes back as a traceback that never says which path it tried. These check the
+    thing the operator actually reads: the message.
     """
 
     class Refused(Exception):

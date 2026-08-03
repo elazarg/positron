@@ -1,4 +1,4 @@
-//! Contract checker/consumer for `media-v1`.
+//! Contract checker/consumer for `media`.
 //!
 //! This is intentionally a small reflex, not a display server. It proves the
 //! ownership edge independently of Doom: it validates the producer headers,

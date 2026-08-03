@@ -14,7 +14,7 @@ use core::ptr::{read_volatile, write_volatile};
 use sha256::Sha256;
 
 const DESCRIPTOR_LEN: u64 = 112;
-const LOCAL_BECOME_MAGIC: u64 = 0x4d58_4245_434f_4d45;
+const LOCAL_BECOME_MAGIC: u64 = 0x5058_4245_434f_4d45;
 const CELL_SHIFT_MASK: u64 = 0x3f;
 const CELL_BYTES: u64 = 0x2_0000;
 const DRIVER_CONFIG_BYTES: u64 = 9 * 8;
@@ -29,15 +29,15 @@ const CAPSULE_LEN: u32 = 224;
 const DEVICE_PAYLOAD: u64 = CAPSULE + 128;
 const CONTINUATION_BYTES: u64 = 96;
 
-const RING_MAGIC: u64 = 0x3147_4e49_5257_584d;
+const RING_MAGIC: u64 = 0x3147_4e49_5257_5850;
 const RING_CAPACITY: u64 = 8;
 const RING_STRIDE: u64 = 2048;
-const CONTINUATION_MAGIC: u64 = u64::from_le_bytes(*b"MXNETC1\0");
+const CONTINUATION_MAGIC: u64 = u64::from_le_bytes(*b"PXNETC1\0");
 
-pub const BUILDING: u64 = 0x4d58_4e43_4f4e_5330; // "MXNCONS0"
-pub const READY: u64 = 0x4d58_4e52_4541_4430; // "MXNREAD0"
-pub const ROLLED_BACK: u64 = 0x4d58_4e52_4f4c_4c30; // "MXNROLL0"
-pub const BAD_CONFIG: u64 = 0x4d58_4e42_4144_4346; // "MXNBADCF"
+pub const BUILDING: u64 = 0x5058_4e43_4f4e_5330; // "PXNCONS0"
+pub const READY: u64 = 0x5058_4e52_4541_4430; // "PXNREAD0"
+pub const ROLLED_BACK: u64 = 0x5058_4e52_4f4c_4c30; // "PXNROLL0"
+pub const BAD_CONFIG: u64 = 0x5058_4e42_4144_4346; // "PXNBADCF"
 
 #[repr(C)]
 struct Config {
@@ -214,7 +214,7 @@ fn build_capsule(base: u64, cfg: &Config) {
     let body = unsafe {
         core::slice::from_raw_parts((capsule + 48) as *const u8, CAPSULE_LEN as usize - 48)
     };
-    put32(capsule, u32::from_le_bytes(*b"MXCP"));
+    put32(capsule, u32::from_le_bytes(*b"PXCP"));
     put16(capsule + 4, 1);
     put16(capsule + 6, 48);
     put64(capsule + 8, cfg.predecessor_generation);
@@ -249,7 +249,7 @@ fn patch_driver(base: u64, cfg: &Config) {
 
 fn build_descriptor(base: u64, cfg: &Config, digest: &[u8; 32]) {
     let out = cfg.descriptor_addr;
-    put16(out, 3);
+    put16(out, 1);
     put16(out + 2, DESCRIPTOR_LEN as u16);
     put32(out + 4, 0);
     put64(out + 8, cfg.successor_generation);

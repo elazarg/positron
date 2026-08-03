@@ -1,6 +1,6 @@
 # terminal-stream — TCP terminal bytes as bounded application rings
 
-`terminal-stream` is the second reflex in the `interactive-v0` world. It owns no
+`terminal-stream` is the second reflex in the `interactive` world. It owns no
 device. It consumes the Ethernet rings provided by `virtio-net`, terminates one
 heapless TCP connection, and exposes two bounded byte streams to one
 application:

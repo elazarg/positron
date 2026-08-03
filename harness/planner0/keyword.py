@@ -1,14 +1,14 @@
-"""The arm that withdrew a published result.
+"""The control arm that any claim about judgment has to beat.
 
-`planner0` is the honest control arm: proportional shares, largest job first, the
-algorithm a competent engineer would write. On T3 it scores 3/7, and `M0-exit.md`
-originally argued that the three items it missed were where "a script structurally
-cannot follow" — because *"nobody is waiting for it"* is a sentence about the
-world, not a number.
+`planner0` is the honest control: proportional shares, largest job first, the
+algorithm a competent engineer would write. On T3 it scores 3/7, and the three
+items it misses look like the place where "a script structurally cannot follow" —
+because *"nobody is waiting for it"* is a sentence about the world, not a number.
 
-That argument was wrong, and this file is the proof. It is forty lines, it
-contains no model, no reasoning and no understanding of anything, and it scores
-**7/7** — tying the recorded mind arm on all three supposedly structural items.
+This file exists to refute that reading. It is forty lines, it contains no model,
+no reasoning and no understanding of anything, and it scores **7/7** — tying the
+recorded mind arm on all three supposedly structural items. No T3 result may be
+published as evidence of judgment until it beats this arm.
 
 ## Why it wins, which is the actually interesting part
 

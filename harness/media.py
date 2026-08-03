@@ -1,4 +1,4 @@
-"""Small, allocation-bounded codec for the media-v1 host presentation."""
+"""Small, allocation-bounded codec for the media host presentation."""
 
 from __future__ import annotations
 
@@ -21,9 +21,9 @@ class Packet:
 
 def encode(packet: Packet) -> bytes:
     if packet.kind not in (FRAME, AUDIO):
-        raise ValueError("media-v1 kind must be frame or audio")
+        raise ValueError("media kind must be frame or audio")
     if len(packet.payload) > 0xFFFFFFFF:
-        raise ValueError("media-v1 payload is too large")
+        raise ValueError("media payload is too large")
     return HEADER.pack(
         MAGIC,
         packet.kind,
@@ -50,9 +50,9 @@ class Decoder:
                 self.buffer[: HEADER.size]
             )
             if magic != MAGIC or flags != 0 or header_len != HEADER.size:
-                raise ValueError("malformed media-v1 header")
+                raise ValueError("malformed media header")
             if kind not in (FRAME, AUDIO) or length > self.maximum:
-                raise ValueError("invalid media-v1 packet")
+                raise ValueError("invalid media packet")
             total = HEADER.size + length
             if len(self.buffer) < total:
                 break
@@ -60,5 +60,5 @@ class Decoder:
             del self.buffer[:total]
             packets.append(Packet(kind, sequence, timestamp, payload))
         if len(self.buffer) > HEADER.size + self.maximum:
-            raise ValueError("media-v1 decoder buffer exceeded")
+            raise ValueError("media decoder buffer exceeded")
         return packets

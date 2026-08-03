@@ -202,7 +202,7 @@ class TestEveryReaderFacingPathIsCovered(unittest.TestCase):
                           f"{fn} renders machine bytes without the ingestion envelope")
 
     def test_ingest_lives_where_every_caller_can_reach_it(self):
-        """It used to live under `mcp/`, which is why the console path forgot."""
+        """Under `mcp/` it would be reachable from one caller; every path needs it."""
         from harness import ingest as top_level
 
         self.assertTrue(hasattr(top_level, "SESSION"))

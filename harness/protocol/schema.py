@@ -11,7 +11,7 @@ Framing
 Every frame is a fixed 20-byte header followed by a body::
 
     offset  size  field
-    0       4     magic  = b"MXWL"
+    0       4     magic  = b"PXPT"
     4       1     ver    = PROTO_VERSION
     5       1     kind   (Kind)
     6       2     op     (Verb | Event | Nak reason for NAK frames)
@@ -37,7 +37,7 @@ from __future__ import annotations
 
 import enum
 
-MAGIC = b"MXWL"
+MAGIC = b"PXPT"
 PROTO_VERSION = 2
 HEADER_LEN = 20
 MAX_BODY = 4096

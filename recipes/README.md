@@ -40,21 +40,22 @@ fail.
 | `rtc-tick` | PLIC source 11 (goldfish RTC) | the same property through a real **device** interrupt: RTC → PLIC → `mideleg` → `stvec` → reflex, with the gate executing nothing per interrupt | `tested` |
 | `virtio-net` | a discovered virtio NIC's PLIC source | sole device ownership behind bounded Ethernet RX/TX rings; policy runs as a separate workload with both mind and gate off the per-packet path | `tested` |
 | `terminal-stream` | Ethernet rings plus two application byte rings | TCP is replaceable world cargo: a transport-independent application gets bounded input/output without inheriting a socket or device ABI | `tested` |
+| `media-sink` | the `media` frame and audio rings | the video/audio ownership edge without a display: headers validated, complete frames acknowledged, PCM drained, and a real presentation reflex can replace it at the same address | `tested` |
 
 ## The UART echo reflex, and why it is not here
 
-PLAN.md M1 asks for a "UART echo reflex". It is not in this directory, and the reason is worth
-recording rather than quietly substituting.
+PLAN.md M1 asks for a "UART echo reflex". It is not in this directory, and the reason belongs in the
+corpus rather than in a silent substitution.
 
 **QEMU `virt` has exactly one 16550, and the gate's port is that UART** (DESIGN.md §4: "Port
 transport: the 16550 UART (~50 lines) for bring-up"). A reflex bound to UART0's interrupt would drain
 the receive FIFO the gate is polling for the operator's own frames. The operator would install the
 reflex and immediately lose the ability to say anything else — including "stop".
 
-Four ways out were considered:
+There are four ways out:
 
 1. **Give the reflex a different device.** `virt` also has a `google,goldfish-rtc` at `0x101000` on
-   PLIC source 11 — a genuine interrupting device. **This is now `recipes/rtc-tick`, and it is the
+   PLIC source 11 — a genuine interrupting device. **This is `recipes/rtc-tick`, and it is the
    one to read if you want the device path**: 99 interrupts serviced in 2.0 s at a 20 ms period, with
    zero `irq` events and zero traps reaching the gate.
 2. **Put the port on a second UART.** `virt` accepts `-device pci-serial` on its PCIe bus, and the
@@ -75,18 +76,15 @@ is bounded by the serial line, so "the gate is not on the path" would have been 
 observed. `ecall-reflex` runs at 3.2–3.5 M events/s, and the gate's contribution is
 ~3×10⁻⁶ frames per event — and those frames are watchdog heartbeats, not involvement.
 
-The honest summary: **the property M1 asked about is demonstrated and measured, now through both an
+The honest summary: **the property M1 asked about is demonstrated and measured through both an
 exception (`ecall-reflex`) and a real device interrupt (`rtc-tick`).** The specific *peripheral* named
-in the milestone text — the 16550 — is still not it, for the platform reason above, and option (2)
-remains how that would get done.
+in the milestone text — the 16550 — is not it, for the platform reason above, and option (2)
+is how that would get done.
 
-Writing `rtc-tick` also earned its keep in a way a demonstration usually does not: `route`'s PLIC arm
-had never been executed by anything, and `vec_plic` appeared in no test at all. Two bugs came out of
-running it. `poke` could not write the RTC's control registers, because the gate did MMIO a byte at a
-time and that device accepts only 4-byte accesses — so the mind could not arm the one interrupting
-device on the machine. And `route(vec, PORT)` for a device source was a promise the gate could not
-keep: `mie.MEIE` was never enabled, so the `IRQ_M_EXT` arm of its trap handler was dead code and the
-interrupt was simply never delivered.
+`rtc-tick` also carries the corpus's only end-to-end exercise of `route`'s PLIC arm, which depends on
+two gate properties nothing else reaches: MMIO at the width the address and length imply (the RTC's
+control registers accept only 4-byte accesses), and `mie.MEIE` enabled so a device source routed to
+the port can actually be delivered.
 
 ## Assurance, stated plainly
 

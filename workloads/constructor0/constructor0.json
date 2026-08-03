@@ -2,7 +2,7 @@
  "args": {},
  "bss_bytes": 0,
  "built_from": "workloads/constructor0",
- "elf_sha256": "sha256:3b437adf028b40262c691d8bf0808f474cd616c1709876f4c3b9a5665ad40036",
+ "elf_sha256": "sha256:6015ae78e31ca5e6f42f0eb905d1b8bcc6d23f2a8cfc786276d99f71528d0daa",
  "entry": 2151743488,
  "load_addr": 2151743488,
  "machine": "riscv64",
@@ -11,38 +11,38 @@
  "priv": "S",
  "segments": [
   {
-   "len": 2404,
+   "len": 2400,
    "paddr": 2151743488,
    "perm": "r-x",
    "zeros": 0
   },
   {
    "len": 328,
-   "paddr": 2151745896,
+   "paddr": 2151745888,
    "perm": "r--",
    "zeros": 0
   }
  ],
- "sha256": "sha256:c801ae458d7e356eea86a09c75d2ba3deecb467405bea0d94d57074908293a9c",
+ "sha256": "sha256:dd8574e0dd046a0a8c7f2c58600dad4c8863c998d77f72d62c8fe7dac1e7305a",
  "sidecar_version": 1,
- "size": 2736,
+ "size": 2728,
  "symbols": {
   "LOAD_ADDR": 2151743488,
-  "_ZN12constructor013build_capsule17h2941923e1653168bE": 2151743502,
-  "_ZN12constructor016build_descriptor17h8e6a1a263bd6dc53E": 2151743690,
-  "_ZN12constructor06sha2566Sha2566finish17ha1b8cd615b3ab12dE": 2151743796,
-  "_ZN12constructor06sha2566Sha2566update17h8b0c51c7469a3e3fE": 2151744120,
-  "_ZN12constructor06sha2566Sha2568compress17h7574d25b582c3d28E": 2151744264,
-  "_ZN17compiler_builtins3mem6memcpy17hd3bfd3dfa3193fd0E": 2151745446,
-  "_ZN4core5slice5index16slice_index_fail17hc338582e5f317772E": 2151745282,
-  "_ZN4core9panicking18panic_bounds_check17h5fadfc98d2f667e8E": 2151745304,
-  "_ZN4core9panicking9panic_fmt17h0765cebb7e8be13cE": 2151745298,
-  "__bss_end": 2151746224,
-  "__bss_start": 2151746224,
-  "_constructor0_end": 2151746224,
+  "_RNvCsegb1PwiMQqV_12constructor013build_capsule": 2151743502,
+  "_RNvCsegb1PwiMQqV_12constructor016build_descriptor": 2151743690,
+  "_RNvMNtCsegb1PwiMQqV_12constructor06sha256NtB2_6Sha2566finish": 2151743804,
+  "_RNvMNtCsegb1PwiMQqV_12constructor06sha256NtB2_6Sha2566update": 2151744124,
+  "_RNvMNtCsegb1PwiMQqV_12constructor06sha256NtB2_6Sha2568compress": 2151744268,
+  "_RNvNtCs60gRTuvmiBG_4core9panicking18panic_bounds_check": 2151745320,
+  "_RNvNtCs60gRTuvmiBG_4core9panicking9panic_fmt": 2151745298,
+  "_RNvNtCsf0xtwyVVZZG_17compiler_builtins3mem6memcpy": 2151745462,
+  "_RNvNtNtCs60gRTuvmiBG_4core5slice5index16slice_index_fail": 2151745304,
+  "__bss_end": 2151746216,
+  "__bss_start": 2151746216,
+  "_constructor0_end": 2151746216,
   "_constructor0_start": 2151743488,
-  "constructor0_start": 2151744754,
-  "memcpy": 2151745438,
-  "memset": 2151745320
+  "constructor0_start": 2151744758,
+  "memcpy": 2151745454,
+  "memset": 2151745336
  }
 }

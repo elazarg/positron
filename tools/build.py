@@ -18,10 +18,10 @@ Three things it is careful about.
   (to a shared scratch directory), which would scatter build output outside the
   repo and let an unrelated project's artifacts show up here.  We override it to
   `build/cargo` unconditionally.
-* **The source tree stays clean.**  Everything lands in `build/`, except the
-  sidecars, which belong beside their source: a recipe is source + blob + sidecar
-  + notes (PLAN.md §1), and the sidecar is the part that is worth reviewing in a
-  diff.
+* **The source tree stays clean.**  The blob itself lands in `build/` and is
+  never committed; only the sidecar belongs beside its source, because a recipe
+  is source + sidecar + notes (PLAN.md §1) and the sidecar — a hash and a load
+  address — is the part worth reviewing in a diff.
 * **Two flatteners, cross-checked.**  `rust-objcopy -O binary` and
   `tools/blobpack.py` both turn the ELF into a flat image.  We run both and
   compare: if the two disagree about what is going to be poked into RAM, that is

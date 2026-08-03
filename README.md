@@ -23,10 +23,10 @@ map of what exists in the tree today, and how to run it.
 | **M4 — Judgment** (two live adaptive benchmarks; LLM clause falsified) | implemented |
 | **M5 — Become** (transactional replacement + fenced sequence-continuous NIC handoff) | implemented |
 | **M6 — Metal** (BeagleV-Fire selected; physical port and per-master DMA confinement) | in progress |
-| **interactive-v0** (named four-hart world; resident transport-independent shell) | candidate, runnable |
+| **interactive** (named four-hart world; resident transport-independent shell) | candidate, runnable |
 | M7–M8 | not started |
 
-Current gate: **3317/4000** lines of Rust and assembly.
+Current gate: **3307/4000** lines of Rust and assembly.
 
 See `bench/results/` for what was actually measured, and `notes/` for the operator's own account of
 each machine it built.
@@ -101,7 +101,7 @@ see `tools/install-qemu.sh`.
 ./positron build               # gate + recipes + workloads -> build/
 (cd formal && lake build)      # executable M5 mechanism model and proofs
 ./positron demo m0             # M0 exit criterion: poke and run `hello` purely through verbs
-./positron demo m1             # M1 exit criterion: real gate, uart-echo reflex, watchdog comeback
+./positron demo m1             # M1 exit criterion: real gate, ecall-reflex, watchdog comeback
 ./positron bench judgment      # planner0 control arm vs. the mind, per DESIGN §14 M0
 ./positron bench transition --workdir /tmp/m5
                                # on-machine handoff/rollback timing
@@ -119,7 +119,7 @@ python3 -m bench.m2_compare --workdir /tmp/m2 --ledger /tmp/m2-ledger.json
 ./positron replay <transcript> # re-execute a transcript and diff the results
 ./positron shell               # human operator shell on the real gate/QEMU backend
 ./positron console             # the same surface on the zero-gate puppet workshop
-./positron world interactive   # install interactive-v0 and enter its resident shell
+./positron world interactive   # install interactive and enter its resident shell
 ./positron world doom --iwad /path/to/freedoom1.wad
                                # run the Doom cargo with the operator-supplied IWAD
 ./positron world doom --iwad /path/to/freedoom1.wad --display /dev/fb0 --speaker
@@ -128,7 +128,7 @@ python3 -m bench.m2_compare --workdir /tmp/m2 --ledger /tmp/m2-ledger.json
 ./positron bench local-agent experiment --workdir run/local-agent-trial \
   --llama-cli /path/to/llama-cli --model /path/to/model.gguf
                                # local model, real trap, restart, durable authority
-./positron kloc                # gate budget, red/green
+./positron kloc --stage stage2 # gate budget, red/green (bare `kloc` checks the frozen Stage-I 2000)
 ```
 
 Every one of those writes a transcript. Transcripts that back a claim in `bench/results/` are
@@ -157,7 +157,7 @@ gate or operator verb on its data path. Type `help`, and press Ctrl-] to leave.
 For a recorded non-interactive run:
 
 ```sh
-./positron world interactive --workdir run/interactive-v0 \
+./positron world interactive --workdir run/interactive \
   --command id --command uptime
 ```
 
@@ -174,7 +174,7 @@ python3 tools/build_doom.py "$WAD"
 
 That draws the game in colour in the terminal that reads the keys, at emulation
 speed. `--display window` opens a separate window instead; read the Controls
-section of [`DOOM.md`](worlds/interactive-v0/DOOM.md) first, since that window
+section of [`DOOM.md`](worlds/interactive/DOOM.md) first, since that window
 cannot take input. `./positron doctor` covers the prerequisites.
 
 For a smoke acceptance instead (no interactive terminal required):
@@ -186,11 +186,14 @@ For a smoke acceptance instead (no interactive terminal required):
 
 The launcher writes `world.json`, `transcript.jsonl`, and `verdict.json` in the
 work directory. The declared starting state and trust boundary are in
-[`worlds/interactive-v0`](worlds/interactive-v0/); the concrete path to Doom is
-in [`DOOM.md`](worlds/interactive-v0/DOOM.md), with the video/audio ABI in
-[`media-v1`](protocols/media-v1.md). The first clean-source run and
-its transcript are published in
-[`INTERACTIVE-v0.md`](bench/results/INTERACTIVE-v0.md).
+[`worlds/interactive`](worlds/interactive/); the concrete path to Doom is
+in [`DOOM.md`](worlds/interactive/DOOM.md), with the video/audio ABI in
+[`media`](protocols/media.md).
+
+The published result in
+[`INTERACTIVE-v0.md`](bench/results/INTERACTIVE-v0.md) is a shell world, not a
+Doom run, and says so in its own text. Doom runs from this tree, on the commands
+above; no measured Doom result is published.
 
 ### The operator shell remains available
 
@@ -266,5 +269,21 @@ project can have.
 
 ## License
 
-MIT — see [`LICENSE`](LICENSE). `third_party/rvdoom/` is vendored and carries its
-own license.
+**MIT — see [`LICENSE`](LICENSE). Every file in this repository is MIT except
+four, and those four are named.**
+
+The gate, the recipes, the workloads, the harness, the benchmarks and the formal
+model contain no GPL code and are never linked against any. No third-party
+source is vendored here at all.
+
+The optional Doom world is the one place GPL enters, and it enters on the
+operator's machine rather than in this tree: the engine is fetched at build time
+from a pinned upstream, exactly the way the IWAD is supplied at run time. The
+four non-MIT files are POSITRON's own side of that port, in
+[`workloads/doom/patches/`](workloads/doom/) — a patch against the pinned
+upstream and one source file that derives from the engine, both
+GPL-2.0-or-later. [`workloads/doom/README.md`](workloads/doom/README.md) says
+which file is under which terms and why.
+
+Building Doom produces a GPL binary, as it must. That binary is not distributed
+here and affects nothing else you build from this repository.

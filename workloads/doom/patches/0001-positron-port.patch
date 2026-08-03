@@ -1,0 +1,475 @@
+POSITRON port of the rv64gc-emu-software Doom cargo.
+
+SPDX-License-Identifier: GPL-2.0-or-later
+Copyright (c) 2026 Elazar Gershuni
+
+Applies to bane9/rv64gc-emu-software @ 9e6b574729595cf28f054e847b2d8bb5f7b60e2e,
+subdirectory doom/. GPLv2 section 2(a) asks that modified files say they were
+modified and when; this patch is that notice, and it is the complete list --
+ten files, no upstream file deleted.
+
+  baremetal.ld               link at the world's RAM base, reserve the heap
+  doomgeneric_rv64gc-emu.c   draw into the media frame ring instead of the
+                             emulator's framebuffer; publish frame sequences
+  dummy.c                    drop the emulator-only entry points
+  i_sound.c                  call the POSITRON PCM producer
+  i_swap.h                   use the compiler's byte-swap builtins
+  i_video.c                  indexed pixels, palette published to the ring
+  Makefile                   cross-compile for bare metal, no emulator target
+  rv64gc-baremetal-entry.c   POSITRON entry symbol and heap bounds
+  rv64gc_config.h            include ../port/positron_world.h for the world's
+                             addresses, which are MIT and live in this repo
+  w_file_stdc.c              read the IWAD from the immutable region the world
+                             loaded, never from a file
+
+diff -ruN rv64gc-emu-software-9e6b574729595cf28f054e847b2d8bb5f7b60e2e/doom/baremetal.ld patched/baremetal.ld
+--- a/baremetal.ld
++++ b/baremetal.ld
+@@ -6,7 +6,8 @@
+ 
+ MEMORY
+ {
+-  RAM (rwx)  : ORIGIN = 0x80000000, LENGTH = 256M
++  /* Keep the C heap below the operator-supplied IWAD/media regions. */
++  RAM (rwx)  : ORIGIN = 0x84000000, LENGTH = 24M
+ }
+ 
+ SECTIONS
+@@ -83,10 +84,20 @@
+     _sdata = .;
+     *(.data)
+     *(.data*)
++    KEEP(*(.data.keep))
+     . = ALIGN(8);
+     _edata = .;
+     PROVIDE(__global_pointer$ = . + 0x800);
+     *(.sdata .sdata.* .sdata2.*)
+     PROVIDE(_end = .);
+   } >RAM
+-}
+\ No newline at end of file
++
++  __data_start = _sdata;
++  __data_source = LOADADDR(.data);
++  __data_size = _edata - _sdata;
++  __bss_start = _sbss;
++  __bss_size = _ebss - _sbss;
++  __stack = _estack;
++  __heap_start = _end;
++  __heap_end = _estack;
++}
+diff -ruN rv64gc-emu-software-9e6b574729595cf28f054e847b2d8bb5f7b60e2e/doom/doomgeneric_rv64gc-emu.c patched/doomgeneric_rv64gc-emu.c
+--- a/doomgeneric_rv64gc-emu.c
++++ b/doomgeneric_rv64gc-emu.c
+@@ -22,9 +22,9 @@
+ static struct termios old_term;
+ #endif
+ 
+-#define TARGET_RESX 400
+-#define TARGET_RESY 300
+-#define TARGET_CHANNELS 3
++#define TARGET_RESX 320
++#define TARGET_RESY 200
++#define TARGET_CHANNELS 1
+ 
+ int DOOMGENERIC_RESX;
+ int DOOMGENERIC_RESY;
+@@ -39,6 +39,8 @@
+ static volatile unsigned char *term_dimensions;
+ static volatile unsigned char *fb_render;
+ static volatile unsigned char *uart_read;
++static volatile unsigned char *input_ring = (volatile unsigned char *)0x81800000;
++static uint64_t frame_sequence;
+ 
+ static int term_cols;
+ static int term_rows;
+@@ -134,11 +136,17 @@
+   set_resolution(TARGET_RESX, TARGET_RESY);
+   get_fb_info();
+   set_terminal_resolution(40, 16);
++  frame_sequence = 0;
++  DOOMGENERIC_FB = framebuffer_start_addr;
+ }
+ 
+ void DG_DrawFrame()
+ {
+-  *fb_render = 1;
++  /* Publish only after Doom has finished writing the complete slot. */
++  frame_sequence++;
++  *(volatile uint64_t *)fb_sequence_addr = frame_sequence;
++  DOOMGENERIC_FB = framebuffer_start_addr
++      + ((frame_sequence & 1) ? 64000 : 0);
+ }
+ 
+ void DG_SleepMs(uint32_t ms)
+@@ -152,10 +160,16 @@
+ 
+ uint32_t DG_GetTicksMs()
+ {
+-  uint64_t result;
+-  asm volatile("rdtime %0;"
+-               : "=r"(result));
+-  return result / 1000;
++  /* S-mode cargo cannot assume scounteren; the operator wires the CLINT
++   * monotonic counter as ordinary read-only MMIO instead.
++   *
++   * The counter is not in kHz. The world's device tree reports
++   * timebase-frequency = 10,000,000, so a millisecond is ten thousand ticks.
++   * Dividing by a thousand made this clock run ten times fast, which is not
++   * an obviously broken clock — it is a game that plays at ten times speed,
++   * because DG_SleepMs and Doom's tic counter are both derived from it. */
++  volatile uint64_t *mtime = (volatile uint64_t *)0x0200bff8ULL;
++  return (uint32_t)(*mtime / (CLINT_TICKS_PER_SECOND / 1000));
+ }
+ 
+ typedef struct
+@@ -163,8 +177,25 @@
+   char host_key;
+   int doom_key;
+   int state;
++  uint32_t deadline;
+ } key;
+ 
++/* How long a key stays down after the last byte for it.
++ *
++ * A terminal delivers presses only: there is no release byte to read. The
++ * rule used to be "a key stays down until a *different* key arrives", and
++ * that is unplayable — one tap of A turns you through 360 degrees and one tap
++ * of space empties the magazine, because nothing ever releases the key. It
++ * also allowed exactly one key at a time, so moving cancelled firing.
++ *
++ * Each key now expires on its own, and the terminal's auto-repeat refreshes
++ * the deadline while you hold it. Tap for a short press, hold for a
++ * continuous one, and several keys can be down at once. This has to comfortably
++ * exceed the auto-repeat interval (tens of milliseconds) without leaving a tap
++ * hanging; the initial repeat delay is longer than this, so a hold presses,
++ * briefly releases, then stays down. */
++#define KEY_HOLD_MS 200
++
+ key keys[] = {
+     {.host_key = 'W',
+      .doom_key = KEY_UPARROW},
+@@ -204,50 +235,54 @@
+ 
+ int DG_GetKey(int *pressed, unsigned char *doomKey)
+ {
+-  char c;
+-
+-  c = *uart_read;
++  uint32_t now = DG_GetTicksMs();
+ 
+-  c = toupper(c);
+-
+-  for (int i = 0; i < keys_size; i++)
++  uint64_t consumer = *(volatile uint64_t *)(input_ring + 24);
++  uint64_t producer = *(volatile uint64_t *)(input_ring + 16);
++  if (consumer != producer)
+   {
+-    if (keys[i].state == 1)
++    char c = *(volatile unsigned char *)(input_ring + 64 + (consumer & 4095));
++    *(volatile uint64_t *)(input_ring + 24) = consumer + 1;
++    c = toupper(c);
++
++    for (int i = 0; i < keys_size; i++)
+     {
+-      if (keys[i].host_key == c)
+-      {
+-        continue;
+-      }
+-      else
++      if (keys[i].host_key != c) continue;
++      keys[i].deadline = now + KEY_HOLD_MS;
++      if (c == 'P')
+       {
+-        keys[i].state = 0;
+-        if (c == 'P')
+-        {
+-          return 0;
+-        }
+-        else
++        /* Run/walk, read by g_game.c. A held P must toggle once, not once
++         * per auto-repeat, so this is edge-triggered on the way down. */
++        if (keys[i].state == 0)
+         {
+-          *doomKey = keys[i].doom_key;
+-          *pressed = 0;
+-          return 1;
++          keys[i].state = 1;
++          speed_toggle = !speed_toggle;
+         }
+-      }
+-    }
+-    else if (keys[i].host_key == c)
+-    {
+-      keys[i].state = 1;
+-      if (c == 'P')
+-      {
+-        speed_toggle = !speed_toggle;
+         return 0;
+       }
+-      else
++      if (keys[i].state == 0)
+       {
++        keys[i].state = 1;
+         *doomKey = keys[i].doom_key;
+         *pressed = 1;
+         return 1;
+       }
++      return 0;   /* already down: this is auto-repeat, nothing new to say */
+     }
++    return 0;     /* not a key this port maps */
++  }
++
++  /* Nothing waiting to be read, so release whatever has gone quiet. Signed
++   * difference, so a wrapped 32-bit millisecond counter still compares. */
++  for (int i = 0; i < keys_size; i++)
++  {
++    if (keys[i].state == 0) continue;
++    if ((int32_t)(now - keys[i].deadline) < 0) continue;
++    keys[i].state = 0;
++    if (keys[i].host_key == 'P') return 0;
++    *doomKey = keys[i].doom_key;
++    *pressed = 0;
++    return 1;
+   }
+ 
+   return 0;
+diff -ruN rv64gc-emu-software-9e6b574729595cf28f054e847b2d8bb5f7b60e2e/doom/dummy.c patched/dummy.c
+--- a/dummy.c
++++ b/dummy.c
+@@ -48,6 +48,12 @@
+ 
+ #endif
+ 
++#ifdef FEATURE_SOUND
++int use_libsamplerate = 0;
++float libsamplerate_scale = 1.0f;
++void I_InitTimidityConfig(void) { }
++#endif
++
+ /*---------------------------------------------------------------------*
+  *  eof                                                                *
+  *---------------------------------------------------------------------*/
+diff -ruN rv64gc-emu-software-9e6b574729595cf28f054e847b2d8bb5f7b60e2e/doom/i_sound.c patched/i_sound.c
+--- a/i_sound.c
++++ b/i_sound.c
+@@ -19,7 +19,8 @@
+ #include <stdlib.h>
+ 
+ #ifdef FEATURE_SOUND
+-#include "SDL2/SDL_mixer.h"
++/* POSITRON supplies DG_sound_module/DG_music_module; no host library is
++ * pulled into the machine image. */
+ #endif
+ 
+ #include "config.h"
+@@ -64,8 +65,8 @@
+ 
+ extern void I_InitTimidityConfig(void);
+ #ifdef FEATURE_SOUND
+-extern sound_module_t* DG_sound_module;
+-extern music_module_t* DG_music_module;
++extern sound_module_t DG_sound_module;
++extern music_module_t DG_music_module;
+ #endif
+ extern sound_module_t sound_pcsound_module;
+ extern music_module_t music_opl_module;
+@@ -435,4 +436,3 @@
+     // to crash when it looped.  If this is an old SDL_mixer version,
+     // disable MIDI.
+ }
+-
+diff -ruN rv64gc-emu-software-9e6b574729595cf28f054e847b2d8bb5f7b60e2e/doom/i_swap.h patched/i_swap.h
+--- a/i_swap.h
++++ b/i_swap.h
+@@ -22,7 +22,7 @@
+ 
+ #ifdef FEATURE_SOUND
+ 
+-#include <SDL2/SDL_endian.h>
++#include <stdint.h>
+ 
+ // Endianess handling.
+ // WAD files are stored little endian.
+@@ -32,16 +32,12 @@
+ // These are deliberately cast to signed values; this is the behaviour
+ // of the macros in the original source and some code relies on it.
+ 
+-#define SHORT(x)  ((signed short) SDL_SwapLE16(x))
+-#define LONG(x)   ((signed int) SDL_SwapLE32(x))
++#define SHORT(x)  ((signed short) (x))
++#define LONG(x)   ((signed int) (x))
+ 
+ // Defines for checking the endianness of the system.
+ 
+-#if SDL_BYTEORDER == SYS_LIL_ENDIAN
+ #define SYS_LITTLE_ENDIAN
+-#elif SDL_BYTEORDER == SYS_BIG_ENDIAN
+-#define SYS_BIG_ENDIAN
+-#endif
+ 
+ // cosmito from lsdldoom
+ #define doom_swap_s(x) \
+@@ -65,4 +61,3 @@
+ #endif /* FEATURE_SOUND */
+ 
+ #endif
+-
+diff -ruN rv64gc-emu-software-9e6b574729595cf28f054e847b2d8bb5f7b60e2e/doom/i_video.c patched/i_video.c
+--- a/i_video.c
++++ b/i_video.c
+@@ -275,12 +275,11 @@
+             const int y2_x2_colors = y2_xsource + x2;
+             const int i_x_colors = i_xdest + x;
+ 
+-            uint8_t *fb = DOOMGENERIC_FB + i_x_colors * channel_size;
+-
+-            const struct color *c = &colors[I_VideoBuffer[y2_x2_colors]];
+-            fb[0] = c->r;
+-            fb[1] = c->g;
+-            fb[2] = c->b;
++            /* media carries Doom's native indexed pixels.  The palette is
++             * already published by I_SetPalette; keeping the index avoids a
++             * 3x expansion and lets the presentation reflex choose RGB, an
++             * FPGA palette, or a recording format. */
++            DOOMGENERIC_FB[i_x_colors] = I_VideoBuffer[y2_x2_colors];
+         }
+     }
+ 
+diff -ruN rv64gc-emu-software-9e6b574729595cf28f054e847b2d8bb5f7b60e2e/doom/Makefile patched/Makefile
+--- a/Makefile
++++ b/Makefile
+@@ -11,11 +11,13 @@
+ 	VB=@
+ endif
+ 
++.ONESHELL:
++
+ 
+ CCLINUX=riscv64-unknown-linux-gnu-gcc
+ CCBARE=riscv64-unknown-elf-gcc
+ OBJCOPY=riscv64-unknown-elf-objcopy
+-CFLAGS+= -O3 -mcmodel=medany -mabi=lp64d -march=rv64gc $(INCLUDES)
++CFLAGS+= -O3 -mcmodel=medany -mabi=lp64 -march=rv64imac_zicsr_zifencei $(INCLUDES)
+ CFLAGS+= -Wall
+ LDFLAGS += -Wl,--no-warn-rwx-segments -flto
+ EMULATOR=rv64gc_emu
+@@ -28,13 +30,13 @@
+ SRC_BIN_TO_C=$(BIN_TO_C).c
+ OUTPUT=doomgeneric
+ 
+-SRC_DOOM = i_main.o dummy.o am_map.o doomdef.o doomstat.o dstrings.o d_event.o d_items.o d_iwad.o d_loop.o d_main.o d_mode.o d_net.o f_finale.o f_wipe.o g_game.o hu_lib.o hu_stuff.o info.o i_cdmus.o i_endoom.o i_joystick.o i_scale.o i_sound.o i_system.o i_timer.o memio.o m_argv.o m_bbox.o m_cheat.o m_config.o m_controls.o m_fixed.o m_menu.o m_misc.o m_random.o p_ceilng.o p_doors.o p_enemy.o p_floor.o p_inter.o p_lights.o p_map.o p_maputl.o p_mobj.o p_plats.o p_pspr.o p_saveg.o p_setup.o p_sight.o p_spec.o p_switch.o p_telept.o p_tick.o p_user.o r_bsp.o r_data.o r_draw.o r_main.o r_plane.o r_segs.o r_sky.o r_things.o sha1.o sounds.o statdump.o st_lib.o st_stuff.o s_sound.o tables.o v_video.o wi_stuff.o w_checksum.o w_file.o w_main.o w_wad.o z_zone.o w_file_stdc.o i_input.o i_video.o doomgeneric.o doomgeneric_rv64gc-emu.o mus2mid.o doom_iwad.o
++SRC_DOOM = i_main.o dummy.o am_map.o doomdef.o doomstat.o dstrings.o d_event.o d_items.o d_iwad.o d_loop.o d_main.o d_mode.o d_net.o f_finale.o f_wipe.o g_game.o hu_lib.o hu_stuff.o info.o i_cdmus.o i_endoom.o i_joystick.o i_scale.o i_sound.o positron_sound.o positron_sys.o i_system.o i_timer.o memio.o m_argv.o m_bbox.o m_cheat.o m_config.o m_controls.o m_fixed.o m_menu.o m_misc.o m_random.o p_ceilng.o p_doors.o p_enemy.o p_floor.o p_inter.o p_lights.o p_map.o p_maputl.o p_mobj.o p_plats.o p_pspr.o p_saveg.o p_setup.o p_sight.o p_spec.o p_switch.o p_telept.o p_tick.o p_user.o r_bsp.o r_data.o r_draw.o r_main.o r_plane.o r_segs.o r_sky.o r_things.o sha1.o sounds.o statdump.o st_lib.o st_stuff.o s_sound.o tables.o v_video.o wi_stuff.o w_checksum.o w_file.o w_main.o w_wad.o z_zone.o w_file_stdc.o i_input.o i_video.o doomgeneric.o doomgeneric_rv64gc-emu.o mus2mid.o doom_iwad.o
+ 
+ ifeq ("$(MAKECMDGOALS)","linux")
+ 	CC=$(CCLINUX)
+ 	CFLAGS += -DLINUX_TARGET=1 -DBAREMETAL_TARGET=0 -lm -lc -lgcc -lc -static
+ else
+-	CFLAGS += -nostartfiles -DLINUX_TARGET=0 -DBAREMETAL_TARGET=1
++	CFLAGS += -nostartfiles -DLINUX_TARGET=0 -DBAREMETAL_TARGET=1 -DFEATURE_SOUND
+ 	SRC_DOOM += rv64gc-baremetal-entry.o
+ 	LDFLAGS += -Tbaremetal.ld
+ 	CC=$(CCBARE)
+@@ -56,9 +58,9 @@
+ 	-rm *.wad
+ 	-rm $(BIN_TO_C)
+ 
+-$(OUTPUT):	$(OBJS)
++$(OUTPUT):	$(OBJS) baremetal.ld
+ 	@echo [Linking $@]
+-	
++	set -e
+ 	@if [ "$(MAKECMDGOALS)" != "linux" ]; then \
+ 		$(CCBARE) $(CFLAGS) $(LDFLAGS) $(OBJS) -o $(OUTPUT); \
+ 		$(OBJCOPY) -O binary $(OUTPUT) $(OUTPUT).bin; \
+@@ -97,4 +99,4 @@
+ makerun: all run
+ 
+ .PHONY: iwad
+-.PHONY: makerun
+\ No newline at end of file
++.PHONY: makerun
+diff -ruN rv64gc-emu-software-9e6b574729595cf28f054e847b2d8bb5f7b60e2e/doom/rv64gc-baremetal-entry.c patched/rv64gc-baremetal-entry.c
+--- a/rv64gc-baremetal-entry.c
++++ b/rv64gc-baremetal-entry.c
+@@ -7,6 +7,8 @@
+ #include "rv64gc_config.h"
+ #include "doom_iwad.h"
+ 
++asm(".globl _stream_shell_start\n_stream_shell_start = _start");
++
+ void *_sbrk(int incr)
+ {
+     extern uint8_t _estack;
+@@ -26,6 +28,7 @@
+     return old_ptr;
+ }
+ 
++#if 0
+ int _write(int handle, char *data, int size)
+ {
+     for (int i = 0; i < size; i++)
+@@ -35,6 +38,7 @@
+ 
+     return size;
+ }
++#endif
+ 
+ int _putc_r(struct _reent *u1, int ch, FILE *u2)
+ {
+@@ -42,6 +46,7 @@
+     return 0;
+ }
+ 
++#if 0
+ __attribute__((interrupt, aligned(4))) void trap_vector(void)
+ {
+     uint64_t mcause = 0;
+@@ -63,17 +68,14 @@
+                      : "r"(mepc));
+     }
+ }
++#endif
+ 
+ __attribute__((section(".text.init"), noreturn)) void _start()
+ {
+     asm volatile(".option push;"
+                  ".option norelax;"
+                  "la gp, __global_pointer$;"
+-                 ".option pop;"
+-                 "csrw mtvec, %0;"
+-                 "csrw fcsr, 1;"
+-                 :
+-                 : "r"((uintptr_t)trap_vector));
++                 ".option pop;");
+ 
+     extern uint8_t _sidata;
+ 
+diff -ruN rv64gc-emu-software-9e6b574729595cf28f054e847b2d8bb5f7b60e2e/doom/rv64gc_config.h patched/rv64gc_config.h
+--- a/rv64gc_config.h
++++ b/rv64gc_config.h
+@@ -2,11 +2,7 @@
+ #define RVCONFIG_H_
+ #include <stdint.h>
+ 
+-#define fb_render_addr ((volatile unsigned char *)0xf900000)
+-#define fb_dimensions_addr (fb_render_addr + sizeof(uint32_t))
+-#define term_dimensions_addr (fb_dimensions_addr + sizeof(uint32_t))
+-#define fb_channels_addr (term_dimensions_addr + sizeof(uint32_t))
+-#define framebuffer_start_addr (fb_channels_addr + sizeof(uint32_t))
++#include "positron_world.h"
+ 
+ #define uart_write_addr ((volatile unsigned char *)0x10000000)
+ #define uart_read_addr ((volatile unsigned char *)0x10000000)
+diff -ruN rv64gc-emu-software-9e6b574729595cf28f054e847b2d8bb5f7b60e2e/doom/w_file_stdc.c patched/w_file_stdc.c
+--- a/w_file_stdc.c
++++ b/w_file_stdc.c
+@@ -39,7 +39,7 @@
+     result = Z_Malloc(sizeof(stdc_wad_file_t), PU_STATIC, 0);
+     result->wad.file_class = &stdc_wad_file;
+     result->wad.mapped = (byte *)doom;
+-    result->wad.length = sizeof(doom);
++    result->wad.length = DOOM_SIZE;
+     result->fstream = NULL;
+ 
+     return &result->wad;

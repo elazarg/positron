@@ -87,4 +87,4 @@ provides keys and time; the honest missing piece is an efficient bounded
 320×200 pixel/frame contract, plus an operator-supplied immutable WAD region
 and a small C runtime/allocator linked into the application. Sound can follow.
 The concrete port edge and acceptance conditions are in
-[`worlds/interactive-v0/DOOM.md`](../../worlds/interactive-v0/DOOM.md).
+[`worlds/interactive/DOOM.md`](../../worlds/interactive/DOOM.md).

@@ -72,7 +72,7 @@ ordinary `DEVICE_CONTINUATIONS` capsule payload, not a gate structure.
 At world entry, a nonzero `CONFIG.continuation` is checked for exact format and
 CRC, valid ring distances, an empty TX ring, and exact agreement with both
 physical ring headers. These checks touch RAM only. The successor then invokes
-the gate's generation-bound `MXACKNOW` aperture, which ends rollback and grants
+the gate's generation-bound `PXACKNOW` aperture, which ends rollback and grants
 its previously withheld MMIO cell. Only then does it read offered features and
 MAC, confirm device identity, and rebuild the implementation-specific
 virtqueues and RX postings. A same-world resume
@@ -103,9 +103,9 @@ The two-hart path is exercised against QEMU's real virtio-net device. The test
 parks policy without resetting the NIC, injects malformed TX metadata, and wraps
 both rings across 32 frames with no port call in the packet window. It also
 quiesces with a stopped producer, validates and round-trips the continuation,
-observes no queue DMA while reset, resumes, and carries fresh traffic. It exposed
-a hidden inline-assembly register clobber when the old idle loop first became
-active; the interrupt-enable operand is now visible to the compiler.
+observes no queue DMA while reset, resumes, and carries fresh traffic. The idle
+loop's interrupt-enable operand is declared to the compiler rather than hidden
+inside the inline assembly, which is what keeps it from being clobbered.
 
 `tests/test_net_become.py` then withdraws the old direct route, gives a local
 S-mode constructor exact builder and NIC authority, enters a distinct confined

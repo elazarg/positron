@@ -2,7 +2,7 @@
  "args": {},
  "bss_bytes": 0,
  "built_from": "workloads/transition-probe",
- "elf_sha256": "sha256:a2014afdd619955d747a103d83f1a7d4c69f407184a956dbf8ca02007c856edc",
+ "elf_sha256": "sha256:e84a64ab7b08b97d8cfea1d9137a8e95151410b74a2af0dd17b8690ef1112350",
  "entry": 2151677952,
  "load_addr": 2151677952,
  "machine": "riscv64",

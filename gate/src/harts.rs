@@ -707,10 +707,9 @@ pub fn stage_run(
             _ => unreachable!(),
         }
     }
-    // A `run` frame that names no pc used to leave `c.pc` at whatever it held —
-    // zero on a fresh hart — and launch the hart at address 0. An operator that
-    // forgot the pc deserves a refusal, not a machine that starts executing the
-    // reset vector's neighbourhood.
+    // A `run` frame must name a pc. Without this check the hart would launch at
+    // whatever `c.pc` held — zero on a fresh hart — and start executing the reset
+    // vector's neighbourhood. An operator that forgot the pc deserves a refusal.
     if !sets.iter().any(|&(r, _)| r == 32) {
         if pc == 0 {
             return Err(Refusal::BadHart);

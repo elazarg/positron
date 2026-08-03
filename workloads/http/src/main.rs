@@ -19,7 +19,7 @@ use smoltcp::socket::tcp;
 use smoltcp::time::Instant;
 use smoltcp::wire::{EthernetAddress, IpAddress, IpCidr, Ipv4Address};
 
-const RING_MAGIC: u64 = 0x3147_4e49_5257_584d;
+const RING_MAGIC: u64 = 0x3147_4e49_5257_5850;
 const RING_CAPACITY: u64 = 8;
 const RING_HEADER: u64 = 64;
 const RING_STRIDE: u64 = 2048;

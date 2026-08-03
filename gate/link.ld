@@ -20,7 +20,7 @@
 
 ENTRY(_start)
 
-STACK_SIZE = 4096;   /* keep in sync with STACK_SHIFT in src/main.rs */
+STACK_SIZE = 4096;   /* == 1 << STACK_SHIFT in src/main.rs */
 MAX_HARTS  = 8;      /* keep in sync with platform::MAX_HARTS */
 
 SECTIONS

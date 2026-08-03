@@ -50,7 +50,7 @@ const BUFFER_SIZE: usize = 2048;
 const RING_CLEAR_BYTES: usize = 8192;
 
 // Shared ring v1. Keep in exact agreement with RING.md and ether-echo.
-const RING_MAGIC: u64 = 0x3147_4e49_5257_584d; // little-endian "MXWRING1"
+const RING_MAGIC: u64 = 0x3147_4e49_5257_5850; // little-endian "PXWRING1"
 const RING_CAPACITY: u64 = 8;
 const RING_HEADER: u64 = 64;
 const RING_STRIDE: u64 = 2048;
@@ -62,9 +62,9 @@ const CONTROL_RUNNING: u64 = 0;
 const CONTROL_QUIESCE: u64 = 1;
 const CONTROL_QUIESCED: u64 = 2;
 const CONTROL_RESUME: u64 = 3;
-const CONTINUATION_MAGIC: u64 = u64::from_le_bytes(*b"MXNETC1\0");
+const CONTINUATION_MAGIC: u64 = u64::from_le_bytes(*b"PXNETC1\0");
 const CONTINUATION_VERSION: u16 = 1;
-const LOCAL_ACK_MAGIC: u64 = 0x4d58_4143_4b4e_4f57; // "MXACKNOW"
+const LOCAL_ACK_MAGIC: u64 = 0x5058_4143_4b4e_4f57; // "PXACKNOW"
 
 global_asm!(
     ".section .text.entry",

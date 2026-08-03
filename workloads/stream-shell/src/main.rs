@@ -1,4 +1,4 @@
-//! A transport-independent command application for `interactive-v0`.
+//! A transport-independent command application for `interactive`.
 
 #![no_main]
 #![no_std]
@@ -224,7 +224,7 @@ pub extern "C" fn stream_shell_start() -> ! {
 
     respond(
         c.output,
-        b"POSITRON interactive-v0\r\nType 'help' for commands.\r\npositron> ",
+        b"POSITRON interactive\r\nType 'help' for commands.\r\npositron> ",
     );
     STATS[0].store(1, Ordering::Release);
 

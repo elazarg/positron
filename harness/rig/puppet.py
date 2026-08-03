@@ -627,10 +627,11 @@ class PuppetRig(Rig):
     def _wrap(self, exc: RspError, what: str) -> Exception:
         """Turn a transport failure into the right *kind* of error.
 
-        A dead QEMU used to arrive as `Nak.BAD_ARGS` — a *mechanical refusal*, which
-        the transcript then recorded as history, and replay would demand a fresh
-        machine reproduce. "The socket closed" and "the gate said no" are different
-        facts with different fixes, and only one of them is something the machine did.
+        A dead QEMU must not arrive as `Nak.BAD_ARGS` — a *mechanical refusal*,
+        which the transcript would record as something the machine said and replay
+        would demand a fresh machine reproduce. "The socket closed" and "the gate
+        said no" are different facts with different fixes, and only one of them is
+        something the machine did.
         """
         text = str(exc).lower()
         if isinstance(exc, EOFError) or "closed" in text or "broken" in text \

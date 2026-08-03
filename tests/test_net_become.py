@@ -26,7 +26,7 @@ CONSTRUCTOR = os.path.join(REPO, "build", "workloads", "constructor-net.elf")
 GUEST_MAC = b"\x52\x54\x00\x12\x34\x56"
 HOST_MAC = b"\x52\x54\x00\x65\x43\x21"
 
-RING_MAGIC = 0x3147_4E49_5257_584D
+RING_MAGIC = 0x3147_4E49_5257_5850
 RING_CAPACITY = 8
 RING_STRIDE = 2048
 RING_BYTES = 0x4040

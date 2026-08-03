@@ -360,7 +360,7 @@ become(transition_capability, successor_descriptor, continuation_capsule) -> !
 ```
 
 On RISC-V the local spelling is one S-mode `ecall`: `a7` is the fixed
-`MXBECOME` selector, `a0` is the prepared capability, and `a1/a2` identify the
+`PXBECOME` selector, `a0` is the prepared capability, and `a1/a2` identify the
 fixed descriptor bytes. This is the unavoidable one-instruction aperture
 between an on-machine constructor and the dumb surgeon. It is deliberately
 non-returning on success and offers no sub-operations; a malformed, stale, or
@@ -379,7 +379,7 @@ not execute, denies every unnamed interval, and requires the local caller to
 hold the identical I/O cell before handoff. Activation validates and records
 the range but deliberately withholds it from the provisional successor. After
 validating inherited state using only its RAM and shared cell, the successor
-invokes a second narrow lower-privilege `ecall`: `a7=MXACKNOW`,
+invokes a second narrow lower-privilege `ecall`: `a7=PXACKNOW`,
 `a0=generation`. The gate checks that the caller is the named provisional hart,
 installs the recorded I/O PMP range on that same hart, ends the rollback window,
 and returns after the `ecall`. External `ack` remains available for RAM-only

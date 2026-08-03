@@ -126,8 +126,8 @@ pub fn set(vec: u16, kind: u8, pc: u64, privl: u8) -> Result<(), Refusal> {
             return Err(Refusal::Sovereignty);
         }
         // RISC-V delegation enters through S-mode's `stvec`; it cannot enter
-        // U-mode directly. Accepting U here used to silently grant the reflex S
-        // privilege instead.
+        // U-mode directly. Accepting U here would silently grant the reflex S
+        // privilege instead of the one the operator asked for.
         if privl != 1 {
             return Err(Refusal::BadArgs);
         }

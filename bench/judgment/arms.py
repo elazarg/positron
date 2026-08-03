@@ -223,11 +223,11 @@ def _absorb_usage(cost: dict, envelope: dict) -> None:
 def _last_json(text: str):
     """Find the last balanced *top-level* JSON value in a stream of prose.
 
-    "Top-level" is the part that was wrong at first. An earlier version scanned
-    every `{` independently and kept whichever parsed with the greatest start
-    offset — which for `{"jobs": {"a": {}}}` is the innermost `{}`. A model that
-    answered with a nested plan had it silently replaced by an empty object, and the
-    arm scored zero for a reason that had nothing to do with its judgment.
+    "Top-level" is the load-bearing word. Scanning every `{` independently and
+    keeping whichever parses with the greatest start offset picks the *innermost*
+    `{}` out of `{"jobs": {"a": {}}}` — so a model that answers with a nested plan
+    has it silently replaced by an empty object, and the arm scores zero for a
+    reason that has nothing to do with its judgment.
 
     So: scan left to right, and when a value parses, skip past its end before
     looking again. Nested values are then never candidates, and "last" means the

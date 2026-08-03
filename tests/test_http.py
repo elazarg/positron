@@ -41,7 +41,7 @@ GATE = os.path.join(REPO, "build", "gate", "gate.elf")
 DRIVER = os.path.join(REPO, "build", "recipes", "virtio-net.elf")
 HTTP = os.path.join(REPO, "build", "workloads", "http.elf")
 
-RING_MAGIC = 0x3147_4E49_5257_584D
+RING_MAGIC = 0x3147_4E49_5257_5850
 RING_CAPACITY = 8
 RING_STRIDE = 2048
 RING_BYTES = 64 + RING_CAPACITY * RING_STRIDE

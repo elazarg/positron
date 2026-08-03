@@ -1,6 +1,6 @@
 # Stream shell
 
-`stream-shell` is the first application for the `interactive-v0` world. It
+`stream-shell` is the first application for the `interactive` world. It
 knows nothing about Ethernet, TCP, UART, virtio, interrupts, or the gate. Its
 entire machine interface is:
 

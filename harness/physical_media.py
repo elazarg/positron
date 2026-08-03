@@ -1,6 +1,6 @@
-"""Small, replaceable Linux media reflexes for the media-v1 host bridge.
+"""Small, replaceable Linux media reflexes for the media host bridge.
 
-Every sink here takes the same thing — 320x200 bytes of `media-v1` frame, one
+Every sink here takes the same thing — 320x200 bytes of `media` frame, one
 palette index per pixel — and none of them is on the machine. Replacing one
 changes nothing about Doom, the gate, or the contract.
 
@@ -179,7 +179,7 @@ class WindowSink:
         # loop waiting for the player. A blocking pipe made the loop advance
         # one frame per player frame, so the window fell steadily further
         # behind and the game appeared to respond only to keys pressed
-        # seconds earlier. media-v1 says it in as many words — a stalled
+        # seconds earlier. media says it in as many words — a stalled
         # consumer may drop media, it may not stop the producer.
         self._fd = self.process.stdin.fileno()
         os.set_blocking(self._fd, False)
@@ -406,7 +406,7 @@ class FramebufferSink:
 
 
 class SpeakerSink:
-    """Stream media-v1 PCM to an operator-selected ALSA aplay device."""
+    """Stream media PCM to an operator-selected ALSA aplay device."""
 
     def __init__(self, device: str = "default") -> None:
         binary = shutil.which("aplay")

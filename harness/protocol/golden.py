@@ -20,10 +20,9 @@ Two rules keep the set trustworthy:
 
 The exported JSON (`tests/data/golden_frames.json`) is deliberately free of
 Python-specific encodings, because the gate is held to it too — not by a Rust test
-reading this file, but by `tests/test_gate_boot.py::TestGateProtocol` sending every
-one of these command frames across the wire to the booted gate. (An earlier version
-of this docstring promised a host-target `#[cfg(test)]` block in `gate/src/port.rs`.
-It never compiled and has been removed; see that file.) So the JSON stays free of
+reading this file, which `no_std` cannot have (see `gate/src/port.rs`), but by
+`tests/test_gate_boot.py::TestGateProtocol` sending every one of these command
+frames across the wire to the booted gate. So the JSON stays free of
 
 * `kind` / `op_name` are lowercase strings, `kind_num` / `op` are the integers
   the wire actually carries.  Read the integers; the names are for humans.

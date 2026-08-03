@@ -14,7 +14,7 @@ use core::ptr::{read_volatile, write_volatile};
 
 const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
 const FNV_PRIME: u64 = 0x0000_0100_0000_01b3;
-pub const DONE: u64 = 0x4d58_4348_4543_4b31; // "MXCHECK1"
+pub const DONE: u64 = 0x5058_4348_4543_4b31; // "PXCHECK1"
 
 global_asm!(
     ".section .text.entry",

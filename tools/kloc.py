@@ -76,17 +76,17 @@ def strip_rust(text: str) -> list[str]:
             test_opened = False
             continue
         if in_test_cfg:
-            # Skipping a test block is a three-state problem and was twice written
-            # as a one-liner that got it wrong:
+            # Skipping a test block is a four-state problem, and every state has
+            # to be spelled out, because a state machine that stays armed
+            # swallows the rest of the file and under-counts the one budget that
+            # fails the build:
             #
             #   * the attribute line may be followed by `mod t {` (opens here),
             #   * ... or by a one-line `fn t() {}` (opens and closes here),
+            #   * ... or by a brace-less item, `mod tests;`, which never opens at
+            #     all and spends the attribute on that line,
             #   * and the closing `}` belongs to the block, so the *next* line is
             #     the first that ships.
-            #
-            # The first version's `depth <= 0 and "{" in s or depth < 0` bound as
-            # `(a and b) or c` and swallowed the line after the block; the second
-            # never fired on a bare `}` and swallowed the whole rest of the file.
             test_brace_depth += stripped.count("{") - stripped.count("}")
             if test_opened and test_brace_depth <= 0:
                 in_test_cfg = False
@@ -94,6 +94,12 @@ def strip_rust(text: str) -> list[str]:
                 test_opened = True
             elif "{" in stripped:
                 in_test_cfg = False  # opened and closed on this one line
+            elif not stripped.startswith("#"):
+                # No brace anywhere and not another attribute: a brace-less item,
+                # complete on this line.  A multi-line brace-less item would leave
+                # its continuation counted as shipped — an over-count, which is the
+                # safe direction for a budget.
+                in_test_cfg = False
             continue
         out.append(stripped)
     return out

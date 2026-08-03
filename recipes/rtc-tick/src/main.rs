@@ -11,9 +11,9 @@
 //!   RTC alarm fires -> PLIC -> mideleg(SEIE) -> stvec -> here -> sret
 //! ```
 //!
-//! and the gate executes nothing per interrupt. It is also the first thing in the
-//! tree to test `route.rs`'s PLIC arm at all: until this existed, `route(vec_plic(n),
-//! DIRECT)` was code in the trusted base that had never been run.
+//! and the gate executes nothing per interrupt. It is also the only thing in the
+//! tree that exercises `route.rs`'s PLIC arm: without it, `route(vec_plic(n),
+//! DIRECT)` is code in the trusted base that nothing runs.
 //!
 //! ## What the operator has to do first
 //!

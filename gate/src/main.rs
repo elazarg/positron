@@ -42,11 +42,11 @@ use core::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 
 /// Interior storage for the few gate objects protected by an explicit lock.
 ///
-/// This type intentionally exposes only a raw pointer.  The old safe `get()`
-/// manufactured an unrestricted `&'static mut T` on every call; two harts could
-/// therefore create aliased mutable references even when the publication
-/// protocol made their actual loads and stores non-overlapping.  That is undefined
-/// behaviour in Rust before hardware ordering is even considered.
+/// This type intentionally exposes only a raw pointer.  A safe accessor handing
+/// back `&'static mut T` would let two harts hold aliased mutable references even
+/// when the publication protocol makes their actual loads and stores
+/// non-overlapping, and that is undefined behaviour in Rust before hardware
+/// ordering is even considered.
 ///
 /// Each owner now has to establish its lock invariant at the unsafe dereference:
 /// the port uses `port::LOCK`, and transition state uses `transition::Guard`.
@@ -61,6 +61,10 @@ impl<T> Shared<T> {
         self.0.get()
     }
 }
+
+/// log2 of the per-hart stack size.  Must match `STACK_SIZE` in link.ld, which is
+/// what actually reserves the space; this side only divides it up.
+const STACK_SHIFT: u32 = 12;
 
 /// Set by the boot hart once `.bss` is zeroed.  In `.data.boot` so it is part of
 /// the loaded image: see the module docstring and link.ld.
@@ -84,10 +88,15 @@ global_asm!(
     "    csrr  a0, mhartid",
     "    li    t0, {maxharts}",
     "    bgeu  a0, t0, 9f",
-    // Stack first: hart n gets [_stack_top - (n+1)*4096, _stack_top - n*4096).
+    // Stack first: hart n gets [__stack_top - (n+1)*4096, __stack_top - n*4096),
+    // so its initial `sp` is the *top* of its own slot, not the bottom.  Shifting
+    // by n+1 here would hand every hart the slot below its own and leave the last
+    // hart starting at __stack_bottom, where its first prologue writes into the
+    // tail of `.bss`.  The same number is `HartCtl.stack`, which the trap stub
+    // reloads into `sp` on every trap from S/U mode — one off-by-one, corruption
+    // in two places.
     "    la    sp, __stack_top",
-    "    addi  t1, a0, 1",
-    "    slli  t1, t1, 12",
+    "    slli  t1, a0, {stackshift}",
     "    sub   sp, sp, t1",
     "    li    t0, {boothart}",
     "    bne   a0, t0, 2f",
@@ -117,6 +126,7 @@ global_asm!(
     "    j     9b",
     maxharts = const platform::MAX_HARTS,
     boothart = const platform::BOOT_HART,
+    stackshift = const STACK_SHIFT,
     ready = sym BSS_READY,
     dtb = sym DTB_PTR,
 );

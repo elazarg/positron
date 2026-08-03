@@ -2,7 +2,7 @@
  "args": {},
  "bss_bytes": 0,
  "built_from": "workloads/batch",
- "elf_sha256": "sha256:b6e45e046aa832ed4b1e95be001dba00661e675840e2d05c336e6d572384f2c3",
+ "elf_sha256": "sha256:9c07de23b0f757681fe1b23e450956e7c078efb5d156905dbb09b73528603530",
  "entry": 2150629376,
  "load_addr": 2150629376,
  "machine": "riscv64",

@@ -2,7 +2,7 @@
  "args": {},
  "bss_bytes": 0,
  "built_from": "workloads/hostile-spin",
- "elf_sha256": "sha256:56607c46ab23a8cb0fb4f5857337c9e995521c66158005267df418311d646853",
+ "elf_sha256": "sha256:707214c9a4cdf768206926c3e08141793333a6911ac42121f79384d14611636d",
  "entry": 2147483648,
  "load_addr": 2147483648,
  "machine": "riscv64",

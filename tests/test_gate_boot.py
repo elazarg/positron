@@ -34,6 +34,7 @@ from harness.become import (
     CapsuleKind,
     CapsuleSection,
     ContinuationCapsule,
+    DESCRIPTOR_LEN,
     LOCAL_ACK_MAGIC,
     LOCAL_BECOME_MAGIC,
     WorldDescriptor,
@@ -114,7 +115,7 @@ READ_LITERAL_IO = struct.pack(
     "<IIIIQ", 0x0000_0517, 0x0105_3503, 0x0005_6583, 0x0000_006F, IO_BASE
 )
 
-# Publish generation, invoke `MXACKNOW`, then read the newly granted I/O cell
+# Publish generation, invoke `PXACKNOW`, then read the newly granted I/O cell
 # and publish the result. The two literals are reached PC-relatively so the
 # same bytes remain valid in any successor cell.
 LOCAL_ACK_AND_READ = struct.pack(
@@ -357,8 +358,8 @@ class TestGateSurvival(GateCase):
         self.rig.park(0)
 
     def test_park_of_the_actuator_hart_is_not_a_permanent_refusal(self):
-        """`park(0)` used to be `BUSY` forever: the gate refused to park the hart
-        servicing the port, and hart 0 was the only hart that ever did."""
+        """The gate refuses to park the hart servicing the port, so if hart 0 were
+        the only hart that ever served it, `park(0)` would be `BUSY` forever."""
         snap = self.rig.park(0)
         self.assertIsNotNone(snap)
 
@@ -378,12 +379,12 @@ class TestGateSurvival(GateCase):
 @needs_qemu
 @needs_gate
 class TestGateBackstop(unittest.TestCase):
-    """The half of the sovereignty guarantee that had never been exercised.
+    """The half of the sovereignty guarantee normal operation never reaches.
 
     DESIGN.md §3: "if the operator is unreachable for N ticks, all harts park and
-    the machine waits." `harts::park_everything` had no test anywhere, and it could
-    not have had one in normal operation: at the default 100 ms period the window is
-    10 s while the harness spoke every 2 s, so it never fired.
+    the machine waits." `harts::park_everything` cannot be exercised incidentally:
+    at the default 100 ms period the window is 10 s and the harness speaks every
+    2 s, so it never fires unless a test makes it.
 
     Its own machine, because it deliberately stops talking and that would confuse
     every other test's timing.
@@ -707,9 +708,9 @@ class TestGateHarts(GateCase):
         stimecmp-based S-mode timer reflex (bench/results/OPERATOR-SMOKE.md).
 
         This only tests that the register is reachable and WARL-honest, not that
-        setting STCE actually unblocks `stimecmp` on any given QEMU build — that
-        turned out not to be true on the build this project develops against, and
-        is recorded as an open question rather than asserted here.
+        setting STCE actually unblocks `stimecmp` on any given QEMU build. It does
+        not on the build this project develops against, which is recorded as an open
+        question rather than asserted here.
         """
         before = self.rig.sysreg("menvcfg")
         STCE = 1 << 63
@@ -958,12 +959,12 @@ class TestGateRoute(unittest.TestCase):
     def test_releasing_every_direct_route_lets_a_reflex_move(self):
         """A reflex must be relocatable, or the heal loop cannot heal by moving it.
 
-        The first DIRECT route used to pin the machine's single `stvec` for the rest
-        of its life: the operator could hand every vector back to the port and still
+        If the first DIRECT route pinned the machine's single `stvec` for the rest
+        of its life, the operator could hand every vector back to the port and still
         not install a reflex anywhere else. DESIGN.md §5.3's heal loop is "reflex
         faults -> mind diagnoses -> patches -> reinstalls", and M3's exit criterion
         is an autonomous heal in under five minutes. The one-`stvec` argument
-        justifies refusing two *simultaneous* entry points; it never justified
+        justifies refusing two *simultaneous* entry points; it does not justify
         refusing to ever change the one.
         """
         first = self.sym["_reflex"]
@@ -1037,8 +1038,8 @@ class TestGateDeviceInterrupt(unittest.TestCase):
     binds PLIC source 11 — the goldfish RTC `virt` has anyway — so the whole path is
     exercised: RTC alarm → PLIC → `mideleg(SEIE)` → `stvec` → reflex → `sret`.
 
-    Until this existed, `route(vec_plic(n), DIRECT)` was code in the trusted base
-    that had never been run: `vec_plic` appeared in no test at all.
+    Without it, `route(vec_plic(n), DIRECT)` is code in the trusted base that
+    nothing runs: `vec_plic` appears in no other test.
 
     Its own machine: binding `stvec` changes the machine for everyone.
     """
@@ -1179,7 +1180,7 @@ class TestGateProtocol(GateCase):
 
     def test_the_gate_resynchronises_past_garbage(self):
         """A real serial line loses bytes; the decoder must hunt for the next magic."""
-        self.rig._sock.sendall(b"\x00\xff" * 32 + b"MXWL" + b"\x01" * 7)
+        self.rig._sock.sendall(b"\x00\xff" * 32 + b"PXPT" + b"\x01" * 7)
         # A perfectly good verb, immediately after nonsense.
         self.assertEqual(len(self.rig.peek(0x1000, 8)), 8)
 
@@ -1195,10 +1196,9 @@ class TestGateProtocol(GateCase):
         """The cross-check PLAN.md claims, done where it actually counts.
 
         `tests/data/golden_frames.json` is the byte-exact contract between the two
-        codec implementations, and until now only the Python side ever read it —
-        the Rust `#[cfg(test)]` block three files described had never compiled (see
-        `gate/src/port.rs`). So the golden CMD frames are replayed here, at the
-        bytes that ship, against this codec compiled for RISC-V.
+        codec implementations, and `no_std` gives the Rust side no way to read it
+        directly (see `gate/src/port.rs`). So the golden CMD frames are replayed
+        here, at the bytes that ship, against this codec compiled for RISC-V.
 
         The assertion is not "every frame succeeds": several golden frames name
         harts or addresses this machine will refuse. It is the property that
@@ -1579,13 +1579,15 @@ class TestGateTransition(GateCase):
             self._wait_word(CELL_BASE, lambda value: value == identity.generation),
             identity.generation,
         )
-        descriptor = WorldDescriptor.decode(self.rig.peek(descriptor_addr, 96))
+        descriptor = WorldDescriptor.decode(
+            self.rig.peek(descriptor_addr, DESCRIPTOR_LEN)
+        )
         self.assertEqual(descriptor.generation, identity.generation)
         self.assertEqual(descriptor.cell, CELL_SETTING)
         self.assertEqual(descriptor.pc, CELL_BASE + 0x100)
         self.assertEqual(
             int.from_bytes(self.rig.peek(status_addr, 8), "little"),
-            0x4D58_5245_4144_5930,
+            0x5058_5245_4144_5930,
             "constructor did not reach its locally sealed handoff",
         )
         capsule = ContinuationCapsule.decode(self.rig.peek(CELL_BASE + 0x800, 128))

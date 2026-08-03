@@ -139,7 +139,7 @@ class MindPort:
     def _do_help(self, *_args: str) -> str:
         return (
             "components                 what is running, on which hart\n"
-            "frames                     media-v1 published/consumed sequence\n"
+            "frames                     media published/consumed sequence\n"
             "rings                      ethernet and application ring counters\n"
             "stats <component>          that component's own counters\n"
             "park <hart>                stop a hart\n"
@@ -453,8 +453,8 @@ class ScriptedMind:
                    f"{target} restarted without continuity: ready={stats[0]} "
                    f"error={stats[1]}")
 
-    #: `a7` the reflex puts on its acknowledge ecall: "MXACKNOW".
-    ACK_MAGIC = 0x4D58_4143_4B4E_4F57
+    #: `a7` the reflex puts on its acknowledge ecall: "PXACKNOW".
+    ACK_MAGIC = 0x5058_4143_4B4E_4F57
     #: RISC-V mcause for an environment call from S-mode.
     ECALL_FROM_S = 9
 
@@ -501,7 +501,7 @@ class ScriptedMind:
             return False
         self._note(
             "rendezvous", True,
-            f"gate froze hart {hart} at 0x{pc:x} on an MXACKNOW ecall it had "
+            f"gate froze hart {hart} at 0x{pc:x} on an PXACKNOW ecall it had "
             f"no prepared transition to answer; operator answered it and "
             f"resumed at 0x{pc + 4:x}",
         )

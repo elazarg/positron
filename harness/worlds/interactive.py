@@ -1,4 +1,4 @@
-"""Install and enter the `interactive-v0` POSITRON world."""
+"""Install and enter the `interactive` POSITRON world."""
 
 from __future__ import annotations
 
@@ -35,7 +35,7 @@ from harness.transcript.writer import Transcript  # noqa: E402
 from harness.verbs.api import RigClosed, RouteTarget  # noqa: E402
 from harness.verbs.transcribe import TranscribingRig  # noqa: E402
 
-MANIFEST_PATH = REPO / "worlds" / "interactive-v0" / "world.json"
+MANIFEST_PATH = REPO / "worlds" / "interactive" / "world.json"
 with MANIFEST_PATH.open(encoding="utf-8") as _manifest_handle:
     MANIFEST = json.load(_manifest_handle)
 
@@ -53,12 +53,15 @@ MIND_FAULT = bool(os.environ.get("POSITRON_DOOM_MIND_FAULT"))
 GATE = REPO / MANIFEST["components"]["gate"]["image"]
 DRIVER = REPO / MANIFEST["components"]["virtio-net"]["image"]
 TERMINAL = REPO / MANIFEST["components"]["terminal-stream"]["image"]
+#: The engine is GPL and is never committed here: `tools/build_doom.py` fetches
+#: the pinned upstream, applies `workloads/doom/`, and builds into `build/doom`.
+DOOM_BUILD = REPO / "build" / "doom"
 APPLICATION = (
-    REPO / "third_party" / "rvdoom" / "doom" / "doomgeneric"
+    DOOM_BUILD / "doomgeneric"
     if DOOM_MODE
     else REPO / MANIFEST["components"]["application"]["image"]
 )
-DOOM_BIN = REPO / "third_party" / "rvdoom" / "doom" / "doomgeneric.bin"
+DOOM_BIN = DOOM_BUILD / "doomgeneric.bin"
 
 DRIVER_HART = MANIFEST["components"]["virtio-net"]["hart"]
 TERMINAL_HART = MANIFEST["components"]["terminal-stream"]["hart"]
@@ -86,7 +89,7 @@ AUDIO_RING = 0x83D00000
 AUDIO_CAPACITY = 65536
 DOOM_STACK = 0x857F0000
 
-ETHERNET_MAGIC = 0x3147_4E49_5257_584D
+ETHERNET_MAGIC = 0x3147_4E49_5257_5850
 ETHERNET_CAPACITY = 8
 ETHERNET_STRIDE = 2048
 ETHERNET_BYTES = 64 + ETHERNET_CAPACITY * ETHERNET_STRIDE
@@ -142,7 +145,7 @@ def _write_json(path: Path, value: Any) -> None:
 
 
 class InteractiveWorld:
-    """A live, resolved instance of the `interactive-v0` world."""
+    """A live, resolved instance of the `interactive` world."""
 
     def __init__(
         self,
@@ -268,7 +271,7 @@ class InteractiveWorld:
             hello = rig.hello()
             if hello.nharts < MANIFEST["minimum_harts"]:
                 raise RuntimeError(
-                    f"interactive-v0 needs {MANIFEST['minimum_harts']} harts; "
+                    f"interactive needs {MANIFEST['minimum_harts']} harts; "
                     f"machine reports {hello.nharts}"
                 )
             listener.settimeout(3.0)
@@ -479,7 +482,7 @@ class InteractiveWorld:
             }
             _write_json(workdir / "world.json", resolved)
             transcript.note(
-                "interactive-v0 installed",
+                "interactive installed",
                 world={
                     "manifest": str(MANIFEST_PATH.relative_to(REPO)),
                     "harts": {
@@ -539,7 +542,7 @@ class InteractiveWorld:
             if all(stats[0] for stats in latest):
                 return
             time.sleep(0.01)
-        raise RuntimeError(f"interactive-v0 did not become ready: {latest!r}")
+        raise RuntimeError(f"interactive did not become ready: {latest!r}")
 
     def tcp_client(self) -> RawTcpPeer:
         return RawTcpPeer(
@@ -1114,18 +1117,17 @@ def run(workdir: Path, commands: list[str]) -> dict[str, Any]:
                 time.sleep(float(smoke))
             else:
                 print(
-                    "interactive-v0 is live; press Ctrl-] to leave",
+                    "interactive is live; press Ctrl-] to leave",
                     file=sys.stderr,
                 )
                 _doom_session(world, client) if DOOM_MODE else _interactive_session(client)
 
-        # Who keeps the port alive. Since GatePortRig serialises the port,
-        # running a keepalive beside another rig user is no longer *unsafe* —
-        # it is merely redundant, and the failure it used to cause (two writers
-        # interleaving frames, `peek got no answer in 30.0s`) is now structurally
-        # impossible. What remains is the other half of the old bug: a session
-        # that touches the rig needs no keepalive, and one that does not must
-        # have it, or the port goes quiet and the machine loses its NIC
+        # Who keeps the port alive. GatePortRig serialises the port, so running a
+        # keepalive beside another rig user is redundant rather than unsafe — two
+        # writers interleaving frames into `peek got no answer in 30.0s` is
+        # structurally impossible. The live requirement is the other direction: a
+        # session that touches the rig needs no keepalive, and one that does not
+        # must have it, or the port goes quiet and the machine loses its NIC
         # interrupts. The command runner, the smoke window and the shell talk
         # only to the TCP client; a display without a pixel channel reads frames
         # through the gate; a mind issues verbs.
@@ -1153,7 +1155,7 @@ def main(argv: list[str] | None = None) -> int:
         "--workdir",
         type=Path,
         default=None,
-        help="fresh evidence directory (default: run/interactive-v0-TIMESTAMP)",
+        help="fresh evidence directory (default: run/interactive-TIMESTAMP)",
     )
     parser.add_argument(
         "--command",
@@ -1163,7 +1165,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
     workdir = args.workdir or (
-        REPO / "run" / time.strftime("interactive-v0-%Y%m%d-%H%M%S")
+        REPO / "run" / time.strftime("interactive-%Y%m%d-%H%M%S")
     )
     result = run(workdir, args.command)
     print(f"world:      {workdir / 'world.json'}", file=sys.stderr)

@@ -1,0 +1,11 @@
+# The gate, the recipes and the workloads are built to committed SHA-256
+# sidecars, and CI fails when a rebuild disagrees with them. That check is only
+# a check if the compiler is the same one: two rustc versions produce different
+# bytes from identical source, so an unpinned toolchain would turn sidecar
+# verification into a coin flip.
+#
+# `formal/lean-toolchain` pins the prover for the same reason.
+[toolchain]
+channel = "1.97.1"
+targets = ["riscv64imac-unknown-none-elf"]
+components = ["llvm-tools-preview"]

@@ -10,5 +10,5 @@ privileged distributions or permanent kernel ABIs. An operator or agent may
 inspect, replace, or discard every component while the gate retains the
 machine's recovery path.
 
-`interactive-v0` is the first candidate: a four-hart world with an Ethernet
+`interactive` is the first candidate: a four-hart world with an Ethernet
 owner, a TCP terminal reflex, and a transport-independent application.

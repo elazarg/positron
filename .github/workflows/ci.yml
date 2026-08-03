@@ -52,10 +52,20 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
-      - name: rust riscv target
+      - name: rust toolchain
+        # rust-toolchain.toml pins the version, target and components; `rustup
+        # show` is what makes rustup install them. The pin is what makes the
+        # sidecar check below reproducible.
         run: |
-          rustup target add riscv64imac-unknown-none-elf
-          rustup component add llvm-tools-preview
+          rustup show
           cargo install cargo-binutils --locked
       - name: build
         run: ./positron build
+      - name: sidecars match the built blobs
+        # `./positron build` rewrites every sidecar from what it just built, so
+        # on its own it can only ever agree with itself. The claim in this job's
+        # comment is this diff: a committed sidecar that no longer describes the
+        # source beside it is a published hash nobody can reproduce.
+        run: git diff --exit-code -- '*.json'
+      - name: gate size budget
+        run: ./positron kloc --stage stage2

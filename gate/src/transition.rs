@@ -1,13 +1,19 @@
 //! Stage-II transactional world replacement.
 //!
-//! Version 1 is deliberately narrow: one successor hart, one PMP-confined
+//! A descriptor is deliberately narrow: one successor hart, one PMP-confined
 //! power-of-two RAM cell, one opaque capsule inside that cell, and no delegated
-//! device route. Version 2 appends one non-executable I/O cell while keeping
-//! device meaning opaque. Version 3 appends one more non-executable shared cell:
-//! its authority is transferred with the world, but its bytes are deliberately
-//! outside the rollbackable recovery/successor RAM partition. That gives trusted
-//! cargo a physical home for commit cursors without teaching the gate their
-//! meaning.
+//! device route. It carries two further cells, either of which may be zero:
+//!
+//! * a non-executable **I/O cell**, whose device meaning stays opaque to the
+//!   gate and which is withheld from the successor until it acknowledges;
+//! * a non-executable **shared cell**, whose authority transfers with the world
+//!   but whose bytes sit outside the rollbackable recovery/successor RAM
+//!   partition, giving trusted cargo a physical home for commit cursors without
+//!   teaching the gate what they mean.
+//!
+//! There is exactly one descriptor layout. The gate accepts one `version` value
+//! and one length, and refuses everything else: a trusted base that can be
+//! talked into an older parse is a trusted base with two parsers.
 
 use core::sync::atomic::{AtomicBool, Ordering};
 
@@ -19,17 +25,18 @@ const PREPARED: u32 = 1;
 const PROVISIONAL: u32 = 2;
 const ACKNOWLEDGED: u32 = 3;
 
-const DESCRIPTOR_V1_LEN: usize = 96;
-const DESCRIPTOR_V2_LEN: usize = 104;
-const DESCRIPTOR_V3_LEN: usize = 112;
-const ACTIVATE_MAX_LEN: usize = 8 + DESCRIPTOR_V3_LEN;
+const DESCRIPTOR_VERSION: u16 = 1;
+const DESCRIPTOR_LEN: usize = 112;
+const DESCRIPTOR_IO_CELL: usize = 96;
+const DESCRIPTOR_SHARED_CELL: usize = 104;
+const ACTIVATE_MAX_LEN: usize = 8 + DESCRIPTOR_LEN;
 const CELL_MAX_SHIFT: u32 = 24;
 const DEADLINE_MIN_US: u32 = 1_000;
 const DEADLINE_MAX_US: u32 = 10_000_000;
 const LOCAL_LOCK_WAIT_US: u32 = 10_000;
-pub const LOCAL_BECOME_MAGIC: u64 = 0x4d58_4245_434f_4d45;
-/// Successor-only acknowledgement aperture: `a0=generation`, `a7=MXACKNOW`.
-pub const LOCAL_ACK_MAGIC: u64 = 0x4d58_4143_4b4e_4f57;
+pub const LOCAL_BECOME_MAGIC: u64 = 0x5058_4245_434f_4d45;
+/// Successor-only acknowledgement aperture: `a0=generation`, `a7=PXACKNOW`.
+pub const LOCAL_ACK_MAGIC: u64 = 0x5058_4143_4b4e_4f57;
 
 #[derive(Clone, Copy)]
 struct Descriptor {
@@ -66,19 +73,16 @@ impl Descriptor {
     }
 
     fn parse(body: &[u8]) -> Result<(u64, Self), Refusal> {
-        if body.len() < 8 + DESCRIPTOR_V1_LEN {
+        if body.len() < 8 + DESCRIPTOR_LEN {
             return Err(Refusal::BadArgs(body.len() as u64));
         }
         let raw = &body[8..];
         let version = port::get16(raw, 0);
-        let expected_len = match version {
-            1 => DESCRIPTOR_V1_LEN,
-            2 => DESCRIPTOR_V2_LEN,
-            3 => DESCRIPTOR_V3_LEN,
-            _ => return Err(Refusal::BadArgs(version as u64)),
-        };
-        if raw.len() != expected_len
-            || port::get16(raw, 2) as usize != expected_len
+        if version != DESCRIPTOR_VERSION {
+            return Err(Refusal::BadArgs(version as u64));
+        }
+        if raw.len() != DESCRIPTOR_LEN
+            || port::get16(raw, 2) as usize != DESCRIPTOR_LEN
             || port::get32(raw, 4) != 0
             || raw[59] != 0
             || port::get32(raw, 60) != 0
@@ -90,16 +94,8 @@ impl Descriptor {
         let descriptor = Descriptor {
             generation: port::get64(raw, 8),
             cell: port::get64(raw, 16),
-            io_cell: if version >= 2 {
-                port::get64(raw, DESCRIPTOR_V1_LEN)
-            } else {
-                0
-            },
-            shared_cell: if version == 3 {
-                port::get64(raw, DESCRIPTOR_V2_LEN)
-            } else {
-                0
-            },
+            io_cell: port::get64(raw, DESCRIPTOR_IO_CELL),
+            shared_cell: port::get64(raw, DESCRIPTOR_SHARED_CELL),
             pc: port::get64(raw, 24),
             sp: port::get64(raw, 32),
             capsule_addr: port::get64(raw, 40),
@@ -164,8 +160,8 @@ impl Descriptor {
             return Err(Refusal::BadArgs(start));
         }
         if route::has_direct() {
-            // No descriptor version carries a route continuation. Silently
-            // inheriting one would be hidden cross-world state.
+            // The descriptor carries no route continuation. Silently inheriting
+            // one would be hidden cross-world state.
             return Err(Refusal::BadArgs(1));
         }
         Ok((start, end))
@@ -396,18 +392,30 @@ fn park_and_capture(state: &mut State, local_caller: Option<usize>) -> Result<()
     Ok(())
 }
 
+/// An 8-aligned staging buffer for `__gate_copy`.
+///
+/// `trap::access_width` picks the transfer width from the operator's address and
+/// the length, so a doubleword-wide *read* of operator memory is also a
+/// doubleword-wide *store* into whatever the gate handed it as a destination.  A
+/// bare `[u8; N]` local is 1-aligned by type: QEMU emulates the misaligned store
+/// and nothing is ever noticed, but the U54 cores on the BeagleV-Fire target trap
+/// on it, and the trap would surface as a spurious `AccessFault` rollback of a
+/// transition that was fine.  `port::TxBuf` is aligned for exactly this reason.
+#[repr(C, align(8))]
+struct Scratch<const N: usize>([u8; N]);
+
 fn hash_range(start: u64, end: u64) -> Result<[u8; 32], Refusal> {
     let mut at = start;
     let mut hash = crate::sha256::Sha256::new();
-    let mut scratch = [0u8; 256];
+    let mut scratch = Scratch([0u8; 256]);
     while at < end {
-        let n = ((end - at) as usize).min(scratch.len());
+        let n = ((end - at) as usize).min(scratch.0.len());
         let width = trap::access_width(at, n);
-        let got = unsafe { trap::__gate_copy(scratch.as_mut_ptr() as u64, at, n, width) };
+        let got = unsafe { trap::__gate_copy(scratch.0.as_mut_ptr() as u64, at, n, width) };
         if got != n {
             return Err(Refusal::AccessFault(at + got as u64));
         }
-        hash.update(&scratch[..n]);
+        hash.update(&scratch.0[..n]);
         at += n as u64;
     }
     Ok(hash.finish())
@@ -720,18 +728,17 @@ pub fn activate_local(
     let caller = csr::hartid();
     let staged = {
         let mut guard = Guard::take()?;
-        if descriptor_len != DESCRIPTOR_V1_LEN
-            && descriptor_len != DESCRIPTOR_V2_LEN
-            && descriptor_len != DESCRIPTOR_V3_LEN
-        {
+        if descriptor_len != DESCRIPTOR_LEN {
             return Err(Refusal::BadArgs(descriptor_len as u64));
         }
-        let mut body = [0u8; ACTIVATE_MAX_LEN];
-        port::put64(&mut body, 0, capability);
+        // 8-aligned, so the descriptor lands at `body.0[8..]` — also 8-aligned —
+        // whatever width `access_width` picks.  See `Scratch`.
+        let mut body = Scratch([0u8; ACTIVATE_MAX_LEN]);
+        port::put64(&mut body.0, 0, capability);
         let width = trap::access_width(descriptor_addr, descriptor_len);
         let got = unsafe {
             trap::__gate_copy(
-                body[8..].as_mut_ptr() as u64,
+                body.0[8..].as_mut_ptr() as u64,
                 descriptor_addr,
                 descriptor_len,
                 width,
@@ -740,7 +747,7 @@ pub fn activate_local(
         if got != descriptor_len {
             return Err(Refusal::AccessFault(descriptor_addr + got as u64));
         }
-        let body = &body[..8 + descriptor_len];
+        let body = &body.0[..8 + descriptor_len];
         let (_, descriptor) = Descriptor::parse(body)?;
         validate_local_ownership(
             caller,

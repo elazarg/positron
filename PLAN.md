@@ -74,8 +74,8 @@ os/
 │   ├── transcript/           #   writer, replayer, differ
 │   └── planner0/             #   scripted baseline planner (judgment benchmark control arm)
 ├── gate/                     # machine-side stub (Rust no_std + asm), M1+; kloc budget enforced in CI
-├── recipes/                  # operator corpus: per-recipe source + prebuilt blob + sidecar + notes
-│   ├── uart-echo/  virtio-net/  tcp/  pmp-cell/  tiny-mux/ ...
+├── recipes/                  # operator corpus: per-recipe source + sidecar + notes (the blob is built, not committed)
+│   ├── ecall-reflex/  virtio-net/  rtc-tick/  media-sink/  terminal-stream/
 ├── workloads/                # hello, crash, hostile-spin, http, batch, untrusted-guest, ...
 ├── bench/                    # judgment benchmark, perf rigs, Linux baseline image, results/
 ├── formal/                   # Lean: executable gate model + proofs (W5)
@@ -162,7 +162,7 @@ Work items:
 8. **DONE:** `tools/inventory` accepts semantic component names only when their
    claimed poke/entry/route/backend evidence exists in the transcript. The M2
    measured and declared inventories agree with no gap.
-9. **DONE (candidate initial world):** `interactive-v0` composes the gate,
+9. **DONE (candidate initial world):** `interactive` composes the gate,
    `virtio-net`, a separate `terminal-stream` TCP reflex, and a 1.9 KiB
    transport-independent application across four harts. `./positron world
    interactive` installs the declared physical layout through ordinary
@@ -182,7 +182,7 @@ are published in `bench/results/M2-exit.md`.
 ### M2.5 — Media contracts — **DONE**
 
 The Doom platform edge is now specified as operator cargo rather than a gate
-feature. `protocols/media-v1.md` defines two-slot indexed video and bounded
+feature. `protocols/media.md` defines two-slot indexed video and bounded
 PCM audio; `harness/media.py` provides the incremental host stream codec and
 golden unit tests. `recipes/media-sink` is now the first replaceable consumer:
 it validates and drains both rings with bounded drop accounting. The Doom cargo
@@ -341,7 +341,7 @@ Work items:
    one physical shared cell that is not copied or restored on rollback; a live
    provisional successor writes it and recovery observes the same bytes.
    This closes accidental copy rewind. The gate now also withholds descriptor
-   I/O PMP authority throughout `Provisional`; `MXACKNOW` installs it on the
+   I/O PMP authority throughout `Provisional`; `PXACKNOW` installs it on the
    calling successor hart while atomically ending rollback. Lean proves
    `provisional_cannot_commit`, and a live attempted MMIO load faults with
    `pmpio == 0`.
@@ -382,7 +382,7 @@ Work items:
 
 Exit (DESIGN.md §14 M5): successor entered and finalized with capsule intact; bad successor rolls back; no duplicated authority; budgets green.
 
-Current gate: **3317/4000**. M5 exit is met on the QEMU `virt` reference
+Current gate: **3307/4000**. M5 exit is met on the QEMU `virt` reference
 platform: the local constructor builds and enters one fixed-layout successor
 with exact CPU-memory ownership, the virtio-net owner crosses a tested
 reset-safe continuation boundary, bad successors roll back, and provisional
@@ -477,7 +477,7 @@ an embodied continuation capsule.
   polling actuator failing to drain gate-owned device interrupts. Until M5,
   further growth is for bugs only; any exception is another
   falsification-#1 data point.
-- **W3 Recipe corpus** — every recipe ships source + blob + sidecar + a note stating its assurance level; corpus versioned with the mind, never resident on the machine (checklist §9.7).
+- **W3 Recipe corpus** — every recipe ships source + sidecar + a note stating its assurance level; corpus versioned with the mind, never resident on the machine (checklist §9.7). The sidecar carries the blob's SHA-256 rather than the blob: a committed binary nobody can reproduce from the source beside it is worse than no binary. CI fails if the two disagree.
 - **W4 Measurement** — `bench/results/` is append-only; every milestone's exit numbers land there with the transcript that produced them. The scoreboard tracks the §14 metrics table.
 - **W5 Formal (Lean)** — starts after M1 freezes the protocol: executable model of the gate's state (harts, PMP range, routes, watchdog) → sovereignty invariant → M5's transition machine → transition safety, commit uniqueness, exclusive ownership (DESIGN.md §15, in that order of mechanization: transition safety first is the design's call; sovereignty is its precondition, so model it first, prove transition safety first against it).
 - **W6 Embodiment** — begins as simulation in M2 and remains outside the gate:
@@ -491,9 +491,9 @@ an embodied continuation capsule.
 | Milestone | Feeds criteria (DESIGN.md §13) |
 |---|---|
 | M0 | #4 first data — **measured: judgment paid on nothing.** `planner0:decode` reaches 3/3 on the repair task and a 40-line `keyword-scanner` reaches 7/7 on the layout task, both with no model. T3's published result is **withdrawn**: the task pre-translated the semantics it claimed to test. See `bench/results/M0-exit.md`. |
-| M1 | #1 budget watch begins — gate **1801**/2000. Grew 1406 → 1425 → 1554 → 1801 across three rounds of bug-fixing, all mechanism (nested-trap stack, per-hart delegation and CSR execution, snapshot capture, fault fixup, actuator election, transactional routes). Counted per round in `bench/results/M1-exit.md`; the remaining 199-line margin is now narrow and explicit. |
+| M1 | #1 budget watch begins — gate **1801**/2000, with a 199-line margin that is narrow and explicit. Every line above the first estimate is mechanism, not policy: nested-trap stack, per-hart delegation and CSR execution, snapshot capture, fault fixup, actuator election, transactional routes. Counted in `bench/results/M1-exit.md`. |
 | M2 | #2, #3 first data |
-| M3 | #2, #7; PMP-cell safety needed **78 new gate lines**, contrary to the original “unchanged” estimate. The society run exposed four further context/watchdog/interrupt bugs; their fixes bring the gate to **1895**/2000. Live probes cover confinement, code repair, parked-context integrity, delegated interrupt preservation, and gate-owned device delivery. |
+| M3 | #2, #7; PMP-cell safety costs **78 gate lines**, against an estimate of zero — a falsification-#1 data point in itself. Gate at **1895**/2000. Live probes cover confinement, code repair, parked-context integrity, delegated interrupt preservation, and gate-owned device delivery. |
 | M4 | #4 verdict, #3 strengthened — **LLM clause fired.** Adaptation beat static controls, but live Sonnet tied `planner0` on both credible families at far greater latency/cost. The reference operator is now checker/planner/probe first, model/human escalation last. See `bench/results/M4-exit.md`. |
 | M5 | #5, #6 (emulated device), #1 (v2 budget) |
 | M6 | #6 (real device), pre-embodiment review of #1–#7 |

@@ -1,6 +1,11 @@
 # Build outputs. Nothing generated is authoritative; every blob is rebuildable
-# from source in this tree (recipes ship source *and* blob per PLAN.md W3, but
-# the blobs that matter are committed under recipes/, not here).
+# from source in this tree. No blob is committed anywhere: a recipe ships its
+# source and a sidecar carrying the blob's SHA-256 (PLAN.md W3), which is the
+# same guarantee without a binary nobody can reproduce.
+#
+# `build/doom/` and `build/cache/` are the fetched GPL engine and its verified
+# tarball (workloads/doom/UPSTREAM.json). They are downloaded, never committed:
+# this repository is MIT, and the four exceptions are in workloads/doom/.
 /build/
 target/
 /formal/.lake/
