@@ -262,9 +262,14 @@ class TerminalSink:
     UPPER_HALF = "▀"
 
     def __init__(self, palette: Palette | None = None, *, output_fd: int = 1,
-                 colour: bool | None = None) -> None:
+                 colour: bool | None = None, status_rows: int = 0) -> None:
         self.palette = palette or Palette()
         self.output_fd = output_fd
+        #: Lines kept below the picture. Anything printed to the terminal by
+        #: someone else is erased by the next repaint, so text that should
+        #: persist has to be redrawn as part of the frame.
+        self.status_rows = status_rows
+        self.status: list[str] = []
         self.dropped = 0
         self.closed = False
         if colour is None:
@@ -284,7 +289,7 @@ class TerminalSink:
         except OSError:
             return 80, 24
         # One row short: writing the bottom-right cell scrolls some terminals.
-        return max(16, size.columns), max(8, size.lines - 1)
+        return max(16, size.columns), max(8, size.lines - 1 - self.status_rows)
 
     def write(self, pixels: bytes) -> None:
         if len(pixels) < WIDTH * HEIGHT:
@@ -318,10 +323,17 @@ class TerminalSink:
                 out.append("\r\n")
             last_pair = None
         out.append("\x1b[0m")
+        for line in self.status[-self.status_rows:] if self.status_rows else []:
+            out.append("\r\n" + line[: self.columns] + "\x1b[K")
         try:
             os.write(self.output_fd, "".join(out).encode())
         except (BrokenPipeError, OSError):
             self.dropped += 1
+
+    def say(self, line: str) -> None:
+        """Add a line to the status area, to be redrawn with the next frame."""
+        self.status.append(line)
+        del self.status[: max(0, len(self.status) - 64)]
 
     def close(self) -> None:
         self.closed = True

@@ -77,6 +77,14 @@ def main() -> int:
         help="map the machine's RAM so frames arrive at emulation speed "
              "instead of ~2s each through the gate",
     )
+    parser.add_argument(
+        "--mind", nargs="?", const="scripted", metavar="scripted",
+        help="run a mind against the live world while Doom keeps playing",
+    )
+    parser.add_argument(
+        "--mind-fault", action="store_true",
+        help="break a reflex once the mind has handed one over, for it to find",
+    )
     parser.add_argument("--speaker", nargs="?", const="default", metavar="ALSA_DEVICE")
     args, rest = parser.parse_known_args()
     _check_iwad(parser, args.iwad)
@@ -105,6 +113,12 @@ def main() -> int:
         os.environ["POSITRON_DOOM_PLAYER"] = args.player
     if args.pixel_channel:
         os.environ["POSITRON_DOOM_PIXEL_CHANNEL"] = "1"
+    if args.mind:
+        os.environ["POSITRON_DOOM_MIND"] = args.mind
+        if args.mind_fault:
+            os.environ["POSITRON_DOOM_MIND_FAULT"] = "1"
+    elif args.mind_fault:
+        parser.error("--mind-fault needs --mind; there would be nobody to notice")
     if args.speaker:
         os.environ["POSITRON_DOOM_SPEAKER"] = args.speaker
     from harness.worlds import interactive

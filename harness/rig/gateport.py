@@ -114,6 +114,9 @@ class GatePortRig(Rig):
         self._last_tick = 0.0
         self._event_sink: Callable[[Event], None] | None = None
         self._keepalives = 0
+        #: One port, one conversation at a time. Reentrant because a verb's
+        #: own frame pump legitimately re-enters from the same thread.
+        self._port_lock = threading.RLock()
 
     # -- lifecycle ---------------------------------------------------------
 
@@ -337,7 +340,22 @@ class GatePortRig(Rig):
         raise RigClosed(f"the gate never sent {schema.event_name(op)}")
 
     def _txn(self, verb: Verb, body: bytes = b""):
-        """One command, one answer. Refusals come back as `VerbError`."""
+        """One command, one answer. Refusals come back as `VerbError`.
+
+        Serialised against every other port user. The port is one 16550 with a
+        request/response protocol on it, and two threads interleaving their
+        frames on it does not corrupt a byte — it corrupts the *pairing*, so
+        one caller consumes the other's answer and both eventually time out
+        with `peek got no answer`. That has been the same bug three times: the
+        ANSI display against the keepalive, the pixel-channel port going quiet,
+        and the mind's commands against the keepalive. The rule was a comment
+        enumerating who may touch the rig; it is now a lock, so a second user
+        waits its turn instead of destroying the session.
+        """
+        with self._port_lock:
+            return self._txn_locked(verb, body)
+
+    def _txn_locked(self, verb: Verb, body: bytes = b""):
         tag = self._send(verb, body)
         deadline = time.monotonic() + self.cfg.timeout
         while time.monotonic() < deadline:
@@ -449,13 +467,16 @@ class GatePortRig(Rig):
     # -- events ------------------------------------------------------------
 
     def poll_events(self, timeout: float = 0.0) -> list[Event]:
-        self._keepalive()
-        self._pump(timeout)
-        out, self._events = self._events, []
-        if any(ev.name == "tick" for ev in out):
-            self._last_tick = time.monotonic()
-        self._check_liveness()
-        return out
+        # Holds the same lock as `_txn`: the keepalive thread reads frames off
+        # the very same port a verb is waiting on an answer from.
+        with self._port_lock:
+            self._keepalive()
+            self._pump(timeout)
+            out, self._events = self._events, []
+            if any(ev.name == "tick" for ev in out):
+                self._last_tick = time.monotonic()
+            self._check_liveness()
+            return out
 
     def _check_liveness(self) -> None:
         """Notice that the machine has stopped talking.
@@ -536,7 +557,15 @@ class GatePortRig(Rig):
         subprocess can spend seconds without making either call, which used to
         let the unreachable-operator backstop park a healthy world mid-thought.
         This bounded helper polls from one background thread for exactly that
-        idle interval. The caller must not issue concurrent rig operations.
+        idle interval.
+
+        It used to add "the caller must not issue concurrent rig operations",
+        which was a request rather than an invariant, and three separate bugs
+        walked through it. Both this and `_txn` now take the port lock, so a
+        caller that does issue them is serialised rather than corrupted. What
+        is still worth choosing deliberately is whether to run this at all: a
+        session that already talks to the rig keeps the port alive by doing so,
+        and does not need a second thread doing it too.
 
         Semantic events observed while the caller is idle are put back at the
         head of the delivery queue after the thread stops.  Watchdog ticks are

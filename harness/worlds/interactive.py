@@ -12,6 +12,7 @@ import struct
 import subprocess
 import sys
 import termios
+import threading
 import time
 import tty
 from pathlib import Path
@@ -22,7 +23,7 @@ if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
 from bench.rawnet import GUEST_IP, GUEST_MAC, RawTcpPeer  # noqa: E402
-from harness.devices.virtio_net import VirtioNet  # noqa: E402
+from harness.devices.virtio_net import NET_CONTINUATION_BYTES, VirtioNet  # noqa: E402
 from harness.dtb import Dtb  # noqa: E402
 from harness.elf import ElfImage  # noqa: E402
 from harness.physical_media import Palette, SharedRam, TerminalSink  # noqa: E402
@@ -44,6 +45,11 @@ DOOM_IWAD = Path(os.environ.get("POSITRON_IWAD", ""))
 #: instead of two seconds each through the gate's UART. Opt-in: it changes how
 #: QEMU is started, and the acceptance run should not depend on it.
 DOOM_PIXEL_CHANNEL = os.environ.get("POSITRON_DOOM_PIXEL_CHANNEL") == "1"
+#: Run a mind against the live world while the application keeps running.
+DOOM_MIND = os.environ.get("POSITRON_DOOM_MIND") or ""
+#: Break a reflex under the mind once it has finished the handoff. The mind is
+#: not told; finding it is the job.
+MIND_FAULT = bool(os.environ.get("POSITRON_DOOM_MIND_FAULT"))
 GATE = REPO / MANIFEST["components"]["gate"]["image"]
 DRIVER = REPO / MANIFEST["components"]["virtio-net"]["image"]
 TERMINAL = REPO / MANIFEST["components"]["terminal-stream"]["image"]
@@ -74,6 +80,7 @@ TERMINAL_STACK = _address("terminal_stack_top")
 APPLICATION_STACK = _address("application_stack_top")
 APPLICATION_INPUT = _address("application_input_ring")
 APPLICATION_OUTPUT = _address("application_output_ring")
+HANDOFF_RECORD = _address("handoff_record")
 FRAME_RING = 0x83C00000
 AUDIO_RING = 0x83D00000
 AUDIO_CAPACITY = 65536
@@ -152,6 +159,7 @@ class InteractiveWorld:
         driver_symbols: dict[str, int],
         terminal_symbols: dict[str, int],
         application_symbols: dict[str, int],
+        component_plan: dict[str, dict[str, Any]] | None = None,
     ):
         self.workdir = workdir
         self.raw = raw
@@ -165,6 +173,13 @@ class InteractiveWorld:
         self.driver_symbols = driver_symbols
         self.terminal_symbols = terminal_symbols
         self.application_symbols = application_symbols
+        self.component_plan = component_plan or {}
+        self.faults: list[dict[str, Any]] = []
+        self.pending_fault = ""
+        #: Transcript sequence range the mind was live for.
+        self.mind_window = (0, 0)
+        self.mind_port = None
+        self.mind = None
         self.external_commands: int | None = None
         self.verdict: dict[str, Any] | None = None
         self._closed = False
@@ -337,9 +352,7 @@ class InteractiveWorld:
                 rig.poke(AUDIO_RING, audio_header)
 
             claim = plic + 0x20_0000 + 0x1000 * (2 * DRIVER_HART + 1) + 4
-            rig.poke(
-                driver_symbols["CONFIG"],
-                struct.pack(
+            driver_config = struct.pack(
                     "<9Q",
                     base,
                     claim,
@@ -350,11 +363,9 @@ class InteractiveWorld:
                     ETHERNET_RX,
                     ETHERNET_TX,
                     0,
-                ),
             )
-            rig.poke(
-                terminal_symbols["CONFIG"],
-                struct.pack(
+            rig.poke(driver_symbols["CONFIG"], driver_config)
+            terminal_config = struct.pack(
                     "<11Q",
                     ETHERNET_RX,
                     ETHERNET_TX,
@@ -367,18 +378,52 @@ class InteractiveWorld:
                     mtime,
                     clock_hz,
                     0x50_4F_53_49_54_52_4F_4E,
-                ),
             )
-            rig.poke(
-                application_symbols["CONFIG"],
-                struct.pack(
+            rig.poke(terminal_symbols["CONFIG"], terminal_config)
+            application_config = struct.pack(
                     "<4Q",
                     APPLICATION_INPUT,
                     APPLICATION_OUTPUT,
                     mtime,
                     clock_hz,
-                ),
             )
+            rig.poke(application_symbols["CONFIG"], application_config)
+
+            # Exactly what each component was built from, kept so it can be
+            # rebuilt the same way. A mind that replaces a reflex re-pokes
+            # these bytes rather than inventing its own configuration, which
+            # is the difference between a restart and a different machine.
+            component_plan = {
+                "virtio-net": {
+                    "hart": DRIVER_HART, "image": str(DRIVER),
+                    "entry": "_net_start", "sp": DRIVER_STACK,
+                    "config_addr": driver_symbols["CONFIG"],
+                    "config": driver_config.hex(),
+                    "stats_addr": driver_symbols["STATS"], "stats": 10,
+                    # device-continuation-v1: this reflex can be handed off
+                    # rather than merely restarted. CONTROL drives the quiesce
+                    # handshake, CONTINUATION is where it publishes the record,
+                    # and the successor reads it back through the last u64 of
+                    # its own CONFIG.
+                    "control_addr": driver_symbols["CONTROL"],
+                    "continuation_addr": driver_symbols["CONTINUATION"],
+                    "continuation_bytes": NET_CONTINUATION_BYTES,
+                },
+                "terminal-stream": {
+                    "hart": TERMINAL_HART, "image": str(TERMINAL),
+                    "entry": "_terminal_stream_start", "sp": TERMINAL_STACK,
+                    "config_addr": terminal_symbols["CONFIG"],
+                    "config": terminal_config.hex(),
+                    "stats_addr": terminal_symbols["STATS"], "stats": 9,
+                },
+                "application": {
+                    "hart": APPLICATION_HART, "image": str(APPLICATION),
+                    "entry": "_stream_shell_start", "sp": DOOM_STACK if DOOM_MODE else APPLICATION_STACK,
+                    "config_addr": application_symbols["CONFIG"],
+                    "config": application_config.hex(),
+                    "stats_addr": application_symbols["STATS"], "stats": 7,
+                },
+            }
 
             route_vector = vec_plic(irq)
             rig.route(
@@ -459,6 +504,7 @@ class InteractiveWorld:
                 driver_symbols=driver_symbols,
                 terminal_symbols=terminal_symbols,
                 application_symbols=application_symbols,
+                component_plan=component_plan,
             )
         except BaseException:
             if peer_socket is not None:
@@ -571,6 +617,45 @@ class InteractiveWorld:
             result["media"] = media
         return result
 
+    def _commands_on_hart(self, hart: int, window: tuple[int, int]) -> int:
+        """Verbs in the transcript that named this hart, within `window`.
+
+        The claim the whole demonstration rests on: whatever the mind did to
+        the machine, it never reached into the running application. The window
+        matters — the launcher necessarily `run`s the application on that hart
+        to start it, and shutdown parks it. Neither is the mind.
+        """
+        from harness.transcript.record import read_jsonl
+
+        count = 0
+        for record in read_jsonl(str(self.workdir / "transcript.jsonl")):
+            if record.dir != "cmd":
+                continue
+            if not window[0] <= record.seq <= window[1]:
+                continue
+            if (record.args or {}).get("hart") == hart:
+                count += 1
+        return count
+
+    def induce_reflex_fault(self, name: str) -> None:
+        """Break a running reflex, without telling the mind.
+
+        Parking the hart is how a reflex stops being a reflex: it is no longer
+        executing, its rings stop draining, and nothing announces it. The error
+        slot is set because that is what a reflex that noticed its own fault
+        would do, and it gives the mind something legible to find without
+        having to infer liveness from ring arithmetic.
+        """
+        plan = self.component_plan.get(name)
+        if plan is None or self._closed:
+            return
+        try:
+            self.rig.park(plan["hart"])
+            self.rig.poke(plan["stats_addr"] + 8, struct.pack("<Q", 0xDEAD))
+            self.faults.append({"component": name, "hart": plan["hart"]})
+        except Exception:  # noqa: BLE001 - a scenario prop must not kill the world
+            pass
+
     def close(self) -> None:
         if self._closed:
             return
@@ -616,6 +701,62 @@ class InteractiveWorld:
             "no surfaced IRQ or trap": not state.get("surfaced_events", ["unknown"]),
             "clean shutdown": not close_errors,
         }
+        if self.mind_port is not None:
+            # Two of the checks above measure the *absence* of an operator, and
+            # a mind is an operator. Replacing them keeps the verdict honest
+            # rather than red for the thing it was asked to demonstrate:
+            #   - "no gate command during interaction" is what the mind is;
+            #   - "terminal accepted a connection" counts connections held by
+            #     the reflex now running, and the mind replaced it, so the
+            #     count restarts at zero. The session really is dropped.
+            checks.pop("no gate command during interaction", None)
+            checks.pop("terminal accepted a connection", None)
+            findings = self.mind.findings if self.mind else []
+            observed = [
+                int(entry["answer"].split()[0].split("=")[1])
+                for entry in self.mind_port.log
+                if entry["command"] == "frames" and entry["answer"].startswith("published=")
+            ]
+            checks["the application drew through every mind action"] = (
+                len(observed) >= 2
+                and all(b >= a for a, b in zip(observed, observed[1:]))
+                and observed[-1] > observed[0]
+            )
+            checks["no gate command touched the application hart"] = (
+                self._commands_on_hart(APPLICATION_HART, self.mind_window) == 0
+            )
+            # Two claims, because one word would blur them: the successor
+            # can validate everything its predecessor handed it and still
+            # never acquire the device.
+            # A rendezvous *is* a trap: the gate freezes a context on a
+            # question it cannot answer and the operator answers it. So in mind
+            # mode the claim is not that no trap surfaced, but that every one
+            # that did was one the mind deliberately caused and resolved.
+            answered = len([
+                finding for finding in findings
+                if finding["step"] == "rendezvous" and finding["ok"]
+            ])
+            surfaced = state.get("surfaced_events", [])
+            if answered:
+                checks.pop("no surfaced IRQ or trap", None)
+                checks["every surfaced trap was one the mind answered"] = (
+                    [event for event in surfaced if event != "trap"] == []
+                    and 0 < len(surfaced) <= answered
+                )
+            checks["the successor validated the inherited record"] = any(
+                finding["step"] in ("record-validated", "handoff") and finding["ok"]
+                for finding in findings
+            )
+            checks["the successor continued the ethernet stream"] = any(
+                finding["step"] == "handoff" and finding["ok"] for finding in findings
+            )
+            checks["the mind finished what it started"] = bool(findings) and all(
+                finding["ok"] for finding in findings
+            )
+            checks["every induced fault was repaired"] = len(self.faults) == len([
+                finding for finding in findings
+                if finding["step"] == "repair" and finding["ok"]
+            ])
         transcript_problems = validate_transcript(
             str(self.workdir / "transcript.jsonl")
         )
@@ -627,6 +768,11 @@ class InteractiveWorld:
             "state": state,
             "close_errors": close_errors,
             "transcript_problems": transcript_problems,
+            "mind": {
+                "commands": self.mind_port.log if self.mind_port else [],
+                "findings": self.mind.findings if self.mind else [],
+                "induced_faults": self.faults,
+            } if self.mind_port is not None else None,
             "checks": checks,
             "ok": all(checks.values()),
         }
@@ -687,6 +833,20 @@ def _interactive_session(client: RawTcpPeer) -> None:
             os.write(output_fd, b"\r\n")
 
 
+class _MindSession:
+    """What `harness.cli.Repl` needs of a session: a rig and the raw backend.
+
+    Deliberately not a `cli.Session`: that owns a machine and a transcript of
+    its own, and the mind must act on *this* world, through the same
+    transcribing rig as everything else, so its commands land in the same
+    record.
+    """
+
+    def __init__(self, world: "InteractiveWorld") -> None:
+        self.rig = world.rig
+        self.raw = world.raw
+
+
 def _doom_palette() -> Palette:
     """The operator's own IWAD says what the frame's indices mean."""
     from harness.wad import WadError, playpal
@@ -736,13 +896,52 @@ def _doom_session(world: InteractiveWorld, client: RawTcpPeer) -> None:
             file=sys.stderr,
         )
     elif chosen == "terminal":
-        display = TerminalSink(palette, output_fd=output_fd)
+        # Give the mind room under the picture when there is a mind; its
+        # narration is otherwise erased by the next repaint, a fifth of a
+        # second later.
+        display = TerminalSink(palette, output_fd=output_fd,
+                               status_rows=6 if DOOM_MIND else 0)
     else:
         display = FramebufferSink(chosen, palette=palette)
     if os.environ.get("POSITRON_DOOM_SPEAKER"):
         speaker = SpeakerSink(os.environ["POSITRON_DOOM_SPEAKER"])
     if DOOM_PIXEL_CHANNEL:
         ram = SharedRam(world.workdir / "ram.bin")
+    mind_port = mind_thread = mind = None
+    if DOOM_MIND:
+        from harness.worlds import mind as mind_module
+
+        from harness.cli import Repl
+
+        mind_port = mind_module.MindPort(
+            world,
+            Repl(_MindSession(world)),
+            {
+                "frame_ring": FRAME_RING,
+                "rings": [
+                    ("eth_rx", ETHERNET_RX, 24), ("eth_tx", ETHERNET_TX, 24),
+                    ("app_in", APPLICATION_INPUT, 16),
+                    ("app_out", APPLICATION_OUTPUT, 16),
+                ],
+                "handoff_record": HANDOFF_RECORD,
+            },
+        )
+        world.mind_port = mind_port
+        def report(line: str) -> None:
+            if isinstance(display, TerminalSink):
+                display.say(f"mind: {line}")
+            else:
+                print(f"mind: {line}\r", file=sys.stderr, flush=True)
+
+        mind_thread, mind = mind_module.start(mind_port, report)
+        world.mind = mind
+        world.mind_window = (world.transcript.seq, world.transcript.seq)
+        # The fault is armed against the mission's progress, not the clock. A
+        # wall-clock timer raced the handoff: fire too early and the handoff's
+        # own reload wipes the evidence, too late and the mind has stopped
+        # looking. "After it has finished handing the reflex over" is the thing
+        # actually meant, and it is observable.
+        fault_after = "handoff" if MIND_FAULT else ""
     if old_attributes is not None:
         tty.setraw(input_fd)
     last = 0
@@ -776,6 +975,16 @@ def _doom_session(world: InteractiveWorld, client: RawTcpPeer) -> None:
                     client.send(before)
                 if separator:
                     return
+            if mind_port is not None:
+                # The mind's commands run here, on the thread that owns the
+                # rig, between frames. That is what lets a mind be slow: it
+                # can take as long as it likes to decide, and the machine
+                # neither waits for it nor loses its port while it thinks.
+                mind_port.service()
+                if fault_after and not world.faults and mind is not None:
+                    if any(finding["step"] == fault_after
+                           for finding in list(mind.findings)):
+                        world.induce_reflex_fault("virtio-net")
             if ram is not None:
                 published = ram.u64(FRAME_RING + 40)
             else:
@@ -826,10 +1035,18 @@ def _doom_session(world: InteractiveWorld, client: RawTcpPeer) -> None:
                 audio_p = struct.unpack("<Q", world.rig.peek(AUDIO_RING + 40, 8))[0]
                 audio_c = struct.unpack("<Q", world.rig.peek(AUDIO_RING + 48, 8))[0]
             if audio_p > audio_c:
-                # Keep each presentation tick bounded: the producer may have
-                # wrapped while the operator was away, but a giant historical
-                # drain would monopolize the gate and make Ctrl-] sluggish.
-                available = min(audio_p - audio_c, 4096)
+                # Bounded, but the bound has to exceed what the machine makes.
+                # 44.1 kHz stereo is 176,400 bytes a second; this runs at the
+                # redraw rate, so 4,096 a time was 46% of it. The ring backed
+                # up, the producer dropped what would not fit, and the sound
+                # cut in and out.
+                #
+                # Through the gate the old cap is still right -- a 64 KiB peek
+                # costs seconds and a giant historical drain would monopolise
+                # the port and make Ctrl-] sluggish. From mapped RAM it is a
+                # memcpy, so take enough to keep up with several redraws.
+                cap = 32768 if ram is not None else 4096
+                available = min(audio_p - audio_c, cap)
                 offset = audio_c % AUDIO_CAPACITY
                 first = min(available, AUDIO_CAPACITY - offset)
                 if ram is not None:
@@ -870,6 +1087,15 @@ def _doom_session(world: InteractiveWorld, client: RawTcpPeer) -> None:
             speaker.close()
         if ram is not None:
             ram.close()
+        if mind_port is not None:
+            # Let the mission finish its current thought, then refuse the rest
+            # so its thread cannot block on an answer that will never come.
+            deadline = time.monotonic() + 5.0
+            while mind_thread is not None and mind_thread.is_alive() and time.monotonic() < deadline:
+                mind_port.service()
+                time.sleep(0.01)
+            mind_port.drain()
+            world.mind_window = (world.mind_window[0], world.transcript.seq)
         os.write(output_fd, b"\r\n")
 
 
@@ -893,23 +1119,22 @@ def run(workdir: Path, commands: list[str]) -> dict[str, Any]:
                 )
                 _doom_session(world, client) if DOOM_MODE else _interactive_session(client)
 
-        # `keepalive_while_idle` sustains a port nobody is using, and says in as
-        # many words that the caller must not issue rig operations while it
-        # runs. So the rule is exactly "does this session touch the rig?", and
-        # both answers have already been got wrong once:
-        #
-        #   - The shell, the command runner and the smoke window touch only the
-        #     TCP client, so they need it.
-        #   - Doom's ANSI presentation peeks the frame ring continuously: it
-        #     *is* the traffic. Running a keepalive alongside it put two writers
-        #     on one UART and killed the world with `peek got no answer in
-        #     30.0s` before a single frame reached the terminal.
-        #   - Doom with `--pixel-channel` reads frames from mapped memory and
-        #     so touches the rig no more than the shell does. Leaving it out
-        #     there let the port go quiet, the machine lost its NIC interrupts,
-        #     and keystrokes stopped arriving after the first one — a dead
-        #     keyboard, reported as "the game ignores me".
-        touches_the_rig = DOOM_MODE and not smoke and not DOOM_PIXEL_CHANNEL
+        # Who keeps the port alive. Since GatePortRig serialises the port,
+        # running a keepalive beside another rig user is no longer *unsafe* —
+        # it is merely redundant, and the failure it used to cause (two writers
+        # interleaving frames, `peek got no answer in 30.0s`) is now structurally
+        # impossible. What remains is the other half of the old bug: a session
+        # that touches the rig needs no keepalive, and one that does not must
+        # have it, or the port goes quiet and the machine loses its NIC
+        # interrupts. The command runner, the smoke window and the shell talk
+        # only to the TCP client; a display without a pixel channel reads frames
+        # through the gate; a mind issues verbs.
+        reads_frames_through_the_gate = (
+            DOOM_MODE and not smoke and not DOOM_PIXEL_CHANNEL
+        )
+        touches_the_rig = reads_frames_through_the_gate or (
+            DOOM_MODE and not smoke and bool(DOOM_MIND)
+        )
         if touches_the_rig:
             session()
         else:

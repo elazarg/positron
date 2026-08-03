@@ -105,6 +105,51 @@ answers several of Doom's keys itself. `--display /dev/fb0` writes to a Linux
 fbdev device; that needs the `video` group and a console the compositor is not
 holding.
 
+## A mind operating the world while it plays
+
+```sh
+./positron world doom --iwad "$WAD" --pixel-channel --mind --mind-fault 14
+```
+
+Doom keeps drawing on hart 3 while something else operates the machine
+underneath it: it surveys the components, watches the frame sequence and the
+rings, replaces the terminal reflex on hart 2, then finds and repairs a reflex
+the scenario breaks under it.
+
+The mind here is a page of Python (`harness/worlds/mind.py`), not a model, and
+that is the point — DESIGN.md §13.4 asks whether an LLM-grade mind adds
+anything over a page of heuristics, and none of this mission needs judgment.
+What it needs is authority over a running machine, and the surface it is given
+is the one a model would get: a single `submit(str) -> str` channel. It sends
+verb commands and reads text. `load`, `configure` and `start` are operator-side
+compositions that expand into ordinary `poke` and `run` verbs and land in the
+transcript like any others; everything else is `harness.cli.Repl`, the same
+dispatcher the console and `opctl` use. There is no privileged path, so a model
+behind the same channel would do the same work, only slower.
+
+Slower costs nothing. The mind runs in its own thread and its commands are
+serviced by the presentation loop between frames, so thinking time is not
+machine time: the loop keeps drawing and keeps the port alive while the mind
+decides. The rig still has exactly one user, which is what keeps this from
+being the two-writers bug twice over.
+
+`--mind-fault N` breaks a reflex N seconds in, without telling the mind. The
+verdict records every command it issued and what came back, and adds four
+checks:
+
+| check | what it means |
+|---|---|
+| the application drew through every mind action | the frame sequence the mind itself observed rose the whole way |
+| no gate command touched the application hart | scoped to the mind's window — the launcher must `run` hart 3 to start it, and shutdown parks it |
+| the mind finished what it started | every step it attempted succeeded |
+| every induced fault was repaired | one repair per fault, no repair claimed that did not happen |
+
+Replacing the terminal reflex drops its TCP session, since smoltcp's state
+lives inside the reflex and not in shared memory. That is why the verdict's
+connection count restarts at zero, and why the keyboard needs reconnecting
+after a swap. The frame path is unaffected, which is the property being shown:
+Doom's pixels do not flow through either reflex.
+
 ## Controls
 
 Keystrokes are read from stdin and forwarded over TCP. With `--display window`
