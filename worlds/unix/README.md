@@ -10,7 +10,9 @@ Start the session from the repository root.
 By default enter `guest` at the login prompt. The launcher trusts the local operator.
 There is one account, UID 1000, with no password or network login. Start in
 `/home/guest`. Type `exit` to end the session or Ctrl-] to disconnect.
-**All files are session-local.** A new launch starts with an empty home.
+**All files are local to a machine.** A new launch starts with an empty home.
+The [owner console](#keep-a-machine-running-across-consoles) keeps that
+machine alive across multiple shell sessions.
 
 After login, run `./positron dashboard --open` in another terminal. Under
 **Sessions**, select the run and open **Controller** for process snapshots,
@@ -65,6 +67,74 @@ records gate verbs and notes on placement and backing changes. Add
 `--trace` for numeric syscall diagnostics on stderr. The shared memory
 channel bypasses port recording. The transcript cannot replay the full
 session or recover files.
+
+## Keep a machine running across consoles
+
+The optional [owner access contract](../../contracts/owner-access.json)
+keeps one QEMU instance, scheduler, process table and filesystem alive
+under a foreground supervisor. Start it in a terminal you will keep open,
+using an unused directory.
+
+```sh
+./positron world unix --contract contracts/owner-access.json --workdir run/desk
+```
+
+From another terminal under the same host account, open a guest shell.
+Run `echo kept > before`, then `mv before after`. Press Ctrl-] to disconnect.
+Open another console while the first is busy if you like.
+
+```sh
+./positron world unix --attach run/desk
+./positron world unix --attach run/desk --command 'cat after'
+```
+
+The second command should print `kept`. For an explicit identity check,
+add `--expect-world ID` using the boot ID printed at launch. Each client
+gets a new BusyBox shell as guest UID and GID 1000. A command client
+has EOF on stdin and distinct stdout, stderr and exit status. A terminal
+client has a private PTY. Exit, disconnect and client death end that
+console's processes. Other consoles and the shared tree continue. No
+reconnection to a previous shell's job list or local variables is implied.
+
+**Stopping the supervisor discards the running machine.** Once all
+consoles have closed, stop it cleanly and check the resulting receipts.
+
+```sh
+./positron world unix --stop run/desk
+python3 -m harness.worlds.unix.access contracts/owner-access.json run/desk
+```
+
+The stop client requests shutdown. Wait for the supervisor to finish
+before checking. The supervisor returns 0 for a verified, exercised,
+successful contract. It returns 125 for a failed assessment or no
+requests. An interrupted supervisor can leave incomplete evidence.
+
+### What the owner can count on
+
+The launcher and clients check Linux peer credentials on a private Unix
+socket. The host user who launched the world is the owner. Any process
+running under that same account can use the console. This grants the
+existing guest rights only. The authority is outside guest account
+files. Ordinary guest directory permissions still govern renames.
+There is no remote login or independent credential recovery service here.
+
+Use `--access-ms N` at launch to change the default 2,000 ms budget.
+The clock starts in the client before connecting. The supervisor records
+an obligation when it accepts a valid request. A new guest shell reads
+the boot ID and returns a challenge and its numeric user and group.
+The client checks the response and writes a receipt before acknowledging
+it. The supervisor checks that the original tree is still installed,
+checks the acknowledgement and then releases the user command. Late
+access remains usable and the deadline violation remains recorded.
+The [trial](../../bench/results/OWNER-ACCESS.md) explains coverage and
+the separate file continuity check.
+
+The contract covers admitted requests during the lifetime of one
+supervisor. Launch failure, lost host access, exhaustion of the task
+slots, a wedged supervisor, lost storage and a reboot can still leave
+you without a working console. No AI is required. This mode uses the
+ordinary Unix executable policy. The pinned image contract below is a
+separate choice. Neither mode enables provider changes.
 
 ## Pin the userspace image
 

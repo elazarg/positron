@@ -40,7 +40,7 @@ owner, world and request. The owner might also get back in unaided. Only
 a fresh observation of control discharges the duty. A previously observed
 `owner_timeout` remains a failure even after recovery.
 
-A real adapter needs an independent owner identity, a definition of retained
+An adapter needs an independent owner identity, a definition of retained
 rights and state, unique request IDs and a trusted clock that emits
 `owner_timeout` on a missed budget. A fresh challenge that exercises a
 chosen right and reads a marker from before disconnect would test more than
@@ -52,10 +52,13 @@ choose the budget and which changes can revoke ownership. A promise that
 This example evaluates reported requests only. With no requests the rule
 can pass vacuously. To support an availability claim, test re-entry from
 reachable states, including after risky transitions, and state what covers
-the intervals between probes. The current [Unix console](../worlds/unix/README.md)
-is disposable. It has neither a persistent identity service nor this
-recovery channel. Its `guest` cannot rename entries in `/etc`. A writable
-directory permits the very same names.
+the intervals between probes. The [Unix owner console](../worlds/unix/README.md#keep-a-machine-running-across-consoles)
+now enforces this contract for the lifetime of one supervisor. The
+[measurements](../bench/results/OWNER-ACCESS.md) include one deliberately
+missed deadline. The host account authorizes fresh control and each
+guest retains UID and GID 1000. A guest cannot rename entries in `/etc`.
+A writable directory permits the very same names. The default Unix
+launch still ends with its terminal.
 
 ### What if a bit changes?
 

@@ -1,0 +1,78 @@
+{
+  "exit_status": 125,
+  "image_sha256": "659d3048d0849dcd03308ece5214c896f657dde1c76ab7a30e9727e3ed8d309b",
+  "forks": 2,
+  "dispatches": {
+    "1": 769
+  },
+  "migrations": 0,
+  "file_spills": 0,
+  "syscalls": {
+    "258": 3,
+    "214": 15,
+    "96": 3,
+    "99": 5,
+    "293": 3,
+    "261": 3,
+    "78": 3,
+    "278": 3,
+    "226": 3,
+    "167": 5,
+    "174": 5,
+    "79": 5,
+    "24": 5,
+    "64": 548,
+    "94": 4,
+    "176": 6,
+    "144": 4,
+    "146": 4,
+    "172": 2,
+    "134": 15,
+    "173": 2,
+    "160": 2,
+    "17": 1,
+    "56": 3,
+    "25": 2,
+    "57": 12,
+    "73": 36,
+    "63": 42,
+    "59": 2,
+    "135": 6,
+    "220": 2,
+    "177": 2,
+    "175": 2,
+    "80": 5,
+    "260": 4,
+    "29": 1,
+    "221": 1
+  },
+  "unsupported": {
+    "258": 3,
+    "293": 3,
+    "167": 5
+  },
+  "changes": [],
+  "provider_counts": {},
+  "access": {
+    "history": {
+      "contract": "fb67687a90958a80b5244181f2815f17298508e7e8d4041649c7e7007f3de571",
+      "events": 7,
+      "status": "violated",
+      "closed": true,
+      "pending": [],
+      "violations": [
+        {
+          "at": 4,
+          "reason": "forbidden",
+          "rule": "missed access budget"
+        }
+      ],
+      "assumptions_lost": []
+    },
+    "requests": 1,
+    "confirmed": 1,
+    "status": "violated",
+    "coverage": "observed"
+  },
+  "transcript_errors": []
+}

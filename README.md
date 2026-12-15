@@ -310,9 +310,20 @@ To pin the source of all executable guest user pages, run
 `./positron world unix --contract contracts/busybox.json`. BusyBox still
 interprets shell input. A different executable is refused. See the
 [boundary and limits](worlds/unix/README.md#pin-the-userspace-image) and
-[recorded session](bench/results/HISTORY.md). The [contract guide](contracts/README.md)
-also models a separate promise to regain control after a failed login.
-That example runs on supplied events. Unix sessions remain disposable.
+[recorded session](bench/results/HISTORY.md). To keep one machine running
+across shell exits and disconnected terminals, use the separate
+[owner console](worlds/unix/README.md#keep-a-machine-running-across-consoles).
+
+```sh
+# Keep the supervisor running in the first terminal.
+./positron world unix --contract contracts/owner-access.json --workdir run/desk
+# In another terminal, reconnect as often as needed.
+./positron world unix --attach run/desk
+```
+
+The [access trial](bench/results/OWNER-ACCESS.md) checks file continuity,
+a stalled reader and a missed deadline. The filesystem lasts until
+supervisor shutdown.
 
 For a blind interaction with a live operator, use the optional
 [Optimistic Fulfillment policy](worlds/unix/OPTIMISTIC.md). It allows a

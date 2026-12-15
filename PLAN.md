@@ -506,18 +506,19 @@ when extending it.
 | Responsibility | Delivered | Remaining acceptance test |
 |---|---|---|
 | Owner | [Goal, permitted sources, thresholds, coverage and scope](contracts/README.md) | State a new goal before selecting a checker. Measure gaps and evidence delay as well as individual calls. |
-| History contracts | [Pinned Unix image trial](bench/results/HISTORY.md), correlated duties, conditional authority and an [owner access specification](contracts/owner-access.json) | Demonstrate re-entry into the same world after disconnect. Distinguish replacement, loss of state and loss of rights. Measure deadlines from an independent receiver. |
+| History contracts | [Pinned Unix image trial](bench/results/HISTORY.md), correlated duties, conditional authority and [live owner access](bench/results/OWNER-ACCESS.md) | Test loss of the supervisor and requests that never reach it. Choose durable state and a separate owner revocation mechanism before promising access across restarts. |
 | Witness | Ordered client receipts, timed samples and a disposable DOS rehearsal | Challenge the checker on an unseen failure and vary initial state. Count false positives and unobserved intervals. |
 | Supervisor | Durable intent, generation checks, readback, controller replacement and replay preflight | Interrupt the actual supervisor during a device change. Reconcile from an independent receiver without repeating a committed effect. |
 | Worker | Fallible scripted choice, inherited pending change, optional model adapter | Give the worker a blind incident and a no-change case. Measure unnecessary interventions and recovery cost relative to a fixed policy. |
 | Evaluator | Offline regrading and negative tests for lost writes, wrong events, altered verdicts and timings | Explain the earlier isolated one-second stall with phase timings. Distinguish scheduling gaps from operator overhead. |
 
 **Scope of the initial contract system.** The Unix launcher can enforce an
-image grant today. Inspection and owner access are executable examples over
-supplied facts. Before adding a persistent owner console, define who can
-revoke access, the acceptable time to regain it and which machine state
-must survive. Test ordinary login and independent recovery separately.
-A new disposable home fails the continuity test.
+pinned image grant or supervise the lifetime of a shared Unix world.
+Owner access now has independent client receipts, an explicit response
+budget and negative tests for lost confirmation and changed identity.
+The live experiment covers re-entry with host authority, file lifetime
+and competition between local clients. Ordinary login failures remain
+a modeled case. The inspection example still runs on supplied facts.
 
 The distributed and hardware extensions remain deferred. The narrower
 service trials leave the TCP experiment and the model comparison open.

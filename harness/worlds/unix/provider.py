@@ -44,6 +44,7 @@ class Task:
     suspended: list | None = None
     instance: int | None = None
     awaiting_dispatch: bool = False
+    console: object | None = None
 
     def mapping_base(self):
         return min(self.mappings, default=BANK - (1 << 20))
@@ -121,14 +122,22 @@ class Provider:
         require(slot is not None, errno.EAGAIN)
         return Memory(self.ram, slot, code=self.code)
 
-    def launch(self, argv, env, stdout=None):
-        self.status = None
+    def launch(self, argv, env, stdout=None, *, console=None):
+        if console is None:
+            self.status = None
+            pid = 1
+        else:
+            pid = self.next_pid
+            self.next_pid += 1
+            console.pid = console.foreground = pid
         fds = {i: Handle(self.tree.tty, os.O_RDWR) for i in range(3)}
         if stdout is not None:
             fds[1] = Handle(stdout, os.O_WRONLY)
-        proc = Task(1, 0, self.allocate(), self.tree.home, fds, [])
+        proc = Task(pid, 0, self.allocate(), self.tree.home, fds, [], group=pid, console=console)
+        if console is not None:
+            console.stderr = fds[2]
         self.execute(proc, "/bin/busybox", argv, env, phase="catalog" if stdout is not None else "shell")
-        self.tasks[1] = proc
+        self.tasks[pid] = proc
 
     def publish_process(self, p):
         # The process table is also an ordinary view in the virtual tree.
@@ -136,7 +145,9 @@ class Provider:
         if str(p.pid) not in self.tree.proc.children:
             self.tree.add(prefix, stat.S_IFDIR | 0o555, owner=1000)
         name = os.path.basename(p.command[0])
-        fields = [p.parent, p.group, 1, 0, self.foreground] + [0] * 44
+        leader = p.console.pid if p.console else 1
+        foreground = p.console.foreground if p.console else self.foreground
+        fields = [p.parent, p.group, leader, 0, foreground] + [0] * 44
         line = f"{p.pid} ({name}) R " + " ".join(map(str, fields)) + "\n"
         contents = {
             "stat": os.fsencode(line),
@@ -217,7 +228,7 @@ class Provider:
                      cloexec=proc.cloexec.copy(), mask=proc.mask, group=proc.group,
                      heap=proc.heap, heap_base=proc.heap_base, mappings=proc.mappings.copy(),
                      command=proc.command, executable=proc.executable, sigmask=proc.sigmask,
-                     dispositions=proc.dispositions.copy())
+                     dispositions=proc.dispositions.copy(), console=proc.console)
         self.tasks[child.pid] = child
         if self.contract:
             child.instance = self.contract.history.seq + 1
@@ -234,13 +245,15 @@ class Provider:
             self.contract.retire(proc, proc.mem.text_digest())
         del self.tasks[proc.pid]
         self.tree.proc.children.pop(str(proc.pid))
-        if proc.pid == 1:
-            self.status = (status >> 8) if not status & 127 else 128 + (status & 127)
+        leader = proc.console.pid if proc.console else 1
+        if proc.pid == leader:
+            owner = proc.console or self
+            owner.status = (status >> 8) if not status & 127 else 128 + (status & 127)
         elif proc.parent in self.tasks:
             self.tasks[proc.parent].children[proc.pid] = (proc.group, status)
         for task in self.tasks.values():
             if task.parent == proc.pid:
-                task.parent = 1
+                task.parent = leader
 
     def wait(self, proc, pid, addr, options):
         def matches(child, group):
@@ -503,8 +516,9 @@ class Provider:
             return self.descriptor(p, nr, a, b, c)
         if nr == 29:  # ioctl
             require(p.get(a).node.device == "tty" and self.terminal.interactive, errno.ENOTTY)
+            session = p.console or self
             if b == 0x540f:
-                mem.write(c, struct.pack("<i", self.foreground))
+                mem.write(c, struct.pack("<i", session.foreground))
                 return 0
             if b == 0x5410:
                 self.foreground, = struct.unpack("<i", mem.read(c, 4))
@@ -603,7 +617,7 @@ class Provider:
                 target.group = b or target.pid
                 self.publish_process(target)
                 return 0
-            return target.group if nr == 155 else 1
+            return target.group if nr == 155 else (target.console.pid if target.console else 1)
         if nr == 158:
             if a:
                 mem.write(b, struct.pack("<I", 1000))
@@ -729,7 +743,6 @@ class Provider:
                                      for p in self.tasks.values()],
                               dispatches=dict(self.dispatches), migrations=self.migrations,
                               calls=sum(self.syscalls.values()), unsupported=sum(self.unimplemented.values()))
-            progress = False
             services = control.poll(self) if control else Services
             self.terminal.pump()
             if self.terminal.interrupted:
@@ -740,36 +753,48 @@ class Provider:
                     if p.group == self.foreground and p.pid != 1:
                         self.finish(p, 2)
                 self.terminal.cancel_line(self.foreground == 1)
-            for p in list(self.tasks.values()):
-                if p.pid in self.tasks and (p.pending or p.hart is not None):
-                    progress |= self.step(p, services)
-            busy = {p.hart for p in self.tasks.values()}
-            free = [h for h in self.harts if h not in busy]
-            ready = [p.pid for p in self.tasks.values() if p.hart is None and not p.pending]
-            grants = list(services.place(self, tuple(ready), tuple(free)))
-            # Validate the whole set before letting a single user context run.
-            for pid, hart in grants:
-                if pid not in ready or hart not in free:
-                    raise RuntimeError("provider attempted an invalid or duplicate dispatch")
-                ready.remove(pid)
-                free.remove(hart)
-            for pid, hart in grants:
-                p = self.tasks[pid]
-                p.hart = hart
-                if p.last_hart and p.last_hart != hart:
-                    self.migrations += 1
-                    self.log.note("user context moved", pid=pid, previous=p.last_hart,
-                                  hart=hart, pc=p.frame[0])
-                p.last_hart = hart
-                self.dispatches[hart] += 1
-                enter(p.mem, hart, p.frame)
-                if p.awaiting_dispatch:
-                    self.contract.record(kind="dispatch", instance=p.instance, pid=p.pid)
-                    p.awaiting_dispatch = False
-                progress = True
+            progress = self.advance(services)
             if not progress:
                 time.sleep(.0002)
         if self.contract:
             for task in self.tasks.values():
                 self.contract.retire(task, task.mem.text_digest())
         return self.status
+
+    def advance(self, services=Services):
+        """Collect completions and dispatch one round across all consoles."""
+        progress = False
+        for p in list(self.tasks.values()):
+            if p.pid in self.tasks and (p.pending or p.hart is not None):
+                if p.console is not None:
+                    self.terminal, self.stderr = p.console, p.console.stderr
+                progress |= self.step(p, services)
+        busy = {p.hart for p in self.tasks.values()}
+        free = [h for h in self.harts if h not in busy]
+        ready = [p.pid for p in self.tasks.values() if p.hart is None and not p.pending]
+        grants = list(services.place(self, tuple(ready), tuple(free)))
+        # Validate the whole set before letting a single user context run.
+        for pid, hart in grants:
+            if pid not in ready or hart not in free:
+                raise RuntimeError("provider attempted an invalid or duplicate dispatch")
+            ready.remove(pid)
+            free.remove(hart)
+        for pid, hart in grants:
+            p = self.tasks[pid]
+            p.hart = hart
+            if p.last_hart and p.last_hart != hart:
+                self.migrations += 1
+                self.log.note("user context moved", pid=pid, previous=p.last_hart,
+                              hart=hart, pc=p.frame[0])
+            p.last_hart = hart
+            self.dispatches[hart] += 1
+            enter(p.mem, hart, p.frame)
+            if p.console is not None:
+                # A continuously ready console must yield its place when
+                # there are fewer harts than runnable tasks.
+                self.tasks[pid] = self.tasks.pop(pid)
+            if p.awaiting_dispatch:
+                self.contract.record(kind="dispatch", instance=p.instance, pid=p.pid)
+                p.awaiting_dispatch = False
+            progress = True
+        return progress

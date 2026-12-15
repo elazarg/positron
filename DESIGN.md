@@ -349,6 +349,23 @@ fresh control over the same state. A running shell only witnesses the
 current connection. A finite set of successful requests says nothing
 about untested future states without a separate argument about coverage.
 
+**Authority across a disconnect.** In the [live Unix experiment](bench/results/OWNER-ACCESS.md)
+the launching host account owns a world until explicit shutdown or loss
+of the supervisor. Individual consoles own their own terminal and jobs.
+On an access request, a fresh BusyBox process demonstrates control before
+the caller's command is released. The receiver records its observation
+before acknowledging it. The supervisor's clock includes that round trip.
+Loss before confirmation leaves a duty outstanding. Loss after confirmation
+does not establish what a user command accomplished. The caller must
+inspect effects before retrying an operation that might already have run.
+
+Boot identity, retained namespace and unchanged numeric guest rights are
+the adapter's evidence for the scope of re-entry. A separate workload
+compares bytes across rename, replacement and concurrent access. Neither
+one covers arbitrary guest state, an unreachable supervisor or loss of the
+host. Authority to restore files is absent. The supervision path stays
+outside the guest's account database and needs no model decision.
+
 ### 5.6 What must survive a change underneath a program?
 
 An installed world can offer a **compatibility contract**. The operator
