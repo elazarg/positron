@@ -113,3 +113,103 @@ inputs in headless Chrome.
 The USB was unmounted after the trials. Firmware recognition of that
 disk, physical handoff and keyboard, PCI device presence after handoff,
 native Wi-Fi and communication between two computers remain unverified.
+
+## Writable disk check
+
+The [standalone bench](../x86_writes.py) supplies writable copies of
+the boot USB and an internal NVMe disk containing a second EFI filesystem.
+All disks and OVMF variables are disposable local files. QEMU has no
+host drives or network. The test requires read activity on both virtual
+disks and checks QEMU's write and discard counters, including failed and
+invalid requests. It compares both disk images before boot and after QEMU
+exits. A separate comparison covers the virtual firmware variable file
+from READY to PARKED. Firmware startup precedes that comparison.
+
+```sh
+./positron build gate --platform x86-uefi
+./positron build gate --platform x86-link
+python3 -m bench.x86_writes --accel tcg
+```
+
+To include the two verified Intel inputs, stage them as above and put
+`mmd` and `mcopy` from mtools on PATH. FAT timestamps can change the
+starting USB hash across runs. Each run compares its own before and
+after values.
+
+```sh
+python3 -m bench.x86_writes --accel tcg --radio build/radio
+python3 -m bench.x86_writes --accel kvm --radio build/radio
+```
+
+On 16 December 2026 both [TCG](x86-link/writes-tcg.json) and
+[KVM](x86-link/writes-kvm.json) read 2,040,832 bytes from the virtual
+USB and 55,808 from the NVMe disk by READY. The operator ran all six
+actions, including the protected read and timer preemption. Both runs
+reported zero writes and discards. Both disk hashes stayed unchanged.
+The variable file had the same hash at READY and PARKED. A separate
+TCG run without the radio files also passed. As a negative control,
+injecting a write count of one into the internal disk statistics caused
+the bench to fail.
+
+These observations cover the recorded execution paths in QEMU. They
+provide no guarantee about firmware behavior on a physical laptop,
+device firmware on a removable drive or unrelated boot paths.
+
+## Read-only inspection of the prepared stick
+
+A separate audit on the same date mounted the volume with `ro,noexec,nodev,nosuid`.
+The fallback EFI, saved self-test, both radio inputs and all 72 operator
+kit files matched a fresh local build from `765301f` and the host's
+installed packages. For a repeat check on the same host, build both
+images as above, use the [kit instructions](../../gate/x86/OPERATOR.md#rebuild-the-kit)
+in fresh directories and compare against the mounted volume.
+
+```sh
+(
+  set -eu
+  : "${USB:?Set USB to the read-only mount point}"
+  findmnt --mountpoint "$USB"
+  cmp build/x86/link/EFI/BOOT/BOOTX64.EFI "$USB/EFI/BOOT/BOOTX64.EFI"
+  cmp build/x86/EFI/BOOT/BOOTX64.EFI "$USB/EFI/POSITRON/SELFTEST.EFI"
+  for f in WIFI.UC WIFI.PNV; do
+    cmp "build/thinkpad-radio/$f" "$USB/EFI/POSITRON/$f"
+  done
+  diff -rq build/thinkpad "$USB/POSITRON"
+)
+```
+
+Host package updates can change the runtime files. The audit compared
+against an independently built kit because a manifest on the drive can
+change along with its contents. The [native loader](../../gate/x86/efi.c)
+opens only the two optional inputs on its own volume in read mode.
+The gate has no disk write or firmware variable update routine. It does
+change volatile machine state and disables the boot watchdog. A stall
+can require power off.
+
+The previous installation media were still present. The Ubuntu CD image
+signing key verified the 41 SquashFS signatures and the package repository
+release. The indexes authenticated all 180 package hashes. As an additional
+check, reconstructing the ISO with the saved original fallback executable,
+the other 966 regular files, the embedded EFI partition and the original
+ISO layout reproduced the [signed Ubuntu 25.10 desktop amd64 digest](https://releases.ubuntu.com/25.10/SHA256SUMS)
+`32e30d72ae4798c633323a2684d94a11582bb03a6ab38d2b0d5ae5eabc5e577b`.
+The [Ubuntu verification guide](https://ubuntu.com/tutorials/how-to-verify-ubuntu)
+explains the signing key check. This digest describes the original ISO.
+The current removable volume contains the POSITRON changes.
+
+A read-only inspection of the boot sectors matched the first 440 bytes
+of the GRUB boot image and the complete 42,742-byte core from
+[Rufus 4.13](https://raw.githubusercontent.com/pbatard/rufus/v4.13/res/grub2/readme.txt).
+Both FAT boot records matched the [Rufus boot code](https://github.com/pbatard/rufus/blob/v4.13/src/ms-sys/inc/br_fat32_0x52.h).
+The remaining pre-partition gap and the last 64 sectors were zero.
+The legacy path and the Ubuntu menu remain available. The Windows
+autorun file specifies an icon and label only.
+
+ClamAV 1.5.5 reported zero detections across 1,044 nonempty files, the
+sampled boot areas and a separate scan of overlapping raw ranges of
+the largest SquashFS, which exceeded the individual file size limit.
+Six files were empty. The database versions were main 63, daily 28212
+and bytecode 339. Signature scans have [size and recursion limits](https://docs.clamav.net/manual/Usage/Scanning.html).
+This check did not individually extract every nested file, audit all
+unused sectors or examine the USB controller's firmware. The stick was
+unmounted afterward. No physical boot was performed.

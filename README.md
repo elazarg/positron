@@ -81,7 +81,10 @@ to accept commands after the same six checks.
 ```
 
 On the prepared USB, copy `POSITRON/operator.html` to another computer
-before booting. It computes codes to type on the laptop. The network
+before booting. It computes codes to type on the laptop. Select the
+UEFI USB entry. The old legacy boot path still leads to GRUB. The
+[writable disk check](bench/results/X86-LINK.md#writable-disk-check)
+recorded zero writes to either simulated disk. The network
 experiment uses Linux on the ThinkPad to host the same gate under QEMU.
 The native image can check for this laptop's radio and parse its firmware.
 It cannot join Wi-Fi yet. The Unix world still uses RV64.

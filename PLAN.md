@@ -435,8 +435,10 @@ The [USB loader and gate probe](gate/x86/README.md) boot under TCG and KVM.
 The [recorded trials](bench/results/X86-BOOT.md) test two modes with one
 binary. The [operator image](gate/x86/OPERATOR.md) continues from those
 checks into a control loop. [Virtual keyboard, hosted relay and radio
-input trials](bench/results/X86-LINK.md) passed. The USB now selects the
-interactive image directly and retains the original probe as a file.
+input trials](bench/results/X86-LINK.md) passed. UEFI selects the interactive
+image directly. The legacy boot path retains GRUB. The [writable disk
+trial](bench/results/X86-LINK.md#writable-disk-check) observed zero disk
+writes under KVM and TCG. Physical boot remains unverified.
 
 | Work | Next evidence |
 |---|---|

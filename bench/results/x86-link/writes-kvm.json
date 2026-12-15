@@ -1,0 +1,97 @@
+{
+  "accel": "kvm",
+  "efi_sha256": "4dba92375cd873e5cb15c96c98cdf82045aafa0b6393ceebc78334ac1022396a",
+  "radio_files": true,
+  "history": [
+    [
+      "ready",
+      43
+    ],
+    [
+      "set 99",
+      99
+    ],
+    [
+      "fault",
+      99
+    ],
+    [
+      "spin",
+      99
+    ],
+    [
+      "add 1",
+      100
+    ],
+    [
+      "xor 1",
+      101
+    ],
+    [
+      "park",
+      101
+    ]
+  ],
+  "ready": {
+    "writes": {
+      "stick": {
+        "wr_operations": 0,
+        "wr_bytes": 0,
+        "failed_wr_operations": 0,
+        "invalid_wr_operations": 0,
+        "unmap_operations": 0,
+        "failed_unmap_operations": 0,
+        "invalid_unmap_operations": 0
+      },
+      "internal": {
+        "wr_operations": 0,
+        "wr_bytes": 0,
+        "failed_wr_operations": 0,
+        "invalid_wr_operations": 0,
+        "unmap_operations": 0,
+        "failed_unmap_operations": 0,
+        "invalid_unmap_operations": 0
+      }
+    },
+    "reads": {
+      "stick": 2040832,
+      "internal": 55808
+    },
+    "vars_sha256": "e4ee8db62cdcf09852e781b3f9ec50ea1284ab7f4b0c4f4f7d6f476eda10d3d9"
+  },
+  "parked": {
+    "writes": {
+      "stick": {
+        "wr_operations": 0,
+        "wr_bytes": 0,
+        "failed_wr_operations": 0,
+        "invalid_wr_operations": 0,
+        "unmap_operations": 0,
+        "failed_unmap_operations": 0,
+        "invalid_unmap_operations": 0
+      },
+      "internal": {
+        "wr_operations": 0,
+        "wr_bytes": 0,
+        "failed_wr_operations": 0,
+        "invalid_wr_operations": 0,
+        "unmap_operations": 0,
+        "failed_unmap_operations": 0,
+        "invalid_unmap_operations": 0
+      }
+    },
+    "reads": {
+      "stick": 2040832,
+      "internal": 55808
+    },
+    "vars_sha256": "e4ee8db62cdcf09852e781b3f9ec50ea1284ab7f4b0c4f4f7d6f476eda10d3d9"
+  },
+  "before": {
+    "usb.img": "38554ced2a4c877083399e245aad1f9b86a5d0aba941e8705d3929c8c49b0024",
+    "internal.img": "cd6aa96ae51e62e8a0f8b92f789176aec6be5e328c9446ba9fb87b1196dd410b"
+  },
+  "after": {
+    "usb.img": "38554ced2a4c877083399e245aad1f9b86a5d0aba941e8705d3929c8c49b0024",
+    "internal.img": "cd6aa96ae51e62e8a0f8b92f789176aec6be5e328c9446ba9fb87b1196dd410b"
+  }
+}

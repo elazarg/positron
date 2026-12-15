@@ -18,8 +18,11 @@ The first native boot and a second host across Wi-Fi remain to be tried.
 
 First copy `POSITRON/operator.html` and `POSITRON/operator.pyz` from the
 stick to the other computer. The [short instructions](START-HERE.txt)
-are in that folder too. The stick has a single native fallback loader.
-The volume can still have its previous Ubuntu label. No menu is required.
+are in that folder too. **Select the UEFI USB entry.** The x64 fallback
+loader starts POSITRON directly. The volume retains an Ubuntu label and
+a [legacy GRUB boot path](../../bench/results/X86-LINK.md#read-only-inspection-of-the-prepared-stick).
+If you see an Ubuntu installer menu, power off and reselect the UEFI
+entry. The POSITRON experiment requires no installation.
 
 1. Save work and shut down normally. Follow the [physical boot
    precautions](README.md#first-physical-boot) for an unsigned image.
