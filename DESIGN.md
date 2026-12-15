@@ -465,6 +465,32 @@ implementation or the program's local behavior. No transition here
 restores the board, clock, disk or interaction history. A mission can
 choose to live with an unexpected consequence and build on it.
 
+### 5.12 Discovering the decision boundary
+
+A program can delegate a decision implicitly by asking an existing service
+for input. [DOS control discovery](worlds/dos/DISCOVERY.md) starts with a
+known service family and a visual objective. Which program site matters,
+which controls have the desired effect, and what small part of state
+predicts the display are empirical questions. The observer and controller
+work from different evidence. The observer measures the displayed result.
+The controller tests candidate actions, then correlates internal values
+with those measurements across changes.
+
+This changes what the machine needs to observe. At first the selected
+small program's loaded image is available at its BIOS poll. Once exactly
+two distinct locations explain the measurements the DOS extension sends
+only those two values and the poll metadata. A synthesized interface
+then admits the same live rules as a cooperative program. The rule sees
+internal state even while an object is visually obscured. A separate
+observer continues looking for contradictions.
+
+The evidence has limits. An input can cause a visible change while two
+internal values remain indistinguishable. An internal value may be a copy
+useful for prediction. The experiment exercises authority only over
+inputs the program already accepts. It does not establish that writing
+any correlated value would have the desired effect. Ambiguity prevents
+activation and persistent disagreement ends it.
+
 ---
 
 ## 6. Effects, ownership, and irreversibility

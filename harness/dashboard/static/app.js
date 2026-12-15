@@ -43,7 +43,7 @@ const important = r=>r.name==='trap'||!r.ok||r.name==='route'||r.name==='run'||r
    ['prepare','activate','ack','finalize'].includes(r.name)||(r.name==='sysreg'&&r.args.rw==='w');
 const dosFault = r=>['DOS observer failed','DOS observer unavailable','DOS revision mismatch',
   'DOS operator timeout','DOS intervention failed','DOS rule rejected','DOS receipt mismatch',
-  'DOS rule removal failed','DOS rule withdrawn'].includes(r.args.text);
+  'DOS rule removal failed','DOS rule withdrawn','DOS discovery stopped'].includes(r.args.text);
 const fault = r=>r.name==='trap'||!r.ok||r.args.action==='refused'||r.args.text==='user fault'||dosFault(r);
 const idle = r => r.name==='tick'&&r.dir==='evt'||r.name==='peek'||r.name==='poke'||['Unix provider sample','DOS drive sample','DOS decision sample'].includes(r.args.text);
 function role(r,prior){
@@ -64,7 +64,7 @@ function role(r,prior){
 }
 function reduce(end) {
   const m={cpu:[],routes:new Map(),drivers:new Map(),io:new Map(),points:[],events:[],notes:[],faults:[],
-    programs:new Map(),pending:new Map(),messages:[],calls:[],commands:0,ticks:0,reads:0,writes:0,
+    discoveries:new Map(),programs:new Map(),pending:new Map(),messages:[],calls:[],commands:0,ticks:0,reads:0,writes:0,
     hw:hardware&&hardware.seq<=rows[end]?.seq?hardware:null,stages:{}};
   const cpu=i=>m.cpu[i]??=( {id:i,registers:{},state:'Unknown'} );
   for(let i=0;i<=end;i++){
@@ -113,6 +113,13 @@ function reduce(end) {
       if(a.world?.harts)for(const [name,j] of Object.entries(a.world.harts))if(m.cpu[j])m.cpu[j].role=name;
       if(a.source==='controller'&&a.state?.request!=null&&a.text?.startsWith('DOS ')){
         m.lastDos=i;
+        const d=a.state;
+        if(d.polls!=null){
+          const p=m.discoveries.get(d.launch)||{tests:0};
+          if(a.text==='DOS input measured')p.tests++;
+          if(a.text==='DOS state located')p.located=i;
+          m.discoveries.set(d.launch,{...p,...d,i});
+        }
         if(a.text==='DOS file accepted')m.delivered=(m.delivered||0)+1;
         if(a.text==='DOS EXEC requested')m.launches=(m.launches||0)+1;
       }
@@ -174,6 +181,9 @@ function describe(r){
         return ['#'+d.request,a.text.slice(4),d.role,d.revision?.slice(0,10),
           d.elapsed_ms!=null?num(d.elapsed_ms)+' ms':'',d.samples?num(d.samples)+' samples':'',
           d.failures?num(d.failures)+' failures':'',
+          d.site!=null?'poll '+hex(d.site):'',
+          d.step?num(d.step)+' px per input':'',
+          d.matches!=null?num(d.matches)+' matches · '+num(d.disagreements)+' disagreements':'',
           d.rule?'g'+d.generation+' · '+d.rule.slice(0,10):'',
           d.changed?num(d.changed)+' changed':'',d.evaluations?num(d.evaluations)+' RV64 runs':''].filter(Boolean).join(' · ');
       }
@@ -513,6 +523,19 @@ function decisions(m){
       Array.from(m.programs.values(),p=>'<tr><td>'+num(p.launch)+'</td><td class="mono">'+esc(p.revision.slice(0,10))+
         '</td><td class="mono">'+esc(p.rule.slice(0,10))+'</td><td>'+num(p.calls)+'</td><td>'+num(p.changed)+' · g'+num(p.generation)+
         '</td><td>'+link(p.ack)+'</td><td>'+link(p.saved)+'</td><td>'+(p.max_us==null?'—':num(p.max_us)+' µs')+'</td></tr>')),'wide');
+  }
+  if(m.discoveries.size){
+    const address=x=>x==null?'—':hex(x);
+    const entries=Array.from(m.discoveries.values(),p=>{
+      const evidence=p.matches==null?'—':num(p.matches)+' / '+num(p.matches+p.disagreements);
+      const state=p.phase==='stopped'?'Stopped':p.located!=null?'Located':p.step?'Tracking':'Testing';
+      return '<tr data-record="'+(p.located??p.i)+'"><td>'+num(p.launch)+'</td><td>'+tag(state,state==='Stopped'?'amber':'blue')+
+        '</td><td class="mono">'+address(p.site)+'</td><td>'+num(p.tests)+'</td><td>'+(p.step?num(p.step)+' px':'—')+
+        '</td><td class="mono">'+address(p.player)+'</td><td class="mono">'+address(p.target)+'</td><td>'+evidence+
+        '</td><td>'+(p.narrow==null?'—':num(p.narrow))+'</td></tr>';
+    });
+    detail=panel('Control discovery · BIOS','map',table(
+      ['Launch','State','Poll site','Probes','Step','Player word','Target word','Screen matches','Two-word polls'],entries),'wide')+detail;
   }
   if(m.unix){
     const u=m.unix, rev=m.revision;

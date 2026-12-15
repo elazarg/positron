@@ -131,7 +131,10 @@ def write_atomic(path, data, exclusive=False):
 
 
 class Trial:
-    def __init__(self, folder, log, drive=None, instinct_seconds=INSTINCT_SECONDS, workshop=None):
+    def __init__(self, folder, log, drive=None, instinct_seconds=INSTINCT_SECONDS, workshop=None, discover=()):
+        self.discover = set(discover)
+        self.probe = None
+        self.is_com = False
         self.workshop = workshop
         self.port = None
         self.instinct_seconds = instinct_seconds
@@ -151,6 +154,9 @@ class Trial:
         self.publish("connected")
 
     def end_launch(self):
+        if self.probe:
+            self.probe.close()
+            self.probe = None
         if self.port:
             self.port.close()
             self.port = None
@@ -220,7 +226,13 @@ class Trial:
         return self.port.step(sample, receipt)
 
     def message(self, data):
+        if data[3:4] in (b"O", b"G"):
+            self.response = self.probe.receive(data) if self.probe else packet(b"P")
+            return
         if data[3:4] == b"J":
+            if self.probe:
+                self.response = packet(b"P")
+                return
             self.response = self.decision(data)
             return
         if data[3:4] == b"L":
@@ -229,6 +241,7 @@ class Trial:
             cwd = chr(data[4]) + ":\\" + data[5:70].split(b"\0")[0].decode("cp437")
             name = data[70:198].split(b"\0")[0].decode("cp437")
             path = ntpath.normpath(ntpath.join(cwd, name)).upper()
+            self.is_com = path.endswith(".COM")
             self.response = packet(b"H" if self.track.lookup(path) else b"P")
             self.publish("executing")
             return
@@ -237,6 +250,12 @@ class Trial:
             if self.track.active and data[3:4] == b"Z":
                 self.publish("observing")
                 self.track.start()
+                active = self.track.active
+                if (active["revision"] in self.discover and self.is_com and self.workshop
+                        and self.track.worker and 0 < active["size"] <= 3968):
+                    from .discovery import Probe
+                    self.probe = Probe(self)
+                    self.response = packet(b"K", struct.pack("<H", active["size"]))
             return
         if data[3:4] in (b"Y", b"N"):
             if self.probes:

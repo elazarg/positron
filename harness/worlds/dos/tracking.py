@@ -61,6 +61,8 @@ class Tracker:
         append(self.receipts, entry)
         state = {k: v for k, v in entry.items() if k in {
             "request", "revision", "launch", "size", "elapsed_ms", "role", "failures", "samples", "status",
+            "site", "polls", "player_matches", "target_matches", "step", "lower", "higher",
+            "player", "target", "matches", "disagreements", "narrow", "phase",
             "generation", "rule", "calls", "confirmed", "changed", "probes", "evaluations", "max_us"}}
         self.log.note("DOS " + event, source="controller", state=state)
 

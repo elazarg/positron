@@ -27,6 +27,11 @@ For a live repair, build `user-relay` as well and run
 to change behavior inside a cooperating DOS program on a temporary disk.
 You can bring your own controller with `--external`.
 
+To try the same decision mechanism without a program-side interface,
+run `./positron bench discover`. The [discovery guide](DISCOVERY.md)
+explains the calibration moves, opt-in image observation and external
+operator mode. Only the selected temporary demo games are enrolled.
+
 ## Play your games
 
 Supply a whole game folder or a ZIP containing its files. A standalone

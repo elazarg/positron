@@ -100,7 +100,7 @@ def add(root, source, existing=()):
     return dest
 
 
-def catalog(image, tools, live=False):
+def catalog(image, tools, live=False, discover=False):
     rows = [("PTOOLS", "DRIFT.COM")]
     programs = sorted(x for x in fat(image, "mdir", "-bs", "::/GAMES").splitlines()
                       if x.lower().endswith((b".exe", b".com", b".bat")))
@@ -116,7 +116,10 @@ def catalog(image, tools, live=False):
         if len(rows) >= 240:
             rows = rows[:240]
             break
-    assemble("menu", tools / "MENU.COM", *(["-DOPTIMISTIC"] if live else []))
+    options = ["-DOPTIMISTIC"] if live else []
+    if discover:
+        options.append("-DDISCOVER")
+    assemble("menu", tools / "MENU.COM", *options)
     data = bytearray((tools / "MENU.COM").read_bytes())
     data.append(len(rows))
     script = ["@echo off", "C:\\PTOOLS\\MENU.COM"]
@@ -143,7 +146,7 @@ def queue(root, sources):
             print(f"Queued {name}", flush=True)
 
 
-def prepare(root, live=False):
+def prepare(root, live=False, discover=False):
     """Build on a copy. A failed import leaves the boot disk and inbox intact."""
     with (root / ".queue").open("a") as lock, tempfile.TemporaryDirectory(dir=root) as tmp:
         fcntl.flock(lock, fcntl.LOCK_EX)
@@ -170,7 +173,7 @@ def prepare(root, live=False):
         assemble("pcinfo", tools / "PCINFO.COM")
         assemble("power", tools / "OFF.COM")
         assemble("power", tools / "LOAD.COM", "-DRELOAD")
-        count = catalog(image, tools, live)
+        count = catalog(image, tools, live, discover)
         fat(image, "mcopy", "-o", *tools.iterdir(), "::/PTOOLS/")
         image.chmod(0o600)
         with image.open("rb") as f:

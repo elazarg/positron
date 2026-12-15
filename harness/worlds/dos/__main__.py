@@ -82,7 +82,7 @@ def live_session(directory, disk, args, root):
     folder = directory / ".live"
     folder.mkdir(mode=0o700)
     try:
-        trial = Trial(folder, disk.log, root, args.instinct_ms / 1000, disk.workshop)
+        trial = Trial(folder, disk.log, root, args.instinct_ms / 1000, disk.workshop, args.discover)
         try:
             yield trial
         finally:
@@ -115,13 +115,15 @@ def run(args):
             directory = Path(tempfile.mkdtemp(prefix="dos-", dir=ROOT / "run"))
         else:
             directory.mkdir(parents=True, exist_ok=False)
-        count = prepare(root, live=args.live)
+        count = prepare(root, live=args.live, discover=bool(args.discover))
         print(f"MS-DOS 4.00  |  {root}/C.IMG  |  {directory}", flush=True)
         print(f"Drop game folders or ZIPs in {root}/INBOX. Type LOAD in DOS, then PLAY. OFF shuts down.", flush=True)
         if args.live:
             print("Live trial. Submitted DOS commands and nearby screen text are shared locally."
                   " A local checker can observe the DOS window. An operator can add files"
                   " or change the pending line. Esc skips a hold.", flush=True)
+        if args.discover:
+            print("Discovery reads the selected COM image during play and tests movement with virtual arrows.", flush=True)
         if args.evolve:
             print("Cooperative programs share live inputs and take RV64 decisions on hart 3. "
                   "Kept rules persist with this drive.", flush=True)
@@ -136,7 +138,7 @@ def run(args):
                     break
                 disk.sample("LOAD requested at the DOS prompt")
                 try:
-                    count = prepare(root, live=args.live)
+                    count = prepare(root, live=args.live, discover=bool(args.discover))
                 except IMPORT_ERRORS as error:
                     # prepare builds on a private copy until publication. A bad
                     # drop should leave the player able to use the existing disk.
@@ -153,6 +155,8 @@ def main():
     parser.add_argument("games", type=Path, nargs="*", help="ZIPs, game folders or individual EXE/COM/BAT files")
     parser.add_argument("--drive", type=Path, default=DEFAULT, help="persistent directory for C.IMG (default dos-drive)")
     parser.add_argument("--workdir", type=Path, help="new session log directory (default run/dos-*)")
+    parser.add_argument("--discover", action="append", default=[], metavar="SHA256",
+                        help="observe a tracked small COM and test arrow inputs at its BIOS polls")
     parser.add_argument("--evolve", action="store_true",
                         help="enable --live and accept in-program decisions on a separate RV64 hart")
     parser.add_argument("--live", action="store_true", help="share submitted DOS shell lines with a local operator and hold unknown commands")
@@ -160,6 +164,9 @@ def main():
                         help="first worker budget in live mode (default 1500, zero skips Instinct)")
     parser.add_argument("--cycles", default="20000", help="DOSBox-X cycles per ms, auto or max")
     args = parser.parse_args()
+    if any(len(k) != 64 or any(c not in "0123456789abcdef" for c in k) for k in args.discover):
+        parser.error("Supply a lowercase SHA-256 digest for each authorized COM")
+    args.evolve |= bool(args.discover)
     args.live |= args.evolve
     if not 0 <= args.instinct_ms < TIMEOUT * 1000:
         parser.error("Instinct must leave time for the operator")

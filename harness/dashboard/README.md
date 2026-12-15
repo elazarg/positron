@@ -108,6 +108,14 @@ code, including probes. The figures update at transitions and once per
 second during active play. Independent screen observations remain separate
 from these counts.
 
+Open **MS-DOS · Control discovery** and select the controller history.
+The **Control discovery · BIOS** table lists the polling site, input
+probe count, movement step and two discovered word offsets for each
+launch. Select a row to jump to its discovery record. Screen matches
+compare visible positions against a short history of reported state.
+Two-word polls count reports after the DOS extension stopped sending
+the full program image. See the [experiment](../../bench/results/DOS-DISCOVERY.md).
+
 ## Publish state from a controller
 
 A controller that owns a `Transcript` can publish plain text and a JSON

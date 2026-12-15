@@ -41,6 +41,7 @@ demonstration to its commands, recordings, checks and open questions.
 | **unix** (local login, guest BusyBox shell, session files and pipes, external syscall provider) | runnable in QEMU |
 | [**dos**](worlds/dos/README.md) (MS-DOS 4.00 on an external x86 PC, RV64 drive service, persistent games and saves) | [booted and played on Linux](bench/results/DOS-v0.md) |
 | [**In-play decisions**](worlds/dos/EVOLVE.md) (teach or replace a decision while a cooperative DOS program runs) | [repair, reuse and external intervention](bench/results/DOS-EVOLVE.md) |
+| [**DOS control discovery**](worlds/dos/DISCOVERY.md) (discover input effects and state in ordinary COM programs) | [two unchanged games](bench/results/DOS-DISCOVERY.md) |
 | **Exchange** (unpaged execution, physical memory handoff, live planning and replacement) | [measured in QEMU](bench/results/EXCHANGE-v0.md) |
 | **R0–R1 — Simulated control** (RTC loop, deadline fault, fenced actuator ownership and rollback) | measured in QEMU |
 | **Adaptive servo** (on-machine native synthesis, shadow qualification, local breakpoint recovery and live ELF replacement) | runnable and measured in QEMU |
@@ -200,6 +201,24 @@ a second worker responsibility for following through. Supplied executables
 can carry a behavioral check across launches. The [recorded handoff and
 repair](bench/results/DOS-IMPROVISATION.md) used scripted decisions and
 a real MS-DOS PC under emulation. No model service starts by default.
+
+### Discover controls in a running program
+
+```sh
+./positron build gate dos-drive user-relay
+./positron bench discover
+```
+
+Type **PRISM** or **DRIFT** at the DOS prompt. Keep the window visible,
+wait for **Ready** in the terminal, then press **Space**. The controller
+tests inputs and locates the player and target coordinates in the running
+program. Hart 3 uses those values to steer. Both executables match builds
+from before the program decision interface existed. The screen checkers
+and the alignment objective are supplied.
+
+For a private automatic trial use `./positron bench discover --auto`.
+See the [guide](worlds/dos/DISCOVERY.md) for external control and the
+[measurements](bench/results/DOS-DISCOVERY.md) for replay and limits.
 
 ### Change the rules while you play
 

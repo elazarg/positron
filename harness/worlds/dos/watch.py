@@ -116,7 +116,7 @@ def follow(session, check, revision, request, launch=None):
                     state["last_failure"] = result
                 append(events, state)
                 print(json.dumps(state), flush=True)
-            deciding = (live / "port.json").exists()
+            deciding = (live / "port.json").exists() or (live / "probe.json").exists()
             if deciding or previous != status or now >= last + .5:
                 record(session, state)
                 last = now

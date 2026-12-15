@@ -6,6 +6,10 @@ on a separate processor, observe what happens and decide whether to keep
 that code. Once installed, the code can handle every call without asking
 the operator again.
 
+For a program without this interface, see [control discovery](DISCOVERY.md).
+It can synthesize an alignment interface at a recurring BIOS poll in
+selected small COM programs.
+
 ## Play the experiment
 
 Start with the [DOS requirements](README.md#dependencies-and-checks).

@@ -34,11 +34,24 @@ resident:
     mov dx,decide
     mov ax,252fh
     int 21h
+%ifdef DISCOVER
+    mov ax,3516h
+    int 21h
+    mov [bios16],bx
+    mov [bios16+2],es
+    mov dx,poll
+    mov ax,2516h
+    int 21h
+%endif
     mov dx,finish_live
     add dx,15
     shr dx,4
     mov ax,3100h
     int 21h
+
+%ifdef DISCOVER
+%include "probe.inc"
+%endif
 
 ; Optional program interface. The resident extension alone does disk I/O.
 ; A COM without this extension therefore never writes to the reserved track.
@@ -117,6 +130,9 @@ console:
     pop bx
     pop ax
     jne .other
+%ifdef DISCOVER
+    mov word [cs:extent],0
+%endif
     cmp ax,4b00h
     je launching
     popf
@@ -251,6 +267,21 @@ launching:
 .result:
     call send
     call receive
+%ifdef DISCOVER
+    jc .done
+    cmp dword [buffer],'PXK'
+    jne .done
+    mov ax,[buffer+6]
+    cmp ax,3968
+    ja .done
+    mov [extent],ax
+    xor ax,ax
+    mov [owner],ax
+    mov [pending],ax
+    mov [consumed],ax
+    mov [poll_number],ax
+    mov [locations],ax
+%endif
 .done:
     mov ss,[ss_save]
     mov sp,[sp_save]
