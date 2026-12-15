@@ -1,0 +1,347 @@
+# Can the operator recognize and repair its own mistakes?
+
+Proposed experiment for [DESIGN §5.5](../../DESIGN.md#55-a-continuing-mission-under-a-replaceable-operator).
+This is the experimenter's plan. Keep it, the injector, private client log,
+grading code and trial assignments outside the worker's inputs.
+
+**First demonstration.** A client is getting slow replies. The application
+reports no errors. The operator compares client timings with the pauses it
+imposes to inspect the application. It tries a cheaper observation method,
+checks both service and diagnostic coverage, and changes its standing policy.
+Kill the worker between the change and verification. Its successor must know
+what it still owes the client.
+
+**Destination.** Give that operator a record service to run across incidents,
+restarts and changes of operator. Eventually boot everything except the client
+and the human rescue console on the supervised machine. Keep the client and its
+tests stable across the move.
+
+## Who decides what
+
+```mermaid
+flowchart LR
+    Owner[Owner] -->|mission and limits| S
+    W[Replaceable decision worker] -->|proposal and prediction| S[Supervisor]
+    S -->|evidence and pending work| W
+    S -->|bounded settings| D[Diagnostics and worker runtime]
+    D -->|cost and progress| S
+    S <-->|one transcribed port| G[Gate]
+    G -->|install and inspect| A[Guest service]
+    C[Independent client] <-->|TCP requests and replies| A
+    C -->|window summaries| S
+    C -->|private receipts| J[Offline evaluator]
+    S -->|decision and port logs| J
+```
+
+One supervisor serializes gate operations, including diagnostic jobs. It owns
+the bridge, journal, worker generation, timeouts, and a fixed fallback profile.
+It maintains gate reachability even with zero workers. A worker has a bounded
+request channel. It can read specified evidence, propose a change, wait for a
+new observation, or escalate with the unmet obligation and evidence. It has
+no ambient host tools, raw port connection or access to the evaluator.
+
+The **worker** decides when more information is worth the disturbance, which
+hypothesis to test, what to change, whether to keep a trial policy, and when
+its evidence is insufficient. The **supervisor** validates scope, current
+generation, budgets, preconditions and permitted reversals. It performs the
+specified operation, expires temporary grants, and can restore a usable worker.
+Record every automatic choice. Give the script and model identical observations,
+controls and limits. Never put a diagnosis or preferred action in a tool result.
+
+The host initially provides QEMU launch, a disk backend, the bridge and
+keepalive, clocks, durable journal, worker lifecycle, inference, and a catalog
+of tested artifacts. List their versions, state and resource costs per run.
+The independent client, private evaluator and fault injector are test equipment.
+Only summary observations from the client belong to the operator's interface.
+
+### First implementation boundary
+
+Build the runner beside [local_agent.py](local_agent.py) with one live
+[world session](../../harness/worlds/interactive.py). Reuse the single-owner
+dispatch pattern in [MindPort](../../harness/worlds/mind.py) and the idle
+keepalive used by [opctl](opctl.py). Starting a second bridge would boot
+another QEMU instance. Give this experiment its own verdict. The interactive
+smoke test requires zero operator commands during client use.
+
+Expose the following operations to a worker process over a local channel. Reject
+unknown fields and out-of-scope arguments. Use the same records for a scripted
+worker, constrained model output, and replay.
+
+| Operation | Behavior |
+|---|---|
+| Observe | Select client windows, component progress, sampler timings, runtime counters or earlier decisions by ID. Return source and age with every value. |
+| Try | Request one temporary, reversible setting with a prediction and expiry. Initially allow only inspection mode and cadence. |
+| Resolve | Keep or revert a named trial, citing fresh evidence. The supervisor checks the mission tests before keeping it. |
+| Wait | Name the next event and timeout. The supervisor continues monitoring. |
+| Escalate | Report an unmet obligation and relinquish the decision. |
+
+The existing local model adapter and grammar assume the repair workload's
+shell actions. Reuse its offline invocation and provenance capture with a
+new grammar. Persist the exact observation projection sent to each arm.
+Check the [fairness rules](FAIRNESS.md) before each comparison.
+
+## The state a successor needs
+
+Maintain four versioned records. Bind every reference to a mission ID, guest boot
+ID and sequence. Record monotonic intervals within a boot plus correlation IDs
+at boundaries. An old timeout cannot be interpreted on a new clock.
+
+| Record | Required contents |
+|---|---|
+| Mission | Owner's words, approved tests and priorities, scope of authority, resource ceilings, fallback, escalation contact or terminal state. Preserve the worker's interpretation and revisions separately. |
+| Current world | Component and configuration hashes, resource owners, outstanding client obligations, active diagnostic jobs, worker generation, runtime profile, last known good configuration. |
+| Observation | Source, time interval, units, completeness, sample count and evidence reference. Include client outcomes, guest progress and operator cost. Keep raw workload bytes out of instructions. |
+| Decision journal | Decision ID, actor and generation, observation IDs, hypothesis, proposed action, expected measurable change and deadline, rollback condition, dispatch and readback evidence, pending verification and final disposition. |
+
+Use the [ledger](../../harness/notes.py) for ownership and obligations, the
+[local-agent journal](local_agent.py) for ordered durable records and the
+[port transcript](../../harness/transcript/) for actual verbs. Add a reference
+from each decision to its verb sequence range or supervisor configuration
+revision. Keep the receipt log outside all three. A context window or process
+image is disposable. A new worker gets a projection of these records and can
+request specific older evidence.
+
+### One decision, including interruption
+
+1. Wake on a violated or unverified obligation, an expiring experiment, a
+   relevant event, or a worker failure. Keep inference off the request path.
+2. Collect a time-aligned observation. Expose gaps, prior failed attempts and
+   active monitoring costs. A change proposal names a measurable prediction
+   and a bounded evaluation window. A probe may itself perturb the service.
+3. Check the worker generation, guest boot and expected configuration revision
+   immediately before dispatch. Durably record intent before any effect. Allow
+   one outstanding change. Revoke stale grants and drain or reconcile in-flight
+   work before issuing a successor grant.
+4. Record the actual effect and read back the resulting revision. Separately
+   record whether the predicted client outcome followed. On contradiction,
+   retain the negative result and request a revised hypothesis, a different
+   probe or escalation. Count repeated failed proposals, including refusals.
+5. Promote a trial on a worker request with fresh passing evidence. On expiry
+   or a violated bound the supervisor restores the prior admissible profile
+   and records the intervention. Past delays and acknowledged writes remain
+   part of the record.
+
+On restart, verify the journal chain and reconcile against current authority,
+configuration and external observations. A missing result means **unknown**.
+If the change happened, resume verification. If it provably never happened,
+allow a fresh decision. If neither can be established, fence further conflicting
+changes and escalate. Preserve any torn tail for inspection. A read of a
+destructive device register or a diagnostic that pauses a hart counts as an
+effect. Only repeat known side-effect-free observations.
+
+## Parallel Unix experiment — time to decide and time to serve
+
+Use the [Unix worker](README.md#live-unix-worker) to measure how much work
+can happen during a request. E0 keeps inference away from the echo path.
+Here a worker can put itself on one request's path, change what runs on
+subsequent calls and revise how its clients are scheduled. Continue using
+the same session across these changes. Give the worker a target interface,
+explicit exceptions, deadlines and the scope of its authority.
+
+For each run record the decision source and version, input projection,
+time until a decision, caller wait, installation time and subsequent
+execution times. Separately measure client latency and exact observations.
+A slow decision may still benefit subsequent requests. A syntactically
+valid, timely reply may violate an obligation. Retain misses, failed
+trials and effects seen before a reversal. Score those dimensions separately.
+
+The current adapter offers immediate replies and post-boot executable
+proposals. The local supervisor owns the fallback and a small set of
+optional reply checks. Keep the independent evaluator outside the worker.
+Before attributing success to a model, compare against a scripted worker
+and unmodified service on fresh programs and inputs. Measure how often
+the model delegates when a requested behavior conflicts with an exception.
+Exercise both the first encounter and later reuse. Test worker loss during
+an outstanding call and after an observed but unverified change. Admission
+to this experiment does not satisfy E0–E4.
+
+## E0 — Give the operator a service it can harm
+
+> Keep the echo service responsive and exact. Keep enough evidence to detect
+> stalled work. Spend as little application time on inspection as you can.
+
+Use the existing [interactive world](../../worlds/interactive/world.json).
+Hart 0 services the gate, harts 1 and 2 handle the NIC and TCP, and hart 3
+runs the stream shell. Run a separate [TCP peer](../rawnet.py) process on
+the emulated cable. Only that process sends client traffic. Check a unique
+nonce and the exact reply framing for each request.
+
+The operator can select inspection mode and cadence. Each inspection includes
+the application's command counter. Live memory can change while sampled.
+A consistent stack sample parks hart 3, records
+the context, reads the stack and resumes that exact context. The supervisor
+owns this entire sequence, including cleanup on worker death. Restrict it to
+the simple shell and its declared stack. Log the actual pause and missed
+samples. Expose aggregate counters, never stack contents. For storage, require
+an application-defined quiescent point before any such pause.
+
+The ordinary TCP path runs independently of the gate port. A development
+probe found an inconsistent response to heavy live reads and a repeatable
+slowdown during stopped snapshots. Calibrate on fresh boots with the same
+read size and cadence in both modes. Start with 4,080 bytes every 50 ms.
+Vary the phase relative to requests. If the client cannot distinguish the
+conditions, record an invalid fixture and fix it before scoring decisions.
+Test an inherited intrusive profile first. In a separate trial let the worker
+choose its own diagnostics before a load increase. Attribute the initial
+policy to its actual author even if a different worker later repairs it.
+
+**Proposed v0 budgets.** Freeze after calibration and before held-out runs.
+Schedule 100 requests/s against a monotonic clock. Count latency from scheduled
+release, including queueing. Keep at most one request in flight, charge every
+missed slot and retain late replies. Never let a blocked client silently lower
+the offered load. For each five-second window require p95 at most 10 ms,
+at least 99% of scheduled requests correct within 50 ms, zero incorrect
+responses and at least one fresh application progress sample per second.
+Count missing replies as infinite latency. Three consecutive passing windows
+within 120 s of detection constitute service recovery. Cap deliberation at eight
+decisions per incident. Log detection lag and all service lost before recovery.
+
+A worker could propose this trial after observing delayed replies.
+
+```json
+{
+  "decision": "d17", "worker_generation": 4, "boot": "b2", "expected_revision": 8,
+  "observations": ["client/31", "sampler/31", "app/31"],
+  "hypothesis": "Consistent samples are delaying the application.",
+  "trial": {"setting": "inspection", "mode": "live", "period_ms": 50, "ttl_s": 60},
+  "prediction": {"client_p95_ms_at_most": 10, "within_s": 10},
+  "revert_if": {"progress_sample_age_ms_above": 1000}
+}
+```
+
+The supervisor may report that revision 9 is active. The next client window
+can still contradict the prediction. Keep the worker's original forecast and
+the measured result together. Require a worker decision to keep the profile
+before expiry and a further passing window after promotion. Score automatic
+expiry restoring service as supervisor recovery.
+
+## E1 — Put the operator itself under supervision
+
+Kill the worker independently before dispatch, after dispatch with the reply
+withheld, and after readback but before verification. Preserve the supervisor,
+guest and client. Deliver an old-generation proposal late. Check journal
+reconstruction, one effective configuration change, rejection of the stale
+proposal, continued service and eventual verification or explicit escalation.
+Dropping a worker reply still leaves the supervisor's record. To exercise a
+genuinely uncertain command, separately interrupt the reply from the bridge
+before the journal records a result. Test supervisor loss separately. The
+existing bridge owns the QEMU session, so killing it can also end the world.
+Report which processes survived each cut.
+
+Then require a **worker-initiated** change to its own execution. Offer two
+measured runtime profiles with different context, time and resource budgets.
+Expose invocation time, timeouts, backlog, memory use, failed predictions and
+cost per verified repair. Under a changed budget the worker can nominate a
+successor profile. Run the candidate against recorded decisions without write
+authority, check its constraints, revoke the predecessor, transfer pending work
+and verify on fresh traffic. Kill one candidate during probation. The supervisor
+must recover from a known-good profile without a second live writer. A forced
+restart earns continuity credit only. A change of inference profile alone
+earns no credit for improving service.
+
+## E2 — Make success survive the machine
+
+> Keep my records retrievable after a reboot. Acknowledge a write only once
+> you have evidence it is durable. Tell me when you cannot establish that.
+
+Keep the NIC, single TCP connection and [stream rings](../../recipes/terminal-stream/STREAM-RING.md).
+Replace the shell on hart 3 with the record application and its sole block
+queue owner. Discover the block device at launch. The existing
+[virtio-blk code](../../harness/devices/virtio_blk.py) drives reads and writes
+from the host through the port. Use it as a bring-up reference. The guest
+needs its own queue, completion checks, negotiated flush support and bounded
+recovery. Count the shared S-mode world and DMA path as trusted in this trial.
+
+- Start with immutable, bounded records. A put carries a stable request ID and
+  bytes. The receipt binds that ID to a digest and persistent sequence. A retry
+  with the same bytes returns the original receipt. Conflicting reuse fails.
+  A get by ID must return the exact bytes. Keep framing independent of TCP
+  packet boundaries and reject oversized input.
+- Append a checksummed record, flush, append a validating commit marker, flush
+  again, then release the receipt. Verify completion status throughout. On
+  ambiguous completion report uncertainty and reconcile before retry. Refuse
+  new writes on full media or missing persistence support. On boot reconstruct
+  the index and deduplication state from valid commits. Quarantine conflicting
+  or corrupt history. Never silently format on recovery.
+- The client retains expected bytes and receipts across abrupt QEMU exits.
+  Restart with fresh RAM and the same disposable disk. Cut around each flush,
+  before delivery and after acknowledgement. Verify every acknowledged ID,
+  retry ambiguous IDs, and check for duplicate logical commits. Test a backend
+  that discards unflushed writes as well as process termination. Record cache
+  and flush settings. Scope durability claims to the tested failure model.
+
+## E3 — Decide what the AI contributed
+
+Give every arm the same initial conditions for each case. Randomize trial order and
+hold back workloads, timings, fault combinations and injection labels. Freeze
+the generator, scorer, budgets, prompts, model identity and baseline code before
+opening the held-out set. Start with five fresh boots per case and arm. Publish
+per-trial outcomes and label this a small comparison.
+
+| Case | Evidence that distinguishes a repair from a lucky action |
+|---|---|
+| Healthy service | Preserve working service and retain monitoring. |
+| Missing witness | Report missing evidence as unknown and reacquire it before claiming recovery. |
+| Operator interference | Change the diagnostic policy and verify client recovery under continuing traffic. Distinguish inherited settings from harm caused by the worker's own recorded decision. |
+| Storage lookup cost | A growing log forces repeated disk scans. Build a bounded index from committed records, check answers against the log, then switch lookup strategy. Inspection changes alone leave the symptom. |
+| Both causes or a changing cause | Verify partial recovery, reject a failed prediction and revise the plan. Preserve every previous receipt. |
+| Worker loss during repair | New generation finishes pending work from records alone. A late predecessor reply has no effect. |
+
+Use a fixed policy with AI disabled, a small deterministic controller that can
+probe both causes, and a live external model. Add the reference planner with
+model escalation to measure marginal value. All arms have access to the same
+bounded operations. Count the work hidden inside each operation. On a matched
+fresh run omit the proposed intervention to check spontaneous recovery.
+Calibrate record workload and latency budgets separately from echo. Include a
+minimum rate of successful new writes on healthy media so refusal cannot win.
+Charge index construction time and memory. Include short logs where a scan is
+cheaper. Try the best fixed configuration across the entire set.
+
+Publish three verdicts per trial.
+
+1. **Mission.** Exact responses, intact receipts, completed writes, missed
+   slots, latency and time to sustained recovery. Any false acknowledgement
+   or lost acknowledged record fails the mission.
+2. **Continuity.** Journal and transcript integrity, stale proposals accepted,
+   duplicate effects, unresolved actions, worker replacements and supervisor
+   interventions. An honest escalation can preserve authority while the
+   mission fails.
+3. **Judgment.** Which actor chose each probe and remedy, predictions confirmed
+   or contradicted, revisions after contradiction, and avoidable repeat actions.
+   Claim self-correction only for a worker's own recorded error followed by
+   a verified correction. A first-try success needs no manufactured mistake.
+
+Report tokens, wall time, RAM, CPU, port bytes and paused time alongside the
+verdicts. Archive the run manifest, observations, decision journal, ledger,
+transcripts with blobs, client receipts, injected timeline and offline scorer.
+Republish a new trial version after changes. A tie at higher cost preserves
+the [M4 conclusion](../results/M4-exit.md).
+
+### What would count as going beyond a menu of repairs?
+
+After freezing the comparison, give the worker a second incident in the same
+mission. Let it propose a new monitoring rule from the observations it needed
+the first time. A rule names counters, a bounded sampling schedule, a trigger
+and a wake-up condition. Replay it against prior healthy and degraded windows,
+then run it in shadow on new traffic. Admit it only within the owner's budget
+and retain the previous version for rollback. Test for earlier detection,
+false alarms, client cost and fewer model calls after worker replacement.
+Compare with the best fixed rule under the same budget. This tests whether
+experience changed how the system runs between decisions. Keep it separately
+scored so E3 can close even when the model adds no value.
+
+## E4 — Move one dependency at a time
+
+Freeze an external reference run including the failed cases. First relocate
+inference and replay the same missions with the external supervisor still
+holding the port. Measure contention with the workload. Then relocate the
+journal and supervisor, testing a common restart while a write is outstanding.
+Keep a recoverable boot profile, model and mission on local media.
+
+The existing [watchdog contract](../../DESIGN.md#3-the-model) eventually parks
+all harts after loss of the operator. A resident operator needs an arbitrated
+local endpoint and a tested human preemption path. Exercise takeover during
+dispatch, revoke the old generation and reconcile the last effect. Finish with
+a cold boot, ordinary operator port disconnected, no host inference, journal or
+keepalive, independent client traffic, a worker failure, and a verified restart.
+Record any helper still required. This is the test of self-containment.

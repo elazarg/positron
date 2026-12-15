@@ -172,17 +172,25 @@ class MindPacingTests(unittest.TestCase):
         """One slow command must not let the mind monopolise the loop."""
         port, _world, _repl = make_port()
         replies = []
+        threads = []
         for index in range(6):
             thread = threading.Thread(
                 target=lambda i=index: replies.append(port.submit(f"peek {i} 4")),
                 daemon=True,
             )
+            threads.append(thread)
             thread.start()
         deadline = time.monotonic() + 2.0
         while port.requests.qsize() < 6 and time.monotonic() < deadline:
             time.sleep(0.01)
         self.assertEqual(port.service(budget=2), 2)
         self.assertEqual(port.service(budget=2), 2)
+
+        self.assertEqual(port.requests.qsize(), 2)
+        self.assertEqual(port.service(budget=2), 2)
+        for thread in threads:
+            thread.join(2)
+        self.assertEqual(len(replies), 6)
 
     def test_a_closed_world_refuses_rather_than_hanging_the_mind(self) -> None:
         port, _world, _repl = make_port()

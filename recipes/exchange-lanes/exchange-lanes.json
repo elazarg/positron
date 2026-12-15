@@ -1,0 +1,30 @@
+{
+ "args": {},
+ "bss_bytes": 0,
+ "built_from": "recipes/exchange-lanes",
+ "elf_sha256": "sha256:89977732decb57fe60ec424d336827f2450fbe5ebad39c63299e671d5177025c",
+ "entry": 2151809024,
+ "load_addr": 2151809024,
+ "machine": "riscv64",
+ "name": "exchange-lanes",
+ "notes": "Exchange lanes \u2014 one column of scratch for arbitrary tile dependencies",
+ "priv": "U",
+ "segments": [
+  {
+   "len": 448,
+   "paddr": 2151809024,
+   "perm": "r-x",
+   "zeros": 0
+  }
+ ],
+ "sha256": "sha256:9148a24c32f5e33658e2ad8ebcbe913ea5959c823d80391f2fb8420f976ac58a",
+ "sidecar_version": 1,
+ "size": 448,
+ "symbols": {
+  "_RNvNtCs60gRTuvmiBG_4core9panicking18panic_bounds_check": 2151809322,
+  "_RNvNtCs60gRTuvmiBG_4core9panicking9panic_fmt": 2151809316,
+  "_RNvNtNtCs60gRTuvmiBG_4core9panicking11panic_const23panic_const_rem_by_zero": 2151809338,
+  "_start": 2151809024,
+  "memset": 2151809354
+ }
+}

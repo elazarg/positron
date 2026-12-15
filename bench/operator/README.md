@@ -48,3 +48,62 @@ The model is invoked with a local path, `--offline`, no host tools, and a GBNF
 action grammar. The experiment does not install inference inside the emulated
 machine; it proves the location-transparent control path needed before an
 onboard runtime is worthwhile.
+
+## Live Unix worker
+
+Start a [session with `--evolve`](../../worlds/unix/README.md#writing-behavior-after-login).
+From a second terminal, attach a worker while the shell runs.
+
+```sh
+python3 -m bench.operator.unix_worker run/lab --steps 4 \
+  --mission "Observe the next uname call. Preserve Linux and riscv64. Delegate if uncertain."
+```
+
+Default operation is local. Read one JSON observation from standard output
+and write one JSON decision on standard input. The worker emits the result
+and decision duration in microseconds, then observes again. For example,
+send this line, then run `uname -r` in the guest.
+
+```json
+{"action":"watch","args":["160","5000"],"prediction":"The next uname request will be held for up to 5 seconds."}
+```
+
+Respond with an `answer` including the current request ID, or issue
+`{"action":"cancel","args":[],"prediction":"The current provider will answer."}`.
+Use `stop` with empty arguments to end the worker. An armed watch can outlive
+its worker, with a bounded delay on the next matching call. A temporary
+installation expires on its original schedule.
+
+The [worker](unix_worker.py) binds each decision to the observed revision.
+Arguments omit the revision. The available actions are `watch`, `answer`,
+`cancel`, `stage`, `test`, `try`, `keep`, `revert`, `wait` and `stop`.
+Unlike the control CLI, the worker takes raw little-endian code in hex
+as the second argument to `stage`. It wraps the bytes at address 0x10000
+in a single ELF segment. See the [ABI](../../worlds/unix/PROVIDER.md).
+A response never supplies a host path, shell command or host Python code.
+
+### Optional GPT-6.3 Astra connection
+
+Add `--astra` with `OPENAI_API_KEY` in the worker environment to use
+[GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra)
+through [structured Responses API decisions](https://developers.openai.com/api/docs/guides/structured-outputs).
+This sends data to OpenAI and can incur charges. Each decision makes one
+request. Start with a disposable session, a short mission and a small
+`--steps` limit. The request includes the mission, aggregate counters,
+provider metadata, the currently held register request if any, recent
+outcomes and up to four previous decisions and responses. This can include
+generated code and preview bytes. The API request uses `store: false`.
+The worker omits the full transcript, terminal input and unrelated raw
+register frames. Keep private data out of the experiment.
+
+The offline tests supply structured responses and exercise code installation
+against QEMU. Model behavior, access and inference latency require a separate
+live run. Decision time includes network time or local input wait. The
+supervisor measures how long a caller was held and how long each program
+ran. A successful control operation is distinct from a client observation.
+The worker currently has no independent client feed or durable memory.
+
+The [first measurements](../results/UNIX-EVOLUTION-v0.md) separate the
+time to supply new behavior from later execution costs and client latency.
+Run `python3 -m bench.operator.unix_timing run/measure` for the scripted
+comparison without an API key.

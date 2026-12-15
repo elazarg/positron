@@ -10,6 +10,20 @@
 `DESIGN.md` is the design and the authority. `PLAN.md` is the execution plan. This file is the
 map of what exists in the tree today, and how to run it.
 
+## Watch a machine
+
+Run `./positron dashboard --open` to [open the local inspector](http://127.0.0.1:8787/).
+Press **Play** to replay a recorded handoff. Enable **Pause on fault**
+to see the former owner lose access to the frame. Select a hart, a memory
+region or a driver to inspect the underlying records. The included recordings
+work without QEMU.
+
+After building, choose **New demo** to run a live machine or **Sessions** to
+follow a terminal experiment. The [dashboard guide](harness/dashboard/README.md)
+covers live controls, controller messages and what the display can infer.
+The [experiment index](bench/results/EXPERIMENTS.md) connects each
+demonstration to its commands, recordings, checks and open questions.
+
 ---
 
 ## Status
@@ -24,9 +38,26 @@ map of what exists in the tree today, and how to run it.
 | **M5 — Become** (transactional replacement + fenced sequence-continuous NIC handoff) | implemented |
 | **M6 — Metal** (BeagleV-Fire selected; physical port and per-master DMA confinement) | in progress |
 | **interactive** (named four-hart world; resident transport-independent shell) | candidate, runnable |
-| M7–M8 | not started |
+| **unix** (local login, guest BusyBox shell, session files and pipes, external syscall provider) | runnable in QEMU |
+| **Exchange** (unpaged execution, physical memory handoff, live planning and replacement) | [measured in QEMU](bench/results/EXCHANGE-v0.md) |
+| **R0–R1 — Simulated control** (RTC loop, deadline fault, fenced actuator ownership and rollback) | measured in QEMU |
+| **Adaptive servo** (on-machine native synthesis, shadow qualification, local breakpoint recovery and live ELF replacement) | runnable and measured in QEMU |
+| **R3 — Two-node prototype** (one-way resource transfer across a dropped Ethernet release frame) | measured on two live QEMU machines |
+| **M7–M8 — Physical embodiment and federation** | awaiting hardware |
 
 Current gate: **3307/4000** lines of Rust and assembly.
+
+The [control and federation report](bench/results/CONTROL-v0.md) includes the raw timing samples and both nodes’ transcripts.
+
+Operate the [servo world](workloads/adaptive-servo/README.md) or inspect its [experiment report](bench/results/ADAPTIVE-SERVO-v0.md).
+
+Run `./positron bench exchange --live --tangled` after building. Type
+`plan` to try a new order of writes, `replace` to test a different worker,
+then `watch` to see another job using the freed memory. The
+[exchange guide](workloads/exchange/README.md) covers automatic runs,
+joining a live machine from a second terminal, and replaying a solution.
+
+The [next software experiment](bench/operator/OVERSIGHT.md) asks whether an external AI can discover that its own diagnostics are slowing a live service, change its behavior, and finish a repair after its worker is replaced. The [plan](PLAN.md#external-operator-track--planned) takes the same mission into a self-contained machine.
 
 See `bench/results/` for what was actually measured, and `notes/` for the operator's own account of
 each machine it built.
@@ -35,6 +66,7 @@ each machine it built.
 
 ```
 harness/          the operator side of the port — Python, standard library only
+  dashboard/        local browser inspector for live sessions and recorded evidence
   protocol/         frame schema + codec + golden frames (shared truth with gate/)
   rig/              QEMU workshop and physical tty backends for the same gate port
   verbs/            the backend-agnostic verb API, and the transcribing wrapper
@@ -83,7 +115,7 @@ installs it. The rest of this section is the same list in prose.
   `rust-objcopy`, which lands in `~/.cargo/bin` — hence the `export`. Without
   it the build still succeeds, but skips the second, independent flattener that
   cross-checks every blob.
-- For checking the M5 mechanism proofs: Lean 4 via `elan` (`lake build` in
+- For checking the mechanism proofs: Lean 4 via `elan` (`lake build` in
   `formal/`; the exact toolchain is pinned)
 - For rebuilding the M2 Linux baseline: Clang with RISC-V code generation,
   `rust-lld`, and `dpkg-deb`; its kernel inputs are pinned and fetched on demand
@@ -97,12 +129,19 @@ see `tools/install-qemu.sh`.
 
 ```sh
 ./positron doctor              # what a fresh clone still needs, and how to get it
-./positron test                # the whole suite
 ./positron build               # gate + recipes + workloads -> build/
-(cd formal && lake build)      # executable M5 mechanism model and proofs
+./positron test                # the whole suite, including available QEMU tests
+./positron dashboard --open    # replay recordings or follow a live machine
+(cd formal && lake build)      # transition, sovereignty and servo arbitration proofs
 ./positron demo m0             # M0 exit criterion: poke and run `hello` purely through verbs
 ./positron demo m1             # M1 exit criterion: real gate, ecall-reflex, watchdog comeback
 ./positron bench judgment      # planner0 control arm vs. the mind, per DESIGN §14 M0
+./positron bench control-loop --workdir run/control-1
+./positron bench control-handoff --workdir run/handoff-1
+./positron world servo --workdir run/servo-1
+./positron bench adaptive-servo --workdir run/adaptive-servo-1
+./positron bench exchange --live --tangled
+./positron bench federate --workdir run/federate-1
 ./positron bench transition --workdir /tmp/m5
                                # on-machine handoff/rollback timing
 python3 tools/prepare_beaglev_fire_image.py --base /path/to/sdcard.img \
@@ -120,6 +159,7 @@ python3 -m bench.m2_compare --workdir /tmp/m2 --ledger /tmp/m2-ledger.json
 ./positron shell               # human operator shell on the real gate/QEMU backend
 ./positron console             # the same surface on the zero-gate puppet workshop
 ./positron world interactive   # install interactive and enter its resident shell
+./positron world unix          # log in as guest for a disposable Linux-like session
 ./positron world doom --iwad /path/to/freedoom1.wad
                                # run the Doom cargo with the operator-supplied IWAD
 ./positron world doom --iwad /path/to/freedoom1.wad --display /dev/fb0 --speaker
@@ -139,6 +179,26 @@ committed with it; the rest are scratch.
 `rustc` produces different bytes, so a first run on a fresh clone can leave those
 files modified. That is the sidecar doing its job; `git checkout` them unless you
 mean to publish the new build.
+
+### A local Unix session
+
+After `./positron build`, run `./positron world unix` and enter `guest`.
+Use `exit` to leave. The console trusts the launching user. Each launch
+gets a fresh home directory. The first launch fetches a pinned RISC-V
+BusyBox package and extracts it using `dpkg-deb`.
+
+The guest runs the actual shell and utilities. A host-side provider implements
+the supported Linux calls and can move a running computation between harts.
+With `--evolve`, an external controller can answer an individual call or
+write new RISC-V code after login to supply calls and schedule tasks.
+The [session guide](worlds/unix/README.md#writing-behavior-after-login)
+shows how to test the code, activate it and recover from a failed trial.
+The [decision worker](bench/operator/README.md#live-unix-worker) accepts
+local decisions or can explicitly connect to GPT-6.3 Astra.
+
+For a blind interaction with a live operator, use the optional
+[Optimistic Fulfillment policy](worlds/unix/OPTIMISTIC.md). It allows a
+BusyBox-style session to acquire missing behavior as the user needs it.
 
 ### A resident shell you can use now
 
@@ -276,8 +336,8 @@ The gate, the recipes, the workloads, the harness, the benchmarks and the formal
 model contain no GPL code and are never linked against any. No third-party
 source is vendored here at all.
 
-The optional Doom world is the one place GPL enters, and it enters on the
-operator's machine rather than in this tree: the engine is fetched at build time
+The optional Unix world downloads a separate BusyBox executable into the local
+build cache. The optional Doom engine is fetched at build time
 from a pinned upstream, exactly the way the IWAD is supplied at run time. The
 four non-MIT files are POSITRON's own side of that port, in
 [`workloads/doom/patches/`](workloads/doom/) — a patch against the pinned

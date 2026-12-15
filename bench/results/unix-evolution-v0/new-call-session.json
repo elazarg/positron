@@ -1,0 +1,141 @@
+{
+  "exit_status": 0,
+  "image_sha256": "659d3048d0849dcd03308ece5214c896f657dde1c76ab7a30e9727e3ed8d309b",
+  "forks": 14,
+  "dispatches": {
+    "1": 855,
+    "2": 14
+  },
+  "migrations": 14,
+  "file_spills": 0,
+  "syscalls": {
+    "258": 2,
+    "214": 10,
+    "96": 2,
+    "99": 16,
+    "293": 2,
+    "261": 2,
+    "78": 2,
+    "278": 2,
+    "226": 2,
+    "167": 9,
+    "174": 2,
+    "79": 16,
+    "24": 15,
+    "64": 559,
+    "94": 9,
+    "176": 8,
+    "144": 8,
+    "146": 8,
+    "172": 1,
+    "134": 19,
+    "173": 1,
+    "160": 1,
+    "17": 1,
+    "29": 1,
+    "63": 9,
+    "56": 7,
+    "25": 14,
+    "57": 14,
+    "80": 1,
+    "135": 42,
+    "220": 14,
+    "260": 28,
+    "166": 14,
+    "53": 7,
+    "221": 7,
+    "1299": 7,
+    "93": 7
+  },
+  "unsupported": {
+    "258": 2,
+    "293": 2,
+    "167": 9,
+    "1299": 1
+  },
+  "changes": [
+    {
+      "action": "try",
+      "revision": 1,
+      "active": "4f3625c8a23caa79303d47d7042ea0bf76d0144b723aa3b29340a7884f87b483",
+      "calls": 634
+    },
+    {
+      "action": "keep",
+      "revision": 2,
+      "active": "4f3625c8a23caa79303d47d7042ea0bf76d0144b723aa3b29340a7884f87b483",
+      "calls": 829
+    }
+  ],
+  "provider_counts": {
+    "rv64_test": 1,
+    "rv64_syscall": 6
+  },
+  "evolution": {
+    "layers": [
+      "4f3625c8a23caa79303d47d7042ea0bf76d0144b723aa3b29340a7884f87b483",
+      "initial"
+    ],
+    "outcomes": [
+      {
+        "digest": "4f3625c8a23caa79303d47d7042ea0bf76d0144b723aa3b29340a7884f87b483",
+        "operation": "test",
+        "nr": 1299,
+        "outcome": "returned",
+        "elapsed_us": 3012
+      },
+      {
+        "digest": "4f3625c8a23caa79303d47d7042ea0bf76d0144b723aa3b29340a7884f87b483",
+        "operation": "syscall",
+        "nr": 1299,
+        "outcome": "returned",
+        "elapsed_us": 1167
+      },
+      {
+        "digest": "4f3625c8a23caa79303d47d7042ea0bf76d0144b723aa3b29340a7884f87b483",
+        "operation": "syscall",
+        "nr": 1299,
+        "outcome": "returned",
+        "elapsed_us": 1334
+      },
+      {
+        "digest": "4f3625c8a23caa79303d47d7042ea0bf76d0144b723aa3b29340a7884f87b483",
+        "operation": "syscall",
+        "nr": 1299,
+        "outcome": "returned",
+        "elapsed_us": 1303
+      },
+      {
+        "digest": "4f3625c8a23caa79303d47d7042ea0bf76d0144b723aa3b29340a7884f87b483",
+        "operation": "syscall",
+        "nr": 1299,
+        "outcome": "returned",
+        "elapsed_us": 1125
+      },
+      {
+        "digest": "4f3625c8a23caa79303d47d7042ea0bf76d0144b723aa3b29340a7884f87b483",
+        "operation": "syscall",
+        "nr": 1299,
+        "outcome": "returned",
+        "elapsed_us": 1536
+      },
+      {
+        "digest": "4f3625c8a23caa79303d47d7042ea0bf76d0144b723aa3b29340a7884f87b483",
+        "operation": "syscall",
+        "nr": 1299,
+        "outcome": "returned",
+        "elapsed_us": 1382
+      }
+    ],
+    "last_failure": null,
+    "programs": {
+      "4f3625c8a23caa79303d47d7042ea0bf76d0144b723aa3b29340a7884f87b483": {
+        "calls": [
+          1299
+        ],
+        "place": false
+      }
+    }
+  },
+  "transcript_errors": []
+}

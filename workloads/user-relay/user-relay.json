@@ -1,0 +1,28 @@
+{
+ "args": {},
+ "bss_bytes": 0,
+ "built_from": "workloads/user-relay",
+ "elf_sha256": "sha256:4eb4860c906a186ad3d2822e1adf06b53d542b4d52b7b8f50c5d21ba90560ed9",
+ "entry": 2151677952,
+ "load_addr": 2151677952,
+ "machine": "riscv64",
+ "name": "user-relay",
+ "notes": "user-relay \u2014 RV64 user context exchange",
+ "priv": "S",
+ "segments": [
+  {
+   "len": 398,
+   "paddr": 2151677952,
+   "perm": "r-x",
+   "zeros": 0
+  }
+ ],
+ "sha256": "sha256:e95713c42a444b1ccfea2adf04a7e18bce0806768449a793b2f8b41c5ea4faf5",
+ "sidecar_version": 1,
+ "size": 398,
+ "symbols": {
+  "_relay_start": 2151677952,
+  "_relay_trap": 2151677964,
+  "wait_for_frame": 2151678134
+ }
+}

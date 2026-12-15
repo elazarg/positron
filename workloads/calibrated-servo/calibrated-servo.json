@@ -1,0 +1,27 @@
+{
+ "args": {},
+ "bss_bytes": 0,
+ "built_from": "workloads/calibrated-servo",
+ "elf_sha256": "sha256:0528c439d01d967dff89512021bc8f2a82a6f913c01779ec3c3e4673538b123a",
+ "entry": 2152792064,
+ "load_addr": 2152792064,
+ "machine": "riscv64",
+ "name": "calibrated-servo",
+ "notes": "calibrated-servo \u2014 replaceable native servo policy",
+ "priv": "S",
+ "segments": [
+  {
+   "len": 96,
+   "paddr": 2152792064,
+   "perm": "r-x",
+   "zeros": 0
+  }
+ ],
+ "sha256": "sha256:1d2422317b86e1795e57db5c106bfe7202f62383ff5acc853e7f5c935c774225",
+ "sidecar_version": 1,
+ "size": 96,
+ "symbols": {
+  "_calibrated_start": 2152792064,
+  "calibrated": 2152792068
+ }
+}

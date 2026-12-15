@@ -19,6 +19,12 @@ root.
 
 ## Artifacts
 
+The table records the July 2026 build. Later gate changes produced a
+33,112-byte development payload. The current [gate manifest](../../gate/gate-beaglev-fire.json),
+[HSS manifest](../../gate/gate-beaglev-fire.hss.json) and
+[rebuild procedure](../../gate/targets/beaglev-fire.md#boot-media-and-cold-boot)
+identify the matching files. The hardware acceptance steps remain open.
+
 The ordinary and physical profiles use isolated Cargo and output paths:
 
 | Image | ELF SHA-256 | Flat image SHA-256 | Size |

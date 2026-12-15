@@ -430,7 +430,121 @@ Work items (target per standing decision at M5 exit):
 
 Exit: DESIGN.md §14 M6; pre-embodiment falsification review across criteria #1–#7.
 
+### Compatibility and operator integration
+
+Use an [ordinary working session](worlds/unix/README.md) as an independent
+client of resource changes. A command line belongs to the guest's shell.
+The mechanism sees register files, open descriptions, byte streams and
+capabilities. Keep the mechanism independent of particular commands and
+benchmark names. The blind trial explicitly lets the decision maker infer
+intent from terminal interaction.
+
+| Work | Integration owner | Evidence needed before handing off |
+|---|---|---|
+| **Available** — short local session | `workloads/user-relay` and `harness/worlds/unix` | RV64 shell and independently built ELF run on POSITRON. Compare file identity, pipeline output and child status across one and three execution harts. See `tests/test_unix_world.py`. |
+| **Available** — try alternate behavior live | [Unix control endpoint](harness/worlds/unix/control.py) | A separate controller can select a trusted provider using only miss counts and advertised capabilities. Check new syscall behavior, placement, descriptor continuity, stale decisions and expiry. |
+| **Available** — invent behavior during service | [Worker](bench/operator/unix_worker.py) and [RV64 workshop](harness/worlds/unix/workshop.py) | Answer a single call or upload a program after login. Preview and try it, including placement changes. Exercise independent guest calls, owner guards, reused addresses, invalid grants, expired decisions and infinite loops. |
+| **First blind trial completed** — [Optimistic Fulfillment](worlds/unix/OPTIMISTIC.md) | Client and external operator | [Partial success](bench/results/OPTIMISTIC-v0.md). New behavior worked in-session. Login, long holds, an incompatible library and missing system views exposed the operator. Next, measure first useful output and follow-up consistency on another undisclosed task. |
+| **Next** — measure model judgment and latency | E0 supervisor and independent client | Give the model and a scripted worker the same mission, exceptions and telemetry. Vary the response deadline. Compare immediate answers, new programs and delegation on unseen clients. Report late decisions, time to install, repeat latency and client-visible errors. Feed client observations back before promotion. The optional Astra adapter has only been tested offline. |
+| **After E1** — replace the decision worker | E1 supervisor | Interrupt after a settings change with a pipe active and a file unlinked but still open. The successor verifies the effect without reissuing client work. Keep provider state live. |
+| **After E2** — durable home | E2 record service | Add a separately scoped persistence contract with explicit commit and error behavior. Test abrupt restart from receipts. Session scratch files remain disposable. |
+| **After E3** — replace the whole provider process | World transition mechanism and E4 supervisor | Transfer task frames, mappings, descriptor aliasing, pipe bytes, terminal state and in-flight effects. Revoke the old writer. Then move the syscall path inside and measure the remaining host dependence. |
+
+The Unix session can ship independently of E0. E0's TCP experiment still
+measures cognitive oversight. A working control channel or a successful
+scripted trial earns no credit for AI judgment, durable storage or disconnected
+operation. Track the separate [improvisation experiment](DESIGN.md#58-when-should-the-operator-improvise)
+alongside E0.
+
+### Observing an operating machine
+
+- [x] The [browser inspector](harness/dashboard/README.md) follows live port
+  transcripts and reconstructs a recorded state at a selected command, trap
+  or message. It links device discovery to interrupt routing, tracks CPU
+  grants, and accepts controller messages and structured state snapshots.
+- [x] Demonstrate a live Exchange handoff from the browser. Observe a Unix
+  provider from a second process, including task placement, provider revisions
+  and pending fulfillment. Opening a view issues no guest commands.
+
+These views present the evidence recorded by the operator. E0 still needs
+an independent client witness. A green counter or a controller's claim of
+success alone cannot establish that a person received the intended behavior.
+The [experiment index](bench/results/EXPERIMENTS.md) lists the checks available
+for each world.
+
+### Memory sharing under a continuing contract
+
+- [x] [Exchange](bench/results/EXCHANGE-v0.md) demonstrates cooperative
+  sharing, physical revocation, guest-checked schedules, two live external
+  code interventions and unattended reuse. The measurements are specific
+  to a declared data transformation. The Unix world retains its own paging.
+- [ ] Next, use independent producer and consumer binaries with observable
+  stream semantics. Include a writer that reuses its buffer immediately
+  after returning from a write and a slow reader that retains unread bytes.
+  Compare against a copying reference on unseen inputs. Check byte order,
+  short writes, backpressure, EOF and peak storage. Require evidence of
+  a real release before counting memory as saved. Allow an ordinary copy
+  whenever the current mechanism cannot establish the lifetime.
+- [ ] Record the time until a new solution becomes useful, the longest
+  service gap and the cost of retaining it. Include an unchanged workload
+  where no AI intervention is expected and an unseen workload where the
+  existing mechanisms cannot meet the contract.
+
+### External operator track — planned
+
+**Next software experiment.** Can a replaceable AI worker keep a service useful,
+discover when its own behavior causes harm, and change the way it operates?
+Start on the four-hart QEMU machine. The [experiment design](bench/operator/OVERSIGHT.md)
+specifies the cases, budgets, evidence and controls for [§5.5](DESIGN.md#55-a-continuing-mission-under-a-replaceable-operator).
+Keep M4's negative judgment result as the baseline. An external model can meet
+the mission even if a small program meets it more cheaply.
+
+- [ ] **E0 — Close the loop on a running service.** Start with
+   `InteractiveWorld`, a timed TCP echo client in another process and a
+   changeable diagnostic sampler. Give an external worker a single typed
+   interface to evidence and bounded changes. Reuse the local-agent journal
+   and port liveness mechanisms. Deliver the runner, a deterministic policy
+   and a live model adapter in that order. Exit when a live worker changes
+   its own inspection policy, restores client service under load, preserves
+   monitoring and leaves a checkable prediction and outcome. Include a
+   healthy control. Publish model failures even if the scripted path works.
+- [ ] **E1 — Make the operator replaceable mid-decision.** Exercise the
+   same runner at each interruption point from recorded intent through client
+   verification. Force a stale worker to reply after replacement. Exit when
+   every cut yields one accountable effect or explicit uncertainty, no stale
+   authority, and a fresh worker finishes verifiable outstanding work. Test a
+   worker-requested change of its own execution profile as a separate case.
+- [ ] **E2 — Give the machine a durable obligation.** In parallel with E1,
+   replace the stream application with a bounded record service and add a
+   guest block driver. Drive it from a client that retains receipts. Exit
+   with the AI disabled, after testing lost replies, full media, failed
+   writes and abrupt QEMU restarts against the same disk image.
+- [ ] **E3 — Freeze and compare.** Combine E1 and E2. Run matched held-out
+   incidents, a change in operating conditions during a repair, and healthy
+   controls across all arms. Score client outcomes, operator continuity and
+   decision quality independently. Publish the external reference bundle,
+   including failed trials and the full bill of host dependencies.
+- [ ] **E4 — Start moving inward.** Once the external worker distinguishes
+   self-induced and service failures, revises a disproved diagnosis and
+   resumes an interrupted repair, replay those cases with a resident decision
+   worker. Then move supervision, durable state and boot inside. Before
+   disconnecting the control port, design and test revocable local authority,
+   human takeover and watchdog behavior under §11. The final test starts
+   from local media with the ordinary operator absent and the client outside.
+
+Start E0 with a scorer regression. Give it a successful configuration readback,
+a worker's “fixed” claim and a client trace with missed requests. It must report
+the change as applied and the service as degraded.
+
 ### R track — embodied north star, beginning alongside M2
+
+The [adaptive servo experiment](bench/results/ADAPTIVE-SERVO-v0.md) extends R0/R1 with a resident output owner, on-machine controller synthesis, live ELF installation, and qualified restart after a guest-local breakpoint. Physical timing remains open.
+
+The [first QEMU control and federation runs](bench/results/CONTROL-v0.md)
+cover R0 timing and fault response, R1 commit fencing through rollback and
+handoff, and a one-way R3 transfer between two live machines. Continuous
+IRQ delivery during a transition, R2 physical work, authenticated inter-node
+transport and recovery after node restart remain open.
 
 This track prevents the server milestones from becoming the destination. It
 adds no gate work before `Become`; each result must use ordinary recipes,
@@ -497,6 +611,7 @@ an embodied continuation capsule.
 | M4 | #4 verdict, #3 strengthened — **LLM clause fired.** Adaptation beat static controls, but live Sonnet tied `planner0` on both credible families at far greater latency/cost. The reference operator is now checker/planner/probe first, model/human escalation last. See `bench/results/M4-exit.md`. |
 | M5 | #5, #6 (emulated device), #1 (v2 budget) |
 | M6 | #6 (real device), pre-embodiment review of #1–#7 |
+| E0–E4 / external operator | #2 (dependence during service), #4 (marginal value of judgment), #5 (operator continuity), #7 (independent evidence) |
 | M7–M8 / R track | #5, #6, #8 under physical effects and network partitions |
 
 ## 5. Definition of done (every milestone)

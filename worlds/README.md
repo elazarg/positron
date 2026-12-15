@@ -12,3 +12,7 @@ machine's recovery path.
 
 `interactive` is the first candidate: a four-hart world with an Ethernet
 owner, a TCP terminal reflex, and a transport-independent application.
+
+[`unix`](unix/README.md) runs RV64 Linux userspace programs over an
+operator-supplied compatibility layer. Its local login and session state
+exercise how much can change beneath a running program.

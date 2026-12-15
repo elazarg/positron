@@ -75,6 +75,11 @@ class Session:
 # --------------------------------------------------------------------------
 
 
+def cmd_dashboard(args) -> int:
+    from harness.dashboard.server import serve
+    return serve(args)
+
+
 def cmd_doctor(args) -> int:
     from tools import doctor  # type: ignore
 
@@ -232,6 +237,8 @@ def cmd_world(args) -> int:
     mod = {
         "interactive": "harness.worlds.interactive",
         "doom": "harness.worlds.doom",
+        "servo": "harness.worlds.servo",
+        "unix": "harness.worlds.unix",
     }.get(args.which)
     if mod is None:
         print(f"no such world: {args.which}", file=sys.stderr)
@@ -244,15 +251,25 @@ def cmd_bench(args) -> int:
         "judgment": "bench.judgment.run",
         "local-agent": "bench.operator.local_agent",
         "transition": "bench.m5_transition",
+        "control-loop": "bench.control_loop",
+        "control-handoff": "bench.control_handoff",
+        "adaptive-servo": "bench.adaptive_servo",
+        "exchange": "bench.exchange",
+        "federate": "bench.federate",
         "metal-preflight": "bench.m6_preflight",
         "metal-iopmp": "bench.m6_iopmp_roundtrip",
     }.get(args.which)
     if module is None:
         print(f"no such benchmark: {args.which}", file=sys.stderr)
         return 2
-    return subprocess.call(
-        [sys.executable, "-m", module] + list(args.rest), cwd=REPO
-    )
+    try:
+        return subprocess.call(
+            [sys.executable, "-m", module] + list(args.rest), cwd=REPO
+        )
+    except KeyboardInterrupt:
+        if args.which != "exchange":
+            raise
+        return 130
 
 
 # --------------------------------------------------------------------------
@@ -808,6 +825,12 @@ def build_parser() -> argparse.ArgumentParser:
         sp.add_argument("--workdir", default=None)
         return sp
 
+    sp = sub.add_parser("dashboard", help="inspect live machines and recordings in a browser")
+    sp.add_argument("--port", type=int, default=8787)
+    sp.add_argument("--open", action="store_true", help="open the local URL in your browser")
+    sp.add_argument("--read-only", action="store_true", help="disable launching and operating demos")
+    sp.set_defaults(func=cmd_dashboard)
+
     sp = sub.add_parser("doctor", help="check the prerequisites for build and test")
     sp.add_argument("--json", action="store_true")
     sp.set_defaults(func=cmd_doctor)
@@ -882,7 +905,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.set_defaults(func=cmd_demo)
 
     sp = sub.add_parser("world", help="install and enter a named starting world")
-    sp.add_argument("which", choices=["interactive", "doom"])
+    sp.add_argument("which", choices=["interactive", "doom", "servo", "unix"])
     sp.add_argument("rest", nargs=argparse.REMAINDER)
     sp.set_defaults(func=cmd_world)
 
@@ -893,6 +916,11 @@ def build_parser() -> argparse.ArgumentParser:
             "judgment",
             "local-agent",
             "transition",
+            "control-loop",
+            "control-handoff",
+            "adaptive-servo",
+            "exchange",
+            "federate",
             "metal-preflight",
             "metal-iopmp",
         ],

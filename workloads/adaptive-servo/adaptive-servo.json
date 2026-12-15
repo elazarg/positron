@@ -1,0 +1,49 @@
+{
+ "args": {},
+ "bss_bytes": 0,
+ "built_from": "workloads/adaptive-servo",
+ "elf_sha256": "sha256:ce7c57a75d174deaf4d526387c9837228504120c2cef0e15a190d59fb0da9014",
+ "entry": 2151677952,
+ "load_addr": 2151677952,
+ "machine": "riscv64",
+ "name": "adaptive-servo",
+ "notes": "Operating the servo world",
+ "priv": "S",
+ "segments": [
+  {
+   "len": 4796,
+   "paddr": 2151677952,
+   "perm": "r-x",
+   "zeros": 0
+  },
+  {
+   "len": 16,
+   "paddr": 2151682752,
+   "perm": "r--",
+   "zeros": 0
+  }
+ ],
+ "sha256": "sha256:89cebf3d94f9ab89793d37a30ccbfdfb30d1565fae45b45c4e55105cde5c6a15",
+ "sidecar_version": 1,
+ "size": 4816,
+ "symbols": {
+  "_RINvNtNtNtCs60gRTuvmiBG_4core5slice4sort8unstable7ipnsortxNvYxNtNtB8_3cmp10PartialOrd2ltECsgXTbchIj4aa_14adaptive_servo": 2151678154,
+  "_RNvCsgXTbchIj4aa_14adaptive_servo7compile": 2151679772,
+  "_RNvCsgXTbchIj4aa_14adaptive_servo7rounded": 2151679878,
+  "_RNvMCsgXTbchIj4aa_14adaptive_servoNtB2_5Clock7publish": 2151679940,
+  "_RNvNtCs60gRTuvmiBG_4core9panicking18panic_bounds_check": 2151682164,
+  "_RNvNtCs60gRTuvmiBG_4core9panicking9panic_fmt": 2151682142,
+  "_RNvNtCsf0xtwyVVZZG_17compiler_builtins3mem6memcpy": 2151682322,
+  "_RNvNtNtCs60gRTuvmiBG_4core5slice5index16slice_index_fail": 2151682148,
+  "_RNvNtNtCs60gRTuvmiBG_4core9panicking11panic_const23panic_const_div_by_zero": 2151682180,
+  "_clock_idle": 2151677952,
+  "_clock_irq": 2151677980,
+  "_fault": 2151678148,
+  "_worker": 2151678144,
+  "memcpy": 2151682314,
+  "memset": 2151682196,
+  "sample": 2151680108,
+  "start": 2151681054,
+  "worker": 2151681118
+ }
+}

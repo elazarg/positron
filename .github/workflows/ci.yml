@@ -61,11 +61,39 @@ jobs:
           cargo install cargo-binutils --locked
       - name: build
         run: ./positron build
+      - uses: actions/checkout@v4
+        with:
+          repository: polarfire-soc/hart-software-services
+          ref: c8e60a911688f2359c91ad7601e2422ee68ed1fe
+          path: build/tools/hss-source
+      - name: build board gate and inspect its boot payload
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libelf-dev libyaml-dev zlib1g-dev libssl-dev
+          python3 tools/build_beaglev_fire.py --hss-source build/tools/hss-source
       - name: sidecars match the built blobs
         # `./positron build` rewrites every sidecar from what it just built, so
         # on its own it can only ever agree with itself. The claim in this job's
         # comment is this diff: a committed sidecar that no longer describes the
         # source beside it is a published hash nobody can reproduce.
         run: git diff --exit-code -- '*.json'
+      - name: live ownership regression tests
+        run: |
+          if apt-cache show qemu-system-riscv >/dev/null 2>&1; then
+            sudo apt-get install -y --no-install-recommends qemu-system-riscv
+          else
+            sudo apt-get install -y --no-install-recommends qemu-system-misc
+          fi
+          qemu-system-riscv64 --version
+          python -m unittest -v \
+            tests.test_control_loop.LiveAuthorityTests.test_fenced_journal_survives_rollback_and_handoff \
+            tests.test_control_loop.LiveAuthorityTests.test_two_gates_transfer_after_frame_loss \
+            tests.test_adaptive_servo.TestAdaptiveServo.test_running_guest_recovers_without_port_commands
+      - name: Unpaged exchange and live replacement
+        run: python -m unittest -v tests.test_exchange.ExchangeBootTests tests.test_exchange_console.ConsoleBootTests tests.test_dashboard.DashboardBootTests
+      - name: Unix guest and live provider changes
+        run: |
+          ./positron world unix --command 'exit 0'
+          python -m unittest -v tests.test_unix_world.UnixBootTests
       - name: gate size budget
         run: ./positron kloc --stage stage2

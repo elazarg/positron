@@ -1,0 +1,236 @@
+{
+  "artifacts": {
+    "sha256": {
+      "build/gate/gate.elf": "46a53b662a0bbd3b0297d9287661266f2138acbebd95a9c3addac045183391b6",
+      "build/workloads/control-loop.elf": "1e5a9f0189c26b40e52b12cb0a244b4eb812778b919489b5fea1b26373fac1e4",
+      "bench/control_loop.py": "be4248590f66e25eec486a135cff856d3ed38e81a8984800be2dae98f9b13f51",
+      "bench/control_handoff.py": "7800edb048a6ab9b8a409d08465783762014591deb4b5c8f140cfff46d441664",
+      "build/recipes/pulse-planner.elf": "c8ca457b2ab075209b1e50b4b502efb7d1f1842dea97ba992f018375caf12077"
+    },
+    "qemu": "QEMU emulator version 10.2.1 (Debian 1:10.2.1+ds-1ubuntu3.4)"
+  },
+  "timebase_hz": 10000000,
+  "period_ns": 10000000,
+  "bursts": [
+    {
+      "epoch": 0,
+      "last_commit": 12,
+      "first_tick": 31639651,
+      "last_tick": 32747938,
+      "quiet_window_seq": [
+        103,
+        103
+      ]
+    },
+    {
+      "epoch": 0,
+      "last_commit": 24,
+      "first_tick": 35759801,
+      "last_tick": 36866595,
+      "quiet_window_seq": [
+        142,
+        142
+      ]
+    },
+    {
+      "epoch": 2,
+      "last_commit": 36,
+      "first_tick": 37779771,
+      "last_tick": 38893091,
+      "quiet_window_seq": [
+        161,
+        161
+      ]
+    }
+  ],
+  "rollback_gap_ms": 301.1863,
+  "handoff_gap_ms": 91.3176,
+  "journal": [
+    [
+      1,
+      0,
+      1
+    ],
+    [
+      2,
+      0,
+      0
+    ],
+    [
+      3,
+      0,
+      1
+    ],
+    [
+      4,
+      0,
+      0
+    ],
+    [
+      5,
+      0,
+      1
+    ],
+    [
+      6,
+      0,
+      0
+    ],
+    [
+      7,
+      0,
+      1
+    ],
+    [
+      8,
+      0,
+      0
+    ],
+    [
+      9,
+      0,
+      1
+    ],
+    [
+      10,
+      0,
+      0
+    ],
+    [
+      11,
+      0,
+      1
+    ],
+    [
+      12,
+      0,
+      0
+    ],
+    [
+      13,
+      0,
+      1
+    ],
+    [
+      14,
+      0,
+      0
+    ],
+    [
+      15,
+      0,
+      1
+    ],
+    [
+      16,
+      0,
+      0
+    ],
+    [
+      17,
+      0,
+      1
+    ],
+    [
+      18,
+      0,
+      0
+    ],
+    [
+      19,
+      0,
+      1
+    ],
+    [
+      20,
+      0,
+      0
+    ],
+    [
+      21,
+      0,
+      1
+    ],
+    [
+      22,
+      0,
+      0
+    ],
+    [
+      23,
+      0,
+      1
+    ],
+    [
+      24,
+      0,
+      0
+    ],
+    [
+      25,
+      2,
+      1
+    ],
+    [
+      26,
+      2,
+      0
+    ],
+    [
+      27,
+      2,
+      1
+    ],
+    [
+      28,
+      2,
+      0
+    ],
+    [
+      29,
+      2,
+      1
+    ],
+    [
+      30,
+      2,
+      0
+    ],
+    [
+      31,
+      2,
+      1
+    ],
+    [
+      32,
+      2,
+      0
+    ],
+    [
+      33,
+      2,
+      1
+    ],
+    [
+      34,
+      2,
+      0
+    ],
+    [
+      35,
+      2,
+      1
+    ],
+    [
+      36,
+      2,
+      0
+    ]
+  ],
+  "checks": {
+    "all releases committed in order": true,
+    "no operator verbs in burst windows": true,
+    "failed generation discarded": true
+  },
+  "ok": true
+}

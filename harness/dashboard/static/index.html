@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Positron · Machine inspector</title>
+  <link href="/style.css" rel="stylesheet">
+  <link rel="icon" href="data:,">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+<header><div class="bar">
+  <div class="brand"><svg viewBox="0 0 42 42" fill="none" stroke="currentColor" stroke-width="2.2">
+    <ellipse cx="21" cy="21" rx="19" ry="8" transform="rotate(-34 21 21)"/>
+    <ellipse cx="21" cy="21" rx="19" ry="8" transform="rotate(34 21 21)"/>
+    <circle cx="21" cy="21" r="3" fill="currentColor"/><circle cx="33" cy="10" r="2" fill="currentColor"/>
+  </svg>POSITRON</div>
+  <nav aria-label="Inspector">
+    <button data-tab="overview" class="selected"><i data-icon="map"></i>Machine</button>
+    <button data-tab="devices"><i data-icon="cpu"></i>Drivers &amp; I/O</button>
+    <button data-tab="decisions"><i data-icon="pulse"></i>Controller</button>
+    <button data-tab="trace"><i data-icon="list"></i>Trace</button>
+  </nav>
+  <div class="head-actions">
+    <button id="sessions"><i data-icon="folder"></i>Sessions</button>
+    <button class="primary" id="new"><i data-icon="plus"></i>New demo</button>
+  </div>
+</div></header>
+<main>
+  <div id="notice" role="alert" hidden></div>
+  <section class="session">
+    <div class="title"><div class="flex"><button id="choose"><span id="name">Loading machine</span><i data-icon="chevron"></i></button>
+      <span class="badge" id="mode">Connecting</span></div>
+      <div class="path mono" id="path"></div>
+    </div>
+    <div class="session-actions"><span id="elapsed"></span>
+      <label title="Pause the display on a trap or refusal. The guest keeps running."><input type="checkbox" id="breakpoint"> Pause on fault</label>
+      <button id="follow" hidden>Follow live</button><button id="stop" class="danger" hidden>End demo</button></div>
+  </section>
+  <section class="timeline panel" aria-label="Recording playback">
+    <div class="transport">
+      <button id="rewind" aria-label="First record" title="Back to start"><i data-icon="first"></i></button>
+      <button id="previous" title="Previous record" aria-label="Previous record"><i data-icon="prev"></i></button>
+      <button id="play" aria-label="Play" title="Play recording"><i data-icon="play"></i></button>
+      <button id="next" aria-label="Next record" title="Next record"><i data-icon="next"></i></button>
+    </div>
+    <span id="time" class="mono"></span>
+    <div class="range"><div id="marks"></div><input type="range" id="seek" min="0" max="1" value="0" aria-label="Trace position"></div>
+    <span id="total" class="mono"></span>
+    <select id="speed" aria-label="Replay speed" title="Playback speed">
+      <option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="5">5×</option><option value="10">10×</option>
+    </select>
+  </section>
+  <div id="overview" class="workspace">
+    <section class="panel topology">
+      <div class="section-head"><h2><i data-icon="map"></i>Machine topology</h2><span id="machine-spec" class="mono"></span>
+      <button id="expand" aria-label="Expand topology" title="Expand topology"><i data-icon="expand"></i></button></div>
+      <div id="diagram" class="diagram"></div>
+      <div class="legend" id="legend"></div>
+    </section>
+    <section class="panel controller">
+      <div class="section-head"><h2><i data-icon="pulse"></i>Controller</h2><span id="authority" class="mini"></span></div>
+      <div id="controller"></div>
+    </section>
+    <section class="panel telemetry">
+      <div class="section-head"><h2><i data-icon="chart"></i>Telemetry</h2><span id="counter" class="mono"></span></div>
+      <div id="metrics" class="metrics"></div>
+      <div id="chart"></div>
+    </section>
+    <section class="panel activity">
+      <div class="section-head"><h2><i data-icon="message"></i>Activity</h2>
+        <button class="link" data-tab="trace">Full trace <i data-icon="arrow"></i></button></div>
+      <div id="events"></div>
+    </section>
+  </div>
+  <div id="devices" hidden></div>
+  <div id="decisions" hidden></div>
+  <section class="panel" id="trace" hidden>
+    <div class="section-head"><h2><i data-icon="list"></i>Trace explorer</h2>
+      <button class="link" id="export">Save trace <i data-icon="down"></i></button></div>
+    <div class="tools"><label class="search"><i data-icon="search"></i><input id="filter" type="search" aria-label="Search trace" placeholder="Find a command, address or message"></label>
+      <select id="category" aria-label="Filter events"><option value="">All records</option><option value="cmd">Commands</option><option value="evt">Events</option><option value="note">Messages</option><option value="fault">Faults &amp; refusals</option></select>
+      <label><input type="checkbox" id="noise" checked> Hide idle traffic</label>
+      <span id="matches"></span><button id="locate">Go to cursor</button>
+    </div>
+    <div id="records"></div>
+    <div id="pages" hidden><button id="older">Earlier</button><span id="window"></span><button id="newer">Later</button></div>
+  </section>
+  <footer><span id="footer-source"></span><span id="footer-tip"></span></footer>
+</main>
+<dialog id="picker">
+ <div class="section-head"><h2><i data-icon="folder"></i>Sessions</h2><button data-close aria-label="Close"><i data-icon="x"></i></button></div>
+ <label class="search"><i data-icon="search"></i><input type="search" id="search" placeholder="Search by path or session" aria-label="Find session"></label>
+ <div id="choices"></div>
+</dialog>
+<dialog id="demos">
+ <div class="section-head"><h2><i data-icon="cpu"></i>Start a live machine</h2><button data-close aria-label="Close"><i data-icon="x"></i></button></div>
+ <p>Start a local RISC-V guest in QEMU. Try to give its 16 KiB spare buffer to another job while every frame stays correct.</p>
+ <button class="option" data-start="mixed"><i data-icon="map"></i><span><strong>Mixed layouts</strong>Try changing the write order, then reclaim the buffer.</span><i data-icon="next"></i></button>
+ <button class="option" data-start="tangled"><i data-icon="shuffle"></i><span><strong>Tangled layouts</strong>Challenge the planner and test a replacement worker.</span><i data-icon="next"></i></button>
+ <p>The demo runs until you end it or stop this server. The local controller uses built-in code. No AI service is called.</p>
+</dialog>
+<dialog id="drawer">
+ <div class="section-head"><h2 id="detail-title"></h2><button data-close aria-label="Close"><i data-icon="x"></i></button></div>
+ <div id="detail"></div>
+</dialog>
+<div id="toast" role="status" hidden></div>
+</body>
+</html>

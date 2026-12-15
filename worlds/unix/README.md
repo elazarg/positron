@@ -1,0 +1,261 @@
+# Unix world — a disposable local workstation
+
+Start the session from the repository root.
+
+```sh
+./positron build
+./positron world unix
+```
+
+By default enter `guest` at the login prompt. The launcher trusts the local operator.
+There is one account, UID 1000, with no password or network login. Start in
+`/home/guest`. Type `exit` to end the session or Ctrl-] to disconnect.
+**All files are session-local.** A new launch starts with an empty home.
+
+After login, run `./positron dashboard --open` in another terminal. Under
+**Sessions**, select the run and open **Controller** for process snapshots,
+dispatch counts, provider changes and pending requests. The
+[dashboard guide](../../harness/dashboard/README.md) explains the sampling limits.
+
+The [Optimistic Fulfillment trial](OPTIMISTIC.md) also accepts a chosen
+local username and creates the corresponding home. It adds a live operator
+who can observe the terminal and supply missing behavior during a request.
+Enable that policy explicitly for a disposable session.
+
+The first launch needs network access and `dpkg-deb`. It downloads Debian's
+[static RV64 BusyBox package](https://deb.debian.org/debian/pool/main/b/busybox/busybox-static_1.37.0-6+b9_riscv64.deb),
+checks the archive and executable SHA-256 digests and caches the executable
+under `build/cache/`. Later runs recheck the executable and can run offline.
+
+## Try a session
+
+```sh
+whoami
+mkdir work && cd work
+printf 'kiwi\napple\nkiwi\n' > basket
+sort basket | uniq -c
+exec 3<basket
+mv basket fruit
+rm fruit
+cat <&3
+seq 1 20000 | sort -nr > numbers
+head -3 numbers
+wc -l numbers
+```
+
+The open descriptor still refers to the original contents after the last
+name disappears. A growing file crosses a backing threshold while its writer
+continues using the same descriptor. Pick your own scripts and data. The
+provider sees Linux operations, and BusyBox parses the commands in U-mode.
+
+For automation, pass one or more `--command` arguments. The launcher feeds
+them to one guest shell and returns its exit status. Omit the flags and pipe
+a script into standard input for noninteractive use.
+
+```sh
+./positron world unix --harts 1 --command 'seq 1 20000 | sort -nr | sha256sum'
+./positron world unix --harts 3 --command 'seq 1 20000 | sort -nr | sha256sum'
+```
+
+Each launch creates a fresh directory under `run/unix-*`. Use
+`--workdir run/my-session` to pick an unused path. Inspect `session.json`
+for the exit status, syscall counts, calls returning ENOSYS, dispatches,
+migrations, file spills and transcript validation. `transcript.jsonl`
+records gate verbs and notes on placement and backing changes. Add
+`--trace` for numeric syscall diagnostics on stderr. The shared memory
+channel bypasses port recording. The transcript cannot replay the full
+session or recover files.
+
+## Where the world lives
+
+| Component | Responsibility |
+|---|---|
+| POSITRON gate | Start the supervisor relays, delegate traps, maintain recovery and reclaim harts. |
+| [User relay](../../workloads/user-relay/) | Enter a user address space on an available RV64GC hart. Return the integer and floating-point registers, PC and cause on a trap. |
+| RISC-V userspace | Run BusyBox ash, shell scripts and utilities. BusyBox enumerates its own applets at boot. Other small static RV64 executables can run within the same ABI limits. |
+| [External provider](../../harness/worlds/unix/) | Implement a Linux syscall subset, own the process and file tables, route bytes to a local PTY, manage Sv39 mappings and choose placements. |
+| QEMU workshop | Supply shared RAM for frame exchange and program memory. A trusted host process can see the guest RAM. |
+
+The provider chooses a free execution hart at each syscall boundary. A
+blocked read, sleep or wait can free a hart for other work. A task keeps its
+virtual addresses, saved registers, descriptor table and pending call when it
+resumes elsewhere. Fork copies memory and shares open file descriptions.
+A rename changes directory entries. Unlink drops a name. Open descriptions
+hold the inode alive. Files begin in memory and roll over to anonymous host
+temporary storage above 64 KiB. Guest paths resolve exclusively in the
+session tree, including absolute paths and symbolic links.
+
+## Changing a live provider
+
+The shell and its programs can keep running while an external controller
+tries a different implementation of syscall handling and task placement.
+Launch with an unused directory and an explicitly trusted candidate.
+
+```sh
+./positron world unix --workdir run/live-unix --allow-provider worlds/unix/bulk.py
+```
+
+Log in as `guest`. These commands make an open file description survive a
+change of name and cause a Linux program to try a bulk transfer.
+
+```sh
+echo hello > a
+exec 4<a
+mv a b
+cat b
+```
+
+From another host terminal, request a trial.
+
+```sh
+python3 -m harness.worlds.unix.control run/live-unix status
+python3 -m harness.worlds.unix.control run/live-unix probe
+```
+
+The controller chooses the candidate covering the most observed unsupported
+calls while preserving the current provider's advertised additions. It sees
+aggregate counters, revision and capability declarations. It receives no
+command lines or file contents. In this example the guest encountered an
+unimplemented `sendfile` (RV64 syscall 71) and used a fallback. The available
+[candidate](bulk.py) adds regular-file transfers and prefers to resume a task
+on its previous hart. The decision rule knows neither of those details.
+
+During the 60-second trial, run `rm b` and `cat <&4` **inside the guest**.
+Expect `hello`. Check `status` again outside. The provider should report a
+positive `sendfile_bytes` count. To retain the trial use the revision returned
+by `probe`, normally 1 on a new session.
+
+```sh
+python3 -m harness.worlds.unix.control run/live-unix keep 1
+```
+
+Use `revert REV` to end a trial early. The controller also accepts
+`try REV DIGEST SECONDS` with a listed digest and a 1–300 second duration.
+It rejects stale revisions. After a lost reply, read `status` before deciding
+again. Trial expiry selects the previous behavior for subsequent dispatches.
+Writes, reads and other effects already observed by clients stand.
+
+### Scope of replacement
+
+The launcher executes each `--allow-provider` file as **trusted host Python**
+before opening the local socket. Only supply operator-reviewed code. The
+controller can select those exact loaded digests or `initial`. A module exports
+`ABI = 1`, optional `PROVIDES` syscall numbers, `syscall(world, task)` and
+`place(world, ready_pids, free_harts)`. The former returns a result, delegates
+to `world.syscall(task)`, or returns `None` for pending work. A pending
+operation must keep all continuation state in the session and be safe for
+another implementation to resume. The latter yields unique PID/hart pairs.
+The dispatcher checks the grants before entering user mode.
+
+The supervisor changes behavior between dispatch passes. The session keeps
+the task graph, file identity, offsets, pending operations and machine
+connection. A trial shares the provider process and its failure domain.
+Expiry depends on the dispatch loop making progress. An arbitrary crashing
+or hanging module can take the session down. Use the separate RV64 mechanism
+below for code created after boot.
+
+The command `probe` is a one-shot deterministic controller. It chooses from
+cumulative miss counts, so it can retry an expired experiment. A matching
+capability is a reason to try a provider. Keeping it is a separate decision
+that should use independent client evidence. See the
+[external operator experiment](../../bench/operator/OVERSIGHT.md) for how
+to test AI judgment and the [design](../../DESIGN.md#57-how-far-does-the-controllers-authority-reach)
+for the boundary of that authority.
+
+## Writing behavior after login
+
+Give the local controller authority to hold a call, replace its response,
+and install new RISC-V programs for calls and placement. This is opt-in.
+The default invocation opens no controller socket.
+
+```sh
+./positron world unix --evolve --workdir run/lab --guards worlds/unix/guards.json
+```
+
+Log in as `guest`. Run `uname -r`, then `echo saved > x`, `exec 3<x` and
+`rm x`. Leave the shell open. In another host terminal, build the
+[example](identity.rs) and ask for a preview. The launcher had no copy of
+this program when it booted.
+
+```sh
+control() { python3 -m harness.worlds.unix.control run/lab "$@"; }
+rustc --target riscv64imac-unknown-none-elf --edition 2021 -C opt-level=s \
+  -C panic=abort -C strip=symbols worlds/unix/identity.rs -o build/identity.elf
+digest=$(control stage 0 160,168,place build/identity.elf | python3 -c 'import json, sys; print(json.load(sys.stdin)["staged"])')
+control test 0 "$digest" 160
+control try 0 "$digest" 60
+```
+
+Within 60 seconds run `uname -r`, `uname -m` and `cat <&3` inside the guest.
+Expect `6.8-lab`, `riscv64` and `saved`. Check `control status` outside.
+Choose `control keep 1` or `control revert 1` while the trial is current.
+The same program adds the subset of `getcpu` with no NUMA output and
+chooses the last free hart for the first runnable process. The independent
+[guest test](../../tests/test_unix_world.py) checks which CPU it actually saw.
+The program keys and code are supplied by the controller. The control
+protocol knows no release names, commands or syscall numbers.
+
+The optional [owner rules](guards.json) require a successful result, the
+correct destination and length, and two fixed byte strings in a proposed
+`uname` response. The release field remains open. A direct response that
+fails the rule is rejected. The worker can try again until the deadline.
+A violating program loses its trial or installation. These checks cover
+proposals on the new interface. They do not inspect the initial provider,
+trusted host Python, other ways of changing guest memory or consequences
+across calls. They cannot establish general compatibility or security.
+
+### A single live answer
+
+In a fresh session use `control watch 0 168 5000` to hold the next syscall
+168 for up to five seconds from arrival. Only that caller waits. A worker
+reads `evolution.held` in `status` and uses the given token in
+`answer REV ID RESULT [ARG_INDEX DATA_HEX]`. The optional bytes go to the
+pointer in argument 0–5. `cancel REV` releases the watch. On timeout,
+revision change or cancellation the current provider handles the pending
+call. Already blocked calls are never intercepted retroactively. A late or
+repeated answer cannot be applied to a different call. A watch with no
+matching caller remains armed until cancelled or the revision changes.
+
+For a model-facing interface see the [live worker](../../bench/operator/README.md#live-unix-worker).
+The full control socket also exposes the last 16 register requests in
+`evolution.recent`. Use a trusted local account. Registers may carry data.
+
+### Code and recovery
+
+The controller reads an ELF locally. The socket receives its bytes and
+requested keys. A digest binds both. A staged image has no effect until a
+trial. `test REV DIGEST NR [ARG ...]` supplies up to six register arguments
+with a synthetic PID of 1, parent and CPU 0, and no caller memory. A test
+cannot check a client's interpretation of the result.
+
+Native trials overlay earlier providers. Calls without a match or explicitly
+delegated pass down the stack. Keeping a trusted Python provider or `initial`
+resets that stack. A trap, timeout, invalid grant, malformed reply or guard
+violation drops a faulty live layer and any depending on it. The same
+request proceeds below it before proposed effects are published. The
+100 ms execution budget is checked by the host. Reclaiming and restarting
+the hart takes extra time. While a native invocation runs, host dispatch
+waits. This differs from a held request awaiting an external decision.
+Outcomes and durations are in the transcript. Session status includes
+recent outcomes and the last native failure.
+
+See the [program ABI](PROVIDER.md) to implement other behavior.
+
+## Current envelope
+
+- Linux host, QEMU RV64GC, one to three execution harts, 24 live tasks,
+  16 MiB per task, 256 descriptors per task, 32 MiB per file and a 128 MiB
+  logical volume. Progress between syscalls is cooperative. With `--evolve`,
+  hart 3 runs provider code, leaving one or two execution harts.
+- Tested with pipelines, shell variables and substitution, redirection,
+  directory operations, links, executable scripts, background waits, and
+  a separate RV64 ELF. The [regression tests](../../tests/test_unix_world.py)
+  compare client-visible bytes with an independently calculated digest.
+- Linux compatibility is partial. Utilities requiring sockets, dynamic
+  linking, threads, privileged operations, complete signals or job control
+  can fail. Process information and timestamps are approximate. The uname
+  release is a compatibility label. The user window has coarse RWX mappings.
+  Use the local console for trusted experiments.
+- The host still owns session state, dispatch and gate reachability. A
+  decision worker may come and go. AI judgment, durable home storage and
+  migrating the provider itself have separate [acceptance criteria](../../PLAN.md#compatibility-and-operator-integration).

@@ -217,11 +217,20 @@ written as `build/gate/gate-beaglev-fire.*` and
 QEMU build so switching profiles cannot silently reuse the wrong final image.
 
 The exact four-hart HSS handoff is
-[`beaglev-fire-hss.yaml`](beaglev-fire-hss.yaml). Given a clean checkout at the
-pinned HSS revision, build and inspect the unsigned development payload with:
+[`beaglev-fire-hss.yaml`](beaglev-fire-hss.yaml). The payload generator needs
+Make, a host C compiler, and development headers and libraries for ELF, YAML,
+zlib and OpenSSL. On Debian or Ubuntu the packages are `build-essential`,
+`libelf-dev`, `libyaml-dev`, `zlib1g-dev` and `libssl-dev`. If the dependencies
+are installed locally, set `CPATH` and `LIBRARY_PATH` for the host compiler.
+
+From the POSITRON root, prepare a clean checkout of the pinned HSS revision
+and build the unsigned development payload. Skip the clone if you already
+have a clean checkout at that revision.
 
 ```sh
-python3 tools/build_beaglev_fire.py --hss-source /path/to/hart-software-services
+git clone https://github.com/polarfire-soc/hart-software-services.git build/tools/hss-source
+git -C build/tools/hss-source checkout --detach c8e60a911688f2359c91ad7601e2422ee68ed1fe
+python3 tools/build_beaglev_fire.py --hss-source build/tools/hss-source
 ```
 
 The wrapper refuses a different revision or a dirty vendor tree, builds the
@@ -229,6 +238,11 @@ vendor's own payload generator, rebuilds the isolated gate profile, and records
 both input and output hashes. The payload is deliberately marked unsigned:
 HSS image authentication and the future externally signed allowed-heartbeat
 authority are different protocols and must not be blurred together.
+
+The CI gate job now runs the same generator and compares both regenerated
+manifests with the tracked versions. A fresh local rebuild reproduced the
+33,112-byte HSS payload byte for byte. The gate ELF and payload digests are
+recorded together in [the payload manifest](../gate-beaglev-fire.hss.json).
 
 ## Boot media and cold boot
 
@@ -256,6 +270,26 @@ HSS partition changes; its unused tail is cleared so an older, longer payload
 cannot remain latent. The adjacent `.positron.json` manifest records the base,
 payload, and resulting image hashes. This is still an unsigned development
 image.
+
+To reproduce the minimal 16 MiB lab image used for host-side verification,
+create a fresh regular file with the following layout from the repository
+root. The image contains just the boot payload. Use the board's own base image
+above when its existing partitions need to be preserved.
+
+```sh
+mkdir -p build/beaglev-fire
+base=build/beaglev-fire/blank-gpt.img
+test ! -e "$base" && truncate -s 16M "$base" && sfdisk "$base" <<'GPT'
+label: gpt
+label-id: b4572d1c-78df-4eae-bcca-1480c6ea4534
+unit: sectors
+
+start=2048,size=8192,type=21686148-6449-6e6f-744e-656564454649,uuid=2bd198d6-1422-4b11-931c-28db4992c5c4,name="HSS"
+GPT
+python3 tools/prepare_beaglev_fire_image.py --base "$base" \
+  --output build/beaglev-fire/positron.img
+sgdisk -v build/beaglev-fire/positron.img
+```
 
 The physical operation then follows BeagleBoard's
 [eMMC flashing procedure](https://docs.beagleboard.org/boards/beaglev/fire/demos-and-tutorials/flashing-board.html):

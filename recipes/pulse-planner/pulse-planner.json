@@ -1,0 +1,29 @@
+{
+ "args": {},
+ "bss_bytes": 0,
+ "built_from": "recipes/pulse-planner",
+ "elf_sha256": "sha256:c8ca457b2ab075209b1e50b4b502efb7d1f1842dea97ba992f018375caf12077",
+ "entry": 2153783296,
+ "load_addr": 2153783296,
+ "machine": "riscv64",
+ "name": "pulse-planner",
+ "notes": "pulse-planner \u2014 IRQ-driven actuator proposals",
+ "priv": "S",
+ "segments": [
+  {
+   "len": 234,
+   "paddr": 2153783296,
+   "perm": "r-x",
+   "zeros": 0
+  }
+ ],
+ "sha256": "sha256:19bf38b085706980241116983b93fccfe2b5bc70709594d453322e7b3704bfff",
+ "sidecar_version": 1,
+ "size": 234,
+ "symbols": {
+  "_pulse_idle": 2153783296,
+  "_pulse_irq": 2153783324,
+  "pulse": 2153783338,
+  "start": 2153783500
+ }
+}

@@ -1,0 +1,315 @@
+{
+  "live_upgrade": {
+    "checks": {
+      "only the injected delay missed its deadline": true,
+      "expired permit removed output despite fresh proposals": true,
+      "deliberately late tick failed closed": true,
+      "contiguous absolute releases during external installation": true,
+      "fixed worker served during installation": true,
+      "independent ELF earned authority and reached target": true,
+      "restored learner acquired reversed plant": true
+    },
+    "permit_expiry": 36,
+    "retained_samples": 281,
+    "install_window": [
+      52,
+      201
+    ],
+    "external_elf_sha256": "0528c439d01d967dff89512021bc8f2a82a6f913c01779ec3c3e4673538b123a",
+    "missed_ticks": [
+      24
+    ]
+  },
+  "period_ns": 10000000,
+  "samples_per_trial": 192,
+  "trials": {
+    "rising": {
+      "gains_in_quarters": [
+        8,
+        13
+      ],
+      "biases": [
+        1,
+        -2
+      ],
+      "recovery": {
+        "fault_pc": 2152792260,
+        "frozen_native_code": "130525009302f004330555021355854067800000",
+        "checkpoint": 4971425336609734788,
+        "before_restart": 144,
+        "after_restart": 154,
+        "final_native_code": "130525009302f004330555021355854067800000"
+      },
+      "checks": {
+        "every journal entry matches independent replay": true,
+        "every output decision met the absolute deadline": true,
+        "both plant gains learned and admitted": true,
+        "tracking beats ideal always-available fixed controller": true,
+        "stale and out-of-range proposals refused": true,
+        "failed active controller loses authority on first affected sample": true,
+        "repaired controller earned a new lease": true,
+        "no fresh controller yields zero output": true,
+        "generated instructions match fitted law before and after repair": true,
+        "counterfactual reproduced by live fixed-only machine": true
+      },
+      "tracking_error_sum": 3929,
+      "fixed_counterfactual_error_sum": 6116,
+      "admitted_revisions_and_gains": [
+        [
+          65,
+          8,
+          1
+        ],
+        [
+          68,
+          13,
+          -2
+        ],
+        [
+          129,
+          13,
+          -2
+        ]
+      ],
+      "mismatching_samples": [],
+      "deadline_misses": [],
+      "max_completion_lateness_us": 575.0
+    },
+    "rising-fixed": {
+      "gains_in_quarters": [
+        8,
+        13
+      ],
+      "biases": [
+        1,
+        -2
+      ],
+      "recovery": {},
+      "checks": {
+        "every journal entry matches independent replay": true,
+        "every output decision met the absolute deadline": true
+      },
+      "tracking_error_sum": 6116,
+      "fixed_counterfactual_error_sum": 6116,
+      "admitted_revisions_and_gains": [],
+      "mismatching_samples": [],
+      "deadline_misses": [],
+      "max_completion_lateness_us": 1235.0
+    },
+    "reversing": {
+      "gains_in_quarters": [
+        14,
+        -10
+      ],
+      "biases": [
+        -1,
+        2
+      ],
+      "recovery": {
+        "fault_pc": 2152792260,
+        "frozen_native_code": "1305e5ff9302a0f9330555021355854067800000",
+        "checkpoint": 4756634636317098116,
+        "before_restart": 145,
+        "after_restart": 155,
+        "final_native_code": "1305e5ff9302a0f9330555021355854067800000"
+      },
+      "checks": {
+        "every journal entry matches independent replay": true,
+        "every output decision met the absolute deadline": true,
+        "both plant gains learned and admitted": true,
+        "tracking beats ideal always-available fixed controller": true,
+        "stale and out-of-range proposals refused": true,
+        "failed active controller loses authority on first affected sample": true,
+        "repaired controller earned a new lease": true,
+        "no fresh controller yields zero output": true,
+        "generated instructions match fitted law before and after repair": true,
+        "counterfactual reproduced by live fixed-only machine": true
+      },
+      "tracking_error_sum": 3934,
+      "fixed_counterfactual_error_sum": 104770,
+      "admitted_revisions_and_gains": [
+        [
+          65,
+          14,
+          -1
+        ],
+        [
+          66,
+          -10,
+          2
+        ],
+        [
+          129,
+          -10,
+          2
+        ]
+      ],
+      "mismatching_samples": [],
+      "deadline_misses": [],
+      "max_completion_lateness_us": 373.0
+    },
+    "reversing-fixed": {
+      "gains_in_quarters": [
+        14,
+        -10
+      ],
+      "biases": [
+        -1,
+        2
+      ],
+      "recovery": {},
+      "checks": {
+        "every journal entry matches independent replay": true,
+        "every output decision met the absolute deadline": true
+      },
+      "tracking_error_sum": 104770,
+      "fixed_counterfactual_error_sum": 104770,
+      "admitted_revisions_and_gains": [],
+      "mismatching_samples": [],
+      "deadline_misses": [],
+      "max_completion_lateness_us": 2906.0
+    },
+    "negative-start": {
+      "gains_in_quarters": [
+        -17,
+        11
+      ],
+      "biases": [
+        3,
+        -4
+      ],
+      "recovery": {
+        "fault_pc": 2152792260,
+        "frozen_native_code": "130545009302d005330555021355854067800000",
+        "checkpoint": 4826744999557202052,
+        "before_restart": 144,
+        "after_restart": 154,
+        "final_native_code": "130545009302d005330555021355854067800000"
+      },
+      "checks": {
+        "every journal entry matches independent replay": true,
+        "every output decision met the absolute deadline": true,
+        "both plant gains learned and admitted": true,
+        "tracking beats ideal always-available fixed controller": true,
+        "stale and out-of-range proposals refused": true,
+        "failed active controller loses authority on first affected sample": true,
+        "repaired controller earned a new lease": true,
+        "no fresh controller yields zero output": true,
+        "generated instructions match fitted law before and after repair": true,
+        "counterfactual reproduced by live fixed-only machine": true
+      },
+      "tracking_error_sum": 4763,
+      "fixed_counterfactual_error_sum": 72681,
+      "admitted_revisions_and_gains": [
+        [
+          65,
+          -17,
+          3
+        ],
+        [
+          66,
+          11,
+          -4
+        ],
+        [
+          129,
+          11,
+          -4
+        ]
+      ],
+      "mismatching_samples": [],
+      "deadline_misses": [],
+      "max_completion_lateness_us": 383.0
+    },
+    "negative-start-fixed": {
+      "gains_in_quarters": [
+        -17,
+        11
+      ],
+      "biases": [
+        3,
+        -4
+      ],
+      "recovery": {},
+      "checks": {
+        "every journal entry matches independent replay": true,
+        "every output decision met the absolute deadline": true
+      },
+      "tracking_error_sum": 72681,
+      "fixed_counterfactual_error_sum": 72681,
+      "admitted_revisions_and_gains": [],
+      "mismatching_samples": [],
+      "deadline_misses": [],
+      "max_completion_lateness_us": 483.0
+    },
+    "guest-repair": {
+      "gains_in_quarters": [
+        14,
+        -10
+      ],
+      "biases": [
+        -1,
+        2
+      ],
+      "recovery": {
+        "quiet_window_seq": [
+          51,
+          51
+        ],
+        "count": 1,
+        "cause": 3,
+        "fault_pc": 2152792260,
+        "expected_pc": 2152792260,
+        "consumed": 133,
+        "satp": 9223372036855301402,
+        "frozen_native_code": "1305e5ff9302a0f9330555021355854067800000",
+        "final_native_code": "1305e5ff9302a0f9330555021355854067800000",
+        "renewed_ticket": 137
+      },
+      "checks": {
+        "every journal entry matches independent replay": true,
+        "every output decision met the absolute deadline": true,
+        "both plant gains learned and admitted": true,
+        "tracking beats ideal always-available fixed controller": true,
+        "stale and out-of-range proposals refused": true,
+        "failed active controller loses authority on first affected sample": true,
+        "repaired controller earned a new lease": true,
+        "generated instructions match fitted law before and after repair": true,
+        "no operator intervention during entire local fault and repair": true,
+        "one local breakpoint consumed at the expected PC": true,
+        "four new shadow replies restored authority": true
+      },
+      "tracking_error_sum": 3749,
+      "fixed_counterfactual_error_sum": 104770,
+      "admitted_revisions_and_gains": [
+        [
+          65,
+          14,
+          -1
+        ],
+        [
+          66,
+          -10,
+          2
+        ],
+        [
+          129,
+          -10,
+          2
+        ]
+      ],
+      "mismatching_samples": [],
+      "deadline_misses": [],
+      "max_completion_lateness_us": 378.0
+    }
+  },
+  "qemu": "QEMU emulator version 10.2.1 (Debian 1:10.2.1+ds-1ubuntu3.4)",
+  "sha256": {
+    "build/gate/gate.elf": "46a53b662a0bbd3b0297d9287661266f2138acbebd95a9c3addac045183391b6",
+    "build/workloads/adaptive-servo.elf": "ce7c57a75d174deaf4d526387c9837228504120c2cef0e15a190d59fb0da9014",
+    "bench/adaptive_servo.py": "88cbcd278199de15dabc44d7084586580d1031582905a40786f91a5efee6b3e7",
+    "harness/worlds/servo.py": "8cb09b42e25906555772c5790f2be99460a5d66828c2dbfd3877c1d64832ffd2",
+    "workloads/adaptive-servo/src/main.rs": "e09c504c2d4023d619f355c8934227ff52360541cbb9d53593497d2ca3604b55"
+  },
+  "ok": true
+}

@@ -1,0 +1,43 @@
+{
+ "args": {},
+ "bss_bytes": 0,
+ "built_from": "workloads/exchange",
+ "elf_sha256": "sha256:118c55fc5b11daf01c819204b681b07ec3c0461ee6f7382b3634aaf2de58d076",
+ "entry": 2151677952,
+ "load_addr": 2151677952,
+ "machine": "riscv64",
+ "name": "exchange",
+ "notes": "Exchange \u2014 in-place processing of shared frames",
+ "priv": "S",
+ "segments": [
+  {
+   "len": 3214,
+   "paddr": 2151677952,
+   "perm": "r-x",
+   "zeros": 0
+  },
+  {
+   "len": 24,
+   "paddr": 2151681168,
+   "perm": "r--",
+   "zeros": 0
+  }
+ ],
+ "sha256": "sha256:5a6959024f765de6e0fb140508505780b0c2233c6aef3e1588d238924c531a0a",
+ "sidecar_version": 1,
+ "size": 3240,
+ "symbols": {
+  "_RNvCsbUowXasQzO6_8exchange8consider": 2151679844,
+  "_RNvNtCs60gRTuvmiBG_4core9panicking18panic_bounds_check": 2151680582,
+  "_RNvNtCs60gRTuvmiBG_4core9panicking9panic_fmt": 2151680560,
+  "_RNvNtCsf0xtwyVVZZG_17compiler_builtins3mem6memcpy": 2151680740,
+  "_RNvNtNtCs60gRTuvmiBG_4core5slice5index16slice_index_fail": 2151680566,
+  "_RNvNtNtCs60gRTuvmiBG_4core9panicking11panic_const23panic_const_rem_by_zero": 2151680598,
+  "_consume": 2151678336,
+  "_probe": 2151678332,
+  "_produce": 2151677952,
+  "_tenant": 2151679800,
+  "memcpy": 2151680732,
+  "memset": 2151680614
+ }
+}

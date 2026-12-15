@@ -4,8 +4,7 @@ This directory models the small machine-side mechanisms whose correctness is
 part of POSITRON's claim. It does not prove that a successor workload is useful,
 that a model chose well, or that QEMU implements RISC-V correctly.
 
-The current targets are the M5 transition engine and its recoverable
-constitution:
+The M5 transition engine and its recoverable constitution have two models.
 
 - `Positron/Transition.lean` is an executable state machine for
   `prepare/activate/ack/finalize`, deadline rollback, and authoritative commits;
@@ -52,3 +51,5 @@ layer. Concrete correspondence is:
 
 The live transition test observes a heartbeat while a provisional successor is
 still fenced, then observes automatic rollback and resumed predecessor progress.
+
+[Servo.lean](Positron/Servo.lean) models arbitration over untrusted proposals. It covers output bounds, stale tickets, permit and deadline failure, and the four-sample qualification threshold. Timing, plant identification and compiled firmware are measured separately in QEMU.

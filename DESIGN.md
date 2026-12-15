@@ -243,6 +243,156 @@ can be replaced while the machine stays live. Task competence and operational
 sovereignty are scored separately: an agent may be wrong yet still be the
 autonomous, auditable holder of the machine authority it was given.
 
+### 5.5 A continuing mission under a replaceable operator
+
+The next experiment gives the external operator responsibility for an outcome
+over time. Two things can go wrong independently. The installed world can
+violate an obligation, and the operator's own attempts to understand or repair
+the world can make matters worse. Both must be observable to the operator.
+The unit of continuity is the **mission**, which can outlive the current
+workload, control policy, inference process and machine boot.
+
+The owner supplies the original instruction, constraints, authority and
+escalation path. Preserve the instruction alongside the operator's current
+interpretation. For each obligation record an observable test, its witness,
+what counts as failure, and what to do while evidence is missing. The operator
+can revise its interpretation in light of evidence. Only the owner can relax a
+constraint or change what counts as success. A measured trial fixes these tests
+in advance and scores interpretation separately if it is exercised.
+
+Three roles keep the experiment meaningful.
+
+- **A witness** observes the service through its ordinary external interface.
+  It reports outcomes even when the service's own counters look healthy. Loss
+  of the witness leaves the obligation unverified.
+- **The decision worker** receives those observations, the world's state and
+  evidence of its own activity, including the cost and effect of observation.
+  It chooses what to investigate, predicts a distinguishable outcome, proposes
+  a bounded action and checks what happened. Its own monitoring policy, tools,
+  inference budget and choice of successor are legitimate subjects of repair.
+- **A supervisor** holds the port, checks authority and preconditions, records
+  intent and results, limits experiments, and can replace a dead or wedged
+  worker. It must remain able to recover when inference never returns. Attribute
+  each decision to the component that made it, including automatic recovery.
+
+Carry the mission, obligation ledger, active policies, evidence references,
+pending decisions and outstanding verification work across worker replacement.
+A successor must reconcile the uncertain tail (§2) against the live world and
+the witness before it acts. An action can have succeeded while its intended
+effect is still unknown. The same distinction applies when replacing the
+decision worker itself.
+
+Start with the operator outside the machine. Test each host dependency again
+as it moves inside, preserving the mission, independent witness and authority
+limits. A port can hide placement from a command's caller. It cannot hide
+competition for memory, shared failure during a reboot, or who keeps the
+watchdog satisfied. These are separate measurements from the value of model
+judgment (§13).
+
+### 5.6 What must survive a change underneath a program?
+
+An installed world can offer a **compatibility contract**. The operator
+chooses the observations a client can rely on, including their lifetime and
+failure conditions. Within that contract the operator is free to change how
+it supplies a resource. For example, an open file description retains its
+identity and offset when the name disappears or its bytes move. A suspended
+computation retains its registers, address space and pending effects when a
+different hart takes it up. The implementation must account for outstanding
+references before retiring a representation.
+
+Use ordinary, independently built programs to test that contract. Judge return
+values, visible bytes, ordering, error behavior and latency at the client.
+The operator's own record of a successful move is evidence of the mechanism.
+Run the same work with placement fixed and variable to check the consequences.
+Changing resource placement, replacing the provider itself and recovering
+after losing power are three different claims.
+
+The first [Unix world](worlds/unix/README.md) installs an optional user-mode
+trap relay and supplies a subset of Linux behavior from a tethered provider.
+It pays for external mediation on every syscall. Count that dependency under
+§13.2. The relay, address spaces, tasks, terminal and inode namespace belong
+to that world. The generic gate knows none of them.
+
+### 5.7 How far does the controller's authority reach?
+
+Treat the installed components as an initial state. The durable constraints
+are the mission, effects already committed, live promises to clients and the
+chosen constitution. A client may rely on a particular interface while any
+number of implementations satisfy it. Equally, a component that looks idle
+can own the only copy of state that matters on the next request.
+
+The target is to let the controller propose a replacement for **any installed
+component**, including its own decision worker. Telemetry can trigger that
+proposal. Past observations alone cannot specify future obligations. For
+example, two histories with identical file contents and offsets can have
+independent opens or a pair of duplicated descriptors. The next seek has
+different consequences. A successor must preserve that relationship even
+if no probe has exercised it.
+
+For each replaceable component expose its current owner and generation, the
+observations it supplies, its obligations, state it owns, a handoff boundary,
+and how to check or reverse a trial. A candidate may come from a catalog or
+be built by the operator and tried in the workshop. Quiesce the old writer,
+account for pending effects, validate the successor against independent
+observations and transfer authority once. If state cannot be carried across,
+the operator can keep the old implementation for existing clients and direct
+new clients to the replacement where their resources allow it.
+
+The [Unix controller](worlds/unix/README.md#changing-a-live-provider) is the
+first narrow implementation. It can change behavior at a dispatch boundary
+because the session retains the objects both implementations use. Transferring
+those objects to another runtime, replacing a device owner, and replacing the
+operator require their own continuations (§10.3). The recovery root and the
+owner's authority over the mission are outside the controller's mandate.
+
+### 5.8 When should the operator improvise?
+
+Assume the operator can invent an implementation during service. It can
+answer a specific request, synthesize a program for a family of requests,
+delegate to existing code or accept a failure. The owner's contract can be
+counterfactual. A service may have to behave like a particular software
+release while excluding a defect of that release. Naming the release
+supplies a default for unspecified behavior. Explicit exceptions and
+already published effects take precedence. Record what was actually tested
+and which obligations still rest on the operator's judgment.
+
+That judgment can be wrong. Leave room for a trial whose full consequences
+are unknown. Enforce cheap, explicit invariants before publishing the result.
+Check richer properties at the client, including relationships across calls.
+Once the client has seen a wrong answer, restoring a prior implementation
+only changes future behavior. A successor needs the history of that mistake.
+
+Give the operator two clocks. One measures the remaining time to serve this
+client. The other measures the cost of improving the next answer. A decision
+can miss the first deadline and still produce valuable reusable code. Report
+decision time, activation time, repeated execution cost, observed client
+latency and failures separately. Keep a way to continue when inference stalls.
+
+In the [Unix experiment](worlds/unix/README.md#writing-behavior-after-login),
+a single call can wait for a worker while other tasks proceed. Alternatively
+the worker can install new user-mode code for calls and placement. It may
+revise both at once. The session retains ownership of the underlying objects.
+The experiment does not yet let a worker replace that owner or the worker
+supervisor. The gate has no knowledge of the decision protocol.
+
+### 5.9 Optimistic Fulfillment
+
+This optional policy lets the operator satisfy the next observation while
+parts of the implied capability remain unrealized. An early answer creates
+obligations. If the machine exposes a command, a later invocation should
+work. If it returns a handle, the next operation on the handle must agree
+with what came before. The operator can change representations, generate
+code, supply data, answer directly or leave ordinary behavior in place.
+An acknowledgment of an external effect still requires that effect.
+
+In the [blind terminal trial](worlds/unix/OPTIMISTIC.md) the client expects
+the experience of a small BusyBox system. The implementation of each
+command is deliberately unspecified. The operator learns intent from the
+session as it unfolds. The client chooses the task and follow-ups privately.
+An unsupported operation, contradiction, noticeable pause or request to
+repeat a command is evidence about the policy. Keep that evidence even
+when a later correction succeeds.
+
 ---
 
 ## 6. Effects, ownership, and irreversibility
@@ -283,7 +433,7 @@ already committed motion can be rolled back.
 | Traditional | POSITRON |
 |---|---|
 | **Scheduler** | None by default. Space-sharing first: modern machines have many harts, and most deployments have fewer hot jobs than cores — the 1960s reason for time-sharing (one expensive CPU) is gone. The operator assigns harts to jobs. If jobs exceed harts, the operator chooses: let the batch job wait (semantic priority — no machinery at all), or install a multiplexing reflex on a timer for exactly the harts that need it. **Time-sharing is a contingent historical policy, available as a recipe.** |
-| **Virtual memory** | None by default. Physical RAM is a pile; the allocation ledger lives in the mind's notes, not in machine data structures — the operator launched everything, so it knows every lifetime. A fast allocator reflex is installed only for hot churn. Page tables are a recipe with three honest use cases — isolation of untrusted code, overcommit, COW — installed for exactly the regions and jobs that need them. |
+| **Virtual memory** | Optional per job. Separate placement, address translation, access control and transfer of ownership. A fixed-address binary or a fork can make translation valuable even when memory is plentiful. Trusted endpoints can cooperate on physical storage. Enforce revocation with hardware or checked code when a missed handoff would violate the contract. |
 | **File system** | None. Disk is a big byte array plus a virtio-blk reflex; layout is the operator's ledger, and the ledger itself is persisted there (§5.3). Purpose-built formats per need: an append-only journal here, a fixed region there. POSIX files, when legacy code demands them, are a libfs recipe linked into that workload — a compatibility costume, not an OS layer. |
 | **Drivers** | Recipes. The mind reads the device tree from `hello`, picks or writes drivers, installs them as reflexes, wires their rings to consumers. |
 | **Syscalls / ABI** | None. There is no fixed interface between a workload and "the OS" — there is a **negotiation**. An app states its needs (a manifest, or a sentence); the operator wires exactly that: rings mapped, entry registers set. Optionally the operator *specializes the binary at load time* — patching I/O call sites to jump straight into reflex entry points, erasing the user/kernel boundary tax for trusted code. |
@@ -291,6 +441,15 @@ already committed motion can be rolled back.
 | **Isolation** | Chosen per threat model, priced per job: the gate's bounded PMP-cell control (this hart + one aligned physical range is yours; near-zero cost), software fault isolation / wasm sandbox recipe, or full paging. A DMA-capable device delegated to an untrusted job bypasses CPU-side protection: such jobs get no DMA devices unless the platform has an IOMMU or per-master IOPMP, whose translation or protection state is then part of the delegation. |
 | **Users / security model** | One machine, one operator, root of all authority. Human owners state intent to the mind; the mind is the reference monitor. Multi-tenant machines are federations of partitions whose contracts the operator enforces. |
 | **Legacy** | Run Linux itself as a guest in a partition — the operator as hypervisor-brain — while native workloads enjoy the bare machine. Compatibility is a workload, not a constraint on the design. |
+
+The [exchange experiment](bench/results/EXCHANGE-v0.md) distinguishes three
+levels of intervention. A checked schedule can change the lifetime of an
+original value without changing the program. When every schedule exceeds
+the scratch budget, a replacement program can choose a smaller unit of
+work. When the new program succeeds, the operator can revoke the old
+memory grant and give it to a concurrent job. The contract must say which
+values can still be observed. A trace of past reads alone cannot establish
+that a future read will never occur.
 
 The unifying rule: **every abstraction is pay-as-you-go**, and omission — which only a judge with context can choose safely — is where the performance lives.
 

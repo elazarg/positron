@@ -1,0 +1,35 @@
+{
+ "args": {},
+ "bss_bytes": 0,
+ "built_from": "recipes/exchange-planner",
+ "elf_sha256": "sha256:bed4f560edd887923712c749a0ad56fbc0ad0932b01fab62425ff90b7afd2c42",
+ "entry": 2151809024,
+ "load_addr": 2151809024,
+ "machine": "riscv64",
+ "name": "exchange-planner",
+ "notes": "Exchange planner \u2014 bounded search for an in-place schedule",
+ "priv": "S",
+ "segments": [
+  {
+   "len": 1156,
+   "paddr": 2151809024,
+   "perm": "r-x",
+   "zeros": 0
+  },
+  {
+   "len": 32,
+   "paddr": 2151810184,
+   "perm": "r--",
+   "zeros": 0
+  }
+ ],
+ "sha256": "sha256:128ad5d505674206ff755e93ef3fe9fb485e176e6238fe56d706d6079ef4834d",
+ "sidecar_version": 1,
+ "size": 1192,
+ "symbols": {
+  "_RNvNtCs60gRTuvmiBG_4core9panicking18panic_bounds_check": 2151810046,
+  "_RNvNtCs60gRTuvmiBG_4core9panicking9panic_fmt": 2151810040,
+  "_start": 2151809024,
+  "memset": 2151810062
+ }
+}

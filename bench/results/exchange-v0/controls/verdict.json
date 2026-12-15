@@ -1,0 +1,10 @@
+{
+  "seed": 778,
+  "runs": {
+    "exclusive": 1,
+    "rejection": 12060,
+    "unattended": 2048,
+    "cached": 2048
+  },
+  "search": "bed4f560edd887923712c749a0ad56fbc0ad0932b01fab62425ff90b7afd2c42"
+}
