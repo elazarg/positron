@@ -1,0 +1,59 @@
+{
+  "mission": 18115627963890767304,
+  "source_world": 1,
+  "partition_observation_ns": 15260765,
+  "lost_frame_hex": "52540012340252540012340188b5c895d706a7a367fb01000000000000000200000000000000070000000000000008000000000000000200000000000000",
+  "source_drop_seq": 177,
+  "source_send_seq": 197,
+  "destination_receive_seq": 154,
+  "source_entries": [
+    1,
+    7,
+    11,
+    2,
+    7,
+    22
+  ],
+  "destination_entry": [
+    3,
+    8,
+    33
+  ],
+  "terminal_states": [
+    [
+      2,
+      1,
+      7,
+      2
+    ],
+    [
+      1,
+      0,
+      8,
+      3
+    ]
+  ],
+  "artifacts": {
+    "sha256": {
+      "build/gate/gate.elf": "46a53b662a0bbd3b0297d9287661266f2138acbebd95a9c3addac045183391b6",
+      "build/workloads/control-loop.elf": "1e5a9f0189c26b40e52b12cb0a244b4eb812778b919489b5fea1b26373fac1e4",
+      "bench/control_loop.py": "be4248590f66e25eec486a135cff856d3ed38e81a8984800be2dae98f9b13f51",
+      "bench/federate.py": "66bbcd3be29eb2f66bfdfae2bb2b98191e43e36532c61e127915f75dfe44bc29"
+    },
+    "qemu": "QEMU emulator version 10.2.1 (Debian 1:10.2.1+ds-1ubuntu3.4)"
+  },
+  "checks": {
+    "only source can commit initially": true,
+    "source world preserved resource epoch and cursor": true,
+    "neither can commit during partition": true,
+    "retransmission matches lost release": true,
+    "destination rejects unrelated mission": true,
+    "destination acquired after delivery": true,
+    "old epoch refused": true,
+    "new epoch continues sequence": true,
+    "duplicate release cannot rewind sequence": true,
+    "source remains retired": true,
+    "exact joint effect history": true
+  },
+  "ok": true
+}

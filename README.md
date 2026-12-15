@@ -41,6 +41,7 @@ demonstration to its commands, recordings, checks and open questions.
 | **unix** (local login, guest BusyBox shell, session files and pipes, external syscall provider) | runnable in QEMU |
 | [**dos**](worlds/dos/README.md) (MS-DOS 4.00 on an external x86 PC, RV64 drive service, persistent games and saves) | [booted and played on Linux](bench/results/DOS-v0.md) |
 | [**In-play decisions**](worlds/dos/EVOLVE.md) (teach or replace a decision while a cooperative DOS program runs) | [repair, reuse and external intervention](bench/results/DOS-EVOLVE.md) |
+| [**Runtime synthesis**](bench/results/SYNTHESIS.md) (generate a new cache index and execute decisions inside a read) | three live comparisons, RV32 replay, local MPI placement and simulated quantum feedback |
 | [**Live optimization**](worlds/dos/OPTIMIZE.md) (learn how to serve the current payload while it runs) | [one connection, changing traffic and two live DOS trials](bench/results/OPTIMIZE.md) |
 | [**DOS control discovery**](worlds/dos/DISCOVERY.md) (discover input effects and state in ordinary COM programs) | [two unchanged games](bench/results/DOS-DISCOVERY.md) |
 | **Exchange** (unpaged execution, physical memory handoff, live planning and replacement) | [measured in QEMU](bench/results/EXCHANGE-v0.md) |
@@ -48,6 +49,10 @@ demonstration to its commands, recordings, checks and open questions.
 | **Adaptive servo** (on-machine native synthesis, shadow qualification, local breakpoint recovery and live ELF replacement) | runnable and measured in QEMU |
 | **R3 — Two-node prototype** (one-way resource transfer across a dropped Ethernet release frame) | measured on two live QEMU machines |
 | **M7–M8 — Physical embodiment and federation** | awaiting hardware |
+
+[Where POSITRON fits](PORTABILITY.md) separates the platform requirements
+of the gate from the parts tested on smaller processors, MPI ranks,
+independent nodes and a simulated quantum experiment.
 
 Current gate: **3307/4000** lines of Rust and assembly.
 
@@ -202,6 +207,20 @@ a second worker responsibility for following through. Supplied executables
 can carry a behavioral check across launches. The [recorded handoff and
 repair](bench/results/DOS-IMPROVISATION.md) used scripted decisions and
 a real MS-DOS PC under emulation. No model service starts by default.
+
+### Generate code while serving requests
+
+```sh
+./positron build gate dos-drive user-relay
+./positron bench synthesize --compare
+./positron bench portable
+```
+
+The operator detects recurring address conflicts and expensive decisions.
+The drive emits new native functions while the client remains connected.
+Use `./positron world dos --synthesize` for index generation on an ordinary
+DOS drive. The portable test also needs `qemu-system-riscv32`. See the
+[results, failure trace and MPI example](bench/results/SYNTHESIS.md).
 
 ### Learn while serving requests
 

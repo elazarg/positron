@@ -169,11 +169,16 @@ OPS = {"==": operator.eq, "!=": operator.ne, "<": operator.lt,
 class Decisions:
     """Specialize a validated rule set. The reference may veto, never serve."""
 
-    def __init__(self, workshop, interface, spec, report, folder=None):
+    def __init__(self, workshop, interface, spec, report, folder=None, *, fixed=None):
         self.workshop = workshop
         self.resident = workshop.bind_rules(interface, spec)
         self.program = build(interface, spec)
         self.learner = Bandit("decisions", report, folder)
+        self.fixed = fixed
+        if fixed is not None:
+            if fixed not in DECISIONS:
+                raise ValueError("Unknown fixed implementation")
+            self.learner.active = fixed
         self.caches = {"memo": OrderedDict(), "advisor": OrderedDict()}
         self.native = 0
         self.tests = []
@@ -222,10 +227,13 @@ class Decisions:
             cache[key] = answer
             if len(cache) > entries:
                 cache.popitem(last=False)
-        self.learner.record(key, start, cpu, hit)
+        if self.fixed is None:
+            self.learner.record(key, start, cpu, hit)
         return answer
 
     def retry(self, sample):
+        if self.fixed is not None:
+            raise Failure("Fixed implementation failed")
         for cache in self.caches.values():
             cache.clear()
         self.learner.reject()

@@ -130,6 +130,8 @@ def run(args):
                   "Kept rules persist with this drive.", flush=True)
         with machine(directory, evolve=args.evolve, optimize=args.optimize) as disk, \
                 live_session(directory, disk, args, root) as trial:
+            if args.synthesize:
+                disk.synthesize()
             while True:
                 if trial:
                     trial.boot()
@@ -159,7 +161,9 @@ def main():
     parser.add_argument("--workdir", type=Path, help="new session log directory (default run/dos-*)")
     parser.add_argument("--discover", action="append", default=[], metavar="SHA256",
                         help="observe a tracked small COM and test arrow inputs at its BIOS polls")
-    parser.add_argument("--optimize", action="store_true",
+    tuning = parser.add_mutually_exclusive_group()
+    tuning.add_argument("--synthesize", action="store_true", help="compile drive indexing code from read conflicts")
+    tuning.add_argument("--optimize", action="store_true",
                         help="learn cache placement and tune any active declarative decisions online")
     parser.add_argument("--evolve", action="store_true",
                         help="enable --live and accept in-program decisions on a separate RV64 hart")

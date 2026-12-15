@@ -2,6 +2,7 @@
 #![no_std]
 #![no_main]
 
+mod kernel;
 use core::arch::asm;
 use core::ptr::{copy_nonoverlapping, read_volatile, write_volatile};
 use core::sync::atomic::{AtomicU64, Ordering};
@@ -15,6 +16,11 @@ const WRITE: u64 = 3;
 const PROTECT: u64 = 4;
 const STATS: u64 = 5;
 const READ_FOLDED: u64 = 6;
+const INSTALL: u64 = 7;
+const READ_RECORD: u64 = 8;
+const FILL_RECORD: u64 = 9;
+const GENERATED: u64 = 64;
+const READ_INDEX: u64 = 10;
 const READY: u64 = 1 << 32;
 const OK: u64 = 0;
 const MISS: u64 = 1;
@@ -71,6 +77,7 @@ pub unsafe extern "C" fn drive_start(mail: *mut Mail) -> ! {
     let mut tags = [blank; SLOTS];
     let mut lengths = [0usize; SLOTS];
     let mut shift = 0;
+    let mut kernel = kernel::Kernel::empty();
     let mut stats = Counters::default();
     let mut previous = 0;
     let mut idle = 0u64;
@@ -87,9 +94,13 @@ pub unsafe extern "C" fn drive_start(mail: *mut Mail) -> ! {
             continue;
         }
         let r = read_volatile(&(*mail).req);
-        if matches!(r.op, READ | READ_FOLDED) {
+        let record = matches!(r.op, READ_RECORD | FILL_RECORD);
+        let fill = matches!(r.op, FILL | FILL_RECORD);
+        let mut waited = 0;
+        if matches!(r.op, READ | READ_FOLDED | READ_RECORD | READ_INDEX) {
             // Return the previous interval's poll count in the consumed
             // request. The new budget affects the wait AFTER this request.
+            waited = idle;
             write_volatile(&mut (*mail).req.valid, idle);
             budget = if r.valid & READY == 0 {
                 500_000
@@ -98,12 +109,13 @@ pub unsafe extern "C" fn drive_start(mail: *mut Mail) -> ! {
             };
         }
         idle = 0;
-        // Only a read can change placement. Retire all tags before changing
+        // Reads select placement. Retire all tags before changing
         // the index, so a later write can never leave a stale alias behind.
         let requested = r.valid & !READY;
         let valid_shift = (1..=32).contains(&requested);
         let placement = match r.op {
             READ => 0,
+            READ_RECORD | READ_INDEX if kernel.installed() => GENERATED,
             READ_FOLDED if valid_shift => requested,
             _ => shift,
         };
@@ -111,27 +123,54 @@ pub unsafe extern "C" fn drive_start(mail: *mut Mail) -> ! {
             tags.fill(blank);
             shift = placement;
         }
-        let high = if shift == 0 { 0 } else { r.tag.block >> shift };
-        let i = (r.tag.file.wrapping_mul(131) ^ r.tag.block ^ high) as usize % SLOTS;
+        let index = match shift {
+            0 => r.tag.block as usize,
+            GENERATED => kernel.slot(r.tag.block),
+            _ => (r.tag.block ^ (r.tag.block >> shift)) as usize,
+        };
+        let i = (r.tag.file.wrapping_mul(131) as usize ^ index) % SLOTS;
         let block = (CACHE + i * BLOCK) as *mut u8;
         let buf = (*mail).data.as_mut_ptr();
         let end = r.start.saturating_add(r.count);
         let bounded = r.tag.file != 0 && end <= BLOCK as u64;
+        let valid = if record { r.valid & 0xffff } else { r.valid };
         let mut result = OK;
         match r.op {
-            READ | READ_FOLDED | FILL if bounded && (r.op != READ_FOLDED || valid_shift) => {
-                if r.op == FILL && r.valid <= BLOCK as u64 && end <= r.valid {
-                    copy_nonoverlapping(buf, block, r.valid as usize);
+            INSTALL if r.valid <= BLOCK as u64 => {
+                let spec = core::slice::from_raw_parts(buf, r.valid as usize);
+                if let Some(next) = kernel::Kernel::compile(spec) {
+                    kernel = next;
+                    kernel.publish(buf);
+                    tags.fill(blank);
+                    shift = GENERATED;
+                } else {
+                    result = INVALID;
+                }
+            }
+            READ | READ_FOLDED | FILL | READ_RECORD | FILL_RECORD | READ_INDEX
+                if bounded
+                    && (r.op != READ_INDEX || shift == GENERATED)
+                    && (r.op != READ_FOLDED || valid_shift)
+                    && (!record || (shift == GENERATED && r.count == 512 && r.start % 2 == 0))
+                    && (!fill || (valid <= BLOCK as u64 && end <= valid)) =>
+            {
+                if fill {
+                    copy_nonoverlapping(buf, block, valid as usize);
                     tags[i] = r.tag;
-                    lengths[i] = r.valid as usize;
+                    lengths[i] = valid as usize;
                 }
                 if tags[i] == r.tag && end <= lengths[i] as u64 {
                     copy_nonoverlapping(block.add(r.start as usize), buf, r.count as usize);
-                    if r.op != FILL {
+                    if record {
+                        let action =
+                            kernel.classify(block.add(r.start as usize), (r.valid >> 16) as u16);
+                        write_volatile(&mut (*mail).req.valid, (action << 32) | waited);
+                    }
+                    if !fill {
                         stats.hits += 1;
                     }
                     stats.read += r.count;
-                } else if r.op != FILL {
+                } else if !fill {
                     stats.misses += 1;
                     result = MISS;
                 } else {

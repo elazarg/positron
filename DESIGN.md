@@ -523,6 +523,30 @@ interruptions and challenge the objective. A finite trace cannot guarantee
 a deadline or show that two independent local optimizations give a global
 optimum.
 
+### 5.14 Generating a replacement at the data source
+
+A placement and a function can be optimized together when a service
+owns all required data for the duration of a call. The operator can
+identify redundant transfers by tracing where inputs become available.
+It needs an explicit contract for interpreting those inputs and checking
+outputs. Correlation alone gives no authority to relocate effects.
+
+The [record service](bench/results/SYNTHESIS.md) searches a space of
+address expressions from completed accesses. It checks predicted misses
+against held-out keys. It can also move an ordered rule into a read.
+A bounded compiler on the serving hart emits native code for the chosen
+placement and rule, with fixed control flow and bounded field accesses.
+The processor publishes both between requests. The caller still checks
+each action. This enlarges the trusted drive implementation, leaves the
+gate unchanged and preserves the application's history through a trial.
+
+Portability has several levels. The gate needs its [hardware
+contract](gate/PLATFORM.md). A compiled function needs the semantics of
+its instructions, arguments and memory. A change spanning multiple owners
+needs an agreement and effect boundary. [The platform study](PORTABILITY.md)
+tests each claim separately. A classical controller can participate in a
+quantum experiment without observing unknown quantum state.
+
 ---
 
 ## 6. Effects, ownership, and irreversibility

@@ -217,3 +217,9 @@ marks the cheapest estimate for the observed context, amber another
 profile and violet an external proposal. Click a bar to seek and inspect
 the measurements, estimated costs and next choice. A proposed next choice
 at the end of a recording may never have run. [Try it live](../../worlds/dos/OPTIMIZE.md).
+
+Open **Live synthesis · 21 strategies** and choose **Controller**. The
+generated code table shows each installation, its pass, the number of
+completed calls in that pass, XOR shifts, decision location and code
+size. Select a digest to inspect the typed description and emitted bytes.
+[The benchmark](../../bench/results/SYNTHESIS.md) explains the controls.

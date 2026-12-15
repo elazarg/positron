@@ -1,0 +1,86 @@
+{
+  "mpi": "MPICH Version:      5.0.2",
+  "records": 320,
+  "history": [
+    {
+      "turn": 0,
+      "epoch": 0,
+      "mask": 1,
+      "loads": [
+        64,
+        0,
+        0,
+        0
+      ],
+      "stale": 0,
+      "proposed": 513,
+      "slot": "9302050013d39200334565001375f51f67800000",
+      "digest": "3ac25522fee27475b31edf076ce9d203e85d659b8e5363393b16bcd8f49e71c5",
+      "approved": false
+    },
+    {
+      "turn": 1,
+      "epoch": 0,
+      "mask": 1,
+      "loads": [
+        64,
+        0,
+        0,
+        0
+      ],
+      "stale": 0,
+      "proposed": 513,
+      "slot": "9302050013d39200334565001375f51f67800000",
+      "digest": "3ac25522fee27475b31edf076ce9d203e85d659b8e5363393b16bcd8f49e71c5",
+      "approved": true
+    },
+    {
+      "turn": 2,
+      "epoch": 1,
+      "mask": 513,
+      "loads": [
+        16,
+        16,
+        16,
+        16
+      ],
+      "stale": 1,
+      "proposed": 513,
+      "slot": "9302050013d39200334565001375f51f67800000",
+      "digest": "3ac25522fee27475b31edf076ce9d203e85d659b8e5363393b16bcd8f49e71c5",
+      "approved": true
+    },
+    {
+      "turn": 3,
+      "epoch": 1,
+      "mask": 513,
+      "loads": [
+        64,
+        0,
+        0,
+        0
+      ],
+      "stale": 0,
+      "proposed": 4097,
+      "slot": "9302050013d3c200334565001375f51f67800000",
+      "digest": "7b26e948ae2202f2e47d0d5f107444f76ada940e22f2f1d574a450ac25c33593",
+      "approved": true
+    },
+    {
+      "turn": 4,
+      "epoch": 2,
+      "mask": 4097,
+      "loads": [
+        16,
+        16,
+        16,
+        16
+      ],
+      "stale": 0,
+      "proposed": 4097,
+      "slot": "9302050013d3c200334565001375f51f67800000",
+      "digest": "7b26e948ae2202f2e47d0d5f107444f76ada940e22f2f1d574a450ac25c33593",
+      "approved": true
+    }
+  ]
+}

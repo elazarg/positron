@@ -157,3 +157,51 @@ twelve windows of aggregate measurements and profile costs to the OpenAI
 API. It omits the binding token, rule, filenames, records and input values.
 A slow or unavailable worker leaves the local learner running. No model
 service is invoked by the benchmark itself.
+
+## Synthesizing a new implementation
+
+```sh
+./positron build gate dos-drive user-relay
+./positron world dos --synthesize
+./positron bench synthesize --compare --seed 137 --workdir run/compare
+```
+
+Use `--synthesize` for the experimental drive compiler or `--optimize`
+for the previous profile learner. Each needs sole control of placement.
+The DOS switch learns indexing for ordinary reads. It leaves the game
+and its decision interface alone. The benchmark adds a record service
+whose contract permits executing a comparison inside a read.
+
+The [synthesizer](../../harness/worlds/dos/synthesis.py) collects 32
+completed requests. It estimates avoidable misses by replaying the first
+16 keys through a cold simulated cache. When repeated keys collide, it
+constructs an XOR of right-shifted block numbers. Each step chooses the
+slice that reduces misses most, using greater slot occupancy to break
+ties. Earlier expressions that failed a live trial stay excluded for
+this binding. A candidate must reduce predicted misses on the remaining
+16 calls. No recurring collision means no reason to change placement.
+
+For the record service, if the separate decision consumes at least a
+fifth of median service time, the optimizer can compile that decision
+into the drive. Each input must bind to an aligned little-endian word
+in the 512-byte record or to one supplied 16-bit parameter. Subtract
+32,768 from unsigned inputs to obtain the signed rule domain. Each
+comparison has a record field on its left. The right may also be a
+constant or the parameter. Order and fallback are preserved. Every
+action is checked against the original rule and the current mask. A bad
+action or a superseding installation disables the fused path. A fresh
+decision on the same bytes must pass the checks before publication.
+
+The driver compiles in its own cell between requests. The new program
+starts with cold tags. After another 32 requests, it must lower median
+internal latency by at least 5% to remain active. Otherwise the operator
+reinstalls the previous plan for subsequent reads. That trial can be
+misleading when traffic changes. Client measurements include installation
+time, which the internal median omits. The optimizer currently uses a
+deterministic search and a local cost rule. No model API or submitted
+machine code is involved.
+
+Open **Live synthesis · 21 strategies** in the dashboard. The [measurement
+report](../../bench/results/SYNTHESIS.md) includes the interrupted control,
+three complete comparisons, how to check each installation and the
+separate portability experiments.

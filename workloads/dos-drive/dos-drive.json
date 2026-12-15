@@ -2,7 +2,7 @@
  "args": {},
  "bss_bytes": 0,
  "built_from": "workloads/dos-drive",
- "elf_sha256": "sha256:e1313ac1a9b757ba11c50da1fbc8a30c7fa8ef59e369a3e139aabbfee0031737",
+ "elf_sha256": "sha256:4f22637d171c4c3dded6bd7d2c1bef9f8882a0afacf88b8c32d8115c601baab6",
  "entry": 2151677952,
  "load_addr": 2151677952,
  "machine": "riscv64",
@@ -11,25 +11,28 @@
  "priv": "S",
  "segments": [
   {
-   "len": 1478,
+   "len": 2852,
    "paddr": 2151677952,
    "perm": "r-x",
    "zeros": 0
   },
   {
-   "len": 48,
-   "paddr": 2151679432,
+   "len": 104,
+   "paddr": 2151680808,
    "perm": "r--",
    "zeros": 0
   }
  ],
- "sha256": "sha256:8faa4d1fda2ca299cae210d619fb15e2667cdbba733b3792a23ca6efbed0ccef",
+ "sha256": "sha256:09bbbeef1e927359a5e350f4c91057407026ff7717bad683a2f713010fe3f1d1",
  "sidecar_version": 1,
- "size": 1528,
+ "size": 2960,
  "symbols": {
-  "_RNvNtCsf0xtwyVVZZG_17compiler_builtins3mem6memcpy": 2151679004,
+  "_RNvMNtCsk7da3PenYBl_9dos_drive6kernelNtB2_6Kernel5field": 2151680160,
+  "_RNvNtCs60gRTuvmiBG_4core9panicking18panic_bounds_check": 2151680236,
+  "_RNvNtCs60gRTuvmiBG_4core9panicking9panic_fmt": 2151680230,
+  "_RNvNtCsf0xtwyVVZZG_17compiler_builtins3mem6memcpy": 2151680378,
   "drive_start": 2151677952,
-  "memcpy": 2151678996,
-  "memset": 2151678878
+  "memcpy": 2151680370,
+  "memset": 2151680252
  }
 }

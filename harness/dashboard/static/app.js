@@ -41,7 +41,7 @@ const exchange = ()=>session?.kind==='exchange';
 const live = ()=>session?.control || (session?.id.startsWith('run/') && !closed() && session.age<6);
 const important = r=>r.name==='trap'||!r.ok||r.name==='route'||r.name==='run'||r.name==='note'||
    ['prepare','activate','ack','finalize'].includes(r.name)||(r.name==='sysreg'&&r.args.rw==='w');
-const dosFault = r=>['DOS observer failed','DOS observer unavailable','DOS revision mismatch',
+const dosFault = r=>['Kernel rejected','session aborted','DOS observer failed','DOS observer unavailable','DOS revision mismatch',
   'DOS operator timeout','DOS intervention failed','DOS rule rejected','DOS receipt mismatch',
   'DOS rule removal failed','DOS rule withdrawn','DOS discovery stopped'].includes(r.args.text);
 const fault = r=>r.args.text==='Live optimization'&&r.args.state?.event==='rejected'||r.name==='trap'||!r.ok||r.args.action==='refused'||r.args.text==='user fault'||dosFault(r);
@@ -64,7 +64,7 @@ function role(r,prior){
 }
 function reduce(end) {
   const m={cpu:[],routes:new Map(),drivers:new Map(),io:new Map(),points:[],events:[],notes:[],faults:[],
-    learning:new Map(),discoveries:new Map(),programs:new Map(),pending:new Map(),messages:[],calls:[],commands:0,ticks:0,reads:0,writes:0,
+    kernels:[],learning:new Map(),discoveries:new Map(),programs:new Map(),pending:new Map(),messages:[],calls:[],commands:0,ticks:0,reads:0,writes:0,
     hw:hardware&&hardware.seq<=rows[end]?.seq?hardware:null,stages:{}};
   const cpu=i=>m.cpu[i]??=( {id:i,registers:{},state:'Unknown'} );
   for(let i=0;i<=end;i++){
@@ -131,6 +131,11 @@ function reduce(end) {
         if(a.text==='DOS interface closed')entry.closed=i;
         m.programs.set(d.launch,{...entry,...d,i});
       }
+      if(a.text==='session aborted')m.aborted=true;
+      if(a.text==='Synthesis client connected')m.synthesis=true;
+      if(a.text==='Synthesis client served')m.completed=a.completed;
+      if(a.text==='Comparison started')m.strategy=a.mode;
+      if(a.text==='Kernel installed'&&a.state)m.kernels.push({...a.state,strategy:m.strategy,i});
       if(a.text==='Client connected')m.client=a.calls;
       if(a.text==='Client served')m.served=a;
       if(a.text==='Live optimization'&&a.state){
@@ -193,6 +198,11 @@ function describe(r){
           d.matches!=null?num(d.matches)+' matches · '+num(d.disagreements)+' disagreements':'',
           d.rule?'g'+d.generation+' · '+d.rule.slice(0,10):'',
           d.changed?num(d.changed)+' changed':'',d.evaluations?num(d.evaluations)+' RV64 runs':''].filter(Boolean).join(' · ');
+      }
+      if(a.text?.startsWith('Kernel ')&&a.state){
+        const d=a.state;
+        return a.text+' · '+num(d.calls)+' calls · '+hex(d.mask)+(d.fused?' · fused':'')+
+          (d.median_ns!=null?' · '+micros(d.median_ns):'');
       }
       if(a.text==='Live optimization'&&a.state){
         const d=a.state;
@@ -346,6 +356,10 @@ function controller(m) {
     }else{
       title='Spare buffer in use';detail='Try a different write order to release the buffer without overwriting input too soon.';
     }
+  }else if(m.synthesis){
+    title=m.completed?'Comparison complete':m.aborted?'Comparison interrupted':'Generating native code';
+    detail=(m.completed?num(m.completed)+' replies sent':'Testing '+m.strategy)+' · '+num(m.kernels.length)+
+      ' programs installed. Select Controller to inspect each change on hart 1.';
   }else if(m.dos){
     title='MS-DOS 4.00 · '+(m.cpu[1]?.state==='Parked'?'Stopped':'Drive C:');
     detail='Hart 1 serves the disk for an external DOSBox-X PC. '+num(m.dos.hits)+' cache hits and '+
@@ -598,6 +612,16 @@ function decisions(m){
   }
   const published=new Set(m.messages);
   const events=m.events.filter(i=>!published.has(i)&&!idle(rows[i])&&!['status','boot'].includes(rows[i].args.action)&&rows[i].args.text!=='rig closed');
+  if(m.kernels.length){
+    const entries=m.kernels.map(k=>{
+      const shifts=Array.from({length:24},(_,i)=>i).filter(i=>k.mask&(1<<i));
+      return '<tr><td>'+esc(k.strategy||'Drive')+'</td><td>'+num(k.calls)+'</td><td class="mono">'+shifts.join(', ')+
+        '</td><td>'+tag(k.fused?'Drive':'Separate',k.fused?'green':'blue')+'</td><td>'+bytes((k.slot.length+k.decision.length)/2)+
+        '</td><td><button class="link mono" data-record="'+k.i+'">'+esc(k.digest.slice(0,12))+'</button></td></tr>';
+    });
+    detail=panel('Generated code · hart 1','cpu',table(
+      ['Strategy','After calls','XOR shifts','Decision','Code size','Code receipt'],entries),'wide')+detail;
+  }
   return learningPanel(m)+panel('State at cursor','pulse','<div class="state">'+status+'</div>')+
     panel('Controller messages','message',m.messages.length?feed(m.messages):empty('No messages were published by this point. Select a decision below to inspect its evidence.'))+
     detail+panel('Recent decisions & events','list',events.length?feed(events):empty('No events yet.'),'wide');

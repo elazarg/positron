@@ -37,6 +37,10 @@ ordinary launcher or either demonstration. The drive learns cache
 placement and idle polling. Active declarative decisions can also learn
 whether to retain code or reuse answers.
 
+Use `./positron world dos --synthesize` to let the drive generate its own
+indexing function on recurring conflicts. This alternative to the fixed
+profile learner is described in the [synthesis guide](OPTIMIZE.md#synthesizing-a-new-implementation).
+
 ## Play your games
 
 Supply a whole game folder or a ZIP containing its files. A standalone
