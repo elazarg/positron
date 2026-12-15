@@ -14,6 +14,7 @@ and server can run in separate processes.
 
 | Question | Command after building | Evidence and limit |
 |---|---|---|
+| Can the operator tune a service while its traffic changes? | `./positron bench optimize --live` | [Live optimization](OPTIMIZE.md) checks all returned sectors and classifications on one connection. The first implementation uses two bounded strategy families. |
 | Can another job use the same memory while the original stream stays correct? | `./positron bench exchange --live --tangled` | [Exchange](EXCHANGE-v0.md) checks each output word and attempts a store after revocation. It assumes a particular frame interface and cooperating endpoints. |
 | Can an external PC keep its disk through a game import and reboot? | `./positron world dos` | The [MS-DOS check](DOS-v0.md) records drive grants, a saved score and a program imported through a second terminal. DOSBox-X provides PC hardware. |
 | Can an ordinary shell keep using an open file through a provider change? | `./positron world unix --evolve --workdir run/lab` | [Unix evolution](UNIX-EVOLUTION-v0.md) measures held calls, native handlers, recovery and descriptor continuity. The host provides dispatch and session state. |

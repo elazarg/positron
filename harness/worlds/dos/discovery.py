@@ -204,7 +204,7 @@ class Probe:
         binding = dict(player=self.player.offset+256, target=self.target.offset+256, center=self.center,
                        lower=self.lower, higher=self.higher, step=self.step)
         self.note("state located", **binding)
-        self.trial.port = Port(self.track, self.trial.workshop, SCHEMA, Interface.parse(SCHEMA))
+        self.trial.port = Port(self.track, self.trial.workshop, SCHEMA, Interface.parse(SCHEMA), self.trial.optimize)
         self.publish(**binding)
         x, target = (struct.unpack_from("<H", self.frame, m.offset)[0] for m in (self.player, self.target))
         return self.guide(0, x, target)

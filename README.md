@@ -41,6 +41,7 @@ demonstration to its commands, recordings, checks and open questions.
 | **unix** (local login, guest BusyBox shell, session files and pipes, external syscall provider) | runnable in QEMU |
 | [**dos**](worlds/dos/README.md) (MS-DOS 4.00 on an external x86 PC, RV64 drive service, persistent games and saves) | [booted and played on Linux](bench/results/DOS-v0.md) |
 | [**In-play decisions**](worlds/dos/EVOLVE.md) (teach or replace a decision while a cooperative DOS program runs) | [repair, reuse and external intervention](bench/results/DOS-EVOLVE.md) |
+| [**Live optimization**](worlds/dos/OPTIMIZE.md) (learn how to serve the current payload while it runs) | [one connection, changing traffic and two live DOS trials](bench/results/OPTIMIZE.md) |
 | [**DOS control discovery**](worlds/dos/DISCOVERY.md) (discover input effects and state in ordinary COM programs) | [two unchanged games](bench/results/DOS-DISCOVERY.md) |
 | **Exchange** (unpaged execution, physical memory handoff, live planning and replacement) | [measured in QEMU](bench/results/EXCHANGE-v0.md) |
 | **R0–R1 — Simulated control** (RTC loop, deadline fault, fenced actuator ownership and rollback) | measured in QEMU |
@@ -201,6 +202,26 @@ a second worker responsibility for following through. Supplied executables
 can carry a behavioral check across launches. The [recorded handoff and
 repair](bench/results/DOS-IMPROVISATION.md) used scripted decisions and
 a real MS-DOS PC under emulation. No model service starts by default.
+
+### Learn while serving requests
+
+```sh
+./positron build gate dos-drive user-relay
+./positron bench optimize
+./positron bench optimize --verify bench/results/dos-optimize
+```
+
+A separate client checks every reply as its workload changes and returns.
+An online learner changes disk placement, idle polling, code residency,
+host scheduling and answer reuse. The [continuous run](bench/results/OPTIMIZE.md)
+served 1,536 requests on one connection. Median round-trip time fell from
+800 to 42 µs between the fixed and adaptive passes. Timing varies by host.
+
+Use `./positron bench optimize --live` to follow a paced client in the
+dashboard. Open **Controller** to inspect trials. Add `--optimize` to
+`world dos`, `bench discover` or `bench in-play` to use these paths outside
+the lab. The [operator guide](worlds/dos/OPTIMIZE.md) includes the optional
+external AI interface. The default learner runs locally.
 
 ### Discover controls in a running program
 

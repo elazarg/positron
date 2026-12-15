@@ -117,3 +117,10 @@ committed and can follow subsequent launches or reserve a later command.
 Each process takes local JSON by default. Explicit `--model` selection
 uses the shared structured decision adapter and sends projected guest
 data to the API. See the [evidence and limits](../results/DOS-IMPROVISATION.md).
+
+## Live optimization advisor
+
+Use [tune](tune.py) to inspect a running learner, propose one additional
+strategy or ask a model to propose it. The [guide](../../worlds/dos/OPTIMIZE.md)
+covers timing, the local interface and what the opt-in API call shares.
+Every trial is scored on subsequent calls.

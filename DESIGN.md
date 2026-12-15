@@ -491,6 +491,38 @@ inputs the program already accepts. It does not establish that writing
 any correlated value would have the desired effect. Ambiguity prevents
 activation and persistent disagreement ends it.
 
+### 5.13 Optimizing under a running payload
+
+Changing the meaning of a decision and changing its implementation are
+separate powers. A mission can permit the operator to change how a result
+is obtained while requiring the same visible result, in order, on the
+same connection. Service time, resource use and observation cost are
+part of the experiment. Include exploration in the client measurements.
+
+The [first implementation](worlds/dos/OPTIMIZE.md) learns at the drive
+and decision boundaries. A completed request can supply evidence for a
+different implementation on the next request. The storage worker owns
+its tags, placement and idle loop. The decision provider can keep code
+resident when its compiler establishes that the code only reads inputs.
+It can reuse a previous answer on an exact match of the rule's dependencies.
+The current action mask and an independent interpretation still apply.
+A new rule binding retires that evidence. The application never has to
+save or reconstruct its state to change strategy.
+
+A slower worker can offer parameters for a new strategy while the current
+one runs. The learner measures each trial and retains separate cost
+estimates for different observed working sets. A bad optimization can be
+discarded before publishing an answer. A decision the caller already acted
+on remains part of the history. The gate needs no knowledge of the rules,
+the worker or the performance objective.
+
+A separate client checks all completions and measures gaps. The machine
+transcript records the observed workload summaries and choice sequence.
+These let an evaluator reconstruct the learning decisions, detect recorded
+interruptions and challenge the objective. A finite trace cannot guarantee
+a deadline or show that two independent local optimizations give a global
+optimum.
+
 ---
 
 ## 6. Effects, ownership, and irreversibility

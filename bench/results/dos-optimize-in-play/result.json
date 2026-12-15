@@ -1,0 +1,456 @@
+{
+  "1": {
+    "revision": "200ce1a86224c9954afc5e8ebdde4ff9bf4f242e06cf7570d7854be35f259db0",
+    "schema": "sentry:gap tile stride player beat:local wait patrol fall",
+    "examples": [
+      {
+        "seq": 167,
+        "values": {
+          "gap": 0,
+          "tile": 165,
+          "stride": 1,
+          "player": 343,
+          "beat": 7
+        },
+        "allowed": [
+          "local",
+          "wait",
+          "patrol"
+        ]
+      },
+      {
+        "seq": 168,
+        "values": {
+          "gap": 0,
+          "tile": 345,
+          "stride": -1,
+          "player": 343,
+          "beat": 7
+        },
+        "allowed": [
+          "local",
+          "wait",
+          "patrol"
+        ]
+      },
+      {
+        "seq": 169,
+        "values": {
+          "gap": 0,
+          "tile": 165,
+          "stride": 1,
+          "player": 343,
+          "beat": 0
+        },
+        "allowed": [
+          "local",
+          "wait",
+          "patrol"
+        ]
+      },
+      {
+        "seq": 170,
+        "values": {
+          "gap": 0,
+          "tile": 345,
+          "stride": -1,
+          "player": 343,
+          "beat": 0
+        },
+        "allowed": [
+          "local",
+          "wait",
+          "patrol"
+        ]
+      },
+      {
+        "seq": 171,
+        "values": {
+          "gap": 0,
+          "tile": 166,
+          "stride": 1,
+          "player": 343,
+          "beat": 1
+        },
+        "allowed": [
+          "local",
+          "wait",
+          "patrol"
+        ]
+      },
+      {
+        "seq": 172,
+        "values": {
+          "gap": 1,
+          "tile": 344,
+          "stride": -1,
+          "player": 343,
+          "beat": 1
+        },
+        "allowed": [
+          "local",
+          "wait",
+          "patrol",
+          "fall"
+        ]
+      },
+      {
+        "seq": 173,
+        "values": {
+          "gap": 0,
+          "tile": 166,
+          "stride": 1,
+          "player": 343,
+          "beat": 2
+        },
+        "allowed": [
+          "local",
+          "wait",
+          "patrol"
+        ]
+      },
+      {
+        "seq": 174,
+        "values": {
+          "gap": 1,
+          "tile": 344,
+          "stride": -1,
+          "player": 343,
+          "beat": 2
+        },
+        "allowed": [
+          "local",
+          "wait",
+          "patrol",
+          "fall"
+        ]
+      },
+      {
+        "seq": 175,
+        "values": {
+          "gap": 0,
+          "tile": 166,
+          "stride": 1,
+          "player": 343,
+          "beat": 3
+        },
+        "allowed": [
+          "local",
+          "wait",
+          "patrol"
+        ]
+      },
+      {
+        "seq": 176,
+        "values": {
+          "gap": 1,
+          "tile": 344,
+          "stride": -1,
+          "player": 343,
+          "beat": 3
+        },
+        "allowed": [
+          "local",
+          "wait",
+          "patrol",
+          "fall"
+        ]
+      },
+      {
+        "seq": 177,
+        "values": {
+          "gap": 0,
+          "tile": 166,
+          "stride": 1,
+          "player": 343,
+          "beat": 4
+        },
+        "allowed": [
+          "local",
+          "wait",
+          "patrol"
+        ]
+      },
+      {
+        "seq": 178,
+        "values": {
+          "gap": 1,
+          "tile": 344,
+          "stride": -1,
+          "player": 343,
+          "beat": 4
+        },
+        "allowed": [
+          "local",
+          "wait",
+          "patrol",
+          "fall"
+        ]
+      },
+      {
+        "seq": 179,
+        "values": {
+          "gap": 0,
+          "tile": 166,
+          "stride": 1,
+          "player": 343,
+          "beat": 5
+        },
+        "allowed": [
+          "local",
+          "wait",
+          "patrol"
+        ]
+      },
+      {
+        "seq": 180,
+        "values": {
+          "gap": 1,
+          "tile": 344,
+          "stride": -1,
+          "player": 343,
+          "beat": 5
+        },
+        "allowed": [
+          "local",
+          "wait",
+          "patrol",
+          "fall"
+        ]
+      },
+      {
+        "seq": 181,
+        "values": {
+          "gap": 0,
+          "tile": 166,
+          "stride": 1,
+          "player": 343,
+          "beat": 6
+        },
+        "allowed": [
+          "local",
+          "wait",
+          "patrol"
+        ]
+      },
+      {
+        "seq": 182,
+        "values": {
+          "gap": 1,
+          "tile": 344,
+          "stride": -1,
+          "player": 343,
+          "beat": 6
+        },
+        "allowed": [
+          "local",
+          "wait",
+          "patrol",
+          "fall"
+        ]
+      }
+    ],
+    "labels": [
+      [
+        167,
+        "local"
+      ],
+      [
+        168,
+        "local"
+      ],
+      [
+        169,
+        "local"
+      ],
+      [
+        170,
+        "local"
+      ],
+      [
+        171,
+        "local"
+      ],
+      [
+        172,
+        "fall"
+      ],
+      [
+        173,
+        "local"
+      ],
+      [
+        174,
+        "fall"
+      ],
+      [
+        175,
+        "local"
+      ],
+      [
+        176,
+        "fall"
+      ],
+      [
+        177,
+        "local"
+      ],
+      [
+        178,
+        "fall"
+      ],
+      [
+        179,
+        "local"
+      ],
+      [
+        180,
+        "fall"
+      ],
+      [
+        181,
+        "local"
+      ],
+      [
+        182,
+        "fall"
+      ]
+    ],
+    "failure": {
+      "status": "failed",
+      "sentries": [
+        [
+          14,
+          11
+        ],
+        [
+          16,
+          5
+        ]
+      ],
+      "holes": [
+        [
+          14,
+          12
+        ]
+      ],
+      "unsupported": [
+        14,
+        11
+      ],
+      "descents": 0,
+      "crossings": 0
+    },
+    "landing": {
+      "status": "observing",
+      "sentries": [
+        [
+          14,
+          14
+        ],
+        [
+          17,
+          5
+        ]
+      ],
+      "holes": [
+        [
+          14,
+          12
+        ]
+      ],
+      "unsupported": null,
+      "descents": 1,
+      "crossings": 0
+    },
+    "observed": 1797352672.677747,
+    "inferred": [
+      [
+        "gap",
+        "==",
+        1,
+        "fall"
+      ]
+    ],
+    "kept": true,
+    "rule": "b9889edac3b4e671c571128d88eeaddd3f19be3c465406d1da1bf6a07fa080af",
+    "calls": 196,
+    "changed": 6,
+    "evaluations": 17,
+    "max_us": 3180,
+    "failure_to_receipt_ms": 110
+  },
+  "2": {
+    "revision": "200ce1a86224c9954afc5e8ebdde4ff9bf4f242e06cf7570d7854be35f259db0",
+    "schema": "sentry:gap tile stride player beat:local wait patrol fall",
+    "transfer": {
+      "status": "observing",
+      "sentries": [
+        [
+          14,
+          5
+        ],
+        [
+          16,
+          14
+        ]
+      ],
+      "holes": [
+        [
+          16,
+          12
+        ]
+      ],
+      "unsupported": null,
+      "descents": 1,
+      "crossings": 0
+    },
+    "observed": 1797352677.6325552,
+    "rule": "b9889edac3b4e671c571128d88eeaddd3f19be3c465406d1da1bf6a07fa080af",
+    "calls": 150,
+    "changed": 5,
+    "evaluations": 50,
+    "max_us": 1866
+  },
+  "3": {
+    "revision": "661c59cc3a1a0b98509a10733130b43ef4dba4d94ad230a7ec4af6e47845e0c3",
+    "schema": "paddle:offset height vy left:local left right",
+    "approach": {
+      "status": "observing",
+      "fault": null,
+      "ball": [
+        287,
+        160
+      ],
+      "paddle": 266,
+      "bricks": 49,
+      "hits": 1
+    },
+    "rebound": {
+      "status": "observing",
+      "fault": null,
+      "ball": [
+        311,
+        88
+      ],
+      "paddle": 270,
+      "bricks": 49,
+      "hits": 1
+    },
+    "returned": {
+      "status": "observing",
+      "fault": null,
+      "ball": null,
+      "paddle": 270,
+      "bricks": 48,
+      "hits": 2
+    },
+    "observed": 1797352683.8869565,
+    "kept": true,
+    "rule": "fb3aa034cea14f7699aab6fcd016ed252294d07250b93d9ad3a14e40a3f779e9",
+    "calls": 98,
+    "changed": 57,
+    "evaluations": 87,
+    "max_us": 2101
+  }
+}

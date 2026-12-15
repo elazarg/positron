@@ -91,7 +91,10 @@ def evaluate(workshop, program, sample):
     if program is None:
         return 0
     words = [len(sample.values), *(x & MASK for x in sample.values)]
-    reply = workshop.run(program, words)
+    return check(workshop.run(program, words), sample)
+
+
+def check(reply, sample):
     if (reply is None or reply.index or reply.data or not 0 <= reply.value < 16
             or not (1 << reply.value) & sample.allowed):
         raise Failure("Decision outside the advertised actions")

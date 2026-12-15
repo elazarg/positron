@@ -82,7 +82,8 @@ def live_session(directory, disk, args, root):
     folder = directory / ".live"
     folder.mkdir(mode=0o700)
     try:
-        trial = Trial(folder, disk.log, root, args.instinct_ms / 1000, disk.workshop, args.discover)
+        trial = Trial(folder, disk.log, root, args.instinct_ms / 1000, disk.workshop, args.discover,
+                      args.optimize)
         try:
             yield trial
         finally:
@@ -127,7 +128,8 @@ def run(args):
         if args.evolve:
             print("Cooperative programs share live inputs and take RV64 decisions on hart 3. "
                   "Kept rules persist with this drive.", flush=True)
-        with machine(directory, evolve=args.evolve) as disk, live_session(directory, disk, args, root) as trial:
+        with machine(directory, evolve=args.evolve, optimize=args.optimize) as disk, \
+                live_session(directory, disk, args, root) as trial:
             while True:
                 if trial:
                     trial.boot()
@@ -157,6 +159,8 @@ def main():
     parser.add_argument("--workdir", type=Path, help="new session log directory (default run/dos-*)")
     parser.add_argument("--discover", action="append", default=[], metavar="SHA256",
                         help="observe a tracked small COM and test arrow inputs at its BIOS polls")
+    parser.add_argument("--optimize", action="store_true",
+                        help="learn cache placement and tune any active declarative decisions online")
     parser.add_argument("--evolve", action="store_true",
                         help="enable --live and accept in-program decisions on a separate RV64 hart")
     parser.add_argument("--live", action="store_true", help="share submitted DOS shell lines with a local operator and hold unknown commands")

@@ -44,7 +44,7 @@ const important = r=>r.name==='trap'||!r.ok||r.name==='route'||r.name==='run'||r
 const dosFault = r=>['DOS observer failed','DOS observer unavailable','DOS revision mismatch',
   'DOS operator timeout','DOS intervention failed','DOS rule rejected','DOS receipt mismatch',
   'DOS rule removal failed','DOS rule withdrawn','DOS discovery stopped'].includes(r.args.text);
-const fault = r=>r.name==='trap'||!r.ok||r.args.action==='refused'||r.args.text==='user fault'||dosFault(r);
+const fault = r=>r.args.text==='Live optimization'&&r.args.state?.event==='rejected'||r.name==='trap'||!r.ok||r.args.action==='refused'||r.args.text==='user fault'||dosFault(r);
 const idle = r => r.name==='tick'&&r.dir==='evt'||r.name==='peek'||r.name==='poke'||['Unix provider sample','DOS drive sample','DOS decision sample'].includes(r.args.text);
 function role(r,prior){
   const a=r.args, p=a.regs||{};
@@ -64,7 +64,7 @@ function role(r,prior){
 }
 function reduce(end) {
   const m={cpu:[],routes:new Map(),drivers:new Map(),io:new Map(),points:[],events:[],notes:[],faults:[],
-    discoveries:new Map(),programs:new Map(),pending:new Map(),messages:[],calls:[],commands:0,ticks:0,reads:0,writes:0,
+    learning:new Map(),discoveries:new Map(),programs:new Map(),pending:new Map(),messages:[],calls:[],commands:0,ticks:0,reads:0,writes:0,
     hw:hardware&&hardware.seq<=rows[end]?.seq?hardware:null,stages:{}};
   const cpu=i=>m.cpu[i]??=( {id:i,registers:{},state:'Unknown'} );
   for(let i=0;i<=end;i++){
@@ -131,6 +131,13 @@ function reduce(end) {
         if(a.text==='DOS interface closed')entry.closed=i;
         m.programs.set(d.launch,{...entry,...d,i});
       }
+      if(a.text==='Client connected')m.client=a.calls;
+      if(a.text==='Client served')m.served=a;
+      if(a.text==='Live optimization'&&a.state){
+        const d=a.state, history=m.learning.get(d.layer)||[];
+        history.push({...d,i});
+        m.learning.set(d.layer,history);
+      }
       if(a.text==='DOS drive sample'){
         m.dos=a;m.provider=i;
         m.calls.push({i,t:r.t,y:a.read+a.written});
@@ -186,6 +193,11 @@ function describe(r){
           d.matches!=null?num(d.matches)+' matches · '+num(d.disagreements)+' disagreements':'',
           d.rule?'g'+d.generation+' · '+d.rule.slice(0,10):'',
           d.changed?num(d.changed)+' changed':'',d.evaluations?num(d.evaluations)+' RV64 runs':''].filter(Boolean).join(' · ');
+      }
+      if(a.text==='Live optimization'&&a.state){
+        const d=a.state;
+        return d.layer+' · '+num(d.calls)+' calls · '+d.profile+' → '+d.next+' · '+d.event+
+          (d.median_ns!=null?' · '+micros(d.median_ns):'')+(d.admission?' · proposal '+d.admission:'');
       }
       if(a.text==='provider change')return 'Provider revision '+a.revision+' · '+a.action;
       if(a.text==='fulfillment pending')return 'PID '+a.pid+' waiting for '+a.kind;
@@ -338,6 +350,12 @@ function controller(m) {
     title='MS-DOS 4.00 · '+(m.cpu[1]?.state==='Parked'?'Stopped':'Drive C:');
     detail='Hart 1 serves the disk for an external DOSBox-X PC. '+num(m.dos.hits)+' cache hits and '+
       num(m.dos.misses)+' misses. '+num(m.dos.denied)+' writes denied.';
+    if(m.client){
+      title=m.served?'Client served':m.learning.size?'Learning during service':'Measuring fixed service';
+      detail=m.served?num(m.served.completed)+' replies sent. Adaptive pass included '+num(m.served.native)+
+        ' RV64 decisions and '+num(m.served.reused)+' reused answers.':'One client reads sectors and requests decisions on a single connection.';
+      if(m.learning.size)detail+=' Last tested · '+Array.from(m.learning,([name,h])=>name+' '+h.at(-1).profile).join(' · ')+'.';
+    }
     if(m.programs.size){
       const p=Array.from(m.programs.values()).at(-1);
       detail='Hart 1 serves the disk. Hart 3 evaluates program decisions. Launch '+p.launch+
@@ -493,10 +511,34 @@ function devices(m){
     panel('Device tree · '+devices.length+' nodes','map',devices.length?table(['Node','Compatible','Base address','IRQ','Evidence'],devices):
       empty('No complete device tree was read at this position. Try the HTTP service recording to inspect its VirtIO bus.'),'wide');
 }
+const micros = ns=>Number.isFinite(ns)?(ns/1000).toFixed(1)+' µs':'—';
+function learningPanel(m){
+  if(!m.learning.size)return '';
+  const lines=Array.from(m.learning,([layer,history])=>{
+    const d=history.at(-1), recent=history.slice(-96);
+    const bars=recent.map(v=>{
+      const height=Math.min(100,Math.max(4,Math.log10(1+(Number(v.median_ns)||0)/1000)*24));
+      const color=v.event==='rejected'?'red':v.profile==='advisor'?'violet':v.profile===v.best?'green':'amber';
+      const label=esc(describe(rows[v.i]));
+      return '<button data-record="'+v.i+'" aria-label="'+label+'" title="'+label+'"><span style="height:'+height+
+        '%;background:'+colors[color]+'"></span></button>';
+    }).join('');
+    const costs=Object.entries(d.costs||{}).sort((a,b)=>a[1]-b[1]).map(([name,value])=>
+      '<span>'+esc(name)+' <b>'+micros(value)+'</b></span>').join('');
+    return '<div class="training"><div class="training-title">'+tag(layer)+'<strong>'+esc(d.profile)+' → '+esc(d.next)+
+      '</strong><span>'+'Next · '+esc(d.event)+' · '+num(d.calls)+' calls · '+num(d.distinct)+' distinct inputs · '+
+      num(d.hits)+' hits · median '+micros(d.median_ns)+' · peak '+micros(d.max_ns)+'</span></div>'+
+      '<div class="windows">'+bars+'</div><div class="estimates">Estimated cost '+costs+'</div></div>';
+  });
+  return panel('Learning during service','pulse','<div class="training-guide">Last 96 windows · 8 calls each · median latency on a log scale'+
+    ' · <span class="green">Lowest estimated cost</span> · <span class="amber">Other</span> · <span class="violet">Advisor</span> · Select a bar to inspect</div>'+
+    lines.join(''),'wide');
+}
+
 function decisions(m){
   let status=kv('Session',session.id)+kv('Port commands',num(m.commands))+kv('Heartbeat events',num(m.ticks))+
              kv('Last sample',ms(clock(cursor)))+kv('Faults and refusals',num(m.faults.length));
-  if(m.report!=null){
+  if(m.report!=null&&rows[m.report].args.text!=='Live optimization'){
     const state=rows[m.report].args.state;
     status=Object.entries(state).map(([k,v])=>kv(k,typeof v==='object'?JSON.stringify(v):v)).join('')+jumpLink(m.report,'Reported state')+status;
   }
@@ -556,7 +598,7 @@ function decisions(m){
   }
   const published=new Set(m.messages);
   const events=m.events.filter(i=>!published.has(i)&&!idle(rows[i])&&!['status','boot'].includes(rows[i].args.action)&&rows[i].args.text!=='rig closed');
-  return panel('State at cursor','pulse','<div class="state">'+status+'</div>')+
+  return learningPanel(m)+panel('State at cursor','pulse','<div class="state">'+status+'</div>')+
     panel('Controller messages','message',m.messages.length?feed(m.messages):empty('No messages were published by this point. Select a decision below to inspect its evidence.'))+
     detail+panel('Recent decisions & events','list',events.length?feed(events):empty('No events yet.'),'wide');
 }

@@ -2,7 +2,7 @@
  "args": {},
  "bss_bytes": 0,
  "built_from": "workloads/dos-drive",
- "elf_sha256": "sha256:0f7ede67c5dde3a5ed7d6285452ac92661328b0776fc16157aae1137330fec57",
+ "elf_sha256": "sha256:e1313ac1a9b757ba11c50da1fbc8a30c7fa8ef59e369a3e139aabbfee0031737",
  "entry": 2151677952,
  "load_addr": 2151677952,
  "machine": "riscv64",
@@ -11,25 +11,25 @@
  "priv": "S",
  "segments": [
   {
-   "len": 1212,
+   "len": 1478,
    "paddr": 2151677952,
    "perm": "r-x",
    "zeros": 0
   },
   {
-   "len": 40,
-   "paddr": 2151679168,
+   "len": 48,
+   "paddr": 2151679432,
    "perm": "r--",
    "zeros": 0
   }
  ],
- "sha256": "sha256:9d8c7b9eb9160905fc03e2e4363f115972ff6b8b1cf7a573625da36c6407cdcd",
+ "sha256": "sha256:8faa4d1fda2ca299cae210d619fb15e2667cdbba733b3792a23ca6efbed0ccef",
  "sidecar_version": 1,
- "size": 1256,
+ "size": 1528,
  "symbols": {
-  "_RNvNtCsf0xtwyVVZZG_17compiler_builtins3mem6memcpy": 2151678738,
+  "_RNvNtCsf0xtwyVVZZG_17compiler_builtins3mem6memcpy": 2151679004,
   "drive_start": 2151677952,
-  "memcpy": 2151678730,
-  "memset": 2151678612
+  "memcpy": 2151678996,
+  "memset": 2151678878
  }
 }

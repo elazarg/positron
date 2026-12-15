@@ -207,3 +207,13 @@ routes and device discovery, local access checks and the live demo lifecycle.
 The lifecycle check needs QEMU and the four images listed above. For a
 browser check, repeat the recorded example, then launch a live demo, publish
 a message and verify it survives pause, rewind and return to live view.
+
+## Live optimization
+
+Choose **Live optimization · Continuous** or **Live optimization · External
+advisor** and open **Controller**. Each strip shows up to 96 eight-call
+windows for one layer. Height is median latency on a log scale. Green
+marks the cheapest estimate for the observed context, amber another
+profile and violet an external proposal. Click a bar to seek and inspect
+the measurements, estimated costs and next choice. A proposed next choice
+at the end of a recording may never have run. [Try it live](../../worlds/dos/OPTIMIZE.md).

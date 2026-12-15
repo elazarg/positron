@@ -132,26 +132,54 @@ class Workshop:
     def __init__(self, ram, interrupt, guards):
         self.memory = Memory(ram, SLOTS, size=WINDOW)
         self.interrupt = interrupt
+        self._resident = None
         self.guards = {number(key): Guard.parse(spec) for key, spec in guards.items()}
 
     def check(self, nr, reply):
         if nr in self.guards:
             self.guards[nr].check(reply)
 
+    def bind_rules(self, interface, rules):
+        """Only the straight-line, load-only rules compiler can earn residency."""
+        from ..decisions import build
+
+        if type(rules) is not list:
+            raise ValueError("Only declarative rules can be resident")
+        program = build(interface, rules)
+
+        def invoke(words, spin_ns):
+            entry = self._resident
+            self._resident = None
+            if entry is None or entry[0] is not program:
+                entry = program, self.memory.load(program.image, ["provider"], [])
+            # Trap registers and request data never become the next invocation's inputs.
+            reply = self._execute(entry[1].copy(), words, None, spin_ns)
+            self._resident = entry
+            return reply
+
+        return invoke
+
     def run(self, program, words, task=None):
+        # A raw provider can modify any byte of its private window.
+        self._resident = None
+        frame = self.memory.load(program.image, ["provider"], [])
+        return self._execute(frame, words, task, 0)
+
+    def _execute(self, frame, words, task, spin_ns):
         mem = self.memory
-        frame = mem.load(program.image, ["provider"], [])
         mem.write(REQUEST, struct.pack(f"<{len(words)}Q", *words))
         frame[13:15] = [REQUEST, OUTPUT]
         deadline = time.monotonic() + BUDGET
         copied = False
         while True:
             enter(mem, HART, frame)
+            yield_at = time.monotonic_ns() + spin_ns if spin_ns else 0
             while (frame := returned(mem.ram, HART)) is None:
                 if time.monotonic() >= deadline:
                     self.interrupt(HART)
                     raise Failure("timeout")
-                time.sleep(.00005)
+                if not yield_at or time.monotonic_ns() >= yield_at:
+                    time.sleep(.00005)
             if time.monotonic() >= deadline:
                 raise Failure("timeout")
             if frame[1] != 8:

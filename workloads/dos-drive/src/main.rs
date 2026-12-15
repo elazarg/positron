@@ -14,6 +14,8 @@ const FILL: u64 = 2;
 const WRITE: u64 = 3;
 const PROTECT: u64 = 4;
 const STATS: u64 = 5;
+const READ_FOLDED: u64 = 6;
+const READY: u64 = 1 << 32;
 const OK: u64 = 0;
 const MISS: u64 = 1;
 const READ_ONLY: u64 = 2;
@@ -68,30 +70,56 @@ pub unsafe extern "C" fn drive_start(mail: *mut Mail) -> ! {
     };
     let mut tags = [blank; SLOTS];
     let mut lengths = [0usize; SLOTS];
+    let mut shift = 0;
     let mut stats = Counters::default();
     let mut previous = 0;
-    let mut idle = 0;
+    let mut idle = 0u64;
+    let mut budget = 500_000;
     loop {
         let ticket = (*mail).ticket.load(Ordering::Acquire);
         if ticket == previous {
             // Avoid spinning an entire host core between bursts of file traffic.
-            if idle == 500_000 {
+            if idle == budget {
                 asm!("wfi");
             } else {
                 idle += 1;
             }
             continue;
         }
-        idle = 0;
         let r = read_volatile(&(*mail).req);
-        let i = (r.tag.file.wrapping_mul(131) ^ r.tag.block) as usize % SLOTS;
+        if matches!(r.op, READ | READ_FOLDED) {
+            // Return the previous interval's poll count in the consumed
+            // request. The new budget affects the wait AFTER this request.
+            write_volatile(&mut (*mail).req.valid, idle);
+            budget = if r.valid & READY == 0 {
+                500_000
+            } else {
+                16_000_000
+            };
+        }
+        idle = 0;
+        // Only a read can change placement. Retire all tags before changing
+        // the index, so a later write can never leave a stale alias behind.
+        let requested = r.valid & !READY;
+        let valid_shift = (1..=32).contains(&requested);
+        let placement = match r.op {
+            READ => 0,
+            READ_FOLDED if valid_shift => requested,
+            _ => shift,
+        };
+        if placement != shift {
+            tags.fill(blank);
+            shift = placement;
+        }
+        let high = if shift == 0 { 0 } else { r.tag.block >> shift };
+        let i = (r.tag.file.wrapping_mul(131) ^ r.tag.block ^ high) as usize % SLOTS;
         let block = (CACHE + i * BLOCK) as *mut u8;
         let buf = (*mail).data.as_mut_ptr();
         let end = r.start.saturating_add(r.count);
         let bounded = r.tag.file != 0 && end <= BLOCK as u64;
         let mut result = OK;
         match r.op {
-            READ | FILL if bounded => {
+            READ | READ_FOLDED | FILL if bounded && (r.op != READ_FOLDED || valid_shift) => {
                 if r.op == FILL && r.valid <= BLOCK as u64 && end <= r.valid {
                     copy_nonoverlapping(buf, block, r.valid as usize);
                     tags[i] = r.tag;
@@ -99,11 +127,11 @@ pub unsafe extern "C" fn drive_start(mail: *mut Mail) -> ! {
                 }
                 if tags[i] == r.tag && end <= lengths[i] as u64 {
                     copy_nonoverlapping(block.add(r.start as usize), buf, r.count as usize);
-                    if r.op == READ {
+                    if r.op != FILL {
                         stats.hits += 1;
                     }
                     stats.read += r.count;
-                } else if r.op == READ {
+                } else if r.op != FILL {
                     stats.misses += 1;
                     result = MISS;
                 } else {

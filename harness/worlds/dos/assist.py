@@ -131,7 +131,9 @@ def write_atomic(path, data, exclusive=False):
 
 
 class Trial:
-    def __init__(self, folder, log, drive=None, instinct_seconds=INSTINCT_SECONDS, workshop=None, discover=()):
+    def __init__(self, folder, log, drive=None, instinct_seconds=INSTINCT_SECONDS, workshop=None, discover=(),
+                 optimize=False):
+        self.optimize = optimize
         self.discover = set(discover)
         self.probe = None
         self.is_com = False
@@ -217,7 +219,7 @@ class Trial:
         except ValueError:
             return packet(b"P")
         if not self.port:
-            self.port = Port(self.track, self.workshop, schema, interface)
+            self.port = Port(self.track, self.workshop, schema, interface, self.optimize)
         if self.port.schema != schema:
             return packet(b"P")
         # Publish any completed visual assessment before recording a decision

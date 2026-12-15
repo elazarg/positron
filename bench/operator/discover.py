@@ -253,13 +253,15 @@ def verify(session, evidence):
     print(f"Verified live discovery, movement, both outcomes and stable executable digests · {session}")
 
 
-def run(session, auto=False, external=False):
+def run(session, auto=False, external=False, optimize=False):
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
         drive = tmp/"disk"
         before = provision(drive, tmp)
         experiment = Experiment(session, auto, external)
         args = [sys.executable, "-m", "harness.worlds.dos", "--drive", drive, "--workdir", session]
+        if optimize:
+            args.append("--optimize")
         for revision in before.values():
             args += ["--discover", revision]
         env = dict(os.environ, SDL_VIDEODRIVER="x11")
@@ -293,6 +295,7 @@ def run(session, auto=False, external=False):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workdir", type=Path)
+    parser.add_argument("--optimize", action="store_true", help="tune drive and decision paths during play")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--auto", action="store_true", help="Automatic two-game trial on private Xvfb")
     group.add_argument("--external", action="store_true", help="Discover the port and let an external operator decide")
@@ -306,8 +309,9 @@ def main():
     if args.auto:
         return subprocess.call(["xvfb-run", "-a", "-s", "-screen 0 1600x1200x24", sys.executable,
                                 "-c", "from bench.operator.discover import run; "
-                                "from pathlib import Path; import sys; run(Path(sys.argv[1]), True)", session])
-    run(session, external=args.external)
+                                "from pathlib import Path; import sys; run(Path(sys.argv[1]), True, optimize=len(sys.argv)>2)",
+                                session, *(["--optimize"] if args.optimize else [])])
+    run(session, external=args.external, optimize=args.optimize)
 
 
 if __name__ == "__main__":

@@ -32,6 +32,11 @@ run `./positron bench discover`. The [discovery guide](DISCOVERY.md)
 explains the calibration moves, opt-in image observation and external
 operator mode. Only the selected temporary demo games are enrolled.
 
+For [online optimization](OPTIMIZE.md), append `--optimize` to the
+ordinary launcher or either demonstration. The drive learns cache
+placement and idle polling. Active declarative decisions can also learn
+whether to retain code or reuse answers.
+
 ## Play your games
 
 Supply a whole game folder or a ZIP containing its files. A standalone

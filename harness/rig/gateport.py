@@ -25,6 +25,7 @@ transcript needs, which is an unambiguous order.
 from __future__ import annotations
 
 import os
+import select
 import socket
 import tempfile
 import threading
@@ -285,6 +286,11 @@ class GatePortRig(Rig):
         deadline = time.monotonic() + timeout
         while True:
             try:
+                # The QEMU socket has a 50 ms transaction timeout. Even a
+                # zero-duration poll would otherwise block until a heartbeat.
+                if (timeout <= 0 and isinstance(self._sock, socket.socket)
+                        and not select.select([self._sock], [], [], 0)[0]):
+                    return out
                 data = self._sock.recv(65536)
             except (socket.timeout, TimeoutError, BlockingIOError):
                 data = b""

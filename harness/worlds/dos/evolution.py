@@ -7,6 +7,7 @@ import struct
 import time
 
 from harness.worlds.decisions import Interface, Sample, Failure, build, evaluate
+from harness.worlds.optimization import Decisions
 from .assist import packet, write_atomic
 from .tracking import digest
 
@@ -53,7 +54,10 @@ def decode(data):
 class Port:
     """One launch, one schema, one outstanding action. DOS owns advancing the state."""
 
-    def __init__(self, track, workshop, schema, interface):
+    def __init__(self, track, workshop, schema, interface, optimize=False):
+        self.optimize = optimize
+        self.engine = None
+        self.reused = 0
         self.track, self.workshop = track, workshop
         self.schema, self.interface = schema, interface
         self.identity = {k: track.active[k] for k in ("request", "launch", "revision")}
@@ -99,8 +103,15 @@ class Port:
     def activate(self, program, spec):
         self.generation += 1
         self.program, self.spec = program, spec
+        self.engine = None
+        if self.optimize and isinstance(spec, list):
+            self.engine = Decisions(self.workshop, self.interface, spec, self.report, self.track.session)
         self.confirmed = self.changed = 0
         self.first_change = None
+
+    def report(self, state):
+        self.track.log.note("Live optimization", source="controller",
+                            state=dict(**state, launch=self.identity["launch"], generation=self.generation))
 
     def witness(self):
         """Keep the independent evidence available at promotion, including bad news."""
@@ -129,11 +140,18 @@ class Port:
 
     def invoke(self, program, sample):
         start = time.monotonic_ns()
+        engine = self.engine if program is self.program else None
+        if engine:
+            before = engine.native
         try:
+            if engine:
+                return engine(sample)
             return evaluate(self.workshop, program, sample)
         finally:
             if program:
-                self.evaluations += 1
+                count = engine.native - before if engine else 1
+                self.evaluations += count
+                self.reused += int(not count)
                 self.max_us = max(self.max_us, (time.monotonic_ns() - start) // 1000)
 
     def command(self, item):
@@ -213,7 +231,7 @@ class Port:
         return packet(b"J", struct.pack("<IIH", *self.last))
 
     def close(self):
-        self.note("interface closed", evaluations=self.evaluations, max_us=self.max_us,
+        self.note("interface closed", evaluations=self.evaluations, reused=self.reused, max_us=self.max_us,
                   unkept=self.trial is not None)
         (self.folder / "port.json").unlink(missing_ok=True)
 

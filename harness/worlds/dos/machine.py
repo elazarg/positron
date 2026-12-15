@@ -8,6 +8,7 @@ import tempfile
 import time
 
 from harness.elf import ElfImage
+from harness.worlds.optimization import Bandit
 from harness.physical_media import RAM_BASE, SharedRam
 from harness.protocol.schema import Priv, vec_exc
 from harness.verbs.api import RouteTarget
@@ -21,7 +22,7 @@ IMAGE = ROOT / "build/workloads/dos-drive.elf"
 GATE = ROOT / "build/gate/gate.elf"
 MAIL, CACHE = 0x80600000, 0x81000000
 BLOCK = 16384
-READ, FILL, WRITE, PROTECT, STATS = range(1, 6)
+READ, FILL, WRITE, PROTECT, STATS, READ_FOLDED = range(1, 7)
 
 
 class DriveRig(TranscribingRig):
@@ -40,37 +41,50 @@ class DriveRig(TranscribingRig):
 class Drive:
     """One serialized requester. A miss is refilled from the backing file."""
 
-    def __init__(self, ram, rig):
+    def __init__(self, ram, rig, directory=None):
+        self.directory = directory
         self.ram, self.rig, self.log = ram, rig, rig.transcript
         self.ticket = self.committed = self.opens = 0
         self.failed = False
         self.counters = {}
+        self.learner = None
 
-    def request(self, op, node=0, revision=0, block=0, start=0, count=0, payload=b""):
+    def optimize(self):
+        self.learner = Bandit("drive", self.report, self.directory)
+
+    def report(self, state):
+        self.log.note("Live optimization", source="controller", state=state)
+
+    def request(self, op, node=0, revision=0, block=0, start=0, count=0, payload=b"", *, spin=0, shift=0, ready=False):
         if self.failed or len(payload) > BLOCK:
             raise OSError(errno.EIO, "DOS drive unavailable")
         m = MAIL - RAM_BASE
         mem = self.ram.map
         self.ticket += 1
-        struct.pack_into("<7Q", mem, m + 16, op, node, revision, block, start, count, len(payload))
+        struct.pack_into("<7Q", mem, m + 16, op, node, revision, block, start, count,
+                         shift | (int(ready) << 32) if op in (READ, READ_FOLDED) else len(payload))
         if payload:
             mem[m+128:m+128+len(payload)] = payload
         self.ram.write_u64(MAIL, self.ticket)
         deadline = time.monotonic() + 2
+        yield_at = time.monotonic_ns() + spin * 1000 if spin else 0
         while self.ram.u64(MAIL + 8) != self.ticket:
             if time.monotonic() > deadline:
                 self.failed = True
                 raise OSError(errno.EIO, "RV64 drive did not acknowledge the request")
-            time.sleep(0)
+            if not yield_at or time.monotonic_ns() >= yield_at:
+                time.sleep(0)
+        if op in (READ, READ_FOLDED):
+            self.polls, = struct.unpack_from("<Q", mem, m + 64)
         status, *values = struct.unpack_from("<7Q", mem, m + 72)
         self.counters = dict(zip(("hits", "misses", "read", "granted", "denied", "protected"), values))
         if status == 2:
             raise OSError(errno.EROFS, "DOS drive is write protected")
-        if status == 1 and op == READ:
+        if status == 1 and op in (READ, READ_FOLDED):
             return None
         if status:
             raise OSError(errno.EIO, "Invalid drive operation")
-        return mem[m+128:m+128+count] if op in (READ, FILL) else b""
+        return mem[m+128:m+128+count] if op in (READ, READ_FOLDED, FILL) else b""
 
     def read(self, node, fd, offset, size):
         stat = os.fstat(fd)
@@ -82,13 +96,22 @@ class Drive:
             # The PC holds the disk exclusively. A fresh open after LOAD changes
             # the generation. Within one generation WRITE invalidates just its slot.
             args = node, self.opens, block, start, n
-            data = self.request(READ, *args)
+            spin = shift = 0
+            ready = False
+            if self.learner:
+                wall, cpu = time.monotonic_ns(), time.thread_time_ns()
+                spin, shift = self.learner.settings
+                ready = self.learner.active.startswith("ready")
+            data = self.request(READ_FOLDED if shift else READ, *args, spin=spin, shift=shift, ready=ready)
+            hit = data is not None
             if data is None:
                 page = os.pread(fd, BLOCK, block * BLOCK)
                 if len(page) < start + n:
                     raise OSError(errno.EIO, "Backing file changed during a read")
-                data = self.request(FILL, *args, payload=page)
+                data = self.request(FILL, *args, payload=page, spin=spin)
             result.extend(data)
+            if self.learner:
+                self.learner.record(args[:3], wall, cpu, hit, self.polls)
             offset += n
         return result
 
@@ -107,7 +130,10 @@ class Drive:
 
     def sample(self, message=None):
         self.rig.poll_events()
-        self.request(STATS)
+        # The sole requester already received all six counters on its
+        # latest completion. Reading them again can wake an idle hart.
+        if not self.learner or not self.counters:
+            self.request(STATS)
         state = dict(**self.counters, written=self.committed, opens=self.opens)
         if message:
             self.log.note(message, source="controller", state=state)
@@ -146,7 +172,7 @@ def install_workshop(ram, rig):
 
 
 @contextmanager
-def machine(directory, protected=False, evolve=False):
+def machine(directory, protected=False, evolve=False, optimize=False):
     image = ElfImage.from_file(str(IMAGE))
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "ram"
@@ -175,7 +201,9 @@ def machine(directory, protected=False, evolve=False):
                     workshop = install_workshop(ram, rig) if evolve else None
                     rig.run(1, image.entry, {"a0": MAIL, "sp": 0x80410000}, Priv.S)
                     with raw.keepalive_while_idle():
-                        disk = Drive(ram, rig)
+                        disk = Drive(ram, rig, directory)
+                        if optimize:
+                            disk.optimize()
                         disk.workshop = workshop
                         disk.request(PROTECT, start=int(protected))
                         log.note("DOS drive installed", world={"harts": {"DOS drive": 1}})

@@ -202,6 +202,8 @@ input[type=checkbox] {accent-color:var(--green);vertical-align:middle}
  .session {flex-wrap:wrap}
 }
 @media(max-width:580px) {
+ .title .flex {flex-wrap:wrap;gap:6px}
+ #choose {white-space:normal;text-align:left}
  .route-path {flex-direction:column;gap:5px;padding:12px}
  .route-path button {width:100%;text-align:center}
  .route-path>.ico {transform:rotate(90deg)}
@@ -248,3 +250,13 @@ input[type=checkbox] {accent-color:var(--green);vertical-align:middle}
 @media(prefers-reduced-motion:reduce) {
  * {animation:none!important;transition:none!important}
 }
+
+.training-guide,.training {padding:12px 20px;color:var(--muted);font-size:12px;border-top:1px solid var(--line)}
+.training-title,.estimates {display:flex;align-items:center;flex-wrap:wrap;gap:7px 16px}
+.training-title strong,.estimates b {color:var(--ink);font-weight:500}
+.training-title span:last-child {margin-left:auto}
+.windows {display:flex;gap:1px;height:58px;margin:8px 0;border-bottom:1px solid var(--line)}
+.windows button {display:flex;flex:1;max-width:32px;min-width:0;padding:0;border:0;border-radius:0;background:transparent;align-items:flex-end}
+.windows button:hover,.windows button:focus {background:#384355}
+.windows button span {width:100%;border-radius:2px 2px 0 0}
+.estimates b {font:12px var(--mono)}

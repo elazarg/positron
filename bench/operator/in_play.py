@@ -242,7 +242,7 @@ def verify(session, evidence=None):
     print(f'Verified repair, transfer and paddle return · {session}/result.json')
 
 
-def run(session, auto=False, external=False):
+def run(session, auto=False, external=False, optimize=False):
     player = Player() if auto else None
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp)
@@ -256,7 +256,7 @@ def run(session, auto=False, external=False):
         if external:
             print(f"Waiting for external decisions. Inspect {session}/.live/port.json while playing.", flush=True)
         pc = subprocess.Popen([sys.executable, "-m", "harness.worlds.dos", "--evolve",
-                               "--drive", folder/"disk", "--workdir", session], env=env)
+                               *(["--optimize"] if optimize else []), "--drive", folder/"disk", "--workdir", session], env=env)
         end = time.monotonic()+60
         try:
             while pc.poll() is None:
@@ -291,6 +291,7 @@ def main():
     mode.add_argument("--auto", action="store_true", help="Run the full experiment in private Xvfb")
     mode.add_argument("--verify", type=Path, metavar="SESSION", help="Recheck an automatic run offline")
     parser.add_argument("--workdir", type=Path)
+    parser.add_argument("--optimize", action="store_true", help="tune drive and decision paths during play")
     args = parser.parse_args()
     if args.verify:
         return verify(args.verify)
@@ -300,8 +301,9 @@ def main():
     if args.auto:
         return subprocess.call(["xvfb-run", "-a", "-s", "-screen 0 1600x1200x24",
                                 sys.executable, "-c", "from bench.operator.in_play import run; "
-                                "from pathlib import Path; import sys; run(Path(sys.argv[1]), True)", session])
-    run(session, external=args.external)
+                                "from pathlib import Path; import sys; run(Path(sys.argv[1]), True, optimize=len(sys.argv)>2)",
+                                session, *(["--optimize"] if args.optimize else [])])
+    run(session, external=args.external, optimize=args.optimize)
 
 
 if __name__ == "__main__":
