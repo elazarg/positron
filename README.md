@@ -28,6 +28,10 @@ demonstration to its commands, recordings, checks and open questions.
 
 ## Status
 
+The [robustness review](bench/results/ROBUSTNESS.md) covers 400 live
+transitions, ten optimization trials and the limits of command timeouts,
+replay and recovery. It includes repeatable examples of failures.
+
 | Milestone | State |
 |---|---|
 | **M0 — Puppet** (zero machine-side code; QEMU's gdbstub stands in for the gate) | implemented |

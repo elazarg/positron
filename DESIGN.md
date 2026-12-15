@@ -78,6 +78,12 @@ Hoped-for corollaries — worth measuring, but not the bar:
    write-ahead command protocol may close that bound; the current implementation
    must not call it total.
 
+   This target assumes serialized calls and an intact record of the completed
+   prefix. The [robustness review](bench/results/ROBUSTNESS.md) demonstrates
+   that the present replay and resume paths cannot establish that premise on
+   their own. A world may also summarize recurring events or use shared memory
+   for its data path. Its service contract needs independent observations.
+
 Negative results are results: if the model fails one of §13's criteria, that identifies which OS abstractions are genuinely irreducible rather than historically contingent.
 
 ---

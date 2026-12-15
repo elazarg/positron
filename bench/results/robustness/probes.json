@@ -1,0 +1,37 @@
+{
+  "intact": {
+    "validation_issues": 0,
+    "replay_ok": true,
+    "commands": 2,
+    "first_byte": "61"
+  },
+  "missing": {
+    "validation_issues": 0,
+    "replay_ok": true,
+    "commands": 1,
+    "first_byte": "00"
+  },
+  "unreadable": {
+    "validation_issues": 1,
+    "replay_ok": true,
+    "commands": 1,
+    "first_byte": "00"
+  },
+  "different_trap": {
+    "replay_ok": true
+  },
+  "reopen": {
+    "sequences": [
+      0,
+      1,
+      0
+    ],
+    "validation_issues": 1
+  },
+  "delayed": {
+    "caller": "MindRefused",
+    "serviced_later": 1,
+    "before": "00",
+    "after": "01"
+  }
+}
