@@ -75,7 +75,7 @@ def fat(image, tool, *args):
 
 
 def assemble(name, dest, *options):
-    subprocess.run(["nasm", "-f", "bin", *options, "-o", dest, SOURCE / (name + ".asm")], check=True)
+    subprocess.run(["nasm", "-f", "bin", "-I", str(SOURCE) + "/", *options, "-o", dest, SOURCE / (name + ".asm")], check=True)
 
 
 def create(image, stage):

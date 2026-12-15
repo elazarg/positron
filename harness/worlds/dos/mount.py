@@ -20,7 +20,9 @@ def attrs(node, fd):
 
 
 class Image:
-    def __init__(self, path, disk):
+    def __init__(self, path, disk, trial=None):
+        self.trial = trial
+        self.offered = False
         self.disk = disk
         self.root = os.open(path.parent, os.O_PATH | os.O_DIRECTORY)
         self.file = os.open(path, os.O_RDWR | os.O_NOFOLLOW)
@@ -61,6 +63,15 @@ class Image:
             return pack("<QII", node, 1, 0)
         if op in (15, 16) and node == 2:
             _, offset, n = unpack_from("<QQI", body)
+            # Track zero is outside FAT. Never persist a live command sector.
+            if self.trial and op == 15 and offset == 24576 and not self.offered:
+                self.offered = True
+                return b"PXL1"[:n] + bytes(max(0, n-4))
+            if self.trial and op == 16 and offset == 4096 and n == 512 and body[40:43] == b"PX1":
+                self.trial.message(body[40:552])
+                return pack("<II", n, 0)
+            if self.trial and op == 15 and offset in (8192, 16384):
+                return self.trial.receive()[:n] + bytes(max(0, n-512))
             if op == 15:
                 return self.disk.read(node, self.file, offset, n)
             if offset + n > self.size:
@@ -98,11 +109,11 @@ class Image:
 
 
 @contextmanager
-def mounted(folder: Path, path, disk):
+def mounted(folder: Path, path, disk, trial=None):
     """Pass the /dev/fuse descriptor from the standard unprivileged mount helper."""
     folder.mkdir(mode=0o700)
     with _mount_socket(folder) as fd:
-        tree = Image(path, disk)
+        tree = Image(path, disk, trial)
         try:
             tree.serve(fd)  # INIT, before starting the DOS process
             if not tree.ready:

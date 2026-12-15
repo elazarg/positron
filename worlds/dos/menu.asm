@@ -126,8 +126,12 @@ welcome:
     xor bh,bh
     mov ah,2
     int 10h
+%ifdef OPTIMISTIC
+    jmp resident
+%else
     mov ax,4c00h
     int 21h
+%endif
 write:
     lodsb
     test al,al
@@ -148,4 +152,7 @@ cmd2 db 'DRIFT            Fly the neon course    ',17,' ',16,'   ESC to quit',0
 cmd3 db 'CD GAMES         Explore your folders    DIR lists files',0
 cmd5 db 'PCINFO           Check mouse and extended memory',0
 cmd4 db 'LOAD  Install queued games and reboot       OFF  Shut down',0
+%ifdef OPTIMISTIC
+%include "live.inc"
+%endif
 catalog:

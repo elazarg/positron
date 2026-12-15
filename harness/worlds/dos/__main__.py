@@ -1,5 +1,6 @@
 """Run MS-DOS on a PC whose disk is serviced by POSITRON."""
 import argparse
+from contextlib import contextmanager
 import fcntl
 from pathlib import Path
 import select
@@ -11,6 +12,7 @@ import tempfile
 import time
 import zipfile
 
+from .assist import INSTINCT_SECONDS, TIMEOUT, Trial
 from .library import DEFAULT, initialize, prepare, queue
 from .machine import GATE, IMAGE, ROOT, machine
 from .media import SOURCE, mtools
@@ -20,12 +22,12 @@ from .mount import mounted
 IMPORT_ERRORS = (ValueError, OSError, RuntimeError, subprocess.CalledProcessError, zipfile.BadZipFile)
 
 
-def pc(directory, image, disk, cycles):
+def pc(directory, image, disk, cycles, trial=None):
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp)
         conf = (SOURCE / "pc.conf").read_text().format(cycles=cycles)
         (folder / "pc.conf").write_text(conf)
-        with mounted(folder / "drive", image, disk) as (tree, fd), (directory / "pc.log").open("ab") as log:
+        with mounted(folder / "drive", image, disk, trial) as (tree, fd), (directory / "pc.log").open("ab") as log:
             child = subprocess.Popen(["dosbox-x", "-fastlaunch", "-defaultmapper", "-nopromptfolder",
                                       "-conf", "pc.conf", "-nomenu"], cwd=folder, stdout=log,
                                      stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
@@ -37,6 +39,8 @@ def pc(directory, image, disk, cycles):
                 while child.poll() is None:
                     if select.select([fd], [], [], 0.1)[0]:
                         tree.serve(fd)
+                    if trial and trial.track.worker:
+                        trial.track.poll()
                     if disk.failed:
                         raise OSError("Lost the POSITRON drive")
                     if tree.power:
@@ -68,6 +72,23 @@ def pc(directory, image, disk, cycles):
                         child.wait()
 
 
+@contextmanager
+def live_session(directory, disk, args, root):
+    if not args.live:
+        yield None
+        return
+    folder = directory / ".live"
+    folder.mkdir(mode=0o700)
+    try:
+        trial = Trial(folder, disk.log, root, args.instinct_ms / 1000)
+        try:
+            yield trial
+        finally:
+            trial.finish("PC stopped")
+    finally:
+        shutil.rmtree(folder)
+
+
 def run(args):
     root = args.drive.absolute()
     initialize(root)
@@ -90,19 +111,25 @@ def run(args):
             directory = Path(tempfile.mkdtemp(prefix="dos-", dir=ROOT / "run"))
         else:
             directory.mkdir(parents=True, exist_ok=False)
-        count = prepare(root)
+        count = prepare(root, live=args.live)
         print(f"MS-DOS 4.00  |  {root}/C.IMG  |  {directory}", flush=True)
         print(f"Drop game folders or ZIPs in {root}/INBOX. Type LOAD in DOS, then PLAY. OFF shuts down.", flush=True)
-        with machine(directory) as disk:
+        if args.live:
+            print("Live trial. Submitted DOS commands and nearby screen text are shared locally."
+                  " A local checker can observe the DOS window. An operator can add files"
+                  " or change the pending line. Esc skips a hold.", flush=True)
+        with machine(directory) as disk, live_session(directory, disk, args, root) as trial:
             while True:
+                if trial:
+                    trial.boot()
                 disk.sample(f"Starting MS-DOS 4.00 · PLAY menu size {count}")
-                action = pc(directory, root / "C.IMG", disk, args.cycles)
+                action = pc(directory, root / "C.IMG", disk, args.cycles, trial)
                 if action == "OFF":
                     disk.sample("PC stopped")
                     break
                 disk.sample("LOAD requested at the DOS prompt")
                 try:
-                    count = prepare(root)
+                    count = prepare(root, live=args.live)
                 except IMPORT_ERRORS as error:
                     # prepare builds on a private copy until publication. A bad
                     # drop should leave the player able to use the existing disk.
@@ -119,8 +146,13 @@ def main():
     parser.add_argument("games", type=Path, nargs="*", help="ZIPs, game folders or individual EXE/COM/BAT files")
     parser.add_argument("--drive", type=Path, default=DEFAULT, help="persistent directory for C.IMG (default dos-drive)")
     parser.add_argument("--workdir", type=Path, help="new session log directory (default run/dos-*)")
+    parser.add_argument("--live", action="store_true", help="share submitted DOS shell lines with a local operator and hold unknown commands")
+    parser.add_argument("--instinct-ms", type=int, default=int(INSTINCT_SECONDS * 1000),
+                        help="first worker budget in live mode (default 1500, zero skips Instinct)")
     parser.add_argument("--cycles", default="20000", help="DOSBox-X cycles per ms, auto or max")
     args = parser.parse_args()
+    if not 0 <= args.instinct_ms < TIMEOUT * 1000:
+        parser.error("Instinct must leave time for the operator")
     if args.cycles not in ("auto", "max"):
         if not args.cycles.isdecimal() or not 100 <= int(args.cycles) <= 1000000:
             parser.error("Choose 100 to 1000000 cycles, auto or max")

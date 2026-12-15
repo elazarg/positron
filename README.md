@@ -192,6 +192,14 @@ Use `OFF` to shut down. The [DOS guide](worlds/dos/README.md) covers
 dependencies, input, sound, speed, backups and the PC hardware boundary.
 The dashboard follows the drive while the PC window handles play.
 
+For a blind trial, `./positron world dos --live` lets a local operator see
+submitted lines and intervene before DOS executes an unfamiliar command.
+[Improvisation](worlds/dos/LIVE.md) gives a fast worker the opening and
+a second worker responsibility for following through. Supplied executables
+can carry a behavioral check across launches. The [recorded handoff and
+repair](bench/results/DOS-IMPROVISATION.md) used scripted decisions and
+a real MS-DOS PC under emulation. No model service starts by default.
+
 ### A local Unix session
 
 After `./positron build`, run `./positron world unix` and enter `guest`.

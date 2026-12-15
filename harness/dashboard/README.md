@@ -87,6 +87,16 @@ grants, cache hits and misses. **Controller** marks queued imports,
 `LOAD` and shutdown. The [sample recording](../../bench/results/DOS-v0.md)
 contains the drive trace across a reboot.
 
+## DOS interventions
+
+Open **MS-DOS · Improvisation** or a live DOS session. The controller
+counts accepted files, launches with matching digests and faults. History
+shows the ticket, issuing role, revision prefix and timing where available.
+Select **Faults & refusals** for observer failures, missing observers,
+timeouts and changed revisions. A new successful launch keeps earlier
+failures visible. Only the local operator gets the full [private
+journal](../../worlds/dos/LIVE.md#supervision-and-recovery).
+
 ## Publish state from a controller
 
 A controller that owns a `Transcript` can publish plain text and a JSON

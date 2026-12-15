@@ -6,8 +6,8 @@ import json
 import os
 from pathlib import Path
 import time
-import urllib.request
 
+from .decision import decide
 from harness.elf import EHDR, EM_RISCV, ET_EXEC, PHDR, PT_LOAD
 from harness.worlds.unix.control import send, stage
 
@@ -52,24 +52,7 @@ def wrap(code):
 
 
 def astra(observation):
-    payload = {"model": MODEL, "store": False, "reasoning": {"effort": "low"},
-               "max_output_tokens": 4096, "instructions": INSTRUCTIONS,
-               "input": json.dumps(observation),
-               "text": {"format": {"type": "json_schema", "name": "decision",
-                                    "strict": True, "schema": SCHEMA}}}
-    request = urllib.request.Request(
-        "https://api.openai.com/v1/responses", json.dumps(payload).encode(),
-        headers={"Content-Type": "application/json",
-                 "Authorization": "Bearer " + os.environ["OPENAI_API_KEY"]})
-    with urllib.request.urlopen(request, timeout=60) as response:
-        result = json.load(response)
-    if result["status"] != "completed":
-        raise ValueError("model response incomplete")
-    texts = [part["text"] for item in result["output"] if item["type"] == "message"
-             for part in item["content"] if part["type"] == "output_text"]
-    if len(texts) != 1:
-        raise ValueError("no unique decision from model")
-    return json.loads(texts[0])
+    return decide(observation, MODEL, INSTRUCTIONS, SCHEMA)
 
 
 def observe(directory):

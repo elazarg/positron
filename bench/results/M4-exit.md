@@ -14,7 +14,7 @@ planner. The original “the OS is a mind” reference architecture is withdrawn
   and its 30 per-run transcript/ledger/verdict bundles;
 - shift source: `7fdb30d39364b6f020042820af2ad12cc9140baa`;
 - diagnosis source: `53ee0eddd6fc0f4d5f7b3b2a781612299fbae241`;
-- suite: 820 tests, green;
+- suite: 831 tests, green;
 - every published transcript validates structurally and names its source;
   every ledger audits clean; declared and measured inventories have no gaps.
 

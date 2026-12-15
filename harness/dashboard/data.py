@@ -15,6 +15,8 @@ from harness.protocol.schema import vec_describe
 
 ROOT = Path(__file__).resolve().parents[2]
 FEATURED = {
+    "bench/results/dos-repair": "MS-DOS · Sentry repair",
+    "bench/results/dos-improvisation": "MS-DOS · Improvisation",
     "bench/results/dos-v0": "MS-DOS 4.00",
     "bench/results/exchange-v0/adapt": "Memory exchange",
     "bench/results/m2-exit/positron": "HTTP service",
@@ -57,7 +59,7 @@ def profile(key, path):
         return "unix"
     if "interactive" in key:
         return "interactive"
-    if key.startswith("run/") or key == "bench/results/dos-v0":
+    if key.startswith("run/") or key.startswith("bench/results/dos-"):
         with path.open("rb") as stream:
             head = stream.readline(4096)
             if b'"world":"dos"' in head:

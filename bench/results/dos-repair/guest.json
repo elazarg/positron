@@ -1,0 +1,5 @@
+{
+  "DEEP.BAT": "@echo off\r\nif not exist DEEP.OLD ren DEEP.COM DEEP.OLD\r\nFALL.COM\r\n",
+  "DEEP.OLD": "ca395c1dda8a6ea8ce612e5af462a530ebbd6df3f2ee0b821b6a3449c110dc92",
+  "FALL.COM": "23b3c2a375da5201fc8a994280a05722ae9feea72cd990e3edbbaa2f7de78b61"
+}

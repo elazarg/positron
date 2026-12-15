@@ -107,3 +107,13 @@ The [first measurements](../results/UNIX-EVOLUTION-v0.md) separate the
 time to supply new behavior from later execution costs and client latency.
 Run `python3 -m bench.operator.unix_timing run/measure` for the scripted
 comparison without an API key.
+
+## DOS workers
+
+[Improvisation](../../worlds/dos/LIVE.md) runs two independent copies
+of [dos_worker](dos_worker.py) against an opt-in live DOS session.
+Instinct receives the first opportunity to act. Operator sees what was
+committed and can follow subsequent launches or reserve a later command.
+Each process takes local JSON by default. Explicit `--model` selection
+uses the shared structured decision adapter and sends projected guest
+data to the API. See the [evidence and limits](../results/DOS-IMPROVISATION.md).

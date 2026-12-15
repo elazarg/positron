@@ -13,6 +13,15 @@ The first boot prepares a private hard disk. Later launches use the same disk.
 Use **OFF** at the prompt to finish. Closing the window during a write can
 lose data, just as cutting power can.
 
+## Live experiment
+
+Add `--live` to share a disposable session with a local operator. An
+unknown command can acquire a new program while DOS is waiting. A first
+worker can commit an opening and a second worker can continue from it.
+The [live guide](LIVE.md) covers consent, manual control, model adapters,
+per-revision checks and [the recorded trial](../../bench/results/DOS-IMPROVISATION.md).
+The standard launcher leaves the extension out.
+
 ## Play your games
 
 Supply a whole game folder or a ZIP containing its files. A standalone

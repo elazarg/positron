@@ -1,0 +1,4 @@
+{
+  "BERTH": "17 \r\n",
+  "DOCK.BAT": "@echo off\r\necho 17 > BERTH\r\necho Welcome aboard at Dock 17.\r\n"
+}

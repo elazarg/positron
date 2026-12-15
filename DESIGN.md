@@ -402,6 +402,37 @@ An unsupported operation, contradiction, noticeable pause or request to
 repeat a command is evidence about the policy. Keep that evidence even
 when a later correction succeeds.
 
+### 5.10 Improvisation
+
+In [the DOS experiment](worlds/dos/LIVE.md), the first answer can
+establish a new fact. The slower operator inherits that fact as part of
+the mission. For example, an invented dock number becomes an input to
+the implementation of a later query. Reversibility is a choice for a
+particular effect. A useful first move need not be reversible.
+
+Ordinary behavior runs without a decision. At a new boundary, **Instinct**
+has a short opportunity to answer completely or commit an opening.
+**Operator** inherits the visible prefix, prediction and remaining budget,
+then checks what the player can actually observe.
+The two roles can use different models. The request has one final release.
+A slow response cannot recreate a consumed request. An unfinished opening
+remains in the evidence even if the responsible worker disappears.
+
+Supervision continues after publication. A file can be
+accepted, requested for execution, observed to fail, repaired on a later
+turn and used again. Track each fact separately. Identify revisions by
+content, attach a check to the actual revision when possible and record
+unobserved outcomes explicitly. A checker is itself fallible. Keep its
+identity and observations with the intervention so later operators can
+question its interpretation. Preserve established behavior where the
+mission permits it. When a result violates the mission, address the
+consequences and retain the contradiction in the record.
+
+The DOS guest, local worker processes and observers implement this policy
+above the gate. A deployment can demand stronger controls before an
+irreversible external action. Neither a fast answer nor its continued
+acceptance inside a simulation grants external authority.
+
 ---
 
 ## 6. Effects, ownership, and irreversibility

@@ -41,7 +41,9 @@ const exchange = ()=>session?.kind==='exchange';
 const live = ()=>session?.control || (session?.id.startsWith('run/') && !closed() && session.age<6);
 const important = r=>r.name==='trap'||!r.ok||r.name==='route'||r.name==='run'||r.name==='note'||
    ['prepare','activate','ack','finalize'].includes(r.name)||(r.name==='sysreg'&&r.args.rw==='w');
-const fault = r=>r.name==='trap'||!r.ok||r.args.action==='refused'||r.args.text==='user fault';
+const dosFault = r=>['DOS observer failed','DOS observer unavailable','DOS revision mismatch',
+  'DOS operator timeout','DOS intervention failed'].includes(r.args.text);
+const fault = r=>r.name==='trap'||!r.ok||r.args.action==='refused'||r.args.text==='user fault'||dosFault(r);
 const idle = r => r.name==='tick'&&r.dir==='evt'||r.name==='peek'||r.name==='poke'||['Unix provider sample','DOS drive sample'].includes(r.args.text);
 function role(r,prior){
   const a=r.args, p=a.regs||{};
@@ -108,6 +110,11 @@ function reduce(end) {
       const x=a.inventory;
       if(x?.item)m.drivers.set(x.item,{...x,i});
       if(a.world?.harts)for(const [name,j] of Object.entries(a.world.harts))if(m.cpu[j])m.cpu[j].role=name;
+      if(a.source==='controller'&&a.state?.request!=null&&a.text?.startsWith('DOS ')){
+        m.lastDos=i;
+        if(a.text==='DOS file accepted')m.delivered=(m.delivered||0)+1;
+        if(a.text==='DOS EXEC requested')m.launches=(m.launches||0)+1;
+      }
       if(a.text==='DOS drive sample'){
         m.dos=a;m.provider=i;
         m.calls.push({i,t:r.t,y:a.read+a.written});
@@ -153,6 +160,12 @@ function describe(r){
     case 'hello':return 'Gate connected · '+(r.result?.nharts??'?')+' harts';
     case 'session':return 'Recording opened';
     case 'note':
+      if(a.state?.request!=null&&a.text?.startsWith('DOS ')){
+        const d=a.state;
+        return ['#'+d.request,a.text.slice(4),d.role,d.revision?.slice(0,10),
+          d.elapsed_ms!=null?num(d.elapsed_ms)+' ms':'',d.samples?num(d.samples)+' samples':'',
+          d.failures?num(d.failures)+' failures':''].filter(Boolean).join(' · ');
+      }
       if(a.text==='provider change')return 'Provider revision '+a.revision+' · '+a.action;
       if(a.text==='fulfillment pending')return 'PID '+a.pid+' waiting for '+a.kind;
       if(a.text==='fulfillment resolved')return a.kind+' · '+a.outcome+' in '+(a.elapsed_us/1000).toFixed(1)+' ms';
@@ -314,7 +327,9 @@ function controller(m) {
   const steps=exchange()?[['Start the stream',s.start],['Plan writes',s.plan],['Test replacement',s.test],
                     ['Reassign buffer',s.give],['Verify protection',s.block]].filter(([,i])=>i!=null||!done)
                     .sort((a,b)=>(a[1]??Infinity)-(b[1]??Infinity)):
-    [['Gate commands',m.commands],['Installed routes',m.routes.size],['Observed faults',m.faults.length]].map(([k,v])=>[k,undefined,v]);
+    (m.lastDos!=null?[['Files accepted',m.delivered||0],['Matched launches',m.launches||0],['Observed faults',m.faults.length]]:
+      [['Gate commands',m.commands],['Installed routes',m.routes.size],['Observed faults',m.faults.length]])
+      .map(([k,v])=>[k,undefined,v]);
   const progress=steps.map(([label,i,count],k)=>`<button class="step ${i!=null?'done':''}" ${i!=null?'data-record="'+i+'"':'disabled'}>
     <span class="stepmark">${i!=null?icon('check'):k+1}</span>${label}<small>${i!=null?'#'+rows[i].seq:count??''}</small></button>`).join('');
   const info=latest?`<div class="latest">${esc(describe(rows[m.latest]))} <button class="link" data-tab="decisions">History →</button></div>`:'';
@@ -519,7 +534,7 @@ function trace(locate=false,page=0){
     const r=rows[i];
     return `<tr data-record="${i}" class="${cursor===i?'active-row':''}"><td class="mono">${r.seq}</td>
       <td class="mono muted">${ms(r.t)}</td><td>${tag(r.dir,({cmd:'blue',evt:'green',note:'violet'})[r.dir])}</td>
-      <td class="mono">${esc(r.name)}</td><td class="msg">${esc(describe(r))}</td><td>${fault(r)?tag(r.ok?'Trap':'Refused','amber'):r.dir==='cmd'?tag('OK','green'):'—'}</td></tr>`;
+      <td class="mono">${esc(r.name)}</td><td class="msg">${esc(describe(r))}</td><td>${fault(r)?tag(dosFault(r)?'Check':r.ok?'Trap':'Refused','amber'):r.dir==='cmd'?tag('OK','green'):'—'}</td></tr>`;
   })):empty('No matching records. Try clearing filters or showing idle traffic.');
   if(locate){
     const selected=root.querySelector('.active-row')||root.querySelectorAll('tbody tr')[Math.min(center-start,entries.length-start-1)];
