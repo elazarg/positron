@@ -1,5 +1,8 @@
 # gate — the machine-resident stub
 
+The [x86-64 EFI probe](x86/README.md) is built and counted separately.
+The gate and protocol described below run on RV64.
+
 *Current Stage-II gate: **3307/4000** lines of Rust and assembly. Everything
 else on this machine, the operator put there.*
 

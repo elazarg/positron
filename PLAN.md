@@ -400,9 +400,8 @@ claims.
 **Proves:** the model survives real hardware — falsification #6 in full.
 
 Work items (target per standing decision at M5 exit):
-1. **IN PROGRESS — PHYSICAL RV64 PORT:** stay on the proved RISC-V mechanism
-   rather than multiplying the trusted base with an x86-64 rewrite before any
-   physical result. `gate/PLATFORM.md` now makes the boot privilege, reset ABI,
+1. **IN PROGRESS — PHYSICAL RV64 PORT:** retain the proved RISC-V mechanism
+   for the BeagleV-Fire milestone. `gate/PLATFORM.md` now makes the boot privilege, reset ABI,
    PMP capacity, port, timer/IPI, PLIC, RAM, firmware, and cold-boot acceptance
    contract explicit. QEMU-specific runtime geometry has been concentrated in
    `platform.rs`; the compiled gate image is byte-for-byte unchanged.
@@ -429,6 +428,22 @@ Work items (target per standing decision at M5 exit):
 4. Platform-reality appendix: what implicit state (APIC/MTRR/firmware) had to be confronted and where it lives — none of it in the gate's decision surface (checklist §9 audit).
 
 Exit: DESIGN.md §14 M6; pre-embodiment falsification review across criteria #1–#7.
+
+### Parallel x86-64 bring-up
+
+The [USB loader and gate probe](gate/x86/README.md) boot under TCG and KVM.
+The [recorded trials](bench/results/X86-BOOT.md) test two modes with one
+binary. Work toward the next acceptance points in parallel.
+
+| Work | Next evidence |
+|---|---|
+| Physical boot | Cold boot the removable file on the ThinkPad, capture the six checks, then return to Linux. Record the firmware, image hash and any stalled stage. |
+| Operator | Establish a physical bidirectional port and issue a fresh command after a fault. Keep a local fallback if the controller disappears. |
+| Containment | Exercise multiple cores, independent timer recovery and device ownership. Account for firmware and DMA before admitting untrusted workloads. |
+| User environment | Add an x86-64 relay and syscall path before attempting native BusyBox. The existing Unix supervisor still assumes RV64. |
+
+An internal installation remains deferred. A probe that can halt after
+its checks has no persistent boot policy or everyday recovery mechanism.
 
 ### Compatibility and operator integration
 

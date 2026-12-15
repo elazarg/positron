@@ -11,10 +11,10 @@ So the number is measured, committed, and enforced. When it goes red the answer
 is never "raise the budget" — it is either "this belongs in a recipe" or "log a
 falsification-#1 data point and say so out loud" (PLAN.md §3 W2).
 
-What counts: every line of machine-resident code in `gate/` that ends up in the
-binary — Rust and assembly, comments and blank lines excluded, `#[cfg(test)]`
-blocks excluded (tests do not ship). Nothing else in the tree counts, because
-nothing else in the tree runs on the machine without an operator putting it there.
+Count each resident binary independently. The default RV64 gate is Rust and
+assembly. Use --root gate/x86 for the standalone x64 EFI probe, including
+the loader, C headers, display, assembly and embedded user tests. Exclude
+comments, blank lines and Rust test-only code.
 """
 
 from __future__ import annotations
@@ -118,6 +118,8 @@ def count_tree(root: str) -> dict[str, int]:
     counts: dict[str, int] = {}
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = [d for d in dirnames if d not in ("target", "build", ".git")]
+        if os.path.basename(dirpath) == "gate" and "x86" in dirnames:
+            dirnames.remove("x86")  # distinct binary, measured from gate/x86
         for fn in sorted(filenames):
             path = os.path.join(dirpath, fn)
             rel = os.path.relpath(path, REPO)
@@ -126,7 +128,7 @@ def count_tree(root: str) -> dict[str, int]:
                     text = handle.read()
             except OSError:
                 continue
-            if fn.endswith(RUST_EXT):
+            if fn.endswith(RUST_EXT + (".c", ".h")):
                 counts[rel] = len(strip_rust(text))
             elif fn.endswith(ASM_EXT):
                 counts[rel] = len(strip_asm(text))

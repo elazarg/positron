@@ -1,0 +1,102 @@
+"""Build the freestanding x86-64 acceptance image without modifying boot media."""
+from __future__ import annotations
+
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+from tools import kloc, x86_media
+
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = ROOT / "gate/x86"
+OUTPUT = ROOT / "build/x86"
+UNITS = ("efi.c", "platform.c", "display.c", "probe.c", "traps.S")
+FLAGS = ("--target=x86_64-pc-windows-msvc", "-std=c11", "-ffreestanding", "-mno-red-zone",
+         "-mgeneral-regs-only", "-fno-stack-protector", "-fno-builtin", "-Wall", "-Wextra",
+         "-Werror", "-O2")
+
+
+def compiler():
+    if os.environ.get("CLANG"):
+        return os.environ["CLANG"]
+    local = ROOT / "build/tools/baseline-clang/root/usr/lib/llvm-21/bin/clang"
+    return shutil.which("clang-21") or (str(local) if local.is_file() else "clang")
+
+
+def linker():
+    if os.environ.get("LLD_LINK"):
+        return [os.environ["LLD_LINK"]]
+    # The project's pinned rustc ships LLD with support for PE/COFF.
+    sysroot = subprocess.check_output(["rustc", "--print", "sysroot"], text=True).strip()
+    host = next(line[6:] for line in subprocess.check_output(["rustc", "-vV"], text=True).splitlines()
+                if line.startswith("host: "))
+    path = Path(sysroot) / "lib/rustlib" / host / "bin/rust-lld"
+    return [str(path), "-flavor", "link"] if path.is_file() else ["lld-link"]
+
+
+def sources():
+    return {name: sha256((SOURCE / name).read_bytes()).hexdigest()
+            for name in (*UNITS, "boot.h", "platform.h")}
+
+
+def build():
+    lines = sum(kloc.count_tree(str(SOURCE)).values())
+    if not 0 < lines <= kloc.BUDGETS["stage1"]:
+        raise ValueError(f"x64 gate self-test outside the Stage I budget ({lines} lines)")
+    cc, link = compiler(), linker()
+    record = dict(sources=sources(), lines=lines,
+                  compiler=subprocess.check_output([cc, "--version"], text=True).splitlines()[0],
+                  linker=subprocess.check_output([*link, "--version"], text=True).strip())
+    OUTPUT.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=OUTPUT) as path:
+        tmp = Path(path)
+        objects = []
+        for name in UNITS:
+            objects.append(name + ".obj")
+            subprocess.run([cc, *FLAGS, "-c", str(SOURCE / name), "-o", objects[-1]],
+                           cwd=tmp, check=True)
+        subprocess.run([*link, "/subsystem:efi_application", "/entry:efi_main", "/nodefaultlib",
+                        "/machine:x64", "/timestamp:0", "/out:loader.efi", *objects],
+                       cwd=tmp, check=True)
+        loader = (tmp / "loader.efi").read_bytes()
+        image = x86_media.build(loader)
+        record["media"] = x86_media.verify(image)
+        if record["media"]["efi_sha256"] != sha256(loader).hexdigest() or sources() != record["sources"]:
+            raise ValueError("Build inputs changed or loader readback failed")
+        # Replace only regular build artifacts. Publish the manifest last.
+        files = {x86_media.PATH: loader, "positron.img": image,
+                 "manifest.json": (json.dumps(record, indent=2)+"\n").encode()}
+        for filename, data in files.items():
+            target = OUTPUT / filename
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if target.parent.resolve() != OUTPUT.resolve() / Path(filename).parent or (
+                    target.is_symlink() or target.exists() and not target.is_file()):
+                raise ValueError(f"Invalid output path for {filename}")
+            artifact = tmp / "publish"
+            artifact.write_bytes(data)
+            artifact.replace(target)
+    return record
+
+
+def verified_image():
+    """Do not boot stale media by accident. This is a local build, not a signature."""
+    record = json.loads((OUTPUT / "manifest.json").read_text())
+    if record["sources"] != sources():
+        raise ValueError("Gate sources changed. Rebuild the x86 image")
+    image = (OUTPUT / "positron.img").read_bytes()
+    loader = (OUTPUT / x86_media.PATH).read_bytes()
+    if x86_media.verify(image) != record["media"] or sha256(loader).hexdigest() != record["media"]["efi_sha256"]:
+        raise ValueError("Image, loader and build record disagree")
+    return image
+
+
+if __name__ == "__main__":
+    try:
+        print(json.dumps(build(), indent=2))
+    except (OSError, ValueError, subprocess.CalledProcessError) as exc:
+        sys.exit(f"Cannot build the x86 gate. {exc}")

@@ -265,6 +265,7 @@ def cmd_bench(args) -> int:
         "portable": "bench.portable",
         "federate": "bench.federate",
         "metal-preflight": "bench.m6_preflight",
+        "x86-boot": "harness.x86_boot",
         "metal-iopmp": "bench.m6_iopmp_roundtrip",
     }.get(args.which)
     if module is None:
@@ -854,7 +855,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument(
         "--platform",
         default="qemu-virt",
-        choices=["qemu-virt", "beaglev-fire"],
+        choices=["qemu-virt", "beaglev-fire", "x86-uefi"],
         help="gate hardware profile",
     )
     sp.set_defaults(func=cmd_build)
@@ -937,6 +938,7 @@ def build_parser() -> argparse.ArgumentParser:
             "portable",
             "federate",
             "metal-preflight",
+            "x86-boot",
             "metal-iopmp",
         ],
     )

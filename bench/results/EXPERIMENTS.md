@@ -3,7 +3,7 @@
 A client sees a service. An operator can change which code, processor or
 memory supplies it. The useful question for each change is **which observation
 would reveal a broken promise?** These experiments exercise separate parts of
-that question on RISC-V machines in QEMU.
+that question on RISC-V and x86-64 machines in QEMU.
 
 ## Choose a demonstration
 
@@ -14,6 +14,7 @@ and server can run in separate processes.
 
 | Question | Command after building | Evidence and limit |
 |---|---|---|
+| Can the x86-64 gate recover from a user fault and a spinning program? | [Build the EFI probe](../../gate/x86/README.md) and run `./positron bench x86-boot` | [Cold USB boots](X86-BOOT.md) with two accelerators. The physical test is pending. |
 | Which observations does the owner require? | `./positron bench oversight` | [Three policies](CONTINUITY.md) cover worker loss, selective evidence and a case requiring no intervention. |
 | Could a candidate fail during play? | `./positron bench rehearse` | [Play ahead](CONTINUITY.md#playing-ahead) checks a chosen path on separate PCs. |
 | How much does a successful run establish? | `python3 -m bench.robustness` | The [robustness review](ROBUSTNESS.md) combines live measurements with isolated operator and replay probes. This command runs only the probes. |

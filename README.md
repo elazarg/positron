@@ -41,6 +41,7 @@ replay and recovery. It includes repeatable examples of failures.
 | **M4 — Judgment** (two live adaptive benchmarks; LLM clause falsified) | implemented |
 | **M5 — Become** (transactional replacement + fenced sequence-continuous NIC handoff) | implemented |
 | **M6 — Metal** (BeagleV-Fire selected; physical port and per-master DMA confinement) | in progress |
+| [**x86-64 EFI self-test**](gate/x86/README.md) (single CPU, protected user execution, timer recovery and replacement) | [12 USB boots in QEMU](bench/results/X86-BOOT.md) using TCG and KVM. Physical boot pending. |
 | **interactive** (named four-hart world; resident transport-independent shell) | candidate, runnable |
 | **unix** (local login, guest BusyBox shell, session files and pipes, external syscall provider) | runnable in QEMU |
 | [**dos**](worlds/dos/README.md) (MS-DOS 4.00 on an external x86 PC, RV64 drive service, persistent games and saves) | [booted and played on Linux](bench/results/DOS-v0.md) |
@@ -59,6 +60,18 @@ of the gate from the parts tested on smaller processors, MPI ranks,
 independent nodes and a simulated quantum experiment.
 
 Current gate: **3307/4000** lines of Rust and assembly.
+
+The separate x86-64 boot experiment has its own size check. To build
+the removable loader and see its standalone screen under QEMU, run
+
+```sh
+./positron build gate --platform x86-uefi
+./positron bench x86-boot --standalone --screenshot build/x86/first.ppm
+```
+
+The [USB guide](gate/x86/README.md) covers hardware prerequisites,
+one-time boot and recovery. The x86 image stops after the self-test.
+The Unix world still uses RV64.
 
 The [control and federation report](bench/results/CONTROL-v0.md) includes the raw timing samples and both nodes’ transcripts.
 

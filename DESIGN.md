@@ -179,7 +179,23 @@ the gate's only client is the port. Stage II makes exactly one exception:
 authoritative local code may invoke the non-returning, mechanically fenced
 `become` handoff described in §10.1. It is not a service surface.
 
-x86-64 is a later port (§14, M6). It needs page tables merely to reach long mode and lacks a PMP analogue, so its gate carries one static identity map and is somewhat fatter; nothing in the model changes.
+**x86-64 boot experiment.** A [separate EFI image](gate/x86/README.md)
+tests the privilege boundary on one boot CPU. Firmware enters in long
+mode. Once boot services end, the probe supplies its own stack, GDT,
+TSS, IDT and four-level translation tree. Supervisor mappings cover
+the image, framebuffer and the local APIC when it needs MMIO. The only
+user mappings are an executable page and a writable stack separated by
+an unmapped page. The supervisor replaces the user instructions through
+a writable, non-executable alias while the user context is stopped.
+The [trial](bench/results/X86-BOOT.md) checks a denied read, timer
+preemption and subsequent execution at the same virtual address.
+
+The test sequence is a fixture embedded alongside the mechanism. All
+its code counts toward that binary's size. It assumes trusted probes
+and firmware. In particular it leaves other processors and DMA outside
+the experiment. Its optional serial challenge checks one external
+round trip. Interactive gate verbs, delegation, recovery under privileged
+work and ownership transfer still need designs for this architecture.
 
 **Stage II grows the gate once** — by the world-transition engine (§10), budgeted separately. That growth is deliberate, deferred until the milestone that needs it, and bound by the same checklist (§9): the transition engine validates structure and executes the swap; it chooses nothing.
 

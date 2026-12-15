@@ -1,0 +1,506 @@
+[
+  {
+    "accel": "kvm",
+    "qemu": {
+      "micro": 1,
+      "minor": 2,
+      "major": 10
+    },
+    "ovmf": {
+      "code_sha256": "0d362a7daf354c9b16cf6b257f6853a3e4e10b274de414060652b33d4e8f3730",
+      "vars_sha256": "5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e"
+    },
+    "screen": {
+      "width": 1280,
+      "height": 800,
+      "sha256": "21530f6f9653c854fce93383cb945712568f6c11483350370096b847a050fb0f",
+      "title": "PASS",
+      "strips": 6,
+      "displayed": "000000000000002b"
+    },
+    "standalone": true,
+    "machine": {
+      "type": "q35",
+      "memory_mib": 256,
+      "vcpus": 1,
+      "media": "usb-storage",
+      "cpu": "host",
+      "irqchip": "split",
+      "controller": "qemu-xhci",
+      "readonly": true,
+      "network": false
+    },
+    "image_sha256": "cd6aa96ae51e62e8a0f8b92f789176aec6be5e328c9446ba9fb87b1196dd410b",
+    "efi_sha256": "2efebc32e1ab330346ea0c1f7210fc0be117fafe33dcfbe4c59b3ceb216a6a76",
+    "challenge": null,
+    "lines": [],
+    "boot_ms": 780.597
+  },
+  {
+    "accel": "kvm",
+    "qemu": {
+      "micro": 1,
+      "minor": 2,
+      "major": 10
+    },
+    "ovmf": {
+      "code_sha256": "0d362a7daf354c9b16cf6b257f6853a3e4e10b274de414060652b33d4e8f3730",
+      "vars_sha256": "5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e"
+    },
+    "screen": {
+      "width": 1280,
+      "height": 800,
+      "sha256": "adffce4f70946f932a5338ee88e0f0e69b008c6b140a03ddfe14685ce47933bf",
+      "title": "PASS",
+      "strips": 6,
+      "displayed": "6b487f873aa9c66c"
+    },
+    "standalone": false,
+    "machine": {
+      "type": "q35",
+      "memory_mib": 256,
+      "vcpus": 1,
+      "media": "usb-storage",
+      "cpu": "host",
+      "irqchip": "split",
+      "controller": "qemu-xhci",
+      "readonly": true,
+      "network": false
+    },
+    "image_sha256": "cd6aa96ae51e62e8a0f8b92f789176aec6be5e328c9446ba9fb87b1196dd410b",
+    "efi_sha256": "2efebc32e1ab330346ea0c1f7210fc0be117fafe33dcfbe4c59b3ceb216a6a76",
+    "challenge": "6b487f873aa9c66c",
+    "lines": [
+      "POSITRON X64 1",
+      "EXIT 000000000000007e 000000000000d371",
+      "GATE 000000000e330000",
+      "USER 000000000000002a",
+      "FAULT 0000000000000005 000000000e330000",
+      "TIMER 000000000000001b",
+      "RESUME 000000000000002b",
+      "CONTROL 6b487f873aa9c66c",
+      "HALT PASS"
+    ],
+    "boot_ms": 749.367
+  },
+  {
+    "accel": "tcg",
+    "qemu": {
+      "micro": 1,
+      "minor": 2,
+      "major": 10
+    },
+    "ovmf": {
+      "code_sha256": "0d362a7daf354c9b16cf6b257f6853a3e4e10b274de414060652b33d4e8f3730",
+      "vars_sha256": "5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e"
+    },
+    "screen": {
+      "width": 1280,
+      "height": 800,
+      "sha256": "21530f6f9653c854fce93383cb945712568f6c11483350370096b847a050fb0f",
+      "title": "PASS",
+      "strips": 6,
+      "displayed": "000000000000002b"
+    },
+    "standalone": true,
+    "machine": {
+      "type": "q35",
+      "memory_mib": 256,
+      "vcpus": 1,
+      "media": "usb-storage",
+      "cpu": "max",
+      "irqchip": "default",
+      "controller": "qemu-xhci",
+      "readonly": true,
+      "network": false
+    },
+    "image_sha256": "cd6aa96ae51e62e8a0f8b92f789176aec6be5e328c9446ba9fb87b1196dd410b",
+    "efi_sha256": "2efebc32e1ab330346ea0c1f7210fc0be117fafe33dcfbe4c59b3ceb216a6a76",
+    "challenge": null,
+    "lines": [],
+    "boot_ms": 1402.445
+  },
+  {
+    "accel": "tcg",
+    "qemu": {
+      "micro": 1,
+      "minor": 2,
+      "major": 10
+    },
+    "ovmf": {
+      "code_sha256": "0d362a7daf354c9b16cf6b257f6853a3e4e10b274de414060652b33d4e8f3730",
+      "vars_sha256": "5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e"
+    },
+    "screen": {
+      "width": 1280,
+      "height": 800,
+      "sha256": "9afccf6957861ad7e66f59fd74956b093cf914926c497f6f1892c695ebedb3d4",
+      "title": "PASS",
+      "strips": 6,
+      "displayed": "95bc9ae2ec5b4fcd"
+    },
+    "standalone": false,
+    "machine": {
+      "type": "q35",
+      "memory_mib": 256,
+      "vcpus": 1,
+      "media": "usb-storage",
+      "cpu": "max",
+      "irqchip": "default",
+      "controller": "qemu-xhci",
+      "readonly": true,
+      "network": false
+    },
+    "image_sha256": "cd6aa96ae51e62e8a0f8b92f789176aec6be5e328c9446ba9fb87b1196dd410b",
+    "efi_sha256": "2efebc32e1ab330346ea0c1f7210fc0be117fafe33dcfbe4c59b3ceb216a6a76",
+    "challenge": "95bc9ae2ec5b4fcd",
+    "lines": [
+      "POSITRON X64 1",
+      "EXIT 000000000000007e 000000000000d371",
+      "GATE 000000000e330000",
+      "USER 000000000000002a",
+      "FAULT 0000000000000005 000000000e330000",
+      "TIMER 000000000000001b",
+      "RESUME 000000000000002b",
+      "CONTROL 95bc9ae2ec5b4fcd",
+      "HALT PASS"
+    ],
+    "boot_ms": 1316.63
+  },
+  {
+    "accel": "kvm",
+    "qemu": {
+      "micro": 1,
+      "minor": 2,
+      "major": 10
+    },
+    "ovmf": {
+      "code_sha256": "0d362a7daf354c9b16cf6b257f6853a3e4e10b274de414060652b33d4e8f3730",
+      "vars_sha256": "5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e"
+    },
+    "screen": {
+      "width": 1280,
+      "height": 800,
+      "sha256": "21530f6f9653c854fce93383cb945712568f6c11483350370096b847a050fb0f",
+      "title": "PASS",
+      "strips": 6,
+      "displayed": "000000000000002b"
+    },
+    "standalone": true,
+    "machine": {
+      "type": "q35",
+      "memory_mib": 256,
+      "vcpus": 1,
+      "media": "usb-storage",
+      "cpu": "host",
+      "irqchip": "split",
+      "controller": "qemu-xhci",
+      "readonly": true,
+      "network": false
+    },
+    "image_sha256": "cd6aa96ae51e62e8a0f8b92f789176aec6be5e328c9446ba9fb87b1196dd410b",
+    "efi_sha256": "2efebc32e1ab330346ea0c1f7210fc0be117fafe33dcfbe4c59b3ceb216a6a76",
+    "challenge": null,
+    "lines": [],
+    "boot_ms": 788.199
+  },
+  {
+    "accel": "kvm",
+    "qemu": {
+      "micro": 1,
+      "minor": 2,
+      "major": 10
+    },
+    "ovmf": {
+      "code_sha256": "0d362a7daf354c9b16cf6b257f6853a3e4e10b274de414060652b33d4e8f3730",
+      "vars_sha256": "5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e"
+    },
+    "screen": {
+      "width": 1280,
+      "height": 800,
+      "sha256": "e4ed4a4f7ecb090e8a872426049a050f25d741df0fe4718850e43f9177ff3a48",
+      "title": "PASS",
+      "strips": 6,
+      "displayed": "db06b51735bc60ce"
+    },
+    "standalone": false,
+    "machine": {
+      "type": "q35",
+      "memory_mib": 256,
+      "vcpus": 1,
+      "media": "usb-storage",
+      "cpu": "host",
+      "irqchip": "split",
+      "controller": "qemu-xhci",
+      "readonly": true,
+      "network": false
+    },
+    "image_sha256": "cd6aa96ae51e62e8a0f8b92f789176aec6be5e328c9446ba9fb87b1196dd410b",
+    "efi_sha256": "2efebc32e1ab330346ea0c1f7210fc0be117fafe33dcfbe4c59b3ceb216a6a76",
+    "challenge": "db06b51735bc60ce",
+    "lines": [
+      "POSITRON X64 1",
+      "EXIT 000000000000007e 000000000000d371",
+      "GATE 000000000e330000",
+      "USER 000000000000002a",
+      "FAULT 0000000000000005 000000000e330000",
+      "TIMER 000000000000001b",
+      "RESUME 000000000000002b",
+      "CONTROL db06b51735bc60ce",
+      "HALT PASS"
+    ],
+    "boot_ms": 748.179
+  },
+  {
+    "accel": "tcg",
+    "qemu": {
+      "micro": 1,
+      "minor": 2,
+      "major": 10
+    },
+    "ovmf": {
+      "code_sha256": "0d362a7daf354c9b16cf6b257f6853a3e4e10b274de414060652b33d4e8f3730",
+      "vars_sha256": "5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e"
+    },
+    "screen": {
+      "width": 1280,
+      "height": 800,
+      "sha256": "21530f6f9653c854fce93383cb945712568f6c11483350370096b847a050fb0f",
+      "title": "PASS",
+      "strips": 6,
+      "displayed": "000000000000002b"
+    },
+    "standalone": true,
+    "machine": {
+      "type": "q35",
+      "memory_mib": 256,
+      "vcpus": 1,
+      "media": "usb-storage",
+      "cpu": "max",
+      "irqchip": "default",
+      "controller": "qemu-xhci",
+      "readonly": true,
+      "network": false
+    },
+    "image_sha256": "cd6aa96ae51e62e8a0f8b92f789176aec6be5e328c9446ba9fb87b1196dd410b",
+    "efi_sha256": "2efebc32e1ab330346ea0c1f7210fc0be117fafe33dcfbe4c59b3ceb216a6a76",
+    "challenge": null,
+    "lines": [],
+    "boot_ms": 1294.98
+  },
+  {
+    "accel": "tcg",
+    "qemu": {
+      "micro": 1,
+      "minor": 2,
+      "major": 10
+    },
+    "ovmf": {
+      "code_sha256": "0d362a7daf354c9b16cf6b257f6853a3e4e10b274de414060652b33d4e8f3730",
+      "vars_sha256": "5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e"
+    },
+    "screen": {
+      "width": 1280,
+      "height": 800,
+      "sha256": "a7627957aeb0e2e66ef2ae6bdcd1199b024e74b2ce14439c5c5f24d3d9443371",
+      "title": "PASS",
+      "strips": 6,
+      "displayed": "da1323d8d4d81aac"
+    },
+    "standalone": false,
+    "machine": {
+      "type": "q35",
+      "memory_mib": 256,
+      "vcpus": 1,
+      "media": "usb-storage",
+      "cpu": "max",
+      "irqchip": "default",
+      "controller": "qemu-xhci",
+      "readonly": true,
+      "network": false
+    },
+    "image_sha256": "cd6aa96ae51e62e8a0f8b92f789176aec6be5e328c9446ba9fb87b1196dd410b",
+    "efi_sha256": "2efebc32e1ab330346ea0c1f7210fc0be117fafe33dcfbe4c59b3ceb216a6a76",
+    "challenge": "da1323d8d4d81aac",
+    "lines": [
+      "POSITRON X64 1",
+      "EXIT 000000000000007e 000000000000d371",
+      "GATE 000000000e330000",
+      "USER 000000000000002a",
+      "FAULT 0000000000000005 000000000e330000",
+      "TIMER 000000000000001b",
+      "RESUME 000000000000002b",
+      "CONTROL da1323d8d4d81aac",
+      "HALT PASS"
+    ],
+    "boot_ms": 1316.658
+  },
+  {
+    "accel": "kvm",
+    "qemu": {
+      "micro": 1,
+      "minor": 2,
+      "major": 10
+    },
+    "ovmf": {
+      "code_sha256": "0d362a7daf354c9b16cf6b257f6853a3e4e10b274de414060652b33d4e8f3730",
+      "vars_sha256": "5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e"
+    },
+    "screen": {
+      "width": 1280,
+      "height": 800,
+      "sha256": "21530f6f9653c854fce93383cb945712568f6c11483350370096b847a050fb0f",
+      "title": "PASS",
+      "strips": 6,
+      "displayed": "000000000000002b"
+    },
+    "standalone": true,
+    "machine": {
+      "type": "q35",
+      "memory_mib": 256,
+      "vcpus": 1,
+      "media": "usb-storage",
+      "cpu": "host",
+      "irqchip": "split",
+      "controller": "qemu-xhci",
+      "readonly": true,
+      "network": false
+    },
+    "image_sha256": "cd6aa96ae51e62e8a0f8b92f789176aec6be5e328c9446ba9fb87b1196dd410b",
+    "efi_sha256": "2efebc32e1ab330346ea0c1f7210fc0be117fafe33dcfbe4c59b3ceb216a6a76",
+    "challenge": null,
+    "lines": [],
+    "boot_ms": 776.101
+  },
+  {
+    "accel": "kvm",
+    "qemu": {
+      "micro": 1,
+      "minor": 2,
+      "major": 10
+    },
+    "ovmf": {
+      "code_sha256": "0d362a7daf354c9b16cf6b257f6853a3e4e10b274de414060652b33d4e8f3730",
+      "vars_sha256": "5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e"
+    },
+    "screen": {
+      "width": 1280,
+      "height": 800,
+      "sha256": "ffcac3b24e9b48094cb48a314dd9a934bea2c8a09e124324190b94bba43e67c5",
+      "title": "PASS",
+      "strips": 6,
+      "displayed": "697f121d831d969b"
+    },
+    "standalone": false,
+    "machine": {
+      "type": "q35",
+      "memory_mib": 256,
+      "vcpus": 1,
+      "media": "usb-storage",
+      "cpu": "host",
+      "irqchip": "split",
+      "controller": "qemu-xhci",
+      "readonly": true,
+      "network": false
+    },
+    "image_sha256": "cd6aa96ae51e62e8a0f8b92f789176aec6be5e328c9446ba9fb87b1196dd410b",
+    "efi_sha256": "2efebc32e1ab330346ea0c1f7210fc0be117fafe33dcfbe4c59b3ceb216a6a76",
+    "challenge": "697f121d831d969b",
+    "lines": [
+      "POSITRON X64 1",
+      "EXIT 000000000000007e 000000000000d371",
+      "GATE 000000000e330000",
+      "USER 000000000000002a",
+      "FAULT 0000000000000005 000000000e330000",
+      "TIMER 000000000000001b",
+      "RESUME 000000000000002b",
+      "CONTROL 697f121d831d969b",
+      "HALT PASS"
+    ],
+    "boot_ms": 747.936
+  },
+  {
+    "accel": "tcg",
+    "qemu": {
+      "micro": 1,
+      "minor": 2,
+      "major": 10
+    },
+    "ovmf": {
+      "code_sha256": "0d362a7daf354c9b16cf6b257f6853a3e4e10b274de414060652b33d4e8f3730",
+      "vars_sha256": "5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e"
+    },
+    "screen": {
+      "width": 1280,
+      "height": 800,
+      "sha256": "21530f6f9653c854fce93383cb945712568f6c11483350370096b847a050fb0f",
+      "title": "PASS",
+      "strips": 6,
+      "displayed": "000000000000002b"
+    },
+    "standalone": true,
+    "machine": {
+      "type": "q35",
+      "memory_mib": 256,
+      "vcpus": 1,
+      "media": "usb-storage",
+      "cpu": "max",
+      "irqchip": "default",
+      "controller": "qemu-xhci",
+      "readonly": true,
+      "network": false
+    },
+    "image_sha256": "cd6aa96ae51e62e8a0f8b92f789176aec6be5e328c9446ba9fb87b1196dd410b",
+    "efi_sha256": "2efebc32e1ab330346ea0c1f7210fc0be117fafe33dcfbe4c59b3ceb216a6a76",
+    "challenge": null,
+    "lines": [],
+    "boot_ms": 1409.214
+  },
+  {
+    "accel": "tcg",
+    "qemu": {
+      "micro": 1,
+      "minor": 2,
+      "major": 10
+    },
+    "ovmf": {
+      "code_sha256": "0d362a7daf354c9b16cf6b257f6853a3e4e10b274de414060652b33d4e8f3730",
+      "vars_sha256": "5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e"
+    },
+    "screen": {
+      "width": 1280,
+      "height": 800,
+      "sha256": "845205dd3cdb7308991a2f31d7ed6d305a18eefeedf457443c0e88383000bc47",
+      "title": "PASS",
+      "strips": 6,
+      "displayed": "9c21b25d4d101f23"
+    },
+    "standalone": false,
+    "machine": {
+      "type": "q35",
+      "memory_mib": 256,
+      "vcpus": 1,
+      "media": "usb-storage",
+      "cpu": "max",
+      "irqchip": "default",
+      "controller": "qemu-xhci",
+      "readonly": true,
+      "network": false
+    },
+    "image_sha256": "cd6aa96ae51e62e8a0f8b92f789176aec6be5e328c9446ba9fb87b1196dd410b",
+    "efi_sha256": "2efebc32e1ab330346ea0c1f7210fc0be117fafe33dcfbe4c59b3ceb216a6a76",
+    "challenge": "9c21b25d4d101f23",
+    "lines": [
+      "POSITRON X64 1",
+      "EXIT 000000000000007e 000000000000d371",
+      "GATE 000000000e330000",
+      "USER 000000000000002a",
+      "FAULT 0000000000000005 000000000e330000",
+      "TIMER 000000000000001b",
+      "RESUME 000000000000002b",
+      "CONTROL 9c21b25d4d101f23",
+      "HALT PASS"
+    ],
+    "boot_ms": 1527.356
+  }
+]

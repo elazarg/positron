@@ -1,0 +1,67 @@
+"""Check both x64 acceptance paths and their separation from RV64 builds."""
+import json
+import os
+from pathlib import Path
+import shutil
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from harness import x86_boot
+from tools import build_x86, kloc, x86_media
+from tests.test_x86_media import loader
+
+
+class GateTests(unittest.TestCase):
+    def test_port_budget_includes_loader_display_and_machine_code(self):
+        counts = kloc.count_tree(str(build_x86.SOURCE))
+        self.assertEqual({Path(f).name for f in counts}, set(build_x86.sources()))
+        self.assertLessEqual(sum(counts.values()), kloc.BUDGETS["stage1"])
+        self.assertTrue(all(counts.values()))
+        rv = kloc.count_tree(str(build_x86.SOURCE.parent))
+        self.assertFalse(set(counts).intersection(rv))
+
+    def test_standalone_vm_has_no_witness_devices(self):
+        for mode in ("kvm", "tcg"):
+            args = x86_boot._argv(mode, standalone=True)
+            self.assertIn("-nodefaults", args)
+            self.assertNotIn("-chardev", args)
+            self.assertIn("hypervisor=off", args[args.index("-cpu")+1])
+            self.assertFalse(any("debugcon" in a or "serial" in a for a in args))
+
+    def test_stale_sources_and_replaced_removable_loader_fail_readback(self):
+        with tempfile.TemporaryDirectory() as path, patch.object(build_x86, "OUTPUT", Path(path)):
+            out = Path(path)
+            app = out / x86_media.PATH
+            app.parent.mkdir(parents=True)
+            app.write_bytes(loader())
+            image = x86_media.build(loader())
+            (out / "positron.img").write_bytes(image)
+            record = dict(sources=build_x86.sources(), media=x86_media.verify(image))
+            manifest = out / "manifest.json"
+            manifest.write_text(json.dumps(record))
+            self.assertEqual(build_x86.verified_image(), image)
+            app.write_bytes(loader()[:-1])
+            with self.assertRaisesRegex(ValueError, "disagree"):
+                build_x86.verified_image()
+            record["sources"].pop("traps.S")
+            manifest.write_text(json.dumps(record))
+            with self.assertRaisesRegex(ValueError, "sources changed"):
+                build_x86.verified_image()
+
+
+@unittest.skipIf(os.environ.get("POSITRON_NO_QEMU"), "POSITRON_NO_QEMU is set")
+@unittest.skipUnless(shutil.which("qemu-system-x86_64") and
+                     (x86_boot.OVMF / "OVMF_CODE_4M.fd").is_file() and
+                     (x86_boot.OVMF / "OVMF_VARS_4M.fd").is_file() and
+                     (build_x86.OUTPUT / "manifest.json").is_file(), "build x86-uefi and install OVMF")
+class BootTests(unittest.TestCase):
+    def test_same_image_with_and_without_controller(self):
+        image = build_x86.verified_image()
+        with_port = x86_boot.run(image)
+        self.assertEqual(with_port["screen"]["displayed"], with_port["challenge"])
+        self.assertEqual(with_port["lines"][-1], "HALT PASS")
+        alone = x86_boot.run(image, standalone=True)
+        self.assertEqual(alone["screen"]["displayed"], f"{43:016x}")
+        self.assertIsNone(alone["challenge"])
+        self.assertEqual(alone["image_sha256"], with_port["image_sha256"])

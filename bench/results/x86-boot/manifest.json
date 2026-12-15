@@ -1,0 +1,25 @@
+{
+  "sources": {
+    "efi.c": "dae36764714c0e7dba0347ecf8af829853b3f9384f7a9d23e12f941c3a8bb3a4",
+    "platform.c": "8d35fb61ffd720c84630a2f791e6625f191970135eb175bd0b374a4deaa052ea",
+    "display.c": "9d496f435b9382c7e3d3eaed003aa9deb0e8410b8082f515bb5fc1d45106bea1",
+    "probe.c": "350da6a7c682b22be9da6174a6653141f0857e0395e1c4e298cdbe5886dd17e8",
+    "traps.S": "4106b267f2c56ec78bb981aa64b3067586727088318f3067f8ecd89c3e4e01a5",
+    "boot.h": "14dc344392efe1517f829658bb90224db871399ccd2702a0412c9359f64c3562",
+    "platform.h": "a48182dcc89a6d2e4d280c5f70b0b6a5c2de3b423633995f5725d382bdca7770"
+  },
+  "lines": 792,
+  "compiler": "Ubuntu clang version 21.1.8 (6ubuntu1)",
+  "linker": "LLD 22.1.6 (/checkout/src/llvm-project/llvm dcc3606807c989700e0ac1cac18c31741bcd40d9)",
+  "media": {
+    "image_bytes": 41943040,
+    "image_sha256": "cd6aa96ae51e62e8a0f8b92f789176aec6be5e328c9446ba9fb87b1196dd410b",
+    "efi_bytes": 30720,
+    "efi_sha256": "2efebc32e1ab330346ea0c1f7210fc0be117fafe33dcfbe4c59b3ceb216a6a76",
+    "path": "EFI/BOOT/BOOTX64.EFI",
+    "disk_guid": "3a25caf8-c84b-5930-b9a9-f76951fac978",
+    "partition_guid": "8a50b875-4eba-59dc-92b7-f688426644ef",
+    "esp_first_lba": 2048,
+    "esp_sectors": 77824
+  }
+}

@@ -1,5 +1,9 @@
 # Gate platform contract
 
+The [x86-64 boot experiment](x86/README.md) tests selected properties on
+one CPU. The RV64 hardware requirements and full acceptance criteria
+below still apply to the BeagleV-Fire work.
+
 The gate currently targets QEMU `virt`, but M6 requires the same sovereignty
 claims on a physical RV64 machine. This file separates the contract a board must
 satisfy from the accidental geometry of the reference emulator. The selected

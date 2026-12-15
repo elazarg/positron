@@ -409,12 +409,20 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--list", action="store_true", help="list packages and exit")
     parser.add_argument(
         "--platform",
-        choices=GATE_PLATFORMS,
+        choices=(*GATE_PLATFORMS, "x86-uefi"),
         default="qemu-virt",
         help="gate hardware profile (default: qemu-virt)",
     )
     parser.add_argument("-v", "--verbose", action="store_true", help="show every command")
     args = parser.parse_args(argv)
+
+    if args.platform == "x86-uefi":
+        if args.names not in ([], ["gate"]):
+            parser.error("x86-uefi currently supports only the gate self-test")
+        if args.list:
+            print("gate\tgate/x86")
+            return 0
+        return subprocess.call([sys.executable, "-m", "tools.build_x86"], cwd=REPO)
 
     try:
         packages = discover()
