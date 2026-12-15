@@ -1,0 +1,115 @@
+# Live commands after x86 handoff
+
+On 16 December 2026 the [operator image](x86-link/manifest.json) ran
+with and without a virtual UART on both TCG and KVM. The same 64,512-byte
+EFI file and both local radio inputs were read back from the removable
+drive and booted in fresh VMs. The build counted 1,298 lines against the
+2,000-line experiment limit. The original self-test build still produces
+the [previous EFI hash](x86-boot/manifest.json).
+
+![KVM after keyboard commands with the files read back from USB](x86-link/usb-kvm.png)
+
+## Reproduce
+
+See [requirements and operation](../../gate/x86/OPERATOR.md). Run from
+the repository root. Screenshot destinations must be unused.
+
+```sh
+./positron build gate --platform x86-uefi
+./positron build gate --platform x86-link
+./positron bench x86-link --accel tcg --screenshot build/x86/link/tcg.ppm
+./positron bench x86-link --accel kvm --screenshot build/x86/link/kvm.ppm
+python3 -m unittest tests.test_x86_gate tests.test_x86_lan tests.test_x86_link tests.test_x86_radio
+```
+
+[TCG](x86-link/tcg.json) and [KVM](x86-link/kvm.json) each made three
+connections to a fresh relay on loopback. The gate accepted a set, a
+protected read, an addition, a timer-interrupted loop and an XOR. At 568
+the operator sent `add 7` and disconnected without waiting. The second
+connection read 575 from the gate. Replaying the old decision closed that
+connection. The third saw the same state, computed the remaining increment
+to reach 900 and parked. This controller used arithmetic. No model or
+remote service took part. The measured interval excludes VM startup.
+
+A separate boot hid the hypervisor flag and omitted the UART and debug
+port. The bench read the session, NEXT and value from the framebuffer,
+used Backspace, submitted an addition, repeated its old code, then
+requested a spin and a further addition. The observed pairs were
+`(1,43) (2,51) (2,51) (3,51) (4,52)`. These checks cover emulated
+keyboard input and framebuffer output. QEMU provides no matching radio.
+
+## Radio inputs
+
+The [local identity and hashes](x86-link/radio.json) came from Linux PCI
+configuration and the installed, decompressed Intel files. The running
+driver reported firmware version `89.123cf747.0`. No firmware bytes,
+wireless credentials, MAC addresses or network names are in the record.
+
+```sh
+python3 -m tools.x86_radio build/radio
+./positron bench x86-link --accel kvm --radio build/radio --screenshot build/radio.ppm
+python3 - <<'PY'
+from pathlib import Path
+out = Path("build/bad-radio")
+out.mkdir()
+uc = bytearray(Path("build/radio/WIFI.UC").read_bytes())
+uc[92:96] = bytes([255])*4
+(out/"WIFI.UC").write_bytes(uc)
+(out/"WIFI.PNV").write_bytes(Path("build/radio/WIFI.PNV").read_bytes()[:55])
+PY
+./positron bench x86-link --accel kvm --radio build/bad-radio --screenshot build/bad-radio.ppm
+```
+
+With `--radio`, the keyboard run uses a new virtual FAT volume containing
+the verified EFI and the two files. The JSON media hash describes the
+canonical relay disk. The temporary FAT layout differs. Visual inspection
+showed [MISSING](x86-link/missing.png) without files, [PARSED](x86-link/usb-kvm.png)
+with both expected files and [INVALID](x86-link/bad.png) for an oversized
+first record and truncated PNVM. Keyboard commands continued in all
+three cases. File checks cannot establish a working device, valid radio
+configuration or a network connection.
+
+## USB readback
+
+The operator replaced the previous POSITRON fallback executable on the
+selected removable FAT32 partition. A separate copy preserved the
+previous probe. After sync, unmount and read-only remount, the EFI,
+original probe, two optional files, portable clients and local runtime
+matched the build files. The [readback record](x86-link/readback.json)
+includes the keyboard observations and client hashes. The [TCG](x86-link/usb-tcg.png)
+and [KVM](x86-link/usb-kvm.png) frames show the last operation.
+
+To repeat after file comparison, use the [prepared volume](../../gate/x86/OPERATOR.md#rebuild-the-kit)
+and its read-only mount point. This copies selected files into a temporary
+virtual disk. No host block device is passed to QEMU.
+
+```sh
+python3 - "${USB:?Set USB to the read-only mount point}" <<'PY'
+from pathlib import Path
+import sys
+from bench.x86_link import keyboard
+from tools import build_x86, x86_media
+usb = Path(sys.argv[1])
+image = x86_media.build((usb/x86_media.PATH).read_bytes())
+if image != build_x86.verified_image(link=True):
+    raise SystemExit("Unexpected USB loader")
+for accel in ("tcg", "kvm"):
+    print(keyboard(image, accel, Path(f"build/usb-{accel}.ppm"), usb/"EFI/POSITRON"))
+PY
+```
+
+## Operator checks
+
+The [packaged KVM test](x86-link/kit.json) bound the ThinkPad's Wi-Fi
+IPv4 address temporarily. Both endpoints ran on the same host. The
+[USB kit test](x86-link/portable.json) used TCG over loopback. Each
+used a temporary private key, a JSON decision for `add 3`, then a fresh
+client issuing `fault`, `spin`, `add 54` and `park`. The second client
+observed 46 and finished at 100. Interactive pairing in two local
+terminals also completed an addition, preemption and park. The offline
+page matched 18 generated command codes and rejected three malformed
+inputs in headless Chrome.
+
+The USB was unmounted after the trials. Firmware recognition of that
+disk, physical handoff and keyboard, PCI device presence after handoff,
+native Wi-Fi and communication between two computers remain unverified.

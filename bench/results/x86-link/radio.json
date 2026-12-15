@@ -1,0 +1,18 @@
+{
+  "pci": "8086:7e40",
+  "revision": "20",
+  "subsystem": "8086:0090",
+  "device": "0000:00:14.3",
+  "files": {
+    "WIFI.UC": {
+      "source": "iwlwifi-ma-b0-gf-a0-89.ucode",
+      "size": 1752652,
+      "sha256": "f6e17dd2978f34c6c8fbbc9567cfcc65a23109962f4de67ec89c1ec5c8a26908"
+    },
+    "WIFI.PNV": {
+      "source": "iwlwifi-ma-b0-gf-a0.pnvm",
+      "size": 55096,
+      "sha256": "b80bff2ba005faa4edb574d2a4713d332bbeefa5e313947771598dc86fc17ee6"
+    }
+  }
+}

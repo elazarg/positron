@@ -1,5 +1,11 @@
 # Boot the x86-64 gate self-test
 
+**Using the prepared ThinkPad stick?** It now boots the [interactive
+operator](OPERATOR.md) after the six checks. Copy `POSITRON/operator.html`
+and `POSITRON/operator.pyz` to the second computer first. The instructions
+below describe the original `x86-uefi` build, also saved on that stick as
+`EFI/POSITRON/SELFTEST.EFI`.
+
 This is an experimental, unsigned EFI application for a single processor.
 It leaves UEFI boot services, installs its own page tables, runs short
 programs in ring 3 and reports on the framebuffer. It ends at a stationary
@@ -157,6 +163,7 @@ completed row. A missing timer interrupt can leave the test loop spinning.
 | `201` | Test UART receive timeout |
 | `202`–`203` | Active page table root or privilege transition frame |
 | `211`–`216` | Return, fault, timer, successor, challenge or phase order |
+| `301` | Operator image observed an unexpected user result, fault or timer return |
 
 The code uses the local APIC mode already selected by firmware. It
 assumes normal x86 memory types, an available interrupt vector and

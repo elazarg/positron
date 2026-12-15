@@ -7,6 +7,11 @@ static unsigned phase;
 static int witness;
 static u64 nonce;
 
+#ifdef OPERATOR_LINK
+_Noreturn void link_start(const struct boot_info *, int, u64);
+_Noreturn void link_result(const struct trap *, u64, u64);
+#endif
+
 static inline u8 input(u16 port) {
     u8 data;
     __asm__ volatile("inb %1,%0" : "=a"(data) : "Nd"(port));
@@ -99,6 +104,10 @@ _Noreturn void caught(const struct trap *trap, u64 result, u64 address) {
     if (trap->cs != 0x1b || trap->ss != 0x23 || trap->sp != USER_TOP ||
         trap->ip < USER_CODE || trap->ip >= USER_CODE+PAGE)
         failure(0x203);
+#ifdef OPERATOR_LINK
+    if (phase == 5)
+        link_result(trap, result, address);
+#endif
     switch (phase++) {
     case 1:
         if (trap->vector != 128 || result != 42)
@@ -131,6 +140,10 @@ _Noreturn void caught(const struct trap *trap, u64 result, u64 address) {
     case 4:
         if (trap->vector != 128 || result != 43)
             failure(0x214);
+#ifdef OPERATOR_LINK
+        display(system, 6, result);
+        link_start(system, witness, result);
+#endif
         if (!witness)
             pass(result);
         output(0x3fb, 3); /* 8N1 */

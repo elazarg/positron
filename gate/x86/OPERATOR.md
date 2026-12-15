@@ -1,0 +1,186 @@
+# Operate the x86 gate
+
+The interactive image starts with the [same six checks](README.md) as
+the self-test. A successful boot continues to **OPERATOR LINK**. The
+gate accepts six operations and displays the result. There is no shell,
+general program upload, model or persistent storage in this image.
+
+| Experiment | Where the gate runs | How the other computer participates |
+|---|---|---|
+| USB boot | Directly on the boot CPU after leaving UEFI | Calculate an eight-digit code offline and type it on the laptop |
+| LAN | Under QEMU on the ThinkPad's installed Linux | Send decisions to the relay over TCP and receive live observations |
+
+Both use the same EFI executable. The [measurements](../../bench/results/X86-LINK.md)
+cover virtual boots, host networking and physical USB file readback.
+The first native boot and a second host across Wi-Fi remain to be tried.
+
+## Try the prepared USB
+
+First copy `POSITRON/operator.html` and `POSITRON/operator.pyz` from the
+stick to the other computer. The [short instructions](START-HERE.txt)
+are in that folder too. The stick has a single native fallback loader.
+The volume can still have its previous Ubuntu label. No menu is required.
+
+1. Save work and shut down normally. Follow the [physical boot
+   precautions](README.md#first-physical-boot) for an unsigned image.
+   Choose the USB with F12 at the ThinkPad logo. Leave the permanent boot
+   order and the internal EFI partition alone.
+2. Look for **READY**, NEXT **1**, and VALUE ending in **2B** (43).
+   Photograph the screen, including the small radio status row.
+3. Open `operator.html` locally on the other machine. Enter the eight
+   hexadecimal SESSION characters and the decimal NEXT. Choose Add and 8.
+   Type the resulting eight digits on the laptop's number row and press
+   Enter. Use Backspace to correct a digit. Expect NEXT **2** and a
+   hexadecimal value ending in **33** (51).
+4. Re-enter that code. CODE REJECTED should leave NEXT and VALUE unchanged.
+   Use the current NEXT for a fresh Fault, then Spin and another Add.
+   A new operation should work after each recovery.
+5. Park stops the gate. Power off to leave the experiment, remove the
+   stick, then power on normally. A hung probe also requires power off.
+
+The built-in keyboard path polls an i8042 controller with translated or
+raw set 2 scan codes. USB keyboards are unsupported. The gate polls one
+CPU while waiting. Avoid leaving it running unattended. For a stall, keep
+the last visible screen and the [fault detail](README.md#diagnose-the-last-visible-state).
+The old stationary self-test remains at `EFI/POSITRON/SELFTEST.EFI`.
+Restoring that version as the fallback requires replacing the operator
+loader on the removable volume.
+
+The command line is equivalent to the page. This example uses a
+synthetic SESSION. Substitute the two numbers currently on screen.
+
+```sh
+python3 operator.pyz code 12345678 1 add 8
+# 2008 8383
+```
+
+The first digit selects the operation. The next three give the argument.
+The last four check transcription and the current sequence. For the first
+four digits interpreted as a decimal word, the check is
+`(hex_session + 7919 * next + 3571 * word) % 10000`, zero padded.
+SESSION is a public timestamp-derived label. Codes can collide across
+boots. Anyone with local access can issue them.
+
+| Action | Result |
+|---|---|
+| `set N`, `add N`, `xor N` | Replace, add or toggle bits in the 64-bit value. N is decimal from 0 to 999. |
+| `fault` | Run a ring 3 read of a protected page and check the resulting page fault. |
+| `spin` | Interrupt a user loop with the local APIC timer. |
+| `park` | Stop processing. The 9,999th accepted operation also parks the gate. |
+
+## Connect through the LAN
+
+For this test, keep the ThinkPad running Linux. Use two terminals on
+the same trusted LAN. On the ThinkPad, find the local Wi-Fi IPv4
+address. Replace `192.168.1.23` throughout with that address.
+
+```sh
+ip -4 -brief address
+./positron build gate --platform x86-link
+./positron link serve --bind 192.168.1.23 --accel kvm --pair
+```
+
+Alternatively, from the prepared USB's `POSITRON` directory on this
+ThinkPad, use `python3 relay.py --bind 192.168.1.23 --accel kvm`.
+Choose `--accel tcg` without KVM. Running from the repository needs
+[QEMU and OVMF](README.md#test-without-restarting-linux). The local
+runtime kit extracts a copy to executable temporary storage. Checksums
+detect changes relative to a trusted manifest. Only launch trusted media.
+
+On the other computer use Python 3.10+ and enter the temporary pairing
+code from the relay terminal at the prompt.
+
+```sh
+python3 operator.pyz connect 192.168.1.23
+```
+
+Try `add 8`, `fault`, `spin`, then `quit`. Reconnect and inspect the
+first reply. `quit` closes the operator. `park` or Ctrl-C on the relay
+ends this VM. If the connection fails, check the displayed address and
+TCP port, LAN peer isolation and firewall policy. The default port is
+42861. A relay without an explicit bind address listens on loopback.
+One controller can hold it for up to 120 seconds between frames.
+
+Pairing uses a fresh 128-bit secret. The [channel](../../harness/x86_lan.py)
+checks HMAC-SHA256 proofs for both peers and derives separate keys for
+each direction using fresh nonces. Frames include sequence, length and
+a JSON object of at most 64 KiB. **Traffic is visible on the LAN.**
+Keep the pairing code private and send no secrets. The protocol is
+experimental. It provides no protection from denial of service.
+
+### External decisions
+
+Use `connect ADDRESS --json` for a decision process. It gets one line of
+JSON at connect and one after each accepted action. It must return one
+decision per line with the exact session and next number just read.
+
+```json
+{"session":"12345678","next":1,"state":"ready","last":"boot","value":43}
+```
+
+```json
+{"session":"12345678","next":1,"command":"add 8"}
+```
+
+The relay checks the decision, runs the action, reads back the result
+and checks the prediction. A stale decision closes the connection.
+After a lost reply reconnect and inspect the new state before deciding
+again. The relay asks the gate for its state at every connection. A
+missing or inconsistent gate reply ends this VM. There is no rollback
+or cross-boot journal. The [bench controller](../../bench/x86_link.py)
+uses observed state to reach a target after an interrupted reply.
+
+For unattended tests supply the same private 32-byte file via `--key`
+on both ends in place of pairing. Use a private location outside the
+repository and USB. On POSIX it must be owned by the current user with
+mode 0600. Use a user-only ACL on Windows. To generate a new key locally
+use `harness.x86_lan.make_key(pathlib.Path(...))`.
+
+## What native Wi-Fi needs
+
+Linux currently operates this ThinkPad's Intel device through
+[iwlwifi](https://wireless.docs.kernel.org/en/latest/en/users/drivers/iwlwifi.html)
+and Intel firmware. A native port can use the device directly. It needs
+its own way to initialize the device and exchange buffers, receive
+events, join the protected network and carry the operator traffic.
+The existing boot path uses a display initialized by firmware. That
+doesn't give the gate a running network interface.
+
+| Screen field | What it measures |
+|---|---|
+| PCI 8086 7E40 | After handoff the gate reads PCI configuration at 00:14.3, checks revision 20, class 028000 and subsystem 8086:0090, then restores the selector. NO PCI MATCH also covers different boards. |
+| UEFI WIFI | Presence of Wi-Fi I or II protocols before leaving [boot services](https://uefi.org/specs/UEFI/2.10/07_Services_Boot_Services.html). Either can be absent. Presence alone says nothing about connectivity or which NIC it controls. |
+| FW 89 and PNVM | The loader tried to read two files from its own volume using the [EFI file protocol](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/SimpleFileSystem.h). MISSING includes open failure. INVALID includes read or format failure. PARSED means size, structure and version checks passed. |
+
+The [parser](radio.c) follows the [Intel firmware record format](https://github.com/torvalds/linux/blob/master/drivers/net/wireless/intel/iwlwifi/fw/file.h)
+and checks one observed build. It neither authenticates the contents
+nor selects the board-specific records. The probe never enables DMA,
+writes the device, runs the firmware on the controller or transmits.
+The next useful result is the device's own firmware startup notification.
+That needs real hardware, a driver with bounded queues and recovery
+when the device fails to respond. Keep local control available throughout.
+
+## Rebuild the kit
+
+```sh
+./positron build gate --platform x86-link
+python3 -m tools.x86_kit build/operator
+python3 -m tools.x86_kit build/thinkpad --runtime
+python3 -m tools.x86_radio build/thinkpad-radio
+```
+
+Use fresh directories. The first kit contains only the two portable
+clients and checksums. The second also copies the installed x86-64
+Ubuntu QEMU, loader, libraries, support files and firmware for private
+use on this host. The last command checks this board's PCI identity and
+the SHA-256 of both installed Intel files. It needs `zstd` for compressed
+files. A different board or package version can fail that optional step.
+Keep all third-party binaries local.
+
+For a prepared removable FAT32 volume follow the [USB guide](README.md#first-physical-boot)
+using `build/x86/link/EFI/BOOT/BOOTX64.EFI` as the source. Put the chosen
+kit in `POSITRON/` and the optional `WIFI.UC` and `WIFI.PNV` files in
+`EFI/POSITRON/`. The link image also works without those files. After
+sync and read-only remount, compare the loader and optional files, run
+`sha256sum -c SHA256SUMS` in the kit directory and follow the
+[readback bench](../../bench/results/X86-LINK.md#usb-readback).

@@ -194,8 +194,26 @@ The test sequence is a fixture embedded alongside the mechanism. All
 its code counts toward that binary's size. It assumes trusted probes
 and firmware. In particular it leaves other processors and DMA outside
 the experiment. Its optional serial challenge checks one external
-round trip. Interactive gate verbs, delegation, recovery under privileged
-work and ownership transfer still need designs for this architecture.
+round trip.
+
+The [x86 operator experiment](gate/x86/OPERATOR.md) gives a controller
+a narrow observation and action interface. An accepted action consumes
+one sequence number. A fault or timer return is an observation that the
+controller can act on. Disconnecting leaves the current value in place.
+A returning controller must observe the gate before deciding again.
+The relay owns a virtual UART and compares actual returns to predicted
+ones. A missing or inconsistent gate reply ends that virtual run. This
+provides no durable replay protection across boots.
+
+On a physical boot the same action parser uses local keyboard input.
+The loader records firmware interface availability and checks optional
+radio files before handoff. The gate then checks PCI identity once.
+A future radio driver will need separate device ownership, memory and
+interrupt handling. The small gate budget includes the current probe.
+A driver handling DMA and external traffic should have an independently
+recoverable execution context. Its failure must leave a local means
+to observe and control the machine. General delegation and recovery
+under privileged work remain open on x86.
 
 **Stage II grows the gate once** — by the world-transition engine (§10), budgeted separately. That growth is deliberate, deferred until the milestone that needs it, and bound by the same checklist (§9): the transition engine validates structure and executes the swap; it chooses nothing.
 

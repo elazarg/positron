@@ -1,0 +1,51 @@
+{
+  "same_host": true,
+  "accel": "kvm",
+  "interface": "wifi",
+  "controller": "operator.pyz",
+  "relay": "relay.py",
+  "json_action": "add 3",
+  "reconnect": [
+    "fault",
+    "spin",
+    "add 54",
+    "park"
+  ],
+  "results": [
+    [
+      1,
+      "ready",
+      43
+    ],
+    [
+      2,
+      "returned",
+      46
+    ],
+    [
+      2,
+      "returned",
+      46
+    ],
+    [
+      3,
+      "fault",
+      46
+    ],
+    [
+      4,
+      "preempted",
+      46
+    ],
+    [
+      5,
+      "returned",
+      100
+    ],
+    [
+      6,
+      "parked",
+      100
+    ]
+  ]
+}

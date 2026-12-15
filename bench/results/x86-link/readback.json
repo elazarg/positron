@@ -1,0 +1,71 @@
+{
+  "efi_sha256": "4dba92375cd873e5cb15c96c98cdf82045aafa0b6393ceebc78334ac1022396a",
+  "controller": {
+    "operator.html": "619f0f1fee5554da0945b175aa52f9340e716ea4d72500d65ad496f37555c7e1",
+    "operator.pyz": "0a8deef3a599c11ec4e9ec11059aa53e86aef77236e9dbe02908f4900a8ec73f"
+  },
+  "tcg": {
+    "accel": "tcg",
+    "standalone": true,
+    "radio_files": true,
+    "screen": [
+      [
+        "d1cc2b4c",
+        1,
+        43
+      ],
+      [
+        "d1cc2b4c",
+        2,
+        51
+      ],
+      [
+        "d1cc2b4c",
+        2,
+        51
+      ],
+      [
+        "d1cc2b4c",
+        3,
+        51
+      ],
+      [
+        "d1cc2b4c",
+        4,
+        52
+      ]
+    ]
+  },
+  "kvm": {
+    "accel": "kvm",
+    "standalone": true,
+    "radio_files": true,
+    "screen": [
+      [
+        "81902dcf",
+        1,
+        43
+      ],
+      [
+        "81902dcf",
+        2,
+        51
+      ],
+      [
+        "81902dcf",
+        2,
+        51
+      ],
+      [
+        "81902dcf",
+        3,
+        51
+      ],
+      [
+        "81902dcf",
+        4,
+        52
+      ]
+    ]
+  }
+}

@@ -433,17 +433,21 @@ Exit: DESIGN.md ยง14 M6; pre-embodiment falsification review across criteria #1โ
 
 The [USB loader and gate probe](gate/x86/README.md) boot under TCG and KVM.
 The [recorded trials](bench/results/X86-BOOT.md) test two modes with one
-binary. Work toward the next acceptance points in parallel.
+binary. The [operator image](gate/x86/OPERATOR.md) continues from those
+checks into a control loop. [Virtual keyboard, hosted relay and radio
+input trials](bench/results/X86-LINK.md) passed. The USB now selects the
+interactive image directly and retains the original probe as a file.
 
 | Work | Next evidence |
 |---|---|
-| Physical boot | [Removable media readback passed](bench/results/X86-BOOT.md#removable-media-readback). Cold boot on the ThinkPad, capture the six checks, then return to Linux. Record the firmware, image hash and any stalled stage. |
-| Operator | Establish a physical bidirectional port and issue a fresh command after a fault. Keep a local fallback if the controller disappears. |
+| Physical boot | Cold boot the read-back image. Capture SESSION, initial value, PCI match, UEFI Wi-Fi and both file statuses. Enter a fresh command after a fault. Record the firmware, image hash and any stalled stage. |
+| Operator | Use a second machine on the LAN against the hosted relay. Repeat the lost-reply and stale-command trials across the actual network. |
+| Native Wi-Fi | Verify the physical PCI function after handoff. Bring up the Intel device in a separate driver with bounded memory and DMA ownership. Require a firmware ALIVE notification, then independent receive, association and operator round-trip tests. Keep the keyboard usable through driver failure. |
 | Containment | Exercise multiple cores, independent timer recovery and device ownership. Account for firmware and DMA before admitting untrusted workloads. |
 | User environment | Add an x86-64 relay and syscall path before attempting native BusyBox. The existing Unix supervisor still assumes RV64. |
 
-An internal installation remains deferred. A probe that can halt after
-its checks has no persistent boot policy or everyday recovery mechanism.
+An internal installation remains deferred. The interactive probe still
+has no persistent boot policy or everyday recovery mechanism.
 
 ### Compatibility and operator integration
 

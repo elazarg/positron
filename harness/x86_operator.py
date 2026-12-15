@@ -1,0 +1,145 @@
+"""Controller for the x86 operator image. Python standard library only."""
+from __future__ import annotations
+
+import argparse
+from getpass import getpass
+import hashlib
+import json
+from pathlib import Path
+import re
+import sys
+
+from harness import x86_lan as lan
+
+OPS = ("boot", "set", "add", "xor", "fault", "spin", "park")
+STATES = ("ready", "returned", "fault", "preempted", "parked", "rejected")
+PORT = 42861
+
+
+def action(text):
+    if not isinstance(text, str) or not re.fullmatch(r"(?:set|add|xor) [0-9]{1,3}|fault|spin|park", text):
+        raise ValueError("Choose set/add/xor 0..999, fault, spin or park")
+    name, _, num = text.partition(" ")
+    return OPS.index(name), int(num or 0)
+
+
+def code(session, sequence, text):
+    if (not isinstance(session, str) or not re.fullmatch("[0-9A-Fa-f]{8}", session)
+            or type(sequence) is not int or not 1 <= sequence <= 9999):
+        raise ValueError("Use eight session hex digits and NEXT from 1 to 9999")
+    op, arg = action(text)
+    word = op*1000 + arg
+    return f"{word:04d}{(int(session,16) % 10000 + sequence*7919 + word*3571) % 10000:04d}"
+
+
+def check(state):
+    if (not isinstance(state, dict) or set(state) != {"session", "next", "value", "last", "state"}
+            or type(state["value"]) is not int or not 0 <= state["value"] < 2**64
+            or state["last"] not in OPS or state["state"] not in STATES):
+        raise ValueError("Invalid gate state")
+    if state["next"] == 10000 and type(state["next"]) is int and state["state"] == "parked":
+        code(state["session"], 9999, "park")
+    else:
+        code(state["session"], state["next"], "park")
+    return state
+
+
+def expected(before, text):
+    check(before)
+    if before["state"] == "parked":
+        raise ValueError("Gate parked")
+    op, arg = action(text)
+    value = before["value"]
+    value = {1:arg, 2:(value+arg) % (1 << 64), 3:value ^ arg}.get(op, value)
+    state = {4:"fault", 5:"preempted", 6:"parked"}.get(op, "returned")
+    return dict(session=before["session"], next=before["next"]+1, last=OPS[op],
+                state="parked" if before["next"] == 9999 else state, value=value)
+
+
+def request(before, text):
+    expected(before, text)
+    return dict(session=before["session"], next=before["next"], command=text)
+
+
+def transact(channel, before, text):
+    channel.send(request(before, text))
+    result = check(channel.recv())
+    if result != expected(before, text):
+        raise ValueError("Unexpected result. Read current state before deciding what to do next")
+    return result
+
+
+def pairing_key(secret):
+    clean = secret.strip().replace("-", "").lower()
+    if not re.fullmatch("[0-9a-f]{32}", clean):
+        raise ValueError("Expected 32 hexadecimal pairing digits")
+    return hashlib.sha256(b"positron-x86-v1" + bytes.fromhex(clean)).digest()
+
+
+def emit(state):
+    print(json.dumps(state, separators=(",", ":")), flush=True)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    modes = parser.add_subparsers(dest="mode", required=True)
+    local = modes.add_parser("code", help="compute a code for the physical keyboard")
+    local.add_argument("session")
+    local.add_argument("sequence", type=int)
+    local.add_argument("command", nargs="+")
+    link = modes.add_parser("connect", help="connect to a Linux relay on the operator LAN")
+    link.add_argument("address")
+    link.add_argument("--port", type=int, default=PORT)
+    link.add_argument("--key", type=Path, help="shared binary key file, otherwise prompt for pairing")
+    group = link.add_mutually_exclusive_group()
+    group.add_argument("--command", action="append", help="issue one command, may be repeated")
+    group.add_argument("--json", action="store_true", help="read one tagged JSON decision per line")
+    group.add_argument("--status", action="store_true")
+    args = parser.parse_args(argv)
+    try:
+        if args.mode == "code":
+            value = code(args.session, args.sequence, " ".join(args.command).lower())
+            print(value[:4], value[4:])
+            return
+        key = lan.load_key(args.key) if args.key else pairing_key(getpass("Relay pairing code > "))
+        with lan.connect(args.address, args.port, key, 10) as ch:
+            state = check(ch.recv())
+            emit(state)
+            if args.status:
+                return
+            if args.command:
+                for text in args.command:
+                    state = transact(ch, state, text)
+                    emit(state)
+                return
+            if not args.json:
+                print("set N | add N | xor N | fault | spin | park | quit", file=sys.stderr)
+            while state["state"] != "parked":
+                try:
+                    raw = input("" if args.json else "operator > ")
+                except EOFError:
+                    return
+                if args.json:
+                    decision = json.loads(raw, object_pairs_hook=lan._pairs)
+                    if not isinstance(decision, dict) or not isinstance(decision.get("command"), str):
+                        raise ValueError("Expected a decision object")
+                    text = decision["command"]
+                    if type(decision.get("next")) is not int or decision != request(state, text):
+                        raise ValueError("Stale or invalid decision")
+                else:
+                    text = raw.strip().lower()
+                    if text == "quit":
+                        return
+                    try:
+                        action(text)
+                    except ValueError as exc:
+                        print(exc, file=sys.stderr)
+                        continue
+                state = transact(ch, state, text)
+                emit(state)
+    except (OSError, ValueError, EOFError) as exc:
+        parser.exit(1, f"Connection or decision failed. {exc}. Reconnect and check state before retrying.\n")
+
+
+if __name__ == "__main__":
+    main()

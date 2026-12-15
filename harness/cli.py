@@ -75,6 +75,14 @@ class Session:
 # --------------------------------------------------------------------------
 
 
+def cmd_link(args) -> int:
+    if args.which == "serve":
+        from harness.x86_relay import main
+        return main(args.rest) or 0
+    from harness.x86_operator import main
+    return main([args.which, *args.rest]) or 0
+
+
 def cmd_dashboard(args) -> int:
     from harness.dashboard.server import serve
     return serve(args)
@@ -266,6 +274,7 @@ def cmd_bench(args) -> int:
         "federate": "bench.federate",
         "metal-preflight": "bench.m6_preflight",
         "x86-boot": "harness.x86_boot",
+        "x86-link": "bench.x86_link",
         "metal-iopmp": "bench.m6_iopmp_roundtrip",
     }.get(args.which)
     if module is None:
@@ -834,6 +843,11 @@ def build_parser() -> argparse.ArgumentParser:
         sp.add_argument("--workdir", default=None)
         return sp
 
+    sp = sub.add_parser("link", help="run an x86 relay, connect an operator or compute a keyboard code")
+    sp.add_argument("which", choices=["serve", "connect", "code"])
+    sp.add_argument("rest", nargs=argparse.REMAINDER)
+    sp.set_defaults(func=cmd_link)
+
     sp = sub.add_parser("dashboard", help="inspect live machines and recordings in a browser")
     sp.add_argument("--port", type=int, default=8787)
     sp.add_argument("--open", action="store_true", help="open the local URL in your browser")
@@ -855,7 +869,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument(
         "--platform",
         default="qemu-virt",
-        choices=["qemu-virt", "beaglev-fire", "x86-uefi"],
+        choices=["qemu-virt", "beaglev-fire", "x86-uefi", "x86-link"],
         help="gate hardware profile",
     )
     sp.set_defaults(func=cmd_build)
@@ -939,6 +953,7 @@ def build_parser() -> argparse.ArgumentParser:
             "federate",
             "metal-preflight",
             "x86-boot",
+            "x86-link",
             "metal-iopmp",
         ],
     )

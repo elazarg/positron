@@ -15,7 +15,16 @@ struct boot_info {
     u64 conventional_pages;    /* 4 KiB pages in the final EFI map */
     u32 descriptors;
     u64 image_base, image_size;
+#ifdef OPERATOR_LINK
+    u32 firmware, pnvm;       /* 0 missing, 1 invalid, 2 parsed */
+    u32 wifi;                 /* published Wi-Fi protocol generation at entry */
+#endif
 };
+
+#ifdef OPERATOR_LINK
+int radio_probe(void);
+int radio_parse(const u8 *, u32 size, int pnvm);
+#endif
 
 _Noreturn void gate_main(const struct boot_info *boot);
 

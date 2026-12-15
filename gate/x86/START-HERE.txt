@@ -1,0 +1,42 @@
+POSITRON   /   x86-64 operator
+
+Copy operator.html and operator.pyz to the second computer first.
+Neither file contains a password or pairing secret.
+
+BOOT THE THINKPAD DIRECTLY
+
+Save work and shut down. Select this USB with F12 at power-on. The
+unsigned image needs firmware that already permits it. Leave the internal
+disk, firmware settings and permanent boot order alone.
+
+After six startup checks, look for OPERATOR LINK and a value ending in 2B.
+Photograph the screen including the small PCI, UEFI WIFI, FW and PNVM line.
+Native Wi-Fi is still under development. This boot works offline.
+
+Open operator.html on the other computer. Enter SESSION and NEXT from the
+ThinkPad. Choose Add and 8. Type the eight digits on the ThinkPad number
+row and press Enter. Expect NEXT 2 and a hexadecimal value ending in 33.
+Use the new NEXT each time. Try Fault, Spin and Add again. Park stops
+the test. Power off, remove the stick and start normally when finished.
+
+TRY THE NETWORK OPERATOR WHILE LINUX IS RUNNING
+
+Keep the ThinkPad in its installed Linux and both machines on the same
+trusted LAN. The ThinkPad will host a virtual instance of the gate. In a
+terminal in this USB's POSITRON folder, run
+
+    ip -4 -brief address
+    python3 relay.py --bind ADDRESS --accel kvm
+
+Replace ADDRESS with the ThinkPad's Wi-Fi IPv4 address. If KVM is
+unavailable use --accel tcg. This copy of the Linux runtime is for local
+use on this ThinkPad only. Keep the terminal open.
+
+On the other computer with Python 3.10 or newer, run
+
+    python3 operator.pyz connect ADDRESS
+
+Enter the temporary pairing code shown on the ThinkPad. Try "add 8",
+"fault", "spin", "quit", reconnect and try "park". Only the last command
+stops the virtual machine. Ctrl-C on the ThinkPad also stops it. Commands
+and replies are visible on the network. Keep the pairing code private.

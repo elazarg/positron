@@ -41,6 +41,7 @@ replay and recovery. It includes repeatable examples of failures.
 | **M4 — Judgment** (two live adaptive benchmarks; LLM clause falsified) | implemented |
 | **M5 — Become** (transactional replacement + fenced sequence-continuous NIC handoff) | implemented |
 | **M6 — Metal** (BeagleV-Fire selected; physical port and per-master DMA confinement) | in progress |
+| [**x86 operator**](gate/x86/OPERATOR.md) (keyboard, bounded commands and a Linux-hosted LAN relay) | [TCG, KVM, USB readback and firmware parsing](bench/results/X86-LINK.md). Physical keyboard and native Wi-Fi pending. |
 | [**x86-64 EFI self-test**](gate/x86/README.md) (single CPU, protected user execution, timer recovery and replacement) | [12 USB boots in QEMU](bench/results/X86-BOOT.md) using TCG and KVM. Physical boot pending. |
 | **interactive** (named four-hart world; resident transport-independent shell) | candidate, runnable |
 | **unix** (local login, guest BusyBox shell, session files and pipes, external syscall provider) | runnable in QEMU |
@@ -70,8 +71,20 @@ the removable loader and see its standalone screen under QEMU, run
 ```
 
 The [USB guide](gate/x86/README.md) covers hardware prerequisites,
-offline execution, readback and one-time boot. The x86 image stops after the self-test.
-The Unix world still uses RV64.
+offline execution, readback and one-time boot. The default self-test stops
+on its result screen. The [operator image](gate/x86/OPERATOR.md) continues
+to accept commands after the same six checks.
+
+```sh
+./positron build gate --platform x86-link
+./positron bench x86-link --accel tcg
+```
+
+On the prepared USB, copy `POSITRON/operator.html` to another computer
+before booting. It computes codes to type on the laptop. The network
+experiment uses Linux on the ThinkPad to host the same gate under QEMU.
+The native image can check for this laptop's radio and parse its firmware.
+It cannot join Wi-Fi yet. The Unix world still uses RV64.
 
 The [control and federation report](bench/results/CONTROL-v0.md) includes the raw timing samples and both nodes’ transcripts.
 
