@@ -51,12 +51,18 @@ frame:
     cmp al,'d'
     jne update
 .right:
+%ifdef EVOLVE
+    mov byte [manual],1
+%endif
     add word [paddle],14
     cmp word [paddle],270
     jbe update
     mov word [paddle],270
     jmp update
 .left:
+%ifdef EVOLVE
+    mov byte [manual],1
+%endif
     sub word [paddle],14
     cmp word [paddle],6
     jge update
@@ -79,6 +85,39 @@ update:
     mov word [bally],175
     jmp paint
 .move:
+%ifdef EVOLVE
+    ; Manual paddle movement wins over assistance on this tick.
+    cmp byte [manual],0
+    mov byte [manual],0
+    jne .physics
+    mov ax,[ballx]
+    sub ax,[paddle]
+    sub ax,20
+    mov [px_args],ax
+    mov ax,[bally]
+    mov [px_args+2],ax
+    mov ax,[vy]
+    mov [px_args+4],ax
+    mov ax,[paddle]
+    mov [px_args+6],ax
+    mov word [px_mask],7
+    call px_call
+    cmp word [px_choice],1
+    jne .right
+    sub word [paddle],4
+    cmp word [paddle],6
+    jge .physics
+    mov word [paddle],6
+    jmp .physics
+.right:
+    cmp word [px_choice],2
+    jne .physics
+    add word [paddle],4
+    cmp word [paddle],270
+    jbe .physics
+    mov word [paddle],270
+.physics:
+%endif
     mov ax,[ballx]
     add ax,[vx]
     cmp ax,5
@@ -322,3 +361,9 @@ help db 'ARROWS or A/D   SPACE serve   R new',0
 ready db ' SPACE  /  LAUNCH',0
 over db 'OUT OF LIGHT   SPACE',0
 win db 'ALL CLEAR!     SPACE',0
+
+%ifdef EVOLVE
+manual db 0
+%define PX_SCHEMA "paddle:offset height vy left:local left right"
+%include "decision.inc"
+%endif

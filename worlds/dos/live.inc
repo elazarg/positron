@@ -27,11 +27,74 @@ resident:
     mov dx,console
     mov ax,2521h
     int 21h
+    mov ax,352fh
+    int 21h
+    mov [multiplex],bx
+    mov [multiplex+2],es
+    mov dx,decide
+    mov ax,252fh
+    int 21h
     mov dx,finish_live
     add dx,15
     shr dx,4
     mov ax,3100h
     int 21h
+
+; Optional program interface. The resident extension alone does disk I/O.
+; A COM without this extension therefore never writes to the reserved track.
+multiplex dd 0
+caller dw 0
+decide:
+    pushf
+    cmp ax,0d7a1h
+    jne .other
+    cmp bx,5850h
+    jne .other
+    pushad
+    push es
+    push ds
+    push cs
+    pop es
+    cld
+    mov [cs:caller],dx
+    mov si,dx
+    mov di,request
+    mov cx,128
+    rep movsw
+    xor ax,ax
+    mov cx,128
+    rep stosw
+    push cs
+    pop ds
+    mov byte [sector],17
+    call send
+    jc .done
+    call receive
+    jc .done
+    cmp dword [buffer],'PXJ'
+    jne .done
+    cmp word [buffer+4],10
+    jne .done
+    mov eax,[buffer+6]
+    cmp eax,[request+4]
+    jne .done
+    ; Echo only the matched generation and action into the caller's buffer.
+    pop es
+    push es
+    mov di,[caller]
+    add di,256
+    mov si,buffer+10
+    mov cx,3
+    rep movsw
+.done:
+    pop ds
+    pop es
+    popad
+    popf
+    iret
+.other:
+    popf
+    jmp far [cs:multiplex]
 
 console:
     pushf

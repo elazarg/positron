@@ -266,8 +266,37 @@ advance:
     mov bx,[si]
     cmp byte [state],1
     jne .done
+%ifdef EVOLVE
+    ; Point the controller at the live board, including the next legal moves.
+    call unsupported
+    sete byte [px_args]
+    mov word [px_mask],7
+    jnz .solid
+    or word [px_mask],8
+.solid:
+    mov [px_args+2],bx
+    mov ax,[si+2]
+    mov [px_args+4],ax
+    mov ax,[pos]
+    mov [px_args+6],ax
+    mov ax,[clock]
+    and ax,7
+    mov [px_args+8],ax
+    call px_call
+    cmp word [px_choice],1
+    je .done
+    cmp word [px_choice],2
+    je .patrol
+    cmp word [px_choice],3
+    je .fall
+%ifdef SKIP_FALL
+    ; Regression fixture only, reproducing the original patrol error.
+    jmp .patrol
+%endif
+%endif
     call unsupported
     jnz .patrol
+.fall:
     test byte [clock],1
     jnz .done
     add bx,30
@@ -404,3 +433,8 @@ level:
     db '|     H           H    *   H |'
     db '||||||||||||||||||||||||||||||'
 map times 30*16 db 0
+
+%ifdef EVOLVE
+%define PX_SCHEMA "sentry:gap tile stride player beat:local wait patrol fall"
+%include "decision.inc"
+%endif

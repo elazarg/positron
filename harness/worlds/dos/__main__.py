@@ -53,6 +53,8 @@ def pc(directory, image, disk, cycles, trial=None):
                             pending = queued
                         else:
                             disk.sample()
+                        if trial and trial.port:
+                            disk.log.note("DOS decision sample", state=trial.port.state())
                         sample = now + 1
                     if now - start > 20 and disk.counters["read"] == reads:
                         raise OSError(f"No boot reads. See {directory}/pc.log")
@@ -80,7 +82,7 @@ def live_session(directory, disk, args, root):
     folder = directory / ".live"
     folder.mkdir(mode=0o700)
     try:
-        trial = Trial(folder, disk.log, root, args.instinct_ms / 1000)
+        trial = Trial(folder, disk.log, root, args.instinct_ms / 1000, disk.workshop)
         try:
             yield trial
         finally:
@@ -101,6 +103,8 @@ def run(args):
             return
         if not (GATE.exists() and IMAGE.exists()):
             raise ValueError("Run ./positron build gate and ./positron build dos-drive first")
+        if args.evolve and not (ROOT / "build/workloads/user-relay.elf").is_file():
+            raise ValueError("Run ./positron build user-relay first")
         for tool in ("qemu-system-riscv64", "dosbox-x", "nasm", "fusermount3"):
             if not shutil.which(tool):
                 raise ValueError(f"Install {tool} first")
@@ -118,7 +122,10 @@ def run(args):
             print("Live trial. Submitted DOS commands and nearby screen text are shared locally."
                   " A local checker can observe the DOS window. An operator can add files"
                   " or change the pending line. Esc skips a hold.", flush=True)
-        with machine(directory) as disk, live_session(directory, disk, args, root) as trial:
+        if args.evolve:
+            print("Cooperative programs share live inputs and take RV64 decisions on hart 3. "
+                  "Kept rules persist with this drive.", flush=True)
+        with machine(directory, evolve=args.evolve) as disk, live_session(directory, disk, args, root) as trial:
             while True:
                 if trial:
                     trial.boot()
@@ -146,11 +153,14 @@ def main():
     parser.add_argument("games", type=Path, nargs="*", help="ZIPs, game folders or individual EXE/COM/BAT files")
     parser.add_argument("--drive", type=Path, default=DEFAULT, help="persistent directory for C.IMG (default dos-drive)")
     parser.add_argument("--workdir", type=Path, help="new session log directory (default run/dos-*)")
+    parser.add_argument("--evolve", action="store_true",
+                        help="enable --live and accept in-program decisions on a separate RV64 hart")
     parser.add_argument("--live", action="store_true", help="share submitted DOS shell lines with a local operator and hold unknown commands")
     parser.add_argument("--instinct-ms", type=int, default=int(INSTINCT_SECONDS * 1000),
                         help="first worker budget in live mode (default 1500, zero skips Instinct)")
     parser.add_argument("--cycles", default="20000", help="DOSBox-X cycles per ms, auto or max")
     args = parser.parse_args()
+    args.live |= args.evolve
     if not 0 <= args.instinct_ms < TIMEOUT * 1000:
         parser.error("Instinct must leave time for the operator")
     if args.cycles not in ("auto", "max"):

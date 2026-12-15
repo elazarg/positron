@@ -8,7 +8,7 @@ from pathlib import Path
 import time
 
 from .decision import decide
-from harness.elf import EHDR, EM_RISCV, ET_EXEC, PHDR, PT_LOAD
+from harness.elf import wrap
 from harness.worlds.unix.control import send, stage
 
 MODEL = "gpt-6.3-astra"
@@ -40,15 +40,6 @@ try [DIGEST,SECONDS] starts a trial for 1..300 s. A revision change releases hel
 keep [] retains the current trial. revert [] restores the prior provider.
 Existing effects stand. Respect mission constraints and deadlines. A returned reply
 or a passing preview alone cannot establish that a client saw the intended result."""
-
-
-def wrap(code):
-    """A single position-fixed segment. Only the machine executes these bytes."""
-    addr = 0x10000
-    header = EHDR.pack(b"\x7fELF\x02\x01\x01", ET_EXEC, EM_RISCV, 1, addr, EHDR.size, 0,
-                       0, EHDR.size, PHDR.size, 1, 0, 0, 0)
-    segment = PHDR.pack(PT_LOAD, 5, len(header) + PHDR.size, addr, addr, len(code), len(code), 8)
-    return header + segment + code
 
 
 def astra(observation):

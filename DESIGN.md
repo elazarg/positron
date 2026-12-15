@@ -433,6 +433,38 @@ above the gate. A deployment can demand stronger controls before an
 irreversible external action. Neither a fast answer nor its continued
 acceptance inside a simulation grants external authority.
 
+### 5.11 Changing a decision while the program continues
+
+The program that owns the state can delegate a decision at a point where
+any of several next actions is legal. It publishes a sequence number, a
+small set of named observations, the currently allowed actions and a local
+fallback. The operator can supply a function of those observations while
+the program runs. This separates the timescale of choosing an implementation
+from the much shorter timescale of using it. A late operator can shape the
+next relevant choice. It cannot change a choice the player already saw.
+
+In the [first implementation](worlds/dos/EVOLVE.md), a DOS program makes
+the call and applies the result. The function runs as user code on another
+processor with a different instruction set. The operator can also label
+recent calls and ask the system to construct the function. Both paths enter
+the same execution and observation loop. The system first runs the code
+against recent inputs without publishing a result. It then checks each
+output against the current action mask. Past inputs cannot establish
+correctness on future states.
+
+Distinguish three observations. A function returned an action. The caller
+echoed that choice at its next boundary. An independent observer saw the
+predicted effect. Each can occur without the next. A journal retains
+contradictions even after a successful repair. A visual check has its own
+sampling interval and blind spots.
+
+A trial lasts for this launch by default. The operator may time-limit it,
+withdraw it for future calls or deliberately keep it across matching
+launches. An invalid response or execution fault selects an earlier
+implementation or the program's local behavior. No transition here
+restores the board, clock, disk or interaction history. A mission can
+choose to live with an unexpected consequence and build on it.
+
 ---
 
 ## 6. Effects, ownership, and irreversibility

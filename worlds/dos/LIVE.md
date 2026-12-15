@@ -16,7 +16,8 @@ There are three timescales.
    prediction, or follows the result of a completed intervention. It can
    create programs, arrange for a future command to be held, inspect
    evidence, and respond to a failure on a later interaction. A program can
-   run many times without either worker returning.
+   run many times without either worker returning. With [live program
+   decisions](EVOLVE.md) the operator can intervene during a launch.
 
 This is a policy under [Optimistic Fulfillment](../../DESIGN.md#59-optimistic-fulfillment).
 The mission decides which surprises to adopt and which count as faults.
@@ -97,9 +98,10 @@ decision format and the requested low or high reasoning effort. This uses
 the [shared API adapter](../../bench/operator/decision.py) with
 `store: false`. It can incur charges and **sends data to OpenAI**, including
 the mission, held input, working directory, nearby screen text, predictions,
-operator decisions, DOS filenames and recent checker results. The image,
-video and full transcript are omitted. The local JSON interface works
-without network access. Start with a small decision budget. Each worker
+operator decisions, DOS filenames and recent checker results. In `--evolve`
+mode that also includes program inputs, action names and rule specifications.
+The image, video and full transcript are omitted. The local JSON
+interface works without network access. Start with a small decision budget. Each worker
 acts independently. The supervisor continues servicing DOS if a model
 request fails, hangs or returns late.
 
@@ -182,8 +184,8 @@ The checker sees no game keystrokes. A manual attachment with
 `python3 -m harness.worlds.dos.watch SESSION ID PROGRAM CHECKER` uses the
 operator's copy as its stated revision and cannot establish a binary match.
 
-The examples are original standalone game sources. No live trial installs
-them automatically.
+The examples are original standalone game sources. The separate
+`bench in-play` demonstration supplies two of them on request.
 
 | Source | Controls and checks |
 |---|---|
@@ -191,9 +193,10 @@ them automatically.
 | [Prism Break](prism.asm) | Arrows or A/D, Space serves, R resets. The [checker](prism_check.py) measures paddle position, remaining glass and a stalled ball below the glass. |
 | [Flux](flux.asm) | Arrows or Q/E/A/D, Space resets. File and launch tracking only. |
 
-Esc returns to DOS. The evidence can trigger a later intervention. Replacing
-a running x86 process in place, prescribing a general repair and proving
-arbitrary game behavior remain open.
+Esc returns to DOS. With [`--evolve`](EVOLVE.md), a cooperating program
+can accept new decision code during that launch. Replacing an arbitrary
+running x86 process, inferring the intended behavior of unknown games
+and proving arbitrary game behavior remain open.
 
 ## Mechanism and limits
 

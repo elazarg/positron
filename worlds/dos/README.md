@@ -22,6 +22,11 @@ The [live guide](LIVE.md) covers consent, manual control, model adapters,
 per-revision checks and [the recorded trial](../../bench/results/DOS-IMPROVISATION.md).
 The standard launcher leaves the extension out.
 
+For a live repair, build `user-relay` as well and run
+`./positron bench in-play`. The [in-play guide](EVOLVE.md) shows how
+to change behavior inside a cooperating DOS program on a temporary disk.
+You can bring your own controller with `--external`.
+
 ## Play your games
 
 Supply a whole game folder or a ZIP containing its files. A standalone

@@ -116,13 +116,15 @@ def follow(session, check, revision, request, launch=None):
                     state["last_failure"] = result
                 append(events, state)
                 print(json.dumps(state), flush=True)
-            if previous != status or now >= last + .5:
+            deciding = (live / "port.json").exists()
+            if deciding or previous != status or now >= last + .5:
                 record(session, state)
                 last = now
             if status == "returned":
                 break
             previous = status
-            time.sleep(.075)
+            # Follow moving objects more closely while decisions can still change.
+            time.sleep(.03 if deciding else .075)
     finally:
         surface.close()
 

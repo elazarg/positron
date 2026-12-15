@@ -42,9 +42,10 @@ const live = ()=>session?.control || (session?.id.startsWith('run/') && !closed(
 const important = r=>r.name==='trap'||!r.ok||r.name==='route'||r.name==='run'||r.name==='note'||
    ['prepare','activate','ack','finalize'].includes(r.name)||(r.name==='sysreg'&&r.args.rw==='w');
 const dosFault = r=>['DOS observer failed','DOS observer unavailable','DOS revision mismatch',
-  'DOS operator timeout','DOS intervention failed'].includes(r.args.text);
+  'DOS operator timeout','DOS intervention failed','DOS rule rejected','DOS receipt mismatch',
+  'DOS rule removal failed','DOS rule withdrawn'].includes(r.args.text);
 const fault = r=>r.name==='trap'||!r.ok||r.args.action==='refused'||r.args.text==='user fault'||dosFault(r);
-const idle = r => r.name==='tick'&&r.dir==='evt'||r.name==='peek'||r.name==='poke'||['Unix provider sample','DOS drive sample'].includes(r.args.text);
+const idle = r => r.name==='tick'&&r.dir==='evt'||r.name==='peek'||r.name==='poke'||['Unix provider sample','DOS drive sample','DOS decision sample'].includes(r.args.text);
 function role(r,prior){
   const a=r.args, p=a.regs||{};
   if (exchange()) {
@@ -57,13 +58,13 @@ function role(r,prior){
     if (prior==='Write probe') return a.hart===1?'Producer':'Consumer';
   }
   if (session.kind==='servo') return ['Gate','Clock','Fixed worker','Learner'][a.hart]||'Worker';
-  if (session.kind==='dos') return 'DOS drive';
+  if (session.kind==='dos') return a.hart===3?'Decision relay':'DOS drive';
   if (session.kind==='unix') return 'User relay';
   return prior||'Worker';
 }
 function reduce(end) {
   const m={cpu:[],routes:new Map(),drivers:new Map(),io:new Map(),points:[],events:[],notes:[],faults:[],
-    pending:new Map(),messages:[],calls:[],commands:0,ticks:0,reads:0,writes:0,
+    programs:new Map(),pending:new Map(),messages:[],calls:[],commands:0,ticks:0,reads:0,writes:0,
     hw:hardware&&hardware.seq<=rows[end]?.seq?hardware:null,stages:{}};
   const cpu=i=>m.cpu[i]??=( {id:i,registers:{},state:'Unknown'} );
   for(let i=0;i<=end;i++){
@@ -115,6 +116,14 @@ function reduce(end) {
         if(a.text==='DOS file accepted')m.delivered=(m.delivered||0)+1;
         if(a.text==='DOS EXEC requested')m.launches=(m.launches||0)+1;
       }
+      if(a.state?.rule&&a.text?.startsWith('DOS ')){
+        const d=a.state;
+        const entry=m.programs.get(d.launch)||{start:i};
+        if(a.text==='DOS rule kept'||a.text==='DOS rule restored')entry.saved=i;
+        if(a.text==='DOS decision acknowledged')entry.ack=i;
+        if(a.text==='DOS interface closed')entry.closed=i;
+        m.programs.set(d.launch,{...entry,...d,i});
+      }
       if(a.text==='DOS drive sample'){
         m.dos=a;m.provider=i;
         m.calls.push({i,t:r.t,y:a.read+a.written});
@@ -164,7 +173,9 @@ function describe(r){
         const d=a.state;
         return ['#'+d.request,a.text.slice(4),d.role,d.revision?.slice(0,10),
           d.elapsed_ms!=null?num(d.elapsed_ms)+' ms':'',d.samples?num(d.samples)+' samples':'',
-          d.failures?num(d.failures)+' failures':''].filter(Boolean).join(' · ');
+          d.failures?num(d.failures)+' failures':'',
+          d.rule?'g'+d.generation+' · '+d.rule.slice(0,10):'',
+          d.changed?num(d.changed)+' changed':'',d.evaluations?num(d.evaluations)+' RV64 runs':''].filter(Boolean).join(' · ');
       }
       if(a.text==='provider change')return 'Provider revision '+a.revision+' · '+a.action;
       if(a.text==='fulfillment pending')return 'PID '+a.pid+' waiting for '+a.kind;
@@ -317,6 +328,11 @@ function controller(m) {
     title='MS-DOS 4.00 · '+(m.cpu[1]?.state==='Parked'?'Stopped':'Drive C:');
     detail='Hart 1 serves the disk for an external DOSBox-X PC. '+num(m.dos.hits)+' cache hits and '+
       num(m.dos.misses)+' misses. '+num(m.dos.denied)+' writes denied.';
+    if(m.programs.size){
+      const p=Array.from(m.programs.values()).at(-1);
+      detail='Hart 1 serves the disk. Hart 3 evaluates program decisions. Launch '+p.launch+
+        ' · '+num(p.calls)+' calls · '+num(p.changed)+' confirmed changes in generation '+p.generation+'.';
+    }
   }else if(m.unix){
     title=m.unix.exit_status!=null?'Session ended':'Unix provider';
     detail=m.unix.exit_status!=null?'The guest exited with status '+m.unix.exit_status+'.':
@@ -433,6 +449,8 @@ function devices(m){
   }
   if(exchange()&&m.stages.start!=null)add('Frame exchange','Shared memory','Observed',m.stages.start);
   if(m.dos)add('C: · FAT16','PC disk via FUSE',m.dos.read?'Observed':'Starting',m.provider);
+  for(const p of m.programs.values())add('DOS launch '+p.launch,
+    'Hart 3 · '+num(p.calls)+' calls',p.closed!=null?'Closed':p.rule==='local'?'Local':'RV64',p.i);
   if(m.unix)add('Unix provider','Host service','Observed',m.provider);
   for(const [n,r] of m.routes)routes.push(`<tr data-record="${r.i}"><td>${esc(r.vector)}</td><td>${esc(r.kind)}</td><td class="mono">${hex(r.pc)}</td><td>${priv(r.priv)}</td></tr>`);
   for(const c of m.cpu)for(const z of c.regions){
@@ -487,6 +505,14 @@ function decisions(m){
     status=kv('Drive C:',d.protected?'Write protected':'Writable')+kv('Read',bytes(d.read))+
       kv('Write grants',bytes(d.granted))+kv('Written',bytes(d.written))+kv('Denied requests',num(d.denied))+
       kv('Cache hits',num(d.hits))+kv('Cache misses',num(d.misses))+jumpLink(m.provider,'Last drive observation')+status;
+  }
+  if(m.programs.size){
+    const link=i=>i==null?'—':'<button class="link" data-record="'+i+'">'+ms(clock(i))+'</button>';
+    detail=panel('Program decisions · hart 3','cpu',table(
+      ['Launch','Executable','Last rule','Calls','Changed in generation','Latest acknowledgment','Kept or restored','Max RV64 time'],
+      Array.from(m.programs.values(),p=>'<tr><td>'+num(p.launch)+'</td><td class="mono">'+esc(p.revision.slice(0,10))+
+        '</td><td class="mono">'+esc(p.rule.slice(0,10))+'</td><td>'+num(p.calls)+'</td><td>'+num(p.changed)+' · g'+num(p.generation)+
+        '</td><td>'+link(p.ack)+'</td><td>'+link(p.saved)+'</td><td>'+(p.max_us==null?'—':num(p.max_us)+' µs')+'</td></tr>')),'wide');
   }
   if(m.unix){
     const u=m.unix, rev=m.revision;

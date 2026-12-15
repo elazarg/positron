@@ -60,7 +60,8 @@ class Tracker:
         entry = dict(request=request, event=event, time=time.time(), **fields)
         append(self.receipts, entry)
         state = {k: v for k, v in entry.items() if k in {
-            "request", "revision", "launch", "size", "elapsed_ms", "role", "failures", "samples", "status"}}
+            "request", "revision", "launch", "size", "elapsed_ms", "role", "failures", "samples", "status",
+            "generation", "rule", "calls", "confirmed", "changed", "probes", "evaluations", "max_us"}}
         self.log.note("DOS " + event, source="controller", state=state)
 
     def discard(self):

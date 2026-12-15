@@ -97,6 +97,17 @@ timeouts and changed revisions. A new successful launch keeps earlier
 failures visible. Only the local operator gets the full [private
 journal](../../worlds/dos/LIVE.md#supervision-and-recovery).
 
+For [program decisions](../../worlds/dos/EVOLVE.md), open **MS-DOS · Live
+decisions** or **MS-DOS · External operator**. Hart 1 still serves C:.
+Hart 3 runs native decisions for a cooperating program. **Program decisions**
+in the controller history groups the observations by launch. Select an
+acknowledgment or retention time to inspect its record. The changed count
+covers the last rule generation at the cursor. It counts acknowledged
+nonlocal actions. The maximum duration includes loading and evaluating the
+code, including probes. The figures update at transitions and once per
+second during active play. Independent screen observations remain separate
+from these counts.
+
 ## Publish state from a controller
 
 A controller that owns a `Transcript` can publish plain text and a JSON

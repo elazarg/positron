@@ -15,6 +15,8 @@ from harness.protocol.schema import vec_describe
 
 ROOT = Path(__file__).resolve().parents[2]
 FEATURED = {
+    "bench/results/dos-external": "MS-DOS · External operator",
+    "bench/results/dos-evolve": "MS-DOS · Live decisions",
     "bench/results/dos-repair": "MS-DOS · Sentry repair",
     "bench/results/dos-improvisation": "MS-DOS · Improvisation",
     "bench/results/dos-v0": "MS-DOS 4.00",

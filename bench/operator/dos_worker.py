@@ -7,12 +7,14 @@ import tempfile
 import time
 
 from .decision import decide
+from harness.worlds.decisions import infer
+from harness.worlds.dos.evolution import read_port, submit
 from harness.worlds.dos.assist import delivery, promise_path, respond, resume, scene, write_atomic
 
 SCHEMA = {
     "type": "object", "additionalProperties": False,
     "properties": {
-        "action": {"type": "string", "enum": ["begin", "run", "batch", "com", "promise", "pass", "defer"]},
+        "action": {"type": "string", "enum": ["begin", "run", "batch", "com", "promise", "pass", "defer", "try", "teach", "keep", "revert"]},
         "args": {"type": "array", "items": {"type": "string"}},
         "prediction": {"type": "string"},
     },
@@ -29,6 +31,14 @@ or com [PATH,HEX,LINE] creates one new program on C: and runs LINE (empty means 
 PATH is a relative 8.3 DOS path. No host paths, shell or Python. A published result stands.
 Only at a follow-up observation, the operator may promise [WORD] to intercept the next shell
 line starting with that command word for follow-through. defer [] leaves current work alone.
+On follow-up with a port you can change future decisions inside a running program.
+try [RULES_JSON] uses an ordered JSON list of [field, comparison, integer or field, action].
+Comparisons are == != < > <= >=. No match means local. Only choose actions allowed then.
+teach [LABELS_JSON] fits comparisons from [[seq,action],...] including local examples.
+A trial continues for the launch by default. Append a second argument to try or teach
+for an optional integer timeout in seconds. keep [] persists a demonstrated rule for this executable and
+interface. Require evidence from the observer. revert [] restores the prior rule for
+future calls. All actions apply to the observed launch and version only.
 Check observed results and failures. Command release, EXEC and prompt return are distinct.
 A request that has already run must never be replayed."""
 
@@ -44,7 +54,7 @@ def recent(path):
         return [json.loads(line) for line in stream if line.endswith(b"\n")][-12:]
 
 
-def observe(directory, role, seen):
+def observe(directory, role, seen, *, interval=.5):
     state = scene(directory / ".live")
     pending = state["pending"]
     if pending and state["status"] == "held":
@@ -63,14 +73,34 @@ def observe(directory, role, seen):
         if not history or history[-1]["event"] not in (
                 "command released", "prompt returned", "observer failed", "observer unavailable",
                 "revision mismatch", "observer active", "observer unrecognized", "no observer assigned", "intervention failed",
-                "operator timeout", "intervention cancelled", "observation ended"):
+                "operator timeout", "intervention cancelled", "observation ended",
+                "interface opened", "rule trial", "decision acknowledged", "rule rejected",
+                "rule kept", "rule restored", "rule resumed", "receipt mismatch"):
             return
         last = history[-1]
         key = ("follow", last["time"])
-        if key in seen:
-            return
         event = dict(kind="follow", request=last["request"], observed=last,
                      prompt=state["prompt"], active=state["active"])
+        port = read_port(directory / ".live")
+        if (port and port["request"] == last["request"]
+                and port["launch"] == last.get("launch") == (state["active"] or {}).get("launch")):
+            # Notes may reach the journal one call before port publication.
+            if ("generation" in last and (last["generation"] != port["generation"]
+                    or last["calls"] > port["calls"] or last["changed"] > port["changed"]
+                    or last["event"] == "rule kept" and port["trial"])):
+                return
+            event["port"] = port
+            watch = directory / "watch.json"
+            if watch.is_file():
+                report = json.loads(watch.read_text())
+                if report.get("launch") == port["launch"]:
+                    event["watch"] = report
+                    if port["trial"] and port["changed"]:
+                        key += (int(report["observed"] / interval),)
+        elif last.get("rule"):
+            return
+        if key in seen:
+            return
     else:
         return
     seen.add(key)
@@ -89,8 +119,29 @@ def apply(directory, observation, decision, checker=None):
     if op == "defer" and not args:
         return
     if event["kind"] == "follow":
-        if op != "promise" or role != "operator":
-            raise ValueError("Only promise or defer is valid after release")
+        if role != "operator":
+            raise ValueError("Only the operator can follow a launch")
+        if op in ("try", "teach", "keep", "revert"):
+            port = event.get("port")
+            if not port:
+                raise ValueError("No decision interface in this observation")
+            spec = seconds = None
+            if op in ("try", "teach"):
+                if len(args) == 2:
+                    seconds = int(args[1])
+                    args = args[:1]
+                raw, = args
+                spec = json.loads(raw)
+                if op == "teach":
+                    spec = infer(port["samples"], spec)
+                    op = "try"
+                if not isinstance(spec, list):
+                    raise ValueError("Workers supply comparisons only")
+            elif args:
+                raise ValueError("Keep and revert take no arguments")
+            return submit(folder, port, op, spec, expect, seconds=seconds)
+        if op != "promise":
+            raise ValueError("Expected a follow-up action")
         word, = args
         current = scene(folder)
         if not word or word.split() != [word] or not word.isascii() or len(word) > 126:

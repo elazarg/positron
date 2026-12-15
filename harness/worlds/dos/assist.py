@@ -131,7 +131,9 @@ def write_atomic(path, data, exclusive=False):
 
 
 class Trial:
-    def __init__(self, folder, log, drive=None, instinct_seconds=INSTINCT_SECONDS):
+    def __init__(self, folder, log, drive=None, instinct_seconds=INSTINCT_SECONDS, workshop=None):
+        self.workshop = workshop
+        self.port = None
         self.instinct_seconds = instinct_seconds
         self.track = Tracker(folder, log, drive)
         self.started = self.released = self.response = None
@@ -148,8 +150,14 @@ class Trial:
         self.path = folder / "scene.json"
         self.publish("connected")
 
-    def finish(self, status):
+    def end_launch(self):
+        if self.port:
+            self.port.close()
+            self.port = None
         self.track.stop()
+
+    def finish(self, status):
+        self.end_launch()
         if self.released is not None:
             self.track.note(self.ticket, status, elapsed_ms=int((time.monotonic()-self.released)*1000))
         self.released = self.response = None
@@ -194,10 +202,30 @@ class Trial:
                  for base in dict.fromkeys(bases) for ext in extensions]
         return [packet(b"S", p.encode("cp437", "replace")+b"\0") for p in paths if p.startswith("C:\\")]
 
+    def decision(self, data):
+        if self.workshop is None or not self.track.active:
+            return packet(b"P")
+        from .evolution import Port, decode
+        try:
+            schema, interface, sample, receipt = decode(data)
+        except ValueError:
+            return packet(b"P")
+        if not self.port:
+            self.port = Port(self.track, self.workshop, schema, interface)
+        if self.port.schema != schema:
+            return packet(b"P")
+        # Publish any completed visual assessment before recording a decision
+        # based on it. The observer runs independently of disk requests.
+        self.track.poll()
+        return self.port.step(sample, receipt)
+
     def message(self, data):
+        if data[3:4] == b"J":
+            self.response = self.decision(data)
+            return
         if data[3:4] == b"L":
             # COMMAND.COM is entering EXEC, possibly inside a batch file.
-            self.track.stop()
+            self.end_launch()
             cwd = chr(data[4]) + ":\\" + data[5:70].split(b"\0")[0].decode("cp437")
             name = data[70:198].split(b"\0")[0].decode("cp437")
             path = ntpath.normpath(ntpath.join(cwd, name)).upper()

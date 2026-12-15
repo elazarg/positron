@@ -9,7 +9,8 @@ import time
 
 from harness.elf import ElfImage
 from harness.physical_media import RAM_BASE, SharedRam
-from harness.protocol.schema import Priv
+from harness.protocol.schema import Priv, vec_exc
+from harness.verbs.api import RouteTarget
 from harness.rig.gateport import GatePortConfig, GatePortRig
 from harness.rig.machine import MachineConfig
 from harness.transcript.writer import Transcript
@@ -114,8 +115,38 @@ class Drive:
         return state
 
 
+def install_workshop(ram, rig):
+    from harness.worlds.unix.machine import RELAY, mailbox
+    from harness.worlds.unix.workshop import HART, Workshop
+
+    # The user relay consists of one position-independent segment. Leave
+    # the drive and its stack at 0x80400000, and move both relay entries.
+    image = ElfImage.from_file(str(RELAY))
+    base = 0x80420000
+    delta = base - image.load_addr
+    if len(image.segments) != 1 or image.end_addr - image.load_addr > 65536:
+        raise ValueError("Unexpected supervisor relay layout")
+    for addr, data in image.load_plan():
+        rig.poke_chunked(addr + delta, data)
+    target = RouteTarget.direct(image.symbols["_relay_trap"] + delta, Priv.S)
+    for cause in (2, 3, 4, 6, 8, 12, 13, 15):
+        rig.route(vec_exc(cause), target)
+
+    def start(hart):
+        ram.write_u64(mailbox(hart), 0)
+        rig.run(hart, image.entry + delta, {"a0": mailbox(hart)}, Priv.S)
+
+    def interrupt(hart):
+        rig.park(hart)
+        start(hart)
+
+    start(HART)
+    rig.transcript.note("Decision relay installed", world={"harts": {"Decision relay": HART}})
+    return Workshop(ram, interrupt, {})
+
+
 @contextmanager
-def machine(directory, protected=False):
+def machine(directory, protected=False, evolve=False):
     image = ElfImage.from_file(str(IMAGE))
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "ram"
@@ -141,13 +172,18 @@ def machine(directory, protected=False):
                 rig.tick(20000)
                 ram = SharedRam(path)
                 try:
+                    workshop = install_workshop(ram, rig) if evolve else None
                     rig.run(1, image.entry, {"a0": MAIL, "sp": 0x80410000}, Priv.S)
                     with raw.keepalive_while_idle():
                         disk = Drive(ram, rig)
+                        disk.workshop = workshop
                         disk.request(PROTECT, start=int(protected))
                         log.note("DOS drive installed", world={"harts": {"DOS drive": 1}})
                         yield disk
                     rig.park(1)
+                    if workshop:
+                        from harness.worlds.unix.workshop import HART
+                        rig.park(HART)
                 finally:
                     ram.close()
             finally:

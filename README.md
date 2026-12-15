@@ -40,6 +40,7 @@ demonstration to its commands, recordings, checks and open questions.
 | **interactive** (named four-hart world; resident transport-independent shell) | candidate, runnable |
 | **unix** (local login, guest BusyBox shell, session files and pipes, external syscall provider) | runnable in QEMU |
 | [**dos**](worlds/dos/README.md) (MS-DOS 4.00 on an external x86 PC, RV64 drive service, persistent games and saves) | [booted and played on Linux](bench/results/DOS-v0.md) |
+| [**In-play decisions**](worlds/dos/EVOLVE.md) (teach or replace a decision while a cooperative DOS program runs) | [repair, reuse and external intervention](bench/results/DOS-EVOLVE.md) |
 | **Exchange** (unpaged execution, physical memory handoff, live planning and replacement) | [measured in QEMU](bench/results/EXCHANGE-v0.md) |
 | **R0–R1 — Simulated control** (RTC loop, deadline fault, fenced actuator ownership and rollback) | measured in QEMU |
 | **Adaptive servo** (on-machine native synthesis, shadow qualification, local breakpoint recovery and live ELF replacement) | runnable and measured in QEMU |
@@ -199,6 +200,26 @@ a second worker responsibility for following through. Supplied executables
 can carry a behavioral check across launches. The [recorded handoff and
 repair](bench/results/DOS-IMPROVISATION.md) used scripted decisions and
 a real MS-DOS PC under emulation. No model service starts by default.
+
+### Change the rules while you play
+
+```sh
+./positron build gate dos-drive user-relay
+./positron bench in-play
+```
+
+On a Linux X11 desktop, type `DEEP` at the prompt. Tap D five times,
+W three times, then X. Wait beside the opening. In this deliberately
+faulty build the lower sentry hangs over the gap. A separate observer
+spots it, a small learner fits a rule to labeled examples and hart 3
+executes that rule while you keep playing. Esc returns to DOS. Try
+`PRISM` and Space for paddle assistance. `OFF` discards the temporary disk.
+
+Use `./positron bench in-play --auto` for a private three-launch test or
+`--external` to take the operator's seat. The [guide](worlds/dos/EVOLVE.md)
+covers the cooperative program interface. The [measurements](bench/results/DOS-EVOLVE.md)
+include a separate run with a live external AI operator. You can check the
+automatic recording with `./positron bench in-play --verify bench/results/dos-evolve`.
 
 ### A local Unix session
 

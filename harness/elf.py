@@ -472,3 +472,12 @@ def parse(blob: bytes, *, expect_machine: int | None = EM_RISCV) -> ElfImage:
 def parse_file(path: str, *, expect_machine: int | None = EM_RISCV) -> ElfImage:
     """Module-level convenience mirroring `ElfImage.from_file`."""
     return ElfImage.from_file(path, expect_machine=expect_machine)
+
+
+def wrap(code):
+    """A single position-fixed segment. Only the machine executes these bytes."""
+    addr = 0x10000
+    header = EHDR.pack(b"\x7fELF\x02\x01\x01", ET_EXEC, EM_RISCV, 1, addr, EHDR.size, 0,
+                       0, EHDR.size, PHDR.size, 1, 0, 0, 0)
+    segment = PHDR.pack(PT_LOAD, 5, len(header) + PHDR.size, addr, addr, len(code), len(code), 8)
+    return header + segment + code
