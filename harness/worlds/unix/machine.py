@@ -202,14 +202,14 @@ def returned(ram, hart):
 
 
 @contextmanager
-def machine(directory, harts):
+def machine(directory, harts, *, durable=False):
     image = ElfImage.from_file(str(RELAY))
     # RAM includes transient session contents. It never becomes a run artifact.
     with tempfile.TemporaryDirectory(dir=directory) as scratch:
         path = Path(scratch) / "ram"
         args = SharedRam.qemu_args(path, MachineConfig.memory_mb)
         raw = GatePortRig(GatePortConfig(kernel=str(GATE), workdir=str(directory),
-                                        machine=MachineConfig(extra_args=args)))
+                                        machine=MachineConfig(extra_args=args, exit_with_parent=durable)))
         with Transcript(str(directory / "transcript.jsonl"),
                         meta={"backend": raw.name, "world": "unix"}) as log:
             rig = TranscribingRig(raw, log)
@@ -221,6 +221,11 @@ def machine(directory, harts):
                     rig.route(vec_exc(cause), RouteTarget.direct(image.symbols["_relay_trap"], Priv.S))
                 ram = SharedRam(path)
                 try:
+                    if durable:
+                        # Both processes already hold the mapping. A subsequent
+                        # supervisor crash must not leave a guest RAM dump.
+                        path.unlink()
+
                     def start(hart):
                         ram.write_u64(mailbox(hart), 0)
                         rig.run(hart, image.entry, {"a0": mailbox(hart)}, Priv.S)

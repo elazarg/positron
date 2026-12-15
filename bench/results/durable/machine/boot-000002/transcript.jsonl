@@ -1,0 +1,318 @@
+{"args":{"backend":"gateport-uart","capabilities":[],"git":"5331b42b6171d6b0405878ca12ff0787ea7f6967","proto_ver":2,"python":"3.14.4","schema":1,"t_iso":"2026-12-15T21:23:52Z","world":"unix"},"dir":"note","name":"session","seq":0,"t_wall":1797369832.853288}
+{"args":{},"dir":"cmd","name":"hello","result":{"backend":"gateport-uart","boot_hart":0,"dtb_addr":3219128320,"dtb_len":0,"gate_len":77824,"gate_start":2147483648,"gate_ver":3,"nharts":4,"proto_ver":2,"tick_us":100000},"result_digest":"sha256:c6a7b9a2795d459ccddeb75f4c47099cca579bcbac4bf4580ea1f8cf163f5a5d","seq":1,"t_wall":1797369833.567603}
+{"args":{"count":2,"running_mask":0},"dir":"evt","name":"tick","seq":2,"t_wall":1797369833.567667}
+{"args":{"addr":2151677952,"data":{"blob":"sha256:e95713c42a444b1ccfea2adf04a7e18bce0806768449a793b2f8b41c5ea4faf5","len":398,"sha256":"sha256:e95713c42a444b1ccfea2adf04a7e18bce0806768449a793b2f8b41c5ea4faf5"}},"dir":"cmd","name":"poke","seq":3,"t_wall":1797369833.577207}
+{"args":{"count":3,"running_mask":0},"dir":"evt","name":"tick","seq":4,"t_wall":1797369833.577257}
+{"args":{"target":{"kind":"direct","pc":2151677964,"priv":1},"vec":18},"dir":"cmd","name":"route","seq":5,"t_wall":1797369833.578135}
+{"args":{"target":{"kind":"direct","pc":2151677964,"priv":1},"vec":19},"dir":"cmd","name":"route","seq":6,"t_wall":1797369833.578814}
+{"args":{"target":{"kind":"direct","pc":2151677964,"priv":1},"vec":20},"dir":"cmd","name":"route","seq":7,"t_wall":1797369833.579469}
+{"args":{"target":{"kind":"direct","pc":2151677964,"priv":1},"vec":22},"dir":"cmd","name":"route","seq":8,"t_wall":1797369833.580193}
+{"args":{"target":{"kind":"direct","pc":2151677964,"priv":1},"vec":24},"dir":"cmd","name":"route","seq":9,"t_wall":1797369833.580951}
+{"args":{"target":{"kind":"direct","pc":2151677964,"priv":1},"vec":28},"dir":"cmd","name":"route","seq":10,"t_wall":1797369833.581798}
+{"args":{"target":{"kind":"direct","pc":2151677964,"priv":1},"vec":29},"dir":"cmd","name":"route","seq":11,"t_wall":1797369833.582565}
+{"args":{"target":{"kind":"direct","pc":2151677964,"priv":1},"vec":31},"dir":"cmd","name":"route","seq":12,"t_wall":1797369833.583276}
+{"args":{"hart":1,"pc":2151677952,"priv":1,"regs":{"a0":2152730624}},"dir":"cmd","name":"run","seq":13,"t_wall":1797369833.585262}
+{"args":{"hart":2,"pc":2151677952,"priv":1,"regs":{"a0":2152734720}},"dir":"cmd","name":"run","seq":14,"t_wall":1797369833.586783}
+{"args":{"hart":3,"pc":2151677952,"priv":1,"regs":{"a0":2152738816}},"dir":"cmd","name":"run","seq":15,"t_wall":1797369833.588205}
+{"args":{"digest":"b6e39cded79e33afa1684d55a5762bb2c7ba3fd264c5d4699fc56fe622dfc18e","epoch":2,"machine":"ba818fa7693676e98793165ebb9a4d54","revision":7,"text":"Home mounted","world":"57408790f3af7ae56df350fc89cf0cc5"},"dir":"note","name":"note","seq":16,"t_wall":1797369833.780236}
+{"args":{"message":"Access \u00b7 open","source":"controller","state":{"budget_ms":2000,"kind":"open","owner":"launcher","world":"57408790f3af7ae56df350fc89cf0cc5"},"text":"Owner access"},"dir":"note","name":"note","seq":17,"t_wall":1797369833.780745}
+{"args":{"message":"Access \u00b7 owner_request","source":"controller","state":{"authenticated":true,"kind":"owner_request","owner":"launcher","received_ns":126959412198597,"request":"e22f9795821651ee39fd94901fb090db","started_ns":126959411308938,"world":"57408790f3af7ae56df350fc89cf0cc5"},"text":"Owner access"},"dir":"note","name":"note","seq":18,"t_wall":1797369833.868002}
+{"args":{"message":"Access \u00b7 offer_console","source":"controller","state":{"actor":"controller","kind":"offer_console","owner":"launcher","request":"e22f9795821651ee39fd94901fb090db","world":"57408790f3af7ae56df350fc89cf0cc5"},"text":"Owner access"},"dir":"note","name":"note","seq":19,"t_wall":1797369833.868169}
+{"args":{"occupied":0,"request":"e22f9795821651ee39fd94901fb090db","reserve":false,"reserved_hart":3,"text":"Owner capacity"},"dir":"note","name":"note","seq":20,"t_wall":1797369833.868208}
+{"args":{"hart":1,"pc":1060248,"pid":3,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":21,"t_wall":1797369833.971696}
+{"args":{"hart":2,"pc":743718,"pid":2,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":22,"t_wall":1797369833.99107}
+{"args":{"hart":1,"pc":743718,"pid":2,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":23,"t_wall":1797369833.992373}
+{"args":{"hart":1,"pc":1060248,"pid":4,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":24,"t_wall":1797369834.01674}
+{"args":{"hart":2,"pc":743718,"pid":2,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":25,"t_wall":1797369834.035744}
+{"args":{"hart":1,"pc":743718,"pid":2,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":26,"t_wall":1797369834.037084}
+{"args":{"message":"Access \u00b7 control","source":"controller","state":{"authorized":true,"client_ns":126959587015997,"confirmed_ns":126959596857741,"fresh":true,"kind":"control","owner":"launcher","proof":"a0e4719920b3ce207605478f5ee2d7b01510297150b07acbd3274b115cc2059d","request":"e22f9795821651ee39fd94901fb090db","rights_preserved":true,"state_preserved":true,"world":"57408790f3af7ae56df350fc89cf0cc5"},"text":"Owner access"},"dir":"note","name":"note","seq":27,"t_wall":1797369834.052717}
+{"args":{"hart":1,"pc":1060248,"pid":5,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":28,"t_wall":1797369834.158885}
+{"args":{"message":"Access \u00b7 disconnect","source":"controller","state":{"kind":"disconnect","observed_ns":126959793503517,"owner":"launcher","request":"e22f9795821651ee39fd94901fb090db","status":0,"world":"57408790f3af7ae56df350fc89cf0cc5"},"text":"Owner access"},"dir":"note","name":"note","seq":29,"t_wall":1797369834.249306}
+{"args":{"message":"Access \u00b7 owner_request","source":"controller","state":{"authenticated":true,"kind":"owner_request","owner":"launcher","received_ns":126960303343586,"request":"9e11c0a16cf56c6b09810a64b12f921e","started_ns":126960299530395,"world":"57408790f3af7ae56df350fc89cf0cc5"},"text":"Owner access"},"dir":"note","name":"note","seq":30,"t_wall":1797369834.759108}
+{"args":{"message":"Access \u00b7 offer_console","source":"controller","state":{"actor":"controller","kind":"offer_console","owner":"launcher","request":"9e11c0a16cf56c6b09810a64b12f921e","world":"57408790f3af7ae56df350fc89cf0cc5"},"text":"Owner access"},"dir":"note","name":"note","seq":31,"t_wall":1797369834.759251}
+{"args":{"occupied":0,"request":"9e11c0a16cf56c6b09810a64b12f921e","reserve":false,"reserved_hart":3,"text":"Owner capacity"},"dir":"note","name":"note","seq":32,"t_wall":1797369834.759288}
+{"args":{"hart":1,"pc":1060248,"pid":7,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":33,"t_wall":1797369834.865539}
+{"args":{"hart":2,"pc":743718,"pid":6,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":34,"t_wall":1797369834.884694}
+{"args":{"hart":1,"pc":743718,"pid":6,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":35,"t_wall":1797369834.885986}
+{"args":{"hart":1,"pc":1060248,"pid":8,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":36,"t_wall":1797369834.916641}
+{"args":{"hart":2,"pc":743718,"pid":6,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":37,"t_wall":1797369834.936484}
+{"args":{"hart":1,"pc":743718,"pid":6,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":38,"t_wall":1797369834.937804}
+{"args":{"message":"Access \u00b7 control","source":"controller","state":{"authorized":true,"client_ns":126960487590908,"confirmed_ns":126960497358946,"fresh":true,"kind":"control","owner":"launcher","proof":"565747c43382e938e5d022fa83be2656b1bc526793f45eb10b9aaf9401ed6a63","request":"9e11c0a16cf56c6b09810a64b12f921e","rights_preserved":true,"state_preserved":true,"world":"57408790f3af7ae56df350fc89cf0cc5"},"text":"Owner access"},"dir":"note","name":"note","seq":39,"t_wall":1797369834.95314}
+{"args":{"hart":1,"pc":1060248,"pid":9,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":40,"t_wall":1797369835.043042}
+{"args":{"hart":2,"pc":743718,"pid":6,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":41,"t_wall":1797369835.058636}
+{"args":{"hart":1,"pc":743718,"pid":6,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":42,"t_wall":1797369835.059916}
+{"args":{"hart":2,"pc":672430,"pid":6,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":43,"t_wall":1797369835.089998}
+{"args":{"hart":1,"pc":1060214,"pid":6,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":44,"t_wall":1797369835.099407}
+{"args":{"hart":1,"pc":743718,"pid":10,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":45,"t_wall":1797369835.100072}
+{"args":{"hart":2,"pc":743718,"pid":11,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":46,"t_wall":1797369835.115049}
+{"args":{"hart":2,"pc":1060214,"pid":6,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":47,"t_wall":1797369835.115759}
+{"args":{"hart":1,"pc":672430,"pid":12,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":48,"t_wall":1797369835.12778}
+{"args":{"hart":1,"pc":743718,"pid":11,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":49,"t_wall":1797369835.129102}
+{"args":{"hart":2,"pc":952168,"pid":10,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":50,"t_wall":1797369835.131605}
+{"args":{"hart":2,"pc":66464,"pid":11,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":51,"t_wall":1797369835.133645}
+{"args":{"hart":1,"pc":672348,"pid":6,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":52,"t_wall":1797369835.134298}
+{"args":{"hart":1,"pc":672430,"pid":13,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":53,"t_wall":1797369835.141171}
+{"args":{"hart":1,"pc":952176,"pid":10,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":54,"t_wall":1797369835.142416}
+{"args":{"hart":2,"pc":671894,"pid":13,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":55,"t_wall":1797369835.149572}
+{"args":{"hart":2,"pc":950406,"pid":10,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":56,"t_wall":1797369835.150292}
+{"args":{"hart":2,"pc":743718,"pid":12,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":57,"t_wall":1797369835.150995}
+{"args":{"hart":2,"pc":672430,"pid":6,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":58,"t_wall":1797369835.155365}
+{"args":{"hart":1,"pc":952168,"pid":11,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":59,"t_wall":1797369835.156058}
+{"args":{"hart":1,"pc":950466,"pid":10,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":60,"t_wall":1797369835.156723}
+{"args":{"hart":1,"pc":672348,"pid":6,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":61,"t_wall":1797369835.157349}
+{"args":{"hart":1,"pc":743718,"pid":13,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":62,"t_wall":1797369835.167413}
+{"args":{"hart":1,"pc":899134,"pid":12,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":63,"t_wall":1797369835.173825}
+{"args":{"hart":2,"pc":1060214,"pid":6,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":64,"t_wall":1797369835.173895}
+{"args":{"hart":2,"pc":671894,"pid":14,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":65,"t_wall":1797369835.174526}
+{"args":{"hart":2,"pc":950406,"pid":11,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":66,"t_wall":1797369835.175172}
+{"args":{"hart":2,"pc":66464,"pid":13,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":67,"t_wall":1797369835.175824}
+{"args":{"hart":1,"pc":672430,"pid":6,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":68,"t_wall":1797369835.186877}
+{"args":{"hart":1,"pc":743718,"pid":14,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":69,"t_wall":1797369835.18815}
+{"args":{"hart":1,"pc":950466,"pid":11,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":70,"t_wall":1797369835.188813}
+{"args":{"hart":1,"pc":899134,"pid":13,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":71,"t_wall":1797369835.197675}
+{"args":{"hart":2,"pc":672430,"pid":15,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":72,"t_wall":1797369835.197756}
+{"args":{"hart":2,"pc":950636,"pid":11,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":73,"t_wall":1797369835.199543}
+{"args":{"hart":2,"pc":749506,"pid":10,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":74,"t_wall":1797369835.200731}
+{"args":{"hart":2,"pc":1060214,"pid":6,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":75,"t_wall":1797369835.202737}
+{"args":{"hart":2,"pc":952168,"pid":13,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":76,"t_wall":1797369835.202847}
+{"args":{"hart":2,"pc":66464,"pid":14,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":77,"t_wall":1797369835.204044}
+{"args":{"hart":1,"pc":888112,"pid":11,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":78,"t_wall":1797369835.214369}
+{"args":{"hart":1,"pc":888254,"pid":10,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":79,"t_wall":1797369835.215098}
+{"args":{"hart":1,"pc":672430,"pid":6,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":80,"t_wall":1797369835.216317}
+{"args":{"hart":1,"pc":952176,"pid":13,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":81,"t_wall":1797369835.21752}
+{"args":{"hart":1,"pc":743718,"pid":15,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":82,"t_wall":1797369835.218163}
+{"args":{"hart":1,"pc":899134,"pid":14,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":83,"t_wall":1797369835.218858}
+{"args":{"hart":2,"pc":1099118,"pid":11,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":84,"t_wall":1797369835.2189}
+{"args":{"hart":2,"pc":950636,"pid":12,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":85,"t_wall":1797369835.219521}
+{"args":{"hart":2,"pc":950406,"pid":13,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":86,"t_wall":1797369835.226882}
+{"args":{"hart":2,"pc":743718,"pid":15,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":87,"t_wall":1797369835.227539}
+{"args":{"hart":1,"pc":749506,"pid":11,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":88,"t_wall":1797369835.228857}
+{"args":{"hart":1,"pc":888112,"pid":12,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":89,"t_wall":1797369835.232096}
+{"args":{"hart":2,"pc":1060214,"pid":6,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":90,"t_wall":1797369835.232157}
+{"args":{"hart":2,"pc":671894,"pid":16,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":91,"t_wall":1797369835.232817}
+{"args":{"hart":1,"pc":672430,"pid":6,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":92,"t_wall":1797369835.248526}
+{"args":{"hart":1,"pc":743718,"pid":16,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":93,"t_wall":1797369835.249815}
+{"args":{"hart":1,"pc":899134,"pid":15,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":94,"t_wall":1797369835.250479}
+{"args":{"hart":2,"pc":888254,"pid":11,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":95,"t_wall":1797369835.251163}
+{"args":{"hart":2,"pc":672348,"pid":6,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":96,"t_wall":1797369835.251875}
+{"args":{"hart":2,"pc":743718,"pid":16,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":97,"t_wall":1797369835.258532}
+{"args":{"hart":1,"pc":888112,"pid":13,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":98,"t_wall":1797369835.259767}
+{"args":{"hart":1,"pc":888254,"pid":11,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":99,"t_wall":1797369835.263071}
+{"args":{"hart":2,"pc":67224,"pid":10,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":100,"t_wall":1797369835.263146}
+{"args":{"hart":2,"pc":888254,"pid":12,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":101,"t_wall":1797369835.263846}
+{"args":{"hart":1,"pc":66464,"pid":16,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":102,"t_wall":1797369835.266269}
+{"args":{"hart":2,"pc":67680,"pid":11,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":103,"t_wall":1797369835.279047}
+{"args":{"hart":1,"pc":881792,"pid":10,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":104,"t_wall":1797369835.280351}
+{"args":{"hart":1,"pc":888254,"pid":12,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":105,"t_wall":1797369835.281054}
+{"args":{"hart":1,"pc":1060248,"pid":18,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":106,"t_wall":1797369835.281702}
+{"args":{"hart":2,"pc":743718,"pid":17,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":107,"t_wall":1797369835.281739}
+{"args":{"hart":2,"pc":749506,"pid":13,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":108,"t_wall":1797369835.282425}
+{"args":{"hart":2,"pc":888112,"pid":14,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":109,"t_wall":1797369835.283091}
+{"args":{"hart":1,"pc":67912,"pid":11,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":110,"t_wall":1797369835.283134}
+{"args":{"hart":2,"pc":888254,"pid":12,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":111,"t_wall":1797369835.283768}
+{"args":{"hart":1,"pc":672348,"pid":6,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":112,"t_wall":1797369835.284402}
+{"args":{"hart":1,"pc":888254,"pid":13,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":113,"t_wall":1797369835.293658}
+{"args":{"hart":2,"pc":876470,"pid":10,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":114,"t_wall":1797369835.296486}
+{"args":{"hart":1,"pc":67680,"pid":12,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":115,"t_wall":1797369835.29722}
+{"args":{"hart":2,"pc":1060214,"pid":6,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":116,"t_wall":1797369835.297273}
+{"args":{"hart":1,"pc":66464,"pid":17,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":117,"t_wall":1797369835.300282}
+{"args":{"hart":2,"pc":952176,"pid":16,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":118,"t_wall":1797369835.311735}
+{"args":{"hart":2,"pc":888254,"pid":13,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":119,"t_wall":1797369835.312432}
+{"args":{"hart":2,"pc":950636,"pid":15,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":120,"t_wall":1797369835.3131}
+{"args":{"hart":1,"pc":749506,"pid":14,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":121,"t_wall":1797369835.314915}
+{"args":{"hart":2,"pc":881792,"pid":11,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":122,"t_wall":1797369835.314969}
+{"args":{"hart":1,"pc":672430,"pid":6,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":123,"t_wall":1797369835.316205}
+{"args":{"hart":1,"pc":1060248,"pid":19,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":124,"t_wall":1797369835.31688}
+{"args":{"hart":2,"pc":743718,"pid":18,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":125,"t_wall":1797369835.316923}
+{"args":{"hart":1,"pc":888254,"pid":13,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":126,"t_wall":1797369835.31821}
+{"args":{"hart":2,"pc":888254,"pid":14,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":127,"t_wall":1797369835.318875}
+{"args":{"hart":2,"pc":672348,"pid":6,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":128,"t_wall":1797369835.32019}
+{"args":{"hart":1,"pc":950466,"pid":16,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":129,"t_wall":1797369835.330142}
+{"args":{"hart":1,"pc":888254,"pid":14,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":130,"t_wall":1797369835.33287}
+{"args":{"hart":2,"pc":671894,"pid":19,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":131,"t_wall":1797369835.334165}
+{"args":{"hart":2,"pc":67092,"pid":12,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":132,"t_wall":1797369835.351605}
+{"args":{"hart":1,"pc":672430,"pid":6,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":133,"t_wall":1797369835.352297}
+{"args":{"hart":2,"pc":1060248,"pid":20,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":134,"t_wall":1797369835.352358}
+{"args":{"hart":1,"pc":743718,"pid":19,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":135,"t_wall":1797369835.35301}
+{"args":{"hart":2,"pc":888112,"pid":16,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":136,"t_wall":1797369835.353715}
+{"args":{"hart":1,"pc":888254,"pid":15,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":137,"t_wall":1797369835.354433}
+{"args":{"hart":2,"pc":67680,"pid":14,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":138,"t_wall":1797369835.354472}
+{"args":{"hart":1,"pc":876470,"pid":12,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":139,"t_wall":1797369835.355098}
+{"args":{"hart":1,"pc":672430,"pid":20,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":140,"t_wall":1797369835.363333}
+{"args":{"hart":2,"pc":743718,"pid":19,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":141,"t_wall":1797369835.363468}
+{"args":{"hart":1,"pc":952168,"pid":18,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":142,"t_wall":1797369835.365395}
+{"args":{"hart":1,"pc":1099118,"pid":16,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":143,"t_wall":1797369835.366636}
+{"args":{"hart":2,"pc":888254,"pid":15,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":144,"t_wall":1797369835.367929}
+{"args":{"hart":1,"pc":67912,"pid":14,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":145,"t_wall":1797369835.368579}
+{"args":{"hart":2,"pc":876952,"pid":12,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":146,"t_wall":1797369835.368594}
+{"args":{"hart":2,"pc":671894,"pid":20,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":147,"t_wall":1797369835.369804}
+{"args":{"hart":2,"pc":67092,"pid":13,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":148,"t_wall":1797369835.386167}
+{"args":{"hart":1,"pc":888254,"pid":15,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":149,"t_wall":1797369835.386244}
+{"args":{"hart":2,"pc":67224,"pid":14,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":150,"t_wall":1797369835.386836}
+{"args":{"hart":2,"pc":672430,"pid":6,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":151,"t_wall":1797369835.387484}
+{"args":{"hart":1,"pc":899134,"pid":19,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":152,"t_wall":1797369835.388706}
+{"args":{"hart":2,"pc":950406,"pid":18,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":153,"t_wall":1797369835.388727}
+{"args":{"hart":2,"pc":888254,"pid":16,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":154,"t_wall":1797369835.389365}
+{"args":{"hart":1,"pc":876470,"pid":13,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":155,"t_wall":1797369835.390003}
+{"args":{"hart":2,"pc":67680,"pid":15,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":156,"t_wall":1797369835.390018}
+{"args":{"hart":1,"pc":881792,"pid":14,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":157,"t_wall":1797369835.390612}
+{"args":{"hart":1,"pc":672348,"pid":6,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":158,"t_wall":1797369835.391235}
+{"args":{"hart":1,"pc":950466,"pid":18,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":159,"t_wall":1797369835.399135}
+{"args":{"hart":1,"pc":888254,"pid":16,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":160,"t_wall":1797369835.401172}
+{"args":{"hart":2,"pc":876952,"pid":13,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":161,"t_wall":1797369835.401229}
+{"args":{"hart":1,"pc":67912,"pid":15,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":162,"t_wall":1797369835.401857}
+{"args":{"hart":2,"pc":1060214,"pid":6,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":163,"t_wall":1797369835.402483}
+{"args":{"hart":2,"pc":671894,"pid":21,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":164,"t_wall":1797369835.403106}
+{"args":{"hart":2,"pc":749506,"pid":17,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":165,"t_wall":1797369835.418178}
+{"args":{"hart":2,"pc":67224,"pid":15,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":166,"t_wall":1797369835.4195}
+{"args":{"hart":2,"pc":876470,"pid":14,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":167,"t_wall":1797369835.420222}
+{"args":{"hart":1,"pc":672430,"pid":6,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":168,"t_wall":1797369835.420824}
+{"args":{"hart":2,"pc":1060248,"pid":22,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":169,"t_wall":1797369835.420841}
+{"args":{"hart":1,"pc":743718,"pid":21,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":170,"t_wall":1797369835.421478}
+{"args":{"hart":2,"pc":888112,"pid":18,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":171,"t_wall":1797369835.422127}
+{"args":{"hart":1,"pc":888254,"pid":17,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":172,"t_wall":1797369835.422727}
+{"args":{"hart":2,"pc":67680,"pid":16,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":173,"t_wall":1797369835.422741}
+{"args":{"hart":1,"pc":881792,"pid":15,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":174,"t_wall":1797369835.423373}
+{"args":{"hart":1,"pc":876952,"pid":14,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":175,"t_wall":1797369835.423994}
+{"args":{"hart":2,"pc":672348,"pid":6,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":176,"t_wall":1797369835.424585}
+{"args":{"hart":1,"pc":672430,"pid":22,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":177,"t_wall":1797369835.430161}
+{"args":{"hart":2,"pc":743718,"pid":21,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":178,"t_wall":1797369835.430236}
+{"args":{"hart":1,"pc":952168,"pid":20,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":179,"t_wall":1797369835.432116}
+{"args":{"hart":1,"pc":1099118,"pid":18,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":180,"t_wall":1797369835.43338}
+{"args":{"hart":2,"pc":671894,"pid":22,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":181,"t_wall":1797369835.436692}
+{"args":{"hart":1,"pc":67224,"pid":16,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":182,"t_wall":1797369835.450957}
+{"args":{"hart":1,"pc":672430,"pid":6,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":183,"t_wall":1797369835.452235}
+{"args":{"hart":2,"pc":1060248,"pid":23,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":184,"t_wall":1797369835.452276}
+{"args":{"hart":1,"pc":743718,"pid":22,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":185,"t_wall":1797369835.452921}
+{"args":{"hart":2,"pc":888112,"pid":19,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":186,"t_wall":1797369835.453617}
+{"args":{"hart":2,"pc":881792,"pid":16,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":187,"t_wall":1797369835.454309}
+{"args":{"hart":2,"pc":876952,"pid":15,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":188,"t_wall":1797369835.454987}
+{"args":{"hart":2,"pc":950466,"pid":20,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":189,"t_wall":1797369835.464183}
+{"args":{"hart":2,"pc":888254,"pid":18,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":190,"t_wall":1797369835.465523}
+{"args":{"hart":2,"pc":67912,"pid":17,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":191,"t_wall":1797369835.466213}
+{"args":{"hart":2,"pc":1060214,"pid":6,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":192,"t_wall":1797369835.467493}
+{"args":{"hart":1,"pc":671894,"pid":23,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":193,"t_wall":1797369835.469505}
+{"args":{"hart":1,"pc":950636,"pid":20,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":194,"t_wall":1797369835.485718}
+{"args":{"hart":1,"pc":888254,"pid":18,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":195,"t_wall":1797369835.48703}
+{"args":{"hart":2,"pc":952168,"pid":22,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":196,"t_wall":1797369835.502216}
+{"args":{"hart":1,"pc":1060214,"pid":6,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":197,"t_wall":1797369835.506185}
+{"args":{"hart":1,"pc":876470,"pid":17,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":198,"t_wall":1797369835.524576}
+{"args":{"hart":2,"pc":672430,"pid":6,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":199,"t_wall":1797369835.524673}
+{"args":{"hart":1,"pc":1060248,"pid":25,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":200,"t_wall":1797369835.525331}
+{"args":{"hart":2,"pc":899134,"pid":23,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":201,"t_wall":1797369835.525385}
+{"args":{"hart":1,"pc":743718,"pid":24,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":202,"t_wall":1797369835.526061}
+{"args":{"hart":1,"pc":888112,"pid":21,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":203,"t_wall":1797369835.526869}
+{"args":{"hart":2,"pc":888254,"pid":20,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":204,"t_wall":1797369835.526947}
+{"args":{"hart":1,"pc":67680,"pid":19,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":205,"t_wall":1797369835.527663}
+{"args":{"hart":2,"pc":881792,"pid":18,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":206,"t_wall":1797369835.527719}
+{"args":{"hart":2,"pc":876952,"pid":17,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":207,"t_wall":1797369835.528381}
+{"args":{"hart":1,"pc":672348,"pid":6,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":208,"t_wall":1797369835.530208}
+{"args":{"hart":2,"pc":672430,"pid":25,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":209,"t_wall":1797369835.530255}
+{"args":{"hart":1,"pc":952168,"pid":23,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":210,"t_wall":1797369835.536944}
+{"args":{"hart":2,"pc":743718,"pid":24,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":211,"t_wall":1797369835.537009}
+{"args":{"hart":1,"pc":950466,"pid":22,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":212,"t_wall":1797369835.537081}
+{"args":{"hart":1,"pc":888254,"pid":20,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":213,"t_wall":1797369835.538355}
+{"args":{"hart":1,"pc":67092,"pid":18,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":214,"t_wall":1797369835.539626}
+{"args":{"hart":1,"pc":671894,"pid":25,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":215,"t_wall":1797369835.542311}
+{"args":{"hart":1,"pc":66464,"pid":24,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":216,"t_wall":1797369835.543618}
+{"args":{"hart":2,"pc":950636,"pid":22,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":217,"t_wall":1797369835.557235}
+{"args":{"hart":2,"pc":749506,"pid":21,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":218,"t_wall":1797369835.55919}
+{"args":{"hart":2,"pc":67224,"pid":19,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":219,"t_wall":1797369835.561125}
+{"args":{"hart":2,"pc":876470,"pid":18,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":220,"t_wall":1797369835.561841}
+{"args":{"hart":2,"pc":672430,"pid":6,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":221,"t_wall":1797369835.562478}
+{"args":{"hart":2,"pc":899134,"pid":24,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":222,"t_wall":1797369835.56376}
+{"args":{"hart":1,"pc":888112,"pid":22,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":223,"t_wall":1797369835.564402}
+{"args":{"hart":1,"pc":888254,"pid":21,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":224,"t_wall":1797369835.565072}
+{"args":{"hart":2,"pc":67680,"pid":20,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":225,"t_wall":1797369835.565099}
+{"args":{"hart":1,"pc":881792,"pid":19,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":226,"t_wall":1797369835.565725}
+{"args":{"hart":1,"pc":876952,"pid":18,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":227,"t_wall":1797369835.566356}
+{"args":{"hart":2,"pc":950466,"pid":23,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":228,"t_wall":1797369835.574191}
+{"args":{"hart":2,"pc":1099118,"pid":22,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":229,"t_wall":1797369835.575426}
+{"args":{"hart":2,"pc":66464,"pid":25,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":230,"t_wall":1797369835.578006}
+{"args":{"hart":1,"pc":671894,"pid":26,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":231,"t_wall":1797369835.597547}
+{"args":{"hart":1,"pc":950636,"pid":23,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":232,"t_wall":1797369835.598262}
+{"args":{"hart":2,"pc":876470,"pid":19,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":233,"t_wall":1797369835.600776}
+{"args":{"hart":1,"pc":899134,"pid":25,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":234,"t_wall":1797369835.602676}
+{"args":{"hart":2,"pc":888112,"pid":23,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":235,"t_wall":1797369835.603374}
+{"args":{"hart":1,"pc":950406,"pid":24,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":236,"t_wall":1797369835.60408}
+{"args":{"hart":2,"pc":672430,"pid":27,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":237,"t_wall":1797369835.610701}
+{"args":{"hart":2,"pc":950466,"pid":24,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":238,"t_wall":1797369835.613347}
+{"args":{"hart":2,"pc":67912,"pid":21,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":239,"t_wall":1797369835.614684}
+{"args":{"hart":1,"pc":743718,"pid":6,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":240,"t_wall":1797369835.617324}
+{"args":{"hart":2,"pc":66464,"pid":26,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":241,"t_wall":1797369835.618013}
+{"args":{"hart":1,"pc":749506,"pid":23,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":242,"t_wall":1797369835.618664}
+{"args":{"hart":1,"pc":950636,"pid":24,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":243,"t_wall":1797369835.61999}
+{"args":{"hart":1,"pc":888254,"pid":22,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":244,"t_wall":1797369835.62124}
+{"args":{"hart":1,"pc":67224,"pid":21,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":245,"t_wall":1797369835.6236}
+{"args":{"hart":1,"pc":876470,"pid":20,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":246,"t_wall":1797369835.624292}
+{"args":{"hart":1,"pc":743718,"pid":27,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":247,"t_wall":1797369835.625605}
+{"args":{"hart":2,"pc":950466,"pid":25,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":248,"t_wall":1797369835.634791}
+{"args":{"hart":2,"pc":888254,"pid":23,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":249,"t_wall":1797369835.635479}
+{"args":{"hart":2,"pc":1099118,"pid":24,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":250,"t_wall":1797369835.63612}
+{"args":{"hart":2,"pc":67912,"pid":22,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":251,"t_wall":1797369835.636757}
+{"args":{"hart":2,"pc":66464,"pid":27,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":252,"t_wall":1797369835.638189}
+{"args":{"hart":1,"pc":952168,"pid":26,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":253,"t_wall":1797369835.638827}
+{"args":{"hart":1,"pc":950636,"pid":25,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":254,"t_wall":1797369835.639432}
+{"args":{"hart":1,"pc":888254,"pid":23,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":255,"t_wall":1797369835.64128}
+{"args":{"hart":1,"pc":749506,"pid":24,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":256,"t_wall":1797369835.643733}
+{"args":{"hart":1,"pc":67224,"pid":22,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":257,"t_wall":1797369835.645008}
+{"args":{"hart":2,"pc":876470,"pid":22,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":258,"t_wall":1797369835.659371}
+{"args":{"hart":2,"pc":950636,"pid":26,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":259,"t_wall":1797369835.660163}
+{"args":{"hart":2,"pc":881792,"pid":23,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":260,"t_wall":1797369835.661695}
+{"args":{"hart":1,"pc":952168,"pid":27,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":261,"t_wall":1797369835.661879}
+{"args":{"hart":1,"pc":67092,"pid":23,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":262,"t_wall":1797369835.664664}
+{"args":{"hart":2,"pc":952176,"pid":27,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":263,"t_wall":1797369835.664733}
+{"args":{"hart":2,"pc":876470,"pid":23,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":264,"t_wall":1797369835.666035}
+{"args":{"hart":2,"pc":67224,"pid":24,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":265,"t_wall":1797369835.667309}
+{"args":{"hart":1,"pc":749506,"pid":26,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":266,"t_wall":1797369835.667986}
+{"args":{"hart":2,"pc":67680,"pid":25,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":267,"t_wall":1797369835.668039}
+{"args":{"hart":1,"pc":876952,"pid":23,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":268,"t_wall":1797369835.668708}
+{"args":{"hart":1,"pc":950466,"pid":27,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":269,"t_wall":1797369835.670027}
+{"args":{"hart":2,"pc":888254,"pid":26,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":270,"t_wall":1797369835.671964}
+{"args":{"hart":1,"pc":67224,"pid":25,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":271,"t_wall":1797369835.672613}
+{"args":{"hart":2,"pc":888112,"pid":27,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":272,"t_wall":1797369835.672643}
+{"args":{"hart":1,"pc":876470,"pid":24,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":273,"t_wall":1797369835.673323}
+{"args":{"hart":1,"pc":1099118,"pid":27,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":274,"t_wall":1797369835.674588}
+{"args":{"hart":2,"pc":876470,"pid":25,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":275,"t_wall":1797369835.678423}
+{"args":{"hart":1,"pc":67224,"pid":26,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":276,"t_wall":1797369835.679205}
+{"args":{"hart":2,"pc":888254,"pid":27,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":277,"t_wall":1797369835.680609}
+{"args":{"hart":1,"pc":67680,"pid":27,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":278,"t_wall":1797369835.682623}
+{"args":{"hart":2,"pc":876952,"pid":26,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":279,"t_wall":1797369835.682682}
+{"args":{"message":"Access \u00b7 owner_request","source":"controller","state":{"authenticated":true,"kind":"owner_request","owner":"launcher","received_ns":126961253225401,"request":"9c7049ab8cd04281742f4b2cc367f9aa","started_ns":126961252928931,"world":"57408790f3af7ae56df350fc89cf0cc5"},"text":"Owner access"},"dir":"note","name":"note","seq":280,"t_wall":1797369835.708979}
+{"args":{"message":"Access \u00b7 offer_console","source":"controller","state":{"actor":"controller","kind":"offer_console","owner":"launcher","request":"9c7049ab8cd04281742f4b2cc367f9aa","world":"57408790f3af7ae56df350fc89cf0cc5"},"text":"Owner access"},"dir":"note","name":"note","seq":281,"t_wall":1797369835.709158}
+{"args":{"occupied":19,"request":"9c7049ab8cd04281742f4b2cc367f9aa","reserve":true,"reserved_hart":3,"text":"Owner capacity"},"dir":"note","name":"note","seq":282,"t_wall":1797369835.709198}
+{"args":{"message":"Access \u00b7 control","source":"controller","state":{"authorized":true,"client_ns":126961420826628,"confirmed_ns":126961430363546,"fresh":true,"kind":"control","owner":"launcher","proof":"2e7838c4deb02e7358a38da4994d55a78a7af5f8b2c0f6b2600e9c0a75456034","request":"9c7049ab8cd04281742f4b2cc367f9aa","rights_preserved":true,"state_preserved":true,"world":"57408790f3af7ae56df350fc89cf0cc5"},"text":"Owner access"},"dir":"note","name":"note","seq":283,"t_wall":1797369835.886137}
+{"args":{"message":"Access \u00b7 disconnect","source":"controller","state":{"kind":"disconnect","observed_ns":126961590465770,"owner":"launcher","request":"9c7049ab8cd04281742f4b2cc367f9aa","status":0,"world":"57408790f3af7ae56df350fc89cf0cc5"},"text":"Owner access"},"dir":"note","name":"note","seq":284,"t_wall":1797369836.046246}
+{"args":{"message":"Access \u00b7 disconnect","source":"controller","state":{"kind":"disconnect","observed_ns":126961620120493,"owner":"launcher","request":"9e11c0a16cf56c6b09810a64b12f921e","status":-1,"world":"57408790f3af7ae56df350fc89cf0cc5"},"text":"Owner access"},"dir":"note","name":"note","seq":285,"t_wall":1797369836.075895}
+{"args":{"message":"Access \u00b7 close","source":"controller","state":{"confirmed":3,"kind":"close","requests":3},"text":"Owner access"},"dir":"note","name":"note","seq":286,"t_wall":1797369836.214542}
+{"args":{"access":{"confirmed":3,"coverage":"observed","history":{"assumptions_lost":[],"closed":true,"contract":"fb67687a90958a80b5244181f2815f17298508e7e8d4041649c7e7007f3de571","events":14,"pending":[],"status":"met","violations":[]},"requests":3,"status":"met"},"changes":[],"dispatches":{"1":1362,"2":233,"3":250},"exit_status":0,"file_spills":0,"forks":27,"home":{"digest":"4fad00c9cb95124730448e6b3d9a8f6a08369a0e5e685e65b8fef3e08c8f873d","epoch":2,"machine":"ba818fa7693676e98793165ebb9a4d54","revision":9,"world":"57408790f3af7ae56df350fc89cf0cc5"},"image_sha256":"659d3048d0849dcd03308ece5214c896f657dde1c76ab7a30e9727e3ed8d309b","migrations":253,"provider_counts":{},"syscalls":{"115":18,"133":1,"134":66,"135":82,"144":34,"146":34,"160":6,"167":35,"17":3,"172":6,"173":6,"174":34,"175":6,"176":40,"177":6,"214":140,"215":3,"220":27,"221":24,"222":3,"226":28,"24":18,"25":8,"258":28,"260":19,"261":28,"278":28,"29":3,"293":28,"56":32,"57":65,"59":7,"63":134,"64":560,"71":3,"73":108,"78":28,"79":35,"80":16,"94":12,"96":28,"99":55},"text":"Unix session ended","unsupported":{"167":35,"258":28,"293":28,"71":3}},"dir":"note","name":"note","seq":287,"t_wall":1797369836.214778}
+{"args":{"hart":1},"dir":"cmd","name":"park","result":{"csrs":{"mcause":9223372036854775811,"mepc":2151678136,"mie":2184,"mip":8,"mstatus":9223372079804475520,"mtval":0,"satp":9223372036855302180},"pc":2151678136,"priv":1,"x":[0,1059814,2152730624,1684512,1714016,2,1,0,1665936,0,0,0,16776040,16776040,0,0,0,115,2,1000,16776696,1682528,1000,66112,58,1708424,0,0,115,1712424,71934013242313983,65536]},"result_digest":"sha256:94429326c2df8cd50d91d41b1ac9ba67293a443ecaf9aa0f077b621673cf2acc","seq":288,"t_wall":1797369836.233271}
+{"args":{"count":4,"running_mask":14},"dir":"evt","name":"tick","seq":289,"t_wall":1797369836.233363}
+{"args":{"count":8,"running_mask":14},"dir":"evt","name":"tick","seq":290,"t_wall":1797369836.233385}
+{"args":{"count":12,"running_mask":14},"dir":"evt","name":"tick","seq":291,"t_wall":1797369836.2334}
+{"args":{"count":16,"running_mask":14},"dir":"evt","name":"tick","seq":292,"t_wall":1797369836.233413}
+{"args":{"count":20,"running_mask":14},"dir":"evt","name":"tick","seq":293,"t_wall":1797369836.233425}
+{"args":{"count":24,"running_mask":14},"dir":"evt","name":"tick","seq":294,"t_wall":1797369836.233438}
+{"args":{"count":28,"running_mask":14},"dir":"evt","name":"tick","seq":295,"t_wall":1797369836.233449}
+{"args":{"count":32,"running_mask":14},"dir":"evt","name":"tick","seq":296,"t_wall":1797369836.233461}
+{"args":{"count":36,"running_mask":14},"dir":"evt","name":"tick","seq":297,"t_wall":1797369836.233473}
+{"args":{"count":40,"running_mask":14},"dir":"evt","name":"tick","seq":298,"t_wall":1797369836.233484}
+{"args":{"count":44,"running_mask":14},"dir":"evt","name":"tick","seq":299,"t_wall":1797369836.233496}
+{"args":{"count":48,"running_mask":14},"dir":"evt","name":"tick","seq":300,"t_wall":1797369836.233507}
+{"args":{"count":52,"running_mask":14},"dir":"evt","name":"tick","seq":301,"t_wall":1797369836.233519}
+{"args":{"count":56,"running_mask":14},"dir":"evt","name":"tick","seq":302,"t_wall":1797369836.233531}
+{"args":{"count":60,"running_mask":14},"dir":"evt","name":"tick","seq":303,"t_wall":1797369836.233543}
+{"args":{"count":64,"running_mask":14},"dir":"evt","name":"tick","seq":304,"t_wall":1797369836.233555}
+{"args":{"count":68,"running_mask":14},"dir":"evt","name":"tick","seq":305,"t_wall":1797369836.233577}
+{"args":{"count":72,"running_mask":14},"dir":"evt","name":"tick","seq":306,"t_wall":1797369836.23359}
+{"args":{"count":76,"running_mask":14},"dir":"evt","name":"tick","seq":307,"t_wall":1797369836.233602}
+{"args":{"count":80,"running_mask":14},"dir":"evt","name":"tick","seq":308,"t_wall":1797369836.233613}
+{"args":{"count":84,"running_mask":14},"dir":"evt","name":"tick","seq":309,"t_wall":1797369836.233626}
+{"args":{"count":88,"running_mask":14},"dir":"evt","name":"tick","seq":310,"t_wall":1797369836.233637}
+{"args":{"count":92,"running_mask":14},"dir":"evt","name":"tick","seq":311,"t_wall":1797369836.233664}
+{"args":{"count":96,"running_mask":14},"dir":"evt","name":"tick","seq":312,"t_wall":1797369836.233677}
+{"args":{"count":100,"running_mask":14},"dir":"evt","name":"tick","seq":313,"t_wall":1797369836.233689}
+{"args":{"count":104,"running_mask":14},"dir":"evt","name":"tick","seq":314,"t_wall":1797369836.233701}
+{"args":{"hart":2},"dir":"cmd","name":"park","result":{"csrs":{"mcause":9223372036854775811,"mepc":2151678136,"mie":2184,"mip":8,"mstatus":9223372079804475520,"mtval":0,"satp":9223372036855302178},"pc":2151678136,"priv":1,"x":[0,1059814,2152734720,1684512,1714016,2,1,0,1665936,0,0,0,16776040,16776040,0,0,0,115,2,1000,16776696,1682528,1000,66112,58,1708424,0,0,115,1712424,71934013242313983,65536]},"result_digest":"sha256:338d09bc8c5e8032bc5aa2905adf31f166a8e4a0bda4d7002f19a9c08f6ff421","seq":315,"t_wall":1797369836.235023}
+{"args":{"hart":3},"dir":"cmd","name":"park","result":{"csrs":{"mcause":9223372036854775811,"mepc":2151678136,"mie":2184,"mip":8,"mstatus":9223372079804475520,"mtval":0,"satp":9223372036855302182},"pc":2151678136,"priv":1,"x":[0,338906,2152738816,1684512,1714016,2,1,0,1716720,4,0,0,1712424,0,1716720,1716720,0,94,3,1000,16776648,1682528,1000,66112,58,1708424,0,0,57,1712424,40,65536]},"result_digest":"sha256:85af3c9b1643b1f4c6ab3c46abf0af1f31d1784344b3b7e914c352bccf3d2c88","seq":316,"t_wall":1797369836.236437}
+{"args":{"backend":"gateport-uart","text":"rig closed"},"dir":"note","name":"note","seq":317,"t_wall":1797369836.300529}

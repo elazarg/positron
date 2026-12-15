@@ -1,0 +1,98 @@
+[
+  {
+    "machine": "820671b3ab126b7d627e24169e95e65f",
+    "boots": [
+      {
+        "epoch": 1,
+        "world": "9a96aceda4f70f1c37402ad5fa5864e6",
+        "start": 1,
+        "end": 3,
+        "access": "met"
+      },
+      {
+        "epoch": 2,
+        "world": "4063099e08caed7b0bf2617efe208b32",
+        "start": 3,
+        "end": 3,
+        "access": "met"
+      }
+    ],
+    "harts": 2,
+    "started_ns": 127435315345095,
+    "finished_ns": 127435863352450,
+    "command_ms": 548.007,
+    "rescue": [
+      "0",
+      "truncate: /tmp/rejected: truncate: No space left on device",
+      "rescued",
+      "8192"
+    ],
+    "reopened": [
+      "rescued"
+    ]
+  },
+  {
+    "machine": "2fd3cb8f11696a32e74a4e4a50d9c6b8",
+    "boots": [
+      {
+        "epoch": 1,
+        "world": "528a1090de30a135e35c6bc525b8f5a9",
+        "start": 1,
+        "end": 3,
+        "access": "met"
+      },
+      {
+        "epoch": 2,
+        "world": "fdb58b7acadb8a73923a31f06f1bef6c",
+        "start": 3,
+        "end": 3,
+        "access": "met"
+      }
+    ],
+    "harts": 2,
+    "started_ns": 127451281685063,
+    "finished_ns": 127451854845800,
+    "command_ms": 573.161,
+    "rescue": [
+      "0",
+      "truncate: /tmp/rejected: truncate: No space left on device",
+      "rescued",
+      "8192"
+    ],
+    "reopened": [
+      "rescued"
+    ]
+  },
+  {
+    "machine": "d76a1b8d86e4a9482a39e4aa1c54cf16",
+    "boots": [
+      {
+        "epoch": 1,
+        "world": "3db800e768fc6ae0201bc0240bf8fc1a",
+        "start": 1,
+        "end": 3,
+        "access": "met"
+      },
+      {
+        "epoch": 2,
+        "world": "a8f235e516ef3ad4c72d6431a5ab5c7c",
+        "start": 3,
+        "end": 3,
+        "access": "met"
+      }
+    ],
+    "harts": 2,
+    "started_ns": 127455865308288,
+    "finished_ns": 127456487085772,
+    "command_ms": 621.777,
+    "rescue": [
+      "0",
+      "truncate: /tmp/rejected: truncate: No space left on device",
+      "rescued",
+      "8192"
+    ],
+    "reopened": [
+      "rescued"
+    ]
+  }
+]

@@ -1,0 +1,32 @@
+{"args":{"backend":"gateport-uart","capabilities":[],"git":"5331b42b6171d6b0405878ca12ff0787ea7f6967","proto_ver":2,"python":"3.14.4","schema":1,"t_iso":"2026-12-15T21:23:51Z","world":"unix"},"dir":"note","name":"session","seq":0,"t_wall":1797369831.250953}
+{"args":{},"dir":"cmd","name":"hello","result":{"backend":"gateport-uart","boot_hart":0,"dtb_addr":3219128320,"dtb_len":0,"gate_len":77824,"gate_start":2147483648,"gate_ver":3,"nharts":4,"proto_ver":2,"tick_us":100000},"result_digest":"sha256:c6a7b9a2795d459ccddeb75f4c47099cca579bcbac4bf4580ea1f8cf163f5a5d","seq":1,"t_wall":1797369831.951891}
+{"args":{"count":2,"running_mask":0},"dir":"evt","name":"tick","seq":2,"t_wall":1797369831.951985}
+{"args":{"addr":2151677952,"data":{"blob":"sha256:e95713c42a444b1ccfea2adf04a7e18bce0806768449a793b2f8b41c5ea4faf5","len":398,"sha256":"sha256:e95713c42a444b1ccfea2adf04a7e18bce0806768449a793b2f8b41c5ea4faf5"}},"dir":"cmd","name":"poke","seq":3,"t_wall":1797369831.963276}
+{"args":{"count":3,"running_mask":0},"dir":"evt","name":"tick","seq":4,"t_wall":1797369831.963336}
+{"args":{"target":{"kind":"direct","pc":2151677964,"priv":1},"vec":18},"dir":"cmd","name":"route","seq":5,"t_wall":1797369831.964424}
+{"args":{"target":{"kind":"direct","pc":2151677964,"priv":1},"vec":19},"dir":"cmd","name":"route","seq":6,"t_wall":1797369831.965308}
+{"args":{"target":{"kind":"direct","pc":2151677964,"priv":1},"vec":20},"dir":"cmd","name":"route","seq":7,"t_wall":1797369831.966205}
+{"args":{"target":{"kind":"direct","pc":2151677964,"priv":1},"vec":22},"dir":"cmd","name":"route","seq":8,"t_wall":1797369831.966993}
+{"args":{"target":{"kind":"direct","pc":2151677964,"priv":1},"vec":24},"dir":"cmd","name":"route","seq":9,"t_wall":1797369831.967759}
+{"args":{"target":{"kind":"direct","pc":2151677964,"priv":1},"vec":28},"dir":"cmd","name":"route","seq":10,"t_wall":1797369831.968515}
+{"args":{"target":{"kind":"direct","pc":2151677964,"priv":1},"vec":29},"dir":"cmd","name":"route","seq":11,"t_wall":1797369831.969273}
+{"args":{"target":{"kind":"direct","pc":2151677964,"priv":1},"vec":31},"dir":"cmd","name":"route","seq":12,"t_wall":1797369831.970022}
+{"args":{"hart":1,"pc":2151677952,"priv":1,"regs":{"a0":2152730624}},"dir":"cmd","name":"run","seq":13,"t_wall":1797369831.972239}
+{"args":{"hart":2,"pc":2151677952,"priv":1,"regs":{"a0":2152734720}},"dir":"cmd","name":"run","seq":14,"t_wall":1797369831.973793}
+{"args":{"hart":3,"pc":2151677952,"priv":1,"regs":{"a0":2152738816}},"dir":"cmd","name":"run","seq":15,"t_wall":1797369831.975286}
+{"args":{"digest":"4e23e61de9f79c3187a6e954666b1c02d524262faca8a434fb32b48a79fcc7eb","epoch":1,"machine":"ba818fa7693676e98793165ebb9a4d54","revision":1,"text":"Home mounted","world":"290bffa0e99070eca17131f5a663f591"},"dir":"note","name":"note","seq":16,"t_wall":1797369832.176378}
+{"args":{"message":"Access \u00b7 open","source":"controller","state":{"budget_ms":2000,"kind":"open","owner":"launcher","world":"290bffa0e99070eca17131f5a663f591"},"text":"Owner access"},"dir":"note","name":"note","seq":17,"t_wall":1797369832.177273}
+{"args":{"message":"Access \u00b7 owner_request","source":"controller","state":{"authenticated":true,"kind":"owner_request","owner":"launcher","received_ns":126957855332415,"request":"78a931307a274304fe734092256ce773","started_ns":126957850408524,"world":"290bffa0e99070eca17131f5a663f591"},"text":"Owner access"},"dir":"note","name":"note","seq":18,"t_wall":1797369832.311166}
+{"args":{"message":"Access \u00b7 offer_console","source":"controller","state":{"actor":"controller","kind":"offer_console","owner":"launcher","request":"78a931307a274304fe734092256ce773","world":"290bffa0e99070eca17131f5a663f591"},"text":"Owner access"},"dir":"note","name":"note","seq":19,"t_wall":1797369832.311351}
+{"args":{"occupied":0,"request":"78a931307a274304fe734092256ce773","reserve":false,"reserved_hart":3,"text":"Owner capacity"},"dir":"note","name":"note","seq":20,"t_wall":1797369832.311393}
+{"args":{"hart":1,"pc":1060248,"pid":3,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":21,"t_wall":1797369832.414894}
+{"args":{"hart":2,"pc":743718,"pid":2,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":22,"t_wall":1797369832.435189}
+{"args":{"hart":1,"pc":743718,"pid":2,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":23,"t_wall":1797369832.436625}
+{"args":{"hart":1,"pc":1060248,"pid":4,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":24,"t_wall":1797369832.470231}
+{"args":{"hart":2,"pc":743718,"pid":2,"previous":1,"text":"user context moved"},"dir":"note","name":"note","seq":25,"t_wall":1797369832.495718}
+{"args":{"hart":1,"pc":743718,"pid":2,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":26,"t_wall":1797369832.499397}
+{"args":{"message":"Access \u00b7 control","source":"controller","state":{"authorized":true,"client_ns":126958051034640,"confirmed_ns":126958060721719,"fresh":true,"kind":"control","owner":"launcher","proof":"6ad6cb361021d20b0c136fa03cd66e346a457dbb094e10035fb935183daed64b","request":"78a931307a274304fe734092256ce773","rights_preserved":true,"state_preserved":true,"world":"290bffa0e99070eca17131f5a663f591"},"text":"Owner access"},"dir":"note","name":"note","seq":27,"t_wall":1797369832.516529}
+{"args":{"hart":1,"pc":1060248,"pid":5,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":28,"t_wall":1797369832.61383}
+{"args":{"hart":1,"pc":1060248,"pid":6,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":29,"t_wall":1797369832.646339}
+{"args":{"hart":1,"pc":1060248,"pid":7,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":30,"t_wall":1797369832.681826}
+{"args":{"hart":1,"pc":1060248,"pid":8,"previous":2,"text":"user context moved"},"dir":"note","name":"note","seq":31,"t_wall":1797369832.713032}

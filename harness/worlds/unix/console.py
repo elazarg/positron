@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+from contextlib import ExitStack
 from pathlib import Path
 import secrets
 import select
@@ -32,14 +33,15 @@ def peer_allowed(sock):
     return uid == os.geteuid()
 
 
-def endpoint(directory, operation):
+def endpoint(directory, operation, *, rescue=False):
     # Stay within the Unix socket path limit even in a deep checkout.
     fd = os.open(directory, os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
         info = os.fstat(fd)
         if info.st_uid != os.geteuid() or info.st_mode & 0o077:
             raise ValueError("The owner workdir must be private to its launcher")
-        operation(f"/proc/self/fd/{fd}/owner.sock")
+        name = "rescue.sock" if rescue else "owner.sock"
+        operation(f"/proc/self/fd/{fd}/{name}")
     finally:
         os.close(fd)
 
@@ -59,7 +61,8 @@ def receive(sock):
 class Console:
     """Keep all I/O nonblocking on the scheduler side, including a stalled PTY."""
 
-    def __init__(self, sock, terminal_type):
+    def __init__(self, sock, terminal_type, rescue=False):
+        self.rescue = rescue
         self.sock = sock
         self.tty = terminal_type(True)
         self.pid = self.request = self.status = None
@@ -123,6 +126,9 @@ class Console:
         self.want_tty = command is None
         argv = ["/bin/sh", "-c", PROBE, "owner", request, "/bin/sh"]
         argv.extend(["-i"] if self.want_tty else ["-c", command])
+        if provider.reserve_hart:
+            provider.log.note("Owner capacity", request=request, reserve=self.rescue,
+                              occupied=len(provider.tasks), reserved_hart=provider.reserve_hart)
         provider.launch(argv, env, console=self)
         return True
 
@@ -199,8 +205,8 @@ class Console:
             access.disconnect(self.request, status, time.monotonic_ns())
 
 
-def serve(directory, spec, budget_ms, provider, env):
-    world = secrets.token_hex(16)
+def serve(directory, spec, budget_ms, provider, env, *, boot=None):
+    world = boot.world if boot else secrets.token_hex(16)
     tree = provider.tree
     for path in ("/proc/sys", "/proc/sys/kernel", "/proc/sys/kernel/random"):
         tree.add(path, stat.S_IFDIR | 0o555)
@@ -209,26 +215,37 @@ def serve(directory, spec, budget_ms, provider, env):
     access = Access(directory, provider.log, spec, world, budget_ms)
     consoles = set()
     (directory / "receipts").mkdir(mode=0o700)
-    with socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET) as listener:
-        endpoint(directory, listener.bind)
-        path = directory / "owner.sock"
-        path.chmod(0o600)
-        listener.listen(8)
-        listener.setblocking(False)
+    with ExitStack() as stack:
+        listeners = {}
+        for rescue in ([False, True] if boot else [False]):
+            listener = stack.enter_context(socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET))
+            endpoint(directory, listener.bind, rescue=rescue)
+            path = directory / ("rescue.sock" if rescue else "owner.sock")
+            stack.callback(path.unlink, missing_ok=True)
+            path.chmod(0o600)
+            listener.listen(8)
+            listener.setblocking(False)
+            listeners[listener] = rescue
         descriptor = directory / "owner.tmp"
         descriptor.write_text(encode(dict(world=world, budget_ms=budget_ms))+"\n")
         descriptor.replace(directory / "owner.json")
-        print(f"World {world} ready. Use ./positron world unix --attach {directory}", flush=True)
+        if boot:
+            boot.publish()
+            print(f"Machine {boot.profile['machine']} boot {boot.epoch}.", flush=True)
+        print(f"World {world} ready. Use ./positron world unix --attach {boot.root if boot else directory}",
+              flush=True)
         stopping = False
         try:
             while not stopping:
                 now = time.monotonic_ns()
                 access.tick(now)
-                if select.select([listener], [], [], 0)[0]:
+                for listener in select.select(list(listeners), [], [], 0)[0]:
+                    rescue = listeners[listener]
                     sock, _ = listener.accept()
                     sock.setblocking(False)
-                    if peer_allowed(sock) and len(consoles) < 32:
-                        consoles.add(Console(sock, terminal_type))
+                    count = sum(c.rescue == rescue for c in consoles)
+                    if peer_allowed(sock) and count < (3 if rescue else 32):
+                        consoles.add(Console(sock, terminal_type, rescue))
                     else:
                         sock.close()
                 for c in list(consoles):
@@ -267,13 +284,12 @@ def serve(directory, spec, budget_ms, provider, env):
                 if not provider.advance():
                     time.sleep(.0005 if consoles else .005)
         finally:
-            path.unlink(missing_ok=True)
             for c in consoles:
                 c.close(provider, access)
     return access.finish()
 
 
-def client(directory: Path, command, *, stop=False, pin=None):
+def client(directory: Path, command, *, stop=False, pin=None, rescue=False):
     descriptor = parse((directory / "owner.json").read_text())
     world = descriptor.get("world") if isinstance(descriptor, dict) else None
     if not identifier(world) or pin is not None and pin != world:
@@ -284,7 +300,7 @@ def client(directory: Path, command, *, stop=False, pin=None):
     started = time.monotonic_ns()
     with socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET) as sock:
         sock.settimeout(max(32, budget/1000+2))
-        endpoint(directory, sock.connect)
+        endpoint(directory, sock.connect, rescue=rescue)
         if not peer_allowed(sock):
             raise ValueError("Unexpected world owner")
         interactive = not stop and command is None

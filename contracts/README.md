@@ -60,6 +60,15 @@ guest retains UID and GID 1000. A guest cannot rename entries in `/etc`.
 A writable directory permits the very same names. The default Unix
 launch still ends with its terminal.
 
+The optional [durable world](../worlds/unix/README.md#recover-a-durable-home)
+separates the lifetime of a machine from the lifetime of a boot. The
+`world` binding in an access request still names exactly one boot. A
+recovered home cannot satisfy a pending request from the interrupted
+history. The [trial](../bench/results/DURABLE.md) checks both identities
+and the recovered bytes separately. The owner chooses persistence and
+automatic restart at launch. The access rules grant no authority to
+undo guest changes or reissue an interrupted command.
+
 ### What if a bit changes?
 
 The [pinned BusyBox contract](busybox.json) treats a measured loss of

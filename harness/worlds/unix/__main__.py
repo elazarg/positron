@@ -10,6 +10,7 @@ import os
 import re
 import select
 import shutil
+import sqlite3
 import stat
 import subprocess
 import sys
@@ -23,7 +24,7 @@ from pathlib import Path
 from harness.elf import ElfImage
 from harness.history import parse
 from harness.transcript.replay import validate
-from . import access, console
+from . import access, console, durable
 from .control import Control
 from .identity import IMAGE_HASH, ImageContract, check_spec
 from .machine import GATE, RELAY, ROOT, machine
@@ -134,7 +135,7 @@ class Terminal:
             os.close(self.master)
 
 
-def session(args, directory, binary):
+def session(args, directory, binary, *, boot=None):
     interactive = not args.owner and not args.command and os.isatty(0)
     policy = Optimistic(args.patience) if args.policy == "optimistic" else None
     terminal = Terminal(interactive, policy)
@@ -153,7 +154,7 @@ def session(args, directory, binary):
             print("Enter a local username." if policy else "This console accepts guest.")
     env = [f"HOME=/home/{user}", "PATH=/bin:/usr/bin", f"USER={user}", f"LOGNAME={user}",
            "SHELL=/bin/sh", "TERM=xterm", "LC_ALL=C", "TZ=UTC0", f"PS1={user}@positron:\\w$ "]
-    with machine(directory, relays) as (ram, log, interrupt):
+    with machine(directory, relays, durable=bool(boot)) as (ram, log, interrupt):
         image = ElfImage.parse(binary)
         contract = ImageContract(args.contract, binary, image, directory, log) if args.contract and not args.owner else None
         provider = Provider(ram, harts, binary, image, terminal, log, interrupt, user, contract)
@@ -166,7 +167,9 @@ def session(args, directory, binary):
         workshop = Workshop(ram, interrupt, args.guards) if args.evolve else None
         control = Control(directory, args.allow_provider, workshop, policy)
         if args.owner:
-            outcome = console.serve(directory, args.contract, args.access_ms, provider, env)
+            if boot:
+                boot.mount(provider)
+            outcome = console.serve(directory, args.contract, args.access_ms, provider, env, boot=boot)
             status = 0 if outcome["status"] == "met" else 125
         else:
             argv = ["/bin/sh"]
@@ -191,6 +194,8 @@ def session(args, directory, binary):
                                          outstanding=len(policy.promised))
         if args.owner:
             result["access"] = outcome
+            if boot:
+                result["home"] = boot.state()
         if contract:
             result["history"] = contract.finish(status)
         log.note("Unix session ended", **result)
@@ -212,6 +217,12 @@ def main():
     parser.add_argument("--workdir", type=Path)
     parser.add_argument("--contract", type=Path, help="pinned userspace or owner access contract")
     clients = parser.add_mutually_exclusive_group()
+    parser.add_argument("--durable", action="store_true", help="keep the guest home in a private local database")
+    parser.add_argument("--recover", type=Path, help="start a fresh boot with the last committed home")
+    parser.add_argument("--watch", action="store_true", help="recover a durable world after supervisor death")
+    parser.add_argument("--expect-machine", help="require this durable identity across boots")
+    clients.add_argument("--backup", type=Path, help="branch a committed home into a fresh --workdir")
+    clients.add_argument("--rescue", type=Path, help="use the reserved owner console on a durable machine")
     clients.add_argument("--attach", type=Path, help="open a new shell on a running owner world")
     clients.add_argument("--stop", type=Path, help="close an idle owner world")
     parser.add_argument("--expect-world", help="require this boot ID when attaching or stopping")
@@ -230,18 +241,42 @@ def main():
     parser.add_argument("--trace", action="store_true", help="print numeric syscall trace on stderr")
     args = parser.parse_args()
     args.owner = False
-    if args.attach or args.stop:
+    if args.backup:
+        if (not args.workdir or args.durable or args.recover or args.watch or args.contract or args.command
+                or args.expect_machine or args.expect_world or args.evolve or args.allow_provider
+                or args.trace or args.harts or args.policy or args.guards or args.access_ms is not None):
+            parser.error("Use --backup DIR --workdir NEW")
+        try:
+            print(json.dumps(durable.backup(args.backup, args.workdir), indent=2))
+            return 0
+        except (OSError, ValueError, sqlite3.Error, KeyError, TypeError) as exc:
+            parser.error(str(exc))
+    if args.attach or args.stop or args.rescue:
         if (args.workdir or args.contract or args.evolve or args.policy or args.guards or args.harts
+                or args.recover or args.durable or args.watch
                 or args.allow_provider or args.trace or args.access_ms is not None or args.stop and args.command):
             parser.error("Client flags cannot configure a world")
         try:
-            return console.client(args.attach or args.stop, "\n".join(args.command) if args.command else None,
-                                  stop=bool(args.stop), pin=args.expect_world)
-        except (OSError, ValueError) as exc:
+            root = args.attach or args.stop or args.rescue
+            target = durable.locate(root, args.expect_machine)
+            return console.client(target, "\n".join(args.command) if args.command else None,
+                                  stop=bool(args.stop), pin=args.expect_world, rescue=bool(args.rescue))
+        except (OSError, ValueError, KeyError, TypeError) as exc:
             print(f"Owner console unavailable. {exc}", file=sys.stderr)
             return 125
     if args.expect_world is not None:
-        parser.error("--expect-world requires --attach or --stop")
+        parser.error("--expect-world requires --attach, --rescue or --stop")
+    if args.recover and (args.durable or args.workdir or args.contract or args.harts or args.command
+                         or args.evolve or args.policy or args.guards or args.allow_provider or args.trace
+                         or args.access_ms is not None):
+        parser.error("Recovery uses the recorded launch configuration")
+    if args.expect_machine and not args.recover:
+        parser.error("--expect-machine requires a client or --recover")
+    if args.watch and not (args.durable or args.recover):
+        parser.error("--watch needs --durable or --recover")
+    if args.durable and not args.contract:
+        args.contract = ROOT / "contracts/owner-access.json"
+    args.contract_path = args.contract
     if args.contract:
         if args.evolve or args.policy or args.allow_provider or args.guards:
             parser.error("This contract mode excludes provider changes and response substitution")
@@ -265,6 +300,8 @@ def main():
     if not 0 < args.patience <= 300:
         parser.error("--patience must be positive and at most 300 seconds")
     args.harts = args.harts or (2 if args.evolve else 3)
+    if args.durable and (not args.owner or args.harts < 2 or not args.workdir):
+        parser.error("--durable needs --workdir, owner access and at least two execution harts")
     if args.evolve and args.harts >= HART:
         parser.error("--evolve leaves at most two harts for user tasks")
     if args.guards and not args.evolve:
@@ -274,17 +311,23 @@ def main():
         parser.error("--guards expects a JSON object keyed by syscall number")
     if not (GATE.exists() and RELAY.exists()):
         parser.error("run ./positron build first")
+    if args.watch:
+        return durable.watch(args, args.recover or args.workdir)
     binary = busybox()
-    if args.workdir:
+    if args.recover:
+        directory = args.recover
+    elif args.workdir:
         args.workdir.mkdir(mode=0o700, parents=True, exist_ok=False)
         directory = args.workdir
     else:
         (ROOT / "run").mkdir(exist_ok=True)
         directory = Path(tempfile.mkdtemp(prefix="unix-", dir=ROOT / "run"))
     try:
+        if args.durable or args.recover:
+            return durable.run(args, directory, binary, session)
         return session(args, directory, binary)
-    except (OSError, ValueError) as exc:
-        if not args.contract:
+    except (OSError, ValueError, KeyError, TypeError, sqlite3.Error) as exc:
+        if not (args.contract or args.recover):
             raise
         print(f"Unix session stopped. {exc}", file=sys.stderr)
         return 125

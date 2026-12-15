@@ -30,6 +30,7 @@ import os
 import shutil
 import socket
 import subprocess
+import sys
 import time
 from dataclasses import dataclass, field, replace
 
@@ -85,6 +86,7 @@ class MachineConfig:
     #: debugger; the gate backend also starts halted so that no `hello` can be
     #: emitted before the harness is listening.
     paused: bool = True
+    exit_with_parent: bool = False
 
     def base_args(self) -> list[str]:
         """The arguments that describe the *machine*, shared with `dump_dtb`."""
@@ -183,6 +185,9 @@ class Machine:
         # the emulator the first time it printed a warning.
         log = open(self.log_path, "wb")
         self._log = log
+        if self.cfg.exit_with_parent:
+            helper = os.path.join(os.path.dirname(os.path.abspath(__file__)), "with_parent.py")
+            argv = [sys.executable, helper, str(os.getpid()), *argv]
         self._proc = subprocess.Popen(argv, stdin=subprocess.DEVNULL,
                                       stdout=log, stderr=log, cwd=self.workdir)
         deadline = time.monotonic() + timeout

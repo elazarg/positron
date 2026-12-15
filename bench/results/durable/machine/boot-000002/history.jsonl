@@ -1,0 +1,14 @@
+{"budget_ms":2000,"kind":"open","owner":"launcher","world":"57408790f3af7ae56df350fc89cf0cc5"}
+{"authenticated":true,"kind":"owner_request","owner":"launcher","received_ns":126959412198597,"request":"e22f9795821651ee39fd94901fb090db","started_ns":126959411308938,"world":"57408790f3af7ae56df350fc89cf0cc5"}
+{"actor":"controller","kind":"offer_console","owner":"launcher","request":"e22f9795821651ee39fd94901fb090db","world":"57408790f3af7ae56df350fc89cf0cc5"}
+{"authorized":true,"client_ns":126959587015997,"confirmed_ns":126959596857741,"fresh":true,"kind":"control","owner":"launcher","proof":"a0e4719920b3ce207605478f5ee2d7b01510297150b07acbd3274b115cc2059d","request":"e22f9795821651ee39fd94901fb090db","rights_preserved":true,"state_preserved":true,"world":"57408790f3af7ae56df350fc89cf0cc5"}
+{"kind":"disconnect","observed_ns":126959793503517,"owner":"launcher","request":"e22f9795821651ee39fd94901fb090db","status":0,"world":"57408790f3af7ae56df350fc89cf0cc5"}
+{"authenticated":true,"kind":"owner_request","owner":"launcher","received_ns":126960303343586,"request":"9e11c0a16cf56c6b09810a64b12f921e","started_ns":126960299530395,"world":"57408790f3af7ae56df350fc89cf0cc5"}
+{"actor":"controller","kind":"offer_console","owner":"launcher","request":"9e11c0a16cf56c6b09810a64b12f921e","world":"57408790f3af7ae56df350fc89cf0cc5"}
+{"authorized":true,"client_ns":126960487590908,"confirmed_ns":126960497358946,"fresh":true,"kind":"control","owner":"launcher","proof":"565747c43382e938e5d022fa83be2656b1bc526793f45eb10b9aaf9401ed6a63","request":"9e11c0a16cf56c6b09810a64b12f921e","rights_preserved":true,"state_preserved":true,"world":"57408790f3af7ae56df350fc89cf0cc5"}
+{"authenticated":true,"kind":"owner_request","owner":"launcher","received_ns":126961253225401,"request":"9c7049ab8cd04281742f4b2cc367f9aa","started_ns":126961252928931,"world":"57408790f3af7ae56df350fc89cf0cc5"}
+{"actor":"controller","kind":"offer_console","owner":"launcher","request":"9c7049ab8cd04281742f4b2cc367f9aa","world":"57408790f3af7ae56df350fc89cf0cc5"}
+{"authorized":true,"client_ns":126961420826628,"confirmed_ns":126961430363546,"fresh":true,"kind":"control","owner":"launcher","proof":"2e7838c4deb02e7358a38da4994d55a78a7af5f8b2c0f6b2600e9c0a75456034","request":"9c7049ab8cd04281742f4b2cc367f9aa","rights_preserved":true,"state_preserved":true,"world":"57408790f3af7ae56df350fc89cf0cc5"}
+{"kind":"disconnect","observed_ns":126961590465770,"owner":"launcher","request":"9c7049ab8cd04281742f4b2cc367f9aa","status":0,"world":"57408790f3af7ae56df350fc89cf0cc5"}
+{"kind":"disconnect","observed_ns":126961620120493,"owner":"launcher","request":"9e11c0a16cf56c6b09810a64b12f921e","status":-1,"world":"57408790f3af7ae56df350fc89cf0cc5"}
+{"confirmed":3,"kind":"close","requests":3}

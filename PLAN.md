@@ -454,7 +454,7 @@ intent from terminal interaction.
 | **First blind trial completed** — [Optimistic Fulfillment](worlds/unix/OPTIMISTIC.md) | Client and external operator | [Partial success](bench/results/OPTIMISTIC-v0.md). New behavior worked in-session. Login, long holds, an incompatible library and missing system views exposed the operator. Next, measure first useful output and follow-up consistency on another undisclosed task. |
 | **Next** — measure model judgment and latency | E0 supervisor and independent client | Give the model and a scripted worker the same mission, exceptions and telemetry. Vary the response deadline. Compare immediate answers, new programs and delegation on unseen clients. Report late decisions, time to install, repeat latency and client-visible errors. Feed client observations back before promotion. The optional Astra adapter has only been tested offline. |
 | **After E1** — replace the decision worker | E1 supervisor | Interrupt after a settings change with a pipe active and a file unlinked but still open. The successor verifies the effect without reissuing client work. Keep provider state live. |
-| **After E2** — durable home | E2 record service | Add a separately scoped persistence contract with explicit commit and error behavior. Test abrupt restart from receipts. Session scratch files remain disposable. |
+| **Unix prototype** — [durable home](bench/results/DURABLE.md) | Local SQLite and independent boot receipts | Exercise power loss and alternate storage. E2 record-service persistence remains open. |
 | **After E3** — replace the whole provider process | World transition mechanism and E4 supervisor | Transfer task frames, mappings, descriptor aliasing, pipe bytes, terminal state and in-flight effects. Revoke the old writer. Then move the syscall path inside and measure the remaining host dependence. |
 
 The Unix session can ship independently of E0. E0's TCP experiment still
@@ -506,7 +506,7 @@ when extending it.
 | Responsibility | Delivered | Remaining acceptance test |
 |---|---|---|
 | Owner | [Goal, permitted sources, thresholds, coverage and scope](contracts/README.md) | State a new goal before selecting a checker. Measure gaps and evidence delay as well as individual calls. |
-| History contracts | [Pinned Unix image trial](bench/results/HISTORY.md), correlated duties, conditional authority and [live owner access](bench/results/OWNER-ACCESS.md) | Test loss of the supervisor and requests that never reach it. Choose durable state and a separate owner revocation mechanism before promising access across restarts. |
+| History contracts | [Pinned Unix image trial](bench/results/HISTORY.md), correlated duties, conditional authority and [live owner access](bench/results/OWNER-ACCESS.md) | Measure attempts that never reach the supervisor. Define owner revocation and test independent recovery authority. |
 | Witness | Ordered client receipts, timed samples and a disposable DOS rehearsal | Challenge the checker on an unseen failure and vary initial state. Count false positives and unobserved intervals. |
 | Supervisor | Durable intent, generation checks, readback, controller replacement and replay preflight | Interrupt the actual supervisor during a device change. Reconcile from an independent receiver without repeating a committed effect. |
 | Worker | Fallible scripted choice, inherited pending change, optional model adapter | Give the worker a blind incident and a no-change case. Measure unnecessary interventions and recovery cost relative to a fixed policy. |
@@ -519,6 +519,12 @@ budget and negative tests for lost confirmation and changed identity.
 The live experiment covers re-entry with host authority, file lifetime
 and competition between local clients. Ordinary login failures remain
 a modeled case. The inspection example still runs on supplied facts.
+
+The [durable home trial](bench/results/DURABLE.md) kills a live Unix
+supervisor during a command and recovers on a fresh boot. Keep its
+commit boundary separate from service availability. Test a blocked
+provider, a full host disk and a separately administered standby next.
+A backup branch still requires a trusted copy and explicit provisioning.
 
 The distributed and hardware extensions remain deferred. The narrower
 service trials leave the TCP experiment and the model comparison open.

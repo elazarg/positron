@@ -1,0 +1,26 @@
+{
+  "marker": "929b0ca8aa7ef04997d0b29548112cae",
+  "lost_status": 125,
+  "machine": "ba818fa7693676e98793165ebb9a4d54",
+  "worlds": [
+    "290bffa0e99070eca17131f5a663f591",
+    "57408790f3af7ae56df350fc89cf0cc5"
+  ],
+  "branch": "2fbf2d15f791f5782e3ba7d5933feee1",
+  "recovered": [
+    "929b0ca8aa7ef04997d0b29548112cae",
+    "929b0ca8aa7ef04997d0b29548112cae",
+    "resumed"
+  ],
+  "rescue": [
+    "929b0ca8aa7ef04997d0b29548112cae",
+    "resumed"
+  ],
+  "copy": [
+    "929b0ca8aa7ef04997d0b29548112cae",
+    "resumed"
+  ],
+  "start_ns": 126958272937081,
+  "ready_ns": 126959341059748,
+  "controlled_ns": 126959818842430
+}

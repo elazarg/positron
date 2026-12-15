@@ -10,7 +10,7 @@ Start the session from the repository root.
 By default enter `guest` at the login prompt. The launcher trusts the local operator.
 There is one account, UID 1000, with no password or network login. Start in
 `/home/guest`. Type `exit` to end the session or Ctrl-] to disconnect.
-**All files are local to a machine.** A new launch starts with an empty home.
+**All files are local to a machine.** By default a launch starts with an empty home.
 The [owner console](#keep-a-machine-running-across-consoles) keeps that
 machine alive across multiple shell sessions.
 
@@ -96,7 +96,7 @@ client has a private PTY. Exit, disconnect and client death end that
 console's processes. Other consoles and the shared tree continue. No
 reconnection to a previous shell's job list or local variables is implied.
 
-**Stopping the supervisor discards the running machine.** Once all
+**In this mode shutdown discards the machine and its files.** Once all
 consoles have closed, stop it cleanly and check the resulting receipts.
 
 ```sh
@@ -135,6 +135,108 @@ slots, a wedged supervisor, lost storage and a reboot can still leave
 you without a working console. No AI is required. This mode uses the
 ordinary Unix executable policy. The pinned image contract below is a
 separate choice. Neither mode enables provider changes.
+
+## Recover a durable home
+
+Choose this mode when a new boot with the last committed home is acceptable.
+The launcher needs Linux, the normal Unix prerequisites
+and a private, unused work directory. Start a supervisor with automatic
+recovery in one terminal.
+
+```sh
+./positron world unix --durable --watch --workdir run/workstation
+```
+
+In another terminal, attach as usual. All consoles see the same home.
+
+```sh
+./positron world unix --attach run/workstation --command 'echo kept > before && mv before after'
+./positron world unix --rescue run/workstation --command 'cat after'
+./positron world unix --attach run/workstation
+```
+
+The rescue console has a separate local socket, five of the 24 task slots
+and the highest execution hart. Normal consoles share the other 19 slots
+and one or two execution harts. At least two execution harts are required.
+Rescue still uses the launching host account and the same guest UID, GID,
+files and permissions. The reserve takes capacity even while idle. It can
+help when ordinary processes fill their slots or keep their CPUs busy.
+Both paths depend on the same provider, memory, host and storage.
+
+### Restart and identity
+
+First close the clients. Stop the supervisor, then wait for it to finish
+before inspecting the receipts and starting again.
+
+```sh
+./positron world unix --stop run/workstation
+python3 -m harness.worlds.unix.durable run/workstation
+./positron world unix --recover run/workstation --watch
+```
+
+The machine ID survives. Each boot has a distinct world ID, a new
+`boot-NNNNNN/` directory and a separate access verdict. Add
+`--expect-machine ID` on attach, rescue, stop or recovery to pin the
+machine. Add `--expect-world ID` on a client to require a particular
+boot. The launcher publishes `current.json` when the new sockets are ready.
+A directory lock excludes a second supervisor. The database retains
+the initial image identity, owner contract, access budget and hart count.
+
+Without `--watch`, restart manually with `--recover`. The optional watcher
+makes up to three recovery attempts after a supervisor dies by signal
+following first publication. It stops on a normal exit, an error returned
+by the supervisor or a failed assessment. It cannot recover itself or
+a hung process. Clients must reconnect. A new boot cannot complete a
+previous boot's outstanding requests. The inspector labels any boot without
+a final receipt `unclosed`, including a currently running boot.
+
+### What is durable
+
+* The directory tree reachable from `/home/guest` survives, including
+  ordinary bytes, symbolic links, hard links within the tree, inode
+  numbers, modes, owners and the recorded modification times. References
+  that existed only outside it disappear. A persistent symbolic link can
+  consequently have a missing target. Durable machines return `EXDEV`
+  when asked to hard-link or rename a generated system entry, including
+  devices and process metadata. Copy the bytes of a regular system file
+  to keep a snapshot. Guest-created files can move between scratch and home.
+* Each changed filesystem syscall commits its effects to `home.sqlite`
+  before returning control to the guest. An entire shell command can
+  involve many commits. If a connection drops, inspect the actual files
+  before retrying. A result could have committed before the reply arrived.
+  The watcher never reissues a user's command.
+* A recovery rebuilds BusyBox and the rest of the initial system. It
+  discards memory, processes, open file descriptions, terminal state and
+  temporary files outside the home. A detected integrity failure stops
+  startup. The adapter never substitutes an empty home for a missing one.
+
+### Keep a separate copy
+
+Create an independent branch while the source is running or stopped.
+
+```sh
+./positron world unix --backup run/workstation --workdir run/standby
+./positron world unix --recover run/standby
+```
+
+The backup takes a consistent committed snapshot and validates the restored
+tree before publishing the database. The copy has a fresh machine ID and
+records the source ID, revision and digest. It receives no later writes.
+To transfer the copy, use the new backup's `home.sqlite` **before its
+first boot**. Provision it in a private directory owned by the authorized
+account on a compatible installation. After a machine has booted, its
+audit history also depends on its boot directories. Run `--backup` again
+to produce a new standalone copy. Treat this file as private guest
+data. It is unencrypted. Only use trusted backups. A copied database
+contains the home and recorded configuration, and confers control over
+that copy. It grants no rights to the running source.
+
+This is an explicit backup. Losing access to the sole host account
+before making a separately accessible copy still prevents recovery.
+The [crash trial](../../bench/results/DURABLE.md) covers a killed
+supervisor and two independent machine directories on one host. It does
+not establish continuous service, power-loss behavior or a second
+authority over a live session.
 
 ## Pin the userspace image
 

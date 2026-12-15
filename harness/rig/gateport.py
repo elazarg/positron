@@ -145,6 +145,7 @@ class GatePortRig(Rig):
                 kernel=kernel,
                 extra_args=self.cfg.machine.extra_args,
                 qemu=self.cfg.machine.qemu,
+                exit_with_parent=self.cfg.machine.exit_with_parent,
                 serial="socket",
                 paused=True,
             )

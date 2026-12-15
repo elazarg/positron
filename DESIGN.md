@@ -366,6 +366,40 @@ one covers arbitrary guest state, an unreachable supervisor or loss of the
 host. Authority to restore files is absent. The supervision path stays
 outside the guest's account database and needs no model decision.
 
+**A change of boot.** The optional [durable Unix world](worlds/unix/README.md#recover-a-durable-home)
+names a machine, a boot and a committed home revision independently.
+The machine names the owner configuration. The boot names the live access
+contract and the running processes. The revision identifies the home
+state attached to that machine. A reboot preserves the first identity
+and mounts the last revision under a fresh boot ID. A backup starts
+a different machine whose first revision identifies the copy's origin.
+
+A durable guest return has a local commit boundary. The single provider
+collects changes to reachable names, inode metadata and 64 KiB file blocks.
+Before resuming guest tasks after a changing syscall, it commits a complete
+namespace manifest and the changed blocks in one SQLite transaction.
+A failed syscall can have effects, so observing just its return code
+would miss changes. Recovery checks the manifest and block digests and
+reconstructs the virtual inode graph without translating guest names to
+host paths. The implementation walks the home on potentially mutating
+calls and synchronizes the database on changes. This pays for synchronous
+recovery in the path shared by other tasks.
+
+Acknowledgement is a later event. Termination between commit and reply
+can leave a caller uncertain about a completed operation. A watcher can
+reopen the committed home after losing a supervisor. It cannot infer
+that repeating the command is safe. Each boot has its own receipts.
+The inspector keeps an interrupted history unclosed even if its successor
+serves the next command correctly.
+
+The [capacity experiment](bench/results/DURABLE.md) assigns the rescue
+path a separate listener, five task slots and one execution hart.
+That capacity is unavailable to ordinary work. The provider can generate
+process metadata for a new shell even when guest storage is full. The
+provider, host and storage remain common dependencies. The launching account grants
+authority to connect. Custody of a separate copy can preserve access
+to the copied bytes without changing who controls the live source.
+
 ### 5.6 What must survive a change underneath a program?
 
 An installed world can offer a **compatibility contract**. The operator

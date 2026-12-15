@@ -1,0 +1,4 @@
+{"budget_ms":2000,"kind":"open","owner":"launcher","world":"290bffa0e99070eca17131f5a663f591"}
+{"authenticated":true,"kind":"owner_request","owner":"launcher","received_ns":126957855332415,"request":"78a931307a274304fe734092256ce773","started_ns":126957850408524,"world":"290bffa0e99070eca17131f5a663f591"}
+{"actor":"controller","kind":"offer_console","owner":"launcher","request":"78a931307a274304fe734092256ce773","world":"290bffa0e99070eca17131f5a663f591"}
+{"authorized":true,"client_ns":126958051034640,"confirmed_ns":126958060721719,"fresh":true,"kind":"control","owner":"launcher","proof":"6ad6cb361021d20b0c136fa03cd66e346a457dbb094e10035fb935183daed64b","request":"78a931307a274304fe734092256ce773","rights_preserved":true,"state_preserved":true,"world":"290bffa0e99070eca17131f5a663f591"}

@@ -1,0 +1,11 @@
+{
+  "machine": "5f3357d4d5ef708082106f4dd5677ed1",
+  "interrupted": "ab53ffbfcfa07a39815bd344a66f1547",
+  "recovered": "69d52f12cd57b20d424146e25ffbd07d",
+  "recovered_revision": 7,
+  "latest_revision": 9,
+  "branch_revision": 8,
+  "ordinary_tasks": 19,
+  "ready_ms": 1061.969,
+  "command_ms": 1558.654
+}

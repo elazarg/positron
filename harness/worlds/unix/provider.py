@@ -97,6 +97,8 @@ class Provider:
         self.ram = ram
         self.harts = harts
         self.tree = Tree(binary, user)
+        self.home_store = None
+        self.reserve_hart = None
         self.image = image
         self.contract = contract
         self.code = contract.pages if contract else None
@@ -116,7 +118,10 @@ class Provider:
         self.status = None
         self.start_time = time.monotonic()
 
-    def allocate(self):
+    def allocate(self, console=None):
+        if self.reserve_hart:
+            used = sum(p.console.rescue == console.rescue for p in self.tasks.values())
+            require(used < (5 if console.rescue else SLOTS - 5), errno.EAGAIN)
         used = {p.mem.slot for p in self.tasks.values()}
         slot = next((i for i in range(SLOTS) if i not in used), None)
         require(slot is not None, errno.EAGAIN)
@@ -133,7 +138,7 @@ class Provider:
         fds = {i: Handle(self.tree.tty, os.O_RDWR) for i in range(3)}
         if stdout is not None:
             fds[1] = Handle(stdout, os.O_WRONLY)
-        proc = Task(pid, 0, self.allocate(), self.tree.home, fds, [], group=pid, console=console)
+        proc = Task(pid, 0, self.allocate(console), self.tree.home, fds, [], group=pid, console=console)
         if console is not None:
             console.stderr = fds[2]
         self.execute(proc, "/bin/busybox", argv, env, phase="catalog" if stdout is not None else "shell")
@@ -155,7 +160,8 @@ class Provider:
             "cmdline": b"".join(os.fsencode(arg) + b"\0" for arg in p.command),
         }
         for leaf, data in contents.items():
-            self.tree.add(f"{prefix}/{leaf}", stat.S_IFREG | 0o444, owner=1000).write(0, data)
+            node = self.tree.add(f"{prefix}/{leaf}", stat.S_IFREG | 0o444, owner=1000)
+            node.write(0, data, internal=self.home_store is not None)
         self.tree.add(prefix + "/exe", stat.S_IFLNK | 0o777, target=p.executable)
 
     def program(self, node):
@@ -216,7 +222,7 @@ class Provider:
     def fork(self, proc, flags, stack):
         # fork and vfork are both private copies. Refuse shared thread state.
         require(not flags & 0x10000, errno.ENOSYS)
-        memory = self.allocate()
+        memory = self.allocate(proc.console)
         memory.copy_from(proc.mem)
         frame = proc.frame.copy()
         frame[0] += 4
@@ -441,12 +447,7 @@ class Provider:
                 target = tree.parent(p.base(c, dest), dest)
                 if nr == 37:
                     node = tree.resolve(start, path, follow=bool(e & 0x400))
-                    require(not node.directory(), errno.EPERM)
-                    parent, name = target
-                    tree.writable(parent)
-                    require(name not in parent.children, errno.EEXIST)
-                    parent.children[name] = node
-                    node.links += 1
+                    tree.link(node, target)
                 else:
                     tree.rename(tree.parent(start, path), target, e if nr == 276 else 0)
                 return 0
@@ -717,6 +718,13 @@ class Provider:
                     self.finish(p, 13)
                     return True
                 result = -(exc.errno or errno.EIO)
+            # A changed namespace can survive a failed syscall (e.g. O_TRUNC
+            # before fd allocation). Never report a storage failure as a
+            # successful guest return or resume another task over a dirty tree.
+            if self.home_store and (self.tree.changed or old[20] in
+                                    (34, 35, 36, 37, 38, 45, 46, 52, 53, 88, 276)
+                                    or old[20] == 56 and old[15] & (os.O_CREAT | os.O_TRUNC)):
+                self.home_store.save(self.tree)
             if result is None:
                 return p.pid not in self.tasks
             if self.trace:
@@ -772,7 +780,14 @@ class Provider:
         busy = {p.hart for p in self.tasks.values()}
         free = [h for h in self.harts if h not in busy]
         ready = [p.pid for p in self.tasks.values() if p.hart is None and not p.pending]
-        grants = list(services.place(self, tuple(ready), tuple(free)))
+        if self.reserve_hart:
+            ordinary = [pid for pid in ready if not self.tasks[pid].console.rescue]
+            reserve = [pid for pid in ready if self.tasks[pid].console.rescue]
+            grants = list(zip(ordinary, [h for h in free if h != self.reserve_hart]))
+            if reserve and self.reserve_hart in free:
+                grants.append((reserve[0], self.reserve_hart))
+        else:
+            grants = list(services.place(self, tuple(ready), tuple(free)))
         # Validate the whole set before letting a single user context run.
         for pid, hart in grants:
             if pid not in ready or hart not in free:

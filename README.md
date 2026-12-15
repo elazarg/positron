@@ -322,8 +322,23 @@ across shell exits and disconnected terminals, use the separate
 ```
 
 The [access trial](bench/results/OWNER-ACCESS.md) checks file continuity,
-a stalled reader and a missed deadline. The filesystem lasts until
+a stalled reader and a missed deadline. That filesystem lasts until
 supervisor shutdown.
+
+For a [durable home and reserved console](worlds/unix/README.md#recover-a-durable-home),
+start a separate machine. Use `--attach` as usual or `--rescue` for the
+reserved capacity.
+
+```sh
+./positron world unix --durable --watch --workdir run/workstation
+# From another terminal
+./positron world unix --rescue run/workstation
+```
+
+A supervisor crash starts a fresh boot with committed home files.
+Processes and open descriptors end with the old boot. The
+[recovery experiment](bench/results/DURABLE.md) includes a killed
+supervisor, exhausted ordinary task slots, a full guest volume and a live backup.
 
 For a blind interaction with a live operator, use the optional
 [Optimistic Fulfillment policy](worlds/unix/OPTIMISTIC.md). It allows a

@@ -16,6 +16,7 @@ MAX_FILE = 32 << 20
 VOLUME_SIZE = 128 << 20
 INLINE = 64 << 10
 MAX_FDS = 256
+BLOCK = 64 << 10
 
 
 def require(condition, error):
@@ -29,12 +30,13 @@ def signed(number):
 
 
 class Node:
-    def __init__(self, ino, mode, owner, volume, *, target="", device=None):
+    def __init__(self, ino, mode, owner, volume, *, target="", device=None, generated=False):
         self.ino = ino
         self.mode = mode
         self.owner = owner
         self.target = target
         self.device = device
+        self.generated = generated
         self.children = {}
         self.parent = self if self.directory() else None
         self.volume = volume
@@ -43,6 +45,7 @@ class Node:
         self.size = len(os.fsencode(target))
         self.data = None
         self.spilled = False
+        self.dirty = None
 
     def __del__(self):
         if self.data is not None:
@@ -68,13 +71,21 @@ class Node:
         self.data.seek(offset)
         return self.data.read(count)
 
-    def write(self, offset, data):
+    def changed(self, first, last):
+        """Include the old partial block and zero-filled gap on extension."""
+        if self.volume.tracking:
+            self.volume.changed = True
+            if self.dirty is None:
+                self.dirty = set()
+            self.dirty.update(range(first//BLOCK, (last+BLOCK-1)//BLOCK))
+
+    def write(self, offset, data, *, internal=False):
         require(stat.S_ISREG(self.mode), errno.EISDIR)
         require(0 <= offset <= MAX_FILE - len(data), errno.EFBIG)
         if not data:
             return 0
         end = offset + len(data)
-        if end > self.size:
+        if end > self.size and not internal:
             require(end - self.size <= self.volume.free(), errno.ENOSPC)
         if self.data is None:
             self.data = tempfile.SpooledTemporaryFile(max_size=INLINE)
@@ -83,6 +94,8 @@ class Node:
             self.spilled = True
         self.data.seek(offset)
         n = self.data.write(data)
+        if not internal:
+            self.changed(min(offset, self.size), offset+n)
         self.size = max(self.size, offset + n)
         self.modified = time.time_ns()
         return n
@@ -94,6 +107,7 @@ class Node:
             self.write(size - 1, b"\0")
         elif self.data is not None:
             self.data.truncate(size)
+            self.changed(size, self.size)
         self.size = size
         self.modified = time.time_ns()
 
@@ -133,6 +147,7 @@ class Handle:
 
 class Tree:
     def __init__(self, binary, user="guest"):
+        self.tracking = self.changed = False
         self.ids = itertools.count(1)
         self.nodes = weakref.WeakValueDictionary()
         self.root = self.node(stat.S_IFDIR | 0o755, 0)
@@ -164,7 +179,7 @@ class Tree:
         return node
 
     def free(self):
-        return VOLUME_SIZE - sum(n.size for n in self.nodes.values() if stat.S_ISREG(n.mode))
+        return max(0, VOLUME_SIZE - sum(n.size for n in self.nodes.values() if stat.S_ISREG(n.mode)))
 
     def usage(self):
         available = self.free() // 4096
@@ -172,8 +187,9 @@ class Tree:
                            available, 0, 0, 1, 255, 4096, 0, 0, 0, 0, 0)
 
     def add(self, path, mode, owner=0, **kwargs):
+        """Install a system entry that the provider rebuilds on every boot."""
         parent, name = self.parent(self.root, path)
-        node = self.node(mode, owner, **kwargs)
+        node = self.node(mode, owner, generated=True, **kwargs)
         parent.children[name] = node
         if node.directory():
             node.parent = parent
@@ -262,6 +278,15 @@ class Tree:
         del parent.children[name]
         node.links -= 1
 
+    def link(self, node, target):
+        require(not node.directory(), errno.EPERM)
+        require(not self.tracking or not node.generated, errno.EXDEV)
+        parent, name = target
+        self.writable(parent)
+        require(name not in parent.children, errno.EEXIST)
+        parent.children[name] = node
+        node.links += 1
+
     def rename(self, old, new, flags):
         require(flags in (0, 1), errno.EINVAL)
         source, name = old
@@ -270,6 +295,7 @@ class Tree:
         self.writable(dest)
         node = source.children.get(name)
         require(node is not None, errno.ENOENT)
+        require(not self.tracking or not node.generated, errno.EXDEV)
         if node.directory():
             ancestor = dest
             while ancestor is not self.root:
