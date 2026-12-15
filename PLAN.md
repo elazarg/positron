@@ -437,7 +437,7 @@ binary. Work toward the next acceptance points in parallel.
 
 | Work | Next evidence |
 |---|---|
-| Physical boot | Cold boot the removable file on the ThinkPad, capture the six checks, then return to Linux. Record the firmware, image hash and any stalled stage. |
+| Physical boot | [Removable media readback passed](bench/results/X86-BOOT.md#removable-media-readback). Cold boot on the ThinkPad, capture the six checks, then return to Linux. Record the firmware, image hash and any stalled stage. |
 | Operator | Establish a physical bidirectional port and issue a fresh command after a fault. Keep a local fallback if the controller disappears. |
 | Containment | Exercise multiple cores, independent timer recovery and device ownership. Account for firmware and DMA before admitting untrusted workloads. |
 | User environment | Add an x86-64 relay and syscall path before attempting native BusyBox. The existing Unix supervisor still assumes RV64. |

@@ -90,3 +90,19 @@ round trip in this setup. It supplies neither a general command interface
 nor a security proof. The test does not exercise other CPUs, arbitrary
 programs, privilege recovery from a kernel, DMA isolation, the laptop's
 native peripherals, Unix or a persistent installation.
+
+## Removable media readback
+
+On 16 December 2026 the 30,720-byte executable was copied to the
+fallback path of a physical FAT32 USB drive, synced, unmounted and
+read back after a read-only remount. Its SHA-256 matched the
+[recorded loader](x86-boot/manifest.json). The [readback procedure](../../gate/x86/README.md#reusing-an-installer-drive)
+reproduced the original GPT image byte for byte. Both TCG and KVM ran
+that image with the test ports disabled.
+
+A second virtual check copied just the 38 MiB FAT32 partition of the
+verified image to LBA 2048 of a zeroed 40 MiB file with one active MBR
+entry of type `0x0c`. Both accelerators reached the same final screen
+with that layout. All four [screen observations](x86-boot/readback.json)
+match the archived standalone frame. These checks used fresh virtual
+disks. The laptop firmware and the physical disk geometry remain untested.

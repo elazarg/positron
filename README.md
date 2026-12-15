@@ -70,7 +70,7 @@ the removable loader and see its standalone screen under QEMU, run
 ```
 
 The [USB guide](gate/x86/README.md) covers hardware prerequisites,
-one-time boot and recovery. The x86 image stops after the self-test.
+offline execution, readback and one-time boot. The x86 image stops after the self-test.
 The Unix world still uses RV64.
 
 The [control and federation report](bench/results/CONTROL-v0.md) includes the raw timing samples and both nodes’ transcripts.

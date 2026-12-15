@@ -1,0 +1,74 @@
+{
+  "efi_bytes": 30720,
+  "efi_sha256": "2efebc32e1ab330346ea0c1f7210fc0be117fafe33dcfbe4c59b3ceb216a6a76",
+  "virtual_boots": [
+    {
+      "layout": "gpt",
+      "accel": "kvm",
+      "qemu": {
+        "micro": 1,
+        "minor": 2,
+        "major": 10
+      },
+      "screen": {
+        "width": 1280,
+        "height": 800,
+        "sha256": "21530f6f9653c854fce93383cb945712568f6c11483350370096b847a050fb0f",
+        "title": "PASS",
+        "strips": 6,
+        "displayed": "000000000000002b"
+      }
+    },
+    {
+      "layout": "gpt",
+      "accel": "tcg",
+      "qemu": {
+        "micro": 1,
+        "minor": 2,
+        "major": 10
+      },
+      "screen": {
+        "width": 1280,
+        "height": 800,
+        "sha256": "21530f6f9653c854fce93383cb945712568f6c11483350370096b847a050fb0f",
+        "title": "PASS",
+        "strips": 6,
+        "displayed": "000000000000002b"
+      }
+    },
+    {
+      "layout": "mbr",
+      "accel": "kvm",
+      "qemu": {
+        "micro": 1,
+        "minor": 2,
+        "major": 10
+      },
+      "screen": {
+        "width": 1280,
+        "height": 800,
+        "sha256": "21530f6f9653c854fce93383cb945712568f6c11483350370096b847a050fb0f",
+        "title": "PASS",
+        "strips": 6,
+        "displayed": "000000000000002b"
+      }
+    },
+    {
+      "layout": "mbr",
+      "accel": "tcg",
+      "qemu": {
+        "micro": 1,
+        "minor": 2,
+        "major": 10
+      },
+      "screen": {
+        "width": 1280,
+        "height": 800,
+        "sha256": "21530f6f9653c854fce93383cb945712568f6c11483350370096b847a050fb0f",
+        "title": "PASS",
+        "strips": 6,
+        "displayed": "000000000000002b"
+      }
+    }
+  ]
+}

@@ -6,6 +6,20 @@ programs in ring 3 and reports on the framebuffer. It ends at a stationary
 result screen. It has no keyboard driver, Unix shell, network or storage
 driver. A successful virtual boot is the prerequisite for a physical test.
 
+## What works offline
+
+UEFI loads one file from USB. That file contains the gate, the test
+programs, the order in which to launch them, the checks and a bitmap
+font. The boot CPU can handle the page fault, interrupt the loop and
+start the next program on its own. After handoff the display is the only
+operator feedback on a physical machine. Photograph the last screen
+before powering off. The test saves no log to disk.
+
+There is no AI inside this image. The local sequence makes no requests
+for decisions. A live external operator would need a transport. The
+QEMU challenge exercises a test UART that the standalone path skips.
+Linux and any controller it was hosting stop when the laptop reboots.
+
 ## Build
 
 On Linux use Clang with the x86-64 COFF backend and LLD. The tested pair
@@ -94,6 +108,36 @@ Leave the internal EFI partition and permanent boot order alone.
    This test does not install a boot entry.
 
 ![Expected standalone result captured in QEMU](../../bench/results/x86-boot/standalone.png)
+
+### Reusing an installer drive
+
+Replacing an existing fallback loader changes what boots from that
+drive. Only do this on a drive selected for that purpose. Preserve the
+old loader off the USB if it may be needed. Stage the new executable in
+the same directory, verify it and replace only the fallback file.
+The old volume label may remain visible even after the boot path changes.
+
+After a clean unmount and read-only remount, compare the bytes at the
+fallback path with the built executable. Use the new mount point for
+`USB`. The following test repackages only the bytes read back from USB
+for an offline QEMU run. It never exposes the physical disk to QEMU.
+
+```sh
+python3 - "${USB:?Set USB to the remounted USB partition}" <<'PY'
+from pathlib import Path
+import sys
+from harness.x86_boot import run
+from tools import build_x86, x86_media
+
+image = x86_media.build((Path(sys.argv[1]) / x86_media.PATH).read_bytes())
+if image != build_x86.verified_image():
+    raise SystemExit("USB executable differs from the verified build")
+print(run(image, standalone=True)["screen"])
+PY
+```
+
+Eject the volume again before the one-time boot. A matching file and a
+virtual boot still leave firmware detection of the physical USB untested.
 
 ## Diagnose the last visible state
 
