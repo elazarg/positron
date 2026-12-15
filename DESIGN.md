@@ -375,6 +375,15 @@ revise both at once. The session retains ownership of the underlying objects.
 The experiment does not yet let a worker replace that owner or the worker
 supervisor. The gate has no knowledge of the decision protocol.
 
+The [DOS world](worlds/dos/README.md) puts the boundary at a disk instead.
+An external PC runs Microsoft’s command processor and applications. A
+supervisor hart owns a cache and decides whether to grant writes, while
+a host provider supplies backing blocks and commits the granted writes.
+When the PC reboots to import new games, the provider changes the cache
+generation and keeps the drive owner running. The gate knows only the
+ordinary memory grants and execution context. The PC and its persistent
+storage remain outside the gate’s recovery and rollback scope.
+
 ### 5.9 Optimistic Fulfillment
 
 This optional policy lets the operator satisfy the next observation while

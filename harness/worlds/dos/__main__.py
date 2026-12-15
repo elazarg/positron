@@ -1,0 +1,140 @@
+"""Run MS-DOS on a PC whose disk is serviced by POSITRON."""
+import argparse
+import fcntl
+from pathlib import Path
+import select
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import zipfile
+
+from .library import DEFAULT, initialize, prepare, queue
+from .machine import GATE, IMAGE, ROOT, machine
+from .media import SOURCE, mtools
+from .mount import mounted
+
+
+IMPORT_ERRORS = (ValueError, OSError, RuntimeError, subprocess.CalledProcessError, zipfile.BadZipFile)
+
+
+def pc(directory, image, disk, cycles):
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = Path(tmp)
+        conf = (SOURCE / "pc.conf").read_text().format(cycles=cycles)
+        (folder / "pc.conf").write_text(conf)
+        with mounted(folder / "drive", image, disk) as (tree, fd), (directory / "pc.log").open("ab") as log:
+            child = subprocess.Popen(["dosbox-x", "-fastlaunch", "-defaultmapper", "-nopromptfolder",
+                                      "-conf", "pc.conf", "-nomenu"], cwd=folder, stdout=log,
+                                     stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+            start = time.monotonic()
+            reads = disk.counters["read"]
+            sample = start
+            pending = 0
+            try:
+                while child.poll() is None:
+                    if select.select([fd], [], [], 0.1)[0]:
+                        tree.serve(fd)
+                    if disk.failed:
+                        raise OSError("Lost the POSITRON drive")
+                    if tree.power:
+                        return tree.power
+                    now = time.monotonic()
+                    if now >= sample:
+                        queued = sum(1 for _ in (image.parent / "INBOX").iterdir())
+                        if queued != pending:
+                            disk.sample(f"Queued imports · {queued}. Type LOAD at the DOS prompt." if queued else "INBOX empty")
+                            pending = queued
+                        else:
+                            disk.sample()
+                        sample = now + 1
+                    if now - start > 20 and disk.counters["read"] == reads:
+                        raise OSError(f"No boot reads. See {directory}/pc.log")
+                if child.returncode or disk.counters["read"] == reads:
+                    raise OSError(f"PC exited before clean shutdown. See {directory}/pc.log")
+                return "OFF"
+            finally:
+                if child.poll() is None:
+                    child.terminate()
+                    # The emulator may still be in a BIOS read after writing the marker.
+                    deadline = time.monotonic() + 2
+                    while child.poll() is None and time.monotonic() < deadline:
+                        if select.select([fd], [], [], 0.03)[0]:
+                            tree.serve(fd)
+                    if child.poll() is None:
+                        child.kill()
+                        child.wait()
+
+
+def run(args):
+    root = args.drive.absolute()
+    initialize(root)
+    queue(root, args.games)
+    with (root / ".lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            print("Already running. Save your game and type LOAD at the DOS prompt to import queued games.")
+            return
+        if not (GATE.exists() and IMAGE.exists()):
+            raise ValueError("Run ./positron build gate and ./positron build dos-drive first")
+        for tool in ("qemu-system-riscv64", "dosbox-x", "nasm", "fusermount3"):
+            if not shutil.which(tool):
+                raise ValueError(f"Install {tool} first")
+        mtools()
+        directory = args.workdir
+        if directory is None:
+            (ROOT / "run").mkdir(exist_ok=True)
+            directory = Path(tempfile.mkdtemp(prefix="dos-", dir=ROOT / "run"))
+        else:
+            directory.mkdir(parents=True, exist_ok=False)
+        count = prepare(root)
+        print(f"MS-DOS 4.00  |  {root}/C.IMG  |  {directory}", flush=True)
+        print(f"Drop game folders or ZIPs in {root}/INBOX. Type LOAD in DOS, then PLAY. OFF shuts down.", flush=True)
+        with machine(directory) as disk:
+            while True:
+                disk.sample(f"Starting MS-DOS 4.00 · PLAY menu size {count}")
+                action = pc(directory, root / "C.IMG", disk, args.cycles)
+                if action == "OFF":
+                    disk.sample("PC stopped")
+                    break
+                disk.sample("LOAD requested at the DOS prompt")
+                try:
+                    count = prepare(root)
+                except IMPORT_ERRORS as error:
+                    # prepare builds on a private copy until publication. A bad
+                    # drop should leave the player able to use the existing disk.
+                    print(f"Check {root}/INBOX. {error}", file=sys.stderr)
+                    disk.sample("Could not finish LOAD. Check INBOX and the launch terminal.")
+
+
+def interrupted(*_):
+    raise KeyboardInterrupt
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="./positron world dos", description=__doc__)
+    parser.add_argument("games", type=Path, nargs="*", help="ZIPs, game folders or individual EXE/COM/BAT files")
+    parser.add_argument("--drive", type=Path, default=DEFAULT, help="persistent directory for C.IMG (default dos-drive)")
+    parser.add_argument("--workdir", type=Path, help="new session log directory (default run/dos-*)")
+    parser.add_argument("--cycles", default="20000", help="DOSBox-X cycles per ms, auto or max")
+    args = parser.parse_args()
+    if args.cycles not in ("auto", "max"):
+        if not args.cycles.isdecimal() or not 100 <= int(args.cycles) <= 1000000:
+            parser.error("Choose 100 to 1000000 cycles, auto or max")
+        args.cycles = f"fixed {int(args.cycles)}"
+    signal.signal(signal.SIGTERM, interrupted)
+    try:
+        run(args)
+    except KeyboardInterrupt:
+        return 130
+    except IMPORT_ERRORS as error:
+        print(f"MS-DOS could not continue. {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

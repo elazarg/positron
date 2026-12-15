@@ -79,6 +79,14 @@ revision and fulfillment activity. These sessions are observation-only.
 The same viewer can read other port transcripts under `run/` and
 `bench/results/`. Paths are relative to the project root.
 
+Start [MS-DOS](../../worlds/dos/README.md) with `./positron world dos`
+and select the printed `run/dos-*` directory in **Sessions**. The screen
+and input belong to the separate DOSBox-X window. The inspector observes
+hart 1, its mailbox and cache, cumulative bytes read and written, write
+grants, cache hits and misses. **Controller** marks queued imports,
+`LOAD` and shutdown. The [sample recording](../../bench/results/DOS-v0.md)
+contains the drive trace across a reboot.
+
 ## Publish state from a controller
 
 A controller that owns a `Transcript` can publish plain text and a JSON

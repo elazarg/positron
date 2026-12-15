@@ -39,3 +39,6 @@ third_party/rvdoom/doom/*.wad
 # Written by tools/build_doom.py from the operator's IWAD: its size and name.
 third_party/rvdoom/doom/doom_iwad.h
 third_party/rvdoom/doom/doom_iwad.c
+
+# Persistent local MS-DOS disk, imports and saves.
+/dos-drive/

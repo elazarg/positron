@@ -1,0 +1,5 @@
+{
+  "CHECK.BAT": "@echo off\r\nVER > PROOF.TXT\r\nPCINFO >> PROOF.TXT\r\nECHO Hello from the imported game\r\n",
+  "PROOF.TXT": "\r\nMS-DOS Version 4.00\r\nXMS  31680 KiB free\r\nMouse driver installed\r\n",
+  "DRIFT.HI": "0100"
+}

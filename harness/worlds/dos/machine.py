@@ -1,0 +1,154 @@
+"""RV64-backed drive. Only the mailbox crosses the host / guest data path."""
+from contextlib import contextmanager
+import errno
+import os
+from pathlib import Path
+import struct
+import tempfile
+import time
+
+from harness.elf import ElfImage
+from harness.physical_media import RAM_BASE, SharedRam
+from harness.protocol.schema import Priv
+from harness.rig.gateport import GatePortConfig, GatePortRig
+from harness.rig.machine import MachineConfig
+from harness.transcript.writer import Transcript
+from harness.verbs.transcribe import TranscribingRig
+
+ROOT = Path(__file__).resolve().parents[3]
+IMAGE = ROOT / "build/workloads/dos-drive.elf"
+GATE = ROOT / "build/gate/gate.elf"
+MAIL, CACHE = 0x80600000, 0x81000000
+BLOCK = 16384
+READ, FILL, WRITE, PROTECT, STATS = range(1, 6)
+
+
+class DriveRig(TranscribingRig):
+    """For long game sessions retain watchdog mask changes and every other event."""
+    last_mask = None
+
+    def _observe_event(self, event):
+        if event.name == "tick":
+            mask = event.fields["running_mask"]
+            if mask == self.last_mask:
+                return
+            self.last_mask = mask
+        super()._observe_event(event)
+
+
+class Drive:
+    """One serialized requester. A miss is refilled from the backing file."""
+
+    def __init__(self, ram, rig):
+        self.ram, self.rig, self.log = ram, rig, rig.transcript
+        self.ticket = self.committed = self.opens = 0
+        self.failed = False
+        self.counters = {}
+
+    def request(self, op, node=0, revision=0, block=0, start=0, count=0, payload=b""):
+        if self.failed or len(payload) > BLOCK:
+            raise OSError(errno.EIO, "DOS drive unavailable")
+        m = MAIL - RAM_BASE
+        mem = self.ram.map
+        self.ticket += 1
+        struct.pack_into("<7Q", mem, m + 16, op, node, revision, block, start, count, len(payload))
+        if payload:
+            mem[m+128:m+128+len(payload)] = payload
+        self.ram.write_u64(MAIL, self.ticket)
+        deadline = time.monotonic() + 2
+        while self.ram.u64(MAIL + 8) != self.ticket:
+            if time.monotonic() > deadline:
+                self.failed = True
+                raise OSError(errno.EIO, "RV64 drive did not acknowledge the request")
+            time.sleep(0)
+        status, *values = struct.unpack_from("<7Q", mem, m + 72)
+        self.counters = dict(zip(("hits", "misses", "read", "granted", "denied", "protected"), values))
+        if status == 2:
+            raise OSError(errno.EROFS, "DOS drive is write protected")
+        if status == 1 and op == READ:
+            return None
+        if status:
+            raise OSError(errno.EIO, "Invalid drive operation")
+        return mem[m+128:m+128+count] if op in (READ, FILL) else b""
+
+    def read(self, node, fd, offset, size):
+        stat = os.fstat(fd)
+        limit = min(offset + size, stat.st_size)
+        result = bytearray()
+        while offset < limit:
+            block, start = divmod(offset, BLOCK)
+            n = min(limit - offset, BLOCK - start)
+            # The PC holds the disk exclusively. A fresh open after LOAD changes
+            # the generation. Within one generation WRITE invalidates just its slot.
+            args = node, self.opens, block, start, n
+            data = self.request(READ, *args)
+            if data is None:
+                page = os.pread(fd, BLOCK, block * BLOCK)
+                if len(page) < start + n:
+                    raise OSError(errno.EIO, "Backing file changed during a read")
+                data = self.request(FILL, *args, payload=page)
+            result.extend(data)
+            offset += n
+        return result
+
+    def write(self, node, fd, offset, data):
+        total = 0
+        while total < len(data):
+            block, start = divmod(offset + total, BLOCK)
+            n = min(len(data) - total, BLOCK - start)
+            self.request(WRITE, node, 0, block, start, n)
+            written = os.pwrite(fd, data[total:total+n], offset + total)
+            self.committed += written
+            total += written
+            if written != n:
+                break
+        return total
+
+    def sample(self, message=None):
+        self.rig.poll_events()
+        self.request(STATS)
+        state = dict(**self.counters, written=self.committed, opens=self.opens)
+        if message:
+            self.log.note(message, source="controller", state=state)
+        self.log.note("DOS drive sample", **state)
+        return state
+
+
+@contextmanager
+def machine(directory, protected=False):
+    image = ElfImage.from_file(str(IMAGE))
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "ram"
+        args = SharedRam.qemu_args(path, MachineConfig.memory_mb)
+        raw = GatePortRig(GatePortConfig(kernel=str(GATE), workdir=str(directory),
+                                        machine=MachineConfig(extra_args=args)))
+        meta = {"backend": raw.name, "world": "dos", "capabilities": sorted(raw.capabilities)}
+        with Transcript(str(directory / "transcript.jsonl"), meta=meta) as log:
+            rig = DriveRig(raw, log)
+            try:
+                hello = rig.hello()
+                for addr, data in image.load_plan():
+                    rig.poke_chunked(addr, data)
+                if hello.dtb_addr:
+                    head = rig.peek(hello.dtb_addr, 8)
+                    size = int.from_bytes(head[4:], "big")
+                    if head[:4] == bytes.fromhex("d00dfeed") and 8 < size <= 65536:
+                        rig.peek_chunked(hello.dtb_addr, size)
+                for reg, value in (("pmpcell", 0x80400000 | 16), ("pmpshared", MAIL | 15),
+                                   ("pmpio", CACHE | 23)):
+                    if rig.sysreg(reg, "w", value, hart=1) != value:
+                        raise RuntimeError("Drive grant failed")
+                rig.tick(20000)
+                ram = SharedRam(path)
+                try:
+                    rig.run(1, image.entry, {"a0": MAIL, "sp": 0x80410000}, Priv.S)
+                    with raw.keepalive_while_idle():
+                        disk = Drive(ram, rig)
+                        disk.request(PROTECT, start=int(protected))
+                        log.note("DOS drive installed", world={"harts": {"DOS drive": 1}})
+                        yield disk
+                    rig.park(1)
+                finally:
+                    ram.close()
+            finally:
+                rig.close()

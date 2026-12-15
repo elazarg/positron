@@ -42,7 +42,7 @@ const live = ()=>session?.control || (session?.id.startsWith('run/') && !closed(
 const important = r=>r.name==='trap'||!r.ok||r.name==='route'||r.name==='run'||r.name==='note'||
    ['prepare','activate','ack','finalize'].includes(r.name)||(r.name==='sysreg'&&r.args.rw==='w');
 const fault = r=>r.name==='trap'||!r.ok||r.args.action==='refused'||r.args.text==='user fault';
-const idle = r => r.name==='tick'&&r.dir==='evt'||r.name==='peek'||r.name==='poke'||r.args.text==='Unix provider sample';
+const idle = r => r.name==='tick'&&r.dir==='evt'||r.name==='peek'||r.name==='poke'||['Unix provider sample','DOS drive sample'].includes(r.args.text);
 function role(r,prior){
   const a=r.args, p=a.regs||{};
   if (exchange()) {
@@ -55,6 +55,7 @@ function role(r,prior){
     if (prior==='Write probe') return a.hart===1?'Producer':'Consumer';
   }
   if (session.kind==='servo') return ['Gate','Clock','Fixed worker','Learner'][a.hart]||'Worker';
+  if (session.kind==='dos') return 'DOS drive';
   if (session.kind==='unix') return 'User relay';
   return prior||'Worker';
 }
@@ -107,6 +108,10 @@ function reduce(end) {
       const x=a.inventory;
       if(x?.item)m.drivers.set(x.item,{...x,i});
       if(a.world?.harts)for(const [name,j] of Object.entries(a.world.harts))if(m.cpu[j])m.cpu[j].role=name;
+      if(a.text==='DOS drive sample'){
+        m.dos=a;m.provider=i;
+        m.calls.push({i,t:r.t,y:a.read+a.written});
+      }
       if(a.text==='Unix provider sample'||a.text==='Unix session ended'){
         m.unix=a;m.provider=i;
         m.calls.push({i,t:r.t,y:a.calls??Object.values(a.syscalls||{}).reduce((x,y)=>x+y,0)});
@@ -115,7 +120,7 @@ function reduce(end) {
       if(a.text==='provider change')m.revision=a;
       if(a.text==='fulfillment pending')m.pending.set(a.id,a);
       if(a.text==='fulfillment resolved')m.pending.delete(a.id);
-      if(a.text!=='Unix provider sample'&&a.text!=='rig closed'&&a.action!=='status')m.notes.push(i);
+      if(!idle(r)&&a.text!=='rig closed'&&a.action!=='status')m.notes.push(i);
       if(a.message||a.source||a.text==='provider change'||a.text==='controller reply'||String(a.text).startsWith('fulfillment ')){
         m.latest=i;m.messages.push(i);
         if(a.state&&typeof a.state==='object')m.report=i;
@@ -183,6 +188,7 @@ function blocks(m) {
       map.get(z.base).owners.push(c);
     }
     items=[...map.values()];
+    if(m.dos)for(const b of items)b.label=b.label==='I/O grant'?'Drive cache':'Drive mailbox';
   }
   if(!items.length&&m.unix)items=m.cpu.filter(c=>c.entry!=null).map(c=>({
     label:'Relay mailbox',addr:rows[c.entry].args.regs?.a0,i:c.entry,owners:[c]}));
@@ -294,6 +300,10 @@ function controller(m) {
     }else{
       title='Spare buffer in use';detail='Try a different write order to release the buffer without overwriting input too soon.';
     }
+  }else if(m.dos){
+    title='MS-DOS 4.00 · '+(m.cpu[1]?.state==='Parked'?'Stopped':'Drive C:');
+    detail='Hart 1 serves the disk for an external DOSBox-X PC. '+num(m.dos.hits)+' cache hits and '+
+      num(m.dos.misses)+' misses. '+num(m.dos.denied)+' writes denied.';
   }else if(m.unix){
     title=m.unix.exit_status!=null?'Session ended':'Unix provider';
     detail=m.unix.exit_status!=null?'The guest exited with status '+m.unix.exit_status+'.':
@@ -325,6 +335,8 @@ function telemetry(m){
   const metrics=isStream?[
     ['Verified frames',m.verified,'green'],[m.passes!=null?'Buffer rewrites':'Full copies',m.passes??copy,'blue'],
     [m.sample?.error?'Error ticket':'Mismatches',m.sample?.error,m.sample?.error?'red':'']
+  ]:m.dos?[
+    ['Bytes read',m.dos.read,'green'],['Bytes written',m.dos.written,'blue'],['Cache hits',m.dos.hits,'']
   ]:unix?[
     ['System calls',unix.calls??Object.values(unix.syscalls||{}).reduce((a,b)=>a+b,0),'green'],
     ['Migrations',unix.migrations,'blue'],[unix.tasks?'Processes':'Total processes',unix.tasks?.length??(unix.forks??0)+1,'']
@@ -336,7 +348,7 @@ function telemetry(m){
     let y=0;
     for(let i=0;i<=cursor;i++)if(rows[i].dir==='cmd')points.push({i,t:rows[i].t,y:++y});
   }
-  $('counter').textContent=isStream?'Verified frames':useCalls?'System calls':'Port commands';
+  $('counter').textContent=isStream?'Verified frames':useCalls?(m.dos?'Disk traffic in bytes':'System calls'):'Port commands';
   const root=$('chart'),width=Math.max(250,root.clientWidth-32),height=155;
   if(points.length<2){root.innerHTML=empty('Waiting for two counter readings…');return;}
   const left=51,right=width-15,floor=126,end=clock(cursor)||.001;
@@ -405,6 +417,7 @@ function devices(m){
     if(w?.harts)for(const [name,h] of Object.entries(w.harts))add(name,'Hart '+h,'Declared',item);
   }
   if(exchange()&&m.stages.start!=null)add('Frame exchange','Shared memory','Observed',m.stages.start);
+  if(m.dos)add('C: · FAT16','PC disk via FUSE',m.dos.read?'Observed':'Starting',m.provider);
   if(m.unix)add('Unix provider','Host service','Observed',m.provider);
   for(const [n,r] of m.routes)routes.push(`<tr data-record="${r.i}"><td>${esc(r.vector)}</td><td>${esc(r.kind)}</td><td class="mono">${hex(r.pc)}</td><td>${priv(r.priv)}</td></tr>`);
   for(const c of m.cpu)for(const z of c.regions){
@@ -453,6 +466,12 @@ function decisions(m){
     detail=panel('Original consumer · write orders','shuffle',table(['Layout','Full copies','In place','Peak scratch slots','Write order by tile'],s.layouts.map((v,i)=>
       '<tr><td>'+i+'</td><td>'+num(v.full)+'</td><td>'+num(v.inplace)+'</td><td>'+num(v.peak)+'</td><td class="mono">'+
       (s.certified&(1<<i)?v.order.join(' '):'No accepted order')+'</td></tr>')),'wide');
+  }
+  if(m.dos){
+    const d=m.dos;
+    status=kv('Drive C:',d.protected?'Write protected':'Writable')+kv('Read',bytes(d.read))+
+      kv('Write grants',bytes(d.granted))+kv('Written',bytes(d.written))+kv('Denied requests',num(d.denied))+
+      kv('Cache hits',num(d.hits))+kv('Cache misses',num(d.misses))+jumpLink(m.provider,'Last drive observation')+status;
   }
   if(m.unix){
     const u=m.unix, rev=m.revision;

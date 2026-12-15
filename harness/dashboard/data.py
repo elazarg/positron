@@ -15,6 +15,7 @@ from harness.protocol.schema import vec_describe
 
 ROOT = Path(__file__).resolve().parents[2]
 FEATURED = {
+    "bench/results/dos-v0": "MS-DOS 4.00",
     "bench/results/exchange-v0/adapt": "Memory exchange",
     "bench/results/m2-exit/positron": "HTTP service",
     "bench/results/adaptive-servo-v0/live-upgrade": "Adaptive servo",
@@ -56,9 +57,12 @@ def profile(key, path):
         return "unix"
     if "interactive" in key:
         return "interactive"
-    if key.startswith("run/"):
+    if key.startswith("run/") or key == "bench/results/dos-v0":
         with path.open("rb") as stream:
-            if b'"world":"unix"' in stream.readline(4096):
+            head = stream.readline(4096)
+            if b'"world":"dos"' in head:
+                return "dos"
+            if b'"world":"unix"' in head:
                 return "unix"
     return "gate"
 
@@ -84,7 +88,7 @@ def active_socket(key, path):
 def description(key, path):
     kind = profile(key, path)
     title = {"exchange": "Memory exchange", "unix": "Unix console", "servo": "Adaptive servo",
-             "interactive": "Interactive world", "gate": "Gate session"}[kind]
+             "interactive": "Interactive world", "dos": "MS-DOS 4.00", "gate": "Gate session"}[kind]
     mtime = path.stat().st_mtime
     recent = key.startswith("run/") and time.time() - mtime < 6
     if recent:

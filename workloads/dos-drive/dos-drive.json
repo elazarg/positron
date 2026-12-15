@@ -1,0 +1,35 @@
+{
+ "args": {},
+ "bss_bytes": 0,
+ "built_from": "workloads/dos-drive",
+ "elf_sha256": "sha256:0f7ede67c5dde3a5ed7d6285452ac92661328b0776fc16157aae1137330fec57",
+ "entry": 2151677952,
+ "load_addr": 2151677952,
+ "machine": "riscv64",
+ "name": "dos-drive",
+ "notes": "Resident DOS drive cache",
+ "priv": "S",
+ "segments": [
+  {
+   "len": 1212,
+   "paddr": 2151677952,
+   "perm": "r-x",
+   "zeros": 0
+  },
+  {
+   "len": 40,
+   "paddr": 2151679168,
+   "perm": "r--",
+   "zeros": 0
+  }
+ ],
+ "sha256": "sha256:9d8c7b9eb9160905fc03e2e4363f115972ff6b8b1cf7a573625da36c6407cdcd",
+ "sidecar_version": 1,
+ "size": 1256,
+ "symbols": {
+  "_RNvNtCsf0xtwyVVZZG_17compiler_builtins3mem6memcpy": 2151678738,
+  "drive_start": 2151677952,
+  "memcpy": 2151678730,
+  "memset": 2151678612
+ }
+}

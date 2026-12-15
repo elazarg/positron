@@ -16,3 +16,7 @@ owner, a TCP terminal reflex, and a transport-independent application.
 [`unix`](unix/README.md) runs RV64 Linux userspace programs over an
 operator-supplied compatibility layer. Its local login and session state
 exercise how much can change beneath a running program.
+
+[`dos`](dos/README.md) boots Microsoft MS-DOS 4.00 on a DOSBox-X PC
+with persistent storage served through a POSITRON hart. Type `PLAY` in
+DOS or use the prompt directly. The dashboard follows the drive.

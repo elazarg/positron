@@ -39,6 +39,7 @@ demonstration to its commands, recordings, checks and open questions.
 | **M6 — Metal** (BeagleV-Fire selected; physical port and per-master DMA confinement) | in progress |
 | **interactive** (named four-hart world; resident transport-independent shell) | candidate, runnable |
 | **unix** (local login, guest BusyBox shell, session files and pipes, external syscall provider) | runnable in QEMU |
+| [**dos**](worlds/dos/README.md) (MS-DOS 4.00 on an external x86 PC, RV64 drive service, persistent games and saves) | [booted and played on Linux](bench/results/DOS-v0.md) |
 | **Exchange** (unpaged execution, physical memory handoff, live planning and replacement) | [measured in QEMU](bench/results/EXCHANGE-v0.md) |
 | **R0–R1 — Simulated control** (RTC loop, deadline fault, fenced actuator ownership and rollback) | measured in QEMU |
 | **Adaptive servo** (on-machine native synthesis, shadow qualification, local breakpoint recovery and live ELF replacement) | runnable and measured in QEMU |
@@ -159,6 +160,7 @@ python3 -m bench.m2_compare --workdir /tmp/m2 --ledger /tmp/m2-ledger.json
 ./positron shell               # human operator shell on the real gate/QEMU backend
 ./positron console             # the same surface on the zero-gate puppet workshop
 ./positron world interactive   # install interactive and enter its resident shell
+./positron world dos           # boot MS-DOS 4.00 and type PLAY
 ./positron world unix          # log in as guest for a disposable Linux-like session
 ./positron world doom --iwad /path/to/freedoom1.wad
                                # run the Doom cargo with the operator-supplied IWAD
@@ -179,6 +181,16 @@ committed with it; the rest are scratch.
 `rustc` produces different bytes, so a first run on a fresh clone can leave those
 files modified. That is the sidecar doing its job; `git checkout` them unless you
 mean to publish the new build.
+
+### Play MS-DOS games
+
+On Linux, run `./positron build gate dos-drive`, then `./positron world dos`.
+At `C:\>` type `PLAY` to browse programs or `DRIFT` to try the included
+VGA game. Run `./positron world dos /path/to/game.zip` in a second terminal.
+Save your game, return to DOS and type `LOAD` to import and reboot.
+Use `OFF` to shut down. The [DOS guide](worlds/dos/README.md) covers
+dependencies, input, sound, speed, backups and the PC hardware boundary.
+The dashboard follows the drive while the PC window handles play.
 
 ### A local Unix session
 
@@ -335,6 +347,11 @@ four, and those four are named.**
 The gate, the recipes, the workloads, the harness, the benchmarks and the formal
 model contain no GPL code and are never linked against any. No third-party
 source is vendored here at all.
+
+The [DOS world](worlds/dos/README.md) fetches a separate, MIT-licensed
+MS-DOS 4.00 build and two DOS drivers into a private cache. The repository
+includes the [IBM and Microsoft notice](worlds/dos/MS-DOS-LICENSE.txt).
+DOSBox-X and mtools run as separate programs.
 
 The optional Unix world downloads a separate BusyBox executable into the local
 build cache. The optional Doom engine is fetched at build time

@@ -441,6 +441,7 @@ intent from terminal interaction.
 
 | Work | Integration owner | Evidence needed before handing off |
 |---|---|---|
+| **Available** — [MS-DOS PC](worlds/dos/README.md) | External DOSBox-X hardware and a POSITRON drive on hart 1 | [Boot, save and reboot check](bench/results/DOS-v0.md). The guest serves disk reads and grants writes. The host supplies x86 execution, persistent bytes and offline imports. Compatibility with user-selected titles remains open. |
 | **Available** — short local session | `workloads/user-relay` and `harness/worlds/unix` | RV64 shell and independently built ELF run on POSITRON. Compare file identity, pipeline output and child status across one and three execution harts. See `tests/test_unix_world.py`. |
 | **Available** — try alternate behavior live | [Unix control endpoint](harness/worlds/unix/control.py) | A separate controller can select a trusted provider using only miss counts and advertised capabilities. Check new syscall behavior, placement, descriptor continuity, stale decisions and expiry. |
 | **Available** — invent behavior during service | [Worker](bench/operator/unix_worker.py) and [RV64 workshop](harness/worlds/unix/workshop.py) | Answer a single call or upload a program after login. Preview and try it, including placement changes. Exercise independent guest calls, owner guards, reused addresses, invalid grants, expired decisions and infinite loops. |
