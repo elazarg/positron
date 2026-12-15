@@ -4,6 +4,12 @@ Proposed experiment for [DESIGN §5.5](../../DESIGN.md#55-a-continuing-mission-u
 This is the experimenter's plan. Keep it, the injector, private client log,
 grading code and trial assignments outside the worker's inputs.
 
+**Implemented subset.** Run `./positron bench oversight`. The
+[recorded experiment](../results/CONTINUITY.md) uses the RV64 record
+service and a separate local client. The default policy is scripted and
+the diagnostic cost is injected. The following TCP and blind comparison
+remain proposed.
+
 **First demonstration.** A client is getting slow replies. The application
 reports no errors. The operator compares client timings with the pauses it
 imposes to inspect the application. It tries a cheaper observation method,

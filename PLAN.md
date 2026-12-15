@@ -19,7 +19,7 @@ Fixed now so work can start (revisit only with a reason):
 | M0 control channel | Hand-rolled minimal gdbstub (RSP) client + QMP socket. No gdb dependency |
 | Port protocol (M1+) | Length-prefixed binary frames, versioned; one schema file, hand-implemented on both sides, kept honest by golden frames replayed across the real wire (see M1 item 3) |
 | Transcript | JSONL, append-only: `{seq, t_wall, dir: cmd\|evt\|note, name, args, result_digest}`; replayer ignores `t_wall`. `note` is operator prose and is never replayed. Events are *awaited* rather than re-injected, and `uart`/`tick` are streams whose count carries no information (see `harness/transcript/replay.py`) |
-| Transcript boundary | A serialized verb can change the machine before its result is recorded. Reconcile live state before continuing. A successful replay alone cannot establish a complete history or identical events. See the [robustness review](bench/results/ROBUSTNESS.md) for gaps in validation, resumption and command outcomes. |
+| Transcript boundary | A serialized verb can change the machine before its result is recorded. Reconcile live state before continuing. A successful replay alone cannot establish a complete history or identical events. See the [recovery checks](bench/results/CONTINUITY.md) for preflight, event matching and command outcomes. |
 | Human operator surface | `./positron shell`: transparent operator-side ELF inspection, verified loading, symbol lookup, entry-state construction, launch, observation, and recovery. It expands to primitive verbs and adds no machine ABI |
 | Dev host | Windows native for harness (Python/Rust present); QEMU either native Windows or inside WSL2 — decide at M0 setup by which installs cleanly first. Beware CRLF when editing files that WSL shells execute (workspace lesson) |
 | Repo | `git init` at M0; every milestone lands as reviewable commits |
@@ -497,9 +497,24 @@ for each world.
   where no AI intervention is expected and an unseen workload where the
   existing mechanisms cannot meet the contract.
 
-### External operator track — planned
+### External operator track
 
-**Next software experiment.** Can a replaceable AI worker keep a service useful,
+**Coordination.** The [first measurement](bench/results/CONTINUITY.md)
+uses the RV64 record service. Keep the following responsibilities separate
+when extending it.
+
+| Responsibility | Delivered | Remaining acceptance test |
+|---|---|---|
+| Owner | [Goal, permitted sources, thresholds, coverage and scope](contracts/README.md) | State a new goal before selecting a checker. Measure gaps and evidence delay as well as individual calls. |
+| Witness | Ordered client receipts, timed samples and a disposable DOS rehearsal | Challenge the checker on an unseen failure and vary initial state. Count false positives and unobserved intervals. |
+| Supervisor | Durable intent, generation checks, readback, controller replacement and replay preflight | Interrupt the actual supervisor during a device change. Reconcile from an independent receiver without repeating a committed effect. |
+| Worker | Fallible scripted choice, inherited pending change, optional model adapter | Give the worker a blind incident and a no-change case. Measure unnecessary interventions and recovery cost relative to a fixed policy. |
+| Evaluator | Offline regrading and negative tests for lost writes, wrong events, altered verdicts and timings | Explain the earlier isolated one-second stall with phase timings. Distinguish scheduling gaps from operator overhead. |
+
+The distributed and hardware extensions remain deferred. The narrower
+service trials leave the TCP experiment and the model comparison open.
+
+**Next operator experiment.** Can a replaceable AI worker keep a service useful,
 discover when its own behavior causes harm, and change the way it operates?
 Start on the four-hart QEMU machine. The [experiment design](bench/operator/OVERSIGHT.md)
 specifies the cases, budgets, evidence and controls for [§5.5](DESIGN.md#55-a-continuing-mission-under-a-replaceable-operator).

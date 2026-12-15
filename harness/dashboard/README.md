@@ -223,3 +223,14 @@ generated code table shows each installation, its pass, the number of
 completed calls in that pass, XOR shifts, decision location and code
 size. Select a digest to inspect the typed description and emitted bytes.
 [The benchmark](../../bench/results/SYNTHESIS.md) explains the controls.
+
+## Controller replacement and rehearsal
+
+Open **Operator replacement · All replies** in Sessions. The controller
+panel distinguishes the active generation from earlier failed and
+unresolved ones. In Controller, inspect **Change prepared**, **Worker
+killed** and **Mission evidence**. Compare **Operator replacement ·
+Sampled replies** and **Diagnostics · No change needed**. The two
+**Rehearsal** sessions show the verdict from each disposable PC.
+The [measurements](../../bench/results/CONTINUITY.md) include the
+checks that can be reproduced independently of this display.

@@ -107,6 +107,10 @@ The evidence does not establish a shared cause or an end-to-end latency bound.
 
 ## Reproduced failure modes
 
+These findings apply to the reviewed revision. The [follow-up and
+regression checks](CONTINUITY.md#regression-checks-from-the-review) record
+the subsequent fixes. Running the probes now exercises the current code.
+
 These [probes](../robustness.py) use the real operator queue, writer,
 validator and replay code with a deterministic test machine. See the
 [recorded output](robustness/probes.json). They exercise ordinary delays,

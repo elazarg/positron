@@ -753,7 +753,7 @@ class TestReplay(TranscriptCase):
         self.assertIn("is unavailable", result.detail)
 
     def test_unrecoverable_result_is_admitted_in_the_report(self):
-        """A divergence we cannot illustrate must say so, not print None."""
+        """An incomplete result must stop replay before even the first write."""
         from harness.verbs.transcribe import TranscribingRig
 
         path = self.path("bigpeek.jsonl")
@@ -768,11 +768,12 @@ class TestReplay(TranscriptCase):
             def peek(self, addr: int, length: int) -> bytes:
                 return bytes(length)
 
-        result = replay(path, DriftingPeek())
+        rig = DriftingPeek()
+        result = replay(path, rig)
         self.assertFalse(result.ok)
         self.assertEqual(result.divergence.name, "peek")
-        self.assertIn("result digest mismatch", result.detail)
-        self.assertIn("not recoverable", result.detail)
+        self.assertIn("blob is missing", result.detail)
+        self.assertEqual(rig.calls, [])
 
     def test_unknown_verb_is_reported(self):
         path = self.path("weird.jsonl")

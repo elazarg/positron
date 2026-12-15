@@ -79,10 +79,12 @@ Hoped-for corollaries — worth measuring, but not the bar:
    must not call it total.
 
    This target assumes serialized calls and an intact record of the completed
-   prefix. The [robustness review](bench/results/ROBUSTNESS.md) demonstrates
-   that the present replay and resume paths cannot establish that premise on
-   their own. A world may also summarize recurring events or use shared memory
-   for its data path. Its service contract needs independent observations.
+   prefix. After the [robustness review](bench/results/ROBUSTNESS.md), replay
+   checks consecutive numbers, payloads and command bindings before execution.
+   It compares trap hart, cause, instruction and fault address. A world may
+   summarize recurring events or use shared memory for its data path. Its
+   service contract needs independent observations. A missing suffix remains
+   indistinguishable from a shorter session without an outside receipt.
 
 Negative results are results: if the model fails one of §13's criteria, that identifies which OS abstractions are genuinely irreducible rather than historically contingent.
 
@@ -294,6 +296,24 @@ limits. A port can hide placement from a command's caller. It cannot hide
 competition for memory, shared failure during a reboot, or who keeps the
 watchdog satisfied. These are separate measurements from the value of model
 judgment (§13).
+
+**Implemented evidence policy.** The [mission journal](harness/contract.py)
+separates an owner's goal and checks, a worker's proposed experiment, the
+supervisor's readback, and the witness's result. A controller can be wrong
+about the remedy and still leave enough information for its successor to
+try something else. The pending record survives local process loss. It
+cannot settle the outcome of an external effect by itself.
+
+Correctness is relative to the contract, the implementation generation
+and the observation interval. A useful monitor distinguishes histories that
+would give different answers to a required check. An ordered digest can
+cover every delivered byte with one comparison per batch. An occasional
+screen sample can witness a particular movement. A disposable PC can play
+a future input sequence before publication. Each has a different cost,
+delay and ability to detect failure. A digest can hide the location of an
+error, a sample can miss it, and a rehearsal depends on its initial state.
+The [recorded trials](bench/results/CONTINUITY.md) show the consequences of
+those choices. These policies are optional and live outside the gate.
 
 ### 5.6 What must survive a change underneath a program?
 

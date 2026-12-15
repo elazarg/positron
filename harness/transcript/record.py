@@ -152,6 +152,12 @@ class Record:
 
     @classmethod
     def from_json(cls, d: dict) -> "Record":
+        if (not isinstance(d, dict) or type(d.get("seq")) is not int or d["seq"] < 0
+                or d.get("dir") not in (DIR_CMD, DIR_EVT, DIR_NOTE)
+                or not isinstance(d.get("name"), str) or not d["name"]
+                or type(d.get("ok", True)) is not bool
+                or not isinstance(d.get("args", {}), dict)):
+            raise ValueError("Invalid record fields")
         return cls(
             seq=d["seq"],
             dir=d["dir"],

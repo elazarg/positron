@@ -49,6 +49,8 @@ class Tracker:
         self.session = folder.parent if drive else folder
         self.programs = manifest(drive) if drive else {}
         self.worker = self.active = self.reading = None
+        self.contracts = {}
+        self.rehearsal = False
         self.launch = 0
         self.receipts = self.session / "interventions.jsonl"
         self.events = self.session / "watch.jsonl"
@@ -63,7 +65,7 @@ class Tracker:
             "request", "revision", "launch", "size", "elapsed_ms", "role", "failures", "samples", "status",
             "site", "polls", "player_matches", "target_matches", "step", "lower", "higher",
             "player", "target", "matches", "disagreements", "narrow", "phase",
-            "generation", "rule", "calls", "confirmed", "changed", "probes", "evaluations", "max_us"}}
+            "generation", "rule", "calls", "confirmed", "changed", "probes", "evaluations", "max_us", "assessment", "scope"}}
         self.log.note("DOS " + event, source="controller", state=state)
 
     def discard(self):
@@ -126,11 +128,17 @@ class Tracker:
         if checker is None:
             self.note(event="observer unavailable" if key else "no observer assigned", **self.active)
             return
+        extra = []
+        if key in self.contracts:
+            from .assist import write_atomic
+            spec = self.session / (key + ".contract.json")
+            write_atomic(spec, json.dumps(self.contracts[key]).encode())
+            extra = ["--contract", str(spec), "--scope", "rehearsal" if self.rehearsal else "live"]
         try:
             self.worker = subprocess.Popen([
                 sys.executable, "-m", "harness.worlds.dos.watch", str(self.session),
                 str(self.active["request"]), self.active["revision"], str(checker),
-                "--launch", str(self.launch), "--checker-sha", key],
+                "--launch", str(self.launch), "--checker-sha", key, *extra],
                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
         except OSError:
             self.note(event="observer unavailable", **self.active)
@@ -152,7 +160,7 @@ class Tracker:
                         label = "active" if result["status"] == "observing" else result["status"]
                         self.note(event="observer " + label, **self.active,
                                   samples=item["samples"], failures=item["failures"], result=result,
-                                  last_failure=item["last_failure"])
+                                  last_failure=item["last_failure"], **item.get("grade", {}))
         if ended:
             if self.worker.returncode:
                 self.note(event="observer unavailable", **self.active)
@@ -178,7 +186,7 @@ class Tracker:
                     info.update(ended=time.time())
                     write_atomic(latest, json.dumps(info).encode())
                     self.note(event="observation ended", **self.active, samples=info["samples"],
-                              failures=info["failures"], result=info["result"], last_failure=info["last_failure"])
+                              failures=info["failures"], result=info["result"], last_failure=info["last_failure"], **info.get("grade", {}))
             self.active = None
         self.reading = None
 

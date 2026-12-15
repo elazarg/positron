@@ -1,0 +1,13 @@
+{
+  "goal": "Serve correct sectors and classifications during detailed diagnostics, accounting for every request.",
+  "checks": {
+    "replies": {
+      "scope": "live", "sources": ["inspect", "sample", "digest"],
+      "coverage": "every", "metric": "equal", "op": "==", "target": true
+    },
+    "latency": {
+      "scope": "live", "sources": ["clock"],
+      "coverage": "every", "metric": "p95_us", "op": "<=", "target": 50000
+    }
+  }
+}

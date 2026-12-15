@@ -90,12 +90,46 @@ def record(session, state):
     write_atomic(session / "watch.json", data)
 
 
-def follow(session, check, revision, request, launch=None):
+class ScreenEvidence:
+    """A sampled surface can miss changes between frames, even at high rates."""
+
+    def __init__(self, mission, revision, launch, scope):
+        self.mission, self.scope = mission, scope
+        state = mission.view()
+        worker = mission.takeover()
+        ticket = mission.prepare(worker, state["generation"], revision, state["contract"]["goal"])
+        self.generation = mission.reconcile(ticket, revision, f"EXEC {launch} matched the registered bytes")
+        self.last = 0
+        self.recorded = 0
+        self.previous = None
+
+    def update(self, state, now):
+        samples = state["samples"]
+        status = state["result"]["status"]
+        if status == "returned" or samples <= self.last:
+            return
+        if self.previous == status and self.last and now < self.recorded + .25:
+            return
+        # One measurement is the latest recognized screen. Do not infer that
+        # every frame between observations exhibited the same behavior.
+        known = status in ("observing", "failed")
+        metrics = {k: v for k,v in state["result"].items() if type(v) in (int, float, bool)}
+        metrics["failures"] = state["failures"]
+        self.mission.observe(self.generation, scope=self.scope, source="screen",
+                             first=self.last+1, last=samples, seen=int(known), metrics=metrics,
+                             exhaustive=False)
+        self.last, self.recorded, self.previous = samples, now, status
+        view = self.mission.view()
+        state["grade"] = dict(assessment=view["status"], scope=self.scope)
+        state["mission"] = view
+
+
+def follow(session, check, revision, request, launch=None, evidence=None):
     live = session / ".live"
     surface = Surface(session)
     state = dict(request=request, launch=launch, revision=revision, samples=0, failures=0, last_failure=None)
     events = session / "watch.jsonl"
-    previous = None
+    previous = previous_grade = None
     last = 0
     try:
         while live.is_dir():
@@ -110,19 +144,22 @@ def follow(session, check, revision, request, launch=None):
                 state["samples"] += 1
             state.update(observed=time.time(), result=result)
             status = result["status"]
-            if previous != status:
-                if status == "failed":
-                    state["failures"] += 1
-                    state["last_failure"] = result
+            if previous != status and status == "failed":
+                state["failures"] += 1
+                state["last_failure"] = result
+            if evidence:
+                evidence.update(state, now)
+            changed = previous != status or previous_grade != state.get("grade")
+            if changed:
                 append(events, state)
                 print(json.dumps(state), flush=True)
             deciding = (live / "port.json").exists() or (live / "probe.json").exists()
-            if deciding or previous != status or now >= last + .5:
+            if deciding or changed or now >= last + .5:
                 record(session, state)
                 last = now
             if status == "returned":
                 break
-            previous = status
+            previous, previous_grade = status, state.get("grade")
             # Follow moving objects more closely while decisions can still change.
             time.sleep(.03 if deciding else .075)
     finally:
@@ -136,6 +173,8 @@ def main():
     parser.add_argument("program", help="operator's executable, or recorded digest with --launch")
     parser.add_argument("--launch", type=int)
     parser.add_argument("--checker-sha")
+    parser.add_argument("--contract", type=Path)
+    parser.add_argument("--scope", choices=("live", "rehearsal"), default="live")
     parser.add_argument("checker", type=Path, help="trusted operator-authored Python checker")
     args = parser.parse_args()
     try:
@@ -145,7 +184,14 @@ def main():
             raise ValueError("Observer changed since registration")
         exec(compile(code, str(args.checker), "exec"), module)
         revision = args.program if args.launch else hashlib.sha256(Path(args.program).read_bytes()).hexdigest()
-        follow(args.session, module["Check"](), revision, args.request, args.launch)
+        if args.contract:
+            from harness.contract import Mission
+            path = args.session / (hashlib.sha256(code).hexdigest() + ".sqlite")
+            with Mission(path, json.loads(args.contract.read_text())) as mission:
+                evidence = ScreenEvidence(mission, revision, args.launch, args.scope)
+                follow(args.session, module["Check"](), revision, args.request, args.launch, evidence)
+        else:
+            follow(args.session, module["Check"](), revision, args.request, args.launch)
     except (ValueError, OSError) as exc:
         parser.exit(1, f"{exc}\n")
 

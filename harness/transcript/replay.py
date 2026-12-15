@@ -34,6 +34,7 @@ from __future__ import annotations
 import argparse
 import importlib
 import os
+import re
 import sys
 from dataclasses import dataclass, field
 from typing import Any, Callable
@@ -42,7 +43,7 @@ from ..become import WorldDescriptor
 from ..protocol import schema
 from ..protocol.codec import Snapshot
 from ..protocol.schema import Priv
-from ..verbs.api import Rig, RouteTarget, VerbError, VerbUnsupported
+from ..verbs.api import Event, Rig, RouteTarget, VerbError, VerbUnsupported
 from .record import (
     DIR_CMD,
     DIR_EVT,
@@ -59,7 +60,6 @@ from .writer import (
     Scan,
     blob_root,
     is_payload,
-    iter_records,
     scan,
 )
 
@@ -115,7 +115,10 @@ def _payload(value: Any, store: BlobStore | None) -> bytes:
     if not is_payload(value):
         raise TranscriptIncomplete(f"not a byte payload: {value!r}")
     try:
-        return decode_bytes(dict(value), store)
+        data = decode_bytes(dict(value), store)
+        if sha256(data) != value["sha256"] or len(data) != value["len"]:
+            raise TranscriptIncomplete("payload changed during preflight")
+        return data
     except (KeyError, OSError, ValueError) as exc:
         raise TranscriptIncomplete(
             f"payload {value.get('sha256')} ({value.get('len')} bytes) is "
@@ -317,37 +320,42 @@ def _divergence_text(rec: Record, headline: str, expected: Any, actual: Any,
 STREAM_EVENTS = frozenset({"uart", "console", "serial", "tick"})
 
 
-def _await_event(rig: Rig, name: str, timeout: float,
-                 pending: list[str]) -> bool:
-    """Wait for the machine to do the thing the transcript says it did next.
+def _identity(name: str, fields: dict) -> dict:
+    if name in STREAM_EVENTS:
+        return {}
+    if name == "trap":
+        # The full register file may include clocks. Compare the architectural
+        # fault itself, including the interrupted instruction and address.
+        return {k: fields[k] for k in ("hart", "cause", "epc", "tval") if k in fields}
+    return fields
 
-    Events are *not* required in order — console output and watchdog ticks are
-    not ordered against each other in any way the mind controls — but they must
-    not be **lost**. Returning on the first match and discarding the rest of the
-    batch would lose them: the gate ticks every 100 ms by design, so a wait for a
-    `tick` would reliably swallow any `trap` that arrived beside it, and a replay
-    that never saw a trap would call itself green.
 
-    So everything drained goes into `pending`, and a later record can be satisfied
-    from there. `pending` is the queue of things the machine really did that the
-    transcript has not yet accounted for.
-    """
-    import time as _time
+def _await_event(rig: Rig, rec: Record, timeout: float, pending: list[Event]) -> str | None:
+    """Match discrete occurrences in order within each event kind."""
+    import time
 
-    stream = name in STREAM_EVENTS
-    if name in pending:
-        if not stream:
-            pending.remove(name)
-        return True
-    deadline = _time.monotonic() + timeout
-    while _time.monotonic() < deadline:
-        for ev in rig.poll_events(0.2):
-            pending.append(ev.name)
-        if name in pending:
-            if not stream:
-                pending.remove(name)
-            return True
-    return False
+    expected = _identity(rec.name, rec.args)
+    deadline = time.monotonic() + timeout
+    while True:
+        for i, event in enumerate(pending):
+            if event.name != rec.name:
+                continue
+            if rec.name not in STREAM_EVENTS:
+                pending.pop(i)
+            actual = _identity(event.name, event.fields)
+            if actual != expected:
+                return f"{rec.name} fields differ, expected {expected!r}, observed {actual!r}"
+            return None
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            seen = sorted({event.name for event in pending})
+            return (f"the machine did not produce the {rec.name!r} event "
+                    f"the transcript recorded (waited {timeout}s). Events seen "
+                    f"and unclaimed: {seen or 'none'}")
+        for event in rig.poll_events(min(.2, remaining)):
+            if event.name in STREAM_EVENTS and any(e.name == event.name for e in pending):
+                continue
+            pending.append(event)
 
 
 def _volatile_hit(rec: Record, regions) -> str | None:
@@ -387,56 +395,41 @@ def replay(path: str, rig: Rig, *, strict: bool = True,
     volatile_n = 0
     volatile_why: list[str] = []
     #: Events the machine produced that no record has claimed yet.
-    pending: list[str] = []
+    pending: list[Event] = []
 
-    # Streamed, and tolerant of a torn last line: a session that crashed still
-    # replays up to its final complete record, which is exactly the point.
-    for rec in iter_records(path):
+    # Preflight the same snapshot we will execute. A defect near the end
+    # must never be discovered after replaying earlier side effects.
+    history = scan(path)
+    if history.corrupt or not history.records:
+        return ReplayResult(False, 0, None, "Invalid history: " +
+                            ("; ".join(history.problems) or "empty transcript"))
+    calls = {}
+    for i, rec in enumerate(history.records):
+        problems = _problems(i, rec, store)
+        if problems:
+            return ReplayResult(False, 0, rec, f"seq {rec.seq}: the transcript is incomplete: "
+                                + "; ".join(problems))
+        if rec.dir == DIR_CMD:
+            try:
+                calls[i] = bind(rec.name, rec.args, store)
+            except TranscriptIncomplete as exc:
+                return ReplayResult(False, 0, rec,
+                                    f"seq {rec.seq}: the transcript is incomplete: {exc}")
+
+    for rec in history.records:
         if rec.dir == DIR_EVT:
-            # Events are not re-injected — they are *waited for*.  A session's
-            # commands are interleaved with the machine doing things, and the
-            # order matters causally: the operator peeked the faulting
-            # instruction *because* a trap had already frozen the hart.  Replay
-            # that skips the wait arrives at the next command with the machine
-            # still running and fails for a reason that has nothing to do with
-            # whether the history is reproducible.
-            if not _await_event(rig, rec.name, event_timeout, pending):
-                # A missing event is a divergence in **both** modes, and
-                # deliberately not forgivable under `strict=False`.
-                #
-                # `strict=False` exists to tolerate results that legitimately
-                # differ between two runs — a hart's pc when it was interrupted, a
-                # live cycle counter. "The machine did not fault this time" is not
-                # that: it is the machine behaving differently, and filing it as an
-                # observation mismatch is how a replay comes to report success
-                # while the demonstration it was proving did not happen.
-                return ReplayResult(
-                    False, compared, rec,
-                    f"seq {rec.seq}: the machine did not produce the {rec.name!r} event "
-                    f"the transcript recorded (waited {event_timeout}s). Events seen "
-                    f"and unclaimed: {sorted(set(pending)) or 'none'}\n"
-                    f"  fields   : {_fmt_args(rec)}",
-                    tolerated, skipped, volatile_n, volatile_why)
+            problem = _await_event(rig, rec, event_timeout, pending)
+            if problem:
+                return ReplayResult(False, compared, rec, f"seq {rec.seq}: {problem}",
+                                    tolerated, skipped, volatile_n, volatile_why)
             skipped += 1
             continue
         if rec.dir != DIR_CMD:
             skipped += 1
             continue
-        if rec.name not in VERBS:
-            return ReplayResult(
-                False, compared, rec,
-                f"seq {rec.seq}: transcript contains unknown verb {rec.name!r}",
-                tolerated, skipped, volatile_n, volatile_why)
-
         observation = _is_observation(rec)
         try:
-            actual = bind(rec.name, rec.args, store)(rig)
-        except TranscriptIncomplete as exc:
-            return ReplayResult(
-                False, compared, rec,
-                f"seq {rec.seq} {rec.name}: cannot be re-issued, the transcript is "
-                f"incomplete\n  args     : {_fmt_args(rec)}\n  {exc}",
-                tolerated, skipped, volatile_n, volatile_why)
+            actual = calls[rec.seq](rig)
         except VerbUnsupported as exc:
             if rec.ok:
                 return ReplayResult(
@@ -504,7 +497,13 @@ def replay(path: str, rig: Rig, *, strict: bool = True,
             _divergence_text(rec, mismatch, _recover(rec, store), actual, store),
             tolerated, skipped, volatile_n, volatile_why)
 
+    unclaimed = [event.name for event in pending if event.name not in STREAM_EVENTS]
+    if unclaimed:
+        return ReplayResult(False, compared, None, f"Extra discrete events in replay: {unclaimed}",
+                            tolerated, skipped, volatile_n, volatile_why)
     detail = f"replayed {compared} commands against {rig.name}; all results matched"
+    if history.truncated:
+        detail += " (complete prefix only, truncated final record)"
     if volatile_n:
         # Reported by name, not as a count. "Two differed" and "two differed
         # because they read a seed the firmware regenerates every boot" are
@@ -539,38 +538,45 @@ def validate(path: str, blobs: str | None = None) -> list[str]:
     if not sc.records:
         problems.append("transcript is empty")
         return problems
-    head = sc.records[0]
-    if head.dir != DIR_NOTE or head.name != SESSION_RECORD:
-        problems.append(f"seq {head.seq}: first record is {head.dir}/{head.name}, "
-                        f"expected the {DIR_NOTE}/{SESSION_RECORD} header")
+    for i, rec in enumerate(sc.records):
+        problems.extend(f"seq {rec.seq}: {p}" for p in _problems(i, rec, store))
+    return problems
 
-    prev = None
-    for rec in sc.records:
-        if prev is not None and rec.seq <= prev:
-            problems.append(f"seq {rec.seq}: not increasing (previous was {prev})")
-        prev = rec.seq
-        if rec.dir == DIR_CMD and rec.name not in VERBS:
-            problems.append(f"seq {rec.seq}: unknown verb {rec.name!r}")
-        if not rec.ok and not rec.error:
-            problems.append(f"seq {rec.seq}: ok=false with no error string")
-        for where, value in (("args", rec.args), ("result", rec.result)):
-            problems.extend(f"seq {rec.seq}: {where}: {p}"
-                            for p in _check_payloads(value, store))
-        if rec.ok and rec.result_digest and is_payload(rec.result):
-            if rec.result["sha256"] != rec.result_digest:
-                problems.append(
-                    f"seq {rec.seq}: result_digest {rec.result_digest} does not match "
-                    f"payload hash {rec.result['sha256']}")
+
+def _problems(i: int, rec: Record, store: BlobStore | None) -> list[str]:
+    problems = []
+    if i == 0 and (rec.dir != DIR_NOTE or rec.name != SESSION_RECORD):
+        problems.append(f"expected the {DIR_NOTE}/{SESSION_RECORD} header")
+    if rec.seq != i:
+        problems.append(f"expected consecutive sequence {i}")
+    if rec.dir == DIR_EVT and rec.name in ("trap", "irq"):
+        fields = ("hart", "cause") if rec.name == "trap" else ("hart", "n")
+        if any(type(rec.args.get(key)) is not int for key in fields):
+            problems.append(f"incomplete {rec.name} identity")
+    if rec.dir == DIR_CMD and rec.name not in VERBS:
+        problems.append(f"unknown verb {rec.name!r}")
+    if not rec.ok and not rec.error:
+        problems.append("ok=false with no error string")
+    for where, value in (("args", rec.args), ("result", rec.result)):
+        problems.extend(f"{where}: {p}" for p in _check_payloads(value, store))
+    if rec.ok and rec.result_digest and is_payload(rec.result):
+        if rec.result["sha256"] != rec.result_digest:
+            problems.append(f"result_digest {rec.result_digest} does not match "
+                            f"payload hash {rec.result['sha256']}")
     return problems
 
 
 def _check_payloads(value: Any, store: BlobStore | None) -> list[str]:
     out: list[str] = []
     if is_payload(value):
+        if ("hex" in value and "blob" in value or type(value["len"]) is not int
+                or not isinstance(value["sha256"], str)
+                or not re.fullmatch("sha256:[0-9a-f]{64}", value["sha256"])):
+            return ["malformed byte payload"]
         if "hex" in value:
             try:
                 data = bytes.fromhex(value["hex"])
-            except ValueError:
+            except (TypeError, ValueError):
                 return [f"payload {value['sha256']}: hex is not decodable"]
             if len(data) != value["len"]:
                 out.append(f"payload {value['sha256']}: len says {value['len']}, "
@@ -578,8 +584,10 @@ def _check_payloads(value: Any, store: BlobStore | None) -> list[str]:
             if sha256(data) != value["sha256"]:
                 out.append(f"payload {value['sha256']}: inline bytes hash to {sha256(data)}")
         elif "blob" in value:
+            if value["blob"] != value["sha256"]:
+                return ["blob identifier does not match payload hash"]
             if store is None or not store.has(value["blob"]):
-                out.append(f"payload {value['sha256']}: blob is missing from the store")
+                out.append(f"payload {value['sha256']}: blob is missing from the store and is unavailable")
             else:
                 data = store.get(value["blob"])
                 if sha256(data) != value["blob"]:

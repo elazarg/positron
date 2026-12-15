@@ -1,0 +1,1 @@
+{"checks":{"descent":{"coverage":"witness","metric":"descents","op":">=","scope":"rehearsal","sources":["screen"],"target":1},"faults":{"coverage":"sample","metric":"failures","op":"==","scope":"rehearsal","sources":["screen"],"target":0}},"goal":"A sentry descends through an opening without a reported patrol fault during the rehearsal."}

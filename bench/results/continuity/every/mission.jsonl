@@ -1,0 +1,49 @@
+{"event":"opened","seq":1}
+{"event":"takeover","seq":2,"worker":1}
+{"event":"prepared","generation":0,"prediction":"Every delivery can be diagnosed.","revision":"inspect","seq":3,"ticket":3,"worker":1}
+{"event":"applied","generation":1,"observed":1797362447.4681523,"receipt":"Serving batch at client ticket 1","revision":"inspect","seq":4,"ticket":3}
+{"event":"observed","exhaustive":true,"first":1,"generation":1,"last":64,"matched":["replies"],"metrics":{"equal":true},"observed":1797362447.7766058,"scope":"live","seen":64,"seq":5,"source":"inspect"}
+{"event":"observed","exhaustive":true,"first":1,"generation":1,"last":64,"matched":["latency"],"metrics":{"gap_us":19818.622,"p95_us":3518.714},"observed":1797362447.7863605,"scope":"live","seen":64,"seq":6,"source":"clock"}
+{"event":"observed","exhaustive":true,"first":65,"generation":1,"last":128,"matched":["replies"],"metrics":{"equal":true},"observed":1797362447.9929943,"scope":"live","seen":64,"seq":7,"source":"inspect"}
+{"event":"observed","exhaustive":true,"first":65,"generation":1,"last":128,"matched":["latency"],"metrics":{"gap_us":16087.623,"p95_us":3329.528},"observed":1797362448.003092,"scope":"live","seen":64,"seq":8,"source":"clock"}
+{"event":"prepared","generation":1,"prediction":"Sampling should remove the latency penalty.","revision":"sample","seq":9,"ticket":9,"worker":1}
+{"event":"takeover","seq":10,"worker":2}
+{"event":"applied","generation":2,"observed":1797362448.0127203,"receipt":"Serving batch at client ticket 129","revision":"sample","seq":11,"ticket":9}
+{"event":"observed","exhaustive":true,"first":1,"generation":2,"last":64,"matched":["replies"],"metrics":{"equal":true},"observed":1797362448.016845,"scope":"live","seen":8,"seq":12,"source":"sample"}
+{"event":"observed","exhaustive":true,"first":1,"generation":2,"last":64,"matched":["latency"],"metrics":{"gap_us":21728.997,"p95_us":96.338},"observed":1797362448.0189202,"scope":"live","seen":64,"seq":13,"source":"clock"}
+{"event":"observed","exhaustive":true,"first":65,"generation":2,"last":128,"matched":["replies"],"metrics":{"equal":true},"observed":1797362448.0268843,"scope":"live","seen":8,"seq":14,"source":"sample"}
+{"event":"observed","exhaustive":true,"first":65,"generation":2,"last":128,"matched":["latency"],"metrics":{"gap_us":4427.101,"p95_us":200.966},"observed":1797362448.0284681,"scope":"live","seen":64,"seq":15,"source":"clock"}
+{"event":"observed","exhaustive":true,"first":129,"generation":2,"last":192,"matched":["replies"],"metrics":{"equal":true},"observed":1797362448.0325882,"scope":"live","seen":8,"seq":16,"source":"sample"}
+{"event":"observed","exhaustive":true,"first":129,"generation":2,"last":192,"matched":["latency"],"metrics":{"gap_us":3849.853,"p95_us":54.539},"observed":1797362448.0341187,"scope":"live","seen":64,"seq":17,"source":"clock"}
+{"event":"observed","exhaustive":true,"first":193,"generation":2,"last":256,"matched":["replies"],"metrics":{"equal":true},"observed":1797362448.0387359,"scope":"live","seen":8,"seq":18,"source":"sample"}
+{"event":"observed","exhaustive":true,"first":193,"generation":2,"last":256,"matched":["latency"],"metrics":{"gap_us":3500.189,"p95_us":151.621},"observed":1797362448.0415733,"scope":"live","seen":64,"seq":19,"source":"clock"}
+{"event":"observed","exhaustive":true,"first":257,"generation":2,"last":320,"matched":["replies"],"metrics":{"equal":true},"observed":1797362448.0480597,"scope":"live","seen":8,"seq":20,"source":"sample"}
+{"event":"observed","exhaustive":true,"first":257,"generation":2,"last":320,"matched":["latency"],"metrics":{"gap_us":5780.748,"p95_us":123.067},"observed":1797362448.0502417,"scope":"live","seen":64,"seq":21,"source":"clock"}
+{"event":"observed","exhaustive":true,"first":321,"generation":2,"last":384,"matched":["replies"],"metrics":{"equal":true},"observed":1797362448.05607,"scope":"live","seen":8,"seq":22,"source":"sample"}
+{"event":"observed","exhaustive":true,"first":321,"generation":2,"last":384,"matched":["latency"],"metrics":{"gap_us":5589.951,"p95_us":96.115},"observed":1797362448.0579517,"scope":"live","seen":64,"seq":23,"source":"clock"}
+{"event":"observed","exhaustive":true,"first":385,"generation":2,"last":448,"matched":["replies"],"metrics":{"equal":true},"observed":1797362448.0629802,"scope":"live","seen":8,"seq":24,"source":"sample"}
+{"event":"observed","exhaustive":true,"first":385,"generation":2,"last":448,"matched":["latency"],"metrics":{"gap_us":4201.065,"p95_us":66.521},"observed":1797362448.0650015,"scope":"live","seen":64,"seq":25,"source":"clock"}
+{"event":"observed","exhaustive":true,"first":449,"generation":2,"last":512,"matched":["replies"],"metrics":{"equal":true},"observed":1797362448.0693443,"scope":"live","seen":8,"seq":26,"source":"sample"}
+{"event":"observed","exhaustive":true,"first":449,"generation":2,"last":512,"matched":["latency"],"metrics":{"gap_us":3906.817,"p95_us":63.577},"observed":1797362448.0710564,"scope":"live","seen":64,"seq":27,"source":"clock"}
+{"event":"observed","exhaustive":true,"first":513,"generation":2,"last":576,"matched":["replies"],"metrics":{"equal":true},"observed":1797362448.0756755,"scope":"live","seen":8,"seq":28,"source":"sample"}
+{"event":"observed","exhaustive":true,"first":513,"generation":2,"last":576,"matched":["latency"],"metrics":{"gap_us":4202.477,"p95_us":71.01},"observed":1797362448.0772812,"scope":"live","seen":64,"seq":29,"source":"clock"}
+{"event":"observed","exhaustive":true,"first":577,"generation":2,"last":640,"matched":["replies"],"metrics":{"equal":true},"observed":1797362448.0813203,"scope":"live","seen":8,"seq":30,"source":"sample"}
+{"event":"observed","exhaustive":true,"first":577,"generation":2,"last":640,"matched":["latency"],"metrics":{"gap_us":3541.609,"p95_us":68.444},"observed":1797362448.0832548,"scope":"live","seen":64,"seq":31,"source":"clock"}
+{"event":"observed","exhaustive":true,"first":641,"generation":2,"last":704,"matched":["replies"],"metrics":{"equal":true},"observed":1797362448.0872746,"scope":"live","seen":8,"seq":32,"source":"sample"}
+{"event":"observed","exhaustive":true,"first":641,"generation":2,"last":704,"matched":["latency"],"metrics":{"gap_us":3881.384,"p95_us":69.474},"observed":1797362448.0888348,"scope":"live","seen":64,"seq":33,"source":"clock"}
+{"event":"observed","exhaustive":true,"first":705,"generation":2,"last":768,"matched":["replies"],"metrics":{"equal":true},"observed":1797362448.0931349,"scope":"live","seen":8,"seq":34,"source":"sample"}
+{"event":"observed","exhaustive":true,"first":705,"generation":2,"last":768,"matched":["latency"],"metrics":{"gap_us":3939.939,"p95_us":44.294},"observed":1797362448.09471,"scope":"live","seen":64,"seq":35,"source":"clock"}
+{"event":"observed","exhaustive":true,"first":769,"generation":2,"last":832,"matched":["replies"],"metrics":{"equal":true},"observed":1797362448.0984766,"scope":"live","seen":8,"seq":36,"source":"sample"}
+{"event":"observed","exhaustive":true,"first":769,"generation":2,"last":832,"matched":["latency"],"metrics":{"gap_us":3514.789,"p95_us":46.131},"observed":1797362448.10039,"scope":"live","seen":64,"seq":37,"source":"clock"}
+{"event":"observed","exhaustive":true,"first":833,"generation":2,"last":896,"matched":["replies"],"metrics":{"equal":true},"observed":1797362448.1055863,"scope":"live","seen":8,"seq":38,"source":"sample"}
+{"event":"observed","exhaustive":true,"first":833,"generation":2,"last":896,"matched":["latency"],"metrics":{"gap_us":5046.971,"p95_us":73.988},"observed":1797362448.1072373,"scope":"live","seen":64,"seq":39,"source":"clock"}
+{"event":"observed","exhaustive":true,"first":897,"generation":2,"last":960,"matched":["replies"],"metrics":{"equal":true},"observed":1797362448.1148078,"scope":"live","seen":8,"seq":40,"source":"sample"}
+{"event":"observed","exhaustive":true,"first":897,"generation":2,"last":960,"matched":["latency"],"metrics":{"gap_us":7385.772,"p95_us":57.837},"observed":1797362448.1165102,"scope":"live","seen":64,"seq":41,"source":"clock"}
+{"event":"observed","exhaustive":true,"first":961,"generation":2,"last":1024,"matched":["replies"],"metrics":{"equal":true},"observed":1797362448.1204476,"scope":"live","seen":8,"seq":42,"source":"sample"}
+{"event":"observed","exhaustive":true,"first":961,"generation":2,"last":1024,"matched":["latency"],"metrics":{"gap_us":3670.577,"p95_us":41.888},"observed":1797362448.1225982,"scope":"live","seen":64,"seq":43,"source":"clock"}
+{"event":"observed","exhaustive":true,"first":1025,"generation":2,"last":1088,"matched":["replies"],"metrics":{"equal":true},"observed":1797362448.126765,"scope":"live","seen":8,"seq":44,"source":"sample"}
+{"event":"observed","exhaustive":true,"first":1025,"generation":2,"last":1088,"matched":["latency"],"metrics":{"gap_us":4270.158,"p95_us":77.684},"observed":1797362448.1285024,"scope":"live","seen":64,"seq":45,"source":"clock"}
+{"event":"prepared","generation":2,"prediction":"Every reply contributes without synchronous inspection.","revision":"digest","seq":46,"ticket":46,"worker":2}
+{"event":"applied","generation":3,"observed":1797362448.1319025,"receipt":"Serving batch at client ticket 1217","revision":"digest","seq":47,"ticket":46}
+{"event":"observed","exhaustive":true,"first":1,"generation":3,"last":64,"matched":["replies"],"metrics":{"equal":true},"observed":1797362448.135408,"scope":"live","seen":64,"seq":48,"source":"digest"}
+{"event":"observed","exhaustive":true,"first":1,"generation":3,"last":64,"matched":["latency"],"metrics":{"gap_us":6752.832,"p95_us":59.888},"observed":1797362448.1398633,"scope":"live","seen":64,"seq":49,"source":"clock"}

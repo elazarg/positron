@@ -29,6 +29,8 @@ The mission is monitor, swap, repair; see `ScriptedMind`.
 
 from __future__ import annotations
 
+from concurrent.futures import Future, TimeoutError as FutureTimeout
+import math
 import queue
 import struct
 import threading
@@ -42,6 +44,14 @@ from harness.verbs.api import VerbError
 
 class MindRefused(Exception):
     """The world refused a command. The mind is expected to cope."""
+
+
+class MindPending(TimeoutError):
+    """Dispatch won the timeout race. Reconcile this ticket before retrying."""
+
+    def __init__(self, ticket):
+        self.ticket = ticket
+        super().__init__(f"Command {ticket} is in flight. Query its outcome before retrying.")
 
 
 class MindPort:
@@ -58,37 +68,68 @@ class MindPort:
         self.repl = repl
         #: {"frame_ring": int, "rings": [(label, address, offset), ...]}
         self.addresses = addresses
-        self.requests: "queue.Queue[tuple[str, queue.Queue[str]]]" = queue.Queue()
+        self.requests = queue.Queue()
         self.log: list[dict[str, Any]] = []
         self.closed = False
-
-    # -- the mind's side ---------------------------------------------------
+        self._lock = threading.Lock()
+        self._next = 0
+        self._pending = {}
 
     def submit(self, command: str, timeout: float = 30.0) -> str:
-        """Send one command and wait for its answer. The mind's only verb."""
-        if self.closed:
-            raise MindRefused("the world is gone")
-        reply: "queue.Queue[str]" = queue.Queue(maxsize=1)
-        self.requests.put((command, reply))
+        """Expire queued work. Keep a receipt when dispatch beats cancellation."""
+        if not math.isfinite(timeout) or timeout < 0:
+            raise ValueError("Expected a finite, nonnegative timeout")
+        deadline = time.monotonic() + timeout
+        reply = Future()
+        with self._lock:
+            if self.closed:
+                raise MindRefused("the world is gone")
+            self._next += 1
+            ticket = self._next
+            self.requests.put((ticket, command, deadline, reply))
         try:
-            answer = reply.get(timeout=timeout)
-        except queue.Empty as exc:
-            raise MindRefused(f"no answer to {command!r} in {timeout}s") from exc
+            answer = reply.result(timeout=max(0, deadline - time.monotonic()))
+        except FutureTimeout:
+            if reply.cancel():
+                raise MindRefused(f"Command {ticket} expired before dispatch") from None
+            if not reply.done():
+                with self._lock:
+                    self._pending[ticket] = reply
+                raise MindPending(ticket) from None
+            answer = reply.result()
+        return self._answer(answer)
+
+    @staticmethod
+    def _answer(answer):
         if answer.startswith("REFUSED "):
             raise MindRefused(answer)
         return answer
 
-    # -- the world's side --------------------------------------------------
+    def reconcile(self, ticket: int) -> str:
+        """Collect the final answer once, without sending the command again."""
+        with self._lock:
+            reply = self._pending[ticket]
+            if not reply.done():
+                raise MindPending(ticket)
+            del self._pending[ticket]
+        return self._answer(reply.result())
 
     def service(self, budget: int = 4) -> int:
-        """Execute up to `budget` queued commands. Called between frames."""
+        """Called between frames. Expired entries also consume queue budget."""
         done = 0
-        while done < budget:
-            try:
-                command, reply = self.requests.get_nowait()
-            except queue.Empty:
-                return done
-            started = time.monotonic()
+        for _ in range(budget):
+            with self._lock:
+                try:
+                    ticket, command, deadline, reply = self.requests.get_nowait()
+                except queue.Empty:
+                    break
+                # Future arbitrates against cancel() on the caller's thread.
+                if not reply.set_running_or_notify_cancel():
+                    continue
+                started = time.monotonic()
+                if started >= deadline:
+                    reply.set_result("REFUSED expired before dispatch")
+                    continue
             try:
                 answer = self._dispatch(command)
             except VerbError as exc:
@@ -96,23 +137,21 @@ class MindPort:
             except Exception as exc:  # noqa: BLE001 - a mind must not crash the world
                 answer = f"REFUSED ({type(exc).__name__}): {exc}"
             self.log.append({
-                "command": command,
-                "answer": answer,
+                "ticket": ticket, "command": command, "answer": answer,
                 "seconds": round(time.monotonic() - started, 6),
             })
-            reply.put(answer)
+            reply.set_result(answer)
             done += 1
         return done
 
     def drain(self) -> None:
-        """Refuse everything still waiting, so no mind thread hangs on exit."""
-        self.closed = True
-        while True:
-            try:
-                _command, reply = self.requests.get_nowait()
-            except queue.Empty:
-                return
-            reply.put("REFUSED (closed): the world is gone")
+        """Close admission and refuse queued work atomically with submit."""
+        with self._lock:
+            self.closed = True
+            while not self.requests.empty():
+                _, _, _, reply = self.requests.get_nowait()
+                if reply.set_running_or_notify_cancel():
+                    reply.set_result("REFUSED (closed): the world is gone")
 
     # -- dispatch ----------------------------------------------------------
 
@@ -309,6 +348,8 @@ class ScriptedMind:
             self._monitor()
             self._swap()
             self._repair()
+        except MindPending as exc:
+            self._note("mission", False, str(exc))
         except MindRefused as exc:
             self._note("mission", False, f"refused: {exc}")
         return self.findings

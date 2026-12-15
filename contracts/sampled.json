@@ -1,0 +1,13 @@
+{
+  "goal": "Serve correct sectors and classifications at interactive latency, checking a sample of replies.",
+  "checks": {
+    "replies": {
+      "scope": "live", "sources": ["inspect", "sample", "digest"],
+      "coverage": "sample", "metric": "equal", "op": "==", "target": true
+    },
+    "latency": {
+      "scope": "live", "sources": ["clock"],
+      "coverage": "every", "metric": "p95_us", "op": "<=", "target": 1500
+    }
+  }
+}

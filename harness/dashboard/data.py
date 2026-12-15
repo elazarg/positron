@@ -15,6 +15,11 @@ from harness.protocol.schema import vec_describe
 
 ROOT = Path(__file__).resolve().parents[2]
 FEATURED = {
+    "bench/results/continuity/every": "Operator replacement · All replies",
+    "bench/results/continuity/unchanged": "Diagnostics · No change needed",
+    "bench/results/continuity/sample": "Operator replacement · Sampled replies",
+    "bench/results/continuity/game/regression": "Rehearsal · Fault observed",
+    "bench/results/continuity/game/corrected": "Rehearsal · Descent observed",
     "bench/results/synthesis/137": "Live synthesis · 21 strategies",
     "bench/results/synthesis/portable": "Portable decisions · RV32 and RV64",
     "bench/results/dos-optimize": "Live optimization · Continuous",
@@ -66,7 +71,7 @@ def profile(key, path):
         return "unix"
     if "interactive" in key:
         return "interactive"
-    if key.startswith("run/") or key.startswith(("bench/results/dos-", "bench/results/synthesis/")):
+    if key.startswith("run/") or key.startswith(("bench/results/dos-", "bench/results/synthesis/", "bench/results/continuity/")):
         with path.open("rb") as stream:
             head = stream.readline(4096)
             if b'"world":"dos"' in head:

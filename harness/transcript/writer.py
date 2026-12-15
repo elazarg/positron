@@ -152,9 +152,9 @@ def iter_records(path: str, *, tolerant: bool = True) -> Iterator[Record]:
     because a transcript's value is greatest exactly when the session that
     wrote it died.
     """
-    with open(path, "r", encoding="utf-8") as f:
+    with open(path, "rb") as f:
         for lineno, line in enumerate(f, 1):
-            complete = line.endswith("\n")
+            complete = line.endswith(b"\n")
             text = line.strip()
             if not text:
                 continue
@@ -178,9 +178,9 @@ def scan(path: str) -> Scan:
     problems: list[str] = []
     truncated = False
     corrupt = 0
-    with open(path, "r", encoding="utf-8") as f:
+    with open(path, "rb") as f:
         for lineno, line in enumerate(f, 1):
-            complete = line.endswith("\n")
+            complete = line.endswith(b"\n")
             text = line.strip()
             if not text:
                 continue
@@ -204,27 +204,32 @@ def read_transcript(path: str, *, tolerant: bool = True) -> list[Record]:
 
 
 def _last_seq(path: str) -> int:
-    """Highest seq already in the file, or -1.  Reads only the tail."""
+    """Walk backwards to the last complete record, even across a long torn tail."""
     try:
-        size = os.path.getsize(path)
-    except OSError:
+        source = open(path, "rb")
+    except FileNotFoundError:
         return -1
-    if not size:
-        return -1
-    window = min(size, 65536)
-    with open(path, "rb") as f:
-        f.seek(size - window)
-        tail = f.read(window)
-    for line in reversed(tail.split(b"\n")):
-        text = line.strip()
-        if not text:
-            continue
-        try:
-            obj = json.loads(text.decode("utf-8"))
-        except (ValueError, UnicodeDecodeError):
-            continue
-        if isinstance(obj, dict) and isinstance(obj.get("seq"), int):
-            return obj["seq"]
+    with source:
+        pos = source.seek(0, os.SEEK_END)
+        pieces = []
+        while pos:
+            length = min(pos, 65536)
+            pos -= length
+            source.seek(pos)
+            parts = source.read(length).split(b"\n")
+            for i in reversed(range(len(parts))):
+                pieces.append(parts[i])
+                if i == 0 and pos:
+                    break
+                line = b"".join(reversed(pieces)).strip()
+                pieces.clear()
+                if not line:
+                    continue
+                try:
+                    rec = Record.from_json(json.loads(line))
+                except (ValueError, KeyError, TypeError):
+                    continue
+                return rec.seq
     return -1
 
 

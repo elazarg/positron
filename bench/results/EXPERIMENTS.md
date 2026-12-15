@@ -14,6 +14,8 @@ and server can run in separate processes.
 
 | Question | Command after building | Evidence and limit |
 |---|---|---|
+| Which observations does the owner require? | `./positron bench oversight` | [Three policies](CONTINUITY.md) cover worker loss, selective evidence and a case requiring no intervention. |
+| Could a candidate fail during play? | `./positron bench rehearse` | [Play ahead](CONTINUITY.md#playing-ahead) checks a chosen path on separate PCs. |
 | How much does a successful run establish? | `python3 -m bench.robustness` | The [robustness review](ROBUSTNESS.md) combines live measurements with isolated operator and replay probes. This command runs only the probes. |
 | Can the service generate its own implementation? | `./positron bench synthesize --compare` | [Synthesis](SYNTHESIS.md) tests a bounded native compiler, two locations for the same decision, placement and the limits of portability. |
 | Can the operator tune a service while its traffic changes? | `./positron bench optimize --live` | [Live optimization](OPTIMIZE.md) checks all returned sectors and classifications on one connection. The first implementation uses two bounded strategy families. |
@@ -91,7 +93,7 @@ required no inference service.
 The [external oversight experiment](../operator/OVERSIGHT.md) asks whether
 a replaceable decision worker can recognize when its own diagnostics hurt
 a service, correct the problem and verify the client outcome. That requires a
-separate witness. The [plan](../../PLAN.md#external-operator-track--planned)
+separate witness. The [plan](../../PLAN.md#external-operator-track)
 keeps those checks in place as execution moves onto the supervised machine.
 Physical boot and device confinement have their own
 [board acceptance procedure](../../gate/targets/beaglev-fire.md).

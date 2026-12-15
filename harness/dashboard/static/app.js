@@ -131,6 +131,9 @@ function reduce(end) {
         if(a.text==='DOS interface closed')entry.closed=i;
         m.programs.set(d.launch,{...entry,...d,i});
       }
+      if(a.text==='Mission evidence'||a.text==='Mission ended')m.mission=a.state;
+      if(a.text==='DOS EXEC requested')m.screen=null;
+      if(a.state?.assessment&&a.text?.startsWith('DOS '))m.screen=a.state;
       if(a.text==='session aborted')m.aborted=true;
       if(a.text==='Synthesis client connected')m.synthesis=true;
       if(a.text==='Synthesis client served')m.completed=a.completed;
@@ -356,6 +359,15 @@ function controller(m) {
     }else{
       title='Spare buffer in use';detail='Try a different write order to release the buffer without overwriting input too soon.';
     }
+  }else if(m.mission){
+    const v=m.mission,h=v.retired;
+    title='Current contract · '+v.status;
+    detail='Controller '+v.worker+' · '+v.revision+' · '+Object.entries(v.checks).map(([name,r])=>
+      name+' '+r.status).join(' · ')+'. Earlier generations · '+h.failed+' failed, '+h.unknown+' unresolved.';
+  }else if(m.screen){
+    const v=m.screen;
+    title=(v.scope==='rehearsal'?'Rehearsal':'Live screen')+' · '+v.assessment;
+    detail='Launch '+v.launch+' · '+num(v.samples)+' screen samples · '+num(v.failures)+' observed '+(v.failures===1?'failure.':'failures.');
   }else if(m.synthesis){
     title=m.completed?'Comparison complete':m.aborted?'Comparison interrupted':'Generating native code';
     detail=(m.completed?num(m.completed)+' replies sent':'Testing '+m.strategy)+' · '+num(m.kernels.length)+

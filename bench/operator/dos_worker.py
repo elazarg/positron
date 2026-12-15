@@ -40,6 +40,8 @@ for an optional integer timeout in seconds. keep [] persists a demonstrated rule
 interface. Require evidence from the observer. revert [] restores the prior rule for
 future calls. All actions apply to the observed launch and version only.
 Check observed results and failures. Command release, EXEC and prompt return are distinct.
+Check last_screen_assessment for the launch, scope, revision, failures and checks.
+Rehearsal evidence applies only to the separate PC. Unknown means evidence is missing.
 A request that has already run must never be replayed."""
 
 
@@ -103,6 +105,11 @@ def observe(directory, role, seen, *, interval=.5):
             return
     else:
         return
+    if role == "operator" and (directory/"watch.json").is_file():
+        report = json.loads((directory/"watch.json").read_text())
+        if "mission" in report:
+            event["last_screen_assessment"] = dict(launch=report["launch"], scope=report["grade"]["scope"],
+                                                   mission=report["mission"])
     seen.add(key)
     return dict(role=role, event=event, history=recent(directory / "interventions.jsonl"))
 

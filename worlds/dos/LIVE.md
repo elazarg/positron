@@ -218,3 +218,34 @@ does not attest to any of these host decisions.
 Run `python3 -m unittest -v tests.test_dos_live tests.test_dos` after the
 initial build and media setup. The boot test uses a private Xvfb display,
 guest BIOS input, fresh FAT disk, DOSBox-X and QEMU.
+
+## Test a candidate on another PC
+
+Run `./positron bench rehearse` for the two prepared builds on separate,
+disposable MS-DOS drives. For another trusted COM and checker, choose the
+keys, the observation interval and the [contract](../../contracts/README.md).
+A checker is operator-supplied Python running on the host. The checker
+must implement the existing `Check()(screen, now)` protocol and return
+numeric or boolean metrics alongside its status.
+
+```sh
+./positron bench rehearse --program path/to/candidate.com \
+  --checker path/to/check.py --contract path/to/goal.json \
+  --keys space,Right,Right,Left --seconds 8 --workdir run/candidate
+./positron bench rehearse --verify run/candidate
+```
+
+The runner uses its own Xvfb display, fresh disk, registered checker and
+executable digest. It sends Escape after the observation interval. Choose
+a program that returns to the DOS prompt that way. Evidence is labeled
+`rehearsal`. The result does not authorize installation. Unknown or
+unrecognized display state cannot certify live behavior.
+
+To grade actual play use `./positron world dos --live --screen-contract
+path/to/check.py path/to/live.json` with `scope` set to `live`. This option
+attaches a contract to launches already registered for that exact checker
+digest. It neither assigns a checker to every program nor runs the
+rehearsal keys. The observer reports sampled evidence only. Its local
+SQLite journal is named after the checker digest in the session directory.
+An external worker sees the latest assessment with launch and revision
+in `last_screen_assessment`. Check both before acting on it.

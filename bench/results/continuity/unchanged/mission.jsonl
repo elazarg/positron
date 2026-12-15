@@ -1,0 +1,6 @@
+{"event":"opened","seq":1}
+{"event":"takeover","seq":2,"worker":1}
+{"event":"prepared","generation":0,"prediction":"Every delivery can be diagnosed.","revision":"inspect","seq":3,"ticket":3,"worker":1}
+{"event":"applied","generation":1,"observed":1797362386.2555234,"receipt":"Serving batch at client ticket 1","revision":"inspect","seq":4,"ticket":3}
+{"event":"observed","exhaustive":true,"first":1,"generation":1,"last":64,"matched":["replies"],"metrics":{"equal":true},"observed":1797362386.5665667,"scope":"live","seen":64,"seq":5,"source":"inspect"}
+{"event":"observed","exhaustive":true,"first":1,"generation":1,"last":64,"matched":["latency"],"metrics":{"gap_us":13327.413,"p95_us":3472.125},"observed":1797362386.5765128,"scope":"live","seen":64,"seq":6,"source":"clock"}

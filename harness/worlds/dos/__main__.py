@@ -2,6 +2,7 @@
 import argparse
 from contextlib import contextmanager
 import fcntl
+import json
 from pathlib import Path
 import select
 import shutil
@@ -12,6 +13,8 @@ import tempfile
 import time
 import zipfile
 
+from harness.contract import checked
+from .tracking import digest
 from .assist import INSTINCT_SECONDS, TIMEOUT, Trial
 from .library import DEFAULT, initialize, prepare, queue
 from .machine import GATE, IMAGE, ROOT, machine
@@ -84,6 +87,8 @@ def live_session(directory, disk, args, root):
     try:
         trial = Trial(folder, disk.log, root, args.instinct_ms / 1000, disk.workshop, args.discover,
                       args.optimize)
+        trial.track.contracts = args.contracts
+        trial.track.rehearsal = args.rehearsal
         try:
             yield trial
         finally:
@@ -171,7 +176,19 @@ def main():
     parser.add_argument("--instinct-ms", type=int, default=int(INSTINCT_SECONDS * 1000),
                         help="first worker budget in live mode (default 1500, zero skips Instinct)")
     parser.add_argument("--cycles", default="20000", help="DOSBox-X cycles per ms, auto or max")
+    parser.add_argument("--screen-contract", action="append", nargs=2, type=Path, default=[],
+                        metavar=("CHECKER", "CONTRACT"), help="grade launches watched by this exact checker")
+    parser.add_argument("--rehearsal", action="store_true", help="label screen evidence as rehearsal only")
     args = parser.parse_args()
+    try:
+        args.contracts = {digest(checker.read_bytes()): checked(json.loads(path.read_text()))
+                          for checker, path in args.screen_contract}
+    except (OSError, ValueError) as exc:
+        parser.error(str(exc))
+    if args.contracts and not (args.live or args.evolve or args.discover):
+        parser.error("A screen contract requires a live observer")
+    if args.rehearsal and not args.contracts:
+        parser.error("Use --rehearsal with --screen-contract")
     if any(len(k) != 64 or any(c not in "0123456789abcdef" for c in k) for k in args.discover):
         parser.error("Supply a lowercase SHA-256 digest for each authorized COM")
     args.evolve |= bool(args.discover)

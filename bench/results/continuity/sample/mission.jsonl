@@ -1,0 +1,13 @@
+{"event":"opened","seq":1}
+{"event":"takeover","seq":2,"worker":1}
+{"event":"prepared","generation":0,"prediction":"Every delivery can be diagnosed.","revision":"inspect","seq":3,"ticket":3,"worker":1}
+{"event":"applied","generation":1,"observed":1797362449.2412035,"receipt":"Serving batch at client ticket 1","revision":"inspect","seq":4,"ticket":3}
+{"event":"observed","exhaustive":true,"first":1,"generation":1,"last":64,"matched":["replies"],"metrics":{"equal":true},"observed":1797362449.5540535,"scope":"live","seen":64,"seq":5,"source":"inspect"}
+{"event":"observed","exhaustive":true,"first":1,"generation":1,"last":64,"matched":["latency"],"metrics":{"gap_us":19494.315,"p95_us":3474.588},"observed":1797362449.5568242,"scope":"live","seen":64,"seq":6,"source":"clock"}
+{"event":"observed","exhaustive":true,"first":65,"generation":1,"last":128,"matched":["replies"],"metrics":{"equal":true},"observed":1797362449.7617252,"scope":"live","seen":64,"seq":7,"source":"inspect"}
+{"event":"observed","exhaustive":true,"first":65,"generation":1,"last":128,"matched":["latency"],"metrics":{"gap_us":8912.675,"p95_us":3234.269},"observed":1797362449.7717655,"scope":"live","seen":64,"seq":8,"source":"clock"}
+{"event":"prepared","generation":1,"prediction":"Sampling should remove the latency penalty.","revision":"sample","seq":9,"ticket":9,"worker":1}
+{"event":"takeover","seq":10,"worker":2}
+{"event":"applied","generation":2,"observed":1797362449.7798674,"receipt":"Serving batch at client ticket 129","revision":"sample","seq":11,"ticket":9}
+{"event":"observed","exhaustive":true,"first":1,"generation":2,"last":64,"matched":["replies"],"metrics":{"equal":true},"observed":1797362449.7837772,"scope":"live","seen":8,"seq":12,"source":"sample"}
+{"event":"observed","exhaustive":true,"first":1,"generation":2,"last":64,"matched":["latency"],"metrics":{"gap_us":20364.188,"p95_us":93.044},"observed":1797362449.7856374,"scope":"live","seen":64,"seq":13,"source":"clock"}

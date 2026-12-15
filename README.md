@@ -70,7 +70,13 @@ then `watch` to see another job using the freed memory. The
 [exchange guide](workloads/exchange/README.md) covers automatic runs,
 joining a live machine from a second terminal, and replaying a solution.
 
-The [next software experiment](bench/operator/OVERSIGHT.md) asks whether an external AI can discover that its own diagnostics are slowing a live service, change its behavior, and finish a repair after its worker is replaced. The [plan](PLAN.md#external-operator-track--planned) takes the same mission into a self-contained machine.
+Try `./positron bench oversight` to watch a controller lose its place during
+a monitoring change and another finish checking the service. Try
+`./positron bench rehearse` to play two DOS candidates on disposable PCs.
+The [contract guide](contracts/README.md) explains what each verdict means.
+The [trial report](bench/results/CONTINUITY.md) includes the earlier
+robustness fixes and offline verification commands. The
+[plan](PLAN.md#external-operator-track) tracks the blind, model-driven test.
 
 See `bench/results/` for what was actually measured, and `notes/` for the operator's own account of
 each machine it built.

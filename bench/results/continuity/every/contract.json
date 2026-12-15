@@ -1,0 +1,1 @@
+{"checks":{"latency":{"coverage":"every","metric":"p95_us","op":"<=","scope":"live","sources":["clock"],"target":1500},"replies":{"coverage":"every","metric":"equal","op":"==","scope":"live","sources":["inspect","sample","digest"],"target":true}},"goal":"Serve correct sectors and classifications at interactive latency, accounting for every request."}
