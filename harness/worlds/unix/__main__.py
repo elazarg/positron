@@ -21,8 +21,10 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from harness.elf import ElfImage
+from harness.history import parse
 from harness.transcript.replay import validate
 from .control import Control
+from .identity import IMAGE_HASH, ImageContract, check_spec
 from .machine import GATE, RELAY, ROOT, machine
 from .optimistic import Optimistic
 from .provider import Provider
@@ -31,7 +33,6 @@ from .workshop import HART, Workshop
 PACKAGE = "busybox-static_1.37.0-6+b9_riscv64.deb"
 URL = "https://deb.debian.org/debian/pool/main/b/busybox/" + PACKAGE
 PACKAGE_HASH = "4add476d2b185c5b487c285b38d790f0881a7e4a8e2ddde835f917e770eb8633"
-IMAGE_HASH = "659d3048d0849dcd03308ece5214c896f657dde1c76ab7a30e9727e3ed8d309b"
 
 
 def busybox():
@@ -152,7 +153,9 @@ def session(args, directory, binary):
     env = [f"HOME=/home/{user}", "PATH=/bin:/usr/bin", f"USER={user}", f"LOGNAME={user}",
            "SHELL=/bin/sh", "TERM=xterm", "LC_ALL=C", "TZ=UTC0", f"PS1={user}@positron:\\w$ "]
     with machine(directory, relays) as (ram, log, interrupt):
-        provider = Provider(ram, harts, binary, ElfImage.parse(binary), terminal, log, interrupt, user)
+        image = ElfImage.parse(binary)
+        contract = ImageContract(args.contract, binary, image, directory, log) if args.contract else None
+        provider = Provider(ram, harts, binary, image, terminal, log, interrupt, user, contract)
         # Discover the command set by executing the package on the machine.
         listing = provider.tree.node(stat.S_IFREG | 0o600)
         provider.launch(["busybox", "--list"], env, stdout=listing)
@@ -180,15 +183,23 @@ def session(args, directory, binary):
         if policy:
             result["fulfillment"] = dict(policy=args.policy, counts=policy.counts,
                                          outstanding=len(policy.promised))
+        if contract:
+            result["history"] = contract.finish(status)
         log.note("Unix session ended", **result)
     result["transcript_errors"] = validate(str(directory / "transcript.jsonl"))
     (directory / "session.json").write_text(json.dumps(result, indent=2) + "\n")
-    return status if not result["transcript_errors"] else 125
+    if contract and result["history"]["status"] != "met":
+        print(f"Unix contract {result['history']['status']}. See {directory / 'session.json'}", file=sys.stderr)
+        return 125
+    if result["transcript_errors"]:
+        return 125
+    return status
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workdir", type=Path)
+    parser.add_argument("--contract", type=Path, help="history/v1 contract for pinned Unix userspace")
     parser.add_argument("--command", action="append", help="run commands in one guest shell")
     parser.add_argument("--harts", choices=(1, 2, 3), type=int)
     parser.add_argument("--evolve", action="store_true",
@@ -202,6 +213,13 @@ def main():
                         help="load a trusted Python provider and enable the local control socket")
     parser.add_argument("--trace", action="store_true", help="print numeric syscall trace on stderr")
     args = parser.parse_args()
+    if args.contract:
+        if args.evolve or args.policy or args.allow_provider or args.guards:
+            parser.error("unix-images/v1 excludes provider changes and response substitution")
+        try:
+            args.contract = check_spec(parse(args.contract.read_text()))
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc))
     if args.policy:
         args.evolve = True
     if not 0 < args.patience <= 300:
@@ -225,6 +243,11 @@ def main():
         directory = Path(tempfile.mkdtemp(prefix="unix-", dir=ROOT / "run"))
     try:
         return session(args, directory, binary)
+    except (OSError, ValueError) as exc:
+        if not args.contract:
+            raise
+        print(f"Unix session stopped. {exc}", file=sys.stderr)
+        return 125
     except (KeyboardInterrupt, EOFError):
         return 130
 

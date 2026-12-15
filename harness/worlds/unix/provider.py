@@ -42,6 +42,8 @@ class Task:
     dispositions: dict = field(default_factory=dict)
     sigmask: int = 0
     suspended: list | None = None
+    instance: int | None = None
+    awaiting_dispatch: bool = False
 
     def mapping_base(self):
         return min(self.mappings, default=BANK - (1 << 20))
@@ -90,11 +92,13 @@ class Task:
 
 
 class Provider:
-    def __init__(self, ram, harts, binary, image, terminal, log, interrupt, user="guest"):
+    def __init__(self, ram, harts, binary, image, terminal, log, interrupt, user="guest", contract=None):
         self.ram = ram
         self.harts = harts
         self.tree = Tree(binary, user)
         self.image = image
+        self.contract = contract
+        self.code = contract.pages if contract else None
         self.terminal = terminal
         self.interrupt = interrupt
         self.log = log
@@ -115,7 +119,7 @@ class Provider:
         used = {p.mem.slot for p in self.tasks.values()}
         slot = next((i for i in range(SLOTS) if i not in used), None)
         require(slot is not None, errno.EAGAIN)
-        return Memory(self.ram, slot)
+        return Memory(self.ram, slot, code=self.code)
 
     def launch(self, argv, env, stdout=None):
         self.status = None
@@ -123,7 +127,7 @@ class Provider:
         if stdout is not None:
             fds[1] = Handle(stdout, os.O_WRONLY)
         proc = Task(1, 0, self.allocate(), self.tree.home, fds, [])
-        self.execute(proc, "/bin/busybox", argv, env)
+        self.execute(proc, "/bin/busybox", argv, env, phase="catalog" if stdout is not None else "shell")
         self.tasks[1] = proc
 
     def publish_process(self, p):
@@ -157,14 +161,20 @@ class Provider:
                 errno.ENOEXEC)
         return image
 
-    def execute(self, proc, path, argv, env):
+    def execute(self, proc, path, argv, env, phase="exec"):
         # execve can use /proc/self/exe before this task has issued any
         # filesystem calls. The previous caller may already have exited.
         self.tree.current.target = str(proc.pid)
         self.tree.current.size = len(self.tree.current.target)
         node = self.tree.resolve(proc.cwd, path)
         require(stat.S_ISREG(node.mode) and node.mode & 0o111, errno.EACCES)
-        if node.read(0, 2) == b"#!":
+        if self.contract:
+            # Resolve once. Even a matching copy loads from the immutable,
+            # already parsed image. No interpreter redirection in this mode.
+            action = self.contract.admission(node, proc.pid, phase)
+            image = self.image
+            previous = proc.mem.text_digest() if proc.instance is not None else None
+        elif node.read(0, 2) == b"#!":
             line = node.read(0, 256).split(b"\n", 1)[0]
             interp = os.fsdecode(line[2:]).split(None, 1)
             require(interp, errno.ENOEXEC)
@@ -172,8 +182,15 @@ class Provider:
             require(node.mode & 0o111, errno.EACCES)
             argv = [*interp, path, *argv[1:]]
             path = interp[0]
-        image = self.program(node)
+        if not self.contract:
+            image = self.program(node)
         proc.frame = proc.mem.load(image, argv or [path], env)
+        if self.contract:
+            self.contract.record(**action)
+            if previous is not None:
+                self.contract.retire(proc, previous)
+            proc.instance = action["instance"]
+            proc.awaiting_dispatch = True
         proc.command = argv or [path]
         proc.executable = "/bin/busybox" if node is self.tree.executable else os.path.join(proc.cwd.path(), path)
         proc.heap_base = proc.heap = (image.end_addr + 4095) & ~4095
@@ -182,6 +199,7 @@ class Provider:
             proc.fds.pop(fd, None)
         proc.cloexec.clear()
         proc.dispositions.clear()
+        proc.suspended = None
         self.publish_process(proc)
 
     def fork(self, proc, flags, stack):
@@ -201,6 +219,9 @@ class Provider:
                      command=proc.command, executable=proc.executable, sigmask=proc.sigmask,
                      dispositions=proc.dispositions.copy())
         self.tasks[child.pid] = child
+        if self.contract:
+            child.instance = self.contract.history.seq + 1
+            self.contract.record(kind="fork", pid=child.pid, parent=proc.pid, instance=child.instance)
         self.publish_process(child)
         self.next_pid += 1
         self.forks += 1
@@ -209,6 +230,8 @@ class Provider:
     def finish(self, proc, status):
         if proc.hart is not None:
             self.interrupt(proc.hart)
+        if self.contract:
+            self.contract.retire(proc, proc.mem.text_digest())
         del self.tasks[proc.pid]
         self.tree.proc.children.pop(str(proc.pid))
         if proc.pid == 1:
@@ -541,9 +564,12 @@ class Provider:
             p.suspended = p.frame.copy()
             p.suspended[0] += 4
             p.suspended[13] = -errno.EINTR & MASK
-            # A single-argument SIGCHLD handler returns through rt_sigreturn.
-            restorer = BANK - 16
-            mem.write(restorer, struct.pack("<II", 0x08b00893, 0x73))
+            # A sealed task returns to the first unmapped address above
+            # its window. The provider completes the return on that trap.
+            restorer = BANK
+            if not self.contract:
+                restorer = BANK - 16
+                mem.write(restorer, struct.pack("<II", 0x08b00893, 0x73))
             p.frame = p.frame.copy()
             p.frame[0] = handler
             p.frame[4] = restorer
@@ -614,6 +640,8 @@ class Provider:
         if nr == 221:
             self.execute(p, mem.string(a), mem.strings(b), mem.strings(c))
             return 0
+        if self.contract and nr in (222, 226) and c & 4:  # PROT_EXEC
+            raise OSError(errno.EACCES, "Executable mappings are fixed")
         if nr == 222:
             size = (b + 4095) & ~4095
             require(not d & 0x10 and size <= BANK, errno.ENOMEM)
@@ -654,8 +682,13 @@ class Provider:
                 return False
             p.hart = None
             p.frame = frame
+            if self.contract and p.suspended is not None and frame[:2] == [BANK, 12]:
+                p.frame, p.suspended = p.suspended, None
+                return True
             if frame[1] != 8:
                 self.log.note("user fault", pid=p.pid, pc=frame[0], cause=frame[1])
+                if self.contract:
+                    self.contract.record(kind="fault", pid=p.pid, cause=frame[1])
                 self.finish(p, 4 if frame[1] == 2 else 11)
                 return True
             self.syscalls[frame[20]] += 1
@@ -730,7 +763,13 @@ class Provider:
                 p.last_hart = hart
                 self.dispatches[hart] += 1
                 enter(p.mem, hart, p.frame)
+                if p.awaiting_dispatch:
+                    self.contract.record(kind="dispatch", instance=p.instance, pid=p.pid)
+                    p.awaiting_dispatch = False
                 progress = True
             if not progress:
                 time.sleep(.0002)
+        if self.contract:
+            for task in self.tasks.values():
+                self.contract.retire(task, task.mem.text_digest())
         return self.status

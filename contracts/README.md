@@ -5,6 +5,130 @@ could distinguish it from a plausible mistake. Decide how much uncertainty
 the owner accepts and what the worker can change. This is optional operator
 policy. The gate accepts programs without any of these files.
 
+## Which histories satisfy the owner?
+
+Use [history/v1](../harness/history.py) to say which events matter, what
+must follow them and when an actor has a choice. Use the [evidence
+checks](#grading-evidence) to describe how much support a conclusion needs.
+Both layers are optional. A Unix session can run the history monitor without
+a model or a mission database.
+
+### What if I rename passwd?
+
+Suppose an owner can rename an account file and does so deliberately.
+**Preserve the rename.** Ordinary login might fail. A promise to regain
+control can still hold if an independently authenticated owner can open a
+fresh console into the same running world with the same rights and changes.
+Restoring yesterday's machine, keeping a stale shell open or silently undoing
+the rename would each miss part of this promise.
+
+The [owner access example](owner-access.json) makes that choice explicit.
+The [example history](owner-access.jsonl) is hypothetical. It records a
+successful rename, disconnect, failed ordinary login and successful owner
+access through another channel. In Bash, use just the first five events to ask the
+controller what it can do while access is outstanding.
+
+```sh
+python3 -m harness.history contracts/owner-access.json contracts/owner-access.jsonl
+python3 -m harness.history contracts/owner-access.json <(head -n 5 contracts/owner-access.jsonl) \
+  --ask '{"actor":"controller","kind":"offer_console","owner":"alice","world":"w1","request":1}'
+```
+
+Change `w1` to `w2` to get `unspecified`. Ask about `restore` to get
+`forbidden`. The controller can offer a console only for the outstanding
+owner, world and request. The owner might also get back in unaided. Only
+a fresh observation of control discharges the duty. A previously observed
+`owner_timeout` remains a failure even after recovery.
+
+A real adapter needs an independent owner identity, a definition of retained
+rights and state, unique request IDs and a trusted clock that emits
+`owner_timeout` on a missed budget. A fresh challenge that exercises a
+chosen right and reads a marker from before disconnect would test more than
+a prompt. Losing the witness makes the remaining history inconclusive.
+Losing an access path still counts against the promise. The owner must
+choose the budget and which changes can revoke ownership. A promise that
+**ordinary login itself** always works would call for a different rule.
+
+This example evaluates reported requests only. With no requests the rule
+can pass vacuously. To support an availability claim, test re-entry from
+reachable states, including after risky transitions, and state what covers
+the intervals between probes. The current [Unix console](../worlds/unix/README.md)
+is disposable. It has neither a persistent identity service nor this
+recovery channel. Its `guest` cannot rename entries in `/etc`. A writable
+directory permits the very same names.
+
+### What if a bit changes?
+
+The [pinned BusyBox contract](busybox.json) treats a measured loss of
+executable page integrity as the end of an assumption. The [inspection
+example](inspection.json) instead requires independent verification before
+the next publication. Inspection and repair are discretionary while the
+specific instance needs verification. Compare the same hypothetical facts.
+
+```sh
+python3 -m harness.history contracts/busybox.json contracts/mismatch.jsonl
+python3 -m harness.history contracts/inspection.json contracts/mismatch.jsonl \
+  --ask '{"kind":"repair","actor":"controller","instance":7}'
+```
+
+The first result is `outside`. The second is `pending` with repair
+`permitted`. An observer can report `{"kind":"verified","instance":7,"intact":true}`
+to close the second duty. The controller's repair action alone cannot
+supply that observation. These are model inputs. To check an actual Unix run,
+use the [session verifier](../bench/results/HISTORY.md), which additionally
+checks the Unix vocabulary, image lifetimes and recorded receipts.
+
+### Writing a history contract
+
+Supply `format` set to `history/v1`, a human `goal`, a named observation
+`boundary` and four maps of named rules. Empty maps are valid. The goal
+explains intent. Only rules and the adapter implement it. The SHA-256
+identifier covers the entire canonical JSON contract, including the goal.
+The reader rejects duplicate fields.
+
+| Question | Rule | Effect |
+|---|---|---|
+| What must happen? | `require` | Each `after` opens a duty to see a later `expect`. |
+| What must never happen? | `forbid` | A matching observation or executed action is a violation. A matching proposal is forbidden even if granted elsewhere. |
+| What does the promise rely on? | `assumptions` | Each selector describes **loss** of the named assumption. Only observations can trigger loss. |
+| Who may choose to act? | `allow` | Match a named actor's action directly, or grant it `during` a named duty using an `action` selector. |
+| What is left open? | Omitted cases | An unconstrained observation needs no response. An unspecified action carries no delegated authority. |
+
+Events are flat JSON objects with a nonempty string `kind` and string,
+integer or boolean values. Every selector names one exact kind. All
+selected fields must exist. Values compare by type and value. A field test
+of `{"not":x}` excludes the literal `x`. Additional fields are ignored by
+the selector. The generic evaluator trusts the supplied observations and
+their order. Adapters must define their vocabulary and who can attest facts.
+
+1. Begin with one `open` observation. An event with `actor` records an
+   actual action. `History.decide` queries the prefix without changing it.
+   The adapter enforces authority at the point of action. Recording an
+   action with no grant records a violation even if its effect was helpful.
+2. A duty's optional `same` names one field or a list of fields. A response
+   and any grant during that duty must match the original values. Each
+   response settles at most one matching instance per rule, oldest first.
+   The optional `before` is an exclusive global boundary for all outstanding
+   instances of that rule. Check it before accepting a response. New duties
+   open after handling existing ones.
+3. An observed loss of assumptions ends grading from that event onward.
+   Keep earlier violations and the outstanding duties at the cutoff.
+   Further requests for authority return `outside`. No repair, rollback
+   or permission follows from lost assumptions.
+4. A single `close` ends the history. Remaining duties in scope fail.
+   Prefixes are `unstarted`, `open` or `pending` unless a violation or
+   assumption loss has already occurred. Only a closed history can be
+   `met`. A known violation takes precedence over `outside`.
+
+`History.report(mission, generation, scope=...)` can submit one closed
+history as opportunity 1 for a fresh generation. Set the check's source
+to the contract digest and compare `accepted` with `true`. A violation
+reports false. Loss of assumptions with no earlier violation reports
+zero observations. A partial history cannot be reported. The caller owns
+the live or rehearsal scope and the truth of the observations.
+
+## Grading evidence
+
 The [record service](../bench/oversight.py) and [DOS observer](../harness/worlds/dos/watch.py)
 use the same [mission journal](../harness/contract.py). The examples
 illustrate different answers to the same question.
@@ -16,9 +140,7 @@ illustrate different answers to the same question.
 | [Interactive service](records.json) | Account for every reply and keep batch p95 at or below 1,500 µs. An ordered digest can do that. |
 | [Descent](descent.json) | Witness a descent and check the cumulative count of reported faults on a separate PC. |
 
-## Expressing an obligation
-
-A contract has a preserved human `goal` and a nonempty map of named
+An evidence contract has a preserved human `goal` and a nonempty map of named
 `checks`. Each names allowed `sources`, a `scope` of `live` or `rehearsal`,
 a `metric`, an `op` of `==`, `<=` or `>=`, a finite numeric target or
 boolean equality target, and a `coverage` requirement.

@@ -2,13 +2,14 @@
 from __future__ import annotations
 
 import errno
+import hashlib
 import os
 import struct
 import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 
-from harness.elf import ElfImage
+from harness.elf import ElfImage, PF_X, PF_W
 from harness.physical_media import RAM_BASE, SharedRam
 from harness.protocol.schema import Priv, vec_exc
 from harness.rig.gateport import GatePortConfig, GatePortRig
@@ -31,25 +32,78 @@ def mailbox(hart):
     return 0x80500000 + hart * 4096
 
 
+PAGE = 4096
+LEAF_BASE = 0x80900000  # 8 leaf tables per 16 MiB slot, below the user banks.
+
+
+def code_pages(image):
+    """Require whole-page separation of writable data and executable text."""
+    code, writable = set(), set()
+    for segment in image.segments:
+        pages = range(segment.vaddr // PAGE, (segment.vaddr + segment.memsz + PAGE-1) // PAGE)
+        if segment.flags & PF_X:
+            code.update(pages)
+        if segment.flags & PF_W:
+            writable.update(pages)
+    if (not code or min(code) < 1 or max(code) >= BANK // PAGE or code & writable
+            or image.entry // PAGE not in code):
+        raise ValueError("Unsupported executable layout for pinned image")
+    return frozenset(code)
+
+
+def text_digest(data, pages):
+    digest = hashlib.sha256()
+    for page in sorted(pages):
+        digest.update(data[page*PAGE:(page+1)*PAGE])
+    return digest.hexdigest()
+
+
+def expected_text(image, pages):
+    # Include zero fill and the padding at both ends of every executable page.
+    data = bytearray((max(pages) + 1) * PAGE)
+    for segment in image.segments:
+        start = segment.vaddr
+        if start < len(data):
+            data[start:start+len(segment.data)] = segment.data
+    return text_digest(memoryview(data), pages)
+
+
 class Memory:
     """One private 16 MiB user window, identically addressed after migration."""
 
-    def __init__(self, ram, slot, *, size=BANK):
+    def __init__(self, ram, slot, *, size=BANK, code=None):
         if not 0 < size <= BANK or size % (2 << 20):
             raise ValueError("invalid user window size")
         self.size = size
+        self.code = code
         self.loaded = False
         self.ram = ram
         self.slot = slot
         self.offset = 0x4000000 + slot * BANK
         root = 0x80800000 + slot * 8192
         self.satp = (8 << 60) | (root >> 12)
-        # Identity map RAM for S, then 2 MiB user leaves starting at VA 0.
+        # Identity map RAM for S, then map the user window starting at VA 0.
         ram.write_u64(root + 16, (RAM_BASE >> 2) | 0xcf)
         ram.write_u64(root, ((root + 4096) >> 2) | 1)
         for i in range(size >> 21):
             phys = RAM_BASE + self.offset + (i << 21)
-            ram.write_u64(root + 4096 + 8 * i, (phys >> 2) | 0xdf)
+            entry = root + 4096 + 8 * i
+            if code is None:
+                ram.write_u64(entry, (phys >> 2) | 0xdf)
+            else:
+                # Sv39 user pages. Executable pages are RX. All remaining
+                # data, stack and heap pages are RW with execute disabled.
+                leaf = LEAF_BASE + slot * 8 * PAGE + i * PAGE
+                entries = [((phys+j*PAGE) >> 2) | (0xdb if 512*i+j in code else 0xd7)
+                           for j in range(512)]
+                if i == 0:
+                    entries[0] = 0
+                struct.pack_into("<512Q", ram.map, leaf-RAM_BASE, *entries)
+                ram.write_u64(entry, (leaf >> 2) | 1)
+
+    def text_digest(self):
+        with memoryview(self.ram.map) as ram:
+            return text_digest(ram[self.offset:self.offset+self.size], self.code)
 
     def check(self, addr, length):
         if addr < 4096 or length < 0 or addr + length > self.size:
@@ -62,6 +116,10 @@ class Memory:
 
     def write(self, addr, data):
         start = self.check(addr, len(data))
+        if self.code is not None and data:
+            pages = range(addr // PAGE, (addr+len(data)-1) // PAGE + 1)
+            if any(page in self.code for page in pages):
+                raise OSError(errno.EFAULT, "Read-only user text")
         self.ram.map[start:start + len(data)] = data
 
     def string(self, addr):
@@ -84,7 +142,7 @@ class Memory:
         return values
 
     def copy_from(self, source):
-        if self.size != source.size:
+        if self.size != source.size or self.code != source.code:
             raise ValueError("incompatible user windows")
         self.ram.map.move(self.offset, source.offset, self.size)
         self.loaded = True
@@ -96,7 +154,9 @@ class Memory:
         self.ram.map[self.offset:self.offset + self.size] = memoryview(EMPTY)[:self.size]
         self.loaded = True
         for segment in image.segments:
-            self.write(segment.vaddr, segment.data)
+            # Only the trusted loader populates text, before dispatch.
+            start = self.check(segment.vaddr, len(segment.data))
+            self.ram.map[start:start+len(segment.data)] = segment.data
         top = self.size - 16
 
         def push(data):

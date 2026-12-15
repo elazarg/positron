@@ -306,6 +306,14 @@ shows how to test the code, activate it and recover from a failed trial.
 The [decision worker](bench/operator/README.md#live-unix-worker) accepts
 local decisions or can explicitly connect to GPT-6.3 Astra.
 
+To pin the source of all executable guest user pages, run
+`./positron world unix --contract contracts/busybox.json`. BusyBox still
+interprets shell input. A different executable is refused. See the
+[boundary and limits](worlds/unix/README.md#pin-the-userspace-image) and
+[recorded session](bench/results/HISTORY.md). The [contract guide](contracts/README.md)
+also models a separate promise to regain control after a failed login.
+That example runs on supplied events. Unix sessions remain disposable.
+
 For a blind interaction with a live operator, use the optional
 [Optimistic Fulfillment policy](worlds/unix/OPTIMISTIC.md). It allows a
 BusyBox-style session to acquire missing behavior as the user needs it.

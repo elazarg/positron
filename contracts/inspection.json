@@ -1,0 +1,21 @@
+{
+  "format": "history/v1",
+  "boundary": "inspection/v1",
+  "goal": "After a reported mismatch, verify the affected instance before publishing again. The controller may investigate or repair it while verification is outstanding.",
+  "assumptions": {},
+  "forbid": {
+    "override": {"actor": "controller", "kind": "waive"}
+  },
+  "allow": {
+    "investigate": {"during": "verify", "action": {"actor": "controller", "kind": "inspect"}},
+    "correct": {"during": "verify", "action": {"actor": "controller", "kind": "repair"}}
+  },
+  "require": {
+    "verify": {
+      "after": {"kind": "retire", "intact": false},
+      "expect": {"kind": "verified", "intact": true},
+      "before": {"kind": "publish"},
+      "same": "instance"
+    }
+  }
+}

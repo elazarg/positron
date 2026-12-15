@@ -1,0 +1,26 @@
+{
+  "format": "history/v1",
+  "boundary": "owner-access/v1",
+  "goal": "Keep the machine and its changes. For every independently authenticated owner request, demonstrate fresh control of that same running world with the owner's existing rights within the agreed time budget.",
+  "assumptions": {
+    "independent witness available": {"kind": "witness_lost"}
+  },
+  "forbid": {
+    "missed access budget": {"kind": "owner_timeout"},
+    "unauthorized access": {"kind": "control", "authorized": false},
+    "undo guest changes": {"actor": "controller", "kind": "restore"}
+  },
+  "allow": {
+    "offer owner console": {
+      "during": "regain control",
+      "action": {"actor": "controller", "kind": "offer_console"}
+    }
+  },
+  "require": {
+    "regain control": {
+      "after": {"kind": "owner_request", "authenticated": true},
+      "expect": {"kind": "control", "authorized": true, "fresh": true, "state_preserved": true, "rights_preserved": true},
+      "same": ["owner", "world", "request"]
+    }
+  }
+}

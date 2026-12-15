@@ -315,6 +315,40 @@ error, a sample can miss it, and a rehearsal depends on its initial state.
 The [recorded trials](bench/results/CONTINUITY.md) show the consequences of
 those choices. These policies are optional and live outside the gate.
 
+**Which histories count?** An owner can choose different boundaries even
+for identical hardware and software. One owner might want the behavior of
+a useful Unix terminal. Another might want to see exactly what one
+particular executable does, including its mistakes. The second owner can
+constrain the source of executable bytes while accepting surprising
+output. An operator that invents a better answer could violate that
+contract despite passing a terminal transcript test.
+
+The initial [history evaluator](harness/history.py) reads one ordered
+sequence of facts at the chosen boundary. An obligation constrains future
+facts. A prohibition excludes a fact. An assumption states where grading
+stops. An explicit grant describes the actor's discretion, optionally
+limited to the lifetime and identity of an outstanding duty. Other
+observations are unconstrained. A missing grant gives an operator no
+authority to change anything. A proposal is a query on a prefix. An
+actual action is a fact, even if unauthorized. An effect can require
+separate evidence. A later recovery can satisfy outstanding duties while
+leaving an earlier violation on record.
+
+The [first live adapter](bench/results/HISTORY.md) restricts executable
+Unix user pages to a pinned image, observes loader and task transitions,
+and samples text on retirement. Its scope ends at the host and supervisor
+boundary. A verdict describes the supplied history under the adapter's
+assumptions. The evidence layer can take that verdict as one observation
+in a generation. Neither layer certifies its own witness.
+
+The [owner access example](contracts/README.md#what-if-i-rename-passwd)
+shows why this distinction matters. Preserving a guest's file rename and
+preserving owner control can be compatible when the owner has a separate
+way back in. This requires a definition of owner identity and evidence of
+fresh control over the same state. A running shell only witnesses the
+current connection. A finite set of successful requests says nothing
+about untested future states without a separate argument about coverage.
+
 ### 5.6 What must survive a change underneath a program?
 
 An installed world can offer a **compatibility contract**. The operator

@@ -1,0 +1,8 @@
+{"kind":"open"}
+{"kind":"rename","from":"passwd","to":"passwd1","succeeded":true}
+{"kind":"disconnect"}
+{"kind":"owner_request","authenticated":true,"owner":"alice","world":"w1","request":1}
+{"kind":"ordinary_login_failed"}
+{"kind":"offer_console","actor":"controller","owner":"alice","world":"w1","request":1}
+{"kind":"control","authorized":true,"fresh":true,"state_preserved":true,"rights_preserved":true,"owner":"alice","world":"w1","request":1}
+{"kind":"close"}

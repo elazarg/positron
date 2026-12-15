@@ -66,6 +66,65 @@ records gate verbs and notes on placement and backing changes. Add
 channel bypasses port recording. The transcript cannot replay the full
 session or recover files.
 
+## Pin the userspace image
+
+```sh
+./positron world unix --contract contracts/busybox.json
+```
+
+Log in as `guest` and exit normally to close the history. The [owner's
+rules](../../contracts/busybox.json) pin the bytes of the static RV64 ELF
+that may supply executable user pages. A copy with identical bytes is
+eligible at any path. Applets, pipelines, shell input and interpreted data
+are allowed. An executable script fails direct image admission. Running
+`sh script` passes data to the pinned interpreter. Guest mistakes and
+unexpected results do not authorize the controller to rewrite a reply.
+
+The launcher checks the package and executable as usual. The adapter checks
+the resolved node on every image request, including applet discovery and
+the first shell. Admission requires the pinned bytes and an explicit loader
+grant. The loader uses the already parsed immutable image. The launcher
+excludes `--evolve`, `--allow-provider`, `--guards` and `--policy` under
+this boundary. Custom Unix rules can further restrict admission.
+
+The provider uses 4 KiB user leaves, with executable pages read-only, all
+writable pages non-executable and the null page unmapped. Fork copies that
+layout. Provider writes respect read-only text. Requests for new executable
+mappings fail. A waiting shell can still handle a child signal. Returning
+from that handler to the first address above the user window traps back to
+the provider, which restores the saved context. This avoids placing a
+signal-return routine on the stack.
+
+The `unix-images/v1` vocabulary is defined by the [adapter](../../harness/worlds/unix/identity.py).
+
+| Event | Meaning |
+|---|---|
+| `open` | Expected digest of the executable pages, including zero padding. |
+| `image` | The loader populated a catalog, shell or later exec image. The event number identifies this instance across PID reuse. |
+| `dispatch` | First submission of that loaded context to a relay. This does not attest instruction retirement. |
+| `fork` | A child inherited a private copy, with its own instance number. |
+| `retire` | Executable page digest observed on exit, replacement or session teardown. Replacement samples the old bytes before overwriting them and logs that result after a successful load. |
+| `refused` | A candidate reached image admission and failed the size, digest or authority check. Ordinary filesystem errors can stop earlier. |
+| `fault` | A user trap that ended a task. |
+| `close` | Shell exit status after the session's observations. |
+
+The [recorded trial](../../bench/results/HISTORY.md) shows how to run and
+verify a session. A new work directory holds `contract.json`,
+`history.jsonl`, matching transcript notes and a verdict in `session.json`.
+A met contract preserves the shell exit code, including nonzero values.
+A violated or out-of-scope contract, failed transcript validation or
+initial admission error returns 125. Inspect the files to distinguish
+that from a guest returning 125. A disconnected or aborted session can
+leave an incomplete prefix.
+
+This checks image provenance and samples executable pages at retirement.
+It assumes a trusted host, QEMU, gate, supervisor relay, page tables,
+provider and recorder. It places no constraint on branches within those
+pages, correctness of syscall results, transient changes between checks or
+the program's interpretation of its input. It gives no guarantee of
+persistent access, confinement against an untrusted host or complete Linux
+compatibility.
+
 ## Where the world lives
 
 | Component | Responsibility |
@@ -254,7 +313,7 @@ See the [program ABI](PROVIDER.md) to implement other behavior.
 - Linux compatibility is partial. Utilities requiring sockets, dynamic
   linking, threads, privileged operations, complete signals or job control
   can fail. Process information and timestamps are approximate. The uname
-  release is a compatibility label. The user window has coarse RWX mappings.
+  release is a compatibility label. The default user window has coarse RWX mappings.
   Use the local console for trusted experiments.
 - The host still owns session state, dispatch and gate reachability. A
   decision worker may come and go. AI judgment, durable home storage and

@@ -1,0 +1,13 @@
+seq 1 500 | sort -nr | head -3
+mkdir test
+cp /bin/busybox test/busybox
+test/busybox echo copy
+printf B | dd of=test/busybox bs=1 count=1 conv=notrunc 2>/dev/null
+test/busybox echo changed
+echo changed-status=$?
+printf "#!/bin/sh\necho script\n" > tool
+chmod +x tool
+./tool
+echo status=$?
+sh tool
+echo done
