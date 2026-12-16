@@ -7,7 +7,7 @@ general program upload, model or persistent storage in this image.
 
 | Experiment | Where the gate runs | How the other computer participates |
 |---|---|---|
-| USB boot | Directly on the boot CPU after leaving UEFI | Calculate an eight-digit code offline and type it on the laptop |
+| USB boot | Directly on the ThinkPad's boot CPU after leaving UEFI | Calculate an eight-digit code offline and type it on the ThinkPad |
 | LAN | Under QEMU on the ThinkPad's installed Linux | Send decisions to the relay over TCP and receive live observations |
 
 Both use the same EFI executable. The [measurements](../../bench/results/X86-LINK.md)
@@ -25,7 +25,7 @@ the folder using Python 3.10 or later. See the [short guide](windows/START-HERE.
 
 | Choice | What to do |
 |---|---|
-| 1. Physical USB boot | At READY with NEXT 1 and VALUE 2B, enter SESSION once. Compare each predicted result with the laptop screen before typing the next code. The repeat should be rejected. |
+| 1. Physical USB boot | At READY with NEXT 1 and VALUE ending in 2B, copy the eight hex digits labelled SESSION from the ThinkPad's OPERATOR LINK screen into the Windows prompt. Type the resulting codes on the ThinkPad, checking each result. The repeat should be rejected. |
 | 2. Interactive relay | Start the hosted relay on Linux. Enter the address or accept the displayed default. Enter the temporary pairing code. |
 | 3. Rehearsal | Use a fresh hosted relay. The controller tests a lost reply and stale action, then reaches 900 and parks the VM. It refuses a session that already advanced. |
 
@@ -55,6 +55,39 @@ the printed address and port as `ADDRESS:PORT` in the launcher, or
 can travel directly across the LAN. Use the plain LAN instructions
 below only when the selected host and firewall permit that route.
 
+## Continue on Windows
+
+Before rebooting the ThinkPad, put a checkout in the Windows kit's
+`project` directory. Skip the clone if the project is already there.
+From PowerShell in the kit directory run
+
+```powershell
+git clone -c core.autocrlf=false https://github.com/elazarg/positron project
+.\Continue.cmd --check
+```
+
+The check looks for the [experiment notes](windows/HANDOFF.md) and
+asks the local Codex CLI for its version and login status. Choose one
+way to continue on the Windows computer.
+
+* **Keep the conversation.** Save `project` as a project in the desktop
+  app. If the existing chat is available there, use the run location
+  in its footer and select **This computer** and **Hand off**. From
+  another connected desktop, select the Windows host as the destination.
+  [Codex handoff](https://learn.chatgpt.com/docs/remote-connections#hand-off-a-chat-between-hosts)
+  requires matching projects on connected hosts.
+* **Start a new conversation.** Double-click `Continue.cmd`. It runs
+  the installed Codex CLI in `project` with a prompt to read the notes.
+  The launcher uses the Windows account's own sign-in. It copies no
+  chat history or credentials. For the desktop app, open `project` and
+  ask Codex to read `gate/x86/windows/HANDOFF.md` and continue the boot.
+
+Ask Codex to run `hostname` and `git rev-parse --short HEAD`. Verify
+the Windows host and expected revision before shutting down Linux.
+Keep Windows online. During the native boot, share a screen photo or
+the displayed fields for each decision. Codex cannot observe the
+ThinkPad directly while its network is down.
+
 ## Try the prepared USB
 
 If the operator is already prepared, go straight to the UEFI boot.
@@ -74,7 +107,7 @@ entry. The POSITRON experiment requires no installation.
    Photograph the screen, including the small radio status row.
 3. Open `operator.html` locally on the other machine. Enter the eight
    hexadecimal SESSION characters and the decimal NEXT. Choose Add and 8.
-   Type the resulting eight digits on the laptop's number row and press
+   Type the resulting eight digits on the ThinkPad's number row and press
    Enter. Use Backspace to correct a digit. Expect NEXT **2** and a
    hexadecimal value ending in **33** (51).
 4. Re-enter that code. CODE REJECTED should leave NEXT and VALUE unchanged.

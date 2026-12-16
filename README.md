@@ -80,11 +80,13 @@ to accept commands after the same six checks.
 ./positron bench x86-link --accel tcg
 ```
 
-On a [prepared Windows operator](gate/x86/OPERATOR.md#windows-companion)
-open `Start.cmd` and choose 1. Alternatively, copy `POSITRON/operator.html`
-from the USB to the other computer before booting. Both show codes to
-type on the laptop. Select the
-UEFI USB entry. The old legacy boot path still leads to GRUB. The
+To [keep Codex on the Windows operator](gate/x86/OPERATOR.md#continue-on-windows),
+move the chat there or start a new one with `Continue.cmd` before rebooting
+the ThinkPad. Codex is optional. Select the UEFI USB entry on the ThinkPad.
+In `Start.cmd` on Windows, choose 1 and enter SESSION from the ThinkPad's
+OPERATOR LINK screen. The offline `POSITRON/operator.html` on the USB can
+also calculate the codes to type on the ThinkPad.
+The old legacy boot path still leads to GRUB. The
 [writable disk check](bench/results/X86-LINK.md#writable-disk-check)
 recorded zero writes to either simulated disk. The network
 experiment uses Linux on the ThinkPad to host the same gate under QEMU.

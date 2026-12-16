@@ -250,6 +250,18 @@ controller connected separately to the hosted relay. Timings include
 SSH startup and exclude VM boot. Session identifiers, credentials,
 addresses and deployment files are excluded from the records.
 
+### Windows continuation
+
+On 16 December 2026 the [Windows kit](../../gate/x86/OPERATOR.md#continue-on-windows)
+was tested in a folder with spaces in its name. Without the project,
+`Continue.cmd --check` exited with status 1 and identified the missing
+checkout. With the handoff note in place, the same check found Codex
+CLI 0.178.0-alpha.5 and confirmed ChatGPT sign-in. On that machine
+`Start.cmd` choice 1 with synthetic SESSION `12345678` displayed
+`2008 8383` twice and ended with `2001 7143`. These checks launched
+no model task. Chat transfer, an interactive Codex response and a
+physical boot remain unverified.
+
 ### Offline keyboard and PCI address
 
 The portable HTML and Python files on Windows matched the ones on the

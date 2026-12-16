@@ -1,50 +1,68 @@
-POSITRON  /  Operator computer
+POSITRON  /  Windows operator
 
-Double-click Start.cmd and choose 1 for the physical experiment.
-The other choices use a virtual machine while the laptop runs Linux.
+Keep this Windows computer running. The ThinkPad boots from USB.
+Start.cmd runs the tests. Choose 1 for the physical ThinkPad or 2 or 3
+for a virtual machine while the ThinkPad runs Linux.
 
-1. BOOT THE LAPTOP FROM USB
+OPTIONAL CODEX CONTINUATION BEFORE REBOOT
 
-Save work and shut down the laptop normally. At the ThinkPad logo press
+In the desktop app on Windows, open the project folder inside POSITRON.
+If your existing chat shows a run location, use Hand off to
+move it to this computer. Otherwise double-click Continue.cmd to start
+a new local Codex chat with the experiment notes. With the desktop app
+you can also start a new chat in project and say
+
+    Read gate/x86/windows/HANDOFF.md and continue the USB experiment.
+
+Check that Codex reports the Windows computer's name before shutting
+down the ThinkPad. Codex needs internet access on Windows. Continue.cmd
+needs the project checkout and Codex CLI. See Continue on Windows
+in gate/x86/OPERATOR.md in the POSITRON repository.
+Start.cmd choice 1 and operator.html work offline without Codex.
+
+1. BOOT THE THINKPAD FROM USB
+
+Save work and shut down the ThinkPad normally. At the ThinkPad logo press
 F12 and choose the UEFI USB entry. Leave the permanent boot order, Secure
 Boot settings and internal disk alone. The image is unsigned. If you see
 an Ubuntu installer menu, power off and reselect the UEFI entry.
 
-On the laptop, look for OPERATOR LINK with READY, NEXT 1 and a value
+Look for OPERATOR LINK on the ThinkPad with READY, NEXT 1 and a value
 ending in 2B. Photograph the screen including the PCI, UEFI WIFI, FW 89
-and PNVM fields. Enter SESSION in Start.cmd on this computer. Type each
-eight-digit code on the laptop's top number row and press Enter. Check
+and PNVM fields. The eight hex digits next to SESSION identify this boot.
+
+On Windows, enter those digits in Start.cmd choice 1. Type each resulting
+eight-digit code on the ThinkPad's top number row and press Enter. Check
 NEXT, the end of the hexadecimal value and the status before continuing.
 The repeat is intentional. Expect CODE REJECTED and an unchanged NEXT.
 
 For a different action or a session already in progress, open operator.html
-on this computer and use the current SESSION and NEXT. The laptop only
+on Windows and use the current SESSION and NEXT. The ThinkPad only
 accepts Set, Add, XOR, Fault, Spin and Park. Park stops the test. Power off,
-remove the USB stick and start the laptop normally to return to Linux.
+remove the USB stick and start the ThinkPad normally to return to Linux.
 
-This is an offline test. The laptop cannot join Wi-Fi in native mode yet.
-Its SSH, Tailscale and Linux Codex sessions are unavailable during this boot.
-The page and launcher compute predictions. They cannot observe the laptop
-directly. If anything differs, stop entering codes and photograph the screen.
+The ThinkPad cannot join Wi-Fi in native mode yet. Its SSH, Tailscale
+and Linux Codex sessions are unavailable during this boot. The page and
+launcher compute predictions. They cannot observe the ThinkPad directly.
+If anything differs, stop entering codes and photograph the screen.
 Keep the last visible step if there is a stall. A forced power-off may be
 needed. No test log is saved automatically.
 
-If using Codex on this computer, open this folder and share the screen
-photo with that session. Ask it to interpret the observations and calculate
-one next action using the displayed SESSION and NEXT. Keep pairing codes
-and other secrets out of chat. The launcher needs no network for choice 1.
+If using Codex on Windows, share the screen photo or transcribe the
+displayed fields. Ask for one next action using the current SESSION
+and NEXT. Keep network pairing codes and other secrets out of chat.
 
 2. INTERACTIVE NETWORK TEST
 
-Keep the laptop in its installed Linux. If both computers use Tailscale,
-use the laptop's address from "tailscale ip -4". A local Wi-Fi address
-also works if the firewall allows it. In the POSITRON project run
+Keep the ThinkPad in its installed Linux. If both computers use Tailscale,
+use the ThinkPad's address from "tailscale ip -4". A local Wi-Fi address
+also works if the firewall allows it. In the POSITRON project on Linux run
 
     ./positron link serve --bind ADDRESS --accel kvm --pair
 
 Choose 2 in Start.cmd. Press Enter for the displayed default address or
 type the address you used. Enter the temporary pairing code from the
-laptop. If the default port is busy, add --port 0 to the command above
+ThinkPad. If the default port is busy, add --port 0 to the command above
 and type ADDRESS:PORT using the port shown by the relay.
 Try add 8, fault, spin, then quit. Connect again to see the preserved
 state. Park stops the VM. Ctrl-C in the relay terminal also stops it.

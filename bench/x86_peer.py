@@ -55,7 +55,7 @@ def card(session):
     """Print a plan for manual comparison. Never record predictions as observations."""
     state = dict(session=session, next=1, last="boot", state="ready", value=43)
     lines = ["Only start at READY with NEXT 1 and VALUE ending in 2B.",
-             "Type eight digits and Enter on the laptop. Check each result.",
+             "Type eight digits and Enter on the ThinkPad. Check each result.",
              "", "  ACTION      CODE          EXPECTED NEXT    HEX    STATUS"]
     for text, status in [("add 8", "RETURNED"), ("repeat", "CODE REJECTED"),
                          ("fault", "FAULT RECOVERED"), ("spin", "TIMER PREEMPTED"),
@@ -87,12 +87,13 @@ def menu():
     print("3   Linux relay    Rehearse reconnect and park a fresh virtual machine")
     choice = input("\nChoose 1, 2 or 3 > ").strip()
     if choice == "1":
-        print(card(input("SESSION on the laptop (8 hex characters) > ").strip()))
+        print("On the ThinkPad, boot the USB and look for OPERATOR LINK.")
+        print(card(input("Enter SESSION from the ThinkPad screen (8 hex digits) > ").strip()))
     elif choice in ("2", "3"):
         path = Path(__file__).with_name("relay.txt")
         default = str(IPv4Address(path.read_text(encoding="ascii").strip())) if path.is_file() else ""
         if default:
-            print(f"On the Linux laptop, run ./positron link serve --bind {default} --accel kvm --pair")
+            print(f"On the ThinkPad running Linux, run ./positron link serve --bind {default} --accel kvm --pair")
             print(f"Press Enter to connect to {default} on port {op.PORT}.")
         address, port = destination(input("Relay IPv4 address, optional :port > "), default)
         if choice == "2":

@@ -72,7 +72,7 @@ def kit(directory, include_runtime=False, *, windows=False, relay=None):
         if relay is not None:
             (directory/"relay.txt").write_bytes(f"{relay}\r\n".encode("ascii"))
         shutil.copyfile(ROOT/"bench/x86_peer.py", directory/"companion.py")
-        for name in ("Start.cmd", "START-HERE.txt"):
+        for name in ("Start.cmd", "Continue.cmd", "START-HERE.txt"):
             data = (ROOT/"gate/x86/windows"/name).read_text(encoding="ascii")
             (directory/name).write_bytes(data.replace("\n", "\r\n").encode("ascii"))
     if include_runtime:

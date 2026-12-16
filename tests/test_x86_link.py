@@ -31,9 +31,16 @@ class Protocol(unittest.TestCase):
             x86_kit.kit(win, windows=True, relay="192.0.2.3")
             self.assertEqual((win/"relay.txt").read_text(), "192.0.2.3\n")
             self.assertEqual((win/"operator.pyz").read_bytes(), (a/"operator.pyz").read_bytes())
-            self.assertIn(b"\r\n", (win/"Start.cmd").read_bytes())
-            result = subprocess.check_output(
-                [sys.executable, "-I", win/"companion.py", "--card", "12345678"], cwd=path, text=True)
+            for name in ("Start.cmd", "Continue.cmd"):
+                self.assertIn(b"\r\n", (win/name).read_bytes())
+                self.assertIn(f"  {name}\n", (win/"SHA256SUMS").read_text())
+            self.assertIn("gate/x86/windows/HANDOFF.md", (win/"Continue.cmd").read_text())
+            self.assertTrue((build_x86.SOURCE/"windows/HANDOFF.md").is_file())
+            companion = [sys.executable, "-I", win/"companion.py"]
+            result = subprocess.check_output(companion, cwd=path, input="1\n12345678\n", text=True)
+            self.assertIn("SESSION from the ThinkPad screen", result)
+            self.assertIn(subprocess.check_output(
+                [*companion, "--card", "12345678"], cwd=path, text=True), result)
             self.assertEqual(result.count("2008 8383"), 2)
             self.assertIn("2001 7143", result)
             self.assertIn("TIMER PREEMPTED", result)
