@@ -36,6 +36,29 @@ routes) persists across calls exactly as it would in one continuous session,
 because it *is* one continuous session — the daemon, not the agent, is what stays
 alive.
 
+## What the daemon will not do for a client
+
+The socket is the whole authority boundary of this mechanism: whoever can
+connect can `poke` and `run`. It is created with mode 0600 regardless of the
+umask, the peer's uid is checked on every connection, and a path that exists
+and is not a socket is not replaced.
+
+The daemon runs one command at a time, so a command that never returns would
+take the machine away from everyone, including whoever wants to shut it down.
+`opctl.py serve --command-budget SECONDS` (default 120) bounds each one:
+
+```
+$ python3 opctl.py send --socket op.sock watch timeout=inf
+REFUSED (budget): a wait of inf s is not a finite, non-negative duration
+```
+
+A `watch` or `events` wait that cannot fit the budget is refused before it
+reaches the console. Any other command that overruns is answered `CUT OFF
+(budget): ...`, the cut-off is noted in the transcript, and later commands are
+answered `REFUSED (busy): ...` until it returns. The overrunning command is
+not killed; its effect is uncertain and the reply says so. `opctl.py stop` is
+always served.
+
 ## What this trigger is, honestly
 
 **Synchronous and agent-initiated.** The agent decides when to look; the machine

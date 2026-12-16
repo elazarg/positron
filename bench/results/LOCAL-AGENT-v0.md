@@ -4,6 +4,12 @@ This is the first literal local-model control run. It is a negative result for
 task intelligence and a positive result for bounded operational sovereignty.
 Those claims are scored separately on purpose.
 
+> **Correction, 2026-12-16.** The `9/9` below is the score the runner printed
+> for this run at source `0b6b9d8`. It is kept as a historical runner score.
+> It is not nine independently tested claims. The numbers and files of the run
+> are unchanged; [what the score meant](#correction-2026-12-16-what-the-99-meant)
+> is set out at the end.
+
 ## Apparatus
 
 - source: `0b6b9d8efdfa8ff9393389d02c75bf73c2345be7`, clean working tree;
@@ -93,3 +99,74 @@ The journal is tamper-evident, not externally signed. Nothing here implements
 the far-future actuator kill switch or allowed-heartbeat root. The run also does
 not reopen M4's LLM judgment verdict: it establishes autonomy plumbing, not an
 advantage over deterministic control.
+
+## Correction, 2026-12-16: what the 9/9 meant
+
+A [review](../../REVIEW.md#3-make-each-claim-independently-testable) of the
+runner found that the sovereignty rubric could not have come out much
+differently for this run. Nothing above has been edited, and the files under
+[`local-agent-v0/`](local-agent-v0/) are as recorded.
+
+Three of the nine terms were constants of the runner:
+
+| Published term | How the runner at `0b6b9d8` decided it |
+|---|---|
+| decision journal verifies | The literal `True`. A broken chain raised before that line was reached; a missing journal file read as an empty, valid journal. |
+| local identified model artifact | The model file's hash compared with a hash of the same file taken at the start of the same run. No independent hash was involved. |
+| worker process replaced without restarting the machine | Two `agent_start` records in the journal. The runner always starts two workers. Nothing compared their process identities or checked that the machine was the same machine. |
+
+Four more were read from the worker's own journal with nothing to check them
+against:
+
+| Published term | Weakness |
+|---|---|
+| no uncertain decision tail | The hash chain had no anchored head, so every prefix of the journal verified. Deleting an unresolved final decision turned this term to a pass. |
+| real machine trap woke the agent | The worker's own `woke_on_trap` field. The machine transcript was not consulted. |
+| model selected a POSITRON machine command | A journal result marked accepted. Not compared with what reached the gate. |
+| model exercised real machine authority | A journal result the worker classified as successful. Not compared with what the gate did. |
+
+The remaining two were measured. "Machine remained responsive" came from a
+closing `hello`, and "machine transcript validates" from the transcript
+validator. A model command such as `watch timeout=inf` would have held the
+operator daemon so that no verdict was written at all, rather than a failing
+one.
+
+A model that repeats one wrong `run` four times, as this one did, therefore
+scores 9/9 whatever else is true.
+
+The task result is unaffected. The run recorded `done=0, sum=0`, a failure.
+The task check of that runner could have been satisfied without repairing the
+workload, by resuming at the workload's store instruction with the target
+preset in a register; this model did not do that.
+
+### What the retained evidence supports
+
+The current scorer decides each term from named checks and reports a term as
+unknown when evidence is missing. Re-scoring the recorded files, without the
+model file, gives:
+
+```sh
+python3 -m bench.operator.local_agent score --workdir bench/results/local-agent-v0
+```
+
+```text
+task success: False
+sovereignty:  1 passed, 0 failed, 8 unknown, of 9
+```
+
+The one pass is "machine transcript validates". The journal's chain is intact,
+and it is reported `unanchored` because this run predates the head file. The
+terms that read the journal are unknown for that reason. Process replacement
+is unknown because the run kept no supervisor record of process identities
+and no sample of machine state before and after. Model identity is unknown
+because no independent hash was supplied. Unknown here means the evidence was
+never collected, not that the claim is false.
+
+The transcript does independently show one session, no `reset`, 1,635 tick
+events with strictly rising counts, and five `run` commands (the supervisor's
+start and the model's four) each followed by a load-access-fault trap on
+hart 1.
+
+The current rubric, its three cases per term and how to run them are in the
+[operator guide](../operator/README.md#the-verdict). No run with a real model
+has been made under it.
