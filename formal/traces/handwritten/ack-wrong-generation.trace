@@ -1,0 +1,12 @@
+# Acknowledging any generation but the provisional one is refused as stale and
+# does not end the rollback window.
+positron-trace 1
+boot src=observed
+prepare constructor=none gate=ok issued_generation=1 issued_capability=1 src=observed
+prepare constructor=none gate=ok issued_generation=2 issued_capability=2 src=observed
+activate caller=port capability=2 generation=2 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 gate=ok src=observed
+ack caller=port generation=1 gate=refused reason=stale detail=1 phase=provisional authority=2 effects=0 reserved=1 src=observed
+ack caller=port generation=3 gate=refused reason=stale detail=3 phase=provisional src=observed
+ack caller=port generation=2 gate=ok phase=acknowledged effects=1 src=observed
+finalize generation=1 gate=refused reason=stale detail=1 phase=acknowledged reserved=1 src=observed
+finalize generation=2 gate=ok phase=running authority=2 src=observed

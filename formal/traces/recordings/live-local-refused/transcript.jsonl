@@ -1,0 +1,37 @@
+{"args":{"backend":"gateport-uart","capabilities":["ack","activate","finalize","park","peek","poke","prepare","regs","reset","route","run","sysreg","tick","trap-events"],"git":"88c9df4326cc7de31e4c0e7187a058a3dc889440","proto_ver":2,"python":"3.14.4","schema":1,"t_iso":"2026-12-16T03:48:52Z"},"dir":"note","name":"session","seq":0,"t_wall":1797392932.307925}
+{"args":{"gate_sha256":"46a53b662a0bbd3b0297d9287661266f2138acbebd95a9c3addac045183391b6","text":"conformance recording"},"dir":"note","name":"note","seq":1,"t_wall":1797392932.308314}
+{"args":{},"dir":"cmd","name":"hello","result":{"backend":"gateport-uart","boot_hart":0,"dtb_addr":3219128320,"dtb_len":0,"gate_len":77824,"gate_start":2147483648,"gate_ver":3,"nharts":4,"proto_ver":2,"tick_us":100000},"result_digest":"sha256:c6a7b9a2795d459ccddeb75f4c47099cca579bcbac4bf4580ea1f8cf163f5a5d","seq":2,"t_wall":1797392933.040962}
+{"args":{"count":2,"running_mask":0},"dir":"evt","name":"tick","seq":3,"t_wall":1797392933.041068}
+{"args":{},"dir":"cmd","name":"prepare","result":{"capability":1,"generation":1},"result_digest":"sha256:dbfa2b385c0aa1e7cf80a664afc0a8af95a77ccf10abca48a7baf4204a3aa8ea","seq":4,"t_wall":1797392933.042361}
+{"args":{"count":3,"running_mask":0},"dir":"evt","name":"tick","seq":5,"t_wall":1797392933.042395}
+{"args":{"addr":2151678208,"data":{"hex":"6f00000000000000000000000000000000000000000000000000000000000000","len":32,"sha256":"sha256:009fe76d9f670075c28a18a3062bd2088e53cce049a7c4cb020804cf9e720511"}},"dir":"cmd","name":"poke","seq":6,"t_wall":1797392933.044901}
+{"args":{"addr":2151680000,"data":{"hex":"00000000000000000000000000000000","len":16,"sha256":"sha256:374708fff7719dd5979ec875d56cd2286f6d3cf7ec317a3b25632aab28ec37bb"}},"dir":"cmd","name":"poke","seq":7,"t_wall":1797392933.046159}
+{"args":{"addr":2151743488,"data":{"hex":"730000002330f7006f000000","len":12,"sha256":"sha256:c26729f65af37c207ca1118035062a42889576d6f18b975c17688afeff56894e"}},"dir":"cmd","name":"poke","seq":8,"t_wall":1797392933.047492}
+{"args":{"addr":2151747584,"data":{"blob":"sha256:f70326264e1c2816df2e4e75c12f17318889fff36491fef1f9f5bc4af7f78b7f","len":112,"sha256":"sha256:f70326264e1c2816df2e4e75c12f17318889fff36491fef1f9f5bc4af7f78b7f"}},"dir":"cmd","name":"poke","seq":9,"t_wall":1797392933.051613}
+{"args":{"addr":2151749632,"data":{"hex":"0000000000000000","len":8,"sha256":"sha256:af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"}},"dir":"cmd","name":"poke","seq":10,"t_wall":1797392933.052775}
+{"args":{"csr":"pmpcell","hart":1,"rw":"w","value":2151677969},"dir":"cmd","name":"sysreg","result":2151677969,"result_digest":"sha256:a379b8b8c9ad6abc96b7a278aaf57d39bd93e7640313664172fd97646d14936f","seq":11,"t_wall":1797392933.055343}
+{"args":{"csr":"pmpshared","hart":1,"rw":"w","value":2172649488},"dir":"cmd","name":"sysreg","result":2172649488,"result_digest":"sha256:d92bccdc571b7002405bfa120f1ccfcb75af22a6a643506a14a757a361f2fba3","seq":12,"t_wall":1797392933.057511}
+{"args":{"hart":1,"pc":2151743488,"priv":1,"regs":{"a0":1,"a1":2151747584,"a2":112,"a3":2151743504,"a4":2151749632,"a5":48879,"a7":5789450186234219845,"sp":2151809024}},"dir":"cmd","name":"run","seq":13,"t_wall":1797392933.069569}
+{"args":{"count":4,"running_mask":2},"dir":"evt","name":"tick","seq":14,"t_wall":1797392933.194949}
+{"args":{"count":5,"running_mask":2},"dir":"evt","name":"tick","seq":15,"t_wall":1797392933.291841}
+{"args":{"count":6,"running_mask":2},"dir":"evt","name":"tick","seq":16,"t_wall":1797392933.391076}
+{"args":{"count":7,"running_mask":2},"dir":"evt","name":"tick","seq":17,"t_wall":1797392933.491025}
+{"args":{"count":8,"running_mask":2},"dir":"evt","name":"tick","seq":18,"t_wall":1797392933.591004}
+{"args":{"count":9,"running_mask":2},"dir":"evt","name":"tick","seq":19,"t_wall":1797392933.691653}
+{"args":{"count":10,"running_mask":2},"dir":"evt","name":"tick","seq":20,"t_wall":1797392933.793818}
+{"args":{"count":11,"running_mask":2},"dir":"evt","name":"tick","seq":21,"t_wall":1797392933.892601}
+{"args":{"count":12,"running_mask":2},"dir":"evt","name":"tick","seq":22,"t_wall":1797392933.946988}
+{"args":{"count":13,"running_mask":2},"dir":"evt","name":"tick","seq":23,"t_wall":1797392934.092793}
+{"args":{"count":14,"running_mask":2},"dir":"evt","name":"tick","seq":24,"t_wall":1797392934.194114}
+{"args":{"count":15,"running_mask":2},"dir":"evt","name":"tick","seq":25,"t_wall":1797392934.291598}
+{"args":{"count":16,"running_mask":2},"dir":"evt","name":"tick","seq":26,"t_wall":1797392934.391966}
+{"args":{"count":17,"running_mask":2},"dir":"evt","name":"tick","seq":27,"t_wall":1797392934.443096}
+{"args":{"count":18,"running_mask":2},"dir":"evt","name":"tick","seq":28,"t_wall":1797392934.544091}
+{"args":{"count":19,"running_mask":2},"dir":"evt","name":"tick","seq":29,"t_wall":1797392934.691867}
+{"args":{"count":20,"running_mask":2},"dir":"evt","name":"tick","seq":30,"t_wall":1797392934.791004}
+{"args":{"count":21,"running_mask":2},"dir":"evt","name":"tick","seq":31,"t_wall":1797392934.892408}
+{"args":{"count":22,"running_mask":2},"dir":"evt","name":"tick","seq":32,"t_wall":1797392934.945078}
+{"args":{"count":23,"running_mask":2},"dir":"evt","name":"tick","seq":33,"t_wall":1797392935.079124}
+{"args":{"cause":9,"cause_name":"ecall-s","epc":2151743488,"hart":1,"snapshot":{"csrs":{"mcause":9,"mepc":2151743488,"mie":2184,"mip":0,"mstatus":42949675136,"mtval":0,"satp":0},"pc":2151743488,"priv":1,"x":[0,0,2151809024,0,0,0,0,0,0,0,1,2151747584,112,2151743504,2151749632,48879,0,5789450186234219845,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},"tval":0},"dir":"evt","name":"trap","seq":34,"t_wall":1797392935.132294}
+{"args":{},"dir":"cmd","name":"prepare","result":{"capability":2,"generation":2},"result_digest":"sha256:8b9c52a1a84531a0db41c67356d0a3716f229fe2940943c2312e4af44f29ddbc","seq":35,"t_wall":1797392935.135041}
+{"args":{"backend":"gateport-uart","text":"rig closed"},"dir":"note","name":"note","seq":36,"t_wall":1797392935.145161}

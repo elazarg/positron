@@ -1,0 +1,7 @@
+# INCONSISTENT ON PURPOSE. The "gate" accepts the capability of an abandoned
+# identity.
+positron-trace 1
+boot src=observed
+prepare constructor=none gate=ok issued_generation=1 issued_capability=1 src=observed
+prepare constructor=none gate=ok issued_generation=2 issued_capability=2 src=observed
+activate caller=port capability=1 generation=2 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 gate=ok src=observed

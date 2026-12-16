@@ -1,0 +1,24 @@
+# The protocol change designed for here: prepare names the one hart that may
+# invoke the local become. Written from the specification, not from a
+# recording; no gate build implements the argument yet.
+positron-trace 1
+boot src=observed
+# Remote-only identity: no hart may activate it.
+prepare constructor=none gate=ok issued_generation=1 issued_capability=1 src=observed
+activate caller=hart:1 capability=1 generation=1 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 gate=refused phase=prepared authority=0 src=observed
+# Hart 1 is named. Hart 3 is refused; the machine is unchanged.
+prepare constructor=1 gate=ok issued_generation=2 issued_capability=2 src=observed
+activate caller=hart:3 capability=2 generation=2 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 gate=refused phase=prepared authority=0 src=observed
+# The grant expires. Hart 1 is now refused too, but the operator still can.
+grant_expire phase=prepared authority=0 src=observed
+activate caller=hart:1 capability=2 generation=2 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 gate=refused phase=prepared src=observed
+# A fresh identity with a live grant: the named hart succeeds.
+prepare constructor=1 gate=ok issued_generation=3 issued_capability=3 src=observed
+activate caller=hart:1 capability=3 generation=3 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 gate=ok phase=provisional authority=3 src=observed
+ack caller=hart:2 generation=3 gate=ok src=observed
+finalize generation=3 gate=ok phase=running authority=3 src=observed
+# A grant does not outlive its identity.
+prepare constructor=1 gate=ok issued_generation=4 issued_capability=4 src=observed
+prepare constructor=none gate=ok issued_generation=5 issued_capability=5 src=observed
+activate caller=hart:1 capability=5 generation=5 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 gate=refused phase=prepared src=observed
+activate caller=port capability=5 generation=5 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 gate=ok phase=provisional authority=5 src=observed

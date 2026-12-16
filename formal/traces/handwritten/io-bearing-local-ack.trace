@@ -1,0 +1,11 @@
+# A descriptor that carries an I/O cell. The port cannot acknowledge it; only
+# the successor's own hart can, and a different hart cannot.
+positron-trace 1
+boot src=observed
+prepare constructor=none gate=ok issued_generation=1 issued_capability=1 src=observed
+activate caller=port capability=1 generation=1 hart=2 io=1 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 gate=ok effects=0 src=observed
+ack caller=port generation=1 gate=refused reason=bad_args phase=provisional effects=0 src=observed
+ack caller=hart:3 generation=1 gate=refused phase=provisional effects=0 src=observed
+ack caller=hart:2 generation=1 gate=ok phase=acknowledged effects=1 src=observed
+commit actor=1 gate=ok src=observed
+finalize generation=1 gate=ok phase=running authority=1 src=observed
