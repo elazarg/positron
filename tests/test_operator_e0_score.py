@@ -1651,6 +1651,25 @@ class ImprovementCredit(Outcomes):
                          "not_applicable")
 
 
+class HostFigures(unittest.TestCase):
+    """Reported, never scored: how fast the host carried the run."""
+
+    def test_port_time_per_sample_is_the_median_by_mode(self) -> None:
+        samples = [{"kind": "sample", "mode": "live", "t_ns": 0, "end_ns": ms * 1_000_000}
+                   for ms in (10, 14, 40)]
+        samples.append({"kind": "sample", "mode": "consistent", "t_ns": 0,
+                        "end_ns": 17_000_000})
+        figures = score.host_figures(samples, {"loadavg_start": [4.0, 4.0, 4.0]},
+                                        {"loadavg_end": [9.0, 6.0, 5.0]})
+        self.assertEqual(figures["port_ms_per_sample_median"],
+                         {"consistent": 17.0, "live": 14.0})
+        self.assertEqual(figures["loadavg_end"], [9.0, 6.0, 5.0])
+
+    def test_missing_figures_are_none(self) -> None:
+        self.assertEqual(score.host_figures(None, None, None), {
+            "port_ms_per_sample_median": None, "loadavg_start": None, "loadavg_end": None})
+
+
 class SupervisorHandover(Outcomes):
     """A second supervisor attaches to the running world and settles by reading."""
 

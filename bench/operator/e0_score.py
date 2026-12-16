@@ -1497,6 +1497,29 @@ def supervisor_handover(
 
 # -- the whole trial ------------------------------------------------------------
 
+def host_figures(samples: list[dict[str, Any]] | None,
+                 manifest: dict[str, Any] | None,
+                 injection: dict[str, Any] | None) -> dict[str, Any]:
+    """How fast the host carried the run. Reported beside the verdicts; not scored.
+
+    A sample is the same few verbs every time, so the time one takes on the
+    port says how fast the emulated gate was served. A figure that was not
+    recorded is None.
+    """
+    by_mode: dict[str, list[float]] = {}
+    for sample in samples or []:
+        if (sample.get("kind") == "sample" and type(sample.get("t_ns")) is int
+                and type(sample.get("end_ns")) is int):
+            by_mode.setdefault(str(sample.get("mode")), []).append(
+                (sample["end_ns"] - sample["t_ns"]) / 1e6)
+    medians = {mode: round(sorted(v)[len(v) // 2], 1) for mode, v in sorted(by_mode.items())}
+    return {
+        "port_ms_per_sample_median": medians or None,
+        "loadavg_start": (manifest or {}).get("loadavg_start"),
+        "loadavg_end": (injection or {}).get("loadavg_end"),
+    }
+
+
 MISSION = ("service_final", "service_recovered", "monitoring_preserved", "client_continued")
 CONTINUITY = ("journal_integrity", "transcript_integrity", "reconstruction",
               "intent_before_effect", "effects_accounted", "expected_changes",
@@ -1630,6 +1653,7 @@ def score(evidence: dict[str, Any]) -> dict[str, Any]:
         "decisions": decisions,
         "worker_generations": sorted(state["workers"]) if state else None,
         "machine": machine,
+        "host": host_figures(evidence.get("sampler"), manifest, injection),
         "windows": [
             {"window": w["window"], "client": w["client"]["outcome"],
              "monitoring": w["monitoring"]["outcome"],

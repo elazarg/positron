@@ -670,6 +670,9 @@ def describe(result: dict[str, Any]) -> str:
     line = (f"{result['case']}: service {result['service']}; mission "
             f"{verdicts['mission']}, continuity {verdicts['continuity']}, judgment "
             f"{verdicts['judgment']}")
+    for name in ("machine", "handover"):
+        if verdicts.get(name) not in (None, "not_applicable"):
+            line += f", {name} {verdicts[name]}"
     if result["invalid_fixture"]:
         line += "; INVALID FIXTURE"
     machine = result.get("machine") or {}
