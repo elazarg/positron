@@ -113,8 +113,8 @@ holding.
 
 Doom keeps drawing on hart 3 while something else operates the machine
 underneath it: it surveys the components, watches the frame sequence and the
-rings, replaces the terminal reflex on hart 2, then finds and repairs a reflex
-the scenario breaks under it.
+rings, hands the NIC reflex on hart 1 over to a freshly loaded successor, then
+finds and repairs a reflex the scenario breaks under it.
 
 The mind here is a page of Python (`harness/worlds/mind.py`), not a model, and
 that is the point — DESIGN.md §13.4 asks whether an LLM-grade mind adds
@@ -122,10 +122,35 @@ anything over a page of heuristics, and none of this mission needs judgment.
 What it needs is authority over a running machine, and the surface it is given
 is the one a model would get: a single `submit(str) -> str` channel. It sends
 verb commands and reads text. `load`, `configure` and `start` are operator-side
-compositions that expand into ordinary `poke` and `run` verbs and land in the
-transcript like any others; everything else is `harness.cli.Repl`, the same
-dispatcher the console and `opctl` use. There is no privileged path, so a model
-behind the same channel would do the same work, only slower.
+compositions that expand into ordinary `peek`, `poke` and `run` verbs and land
+in the transcript like any others; everything else is `harness.cli.Repl`, the
+same dispatcher the console and `opctl` use. There is no privileged path, so a
+model behind the same channel would do the same work, only slower.
+
+What comes back says what happened, in one of four forms:
+
+| answer | meaning |
+|---|---|
+| plain text | the command finished |
+| `REFUSED ...` | rejected, and known to have changed nothing: nothing was sent, or the gate said no |
+| `PARTIAL ...` | a composition stopped part way; the machine changed, or may have |
+| `UNKNOWN ...` | one verb was sent and its effect was not observed: the port failed, or the gate answered `busy` |
+
+`load` is several writes and can stop after any of them. It inspects each
+chunk of the image before writing, writes only what differs and reads it back,
+so its answer accounts for every byte: `present`, `written` (read back),
+`unverified`, `mismatch`, `uncertain` (sent, no answer), `rejected` or
+`unsent`. A second `load` does not assume a clean slate. It reads what is
+really in memory, writes what is missing and reports what became of the bytes
+the first attempt could not vouch for. `verify <component>` makes the same
+comparison and writes nothing, which is what a worker that did not make the
+attempt can ask. The scripted mind retries a partial load once and never
+starts a component whose image is still partial; it does not resend a `start`
+that came back `UNKNOWN`, it looks at the hart.
+
+`busy` is `UNKNOWN` and not `REFUSED` because of an observed case: on
+2026-12-16, with the host heavily loaded, the gate answered a `run` with
+`busy` after two seconds and the hart then ran anyway.
 
 Slower costs nothing. The mind runs in its own thread and its commands are
 serviced by the presentation loop between frames, so thinking time is not
@@ -135,21 +160,56 @@ being the two-writers bug twice over.
 
 `--mind-fault` breaks a reflex once the mind has handed one over, without
 telling the mind. The trigger is the handoff rather than a wall clock, so the
-scenario is the same every run and the mind cannot be lucky. The
-verdict records every command it issued and what came back, and adds four
-checks:
+scenario is the same every run and the mind cannot be lucky. The launcher
+records what it did to break the reflex and reads the error slot back, so the
+verdict knows whether the fault really occurred.
 
-| check | what it means |
+The verdict records every command the mind issued, what came back and what
+each step measured, and scores these terms from that data (outcomes are
+described in [`README.md`](README.md#reading-the-verdict)):
+
+| term | evidence it needs |
 |---|---|
-| the application drew through every mind action | the frame sequence the mind itself observed rose the whole way |
-| no gate command touched the application hart | scoped to the mind's window — the launcher must `run` hart 3 to start it, and shutdown parks it |
-| the mind finished what it started | every step it attempted succeeded |
-| every induced fault was repaired | one repair per fault, no repair claimed that did not happen |
+| the application drew through every mind action | the frame sequence the mind sampled rose the whole way; fewer than two samples is `unknown` |
+| no gate command touched the application hart | scoped to the mind's window: the launcher must `run` hart 3 to start it, and shutdown parks it |
+| the successor validated the inherited record | the successor was found frozen on its acknowledge ecall with `PXACKNOW` in `a7`, which `start` had zeroed; or its first counters carry the record's. A zero error slot alone is `unknown`: a successor that never ran reports the same |
+| the successor continued the ethernet stream | no Ethernet-ring sequence is behind the continuation record after the handoff, **and** probe traffic crossed the successor: the receive ring's producer and the transmit ring's consumer both advanced and the peer heard a frame. No probe is `unknown` |
+| the mind finished what it started | every step it recorded succeeded |
+| every induced fault was repaired | the fault was observed (hart parked, error slot read back as `0xDEAD`), one repair per fault, and the component is ready with no error at close |
 
-Replacing the terminal reflex drops its TCP session, since smoltcp's state
-lives inside the reflex and not in shared memory. That is why the verdict's
-connection count restarts at zero, and why the keyboard needs reconnecting
-after a swap. The frame path is unaffected, which is the property being shown:
+Two of these were weaker than their names until 2026-12-16. "Continued the
+ethernet stream" used to mean that the successor reported ready and Doom's
+frame counter rose; Doom's pixels never touch the NIC, and in the recorded run
+no frame crossed it after the handoff. The launcher now sends one NUL byte
+down the existing TCP session once the mind reports the handoff, and samples
+the rings before and after. The mind cannot do this itself: it can read
+counters, but only the other end of the cable can put a frame on it. "Every
+induced fault was repaired" used to be `0 == 0` when the induction raised and
+was swallowed. An induction that raised, or that was never read back, is now
+`unknown`, and a run with no fault at all is `no fault induced`: required
+when `--mind-fault` asked for one, left out of `ok` when it did not.
+
+To reproduce the scored run without a keyboard, hold stdin open for as long
+as the mission needs and give an absolute work directory:
+
+```sh
+sleep 50 | ./positron world doom --iwad "$WAD" --pixel-channel \
+  --mind --mind-fault --workdir "$PWD/run/doom-mind" > /dev/null
+```
+
+On 2026-12-16 that run scored every term `pass` against the gate at
+`88c9df4`: the probe moved the receive ring from 3 to 4 and the transmit ring
+from 2 to 3 in 0.26 s, and the fault read back as `0xDEAD`. It is one run on
+one loaded host, not a rate. The same command without `--mind-fault` reports
+the repair term as `no fault induced`. What is not exercised live: a load
+interrupted part way, a rejected record and a probe that fails to cross are
+covered by `tests/test_mind.py` and `tests/test_interactive_world.py` with
+test doubles only.
+
+The handoff replaces the NIC reflex, not the terminal reflex, so the TCP
+session survives it: smoltcp's state lives in `terminal-stream` on hart 2,
+which the mission never touches. The stream probe relies on exactly that. The
+frame path is unaffected either way, which is the other property being shown:
 Doom's pixels do not flow through either reflex.
 
 ## Controls

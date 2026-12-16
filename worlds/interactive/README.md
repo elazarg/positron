@@ -37,6 +37,59 @@ non-interactive acceptance run:
 Each run writes a transcript, resolved deployment manifest, and verdict in its
 work directory.
 
+## Reading the verdict
+
+`verdict.json` scores each claim as a *term* with an outcome and the evidence
+it was scored from. The scoring is `harness/worlds/interactive_verdict.py`:
+pure functions over recorded data, tested in
+`tests/test_interactive_world.py` without a machine.
+
+| outcome | meaning |
+|---|---|
+| `pass` | the recorded evidence shows the claim |
+| `fail` | the recorded evidence contradicts it |
+| `unknown` | the evidence needed to decide is missing; never counted as a pass |
+| `no fault induced` | the repair term only: nothing was broken, so nothing was repaired |
+
+`ok` is true only when every required term is `pass`. `checks` keeps the older
+`name -> bool` shape and is true only for `pass`; `unknown` lists the terms
+that could not be measured. Each term has a passing control, a counterexample
+that flips it and a missing-evidence case in the test suite.
+
+### What "no operator intervention" covers
+
+The term `no operator intervention during interaction` reports two numbers,
+because the port is never silent:
+
+- **interventions**: records written to the transcript while the session was
+  using the world. A verb the operator issued, or an event the gate surfaced
+  to it, is a record.
+- **keepalive reads**: `sysreg mhartid` reads the rig sends below the
+  transcript so that the gate does not take the operator for gone. They are
+  observations of a read-only register and are deliberately left out of the
+  transcript, so they are counted from the rig's own counter. A rig with no
+  counter is reported as `unknown`, not as zero.
+
+The claim is therefore "zero interventions, N keepalive reads", and N matters.
+The gate parks every hart when the operator is silent for its
+unreachable-operator window: 100 watchdog ticks, 10 seconds at the default
+period. **A session that is silent on the port for longer than that window
+depends on keepalive reads for its data path**, NIC and TCP reflexes included.
+Measured on 2026-12-16 in QEMU: after 12.5 silent seconds the shell answered
+when the keepalive ran, and stopped answering when it did not
+(`InteractiveWorldLiveTests` keeps both cases). The verdict states which
+situation a run was in under `interaction.keepalive_dependency`:
+
+| status | meaning |
+|---|---|
+| `required` | no transcribed traffic for longer than the window; the keepalive reads kept the world alive |
+| `not exercised` | the interaction was shorter than the window, so the run does not show the data path outliving a silent port |
+| `not isolated` | transcribed traffic also kept the port alive |
+| `unknown` | the interaction's length or the window was not recorded |
+
+So the interrupt and TCP paths need no operator *decision*. They do need an
+operator that is still there.
+
 ## What is trusted
 
 This candidate has no process isolation. The three S-mode cargo components
@@ -50,7 +103,9 @@ or hardware cell boundary later; it is not yet a security boundary.
 It is a useful set of installed reflexes, but not a conventional kernel:
 
 - device interrupts continue without operator decisions;
-- TCP progress and application I/O continue without gate commands;
+- TCP progress and application I/O continue without operator intervention,
+  for as long as the gate still hears from the operator (see
+  [Reading the verdict](#reading-the-verdict));
 - buffers are bounded and their ownership is inspectable;
 - a person can use the machine;
 - every part above the gate is replaceable cargo.
