@@ -1,0 +1,452 @@
+"""The specialization scorer and decision rule, as pure functions.
+
+Each scored term has a case that passes, a counterexample that changes the
+verdict, and a case where the evidence is missing or the trial is invalid
+and the verdict is undetermined. No emulator runs here.
+"""
+
+from __future__ import annotations
+
+import copy
+import unittest
+
+from bench.specialization import score as S
+
+
+def window(*, wall=1_000_000_000, foreign=0.0, wait=0.0, cpus=6):
+    own = 400_000_000
+    return {
+        "wall_ns": wall,
+        "reserved_busy_ns": own + int(foreign * wall * cpus),
+        "own_cpu_ns": own,
+        "client_wait_ns": int(wait * wall),
+        "reserved_cpus": cpus,
+    }
+
+
+def workload(latency_ns: int, cpu_ns: int, *, requests=10, exact=True, tail=None):
+    samples = [latency_ns] * requests
+    if tail is not None:
+        samples[-1] = tail
+    return {
+        "requests": requests,
+        "latency_ns": samples,
+        "qemu_cpu_ns": cpu_ns * requests,
+        "responses_exact": exact,
+        "wire": {"tx_bytes": 300 * requests, "rx_bytes": 400 * requests,
+                 "tx_frames": 5 * requests, "rx_frames": 4 * requests},
+    }
+
+
+def trial(arm, block, *, latency=1_000_000, cpu=2_000_000, tail=None,
+          attempt=0, status="ok", boot=3_000_000_000, ram=50 << 20):
+    """A valid, successful trial. `tail` sets the largest sample, hence p99."""
+    return {
+        "arm": arm,
+        "block": block,
+        "attempt": attempt,
+        "status": status,
+        "failure": None if status == "ok" else "timed out",
+        "host": {"wait_expired": False},
+        "windows": {name: window() for name in ("boot", "sequential", "paced")},
+        "workloads": {
+            "sequential": workload(latency, cpu, tail=tail),
+            "paced": workload(latency, cpu, tail=tail),
+        },
+        "boot_to_first_reply_ns": boot,
+        "memory": {"guest_ram_bytes": ram, "qemu_peak_rss_bytes": ram * 2},
+    }
+
+
+def experiment(positron, linux, tuned, *, blocks=S.BLOCKS, jitter=0.02):
+    """`blocks` complete blocks. Each arm is `(latency, cpu)` in ns.
+
+    A small deterministic per-block factor common to the three arms stands
+    in for host drift, and a per-arm one keeps the block ratios from being
+    identical.
+    """
+    trials = []
+    for block in range(blocks):
+        drift = 1 + 0.1 * ((block % 5) - 2) / 2
+        for index, (arm, (latency, cpu)) in enumerate(
+            (("positron", positron), ("linux", linux), ("linux-tuned", tuned))
+        ):
+            wobble = 1 + jitter * (((block * (index + 3)) % 7) - 3) / 3
+            trials.append(
+                trial(
+                    arm,
+                    block,
+                    latency=int(latency * drift * wobble),
+                    cpu=int(cpu * drift * wobble),
+                )
+            )
+    return trials
+
+
+COUNTS_SMALL = {
+    "positron": {"loaded_bytes_machine": 80_000,
+                 "loaded_bytes_machine_construction": 9_000_000,
+                 "executed_bytes_machine": 30_000},
+    "linux": {"loaded_bytes_machine": 30_000_000,
+              "loaded_bytes_machine_construction": 30_000_000,
+              "executed_bytes_machine": 1_500_000},
+    "linux-tuned": {"loaded_bytes_machine": 30_000_100,
+                    "loaded_bytes_machine_construction": 30_000_100,
+                    "executed_bytes_machine": 1_400_000},
+}
+
+
+class TestSchedule(unittest.TestCase):
+    def test_is_fixed_and_interleaved(self) -> None:
+        order = S.schedule()
+        self.assertEqual(order, S.schedule())
+        self.assertEqual(len(order), S.BLOCKS)
+        for block in order:
+            self.assertEqual(sorted(block), sorted(S.ARMS))
+        firsts = {block[0] for block in order}
+        self.assertEqual(firsts, set(S.ARMS), "every arm leads some block")
+        self.assertNotEqual(order, S.schedule(seed=S.SCHEDULE_SEED + 1))
+
+
+class TestTrialState(unittest.TestCase):
+    def test_quiet_successful_trial_is_valid(self) -> None:
+        self.assertEqual(S.trial_state(trial("linux", 0)), (S.VALID, []))
+
+    def test_foreign_load_above_the_bound_invalidates(self) -> None:
+        loaded = trial("linux", 0)
+        loaded["windows"]["paced"] = window(foreign=S.FOREIGN_BOUND + 0.01)
+        state, reasons = S.trial_state(loaded)
+        self.assertEqual(state, S.INVALID)
+        self.assertIn("paced", reasons[0])
+        at_bound = trial("linux", 0)
+        at_bound["windows"]["paced"] = window(foreign=S.FOREIGN_BOUND - 0.01)
+        self.assertEqual(S.trial_state(at_bound)[0], S.VALID)
+
+    def test_client_run_queue_wait_above_the_bound_invalidates(self) -> None:
+        loaded = trial("positron", 0)
+        loaded["windows"]["sequential"] = window(wait=S.CLIENT_WAIT_BOUND + 0.01)
+        self.assertEqual(S.trial_state(loaded)[0], S.INVALID)
+        loaded["windows"]["sequential"] = window(wait=S.CLIENT_WAIT_BOUND / 2)
+        self.assertEqual(S.trial_state(loaded)[0], S.VALID)
+
+    def test_boot_window_counts(self) -> None:
+        loaded = trial("positron", 0)
+        loaded["windows"]["boot"] = window(foreign=0.5)
+        self.assertEqual(S.trial_state(loaded)[0], S.INVALID)
+
+    def test_expired_wait_invalidates(self) -> None:
+        waited = trial("linux", 0)
+        waited["host"]["wait_expired"] = True
+        self.assertEqual(S.trial_state(waited)[0], S.INVALID)
+
+    def test_failure_is_kept_distinct_from_invalid(self) -> None:
+        failed = trial("linux", 0, status="failed")
+        self.assertEqual(S.trial_state(failed), (S.FAILED, ["timed out"]))
+        # The same failure on a loaded host is the host's, not the arm's.
+        failed["windows"]["boot"] = window(foreign=0.9)
+        self.assertEqual(S.trial_state(failed)[0], S.INVALID)
+
+    def test_failure_before_a_window_ran_is_still_a_failure(self) -> None:
+        failed = trial("positron", 0, status="failed")
+        del failed["windows"]["sequential"]
+        del failed["windows"]["paced"]
+        self.assertEqual(S.trial_state(failed)[0], S.FAILED)
+
+    def test_missing_accounting_is_unknown_not_valid(self) -> None:
+        for damage in ("drop-window", "drop-field", "zero-wall", "no-status"):
+            with self.subTest(damage=damage):
+                broken = trial("linux", 0)
+                if damage == "drop-window":
+                    del broken["windows"]["paced"]
+                elif damage == "drop-field":
+                    del broken["windows"]["boot"]["reserved_busy_ns"]
+                elif damage == "zero-wall":
+                    broken["windows"]["boot"]["wall_ns"] = 0
+                else:
+                    del broken["status"]
+                self.assertEqual(S.trial_state(broken)[0], S.UNKNOWN)
+
+
+class TestTrialMetrics(unittest.TestCase):
+    def test_percentiles_and_cpu_come_from_the_samples(self) -> None:
+        record = trial("linux", 0, latency=1000, cpu=5000, tail=9000)
+        values = S.trial_metrics(record)
+        self.assertEqual(values["sequential/p50_ns"], 1000)
+        self.assertEqual(values["sequential/p99_ns"], 9000)
+        self.assertEqual(values["sequential/max_ns"], 9000)
+        self.assertEqual(values["paced/cpu_ns_per_request"], 5000)
+        self.assertEqual(values["sequential/wire_bytes_per_request"], 700)
+        self.assertEqual(values["sequential/wire_frames_per_request"], 9)
+        self.assertEqual(values["boot_to_first_reply_ns"], 3_000_000_000)
+
+    def test_inexact_or_short_windows_have_no_values(self) -> None:
+        wrong = trial("linux", 0)
+        wrong["workloads"]["sequential"]["responses_exact"] = False
+        self.assertNotIn("sequential/p50_ns", S.trial_metrics(wrong))
+        self.assertIn("paced/p50_ns", S.trial_metrics(wrong))
+        short = trial("linux", 0)
+        short["workloads"]["paced"]["latency_ns"].pop()
+        self.assertNotIn("paced/p50_ns", S.trial_metrics(short))
+
+    def test_missing_cpu_is_absent_not_zero(self) -> None:
+        record = trial("linux", 0)
+        del record["workloads"]["sequential"]["qemu_cpu_ns"]
+        values = S.trial_metrics(record)
+        self.assertIn("sequential/p50_ns", values)
+        self.assertNotIn("sequential/cpu_ns_per_request", values)
+
+
+class TestStatistics(unittest.TestCase):
+    def test_interval_contains_the_geometric_mean_and_is_repeatable(self) -> None:
+        ratios = [0.8, 0.9, 1.0, 1.1, 1.25, 0.95, 1.05, 0.85]
+        low, high = S.bootstrap_interval(ratios)
+        self.assertLess(low, S.geometric_mean(ratios))
+        self.assertGreater(high, S.geometric_mean(ratios))
+        self.assertEqual((low, high), S.bootstrap_interval(ratios))
+        self.assertAlmostEqual(S.geometric_mean([0.5, 2.0]), 1.0)
+
+    def test_interval_refuses_one_block(self) -> None:
+        with self.assertRaises(ValueError):
+            S.bootstrap_interval([1.2])
+
+    def test_classes(self) -> None:
+        self.assertEqual(S.classify(0.80, 0.95), ("better", False, True))
+        self.assertEqual(S.classify(1.02, 1.30), ("worse", True, False))
+        self.assertEqual(S.classify(0.97, 1.03), ("unresolved", True, True))
+        self.assertEqual(S.classify(0.80, 1.03), ("unresolved", False, True))
+        self.assertEqual(S.classify(0.97, 1.30), ("unresolved", True, False))
+        self.assertEqual(S.classify(0.70, 1.40), ("unresolved", False, False))
+
+    def test_ratios_are_paired_within_a_block(self) -> None:
+        # Host drift of +-10% is common to a block and cancels in the ratio.
+        complete = S.complete_blocks(
+            experiment((1_200_000, 2_000_000), (1_000_000, 2_000_000),
+                       (1_000_000, 2_000_000), jitter=0.0)
+        )
+        ratios, missing = S.block_ratios(complete, "sequential/p50_ns", "linux")
+        self.assertEqual(missing, 0)
+        self.assertEqual(len(ratios), S.BLOCKS)
+        for ratio in ratios:
+            self.assertAlmostEqual(ratio, 1.2, places=4)
+
+
+class TestOverheadDecision(unittest.TestCase):
+    def decide(self, trials):
+        complete = S.complete_blocks(trials)
+        comparisons = [
+            S.compare(complete, key, arm)
+            for arm in S.LINUX_ARMS
+            for key in S.primary_keys()
+        ]
+        return S.overhead_decision(comparisons, len(complete))
+
+    def test_faster_and_cheaper_than_both_does_not_fire(self) -> None:
+        decision = self.decide(
+            experiment((700_000, 1_400_000), (1_000_000, 2_000_000),
+                       (900_000, 2_600_000))
+        )
+        self.assertEqual(decision["verdict"], S.DOES_NOT_FIRE)
+        self.assertTrue(decision["per_arm"]["linux"]["beaten_by_positron"])
+
+    def test_slower_and_dearer_than_one_arm_fires(self) -> None:
+        # The counterexample: only POSITRON's numbers change.
+        decision = self.decide(
+            experiment((1_150_000, 2_600_000), (1_000_000, 2_000_000),
+                       (900_000, 2_600_000))
+        )
+        self.assertEqual(decision["verdict"], S.FIRES)
+        self.assertTrue(decision["per_arm"]["linux"]["fires"])
+        self.assertEqual(decision["per_arm"]["linux"]["better"], [])
+
+    def test_no_measurable_difference_fires(self) -> None:
+        decision = self.decide(
+            experiment((1_000_000, 2_000_000), (1_000_000, 2_000_000),
+                       (1_000_000, 2_000_000), jitter=0.01)
+        )
+        self.assertEqual(decision["verdict"], S.FIRES)
+
+    def test_beating_only_the_tuned_arm_still_fires(self) -> None:
+        decision = self.decide(
+            experiment((950_000, 2_100_000), (900_000, 1_000_000),
+                       (1_200_000, 2_600_000))
+        )
+        self.assertEqual(decision["verdict"], S.FIRES)
+        self.assertFalse(decision["per_arm"]["linux-tuned"]["fires"])
+
+    def test_faster_but_dearer_is_a_trade_off(self) -> None:
+        decision = self.decide(
+            experiment((700_000, 3_000_000), (1_000_000, 2_000_000),
+                       (900_000, 2_600_000))
+        )
+        self.assertEqual(decision["verdict"], S.UNDETERMINED)
+        self.assertEqual(decision["label"], "trade-off")
+
+    def test_wide_intervals_are_unresolved(self) -> None:
+        trials = experiment((1_000_000, 2_000_000), (1_000_000, 2_000_000),
+                            (1_000_000, 2_000_000))
+        for record in trials:
+            if record["arm"] == "positron":
+                factor = 0.5 if record["block"] % 2 else 2.0
+                for name in S.WORKLOADS:
+                    samples = record["workloads"][name]["latency_ns"]
+                    record["workloads"][name]["latency_ns"] = [
+                        int(sample * factor) for sample in samples
+                    ]
+        decision = self.decide(trials)
+        self.assertEqual(decision["verdict"], S.UNDETERMINED)
+        self.assertEqual(decision["label"], "unresolved")
+
+    def test_too_few_complete_blocks_is_undetermined(self) -> None:
+        clear_loss = experiment((1_500_000, 3_000_000), (1_000_000, 2_000_000),
+                                (900_000, 2_600_000))
+        self.assertEqual(self.decide(clear_loss)["verdict"], S.FIRES)
+        kept = [record for record in clear_loss
+                if record["block"] < S.MIN_COMPLETE_BLOCKS - 1]
+        decision = self.decide(kept)
+        self.assertEqual(decision["verdict"], S.UNDETERMINED)
+        self.assertEqual(decision["label"], "missing evidence")
+
+    def test_invalid_and_failed_trials_do_not_score(self) -> None:
+        for damage in ("invalid", "failed", "unknown"):
+            with self.subTest(damage=damage):
+                trials = experiment((1_500_000, 3_000_000), (1_000_000, 2_000_000),
+                                    (900_000, 2_600_000))
+                spoiled = 0
+                for record in trials:
+                    if record["arm"] == "linux" and record["block"] % 4 == 0:
+                        spoiled += 1
+                        if damage == "invalid":
+                            record["windows"]["sequential"] = window(foreign=0.4)
+                        elif damage == "failed":
+                            record["status"] = "failed"
+                        else:
+                            del record["windows"]["boot"]
+                self.assertEqual(len(S.complete_blocks(trials)), S.BLOCKS - spoiled)
+                self.assertLess(S.BLOCKS - spoiled, S.MIN_COMPLETE_BLOCKS)
+                self.assertEqual(self.decide(trials)["verdict"], S.UNDETERMINED)
+
+    def test_a_valid_repeat_completes_the_block(self) -> None:
+        trials = experiment((1_500_000, 3_000_000), (1_000_000, 2_000_000),
+                            (900_000, 2_600_000))
+        first = next(r for r in trials if r["arm"] == "linux" and r["block"] == 0)
+        repeat = copy.deepcopy(first)
+        repeat["attempt"] = 1
+        first["windows"]["paced"] = window(foreign=0.4)
+        self.assertNotIn(0, S.complete_blocks(trials))
+        complete = S.complete_blocks(trials + [repeat])
+        self.assertIn(0, complete)
+        self.assertEqual(complete[0]["linux"]["attempt"], 1)
+
+    def test_a_metric_missing_from_complete_blocks_is_undetermined(self) -> None:
+        trials = experiment((1_500_000, 3_000_000), (1_000_000, 2_000_000),
+                            (900_000, 2_600_000))
+        for record in trials:
+            if record["arm"] == "positron" and record["block"] == 3:
+                del record["workloads"]["paced"]["qemu_cpu_ns"]
+        decision = self.decide(trials)
+        self.assertEqual(decision["verdict"], S.UNDETERMINED)
+        self.assertTrue(any("paced/cpu_ns_per_request" in reason
+                            for reason in decision["reasons"]))
+
+    def test_an_absent_comparison_is_undetermined(self) -> None:
+        complete = S.complete_blocks(
+            experiment((1_500_000, 3_000_000), (1_000_000, 2_000_000),
+                       (900_000, 2_600_000))
+        )
+        comparisons = [
+            S.compare(complete, key, arm)
+            for arm in S.LINUX_ARMS
+            for key in S.primary_keys()
+            if not (arm == "linux" and key == "paced/p99_ns")
+        ]
+        decision = S.overhead_decision(comparisons, len(complete))
+        self.assertEqual(decision["verdict"], S.UNDETERMINED)
+
+
+class TestSimplicityDecision(unittest.TestCase):
+    def test_smaller_on_every_count_does_not_fire(self) -> None:
+        decision = S.simplicity_decision(COUNTS_SMALL)
+        self.assertEqual(decision["verdict"], S.DOES_NOT_FIRE)
+        self.assertLess(decision["ratios"]["linux"]["loaded_bytes_machine"], 0.01)
+
+    def test_no_count_smaller_by_half_fires(self) -> None:
+        counts = copy.deepcopy(COUNTS_SMALL)
+        counts["positron"] = {
+            "loaded_bytes_machine": 20_000_000,
+            "loaded_bytes_machine_construction": 45_000_000,
+            "executed_bytes_machine": 900_000,
+        }
+        decision = S.simplicity_decision(counts)
+        self.assertEqual(decision["verdict"], S.FIRES)
+
+    def test_host_software_can_reverse_the_machine_count(self) -> None:
+        # Small in the machine, large once the interpreter is counted.
+        counts = copy.deepcopy(COUNTS_SMALL)
+        counts["positron"]["loaded_bytes_machine_construction"] = 20_000_000
+        decision = S.simplicity_decision(counts)
+        self.assertEqual(decision["verdict"], S.UNDETERMINED)
+        self.assertEqual(decision["label"], "the accountings disagree")
+
+    def test_threshold_is_inclusive_at_one_half(self) -> None:
+        counts = copy.deepcopy(COUNTS_SMALL)
+        counts["positron"]["loaded_bytes_machine_construction"] = 15_000_000
+        self.assertEqual(S.simplicity_decision(counts)["verdict"], S.DOES_NOT_FIRE)
+        counts["positron"]["loaded_bytes_machine_construction"] = 15_000_051
+        self.assertEqual(S.simplicity_decision(counts)["verdict"], S.UNDETERMINED)
+
+    def test_a_missing_count_is_undetermined(self) -> None:
+        for damage in ("absent", "none", "zero", "arm"):
+            with self.subTest(damage=damage):
+                counts = copy.deepcopy(COUNTS_SMALL)
+                if damage == "absent":
+                    del counts["linux"]["executed_bytes_machine"]
+                elif damage == "none":
+                    counts["positron"]["executed_bytes_machine"] = None
+                elif damage == "zero":
+                    counts["positron"]["loaded_bytes_machine"] = 0
+                else:
+                    del counts["linux-tuned"]
+                decision = S.simplicity_decision(counts)
+                self.assertEqual(decision["verdict"], S.UNDETERMINED)
+                self.assertEqual(decision["label"], "missing evidence")
+
+
+class TestCriterion(unittest.TestCase):
+    def test_fires_only_when_both_fire(self) -> None:
+        self.assertEqual(S.criterion_3(S.FIRES, S.FIRES), S.FIRES)
+        self.assertEqual(S.criterion_3(S.FIRES, S.DOES_NOT_FIRE), S.DOES_NOT_FIRE)
+        self.assertEqual(S.criterion_3(S.DOES_NOT_FIRE, S.FIRES), S.DOES_NOT_FIRE)
+        self.assertEqual(S.criterion_3(S.FIRES, S.UNDETERMINED), S.UNDETERMINED)
+        self.assertEqual(S.criterion_3(S.UNDETERMINED, S.UNDETERMINED), S.UNDETERMINED)
+        self.assertEqual(
+            S.criterion_3(S.UNDETERMINED, S.DOES_NOT_FIRE), S.DOES_NOT_FIRE
+        )
+
+
+class TestWholeScore(unittest.TestCase):
+    def test_a_loss_on_overhead_with_a_smaller_image(self) -> None:
+        trials = experiment((1_150_000, 2_600_000), (1_000_000, 2_000_000),
+                            (900_000, 2_600_000), blocks=S.MIN_COMPLETE_BLOCKS)
+        loaded = trial("linux", 0, attempt=1)
+        loaded["windows"]["boot"] = window(foreign=0.3)
+        result = S.score(trials + [loaded], COUNTS_SMALL)
+        self.assertEqual(result["overhead"]["verdict"], S.FIRES)
+        self.assertEqual(result["simplicity"]["verdict"], S.DOES_NOT_FIRE)
+        self.assertEqual(result["criterion_3"], S.DOES_NOT_FIRE)
+        self.assertEqual(result["census"]["linux"][S.INVALID], 1)
+        self.assertEqual(len(result["complete_blocks"]), S.MIN_COMPLETE_BLOCKS)
+        self.assertEqual(result["trials"], 3 * S.MIN_COMPLETE_BLOCKS + 1)
+        spread = result["distributions"]["positron"]["sequential/p50_ns"]
+        self.assertEqual(spread["n"], S.MIN_COMPLETE_BLOCKS)
+        self.assertLessEqual(spread["min"], spread["median"])
+        self.assertLessEqual(spread["median"], spread["max"])
+
+    def test_no_trials_and_no_counts_is_undetermined_everywhere(self) -> None:
+        result = S.score([], None)
+        self.assertEqual(result["overhead"]["verdict"], S.UNDETERMINED)
+        self.assertEqual(result["simplicity"]["verdict"], S.UNDETERMINED)
+        self.assertEqual(result["criterion_3"], S.UNDETERMINED)
+
+
+if __name__ == "__main__":
+    unittest.main()
