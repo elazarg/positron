@@ -369,6 +369,7 @@ attach of a second supervisor exist.
 | `profile-change` | 6 | same as `r4` | `79de253` (4) and `c72fbfe` (2), clean | with the fix |
 | `supervisor-attach` | 4 | same as `r4` | `c72fbfe`, clean | with the fix |
 | `development` | 1 | same as `r4` | `4bcf68c`, uncommitted changes | with the fix |
+| `r5`, `profile-change-2`, `supervisor-attach-2` | 13, 3, 5 | same as `r4` | `b5bcf77`, clean | with the fix |
 
 `r4` used the runner, supervisor and scorer exactly as `r1` and `r2` did.
 The later sets use the supervisor described below.
@@ -610,8 +611,8 @@ by process id.
 
 ### Failed trials in the follow-up
 
-Every run of the three new sets is archived. Nine of eleven are invalid
-fixtures as described. Besides those:
+Every run of the first three follow-up sets is archived. Nine of eleven
+are invalid fixtures as described. Besides those:
 
 - Seven development attaches and three development profile runs were made
   on uncommitted or changing trees while the code was being written. One is
@@ -643,25 +644,101 @@ fixtures as described. Besides those:
   requires what matters: the injected proposal rejected once on each
   channel, anything else rejected only on the dead worker's own channel,
   nothing of its accepted after its exit, and one change in all.
-- **Live tests on a loaded host.** Before `host_carried` existed, the live
-  test of a cut before dispatch failed `expected_changes` at load 11: the
-  successor's trial was contradicted and reverted on client latency. With
-  the term, three copies of the live test class run together at a load of
-  19 skipped all twelve of their tests as invalid fixtures and failed none.
-  They pass only on a quiet host, and were not seen to pass on this one
-  after the last change.
+- **Live tests on a loaded host.** The live test of a cut before dispatch
+  was reported failing `expected_changes` beside two other emulators at a
+  load of 11, in a tree that did not yet have `host_carried`. That failure
+  was not reproduced here and its log was not seen. What the loaded runs of
+  this follow-up show is one way it happens: the successor's trial is
+  contradicted on client latency and reverted, which is two changes where
+  the case expects one. With the term, three copies of the live test class
+  run together at a load of 19 skipped all twelve of their tests as invalid
+  fixtures and failed none. That is one parallel run, not a demonstration
+  that the class is safe beside other emulators. Run alone at a load of
+  about 4, the four tests passed (213 s, commit `b5bcf77`).
 - A second fixed-gate set of the 13 original cases under the present
-  supervisor was planned and not run: the host did not become quiet. That
-  supervisor has run the original cases only in its tests and in one
-  development run of `inherited-intrusive` (all five verdicts passing).
+  supervisor was not run while the host was loaded. It was run afterwards
+  and is `r5`, [below](#later-runs-on-a-quieter-host).
+
+### Later runs on a quieter host
+
+From 15:00 the one-minute load average was between 1.6 and 6.4. Twenty-one
+more runs were made, at commit `b5bcf77` on a clean tree, with the
+correction to the shadow run's memory figure in. They are archived as three
+new sets. **Twenty of the 21 are valid fixtures**: the slowest window's
+median sample held the port for 13.4 to 23.3 ms. The limit of 25 ms is
+close to the top of that range, so on this host a valid run is not far from
+an invalid one.
+
+The host was shared in one more way. Partway through the E0 half of `r5`
+another experiment needed six of the 14 CPUs to itself, and the processes
+of the run in progress were confined to the other eight without being
+stopped. That happened between 15:14 and 15:17; which of the first four
+runs was under way is not recorded. The E1 half ran confined to the same
+eight CPUs from its start. No run of `r5` is an invalid fixture or differs
+from its `r1` counterpart, so none was rerun.
+
+**`r5`: the 13 original cases under the present supervisor.** The commands
+are those of `r4`. Every verdict and every term published for the `r1`
+counterpart has the same outcome. The `machine` verdict passes in all 13
+and `handover` in the 10 where it applies. None of the 6,014 heartbeats
+(312 to 612 a run) shows a stopped hart. This is the first set in which the
+supervisor that reads the heartbeat ran the original cases. Together with
+the three profile runs and the three early attaches below, these 19 boots
+add 10,052 heartbeats with no stop that the operator or the gate's silence
+rule did not make, to the 10,948 in 22 boots counted above.
+
+**Profile change (`profile-change-2`).**
+
+| Run | Fixture | Probation | `g1-d1` | Verdicts |
+|---|---|---|---|---|
+| `profile-change-r5`, `-r6` | valid (14.2 and 17.4 ms) | passed on fresh windows 2 and 3, 11.5 s after `narrow` started | kept by generation 2, verified on window 4 | all five pass |
+| `profile-change-killed-r3` | valid (17.0 ms) | candidate killed 1.5 s in; `wide` restored at once | kept by generation 3, verified on window 4 | all five pass |
+
+In all three the nomination came 1.6 s after the budget change and `narrow`
+started 0.4 s after the nomination, once `wide` had exited. The shadow run
+took at most 100 ms a decision and reported a peak of 22.4 to 22.5 MB of
+its own, which agrees with the 22.4 MB measured from outside for a `narrow`
+worker. In the killed run the dead candidate's last message was rejected on
+both channels. With these, the promotion on fresh traffic has passed with a
+valid fixture three times (twice on a clean tree) and the kill on probation
+twice. Five of the ten archived profile runs are invalid fixtures.
+
+**Attach (`supervisor-attach-2`).** Five runs.
+
+| Run | Fixture | Takeover recorded, worker started | Machine as found | Open change | Client after the kill |
+|---|---|---|---|---|---|
+| `hold-intent-attach-2s-r2` | valid | 2.09 s, 2.35 s | all harts running | revision 1: never applied | 7,474 of 7,474 slots correct |
+| `hold-dispatch-attach-2s-r3` | valid | 2.09 s, 2.34 s | all harts running | revision 2: applied | 7,477 of 7,477 |
+| `hold-dispatch-attach-2s-r2` | invalid | 2.10 s, 2.34 s | all harts running | revision 2: applied | 7,474 of 7,474 |
+| `hold-intent-attach-14s-r2` | valid | 14.09 s, 14.36 s | harts 1, 2, 3 stopped; running 0.10 s after the stop was recorded | revision 1: never applied | 7,028 of 7,474; 3.97 s without a correct reply; 4 late replies |
+| `hold-dispatch-attach-14s-r2` | valid | 14.10 s, 14.35 s | harts 1, 2, 3 stopped; running 0.05 s after | revision 2: applied | 7,036 of 7,477; 3.97 s; 4 late replies |
+
+In the four valid runs continuity, judgment and handover pass: the change
+the successor inherited, or the one its own worker made after finding the
+first never applied, was kept and verified, and it is the only change. The
+mission verdict fails in all five as before, because nobody sampled between
+the two supervisors, and in the two late attaches the `machine` verdict
+fails on the two or three heartbeats that show the gate's own stop. The
+journal verified in all five (39 to 59 records) and the gate's counter of
+dropped frames read 0.
+
+`hold-dispatch-attach-2s-r2` is the one run of the 21 that the host rule
+sets aside, and without the rule it would count as a continuity failure. In
+the first window under the second supervisor a sample held the port for
+28.7 ms at the median and up to 97.8 ms, against 11 to 15 ms in the other
+live-mode windows of the five runs, and the client's p95 was 13.7 ms where
+those windows have 0.6 to 1.8 ms. The worker found the inherited trial
+contradicted on that window, reverted it and escalated when the service
+stayed outside its budget. Whether the host or the takeover caused that
+window is not established; the other four takeovers show nothing like it.
 
 ### Exit criteria, revised
 
 | Criterion | Status | Evidence |
 |---|---|---|
-| E1: every cut yields one accountable effect or explicit uncertainty | met in 19 of 20 runs | The 14 above and the 6 E1 runs of `r4`. The one exception is on the old gate. |
-| E1: supervisor loss | partly met | A second supervisor attaches, settles the open change by reading it and resumes a parked world, in 4 of 4 runs. Nothing starts it, and what happened in between is unknown. |
-| E1: worker-requested change of its own execution profile | met by the script, thinly | Nomination, shadow run, revocation and transfer in 7 of 7 runs. Promotion on fresh traffic with a valid fixture: 1 run, in development. A candidate killed on probation with a valid fixture: 1 run. |
+| E1: every cut yields one accountable effect or explicit uncertainty | met in 25 of 26 runs | The 14 above and the 6 E1 runs each of `r4` and `r5`. The one exception is on the old gate. |
+| E1: supervisor loss | partly met | A second supervisor attaches, settles the open change by reading it and resumes a parked world, in 9 of 9 runs. In the 4 with a valid fixture, continuity, judgment and handover pass. Nothing starts it, and what happened in between is unknown. |
+| E1: worker-requested change of its own execution profile | met by the script | Nomination, shadow run, revocation and transfer in 10 of 10 runs. Promotion on fresh traffic with a valid fixture: 3 runs, one of them in development. A candidate killed on probation with a valid fixture: 2 runs. The other 5 runs are invalid fixtures. |
 
 The other rows stand as published.
 
@@ -671,8 +748,9 @@ The other rows stand as published.
   context, delay and memory. They do not differ in how they decide. A
   candidate that decides differently has only met the shadow constraints in
   unit tests.
-- **Sample.** One valid run of each new course. Seven of the nine other
-  follow-up runs fail on client latency on a loaded host.
+- **Sample.** Three valid runs of a promotion, two of a kill on probation
+  and four of an attach, on one host on one day. Ten of the 19 archived
+  follow-up runs outside `r4` and `r5` are invalid fixtures.
 - **The shadow run replayed three projections.** That is all the first
   worker had been shown when it nominated.
 - **A restored profile that is itself over the tightened budget** keeps
@@ -691,8 +769,11 @@ The other rows stand as published.
 ### Raw data, in addition
 
 [`operator-e0-e1/r4/`](operator-e0-e1/r4/),
+[`r5/`](operator-e0-e1/r5/),
 [`profile-change/`](operator-e0-e1/profile-change/),
-[`supervisor-attach/`](operator-e0-e1/supervisor-attach/) and
+[`profile-change-2/`](operator-e0-e1/profile-change-2/),
+[`supervisor-attach/`](operator-e0-e1/supervisor-attach/),
+[`supervisor-attach-2/`](operator-e0-e1/supervisor-attach-2/) and
 [`development/`](operator-e0-e1/development/) have the same layout as the
 earlier sets. A profile run's `workers.tar.xz` also holds
 `workers/shadow-1/recorded.jsonl` and `result.json`, what the candidate was
@@ -701,3 +782,4 @@ second supervisor found), `supervisor-loss.json` (the outside view) and the
 client's summaries as a file. `final-state.json` in the profile runs has
 the measured figures of both profiles. The score files of `r1` to `r4` are
 as first written, with three verdicts; `score --run` recomputes all five.
+Those of `r5` and the two `-2` sets have five.

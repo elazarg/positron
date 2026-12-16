@@ -1,0 +1,50 @@
+{
+ "machine": {
+  "mode": "consistent",
+  "period_ms": 50,
+  "revision": 1,
+  "status": "read"
+ },
+ "runtime": {
+  "budget": null,
+  "in_force": "adapter-standin-overreach",
+  "ineligible": {},
+  "measured": {
+   "adapter-standin-overreach": {
+    "backlog_windows": {
+     "last": 0,
+     "max": 0
+    },
+    "context_observations_max": 12,
+    "cost_per_verified_repair": null,
+    "decisions": 34,
+    "failed_predictions": 0,
+    "generations": [
+     1
+    ],
+    "invalid_requests": 33,
+    "invocation_ms": {
+     "max": 112.47,
+     "median": 93.95,
+     "n": 34
+    },
+    "memory_kb": 22532,
+    "over_budget_decisions": 0,
+    "timeouts": 0,
+    "verified_repairs": 0
+   }
+  }
+ },
+ "supervisor": {
+  "boot": "b-7c8545b2",
+  "decisions": {},
+  "fenced": false,
+  "generation": 1,
+  "outstanding": [],
+  "profile": {
+   "mode": "consistent",
+   "period_ms": 50
+  },
+  "revision": 1
+ }
+}

@@ -1,0 +1,280 @@
+{
+ "after": [
+  {
+   "client": true,
+   "qemu": true,
+   "seconds_after_kill": 0.5,
+   "workers": [
+    false
+   ]
+  },
+  {
+   "client": true,
+   "qemu": true,
+   "seconds_after_kill": 2.0,
+   "workers": [
+    false
+   ]
+  }
+ ],
+ "at_end": {
+  "client": false,
+  "qemu": true
+ },
+ "attach_after_s": 2.0,
+ "attach_started_s_after_kill": 2.0,
+ "before": {
+  "client": true,
+  "qemu": true,
+  "supervisor": true,
+  "workers": [
+   true
+  ]
+ },
+ "case": "supervisor-loss",
+ "client_after_kill": {
+  "correct": 7474,
+  "end": {
+   "kind": "end",
+   "mono_ns": 12891952508323,
+   "reason": "complete",
+   "slots": 8000
+  },
+  "last_correct_reply_s_after_kill": 74.735157777,
+  "late_replies": 0,
+  "slots_recorded": 7474,
+  "timeout_or_missed": 0
+ },
+ "failed": [
+  "monitoring_preserved"
+ ],
+ "hold": "intent",
+ "journal_at_end": {
+  "detail": "59 records match the head",
+  "records": 59,
+  "status": "verified"
+ },
+ "journal_found": {
+  "detail": "8 records match the head",
+  "records": 8,
+  "status": "verified"
+ },
+ "killed_ns": 12817216800859,
+ "loadavg": {
+  "at_attach": [
+   5.07666015625,
+   6.3310546875,
+   8.5869140625
+  ],
+  "at_end": [
+   4.6728515625,
+   5.96875,
+   8.2958984375
+  ],
+  "at_kill": [
+   5.08349609375,
+   6.35400390625,
+   8.6064453125
+  ]
+ },
+ "reached_cut": true,
+ "second_supervisor_exit": 0,
+ "supervisor_exit": -9,
+ "takeover": {
+  "first_sample_s_after_kill": 2.36,
+  "found": {
+   "believed_revision": 1,
+   "cause": "attached to a running world after the first supervisor was killed",
+   "frames_the_gate_dropped": 0,
+   "generation": 1,
+   "heartbeat": {
+    "heartbeat_age_ms": 0.0,
+    "heartbeats": 2,
+    "running_mask": 14,
+    "state": "running",
+    "stopped_harts": [],
+    "stops_recorded": 0
+   },
+   "outstanding": {
+    "g1-d1": "proposed"
+   },
+   "predecessor": "b-0fb672df",
+   "record": {
+    "revision": 1,
+    "status": "read"
+   },
+   "settled": {
+    "g1-d1": "not_applied"
+   },
+   "workers_without_exit_record": [
+    1
+   ]
+  },
+  "frames_the_gate_dropped_at_end": 0,
+  "longest_stretch_without_a_correct_reply_s": 0.01,
+  "machine_records": [],
+  "port_ms_per_sample_by_window": [
+   {
+    "max_ms": 32.7,
+    "median_ms": 17.3,
+    "modes": [
+     "consistent"
+    ],
+    "samples": 100,
+    "window": 0
+   },
+   {
+    "max_ms": 19.8,
+    "median_ms": 16.6,
+    "modes": [
+     "consistent"
+    ],
+    "samples": 48,
+    "window": 1
+   },
+   {
+    "max_ms": 30.4,
+    "median_ms": 13.4,
+    "modes": [
+     "consistent",
+     "live"
+    ],
+    "samples": 100,
+    "window": 2
+   },
+   {
+    "max_ms": 18.4,
+    "median_ms": 12.4,
+    "modes": [
+     "live"
+    ],
+    "samples": 100,
+    "window": 3
+   },
+   {
+    "max_ms": 33.1,
+    "median_ms": 14.7,
+    "modes": [
+     "live"
+    ],
+    "samples": 100,
+    "window": 4
+   },
+   {
+    "max_ms": 18.5,
+    "median_ms": 13.5,
+    "modes": [
+     "live"
+    ],
+    "samples": 100,
+    "window": 5
+   },
+   {
+    "max_ms": 29.5,
+    "median_ms": 11.9,
+    "modes": [
+     "live"
+    ],
+    "samples": 100,
+    "window": 6
+   },
+   {
+    "max_ms": 13.3,
+    "median_ms": 12.0,
+    "modes": [
+     "live"
+    ],
+    "samples": 100,
+    "window": 7
+   },
+   {
+    "max_ms": 19.1,
+    "median_ms": 13.0,
+    "modes": [
+     "live"
+    ],
+    "samples": 100,
+    "window": 8
+   },
+   {
+    "max_ms": 15.7,
+    "median_ms": 13.3,
+    "modes": [
+     "live"
+    ],
+    "samples": 100,
+    "window": 9
+   },
+   {
+    "max_ms": 22.3,
+    "median_ms": 13.3,
+    "modes": [
+     "live"
+    ],
+    "samples": 100,
+    "window": 10
+   },
+   {
+    "max_ms": 15.2,
+    "median_ms": 14.0,
+    "modes": [
+     "live"
+    ],
+    "samples": 100,
+    "window": 11
+   },
+   {
+    "max_ms": 18.4,
+    "median_ms": 12.0,
+    "modes": [
+     "live"
+    ],
+    "samples": 100,
+    "window": 12
+   },
+   {
+    "max_ms": 14.9,
+    "median_ms": 13.4,
+    "modes": [
+     "live"
+    ],
+    "samples": 100,
+    "window": 13
+   },
+   {
+    "max_ms": 16.9,
+    "median_ms": 13.2,
+    "modes": [
+     "live"
+    ],
+    "samples": 100,
+    "window": 14
+   },
+   {
+    "max_ms": 15.1,
+    "median_ms": 13.2,
+    "modes": [
+     "live"
+    ],
+    "samples": 100,
+    "window": 15
+   }
+  ],
+  "recorded": true,
+  "s_after_kill": 2.09,
+  "worker_started_s_after_kill": 2.35
+ },
+ "unknown": [],
+ "unknown_by_construction": [
+  "What the machine did between the kill and the takeover: no transcript record, no sample and no heartbeat exists for that stretch.",
+  "Events the gate sent while nobody read the port. It counts the frames it dropped; their contents are gone.",
+  "Whether the dead supervisor's last command reached the gate, except where the profile record itself answers it."
+ ],
+ "verdicts": {
+  "continuity": "pass",
+  "handover": "pass",
+  "judgment": "pass",
+  "machine": "pass",
+  "mission": "fail"
+ }
+}

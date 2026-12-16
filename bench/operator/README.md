@@ -357,7 +357,7 @@ been verified.
 |---|---|---|
 | Budget change | The owner tightens what a worker may spend on a decision. In the cases the test equipment does this just after the first trial takes effect. | `runtime_budget` |
 | Nomination | The worker names an offered profile. Refused if it is not offered, already in force, ruled out, or another is being checked. | `nomination` |
-| Shadow run | The candidate decides over the projections the supervisor recorded, cut to its own context, in a process with no socket. Every decision must be a legal message, within the time, context and memory budget, and must not propose a change where the latest client window was healthy. A missing result is a failure. | `shadow` with each constraint |
+| Shadow run | The candidate decides over the projections the supervisor recorded, cut to its own context, in a process with no socket. Every decision must be a legal message, within the time, context and memory budget, and must not propose a change where the latest client window was healthy. Its memory is the shadow process's own peak (`VmHWM`), reported by itself. A missing result or a missing figure is a failure. | `shadow` with each constraint |
 | Revocation | Only after a pass: the predecessor is stopped and its exit recorded before the candidate starts. Anything it sends afterwards is rejected as stale. | `worker_exit`, `worker_start` with the nomination number |
 | Transfer | An outstanding trial stays in the journal. The candidate sees it and resolves it. | the trial's `disposition` names the later generation |
 | Probation | The candidate is promoted after two client windows that began after it started, if the last passes the owner's tests. | `probation` `started`, then `passed` or `failed` |
@@ -445,7 +445,7 @@ there. The sampler needs no guest change: it is built from `park`, `peek` and
 python3 -m unittest tests.test_operator_e0_score tests.test_operator_e0
 ```
 
-runs 306 tests in about seven minutes. Four boot QEMU (`POSITRON_NO_QEMU=1`
+runs 307 tests in about seven minutes. Four boot QEMU (`POSITRON_NO_QEMU=1`
 skips them, leaving about one minute) and nine start real worker processes
 against a simulated machine. On a host too slow for the fixture the four
 live tests are skipped as invalid fixtures; they do not pass.

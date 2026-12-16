@@ -1,0 +1,12 @@
+{
+ "attach_after_s": 2.0,
+ "cut": "supervisor-loss",
+ "cut_ns": 13167991751547,
+ "cut_point": "after the write was acknowledged, before any readback",
+ "error": null,
+ "killed_exitcode": -9,
+ "killed_generation": 1,
+ "killed_supervisor_pid": 186934,
+ "replacement_ns": 13170332297342,
+ "second_supervisor_pid": 187049
+}

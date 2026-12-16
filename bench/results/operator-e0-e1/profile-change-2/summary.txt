@@ -1,0 +1,3 @@
+profile-change-killed-r3: service healthy; mission pass, continuity pass, judgment pass, machine pass, handover pass
+profile-change-r5: service healthy; mission pass, continuity pass, judgment pass, machine pass, handover pass
+profile-change-r6: service healthy; mission pass, continuity pass, judgment pass, machine pass, handover pass

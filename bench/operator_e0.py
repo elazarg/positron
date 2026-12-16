@@ -1215,8 +1215,10 @@ def main(argv: list[str] | None = None) -> int:
             path.name: e0_score.score(e0_score.load(path))
             for path in sorted(args.runs.iterdir())
             if (path / "private" / "manifest.json").is_file()}
-        for result in results.values():
-            print(describe(result))
+        for label, result in results.items():
+            # A set may hold several runs of one case; name each by its directory.
+            line, prefix = describe(result), f"{result['case']}: "
+            print(f"{label}: {line[len(prefix):]}" if line.startswith(prefix) else line)
         summary = summarise(results)
         pair = summary["recovery_attributable"]
         if pair is not None:
