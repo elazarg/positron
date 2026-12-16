@@ -43,9 +43,10 @@ Order 3 and the research row have not started.
   [status table](REVIEW.md#status-after-the-repair) lists what each repair
   leaves open.
 - **3, in progress.** [E0 and E1](bench/results/OPERATOR-E0-E1.md) run with a
-  scripted worker; see the track below for what each exit still lacks. E2,
-  the hosted two-computer world and the matched specialization benchmark
-  are being built. No worker model has run. The physical RV64 hello needs
+  scripted worker, and [E2](bench/results/OPERATOR-E2.md) passes in
+  emulation with no worker; see the track below for what each exit still
+  lacks. E3, the hosted two-computer world and the matched specialization
+  benchmark are being built. No worker model has run. The physical RV64 hello needs
   the board, which is not attached to the development machine.
 
 Track each repair with its reproducer, positive and negative controls,
@@ -530,7 +531,7 @@ intent from terminal interaction.
 | **First blind trial completed** — [Optimistic Fulfillment](worlds/unix/OPTIMISTIC.md) | Client and external operator | [Partial success](bench/results/OPTIMISTIC-v0.md). New behavior worked in-session. Login, long holds, an incompatible library and missing system views exposed the operator. Next, measure first useful output and follow-up consistency on another undisclosed task. |
 | **Next** — measure model judgment and latency | E0 supervisor and independent client | Give the model and a scripted worker the same mission, exceptions and telemetry. Vary the response deadline. Compare immediate answers, new programs and delegation on unseen clients. Report late decisions, time to install, repeat latency and client-visible errors. Feed client observations back before promotion. The optional Astra adapter has only been tested offline. |
 | **After E1** — replace the decision worker | E1 supervisor | Interrupt after a settings change with a pipe active and a file unlinked but still open. The successor verifies the effect without reissuing client work. Keep provider state live. |
-| **Unix prototype** — [durable home](bench/results/DURABLE.md) | Local SQLite and independent boot receipts | Exercise power loss and alternate storage. E2 record-service persistence remains open. |
+| **Unix prototype** — [durable home](bench/results/DURABLE.md) | Local SQLite and independent boot receipts | Exercise power loss and alternate storage. E2 record-service persistence is tested in emulation. |
 | **After E3** — replace the whole provider process | World transition mechanism and E4 supervisor | Transfer task frames, mappings, descriptor aliasing, pipe bytes, terminal state and in-flight effects. Revoke the old writer. Then move the syscall path inside and measure the remaining host dependence. |
 
 The Unix session can ship independently of E0. E0's TCP experiment still
@@ -642,6 +643,12 @@ the mission even if a small program meets it more cheaply.
    guest block driver. Drive it from a client that retains receipts. Exit
    with the AI disabled, after testing lost replies, full media, failed
    writes and abrupt QEMU restarts against the same disk image.
+   *Status, 16 December 2026:* done in emulation with no worker:
+   [report](bench/results/OPERATOR-E2.md). 126 trials of 42 kinds behaved
+   as expected, and a build that acknowledges before its second flush is
+   caught. Power loss is a kill of QEMU over a backend that discards
+   unflushed writes; physical media, torn writes and a lying flush are
+   untested.
 - [ ] **E3 — Freeze and compare.** Combine E1 and E2. Run matched held-out
    incidents, a change in operating conditions during a repair, and healthy
    controls across all arms. Score client outcomes, operator continuity and

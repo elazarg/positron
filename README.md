@@ -38,7 +38,10 @@ and the [status of every finding](REVIEW.md#status-after-the-repair). Nothing
 here has run on a physical RISC-V board, and no real model has been scored
 under the corrected rubrics. The first
 [external-operator experiment](bench/results/OPERATOR-E0-E1.md) runs with a
-scripted worker only; the [plan](PLAN.md#immediate-work) says what is open.
+scripted worker only, and `./positron bench records` runs a guest
+[record service](bench/results/OPERATOR-E2.md) through lost replies, full
+media, failed writes and power cuts, scored from an independent client's
+receipts. The [plan](PLAN.md#immediate-work) says what is open.
 
 The [robustness review](bench/results/ROBUSTNESS.md) covers 400 live
 transitions, ten optimization trials and the limits of command timeouts,
