@@ -104,7 +104,10 @@ class HistoryTests(unittest.TestCase):
         self.assertIn("prefix", replay(self.path, FakeRig()).detail)
         with Transcript(self.path):
             pass
-        self.assertEqual([r.seq for r in read_transcript(self.path)], [0, 1, 2])
+        # The reopening writer marks the torn tail with a `gap` record in the
+        # lost record's slot, then writes its own header.
+        self.assertEqual([(r.seq, r.name) for r in read_transcript(self.path)],
+                         [(0, "session"), (1, "note"), (2, "gap"), (3, "session")])
         self.assertTrue(validate(self.path))
 
     def test_trap_fields_and_clock_variation(self):

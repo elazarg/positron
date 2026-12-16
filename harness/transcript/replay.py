@@ -27,6 +27,51 @@ Two failure modes are kept apart on purpose:
 Then observation results may legitimately differ — a peek of a UART status
 register, a hart's cycle counter — and only mutations must agree.  It never
 tolerates a mutation mismatch, because that is the whole claim.
+
+Events
+------
+
+Events are not re-injected, but they are compared, and in both directions.
+
+* A recorded discrete event (`trap`, `irq`, `hello`, anything a backend
+  invents) must occur in replay, in order within its kind.  Replay waits up to
+  `event_timeout` for it.
+* A discrete event the recording does *not* have is a divergence that names
+  the event.  Looking for one needs an **observation window**, because "the
+  machine did nothing else" is only ever true of the time somebody watched:
+  replay drains the rig with a zero timeout after every command, and then
+  keeps watching for `observe_window` seconds after the last record.  The
+  drains cost one non-blocking poll per command; the final wait is paid once.
+  An event is called unrecorded as soon as more of its kind have been seen
+  than the transcript still has left to claim, so the report lands on the
+  command that provoked it and not at the end.
+* The window bounds the claim.  An event that arrives later than the window is
+  not seen, and a recording that stopped watching before its own machine
+  trapped will fail strict replay against a machine that behaves identically.
+  The result text states the window so neither reading is hidden.
+* Stream events (`tick`, `uart`, ...) stay exempt: how many arrive is a
+  property of when the harness looked.  See `STREAM_EVENTS`.
+* `strict=False` changes none of this.  It forgives observation *results*; an
+  event is something the machine did.  The one field-level concession is that
+  a `hello` event is matched by occurrence only, as the `hello` command is: a
+  different machine may introduce itself differently, but it must still reboot
+  where the recording did.
+
+Gaps
+----
+
+A transcript reopened after a torn final line carries the damaged bytes and a
+`gap` marker (see `writer.py`).  Replay accepts that shape under one rule:
+
+    The marker is not an operation and nothing is re-issued for what was lost.
+    The records on both sides are replayed in order on the same rig and every
+    one is compared as usual.  The gap forgives nothing.
+
+So a suffix that depended on the lost record diverges, and the report says that
+it follows a gap, because the lost record is then the first suspect.  A suffix
+that still matches is reported as matched, with the gap named and with the
+statement that the final machine state is not established: a lost `poke` that
+nothing later read back cannot be seen from here.
 """
 
 from __future__ import annotations
@@ -36,6 +81,8 @@ import importlib
 import os
 import re
 import sys
+import time
+from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
@@ -59,8 +106,11 @@ from .writer import (
     SESSION_RECORD,
     Scan,
     blob_root,
+    is_gap,
     is_payload,
     scan,
+    strip_representation,
+    wire_json,
 )
 
 #: Verbs whose *result* may legitimately differ between two runs, or between two
@@ -92,6 +142,12 @@ class ReplayResult:
     #: is a different claim from "this differs and we allowed it".
     volatile: int = 0
     volatile_why: list[str] = field(default_factory=list)
+    #: Explicit gaps in the history.  Nothing was replayed for what they lost,
+    #: so `ok` with `gaps` says "every surviving record matched", not "the
+    #: machines are in the same state".
+    gaps: int = 0
+    #: Seconds replay kept watching for discrete events after the last record.
+    window: float = 0.0
 
     def __bool__(self) -> bool:
         return self.ok
@@ -320,42 +376,133 @@ def _divergence_text(rec: Record, headline: str, expected: Any, actual: Any,
 STREAM_EVENTS = frozenset({"uart", "console", "serial", "tick"})
 
 
-def _identity(name: str, fields: dict) -> dict:
+#: Seconds to keep watching for discrete events after the last record.
+#:
+#: Long enough for a trap raised by the final `run` to cross an emulated or a
+#: 115200-baud serial port on a busy host; short enough to be paid once per
+#: replay without anybody choosing a smaller number to avoid it.
+OBSERVE_WINDOW_S = 0.5
+
+#: The fields that identify a discrete event whose body also carries values
+#: that depend on when the machine was looked at.  A trap's register file may
+#: include clocks, a puppet `stop` carries a whole snapshot, and the host
+#: watchdog reports wherever each hart happened to be spinning.  The
+#: architectural occurrence is compared; the rest is an observation.
+_IDENTITY_FIELDS = {
+    "trap": ("hart", "cause", "epc", "tval"),
+    "stop": ("hart", "signal", "pc", "reason"),
+    "host-watchdog": ("harts", "after_s"),
+}
+
+
+def _identity(name: str, fields: dict, strict: bool = True) -> dict:
+    """What must agree between a recorded event and a live one.
+
+    Both sides must already be in recorded form: see `_recorded_form`.
+    """
     if name in STREAM_EVENTS:
         return {}
-    if name == "trap":
-        # The full register file may include clocks. Compare the architectural
-        # fault itself, including the interrupted instruction and address.
-        return {k: fields[k] for k in ("hart", "cause", "epc", "tval") if k in fields}
-    return fields
+    if name == "hello" and not strict:
+        # As for the `hello` command: under strict=False a machine may describe
+        # itself differently. That it announced itself again is still compared.
+        return {}
+    keys = _IDENTITY_FIELDS.get(name)
+    if keys is None:
+        return fields
+    return {k: fields[k] for k in keys if k in fields}
 
 
-def _await_event(rig: Rig, rec: Record, timeout: float, pending: list[Event]) -> str | None:
-    """Match discrete occurrences in order within each event kind."""
-    import time
+def _recorded_form(fields: Any) -> Any:
+    """Live event fields as the transcript would hold them.
 
-    expected = _identity(rec.name, rec.args)
-    deadline = time.monotonic() + timeout
-    while True:
-        for i, event in enumerate(pending):
-            if event.name != rec.name:
+    A recorded event has been through JSON: a `Snapshot` is a dict, bytes are a
+    hashed payload, integer keys are strings. Comparing that with the live
+    object compares two representations, and they never agree.
+    """
+    return strip_representation(wire_json(fields))
+
+
+def _fmt_event(event: Event, strict: bool = True) -> str:
+    shown = _identity(event.name, _recorded_form(event.fields), strict)
+    text = canonical(shown).decode()
+    return f"{event.name} {text if len(text) <= 300 else text[:300] + '...'}"
+
+
+class _WatchFailed(Exception):
+    """The rig raised while being polled: a machine that went away, not an event."""
+
+
+class _Watch:
+    """The events the replayed machine has produced and no record has claimed."""
+
+    def __init__(self, rig: Rig, records: list[Record], strict: bool) -> None:
+        self.rig = rig
+        self.strict = strict
+        self.pending: list[Event] = []
+        #: Recorded discrete events not yet matched, by kind.
+        self.unclaimed = Counter(r.name for r in records
+                                 if r.dir == DIR_EVT and r.name not in STREAM_EVENTS)
+        self.recorded = Counter(self.unclaimed)
+
+    def poll(self, timeout: float) -> Event | None:
+        """Drain the rig once. Returns an event no remaining record can claim."""
+        try:
+            events = self.rig.poll_events(timeout)
+        except Exception as exc:  # e.g. the gate's heartbeat went quiet
+            raise _WatchFailed(f"{type(exc).__name__}: {exc}") from exc
+        for event in events:
+            if event.name in STREAM_EVENTS and any(e.name == event.name for e in self.pending):
                 continue
-            if rec.name not in STREAM_EVENTS:
-                pending.pop(i)
-            actual = _identity(event.name, event.fields)
-            if actual != expected:
-                return f"{rec.name} fields differ, expected {expected!r}, observed {actual!r}"
-            return None
-        remaining = deadline - time.monotonic()
-        if remaining <= 0:
-            seen = sorted({event.name for event in pending})
-            return (f"the machine did not produce the {rec.name!r} event "
-                    f"the transcript recorded (waited {timeout}s). Events seen "
-                    f"and unclaimed: {seen or 'none'}")
-        for event in rig.poll_events(min(.2, remaining)):
-            if event.name in STREAM_EVENTS and any(e.name == event.name for e in pending):
+            self.pending.append(event)
+        return self.surplus()
+
+    def surplus(self) -> Event | None:
+        seen: Counter = Counter()
+        for event in self.pending:
+            if event.name in STREAM_EVENTS:
                 continue
-            pending.append(event)
+            seen[event.name] += 1
+            if seen[event.name] > self.unclaimed[event.name]:
+                return event
+        return None
+
+    def claim(self, rec: Record, timeout: float) -> str | None:
+        """Match discrete occurrences in order within each event kind."""
+        expected = _identity(rec.name, strip_representation(rec.args), self.strict)
+        deadline = time.monotonic() + timeout
+        while True:
+            for i, event in enumerate(self.pending):
+                if event.name != rec.name:
+                    continue
+                if rec.name not in STREAM_EVENTS:
+                    self.pending.pop(i)
+                    self.unclaimed[rec.name] -= 1
+                actual = _identity(event.name, _recorded_form(event.fields), self.strict)
+                if actual != expected:
+                    return f"{rec.name} fields differ, expected {expected!r}, observed {actual!r}"
+                return None
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                seen = sorted({event.name for event in self.pending})
+                return (f"the machine did not produce the {rec.name!r} event "
+                        f"the transcript recorded (waited {timeout}s). Events seen "
+                        f"and unclaimed: {seen or 'none'}")
+            extra = self.poll(min(.2, remaining))
+            if extra is not None:
+                return (f"while waiting for the recorded {rec.name!r} event the machine "
+                        f"produced a discrete event the transcript does not record: "
+                        f"{_fmt_event(extra, self.strict)}")
+
+    def watch(self, window: float) -> Event | None:
+        """Keep polling for `window` seconds. Always polls at least once."""
+        deadline = time.monotonic() + window
+        while True:
+            remaining = deadline - time.monotonic()
+            extra = self.poll(max(0.0, remaining))
+            if extra is not None or remaining <= 0:
+                return extra
+            # A rig that answers at once must not turn the wait into a spin.
+            time.sleep(min(0.01, max(0.0, deadline - time.monotonic())))
 
 
 def _volatile_hit(rec: Record, regions) -> str | None:
@@ -372,9 +519,66 @@ def _volatile_hit(rec: Record, regions) -> str | None:
     return None
 
 
+def _issue(rec: Record, call: Callable[[Rig], Any], rig: Rig, strict: bool,
+           volatile, store: BlobStore | None) -> tuple[str, str | None]:
+    """Re-issue one recorded command and judge what came back.
+
+    Returns ("match" | "tolerated" | "volatile" | "diverged", text), where the
+    text is the divergence report or the name of the volatile region.
+    """
+    observation = _is_observation(rec)
+    try:
+        actual = call(rig)
+    except VerbUnsupported as exc:
+        if rec.ok:
+            return "diverged", (
+                f"seq {rec.seq} {rec.name}: rig refused (unsupported) a verb the "
+                f"transcript performed\n  args     : {_fmt_args(rec)}\n  {exc}")
+        return "match", None
+    except VerbError as exc:
+        reason = exc.reason.name.lower()
+        if rec.ok or (rec.error not in (None, reason)):
+            return "diverged", (
+                f"seq {rec.seq} {rec.name}: rig refused ({reason}) but the transcript "
+                f"recorded {'success' if rec.ok else rec.error!r}"
+                f"\n  args     : {_fmt_args(rec)}\n  {exc}")
+        return "match", None
+    except Exception as exc:  # a broken backend, not a refusal
+        if (not rec.ok and rec.error == "exception"
+                and rec.meta.get("type") == type(exc).__name__):
+            return "match", None  # it broke the same way twice: same history
+        return "diverged", (
+            f"seq {rec.seq} {rec.name}: rig raised {type(exc).__name__}: {exc}"
+            f"\n  args     : {_fmt_args(rec)}")
+
+    if not rec.ok:
+        if observation and not strict:
+            return "tolerated", None
+        return "diverged", (
+            f"seq {rec.seq} {rec.name}: rig succeeded where the transcript recorded "
+            f"a refusal ({rec.error!r})\n  args     : {_fmt_args(rec)}")
+
+    if rec.result_digest is None:
+        if actual is None:
+            return "match", None
+        mismatch = "the transcript recorded no result but the rig returned one"
+    elif digest(actual) == rec.result_digest:
+        return "match", None
+    else:
+        mismatch = "result digest mismatch"
+
+    why = _volatile_hit(rec, volatile)
+    if why is not None:
+        return "volatile", why
+    if observation and not strict:
+        return "tolerated", None
+    return "diverged", _divergence_text(rec, mismatch, _recover(rec, store), actual, store)
+
+
 def replay(path: str, rig: Rig, *, strict: bool = True,
            blobs: str | None = None, event_timeout: float = 10.0,
-           volatile: list[tuple[int, int, str]] | None = None) -> ReplayResult:
+           volatile: list[tuple[int, int, str]] | None = None,
+           observe_window: float | None = None) -> ReplayResult:
     """Re-execute `path`'s commands against `rig` and compare every result.
 
     `volatile` names byte ranges that a second run may legitimately differ in —
@@ -385,7 +589,12 @@ def replay(path: str, rig: Rig, *, strict: bool = True,
 
     A named region is a much weaker concession than a mode: it says which bytes,
     and why, and the result reports both.
+
+    `observe_window` is how many seconds replay keeps watching for discrete
+    events after the last record (default `OBSERVE_WINDOW_S`). Zero still drains
+    once. The module docstring says what the window does and does not prove.
     """
+    window = OBSERVE_WINDOW_S if observe_window is None else max(0.0, observe_window)
     root = blobs if blobs is not None else blob_root(path)
     # Never create the store here: opening a transcript must not write to disk.
     store = BlobStore(root) if os.path.isdir(root) else None
@@ -394,116 +603,118 @@ def replay(path: str, rig: Rig, *, strict: bool = True,
     skipped = 0
     volatile_n = 0
     volatile_why: list[str] = []
-    #: Events the machine produced that no record has claimed yet.
-    pending: list[Event] = []
 
     # Preflight the same snapshot we will execute. A defect near the end
     # must never be discovered after replaying earlier side effects.
     history = scan(path)
+
+    def result(ok: bool, rec: Record | None, detail: str) -> ReplayResult:
+        return ReplayResult(ok, compared, rec, detail, tolerated, skipped,
+                            volatile_n, volatile_why, len(history.gaps), window)
+
     if history.corrupt or not history.records:
-        return ReplayResult(False, 0, None, "Invalid history: " +
-                            ("; ".join(history.problems) or "empty transcript"))
+        return result(False, None, "Invalid history: " +
+                      ("; ".join(history.problems) or "empty transcript"))
+    first = _first_real(history.records)
     calls = {}
     for i, rec in enumerate(history.records):
-        problems = _problems(i, rec, store)
+        problems = _problems(i, rec, store, first)
         if problems:
-            return ReplayResult(False, 0, rec, f"seq {rec.seq}: the transcript is incomplete: "
-                                + "; ".join(problems))
+            return result(False, rec, f"seq {rec.seq}: the transcript is incomplete: "
+                          + "; ".join(problems))
         if rec.dir == DIR_CMD:
             try:
                 calls[i] = bind(rec.name, rec.args, store)
             except TranscriptIncomplete as exc:
-                return ReplayResult(False, 0, rec,
-                                    f"seq {rec.seq}: the transcript is incomplete: {exc}")
+                return result(False, rec,
+                              f"seq {rec.seq}: the transcript is incomplete: {exc}")
 
-    for rec in history.records:
-        if rec.dir == DIR_EVT:
-            problem = _await_event(rig, rec, event_timeout, pending)
-            if problem:
-                return ReplayResult(False, compared, rec, f"seq {rec.seq}: {problem}",
-                                    tolerated, skipped, volatile_n, volatile_why)
-            skipped += 1
-            continue
-        if rec.dir != DIR_CMD:
-            skipped += 1
-            continue
-        observation = _is_observation(rec)
-        try:
-            actual = calls[rec.seq](rig)
-        except VerbUnsupported as exc:
-            if rec.ok:
-                return ReplayResult(
-                    False, compared, rec,
-                    f"seq {rec.seq} {rec.name}: rig refused (unsupported) a verb the "
-                    f"transcript performed\n  args     : {_fmt_args(rec)}\n  {exc}",
-                    tolerated, skipped, volatile_n, volatile_why)
-            compared += 1
-            continue
-        except VerbError as exc:
-            reason = exc.reason.name.lower()
-            if rec.ok or (rec.error not in (None, reason)):
-                return ReplayResult(
-                    False, compared, rec,
-                    f"seq {rec.seq} {rec.name}: rig refused ({reason}) but the transcript "
-                    f"recorded {'success' if rec.ok else rec.error!r}"
-                    f"\n  args     : {_fmt_args(rec)}\n  {exc}",
-                    tolerated, skipped, volatile_n, volatile_why)
-            compared += 1
-            continue
-        except Exception as exc:  # a broken backend, not a refusal
-            if (not rec.ok and rec.error == "exception"
-                    and rec.meta.get("type") == type(exc).__name__):
-                compared += 1  # it broke the same way twice: same history
+    watch = _Watch(rig, history.records, strict)
+    #: Gaps already passed, so a later divergence can name its first suspect.
+    crossed: list[int] = []
+    last: Record | None = None
+
+    def suspects() -> str:
+        if not crossed:
+            return ""
+        return (f"\n  note     : this follows the explicit gap after seq {crossed[-1]}; "
+                "the record lost there was not replayed and may explain it")
+
+    def unrecorded(event: Event, when: str) -> ReplayResult:
+        head = f"seq {last.seq} {last.name}: " if last is not None else ""
+        kind = event.name
+        text = (f"{head}the machine produced a discrete event the transcript does "
+                f"not record\n  event    : {_fmt_event(event, strict)}"
+                f"\n  observed : {when}"
+                f"\n  recorded : {watch.recorded[kind]} {kind!r} event(s) in the whole "
+                f"transcript, {watch.unclaimed[kind]} still unclaimed"
+                "\n  note     : either the machine behaved differently, or the recording "
+                "stopped watching before its own machine did this")
+        if history.truncated:
+            text += ("\n  note     : the transcript's final record is torn; it may have "
+                     "been this event")
+        for gap in history.gaps:
+            if gap.after_seq not in crossed:
+                # An event is recorded when it is polled, which can be later
+                # than it happened. The record lost further on may be this one.
+                text += (f"\n  note     : the history has an explicit gap after seq "
+                         f"{gap.after_seq}; the record lost there may have been this event")
+        return result(False, last, text + suspects())
+
+    gap_after = {g.seq: g.after_seq for g in history.gaps}
+    at: Record | None = None
+    try:
+        for i, rec in enumerate(history.records):
+            at = rec
+            if rec.dir == DIR_EVT:
+                problem = watch.claim(rec, event_timeout)
+                if problem:
+                    return result(False, rec, f"seq {rec.seq}: {problem}" + suspects())
+                skipped += 1
                 continue
-            return ReplayResult(
-                False, compared, rec,
-                f"seq {rec.seq} {rec.name}: rig raised {type(exc).__name__}: {exc}"
-                f"\n  args     : {_fmt_args(rec)}",
-                tolerated, skipped, volatile_n, volatile_why)
-
-        if not rec.ok:
-            if observation and not strict:
+            if rec.dir != DIR_CMD:
+                if is_gap(rec):
+                    crossed.append(gap_after[rec.seq])
+                skipped += 1
+                continue
+            verdict, text = _issue(rec, calls[i], rig, strict, volatile, store)
+            if verdict == "diverged":
+                return result(False, rec, (text or "") + suspects())
+            if verdict == "tolerated":
                 tolerated += 1
-                continue
-            return ReplayResult(
-                False, compared, rec,
-                f"seq {rec.seq} {rec.name}: rig succeeded where the transcript recorded "
-                f"a refusal ({rec.error!r})\n  args     : {_fmt_args(rec)}",
-                tolerated, skipped, volatile_n, volatile_why)
-
-        if rec.result_digest is None:
-            if actual is None:
+            else:
                 compared += 1
-                continue
-            mismatch = "the transcript recorded no result but the rig returned one"
-        elif digest(actual) == rec.result_digest:
-            compared += 1
-            continue
-        else:
-            mismatch = "result digest mismatch"
+                if verdict == "volatile":
+                    volatile_n += 1
+                    if text not in volatile_why:
+                        volatile_why.append(text)
+            last = rec
+            # Zero timeout: this is a drain, not a wait. Whatever the command
+            # provoked and the rig has already read is looked at now, so an
+            # unrecorded trap is pinned to the command it followed.
+            extra = watch.poll(0.0)
+            if extra is not None:
+                return unrecorded(extra, "in the drain straight after this command")
 
-        why = _volatile_hit(rec, volatile)
-        if why is not None:
-            volatile_n += 1
-            if why not in volatile_why:
-                volatile_why.append(why)
-            compared += 1
-            continue
-        if observation and not strict:
-            tolerated += 1
-            continue
-        return ReplayResult(
-            False, compared, rec,
-            _divergence_text(rec, mismatch, _recover(rec, store), actual, store),
-            tolerated, skipped, volatile_n, volatile_why)
+        at = last
+        extra = watch.watch(window)
+        if extra is not None:
+            return unrecorded(extra, f"within {window:g}s after the last record")
+    except _WatchFailed as exc:
+        head = f"seq {at.seq} {at.name}: " if at is not None else ""
+        return result(False, at, f"{head}the rig failed while replay was watching it "
+                      f"for events\n  {exc}" + suspects())
 
-    unclaimed = [event.name for event in pending if event.name not in STREAM_EVENTS]
-    if unclaimed:
-        return ReplayResult(False, compared, None, f"Extra discrete events in replay: {unclaimed}",
-                            tolerated, skipped, volatile_n, volatile_why)
-    detail = f"replayed {compared} commands against {rig.name}; all results matched"
+    detail = (f"replayed {compared} commands against {rig.name}; all results matched; "
+              "no unrecorded discrete event (drained after each command, then "
+              f"watched {window:g}s after the last record)")
     if history.truncated:
         detail += " (complete prefix only, truncated final record)"
+    if history.gaps:
+        where = ", ".join(f"after seq {g.after_seq}" for g in history.gaps)
+        detail += (f" ({len(history.gaps)} explicit gap(s) in the history, {where}: "
+                   "what was lost there was not replayed, so the records on both "
+                   "sides match but the final machine state is not established)")
     if volatile_n:
         # Reported by name, not as a count. "Two differed" and "two differed
         # because they read a seed the firmware regenerates every boot" are
@@ -512,8 +723,7 @@ def replay(path: str, rig: Rig, *, strict: bool = True,
                    + "; ".join(volatile_why) + ")")
     if tolerated:
         detail += f" ({tolerated} observation mismatches tolerated: strict=False)"
-    return ReplayResult(True, compared, None, detail, tolerated, skipped,
-                        volatile_n, volatile_why)
+    return result(True, None, detail)
 
 
 # --------------------------------------------------------------------------
@@ -521,31 +731,55 @@ def replay(path: str, rig: Rig, *, strict: bool = True,
 # --------------------------------------------------------------------------
 
 
-def validate(path: str, blobs: str | None = None) -> list[str]:
+def validate(path: str, blobs: str | None = None, *,
+             allow_gaps: bool = False) -> list[str]:
     """Check a transcript without a machine: shape, ordering, digest chain.
 
     Every byte payload carries its own sha256, and a `peek` result carries both
     that hash and the record's `result_digest`; they must be the same string.
     This is what makes a transcript self-checking: an edited blob, a lost blob
     or a doctored digest shows up here without booting anything.
+
+    An explicit gap (`writer.Gap`) is well formed: the damaged bytes are where
+    the marker says, the sequence is dense across it, and the records on both
+    sides are checked as usual. It is still listed, as one "explicit gap" entry,
+    because a history with a lost record is not a whole history and a caller
+    that only asks "any problems?" must not be told there are none.
+    `allow_gaps=True` is for the caller that has decided a declared gap is
+    acceptable: it leaves those entries out and reports everything else.
     """
     problems: list[str] = []
     sc: Scan = scan(path)
     problems.extend(sc.problems)
+    if not allow_gaps:
+        problems.extend(gap.describe() for gap in sc.gaps)
     root = blobs if blobs is not None else blob_root(path)
     store = BlobStore(root) if os.path.isdir(root) else None
 
     if not sc.records:
         problems.append("transcript is empty")
         return problems
+    first = _first_real(sc.records)
     for i, rec in enumerate(sc.records):
-        problems.extend(f"seq {rec.seq}: {p}" for p in _problems(i, rec, store))
+        problems.extend(f"seq {rec.seq}: {p}" for p in _problems(i, rec, store, first))
     return problems
 
 
-def _problems(i: int, rec: Record, store: BlobStore | None) -> list[str]:
+def _first_real(records: list[Record]) -> int:
+    """Index of the first record that is not a gap marker.
+
+    A writer that died inside its very first line leaves a gap before any
+    header, so the header is the first record after it.
+    """
+    for i, rec in enumerate(records):
+        if not is_gap(rec):
+            return i
+    return 0
+
+
+def _problems(i: int, rec: Record, store: BlobStore | None, first: int = 0) -> list[str]:
     problems = []
-    if i == 0 and (rec.dir != DIR_NOTE or rec.name != SESSION_RECORD):
+    if i == first and (rec.dir != DIR_NOTE or rec.name != SESSION_RECORD):
         problems.append(f"expected the {DIR_NOTE}/{SESSION_RECORD} header")
     if rec.seq != i:
         problems.append(f"expected consecutive sequence {i}")
@@ -612,20 +846,26 @@ def _check_payloads(value: Any, store: BlobStore | None) -> list[str]:
 # CLI
 # --------------------------------------------------------------------------
 
-#: Where a puppet rig might live once A2/A6's siblings land.  Tried in order.
 def load_rig(spec: str) -> Rig | None:
-    """Resolve `--rig`: "none", a backend name, or "package.module:Factory".
+    """Resolve `--rig`: "none", a backend spec, or "package.module:Factory".
 
-    Backend names go through `harness.rig.factory`, which is the one place that
+    Backend specs go through `harness.rig.factory`, which is the one place that
     knows which machines exist. Guessing at candidate module paths here instead
     would leave `--rig gate` unable to replay a gate transcript, which is the
     transcript most worth replaying.
+
+    A colon does not make a spec a module path: `gate:kernel=build/gate/gate.elf`
+    is a backend with options (factory.py's own syntax). It is a module path
+    only when the left side is not a backend and the right side is a bare
+    attribute name.
     """
     if spec in ("none", "", None):
         return None
-    if ":" not in spec:
-        from ..rig.factory import BACKENDS, open_rig
+    from ..rig.factory import BACKENDS, open_rig
 
+    name, _, rest = spec.partition(":")
+    options = "=" in rest or "," in rest
+    if not rest or options or name.strip() in BACKENDS:
         try:
             return open_rig(spec)
         except ValueError as exc:
@@ -639,10 +879,12 @@ def load_rig(spec: str) -> Rig | None:
                 f"--rig {spec}: could not start that machine ({exc}).\n"
                 "  use --rig none to validate structure and the digest chain only"
             ) from exc
-    mod_name, _, attr = spec.partition(":")
-    if not attr:
-        raise SystemExit(f"--rig {spec!r}: expected module:Factory")
-    factory = getattr(importlib.import_module(mod_name), attr)
+    try:
+        factory = getattr(importlib.import_module(name), rest)
+    except (ImportError, AttributeError) as exc:
+        raise SystemExit(
+            f"--rig {spec!r}: expected a backend ({', '.join(sorted(BACKENDS))}, "
+            f"optionally name:key=value,...) or module:Factory ({exc})") from exc
     return factory()
 
 
@@ -652,13 +894,20 @@ def main(argv: list[str] | None = None) -> int:
         description="Re-execute a POSITRON transcript and compare every result.")
     ap.add_argument("transcript")
     ap.add_argument("--rig", default="none",
-                    help='"none" (validate structure only), "puppet", or module:Factory')
+                    help='"none" (validate structure only), a backend spec such as '
+                         '"puppet" or "gate:kernel=...", or module:Factory')
     ap.add_argument("--blobs", default=None, help="blob store (default <transcript>.blobs)")
     ap.add_argument("--no-strict", action="store_true",
-                    help="tolerate observation-only mismatches (never mutations)")
+                    help="tolerate observation-only mismatches (never mutations, "
+                         "never events)")
+    ap.add_argument("--window", type=float, default=None, metavar="SECONDS",
+                    help="how long to watch for unrecorded discrete events after the "
+                         f"last record (default {OBSERVE_WINDOW_S})")
+    ap.add_argument("--allow-gaps", action="store_true",
+                    help="do not count an explicit gap as a problem with the transcript")
     args = ap.parse_args(argv)
 
-    problems = validate(args.transcript, args.blobs)
+    problems = validate(args.transcript, args.blobs, allow_gaps=args.allow_gaps)
     for p in problems:
         print(f"transcript: {p}", file=sys.stderr)
 
@@ -668,11 +917,13 @@ def main(argv: list[str] | None = None) -> int:
         cmds = sum(1 for r in sc.records if r.dir == DIR_CMD)
         print(f"{args.transcript}: {len(sc.records)} records, {cmds} commands, "
               f"{len(problems)} problems"
+              + (f" ({len(sc.gaps)} explicit gap(s))" if sc.gaps else "")
               + (" (file is truncated: the session crashed)" if sc.truncated else ""))
         return 2 if problems else 0
 
     try:
-        result = replay(args.transcript, rig, strict=not args.no_strict, blobs=args.blobs)
+        result = replay(args.transcript, rig, strict=not args.no_strict, blobs=args.blobs,
+                        observe_window=args.window)
     finally:
         rig.close()
     print(result.detail)

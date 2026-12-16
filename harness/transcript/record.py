@@ -17,6 +17,12 @@ Two rules make it replayable:
    sibling `blobs/` directory, so a transcript stays readable and a 4 MiB poke
    costs one hash in the log.  Small payloads (<= INLINE_MAX) are inlined as
    hex for legibility, and still hashed identically.
+
+One line in a transcript may legitimately not be a record: the bytes a dead
+writer left behind, kept in place by the writer that reopened the file and
+followed by a `note` record named `gap` that carries their length and hash
+(`writer.py`, "Gaps").  `read_jsonl` below is the strict reader and refuses
+such a file; `writer.scan` is the one that understands it.
 """
 
 from __future__ import annotations
