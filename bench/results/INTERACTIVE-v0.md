@@ -40,6 +40,30 @@ Reproduce:
   --command uptime
 ```
 
+> **Correction, 2026-12-16.** "Issued no gate command" and "operator commands
+> during the application interaction: **0**" count *transcript records*. The
+> rig also sends untranscribed keepalive reads (`sysreg mhartid`) so that the
+> gate does not take the operator for gone, and the verdict of this run did
+> not count them. For this run the missing number can be recovered and is
+> zero: [`port.bin`](interactive-v0/port.bin) holds 69 frames sent to the
+> gate, the transcript holds 70 commands (`hello` sends no frame), and none of
+> the three `sysreg` frames reads `mhartid`. The interaction lasted under
+> 20 ms (13.6 ms between the transcript's install note and its first closing
+> observation), far inside the gate's 10-second unreachable-operator window,
+> so this run does **not** show the data path outliving a silent port. It does
+> not outlive one: measured on 2026-12-16 in QEMU, after 12.5 silent seconds
+> the shell answered when keepalive reads ran and stopped answering when they
+> did not (`tests.test_interactive_world.InteractiveWorldLiveTests`). Read the
+> result as "no operator intervention, and no keepalive needed in a window
+> that short", not as "the world runs without the gate hearing from an
+> operator".
+> The check `no gate command during interaction` in the recorded
+> [`verdict.json`](interactive-v0/verdict.json) is left as it was written;
+> current runs report `no operator intervention during interaction` with both
+> counts and a statement of the dependency. See
+> [`worlds/interactive/README.md`](../../worlds/interactive/README.md#reading-the-verdict).
+> The numbers and recordings below are unchanged.
+
 ## Installed world
 
 | hart | cargo | role | flat image |
