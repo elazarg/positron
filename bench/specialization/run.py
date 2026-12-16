@@ -292,6 +292,10 @@ def cmd_scored(args) -> int:
               sep="\n  ", file=sys.stderr)
         return 2
     order = S.schedule()
+    if args.rehearsal_blocks:
+        # A rehearsal runs the first blocks of the real schedule to exercise
+        # the pipeline. It is marked, and `publish` refuses it.
+        order = order[: args.rehearsal_blocks]
     if manifest_path.exists():
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         if manifest["schedule"] != order or manifest["provenance"]["commit"] != here["commit"]:
@@ -309,6 +313,7 @@ def cmd_scored(args) -> int:
             "schedule": order,
             "schedule_seed": S.SCHEDULE_SEED,
             "max_repeats": S.MAX_REPEATS,
+            "rehearsal": bool(args.rehearsal_blocks),
             "executed": [],
         }
     done = {(item["block"], item["arm"], item["attempt"]) for item in manifest["executed"]}
@@ -390,6 +395,10 @@ def cmd_publish(args) -> int:
 
     out = args.out.resolve()
     dest = args.dest.resolve()
+    manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
+    if manifest.get("rehearsal") or "finished_utc" not in manifest:
+        print("refusing to publish a rehearsal or an unfinished run", file=sys.stderr)
+        return 2
     dest.mkdir(parents=True, exist_ok=True)
     for name in ("manifest.json", "score.json", "simplicity.json", "tables.md"):
         if (out / name).exists():
@@ -537,6 +546,8 @@ def main(argv: list[str] | None = None) -> int:
     scored.add_argument("--allow-dirty", action="store_true",
                         help="rehearsal only: run with uncommitted changes")
     scored.add_argument("--patience", type=float, default=BLOCK_PATIENCE_S)
+    scored.add_argument("--rehearsal-blocks", type=int, default=0,
+                        help="run only the first N blocks, marked as a rehearsal")
     scored.set_defaults(func=cmd_scored)
 
     simp = sub.add_parser("simplicity", help="count loaded and executed bytes")

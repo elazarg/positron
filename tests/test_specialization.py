@@ -684,7 +684,8 @@ class TestScheduleExecution(unittest.TestCase):
         ):
             patcher.start()
             self.addCleanup(patcher.stop)
-        self.args = argparse.Namespace(out=self.out, allow_dirty=False, patience=0.0)
+        self.args = argparse.Namespace(out=self.out, allow_dirty=False, patience=0.0,
+                                       rehearsal_blocks=0)
 
     def test_invalid_trials_repeat_at_the_end_of_their_block_and_nothing_else_does(self) -> None:
         import contextlib
@@ -718,10 +719,30 @@ class TestScheduleExecution(unittest.TestCase):
         self.assertEqual(sorted(S.complete_blocks(trials)), [1])
         self.assertEqual(S.census(trials)["positron"][S.INVALID], 3)
 
+        self.assertFalse(manifest["rehearsal"])
+        self.assertIn("finished_utc", manifest)
+
         # Running again re-reads the records and starts nothing.
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(R.cmd_scored(self.args), 0)
         self.assertEqual(self.launched, expected)
+
+    def test_a_rehearsal_is_marked_and_cannot_be_published(self) -> None:
+        import argparse
+        import contextlib
+        import io
+
+        self.args.rehearsal_blocks = 1
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(R.cmd_scored(self.args), 0)
+        manifest = self.json.loads((self.out / "manifest.json").read_text())
+        self.assertTrue(manifest["rehearsal"])
+        self.assertEqual({item["block"] for item in manifest["executed"]}, {0})
+        publish = argparse.Namespace(out=self.out, dest=self.out / "published",
+                                     tuning=None)
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(R.cmd_publish(publish), 2)
+        self.assertFalse((self.out / "published").exists())
 
     def test_a_run_refuses_uncommitted_changes_and_an_unset_tuned_arm(self) -> None:
         import contextlib
