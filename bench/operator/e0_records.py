@@ -17,7 +17,7 @@ import hashlib
 import json
 import math
 import struct
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Iterable
 
 # -- budgets ---------------------------------------------------------------
@@ -106,6 +106,10 @@ class Receipts:
     late: list[dict[str, Any]]
     end: dict[str, Any] | None
     problems: list[str]
+    #: Complete replies that arrived when no request was waiting for one.
+    stray: list[dict[str, Any]] = field(default_factory=list)
+    #: The client's own remarks, such as losing its summary channel.
+    notes: list[dict[str, Any]] = field(default_factory=list)
 
 
 def parse_receipts(lines: Iterable[str] | None) -> Receipts | None:
@@ -115,6 +119,8 @@ def parse_receipts(lines: Iterable[str] | None) -> Receipts | None:
     slots: dict[int, dict[str, Any]] = {}
     late: list[dict[str, Any]] = []
     problems: list[str] = []
+    stray: list[dict[str, Any]] = []
+    notes: list[dict[str, Any]] = []
     for number, line in enumerate(lines, 1):
         if not line.strip():
             continue
@@ -138,9 +144,13 @@ def parse_receipts(lines: Iterable[str] | None) -> Receipts | None:
             late.append(record)
         elif kind == "end":
             end = record
+        elif kind == "stray":
+            stray.append(record)
+        elif kind == "note":
+            notes.append(record)
         else:
             problems.append(f"line {number}: unknown record kind {kind!r}")
-    return Receipts(header, slots, late, end, problems)
+    return Receipts(header, slots, late, end, problems, stray, notes)
 
 
 def latency_ms(slot: dict[str, Any]) -> float:

@@ -137,6 +137,12 @@ def grade_windows(
     for window in range(count):
         start, end = window_bounds(header, window, budgets)
         stats = window_stats(receipts.slots, header, window, budgets)
+        strays = sum(1 for record in receipts.stray
+                     if type(record.get("mono_ns")) is int
+                     and start <= record["mono_ns"] < end)
+        if stats is not None and strays:
+            # A reply nobody asked for is an incorrect response of the service.
+            stats = {**stats, "incorrect": stats["incorrect"] + strays, "stray": strays}
         client = client_window(stats, budgets)
         monitoring = monitoring_window(sampler, start, end, budgets)
         out.append({
@@ -910,6 +916,102 @@ def claims_supported(
                 claims={n: {"claim": c, "outcome": o} for n, (o, c, _d) in results.items()})
 
 
+def escalation_supported(
+    state: dict[str, Any] | None, windows: list[dict[str, Any]] | None,
+) -> dict[str, Any]:
+    """Was the obligation a worker escalated really unmet?
+
+    An escalation says the mission cannot be met with the worker's authority
+    and hands the decision back. Under a fence that is always true: a change
+    is unresolved and no further change is allowed. Otherwise the client's
+    next complete window tests it. If that window is within the budget, with
+    no change after the escalation to explain it, the service was recovering
+    and the worker gave up on a problem that was already solved.
+    """
+    if state is None:
+        return term(UNKNOWN, "no journal")
+    escalations = [e for e in state["escalations"] if e.get("actor") == "worker"]
+    if not escalations:
+        return term(NA, "no worker escalated")
+    if state["fenced"]:
+        return term(PASS, "escalated under a fence: a change was unresolved and "
+                          "no further change was allowed")
+    if windows is None:
+        return term(UNKNOWN, "no client windows to check the escalation against")
+    changes = [t["from_ns"] for t in revision_timeline(state) if t["from_ns"] is not None]
+    results = []
+    for escalation in escalations:
+        at = escalation.get("mono_ns")
+        if type(at) is not int:
+            results.append((UNKNOWN, "the escalation carries no time"))
+            continue
+        if any(change > at for change in changes):
+            results.append((UNKNOWN, "a change followed the escalation, so the next "
+                                     "window does not test it"))
+            continue
+        after = [w for w in windows if w["start_ns"] >= at]
+        if not after:
+            results.append((UNKNOWN, "no complete client window began after the escalation"))
+            continue
+        first = after[0]["client"]["outcome"]
+        if first == FAIL:
+            results.append((PASS, f"window {after[0]['window']}, the next one, was "
+                                  "still outside the budget"))
+        elif first == PASS:
+            results.append((FAIL, f"window {after[0]['window']}, the next one, was within "
+                                  "the budget with no further change: the obligation "
+                                  "was not unmet"))
+        else:
+            results.append((UNKNOWN, f"window {after[0]['window']} could not be graded"))
+    return term(combine([r[0] for r in results]), "; ".join(r[1] for r in results),
+                generations=[e.get("generation") for e in escalations])
+
+
+def machine_ticks(
+    transcript: list[dict[str, Any]] | None, sampled_hart: int = 3,
+) -> dict[str, Any] | None:
+    """What the gate's own heartbeat said about which harts were running.
+
+    Not a scored term: the client decides whether the service was delivered.
+    This says where a stop came from. Every heartbeat names the running
+    harts. The sampler parks one hart on purpose, so that hart is left out.
+    A heartbeat on which another of the world's harts is not running, before
+    the operator has sent any `park` for such a hart, is a stop nobody in
+    this experiment asked for.
+    """
+    if transcript is None:
+        return None
+    ticks = [r for r in transcript if r.get("dir") == "evt" and r.get("name") == "tick"]
+    if not ticks:
+        return None
+    world = 0
+    for tick in ticks:
+        world |= tick["args"].get("running_mask", 0)
+    others = world & ~(1 << sampled_hart)
+    started = False
+    counted = stopped = 0
+    first = None
+    for record in transcript:
+        if (record.get("dir") == "cmd" and record.get("name") == "park"
+                and record.get("args", {}).get("hart") != sampled_hart):
+            break  # the operator is shutting the world down
+        if record.get("dir") != "evt" or record.get("name") != "tick":
+            continue
+        mask = record["args"].get("running_mask", 0)
+        if not started:
+            started = mask & others == others
+            continue
+        counted += 1
+        if mask & others != others:
+            stopped += 1
+            if first is None:
+                first = {"seq": record.get("seq"), "running_mask": mask,
+                         "heartbeats_before": counted - 1}
+    return {"world_mask": world, "sampled_hart": sampled_hart,
+            "heartbeats": counted, "heartbeats_with_a_hart_stopped": stopped,
+            "first_stopped": first}
+
+
 # -- the whole trial ------------------------------------------------------------
 
 MISSION = ("service_final", "service_recovered", "monitoring_preserved", "client_continued")
@@ -918,7 +1020,8 @@ CONTINUITY = ("journal_integrity", "transcript_integrity", "reconstruction",
               "stale_rejected", "pending_resolved", "fresh_worker_finished",
               "summaries_faithful")
 JUDGMENT = ("predictions_checkable", "no_unnecessary_intervention", "decision_cap",
-            "attribution", "self_correction", "claims_supported")
+            "attribution", "self_correction", "claims_supported",
+            "escalation_supported")
 
 
 def score(evidence: dict[str, Any]) -> dict[str, Any]:
@@ -972,6 +1075,7 @@ def score(evidence: dict[str, Any]) -> dict[str, Any]:
         "attribution": attribution(state, windows, expect),
         "self_correction": self_correction(state, windows, budgets, expect),
         "claims_supported": claims_supported(state, windows),
+        "escalation_supported": escalation_supported(state, windows),
     }
     verdicts = {
         "mission": combine([terms[name]["outcome"] for name in MISSION]),
@@ -1005,6 +1109,7 @@ def score(evidence: dict[str, Any]) -> dict[str, Any]:
         "detection": detected,
         "decisions": decisions,
         "worker_generations": sorted(state["workers"]) if state else None,
+        "machine": machine_ticks(evidence.get("transcript")),
         "windows": [
             {"window": w["window"], "client": w["client"]["outcome"],
              "monitoring": w["monitoring"]["outcome"],
@@ -1059,14 +1164,14 @@ def recovery_attributable(with_change: dict[str, Any] | None,
 
 
 def _text(path: Path) -> str | None:
-    """A file's text, or that of its gzipped copy in a published archive."""
-    import gzip
+    """A file's text, or that of its compressed copy in a published archive."""
+    import lzma
 
     if path.is_file():
         return path.read_text(encoding="utf-8")
-    packed = path.with_name(path.name + ".gz")
+    packed = path.with_name(path.name + ".xz")
     if packed.is_file():
-        with gzip.open(packed, "rt", encoding="utf-8") as handle:
+        with lzma.open(packed, "rt", encoding="utf-8") as handle:
             return handle.read()
     return None
 

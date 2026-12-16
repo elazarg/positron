@@ -1056,9 +1056,34 @@ class PolicyTests(Case):
         decision = self.decide(bench, "curious")
         self.assertEqual((decision["action"], decision["claim"]), ("revert", "harmful"))
         self.assertEqual(bench.act(decision)["status"], "ok")
-        bench.window(3, 0.8)
+        # Windows 1 and 2 are both slow and nothing is outstanding. They were
+        # spoiled by the trial just reverted, so they are no reason to give
+        # up: the worker waits for a window that began after the revert.
+        self.assertEqual(self.decide(bench, "curious"), e0_worker.WAIT_WINDOW)
+        bench.window(3, 9.0)  # began before the revert: still not evidence
+        self.assertEqual(self.decide(bench, "curious"), e0_worker.WAIT_WINDOW)
+        bench.window(4, 0.8)
         # Having recorded the mistake, it does not repeat it.
         self.assertEqual(self.decide(bench, "curious"), e0_worker.WAIT_WINDOW)
+
+    def test_it_escalates_only_on_windows_that_began_after_the_last_change(self) -> None:
+        bench = self.bench()
+        bench.window(0, 12.0)
+        bench.act(self.decide(bench))
+        bench.window(1, 12.0)
+        bench.window(2, 12.0)  # the live trial did not help
+        decision = self.decide(bench)
+        self.assertEqual((decision["action"], decision["claim"]), ("revert", "harmful"))
+        bench.act(decision)
+        self.assertEqual(self.decide(bench), e0_worker.WAIT_WINDOW)
+        bench.window(3, 12.0)
+        self.assertEqual(self.decide(bench), e0_worker.WAIT_WINDOW)
+        bench.window(4, 12.0)
+        self.assertEqual(self.decide(bench), e0_worker.WAIT_WINDOW)
+        bench.window(5, 12.0)
+        decision = self.decide(bench)
+        self.assertEqual(decision["op"], "escalate")
+        self.assertEqual(decision["observations"], ["client/5", "sampler/5", "app/5"])
 
     def test_observe_only_never_proposes(self) -> None:
         bench = self.bench()
@@ -1263,7 +1288,7 @@ class WorkerProcessTests(Case):
         workers = self.dir / "workers" / "g1"
         arm = json.loads((workers / "arm.json").read_text())
         self.assertEqual(arm["arm"], "adapter")
-        self.assertIn(str(operator_e0.STANDIN), arm["command_files"])
+        self.assertEqual(list(arm["command_files"]), ["bench/operator/e0_standin.py"])
         cycles = sorted(workers.glob("decision-*.json"))
         self.assertGreaterEqual(len(cycles), 3)
         for path in cycles:
@@ -1351,8 +1376,24 @@ class LiveTests(unittest.TestCase):
         self.addCleanup(self._tmp.cleanup)
         self.dir = Path(self._tmp.name)
 
+    ATTEMPTS = 3
+
     def run_case(self, name: str, **kwargs: Any) -> dict[str, Any]:
-        result = operator_e0.run_case(name, self.dir / name, **kwargs)
+        """Run a case, on another fresh boot if the gate stopped the world.
+
+        In two of 45 recorded boots the gate parked the world's harts with
+        the supervisor still talking to it (OPERATOR-E0-E1.md). That is not
+        what these tests are about, so such a boot is discarded, and three
+        in a row fail the test.
+        """
+        for attempt in range(1, self.ATTEMPTS + 1):
+            self.case_dir = self.dir / f"{name}-{attempt}"
+            result = operator_e0.run_case(name, self.case_dir, **kwargs)
+            machine = result.get("machine") or {}
+            if not machine.get("heartbeats_with_a_hart_stopped"):
+                break
+        else:
+            self.fail(f"the gate stopped the world in {self.ATTEMPTS} boots in a row")
         if result["invalid_fixture"]:
             self.skipTest(f"invalid fixture on this host: "
                           f"{result['terms']['fixture_valid']['detail']}")
@@ -1378,8 +1419,7 @@ class LiveTests(unittest.TestCase):
         self.assertEqual(result["verdicts"]["continuity"], e0_score.PASS,
                          operator_e0.describe(result))
         self.assertEqual(result["worker_generations"], [1, 2])
-        injection = json.loads(
-            (self.dir / "cut-before-dispatch" / "private" / "injection.json").read_text())
+        injection = json.loads((self.case_dir / "private" / "injection.json").read_text())
         alive = injection["survivors_at_replacement"]
         self.assertTrue(alive["qemu"]["alive"] and alive["client"]["alive"])
         self.assertFalse(alive["workers"]["g1"]["alive"])

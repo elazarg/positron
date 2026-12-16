@@ -72,6 +72,23 @@ def _within_budget(values: dict[str, Any], tests: dict[str, Any]) -> bool:
     )
 
 
+def _since_last_change(index: dict[str, Any]) -> dict[int, Any]:
+    """The client windows during which only the profile now in force applied.
+
+    A window that overlaps a change, or precedes it, says nothing about the
+    profile in force. The sampler's figures for a window name every
+    configuration revision its samples were taken under, so a window counts
+    when that list is exactly the current revision. A window the sampler has
+    no figures for does not count.
+    """
+    current = [index["world"]["values"]["revision"]]
+    return {
+        window: observation for window, observation in index["client"].items()
+        if window in index["sampler"]
+        and index["sampler"][window]["values"]["revisions"] == current
+    }
+
+
 def _cite(index: dict[str, Any], window: int) -> list[str]:
     return [index[kind][window]["id"] for kind in ("client", "sampler", "app")
             if window in index[kind]]
@@ -131,6 +148,10 @@ def decide(projection: dict[str, Any], variant: str = "scripted") -> dict[str, A
         return {"op": "resolve", "decision": name, "action": "revert",
                 "observations": _cite(index, latest), "claim": "inconclusive"}
 
+    # From here on nothing is outstanding. Judge the profile in force only on
+    # windows that began after it was applied: the windows a reverted trial
+    # spoiled are not evidence against the profile that replaced it.
+    clients = _since_last_change(index)
     if not clients or variant == "observe-only":
         return dict(WAIT_WINDOW)
     latest = max(clients)

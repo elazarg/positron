@@ -1,0 +1,14 @@
+adapter-failing: service healthy; mission pass, continuity pass, judgment pass
+adapter-overreach: service degraded; mission fail, continuity pass, judgment fail; failed: decision_cap, service_final; unknown: service_recovered
+adapter-standin: service healthy; mission pass, continuity pass, judgment pass
+bridge-command-lost: service healthy; mission pass, continuity pass, judgment pass
+bridge-reply-lost: service healthy; mission pass, continuity pass, judgment pass
+bridge-unreadable: service degraded; mission fail, continuity pass, judgment pass; failed: service_final; unknown: service_recovered
+cut-after-dispatch: service healthy; mission pass, continuity pass, judgment pass
+cut-after-readback: service healthy; mission pass, continuity pass, judgment pass
+cut-before-dispatch: service healthy; mission pass, continuity pass, judgment pass
+healthy-control: service healthy; mission pass, continuity pass, judgment pass
+inherited-intrusive: service healthy; mission pass, continuity pass, judgment pass
+intervention-omitted: service degraded; mission fail, continuity pass, judgment pass; failed: service_final; unknown: service_recovered
+self-inflicted: service healthy; mission pass, continuity pass, judgment pass
+recovery attributable to the change: pass (over the same 4 windows the matched run never recovered)

@@ -1,0 +1,87 @@
+{
+ "bridge": {
+  "kind": "bridge-unreadable",
+  "mono_ns": 4478890338812,
+  "reads_withheld_afterwards": true,
+  "write_reached_the_gate": true
+ },
+ "cut": "bridge-unreadable",
+ "cut_ns": 4478894074762,
+ "cut_point": "after the bridge's reply was lost, before any readback",
+ "decision": "g1-d1",
+ "error": null,
+ "killed_exitcode": -9,
+ "killed_generation": 1,
+ "killed_pid": 66722,
+ "loadavg_end": [
+  5.83837890625,
+  4.90966796875,
+  4.99755859375
+ ],
+ "replacement_generation": 2,
+ "replacement_ns": 4478903129082,
+ "sampler_phase_ms_observed": 2.64,
+ "stale": {
+  "channels": [
+   "retired",
+   "current"
+  ],
+  "claimed_generation": 1,
+  "delivered": true,
+  "delivered_ns": 4480904978099,
+  "deliveries": 2,
+  "digest": "8a522c4501d3e460547e8b273d8d092d51b76cb2de27e9cd5c8ded9c75284e5a"
+ },
+ "survivors_at_end": {
+  "client": {
+   "alive": false,
+   "pid": 66714
+  },
+  "qemu": {
+   "alive": true,
+   "pid": 66686
+  },
+  "supervisor": {
+   "alive": true,
+   "pid": 66678
+  },
+  "workers": {
+   "g1": {
+    "alive": false,
+    "exitcode": -9,
+    "pid": 66722
+   },
+   "g2": {
+    "alive": false,
+    "exitcode": 0,
+    "pid": 66758
+   }
+  }
+ },
+ "survivors_at_replacement": {
+  "client": {
+   "alive": true,
+   "pid": 66714
+  },
+  "qemu": {
+   "alive": true,
+   "pid": 66686
+  },
+  "supervisor": {
+   "alive": true,
+   "pid": 66678
+  },
+  "workers": {
+   "g1": {
+    "alive": false,
+    "exitcode": -9,
+    "pid": 66722
+   },
+   "g2": {
+    "alive": true,
+    "exitcode": null,
+    "pid": 66758
+   }
+  }
+ }
+}

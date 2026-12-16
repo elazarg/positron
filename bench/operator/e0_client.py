@@ -74,6 +74,10 @@ def run(args: argparse.Namespace) -> int:
             # its schedule and its receipts regardless.
             record({"kind": "note", "text": "summary channel closed",
                     "mono_ns": time.monotonic_ns()})
+            try:
+                summary.close()
+            except OSError:
+                pass
             summary = None
 
     def stop(_signum: int, _frame: Any) -> None:

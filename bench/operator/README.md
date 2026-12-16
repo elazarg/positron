@@ -244,6 +244,110 @@ action grammar. The experiment does not install inference inside the emulated
 machine; it proves the location-transparent control path needed before an
 onboard runtime is worthwhile.
 
+## A replaceable worker on a live echo service (E0 and E1)
+
+`./positron bench operator-e0` runs the first two experiments of the
+[oversight design](OVERSIGHT.md) on one live interactive world. The
+[report](../results/OPERATOR-E0-E1.md) has the results and their limits. No
+language model takes part: the worker is a scripted policy, reached either
+directly or through the command adapter with a scripted stand-in.
+
+Five kinds of process take part in a run.
+
+| Process | File | What it holds |
+|---|---|---|
+| Supervisor | [e0_supervisor.py](e0_supervisor.py) | The QEMU session and gate port, the journal, the sampler, the worker generation and every timeout. One thread, so port use is serialised. |
+| Worker | [e0_worker.py](e0_worker.py) | One socket to the supervisor. It is replaced whenever it dies or stays silent for 20 s (30 s through the adapter). |
+| Client | [e0_client.py](e0_client.py) | The emulated network cable and a private receipt log. It sends the supervisor one summary per closed window. |
+| Machine | QEMU | Gate, network driver, TCP stream and the echo shell on four harts. |
+| Injector | [operator_e0.py](../operator_e0.py) | Test equipment inside the supervisor process: kills workers at named points and withholds bridge replies. |
+
+A worker can send five messages, defined in [e0_protocol.py](e0_protocol.py).
+A message with an unknown field or an argument outside the stated ranges is
+refused and counted.
+
+| Message | Effect |
+|---|---|
+| `observe` | Returns the mission, the current world, runtime counters, the last client windows with the sampler's and the application's figures for the same windows, and earlier decisions. Each value carries its source, age, interval and sample count. Stack bytes are never included. |
+| `try` | One temporary inspection setting (`live` or `consistent`, 20 to 2000 ms, expiring in 10 to 120 s) with a prediction for the client's p95 and a bound on the age of progress evidence. One may be outstanding, and the ninth proposal of a run is refused. |
+| `resolve` | Keep or revert a named trial. Keeping needs a cited client window that began after the change, a confirmed prediction and passing mission tests. |
+| `wait` | Sleep until the next client window, an expiring trial or a timeout of at most 30 s. |
+| `escalate` | State an unmet obligation and give up the decision. |
+
+For each change the supervisor writes, in this order, an `intent` (fsynced
+before anything is sent), an `effect` (what the bridge answered: `acked`,
+`refused`, `not_dispatched` or `unknown`), a `readback` of the profile record
+on the machine, and later a `client_outcome` for the first client window that
+began after the change. Only a readback changes what the supervisor believes
+is in force. A write with no answer is settled by reading the record: the
+intended revision means it happened, the previous revision means it did not,
+and no readable answer within 6 s fences further changes and escalates.
+
+```sh
+./positron build
+./positron bench operator-e0 calibrate --out run/e0-cal      # 9 boots, about 4 minutes
+./positron bench operator-e0 all --out run/e0                # 13 boots, about 13 minutes
+./positron bench operator-e0 run --case cut-after-dispatch --workdir run/e0-one
+./positron bench operator-e0 supervisor-loss --workdir run/e0-loss
+./positron bench operator-e0 score --run bench/results/operator-e0-e1/r1/inherited-intrusive
+./positron bench operator-e0 summary --runs bench/results/operator-e0-e1/r1
+```
+
+Work directories must not exist yet. `run` prints three verdicts (mission,
+continuity and judgment) and exits 0 only when all three passed. Four cases
+are meant to end otherwise: `intervention-omitted`, `bridge-unreadable` and
+`adapter-overreach` leave the service slow, and the last also fails
+judgment. `score` recomputes the verdicts from a run directory, live or
+archived, and lists every term with its evidence. `summary` does it for
+every run under a directory and compares the repaired run with its matched
+run. `archive` copies a run for publication with its large logs
+xz-compressed, which the scorer reads directly.
+
+If the summary line says the gate reported a stopped hart, the world's
+harts were parked without a `park` from the supervisor. That happened in
+two recorded boots and the supervisor does not yet notice or repair it. Run
+the case again and keep the failed directory.
+
+A run directory holds:
+
+| File | Written by | Shown to the worker |
+|---|---|---|
+| `journal.jsonl`, `journal.jsonl.head` | supervisor | as `decision/…` and `world/…` observations |
+| `transcript.jsonl` | the transcribing bridge: every verb sent to the gate | no |
+| `sampler.jsonl` | supervisor: every sample, its mode, its pause and the command counter | as per-window totals |
+| `observations.jsonl` | supervisor: each client summary and each projection sent | yes, this is what was sent |
+| `workers/gN/projection-NNN.json`, `decision-NNN.json`, `reply-NNN.json` | worker generation N | its own |
+| `private/receipts.jsonl` | client: one line per scheduled request | no |
+| `private/manifest.json`, `private/injection.json` | experimenter: what the case is and what the injector did | no |
+| `final-state.json`, `transcript-check.json`, `score.json` | runner, after the run | no |
+
+To attach a different decision maker, give the worker a command. It receives
+the projection as JSON on standard input and must print one decision object
+as the last line of standard output. [e0_standin.py](e0_standin.py) is the
+scripted example and the only command that has been run.
+
+```sh
+python3 -m bench.operator.e0_worker --fd N --generation 1 --boot B \
+    --policy adapter --workdir DIR --command python3 bench/operator/e0_standin.py reference
+```
+
+Three invalid outputs in a row end that worker with status 3. After two
+failed generations the supervisor starts the fixed scripted profile instead
+and records the switch.
+
+The profile record is 40 bytes at `0x81738000`, in RAM above the hand-off
+record that no hart of this world uses. The world manifest does not declare
+it. The sampler needs no guest change: it is built from `park`, `peek` and
+`run`.
+
+```sh
+python3 -m unittest tests.test_operator_e0_score tests.test_operator_e0
+```
+
+runs 212 tests in about two minutes. Two boot QEMU (`POSITRON_NO_QEMU=1`
+skips them) and seven start real worker processes against a simulated
+machine.
+
 ## Operator sandbox
 
 `build_sandbox.sh DEST` copies what [FAIRNESS.md](FAIRNESS.md) allows an

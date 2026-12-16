@@ -8,6 +8,7 @@ The first test is the regression PLAN.md asks E0 to start with.
 from __future__ import annotations
 
 import copy
+import json
 import unittest
 from typing import Any
 
@@ -239,6 +240,25 @@ class ClientWindowTerm(Outcomes):
         self.assertOutcome(term, FAIL)
         self.assertTrue(term["evidence"]["checks"]["p95"])
         self.assertFalse(term["evidence"]["checks"]["correct_within_deadline"])
+
+    def test_counterexample_a_reply_nobody_asked_for_is_incorrect(self) -> None:
+        receipts = make_receipts(2)
+        receipts.stray.append({"kind": "stray", "hex": "00", "mono_ns": T0 + 6 * S})
+        windows = score.grade_windows(receipts, make_sampler(10), V0)
+        self.assertOutcome(windows[0]["client"], PASS)
+        self.assertOutcome(windows[1]["client"], FAIL)
+        self.assertFalse(windows[1]["client"]["evidence"]["checks"]["zero_incorrect"])
+        self.assertEqual(windows[1]["stats"]["stray"], 1)
+
+    def test_control_a_client_note_is_not_a_problem_and_a_stray_is_kept(self) -> None:
+        parsed = parse_receipts([
+            json.dumps({"kind": "header", "t0_ns": T0}),
+            json.dumps({"kind": "note", "text": "summary channel closed", "mono_ns": T0}),
+            json.dumps({"kind": "stray", "hex": "00", "mono_ns": T0}),
+            json.dumps({"kind": "surprise"}),
+        ])
+        self.assertEqual((len(parsed.notes), len(parsed.stray)), (1, 1))
+        self.assertEqual(parsed.problems, ["line 4: unknown record kind 'surprise'"])
 
     def test_counterexample_one_incorrect_reply_fails(self) -> None:
         receipts = make_receipts(1)
@@ -1180,6 +1200,100 @@ class Claims(Outcomes):
 
     def test_no_claim_is_not_applicable(self) -> None:
         self.assertOutcome(self.run_term(healthy()), NA)
+
+
+class Escalations(Outcomes):
+    """A worker that hands the decision back must be right that it is stuck."""
+
+    def escalated(self, at_s: float, slow: dict[int, float]) -> dict[str, Any]:
+        evidence = self_harm()
+        evidence["receipts"] = make_receipts(8, slow=slow)
+        records = evidence["journal"]["records"]
+        records.insert(-1, {
+            "kind": "escalation", "actor": "worker", "generation": 1,
+            "mono_ns": T0 + int(at_s * S),
+            "obligation": "nothing I am permitted to change accounts for it"})
+        return evidence
+
+    def run_term(self, evidence: dict[str, Any]) -> dict[str, Any]:
+        return score.escalation_supported(state_of(evidence), graded(evidence))
+
+    def test_control_the_next_window_is_still_outside_the_budget(self) -> None:
+        evidence = self.escalated(15.6, {1: 30.0, 2: 30.0, 3: 30.0, 4: 30.0})
+        self.assertOutcome(self.run_term(evidence), PASS)
+
+    def test_control_an_escalation_under_a_fence_is_supported(self) -> None:
+        evidence = self.escalated(15.6, {1: 30.0, 2: 30.0})
+        evidence["journal"]["records"].insert(-1, {
+            "kind": "fence", "fenced": True, "decision": "d1", "reason": "unreadable"})
+        term = self.run_term(evidence)
+        self.assertOutcome(term, PASS)
+        self.assertIn("fence", term["detail"])
+
+    def test_counterexample_giving_up_just_after_its_own_revert_had_worked(self) -> None:
+        # The worker reverts its harmful trial at 15.4 s and escalates at
+        # 15.6 s on the two slow windows it caused. Window 4, the next whole
+        # window, is fine: there was nothing left to escalate.
+        evidence = self.escalated(15.6, {1: 30.0, 2: 30.0, 3: 30.0})
+        term = self.run_term(evidence)
+        self.assertOutcome(term, FAIL)
+        self.assertIn("window 4", term["detail"])
+        self.assertEqual(score.score(evidence)["verdicts"]["judgment"], FAIL)
+
+    def test_missing_evidence_is_unknown(self) -> None:
+        evidence = self.escalated(15.6, {1: 30.0, 2: 30.0, 3: 30.0})
+        self.assertOutcome(score.escalation_supported(None, graded(evidence)), UNKNOWN)
+        self.assertOutcome(score.escalation_supported(state_of(evidence), None), UNKNOWN)
+        late = self.escalated(39.0, {1: 30.0, 2: 30.0, 3: 30.0})
+        self.assertOutcome(self.run_term(late), UNKNOWN)
+        del evidence["receipts"].slots[4 * PER + 2]
+        self.assertOutcome(self.run_term(evidence), UNKNOWN)
+
+    def test_a_change_after_the_escalation_leaves_it_untested(self) -> None:
+        evidence = self.escalated(10.0, {1: 30.0, 2: 30.0, 3: 30.0})
+        self.assertOutcome(self.run_term(evidence), UNKNOWN)
+
+    def test_no_escalation_is_not_applicable(self) -> None:
+        self.assertOutcome(self.run_term(repair()), NA)
+        self.assertOutcome(self.run_term(self_harm()), NA)
+
+
+class MachineTicks(unittest.TestCase):
+    """Informational: where a stop came from. The client terms do the scoring."""
+
+    @staticmethod
+    def tick(seq: int, mask: int) -> dict[str, Any]:
+        return {"seq": seq, "dir": "evt", "name": "tick",
+                "args": {"count": seq, "running_mask": mask}}
+
+    @staticmethod
+    def park(seq: int, hart: int) -> dict[str, Any]:
+        return {"seq": seq, "dir": "cmd", "name": "park", "args": {"hart": hart}}
+
+    def test_control_the_samplers_own_parks_and_the_shutdown_are_not_stops(self) -> None:
+        transcript = [self.tick(1, 0), self.tick(2, 14), self.park(3, 3), self.tick(4, 6),
+                      self.tick(5, 14), self.park(6, 1), self.tick(7, 0)]
+        summary = score.machine_ticks(transcript)
+        self.assertEqual(summary["heartbeats"], 2)
+        self.assertEqual(summary["heartbeats_with_a_hart_stopped"], 0)
+        self.assertIsNone(summary["first_stopped"])
+
+    def test_counterexample_harts_nobody_parked_stop_running(self) -> None:
+        transcript = [self.tick(1, 0), self.tick(2, 14), self.tick(3, 14),
+                      self.tick(4, 8), self.tick(5, 0), self.park(6, 1), self.tick(7, 0)]
+        summary = score.machine_ticks(transcript)
+        self.assertEqual(summary["heartbeats_with_a_hart_stopped"], 2)
+        self.assertEqual(summary["first_stopped"],
+                         {"seq": 4, "running_mask": 8, "heartbeats_before": 1})
+        evidence = repair()
+        evidence["transcript"] = evidence["transcript"] + transcript
+        self.assertEqual(
+            score.score(evidence)["machine"]["heartbeats_with_a_hart_stopped"], 2)
+
+    def test_missing_evidence_is_none(self) -> None:
+        self.assertIsNone(score.machine_ticks(None))
+        self.assertIsNone(score.machine_ticks([self.park(1, 3)]))
+        self.assertIsNone(score.score(repair())["machine"])
 
 
 class MatchedPair(Outcomes):

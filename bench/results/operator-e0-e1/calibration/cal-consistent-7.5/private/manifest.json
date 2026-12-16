@@ -1,0 +1,47 @@
+{
+ "budgets": {
+  "correct_fraction": 0.99,
+  "deadline_ms": 50.0,
+  "decision_cap": 8,
+  "p95_ms": 10.0,
+  "progress_interval_s": 1.0,
+  "rate_hz": 100,
+  "recovery_windows": 3,
+  "recovery_within_s": 120.0,
+  "window_s": 5
+ },
+ "case": "cal-consistent-7.5",
+ "cut": null,
+ "expect": {},
+ "fallback_profile": {
+  "decision_timeout_s": 20,
+  "name": "scripted",
+  "policy": "scripted"
+ },
+ "initial_author": "experimenter-fixture",
+ "initial_profile": {
+  "mode": "consistent",
+  "period_ms": 50
+ },
+ "loadavg_start": [
+  4.29833984375,
+  2.72705078125,
+  1.58984375
+ ],
+ "pids": {
+  "client": 27573,
+  "qemu": 27554,
+  "supervisor": 24971
+ },
+ "profile_addr": 2171830272,
+ "sampler": true,
+ "sampler_phase_ms": 7.5,
+ "source": {
+  "git_commit": "c7fc54d64162f68d87e6029cc30d99879cfdee67",
+  "working_tree_clean": false
+ },
+ "started": "2026-12-16T12:00:05+0200",
+ "track": null,
+ "windows": 3,
+ "worker_profile": null
+}

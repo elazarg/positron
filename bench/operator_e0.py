@@ -5,6 +5,7 @@
     ./positron bench operator-e0 all --out run/e0
     ./positron bench operator-e0 supervisor-loss --workdir run/e0-loss
     ./positron bench operator-e0 score --run DIR
+    ./positron bench operator-e0 summary --runs DIR
 
 One process, the supervisor, owns the QEMU session, the journal, the sampler
 and the worker generation. The echo client and every worker are separate
@@ -18,7 +19,7 @@ Design: bench/operator/OVERSIGHT.md. Report: bench/results/OPERATOR-E0-E1.md.
 from __future__ import annotations
 
 import argparse
-import gzip
+import lzma
 import hashlib
 import json
 import os
@@ -51,6 +52,9 @@ from harness.verbs.api import RigClosed  # noqa: E402
 FROZEN = Budgets(p95_ms=5.0)
 FIXTURE_AUTHOR = "experimenter-fixture"
 STANDIN = REPO / "bench" / "operator" / "e0_standin.py"
+#: Recorded in the journal, so it is written relative to the repository root,
+#: which is every worker's working directory.
+_STANDIN_COMMAND = ["python3", str(STANDIN.relative_to(REPO))]
 
 RUNTIME_PROFILES: dict[str, dict[str, Any]] = {
     "scripted": {"name": "scripted", "policy": "scripted", "decision_timeout_s": 20},
@@ -59,15 +63,15 @@ RUNTIME_PROFILES: dict[str, dict[str, Any]] = {
     "curious": {"name": "curious", "policy": "curious", "decision_timeout_s": 20},
     "adapter-standin": {
         "name": "adapter-standin-reference", "policy": "adapter",
-        "command": [sys.executable, str(STANDIN), "reference"],
+        "command": [*_STANDIN_COMMAND, "reference"],
         "command_timeout_s": 15, "decision_timeout_s": 30},
     "adapter-garbage": {
         "name": "adapter-standin-garbage", "policy": "adapter",
-        "command": [sys.executable, str(STANDIN), "garbage"],
+        "command": [*_STANDIN_COMMAND, "garbage"],
         "command_timeout_s": 15, "decision_timeout_s": 30},
     "adapter-overreach": {
         "name": "adapter-standin-overreach", "policy": "adapter",
-        "command": [sys.executable, str(STANDIN), "overreach"],
+        "command": [*_STANDIN_COMMAND, "overreach"],
         "command_timeout_s": 15, "decision_timeout_s": 30},
 }
 FALLBACK = RUNTIME_PROFILES["scripted"]
@@ -503,6 +507,11 @@ def describe(result: dict[str, Any]) -> str:
             f"{verdicts['judgment']}")
     if result["invalid_fixture"]:
         line += "; INVALID FIXTURE"
+    machine = result.get("machine") or {}
+    if machine.get("heartbeats_with_a_hart_stopped"):
+        line += (f"; the gate reported a stopped hart on "
+                 f"{machine['heartbeats_with_a_hart_stopped']} of "
+                 f"{machine['heartbeats']} heartbeats, with no park sent for it")
     if result["failed"]:
         line += f"; failed: {', '.join(result['failed'])}"
     if result["unknown"]:
@@ -684,36 +693,40 @@ def supervisor_loss(workdir: Path) -> dict[str, Any]:
 ARCHIVE_PLAIN = ("journal.jsonl", "journal.jsonl.head", "final-state.json", "score.json",
                  "world.json", "transcript-check.json", "interactive-world-verdict.json",
                  "supervisor-loss.json", "qemu.log")
-ARCHIVE_GZIP = ("transcript.jsonl", "sampler.jsonl", "observations.jsonl")
+ARCHIVE_PACKED = ("transcript.jsonl", "sampler.jsonl", "observations.jsonl",
+                  "private/receipts.jsonl")
 
 
 def archive(run: Path, to: Path) -> None:
-    """Copy a run's evidence for publication. Large logs are gzipped.
+    """Copy a run's evidence for publication. Large logs are xz-compressed.
 
-    Not copied: the transcript's blob store (the stack bytes of every sample)
-    and the raw port capture. `transcript-check.json` records the validation
-    made while the blobs were still present.
+    The scorer reads the compressed files directly. Each worker generation's
+    projections, decisions and replies go into `workers.tar.xz`. Not copied:
+    the transcript's blob store (the stack bytes of every sample) and the raw
+    port capture. `transcript-check.json` records the validation made while
+    the blobs were still present. `score.json` is recomputed from the copy.
     """
-    to.mkdir(parents=True, exist_ok=True)
+    import tarfile
+
+    (to / "private").mkdir(parents=True, exist_ok=True)
     for name in ARCHIVE_PLAIN:
         if (run / name).is_file():
             shutil.copyfile(run / name, to / name)
-    for name in ARCHIVE_GZIP:
+    for name in ARCHIVE_PACKED:
         if (run / name).is_file():
-            with open(run / name, "rb") as source, gzip.GzipFile(
-                    to / (name + ".gz"), "wb", mtime=0) as target:
-                shutil.copyfileobj(source, target)
-    if (run / "private").is_dir():
-        (to / "private").mkdir(exist_ok=True)
-        for item in (run / "private").iterdir():
-            if item.name == "receipts.jsonl":
-                with open(item, "rb") as source, gzip.GzipFile(
-                        to / "private" / "receipts.jsonl.gz", "wb", mtime=0) as target:
-                    shutil.copyfileobj(source, target)
-            elif item.is_file():
-                shutil.copyfile(item, to / "private" / item.name)
+            (to / (name + ".xz")).write_bytes(
+                lzma.compress((run / name).read_bytes(), preset=9))
+    for item in sorted((run / "private").iterdir()):
+        if item.is_file() and item.name != "receipts.jsonl":
+            shutil.copyfile(item, to / "private" / item.name)
     if (run / "workers").is_dir():
-        shutil.copytree(run / "workers", to / "workers", dirs_exist_ok=True)
+        with tarfile.open(to / "workers.tar.xz", "w:xz", preset=9) as tar:
+            for item in sorted((run / "workers").rglob("*")):
+                if item.is_file():
+                    tar.add(item, arcname=str(item.relative_to(run)))
+    if (to / "final-state.json").is_file():
+        # The archived score is the one the archived files give.
+        rescore(to)
 
 
 # -- command line ----------------------------------------------------------------------------
@@ -738,6 +751,9 @@ def main(argv: list[str] | None = None) -> int:
     loss.add_argument("--workdir", type=Path, required=True)
     again = sub.add_parser("score", help="re-score a finished or archived run")
     again.add_argument("--run", type=Path, required=True)
+    table = sub.add_parser("summary", help="re-score every run under a directory")
+    table.add_argument("--runs", type=Path, required=True)
+    table.add_argument("--write", action="store_true", help="write summary.json there")
     keep = sub.add_parser("archive", help="copy a run's evidence for publication")
     keep.add_argument("--run", type=Path, required=True)
     keep.add_argument("--to", type=Path, required=True)
@@ -774,6 +790,20 @@ def main(argv: list[str] | None = None) -> int:
         for name, term in result["terms"].items():
             print(f"  {term['outcome']:<15} {name}: {term['detail']}")
         return 0 if result["ok"] else 1
+    if args.command == "summary":
+        results = {
+            path.name: e0_score.score(e0_score.load(path))
+            for path in sorted(args.runs.iterdir())
+            if (path / "private" / "manifest.json").is_file()}
+        for result in results.values():
+            print(describe(result))
+        summary = summarise(results)
+        pair = summary["recovery_attributable"]
+        if pair is not None:
+            print(f"recovery attributable to the change: {pair['outcome']} ({pair['detail']})")
+        if args.write:
+            _write_json(args.runs / "summary.json", summary)
+        return 0
     archive(args.run, args.to)
     return 0
 

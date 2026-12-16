@@ -1,0 +1,20 @@
+{
+ "machine": {
+  "mode": "live",
+  "period_ms": 50,
+  "revision": 1,
+  "status": "read"
+ },
+ "supervisor": {
+  "boot": "b-8ec8de63",
+  "decisions": {},
+  "fenced": false,
+  "generation": 0,
+  "outstanding": [],
+  "profile": {
+   "mode": "live",
+   "period_ms": 50
+  },
+  "revision": 1
+ }
+}
