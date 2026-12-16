@@ -485,7 +485,7 @@ def disconnect(evidence, limits=LIMITS):
         return _combine(base, [], ["no supervisor record: cannot place the disconnect"])
     outages = [dict(role=role, **r) for role in ("worker", "relay") for r in _removals(fix, role)
                if r["successor"] and r["successor"]["t"] - r["t"] >= limits["outage"]]
-    fail, unknown, held_presses, dropped, reported = [], [], [], 0, 0
+    fail, unknown, held_presses, dropped, reported = [], [], {}, 0, 0
     if not outages:
         unknown.append(f"no worker or relay was absent for {limits['outage']} s")
     for outage in outages:
@@ -505,10 +505,12 @@ def disconnect(evidence, limits=LIMITS):
                 fail.append(f"the display did not show held key {press['key']} during the absence")
             if press["valid"] and press["outcome"] == "applied" and press["t"] + press["latency"] < stop:
                 fail.append(f"key {press['key']} was applied while the {outage['role']} was absent")
-        held_presses += held
+            # A key held through two absences is one key. It can be served once the last one ends.
+            entry = held_presses.setdefault(press["index"], dict(press=press, back=stop))
+            entry["back"] = max(entry["back"], stop)
         ahead = [p for p in inside if p["typeahead"]]
-        dropped += len(ahead)
         if relay is None:
+            dropped += len(ahead)
             unknown.append("no relay journal: cannot say whether the gap and the dropped keys were reported")
             continue
         if _reported(relay, start, stop, limits["slack"]):
@@ -518,24 +520,28 @@ def disconnect(evidence, limits=LIMITS):
                         f"without a {outage['role']}")
         told = "".join(r["keys"] for r in relay if r.get("type") == "dropped" and r["t"] > start)
         for press in ahead:
+            if press.get("counted"):
+                continue                    # already looked for under the other absence it fell in
+            press["counted"] = True
+            dropped += 1
             if press["key"] in told:
                 told = told.replace(press["key"], "", 1)
             else:
                 fail.append(f"type-ahead key {press['key']} was dropped and the relay's journal does not say so")
     recovery = []
-    for outage in outages:
-        stop = outage["successor"]["t"]
-        for press in held_presses:
-            if outage["t"] < press["t"] < stop and press["outcome"] == "applied":
-                took = round(press["t"] + press["latency"] - stop, 4)
-                recovery.append(took)
-                if took > limits["recovery"]:
-                    note = (f"held key {press['key']} was applied {took} s after the {outage['role']} returned, "
-                            f"over {limits['recovery']} s")
-                    if _blind_during(seen, stop, press["t"] + press["latency"]):
-                        unknown.append(note + ", and the client could not read the display for part of that time")
-                    else:
-                        fail.append(note)
+    for entry in held_presses.values():
+        press = entry["press"]
+        if press["outcome"] != "applied":
+            continue
+        took = round(press["t"] + press["latency"] - entry["back"], 4)
+        recovery.append(took)
+        if took > limits["recovery"]:
+            note = (f"held key {press['key']} was applied {took} s after the last absent process returned, "
+                    f"over {limits['recovery']} s")
+            if _blind_during(seen, entry["back"], press["t"] + press["latency"]):
+                unknown.append(note + ", and the client could not read the display for part of that time")
+            else:
+                fail.append(note)
     return _combine(base, fail, unknown, outages=len(outages), reported=reported, held=len(held_presses),
                     dropped_typeahead=dropped, recovery_seconds=sorted(recovery))
 

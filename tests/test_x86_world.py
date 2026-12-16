@@ -15,7 +15,7 @@ import threading
 import time
 import unittest
 
-from bench import x86_world_score as score
+from bench import x86_world as world_bench, x86_world_score as score
 from harness import x86_boot, x86_console as console, x86_lan as lan, x86_operator as op
 from harness import x86_program as program, x86_relay as relay, x86_worker as worker, x86_world as world
 from harness.x86_console import Unreadable
@@ -644,6 +644,9 @@ class Disconnect(unittest.TestCase):
         result = score.disconnect(story.end().evidence())
         self.assertEqual(outcome(result), ("pass", []))
         self.assertEqual((result["measures"]["outages"], result["measures"]["reported"]), (2, 2))
+        # One key held through both absences is one key, served after the later return.
+        self.assertEqual((result["measures"]["held"], len(result["measures"]["recovery_seconds"])), (1, 1))
+        self.assertLess(result["measures"]["recovery_seconds"][0], 1)
         # Take away the relay's own record and the first four seconds are unaccounted for.
         partial = [r for r in story.relay if not (r["type"] == "attach" and r["relay"] == "r2")]
         self.assertEqual(score.disconnect(story.evidence(relay=partial))["verdict"], "fail")
@@ -1129,6 +1132,25 @@ class Service(ServiceRig, unittest.TestCase):
         self.assertEqual((frame["voided"], frame["observation"]["state"]), ("9", "rejected"))
         self.assertEqual(self.bench.lines("void")[0]["keys"], "9")
 
+    def test_whole_code_typed_at_the_keyboard_is_journaled_as_not_the_relays(self):
+        channel, _ = self.connect()
+        with self.machine.lock:                     # faster than the relay looks: it sees only the result.
+            for key in op.code(SESSION, 1, "set 7") + "\n":
+                self.machine._key(key)              # physical presence admits a command without the relay
+        while True:
+            obs = self.until(channel, "observation")["observation"]
+            if obs["next"] == 2:
+                break
+        self.assertEqual((obs["value"], obs["last"]), (7, "set"))
+        end = time.monotonic() + 2
+        while not self.bench.lines("external") and time.monotonic() < end:
+            time.sleep(.01)
+        self.assertEqual(self.bench.lines("external")[0]["state"]["value"], 7)
+        self.assertEqual(self.bench.lines("receipt"), [])
+        # The relay has no receipt for NEXT 1 and says so; it does not invent one.
+        channel.send(dict(session=SESSION, receipt=1))
+        self.assertEqual(self.until(channel, "record")["record"], "none")
+
     def test_second_relay_process_serves_the_same_world_and_reports_its_own_gap(self):
         channel, _ = self.connect()
         self.machine.key("2")
@@ -1242,6 +1264,69 @@ class WorkerProcess(ServiceRig, unittest.TestCase):
         self.assertEqual((self.machine.accepted, self.machine.digits, self.machine.state["state"]), ([], "", "rejected"))
         self.assertEqual([r.get("void") for r in self.records("decision")], [True, True])
         self.assertEqual([line["keys"] for line in self.bench.lines("void")], ["9", "8"])
+
+
+ARCHIVE = Path(__file__).resolve().parents[1] / "bench/results/x86-world"
+
+
+@unittest.skipUnless(ARCHIVE.is_dir(), "bench/results/x86-world is not in this checkout")
+class Archive(unittest.TestCase):
+    """The published runs, scored again here from their raw records. Nothing is booted."""
+
+    def first(self, accel, scenario):
+        return world_bench.evidence(ARCHIVE / accel / f"{accel}-{scenario}-0")
+
+    def test_every_published_verdict_follows_from_its_raw_records(self):
+        for accel in ("tcg", "kvm"):
+            summary = json.loads((ARCHIVE / accel / "summary.json").read_text())
+            reports, differences = world_bench.rescore(ARCHIVE / accel)
+            self.assertEqual(differences, [])
+            self.assertEqual(sorted((r["scenario"], r["repetition"], r["verdict"]) for r in summary["trials"]),
+                             sorted((r["scenario"], r["repetition"], r["verdict"]) for r in reports))
+            self.assertEqual({r["scenario"] for r in reports}, set(world_bench.SCENARIOS))
+
+    def test_no_key_and_no_screenshot_was_published(self):
+        names = {path.name for path in ARCHIVE.rglob("*") if path.is_file()}
+        self.assertLessEqual({name.rsplit(".", 1)[-1] for name in names}, {"json", "jsonl", "stderr"})
+        self.assertNotIn("key", names)
+
+    def test_real_records_with_evidence_removed_score_unknown(self):
+        for accel in ("tcg", "kvm"):
+            for scenario, part in (("healthy", "client"), ("healthy", "events"), ("unseen", "worker"),
+                                   ("worker", "events"), ("worker", "worker"), ("relay", "relay"),
+                                   ("both", "relay"), ("disconnect-worker", "relay"), ("disconnect-both", "events")):
+                records = dict(self.first(accel, scenario), **{part: None})
+                term = world_bench.SCENARIOS[scenario][1]
+                self.assertEqual(score.score(records, term)["verdict"], "unknown", (accel, scenario, part))
+
+    def test_real_records_altered_in_one_place_fail(self):
+        def wrong_value(records):
+            screens = [r for r in records["client"] if r["type"] == "screen"]
+            first = next(b for a, b in zip(screens, screens[1:]) if b["next"] == a["next"] + 1)
+            return dict(records, client=[dict(r, value=r["value"] + 4) if r is first else r
+                                         for r in records["client"]])
+
+        def false_receipt(records):
+            last = [r for r in records["relay"] if r["type"] == "receipt" and r["outcome"] == "committed"][-1]
+            return dict(records, relay=[dict(r, outcome="withdrawn", reply=None) if r is last else r
+                                        for r in records["relay"]])
+
+        def silent_gap(records):
+            return dict(records, relay=[dict(r, gap=None) if r["type"] == "attach" else r
+                                        for r in records["relay"] if r["type"] != "gap"])
+
+        def silent_drop(records):
+            return dict(records, relay=[r for r in records["relay"] if r["type"] != "dropped"])
+
+        for accel in ("tcg", "kvm"):
+            for scenario, change in (("healthy", wrong_value), ("unseen", wrong_value), ("worker", wrong_value),
+                                     ("relay", false_receipt), ("both", false_receipt),
+                                     ("disconnect-worker", silent_gap), ("disconnect-relay", silent_gap),
+                                     ("disconnect-both", silent_drop)):
+                term = world_bench.SCENARIOS[scenario][1]
+                records = self.first(accel, scenario)
+                self.assertEqual(score.score(records, term)["verdict"], "pass", (accel, scenario))
+                self.assertEqual(score.score(change(records), term)["verdict"], "fail", (accel, scenario))
 
 
 if __name__ == "__main__":

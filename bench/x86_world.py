@@ -10,6 +10,7 @@ the verdict comes from `bench.x86_world_score` over the client's log.
     ./positron bench x86-world --out run/x86-world            # every scenario, TCG
     ./positron bench x86-world --accel kvm --repeat 3 --out run/x86-world-kvm
     ./positron bench x86-world --only relay --out run/one
+    ./positron bench x86-world --rescore bench/results/x86-world/tcg    # no QEMU: score the archive again
 
 Each scenario names the term it is scored on and the verdict it should get.
 Four are controls. Two inject a worker fault and must fail: a successor
@@ -174,10 +175,45 @@ class Session:
         shutil.copy(self.vm / "vm.json", self.out / "vm.json")
 
     def evidence(self):
-        def load(name):
-            path = self.out / f"{name}.jsonl"
-            return Journal.load(path)[0] if path.exists() else None
-        return dict(client=load("client"), relay=load("relay"), worker=load("worker"), events=load("events"))
+        return evidence(self.out)
+
+
+def evidence(directory):
+    """The four records of one trial as the scorer takes them. A file that is absent is None."""
+    def load(name):
+        path = Path(directory) / f"{name}.jsonl"
+        return Journal.load(path)[0] if path.exists() else None
+    return dict(client=load("client"), relay=load("relay"), worker=load("worker"), events=load("events"))
+
+
+def judge(name, records):
+    """Score one scenario's records. Everything here is recomputed from the raw files alone."""
+    _, term, expected, withheld = SCENARIOS[name]
+    given = {part: None if part in withheld else lines for part, lines in records.items()}
+    result = score.score(given, term)
+    seen = score.analyse(given["client"])
+    takeovers = [dict(relay=r["relay"], entry_found=r["found"]["entry"], resolved=r["resolved"],
+                      unsettled=r["unsettled"],
+                      seconds_without_relay=r["gap"] and round(r["gap"]["to"] - r["gap"]["from"], 3))
+                 for r in records["relay"] or [] if r.get("type") == "attach"]
+    return dict(scenario=name, term=term, expected=expected, verdict=result["verdict"],
+                as_expected=result["verdict"] == expected, reasons=result["reasons"], measures=result["measures"],
+                coverage=result["coverage"], withheld=list(withheld),
+                continuity=score.continuity(seen)["measures"], takeovers=takeovers,
+                latencies=[dict(key=p["key"], seconds=p["latency"], outcome=p["outcome"], typeahead=p["typeahead"])
+                           for p in seen["presses"]])
+
+
+def rescore(directory):
+    """Score every archived trial again from its raw files. Returns (reports, differences)."""
+    reports, differences = [], []
+    for path in sorted(Path(directory).glob("*/verdict.json")):
+        stored = json.loads(path.read_text())
+        again = json.loads(json.dumps(judge(stored["scenario"], evidence(path.parent))))
+        differences += [f"{path.parent.name}: {field} was {stored.get(field)!r}, is now {again[field]!r}"
+                        for field in again if stored.get(field) != again[field]]
+        reports.append({**stored, **again})
+    return reports, differences
 
 
 # ---------------------------------------------------------------------------
@@ -344,7 +380,7 @@ DELAYS = (.1, .3, 0, .45, .2)   # where in a command the relay is killed, by rep
 
 def trial(image, accel, name, out, repetition=0):
     """Run one scenario on a fresh machine and score it. Raw records stay in `out`."""
-    script, term, expected, withheld = SCENARIOS[name]
+    script = SCENARIOS[name][0]
     started = time.time()
     with tempfile.TemporaryDirectory(prefix="x86-world-") as scratch:
         session = Session(image, accel, out, scratch)
@@ -358,21 +394,9 @@ def trial(image, accel, name, out, repetition=0):
             problem = f"{type(exc).__name__}: {exc}"   # the records so far are still scored
         finally:
             session.close()
-        evidence = session.evidence()
-    for part in withheld:
-        evidence[part] = None
-    result = score.score(evidence, term)
-    seen = score.analyse(evidence["client"])
-    takeovers = [dict(relay=r["relay"], entry_found=r["found"]["entry"], resolved=r["resolved"],
-                      unsettled=r["unsettled"], seconds_without_relay=r["gap"] and round(r["gap"]["to"] - r["gap"]["from"], 3))
-                 for r in session.evidence()["relay"] or [] if r.get("type") == "attach"]
-    report = dict(scenario=name, accel=accel, repetition=repetition, term=term, expected=expected,
-                  verdict=result["verdict"], as_expected=result["verdict"] == expected, reasons=result["reasons"],
-                  measures=result["measures"], coverage=result["coverage"], withheld=list(withheld),
-                  supervisor_problem=problem, started=started, seconds=round(time.time() - started, 2),
-                  continuity=score.continuity(seen)["measures"], takeovers=takeovers,
-                  latencies=[dict(key=p["key"], seconds=p["latency"], outcome=p["outcome"], typeahead=p["typeahead"])
-                             for p in seen["presses"]])
+        records = session.evidence()
+    report = dict(judge(name, records), accel=accel, repetition=repetition, supervisor_problem=problem,
+                  started=started, seconds=round(time.time() - started, 2))
     (Path(out) / "verdict.json").write_text(json.dumps(report, indent=1) + "\n")
     return report
 
@@ -406,10 +430,22 @@ def summarize(reports):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--accel", choices=("tcg", "kvm"), default="tcg")
-    parser.add_argument("--out", type=Path, required=True, help="new directory for the raw records of every trial")
+    parser.add_argument("--out", type=Path, help="new directory for the raw records of every trial")
+    parser.add_argument("--rescore", type=Path, metavar="DIRECTORY",
+                        help="score an archived run again from its raw records and compare; boots nothing")
     parser.add_argument("--repeat", type=int, default=1)
     parser.add_argument("--only", action="append", choices=sorted(SCENARIOS), help="run just these scenarios")
     args = parser.parse_args(argv)
+    if args.rescore:
+        reports, differences = rescore(args.rescore)
+        for line in differences:
+            print(line)
+        unexpected = [r for r in reports if not r["as_expected"]]
+        print(f"{len(reports)} trials scored again from their records: {len(differences)} differences from the "
+              f"stored verdicts, {len(reports) - len(unexpected)} with the expected verdict.")
+        return 1 if differences or unexpected or not reports else 0
+    if not args.out:
+        parser.error("--out is required to run trials")
     try:
         image = build_x86.verified_image(link=True)
         args.out.mkdir(parents=True)

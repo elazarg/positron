@@ -10,14 +10,19 @@ from __future__ import annotations
 import os
 from pathlib import Path
 import shutil
+import socket
+import subprocess
+import sys
 import tempfile
 import time
 import unittest
 
 from bench import x86_world as bench, x86_world_score as score
-from harness import x86_boot, x86_console as console, x86_host, x86_operator as op
+from harness import x86_boot, x86_console as console, x86_host, x86_lan as lan, x86_operator as op
 from harness import x86_relay as relay, x86_world as world
 from tools import build_x86
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 @unittest.skipIf(os.environ.get("POSITRON_NO_QEMU"), "POSITRON_NO_QEMU is set")
@@ -91,6 +96,50 @@ class Hosted(unittest.TestCase):
         self.assertTrue(x86_host.stop(work))
         self.assertFalse(x86_host.status(work)["alive"])
 
+    def test_uart_relay_process_is_killed_and_its_successor_answers_for_both(self):
+        work = self.machine(keyboard=False)
+        journal, key = self.dir / "relay.jsonl", self.dir / "key"
+        lan.make_key(key)
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            port = probe.getsockname()[1]
+
+        def serve():
+            process = subprocess.Popen(
+                [sys.executable, "-m", "harness.x86_relay", "--attach", str(work), "--journal", str(journal),
+                 "--key", str(key), "--port", str(port)],
+                cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            self.addCleanup(process.wait)
+            self.addCleanup(process.kill)
+            deadline = time.monotonic() + 30
+            while True:
+                try:
+                    channel = lan.connect("127.0.0.1", port, lan.load_key(key), 5)
+                    self.addCleanup(channel.close)
+                    return process, channel, op.check(channel.recv())
+                except OSError:
+                    if process.poll() is not None or time.monotonic() > deadline:
+                        raise
+                    time.sleep(.1)
+
+        first, channel, state = serve()
+        session = state["session"]
+        self.assertEqual(op.transact(channel, state, "add 8")["value"], 51)
+        first.kill()
+        first.wait()
+        channel.close()
+
+        second, channel, state = serve()
+        self.assertEqual((state["session"], state["next"], state["value"]), (session, 2, 51))
+        receipt = op.inquire(channel, session, 1)["receipt"]       # made by a process that no longer exists
+        self.assertEqual((receipt["command"], receipt["outcome"], receipt["reply"]["value"]),
+                         ("add 8", "committed", 51))
+        self.assertEqual(op.transact(channel, state, "add 1")["value"], 52)
+        self.assertEqual(sorted({line["relay"] for line in relay.Journal.load(journal)[0]}),
+                         sorted({f"relay-{first.pid}", f"relay-{second.pid}"}))
+        second.kill()
+        self.assertTrue(x86_host.status(work)["alive"])
+
     def test_keyboard_relay_successors_read_the_display_and_never_assume(self):
         work = self.machine(keyboard=True)
         journal = self.dir / "relay.jsonl"
@@ -143,6 +192,39 @@ class Hosted(unittest.TestCase):
         self.assertEqual((shown["next"], shown["value"], shown["last"], shown["state"]), (5, 96, "run", "returned"))
         final = {seq: r["outcome"] for (_, seq), r in score.receipts(relay.Journal.load(journal)[0]).items()}
         self.assertEqual(final, {1: "committed", 2: "committed", 3: "committed", 4: "committed"})
+
+    def test_command_a_successor_cannot_account_for_stays_unknown_and_blocks_the_next(self):
+        work = self.machine(keyboard=True)
+        journal = self.dir / "relay.jsonl"
+        person = console.Console(work, "client")
+        self.addCleanup(person.close)
+        first, _, _ = console.attach(work, journal, "r1")
+        session = first.state["session"]
+        person.press("2")
+        first.wait(lambda s: s["entry"] == "2")
+        first.refresh()
+        first.ledger.dispatch(1, "add 16", first._predict("add 16"), origin="input", key="2")
+        first.console.press(op.code(session, 1, "add 16")[1:] + "\n")
+        first.wait(lambda s: s["next"] == 2)
+        first.console.close()
+        # With no relay attached, someone at the keyboard enters a whole code of their own.
+        person.press(op.code(session, 2, "set 7") + "\n")
+
+        second, _, record = console.attach(work, journal, "r2")
+        self.addCleanup(second.console.close)
+        self.assertEqual((second.state["next"], second.state["value"]), (3, 7))
+        self.assertEqual([(r["sequence"], r["outcome"]) for r in record["resolved"]], [(1, "unknown")])
+        self.assertEqual(record["unsettled"], [1])
+        answer = second.ledger.answer(dict(session=session, receipt=1), second.state)
+        self.assertEqual(op.check_receipt(answer, session, 1)["receipt"]["outcome"], "unknown")
+        self.assertIn("no receipt for it reached",
+                      second.ledger.answer(dict(session=session, receipt=2), second.state)["reason"])
+        person.press("2")
+        second.wait(lambda s: s["entry"] == "2")
+        with self.assertRaises(RuntimeError):       # it will not act on a world it cannot account for
+            second.submit("add 16", "input")
+        shown = person.read()
+        self.assertEqual((shown["next"], shown["value"], shown["entry"]), (3, 7, "2"))
 
     def scored(self, name):
         for attempt in range(2):
