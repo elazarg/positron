@@ -48,7 +48,9 @@ Order 3 and the research row have not started.
   lacks. The [hosted two-computer loop](bench/results/X86-WORLD.md) is
   measured in emulation with scripted workers: a relay attaches to a VM it
   does not own, and the world survives replacement of the worker, of the
-  relay and of both. E3 is being built. No worker model has run.
+  relay and of both. E3 is being built. A resident copy of the scripted
+  worker [shadows the external one](bench/results/OPERATOR-E4-RESIDENT.md)
+  with no authority. No worker model has run.
 - **Research: specialization measured once.** A
   [matched benchmark](bench/results/SPECIALIZATION-v1.md) against untuned
   and tuned Linux over 30 interleaved blocks found POSITRON faster per
@@ -680,6 +682,15 @@ the mission even if a small program meets it more cheaply.
    disconnecting the control port, design and test revocable local authority,
    human takeover and watchdog behavior under §11. The final test starts
    from local media with the ordinary operator absent and the client outside.
+   *Status, 16 December 2026:* the first clause is done without authority.
+   The scripted policy runs as cargo in one PMP cell and gives the same
+   decision as the Python policy on 961 recorded and 54 live projections,
+   sleeping between them. Supervision, the journal, boot, local authority,
+   takeover and the watchdog rule are not started.
+   [Report](bench/results/OPERATOR-E4-RESIDENT.md). It found that the
+   supervisor resumes a hart it finds parked, so a human's park is not yet
+   distinguishable from an accident; that has to be settled before any
+   authority moves inside.
 
 Start E0 with a scorer regression. Give it a successful configuration readback,
 a worker's “fixed” claim and a client trace with missed requests. It must report
