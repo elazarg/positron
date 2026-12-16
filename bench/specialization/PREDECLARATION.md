@@ -399,3 +399,42 @@ is measuring, and the gate parks every hart after 100 silent ticks of
 and do not reach this. The workloads are not changed. The report states it
 as a run-time dependency on host software that the Linux arms do not have,
 alongside the count of operator commands during the windows.
+
+### Deviation 1, 2026-12-16, during the scored run
+
+This records something that happened; it changes no metric, statistic or
+decision rule.
+
+At 13:17:21Z a mistaken command from the coordinating session that
+supervises this work, not from this harness, set the CPU affinity of many
+processes on the host to CPUs 0-5,12,13. Full affinity was restored to them
+by about 13:18:25Z. A process that had pinned itself, as every emulator and
+client of this benchmark does, is not put back on its own CPUs by that. A
+trial in flight may therefore have run off the reserved CPUs, where the
+invalid-trial rule's accounting does not look.
+
+Every trial that was running at any time between 13:17:15Z and 13:18:30Z
+is excluded: it is treated as invalid with the reason "host affinity was
+changed by the operator during the trial". The list was drawn up from each
+trial's own start and finish times before any of its values was looked at,
+and is published as `exclusions.json`: `b15-linux-a0` (it finished at
+13:17:15Z, and the timestamps have one-second resolution),
+`b15-positron-a0`, the three first attempts of block 16, and
+`b17-positron-a0`, `b17-linux-a0` and `b17-linux-tuned-a0` to `-a2`. Ten
+trials; blocks 15, 16 and 17 are no longer complete. The records themselves
+are not altered and are published with the rest.
+
+An excluded trial is not repeated inside its block, because a repeat an
+hour later would not share the block's conditions. The schedule replaces
+the three blocks by continuing from the same generator until 30 blocks are
+complete, as amendment 1 already provides. The scorer and the loop were
+changed to apply the list (`score.trial_state`, `run.load_trials`,
+`run scored --resume-after-deviation`), so the continuation runs from a
+later commit than the start; the manifest records both. The trial runner,
+the arms and the images are unchanged between the two commits.
+
+The cause of the slow first half of the run is recorded here too: until
+13:16Z other emulators and test suites of the same coordinating session ran
+unpinned on the reserved CPUs, and 67 of the first 106 trials were invalid
+under the predeclared rule. From 13:16Z that work was confined to CPUs
+0-5,12,13.

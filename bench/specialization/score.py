@@ -126,6 +126,12 @@ def trial_state(trial: dict) -> tuple[str, list[str]]:
     and failed is invalid, so that a failure caused by the host is repeated
     and not charged to the arm.
     """
+    excluded = trial.get("excluded")
+    if isinstance(excluded, str) and excluded:
+        # A recorded deviation: the run's exclusion list names this trial for
+        # a host event the accounting above cannot see. The list is drawn up
+        # from timestamps, never from measured values, and is published.
+        return INVALID, [excluded]
     reasons: list[str] = []
     unknown: list[str] = []
     host = trial.get("host") or {}

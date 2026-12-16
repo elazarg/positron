@@ -181,6 +181,31 @@ class TestTrialState(unittest.TestCase):
                 self.assertEqual(S.trial_state(broken)[0], S.UNKNOWN)
 
 
+class TestExcludedTrial(unittest.TestCase):
+    REASON = "host affinity was changed by the operator during the trial"
+
+    def test_an_excluded_trial_is_invalid_with_the_recorded_reason(self) -> None:
+        item = trial("linux", 0)
+        self.assertEqual(S.trial_state(item)[0], S.VALID)
+        item["excluded"] = self.REASON
+        self.assertEqual(S.trial_state(item), (S.INVALID, [self.REASON]))
+
+    def test_exclusion_is_judged_before_failure_and_breaks_the_block(self) -> None:
+        failed = trial("positron", 0, status="failed")
+        failed["excluded"] = self.REASON
+        self.assertEqual(S.trial_state(failed)[0], S.INVALID)
+        block = [trial(arm, 0) for arm in S.ARMS]
+        self.assertEqual(list(S.complete_blocks(block)), [0])
+        block[1]["excluded"] = self.REASON
+        self.assertEqual(list(S.complete_blocks(block)), [])
+
+    def test_an_empty_or_malformed_mark_excludes_nothing(self) -> None:
+        for mark in (None, "", False, 0, []):
+            item = trial("linux", 0)
+            item["excluded"] = mark
+            self.assertEqual(S.trial_state(item)[0], S.VALID, mark)
+
+
 class TestTrialMetrics(unittest.TestCase):
     def test_percentiles_and_cpu_come_from_the_samples(self) -> None:
         record = trial("linux", 0, latency=1000, cpu=5000, tail=9000)
@@ -766,6 +791,83 @@ class TestScheduleExecution(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(R.cmd_scored(self.args), 0)
         self.assertEqual(self.launched, expected)
+
+    def exclude(self, *directories, reason="host affinity was changed") -> None:
+        (self.out / R.EXCLUSIONS).write_text(self.json.dumps(
+            {"reason": reason, "directories": list(directories)}))
+
+    def test_an_excluded_trial_is_replaced_by_a_later_block_not_repeated(self) -> None:
+        import contextlib
+        import io
+        from unittest import mock
+
+        # Two complete blocks are wanted. Block 0 never completes (a failure),
+        # so blocks 1 and 2 would do if block 2's POSITRON were quiet.
+        with mock.patch.object(S, "BLOCKS", 1):
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(R.cmd_scored(self.args), 0)
+        before = list(self.launched)
+        self.assertEqual({block for block, _arm, _attempt in before}, {0, 1})
+        # Block 1 was complete. Exclude its valid tuned trial and resume.
+        self.exclude("b01-linux-tuned-a0")
+        trials = R.load_trials(self.out / "trials")
+        self.assertEqual(list(S.complete_blocks(trials)), [])
+        with mock.patch.object(S, "BLOCKS", 1):
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(R.cmd_scored(self.args), 0)
+        after = self.launched[len(before):]
+        # Nothing in block 1 ran again; the schedule went on to block 2.
+        self.assertTrue(after)
+        self.assertEqual({block for block, _arm, _attempt in after}, {2})
+        # The record on disk still says what was measured.
+        on_disk = self.json.loads(
+            (self.out / "trials" / "b01-linux-tuned-a0" / "trial.json").read_text())
+        self.assertNotIn("excluded", on_disk)
+
+    def test_without_an_exclusion_the_same_resume_runs_nothing(self) -> None:
+        import contextlib
+        import io
+        from unittest import mock
+
+        with mock.patch.object(S, "BLOCKS", 1):
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(R.cmd_scored(self.args), 0)
+                before = list(self.launched)
+                self.assertEqual(R.cmd_scored(self.args), 0)
+        self.assertEqual(self.launched, before)
+
+    def test_an_exclusion_without_a_reason_or_a_record_is_refused(self) -> None:
+        import contextlib
+        import io
+
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(R.cmd_scored(self.args), 0)
+        self.exclude("b01-linux-a0", reason=" ")
+        with self.assertRaises(ValueError):
+            R.load_trials(self.out / "trials")
+        self.exclude("b77-linux-a0")
+        with self.assertRaises(ValueError):
+            R.load_trials(self.out / "trials")
+        (self.out / R.EXCLUSIONS).write_text(self.json.dumps(
+            {"reason": "x", "directories": []}))
+        with self.assertRaises(ValueError):
+            R.load_trials(self.out / "trials")
+
+    def test_a_run_continues_from_another_commit_only_as_a_deviation(self) -> None:
+        import contextlib
+        import io
+        from unittest import mock
+
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(R.cmd_scored(self.args), 0)
+            with mock.patch.object(R, "provenance", lambda: {"commit": "def", "dirty": []}):
+                self.assertEqual(R.cmd_scored(self.args), 2)
+                self.args.resume_after_deviation = True
+                self.assertEqual(R.cmd_scored(self.args), 0)
+        manifest = self.json.loads((self.out / "manifest.json").read_text())
+        self.assertEqual(manifest["provenance"]["commit"], "abc")
+        self.assertEqual(manifest["resumed_at_commits"][0]["commit"], "def")
+        self.assertIn("finished_utc", manifest)
 
     def test_the_run_stops_when_enough_blocks_are_complete(self) -> None:
         import contextlib

@@ -149,11 +149,49 @@ def _line(record: dict) -> str:
     )
 
 
+EXCLUSIONS = "exclusions.json"
+
+
+def load_exclusions(out: Path) -> dict[str, str]:
+    """Trial directory -> reason, from the run's exclusion list if it has one.
+
+    The list records a deviation: trials set aside for a host event that the
+    predeclared accounting cannot see. It names directories and one reason,
+    and says how the list was decided. An empty or reasonless list is an
+    error, because an exclusion nobody can explain must not change a score.
+    """
+    path = out / EXCLUSIONS
+    if not path.exists():
+        return {}
+    listing = json.loads(path.read_text(encoding="utf-8"))
+    reason = listing.get("reason")
+    directories = listing.get("directories")
+    if not isinstance(reason, str) or not reason.strip():
+        raise ValueError(f"{path}: an exclusion list needs a reason")
+    if not isinstance(directories, list) or not directories:
+        raise ValueError(f"{path}: an exclusion list needs directories")
+    return {str(name): reason for name in directories}
+
+
 def load_trials(directory: Path) -> list[dict]:
-    return [
-        json.loads(path.read_text(encoding="utf-8"))
-        for path in sorted(directory.glob("*/trial.json"))
-    ]
+    """Every trial record under `directory`, marked if the run excludes it.
+
+    The files on disk are never rewritten: the mark exists only in memory.
+    An exclusion that names no recorded trial is an error.
+    """
+    exclusions = load_exclusions(directory.parent)
+    trials = []
+    seen = set()
+    for path in sorted(directory.glob("*/trial.json")):
+        record = json.loads(path.read_text(encoding="utf-8"))
+        if path.parent.name in exclusions:
+            record["excluded"] = exclusions[path.parent.name]
+            seen.add(path.parent.name)
+        trials.append(record)
+    missing = sorted(set(exclusions) - seen)
+    if missing:
+        raise ValueError(f"exclusion list names trials with no record: {missing}")
+    return trials
 
 
 # -- subcommands ------------------------------------------------------------
@@ -306,12 +344,21 @@ def cmd_scored(args) -> int:
         order = order[: args.rehearsal_blocks]
     if manifest_path.exists():
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        if manifest["schedule"] != order or manifest["provenance"]["commit"] != here["commit"]:
+        moved = manifest["provenance"]["commit"] != here["commit"]
+        deviation = getattr(args, "resume_after_deviation", False)
+        if manifest["schedule"] != order or (moved and not deviation):
             print("an existing manifest belongs to a different run", file=sys.stderr)
             return 2
-        manifest.setdefault("resumed_utc", []).append(
-            time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-        )
+        now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        manifest.setdefault("resumed_utc", []).append(now)
+        manifest.pop("finished_utc", None)
+        if moved:
+            # Only for a recorded deviation: the commit that continues the
+            # run is written beside the one that started it.
+            manifest.setdefault("resumed_at_commits", []).append(
+                {"utc": now, "commit": here["commit"],
+                 "exclusions": sorted(load_exclusions(out))}
+            )
     else:
         out.mkdir(parents=True, exist_ok=True)
         manifest = {
@@ -326,6 +373,7 @@ def cmd_scored(args) -> int:
             "executed": [],
         }
     done = {(item["block"], item["arm"], item["attempt"]) for item in manifest["executed"]}
+    excluded = load_exclusions(out)
 
     def save() -> None:
         temporary = manifest_path.with_suffix(".json.partial")
@@ -364,7 +412,10 @@ def cmd_scored(args) -> int:
                 })
                 save()
                 print(_line(record), flush=True)
-            if S.trial_state(record)[0] == S.INVALID and attempt < S.MAX_REPEATS:
+            # An excluded trial is not repeated inside its block: the block
+            # stays incomplete and a later block of the schedule replaces it.
+            if (S.trial_state(record)[0] == S.INVALID and name not in excluded
+                    and attempt < S.MAX_REPEATS):
                 queue.append((arm, attempt + 1))
     manifest["finished_utc"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     save()
@@ -424,7 +475,8 @@ def cmd_publish(args) -> int:
         print("refusing to publish a rehearsal or an unfinished run", file=sys.stderr)
         return 2
     dest.mkdir(parents=True, exist_ok=True)
-    for name in ("manifest.json", "score.json", "simplicity.json", "tables.md"):
+    for name in ("manifest.json", "score.json", "simplicity.json", "tables.md",
+                 EXCLUSIONS):
         if (out / name).exists():
             shutil.copyfile(out / name, dest / name)
     for directory in sorted((out / "trials").iterdir()):
@@ -671,6 +723,9 @@ def main(argv: list[str] | None = None) -> int:
 
     scored = sub.add_parser("scored", help="the predeclared schedule")
     scored.add_argument("--out", required=True, type=Path)
+    scored.add_argument("--resume-after-deviation", action="store_true",
+                        help="continue a run from a later commit; only for a "
+                             "deviation recorded in the predeclaration")
     scored.add_argument("--allow-dirty", action="store_true",
                         help="rehearsal only: run with uncommitted changes")
     scored.add_argument("--patience", type=float, default=BLOCK_PATIENCE_S)
