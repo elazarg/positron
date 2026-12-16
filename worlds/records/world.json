@@ -52,6 +52,7 @@
     "terminal_stack_top": "0x81710000",
     "application_stack_top": "0x81720000",
     "handoff_record": "0x81730000",
+    "operator_profile_record": "0x81738000",
     "application_input_ring": "0x81800000",
     "application_output_ring": "0x81802000",
     "block_queue": "0x81900000",
