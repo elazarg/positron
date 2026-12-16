@@ -754,6 +754,17 @@ class VerificationTests(Case):
         self.assertIn("progress sample age", resolve["detail"])
         self.assertEqual(bench.sup.profile, INTRUSIVE)
 
+    def test_expiry_waits_for_profile_readback_without_extending_the_lease(self) -> None:
+        bench = self.applied()
+        bench.advance(59)
+        bench.port.plan["peek_profile"] = ["lost"]
+        bench.advance(1.2)
+        self.assertEqual(bench.sup.order, ["d1"])
+        bench.advance(1.1)
+        self.assertEqual(bench.last("resolve")["cause"], "expiry")
+        self.assertEqual(bench.sup.profile, INTRUSIVE)
+        self.assertTrue(bench.agrees())
+
     def test_a_new_generation_resolves_its_predecessors_trial(self) -> None:
         bench = self.applied()
         bench.sup.worker.proc.kill()
@@ -995,6 +1006,17 @@ class StaleAndReplacementTests(Case):
         self.assertEqual(bench.sup.generation, 1)
         self.assertIsNone(bench.sup.worker)
 
+    def test_an_escalating_worker_cannot_change_the_profile_before_exiting(self) -> None:
+        bench = self.bench()
+        bench.window(0, 15.0)
+        bench.observe()
+        bench.send("escalate", obligation="outside my authority", observations=["client/0"])
+        reply = bench.send("try", **bench.trial())
+        self.assertEqual(reply["status"], "refused")
+        self.assertEqual(bench.port.profile_pokes, 1)
+        self.assertEqual(bench.last("escalation")["disposition"], "owner_review")
+        self.assertTrue(bench.agrees())
+
 
 class SamplerTests(Case):
     def samples(self) -> list[dict[str, Any]]:
@@ -1046,6 +1068,24 @@ class SamplerTests(Case):
         bench.advance(0.05)
         self.assertEqual(bench.last("supervisor_action")["what"], "resumed_after_retry")
         self.assertFalse(bench.port.parked)
+
+    def test_sampler_retry_reads_the_current_context_then_hands_off_on_timeout(self) -> None:
+        bench = self.bench()
+        bench.port.plan["run"] = ["lost"] * 200
+        bench.advance(0.05)
+        self.assertEqual(bench.port.calls[-2:], [("park", 3), ("run", 0x8040_1234)])
+        bench.advance(7)
+        self.assertEqual(bench.last("escalation")["stopped"], [3])
+        self.assertIsNone(bench.sup.stuck)
+        bench.port.calls.clear()
+        bench.advance(1)
+        self.assertEqual(bench.port.calls, [])
+
+    def test_a_monitor_context_cannot_be_resumed_as_cargo(self) -> None:
+        bench = self.bench()
+        bench.port.park = lambda hart: Snapshot(tuple([0] * 32), 0x1234, 3, {})
+        bench.advance(0.2)
+        self.assertNotIn(("run", 0x1234), bench.port.calls)
 
     def test_missed_samples_are_logged(self) -> None:
         bench = self.bench(profile=LIVE)
@@ -1164,7 +1204,53 @@ class HeartbeatTests(Case):
         attempts = [r for r in bench.journal.records
                     if r["kind"] == "supervisor_action" and r["what"] == "resume_stopped_harts"]
         self.assertGreaterEqual(len(attempts), 5)
-        self.assertEqual(self.machine_records(bench), [("stopped", [1, 2])])
+        self.assertEqual(self.machine_records(bench),
+                         [("stopped", [1, 2]), ("owner_held", [1, 2])])
+        bench.port.calls.clear()
+        bench.advance(4)
+        self.assertFalse(any(op in {"park", "run"} for op, _ in bench.port.calls))
+        self.assertEqual(bench.kinds().count("escalation"), 1)
+
+    def test_owner_hold_does_not_block_recovery_of_other_harts(self) -> None:
+        bench = self.bench()
+        bench.sup.set_owner_hold(3, True, "local inspection")
+        bench.port.stopped = {2, 3}
+        bench.port.calls.clear()
+        bench.advance(2)
+        self.assertEqual(bench.port.stopped, {3})
+        self.assertNotIn(("park", 3), bench.port.calls)
+        self.assertEqual(bench.sup.machine_view()["owner_holds"], [3])
+        self.assertEqual(bench.sup.machine_view()["state"], "stopped")
+        self.assertEqual(bench.sup.machine_stops, 1)
+        bench.sup.set_owner_hold(3, False, "inspection complete")
+        bench.advance(0.2)
+        self.assertFalse(bench.port.stopped)
+        self.assertEqual(bench.sup.machine_view()["state"], "running")
+
+    def test_only_a_fresh_tick_can_retry_only_current_stops(self) -> None:
+        bench = self.bench(profile=LIVE)
+        bench.port.stopped = {1, 2}
+        bench.port.unresumable = {2}
+        bench.sup.RESUME_GAP_S = 0.0
+        bench.sup.clock = lambda: bench.clock.now  # two polls can share a timestamp
+        bench.sup._heartbeats(bench.port.poll_events())
+        bench.port.calls.clear()
+        bench.sup._heartbeats([])
+        bench.sup._heartbeats([Event("unrelated", {})])
+        self.assertEqual(bench.port.calls, [])
+        bench.sup._heartbeats(bench.port.poll_events())
+        self.assertEqual(bench.port.calls, [("park", 2), ("run", 0x8020_0002)])
+
+    def test_owner_hold_cancels_a_pending_sampler_resume(self) -> None:
+        bench = self.bench()
+        bench.port.plan["run"] = ["lost", "lost"]
+        bench.advance(0.05)
+        self.assertIsNotNone(bench.sup.stuck)
+        bench.sup.set_owner_hold(3, True, "takeover")
+        bench.port.calls.clear()
+        bench.advance(1)
+        self.assertEqual(bench.port.calls, [])
+        self.assertIsNone(bench.sup.stuck)
 
     def test_a_window_during_which_the_machine_stopped_is_not_evidence_for_a_trial(self) -> None:
         def projection(stop: bool) -> dict[str, Any]:
@@ -1361,6 +1447,31 @@ class TakeoverTests(Case):
         second.sup.step()
         self.assertEqual(second.sup.machine_view()["state"], "running")
         self.assertEqual(first.port.stopped, set())
+
+    def test_owner_hold_is_restored_before_the_successor_handles_heartbeats(self) -> None:
+        first = self.bench(profile=LIVE)
+        first.sup.set_owner_hold(1, True, "maintenance")
+        first.port.stopped = {1, 2}
+        second = self.successor(first)
+        second.advance(2)
+        self.assertEqual(second.found["heartbeat"]["owner_holds"], [1])
+        self.assertEqual(first.port.stopped, {1})
+        second.sup.set_owner_hold(1, False, "resume")
+        second.advance(0.2)
+        self.assertFalse(first.port.stopped)
+
+    def test_owner_review_of_a_persistent_stop_survives_adoption(self) -> None:
+        first = self.bench(profile=LIVE)
+        first.port.stopped = {2}
+        first.port.unresumable = {2}
+        first.advance(8)
+        first.port.calls.clear()
+        second = self.successor(first)
+        second.advance(0.2)
+        self.assertEqual(second.sup.machine_view()["owner_holds"], [2])
+        self.assertNotIn(("park", 2), first.port.calls)
+        second.sup.start_worker("automatic restart")
+        self.assertIsNone(second.sup.worker)
 
     def test_a_worker_of_the_dead_supervisor_is_not_current(self) -> None:
         first = self.dead_after("intent")

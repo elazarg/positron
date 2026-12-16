@@ -146,9 +146,9 @@ resolved manifest and are not re-read from the machine.
    retain the negative result and request a revised hypothesis, a different
    probe or escalation. Count repeated failed proposals, including refusals.
 5. Promote a trial on a worker request with fresh passing evidence. On expiry
-   or a violated bound the supervisor restores the prior admissible profile
-   and records the intervention. Past delays and acknowledged writes remain
-   part of the record.
+   or a violated bound the supervisor checks the active profile before
+   restoring the prior one and recording the intervention. Past delays and
+   acknowledged writes remain part of the record.
 
 On restart, verify the journal chain and reconcile against current authority,
 configuration and external observations. A missing result means **unknown**.
@@ -166,6 +166,58 @@ reading the profile record and resumes harts the gate parked in the
 meantime ([guide](README.md#losing-the-supervisor)). *Not built:* anything
 that starts that second supervisor by itself, and a torn journal tail in
 this runner (the journal's own tests cover it).
+
+### Bridge loss, local takeover and escalation
+
+The [supervisor](e0_supervisor.py) distinguishes a missing progress sample
+from a lost control path. A failed event poll or missing heartbeat suspends
+changes. Before automatic rollback it compares the entire 40-byte inspection
+record with the active trial, including the decision tag. A missing record
+defers the decision. The supervisor rechecks at one-second intervals and
+fences conflicting changes if the record stays unavailable for six seconds
+or differs from the expected bytes. After recovery it allows a fresh
+sampling interval. Expiry still uses the original deadline. The scorer
+retains every monitoring gap. A failed sampler on a reachable machine can
+still trigger a rollback.
+
+The host owner can declare a hold on the single supervisor thread before
+parking a world hart. Neither call sends a command to the machine.
+
+```python
+supervisor.set_owner_hold(3, True, "local inspection")
+# The owner can now park and inspect hart 3 through the existing port.
+supervisor.set_owner_hold(3, False, "return recovery to the supervisor")
+```
+
+The journal records the hold before a new supervisor examines its first
+heartbeat. Sampling and automatic resume skip held harts. Releasing a hold
+allows later steps to recover that hart. The worker protocol cannot declare
+or release holds. A manual park through another path remains indistinguishable
+from an unexpected stop.
+
+An unexpected stop permits retries for six seconds. Each retry uses a
+fresh heartbeat and the current parked context. A lost sampler resume
+also needs a new snapshot before another run. The supervisor resumes only
+user or supervisor contexts at their observed privilege. Persistent recovery
+failures transfer the affected harts to owner review and suspend further
+automatic attempts. A worker that escalates relinquishes change authority
+immediately, even before its process exits. Monitoring continues. The
+journal records the obligation and the `owner_review` disposition. There is
+no automatic diagnosis or external notification to the owner.
+
+Run the regression tests without a physical machine.
+
+```sh
+POSITRON_NO_QEMU=1 python3 -m unittest tests.test_operator_e0 tests.test_operator_e0_score \
+    tests.test_operator_e3 tests.test_operator_e3_score tests.test_operator_e4
+```
+
+The deterministic cases use a simulated port and clock, including the
+2.5-second E3 bridge outage. They check that an applied trial survives
+that outage without a rollback intent, a longer loss fences the profile,
+and a successor respects an owner's hold. The published
+[E3 results](../results/OPERATOR-E3.md) describe the earlier supervisor.
+These regressions do not remeasure its service scores.
 
 ## Parallel Unix experiment — time to decide and time to serve
 

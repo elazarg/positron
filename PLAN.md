@@ -816,11 +816,12 @@ the mission even if a small program meets it more cheaply.
    The held-out model arm remains open. Two new
    [development trials](bench/operator/MEDIATED.md) passed all checks
    with model-directed decisions. Both conditions were known to the agent.
-   The latency budget is the report author's
-   choice from one calibration. Found on the way: the supervisor's
-   stale-evidence guard tries to revert the worker's change when the bridge
-   is lost, nothing decides after an escalation, and restarting the machine
-   lives in the test runner, not in the operator.
+   The latency budget came from one calibration. The
+   [updated supervisor](bench/operator/OVERSIGHT.md#bridge-loss-local-takeover-and-escalation)
+   now waits for exact trial readback before automatic rollback and
+   blocks worker changes on escalation. Recheck the earlier bridge-loss
+   cases in QEMU. Owner review has no automatic resolver and the test
+   runner still owns machine restart.
 - [ ] **E4 — Start moving inward.** Once the external worker distinguishes
    self-induced and service failures, revises a disproved diagnosis and
    resumes an interrupted repair, replay those cases with a resident decision
@@ -833,10 +834,10 @@ the mission even if a small program meets it more cheaply.
    decision as the Python policy on 961 recorded and 54 live projections,
    sleeping between them. Supervision, the journal, boot, local authority,
    takeover and the watchdog rule are not started.
-   [Report](bench/results/OPERATOR-E4-RESIDENT.md). It found that the
-   supervisor resumes a hart it finds parked, so a human's park is not yet
-   distinguishable from an accident; that has to be settled before any
-   authority moves inside.
+   [Report](bench/results/OPERATOR-E4-RESIDENT.md). An external owner
+   can now register a hold before parking a hart. A successor restores
+   those holds. Parks outside the hook still have no owner attribution.
+   Test the full owner path before any authority moves inside.
 
 Start E0 with a scorer regression. Give it a successful configuration readback,
 a worker's “fixed” claim and a client trace with missed requests. It must report

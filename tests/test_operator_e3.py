@@ -22,7 +22,7 @@ from typing import Any
 
 from bench import operator_e3 as e3
 from bench.operator import e3_client, e3_score
-from bench.operator.e0_records import decode_profile, reconstruct, summary_state
+from bench.operator.e0_records import decode_profile, encode_profile, reconstruct, summary_state
 from bench.operator.e0_supervisor import WorkerHandle
 from bench.operator.local_agent import Journal
 from harness.devices import record_format
@@ -205,6 +205,53 @@ class MachineRestart(unittest.TestCase):
         bench = self.bench()
         words = bench.last("mission")["mission_record"]["owner_words"]
         self.assertIn("retrievable after a reboot", words)
+
+    def unavailable(self):
+        bench = self.bench()
+        self.assertEqual(bench.degraded_then_try()["status"], "ok")
+        path = e3.PathProxy(bench.port, PROFILE, {})
+        bench.sup.port = path
+        path.dead_until = time.monotonic() + 60
+        return bench, path
+
+    def test_lost_bridge_defers_reversion_and_keeps_the_verified_change(self) -> None:
+        bench, path = self.unavailable()
+        bench.advance(1.2)  # The age limit fires before the heartbeat timeout.
+        self.assertIsNone(bench.sup.uncertain)
+        self.assertEqual(bench.sup.order, ["d1"])
+        reply = bench.send("resolve", decision="d1", action="revert",
+                           observations=["client/0"], claim="inconclusive")
+        self.assertEqual(reply["status"], "refused")
+        bench.advance(e3.BRIDGE_DEAD_S - 1.2)
+        path.dead_until = 0
+        bench.advance(2)
+        self.assertEqual(bench.sup.order, ["d1"])
+        self.assertEqual(bench.sup.profile, LIVE)
+        self.assertEqual(bench.port.profile_pokes, 2)
+        self.assertEqual(bench.last("trial_guard")["state"], "verified")
+        self.assertFalse(bench.sup.fenced)
+        self.assertTrue(bench.agrees())
+
+    def test_a_long_bridge_loss_fences_without_writing_a_reversion(self) -> None:
+        bench, path = self.unavailable()
+        bench.advance(10)
+        self.assertTrue(bench.sup.fenced)
+        self.assertEqual(bench.sup.order, ["d1"])
+        self.assertEqual(bench.kinds().count("escalation"), 1)
+        path.dead_until = 0
+        bench.advance(2)
+        self.assertEqual(bench.port.profile_pokes, 2)
+        self.assertTrue(bench.agrees())
+
+    def test_returning_bridge_must_show_the_exact_profile(self) -> None:
+        bench, path = self.unavailable()
+        bench.advance(e3.BRIDGE_DEAD_S)
+        bench.port.record = encode_profile(2, "live", 100, "d1")
+        path.dead_until = 0
+        bench.advance(2)
+        self.assertTrue(bench.sup.fenced)
+        self.assertEqual(bench.port.profile_pokes, 2)
+        self.assertEqual(bench.last("trial_guard")["state"], "contradicted")
 
     def test_a_change_on_trial_is_lost_with_the_machine_and_not_carried_over(self) -> None:
         bench = self.bench()

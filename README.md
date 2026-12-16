@@ -34,6 +34,11 @@ and monitoring checks to the Predator controller. Its five-second reports
 missed the one-second monitoring target. More frequent reporting has
 passed a timing replay only. The [plan](PLAN.md#immediate-work) tracks the next tests.
 
+The [external supervisor](bench/operator/OVERSIGHT.md#bridge-loss-local-takeover-and-escalation)
+checks the active trial before automatic rollback, honors declared owner holds
+and stops worker changes on escalation. These changes have deterministic
+regression tests. The scored pilots used the earlier supervisor.
+
 | Area | Evidence and limits |
 |---|---|
 | Physical x86 | [Bluetooth control](bench/results/X86-BLE.md) supports program replacement, rollback and a local shell. [Three observer replacements](bench/results/X86-BLE.md#observer-replacement) kept the journal intact on one boot. The controller stayed in place. |

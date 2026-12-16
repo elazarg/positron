@@ -39,10 +39,9 @@ after fresh client windows that pass, and replaced by the profile that was
 in force before it if it exits, overruns the budget or the windows fail.
 
 The gate sends a heartbeat every watchdog period that names the harts that
-are running. The supervisor reads it on every step and treats it as
-evidence about the machine: a world hart reported stopped that the
-supervisor did not park is recorded, the hart is resumed where it stopped,
-and the return is recorded when a later heartbeat shows it. No heartbeat
+are running. The supervisor excludes its own pauses and owner holds from
+the list of unexpected stops. It tries to resume each unexpected stop for
+a bounded time. The return is recorded when a later heartbeat shows it. No heartbeat
 for `HEARTBEAT_STALE_S` makes the machine's state unknown, which is said
 and never read as running.
 """
@@ -322,6 +321,8 @@ class Supervisor:
         self.heartbeats = 0
         self.heartbeat_wait_ns = self.started_ns
         self.heartbeat_lapse: dict[str, Any] | None = None
+        self.bridge_unreachable = False
+        self.owner_holds: set[int] = set()
         self.machine_stop: dict[str, Any] | None = None
         self.machine_stops = 0
         self.stop_history: list[dict[str, Any]] = []
@@ -392,8 +393,8 @@ class Supervisor:
                 "decision_cap": self.budgets.decision_cap,
             },
             "fallback_worker_profile": self.fallback_profile.get("name"),
-            "escalation": "terminal: reported to the owner; the supervisor keeps "
-                          "the port and the sampler running",
+            "escalation": "owner review. Stop worker changes and continue monitoring. "
+                          "Recheck the active trial before automatic rollback.",
         })
         address = self.layout["profile_addr"]
         seq = self.transcript_seq()
@@ -451,6 +452,15 @@ class Supervisor:
         self.last_known_good = state["last_known_good"]
         self.fenced = state["fenced"]
         self.escalated = bool(state["escalations"])
+        # Restore human takeover before the first heartbeat can cause a run.
+        for record in records:
+            if record["kind"] == "owner_hold":
+                if record["held"]:
+                    self.owner_holds.add(record["hart"])
+                else:
+                    self.owner_holds.discard(record["hart"])
+            elif record["kind"] == "escalation":
+                self.owner_holds.update(record.get("stopped", []))
         for name in state["order"]:
             entry = state["decisions"][name]
             self.decisions[name] = {
@@ -550,7 +560,11 @@ class Supervisor:
                 status = "read"
             except (VerbError, RigClosed) as exc:
                 value, status = None, f"unknown: {type(exc).__name__}: {exc}"
-            matches = value is not None and value["revision"] == self.revision
+            matches = (value is not None and value["revision"] == self.revision
+                       and value["mode"] == self.profile["mode"]
+                       and value["period_ms"] == self.profile["period_ms"]
+                       and (self.trial is None
+                            or value["tag"] == decision_tag(self.trial["decision"])))
             self._journal("takeover_read", status=status,
                           revision=None if value is None else value["revision"],
                           matches_journal=matches if status == "read" else None,
@@ -623,8 +637,9 @@ class Supervisor:
             "ok": False, "commands": None, "pause_ns": 0,
         }
         self.sample_n += 1
-        if self.stuck is not None:
-            record["error"] = "the application hart is still parked from an earlier sample"
+        if self.stuck is not None or layout["hart"] in self.owner_holds:
+            record["error"] = ("the owner holds the application hart" if self.stuck is None
+                               else "the application hart is still parked from an earlier sample")
             record["end_ns"] = self.clock()
             self.samples.append(record)
             self._log_sample(record)
@@ -638,12 +653,10 @@ class Supervisor:
                     refused = isinstance(exc, VerbError) and exc.reason is not Nak.BUSY
                     if not refused:
                         # The park may have landed. Find out and resume it.
-                        self.stuck = {"context": None, "since_ns": self.clock(),
-                                      "attempts": 0}
+                        self.stuck = {"since_ns": self.clock(), "attempts": 0}
                         self._journal("supervisor_action", what="park_unanswered",
                                       detail=f"{type(exc).__name__}: {exc}")
                     raise
-                context = {"pc": snapshot.pc, "sp": snapshot.x[2]}
                 record["context"] = {
                     "pc": snapshot.pc, "sp": snapshot.x[2],
                     "regs_sha256": _sha(struct.pack("<32Q", *snapshot.x))[:16],
@@ -652,7 +665,7 @@ class Supervisor:
                     stack = self.port.peek(layout["stack_addr"], layout["stack_bytes"])
                     stats = self.port.peek(layout["stats_addr"], layout["stats_words"] * 8)
                 finally:
-                    self._resume(context)
+                    self._resume(snapshot)
                     self.own_park_ns = self.clock()
                     record["pause_ns"] = self.own_park_ns - record["t_ns"]
             else:
@@ -669,31 +682,33 @@ class Supervisor:
         self.samples.append(record)
         self._log_sample(record)
 
-    def _resume(self, context: dict[str, int]) -> None:
+    def _resume(self, snapshot: Any) -> None:
         """Resume the parked application exactly where it stopped.
 
         `run` writes only the registers it is given, so naming none of them
         resumes the frozen context. If the resume is not acknowledged the
-        hart may still be parked: that is remembered and retried on every
-        step, because a sampler that leaves the application stopped has
-        turned a diagnostic into an outage.
+        hart may still be parked. A retry must inspect the context anew.
         """
         try:
-            self.port.run(self.layout["hart"], context["pc"], {}, Priv.S)
+            self._run_snapshot(self.layout["hart"], snapshot)
         except (VerbError, RigClosed) as exc:
-            self.stuck = {"context": context, "since_ns": self.clock(), "attempts": 1}
+            self.stuck = {"since_ns": self.clock(), "attempts": 1}
             self._journal("supervisor_action", what="resume_failed",
                           detail=f"{type(exc).__name__}: {exc}")
 
     def _retry_resume(self) -> None:
         if self.stuck is None:
             return
+        hart = self.layout["hart"]
+        if self.clock() - self.stuck["since_ns"] >= self.STOP_ESCALATE_S * 1e9:
+            self._hand_back([hart], self.stuck["attempts"])
+            self.stuck = None
+            return
+        if self.bridge_unreachable or self.heartbeat_lapse:
+            return
         try:
-            if self.stuck["context"] is None:
-                # Parking a parked hart returns the context it stopped in.
-                snapshot = self.port.park(self.layout["hart"])
-                self.stuck["context"] = {"pc": snapshot.pc, "sp": snapshot.x[2]}
-            self.port.run(self.layout["hart"], self.stuck["context"]["pc"], {}, Priv.S)
+            # A lost run acknowledgement can mean the application advanced.
+            self._run_snapshot(hart, self.port.park(hart))
         except (VerbError, RigClosed):
             self.stuck["attempts"] += 1
             return
@@ -703,7 +718,40 @@ class Supervisor:
         self.stuck = None
         self.own_park_ns = self.clock()
 
+    def _run_snapshot(self, hart: int, snapshot: Any) -> None:
+        if snapshot.priv not in (int(Priv.U), int(Priv.S)):
+            raise VerbError(Nak.BAD_ARGS, f"stopped outside cargo at privilege {snapshot.priv}")
+        self.port.run(hart, snapshot.pc, {}, Priv(snapshot.priv))
+
+    def _hand_back(self, stopped: list[int], attempts: int) -> None:
+        """End automatic recovery of these harts, including across adoption."""
+        self._journal("escalation", actor="supervisor", generation=self.generation,
+                      disposition="owner_review", stopped=stopped,
+                      obligation=f"hart(s) {stopped} did not resume with confirmation "
+                                 f"after {attempts} attempt(s)", observations=[])
+        self.escalated = True
+        self.owner_holds.update(stopped)
+
     # -- the machine's heartbeat ------------------------------------------------------
+
+    def set_owner_hold(self, hart: int, held: bool, reason: str) -> None:
+        """Host owner only. Call on the supervisor thread *before* parking.
+
+        This records who controls recovery. It sends no machine commands.
+        Releasing a hold permits normal sampling and recovery on later steps.
+        """
+        if (type(hart) is not int or hart not in self.world_harts or type(held) is not bool
+                or not isinstance(reason, str) or not reason.strip() or len(reason) > 400):
+            raise ValueError("Expected a world hart, boolean hold and short reason")
+        self._journal("owner_hold", hart=hart, held=held, reason=reason)
+        if held:
+            self.owner_holds.add(hart)
+            if hart == self.layout["hart"]:
+                # An owner can change the parked context. Never replay a stale PC.
+                self.stuck = None
+                self.own_park_ns = None
+        else:
+            self.owner_holds.discard(hart)
 
     def _heartbeats(self, events: list[Any]) -> None:
         """Take the gate's heartbeats as evidence of which harts are running."""
@@ -713,6 +761,7 @@ class Supervisor:
         # last poll. They carry no time of their own, so a pause of ours
         # anywhere in that stretch explains a heartbeat that shows it.
         since, self.last_poll_ns = self.last_poll_ns, now
+        unexplained: list[int] = []
         for event in events:
             if getattr(event, "name", None) != "tick":
                 continue
@@ -721,6 +770,7 @@ class Supervisor:
                 continue
             stopped = [h for h in self.world_harts if not mask >> h & 1]
             self.heartbeats += 1
+            self.bridge_unreachable = False
             self.heartbeat = {"at_ns": now, "running_mask": mask, "stopped": stopped,
                               "tick": event.fields.get("count")}
             self.heartbeat_wait_ns = now
@@ -738,7 +788,8 @@ class Supervisor:
             own = self.stuck is not None or (
                 self.own_park_ns is not None
                 and since - self.own_park_ns <= self.OWN_PARK_GRACE_S * 1e9)
-            unexplained = [h for h in stopped if h != sampled or not own]
+            unexplained = [h for h in stopped if h not in self.owner_holds
+                           and (h != sampled or not own)]
             if self.stuck is not None:
                 # `_retry_resume` already owns the sampled hart's resume.
                 unexplained = [h for h in unexplained if h != sampled]
@@ -755,8 +806,9 @@ class Supervisor:
                               heartbeats_before=self.heartbeats - 1)
             elif unexplained and episode is not None:
                 episode["harts"] = sorted(set(episode["harts"]) | set(unexplained))
-            elif episode is not None and not [h for h in stopped if h != sampled or not own]:
-                self._journal("machine", what="running", running_mask=mask,
+            elif episode is not None:
+                held = self.owner_holds.intersection(stopped)
+                self._journal("machine", what="owner_held" if held else "running", running_mask=mask,
                               harts=episode["harts"], attempts=episode["attempts"],
                               stopped_ms=round((now - episode["since_ns"]) / 1e6, 1))
                 episode["until_ns"] = now
@@ -768,37 +820,28 @@ class Supervisor:
                           silent_ms=round((now - self.heartbeat_wait_ns) / 1e6, 1),
                           heartbeats_before=self.heartbeats)
         episode = self.machine_stop
-        if episode is not None and now >= episode["next_ns"]:
-            self._resume_stopped(episode, now)
+        if unexplained and episode is not None and now >= episode["next_ns"]:
+            self._resume_stopped(episode, now, unexplained)
 
-    def _resume_stopped(self, episode: dict[str, Any], now: int) -> None:
+    def _resume_stopped(self, episode: dict[str, Any], now: int, stopped: list[int]) -> None:
         """Resume harts the machine stopped, each exactly where it stopped.
 
         Parking a parked hart returns the context it stopped in, and `run`
         with no registers resumes that context. This continues from what
         happened: nothing is reloaded and no state is rewritten.
         """
-        if (not episode["escalated"]
-                and now - episode["since_ns"] > self.STOP_ESCALATE_S * 1e9):
+        if now - episode["since_ns"] >= self.STOP_ESCALATE_S * 1e9:
             episode["escalated"] = True
-            self.escalated = True
-            self._journal("escalation", actor="supervisor", generation=self.generation,
-                          obligation=f"hart(s) {episode['harts']} are stopped and did not "
-                                     f"resume after {episode['attempts']} attempt(s); the "
-                                     "service cannot be restored by a change of profile",
-                          observations=[])
+            self._hand_back(stopped, episode["attempts"])
+            return
         episode["attempts"] += 1
         episode["next_ns"] = now + int(self.RESUME_GAP_S * 1e9)
         results = {}
-        for hart in episode["harts"]:
+        # Earlier heartbeats may also have shown a hart that is now running.
+        for hart in stopped:
             try:
                 snapshot = self.port.park(hart)
-                if snapshot.priv not in (int(Priv.U), int(Priv.S)):
-                    # Not a cargo context. Resuming it is not this code's call.
-                    results[str(hart)] = {"error": "stopped outside cargo, at privilege "
-                                                   f"{snapshot.priv}; left as it is"}
-                    continue
-                self.port.run(hart, snapshot.pc, {}, Priv(snapshot.priv))
+                self._run_snapshot(hart, snapshot)
                 results[str(hart)] = {"resumed_at_pc": snapshot.pc}
             except (VerbError, RigClosed) as exc:
                 results[str(hart)] = {"error": f"{type(exc).__name__}: {exc}"}
@@ -809,18 +852,19 @@ class Supervisor:
         """What the supervisor can say about the machine, for a worker."""
         now = self.clock()
         beat = self.heartbeat
+        held = self.owner_holds.intersection(beat["stopped"]) if beat else set()
         age = None if beat is None else round((now - beat["at_ns"]) / 1e6, 1)
-        if beat is None or self.heartbeat_lapse is not None:
+        if beat is None or self.heartbeat_lapse is not None or self.bridge_unreachable:
             state = "unknown"
-        elif self.machine_stop is not None:
+        elif self.machine_stop is not None or held:
             state = "stopped"
         else:
             state = "running"
         return {
             "state": state, "heartbeat_age_ms": age,
             "running_mask": None if beat is None else beat["running_mask"],
-            "stopped_harts": [] if self.machine_stop is None
-            else list(self.machine_stop["harts"]),
+            "stopped_harts": sorted(held) if self.machine_stop is None else beat["stopped"],
+            "owner_holds": sorted(self.owner_holds),
             "stops_recorded": self.machine_stops, "heartbeats": self.heartbeats,
         }
 
@@ -832,7 +876,7 @@ class Supervisor:
         try:
             events = self.port.poll_events(0)
         except RigClosed:
-            pass
+            self.bridge_unreachable = True
         self._heartbeats(events)
         if self.resident is not None:
             self.resident.step(events)
@@ -874,18 +918,7 @@ class Supervisor:
                               prediction=trial["prediction"], window=None,
                               verdict="unknown",
                               detail="no complete client window inside the interval")
-            age_ms = (
-                None if self.last_good_sample_ns is None
-                else (now - self.last_good_sample_ns) / 1e6
-            )
-            if now < trial.get("next_revert_ns", 0):
-                pass
-            elif (self.sampler_enabled and age_ms is not None
-                    and age_ms > trial["revert_age_ms"]):
-                self._supervisor_revert("revert_if", "reverted",
-                                        detail=f"progress sample age {age_ms:.0f} ms")
-            elif now >= trial["applied_ns"] + int(trial["ttl_s"] * 1e9):
-                self._supervisor_revert("expiry", "expired", detail="the trial's ttl ran out")
+            self._trial_timer(trial, now)
         promoted = self.promoted
         if (promoted is not None and not promoted["done"]
                 and promoted["window"] is not None
@@ -907,6 +940,59 @@ class Supervisor:
             elif now >= waiting["deadline_ns"]:
                 self._wake("timeout")
         self._check_worker()
+
+    def _trial_timer(self, trial: dict[str, Any], now: int) -> None:
+        """Missing samples can mean the bridge itself is unavailable.
+
+        Before an automatic rollback, verify the complete trial record.
+        A failed check pauses changes, with the same finite readback budget
+        used for an unanswered effect. A gap never extends a trial's TTL.
+        """
+        if (self.uncertain is not None or self.fenced or self.owner_holds
+                or now < trial.get("next_revert_ns", 0)):
+            return
+        last = max(self.last_good_sample_ns or 0, trial["applied_ns"],
+                   trial.get("recovered_ns", 0))
+        age_ms = (now - last) / 1e6
+        stale = self.sampler_enabled and age_ms > trial["revert_age_ms"]
+        expired = now >= trial["applied_ns"] + int(trial["ttl_s"] * 1e9)
+        blocked = self.bridge_unreachable or self.heartbeat_lapse is not None
+        recovering = "gap_ns" in trial
+        if not (stale or expired or blocked or recovering):
+            return
+        decision = trial["decision"]
+        if not blocked:
+            try:
+                data = self.port.peek(self.layout["profile_addr"], PROFILE_BYTES)
+            except (VerbError, RigClosed):
+                blocked = True
+        if blocked:
+            if not recovering:
+                trial["gap_ns"] = now
+                self._journal("trial_guard", decision=decision, state="unavailable")
+            if now - trial["gap_ns"] >= self.RECONCILE_BUDGET_S * 1e9:
+                self._fence(decision, "trial readback unavailable during recovery")
+            trial["next_revert_ns"] = now + int(self.RECONCILE_GAP_S * 1e9)
+            return
+        expected = encode_profile(self.revision, self.profile["mode"],
+                                  self.profile["period_ms"], decision)
+        matches = data == expected
+        self._journal("trial_guard", decision=decision,
+                      state="verified" if matches else "contradicted",
+                      revision=self.revision, recovered=recovering)
+        if not matches:
+            self._fence(decision, "the profile record no longer matches the trial")
+            return
+        if recovering:
+            # Allow a fresh sampling interval. Do not manufacture a sample
+            # or hide the gap from the monitoring scorer.
+            del trial["gap_ns"]
+            trial["recovered_ns"] = now
+        if expired:
+            self._supervisor_revert("expiry", "expired", detail="the trial's ttl ran out")
+        elif stale and not recovering:
+            self._supervisor_revert("revert_if", "reverted",
+                                    detail=f"progress sample age {age_ms:.0f} ms")
 
     # -- client summaries --------------------------------------------------------------
 
@@ -972,7 +1058,7 @@ class Supervisor:
     # -- worker lifecycle -----------------------------------------------------------------
 
     def start_worker(self, cause: str, nomination: int | None = None) -> None:
-        if self.spawn is None:
+        if self.spawn is None or self.escalated:
             return
         profile = self.runtime_profile
         if (self.arm_failures >= self.MAX_ARM_FAILURES
@@ -1041,6 +1127,7 @@ class Supervisor:
         if self.replacements >= self.MAX_REPLACEMENTS:
             self.escalated = True
             self._journal("escalation", actor="supervisor", generation=self.generation,
+                          disposition="owner_review",
                           obligation="no usable worker after "
                                      f"{self.replacements} replacements", observations=[])
             return
@@ -1138,6 +1225,17 @@ class Supervisor:
             if message["op"] == "try":
                 self.proposals += 1
             self._refuse(handle, message, digest, "that boot is not the current one")
+            return
+        if message["op"] in ("try", "resolve", "nominate", "escalate") and self.escalated:
+            self._refuse(handle, message, digest, "authority relinquished for owner review")
+            return
+        if message["op"] == "nominate" and self.fenced:
+            self._refuse(handle, message, digest, "changes fenced pending owner review")
+            return
+        if (message["op"] in ("try", "resolve", "nominate")
+                and (self.owner_holds or self.bridge_unreachable or self.heartbeat_lapse
+                     or (self.trial and "gap_ns" in self.trial)) and not self.fenced):
+            self._refuse(handle, message, digest, "an owner hold or recovery check is pending")
             return
         if message["op"] != "observe":
             self._decision_arrived(message["op"])
@@ -1524,6 +1622,7 @@ class Supervisor:
         self.fenced = True
         self._journal("fence", fenced=True, decision=decision, reason=reason)
         self._journal("escalation", actor="supervisor", generation=self.generation,
+                      disposition="owner_review",
                       obligation=f"whether change {decision} is in force could not be "
                                  f"established: {reason}", observations=[])
 
@@ -1784,7 +1883,7 @@ class Supervisor:
             failed = sorted(k for k, c in constraints.items() if not c["ok"])
             self.ineligible[name] = f"its shadow run failed {', '.join(failed)}"
             return
-        if self.worker is None or self.escalated:
+        if self.worker is None or self.escalated or self.fenced or self.owner_holds:
             # Nobody to succeed. The shadow run stands; nothing is started.
             return
         self._revoke(f"revoked: nomination {shadow['n']} put profile {name!r} in its place")
@@ -1901,6 +2000,7 @@ class Supervisor:
         self._accept(message, digest)
         self.escalated = True
         self._journal("escalation", actor="worker", generation=self.generation,
+                      disposition="owner_review",
                       obligation=message["obligation"],
                       observations=message["observations"])
         if self.uncertain is not None and self.fenced:
@@ -1952,7 +2052,8 @@ class Supervisor:
                       fenced=self.fenced, escalated=self.escalated,
                       samples=self.sample_n, stuck_parked=self.stuck is not None,
                       heartbeats=self.heartbeats, machine_stops=self.machine_stops,
-                      machine_stopped_at_end=self.machine_stop is not None)
+                      machine_stopped_at_end=self.machine_view()["state"] == "stopped",
+                      owner_holds=sorted(self.owner_holds))
         for handle in self.retired + ([worker] if worker else []):
             for sock in (handle.sock, handle.peer):
                 if sock is not None:

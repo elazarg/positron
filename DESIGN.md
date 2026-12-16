@@ -504,6 +504,15 @@ the request and deadline. This lets us score decisions separately from
 the adapter. The pilot agent can read the fixtures and code, so these
 runs cannot measure judgment on unseen incidents.
 
+The [supervisor](bench/operator/OVERSIGHT.md#bridge-loss-local-takeover-and-escalation)
+distinguishes a failed sampler from a failed control connection. A missing
+heartbeat or closed bridge suspends changes. Before automatic rollback
+the full trial record must still match. A conflicting record or six seconds
+of failed readback fences changes for owner review. An explicit owner hold
+survives supervisor replacement. Only the host owner can register one.
+Escalation immediately ends the worker's authority to change the world.
+Monitoring continues while the obligation awaits owner review.
+
 The next experiment gives the external operator responsibility for an outcome
 over time. Two things can go wrong independently. The installed world can
 violate an obligation, and the operator's own attempts to understand or repair
