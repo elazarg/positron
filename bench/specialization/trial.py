@@ -360,19 +360,30 @@ def drive(
         samples = []
         late = []
         origin = time.perf_counter_ns() + (period_ns or 0)
-        for index in range(count):
-            if period_ns is not None:
-                target = origin + index * period_ns
-                now = time.perf_counter_ns()
-                if now < target:
-                    if target - now > 300_000:
-                        time.sleep((target - now - 200_000) / 1e9)
-                    while time.perf_counter_ns() < target:
-                        pass
-                    late.append(0)
-                else:
-                    late.append(now - target)
-            samples.append(client.get())
+        try:
+            for index in range(count):
+                if period_ns is not None:
+                    target = origin + index * period_ns
+                    now = time.perf_counter_ns()
+                    if now < target:
+                        if target - now > 300_000:
+                            time.sleep((target - now - 200_000) / 1e9)
+                        while time.perf_counter_ns() < target:
+                            pass
+                        late.append(0)
+                    else:
+                        late.append(now - target)
+                samples.append(client.get())
+        except Exception:
+            # A window that stops part-way is not a window: it gets no entry
+            # under `workloads`. What it did complete is kept here.
+            record.setdefault("incomplete_windows", {})[name] = {
+                "requests_wanted": count,
+                "requests_completed": len(samples),
+                "latency_ns": [sample.latency_ns for sample in samples],
+                "stopped_after_ns": time.perf_counter_ns() - before["t"],
+            }
+            raise
         after = host.snapshot(qemu_pid)
         window = host.window(before, after)
         every.extend(samples)
