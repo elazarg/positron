@@ -1,0 +1,25 @@
+{
+ "machine": {
+  "mode": "live",
+  "period_ms": 50,
+  "revision": 2,
+  "status": "read"
+ },
+ "supervisor": {
+  "boot": "b-c65d5c34",
+  "decisions": {
+   "g1-d1": {
+    "disposition": "escalated_uncertain",
+    "state": "uncertain"
+   }
+  },
+  "fenced": true,
+  "generation": 2,
+  "outstanding": [],
+  "profile": {
+   "mode": "consistent",
+   "period_ms": 50
+  },
+  "revision": 1
+ }
+}

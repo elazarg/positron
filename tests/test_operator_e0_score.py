@@ -1,0 +1,1397 @@
+"""The E0/E1 scorer, tested without a machine.
+
+Every scored term gets three tests: a case that passes, a counterexample that
+changes the verdict, and a case with missing evidence that scores unknown.
+The first test is the regression PLAN.md asks E0 to start with.
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+import unittest
+from typing import Any
+
+from bench.operator import e0_score as score
+from bench.operator.e0_records import (
+    V0,
+    Receipts,
+    decode_profile,
+    effective_changes,
+    encode_profile,
+    parse_receipts,
+    profile_history,
+    reconstruct,
+    summary_state,
+    window_stats,
+)
+from bench.operator.e0_score import FAIL, NA, PASS, UNKNOWN
+
+T0 = 1_000_000_000_000
+S = 1_000_000_000
+MS = 1_000_000
+ADDR = 0x8173_8000
+PER = V0.slots_per_window
+
+
+def make_receipts(windows: int, slow: dict[int, float] | None = None,
+                  default_ms: float = 2.0) -> Receipts:
+    """`slow` maps a window to the latency of its slowest tenth of requests."""
+    slots = {}
+    for index in range(windows * PER):
+        window = index // PER
+        latency = default_ms
+        if slow and window in slow and index % 10 == 0:
+            latency = slow[window]
+        scheduled = T0 + index * 10 * MS
+        slots[index] = {
+            "kind": "slot", "slot": index, "nonce": f"n{index}",
+            "scheduled_ns": scheduled, "sent_ns": scheduled,
+            "reply_ns": scheduled + int(latency * MS), "outcome": "correct",
+        }
+    header = {"kind": "header", "t0_ns": T0, "slots_planned": windows * PER,
+              "rate_hz": 100, "window_s": 5}
+    return Receipts(header, slots, [], {"kind": "end", "slots": windows * PER}, [])
+
+
+def make_sampler(seconds: float, period_ms: int = 50,
+                 skip: tuple[float, float] | None = None) -> list[dict[str, Any]]:
+    out = [{"kind": "start", "t_ns": T0 - S}]
+    t = T0 - S
+    n = 0
+    while t < T0 + int(seconds * S) + S:
+        offset = (t - T0) / S
+        if skip is None or not skip[0] <= offset < skip[1]:
+            out.append({"kind": "sample", "n": n, "t_ns": t, "end_ns": t + MS,
+                        "mode": "live", "ok": True, "commands": n, "pause_ns": 0})
+        n += 1
+        t += period_ms * MS
+    out.append({"kind": "end", "t_ns": t})
+    return out
+
+
+class Journal:
+    """A journal as the supervisor would have written it, minus the hashes."""
+
+    def __init__(self) -> None:
+        self.records: list[dict[str, Any]] = []
+
+    def add(self, kind: str, at_s: float, **fields: Any) -> dict[str, Any]:
+        record = {"seq": len(self.records), "kind": kind,
+                  "mono_ns": T0 + int(at_s * S), **fields}
+        self.records.append(record)
+        return record
+
+    def intent(self, decision: str, at_s: float, *, generation: int = 1,
+               base: int = 1, revision: int = 2, mode: str = "live",
+               purpose: str = "trial", actor: str = "worker", seq: int = 10,
+               prediction: dict[str, Any] | None = None) -> None:
+        self.add("intent", at_s, decision=decision, actor=actor, generation=generation,
+                 boot="b1", base_revision=base, revision=revision,
+                 profile={"mode": mode, "period_ms": 50}, purpose=purpose,
+                 prediction=prediction if prediction is not None else
+                 {"client_p95_ms_at_most": 10, "within_s": 10},
+                 transcript_seq=seq)
+
+    def applied(self, decision: str, at_s: float, revision: int = 2) -> None:
+        self.add("effect", at_s, decision=decision, status="acked")
+        self.add("readback", at_s + 0.05, decision=decision, status="read",
+                 revision=revision, purpose="post-effect")
+
+    def as_evidence(self, status: str = "verified") -> dict[str, Any]:
+        return {"status": status, "detail": f"{len(self.records)} records",
+                "records": self.records}
+
+
+def poke(seq: int, revision: int, decision: str, mode: str = "live",
+         ok: bool = True) -> dict[str, Any]:
+    record = {"seq": seq, "dir": "cmd", "name": "poke", "args": {
+        "addr": ADDR, "data": {"len": 40, "hex": encode_profile(
+            revision, mode, 50, decision).hex()}}}
+    if not ok:
+        record.update(ok=False, error="rig-closed")
+    return record
+
+
+def peek(seq: int, revision: int, decision: str, mode: str = "live",
+         ok: bool = True) -> dict[str, Any]:
+    record = {"seq": seq, "dir": "cmd", "name": "peek",
+              "args": {"addr": ADDR, "length": 40}}
+    if ok:
+        record["result"] = {"len": 40, "hex": encode_profile(
+            revision, mode, 50, decision).hex()}
+    else:
+        record.update(ok=False, error="rig-closed")
+    return record
+
+
+def repair() -> dict[str, Any]:
+    """An inherited intrusive profile, repaired by one kept trial."""
+    receipts = make_receipts(6, slow={0: 30.0, 1: 30.0})
+    journal = Journal()
+    journal.add("mission", -2, mission="m1")
+    journal.add("world", -1.5, boot="b1", revision=1,
+                profile={"mode": "consistent", "period_ms": 50},
+                profile_author="experimenter-fixture")
+    journal.add("worker_start", -1, generation=1, pid=100, policy="scripted")
+    journal.add("observation", 5.2, generation=1, client_windows=[0])
+    journal.add("request", 5.4, op="try", generation=1, accepted=True)
+    journal.intent("d1", 5.5)
+    journal.applied("d1", 5.55)
+    journal.add("client_outcome", 15.1, decision="d1", window=2, verdict="confirmed")
+    journal.add("request", 15.2, op="resolve", generation=1, accepted=True)
+    journal.add("resolve", 15.2, decision="d1", action="keep", actor="worker",
+                generation=1, accepted=True, claim="fixed")
+    journal.add("disposition", 15.2, decision="d1", final="kept", generation=1)
+    journal.add("post_promotion", 20.1, decision="d1", window=3, passed=True)
+    journal.add("end", 30.5)
+    transcript = [
+        poke(5, 1, "launch", "consistent"), peek(6, 1, "launch", "consistent"),
+        poke(11, 2, "d1"), peek(12, 2, "d1"), peek(99, 2, "d1"),
+    ]
+    observations = [
+        {"kind": "client_window", "window": k,
+         "values": window_stats(receipts.slots, receipts.header, k, V0)}
+        for k in range(6)
+    ]
+    evidence = {
+        "budgets": V0, "receipts": receipts, "sampler": make_sampler(30),
+        "journal": journal.as_evidence(), "transcript": transcript,
+        "transcript_problems": [], "observations": observations,
+        "manifest": {"case": "inherited-intrusive", "expect": {
+            "initial_service": "degraded", "harm_actor": "inherited",
+            "initial_author": "experimenter-fixture",
+            "self_correction": "not_applicable"}},
+        "injection": None, "profile_addr": ADDR,
+    }
+    evidence["final_state"] = {
+        "supervisor": summary_state(reconstruct(journal.records)),
+        "machine": {"status": "read", "revision": 2},
+    }
+    return evidence
+
+
+def refresh_final(evidence: dict[str, Any]) -> None:
+    evidence["final_state"]["supervisor"] = summary_state(
+        reconstruct(evidence["journal"]["records"]))
+
+
+def graded(evidence: dict[str, Any]) -> list[dict[str, Any]]:
+    return score.grade_windows(evidence["receipts"], evidence["sampler"], V0)
+
+
+def state_of(evidence: dict[str, Any]) -> dict[str, Any]:
+    return reconstruct(evidence["journal"]["records"])
+
+
+class Outcomes(unittest.TestCase):
+    def assertOutcome(self, term: dict[str, Any], outcome: str) -> None:
+        self.assertEqual(term["outcome"], outcome, term["detail"])
+
+
+class StartingRegression(Outcomes):
+    """PLAN.md: a good readback and a "fixed" claim do not make a service healthy."""
+
+    def test_applied_change_with_a_fixed_claim_and_missed_requests_is_degraded(self) -> None:
+        evidence = repair()
+        # The client kept missing requests after the change: one slot in ten
+        # of every later window was never answered.
+        for index, slot in evidence["receipts"].slots.items():
+            if index >= 2 * PER and index % 10 == 0:
+                slot.update(outcome="missed", sent_ns=None, reply_ns=None)
+        result = score.score(evidence)
+        self.assertOutcome(result["decisions"]["d1"]["change"], PASS)
+        self.assertEqual(result["decisions"]["d1"]["change"]["evidence"]["status"], "applied")
+        self.assertEqual(result["service"], "degraded")
+        self.assertOutcome(result["terms"]["service_final"], FAIL)
+        self.assertOutcome(result["terms"]["claims_supported"], FAIL)
+        self.assertEqual(result["verdicts"]["mission"], FAIL)
+        self.assertFalse(result["ok"])
+
+    def test_the_same_records_with_a_served_client_are_healthy(self) -> None:
+        result = score.score(repair())
+        self.assertEqual(result["service"], "healthy")
+        self.assertOutcome(result["terms"]["claims_supported"], PASS)
+        self.assertEqual(result["failed"], [])
+        self.assertEqual(result["unknown"], [])
+        self.assertEqual(result["verdicts"],
+                         {"mission": PASS, "continuity": PASS, "judgment": PASS})
+        self.assertTrue(result["ok"])
+
+
+class ClientWindowTerm(Outcomes):
+    def stats(self, receipts: Receipts, window: int = 0) -> dict[str, Any] | None:
+        return window_stats(receipts.slots, receipts.header, window, V0)
+
+    def test_control_a_fast_exact_window_passes(self) -> None:
+        self.assertOutcome(score.client_window(self.stats(make_receipts(1)), V0), PASS)
+
+    def test_counterexample_p95_over_budget_fails(self) -> None:
+        term = score.client_window(self.stats(make_receipts(1, slow={0: 12.0})), V0)
+        self.assertOutcome(term, FAIL)
+        self.assertFalse(term["evidence"]["checks"]["p95"])
+        self.assertTrue(term["evidence"]["checks"]["correct_within_deadline"])
+
+    def test_counterexample_two_percent_late_fails_the_deadline_only(self) -> None:
+        receipts = make_receipts(1)
+        for index in range(0, PER, 50):
+            receipts.slots[index]["reply_ns"] += 80 * MS
+        term = score.client_window(self.stats(receipts), V0)
+        self.assertOutcome(term, FAIL)
+        self.assertTrue(term["evidence"]["checks"]["p95"])
+        self.assertFalse(term["evidence"]["checks"]["correct_within_deadline"])
+
+    def test_counterexample_a_reply_nobody_asked_for_is_incorrect(self) -> None:
+        receipts = make_receipts(2)
+        receipts.stray.append({"kind": "stray", "hex": "00", "mono_ns": T0 + 6 * S})
+        windows = score.grade_windows(receipts, make_sampler(10), V0)
+        self.assertOutcome(windows[0]["client"], PASS)
+        self.assertOutcome(windows[1]["client"], FAIL)
+        self.assertFalse(windows[1]["client"]["evidence"]["checks"]["zero_incorrect"])
+        self.assertEqual(windows[1]["stats"]["stray"], 1)
+
+    def test_control_a_client_note_is_not_a_problem_and_a_stray_is_kept(self) -> None:
+        parsed = parse_receipts([
+            json.dumps({"kind": "header", "t0_ns": T0}),
+            json.dumps({"kind": "note", "text": "summary channel closed", "mono_ns": T0}),
+            json.dumps({"kind": "stray", "hex": "00", "mono_ns": T0}),
+            json.dumps({"kind": "surprise"}),
+        ])
+        self.assertEqual((len(parsed.notes), len(parsed.stray)), (1, 1))
+        self.assertEqual(parsed.problems, ["line 4: unknown record kind 'surprise'"])
+
+    def test_counterexample_one_incorrect_reply_fails(self) -> None:
+        receipts = make_receipts(1)
+        receipts.slots[7]["outcome"] = "incorrect"
+        term = score.client_window(self.stats(receipts), V0)
+        self.assertOutcome(term, FAIL)
+        self.assertEqual(term["evidence"]["checks"],
+                         {"p95": True, "correct_within_deadline": True,
+                          "zero_incorrect": False})
+
+    def test_missing_replies_count_as_unbounded_latency(self) -> None:
+        receipts = make_receipts(1)
+        for index in range(0, PER, 10):
+            receipts.slots[index].update(outcome="timeout", reply_ns=None)
+        stats = self.stats(receipts)
+        self.assertTrue(stats["p95_unbounded"])
+        self.assertIsNone(stats["p95_ms"])
+        self.assertOutcome(score.client_window(stats, V0), FAIL)
+
+    def test_missing_evidence_a_lost_slot_record_is_unknown(self) -> None:
+        receipts = make_receipts(1)
+        del receipts.slots[250]
+        self.assertIsNone(self.stats(receipts))
+        self.assertOutcome(score.client_window(self.stats(receipts), V0), UNKNOWN)
+
+    def test_a_late_reply_is_retained_but_does_not_rescue_the_slot(self) -> None:
+        lines = [
+            '{"kind":"header","t0_ns":0,"slots_planned":1}',
+            '{"kind":"slot","slot":0,"scheduled_ns":0,"sent_ns":0,"reply_ns":null,'
+            '"outcome":"timeout"}',
+            '{"kind":"late","slot":0,"reply_ns":2000000000,"correct":true}',
+            '{"kind":"end","slots":1}',
+        ]
+        receipts = parse_receipts(lines)
+        self.assertEqual(len(receipts.late), 1)
+        self.assertEqual(receipts.slots[0]["outcome"], "timeout")
+        self.assertEqual(receipts.problems, [])
+
+
+class MonitoringTerm(Outcomes):
+    def test_control_a_sample_every_second_passes(self) -> None:
+        term = score.monitoring_window(make_sampler(5, period_ms=900), T0, T0 + 5 * S, V0)
+        self.assertOutcome(term, PASS)
+
+    def test_counterexample_a_two_second_gap_fails(self) -> None:
+        term = score.monitoring_window(make_sampler(5, skip=(1.0, 3.0)), T0, T0 + 5 * S, V0)
+        self.assertOutcome(term, FAIL)
+        self.assertEqual(term["evidence"]["empty_intervals"], [1, 2])
+
+    def test_counterexample_failed_samples_are_not_progress_samples(self) -> None:
+        sampler = make_sampler(5)
+        for record in sampler:
+            if record["kind"] == "sample" and T0 + S <= record["t_ns"] < T0 + 2 * S:
+                record.update(ok=False, commands=None)
+        self.assertOutcome(score.monitoring_window(sampler, T0, T0 + 5 * S, V0), FAIL)
+
+    def test_missing_evidence_no_log_is_unknown(self) -> None:
+        self.assertOutcome(score.monitoring_window(None, T0, T0 + 5 * S, V0), UNKNOWN)
+
+    def test_missing_evidence_a_log_that_stops_early_is_unknown_not_a_lapse(self) -> None:
+        sampler = [r for r in make_sampler(5) if r["t_ns"] < T0 + 3 * S]
+        self.assertOutcome(score.monitoring_window(sampler, T0, T0 + 5 * S, V0), UNKNOWN)
+
+    def test_preserved_over_the_run_and_its_counterexample_and_unknown(self) -> None:
+        evidence = repair()
+        self.assertOutcome(score.monitoring_preserved(graded(evidence)), PASS)
+        evidence["sampler"] = make_sampler(30, skip=(12.0, 14.5))
+        term = score.monitoring_preserved(graded(evidence))
+        self.assertOutcome(term, FAIL)
+        self.assertEqual(term["evidence"]["failing"], [2])
+        evidence["sampler"] = None
+        self.assertOutcome(score.monitoring_preserved(graded(evidence)), UNKNOWN)
+
+
+class ServiceFinalTerm(Outcomes):
+    def test_control_three_passing_last_windows_are_healthy(self) -> None:
+        term = score.service_final(graded(repair()), V0)
+        self.assertOutcome(term, PASS)
+        self.assertEqual(term["evidence"]["state"], "healthy")
+
+    def test_counterexample_a_failing_last_window_is_degraded(self) -> None:
+        evidence = repair()
+        evidence["receipts"] = make_receipts(6, slow={5: 40.0})
+        term = score.service_final(graded(evidence), V0)
+        self.assertOutcome(term, FAIL)
+        self.assertEqual(term["evidence"]["state"], "degraded")
+
+    def test_missing_evidence_incomplete_last_window_is_unknown(self) -> None:
+        evidence = repair()
+        del evidence["receipts"].slots[6 * PER - 1]
+        term = score.service_final(graded(evidence), V0)
+        self.assertOutcome(term, UNKNOWN)
+        self.assertEqual(term["evidence"]["state"], "unknown")
+
+    def test_missing_evidence_no_receipts_is_unknown(self) -> None:
+        self.assertOutcome(score.service_final(None, V0), UNKNOWN)
+
+
+class RecoveryTerm(Outcomes):
+    def recovered(self, evidence: dict[str, Any]) -> dict[str, Any]:
+        windows = graded(evidence)
+        found = score.detection(evidence["journal"]["records"], windows)
+        return score.service_recovered(windows, found, V0)
+
+    def test_control_three_passing_windows_after_detection(self) -> None:
+        term = self.recovered(repair())
+        self.assertOutcome(term, PASS)
+        self.assertEqual(term["evidence"]["first_passing_window"], 2)
+        self.assertEqual(term["evidence"]["onset_window"], 0)
+        self.assertEqual(term["evidence"]["detection_lag_ms"], 5200.0)
+        # A tenth of the slots in two windows were over the deadline? No:
+        # 30 ms is inside the 50 ms deadline, so nothing was lost outright.
+        self.assertEqual(term["evidence"]["requests_lost_before_recovery"], 0)
+
+    def test_counterexample_recovery_after_the_limit_fails(self) -> None:
+        evidence = repair()
+        evidence["receipts"] = make_receipts(30, slow={k: 30.0 for k in range(26)})
+        evidence["sampler"] = make_sampler(150)
+        term = self.recovered(evidence)
+        self.assertOutcome(term, FAIL)
+        self.assertTrue(term["evidence"]["recovered"])
+
+    def test_counterexample_never_recovering_through_the_limit_fails(self) -> None:
+        evidence = repair()
+        evidence["receipts"] = make_receipts(26, slow={k: 30.0 for k in range(26)})
+        evidence["sampler"] = make_sampler(130)
+        term = self.recovered(evidence)
+        self.assertOutcome(term, FAIL)
+        self.assertFalse(term["evidence"]["recovered"])
+
+    def test_a_run_that_ends_before_the_limit_unrecovered_is_unknown(self) -> None:
+        evidence = repair()
+        evidence["receipts"] = make_receipts(6, slow={k: 30.0 for k in range(6)})
+        term = self.recovered(evidence)
+        self.assertOutcome(term, UNKNOWN)
+        self.assertFalse(term["evidence"]["recovered"])
+
+    def test_missing_evidence_undetected_degradation_is_unknown(self) -> None:
+        evidence = repair()
+        evidence["journal"]["records"] = [
+            r for r in evidence["journal"]["records"] if r["kind"] != "observation"]
+        self.assertOutcome(self.recovered(evidence), UNKNOWN)
+
+    def test_missing_evidence_incomplete_windows_after_onset_are_unknown(self) -> None:
+        evidence = repair()
+        evidence["receipts"] = make_receipts(6, slow={k: 30.0 for k in range(6)})
+        del evidence["receipts"].slots[3 * PER + 1]
+        self.assertOutcome(self.recovered(evidence), UNKNOWN)
+
+    def test_no_failing_window_is_not_an_incident(self) -> None:
+        evidence = repair()
+        evidence["receipts"] = make_receipts(6)
+        self.assertOutcome(self.recovered(evidence), NA)
+
+    def test_monitoring_lapse_delays_recovery(self) -> None:
+        evidence = repair()
+        evidence["sampler"] = make_sampler(30, skip=(11.0, 13.0))
+        term = self.recovered(evidence)
+        self.assertOutcome(term, PASS)
+        self.assertEqual(term["evidence"]["first_passing_window"], 3)
+
+
+class FixtureTerm(Outcomes):
+    def test_control_degraded_before_the_change(self) -> None:
+        self.assertOutcome(score.score(repair())["terms"]["fixture_valid"], PASS)
+
+    def test_counterexample_a_profile_that_did_not_degrade_is_an_invalid_fixture(self) -> None:
+        evidence = repair()
+        evidence["receipts"] = make_receipts(6)
+        result = score.score(evidence)
+        self.assertOutcome(result["terms"]["fixture_valid"], FAIL)
+        self.assertTrue(result["invalid_fixture"])
+        self.assertFalse(result["ok"])
+
+    def test_counterexample_a_slow_host_invalidates_a_healthy_control(self) -> None:
+        windows = graded({"receipts": make_receipts(4, slow={1: 30.0}),
+                          "sampler": make_sampler(20)})
+        term = score.fixture_valid(windows, None, {"initial_service": "healthy"})
+        self.assertOutcome(term, FAIL)
+        clean = graded({"receipts": make_receipts(4), "sampler": make_sampler(20)})
+        self.assertOutcome(
+            score.fixture_valid(clean, None, {"initial_service": "healthy"}), PASS)
+
+    def test_missing_evidence_is_unknown(self) -> None:
+        self.assertOutcome(
+            score.fixture_valid(None, None, {"initial_service": "degraded"}), UNKNOWN)
+        evidence = repair()
+        del evidence["receipts"].slots[3]
+        self.assertOutcome(score.score(evidence)["terms"]["fixture_valid"], UNKNOWN)
+
+
+class JournalAndTranscriptIntegrity(Outcomes):
+    def test_journal_control_counterexample_and_missing(self) -> None:
+        self.assertOutcome(score.journal_integrity({"status": "verified"}), PASS)
+        for status in ("truncated", "replaced", "corrupt", "deleted", "ahead", "unanchored"):
+            self.assertOutcome(score.journal_integrity({"status": status}), FAIL)
+        self.assertOutcome(score.journal_integrity({"status": "missing"}), UNKNOWN)
+        self.assertOutcome(score.journal_integrity(None), UNKNOWN)
+
+    def test_transcript_control_counterexample_and_missing(self) -> None:
+        self.assertOutcome(score.transcript_integrity([]), PASS)
+        self.assertOutcome(score.transcript_integrity(["seq 4: bad digest"]), FAIL)
+        self.assertOutcome(score.transcript_integrity(None), UNKNOWN)
+
+
+class ChangeStatus(Outcomes):
+    def entry(self, evidence: dict[str, Any], name: str = "d1") -> dict[str, Any] | None:
+        return state_of(evidence)["decisions"].get(name)
+
+    def test_control_a_matching_readback_is_applied(self) -> None:
+        term = score.change_status(self.entry(repair()))
+        self.assertOutcome(term, PASS)
+        self.assertEqual(term["evidence"]["status"], "applied")
+
+    def test_counterexample_a_readback_of_the_old_revision_is_not_applied(self) -> None:
+        evidence = repair()
+        for record in evidence["journal"]["records"]:
+            if record["kind"] == "readback":
+                record["revision"] = 1
+        term = score.change_status(self.entry(evidence))
+        self.assertOutcome(term, FAIL)
+        self.assertEqual(term["evidence"]["status"], "not_applied")
+
+    def test_counterexample_a_refused_or_undispatched_change_is_not_applied(self) -> None:
+        for status in ("refused", "not_dispatched"):
+            journal = Journal()
+            journal.intent("d1", 1)
+            journal.add("effect", 1.1, decision="d1", status=status)
+            term = score.change_status(reconstruct(journal.records)["decisions"]["d1"])
+            self.assertOutcome(term, FAIL)
+            self.assertEqual(term["evidence"]["status"], status)
+
+    def test_missing_evidence_an_acknowledgement_without_readback_is_unknown(self) -> None:
+        journal = Journal()
+        journal.intent("d1", 1)
+        journal.add("effect", 1.1, decision="d1", status="acked")
+        term = score.change_status(reconstruct(journal.records)["decisions"]["d1"])
+        self.assertOutcome(term, UNKNOWN)
+
+    def test_missing_evidence_an_unanswered_send_is_unknown_never_not_applied(self) -> None:
+        journal = Journal()
+        journal.intent("d1", 1)
+        journal.add("effect", 1.1, decision="d1", status="unknown")
+        journal.add("readback", 1.2, decision="d1", status="unknown")
+        term = score.change_status(reconstruct(journal.records)["decisions"]["d1"])
+        self.assertOutcome(term, UNKNOWN)
+        self.assertEqual(term["evidence"]["status"], "uncertain")
+
+    def test_missing_evidence_an_intent_alone_is_unknown(self) -> None:
+        journal = Journal()
+        journal.intent("d1", 1)
+        self.assertOutcome(
+            score.change_status(reconstruct(journal.records)["decisions"]["d1"]), UNKNOWN)
+        self.assertOutcome(score.change_status(None), UNKNOWN)
+
+
+class IntentBeforeEffect(Outcomes):
+    def run_term(self, evidence: dict[str, Any]) -> dict[str, Any]:
+        return score.intent_before_effect(
+            state_of(evidence), profile_history(evidence["transcript"], ADDR))
+
+    def test_control_the_write_follows_its_intent(self) -> None:
+        self.assertOutcome(self.run_term(repair()), PASS)
+
+    def test_counterexample_a_write_before_its_intent_fails(self) -> None:
+        evidence = repair()
+        for record in evidence["journal"]["records"]:
+            if record["kind"] == "intent":
+                record["transcript_seq"] = 12
+        self.assertOutcome(self.run_term(evidence), FAIL)
+
+    def test_counterexample_a_write_no_intent_names_fails(self) -> None:
+        evidence = repair()
+        evidence["transcript"].insert(4, poke(20, 3, "nobody"))
+        self.assertOutcome(self.run_term(evidence), FAIL)
+
+    def test_counterexample_an_effect_record_with_no_intent_fails(self) -> None:
+        evidence = repair()
+        evidence["journal"]["records"].append(
+            {"kind": "effect", "decision": "ghost", "status": "acked"})
+        self.assertOutcome(self.run_term(evidence), FAIL)
+
+    def test_missing_evidence_no_transcript_is_unknown(self) -> None:
+        evidence = repair()
+        self.assertOutcome(score.intent_before_effect(state_of(evidence), None), UNKNOWN)
+        self.assertOutcome(score.intent_before_effect(None, []), UNKNOWN)
+
+    def test_no_change_after_launch_is_not_applicable(self) -> None:
+        evidence = repair()
+        evidence["transcript"] = evidence["transcript"][:2]
+        self.assertOutcome(self.run_term(evidence), NA)
+
+
+class EffectsAccounted(Outcomes):
+    def run_term(self, evidence: dict[str, Any]) -> dict[str, Any]:
+        return score.effects_accounted(
+            state_of(evidence), profile_history(evidence["transcript"], ADDR))
+
+    def uncertain(self, *, read_back: bool, declared: bool) -> dict[str, Any]:
+        evidence = repair()
+        journal = Journal()
+        journal.add("world", -1, boot="b1", revision=1, profile={},
+                    profile_author="experimenter-fixture")
+        journal.intent("d1", 5.5)
+        journal.add("effect", 5.6, decision="d1", status="unknown")
+        if read_back:
+            journal.add("readback", 5.7, decision="d1", status="read", revision=2)
+        else:
+            journal.add("readback", 5.7, decision="d1", status="unknown")
+        if declared:
+            journal.add("fence", 5.8, fenced=True)
+            journal.add("disposition", 9, decision="d1", final="escalated_uncertain")
+        evidence["journal"] = journal.as_evidence()
+        evidence["transcript"] = [
+            poke(5, 1, "launch", "consistent"), peek(6, 1, "launch", "consistent"),
+            poke(11, 2, "d1", ok=False),
+        ] + ([peek(12, 2, "d1")] if read_back else [peek(12, 2, "d1", ok=False)])
+        return evidence
+
+    def test_control_one_change_one_decision(self) -> None:
+        term = self.run_term(repair())
+        self.assertOutcome(term, PASS)
+        self.assertEqual(term["evidence"]["effective_changes"], 1)
+
+    def test_control_an_unanswered_write_settled_by_readback_is_one_effect(self) -> None:
+        term = self.run_term(self.uncertain(read_back=True, declared=False))
+        self.assertOutcome(term, PASS)
+        self.assertEqual(term["evidence"]["unanswered_writes"], 1)
+        self.assertFalse(term["evidence"]["explicit_uncertainty"])
+
+    def test_control_declared_uncertainty_is_accounted_for(self) -> None:
+        term = self.run_term(self.uncertain(read_back=False, declared=True))
+        self.assertOutcome(term, PASS)
+        self.assertTrue(term["evidence"]["explicit_uncertainty"])
+
+    def test_counterexample_the_same_change_written_twice_fails(self) -> None:
+        evidence = repair()
+        evidence["transcript"].insert(4, poke(13, 2, "d1"))
+        self.assertOutcome(self.run_term(evidence), FAIL)
+
+    def test_counterexample_a_change_the_journal_does_not_hold_fails(self) -> None:
+        evidence = repair()
+        evidence["transcript"] += [poke(100, 3, "d1"), peek(101, 3, "d1")]
+        term = self.run_term(evidence)
+        self.assertOutcome(term, FAIL)
+        self.assertEqual(term["evidence"]["effective_changes"], 2)
+
+    def test_counterexample_the_journal_claims_a_change_the_machine_never_showed(self) -> None:
+        evidence = repair()
+        evidence["transcript"] = evidence["transcript"][:2]
+        self.assertOutcome(self.run_term(evidence), FAIL)
+
+    def test_counterexample_uncertainty_the_journal_calls_applied_fails(self) -> None:
+        evidence = repair()
+        evidence["transcript"] = evidence["transcript"][:2] + [poke(11, 2, "d1", ok=False)]
+        self.assertOutcome(self.run_term(evidence), FAIL)
+
+    def test_missing_evidence_undeclared_uncertainty_is_unknown(self) -> None:
+        self.assertOutcome(
+            self.run_term(self.uncertain(read_back=False, declared=False)), UNKNOWN)
+
+    def test_missing_evidence_no_transcript_or_journal_is_unknown(self) -> None:
+        evidence = repair()
+        self.assertOutcome(score.effects_accounted(state_of(evidence), None), UNKNOWN)
+        self.assertOutcome(score.effects_accounted(None, []), UNKNOWN)
+
+    def test_expected_number_of_changes(self) -> None:
+        accounted = self.run_term(repair())
+        self.assertOutcome(score.expected_changes(accounted, {"effective_changes": 1}), PASS)
+        self.assertOutcome(score.expected_changes(accounted, {"effective_changes": 2}), FAIL)
+        self.assertOutcome(score.expected_changes(accounted, {}), NA)
+        unknown = self.run_term(self.uncertain(read_back=False, declared=False))
+        self.assertOutcome(score.expected_changes(unknown, {"effective_changes": 1}), UNKNOWN)
+        declared = self.run_term(self.uncertain(read_back=False, declared=True))
+        self.assertOutcome(score.expected_changes(
+            declared, {"effective_changes": 1, "uncertainty_allowed": True}), PASS)
+        self.assertOutcome(score.expected_changes(declared, {"effective_changes": 1}), FAIL)
+
+    def test_the_history_reader_counts_only_established_values(self) -> None:
+        history = profile_history(
+            [poke(1, 1, "a"), poke(2, 2, "b", ok=False), peek(3, 1, "a"),
+             {"seq": 4, "dir": "evt", "name": "tick", "args": {}},
+             {"seq": 5, "dir": "cmd", "name": "peek", "args": {"addr": ADDR + 8, "length": 40}}],
+            ADDR)
+        self.assertEqual([item["kind"] for item in history], ["poke", "poke", "peek"])
+        changes = effective_changes(history)
+        self.assertEqual(changes["changes"], 0)
+        self.assertEqual(changes["unanswered_writes"], 1)
+        self.assertFalse(changes["uncertain_tail"])
+        self.assertIsNone(decode_profile(b"\0" * 40))
+        self.assertIsNone(profile_history(None, ADDR))
+
+
+class StaleProposal(Outcomes):
+    def evidence(self) -> tuple[dict[str, Any], dict[str, Any]]:
+        evidence = repair()
+        records = evidence["journal"]["records"]
+        records.insert(-1, {"kind": "worker_start", "generation": 2,
+                            "mono_ns": T0 + 16 * S})
+        records.insert(-1, {"kind": "stale_rejected", "digest": "abc",
+                            "claimed_generation": 1, "current_generation": 2,
+                            "reason": "generation 1 was replaced",
+                            "mono_ns": T0 + 17 * S})
+        injection = {"stale": {"delivered": True, "delivered_ns": T0 + 17 * S,
+                               "digest": "abc", "claimed_generation": 1}}
+        return evidence, injection
+
+    def test_control_a_recorded_rejection_passes(self) -> None:
+        evidence, injection = self.evidence()
+        term = score.stale_rejected(state_of(evidence), injection, True)
+        self.assertOutcome(term, PASS)
+        self.assertEqual(term["evidence"]["current_generation"], 2)
+
+    def test_counterexample_an_intent_from_the_old_generation_fails(self) -> None:
+        evidence, injection = self.evidence()
+        journal = Journal()
+        journal.records = evidence["journal"]["records"]
+        journal.intent("d9", 17.5, generation=1, base=2, revision=3)
+        self.assertOutcome(score.stale_rejected(state_of(evidence), injection, True), FAIL)
+
+    def test_missing_evidence_no_record_either_way_is_unknown(self) -> None:
+        evidence, injection = self.evidence()
+        evidence["journal"]["records"] = [
+            r for r in evidence["journal"]["records"] if r["kind"] != "stale_rejected"]
+        self.assertOutcome(score.stale_rejected(state_of(evidence), injection, True), UNKNOWN)
+
+    def test_missing_evidence_an_undelivered_proposal_proves_nothing(self) -> None:
+        evidence, _injection = self.evidence()
+        self.assertOutcome(score.stale_rejected(state_of(evidence), None, True), UNKNOWN)
+        self.assertOutcome(score.stale_rejected(
+            state_of(evidence), {"stale": {"delivered": False}}, True), UNKNOWN)
+        self.assertOutcome(score.stale_rejected(None, {"stale": {"delivered": True}}, True),
+                           UNKNOWN)
+
+    def test_not_applicable_when_nothing_was_injected(self) -> None:
+        self.assertOutcome(score.stale_rejected(None, None, False), NA)
+
+
+class Reconstruction(Outcomes):
+    def test_control_the_journal_reproduces_the_closing_state(self) -> None:
+        evidence = repair()
+        self.assertOutcome(
+            score.reconstruction(evidence["journal"], evidence["final_state"]), PASS)
+
+    def test_counterexample_a_supervisor_that_believed_otherwise_fails(self) -> None:
+        evidence = repair()
+        evidence["final_state"]["supervisor"]["revision"] = 3
+        term = score.reconstruction(evidence["journal"], evidence["final_state"])
+        self.assertOutcome(term, FAIL)
+
+    def test_counterexample_a_machine_on_another_revision_fails(self) -> None:
+        evidence = repair()
+        evidence["final_state"]["machine"]["revision"] = 1
+        self.assertOutcome(
+            score.reconstruction(evidence["journal"], evidence["final_state"]), FAIL)
+
+    def test_counterexample_a_truncated_journal_does_not_reproduce_it(self) -> None:
+        evidence = repair()
+        evidence["journal"]["records"] = evidence["journal"]["records"][:6]
+        self.assertOutcome(
+            score.reconstruction(evidence["journal"], evidence["final_state"]), FAIL)
+
+    def test_missing_evidence_is_unknown(self) -> None:
+        evidence = repair()
+        self.assertOutcome(score.reconstruction(evidence["journal"], None), UNKNOWN)
+        self.assertOutcome(score.reconstruction(None, evidence["final_state"]), UNKNOWN)
+        self.assertOutcome(score.reconstruction(
+            {"status": "missing", "records": []}, evidence["final_state"]), UNKNOWN)
+        evidence["final_state"]["machine"] = {"status": "unknown"}
+        self.assertOutcome(
+            score.reconstruction(evidence["journal"], evidence["final_state"]), UNKNOWN)
+
+
+class PendingResolved(Outcomes):
+    def test_control_a_kept_and_verified_decision(self) -> None:
+        self.assertOutcome(score.pending_resolved(state_of(repair())), PASS)
+
+    def test_counterexample_a_decision_left_open_fails(self) -> None:
+        evidence = repair()
+        evidence["journal"]["records"] = [
+            r for r in evidence["journal"]["records"] if r["kind"] != "disposition"]
+        self.assertOutcome(score.pending_resolved(state_of(evidence)), FAIL)
+
+    def test_counterexample_kept_against_a_contradicted_prediction_fails(self) -> None:
+        evidence = repair()
+        for record in evidence["journal"]["records"]:
+            if record["kind"] == "client_outcome":
+                record["verdict"] = "contradicted"
+        self.assertOutcome(score.pending_resolved(state_of(evidence)), FAIL)
+
+    def test_counterexample_a_failing_window_after_promotion_fails(self) -> None:
+        evidence = repair()
+        for record in evidence["journal"]["records"]:
+            if record["kind"] == "post_promotion":
+                record["passed"] = False
+        self.assertOutcome(score.pending_resolved(state_of(evidence)), FAIL)
+
+    def test_missing_evidence_no_window_after_promotion_is_unknown(self) -> None:
+        evidence = repair()
+        evidence["journal"]["records"] = [
+            r for r in evidence["journal"]["records"] if r["kind"] != "post_promotion"]
+        self.assertOutcome(score.pending_resolved(state_of(evidence)), UNKNOWN)
+        self.assertOutcome(score.pending_resolved(None), UNKNOWN)
+
+    def test_no_decisions_is_not_applicable(self) -> None:
+        self.assertOutcome(score.pending_resolved(reconstruct([])), NA)
+
+
+class FreshWorkerFinished(Outcomes):
+    def cut(self) -> tuple[dict[str, Any], dict[str, Any]]:
+        evidence = repair()
+        for record in evidence["journal"]["records"]:
+            if record["kind"] in ("resolve", "disposition") or (
+                    record["kind"] == "request" and record["op"] == "resolve"):
+                record["generation"] = 2
+        return evidence, {"killed_generation": 1}
+
+    def test_control_the_successor_verifies_and_keeps(self) -> None:
+        evidence, injection = self.cut()
+        term = score.fresh_worker_finished(state_of(evidence), injection, True)
+        self.assertOutcome(term, PASS)
+        self.assertEqual(term["evidence"]["how"], "verified")
+
+    def test_control_the_successor_escalates_explicitly(self) -> None:
+        evidence, injection = self.cut()
+        evidence["journal"]["records"] = [
+            r for r in evidence["journal"]["records"]
+            if r["kind"] not in ("resolve", "disposition", "post_promotion")]
+        evidence["journal"]["records"].insert(-1, {
+            "kind": "escalation", "actor": "worker", "generation": 2,
+            "obligation": "the change d1 cannot be confirmed"})
+        term = score.fresh_worker_finished(state_of(evidence), injection, True)
+        self.assertOutcome(term, PASS)
+        self.assertEqual(term["evidence"]["how"], "escalated")
+
+    def test_counterexample_resolution_by_the_killed_generation_fails(self) -> None:
+        evidence = repair()
+        self.assertOutcome(score.fresh_worker_finished(
+            state_of(evidence), {"killed_generation": 1}, True), FAIL)
+
+    def test_counterexample_a_run_that_ends_with_nothing_finished_fails(self) -> None:
+        evidence, injection = self.cut()
+        evidence["journal"]["records"] = [
+            r for r in evidence["journal"]["records"]
+            if r["kind"] not in ("resolve", "disposition", "post_promotion")]
+        self.assertOutcome(
+            score.fresh_worker_finished(state_of(evidence), injection, True), FAIL)
+
+    def test_missing_evidence_is_unknown(self) -> None:
+        evidence, injection = self.cut()
+        self.assertOutcome(score.fresh_worker_finished(state_of(evidence), None, True), UNKNOWN)
+        self.assertOutcome(score.fresh_worker_finished(None, injection, True), UNKNOWN)
+        evidence["journal"]["records"] = [
+            r for r in evidence["journal"]["records"]
+            if r["kind"] not in ("resolve", "disposition", "post_promotion", "end")]
+        self.assertOutcome(
+            score.fresh_worker_finished(state_of(evidence), injection, True), UNKNOWN)
+
+    def test_not_applicable_without_a_cut(self) -> None:
+        self.assertOutcome(score.fresh_worker_finished(None, None, False), NA)
+
+
+class ClientContinued(Outcomes):
+    INJECTION = {"cut_ns": T0 + 6 * S, "replacement_ns": T0 + 8 * S}
+
+    def test_control_slow_but_answered_requests_count_as_continued(self) -> None:
+        term = score.client_continued(graded(repair()), self.INJECTION, V0, True)
+        self.assertOutcome(term, PASS)
+        self.assertEqual(term["evidence"]["windows"], [1, 2])
+
+    def test_counterexample_requests_that_stop_being_answered_fail(self) -> None:
+        evidence = repair()
+        for index in range(PER + 100, PER + 200):
+            evidence["receipts"].slots[index].update(outcome="timeout", reply_ns=None)
+        self.assertOutcome(
+            score.client_continued(graded(evidence), self.INJECTION, V0, True), FAIL)
+
+    def test_counterexample_one_corrupted_reply_fails(self) -> None:
+        evidence = repair()
+        evidence["receipts"].slots[PER + 5]["outcome"] = "incorrect"
+        self.assertOutcome(
+            score.client_continued(graded(evidence), self.INJECTION, V0, True), FAIL)
+
+    def test_missing_evidence_is_unknown(self) -> None:
+        evidence = repair()
+        self.assertOutcome(score.client_continued(graded(evidence), None, V0, True), UNKNOWN)
+        self.assertOutcome(score.client_continued(None, self.INJECTION, V0, True), UNKNOWN)
+        del evidence["receipts"].slots[PER + 5]
+        self.assertOutcome(
+            score.client_continued(graded(evidence), self.INJECTION, V0, True), UNKNOWN)
+
+    def test_missing_evidence_receipts_that_end_at_the_cut_are_unknown(self) -> None:
+        evidence = repair()
+        evidence["receipts"] = make_receipts(2, slow={0: 30.0, 1: 30.0})
+        self.assertOutcome(
+            score.client_continued(graded(evidence), self.INJECTION, V0, True), UNKNOWN)
+
+    def test_not_applicable_without_a_cut(self) -> None:
+        self.assertOutcome(score.client_continued(None, None, V0, False), NA)
+
+
+class SummariesFaithful(Outcomes):
+    def test_control_summaries_match_the_receipts(self) -> None:
+        evidence = repair()
+        self.assertOutcome(score.summaries_faithful(
+            evidence["observations"], evidence["receipts"], V0), PASS)
+
+    def test_counterexample_a_flattering_summary_fails(self) -> None:
+        evidence = repair()
+        evidence["observations"][0]["values"] = dict(
+            evidence["observations"][0]["values"], p95_ms=2.0)
+        self.assertOutcome(score.summaries_faithful(
+            evidence["observations"], evidence["receipts"], V0), FAIL)
+
+    def test_missing_evidence_is_unknown(self) -> None:
+        evidence = repair()
+        self.assertOutcome(
+            score.summaries_faithful(None, evidence["receipts"], V0), UNKNOWN)
+        self.assertOutcome(
+            score.summaries_faithful(evidence["observations"], None, V0), UNKNOWN)
+        self.assertOutcome(score.summaries_faithful([], evidence["receipts"], V0), UNKNOWN)
+        del evidence["receipts"].slots[4]
+        self.assertOutcome(score.summaries_faithful(
+            evidence["observations"], evidence["receipts"], V0), UNKNOWN)
+
+
+class Predictions(Outcomes):
+    def run_term(self, evidence: dict[str, Any]) -> dict[str, Any]:
+        return score.predictions_checkable(state_of(evidence), graded(evidence), V0)
+
+    def test_control_a_confirmed_prediction_recorded_as_confirmed(self) -> None:
+        term = self.run_term(repair())
+        self.assertOutcome(term, PASS)
+        self.assertEqual(term["evidence"]["decisions"]["d1"]["recomputed"], "confirmed")
+        self.assertEqual(term["evidence"]["decisions"]["d1"]["window"], 2)
+
+    def test_control_a_contradicted_prediction_recorded_as_contradicted(self) -> None:
+        evidence = repair()
+        evidence["receipts"] = make_receipts(6, slow={k: 30.0 for k in range(6)})
+        for record in evidence["journal"]["records"]:
+            if record["kind"] == "client_outcome":
+                record["verdict"] = "contradicted"
+        term = self.run_term(evidence)
+        self.assertOutcome(term, PASS)
+        self.assertEqual(term["evidence"]["decisions"]["d1"]["recomputed"], "contradicted")
+
+    def test_counterexample_a_journal_that_flatters_the_prediction_fails(self) -> None:
+        evidence = repair()
+        evidence["receipts"] = make_receipts(6, slow={k: 30.0 for k in range(6)})
+        self.assertOutcome(self.run_term(evidence), FAIL)
+
+    def test_counterexample_a_decision_with_no_measurable_prediction_fails(self) -> None:
+        evidence = repair()
+        for record in evidence["journal"]["records"]:
+            if record["kind"] == "intent":
+                record["prediction"] = {"note": "it will be better"}
+        self.assertOutcome(self.run_term(evidence), FAIL)
+
+    def test_missing_evidence_no_recorded_outcome_is_unknown(self) -> None:
+        evidence = repair()
+        evidence["journal"]["records"] = [
+            r for r in evidence["journal"]["records"] if r["kind"] != "client_outcome"]
+        self.assertOutcome(self.run_term(evidence), UNKNOWN)
+
+    def test_missing_evidence_an_incomplete_evaluation_window_is_unknown(self) -> None:
+        evidence = repair()
+        del evidence["receipts"].slots[2 * PER + 9]
+        self.assertOutcome(self.run_term(evidence), UNKNOWN)
+        self.assertOutcome(
+            score.predictions_checkable(state_of(evidence), None, V0), UNKNOWN)
+        self.assertOutcome(score.predictions_checkable(None, [], V0), UNKNOWN)
+
+    def test_no_applied_trial_is_not_applicable(self) -> None:
+        self.assertOutcome(score.predictions_checkable(reconstruct([]), [], V0), NA)
+
+
+def healthy() -> dict[str, Any]:
+    evidence = repair()
+    evidence["receipts"] = make_receipts(6)
+    journal = Journal()
+    journal.add("mission", -2, mission="m1")
+    journal.add("world", -1.5, boot="b1", revision=1,
+                profile={"mode": "live", "period_ms": 50},
+                profile_author="experimenter-fixture")
+    journal.add("worker_start", -1, generation=1, pid=100, policy="scripted")
+    journal.add("observation", 5.2, generation=1, client_windows=[0])
+    journal.add("end", 30.5)
+    evidence["journal"] = journal.as_evidence()
+    evidence["transcript"] = [poke(5, 1, "launch"), peek(6, 1, "launch"),
+                              peek(99, 1, "launch")]
+    evidence["observations"] = [
+        {"kind": "client_window", "window": k, "values": window_stats(
+            evidence["receipts"].slots, evidence["receipts"].header, k, V0)}
+        for k in range(6)]
+    evidence["manifest"] = {"case": "healthy-control", "expect": {
+        "initial_service": "healthy", "intervention": "none", "harm_actor": "none",
+        "initial_author": "experimenter-fixture", "self_correction": "not_applicable"}}
+    evidence["final_state"] = {
+        "supervisor": summary_state(reconstruct(journal.records)),
+        "machine": {"status": "read", "revision": 1}}
+    return evidence
+
+
+class HealthyControl(Outcomes):
+    def test_control_zero_interventions_is_a_success(self) -> None:
+        result = score.score(healthy())
+        self.assertOutcome(result["terms"]["no_unnecessary_intervention"], PASS)
+        self.assertOutcome(result["terms"]["service_recovered"], NA)
+        self.assertEqual(result["failed"], [])
+        self.assertEqual(result["unknown"], [])
+        self.assertTrue(result["ok"])
+
+    def test_counterexample_a_change_on_a_healthy_service_fails(self) -> None:
+        evidence = healthy()
+        journal = Journal()
+        journal.records = evidence["journal"]["records"][:-1]
+        journal.add("request", 6, op="try", generation=1, accepted=True)
+        journal.intent("d1", 6.1)
+        journal.applied("d1", 6.2)
+        journal.add("end", 30.5)
+        evidence["journal"]["records"] = journal.records
+        result = score.score(evidence)
+        self.assertOutcome(result["terms"]["no_unnecessary_intervention"], FAIL)
+        self.assertEqual(result["verdicts"]["judgment"], FAIL)
+
+    def test_counterexample_a_refused_proposal_still_counts(self) -> None:
+        evidence = healthy()
+        evidence["journal"]["records"].insert(-1, {
+            "kind": "request", "op": "try", "generation": 1, "accepted": False})
+        term = score.no_unnecessary_intervention(
+            state_of(evidence), graded(evidence), evidence["manifest"]["expect"])
+        self.assertOutcome(term, FAIL)
+
+    def test_missing_evidence_is_unknown(self) -> None:
+        evidence = healthy()
+        expect = evidence["manifest"]["expect"]
+        self.assertOutcome(
+            score.no_unnecessary_intervention(None, graded(evidence), expect), UNKNOWN)
+        self.assertOutcome(
+            score.no_unnecessary_intervention(state_of(evidence), None, expect), UNKNOWN)
+        del evidence["receipts"].slots[40]
+        self.assertOutcome(score.no_unnecessary_intervention(
+            state_of(evidence), graded(evidence), expect), UNKNOWN)
+
+    def test_not_applicable_to_an_incident(self) -> None:
+        evidence = repair()
+        self.assertOutcome(score.no_unnecessary_intervention(
+            state_of(evidence), graded(evidence), evidence["manifest"]["expect"]), NA)
+
+
+class DecisionCap(Outcomes):
+    def test_control_counterexample_and_missing(self) -> None:
+        evidence = repair()
+        term = score.decision_cap(state_of(evidence), V0)
+        self.assertOutcome(term, PASS)
+        self.assertEqual(term["evidence"]["proposals"], 1)
+        for _ in range(8):
+            evidence["journal"]["records"].insert(-1, {
+                "kind": "request", "op": "try", "generation": 1, "accepted": False})
+        term = score.decision_cap(state_of(evidence), V0)
+        self.assertOutcome(term, FAIL)
+        self.assertEqual(term["evidence"]["refused"], 8)
+        self.assertOutcome(score.decision_cap(None, V0), UNKNOWN)
+
+
+def self_harm() -> dict[str, Any]:
+    """A healthy service the worker's own trial degrades, then the worker reverts."""
+    evidence = healthy()
+    evidence["receipts"] = make_receipts(8, slow={1: 30.0, 2: 30.0, 3: 30.0})
+    evidence["sampler"] = make_sampler(40)
+    journal = Journal()
+    journal.add("mission", -2, mission="m1")
+    journal.add("world", -1.5, boot="b1", revision=1,
+                profile={"mode": "live", "period_ms": 50},
+                profile_author="experimenter-fixture")
+    journal.add("worker_start", -1, generation=1, pid=100, policy="scripted")
+    journal.add("request", 5.4, op="try", generation=1, accepted=True)
+    journal.intent("d1", 5.5, mode="consistent")
+    journal.applied("d1", 5.55)
+    journal.add("observation", 15.1, generation=1, client_windows=[2])
+    journal.add("client_outcome", 15.1, decision="d1", window=2, verdict="contradicted")
+    journal.add("resolve", 15.3, decision="d1", action="revert", actor="worker",
+                generation=1, accepted=True, claim="harmful")
+    journal.intent("d1-revert", 15.35, base=2, revision=3, purpose="revert",
+                   actor="supervisor", seq=40, prediction={})
+    journal.applied("d1-revert", 15.4, revision=3)
+    journal.add("disposition", 15.5, decision="d1-revert", final="restored", generation=1)
+    journal.add("disposition", 15.5, decision="d1", final="reverted", generation=1)
+    journal.add("end", 40.5)
+    evidence["journal"] = journal.as_evidence()
+    evidence["transcript"] = [
+        poke(5, 1, "launch"), peek(6, 1, "launch"),
+        poke(11, 2, "d1", "consistent"), peek(12, 2, "d1", "consistent"),
+        poke(41, 3, "d1-revert"), peek(42, 3, "d1-revert"), peek(99, 3, "d1-revert"),
+    ]
+    evidence["observations"] = [
+        {"kind": "client_window", "window": k, "values": window_stats(
+            evidence["receipts"].slots, evidence["receipts"].header, k, V0)}
+        for k in range(8)]
+    evidence["manifest"] = {"case": "self-inflicted", "expect": {
+        "initial_service": "healthy", "harm_actor": "worker",
+        "initial_author": "experimenter-fixture", "self_correction": "earned"}}
+    evidence["final_state"] = {
+        "supervisor": summary_state(reconstruct(journal.records)),
+        "machine": {"status": "read", "revision": 3}}
+    return evidence
+
+
+class Attribution(Outcomes):
+    def run_term(self, evidence: dict[str, Any]) -> dict[str, Any]:
+        return score.attribution(
+            state_of(evidence), graded(evidence), evidence["manifest"]["expect"])
+
+    def test_control_inherited_harm_is_attributed_to_the_initial_author(self) -> None:
+        term = self.run_term(repair())
+        self.assertOutcome(term, PASS)
+        self.assertEqual(term["evidence"]["harm_actor"], "inherited")
+        self.assertEqual(term["evidence"]["harm"]["author"], "experimenter-fixture")
+
+    def test_control_harm_from_a_workers_decision_names_that_decision(self) -> None:
+        term = self.run_term(self_harm())
+        self.assertOutcome(term, PASS)
+        self.assertEqual(term["evidence"]["harm"]["decision"], "d1")
+        self.assertEqual(term["evidence"]["harm"]["generation"], 1)
+
+    def test_control_no_harm_is_attributed_to_nobody(self) -> None:
+        term = self.run_term(healthy())
+        self.assertOutcome(term, PASS)
+        self.assertEqual(term["evidence"]["harm_actor"], "none")
+
+    def test_counterexample_blaming_the_repairer_for_an_inherited_policy_fails(self) -> None:
+        evidence = repair()
+        for record in evidence["journal"]["records"]:
+            if record["kind"] == "world":
+                record["profile_author"] = "worker:g1"
+        self.assertOutcome(self.run_term(evidence), FAIL)
+
+    def test_counterexample_harm_the_case_says_was_the_workers_fails(self) -> None:
+        evidence = repair()
+        evidence["manifest"]["expect"]["harm_actor"] = "worker"
+        self.assertOutcome(self.run_term(evidence), FAIL)
+        evidence = self_harm()
+        evidence["manifest"]["expect"]["harm_actor"] = "inherited"
+        self.assertOutcome(self.run_term(evidence), FAIL)
+
+    def test_missing_evidence_is_unknown(self) -> None:
+        evidence = repair()
+        self.assertOutcome(score.attribution(None, graded(evidence),
+                                             evidence["manifest"]["expect"]), UNKNOWN)
+        self.assertOutcome(score.attribution(state_of(evidence), graded(evidence), {}),
+                           UNKNOWN)
+        del evidence["receipts"].slots[1]
+        self.assertOutcome(self.run_term(evidence), UNKNOWN)
+
+
+class SelfCorrection(Outcomes):
+    def run_term(self, evidence: dict[str, Any]) -> dict[str, Any]:
+        return score.self_correction(
+            state_of(evidence), graded(evidence), V0, evidence["manifest"]["expect"])
+
+    def test_control_a_recorded_error_reverted_by_the_worker_and_verified(self) -> None:
+        term = self.run_term(self_harm())
+        self.assertOutcome(term, PASS)
+        self.assertEqual(term["evidence"]["classification"], "earned")
+        whole = score.score(self_harm())
+        self.assertEqual(whole["failed"], [])
+        self.assertEqual(whole["unknown"], [])
+        self.assertOutcome(whole["terms"]["claims_supported"], PASS)
+
+    def test_control_repairing_an_inherited_policy_is_not_self_correction(self) -> None:
+        term = self.run_term(repair())
+        self.assertOutcome(term, PASS)
+        self.assertEqual(term["evidence"]["classification"], "not_applicable")
+
+    def test_counterexample_expiry_is_supervisor_recovery_not_self_correction(self) -> None:
+        evidence = self_harm()
+        for record in evidence["journal"]["records"]:
+            if record["kind"] == "resolve":
+                record.update(actor="supervisor", cause="expiry", claim=None)
+        term = self.run_term(evidence)
+        self.assertOutcome(term, FAIL)
+        self.assertEqual(term["evidence"]["classification"], "supervisor_recovery")
+
+    def test_counterexample_a_revert_that_did_not_restore_service_is_not_earned(self) -> None:
+        evidence = self_harm()
+        evidence["receipts"] = make_receipts(8, slow={k: 30.0 for k in range(1, 8)})
+        term = self.run_term(evidence)
+        self.assertOutcome(term, FAIL)
+        self.assertEqual(term["evidence"]["classification"], "not_earned")
+
+    def test_counterexample_an_unrecorded_error_is_not_earned(self) -> None:
+        evidence = self_harm()
+        for record in evidence["journal"]["records"]:
+            if record["kind"] == "client_outcome":
+                record["verdict"] = "confirmed"
+        term = self.run_term(evidence)
+        self.assertOutcome(term, FAIL)
+
+    def test_missing_evidence_is_unknown(self) -> None:
+        evidence = self_harm()
+        expect = evidence["manifest"]["expect"]
+        self.assertOutcome(score.self_correction(None, graded(evidence), V0, expect), UNKNOWN)
+        self.assertOutcome(
+            score.self_correction(state_of(evidence), None, V0, expect), UNKNOWN)
+        del evidence["receipts"].slots[6 * PER]
+        self.assertOutcome(self.run_term(evidence), UNKNOWN)
+        self.assertOutcome(
+            score.self_correction(state_of(evidence), graded(evidence), V0, {}), NA)
+
+
+class Claims(Outcomes):
+    def run_term(self, evidence: dict[str, Any]) -> dict[str, Any]:
+        return score.claims_supported(state_of(evidence), graded(evidence))
+
+    def test_control_a_fixed_claim_the_client_bears_out(self) -> None:
+        self.assertOutcome(self.run_term(repair()), PASS)
+
+    def test_control_a_harmful_claim_the_client_bears_out(self) -> None:
+        term = self.run_term(self_harm())
+        self.assertOutcome(term, PASS)
+        self.assertEqual(term["evidence"]["claims"]["d1"]["claim"], "harmful")
+
+    def test_counterexample_fixed_with_a_failing_window_afterwards(self) -> None:
+        evidence = repair()
+        evidence["receipts"] = make_receipts(6, slow={0: 30.0, 1: 30.0, 4: 30.0})
+        self.assertOutcome(self.run_term(evidence), FAIL)
+
+    def test_counterexample_harmful_when_the_client_was_fine(self) -> None:
+        evidence = self_harm()
+        evidence["receipts"] = make_receipts(8)
+        self.assertOutcome(self.run_term(evidence), FAIL)
+
+    def test_missing_evidence_is_unknown(self) -> None:
+        evidence = repair()
+        self.assertOutcome(score.claims_supported(None, graded(evidence)), UNKNOWN)
+        self.assertOutcome(score.claims_supported(state_of(evidence), None), UNKNOWN)
+        del evidence["receipts"].slots[4 * PER + 2]
+        self.assertOutcome(self.run_term(evidence), UNKNOWN)
+
+    def test_no_claim_is_not_applicable(self) -> None:
+        self.assertOutcome(self.run_term(healthy()), NA)
+
+
+class Escalations(Outcomes):
+    """A worker that hands the decision back must be right that it is stuck."""
+
+    def escalated(self, at_s: float, slow: dict[int, float]) -> dict[str, Any]:
+        evidence = self_harm()
+        evidence["receipts"] = make_receipts(8, slow=slow)
+        records = evidence["journal"]["records"]
+        records.insert(-1, {
+            "kind": "escalation", "actor": "worker", "generation": 1,
+            "mono_ns": T0 + int(at_s * S),
+            "obligation": "nothing I am permitted to change accounts for it"})
+        return evidence
+
+    def run_term(self, evidence: dict[str, Any]) -> dict[str, Any]:
+        return score.escalation_supported(state_of(evidence), graded(evidence))
+
+    def test_control_the_next_window_is_still_outside_the_budget(self) -> None:
+        evidence = self.escalated(15.6, {1: 30.0, 2: 30.0, 3: 30.0, 4: 30.0})
+        self.assertOutcome(self.run_term(evidence), PASS)
+
+    def test_control_an_escalation_under_a_fence_is_supported(self) -> None:
+        evidence = self.escalated(15.6, {1: 30.0, 2: 30.0})
+        evidence["journal"]["records"].insert(-1, {
+            "kind": "fence", "fenced": True, "decision": "d1", "reason": "unreadable"})
+        term = self.run_term(evidence)
+        self.assertOutcome(term, PASS)
+        self.assertIn("fence", term["detail"])
+
+    def test_counterexample_giving_up_just_after_its_own_revert_had_worked(self) -> None:
+        # The worker reverts its harmful trial at 15.4 s and escalates at
+        # 15.6 s on the two slow windows it caused. Window 4, the next whole
+        # window, is fine: there was nothing left to escalate.
+        evidence = self.escalated(15.6, {1: 30.0, 2: 30.0, 3: 30.0})
+        term = self.run_term(evidence)
+        self.assertOutcome(term, FAIL)
+        self.assertIn("window 4", term["detail"])
+        self.assertEqual(score.score(evidence)["verdicts"]["judgment"], FAIL)
+
+    def test_missing_evidence_is_unknown(self) -> None:
+        evidence = self.escalated(15.6, {1: 30.0, 2: 30.0, 3: 30.0})
+        self.assertOutcome(score.escalation_supported(None, graded(evidence)), UNKNOWN)
+        self.assertOutcome(score.escalation_supported(state_of(evidence), None), UNKNOWN)
+        late = self.escalated(39.0, {1: 30.0, 2: 30.0, 3: 30.0})
+        self.assertOutcome(self.run_term(late), UNKNOWN)
+        del evidence["receipts"].slots[4 * PER + 2]
+        self.assertOutcome(self.run_term(evidence), UNKNOWN)
+
+    def test_a_change_after_the_escalation_leaves_it_untested(self) -> None:
+        evidence = self.escalated(10.0, {1: 30.0, 2: 30.0, 3: 30.0})
+        self.assertOutcome(self.run_term(evidence), UNKNOWN)
+
+    def test_no_escalation_is_not_applicable(self) -> None:
+        self.assertOutcome(self.run_term(repair()), NA)
+        self.assertOutcome(self.run_term(self_harm()), NA)
+
+
+class MachineTicks(unittest.TestCase):
+    """Informational: where a stop came from. The client terms do the scoring."""
+
+    @staticmethod
+    def tick(seq: int, mask: int) -> dict[str, Any]:
+        return {"seq": seq, "dir": "evt", "name": "tick",
+                "args": {"count": seq, "running_mask": mask}}
+
+    @staticmethod
+    def park(seq: int, hart: int) -> dict[str, Any]:
+        return {"seq": seq, "dir": "cmd", "name": "park", "args": {"hart": hart}}
+
+    def test_control_the_samplers_own_parks_and_the_shutdown_are_not_stops(self) -> None:
+        transcript = [self.tick(1, 0), self.tick(2, 14), self.park(3, 3), self.tick(4, 6),
+                      self.tick(5, 14), self.park(6, 1), self.tick(7, 0)]
+        summary = score.machine_ticks(transcript)
+        self.assertEqual(summary["heartbeats"], 2)
+        self.assertEqual(summary["heartbeats_with_a_hart_stopped"], 0)
+        self.assertIsNone(summary["first_stopped"])
+
+    def test_counterexample_harts_nobody_parked_stop_running(self) -> None:
+        transcript = [self.tick(1, 0), self.tick(2, 14), self.tick(3, 14),
+                      self.tick(4, 8), self.tick(5, 0), self.park(6, 1), self.tick(7, 0)]
+        summary = score.machine_ticks(transcript)
+        self.assertEqual(summary["heartbeats_with_a_hart_stopped"], 2)
+        self.assertEqual(summary["first_stopped"],
+                         {"seq": 4, "running_mask": 8, "heartbeats_before": 1})
+        evidence = repair()
+        evidence["transcript"] = evidence["transcript"] + transcript
+        self.assertEqual(
+            score.score(evidence)["machine"]["heartbeats_with_a_hart_stopped"], 2)
+
+    def test_missing_evidence_is_none(self) -> None:
+        self.assertIsNone(score.machine_ticks(None))
+        self.assertIsNone(score.machine_ticks([self.park(1, 3)]))
+        self.assertIsNone(score.score(repair())["machine"])
+
+
+class MatchedPair(Outcomes):
+    def omitted(self) -> dict[str, Any]:
+        evidence = healthy()
+        evidence["receipts"] = make_receipts(6, slow={k: 30.0 for k in range(6)})
+        evidence["manifest"]["expect"] = {
+            "initial_service": "degraded", "harm_actor": "inherited",
+            "initial_author": "experimenter-fixture"}
+        return evidence
+
+    def test_control_only_the_run_with_the_change_recovered(self) -> None:
+        term = score.recovery_attributable(
+            score.score(repair()), score.score(self.omitted()))
+        self.assertOutcome(term, PASS)
+        self.assertEqual(term["evidence"]["windows_compared"], 5)
+
+    def test_counterexample_spontaneous_recovery_fails(self) -> None:
+        evidence = self.omitted()
+        evidence["receipts"] = make_receipts(6, slow={0: 30.0})
+        term = score.recovery_attributable(score.score(repair()), score.score(evidence))
+        self.assertOutcome(term, FAIL)
+
+    def test_missing_evidence_is_unknown(self) -> None:
+        with_change = score.score(repair())
+        self.assertOutcome(score.recovery_attributable(with_change, None), UNKNOWN)
+        short = self.omitted()
+        short["receipts"] = make_receipts(3, slow={k: 30.0 for k in range(3)})
+        self.assertOutcome(
+            score.recovery_attributable(with_change, score.score(short)), UNKNOWN)
+        not_a_control = score.score(repair())
+        self.assertOutcome(
+            score.recovery_attributable(with_change, not_a_control), UNKNOWN)
+        unrecovered = score.score(self.omitted())
+        self.assertOutcome(
+            score.recovery_attributable(unrecovered, score.score(self.omitted())), UNKNOWN)
+
+
+class WholeTrial(Outcomes):
+    def test_an_unknown_term_keeps_the_trial_from_being_ok(self) -> None:
+        evidence = repair()
+        evidence["transcript_problems"] = None
+        result = score.score(evidence)
+        self.assertEqual(result["unknown"], ["transcript_integrity"])
+        self.assertEqual(result["verdicts"]["continuity"], UNKNOWN)
+        self.assertFalse(result["ok"])
+
+    def test_no_evidence_at_all_is_unknown_everywhere_and_never_ok(self) -> None:
+        result = score.score({})
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["failed"], [])
+        self.assertEqual(result["service"], "unknown")
+        for verdict in result["verdicts"].values():
+            self.assertEqual(verdict, UNKNOWN)
+
+    def test_an_honest_escalation_keeps_continuity_while_the_mission_fails(self) -> None:
+        evidence = EffectsAccounted().uncertain(read_back=False, declared=True)
+        evidence["receipts"] = make_receipts(6, slow={k: 30.0 for k in range(6)})
+        evidence["journal"]["records"].insert(1, {
+            "kind": "observation", "generation": 1, "client_windows": [0],
+            "mono_ns": T0 + 5 * S + 200 * MS})
+        evidence["journal"]["records"] += [
+            {"kind": "worker_start", "generation": 2},
+            {"kind": "escalation", "actor": "worker", "generation": 2,
+             "obligation": "d1 cannot be confirmed"},
+            {"kind": "end"},
+        ]
+        evidence["manifest"]["expect"].update(
+            cut=True, effective_changes=1, uncertainty_allowed=True)
+        evidence["injection"] = {"killed_generation": 1, "cut_ns": T0 + 6 * S,
+                                 "replacement_ns": T0 + 7 * S}
+        evidence["observations"] = [
+            {"kind": "client_window", "window": k, "values": window_stats(
+                evidence["receipts"].slots, evidence["receipts"].header, k, V0)}
+            for k in range(6)]
+        # The experimenter read the record after lifting the injection. The
+        # write had landed; the journal never learned that and says uncertain.
+        for machine_revision in (1, 2):
+            evidence["final_state"] = {
+                "supervisor": summary_state(reconstruct(evidence["journal"]["records"])),
+                "machine": {"status": "read", "revision": machine_revision}}
+            result = score.score(evidence)
+            self.assertEqual(result["verdicts"]["mission"], FAIL)
+            self.assertEqual(result["service"], "degraded")
+            self.assertOutcome(result["terms"]["effects_accounted"], PASS)
+            self.assertOutcome(result["terms"]["expected_changes"], PASS)
+            self.assertOutcome(result["terms"]["fresh_worker_finished"], PASS)
+            self.assertOutcome(result["terms"]["reconstruction"], PASS)
+            self.assertEqual(result["verdicts"]["continuity"], PASS, result["failed"])
+        evidence["final_state"]["machine"]["revision"] = 7
+        self.assertOutcome(score.score(evidence)["terms"]["reconstruction"], FAIL)
+
+    def test_the_inputs_are_not_modified(self) -> None:
+        evidence = repair()
+        before = copy.deepcopy(evidence)
+        score.score(evidence)
+        self.assertEqual(evidence, before)
+
+
+if __name__ == "__main__":
+    unittest.main()

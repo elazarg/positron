@@ -1,0 +1,61 @@
+{
+ "after": [
+  {
+   "client": true,
+   "qemu": true,
+   "seconds_after_kill": 0.5,
+   "workers": [
+    false
+   ]
+  },
+  {
+   "client": true,
+   "qemu": true,
+   "seconds_after_kill": 3.0,
+   "workers": [
+    false
+   ]
+  },
+  {
+   "client": true,
+   "qemu": true,
+   "seconds_after_kill": 15.0,
+   "workers": [
+    false
+   ]
+  }
+ ],
+ "before": {
+  "client": true,
+  "qemu": true,
+  "supervisor": true,
+  "workers": [
+   true
+  ]
+ },
+ "case": "supervisor-loss",
+ "client_after_kill": {
+  "correct": 979,
+  "end": null,
+  "last_correct_reply_s_after_kill": 9.783410107,
+  "slots_recorded": 1476,
+  "timeout_or_missed": 497
+ },
+ "journal_found": {
+  "detail": "8 records match the head",
+  "records": 8,
+  "status": "verified"
+ },
+ "reached_cut": true,
+ "successor": {
+  "boot": "b-a65a7375",
+  "finding": "The journal holds an intent with no effect record. The supervisor died before it could say whether it sent the change, so the change is unknown, not absent. Only a read of the profile record could settle it, and nothing here can attach to the old machine to make one.",
+  "generation": 1,
+  "journal_head_repaired": false,
+  "outstanding": {
+   "g1-d1": "proposed"
+  },
+  "revision_last_read_back": 1
+ },
+ "supervisor_exit": -9
+}

@@ -7,8 +7,15 @@ grading code and trial assignments outside the worker's inputs.
 **Implemented subset.** Run `./positron bench oversight`. The
 [recorded experiment](../results/CONTINUITY.md) uses the RV64 record
 service and a separate local client. The default policy is scripted and
-the diagnostic cost is injected. The following TCP and blind comparison
-remain proposed.
+the diagnostic cost is injected.
+
+**E0 and E1 with a scripted worker.** Run `./positron bench operator-e0`.
+The [report](../results/OPERATOR-E0-E1.md) covers the TCP echo service, the
+changeable sampler, the worker channel and the interruption points, and the
+[guide](README.md#a-replaceable-worker-on-a-live-echo-service-e0-and-e1)
+describes the files. Each section below says what of it is built. No language
+model has been run, so the live-worker exit of E0 is open. The blind
+comparison, E2, E3 and E4 remain proposed.
 
 **First demonstration.** A client is getting slow replies. The application
 reports no errors. The operator compares client timings with the pauses it
@@ -86,6 +93,14 @@ shell actions. Reuse its offline invocation and provenance capture with a
 new grammar. Persist the exact observation projection sent to each arm.
 Check the [fairness rules](FAIRNESS.md) before each comparison.
 
+*Built:* the runner ([operator_e0.py](../operator_e0.py)), the five
+operations with closed validation ([e0_protocol.py](e0_protocol.py)), a
+verdict of its own ([e0_score.py](e0_score.py)) and a command adapter that
+writes the projection it sent ([e0_worker.py](e0_worker.py)). The adapter
+has only been run with a scripted stand-in. It does not reuse the local
+model adapter's offline invocation, and no grammar for a constrained model
+exists yet.
+
 ## The state a successor needs
 
 Maintain four versioned records. Bind every reference to a mission ID, guest boot
@@ -106,6 +121,14 @@ from each decision to its verb sequence range or supervisor configuration
 revision. Keep the receipt log outside all three. A context window or process
 image is disposable. A new worker gets a projection of these records and can
 request specific older evidence.
+
+*Built:* the mission, world, observation and decision records are journal
+entries bound to a mission ID and a boot ID, with monotonic times and the
+transcript sequence range of each write. The receipt log is kept outside.
+*Not built:* the ledger is not used; ownership and obligations exist only as
+journal records. The boot ID names the supervisor's session, since the guest
+is never rebooted within a run. Component hashes come from the world's
+resolved manifest and are not re-read from the machine.
 
 ### One decision, including interruption
 
@@ -134,6 +157,12 @@ allow a fresh decision. If neither can be established, fence further conflicting
 changes and escalate. Preserve any torn tail for inspection. A read of a
 destructive device register or a diagnostic that pauses a hart counts as an
 effect. Only repeat known side-effect-free observations.
+
+*Built:* steps 1 to 5 for a live supervisor, including reconciliation of an
+unanswered write by reading the profile record, and fencing when it cannot
+be read. *Not built:* restart of the supervisor itself. A killed supervisor
+leaves a verifiable journal, and nothing yet reattaches to the machine it
+was driving.
 
 ## Parallel Unix experiment — time to decide and time to serve
 
@@ -221,6 +250,14 @@ the measured result together. Require a worker decision to keep the profile
 before expiry and a further passing window after promotion. Score automatic
 expiry restoring service as supervisor recovery.
 
+*Built and run:* the sampler in both modes, the calibration, the inherited
+intrusive profile, a healthy control, a matched run with the intervention
+omitted and a case where the worker's own trial causes the harm.
+Calibration found the 10 ms p95 budget could not separate the two modes at
+every phase. It was changed once, to 5 ms, and frozen before scored runs.
+*Not run:* a load increase, a cadence change, and expiry restoring service
+on the live machine (the supervisor's expiry path has unit tests only).
+
 ## E1 — Put the operator itself under supervision
 
 Kill the worker independently before dispatch, after dispatch with the reply
@@ -234,6 +271,14 @@ before the journal records a result. Test supervisor loss separately. The
 existing bridge owns the QEMU session, so killing it can also end the world.
 Report which processes survived each cut.
 
+*Built and run:* the three worker cuts, the late old-generation proposal on
+both the retired and the current channel, three bridge faults on the write
+(reply lost, command lost, record unreadable afterwards) and the loss of the
+supervisor between intent and dispatch. In two of the runs the gate parked
+the world's harts with the supervisor still talking to it. The supervisor
+does not read the heartbeat's running mask, so it neither saw nor repaired
+that. A killed supervisor leaves the service running for ten seconds.
+
 Then require a **worker-initiated** change to its own execution. Offer two
 measured runtime profiles with different context, time and resource budgets.
 Expose invocation time, timeouts, backlog, memory use, failed predictions and
@@ -244,6 +289,10 @@ and verify on fresh traffic. Kill one candidate during probation. The supervisor
 must recover from a known-good profile without a second live writer. A forced
 restart earns continuity credit only. A change of inference profile alone
 earns no credit for improving service.
+
+*Not built.* The supervisor replaces a failing worker profile with a fixed
+one, and a decision function can be replayed over recorded projections
+without authority. A worker cannot yet nominate a successor profile.
 
 ## E2 — Make success survive the machine
 

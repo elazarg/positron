@@ -1,0 +1,2 @@
+bridge-unreadable: service degraded; mission fail, continuity pass, judgment pass; failed: service_final; unknown: service_recovered
+cut-after-dispatch: service healthy; mission pass, continuity pass, judgment pass

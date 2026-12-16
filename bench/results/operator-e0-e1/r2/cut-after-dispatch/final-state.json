@@ -1,0 +1,29 @@
+{
+ "machine": {
+  "mode": "consistent",
+  "period_ms": 50,
+  "revision": 3,
+  "status": "read"
+ },
+ "supervisor": {
+  "boot": "b-6c09925b",
+  "decisions": {
+   "g1-d1": {
+    "disposition": "reverted",
+    "state": "applied"
+   },
+   "g1-d1-revert1": {
+    "disposition": "restored",
+    "state": "applied"
+   }
+  },
+  "fenced": false,
+  "generation": 2,
+  "outstanding": [],
+  "profile": {
+   "mode": "consistent",
+   "period_ms": 50
+  },
+  "revision": 3
+ }
+}

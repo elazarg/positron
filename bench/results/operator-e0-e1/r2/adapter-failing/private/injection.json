@@ -1,0 +1,40 @@
+{
+ "error": null,
+ "loadavg_end": [
+  6.07861328125,
+  6.17724609375,
+  5.31591796875
+ ],
+ "sampler_phase_ms_observed": 5.24,
+ "survivors_at_end": {
+  "client": {
+   "alive": false,
+   "pid": 57810
+  },
+  "qemu": {
+   "alive": true,
+   "pid": 57773
+  },
+  "supervisor": {
+   "alive": true,
+   "pid": 57764
+  },
+  "workers": {
+   "g1": {
+    "alive": false,
+    "exitcode": 3,
+    "pid": 57820
+   },
+   "g2": {
+    "alive": false,
+    "exitcode": 3,
+    "pid": 57845
+   },
+   "g3": {
+    "alive": true,
+    "exitcode": null,
+    "pid": 57884
+   }
+  }
+ }
+}

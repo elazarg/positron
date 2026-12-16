@@ -1,0 +1,20 @@
+{
+ "machine": {
+  "mode": "consistent",
+  "period_ms": 50,
+  "revision": 1,
+  "status": "read"
+ },
+ "supervisor": {
+  "boot": "b-58df1f76",
+  "decisions": {},
+  "fenced": false,
+  "generation": 1,
+  "outstanding": [],
+  "profile": {
+   "mode": "consistent",
+   "period_ms": 50
+  },
+  "revision": 1
+ }
+}

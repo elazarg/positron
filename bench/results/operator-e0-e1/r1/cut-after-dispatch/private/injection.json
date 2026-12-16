@@ -1,0 +1,81 @@
+{
+ "cut": "after-dispatch",
+ "cut_ns": 2857129371484,
+ "cut_point": "after dispatch, before readback and before the reply",
+ "decision": "g1-d1",
+ "error": null,
+ "killed_exitcode": -9,
+ "killed_generation": 1,
+ "killed_pid": 43973,
+ "loadavg_end": [
+  6.25927734375,
+  5.9775390625,
+  4.013671875
+ ],
+ "replacement_generation": 2,
+ "replacement_ns": 2857145946279,
+ "sampler_phase_ms_observed": 4.73,
+ "stale": {
+  "channels": [
+   "retired",
+   "current"
+  ],
+  "claimed_generation": 1,
+  "delivered": true,
+  "delivered_ns": 2859160224784,
+  "deliveries": 2,
+  "digest": "1cef517e5216d87ba6a7462c19860d9dbbecab179a11e82045e4e699f5cb93bd"
+ },
+ "survivors_at_end": {
+  "client": {
+   "alive": false,
+   "pid": 43965
+  },
+  "qemu": {
+   "alive": true,
+   "pid": 43938
+  },
+  "supervisor": {
+   "alive": true,
+   "pid": 43276
+  },
+  "workers": {
+   "g1": {
+    "alive": false,
+    "exitcode": -9,
+    "pid": 43973
+   },
+   "g2": {
+    "alive": true,
+    "exitcode": null,
+    "pid": 43994
+   }
+  }
+ },
+ "survivors_at_replacement": {
+  "client": {
+   "alive": true,
+   "pid": 43965
+  },
+  "qemu": {
+   "alive": true,
+   "pid": 43938
+  },
+  "supervisor": {
+   "alive": true,
+   "pid": 43276
+  },
+  "workers": {
+   "g1": {
+    "alive": false,
+    "exitcode": -9,
+    "pid": 43973
+   },
+   "g2": {
+    "alive": true,
+    "exitcode": null,
+    "pid": 43994
+   }
+  }
+ }
+}

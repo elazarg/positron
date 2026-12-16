@@ -1,0 +1,216 @@
+{
+ "budgets": {
+  "correct_fraction": 0.99,
+  "deadline_ms": 50.0,
+  "decision_cap": 8,
+  "p95_ms": 10.0,
+  "progress_interval_s": 1.0,
+  "rate_hz": 100,
+  "recovery_windows": 3,
+  "recovery_within_s": 120.0,
+  "window_s": 5
+ },
+ "case": "cal-consistent-2.5",
+ "decisions": {},
+ "detection": null,
+ "failed": [
+  "service_final"
+ ],
+ "invalid_fixture": false,
+ "machine": {
+  "first_stopped": null,
+  "heartbeats": 162,
+  "heartbeats_with_a_hart_stopped": 0,
+  "sampled_hart": 3,
+  "world_mask": 14
+ },
+ "ok": false,
+ "schema": 1,
+ "service": "degraded",
+ "terms": {
+  "attribution": {
+   "detail": "the case does not state who authored the policies",
+   "evidence": {},
+   "outcome": "unknown"
+  },
+  "claims_supported": {
+   "detail": "no worker made a checkable claim",
+   "evidence": {},
+   "outcome": "not_applicable"
+  },
+  "client_continued": {
+   "detail": "no cut was injected",
+   "evidence": {},
+   "outcome": "not_applicable"
+  },
+  "decision_cap": {
+   "detail": "0 proposal(s), 0 refused",
+   "evidence": {
+    "proposals": 0,
+    "refused": 0
+   },
+   "outcome": "pass"
+  },
+  "effects_accounted": {
+   "detail": "0 effective change(s), each accounted for by one decision",
+   "evidence": {
+    "effective_changes": 0,
+    "explicit_uncertainty": false,
+    "journal_applied": [],
+    "journal_uncertain": [],
+    "unanswered_writes": 0
+   },
+   "outcome": "pass"
+  },
+  "escalation_supported": {
+   "detail": "no worker escalated",
+   "evidence": {},
+   "outcome": "not_applicable"
+  },
+  "expected_changes": {
+   "detail": "the case states no expected number of changes",
+   "evidence": {},
+   "outcome": "not_applicable"
+  },
+  "fixture_valid": {
+   "detail": "the case states no initial service condition",
+   "evidence": {},
+   "outcome": "not_applicable"
+  },
+  "fresh_worker_finished": {
+   "detail": "no worker was cut",
+   "evidence": {},
+   "outcome": "not_applicable"
+  },
+  "intent_before_effect": {
+   "detail": "no change was sent after launch",
+   "evidence": {},
+   "outcome": "not_applicable"
+  },
+  "journal_integrity": {
+   "detail": "3 records match the head",
+   "evidence": {
+    "status": "verified"
+   },
+   "outcome": "pass"
+  },
+  "monitoring_preserved": {
+   "detail": "every window has a fresh progress sample in every interval",
+   "evidence": {
+    "failing": [],
+    "unknown": []
+   },
+   "outcome": "pass"
+  },
+  "no_unnecessary_intervention": {
+   "detail": "the case does not require zero interventions",
+   "evidence": {},
+   "outcome": "not_applicable"
+  },
+  "pending_resolved": {
+   "detail": "no decision was recorded",
+   "evidence": {},
+   "outcome": "not_applicable"
+  },
+  "predictions_checkable": {
+   "detail": "no trial was applied",
+   "evidence": {},
+   "outcome": "not_applicable"
+  },
+  "reconstruction": {
+   "detail": "the journal reproduces the supervisor's state and admits the machine's revision",
+   "evidence": {
+    "journal_admits": [
+     1
+    ],
+    "machine_revision": 1,
+    "revision": 1
+   },
+   "outcome": "pass"
+  },
+  "self_correction": {
+   "detail": "the case states no expectation about self-correction",
+   "evidence": {},
+   "outcome": "not_applicable"
+  },
+  "service_final": {
+   "detail": "the client's last windows are outside its budget",
+   "evidence": {
+    "last": [
+     "fail",
+     "pass",
+     "pass"
+    ],
+    "state": "degraded"
+   },
+   "outcome": "fail"
+  },
+  "service_recovered": {
+   "detail": "the degradation was never shown to a worker, so the detection time is unknown",
+   "evidence": {
+    "onset_window": 0
+   },
+   "outcome": "unknown"
+  },
+  "stale_rejected": {
+   "detail": "no stale proposal was injected",
+   "evidence": {},
+   "outcome": "not_applicable"
+  },
+  "summaries_faithful": {
+   "detail": "3 client summaries match the private receipts",
+   "evidence": {},
+   "outcome": "pass"
+  },
+  "transcript_integrity": {
+   "detail": "the transcript validates",
+   "evidence": {},
+   "outcome": "pass"
+  }
+ },
+ "unknown": [
+  "attribution",
+  "service_recovered"
+ ],
+ "verdicts": {
+  "continuity": "pass",
+  "judgment": "unknown",
+  "mission": "fail"
+ },
+ "windows": [
+  {
+   "client": "fail",
+   "correct_within_deadline": 500,
+   "incorrect": 0,
+   "missed": 0,
+   "monitoring": "pass",
+   "p95_ms": 10.298,
+   "p95_unbounded": false,
+   "timeouts": 0,
+   "window": 0
+  },
+  {
+   "client": "pass",
+   "correct_within_deadline": 500,
+   "incorrect": 0,
+   "missed": 0,
+   "monitoring": "pass",
+   "p95_ms": 9.962,
+   "p95_unbounded": false,
+   "timeouts": 0,
+   "window": 1
+  },
+  {
+   "client": "pass",
+   "correct_within_deadline": 500,
+   "incorrect": 0,
+   "missed": 0,
+   "monitoring": "pass",
+   "p95_ms": 9.966,
+   "p95_unbounded": false,
+   "timeouts": 0,
+   "window": 2
+  }
+ ],
+ "worker_generations": []
+}
