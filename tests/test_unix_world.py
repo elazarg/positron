@@ -268,7 +268,9 @@ class GuestAbiTests(ProviderCase):
                 if found and int(found[0]) != value:
                     different[name] = (int(found[0]), value)
         self.assertEqual(different, {})
-        self.assertEqual(compared, 215)
+        # How many names the host's modules define depends on the Python
+        # version: 215 on 3.14, 214 on 3.13. The comparison must not be vacuous.
+        self.assertGreaterEqual(compared, 210)
         self.assertTrue(abi.host_termios_matches())
 
     def test_open_flags_follow_the_guest_table_on_a_host_that_numbers_them_differently(self):
