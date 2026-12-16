@@ -114,10 +114,6 @@ class Supervisor:
     #: After the supervisor's own park, how long a heartbeat that shows the
     #: sampled hart stopped is still explained by that park.
     OWN_PARK_GRACE_S = 0.25
-    #: Consecutive heartbeats with the sampled hart stopped that its own
-    #: parks cannot explain. At a 16 ms pause every 50 ms about one heartbeat
-    #: in three lands inside a pause; twelve in a row do not.
-    OWN_PARK_RUN = 12
     #: Seconds between attempts to resume a stopped hart, and how long a
     #: stop may last before the supervisor reports that it cannot end it.
     RESUME_GAP_S = 1.0
@@ -201,7 +197,7 @@ class Supervisor:
         self.machine_stops = 0
         self.stop_history: list[dict[str, Any]] = []
         self.own_park_ns: int | None = None
-        self.sampled_stopped_run = 0
+        self.last_poll_ns = self.started_ns
         workdir.mkdir(parents=True, exist_ok=True)
         self._sampler_log = open(workdir / "sampler.jsonl", "a", encoding="utf-8")
         self._observation_log = open(workdir / "observations.jsonl", "a", encoding="utf-8")
@@ -290,6 +286,163 @@ class Supervisor:
         self.heartbeat_wait_ns = now
         self._log_sample({"kind": "start", "t_ns": now, "profile": self.profile})
         self.next_sample_ns = now
+
+    # -- taking over a running world ----------------------------------------------
+
+    def adopt(self, cause: str) -> dict[str, Any]:
+        """Take over a running world from the journal and the port alone.
+
+        For a supervisor that starts after another one died. Nothing the dead
+        supervisor held in memory is available. The journal says what it
+        believed and what it intended; the machine says what is in force.
+        Every decision the journal leaves open is settled by reading the
+        profile record before anything else is done with it: the intended
+        revision means the change happened, the previous revision means it
+        did not, and anything else fences further changes.
+
+        The new supervisor has its own boot name, so a message addressed to
+        the dead one is refused. Returns what it found, which is also
+        journaled as `supervisor_start`.
+        """
+        records = list(self.journal.records)
+        state = reconstruct(records)
+        mission = next((r for r in records if r["kind"] == "mission"), None)
+        if mission is None or state["revision"] is None:
+            raise RuntimeError("the journal does not describe a launched world")
+        predecessor = state["boot"]
+        self.mission_id = mission["mission"]
+        self.generation = state["generation"]
+        self.revision = state["revision"]
+        self.profile = dict(state["profile"])
+        self.profile_author = state["profile_author"]
+        self.last_known_good = state["last_known_good"]
+        self.fenced = state["fenced"]
+        self.escalated = bool(state["escalations"])
+        for name in state["order"]:
+            entry = state["decisions"][name]
+            self.decisions[name] = {
+                "state": entry["state"],
+                "disposition": (entry["disposition"] or {}).get("final")}
+            self.order.append(name)
+        self.proposals = sum(1 for r in state["requests"] if r.get("op") == "try")
+        self.refused_requests = sum(1 for r in state["requests"] if not r.get("accepted"))
+        self.replacements = sum(
+            1 for r in records if r["kind"] == "worker_start"
+            and str(r.get("cause", "")).startswith("replacement"))
+        for record in state["observations"]:
+            self.issued.update(record.get("ids") or [])
+        self.counter = max(
+            [int(name.split("/", 1)[1]) for name in self.issued
+             if name.split("/", 1)[0] in ("world", "runtime")
+             and name.split("/", 1)[1].isdigit()], default=0)
+        open_workers = sorted(g for g, w in state["workers"].items() if w.get("exit") is None)
+        found: dict[str, Any] = {
+            "predecessor": predecessor, "cause": cause,
+            "believed_revision": self.revision, "generation": self.generation,
+            "outstanding": {name: state["decisions"][name]["state"]
+                            for name in state["outstanding"]},
+            "workers_without_exit_record": open_workers,
+        }
+        self._journal("supervisor_start", predecessor=predecessor, cause=cause,
+                      found={k: v for k, v in found.items() if k != "predecessor"})
+
+        # The machine first: is it running, and did the gate drop frames
+        # while nobody was reading the port?
+        deadline = self.clock() + 1_500_000_000
+        while self.heartbeat is None and self.clock() < deadline:
+            try:
+                events = self.port.poll_events(0.2)
+            except RigClosed:
+                events = []
+            self._heartbeats(events)
+        found["heartbeat"] = self.machine_view()
+        try:
+            found["frames_the_gate_dropped"] = self.port.sysreg("portdrops")
+        except (VerbError, RigClosed, AttributeError, KeyError) as exc:
+            found["frames_the_gate_dropped"] = None
+            found["frames_detail"] = f"{type(exc).__name__}: {exc}"
+
+        for generation in open_workers:
+            # Its channel died with the supervisor that held the other end.
+            self._journal("worker_exit", generation=generation,
+                          pid=state["workers"][generation].get("pid"), exitcode=None,
+                          cause=f"lost with supervisor {predecessor}; its channel is gone")
+
+        # Then the work the journal leaves open, oldest first. A trial the
+        # journal already shows applied is restored from the journal; a
+        # change whose outcome the journal does not hold is settled by
+        # reading the record.
+        for name in state["outstanding"]:
+            entry = state["decisions"][name]
+            intent = entry["intent"]
+            if entry["state"] == "applied" and intent.get("purpose") == "trial":
+                self.trial = {
+                    "decision": name,
+                    "applied_ns": next(
+                        r["mono_ns"] for r in entry["readbacks"]
+                        if r.get("status") == "read"
+                        and r.get("revision") == intent["revision"]),
+                    "prior_profile": self._profile_of_revision(intent["base_revision"]),
+                    "prediction": intent["prediction"],
+                    "within_s": intent["prediction"]["within_s"],
+                    "ttl_s": intent["ttl_s"],
+                    "revert_age_ms": intent["revert_if"]["progress_sample_age_ms_above"],
+                    "outcome": (entry["client_outcome"] or {}).get("verdict"),
+                    "reverts": sum(1 for other in self.decisions
+                                   if other.startswith(name + "-revert")),
+                }
+                found.setdefault("settled", {})[name] = "restored from the journal"
+                continue
+            extra = {key: intent.get(key) for key in (
+                "observations", "hypothesis", "prediction", "revert_if", "ttl_s",
+                "resolved_by", "resolved_generation", "cause") if intent.get(key) is not None}
+            pending = {
+                "decision": name, "base": intent["base_revision"], "new": intent["revision"],
+                "profile": dict(intent["profile"]), "purpose": intent.get("purpose"),
+                "of": intent.get("of"), "final_for_original": None,
+                "actor": intent.get("actor"), "generation": intent.get("generation"),
+                "extra": extra, "since_ns": self.clock(), "attempts": 0, "next_ns": 0,
+            }
+            result = self._settle(pending, "takeover")
+            found.setdefault("settled", {})[name] = result["state"]
+            if self.fenced or self.uncertain is not None:
+                break
+        if not self.fenced and self.uncertain is None:
+            # Whatever was open, the record must now hold the revision the
+            # journal and the reads above add up to.
+            seq = self.transcript_seq()
+            try:
+                value = decode_profile(self.port.peek(
+                    self.layout["profile_addr"], PROFILE_BYTES))
+                status = "read"
+            except (VerbError, RigClosed) as exc:
+                value, status = None, f"unknown: {type(exc).__name__}: {exc}"
+            matches = value is not None and value["revision"] == self.revision
+            self._journal("takeover_read", status=status,
+                          revision=None if value is None else value["revision"],
+                          matches_journal=matches if status == "read" else None,
+                          transcript_seq=[seq, self.transcript_seq()])
+            found["record"] = {"status": status,
+                               "revision": None if value is None else value["revision"]}
+            if status == "read" and not matches:
+                self._fence("takeover", "the profile record does not hold the revision "
+                                        "the journal says is in force")
+            elif status != "read":
+                self._fence("takeover", "the profile record could not be read")
+        # A kept decision whose window after promotion was never graded.
+        for name in state["order"]:
+            entry = state["decisions"][name]
+            if ((entry["disposition"] or {}).get("final") == "kept"
+                    and entry["post_promotion"] is None):
+                self.promoted = {"decision": name, "at_ns": entry["disposition"]["mono_ns"],
+                                 "done": False, "window": None}
+        now = self.clock()
+        self._log_sample({"kind": "start", "t_ns": now, "profile": self.profile,
+                          "takeover": True})
+        self.next_sample_ns = now
+        self._journal("takeover_done", found=found, revision=self.revision,
+                      fenced=self.fenced, machine=self.machine_view())
+        return found
 
     # -- the diagnostic sampler ---------------------------------------------------
 
@@ -423,6 +576,10 @@ class Supervisor:
         """Take the gate's heartbeats as evidence of which harts are running."""
         now = self.clock()
         sampled = self.layout["hart"]
+        # The heartbeats handed over now were sent at some time since the
+        # last poll. They carry no time of their own, so a pause of ours
+        # anywhere in that stretch explains a heartbeat that shows it.
+        since, self.last_poll_ns = self.last_poll_ns, now
         for event in events:
             if getattr(event, "name", None) != "tick":
                 continue
@@ -439,19 +596,16 @@ class Supervisor:
                               silent_ms=round((now - self.heartbeat_lapse["since_ns"]) / 1e6, 1),
                               running_mask=mask)
                 self.heartbeat_lapse = None
-            # The sampled hart is stopped on purpose for a few milliseconds
-            # of every consistent sample. A heartbeat taken inside one of
-            # those pauses is explained; a long run of them is not.
+            # The sampled hart is stopped on purpose for part of every
+            # consistent sample, and on a slow port for most of the time. A
+            # heartbeat that shows it stopped is explained whenever one of
+            # those pauses lies in the stretch the heartbeat came from. While
+            # the supervisor is pausing that hart it therefore cannot tell a
+            # stop of the machine's from its own; its next resume ends either.
             own = self.stuck is not None or (
                 self.own_park_ns is not None
-                and now - self.own_park_ns <= self.OWN_PARK_GRACE_S * 1e9)
-            if sampled in stopped:
-                self.sampled_stopped_run += 1
-            else:
-                self.sampled_stopped_run = 0
-            unexplained = [
-                h for h in stopped
-                if h != sampled or not own or self.sampled_stopped_run >= self.OWN_PARK_RUN]
+                and since - self.own_park_ns <= self.OWN_PARK_GRACE_S * 1e9)
+            unexplained = [h for h in stopped if h != sampled or not own]
             if self.stuck is not None:
                 # `_retry_resume` already owns the sampled hart's resume.
                 unexplained = [h for h in unexplained if h != sampled]

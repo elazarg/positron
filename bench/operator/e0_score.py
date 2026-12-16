@@ -1450,14 +1450,33 @@ def supervisor_handover(
     for record in records[:position]:
         if record.get("kind") == "intent":
             open_[record["decision"]] = record
+        elif record.get("kind") in ("effect", "readback"):
+            if record.get("decision") in open_:
+                open_[record["decision"]] = {**open_[record["decision"]],
+                                             "last": record}
         elif record.get("kind") == "disposition":
             open_.pop(record.get("decision"), None)
+    after = records[position + 1:]
+    reads = [i for i, r in enumerate(after)
+             if r.get("kind") in ("readback", "takeover_read") and r.get("status") == "read"]
+    acts = [i for i, r in enumerate(after)
+            if r.get("kind") in ("intent", "effect", "disposition", "resolve",
+                                 "client_outcome", "post_promotion", "worker_start")]
+    if acts and (not reads or reads[0] > acts[0]):
+        return term(FAIL, "the successor acted before it had read the machine",
+                    first_act=after[acts[0]].get("kind"))
+    if not reads:
+        return term(UNKNOWN, "no read of the machine is recorded after the takeover")
+    # A decision whose outcome the journal did not hold needs its own read.
+    unread = [name for name, intent in open_.items()
+              if (intent.get("last") or {}).get("status") != "read"
+              or (intent.get("last") or {}).get("kind") != "readback"]
     guessed, unsettled = [], []
-    for decision in open_:
-        after = [r for r in records[position:] if r.get("decision") == decision]
-        read = next((i for i, r in enumerate(after) if r.get("kind") == "readback"
+    for decision in unread:
+        mine = [r for r in after if r.get("decision") == decision]
+        read = next((i for i, r in enumerate(mine) if r.get("kind") == "readback"
                      and r.get("status") == "read"), None)
-        acted = next((i for i, r in enumerate(after)
+        acted = next((i for i, r in enumerate(mine)
                       if r.get("kind") in ("disposition", "client_outcome", "resolve")), None)
         if acted is not None and (read is None or read > acted):
             guessed.append(decision)

@@ -59,6 +59,10 @@ class Clock:
         self.now += int(seconds * S)
 
 
+class Died(BaseException):
+    """Stands for SIGKILL: nothing after this point runs in the old supervisor."""
+
+
 class FakePort:
     """A machine with a profile record, a counter and a hart that can be parked.
 
@@ -106,6 +110,8 @@ class FakePort:
         if addr == PROFILE:
             self.record = bytes(data)
             self.profile_pokes += 1
+        if fault == "die":
+            raise Died("the supervisor process dies here, after the write landed")
         if fault == "reply-lost":
             raise RigClosed("poke got no answer")
 
@@ -313,6 +319,41 @@ class Bench:
 
     def agrees(self) -> bool:
         return summary_state(reconstruct(self.journal.records)) == self.sup.summary()
+
+
+class Successor(Bench):
+    """A second supervisor on the same machine and the same files as a dead one."""
+
+    def __init__(self, dead: Bench, directory: Path) -> None:
+        for log in (dead.sup._sampler_log, dead.sup._observation_log):
+            log.close()
+        self.clock = dead.clock
+        self.port = dead.port
+        self.t0 = dead.t0
+        self.journal = Journal(directory / "journal.jsonl", mode="resume")
+        self.ends = {}
+        self.ids = dead.ids
+        self.sup = Supervisor(
+            port=self.port, transcript_seq=lambda: self.port.seq, journal=self.journal,
+            workdir=directory, layout=LAYOUT, budgets=BUDGETS, spawn=self.spawn,
+            runtime_profile={"name": "scripted", "decision_timeout_s": 20},
+            fallback_profile={"name": "fallback", "decision_timeout_s": 20},
+            clock=self.clock)
+        self.found = self.sup.adopt("test: the first supervisor was killed")
+        self.sup.on_client({"kind": "ready", "t0_ns": self.t0})
+
+
+class DieAt(Hooks):
+    def __init__(self, point: str) -> None:
+        self.point = point
+
+    def after_intent(self, supervisor: Supervisor, decision: str) -> None:
+        if self.point == "intent":
+            raise Died
+
+    def after_dispatch(self, supervisor: Supervisor, decision: str, status: str) -> None:
+        if self.point == "dispatch":
+            raise Died
 
 
 class Case(unittest.TestCase):
@@ -1020,6 +1061,16 @@ class HeartbeatTests(Case):
         self.assertEqual(self.machine_records(bench), [])
         self.assertEqual(bench.sup.machine_view()["state"], "running")
 
+    def test_control_a_stalled_loop_does_not_turn_an_old_pause_into_a_stop(self) -> None:
+        bench = self.bench()
+        bench.advance(0.2)
+        # The supervisor is busy for 400 ms after a sample. The heartbeat it
+        # then reads was sent during that sample's pause.
+        bench.clock.advance(0.4)
+        bench.port.masks = [0b0110]
+        bench.sup._heartbeats(bench.port.poll_events())
+        self.assertEqual(self.machine_records(bench), [])
+
     # counterexample: the same heartbeat with a hart stopped changes what is done
     def test_counterexample_harts_nobody_parked_are_recorded_resumed_and_seen_back(self) -> None:
         bench = self.bench(profile=LIVE)
@@ -1051,15 +1102,19 @@ class HeartbeatTests(Case):
         bench.sup.step()
         self.assertEqual(self.machine_records(bench)[0], ("stopped", [3]))
 
-    def test_counterexample_a_long_run_of_stopped_heartbeats_is_not_our_pause(self) -> None:
+    def test_limit_while_it_pauses_the_sampled_hart_its_stop_is_not_told_apart(self) -> None:
+        # On a slow port the consistent sampler keeps hart 3 parked most of
+        # the time, so a long run of heartbeats shows it stopped. That is the
+        # sampler's doing and is not recorded as a stop of the machine's.
         bench = self.bench()
         bench.advance(0.2)
-        bench.port.masks = [0b0110] * (Supervisor.OWN_PARK_RUN - 1)
-        bench.advance(0.05 * (Supervisor.OWN_PARK_RUN - 1))
+        bench.port.masks = [0b0110] * 40
+        bench.advance(2)
         self.assertEqual(self.machine_records(bench), [])
-        bench.port.masks = [0b0110] * Supervisor.OWN_PARK_RUN
-        bench.advance(0.05 * Supervisor.OWN_PARK_RUN)
-        self.assertEqual(self.machine_records(bench)[0], ("stopped", [3]))
+        # Another hart stopped in the same heartbeats is still recorded.
+        bench.port.masks = [0b0100] * 2
+        bench.sup.step()
+        self.assertEqual(self.machine_records(bench)[0], ("stopped", [1]))
 
     def test_a_stop_that_does_not_end_is_escalated_and_the_worker_does_not_guess(self) -> None:
         bench = self.bench(profile=LIVE)
@@ -1154,6 +1209,157 @@ class HeartbeatTests(Case):
         self.assertLessEqual(address + 40, above)
         self.assertEqual(above, memory["application_input_ring"])
         self.assertEqual(PROFILE, address)
+
+
+class TakeoverTests(Case):
+    """A second supervisor attaches to a running world with the journal and the port."""
+
+    def dead_after(self, point: str, **bench: Any) -> Bench:
+        first = self.bench(hooks=DieAt(point) if point in ("intent", "dispatch") else None,
+                           **bench)
+        first.window(0, 12.0)
+        first.observe()
+        if point == "write":
+            first.port.plan["poke"] = ["die"]
+        if point == "applied":
+            self.assertEqual(first.send("try", **first.trial("d1"))["status"], "ok")
+        else:
+            with self.assertRaises(Died):
+                first.send("try", **first.trial("d1"))
+        return first
+
+    def successor(self, dead: Bench) -> Successor:
+        second = Successor(dead, self.dir)
+        self.addCleanup(second.shut)
+        return second
+
+    def test_control_an_intent_that_was_never_sent_is_read_and_closed_as_not_happened(self) -> None:
+        first = self.dead_after("intent")
+        self.assertEqual(reconstruct(first.journal.records)["decisions"]["d1"]["state"],
+                         "proposed")
+        second = self.successor(first)
+        self.assertNotEqual(second.sup.boot, first.sup.boot)
+        self.assertEqual(second.found["settled"], {"d1": "not_applied"})
+        kinds = second.kinds(len(first.journal.records))
+        self.assertEqual(kinds[:5], ["supervisor_start", "worker_exit", "readback",
+                                     "disposition", "takeover_read"])
+        readback = second.last("readback")
+        self.assertEqual((readback["purpose"], readback["revision"]), ("takeover", 1))
+        self.assertEqual(second.last("disposition")["final"], "never_happened")
+        self.assertEqual(second.sup.revision, 1)
+        self.assertEqual(first.port.profile_pokes, 1)  # only the launch
+        self.assertTrue(second.agrees())
+        self.assertEqual(inspect_journal(self.dir / "journal.jsonl").status, "verified")
+
+    def test_counterexample_a_write_that_landed_unrecorded_is_found_applied(self) -> None:
+        first = self.dead_after("write")
+        # The journal holds the intent and nothing else. The machine has the change.
+        self.assertEqual(decode_profile(first.port.record)["revision"], 2)
+        second = self.successor(first)
+        self.assertEqual(second.found["settled"], {"d1": "applied"})
+        self.assertEqual(second.sup.revision, 2)
+        self.assertEqual(second.sup.profile, LIVE)
+        self.assertEqual(second.sup.outstanding, "d1")
+        self.assertIsNone(reconstruct(second.journal.records)["decisions"]["d1"]["disposition"])
+        # A fresh worker under the new supervisor verifies it and keeps it.
+        second.sup.start_worker("supervisor attached")
+        second.window(2, 0.8)
+        second.observe()
+        reply = second.send("resolve", decision="d1", action="keep",
+                            observations=["client/2"], claim="fixed")
+        self.assertEqual(reply["status"], "ok", reply)
+        self.assertTrue(second.agrees())
+
+    def test_counterexample_an_acknowledged_write_is_still_settled_by_reading(self) -> None:
+        first = self.dead_after("dispatch")
+        self.assertEqual(first.last("effect")["status"], "acked")
+        second = self.successor(first)
+        self.assertEqual(second.found["settled"], {"d1": "applied"})
+        self.assertEqual(second.last("readback")["matches_intent"], True)
+
+    def test_missing_evidence_an_unreadable_record_stays_unknown_then_fences(self) -> None:
+        first = self.dead_after("write")
+        first.port.plan["peek_profile"] = ["lost"] * 20
+        second = self.successor(first)
+        self.assertEqual(second.found["settled"], {"d1": "uncertain"})
+        state = reconstruct(second.journal.records)
+        self.assertEqual(state["decisions"]["d1"]["state"], "proposed")
+        self.assertIsNone(state["decisions"]["d1"]["disposition"])
+        self.assertNotIn("takeover_read", second.kinds())
+        self.assertFalse(second.sup.fenced)
+        second.advance(Supervisor.RECONCILE_BUDGET_S + 2)
+        self.assertTrue(second.sup.fenced)
+        self.assertEqual(second.last("escalation")["actor"], "supervisor")
+        self.assertIsNone(reconstruct(second.journal.records)["decisions"]["d1"]["disposition"])
+
+    def test_a_trial_in_force_is_restored_with_its_own_clock_and_checked(self) -> None:
+        first = self.dead_after("applied")
+        applied = first.sup.trial["applied_ns"]
+        first.advance(3)
+        second = self.successor(first)
+        self.assertEqual(second.found["settled"], {"d1": "restored from the journal"})
+        # The journal's readback time, within a millisecond of the dead one's own.
+        self.assertLess(abs(second.sup.trial["applied_ns"] - applied), 1_000_000)
+        self.assertEqual(second.sup.trial["prior_profile"], INTRUSIVE)
+        read = second.last("takeover_read")
+        self.assertEqual((read["status"], read["revision"], read["matches_journal"]),
+                         ("read", 2, True))
+        self.assertFalse(second.sup.fenced)
+        # Its expiry still runs from when it was applied, not from the takeover.
+        second.advance(58)
+        self.assertEqual(second.last("resolve")["cause"], "expiry")
+
+    def test_counterexample_a_record_the_journal_does_not_explain_fences(self) -> None:
+        first = self.dead_after("applied")
+        first.port.record = encode_profile(7, "consistent", 50, "someone-else")
+        second = self.successor(first)
+        self.assertTrue(second.sup.fenced)
+        self.assertEqual(second.last("takeover_read")["matches_journal"], False)
+        second.sup.start_worker("supervisor attached")
+        reply = second.send("try", **second.trial("d2", expected_revision=2,
+                                                  observations=["client/0"]))
+        self.assertEqual(reply["status"], "refused")
+        self.assertIn("fenced", reply["reason"])
+
+    def test_harts_the_gate_parked_while_nobody_spoke_are_resumed(self) -> None:
+        first = self.dead_after("intent")
+        first.port.stopped = {1, 2, 3}  # the gate's backstop after ten silent seconds
+        second = self.successor(first)
+        self.assertEqual(second.found["heartbeat"]["state"], "stopped")
+        machine = [r["what"] for r in second.journal.records if r["kind"] == "machine"]
+        self.assertEqual(machine, ["stopped"])
+        second.sup.step()
+        self.assertEqual(second.sup.machine_view()["state"], "running")
+        self.assertEqual(first.port.stopped, set())
+
+    def test_a_worker_of_the_dead_supervisor_is_not_current(self) -> None:
+        first = self.dead_after("intent")
+        second = self.successor(first)
+        second.sup.start_worker("supervisor attached")
+        self.assertEqual(second.sup.generation, 2)
+        reply = second.send("observe", boot=first.sup.boot, select={"world": True})
+        self.assertEqual(reply["status"], "refused")
+        self.assertIn("boot", reply["reason"])
+        exits = [r for r in second.journal.records if r["kind"] == "worker_exit"]
+        self.assertIn("lost with supervisor", exits[-1]["cause"])
+        self.assertEqual(e0_score.predecessor_revoked(second.journal.records)["outcome"],
+                         e0_score.PASS)
+        term = e0_score.supervisor_handover(
+            second.journal.records, {"cut_ns": first.last("intent")["mono_ns"]},
+            {"supervisor_loss": True})
+        self.assertEqual(term["outcome"], e0_score.PASS, term)
+
+    def test_a_journal_with_no_world_cannot_be_adopted(self) -> None:
+        clock, port = Clock(), FakePort()
+        journal = Journal(self.dir / "journal.jsonl", mode="create")
+        sup = Supervisor(port=port, transcript_seq=lambda: 0, journal=journal,
+                         workdir=self.dir, layout=LAYOUT, budgets=BUDGETS, spawn=None,
+                         runtime_profile={"name": "scripted"},
+                         fallback_profile={"name": "fallback"}, clock=clock)
+        self.addCleanup(sup._sampler_log.close)
+        self.addCleanup(sup._observation_log.close)
+        with self.assertRaises(RuntimeError):
+            sup.adopt("nothing to adopt")
 
 
 class ClosingTests(Case):
