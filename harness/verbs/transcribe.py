@@ -39,7 +39,7 @@ from typing import Any, Callable, Mapping
 
 from ..become import WorldDescriptor
 from ..protocol.codec import Snapshot
-from ..protocol.schema import Priv
+from ..protocol.schema import GRANT_DEFAULT_US, Priv
 from ..transcript.writer import Transcript, TranscriptError
 from .api import (
     Event,
@@ -184,8 +184,15 @@ class TranscribingRig(Rig):
         return self._call("sysreg", args,
                           lambda: self.inner.sysreg(csr, rw, value, hart))
 
-    def prepare(self) -> TransitionIdentity:
-        return self._call("prepare", {}, self.inner.prepare)
+    def prepare(self, constructor: int | None = None,
+                lifetime_us: int = GRANT_DEFAULT_US) -> TransitionIdentity:
+        # A remote-only prepare records `{}` exactly as it always has, so old
+        # transcripts and new ones spell the same command the same way.
+        if constructor is None:
+            return self._call("prepare", {}, self.inner.prepare)
+        args = {"constructor": constructor, "lifetime_us": lifetime_us}
+        return self._call(
+            "prepare", args, lambda: self.inner.prepare(constructor, lifetime_us))
 
     def activate(self, capability: int, descriptor: WorldDescriptor) -> None:
         args = {"capability": capability, "descriptor": descriptor.to_json()}

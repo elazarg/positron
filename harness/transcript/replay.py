@@ -173,7 +173,10 @@ def bind(name: str, args: dict, store: BlobStore | None) -> Callable[[Rig], Any]
             value, hart = args.get("value"), args.get("hart", 0)
             return lambda rig: rig.sysreg(csr, rw, value, hart)
         if name == "prepare":
-            return lambda rig: rig.prepare()
+            if args.get("constructor") is None:
+                return lambda rig: rig.prepare()
+            constructor, lifetime_us = args["constructor"], args["lifetime_us"]
+            return lambda rig: rig.prepare(constructor, lifetime_us)
         if name == "activate":
             capability = args["capability"]
             descriptor = WorldDescriptor.from_json(args["descriptor"])

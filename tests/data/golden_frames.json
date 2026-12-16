@@ -398,6 +398,23 @@
     "tag": 32
   },
   {
+    "blen": 8,
+    "body_fields": {
+      "constructor": 2,
+      "lifetime_us": 5000000
+    },
+    "body_hex": "02000000404b4c00",
+    "crc32": 4278369578,
+    "description": "the same, naming hart 2 as local constructor for 5 s",
+    "hex": "505850540201090027000000080000002abd02ff02000000404b4c00",
+    "kind": "cmd",
+    "kind_num": 1,
+    "name": "cmd_prepare_grant",
+    "op": 9,
+    "op_name": "prepare",
+    "tag": 39
+  },
+  {
     "blen": 104,
     "body_fields": {
       "capability": 7,
@@ -1160,5 +1177,21 @@
     "op": 15,
     "op_name": "stale",
     "tag": 38
+  },
+  {
+    "blen": 8,
+    "body_fields": {
+      "detail": 3
+    },
+    "body_hex": "0300000000000000",
+    "crc32": 4001311188,
+    "description": "the reason code a refused local become freezes with; the gate reports it as trap tval and never sends this frame",
+    "hex": "50585054020410002800000008000000d4297fee0300000000000000",
+    "kind": "nak",
+    "kind_num": 4,
+    "name": "nak_unauthorized",
+    "op": 16,
+    "op_name": "unauthorized",
+    "tag": 40
   }
 ]

@@ -220,7 +220,9 @@ def encode_cmd(verb: Verb, **kw) -> bytes:
                            1 if kw["rw"] == "w" else 0, 0,
                            kw.get("value", 0) or 0)
     if verb is Verb.PREPARE:
-        return b""
+        if kw.get("constructor") is None:
+            return b""
+        return struct.pack("<II", kw["constructor"], kw["lifetime_us"])
     if verb is Verb.ACTIVATE:
         return struct.pack("<Q", kw["capability"]) + bytes(kw["descriptor"])
     if verb in (Verb.ACK, Verb.FINALIZE):
@@ -260,9 +262,12 @@ def decode_cmd(verb: Verb, body: bytes) -> dict:
         hart, csr, rw, _pad, val = struct.unpack("<IHBBQ", body)
         return {"hart": hart, "csr": csr, "rw": "w" if rw else "r", "value": val}
     if verb is Verb.PREPARE:
-        if body:
-            raise ProtocolError("prepare body is not empty")
-        return {}
+        if not body:
+            return {}
+        if len(body) != 8:
+            raise ProtocolError("prepare body is neither empty nor a grant")
+        constructor, lifetime_us = struct.unpack("<II", body)
+        return {"constructor": constructor, "lifetime_us": lifetime_us}
     if verb is Verb.ACTIVATE:
         if len(body) < 8:
             raise ProtocolError("short activate body")

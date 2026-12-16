@@ -403,7 +403,7 @@ Work items:
 
 Exit (DESIGN.md §14 M5): successor entered and finalized with capsule intact; bad successor rolls back; no duplicated authority; budgets green.
 
-Current gate: **3307/4000**. M5 exit is met on the QEMU `virt` reference
+Current gate: **3327/4000**. M5 exit is met on the QEMU `virt` reference
 platform: the local constructor builds and enters one fixed-layout successor
 with exact CPU-memory ownership, the virtio-net owner crosses a tested
 reset-safe continuation boundary, bad successors roll back, and provisional

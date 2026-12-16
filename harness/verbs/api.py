@@ -21,7 +21,7 @@ from typing import Callable, Iterable, Mapping, Sequence
 from ..become import WorldDescriptor
 from ..protocol import schema
 from ..protocol.codec import Snapshot
-from ..protocol.schema import Nak, Priv, RouteKind, Verb
+from ..protocol.schema import GRANT_DEFAULT_US, Nak, Priv, RouteKind, Verb
 
 
 class VerbError(Exception):
@@ -227,8 +227,17 @@ class Rig(abc.ABC):
         """Privileged register access not reachable by `poke`."""
         raise VerbUnsupported("sysreg", self.name)
 
-    def prepare(self) -> TransitionIdentity:
-        """Allocate one fresh successor generation and linear capability."""
+    def prepare(self, constructor: int | None = None,
+                lifetime_us: int = GRANT_DEFAULT_US) -> TransitionIdentity:
+        """Allocate one fresh successor generation and linear capability.
+
+        With no `constructor` only the operator's own `activate` can use the
+        identity. Naming a hart grants that hart, in the PMP world it holds at
+        this moment and for `lifetime_us`, the right to invoke the local
+        `become`. The capability is a small sequential number, not a secret:
+        the grant, not the number, is the authority. Any other caller of the
+        local aperture freezes with `tval = Nak.UNAUTHORIZED`.
+        """
         raise VerbUnsupported("prepare", self.name)
 
     def activate(self, capability: int, descriptor: WorldDescriptor) -> None:

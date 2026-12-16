@@ -44,6 +44,7 @@ from harness.elf import ElfImage
 from harness.protocol import codec, schema
 from harness.protocol.schema import Kind, Nak, Priv, Verb, vec_exc, vec_irq, vec_plic
 from harness.rig.gateport import GatePortConfig, GatePortRig
+from harness.rig.machine import MachineConfig
 from harness.verbs.api import Event, Hello, RouteTarget, VerbError
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -59,6 +60,8 @@ SCRATCH = 0x8010_0000
 #: illegal instruction.  The gate correctly freezes such a hart, which makes the
 #: mistake look like a gate bug when it is a test bug.
 SPIN = struct.pack("<I", 0x0000_006F)
+# Nothing is mapped here on QEMU `virt`, and the gate reserves nothing here.
+UNMAPPED = 0x1800_0000
 
 CELL_BASE = 0x8040_0000
 CELL_SIZE = 0x1_0000
@@ -67,7 +70,10 @@ RECOVERY_BASE = CELL_BASE + CELL_SIZE
 RECOVERY_SETTING = RECOVERY_BASE | (CELL_SIZE.bit_length() - 1)
 BUILDER_SIZE = CELL_SIZE * 2
 BUILDER_SETTING = CELL_BASE | (BUILDER_SIZE.bit_length() - 1)
-IO_BASE = 0x1000
+# The first virtio-mmio transport: readable, byte-stable (its magic is
+# "virt"), and the UART's immediate neighbour, so it also shows that the
+# reserved port page does not swallow the device beside it.
+IO_BASE = 0x1000_1000
 IO_SIZE = 0x1000
 IO_SETTING = IO_BASE | (IO_SIZE.bit_length() - 1)
 SHARED_BASE = 0x8180_0000
@@ -158,6 +164,198 @@ class GateCase(unittest.TestCase):
     @classmethod
     def tearDownClass(cls) -> None:
         cls.rig.close()
+
+
+@needs_qemu
+@needs_gate
+class TestGateRecovery(unittest.TestCase):
+    def launch(self, harts):
+        rig = GatePortRig.launch(GatePortConfig(
+            kernel=GATE, machine=MachineConfig(harts=harts),
+            keepalive_s=0, liveness_factor=0, timeout=4))
+        self.addCleanup(rig.close)
+        self.assertEqual(rig.hello().nharts, harts)
+        rig.tick(10_000)
+        return rig
+
+    def busy(self, n, priv):
+        rig = self.launch(n)
+        rig.poke(SCRATCH, SPIN)
+        for h in range(n):
+            rig.run(h, SCRATCH, {"a0": 0x1234 + h, "sp": 0x8100_0000}, priv)
+        # No polling actuator remains. A response requires the trap path.
+        for h in range(n):
+            with self.assertRaises(VerbError) as caught:
+                rig.regs(h)
+            self.assertEqual(caught.exception.reason, Nak.HART_RUNNING)
+        return rig
+
+    def test_nested_fault_keeps_interrupted_frame(self):
+        for n, priv in ((1, Priv.S), (4, Priv.S), (1, Priv.U)):
+            with self.subTest(harts=n, priv=priv):
+                rig = self.busy(n, priv)
+                for _ in range(4):
+                    self.assertEqual(rig.peek(SCRATCH, 4), SPIN)
+                    rig.poke(SCRATCH + 8, b"ok")
+                    for op in (lambda: rig.peek(UNMAPPED, 4),
+                               lambda: rig.poke(UNMAPPED, b"x")):
+                        with self.assertRaises(VerbError) as caught:
+                            op()
+                        self.assertEqual(caught.exception.reason, Nak.ACCESS_FAULT)
+                self.assertEqual(rig.peek(SCRATCH + 8, 2), b"ok")
+                frames = [rig.park(h) for h in range(n)]
+                for h, frame in enumerate(frames):
+                    self.assertEqual((frame.priv, frame.pc, frame.x[10], frame.x[2]),
+                                     (priv, SCRATCH, 0x1234 + h, 0x8100_0000))
+                rig.close()
+
+    def test_silence_stops_even_the_hart_servicing_the_port(self):
+        for n in (1, 4):
+            with self.subTest(harts=n):
+                rig = self.busy(n, Priv.S)
+                rig.tick(2_000)
+                # No host traffic or keepalives. The first regs request
+                # must succeed without an explicit park or another reset.
+                time.sleep(0.7)
+                for h in range(n):
+                    self.assertEqual(rig.regs(h).pc, SCRATCH)
+                rig.run(0, SCRATCH, {"a0": 73}, Priv.S)
+                self.assertEqual(rig.park(0).x[10], 73)
+                rig.close()
+
+    @staticmethod
+    def layout(rig, hart):
+        """The hart's live PMP table as [(end address, cfg byte)], off entries dropped."""
+        cfg = rig.sysreg("pmpcfg0", hart=hart) | rig.sysreg("pmpcfg2", hart=hart) << 64
+        table = [(rig.sysreg(f"pmpaddr{i}", hart=hart) << 2, cfg >> (8 * i) & 0xFF)
+                 for i in range(9)]
+        return [entry for entry in table if entry[1]]
+
+    @staticmethod
+    def reserved_default(hello):
+        deny, read, open_ = 0x08, 0x09, 0x0F  # TOR with nothing, R, RWX
+        return [
+            (0x0010_1000, deny),   # reset ROM and power-off finisher
+            (0x0200_0000, open_),
+            (0x0200_BFF8, deny),   # msip and mtimecmp
+            (0x0201_0000, read),   # mtime
+            (0x1000_0000, open_),
+            (0x1000_1000, deny),   # the port
+            (hello.gate_start, open_),
+            (hello.gate_start + hello.gate_len, deny),
+            ((2**64 - 1) >> 2 << 2, open_),
+        ]
+
+    def test_default_reservations_and_cell_validation(self):
+        rig = self.launch(4)
+        hello = rig.hello()
+        for h in range(4):
+            self.assertEqual(self.layout(rig, h), self.reserved_default(hello))
+        for name in ("pmpcell", "pmpio", "pmpshared"):
+            if name == "pmpio":
+                rig.sysreg("pmpcell", "w", CELL_SETTING, hart=1)
+            for bad in (0x10_0000 | 12, 0x0200_0000 | 12, 0x0200_b000 | 12,
+                        0x0200_f000 | 12, 0x1000_0000 | 12, 29):
+                with self.assertRaises(VerbError) as caught:
+                    rig.sysreg(name, "w", bad, hart=1)
+                self.assertEqual(caught.exception.reason, Nak.BAD_ARGS)
+                self.assertEqual(rig.sysreg(name, hart=1), 0)
+        rig.sysreg("pmpio", "w", 0x1000_1000 | 12, hart=1)
+        self.assertEqual(rig.sysreg("pmpio", hart=1), 0x1000_1000 | 12)
+        # Clearing the cells restores the reserved default, not an open map.
+        rig.sysreg("pmpio", "w", 0, hart=1)
+        rig.sysreg("pmpcell", "w", 0, hart=1)
+        self.assertEqual(self.layout(rig, 1), self.reserved_default(hello))
+
+    def stopped(self, rig, hart):
+        deadline = time.monotonic() + 3
+        while time.monotonic() < deadline:
+            for event in rig.poll_events(0.1):
+                if event.name == "trap" and event.fields["hart"] == hart:
+                    return event.fields
+        self.fail(f"hart {hart} did not trap")
+
+    def test_cargo_cannot_reach_the_timer_the_port_or_the_power_switch(self):
+        """Each of these stores used to take the machine from the operator."""
+        store8, store32, store64, load8 = 0x00B5_0023, 0x00B5_2023, 0x00B5_3023, 0x0005_4583
+        attempts = (
+            ("mtimecmp of this hart", store64, 0x0200_4008, 2**64 - 1, 7),
+            ("mtimecmp of another hart", store64, 0x0200_4000, 2**64 - 1, 7),
+            ("the clock itself", store64, 0x0200_BFF8, 0, 7),
+            ("msip of another hart", store32, 0x0200_0000, 1, 7),
+            ("uart modem control (loopback)", store8, 0x1000_0004, 0x10, 7),
+            ("uart receive register", load8, 0x1000_0000, 0, 5),
+            ("power-off finisher", store32, 0x0010_0000, 0x5555, 7),
+        )
+        rig = self.launch(2)
+        for priv in (Priv.S, Priv.U):
+            for name, insn, addr, value, cause in attempts:
+                with self.subTest(target=name, priv=priv):
+                    rig.poke(SCRATCH, struct.pack("<II", insn, 0x0000_006F))
+                    rig.run(1, SCRATCH, {"a0": addr, "a1": value}, priv)
+                    trap = self.stopped(rig, 1)
+                    self.assertEqual((trap["cause"], trap["tval"], trap["epc"]),
+                                     (cause, addr, SCRATCH))
+                    frame = rig.regs(1)
+                    self.assertEqual((frame.priv, frame.pc), (priv, SCRATCH))
+                    # The operator still has the machine and its clock.
+                    self.assertEqual(rig.peek(SCRATCH, 4), struct.pack("<I", insn))
+                    self.assertTrue(any(e.name == "tick" for e in rig.poll_events(0.5)))
+            # Telling the time is not an attack: `ld a1,0(a0)` on mtime works.
+            rig.poke(SCRATCH, struct.pack("<II", 0x0005_3583, 0x0000_006F))
+            rig.run(1, SCRATCH, {"a0": 0x0200_BFF8, "a1": 0}, priv)
+            time.sleep(0.1)
+            frame = rig.park(1)
+            self.assertEqual(frame.pc, SCRATCH + 4, "reading mtime must not trap")
+            self.assertGreater(frame.x[11], 0)
+        # A delegated neighbour of the UART stays reachable through a cell.
+        rig.sysreg("pmpcell", "w", CELL_SETTING, hart=1)
+        rig.sysreg("pmpio", "w", 0x1000_1000 | 12, hart=1)
+        rig.poke(CELL_BASE, struct.pack("<II", 0x0005_2583, 0x0000_006F))  # lw a1,0(a0)
+        rig.run(1, CELL_BASE, {"a0": 0x1000_1000}, Priv.S)
+        time.sleep(0.2)
+        frame = rig.park(1)
+        self.assertEqual((frame.pc, frame.x[11]), (CELL_BASE + 4, 0x7472_6976))  # "virt"
+
+    def test_run_of_code_that_faults_at_once_is_not_reported_busy(self):
+        """`run` used to wait for a sample of RUNNING. Code that traps on its
+        first instruction is frozen again before a descheduled port hart looks,
+        and the operator was told BUSY, two seconds later, about a run that had
+        happened. Rare on an idle host, routine on a loaded one."""
+        rig = self.launch(2)
+        rig.poke(SCRATCH, bytes(4))  # an illegal instruction
+        for attempt in range(150):
+            rig.run(1, SCRATCH, {"a0": attempt}, Priv.S)
+            trap = self.stopped(rig, 1)
+            self.assertEqual((trap["cause"], trap["epc"]), (2, SCRATCH))
+            self.assertEqual(rig.regs(1).x[10], attempt)
+
+    def test_a_run_of_the_port_serving_hart_is_in_effect_before_the_next_answer(self):
+        """On one hart the actuator runs itself after replying. It used to
+        answer a `regs` that was already waiting first, describing the hart as
+        parked with the registers it had just been given."""
+        rig = self.launch(1)
+        rig.poke(SCRATCH, SPIN)
+        for attempt in range(40):
+            rig.run(0, SCRATCH, {"a0": attempt}, Priv.S)
+            with self.assertRaises(VerbError) as caught:
+                rig.regs(0)
+            self.assertEqual(caught.exception.reason, Nak.HART_RUNNING)
+            self.assertEqual(rig.park(0).x[10], attempt)
+
+    def test_operator_poke_cannot_reach_them_either(self):
+        rig = self.launch(1)
+        for addr in (0x0200_4000, 0x0200_0000, 0x1000_0004, 0x0010_0000):
+            with self.subTest(addr=hex(addr)):
+                with self.assertRaises(VerbError) as caught:
+                    rig.poke(addr, b"\0\0\0\0")
+                self.assertEqual(caught.exception.reason, Nak.SOVEREIGNTY)
+        with self.assertRaises(VerbError) as clock:
+            rig.poke(0x0200_BFF8, bytes(8))
+        self.assertEqual(clock.exception.reason, Nak.SOVEREIGNTY)
+        # Reading the clock is still how a mind tells time.
+        first = int.from_bytes(rig.peek(0x0200_BFF8, 8), "little")
+        self.assertGreater(int.from_bytes(rig.peek(0x0200_BFF8, 8), "little"), first)
 
 
 class TestGateHello(GateCase):
@@ -315,7 +513,7 @@ class TestGateSurvival(GateCase):
 
     def test_poke_of_an_unmapped_address_answers_and_the_machine_lives(self):
         with self.assertRaises(VerbError) as caught:
-            self.rig.poke(0x10, b"\x01\x02")
+            self.rig.poke(UNMAPPED + 0x10, b"\x01\x02")
         self.assertEqual(caught.exception.reason, Nak.ACCESS_FAULT)
         self.assertGreater(self._count_ticks(1.0), 3)
         self.assertEqual(self.rig.sysreg("mhartid"), 0)
@@ -761,12 +959,8 @@ class TestGatePmpCell(GateCase):
         self._install()
         self.assertEqual(self.rig.sysreg("pmpcell", "w", 0, hart=self.HART), 0)
         hello = self.rig.hello()
-        self.assertEqual(self.rig.sysreg("pmpaddr0", hart=self.HART), hello.gate_start >> 2)
-        self.assertEqual(
-            self.rig.sysreg("pmpaddr1", hart=self.HART),
-            (hello.gate_start + hello.gate_len) >> 2,
-        )
-        self.assertEqual(self.rig.sysreg("pmpcfg0", hart=self.HART) & 0xFF_FFFF, 0x0F_08_0F)
+        self.assertEqual(TestGateRecovery.layout(self.rig, self.HART),
+                         TestGateRecovery.reserved_default(hello))
 
         self.rig.poke(SCRATCH, SPIN)
         self.rig.run(self.HART, SCRATCH, {}, Priv.S)
@@ -1251,7 +1445,8 @@ class TestGateTransition(GateCase):
         # test gets a boot world so its expected identities are self-contained.
         self.rig.reset()
 
-    def _stage(self, generation: int, code: bytes, deadline_us: int = 100_000):
+    def _stage(self, generation: int, code: bytes, deadline_us: int = 100_000,
+               size: int = CELL_SIZE, hart: int = 2):
         capsule = ContinuationCapsule(
             predecessor_generation=0,
             successor_generation=generation,
@@ -1263,7 +1458,7 @@ class TestGateTransition(GateCase):
                 CapsuleSection(CapsuleKind.LEDGER, 1, b'{"next_commit":23}'),
             ),
         ).encode()
-        image = bytearray(CELL_SIZE)
+        image = bytearray(size)
         entry = 0x100
         capsule_offset = 0x800
         image[entry:entry + len(code)] = code
@@ -1271,14 +1466,14 @@ class TestGateTransition(GateCase):
         self.rig.poke_chunked(CELL_BASE, bytes(image))
         descriptor = WorldDescriptor(
             generation=generation,
-            cell=CELL_SETTING,
+            cell=CELL_BASE | (size.bit_length() - 1),
             pc=CELL_BASE + entry,
-            sp=CELL_BASE + CELL_SIZE,
+            sp=CELL_BASE + size,
             capsule_addr=CELL_BASE + capsule_offset,
             capsule_len=len(capsule),
             cell_hash=hashlib.sha256(image).digest(),
             deadline_us=deadline_us,
-            hart=2,
+            hart=hart,
             priv=Priv.S,
         )
         return descriptor, capsule
@@ -1387,7 +1582,9 @@ class TestGateTransition(GateCase):
         self.assertEqual(replacement.capability, identity.capability + 1)
 
     def test_an_s_mode_constructor_can_invoke_the_final_handoff(self):
-        identity = self.rig.prepare()
+        self.rig.sysreg("pmpcell", "w", BUILDER_SETTING, hart=1)
+        self.rig.sysreg("pmpio", "w", IO_SETTING, hart=1)
+        identity = self.rig.prepare(constructor=1)
         expected_io = int.from_bytes(self.rig.peek(IO_BASE, 4), "little")
         descriptor, _ = self._stage(identity.generation, LOCAL_ACK_AND_READ)
         descriptor = replace(descriptor, io_cell=IO_SETTING)
@@ -1395,8 +1592,6 @@ class TestGateTransition(GateCase):
         descriptor_addr = RECOVERY_BASE + 0x1000
         self.rig.poke(descriptor_addr, descriptor.encode())
         self.rig.poke(code_addr, LOCAL_BECOME)
-        self.rig.sysreg("pmpcell", "w", BUILDER_SETTING, hart=1)
-        self.rig.sysreg("pmpio", "w", IO_SETTING, hart=1)
 
         self.rig.run(1, code_addr, {
             "a0": identity.capability,
@@ -1449,13 +1644,13 @@ class TestGateTransition(GateCase):
         self.assertEqual(replacement.generation, identity.generation + 1)
 
     def test_local_handoff_refuses_overlapping_live_authority(self):
-        identity = self.rig.prepare()
+        self.rig.sysreg("pmpcell", "w", BUILDER_SETTING, hart=1)
+        identity = self.rig.prepare(constructor=1)
         descriptor, _ = self._stage(identity.generation, PUBLISH_GENERATION)
         code_addr = RECOVERY_BASE
         descriptor_addr = RECOVERY_BASE + 0x1000
         self.rig.poke(code_addr, LOCAL_BECOME)
         self.rig.poke(descriptor_addr, descriptor.encode())
-        self.rig.sysreg("pmpcell", "w", BUILDER_SETTING, hart=1)
 
         # An unconfined running hart can reach every non-gate RAM byte,
         # including both halves of the constructor cell. The local surgeon must
@@ -1483,6 +1678,7 @@ class TestGateTransition(GateCase):
             )
         self.assertIsNotNone(trap)
         self.assertEqual(trap.fields["cause"], 9)
+        self.assertEqual(trap.fields["tval"], Nak.BAD_ARGS, "the refusal names its reason")
         self.assertEqual(trap.fields["epc"], code_addr)
         self.assertEqual(int.from_bytes(self.rig.peek(CELL_BASE, 8), "little"), 0)
         replacement = self.rig.prepare()
@@ -1490,7 +1686,9 @@ class TestGateTransition(GateCase):
         self.rig.park(3)
 
     def test_local_timeout_returns_after_the_consumed_become(self):
-        identity = self.rig.prepare()
+        self.rig.sysreg("pmpcell", "w", BUILDER_SETTING, hart=1)
+        self.rig.sysreg("pmpshared", "w", SHARED_SETTING, hart=1)
+        identity = self.rig.prepare(constructor=1)
         descriptor, _ = self._stage(
             identity.generation,
             PUBLISH_SHARED_GENERATION,
@@ -1504,8 +1702,6 @@ class TestGateTransition(GateCase):
         self.rig.poke(descriptor_addr, descriptor.encode())
         self.rig.poke(marker_addr, b"\0" * 8)
         self.rig.poke(code_addr, LOCAL_BECOME_ROLLBACK)
-        self.rig.sysreg("pmpcell", "w", BUILDER_SETTING, hart=1)
-        self.rig.sysreg("pmpshared", "w", SHARED_SETTING, hart=1)
 
         self.rig.run(1, code_addr, {
             "a0": identity.capability,
@@ -1533,6 +1729,172 @@ class TestGateTransition(GateCase):
         with self.assertRaises(VerbError) as late_ack:
             self.rig.ack(identity.generation)
         self.assertEqual(late_ack.exception.reason, Nak.BAD_STATE)
+        # Rollback spent the grant with the identity. The same constructor
+        # guessing the next capability has no authority until it is named again.
+        self._become(1, identity.capability + 1, descriptor_addr)
+        self._refused(1, Nak.UNAUTHORIZED)
+        self.assertEqual(self.rig.prepare().generation, identity.generation + 1)
+
+    # -- who may invoke the local aperture ---------------------------------
+
+    def _become(self, hart, capability, descriptor_addr, code_addr=RECOVERY_BASE,
+                recovery=RECOVERY_SETTING, sp=RECOVERY_BASE + CELL_SIZE):
+        self.rig.poke(code_addr, LOCAL_BECOME)
+        self.rig.run(hart, code_addr, {
+            "a0": capability,
+            "a1": descriptor_addr,
+            "a2": DESCRIPTOR_LEN,
+            "a3": recovery,
+            "sp": sp,
+            "a7": LOCAL_BECOME_MAGIC,
+        }, Priv.S)
+
+    def _refused(self, hart, reason, code_addr=RECOVERY_BASE):
+        """The caller froze at its ecall saying why, and the operator still
+        has the whole machine: the frozen frame, memory, and the clock."""
+        trap = None
+        deadline = time.monotonic() + 3.0
+        while trap is None and time.monotonic() < deadline:
+            trap = next((event for event in self.rig.poll_events(0.1)
+                         if event.name == "trap" and event.fields["hart"] == hart), None)
+        self.assertIsNotNone(trap, f"hart {hart} was not refused")
+        self.assertEqual(
+            (trap.fields["cause"], trap.fields["tval"], trap.fields["epc"]),
+            (9, reason, code_addr))
+        frame = self.rig.regs(hart)
+        self.assertEqual((frame.priv, frame.pc, frame.x[17]),
+                         (Priv.S, code_addr, LOCAL_BECOME_MAGIC))
+        self.assertEqual(self.rig.peek(code_addr, 4), LOCAL_BECOME[:4])
+        self.assertTrue(any(e.name == "tick" for e in self.rig.poll_events(0.5)))
+
+    def _local(self, constructor=1, **grant):
+        """Confine a constructor, name it, and stage a successor for hart 2."""
+        self.rig.sysreg("pmpcell", "w", BUILDER_SETTING, hart=1)
+        identity = self.rig.prepare(constructor, **grant) if constructor is not None \
+            else self.rig.prepare()
+        descriptor, _ = self._stage(identity.generation, PUBLISH_GENERATION)
+        descriptor_addr = RECOVERY_BASE + 0x1000
+        self.rig.poke(descriptor_addr, descriptor.encode())
+        return identity, descriptor, descriptor_addr
+
+    def _succeeded(self, generation, hart=2):
+        self.assertEqual(
+            self._wait_word(CELL_BASE, lambda value: value == generation), generation)
+        self.rig.ack(generation)
+        self.rig.finalize(generation)
+        with self.assertRaises(VerbError) as running:
+            self.rig.regs(hart)
+        self.assertEqual(running.exception.reason, Nak.HART_RUNNING)
+
+    def test_remote_only_prepare_gives_no_hart_the_local_aperture(self):
+        identity, descriptor, descriptor_addr = self._local(constructor=None)
+        self._become(1, identity.capability, descriptor_addr)
+        self._refused(1, Nak.UNAUTHORIZED)
+        # Nothing was consumed: the operator's own activation still works.
+        self.rig.activate(identity.capability, descriptor)
+        self._succeeded(identity.generation)
+
+    def test_only_the_named_hart_may_become(self):
+        other = 0x8060_0000
+        self.rig.sysreg("pmpcell", "w", other | 17, hart=3)
+        identity, _, descriptor_addr = self._local(constructor=1)
+        # Hart 3 is confined, knows the capability and asks first.
+        self._become(3, identity.capability, other + 0x1000, code_addr=other,
+                     recovery=(other + CELL_SIZE) | 16, sp=other + CELL_SIZE)
+        self._refused(3, Nak.UNAUTHORIZED, code_addr=other)
+        # Its attempt cost the named constructor nothing.
+        self._become(1, identity.capability, descriptor_addr)
+        self._succeeded(identity.generation)
+
+    def test_a_grant_binds_the_world_the_constructor_held_when_named(self):
+        identity, _, descriptor_addr = self._local(constructor=1)
+        self.rig.sysreg("pmpshared", "w", SHARED_SETTING, hart=1)
+        self._become(1, identity.capability, descriptor_addr)
+        self._refused(1, Nak.UNAUTHORIZED)
+        # An unconfined hart has no world to name at all.
+        with self.assertRaises(VerbError) as unconfined:
+            self.rig.prepare(constructor=3)
+        self.assertEqual(unconfined.exception.reason, Nak.BAD_ARGS)
+        with self.assertRaises(VerbError) as absent:
+            self.rig.prepare(constructor=7)
+        self.assertEqual(absent.exception.reason, Nak.BAD_ARGS)
+        # A refused prepare allocated nothing.
+        self.assertEqual(self.rig.prepare().generation, identity.generation + 1)
+
+    def test_a_grant_expires(self):
+        identity, _, descriptor_addr = self._local(constructor=1, lifetime_us=1_000)
+        time.sleep(0.05)
+        self._become(1, identity.capability, descriptor_addr)
+        self._refused(1, Nak.STALE)
+        with self.assertRaises(VerbError) as too_short:
+            self.rig.prepare(constructor=1, lifetime_us=999)
+        self.assertEqual(too_short.exception.reason, Nak.BAD_ARGS)
+        # The operator names the constructor again and it proceeds.
+        fresh, _, descriptor_addr = self._local(constructor=1)
+        self._become(1, fresh.capability, descriptor_addr)
+        self._succeeded(fresh.generation)
+
+    def test_a_later_prepare_replaces_the_grant(self):
+        first, _, descriptor_addr = self._local(constructor=1)
+        second = self.rig.prepare()  # remote-only
+        for capability in (first.capability, second.capability):
+            self._become(1, capability, descriptor_addr)
+            self._refused(1, Nak.UNAUTHORIZED)
+        third = self.rig.prepare(constructor=1)
+        self._become(1, second.capability, descriptor_addr)
+        self._refused(1, Nak.STALE)
+        self.assertEqual(third.generation, first.generation + 2)
+
+    def test_a_constructor_cannot_replace_itself_on_its_own_hart(self):
+        identity, descriptor, descriptor_addr = self._local(constructor=1)
+        self.rig.poke(descriptor_addr, replace(descriptor, hart=1).encode())
+        self._become(1, identity.capability, descriptor_addr)
+        self._refused(1, Nak.BAD_ARGS)
+        self.assertEqual(self.rig.sysreg("pmpcell", hart=1), BUILDER_SETTING)
+        # The mistake is recoverable inside the same grant: fix the descriptor.
+        self.rig.poke(descriptor_addr, descriptor.encode())
+        self._become(1, identity.capability, descriptor_addr)
+        self._succeeded(identity.generation)
+
+    def test_local_handoff_may_name_the_hart_that_serves_the_port(self):
+        """The constructor's trap installs the successor's PMP world through
+        the target hart's mailbox. The polling actuator had no mailbox service,
+        so naming it as successor waited a second and was refused."""
+        self.rig.sysreg("pmpcell", "w", BUILDER_SETTING, hart=1)
+        identity = self.rig.prepare(constructor=1)
+        descriptor, _ = self._stage(
+            identity.generation, PUBLISH_GENERATION, deadline_us=2_000_000, hart=0)
+        descriptor_addr = RECOVERY_BASE + 0x1000
+        self.rig.poke(descriptor_addr, descriptor.encode())
+        self._become(1, identity.capability, descriptor_addr)
+        self._succeeded(identity.generation, hart=0)
+        # The constructor parked and took over the port; hart 0 is cargo now.
+        self.assertEqual(self.rig.sysreg("pmpcell", hart=0), CELL_SETTING)
+        self.assertEqual(self.rig.sysreg("mhartid", hart=0), 0)
+
+    def test_a_successor_needs_its_own_grant_to_build_the_next_world(self):
+        first, _, descriptor_addr = self._local(constructor=1)
+        self._become(1, first.capability, descriptor_addr)
+        self._succeeded(first.generation)
+
+        # Generation 1 now owns CELL on hart 2. It splits that cell to build
+        # generation 2 for hart 1: successor below, its own recovery above.
+        half = CELL_SIZE // 2
+        code_addr, descriptor_addr = CELL_BASE + half, CELL_BASE + half + 0x1000
+        succession = dict(code_addr=code_addr, recovery=(CELL_BASE + half) | 15,
+                          sp=CELL_BASE + CELL_SIZE)
+        self.rig.park(2)
+        self._become(2, first.capability + 1, descriptor_addr, **succession)
+        self._refused(2, Nak.UNAUTHORIZED, code_addr=code_addr)
+
+        second = self.rig.prepare(constructor=2)
+        descriptor, _ = self._stage(second.generation, PUBLISH_GENERATION,
+                                    size=half, hart=1)
+        self.rig.poke(descriptor_addr, descriptor.encode())
+        self._become(2, second.capability, descriptor_addr, **succession)
+        self._succeeded(second.generation, hart=1)
+        self.assertEqual(self.rig.sysreg("pmpcell", hart=1), CELL_BASE | 15)
+        self.assertEqual(self.rig.sysreg("pmpcell", hart=2), 0)
 
     @unittest.skipUnless(os.path.exists(CONSTRUCTOR0), "build workloads/constructor0 first")
     def test_constructor0_builds_capsule_descriptor_and_cell_locally(self):
@@ -1541,7 +1903,8 @@ class TestGateTransition(GateCase):
         for paddr, data in constructor.load_plan():
             self.rig.poke_chunked(paddr, data)
 
-        identity = self.rig.prepare()
+        self.rig.sysreg("pmpcell", "w", BUILDER_SETTING, hart=1)
+        identity = self.rig.prepare(constructor=1)
         code_addr = RECOVERY_BASE + 0x4000
         descriptor_addr = RECOVERY_BASE + 0x5000
         status_addr = RECOVERY_BASE + 0x5100
@@ -1567,7 +1930,6 @@ class TestGateTransition(GateCase):
             0,
         )
         self.rig.poke(config_addr, config)
-        self.rig.sysreg("pmpcell", "w", BUILDER_SETTING, hart=1)
         self.rig.run(
             1,
             constructor.symbols["_constructor0_start"],

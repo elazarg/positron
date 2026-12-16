@@ -91,14 +91,23 @@ global_asm!(
     // sp to the top would overwrite the frames of the code we are going to return
     // into.  MPP tells us which case this is, and getting it wrong is silent stack
     // corruption in the trusted base.
-    "    csrr  t1, mstatus",
+    "    csrr  s1, mstatus",
     "    li    t2, 0x1800",
-    "    and   t1, t1, t2",
+    "    and   t1, s1, t2",
     "    beq   t1, t2, 8f",
     "    ld    sp, {st}(t0)",
     "8:",
     "    mv    a0, t0",
     "    call  trap_rust",
+    // A fault the handler took and recovered from (`__gate_copy` on an address
+    // the operator asked about) went through its own `mret`, which leaves
+    // MPP = U and MPIE = 1 behind.  Returning on that would resume interrupted
+    // S-mode cargo in U-mode.  Put back the two fields this trap entered with;
+    // s1 is callee-saved and the interrupted s1 is already in the frame.
+    "    li    t2, 0x1880",
+    "    and   s1, s1, t2",
+    "    csrc  mstatus, t2",
+    "    csrs  mstatus, s1",
     // Falling through means "resume the context you interrupted".
     ".globl __trap_return",
     "__trap_return:",
@@ -323,7 +332,9 @@ extern "C" fn trap_rust(ctl: *mut HartCtl) {
     if cause == EXC_ECALL_S && from_priv == 1 && c.reg(17) == transition::LOCAL_BECOME_MAGIC {
         match transition::activate_local(c.reg(10), c.reg(11), c.reg(12) as usize, c.reg(13)) {
             Ok(()) => harts::park_loop(harts::ST_PARKED),
-            Err(_) => harts::freeze(hart, cause, tval, epc),
+            // A refused gate call freezes its caller, and says why: `tval` is
+            // zero for an ecall, so it carries the refusal reason instead.
+            Err(why) => harts::freeze(hart, cause, crate::verbs::refusal(why).0 as u64, epc),
         }
     }
 
@@ -338,7 +349,7 @@ extern "C" fn trap_rust(ctl: *mut HartCtl) {
                 c.set_epc(c.epc().wrapping_add(4));
                 return;
             }
-            Err(_) => harts::freeze(hart, cause, tval, epc),
+            Err(why) => harts::freeze(hart, cause, crate::verbs::refusal(why).0 as u64, epc),
         }
     }
 

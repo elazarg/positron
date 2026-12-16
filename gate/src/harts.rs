@@ -128,6 +128,8 @@ pub struct HartCtl {
     sysreg_result: AtomicU64,
     sysreg_write: AtomicU32,
     pub sysreg_status: AtomicU32,
+    /// Bumped each time this hart enters lower privilege; `run` waits on it.
+    resumes: AtomicU32,
     /// Zero selects the ordinary gate-protected world.  Nonzero is the checked
     /// `pmpcell` setting installed on this hart before its next `mret`.
     pmpcell: AtomicU64,
@@ -176,6 +178,7 @@ impl HartCtl {
             sysreg_result: AtomicU64::new(0),
             sysreg_write: AtomicU32::new(0),
             sysreg_status: AtomicU32::new(SYSREG_PENDING),
+            resumes: AtomicU32::new(0),
             pmpcell: AtomicU64::new(0),
             pmpio: AtomicU64::new(0),
             pmpshared: AtomicU64::new(0),
@@ -444,6 +447,7 @@ fn resume(hart: usize) -> ! {
     csr::set_mie(c.snap_mie() | csr::MIE_MSIE | csr::MIE_MTIE | csr::MIE_MEIE);
     clint::arm(hart, TICK_US.load(Ordering::Relaxed));
     c.state.store(ST_RUNNING, Ordering::Release);
+    c.resumes.fetch_add(1, Ordering::Release);
     // `poke` may have installed or repaired instructions while this hart was
     // parked. RISC-V does not make data writes visible to instruction fetch
     // without a local FENCE.I, and QEMU correctly retains the old translated
@@ -462,18 +466,24 @@ fn resume(hart: usize) -> ! {
 /// something: an operator who is told "busy" can try again or investigate; an
 /// operator who is told "parked" about a hart that is still running has been
 /// given a false picture of its own machine.
-const HANDSHAKE_TICKS: u64 = 10_000_000; // ~1 s at 10 MHz
+///
+/// One second of the platform's own timebase.  This was a literal ten million
+/// ticks, which is one second on QEMU and ten on the 1 MHz PolarFire clock.
+const HANDSHAKE_US: u32 = 1_000_000;
 
-fn wait_for(hart: usize, want: u32) -> bool {
-    let deadline = clint::mtime().wrapping_add(HANDSHAKE_TICKS);
+fn wait_until(done: impl Fn() -> bool) -> bool {
+    let deadline = clint::mtime().wrapping_add(clint::us_to_ticks(HANDSHAKE_US));
     while clint::mtime() < deadline {
-        let s = ctl(hart).state.load(Ordering::Acquire);
-        if s == want || (want == ST_PARKED && s == ST_FROZEN) {
+        if done() {
             return true;
         }
         core::hint::spin_loop();
     }
     false
+}
+
+fn wait_parked(hart: usize) -> bool {
+    wait_until(|| matches!(ctl(hart).state.load(Ordering::Acquire), ST_PARKED | ST_FROZEN))
 }
 
 pub enum Refusal {
@@ -616,7 +626,7 @@ pub fn sysreg(hart: usize, num: u16, write: bool, value: u64) -> Result<u64, Ref
     }
     clint::send_ipi(hart);
 
-    let deadline = clint::mtime().wrapping_add(HANDSHAKE_TICKS);
+    let deadline = clint::mtime().wrapping_add(clint::us_to_ticks(HANDSHAKE_US));
     loop {
         match c.sysreg_status.load(Ordering::Acquire) {
             SYSREG_OK => return Ok(c.sysreg_result.load(Ordering::Relaxed)),
@@ -658,6 +668,7 @@ pub fn sysreg(hart: usize, num: u16, write: bool, value: u64) -> Result<u64, Ref
 pub struct StagedRun {
     hart: usize,
     requester: usize,
+    resumes: u32,
 }
 
 pub fn stage_run(
@@ -718,10 +729,12 @@ pub fn stage_run(
     }
     c.set_privl(privl);
     c.reported.store(0, Ordering::Release);
+    let resumes = c.resumes.load(Ordering::Acquire);
     c.cmd.store(CMD_RUN, Ordering::Release);
     Ok(StagedRun {
         hart,
         requester: me,
+        resumes,
     })
 }
 
@@ -740,21 +753,24 @@ pub fn commit_run(staged: StagedRun) -> Result<(), Refusal> {
         return Err(Refusal::Busy);
     }
     clint::send_ipi(hart);
-    if wait_for(hart, ST_RUNNING) {
+    // Wait for the resume itself, not for a sample of `RUNNING`.  Code that
+    // faults on its first instruction is running and frozen again before this
+    // loop looks, and the operator was told BUSY about a run that happened.
+    let resumed = || c.resumes.load(Ordering::Acquire) != staged.resumes;
+    if wait_until(resumed) {
+        return Ok(());
+    }
+    // A refused run must not remain armed and start later. If the target
+    // consumed the command concurrently, give it one last bounded chance to
+    // resume before reporting the outcome.
+    if c.cmd
+        .compare_exchange(CMD_RUN, CMD_NONE, Ordering::AcqRel, Ordering::Acquire)
+        .is_err()
+        && wait_until(resumed)
+    {
         Ok(())
     } else {
-        // A refused run must not remain armed and start later. If the target
-        // consumed the command concurrently, give it one last bounded chance
-        // to publish RUNNING before reporting the outcome.
-        if c.cmd
-            .compare_exchange(CMD_RUN, CMD_NONE, Ordering::AcqRel, Ordering::Acquire)
-            .is_err()
-            && wait_for(hart, ST_RUNNING)
-        {
-            Ok(())
-        } else {
-            Err(Refusal::Busy)
-        }
+        Err(Refusal::Busy)
     }
 }
 
@@ -797,7 +813,7 @@ pub fn park(hart: usize) -> Result<Parked, Refusal> {
     // The IPI is the fast path.  The watchdog is the *guarantee*: even a hart
     // that has masked everything S-mode can mask takes the machine timer,
     // because `mie` is M-mode's and S-mode cannot reach it.
-    if wait_for(hart, ST_PARKED) {
+    if wait_parked(hart) {
         Ok(Parked::Done)
     } else {
         // A refused park must not remain armed and take effect later. If the
@@ -806,7 +822,7 @@ pub fn park(hart: usize) -> Result<Parked, Refusal> {
         if c.cmd
             .compare_exchange(CMD_PARK, CMD_NONE, Ordering::AcqRel, Ordering::Acquire)
             .is_err()
-            && wait_for(hart, ST_PARKED)
+            && wait_parked(hart)
         {
             return Ok(Parked::Done);
         }
@@ -830,12 +846,20 @@ pub fn freeze(hart: usize, cause: u64, tval: u64, epc: u64) -> ! {
 /// waits."  This is the only thing in the gate that acts without being asked,
 /// and it is the constitution rather than a policy: its entire content is
 /// *stop*, which is the one action that cannot prefer one workload to another.
+///
+/// The hart that notices the silence is included.  It is usually a running
+/// hart inside its own timer trap, and it used to be skipped: a machine whose
+/// only running hart was hostile then never stopped at all.  Its own mailbox
+/// is honoured on the way out of the trap that called this; once parked it
+/// takes the port if nobody holds it, which is what lets the operator return.
 pub fn park_everything() {
     let me = csr::hartid();
     for h in 0..MAX_HARTS {
-        if present(h) && h != me && ctl(h).state.load(Ordering::Acquire) == ST_RUNNING {
+        if present(h) && ctl(h).state.load(Ordering::Acquire) == ST_RUNNING {
             ctl(h).cmd.store(CMD_PARK, Ordering::Release);
-            clint::send_ipi(h);
+            if h != me {
+                clint::send_ipi(h);
+            }
         }
     }
 }

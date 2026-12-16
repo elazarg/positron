@@ -31,6 +31,7 @@ import traceback
 from typing import Any, Callable, Iterable
 
 from ..become import WorldDescriptor
+from ..protocol import schema
 from ..protocol.schema import Priv, RouteKind, TICK_MAX_US, TICK_MIN_US
 from ..verbs.api import Rig, RouteTarget, VerbError
 from .. import ingest
@@ -212,9 +213,27 @@ class PortServer:
             "prepare": {
                 "description": (
                     "Allocate a fresh successor generation and one-shot transition "
-                    "capability. This does not stop the predecessor." + note("prepare")
+                    "capability. This does not stop the predecessor. With no "
+                    "arguments only your own activate can use it. Name a "
+                    "constructor hart to let cargo on that hart, in the PMP cell "
+                    "it holds now, invoke the local become until the grant "
+                    "expires; any other caller freezes with tval 16."
+                    + note("prepare")
                 ),
-                "schema": {"type": "object", "properties": {}},
+                "schema": {
+                    "type": "object",
+                    "properties": {
+                        "constructor": {
+                            "type": "integer", "minimum": 0,
+                            "description": "hart granted the local become",
+                        },
+                        "lifetime_us": {
+                            "type": "integer", "minimum": 1000,
+                            "description": "grant lifetime in microseconds "
+                                           f"(default {schema.GRANT_DEFAULT_US})",
+                        },
+                    },
+                },
                 "fn": self._prepare,
             },
             "activate": {
@@ -373,7 +392,12 @@ class PortServer:
         return f"{csr} = 0x{got:x} ({got})"
 
     def _prepare(self, args: dict) -> str:
-        identity = self.rig.prepare()
+        if args.get("constructor") is None:
+            identity = self.rig.prepare()
+        else:
+            identity = self.rig.prepare(
+                parse_int(args["constructor"], "constructor"),
+                parse_int(args.get("lifetime_us", schema.GRANT_DEFAULT_US), "lifetime_us"))
         return json.dumps(identity.to_json(), sort_keys=True)
 
     def _activate(self, args: dict) -> str:

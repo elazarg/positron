@@ -443,9 +443,11 @@ class GatePortRig(Rig):
         return self._txn(Verb.SYSREG, codec.encode_cmd(
             Verb.SYSREG, hart=hart, csr=num, rw=rw, value=value or 0))
 
-    def prepare(self) -> TransitionIdentity:
+    def prepare(self, constructor: int | None = None,
+                lifetime_us: int = schema.GRANT_DEFAULT_US) -> TransitionIdentity:
         generation, capability = self._txn(
-            Verb.PREPARE, codec.encode_cmd(Verb.PREPARE)
+            Verb.PREPARE, codec.encode_cmd(
+                Verb.PREPARE, constructor=constructor, lifetime_us=lifetime_us)
         )
         return TransitionIdentity(generation, capability)
 
@@ -708,6 +710,7 @@ CSR_NUMBERS: dict[str, int] = {
     "pmpcfg0": 0x3A0, "pmpcfg2": 0x3A2,
     "pmpaddr0": 0x3B0, "pmpaddr1": 0x3B1, "pmpaddr2": 0x3B2, "pmpaddr3": 0x3B3,
     "pmpaddr4": 0x3B4, "pmpaddr5": 0x3B5, "pmpaddr6": 0x3B6, "pmpaddr7": 0x3B7,
+    "pmpaddr8": 0x3B8,
     # Structurally checked gate control, not a raw hardware CSR.  The value is
     # `base | log2(size)`; zero restores the ordinary trusted layout.
     "pmpcell": 0x7C0,

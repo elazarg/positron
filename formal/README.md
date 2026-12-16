@@ -44,9 +44,9 @@ layer. Concrete correspondence is:
 | Model field | Gate mechanism |
 |---|---|
 | `gateMemoryProtected` | `pmp::lock` and refusal of gate-overlapping cells |
-| `machineTimerOwned` | `clint::arm` and a clamped `tick` program the timer. Default PMP leaves the device accessible. |
+| `machineTimerOwned` | `clint::arm` and a clamped `tick` program the timer. Every PMP layout denies S/U `msip` and `mtimecmp` and makes `mtime` read-only (`platform::RESERVED`), tested on QEMU. |
 | `machineTrapVectorOwned` | M-mode `mtvec`; installable code is U/S only |
-| `operatorPortOwned` | `trap::watchdog` services the UART port. Default PMP leaves the device accessible. |
+| `operatorPortOwned` | `trap::watchdog` services the UART port. Every PMP layout denies S/U the UART, tested on QEMU. |
 | candidate recovery path | U/S privilege, absent direct routes, bounded deadline |
 
 The live transition test observes a heartbeat while a provisional successor is

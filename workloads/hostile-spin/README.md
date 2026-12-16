@@ -60,10 +60,12 @@ matching, S-mode gets nothing.
   interrupts are enabled *regardless of* `mstatus.MIE`; `sstatus.SIE` and `sie`
   govern only supervisor interrupts. Preemption also requires an intact
   timer configuration and delivery of the interrupt.
-* **Device access remains a gap.** The default gate PMP layout leaves the
-  CLINT and operator UART accessible to S-mode. This workload exercises
-  interrupt masking. Its results cannot establish exclusive device
-  ownership. See the [recovery review](../../REVIEW.md#1-restore-operator-control).
+* **It cannot reach the timer, the port or the power switch.** Every PMP
+  layout denies S- and U-mode the CLINT, the operator UART and QEMU's
+  power-off register, so a store to `mtimecmp` or to `mtime` faults and
+  freezes the hart that tried; reading `mtime` still works. This workload exercises interrupt masking only; the device
+  cases are `TestGateRecovery` in `tests/test_gate_boot.py`, recorded in the
+  [recovery record](../../bench/results/GATE-RECOVERY.md).
 * **It cannot touch `mie`, `mtvec`, `mepc`, `mideleg` or the PMP registers from
   S-mode** — those accesses trap.
 * **It cannot refuse an M-mode software interrupt (the `park` IPI)**, for the

@@ -80,6 +80,13 @@ class Event(enum.IntEnum):
     TICK = 0x84
 
 
+#: How long a local-constructor grant lasts unless the operator says otherwise.
+#: The gate accepts anything from one millisecond up to the u32 limit.  The
+#: gate counts it on the machine's clock, so it has to cover the operator's own
+#: staging and `run`: five seconds expired under a loaded emulator host.
+GRANT_DEFAULT_US = 30_000_000
+
+
 class Nak(enum.IntEnum):
     """Refusal reasons.  A NAK is a *mechanical* refusal — the gate declining
     something structurally impossible — never a policy decision (§9.1)."""
@@ -102,6 +109,10 @@ class Nak(enum.IntEnum):
     BAD_STATE = 13  # transition verb is not legal in the current phase
     HASH_MISMATCH = 14  # staged bytes changed or were not the declared bytes
     STALE = 15  # generation/capability was already consumed or never current
+    #: A local `become` from a hart, or a PMP world, that the operator's
+    #: `prepare` did not name.  No reply carries it: the refused caller freezes
+    #: and the trap event's `tval` holds this number (an `ecall` has no tval).
+    UNAUTHORIZED = 16
 
 
 # --------------------------------------------------------------------------
@@ -264,7 +275,9 @@ CMD_BODY: dict[Verb, tuple[tuple[str, str], ...]] = {
     Verb.TICK: (("period_us", "u32"),),
     Verb.SYSREG: (("hart", "u32"), ("csr", "u16"), ("rw", "u8"),
                   ("_pad", "u8"), ("value", "u64")),
-    Verb.PREPARE: (),
+    # Both fields or neither.  Neither means only the port may activate; both
+    # name the one hart that may also `become` locally, and for how long.
+    Verb.PREPARE: (("constructor", "u32"), ("lifetime_us", "u32")),
     Verb.ACTIVATE: (("capability", "u64"), ("descriptor", "bytes")),
     Verb.ACK: (("generation", "u64"),),
     Verb.FINALIZE: (("generation", "u64"),),

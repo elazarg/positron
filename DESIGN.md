@@ -125,11 +125,16 @@ runs the actuator loop regardless of what is executing. An unrouted trap
 freezes the trapping context and becomes an event. After N ticks without
 the operator, all workload harts must park and the machine must wait.
 
-**Open implementation violation.** The [RV64 review](REVIEW.md#1-restore-operator-control)
-found that the default PMP layout permits workload access to the timer
-and port. Recovery under that layout currently depends on cooperation
-from installed code. This violates the recoverable constitution even
-with functioning hardware.
+**How the RV64 gate keeps it.** Until `REVIEW.md` the default PMP layout
+protected only the gate image, and one S-mode store to `mtimecmp`, the UART
+or QEMU's power-off register took the machine away. Every layout now denies
+S/U mode the devices listed in `platform::RESERVED` as well (the clock stays
+readable, never writable), checked cells cannot overlap them, and the
+operator's `poke` is refused there. The
+[recovery record](bench/results/GATE-RECOVERY.md) lists what was reproduced,
+what is tested, and what still rests on an assumption: the interrupt
+controller's registers stay reachable, DMA is unconstrained (§7, §12), and
+the reserved list for a physical board has not been checked on hardware.
 
 **Boot state: the operator holds everything; the machine knows nothing.** At power-on the gate parks all harts, claims all vectors, and sends `hello` (memory map, hart count, raw device-tree blob — parsed by the mind, never by the gate). Every capability the machine ever exercises — running code on a hart, handling an interrupt, touching a device — was explicitly delegated by an operator verb, and is revocable (`park`, re-`route`). This inverts Unix, where the kernel holds everything forever and delegates nothing.
 
@@ -851,6 +856,19 @@ instruction after `ecall`: replaying the consumed capability would immediately
 turn recovery into a stale-call fault. Calling it a syscall would hide the
 important distinction, but denying that it is a workload-to-gate entry would be
 dishonest—anti-requirement §9.5 is therefore stated narrowly.
+**Who may call it is the operator's decision, stated in `prepare`.** A
+capability is a small sequential number, so possession proves nothing. With no
+argument `prepare` yields an identity only the port's `activate` can use.
+Naming a constructor hart grants that hart the local entry, bound to the PMP
+world (cell, I/O cell, shared cell) it holds at that moment, to this one
+generation, and to a lifetime. The gate checks the grant before it reads
+anything the caller supplied. Any other caller, a changed world or an expired
+grant freezes at the `ecall` with the refusal reason in `tval` (an `ecall` has
+none of its own), and nothing about the prepared identity changes: the named
+constructor, or the operator, can still use it. A grant ends with its
+identity, on finalize, rollback or the next `prepare`, so a successor builds
+the next world only after the operator names it. The grant does not identify
+the constructor's code; the operator chose what runs in the cell it named.
 `a3` names the recovery child cell. The trapped pc, stack, and descriptor must
 all lie inside it; the descriptor's successor cell must be the other exact
 child of the caller's installed PMP cell. Thus rollback code and data cannot be
@@ -869,14 +887,14 @@ on a running hart would create the race this boundary exists to remove. The
 range has no device type in the gate: quiescence and the semantic continuation
 remain ordinary cargo concerns.
 
-Gate verbs added in Stage II: `prepare() → (generation, capability)`,
+Gate verbs added in Stage II: `prepare([constructor, lifetime]) → (generation, capability)`,
 `activate(capability, descriptor)`, `ack(generation)`,
 `finalize(generation)`; rollback is automatic on a provisional deadline.
 Failed validation leaves the predecessor authoritative; another `prepare`
 abandons that prepared identity and consumes fresh numbers. A capability is
 linear because the gate allocates it monotonically
 and accepts it only in the one prepared state that names it; it is not a secret
-or an authentication token.
+or an authentication token. Authority to use it locally is the grant in §10.1.
 
 Identity is allocated before the descriptor is sealed for a concrete reason:
 the continuation capsule names both generations, and its bytes are covered by

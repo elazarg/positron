@@ -241,7 +241,13 @@ class TestVirtioNetBecome(unittest.TestCase):
         )
         rig.park(1)
         rig.route(vec_plic(irq), RouteTarget.port())
-        identity = rig.prepare()
+        # The constructor is confined first, then named: the grant binds the
+        # world hart 1 holds at the moment of `prepare`.
+        io_cell = mmio | 12
+        rig.sysreg("pmpcell", "w", BUILDER_CELL, hart=1)
+        rig.sysreg("pmpio", "w", io_cell, hart=1)
+        rig.sysreg("pmpshared", "w", SHARED_CELL, hart=1)
+        identity = rig.prepare(constructor=1)
 
         for address, data in constructor.load_plan():
             rig.poke_chunked(address, data)
@@ -252,7 +258,6 @@ class TestVirtioNetBecome(unittest.TestCase):
         rig.poke(CONTINUATION_SRC, continuation_raw)
         rig.poke(STATUS_ADDR, bytes(8))
 
-        io_cell = mmio | 12
         config_offset = driver.symbols["CONFIG"] - driver.load_addr
         entry_offset = driver.entry - driver.load_addr
         config = struct.pack(
@@ -283,9 +288,6 @@ class TestVirtioNetBecome(unittest.TestCase):
         )
         self.assertEqual(len(config), 144)
         rig.poke(CONFIG_ADDR, config)
-        rig.sysreg("pmpcell", "w", BUILDER_CELL, hart=1)
-        rig.sysreg("pmpio", "w", io_cell, hart=1)
-        rig.sysreg("pmpshared", "w", SHARED_CELL, hart=1)
         rig.run(
             1,
             constructor.symbols["_constructor_net_start"],

@@ -491,7 +491,11 @@ pub fn service(budget: usize) -> bool {
     }
     let mut heard = false;
     let mut n = 0;
-    while n < budget {
+    // A `run` naming this very hart takes effect when the actuator loop
+    // collects it.  Answering another frame first would describe a hart that
+    // is about to run as parked, with the registers it was just given.
+    let own = crate::harts::ctl(crate::csr::hartid());
+    while n < budget && own.cmd.load(Ordering::Acquire) != crate::harts::CMD_RUN {
         let f = match poll() {
             Some(f) => f,
             None => break,

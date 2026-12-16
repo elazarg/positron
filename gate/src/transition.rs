@@ -211,8 +211,35 @@ impl SavedHart {
     }
 }
 
+/// Who may invoke the local `become` aperture for the prepared identity.
+///
+/// The operator names one constructor hart; the grant binds to the PMP world
+/// that hart holds at that moment and to a lifetime.  A capability is a small
+/// sequential number, not a secret, so without this any confined job could
+/// guess it and seize a prepared transition.  What the grant does not bind is
+/// the constructor's code: the operator chose what runs in the cell it named.
+#[derive(Clone, Copy)]
+struct Grant {
+    hart: usize,
+    world: [u64; 3],
+    expiry: u64,
+}
+
+/// Remote-only preparation: no hart may `become` locally.
+const NO_GRANT: Grant = Grant {
+    hart: usize::MAX,
+    world: [0; 3],
+    expiry: 0,
+};
+
+fn world_of(hart: usize) -> [u64; 3] {
+    let c = harts::ctl(hart);
+    [c.pmpcell(), c.pmpio(), c.pmpshared()]
+}
+
 struct State {
     phase: u32,
+    grant: Grant,
     current_generation: u64,
     next_generation: u64,
     next_capability: u64,
@@ -227,6 +254,7 @@ impl State {
     const fn new() -> Self {
         State {
             phase: RUNNING,
+            grant: NO_GRANT,
             current_generation: 0,
             next_generation: 1,
             next_capability: 1,
@@ -282,6 +310,8 @@ impl Drop for Guard {
 }
 
 pub enum Refusal {
+    /// A local `become` from a context the operator's grant does not name.
+    Unauthorized(u64),
     BadState(u64),
     BadArgs(u64),
     Stale(u64),
@@ -290,12 +320,31 @@ pub enum Refusal {
     Busy(u64),
 }
 
-pub fn prepare() -> Result<(u64, u64), Refusal> {
+/// Allocate the next identity.  `constructor` is `(hart, lifetime_us)` for a
+/// local grant, or `None` when only the port may activate.
+pub fn prepare(constructor: Option<(usize, u32)>) -> Result<(u64, u64), Refusal> {
     let mut guard = Guard::take()?;
     let state = guard.state();
     if state.phase != RUNNING && state.phase != PREPARED {
         return Err(Refusal::BadState(state.phase as u64));
     }
+    let grant = match constructor {
+        None => NO_GRANT,
+        // The constructor must already be confined: the grant names the world
+        // it holds now, and an unconfined hart has no world to split.
+        Some((hart, lifetime_us))
+            if harts::present(hart)
+                && lifetime_us >= DEADLINE_MIN_US
+                && pmp::cell_range(harts::ctl(hart).pmpcell()).is_some() =>
+        {
+            Grant {
+                hart,
+                world: world_of(hart),
+                expiry: clint::mtime().wrapping_add(clint::us_to_ticks(lifetime_us)),
+            }
+        }
+        Some((hart, _)) => return Err(Refusal::BadArgs(hart as u64)),
+    };
     let generation = state.next_generation;
     let capability = state.next_capability;
     let next_generation = generation
@@ -308,6 +357,7 @@ pub fn prepare() -> Result<(u64, u64), Refusal> {
     state.next_capability = next_capability;
     state.successor_generation = generation;
     state.capability = capability;
+    state.grant = grant;
     state.phase = PREPARED;
     Ok((generation, capability))
 }
@@ -606,6 +656,7 @@ fn restore_predecessor(state: &mut State, local_caller: Option<usize>) -> Result
     state.phase = RUNNING;
     state.successor_generation = 0;
     state.capability = 0;
+    state.grant = NO_GRANT;
     state.descriptor = Descriptor::empty();
     state.deadline = 0;
     Ok(())
@@ -727,7 +778,20 @@ pub fn activate_local(
 ) -> Result<(), Refusal> {
     let caller = csr::hartid();
     let staged = {
-        let mut guard = Guard::take()?;
+        // Bounded wait, as for `ack_local`: the actuator's timeout poll holds
+        // this lease for an instant on every turn, and losing one
+        // compare-exchange to it must not freeze an authorized constructor.
+        let mut guard = Guard::take_local()?;
+        // Authority first, before anything the caller supplied is read.  A
+        // refusal here changes nothing: the prepared identity and its grant
+        // stay exactly as the operator left them.
+        let grant = guard.state().grant;
+        if grant.hart != caller || grant.world != world_of(caller) {
+            return Err(Refusal::Unauthorized(caller as u64));
+        }
+        if clint::mtime() >= grant.expiry {
+            return Err(Refusal::Stale(capability));
+        }
         if descriptor_len != DESCRIPTOR_LEN {
             return Err(Refusal::BadArgs(descriptor_len as u64));
         }
@@ -869,6 +933,7 @@ pub fn finalize(generation: u64) -> Result<(), Refusal> {
     state.current_generation = generation;
     state.successor_generation = 0;
     state.capability = 0;
+    state.grant = NO_GRANT;
     state.descriptor = Descriptor::empty();
     state.phase = RUNNING;
     Ok(())

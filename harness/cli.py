@@ -32,6 +32,7 @@ if REPO not in sys.path:
 from harness import ingest  # noqa: E402
 from harness.become import WorldDescriptor  # noqa: E402
 from harness.elf import ElfImage  # noqa: E402
+from harness.protocol import schema  # noqa: E402
 from harness.protocol.schema import Priv  # noqa: E402
 from harness.verbs.api import Event, Rig, RigClosed, RouteTarget, VerbError  # noqa: E402
 
@@ -315,7 +316,7 @@ park  <hart>                    force a hart back and show its state
 route <vec> port|<pc> [priv]    bind a trap/IRQ vector
 tick  <period_us>               adjust the sovereignty watchdog
 sysreg <name|num> [value]       privileged register access
-prepare                         allocate successor generation + capability
+prepare [hart [lifetime_us]]    allocate successor identity; hart may become locally
 activate <cap> <json|@file>     enter a v1 descriptor provisionally
 ack <generation>                end the rollback window
 finalize <generation>           release the predecessor
@@ -454,8 +455,14 @@ class Repl:
         got = self.rig.sysreg(name, "w" if value else "r", _i(value) if value else None)
         return f"{csr} = 0x{got:x}"
 
-    def do_prepare(self) -> str:
-        return json.dumps(self.rig.prepare().to_json(), sort_keys=True)
+    def do_prepare(self, constructor: str | None = None,
+                   lifetime_us: str | None = None) -> str:
+        if constructor is None:
+            identity = self.rig.prepare()
+        else:
+            identity = self.rig.prepare(
+                _i(constructor), _i(lifetime_us) if lifetime_us else schema.GRANT_DEFAULT_US)
+        return json.dumps(identity.to_json(), sort_keys=True)
 
     def do_activate(self, capability: str, descriptor: str) -> str:
         if descriptor.startswith("@"):

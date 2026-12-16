@@ -46,6 +46,8 @@ pub const NAK_ACCESS_FAULT: u16 = 12;
 pub const NAK_BAD_STATE: u16 = 13;
 pub const NAK_HASH_MISMATCH: u16 = 14;
 pub const NAK_STALE: u16 = 15;
+/// Never sent as a reply: the reason a refused local `become` freezes with.
+pub const NAK_UNAUTHORIZED: u16 = 16;
 
 /// The number of registers `run` will accept in one frame.  Bounded because the
 /// gate parses into no storage it did not reserve at link time.
@@ -77,15 +79,22 @@ pub fn dispatch(f: &Frame, body: &[u8]) -> AfterDispatch {
 
 // -- Stage-II transition -----------------------------------------------------
 
-fn transition_nak(f: &Frame, refusal: transition::Refusal) {
-    let (reason, detail) = match refusal {
+/// The refusal as the port spells it.  A refused *local* call has no reply to
+/// carry this, so `trap.rs` reports the reason as the frozen caller's `tval`.
+pub fn refusal(refusal: transition::Refusal) -> (u16, u64) {
+    match refusal {
+        transition::Refusal::Unauthorized(detail) => (NAK_UNAUTHORIZED, detail),
         transition::Refusal::BadState(detail) => (NAK_BAD_STATE, detail),
         transition::Refusal::BadArgs(detail) => (NAK_BAD_ARGS, detail),
         transition::Refusal::Stale(detail) => (NAK_STALE, detail),
         transition::Refusal::HashMismatch(detail) => (NAK_HASH_MISMATCH, detail),
         transition::Refusal::AccessFault(detail) => (NAK_ACCESS_FAULT, detail),
         transition::Refusal::Busy(detail) => (NAK_BUSY, detail),
-    };
+    }
+}
+
+fn transition_nak(f: &Frame, why: transition::Refusal) {
+    let (reason, detail) = refusal(why);
     port::nak(f.tag, reason, detail);
 }
 
@@ -100,10 +109,14 @@ fn mutation_guard(f: &Frame) -> Option<transition::Mutation> {
 }
 
 fn prepare(f: &Frame, body: &[u8]) {
-    if !body.is_empty() {
-        return port::nak(f.tag, NAK_BAD_LENGTH, body.len() as u64);
-    }
-    match transition::prepare() {
+    // Empty: only the port may activate.  Eight bytes name the one hart that
+    // may also `become` locally, and for how many microseconds.
+    let constructor = match body.len() {
+        0 => None,
+        8 => Some((get32(body, 0) as usize, get32(body, 4))),
+        n => return port::nak(f.tag, NAK_BAD_LENGTH, n as u64),
+    };
+    match transition::prepare(constructor) {
         Ok((generation, capability)) => {
             unsafe {
                 port::with_tx(|tx| {
@@ -189,6 +202,11 @@ fn poke(f: &Frame, body: &[u8]) {
         // exists: nothing installable may rewrite the thing that guarantees the
         // operator can come back.
         return port::nak(f.tag, NAK_GATE_RANGE, gs);
+    }
+    if let Some(base) = crate::pmp::device(lo, hi) {
+        // The same refusal as `sysreg(mtvec)`: one stored word in `mtimecmp` or
+        // the UART is the end of the operator's way back.  Reads stay allowed.
+        return port::nak(f.tag, NAK_SOVEREIGNTY, base);
     }
     let Some(_mutation) = mutation_guard(f) else {
         return;

@@ -307,6 +307,8 @@ CASES: tuple[GoldenCase, ...] = (
          value=0x0000_0000_0000_0007),
     _cmd("cmd_prepare", "allocate a fresh successor generation and capability",
          Verb.PREPARE, tag=32),
+    _cmd("cmd_prepare_grant", "the same, naming hart 2 as local constructor for 5 s",
+         Verb.PREPARE, tag=39, constructor=2, lifetime_us=5_000_000),
     _cmd("cmd_activate", "seal and activate one generation-bound descriptor",
          Verb.ACTIVATE, tag=33, capability=7, descriptor=pattern(96, seed=3)),
     _cmd("cmd_ack", "the provisional successor acknowledges inherited state",
@@ -390,6 +392,9 @@ CASES: tuple[GoldenCase, ...] = (
          Nak.HASH_MISMATCH, tag=37, detail=0x1234_5678),
     _nak("nak_stale", "a consumed transition capability was replayed",
          Nak.STALE, tag=38, detail=7),
+    _nak("nak_unauthorized", "the reason code a refused local become freezes with; "
+         "the gate reports it as trap tval and never sends this frame",
+         Nak.UNAUTHORIZED, tag=40, detail=3),
 )
 
 

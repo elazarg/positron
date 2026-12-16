@@ -31,6 +31,46 @@ pub const UART0: usize = 0x2000_0000;
 /// CLINT: `msip[h]` at +0, `mtimecmp[h]` at +0x4000, `mtime` at +0xBFF8.
 pub const CLINT: usize = 0x0200_0000;
 
+/// Device ranges the gate keeps from S/U mode in every PMP layout:
+/// `(start, end, what S/U mode may still do)`, ascending and below the image.
+/// Each is another spelling of "turn the gate off": `msip` and `mtimecmp` are
+/// the comeback, the UART is the port, and one store to QEMU's `sifive_test`
+/// finisher at `0x10_0000` powers the machine off (that range starts at zero
+/// so it costs one PMP entry, and takes the reset ROM with it).  `mtime` stays
+/// readable, because installed code tells time by it, but not writable: a
+/// workload that can set the clock back can keep `mtimecmp` from ever firing.
+/// The PolarFire UART range is MMUART0, its watchdog and the system, bus and
+/// MPU configuration registers, taken from the vendor memory map and not yet
+/// checked on a board (PLATFORM.md).
+pub const RESERVED: &[(u64, u64, u8)] = &[
+    #[cfg(feature = "qemu-virt")]
+    (0, 0x10_1000, 0),
+    (CLINT as u64, (CLINT + CLINT_MTIME) as u64, 0),
+    ((CLINT + CLINT_MTIME) as u64, CLINT as u64 + 0x1_0000, PMP_R),
+    #[cfg(feature = "qemu-virt")]
+    (UART0 as u64, UART0 as u64 + 0x1000, 0),
+    #[cfg(feature = "beaglev-fire")]
+    (UART0 as u64, UART0 as u64 + 0x8000, 0),
+];
+/// `pmpcfg` read permission, the only one a reserved range may leave open.
+pub const PMP_R: u8 = 1;
+// `pmp::lock` needs one entry per range, one per gap between them, two for
+// the image and one for the rest, out of the nine the gate can name.
+const _: () = {
+    let mut entries = 3 + (RESERVED[0].0 != 0) as usize;
+    let mut i = 0;
+    while i < RESERVED.len() {
+        assert!(RESERVED[i].0 < RESERVED[i].1 && RESERVED[i].2 & !PMP_R == 0);
+        if i > 0 {
+            assert!(RESERVED[i - 1].1 <= RESERVED[i].0);
+            entries += (RESERVED[i - 1].1 != RESERVED[i].0) as usize;
+        }
+        entries += 1;
+        i += 1;
+    }
+    assert!(entries <= 9);
+};
+
 /// PLIC: priority at +0, enable at +0x2000, threshold/claim at +0x200000.
 pub const PLIC: usize = 0x0c00_0000;
 

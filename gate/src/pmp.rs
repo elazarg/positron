@@ -3,13 +3,25 @@
 //! > "The gate runs in M-mode; its range is locked with **PMP**, so protecting the
 //! > TCB needs *no page tables at all*. Paging is purely an operator recipe."
 //!
-//! Three top-of-range entries do the whole job.  The ordinary, trusted layout is:
+//! Top-of-range entries do the whole job.  The ordinary, trusted layout opens
+//! everything except the gate image and the devices the gate lives through
+//! (`platform::RESERVED`).  On QEMU `virt` that is nine entries:
 //!
 //! ```text
-//!   pmpaddr0 = __gate_start >> 2   cfg = TOR | R W X    ->  [0, gate_start)      allowed
-//!   pmpaddr1 = __gate_end   >> 2   cfg = TOR | ------   ->  [gate_start, end)    DENIED
-//!   pmpaddr2 = all ones            cfg = TOR | R W X    ->  [gate_end, top)      allowed
+//!   [0, 0x10_1000)               DENIED     reset ROM and power-off finisher
+//!   [0x10_1000, CLINT)           allowed
+//!   [CLINT, CLINT + 0xBFF8)      DENIED     msip and mtimecmp: the comeback
+//!   [CLINT + 0xBFF8, + 64K)      read-only  mtime: anyone may tell the time
+//!   [.., UART0)                  allowed
+//!   [UART0, UART0 + 4K)          DENIED     the port
+//!   [.., gate_start)             allowed
+//!   [gate_start, gate_end)       DENIED
+//!   [gate_end, top)              allowed
 //! ```
+//!
+//! Until this layout existed the last three lines were the whole table, and
+//! one S-mode store to `mtimecmp` or the UART's modem-control register took
+//! the machine away from the operator until reset.
 //!
 //! **The `L` bit is deliberately not set, and that needs justifying** in a file
 //! this size, because "locked" is what the design section is called.
@@ -36,14 +48,12 @@
 //! `base | log2(size)` (the low six bits carry the exponent), with zero meaning
 //! the ordinary layout. Stage II adds optional `pmpio` and `pmpshared` ranges
 //! with RW but no execute permission. Every address outside those named cells
-//! is denied. This is mechanism, not an allocator: the operator still chooses
+//! is denied, and no cell may overlap a reserved device or the image. This is mechanism, not an allocator: the operator still chooses
 //! the ranges and must quiesce DMA. Local transition is narrower still: it
 //! accepts only an exact recovery/successor RAM partition, transfers the same
 //! auxiliary cells, and rejects every overlapping live hart authority.
 
-use core::arch::asm;
-
-use crate::platform::gate_range;
+use crate::platform::{gate_range, RESERVED};
 
 /// `pmpcfg` permission bits.
 const R: u8 = 1 << 0;
@@ -85,10 +95,18 @@ pub fn cell_range(setting: u64) -> Option<(u64, u64)> {
     }
     let end = start.checked_add(size)?;
     let (gate_start, gate_end) = gate_range();
-    if start < gate_end && end > gate_start {
+    if (start < gate_end && end > gate_start) || device(start, end).is_some() {
         return None;
     }
     Some((start, end))
+}
+
+/// The base of the reserved device range `[start, end)` touches, if any.
+pub fn device(start: u64, end: u64) -> Option<u64> {
+    RESERVED
+        .iter()
+        .find(|range| start < range.1 && end > range.0)
+        .map(|range| range.0)
 }
 
 pub fn contains(setting: u64, addr: u64) -> bool {
@@ -113,80 +131,45 @@ pub fn partitions(parent: u64, left: u64, right: u64) -> bool {
         || (right_start == parent_start && right_end == left_start && left_end == parent_end)
 }
 
-fn write_layout3(a0: u64, a1: u64, a2: u64, cfg0: u8, cfg1: u8, cfg2: u8) -> bool {
-    let pmpcfg0 = cfg0 as u64 | ((cfg1 as u64) << 8) | ((cfg2 as u64) << 16);
-    unsafe {
-        // Addresses before config: an entry is inert until its cfg names a mode,
-        // and this code executes in M-mode, which these unlocked entries do not
-        // constrain while the layout is changing.
-        asm!("csrw 0x3b0, {0}", in(reg) a0, options(nomem, nostack));
-        asm!("csrw 0x3b1, {0}", in(reg) a1, options(nomem, nostack));
-        asm!("csrw 0x3b2, {0}", in(reg) a2, options(nomem, nostack));
-        asm!("csrw 0x3a0, {0}", in(reg) pmpcfg0, options(nomem, nostack));
+/// Program TOR entries `0..addrs.len()` and switch every later entry off.
+///
+/// Addresses before config: an entry is inert until its cfg names a mode, and
+/// this code executes in M-mode, which these unlocked entries do not constrain
+/// while the layout is changing.  Every register is read back, because PMP
+/// fields are WARL and a rounded range is a different authority.
+fn write_layout(addrs: &[u64], cfgs: &[u8]) -> bool {
+    let mut words = [0u64; 2];
+    let mut exact = true;
+    for (i, (&addr, &cfg)) in addrs.iter().zip(cfgs).enumerate() {
+        exact &= crate::csr::write_raw(0x3b0 + i as u16, addr) == Some(addr);
+        words[i / 8] |= (cfg as u64) << (8 * (i % 8));
     }
-    crate::csr::read(0x3b0) == Some(a0)
-        && crate::csr::read(0x3b1) == Some(a1)
-        && crate::csr::read(0x3b2) == Some(a2)
-        && crate::csr::read(0x3a0).is_some_and(|got| got & 0xff_ffff == pmpcfg0)
-}
-
-fn write_layout5(addrs: [u64; 5], cfgs: [u8; 5]) -> bool {
-    let pmpcfg0 = cfgs
-        .iter()
-        .enumerate()
-        .fold(0u64, |word, (i, cfg)| word | ((*cfg as u64) << (8 * i)));
-    unsafe {
-        asm!("csrw 0x3b0, {0}", in(reg) addrs[0], options(nomem, nostack));
-        asm!("csrw 0x3b1, {0}", in(reg) addrs[1], options(nomem, nostack));
-        asm!("csrw 0x3b2, {0}", in(reg) addrs[2], options(nomem, nostack));
-        asm!("csrw 0x3b3, {0}", in(reg) addrs[3], options(nomem, nostack));
-        asm!("csrw 0x3b4, {0}", in(reg) addrs[4], options(nomem, nostack));
-        asm!("csrw 0x3a0, {0}", in(reg) pmpcfg0, options(nomem, nostack));
-    }
-    addrs
-        .iter()
-        .enumerate()
-        .all(|(i, want)| crate::csr::read(0x3b0 + i as u16) == Some(*want))
-        && crate::csr::read(0x3a0).is_some_and(|got| got & 0xff_ffff_ffff == pmpcfg0)
-}
-
-fn write_layout7(addrs: [u64; 7], cfgs: [u8; 7]) -> bool {
-    let pmpcfg0 = cfgs
-        .iter()
-        .enumerate()
-        .fold(0u64, |word, (i, cfg)| word | ((*cfg as u64) << (8 * i)));
-    unsafe {
-        asm!("csrw 0x3b0, {0}", in(reg) addrs[0], options(nomem, nostack));
-        asm!("csrw 0x3b1, {0}", in(reg) addrs[1], options(nomem, nostack));
-        asm!("csrw 0x3b2, {0}", in(reg) addrs[2], options(nomem, nostack));
-        asm!("csrw 0x3b3, {0}", in(reg) addrs[3], options(nomem, nostack));
-        asm!("csrw 0x3b4, {0}", in(reg) addrs[4], options(nomem, nostack));
-        asm!("csrw 0x3b5, {0}", in(reg) addrs[5], options(nomem, nostack));
-        asm!("csrw 0x3b6, {0}", in(reg) addrs[6], options(nomem, nostack));
-        asm!("csrw 0x3a0, {0}", in(reg) pmpcfg0, options(nomem, nostack));
-    }
-    addrs
-        .iter()
-        .enumerate()
-        .all(|(i, want)| crate::csr::read(0x3b0 + i as u16) == Some(*want))
-        && crate::csr::read(0x3a0).is_some_and(|got| got & 0xff_ffff_ffff_ffff == pmpcfg0)
+    exact
+        && crate::csr::write_raw(0x3a0, words[0]) == Some(words[0])
+        && crate::csr::write_raw(0x3a2, words[1]) == Some(words[1])
 }
 
 /// Install the gate's own protection.  Called once per hart at boot, because PMP
 /// is per-hart state and a hart with no PMP entries grants S/U mode nothing at
 /// all — which would be safe but useless.
 pub fn lock() -> bool {
-    let (start, end) = gate_range();
-
-    // Entry 0 ends where the gate begins: everything below is open.
-    let a0 = start >> 2;
-    // Entry 1 ends where the gate ends: the gate's own range, no permissions.
-    let a1 = end >> 2;
-    // Entry 2 covers the rest of the address space.  All ones rather than a
-    // computed top: there is no "top of RAM" the gate is entitled to know.
-    let a2 = u64::MAX >> 2;
-
-    write_layout3(a0, a1, a2, TOR | R | W | X, TOR, TOR | R | W | X)
+    let mut addrs = [0u64; 9];
+    let mut cfgs = [0u8; 9];
+    let (mut n, mut open_from) = (0, 0);
+    let (gate_start, gate_end) = gate_range();
+    for &(start, end, perm) in RESERVED.iter().chain(&[(gate_start, gate_end, 0)]) {
+        if start != open_from {
+            (addrs[n], cfgs[n]) = (start >> 2, TOR | R | W | X);
+            n += 1;
+        }
+        (addrs[n], cfgs[n]) = (end >> 2, TOR | perm);
+        n += 1;
+        open_from = end;
+    }
+    // All ones rather than a computed top: there is no "top of RAM" the gate
+    // is entitled to know.
+    (addrs[n], cfgs[n]) = (u64::MAX >> 2, TOR | R | W | X);
+    write_layout(&addrs[..=n], &cfgs[..=n])
 }
 
 /// Install the desired lower-privilege world on the current hart.
@@ -197,80 +180,35 @@ pub fn install(setting: u64, io_setting: u64, shared_setting: u64) -> bool {
     if setting == 0 {
         return io_setting == 0 && shared_setting == 0 && lock();
     }
-    let Some((start, end)) = cell_range(setting) else {
-        return false;
-    };
-    if io_setting == 0 && shared_setting == 0 {
-        return write_layout3(
-            start >> 2,
-            end >> 2,
-            u64::MAX >> 2,
-            TOR,
-            TOR | R | W | X,
-            TOR,
-        );
-    }
-    if io_setting == 0 || shared_setting == 0 {
-        let auxiliary = if io_setting != 0 {
-            io_setting
-        } else {
-            shared_setting
-        };
-        let Some((aux_start, aux_end)) = cell_range(auxiliary) else {
-            return false;
-        };
-        if start < aux_end && aux_start < end {
-            return false;
+    // Up to three named cells, ascending, each preceded by a denied gap and
+    // followed by a final denied remainder.
+    let mut ranges = [(0u64, 0u64, 0u8); 3];
+    let mut count = 0;
+    for (cell, perm) in [
+        (setting, R | W | X),
+        (io_setting, R | W),
+        (shared_setting, R | W),
+    ] {
+        if cell == 0 {
+            continue;
         }
-        let (low_start, low_end, low_perm, high_start, high_end, high_perm) = if aux_start < start {
-            (aux_start, aux_end, R | W, start, end, R | W | X)
-        } else {
-            (start, end, R | W | X, aux_start, aux_end, R | W)
+        let Some((start, end)) = cell_range(cell) else {
+            return false;
         };
-        return write_layout5(
-            [
-                low_start >> 2,
-                low_end >> 2,
-                high_start >> 2,
-                high_end >> 2,
-                u64::MAX >> 2,
-            ],
-            [TOR, TOR | low_perm, TOR, TOR | high_perm, TOR],
-        );
+        ranges[count] = (start, end, perm);
+        count += 1;
     }
-    let Some((io_start, io_end)) = cell_range(io_setting) else {
-        return false;
-    };
-    let Some((shared_start, shared_end)) = cell_range(shared_setting) else {
-        return false;
-    };
-    let mut ranges = [
-        (start, end, R | W | X),
-        (io_start, io_end, R | W),
-        (shared_start, shared_end, R | W),
-    ];
+    let ranges = &mut ranges[..count];
     ranges.sort_unstable_by_key(|range| range.0);
-    if ranges[0].1 > ranges[1].0 || ranges[1].1 > ranges[2].0 {
+    if ranges.windows(2).any(|pair| pair[0].1 > pair[1].0) {
         return false;
     }
-    write_layout7(
-        [
-            ranges[0].0 >> 2,
-            ranges[0].1 >> 2,
-            ranges[1].0 >> 2,
-            ranges[1].1 >> 2,
-            ranges[2].0 >> 2,
-            ranges[2].1 >> 2,
-            u64::MAX >> 2,
-        ],
-        [
-            TOR,
-            TOR | ranges[0].2,
-            TOR,
-            TOR | ranges[1].2,
-            TOR,
-            TOR | ranges[2].2,
-            TOR,
-        ],
-    )
+    let mut addrs = [u64::MAX >> 2; 7];
+    let mut cfgs = [TOR; 7];
+    for (i, &(start, end, perm)) in ranges.iter().enumerate() {
+        addrs[2 * i] = start >> 2;
+        addrs[2 * i + 1] = end >> 2;
+        cfgs[2 * i + 1] = TOR | perm;
+    }
+    write_layout(&addrs[..=2 * count], &cfgs[..=2 * count])
 }

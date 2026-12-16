@@ -33,7 +33,9 @@ macro_rules! csr_table {
             Some(v)
         }
 
-        fn write_raw(csr: u16, val: u64) -> Option<u64> {
+        /// Write without the constitution filter, then read back.  For `write`
+        /// below and for `pmp.rs`, which is the structural owner of the PMP CSRs.
+        pub(crate) fn write_raw(csr: u16, val: u64) -> Option<u64> {
             match csr {
                 $($num => unsafe { asm!(concat!("csrw ", stringify!($num), ", {0}"),
                                         in(reg) val, options(nomem, nostack)) },)*
@@ -80,7 +82,7 @@ csr_table!(
     // lock. Writes are constitution-protected below; safely rebuilding a PMP
     // layout needs structural validation, not a raw register write.
     // On RV64 only the even-numbered pmpcfg CSRs exist.
-    0x3a0, 0x3a2, 0x3b0, 0x3b1, 0x3b2, 0x3b3, 0x3b4, 0x3b5, 0x3b6, 0x3b7,
+    0x3a0, 0x3a2, 0x3b0, 0x3b1, 0x3b2, 0x3b3, 0x3b4, 0x3b5, 0x3b6, 0x3b7, 0x3b8,
     // Counters and identity. Writes are explicitly refused below.
     0xc00, 0xc01, 0xc02, 0xf11, 0xf12, 0xf13, 0xf14,
 );
@@ -118,7 +120,7 @@ pub fn write(csr: u16, val: u64) -> Result<u64, WriteError> {
         0x300 | 0x302 | 0x303 | 0x304 | 0x305
         | 0x340 | 0x341 | 0x342 | 0x343 | 0x344
         | 0x3a0 | 0x3a2
-        | 0x3b0 | 0x3b1 | 0x3b2 | 0x3b3 | 0x3b4 | 0x3b5 | 0x3b6 | 0x3b7 => {
+        | 0x3b0 | 0x3b1 | 0x3b2 | 0x3b3 | 0x3b4 | 0x3b5 | 0x3b6 | 0x3b7 | 0x3b8 => {
             Err(WriteError::Sovereignty)
         }
 

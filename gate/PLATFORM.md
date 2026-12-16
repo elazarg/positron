@@ -35,8 +35,9 @@ constant.
 |---|---|---|
 | ISA | RV64IMAC; writable `mtvec`, `mie`, `mideleg`, `medeleg`, and PMP CSRs | `riscv64imac-unknown-none-elf` |
 | Entry | every usable hart enters `_start` in M-mode with a unique `mhartid`; the configured boot hart is one of them | reset ROM jumps to `-kernel`; `-bios none`; boot hart 0 |
-| Memory | linked image is writable during BSS init and executable; at least seven writable TOR PMP entries protect it and transition cells | RAM at `0x8000_0000`; 16 PMP entries |
+| Memory | linked image is writable during BSS init and executable; at least nine writable TOR PMP entries on QEMU `virt` (eight on a board with no low reserved range) protect it, the reserved devices and transition cells | RAM at `0x8000_0000`; 16 PMP entries |
 | Port | gate-exclusive, nonblocking byte RX plus blocking byte TX; usable with interrupts disabled | polled byte-stride 16550 at `0x1000_0000` |
+| Reserved devices | every register through which S/U code could stop the clock, break the port, or reset, power off or reclock the machine is listed in `platform::RESERVED`; ascending, below the image, each denied or read-only | reset ROM and `sifive_test` finisher `[0, 0x10_1000)` denied; CLINT `msip`/`mtimecmp` `[0x0200_0000, +0xBFF8)` denied; `mtime` to `+64K` read-only; UART `[0x1000_0000, +4K)` denied |
 | Clock | monotonic physical counter continues under hostile S/U code | CLINT `mtime`, 10 MHz |
 | Comeback | per-hart M-timer delivery cannot be delegated or masked by S/U code | CLINT `mtimecmp` + `mie.MTIE` |
 | IPI | M-mode can summon and park every usable hart | CLINT `msip` |

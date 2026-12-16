@@ -237,6 +237,9 @@ pub(crate) fn actuator_loop() -> ! {
         }
         harts::drain_reports();
         transition::poll_timeout();
+        // Another hart servicing the port from its timer trap may address a
+        // `sysreg` to this one.  Nothing else on this hart reads the mailbox.
+        harts::service_sysreg(c);
         // A `run` naming this hart cannot resume from inside the verb — the reply
         // had not been sent yet — so it was left in the mailbox for here.
         if c.cmd.load(Ordering::Acquire) == harts::CMD_RUN {
