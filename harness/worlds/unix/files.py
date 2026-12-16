@@ -12,6 +12,9 @@ import weakref
 from collections import deque
 from dataclasses import dataclass
 
+from . import abi
+from .abi import s32 as signed  # Kept under its earlier name for trusted providers.
+
 MAX_FILE = 32 << 20
 VOLUME_SIZE = 128 << 20
 INLINE = 64 << 10
@@ -22,11 +25,6 @@ BLOCK = 64 << 10
 def require(condition, error):
     if not condition:
         raise OSError(error, os.strerror(error))
-
-
-def signed(number):
-    # Linux passes int arguments in XLEN registers, sometimes zero-extended.
-    return (number + (1 << 31)) % (1 << 32) - (1 << 31)
 
 
 class Node:
@@ -66,10 +64,13 @@ class Node:
 
     def read(self, offset, count):
         require(not self.directory(), errno.EISDIR)
-        if self.data is None:
+        require(offset >= 0 and count >= 0, errno.EINVAL)
+        # Never hand the backing object a position it cannot represent. Past
+        # the end is an ordinary empty read at any 64-bit offset.
+        if self.data is None or offset >= self.size:
             return b""
         self.data.seek(offset)
-        return self.data.read(count)
+        return self.data.read(min(count, self.size - offset))
 
     def changed(self, first, last):
         """Include the old partial block and zero-filled gap on extension."""
@@ -126,7 +127,7 @@ class Node:
 class Handle:
     """Shared across dup and fork. Descriptor flags live with the process."""
     node: Node
-    flags: int
+    flags: int  # Guest ABI numbers. See abi.OPEN.
     offset: int = 0
 
     def entries(self, count):
@@ -253,21 +254,21 @@ class Tree:
         return node
 
     def open(self, start, path, flags, mode):
-        creating = bool(flags & os.O_CREAT)
-        if creating and flags & os.O_EXCL:
+        creating = bool(flags & abi.O_CREAT)
+        if creating and flags & abi.O_EXCL:
             parent, name = self.parent(start, path)
             node = self.create(parent, name, stat.S_IFREG | mode)
         else:
-            node = self.resolve(start, path, follow=not flags & os.O_NOFOLLOW,
+            node = self.resolve(start, path, follow=not flags & abi.O_NOFOLLOW,
                                 create=mode if creating else None)
-        require(not node.target or flags & os.O_PATH, errno.ELOOP)
-        require(node.directory() or not flags & os.O_DIRECTORY, errno.ENOTDIR)
-        if flags & (os.O_ACCMODE | os.O_TRUNC):
+        require(not node.target or flags & abi.O_PATH, errno.ELOOP)
+        require(node.directory() or not flags & abi.O_DIRECTORY, errno.ENOTDIR)
+        if flags & (abi.O_ACCMODE | abi.O_TRUNC):
             require(not node.directory(), errno.EISDIR)
             self.writable(node)
-            if flags & os.O_TRUNC and stat.S_ISREG(node.mode):
+            if flags & abi.O_TRUNC and stat.S_ISREG(node.mode):
                 node.truncate(0)
-        return Handle(node, flags & ~os.O_CLOEXEC)
+        return Handle(node, flags & ~abi.O_CLOEXEC)
 
     def remove(self, parent, name, directory):
         self.writable(parent)

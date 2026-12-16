@@ -38,6 +38,10 @@ a1=free hart and a2=0. Fresh memory on every call. No host tools or filesystem.
 test [DIGEST,NR,up to six argument strings] computes a reply without applying it.
 try [DIGEST,SECONDS] starts a trial for 1..300 s. A revision change releases held work.
 keep [] retains the current trial. revert [] restores the prior provider.
+outcomes[] keeps two facts for each answer: chosen is your reply, delivered is
+what the caller received. "delivery failed" means they differ, for example
+delivered.errno EFAULT when the caller's pointer was bad. provider_faults counts
+calls that met a supervisor defect and returned EIO.
 Existing effects stand. Respect mission constraints and deadlines. A returned reply
 or a passing preview alone cannot establish that a client saw the intended result."""
 
@@ -53,7 +57,7 @@ def observe(directory):
     # Send aggregates and the specifically requested call. Exclude other raw
     # register frames and the operator's full transcript.
     keys = ("revision", "active", "trial_remaining_s", "unsupported", "syscalls",
-            "dispatches", "provider_counts")
+            "dispatches", "provider_counts", "provider_faults")
     details = ("watch", "held", "programs", "layers", "last_failure")
     return {**{key: state[key] for key in keys},
             **{key: state["evolution"][key] for key in details},

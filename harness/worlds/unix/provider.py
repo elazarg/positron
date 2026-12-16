@@ -1,21 +1,32 @@
-"""External Linux/RV64 personality. All numbers below belong to guest ABIs."""
+"""External Linux/RV64 personality. All numbers below belong to guest ABIs.
+
+Named guest constants come from abi.py. A Python OSError carries a host errno
+and is translated once, where a call returns to the guest.
+"""
 from __future__ import annotations
 
 import errno
-import fcntl
 import os
-import select
 import stat
 import struct
 import time
-from collections import Counter
+import traceback
+from collections import Counter, deque
 from dataclasses import dataclass, field
 
 from harness.elf import ElfError, ElfImage
 
+from . import abi
+from .abi import s64, u32
 from .control import Services
 from .files import Handle, MAX_FDS, Node, Tree, require, signed
 from .machine import BANK, MASK, SLOTS, Memory, enter, returned
+
+FAULT_NOTES = 32  # Transcript entries for provider faults. The counts stay complete.
+
+
+class Halt(ValueError):
+    """Stop the supervisor. No guest return is trustworthy after a lost journal entry."""
 
 
 @dataclass
@@ -72,6 +83,7 @@ class Task:
                 self.mappings[end] = base + size - end
 
     def get(self, fd):
+        fd = signed(fd)
         require(fd in self.fds, errno.EBADF)
         return self.fds[fd]
 
@@ -115,6 +127,9 @@ class Provider:
         self.migrations = 0
         self.spills = 0
         self.forks = 0
+        self.fault_counts = Counter()
+        self.faults = deque(maxlen=16)
+        self.trace = self.stderr = None
         self.status = None
         self.start_time = time.monotonic()
 
@@ -135,17 +150,28 @@ class Provider:
             pid = self.next_pid
             self.next_pid += 1
             console.pid = console.foreground = pid
-        fds = {i: Handle(self.tree.tty, os.O_RDWR) for i in range(3)}
+        fds = {i: Handle(self.tree.tty, abi.O_RDWR) for i in range(3)}
         if stdout is not None:
-            fds[1] = Handle(stdout, os.O_WRONLY)
+            fds[1] = Handle(stdout, abi.O_WRONLY)
         proc = Task(pid, 0, self.allocate(console), self.tree.home, fds, [], group=pid, console=console)
         if console is not None:
             console.stderr = fds[2]
         self.execute(proc, "/bin/busybox", argv, env, phase="catalog" if stdout is not None else "shell")
         self.tasks[pid] = proc
 
+    def journal(self, operation, *args, **kwargs):
+        """Use the image contract. A refusal is a guest error, any other failure stops the session."""
+        try:
+            return getattr(self.contract, operation)(*args, **kwargs)
+        except OSError:
+            raise
+        except Exception as exc:
+            raise Halt(str(exc)) from exc
+
     def publish_process(self, p):
-        # The process table is also an ordinary view in the virtual tree.
+        # The process table is also an ordinary view in the virtual tree. Its
+        # bytes belong to the system, so a full guest volume cannot fail a
+        # fork, an exec or a process group change part of the way through.
         prefix = f"/proc/{p.pid}"
         if str(p.pid) not in self.tree.proc.children:
             self.tree.add(prefix, stat.S_IFDIR | 0o555, owner=1000)
@@ -161,7 +187,7 @@ class Provider:
         }
         for leaf, data in contents.items():
             node = self.tree.add(f"{prefix}/{leaf}", stat.S_IFREG | 0o444, owner=1000)
-            node.write(0, data, internal=self.home_store is not None)
+            node.write(0, data, internal=True)
         self.tree.add(prefix + "/exe", stat.S_IFLNK | 0o777, target=p.executable)
 
     def program(self, node):
@@ -188,7 +214,7 @@ class Provider:
         if self.contract:
             # Resolve once. Even a matching copy loads from the immutable,
             # already parsed image. No interpreter redirection in this mode.
-            action = self.contract.admission(node, proc.pid, phase)
+            action = self.journal("admission", node, proc.pid, phase)
             image = self.image
             previous = proc.mem.text_digest() if proc.instance is not None else None
         elif node.read(0, 2) == b"#!":
@@ -203,9 +229,9 @@ class Provider:
             image = self.program(node)
         proc.frame = proc.mem.load(image, argv or [path], env)
         if self.contract:
-            self.contract.record(**action)
+            self.journal("record", **action)
             if previous is not None:
-                self.contract.retire(proc, previous)
+                self.journal("retire", proc, previous)
             proc.instance = action["instance"]
             proc.awaiting_dispatch = True
         proc.command = argv or [path]
@@ -221,7 +247,10 @@ class Provider:
 
     def fork(self, proc, flags, stack):
         # fork and vfork are both private copies. Refuse shared thread state.
-        require(not flags & 0x10000, errno.ENOSYS)
+        require(not flags & abi.CLONE_THREAD, errno.ENOSYS)
+        pid = self.next_pid
+        # A free slot stays free until the child enters the table below. An
+        # abandoned copy is overwritten by the next load or fork of that slot.
         memory = self.allocate(proc.console)
         memory.copy_from(proc.mem)
         frame = proc.frame.copy()
@@ -230,27 +259,33 @@ class Provider:
         frame[13] = 0
         if stack:
             frame[5] = stack
-        child = Task(self.next_pid, proc.pid, memory, proc.cwd, proc.fds.copy(), frame,
+        child = Task(pid, proc.pid, memory, proc.cwd, proc.fds.copy(), frame,
                      cloexec=proc.cloexec.copy(), mask=proc.mask, group=proc.group,
                      heap=proc.heap, heap_base=proc.heap_base, mappings=proc.mappings.copy(),
                      command=proc.command, executable=proc.executable, sigmask=proc.sigmask,
                      dispositions=proc.dispositions.copy(), console=proc.console)
-        self.tasks[child.pid] = child
-        if self.contract:
-            child.instance = self.contract.history.seq + 1
-            self.contract.record(kind="fork", pid=child.pid, parent=proc.pid, instance=child.instance)
-        self.publish_process(child)
+        try:
+            self.publish_process(child)
+            if self.contract:
+                # The journal entry cannot be withdrawn, so it is the last step that can fail.
+                child.instance = self.contract.history.seq + 1
+                self.journal("record", kind="fork", pid=pid, parent=proc.pid, instance=child.instance)
+        except BaseException:
+            # Nothing else refers to the child yet. Remove its only visible trace.
+            self.tree.proc.children.pop(str(pid), None)
+            raise
+        self.tasks[pid] = child
         self.next_pid += 1
         self.forks += 1
-        return child.pid
+        return pid
 
     def finish(self, proc, status):
         if proc.hart is not None:
             self.interrupt(proc.hart)
         if self.contract:
-            self.contract.retire(proc, proc.mem.text_digest())
+            self.journal("retire", proc, proc.mem.text_digest())
         del self.tasks[proc.pid]
-        self.tree.proc.children.pop(str(proc.pid))
+        self.tree.proc.children.pop(str(proc.pid), None)
         leader = proc.console.pid if proc.console else 1
         if proc.pid == leader:
             owner = proc.console or self
@@ -274,15 +309,17 @@ class Provider:
                 return child
         require(any(t.parent == proc.pid and matches(t.pid, t.group)
                     for t in self.tasks.values()), errno.ECHILD)
-        return 0 if options & 1 else None
+        return 0 if options & abi.WNOHANG else None
 
     def pipe(self, proc, addr, flags):
-        proc.mem.check(addr, 8)
+        flags = u32(flags)
+        require(not flags & ~(abi.O_CLOEXEC | abi.O_NONBLOCK | abi.O_DIRECT), errno.EINVAL)
+        proc.mem.guard(addr, 8)
         require(len(proc.fds) <= MAX_FDS - 2, errno.EMFILE)
         node = self.tree.node(stat.S_IFIFO | 0o600, device="pipe")
         node.buffer = bytearray()
-        fds = [proc.put(Handle(node, mode | (flags & os.O_NONBLOCK)),
-                        cloexec=flags & os.O_CLOEXEC) for mode in (os.O_RDONLY, os.O_WRONLY)]
+        fds = [proc.put(Handle(node, mode | (flags & abi.O_NONBLOCK)),
+                        cloexec=flags & abi.O_CLOEXEC) for mode in (abi.O_RDONLY, abi.O_WRONLY)]
         proc.mem.write(addr, struct.pack("<ii", *fds))
         return 0
 
@@ -292,14 +329,14 @@ class Provider:
 
     def read(self, handle, count, offset=None):
         node = handle.node
-        require(handle.flags & os.O_ACCMODE != os.O_WRONLY, errno.EBADF)
+        require(handle.flags & abi.O_ACCMODE != abi.O_WRONLY, errno.EBADF)
         if count == 0 or node.device == "null":
             return b""
         if node.device == "tty":
             return self.terminal.read(count)
         if node.device == "pipe":
             if not node.buffer and self.pipe_peer(handle):
-                require(not handle.flags & os.O_NONBLOCK, errno.EAGAIN)
+                require(not handle.flags & abi.O_NONBLOCK, errno.EAGAIN)
                 return None
             data = node.buffer[:count]
             del node.buffer[:count]
@@ -315,21 +352,21 @@ class Provider:
 
     def write(self, handle, data, offset=None):
         node = handle.node
-        require(handle.flags & os.O_ACCMODE != os.O_RDONLY, errno.EBADF)
+        require(handle.flags & abi.O_ACCMODE != abi.O_RDONLY, errno.EBADF)
         if node.device == "tty":
             return self.terminal.write(data, handle is self.stderr)
         if node.device == "pipe":
             require(self.pipe_peer(handle), errno.EPIPE)
             space = 65536 - len(node.buffer)
             if space < min(4096, len(data)):
-                require(not handle.flags & os.O_NONBLOCK, errno.EAGAIN)
+                require(not handle.flags & abi.O_NONBLOCK, errno.EAGAIN)
                 return None
             node.buffer.extend(data[:space])
             return min(len(data), space)
         if node.device:
             return len(data)
         start = handle.offset if offset is None else offset
-        if handle.flags & os.O_APPEND:
+        if handle.flags & abi.O_APPEND:
             start = node.size
         spilled = node.spilled
         count = node.write(start, data)
@@ -343,18 +380,27 @@ class Provider:
     def transfer(self, proc, nr, fd, addr, count, off):
         handle = proc.get(fd)
         mem = proc.mem
-        offset = off if nr in (67, 68) else None
+        reading = nr in (63, 65, 67)
+        offset = None
+        if nr in (67, 68):  # pread64 and pwrite64 take a signed loff_t.
+            offset = s64(off)
+            require(offset >= 0, errno.EINVAL)
+            require(handle.node.device not in ("pipe", "tty"), errno.ESPIPE)
         if nr in (65, 66):
-            require(count <= 1024, errno.EINVAL)
-            vectors = struct.iter_unpack("<QQ", mem.read(addr, count * 16))
+            require(count <= abi.IOV_MAX, errno.EINVAL)
+            vectors = list(struct.iter_unpack("<QQ", mem.read(addr, count * 16))) if count else []
+            require(sum(size for _, size in vectors) <= abi.OFFSET_MAX, errno.EINVAL)
         else:
             vectors = [(addr, count)]
+        # Refuse every bad range before the first byte moves or an offset advances.
+        for ptr, size in vectors:
+            if size:
+                (mem.guard if reading else mem.check)(ptr, size)
         total = 0
         for ptr, size in vectors:
             if not size:
                 continue
-            mem.check(ptr, size)
-            if nr in (63, 65, 67):
+            if reading:
                 data = self.read(handle, size, offset)
                 if data is None:
                     return total or None
@@ -370,27 +416,31 @@ class Provider:
         return total
 
     def descriptor(self, p, nr, fd, arg, value):
+        fd = signed(fd)
         handle = p.get(fd)
         if nr == 23:
             return p.put(handle)
         if nr == 24:
-            require(fd != arg, errno.EINVAL)
-            return p.put(handle, fd=arg, cloexec=value & os.O_CLOEXEC)
+            target = signed(arg)
+            require(fd != target and not u32(value) & ~abi.O_CLOEXEC, errno.EINVAL)
+            return p.put(handle, fd=target, cloexec=value & abi.O_CLOEXEC)
         if nr == 57:
             del p.fds[fd]
             p.cloexec.discard(fd)
             return 0
-        if arg in (fcntl.F_DUPFD, fcntl.F_DUPFD_CLOEXEC):
-            return p.put(handle, minimum=value, cloexec=arg == fcntl.F_DUPFD_CLOEXEC)
-        if arg == fcntl.F_GETFD:
+        command = u32(arg)
+        if command in (abi.F_DUPFD, abi.F_DUPFD_CLOEXEC):
+            require(value < MAX_FDS, errno.EINVAL)
+            return p.put(handle, minimum=value, cloexec=command == abi.F_DUPFD_CLOEXEC)
+        if command == abi.F_GETFD:
             return int(fd in p.cloexec)
-        if arg == fcntl.F_SETFD:
-            p.put(handle, fd=fd, cloexec=value & 1)
+        if command == abi.F_SETFD:
+            p.put(handle, fd=fd, cloexec=value & abi.FD_CLOEXEC)
             return 0
-        if arg == fcntl.F_GETFL:
+        if command == abi.F_GETFL:
             return handle.flags
-        if arg == fcntl.F_SETFL:
-            mask = os.O_NONBLOCK | os.O_APPEND
+        if command == abi.F_SETFL:
+            mask = abi.O_NONBLOCK | abi.O_APPEND
             handle.flags = (handle.flags & ~mask) | (value & mask)
             return 0
         raise OSError(errno.EINVAL, "fcntl")
@@ -417,9 +467,11 @@ class Provider:
             mem.write(b, tree.usage())
             return 0
         if nr in (45, 46):
+            length = s64(b)
+            require(length >= 0, errno.EINVAL)
             node = tree.resolve(p.cwd, mem.string(a)) if nr == 45 else p.get(a).node
             tree.writable(node)
-            node.truncate(b)
+            node.truncate(length)
             return 0
         if nr == 36:
             path = mem.string(c)
@@ -434,26 +486,33 @@ class Provider:
             path = mem.string(b)
             start = p.base(a, path)
             if nr == 56:
-                handle = tree.open(start, path, c, d & 0o777 & ~p.mask)
-                return p.put(handle, cloexec=c & os.O_CLOEXEC)
+                flags = u32(c)
+                # Find the descriptor first. A refused open must not create or truncate.
+                require(len(p.fds) < MAX_FDS, errno.EMFILE)
+                handle = tree.open(start, path, flags, d & 0o777 & ~p.mask)
+                return p.put(handle, cloexec=flags & abi.O_CLOEXEC)
             if nr == 34:
                 tree.create(*tree.parent(start, path), stat.S_IFDIR | (c & 0o777 & ~p.mask))
                 return 0
             if nr == 35:
-                tree.remove(*tree.parent(start, path), bool(c & 0x200))
+                require(not u32(c) & ~abi.AT_REMOVEDIR, errno.EINVAL)
+                tree.remove(*tree.parent(start, path), bool(c & abi.AT_REMOVEDIR))
                 return 0
             if nr in (38, 276, 37):
                 dest = mem.string(d)
                 target = tree.parent(p.base(c, dest), dest)
                 if nr == 37:
-                    node = tree.resolve(start, path, follow=bool(e & 0x400))
+                    require(not u32(e) & ~(abi.AT_SYMLINK_FOLLOW | abi.AT_EMPTY_PATH), errno.EINVAL)
+                    node = tree.resolve(start, path, follow=bool(e & abi.AT_SYMLINK_FOLLOW))
                     tree.link(node, target)
                 else:
-                    tree.rename(tree.parent(start, path), target, e if nr == 276 else 0)
+                    tree.rename(tree.parent(start, path), target, u32(e) if nr == 276 else 0)
                 return 0
-            follow = nr != 78 and not (nr in (79, 88) and d & 0x100)
-            node = start if nr == 79 and d & 0x1000 and not path else tree.resolve(start, path, follow=follow)
+            follow = nr != 78 and not (nr in (79, 88) and d & abi.AT_SYMLINK_NOFOLLOW)
+            node = (start if nr == 79 and d & abi.AT_EMPTY_PATH and not path
+                    else tree.resolve(start, path, follow=follow))
         if nr in (48, 439):
+            require(not u32(c) & ~7, errno.EINVAL)
             if c & 2:
                 tree.writable(node)
             if c & 1:
@@ -462,8 +521,8 @@ class Provider:
             require(node.owner == 1000, errno.EPERM)
             node.mode = stat.S_IFMT(node.mode) | ((b if nr == 52 else c) & 0o777)
         elif nr == 78:
-            require(node.target, errno.EINVAL)
-            data = os.fsencode(node.target)[:d]
+            require(node.target and signed(d) > 0, errno.EINVAL)
+            data = os.fsencode(node.target)[:signed(d)]
             mem.write(c, data)
             return len(data)
         elif nr in (79, 80):
@@ -474,31 +533,38 @@ class Provider:
         return 0
 
     def poll(self, proc, addr, count, timeout):
+        count = u32(count)
         require(count <= MAX_FDS, errno.EINVAL)
+        # Read every request and check the reply range before reporting anything.
+        fds = bytearray(proc.mem.read(addr, count * 8)) if count else bytearray()
+        if count:
+            proc.mem.guard(addr, len(fds))
+        expired = bool(timeout) and self.sleep(proc, timeout) == 0
         ready = 0
         for i in range(count):
-            ptr = addr + i * 8
-            fd, events, _ = struct.unpack("<ihh", proc.mem.read(ptr, 8))
+            fd, events, _ = struct.unpack_from("<ihh", fds, i * 8)
             handle = proc.fds.get(fd)
             if handle is None:
-                result = select.POLLNVAL if fd >= 0 else 0
+                result = abi.POLLNVAL if fd >= 0 else 0
             elif handle.node.device == "tty":
-                result = events & (select.POLLOUT | (select.POLLIN if self.terminal.ready() else 0))
+                result = events & (abi.POLLOUT | (abi.POLLIN if self.terminal.ready() else 0))
             elif handle.node.device == "pipe":
                 result = 0
                 if handle.node.buffer:
-                    result |= events & select.POLLIN
+                    result |= events & abi.POLLIN
                 if len(handle.node.buffer) < 65536:
-                    result |= events & select.POLLOUT
+                    result |= events & abi.POLLOUT
                 if not self.pipe_peer(handle):
-                    result |= select.POLLHUP
+                    result |= abi.POLLHUP
             else:
-                result = events & (select.POLLIN | select.POLLOUT)
-            proc.mem.write(ptr + 6, struct.pack("<h", result))
+                result = events & (abi.POLLIN | abi.POLLOUT)
+            struct.pack_into("<h", fds, i * 8 + 6, result)
             ready += int(bool(result))
-        if ready:
-            return ready
-        return self.sleep(proc, timeout) if timeout else None
+        if not ready and not expired:
+            return None
+        if count:
+            proc.mem.write(addr, fds)
+        return ready
 
     def sleep(self, p, address):
         if p.deadline is None:
@@ -508,6 +574,8 @@ class Provider:
         return 0 if time.monotonic() >= p.deadline else None
 
     def syscall(self, p):
+        # Registers arrive as unsigned 64-bit values. Each call narrows its
+        # arguments to the Linux type and range before using them.
         mem = p.mem
         nr = p.frame[20]
         a, b, c, d, e, f = p.frame[13:19]
@@ -517,27 +585,35 @@ class Provider:
             return self.descriptor(p, nr, a, b, c)
         if nr == 29:  # ioctl
             require(p.get(a).node.device == "tty" and self.terminal.interactive, errno.ENOTTY)
+            # Each console is its own session. The local terminal belongs to the provider.
             session = p.console or self
-            if b == 0x540f:
+            request = u32(b)
+            if request == abi.TIOCGPGRP:
                 mem.write(c, struct.pack("<i", session.foreground))
                 return 0
-            if b == 0x5410:
-                self.foreground, = struct.unpack("<i", mem.read(c, 4))
+            if request == abi.TIOCSPGRP:
+                group, = struct.unpack("<i", mem.read(c, 4))
+                require(group >= 0, errno.EINVAL)
+                require(group, errno.ESRCH)
+                session.foreground = group
                 return 0
-            return self.terminal.ioctl(mem, b, c)
+            return self.terminal.ioctl(mem, request, c)
         if nr == 59:
             return self.pipe(p, a, b)
         if nr == 61:
-            data = p.get(a).entries(c)
+            handle = p.get(a)
+            mem.guard(b, u32(c))
+            data = handle.entries(u32(c))
             mem.write(b, data)
             return len(data)
         if nr == 62:
             handle = p.get(a)
             require(not handle.node.device, errno.ESPIPE)
-            require(c in (0, 1, 2), errno.EINVAL)
-            displacement = b - (1 << 64) if b >> 63 else b
-            new = (0, handle.offset, handle.node.size)[c] + displacement
-            require(0 <= new < 1 << 63, errno.EINVAL)
+            whence = u32(c)
+            require(whence in (0, 1, 2), errno.EINVAL)
+            new = (0, handle.offset, handle.node.size)[whence] + s64(b)
+            require(new >= 0, errno.EINVAL)
+            require(new <= abi.OFFSET_MAX, errno.EOVERFLOW)
             handle.offset = new
             return new
         if 63 <= nr <= 68:
@@ -557,28 +633,29 @@ class Provider:
                 mem.write(b, struct.pack("<QQ", *divmod(1 if nr == 114 else ns, 10**9)))
             return 0
         if nr == 123:
-            require(b >= 8, errno.EINVAL)
+            require(u32(b) >= 8, errno.EINVAL)
             mem.write(c, struct.pack("<Q", (1 << len(self.harts)) - 1))
             return 8
         if nr == 129:
-            target = self.tasks.get(a)
+            target = self.tasks.get(signed(a))
             require(target is not None, errno.ESRCH)
-            if b:
-                require(b in (2, 9, 15), errno.EINVAL)
-                self.finish(target, b)
+            signal = signed(b)
+            if signal:
+                require(signal in (abi.SIGINT, abi.SIGKILL, abi.SIGTERM), errno.EINVAL)
+                self.finish(target, signal)
                 if target is p:
                     return None
             return 0
         if nr == 133:  # rt_sigsuspend while waiting for a background child
             if not p.children:
                 return None
-            handler, = struct.unpack_from("<Q", p.dispositions.get(17, bytes(8)))
+            handler, = struct.unpack_from("<Q", p.dispositions.get(abi.SIGCHLD, bytes(8)))
             if handler <= 1:
-                return -errno.EINTR
+                return -abi.EINTR
             require(p.suspended is None, errno.EINTR)
             p.suspended = p.frame.copy()
             p.suspended[0] += 4
-            p.suspended[13] = -errno.EINTR & MASK
+            p.suspended[13] = -abi.EINTR & MASK
             # A sealed task returns to the first unmapped address above
             # its window. The provider completes the return on that trap.
             restorer = BANK
@@ -588,39 +665,54 @@ class Provider:
             p.frame = p.frame.copy()
             p.frame[0] = handler
             p.frame[4] = restorer
-            p.frame[13] = 17
+            p.frame[13] = abi.SIGCHLD
             return 0
         if nr == 139:
             require(p.suspended is not None, errno.EINVAL)
             p.frame, p.suspended = p.suspended, None
             return 0
         if nr == 134:
+            # Only real signal numbers become table keys. Read the new action
+            # before reporting the old one, so a bad pointer changes nothing.
+            number = signed(a)
+            require(1 <= number <= abi.SIGRTMAX, errno.EINVAL)
+            action = mem.read(b, 24) if b else None
+            require(action is None or number not in (abi.SIGKILL, abi.SIGSTOP), errno.EINVAL)
             if c:
-                mem.write(c, p.dispositions.get(a, bytes(24)))
-            if b:
-                p.dispositions[a] = mem.read(b, 24)
+                mem.write(c, p.dispositions.get(number, bytes(24)))
+            if action is not None:
+                p.dispositions[number] = action
             return 0
         if nr == 135:
-            if c:
-                mem.write(c, struct.pack("<Q", p.sigmask))
+            how, mask = signed(a), None
             if b:
                 mask, = struct.unpack("<Q", mem.read(b, 8))
-                require(a <= 2, errno.EINVAL)
-                p.sigmask = (p.sigmask | mask, p.sigmask & ~mask, mask)[a]
+                require(0 <= how <= 2, errno.EINVAL)
+            if c:
+                mem.write(c, struct.pack("<Q", p.sigmask))
+            if mask is not None:
+                p.sigmask = (p.sigmask | mask, p.sigmask & ~mask, mask)[how]
             return 0
         if nr in (144, 146):
-            require(a == 1000, errno.EPERM)
+            require(u32(a) == 1000, errno.EPERM)
             return 0
         if nr in (154, 155, 156):
-            target = self.tasks.get(a or p.pid)
+            target = self.tasks.get(signed(a) or p.pid)
             require(target is not None, errno.ESRCH)
             if nr == 154:
-                target.group = b or target.pid
-                self.publish_process(target)
+                group = signed(b)
+                require(group >= 0, errno.EINVAL)
+                previous, target.group = target.group, group or target.pid
+                try:
+                    self.publish_process(target)
+                except BaseException:
+                    target.group = previous
+                    raise
                 return 0
             return target.group if nr == 155 else (target.console.pid if target.console else 1)
         if nr == 158:
-            if a:
+            require(signed(a) >= 0, errno.EINVAL)
+            if signed(a):
                 mem.write(b, struct.pack("<I", 1000))
             return 1
         if nr == 160:
@@ -655,16 +747,25 @@ class Provider:
         if nr == 221:
             self.execute(p, mem.string(a), mem.strings(b), mem.strings(c))
             return 0
-        if self.contract and nr in (222, 226) and c & 4:  # PROT_EXEC
+        if self.contract and nr in (222, 226) and c & abi.PROT_EXEC:
             raise OSError(errno.EACCES, "Executable mappings are fixed")
         if nr == 222:
+            require(b, errno.EINVAL)
             size = (b + 4095) & ~4095
-            require(not d & 0x10 and size <= BANK, errno.ENOMEM)
-            data = b"" if d & 0x20 else p.get(e).node.read(f, b)
+            require(not d & abi.MAP_FIXED and size <= BANK, errno.ENOMEM)
+            data = b""
+            if not d & abi.MAP_ANONYMOUS:
+                # The offset is a page-aligned file position that must stay
+                # representable together with the length.
+                node = p.get(e).node
+                require(not f % 4096, errno.EINVAL)
+                require(f + size <= abi.OFFSET_MAX, errno.EOVERFLOW)
+                data = node.read(f, b)
             address = p.reserve(size)
             mem.write(address, data.ljust(size, b"\0"))
             return address
         if nr == 215:
+            require(not a % 4096 and 0 < b <= BANK and a <= BANK - b, errno.EINVAL)
             p.unmap(a, (b + 4095) & ~4095)
             return 0
         if nr == 216:  # mremap, movable private allocation
@@ -674,21 +775,40 @@ class Provider:
             p.unmap(a, b)
             return address
         if nr == 260:
-            return self.wait(p, signed(a), b, c)
+            return self.wait(p, signed(a), b, u32(c))
         if nr == 261:
             require(not c, errno.EPERM)
-            limit = {3: 1 << 20, 7: MAX_FDS}.get(b, MASK)
+            limit = {3: 1 << 20, 7: MAX_FDS}.get(u32(b), MASK)
             if d:
                 mem.write(d, struct.pack("<QQ", limit, limit))
             return 0
         if nr == 278:
-            mem.check(a, b)
+            mem.guard(a, b)
             mem.write(a, os.urandom(b))
             return b
         if nr in (99, 124, 226, 233, 259):  # single-threaded compatibility hints
             return 0
         self.unimplemented[nr] += 1
-        return -errno.ENOSYS
+        return -abi.ENOSYS
+
+    def fault(self, p, frame, exc, services):
+        """Contain a provider defect to the call that met it and keep the evidence.
+
+        The caller receives EIO. Other tasks continue. The transcript gets the
+        exception type and source positions, never its text or the arguments.
+        """
+        nr = frame[20]
+        self.fault_counts[nr] += 1
+        seq = sum(self.fault_counts.values())
+        where = [f"{os.path.basename(entry.filename)}:{entry.lineno} {entry.name}"
+                 for entry in traceback.extract_tb(exc.__traceback__)[-4:]]
+        record = dict(seq=seq, pid=p.pid, nr=nr, error=type(exc).__name__, where=where,
+                      provider=getattr(services, "active", "initial"))
+        self.faults.append(dict(record, detail=str(exc)[:200], args=frame[13:19]))
+        if seq <= FAULT_NOTES:
+            self.log.note("provider fault", **record, guest_result="EIO",
+                          last_note=seq == FAULT_NOTES)
+        return -abi.EIO
 
     def step(self, p, services):
         if p.hart is not None:
@@ -703,8 +823,8 @@ class Provider:
             if frame[1] != 8:
                 self.log.note("user fault", pid=p.pid, pc=frame[0], cause=frame[1])
                 if self.contract:
-                    self.contract.record(kind="fault", pid=p.pid, cause=frame[1])
-                self.finish(p, 4 if frame[1] == 2 else 11)
+                    self.journal("record", kind="fault", pid=p.pid, cause=frame[1])
+                self.finish(p, abi.SIGILL if frame[1] == 2 else abi.SIGSEGV)
                 return True
             self.syscalls[frame[20]] += 1
             p.pending = True
@@ -713,25 +833,34 @@ class Provider:
             old = p.frame
             try:
                 result = services.syscall(self, p)
+            except Halt:
+                raise
             except OSError as exc:
-                if exc.errno == errno.EPIPE and not p.dispositions.get(13, bytes(8))[:8].strip(b"\0"):
-                    self.finish(p, 13)
+                if exc.errno == errno.EPIPE and not p.dispositions.get(
+                        abi.SIGPIPE, bytes(8))[:8].strip(b"\0"):
+                    self.finish(p, abi.SIGPIPE)
                     return True
-                result = -(exc.errno or errno.EIO)
+                result = -abi.guest_errno(exc.errno)
+            except Exception as exc:
+                # One call met a provider defect. The session and its other tasks go on.
+                result = self.fault(p, old, exc, services)
             # A changed namespace can survive a failed syscall (e.g. O_TRUNC
             # before fd allocation). Never report a storage failure as a
             # successful guest return or resume another task over a dirty tree.
             if self.home_store and (self.tree.changed or old[20] in
                                     (34, 35, 36, 37, 38, 45, 46, 52, 53, 88, 276)
-                                    or old[20] == 56 and old[15] & (os.O_CREAT | os.O_TRUNC)):
+                                    or old[20] == 56 and old[15] & (abi.O_CREAT | abi.O_TRUNC)):
                 self.home_store.save(self.tree)
             if result is None:
                 return p.pid not in self.tasks
             if self.trace:
                 print(p.pid, old[20], *(hex(v) for v in old[13:17]), "=", result, file=self.trace)
-            if p.frame is old:
+            delivered = p.frame is old
+            if delivered:
                 p.frame[13] = result & MASK
                 p.frame[0] += 4
+            # The value in a0 is the only fact a guest acts on. Report that one.
+            services.settled(self, p, old[20], result if delivered else None)
             p.pending = False
             p.deadline = None
         return True
@@ -759,14 +888,14 @@ class Provider:
                     control.policy.interrupt(self)
                 for p in list(self.tasks.values()):
                     if p.group == self.foreground and p.pid != 1:
-                        self.finish(p, 2)
+                        self.finish(p, abi.SIGINT)
                 self.terminal.cancel_line(self.foreground == 1)
             progress = self.advance(services)
             if not progress:
                 time.sleep(.0002)
         if self.contract:
             for task in self.tasks.values():
-                self.contract.retire(task, task.mem.text_digest())
+                self.journal("retire", task, task.mem.text_digest())
         return self.status
 
     def advance(self, services=Services):
@@ -809,7 +938,7 @@ class Provider:
                 # there are fewer harts than runnable tasks.
                 self.tasks[pid] = self.tasks.pop(pid)
             if p.awaiting_dispatch:
-                self.contract.record(kind="dispatch", instance=p.instance, pid=p.pid)
+                self.journal("record", kind="dispatch", instance=p.instance, pid=p.pid)
                 p.awaiting_dispatch = False
             progress = True
         return progress

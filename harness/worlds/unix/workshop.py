@@ -2,13 +2,13 @@
 from __future__ import annotations
 
 import base64
-import errno
 import hashlib
 import struct
 import time
 from dataclasses import dataclass
 
 from harness.elf import EHDR, ET_EXEC, PF_X, PHDR, ElfError, ElfImage
+from . import abi
 from .machine import MASK, SLOTS, Memory, enter, returned
 
 WINDOW = 2 << 20
@@ -196,7 +196,7 @@ class Workshop:
                     raise Failure("bad input request")
                 copied = True
                 frame[0] += 4
-                frame[13] = (-errno.EFAULT) & MASK
+                frame[13] = (-abi.EFAULT) & MASK
                 if task is not None:
                     try:
                         mem.write(OUTPUT, task.mem.read(words[4 + value], length))

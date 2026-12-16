@@ -40,7 +40,11 @@ End with `ecall`. The action in `a2` determines how to interpret the result.
 
 All other actions and non-ecall traps fail the invocation. A provider
 writes only its private window. The supervisor performs the copy after
-checking shape and any owner guard. Code that claims a stateful syscall
+checking shape and any owner guard. The recorded outcome `returned`
+describes the program. If the copy fails, the caller receives EFAULT and
+a second record with outcome `delivery failed` holds the chosen value and
+the delivered error. Negative results are guest errno values from the
+[guest table](../../harness/worlds/unix/abi.py). Code that claims a stateful syscall
 can report success without performing its usual effects. Use delegation
 when the session must update an open description or other owned object.
 

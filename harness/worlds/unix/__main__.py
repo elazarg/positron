@@ -24,7 +24,7 @@ from pathlib import Path
 from harness.elf import ElfImage
 from harness.history import parse
 from harness.transcript.replay import validate
-from . import access, console, durable
+from . import abi, access, console, durable
 from .control import Control
 from .identity import IMAGE_HASH, ImageContract, check_spec
 from .machine import GATE, RELAY, ROOT, machine
@@ -95,7 +95,12 @@ class Terminal:
         if editing:
             os.write(self.master, b"\x15\r")
         else:
-            os.write(1, b"^C\r\n")
+            # Echo through this session's PTY. An attached console reads its
+            # own master, so the mark must not go to the supervisor's stdout.
+            try:
+                os.write(self.output, b"^C\r\n")
+            except BlockingIOError:
+                pass
 
     def write(self, data, stderr):
         if self.interactive:
@@ -106,13 +111,18 @@ class Terminal:
         return written
 
     def ioctl(self, mem, op, ptr):
-        if op in (termios.TCGETS, termios.TIOCGWINSZ, termios.FIONREAD):
-            size = {termios.TCGETS: 36, termios.TIOCGWINSZ: 8, termios.FIONREAD: 4}[op]
-            mem.write(ptr, fcntl.ioctl(self.input, op, bytes(size)))
-        elif op in (termios.TCSETS, termios.TCSETSW, termios.TCSETSF):
-            fcntl.ioctl(self.input, op, mem.read(ptr, 36))
-        else:
+        """Forward a guest request to the host PTY under the host's own number."""
+        host = abi.HOST_IOCTL.get(op)
+        struct_termios = op in (abi.TCGETS, abi.TCSETS, abi.TCSETSW, abi.TCSETSF)
+        if host is None or struct_termios and not abi.host_termios_matches():
+            # The termios bytes pass through only where both layouts agree.
             raise OSError(errno.ENOTTY, "unsupported ioctl")
+        if struct_termios and op != abi.TCGETS:
+            fcntl.ioctl(self.input, host, mem.read(ptr, 36))
+        else:
+            size = {abi.TCGETS: 36, abi.TIOCGWINSZ: 8, abi.FIONREAD: 4}[op]
+            mem.guard(ptr, size)
+            mem.write(ptr, fcntl.ioctl(self.input, host, bytes(size)))
         return 0
 
     @contextmanager
@@ -186,7 +196,8 @@ def session(args, directory, binary, *, boot=None):
                       dispatches=provider.dispatches, migrations=provider.migrations,
                       file_spills=provider.spills, syscalls=provider.syscalls,
                       unsupported=provider.unimplemented, changes=control.changes,
-                      provider_counts=provider.provider_counts)
+                      provider_counts=provider.provider_counts,
+                      provider_faults=provider.fault_counts)
         if workshop:
             result["evolution"] = control.evidence()
         if policy:
@@ -201,6 +212,9 @@ def session(args, directory, binary, *, boot=None):
         log.note("Unix session ended", **result)
     result["transcript_errors"] = validate(str(directory / "transcript.jsonl"))
     (directory / "session.json").write_text(json.dumps(result, indent=2) + "\n")
+    if provider.fault_counts:
+        print(f"The provider recorded {sum(provider.fault_counts.values())} internal faults and "
+              f"returned EIO for each. See {directory / 'session.json'}", file=sys.stderr)
     if args.owner:
         access.verify(directory, args.contract)
         print(f"Owner access {outcome['status']}. See {directory / 'session.json'}", file=sys.stderr)
@@ -316,6 +330,12 @@ def main():
     binary = busybox()
     if args.recover:
         directory = args.recover
+    elif args.durable:
+        try:
+            durable.claim(args.workdir)
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc))
+        directory = args.workdir
     elif args.workdir:
         args.workdir.mkdir(mode=0o700, parents=True, exist_ok=False)
         directory = args.workdir

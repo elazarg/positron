@@ -68,6 +68,11 @@ records gate verbs and notes on placement and backing changes. Add
 channel bypasses port recording. The transcript cannot replay the full
 session or recover files.
 
+`provider_faults` in `session.json` counts calls that met a defect in the
+provider itself, by syscall number. Each such call returned `EIO` to its
+caller and the session continued. The launcher prints a warning when the
+count is not empty. See [what a guest can and cannot break](#what-a-guest-can-and-cannot-break).
+
 ## Keep a machine running across consoles
 
 The optional [owner access contract](../../contracts/owner-access.json)
@@ -92,9 +97,11 @@ The second command should print `kept`. For an explicit identity check,
 add `--expect-world ID` using the boot ID printed at launch. Each client
 gets a new BusyBox shell as guest UID and GID 1000. A command client
 has EOF on stdin and distinct stdout, stderr and exit status. A terminal
-client has a private PTY. Exit, disconnect and client death end that
-console's processes. Other consoles and the shared tree continue. No
-reconnection to a previous shell's job list or local variables is implied.
+client has a private PTY. Ctrl-C there ends that console's foreground job
+and returns its prompt. With the shell in front it clears the input line.
+Exit, disconnect and client death end that console's processes. Other
+consoles and the shared tree continue. No reconnection to a previous
+shell's job list or local variables is implied.
 
 **In this mode shutdown discards the machine and its files.** Once all
 consoles have closed, stop it cleanly and check the resulting receipts.
@@ -189,6 +196,26 @@ by the supervisor or a failed assessment. It cannot recover itself or
 a hung process. Clients must reconnect. A new boot cannot complete a
 previous boot's outstanding requests. The inspector labels any boot without
 a final receipt `unclosed`, including a currently running boot.
+
+### If the first launch fails
+
+Creation publishes `home.sqlite` in one step. The file already holds the
+machine identity and revision 1, the empty home. Every boot restores a
+committed home, including the first. A launch can therefore stop at any
+point and leave one of two states.
+
+| What the directory holds | What to run |
+|---|---|
+| No `home.sqlite`. It is empty or has `creating-*` leftovers. | The same `--durable --workdir DIR` command again. |
+| `home.sqlite`, with or without boot directories. | `--recover DIR`. The lost boot stays on record as `unclosed`. |
+
+`--durable` refuses a directory that already holds a world or any other
+file. It never replaces an existing `home.sqlite`. The
+[creation tests](../../tests/test_durable.py) stop a launch before
+publication, before the first mount and with the emulator missing. A
+directory left by an earlier version with tables and no committed home is
+still refused. It never held guest data, so remove it and start again.
+Power loss during creation is untested.
 
 ### What is durable
 
@@ -381,9 +408,17 @@ The dispatcher checks the grants before entering user mode.
 The supervisor changes behavior between dispatch passes. The session keeps
 the task graph, file identity, offsets, pending operations and machine
 connection. A trial shares the provider process and its failure domain.
-Expiry depends on the dispatch loop making progress. An arbitrary crashing
-or hanging module can take the session down. Use the separate RV64 mechanism
+Expiry depends on the dispatch loop making progress. An exception that a
+module raises inside one call fails that call with `EIO` and is recorded
+as a provider fault under the module's digest. The trial is not reverted
+for you, so read `provider_faults` in `status` and decide. A hanging
+module still stops the whole session. Use the separate RV64 mechanism
 below for code created after boot.
+
+Open flags and other session state are kept in guest numbers. A module
+compares `handle.flags` with the names in the [guest table](../../harness/worlds/unix/abi.py).
+It can raise `OSError` with a host `errno` name, or return a negative
+guest number.
 
 The command `probe` is a one-shot deterministic controller. It chooses from
 cumulative miss counts, so it can retry an expired experiment. A matching
@@ -447,6 +482,22 @@ call. Already blocked calls are never intercepted retroactively. A late or
 repeated answer cannot be applied to a different call. A watch with no
 matching caller remains armed until cancelled or the revision changes.
 
+Accepting an answer and delivering it are recorded as separate facts.
+`controller reply chosen` enters the transcript when the answer is
+accepted. It holds the value, the argument index, and the size and SHA-256
+of the bytes. `controller reply` follows once the provider has written the
+caller's return register. Its `delivered` field holds the value the caller
+actually received and the number of bytes copied. The outcome is `answered`
+only when both match the choice. A bad destination pointer gives
+`delivery failed`, with `chosen.value` as sent and `delivered.errno` set
+to `EFAULT`. A caller that dies first gives `caller gone` with nothing
+delivered. Every hold ends exactly once, as `answered`, `delivery failed`,
+`cancelled`, `missed deadline`, `revision changed` or `caller gone`. An
+accepted answer is delivered even if the deadline passes before the
+caller's next step. The deadline limits the decision only. A controller
+that disconnects without deciding leaves the hold to expire. One that
+disconnects after its answer was accepted cannot stop or repeat the delivery.
+
 For a model-facing interface see the [live worker](../../bench/operator/README.md#live-unix-worker).
 The full control socket also exposes the last 16 register requests in
 `evolution.recent`. Use a trusted local account. Registers may carry data.
@@ -468,9 +519,77 @@ request proceeds below it before proposed effects are published. The
 the hart takes extra time. While a native invocation runs, host dispatch
 waits. This differs from a held request awaiting an external decision.
 Outcomes and durations are in the transcript. Session status includes
-recent outcomes and the last native failure.
+recent outcomes and the last native failure. `returned` describes the
+program. If its reply cannot be copied to the caller, a second record with
+`delivery failed` and the delivered error follows it.
 
 See the [program ABI](PROVIDER.md) to implement other behavior.
+
+## What a guest can and cannot break
+
+A guest chooses every register of every call. The provider reads each
+argument as the Linux type of that position and checks its range before
+acting. An `int` uses the low 32 bits. A file offset is a signed 64-bit
+value. A count or length must fit the 16 MiB window it describes.
+
+| Guest input | Result |
+|---|---|
+| `pread64` or `pwrite64` at a negative offset, including 2^63 and above as unsigned | `EINVAL` |
+| Read at any offset past the end, up to 2^63 − 1 | 0 bytes |
+| Write or `ftruncate` beyond 32 MiB | `EFBIG` |
+| `lseek` past 2^63 − 1 | `EOVERFLOW` |
+| File `mmap` whose offset plus length passes 2^63 − 1 | `EOVERFLOW` |
+| `mmap` offset or `munmap` address off a page boundary, zero length | `EINVAL` |
+| More than 1,024 vectors, or vector lengths that sum past 2^63 − 1 | `EINVAL` |
+| Any buffer, vector or string outside the caller's window | `EFAULT` before any byte moves |
+| Signal number outside 1–64, unknown flag bits, negative process group | `EINVAL` |
+
+A refused call changes nothing. A read does not consume pipe bytes or
+advance an offset when its destination is bad. An `openat` that finds no
+free descriptor neither creates nor truncates. `fork` either adds a
+complete child or leaves the process table, PID counter, memory slots,
+`/proc` and shared descriptors as they were. Process metadata under
+`/proc` is never refused for space, so `fork`, `execve` and `setpgid`
+work on a full volume. Its bytes still count toward the 128 MiB total
+while the process lives.
+
+An unexpected Python exception inside one call is a **provider fault**.
+The caller receives `EIO`. Other tasks and consoles keep running. The
+transcript gets a `provider fault` note with the PID, syscall number,
+exception type and source positions. It omits the exception text and the
+arguments, which can carry guest data. `status` on the control socket
+also shows the last 16 faults with text and registers. After 32 notes the
+transcript stops adding them and the counts stay complete. A failed
+write to the image contract's journal is the exception. It still stops
+the session, because no later return could be trusted. A storage failure
+in a durable home also stops it, as before.
+
+The [regression tests](../../tests/test_unix_world.py) drive the provider
+without a machine. They try 14 boundary values in every argument position
+of 83 syscall numbers, inject failures at each stage of `fork`, and run
+the offset, full-volume and Ctrl-C cases on a booted guest. The sweep
+checks that no call leaves the errno path. It does not check each result
+against a real Linux kernel.
+
+### Guest numbers
+
+The guest is RV64 Linux, which uses the generic Linux numbering. The
+[table](../../harness/worlds/unix/abi.py) defines every named constant
+the provider uses: errno values, open flags, `fcntl` commands, `AT_*`
+flags, poll events, terminal requests and signals. Session state holds
+guest numbers. Two places translate. A Python `OSError` carries a host
+errno and becomes the guest's number when the call returns. Terminal
+requests reach the host PTY under the host's own request numbers.
+
+**On an x86-64 Linux host none of the 215 comparable numbers differ.**
+A test pins the table against an independent copy and checks that
+statement. Other hosts do differ. AArch64 Linux numbers `O_DIRECTORY`,
+`O_NOFOLLOW`, `O_DIRECT` and `O_LARGEFILE` differently, and BSD-derived
+systems renumber many errno values. Tests patch such numbers onto the
+host and check that guest behavior does not change. The 36-byte terminal
+settings structure passes through unconverted. The provider refuses
+`TCGETS` and `TCSETS*` with `ENOTTY` on a host whose terminal constants
+disagree with the generic ones. No such host has been tried.
 
 ## Current envelope
 

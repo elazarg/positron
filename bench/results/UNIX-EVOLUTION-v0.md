@@ -90,3 +90,31 @@ scheduling noise. Phase order and warm caches can affect these small
 differences. The measurements establish a local baseline for comparing
 future model latency. They do not establish a speed advantage or measure
 inference, SSH behavior, arbitrary Linux compatibility or self-hosting.
+
+## Note of 16 December 2026 on the meaning of `answered`
+
+In these recordings the controller wrote the outcome `answered` when it
+handed a reply to the provider, before the copy into the caller's memory.
+A reply aimed at a bad pointer was therefore recorded as `answered` while
+the guest received `EFAULT`. A probe reproduced this with a held `uname`
+whose destination was a null pointer.
+
+The timing table does not rest on that record. The runner accepts a
+sample only after the client prints the expected release line, so each
+of the 30 direct answers was delivered. The 2.08 ms held interval is the
+time from holding the call to releasing it. It is not a delivery time,
+then or now.
+
+The controller now records the chosen reply and the delivered result as
+separate facts, and `answered` means the caller received the chosen value
+and all of its bytes. See [a single live answer](../../worlds/unix/README.md#a-single-live-answer).
+The earlier files are unchanged. Read `answered` in them as "reply chosen".
+
+```sh
+python3 -m unittest tests.test_unix_world.ControllerReplyTests
+python3 -m unittest tests.test_unix_world.UnixBootTests.test_answer_to_a_bad_destination_is_recorded_as_chosen_and_undelivered
+```
+
+The first command needs no emulator. The second holds a real guest call
+with a null destination and one with a valid destination. The timings
+were not measured again after this change.

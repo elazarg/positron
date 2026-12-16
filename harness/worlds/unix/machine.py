@@ -114,12 +114,17 @@ class Memory:
         start = self.check(addr, length)
         return self.ram.map[start:start + length]
 
-    def write(self, addr, data):
-        start = self.check(addr, len(data))
-        if self.code is not None and data:
-            pages = range(addr // PAGE, (addr+len(data)-1) // PAGE + 1)
+    def guard(self, addr, length):
+        """Accept exactly the destinations that write() accepts, without writing."""
+        start = self.check(addr, length)
+        if self.code is not None and length:
+            pages = range(addr // PAGE, (addr+length-1) // PAGE + 1)
             if any(page in self.code for page in pages):
                 raise OSError(errno.EFAULT, "Read-only user text")
+        return start
+
+    def write(self, addr, data):
+        start = self.guard(addr, len(data))
         self.ram.map[start:start + len(data)] = data
 
     def string(self, addr):
