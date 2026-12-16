@@ -180,10 +180,21 @@ def _repo_relative(path: str) -> str:
 
 
 def _write(path: str, data: bytes) -> None:
+    """Replace `path` in one step.
+
+    A test that rebuilds runs beside tests that boot these files, so a reader
+    must see the old image or the new one and never a truncated one.
+    """
     parent = os.path.dirname(os.path.abspath(path))
     os.makedirs(parent, exist_ok=True)
-    with open(path, "wb") as f:
-        f.write(data)
+    partial = f"{path}.{os.getpid()}.partial"
+    try:
+        with open(partial, "wb") as f:
+            f.write(data)
+        os.replace(partial, path)
+    finally:
+        if os.path.exists(partial):
+            os.unlink(partial)
 
 
 def build_parser() -> argparse.ArgumentParser:

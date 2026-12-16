@@ -278,6 +278,20 @@ def summary_line(package: Package) -> str | None:
     return None
 
 
+def install(built: Path, target: Path) -> None:
+    """Put a built file in place in one step.
+
+    A test that rebuilds runs beside tests that boot these files, so a reader
+    must see the old image or the new one and never one half copied.
+    """
+    partial = target.with_name(f"{target.name}.{os.getpid()}.partial")
+    try:
+        shutil.copyfile(built, partial)
+        os.replace(partial, target)
+    finally:
+        partial.unlink(missing_ok=True)
+
+
 def build_package(package: Package, *, objcopy: str | None, verbose: bool = False) -> Result:
     """Compile, flatten, describe.  Every step is verified before the next."""
     result = Result(package=package)
@@ -298,7 +312,7 @@ def build_package(package: Package, *, objcopy: str | None, verbose: bool = Fals
         raise BuildError(f"cargo reported success but {built} is missing")
 
     elf = package.outdir / f"{package.name}.elf"
-    shutil.copyfile(built, elf)
+    install(built, elf)
     result.elf = elf
 
     blob = package.outdir / f"{package.name}.bin"

@@ -19,6 +19,7 @@ import contextlib
 import io
 import json
 import os
+import pathlib
 import tempfile
 import time
 import unittest
@@ -1102,6 +1103,48 @@ class TestDoctor(unittest.TestCase):
                 with contextlib.redirect_stdout(out):
                     code = doctor.main([])
             self.assertEqual(code, expected, out.getvalue())
+
+    def test_lake_is_asked_where_the_toolchain_is_pinned(self):
+        """From anywhere else elan resolves its default and may download it."""
+        from tools import doctor
+
+        pinned = pathlib.Path(doctor.REPO, "formal", "lean-toolchain").read_text().strip()
+        calls = []
+
+        def run(argv, timeout=60.0, cwd=None):
+            calls.append((argv, cwd))
+            return (0, pinned + " (default)") if argv[0] == "elan" else (0, "Lake version 5")
+
+        with mock.patch.object(doctor.shutil, "which", side_effect=lambda name: "/bin/" + name), \
+                mock.patch.object(doctor, "_run", side_effect=run):
+            c = doctor.check_lean()
+        self.assertTrue(c.ok)
+        self.assertIn("Lake version 5", c.detail)
+        self.assertEqual([cwd for argv, cwd in calls if argv[0] == "lake"],
+                         [os.path.join(doctor.REPO, "formal")])
+
+    def test_a_missing_pinned_toolchain_is_reported_and_not_fetched(self):
+        from tools import doctor
+
+        calls = []
+
+        def run(argv, timeout=60.0, cwd=None):
+            calls.append(argv[0])
+            return 0, "leanprover/lean4:v0.0.1\nsome-other-toolchain (default)"
+
+        with mock.patch.object(doctor.shutil, "which", side_effect=lambda name: "/bin/" + name), \
+                mock.patch.object(doctor, "_run", side_effect=run):
+            c = doctor.check_lean()
+        self.assertNotIn("lake", calls)
+        self.assertIn("fetches", c.detail)
+
+    def test_the_whole_check_answers_promptly(self):
+        """It ran a minute and a network download when lake was asked from the root."""
+        from tools import doctor
+
+        began = time.monotonic()
+        doctor.run_checks()
+        self.assertLess(time.monotonic() - began, 30)
 
     def test_json_is_machine_readable(self):
         from tools import doctor

@@ -71,7 +71,7 @@ class Check:
     cost: str = ""
 
 
-def _run(argv: list[str], timeout: float = 60.0) -> tuple[int, str]:
+def _run(argv: list[str], timeout: float = 60.0, cwd: str | None = None) -> tuple[int, str]:
     """Run a command, returning (exit code, combined output).
 
     A missing or unrunnable binary is reported as exit 127 rather than raising,
@@ -79,7 +79,7 @@ def _run(argv: list[str], timeout: float = 60.0) -> tuple[int, str]:
     or merely unhappy.
     """
     try:
-        proc = subprocess.run(argv, capture_output=True, text=True, timeout=timeout)
+        proc = subprocess.run(argv, capture_output=True, text=True, timeout=timeout, cwd=cwd)
     except (OSError, subprocess.SubprocessError):
         return 127, ""
     return proc.returncode, ((proc.stdout or "") + (proc.stderr or "")).strip()
@@ -180,6 +180,16 @@ def check_objcopy() -> Check:
     )
 
 
+def _pinned_lean_installed(toolchain: str) -> bool | None:
+    """Whether elan already holds the pinned toolchain; None if it cannot say."""
+    if not toolchain or not shutil.which("elan"):
+        return None
+    code, out = _run(["elan", "toolchain", "list"], timeout=10.0)
+    if code != 0:
+        return None
+    return any(line.split()[0] == toolchain for line in out.splitlines() if line.split())
+
+
 def check_lean() -> Check:
     found = shutil.which("lake")
     toolchain = ""
@@ -198,7 +208,15 @@ def check_lean() -> Check:
             cost="the M5 mechanism model and its proofs go unchecked "
                  "(`cd formal && lake build`)",
         )
-    _, out = _run(["lake", "--version"])
+    # Ask from formal/, where elan reads the pin.  Asked from the repository
+    # root, elan resolves its own default toolchain and downloads that release
+    # when it is absent: this check then took a minute and started fetching a
+    # compiler nobody had asked for.  Nor is the pinned one fetched from here.
+    if _pinned_lean_installed(toolchain) is False:
+        return Check("lean (lake)", OPTIONAL, True,
+                     f"{found}; formal/ pins {toolchain}, which elan fetches "
+                     "on the first `cd formal && lake build`")
+    _, out = _run(["lake", "--version"], timeout=10.0, cwd=os.path.join(REPO, "formal"))
     return Check("lean (lake)", OPTIONAL, True,
                  f"{_first_line(out) or found}; formal/ pins {toolchain or 'nothing'}")
 

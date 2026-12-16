@@ -207,7 +207,7 @@ see `tools/install-qemu.sh`.
 ```sh
 ./positron doctor              # what a fresh clone still needs, and how to get it
 ./positron build               # gate + recipes + workloads -> build/
-./positron test                # the whole suite, including available QEMU tests
+./positron test                # the whole suite, including available QEMU tests, in three phases
 ./positron dashboard --open    # replay recordings or follow a live machine
 (cd formal && lake build)      # transition, sovereignty and servo arbitration proofs
 ./positron demo m0             # M0 exit criterion: poke and run `hello` purely through verbs
@@ -251,6 +251,17 @@ python3 -m bench.m2_compare --workdir /tmp/m2 --ledger /tmp/m2-ledger.json
 
 Every one of those writes a transcript. Transcripts that back a claim in `bench/results/` are
 committed with it; the rest are scratch.
+
+`./positron test` runs the suite in three phases so that a full run takes
+minutes. Test files that need no emulator run one process per core. Test
+classes that boot an emulator run three at a time. The few classes that
+score elapsed host time against a budget are listed with their reasons in
+[`tools/partest.py`](tools/partest.py) and run alone at the end. Every test
+runs once and nothing is retried, so a test that fails only beside others is
+a failure until it is given a wider margin or added to that list.
+`--no-qemu` runs the first phase only, `--slowest 20` lists the slowest
+tests, and `--serial` runs one test at a time as `python3 -m unittest
+discover -s tests -t .` does. CI uses the serial form.
 
 `./positron build` — and `./positron test`, which runs it — rewrites the tracked sidecars in
 `gate/`, `recipes/` and `workloads/` from the bytes it just produced. A different

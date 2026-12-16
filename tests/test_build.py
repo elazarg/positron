@@ -222,6 +222,43 @@ class TableTests(unittest.TestCase):
         self.assertIn("?", table)
 
 
+class OutputsAreReplacedWholeTests(unittest.TestCase):
+    """The boot tests rebuild while other test processes boot the same files."""
+
+    def check(self, write) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "gate.elf"
+            target.write_bytes(b"old image, complete")
+            with target.open("rb") as reader:      # a machine being launched
+                write(target, b"new image, complete and longer")
+                self.assertEqual(reader.read(), b"old image, complete")
+            self.assertEqual(target.read_bytes(), b"new image, complete and longer")
+            self.assertEqual(os.listdir(tmp), ["gate.elf"])
+
+    def test_an_installed_elf_never_shows_a_reader_a_partial_copy(self) -> None:
+        def write(target: Path, data: bytes) -> None:
+            built = target.with_name("built")
+            built.write_bytes(data)
+            buildtool.install(built, target)
+            built.unlink()
+
+        self.check(write)
+
+    def test_a_flattened_blob_never_shows_a_reader_a_partial_copy(self) -> None:
+        from tools import blobpack
+
+        self.check(lambda target, data: blobpack._write(str(target), data))
+
+    def test_a_failed_copy_leaves_the_old_image_and_no_partial_file(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "gate.elf"
+            target.write_bytes(b"old image")
+            with self.assertRaises(OSError):
+                buildtool.install(Path(tmp) / "absent", target)
+            self.assertEqual(target.read_bytes(), b"old image")
+            self.assertEqual(os.listdir(tmp), ["gate.elf"])
+
+
 @unittest.skipIf(NO_QEMU, "POSITRON_NO_QEMU is set")
 @unittest.skipUnless(HAVE_CARGO, "cargo is not installed")
 @unittest.skipUnless(HAVE_QEMU, "qemu-system-riscv64 is not installed")

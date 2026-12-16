@@ -158,9 +158,18 @@ def cmd_doctor(args) -> int:
 
 def cmd_test(args) -> int:
     env = dict(os.environ)
-    if args.no_qemu:
-        env["POSITRON_NO_QEMU"] = "1"
-    argv = [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-t", "."]
+    if not args.serial:
+        # Three phases: emulator-free modules on every core, emulator classes
+        # a few at a time, and the classes that measure host time alone.
+        argv = [sys.executable, "-m", "tools.partest"]
+        argv += ["--no-qemu"] if args.no_qemu else []
+        argv += ["-j", str(args.jobs)] if args.jobs else []
+        argv += ["--live-jobs", str(args.live_jobs)] if args.live_jobs else []
+        argv += ["--slowest", str(args.slowest)] if args.slowest else []
+    else:
+        if args.no_qemu:
+            env["POSITRON_NO_QEMU"] = "1"
+        argv = [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-t", "."]
     if args.pattern:
         argv += ["-k", args.pattern]
     if args.verbose:
@@ -958,6 +967,13 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("pattern", nargs="?")
     sp.add_argument("-v", "--verbose", action="store_true")
     sp.add_argument("--no-qemu", action="store_true", help="skip tests that need QEMU")
+    sp.add_argument("--serial", action="store_true",
+                    help="one process, one test at a time, as `unittest discover`")
+    sp.add_argument("-j", "--jobs", type=int, default=0,
+                    help="processes for emulator-free tests (default: one per core)")
+    sp.add_argument("--live-jobs", type=int, default=0,
+                    help="emulator test classes at a time (default: a quarter of the cores)")
+    sp.add_argument("--slowest", type=int, default=0, help="list this many of the slowest tests")
     sp.set_defaults(func=cmd_test)
 
     sp = sub.add_parser("build", help="build gate, recipes and workloads")
