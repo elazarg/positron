@@ -1,0 +1,42 @@
+{
+  "physical": true,
+  "source": "972b8c7e5cd34114",
+  "action": "initial",
+  "metadata": {
+    "media": 0,
+    "generation": 1,
+    "trial": 0,
+    "staged": 0,
+    "enabled": 1,
+    "digest": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "inventory": {
+    "controllers": [
+      "8086:A368",
+      "8086:A369",
+      "FFFF:FFFF",
+      "FFFF:FFFF"
+    ],
+    "tpd0": true,
+    "tables": 15,
+    "names": [
+      "SYNA7DB5",
+      "ELAN0504"
+    ],
+    "mode": 0,
+    "error": 0,
+    "bytes": 0,
+    "packets": 0,
+    "x": 128,
+    "y": 64,
+    "buttons": 0,
+    "polls": 0,
+    "bus": 0,
+    "device": 0,
+    "status": 0,
+    "resets": 0,
+    "ready": 0,
+    "last_size": 0
+  },
+  "retries": 0
+}

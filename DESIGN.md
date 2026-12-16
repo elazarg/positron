@@ -434,6 +434,40 @@ them with the radio disconnected. A request outside those rules waits
 for the ThinkPad. Notes and the full parser stay there. The protocol,
 EFI image and trusted code budget stay unchanged.
 
+**Live x86 runtime.** The [touchpad image](gate/x86/touch/README.md)
+separates a resident receiver from an owner-signed native runtime. The
+receiver owns the radio, update slots, keyboard decoding, local takeover
+and the public key read at boot. It schedules calls to the active runtime
+for ticks, keys, auxiliary bytes, actions and reports. The runtime supplies
+the driver and runs with native privileges. The ABI is a convention.
+The receiver cannot preempt a hung call or protect its memory against a
+faulty or hostile signed release.
+
+A release carries the eight bytes POSLIVE1, four little-endian 32-bit
+fields (generation, length, entry offset and zero), the SHA-256 digest
+of the body, a 256-byte RSA signature over the preceding 56 bytes, and a
+position-independent runtime. The public modulus is fixed for this boot.
+The signature uses SHA-256 and the complete [RFC 8017 §9.2 encoding](https://www.rfc-editor.org/rfc/rfc8017.html#section-9.2)
+with exponent 65537. The operator's ordinary packet MAC cannot authorize
+a new binary. Signed code can be copied and replayed on another boot
+with the same release authority. The minimum generation resets on reboot.
+
+The receiver checks the complete release before calling its startup
+function in the inactive 32 KiB RAM bank. The old code and private runtime
+data remain intact during a Bluetooth trial. A controller confirms the
+running digest within 20 seconds. A disconnect, deadline or local pause
+reselects the predecessor. Device writes cannot be undone by changing a
+function pointer. A freshly inserted USB release uses the same validator,
+then checks the runtime's own version locally. No USB file or disk state
+is updated by the receiver.
+
+This is a separate x86 transition experiment. Its base uses 1,998 lines,
+including session handling, the runtime and the hand-written bytes.
+The two-slot transition, signature check, key loading and read-only USB
+release transport add 352, for 2,350 total. The build checks both the
+2,000-line base and 4,000-line transition limits. This cooperative
+handoff provides neither RV64 memory isolation nor a full world swap.
+
 The [one-pixel bridge](bench/results/GPU-ONCE.md) grants a single
 hardware effect on the ThinkPad. A guest trial may supply a checked
 color. The host fixes the GPU opcode, target allocation and offset.

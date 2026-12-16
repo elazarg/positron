@@ -1471,3 +1471,45 @@ The [Linux Intel driver](https://github.com/torvalds/linux/blob/v6.12/drivers/bl
 and [USB transport](https://github.com/torvalds/linux/blob/v6.12/drivers/bluetooth/btusb.c)
 provide references for the vendor firmware message layout and endpoint
 selection. No third-party driver source or firmware is linked into the image.
+
+## Native touchpad and live releases
+
+On 17 December 2026 the [experimental image](x86-touch/manifest.json)
+booted with a simulated radio on QEMU. Follow the [reproduction guide](../../gate/x86/touch/README.md).
+Each cell below is one run. The controller reads the generation from
+both the resident receiver and the code actually running in the slot.
+
+| Experiment | KVM | TCG | Observed result |
+|---|---|---|---|
+| i8042 and pointer | [run](x86-touch/x86_touch-kvm.json) | [run](x86-touch/x86_touch-tcg.json) | A missing PCI function failed cleanly. The PS/2 path acknowledged twice, survived a lost reply and moved the crosshair from (128,64) to (151,55). The framebuffer showed the pressed color and a typed A. Esc paused input and Ctrl+Alt+Del blocked remote writes. |
+| Bluetooth release | [run](x86-touch/touch_handoff-kvm.json) | [run](x86-touch/touch_handoff-tcg.json) | The receiver rejected incomplete, wrong-key, malformed and damaged updates. A dropped connection and a missed deadline restored generation 1. Generation 2 survived confirmation and reconnect, rejected replay and started PS/2. |
+| Hot USB release | [run](x86-touch/touch_usb-kvm.json) | [run](x86-touch/touch_usb-tcg.json) | A read-only synthetic volume with a fragmented file was attached through QMP. A changed payload left generation 1 running. A valid insertion switched to generation 2 and the operator could still start PS/2. |
+
+The [native routines](../../gate/x86/touch/ports.S) contain 253 literal
+x86 bytes. The [byte check](x86-touch/bytes.json) found them together in
+the verified EFI, checked three signed motion cases and exercised a
+DesignWare transfer against a small register fixture. It covered abort,
+stuck disable, stalled transmit and stalled receive. It cannot establish
+that the physical device, timing or HID report layout matches. The
+scheduler, protocol and device checks use compiled C. The release
+signature and new-generation tests exercised real verification code with
+temporary keys. QEMU does not test the physical radio.
+
+The [SanDisk readback](x86-touch/readback.json) matched the boot loader
+and public key after a read-only remount. The previous image is backed
+up as `EFI/POSITRON/BLE4.EFI`. The private signing key stayed on the
+ThinkPad. No controller session, key files or raw motion reports are
+part of the published measurements. The Predator booted and paired on one automatic
+listening window. Its [inventory](x86-touch/live-initial.json) returned
+15 AML tables, both SYNA7DB5 and ELAN0504 literals and Intel controllers
+A368 and A369.
+
+The ThinkPad [transferred](x86-touch/live-update.json) a 4,436-byte
+[generation 2 release](x86-touch/generation2.json) over the physical
+link in 14.195 seconds including status and confirmation. The candidate
+body digest matched both QEMU runs. A new connection [confirmed generation
+2](x86-touch/live-scan.json) without reboot or re-pairing. The first
+[PS/2 attempt](x86-touch/live-ps2.json) timed out after one byte. Both
+I²C probes stopped before MMIO because the PCI memory decoder was off.
+This is one observation. Physical pointer movement and live USB takeover
+remain open.

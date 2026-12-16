@@ -34,7 +34,9 @@ struct table_header {
 
 struct boot_services {
     struct table_header header;
-    void *tpl_and_pages[4];
+    void *tpl[2];
+    u64 (*allocate_pages)(u32,u32,u64,u64 *);
+    void *free_pages;
     u64 (*get_memory_map)(u64 *, void *, u64 *, u64 *, u32 *);
     void *pools_events_protocols[11];
     u64 (*handle_protocol)(void *, const struct guid *, void **);
@@ -60,6 +62,8 @@ struct system_table {
     struct text_output *output;
     void *error_handle, *error, *runtime;
     struct boot_services *services;
+    u64 count;
+    void *tables;
 };
 
 struct loaded_image {
@@ -136,17 +140,11 @@ static u32 read_local(struct file *root, const u16 *path, u8 *dest, u64 cap) {
     return !err && n < cap ? n : 0;
 }
 #else
-static u32 read_radio(struct file *root, const u16 *path, int pnvm) {
-    static u8 ucode[1752652+1], board[55096+1];
-    struct file *file = 0;
-    if (root->open(root, &file, path, 1, 0) || !file) return 0;
-    u8 *buffer = pnvm ? board : ucode;
-    u64 capacity = pnvm ? sizeof(board) : sizeof(ucode), size = capacity;
-    u64 error = file->read(file, &size, buffer);
-    file->close(file);
-    return !error && size < capacity && radio_parse(buffer, (u32)size, pnvm) ? 2 : 1;
-}
+#include "link_efi.h"
+#endif
 
+#ifdef TOUCH_BOOT
+#include "touch/release.h"
 #endif
 
 static void radio_files(struct boot_services *bs, void *device) {
@@ -159,6 +157,9 @@ static void radio_files(struct boot_services *bs, void *device) {
     struct file *root = 0;
     if (volume->open_volume(volume, &root) || !root) return;
 #ifdef BLE_BOOT
+#ifdef TOUCH_BOOT
+    release_memory(bs,root);
+#endif
     drawing_size = read_local(root, u"\\EFI\\POSITRON\\START.PIX", (u8 *)drawing, sizeof(drawing));
     if (read_local(root, u"\\EFI\\POSITRON\\AUDIO.KEY", audio_root, sizeof(audio_root)) == 16)
         for (u32 i = 1; i < 16; i++) audio_enabled |= audio_root[i] ^ audio_root[0];
@@ -226,6 +227,7 @@ static int read_map(struct boot_services *bs, u64 *key) {
     }
     boot.conventional_pages = pages;
     boot.descriptors = (u32)(size / step);
+    boot.map_step = (u32)step;
     return 1;
 }
 
@@ -286,17 +288,7 @@ u64 efi_main(void *image, struct system_table *system) {
     ticks_per_ms = calibrate_clock(bs->stall);
 #endif
 #ifdef OPERATOR_LINK
-    /* Check only for installed interfaces. Do not scan, associate, retain
-     * the interfaces after handoff or assume they cover the onboard NIC. */
-    static const struct guid wifi[] = {
-        {0x0da55bc9, 0x45f8, 0x4bb4, {0x87,0x19,0x52,0x24,0xf1,0x8a,0x4d,0x45}},
-        {0x1b0fb9bf, 0x699d, 0x4fdd, {0xa7,0xc3,0x25,0x46,0x68,0x1b,0xf6,0x3b}}
-    };
-    for (unsigned i = 0; i < 2; ++i) {
-        protocol = 0;
-        if (!bs->locate_protocol(&wifi[i], 0, &protocol) && protocol)
-            boot.wifi = i+1;
-    }
+    wifi_protocols(bs);
 #endif
 
     for (unsigned attempt = 0; attempt < 4; ++attempt) {
@@ -309,6 +301,10 @@ u64 efi_main(void *image, struct system_table *system) {
         u64 status = bs->exit_boot_services(image, key);
         if (!status) {
             __asm__ volatile("cli; cld" ::: "memory");
+#ifdef TOUCH_BOOT
+            extern void inventory(void *, u64, u8 *, u64, u32);
+            inventory(system->tables, system->count, memory_map, boot.map_step, boot.descriptors);
+#endif
             gate_main(&boot);
         }
         if (status != EFI_INVALID_PARAMETER)

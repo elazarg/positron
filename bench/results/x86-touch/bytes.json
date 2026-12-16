@@ -1,0 +1,12 @@
+{
+  "sha256": "a08efc05d46dd1776f47ec895e925296e47ee2f037b04de04863b4e3539d0f6d",
+  "bytes": 253,
+  "motion_cases": 3,
+  "designware": {
+    "read": 0,
+    "abort": 1073741825,
+    "disable": 2147483648,
+    "tx": 2147483648,
+    "rx": 2147483648
+  }
+}

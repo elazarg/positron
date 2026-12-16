@@ -18,13 +18,13 @@ static _Alignas(4096) volatile struct trb rings[7][256];
 enum { MAX_SCRATCH = 1023 };
 static _Alignas(4096) u8 in[4096], out[4096], scratch[MAX_SCRATCH][4096];
 static _Alignas(4096) u64 buffers[MAX_SCRATCH];
-static _Alignas(64) u64 dcbaa[2], segment[2];
+static _Alignas(64) u64 dcbaa[3], segment[2];
 static _Alignas(4096) u8 packets[6][512];
 static u32 pos[7], done[6], lengths[6], stride, slot, retries;
 static u32 event_size, interval;
 static u64 bell, irq, op;
 
-static u32 pci(u32 index) {
+u32 pci(u32 index) {
     u32 value;
     __asm__ volatile("outl %0,%%dx" ::"a"(0x8000a000u + index), "d"(0xcf8));
     __asm__ volatile("inl %%dx,%0" : "=a"(value) : "d"(0xcfc));
@@ -70,6 +70,9 @@ static void poll(void) {
     u32 flags = e->flags;
     if (!((flags ^ (pos[6] >> 8)) & 1)) return;
     u32 type = (flags >> 10) & 63, status = e->length >> 24, left = e->length & 0xffffff;
+#ifdef TOUCH_BOOT
+    if (drive_event(e)) type = 34; /* Already consumed by the release reader. */
+#endif
     if (type == 33 || type == 32) {
         u32 pipe = type == 33 ? 0 : (flags >> 16) & 31;
         /* Defer a halted bulk IN endpoint to its reader. A command or
@@ -309,7 +312,11 @@ void usb_init(void) {
     __asm__ volatile("outw %%ax,%%dx" ::"a"(command), "d"(0xcfc) : "memory");
     prepare_scratch();
     dcbaa[1] = (u64)out;
-    REG(op, 56) = 1;
+#ifdef TOUCH_BOOT
+    REG(op,56) = (usb_caps.hcs1 & 255) > 1 ? 2 : 1;
+#else
+    REG(op,56) = 1;
+#endif
     WIDE(op, 48) = (u64)dcbaa;
     WIDE(op, 24) = (u64)rings[0] | 1;
     segment[0] = (u64)rings[6];

@@ -1,0 +1,29 @@
+{
+  "accel": "kvm",
+  "source": "972b8c7e5cd34114",
+  "initial": {
+    "media": 0,
+    "generation": 1,
+    "trial": 0,
+    "staged": 0,
+    "enabled": 1,
+    "digest": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "corrupt": {
+    "media": 11,
+    "generation": 1,
+    "trial": 0,
+    "staged": 0,
+    "enabled": 1,
+    "digest": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "installed": {
+    "media": 12,
+    "generation": 2,
+    "trial": 0,
+    "staged": 0,
+    "enabled": 1,
+    "digest": "caa9d74ed7e1e4ecfa1e9f44e236bc0bb88937a8a35744eed66dd7ca40059a0e"
+  },
+  "ps2": true
+}

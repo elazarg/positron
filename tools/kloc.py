@@ -32,6 +32,11 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 #: (DESIGN.md §4, §10.4.)
 BUDGETS = {"stage1": 2000, "stage2": 4000}
 
+# The x86-touch build is the first x86 transition experiment. Only the
+# release verifier, RAM bank switch and signed removable release reader
+# receive the Stage II allowance. Count the radio and runtime in full.
+TRANSITION = ("touch/transition.h", "touch/drive.c", "touch/release.h", "touch/verify.h")
+
 RUST_EXT = (".rs",)
 C_EXT = (".c", ".h")
 ASM_EXT = (".s", ".S", ".asm")
@@ -254,23 +259,31 @@ def main(argv: list[str] | None = None) -> int:
     budget = args.budget if args.budget is not None else BUDGETS[args.stage]
     counts = count_tree(args.root) if os.path.isdir(args.root) else {}
     images = {}
+    combined = 0
     if os.path.realpath(args.root) == os.path.join(REPO, "gate", "x86"):
-        # Three different binaries share sources. Account for all reachable
+        # Different binaries share sources. Account for all reachable
         # translation units and included headers in each binary separately.
         if not __package__:
             sys.path.insert(0, REPO)
         from tools import build_x86
         for name, files in (("x86-uefi", build_x86.sources()),
                             ("x86-link", build_x86.sources(link=True)),
-                            ("x86-ble", build_x86.sources(ble=True))):
-            images[name] = sum(counts[os.path.join("gate", "x86", f)] for f in files)
+                            ("x86-ble", build_x86.sources(ble=True)),
+                            ("x86-touch", build_x86.sources(touch=True))):
+            images[name] = sum(counts[os.path.join("gate", "x86", f)] for f in files
+                               if f not in TRANSITION)
+        combined = images["x86-touch"] + sum(counts[f"gate/x86/{f}"] for f in TRANSITION)
+        images["x86-touch base"] = images.pop("x86-touch")
+        if args.stage == "stage2":
+            images["x86-touch + transition"] = combined
     total = max(images.values()) if images else sum(counts.values())
-    ok = total <= budget
+    ok = total <= budget and combined <= BUDGETS["stage2"]
 
     if args.json:
         report = {"total": total, "budget": budget, "ok": ok, "files": counts}
         if images:
             report["images"] = images
+            report["transition_total"] = combined
         json.dump(report,
                   sys.stdout, indent=2, sort_keys=True)
         print()
@@ -282,7 +295,9 @@ def main(argv: list[str] | None = None) -> int:
         verdict = "OK" if ok else "OVER BUDGET"
         for name, lines in images.items():
             print(f"  {name:<{width}}  {lines:5d}")
-        label = "largest image" if images else "gate total"
+        if combined and args.stage != "stage2":
+            print(f"  {'x86-touch with transition':<{width}}  {combined:5d} / {BUDGETS['stage2']}")
+        label = "largest in stage" if images else "gate total"
         print(f"  {label:<{width}}  {total:5d} / {budget}  {verdict}")
         if not ok:
             print()

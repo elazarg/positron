@@ -1,5 +1,9 @@
 # Local keyboard and direct Bluetooth control
 
+The prepared SanDisk now boots the separate [touchpad experiment](../touch/README.md).
+For the following program and QR instructions, restore the saved ordinary
+loader `EFI/POSITRON/BLE4.EFI` as `EFI/BOOT/BOOTX64.EFI` first.
+
 One USB image supports the Predator and a modeled ThinkPad target. A
 user types on the target's built-in keyboard. A second computer can load,
 inspect and replace the running program over Bluetooth Low Energy (BLE).

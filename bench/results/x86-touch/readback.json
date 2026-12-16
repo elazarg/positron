@@ -1,0 +1,7 @@
+{
+  "efi_sha256": "acca36de28110c0c75bc3bfd775c9824063c3681b75e2c44992a4c2709ce81c1",
+  "backup_sha256": "6c58348a74b9693fff308aec562b07477872db987b3ea61a8781fdf01f18db50",
+  "backup": "EFI/POSITRON/BLE4.EFI",
+  "public_key_matches": true,
+  "read_only_remount": true
+}

@@ -358,6 +358,7 @@ def cmd_bench(args) -> int:
         "x86-boot": "harness.x86_boot",
         "x86-link": "bench.x86_link",
         "x86-ble": "bench.x86_ble",
+        "x86-touch": "bench.x86_touch",
         "x86-world": "bench.x86_world",
         "metal-iopmp": "bench.m6_iopmp_roundtrip",
         "specialization": "bench.specialization.run",
@@ -987,7 +988,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument(
         "--platform",
         default="qemu-virt",
-        choices=["qemu-virt", "beaglev-fire", "x86-uefi", "x86-link", "x86-ble"],
+        choices=["qemu-virt", "beaglev-fire", "x86-uefi", "x86-link", "x86-ble", "x86-touch"],
         help="gate hardware profile",
     )
     sp.set_defaults(func=cmd_build)
@@ -1074,6 +1075,7 @@ def build_parser() -> argparse.ArgumentParser:
             "x86-boot",
             "x86-link",
             "x86-ble",
+            "x86-touch",
             "x86-world",
             "metal-iopmp",
             "operator-e0",

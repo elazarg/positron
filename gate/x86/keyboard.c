@@ -93,13 +93,11 @@ static int typing(u8 code, int up) {
     if (caps && plain[code] >= 'a' && plain[code] <= 'z') shift ^= 1;
     return shift ? shifted[code] : plain[code];
 }
+#else
+#include "link_keys.h"
 #endif
 
 static int decode(u8 code) {
-#ifndef BLE_BOOT
-    static const u8 set2[] = {0x45,0x16,0x1e,0x26,0x25,0x2e,0x36,0x3d,0x3e,0x46,0x66,0x5a};
-    static const u8 set1[] = {0x0b,0x02,0x03,0x04,0x05,0x06,0x07,0x08,0x09,0x0a,0x0e,0x1c};
-#endif
     if (skip) {
         --skip;
     } else if (code == 0xe1) {
@@ -129,22 +127,7 @@ static int decode(u8 code) {
 #endif
             return -1;
         }
-#ifdef BLE_BOOT
         return typing(code, keyup);
-#else
-        for (unsigned i = 0; i < sizeof(set1); ++i) {
-            if (code != (translated ? set1[i] : set2[i]))
-                continue;
-            u32 bit = 1u << i;
-            if (keyup)
-                down &= ~bit;
-            else if (!(down & bit)) {
-                down |= bit;
-                return "0123456789\b\n"[i];
-            }
-            break;
-        }
-#endif
     }
     return -1;
 }
@@ -156,8 +139,13 @@ int key_poll(void) {
     if (!(status & FULL) || status == 0xff)
         return -1;
     u8 code = read_port(DATA);
-    if (status & AUX)
+    if (status & AUX) {
+#ifdef TOUCH_BOOT
+        extern void aux_input(u8 byte);
+        if (!(status & ERROR)) aux_input(code);
+#endif
         return -1;
+    }
     if (status & ERROR) {
         extended = release = skip = 0;
         down = 0;

@@ -1,7 +1,8 @@
 # Boot the x86-64 gate self-test
 
-**Using the prepared SanDisk?** Its default is the [Bluetooth and keyboard
-image](ble/README.md) for the ThinkPad and Predator. Keep the private key
+**Using the prepared SanDisk?** Its default is the [touchpad and live
+update experiment](touch/README.md). The previous [Bluetooth and keyboard
+image](ble/README.md) is backed up as `EFI/POSITRON/BLE4.EFI`. Keep the private key
 off camera. The [numeric operator](OPERATOR.md) is backed up at
 `EFI/POSITRON/LINK2.EFI`. The instructions below cover the original
 `x86-uefi` build, also saved on the stick as `EFI/POSITRON/SELFTEST.EFI`.
@@ -39,8 +40,9 @@ target is required.
 python3 tools/kloc.py --root gate/x86
 ```
 
-The size command reports each image separately and checks the largest
-against the unchanged 2,000-line limit. The builder produces three files under `build/x86/`.
+The size command checks all Stage I builds and the touch base against
+2,000 lines. It also reports the total with the transition engine, checked
+against 4,000 lines. The builder produces three files under `build/x86/`.
 
 | File | Purpose |
 |---|---|

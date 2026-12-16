@@ -34,13 +34,17 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
-      - name: build three EFI images and boot in software emulation
+      - name: build four EFI images and boot in software emulation
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends clang lld qemu-system-x86 ovmf
           ./positron build gate --platform x86-uefi
           ./positron build gate --platform x86-link
           ./positron build gate --platform x86-ble
+          ./positron build gate --platform x86-touch
+          python3 -m bench.x86_touch --accel tcg
+          python3 -m bench.touch_handoff --accel tcg
+          python3 -m bench.touch_usb --accel tcg
           ./positron bench x86-ble --accel tcg
           ./positron bench x86-ble --accel tcg --revision unsupported
           python3 -m bench.ble_monitor --accel tcg

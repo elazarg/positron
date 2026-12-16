@@ -16,10 +16,16 @@ class GateTests(unittest.TestCase):
     def test_port_budget_includes_loader_display_and_machine_code(self):
         counts = kloc.count_tree(str(build_x86.SOURCE))
         relative = {Path(f).relative_to("gate/x86").as_posix(): n for f, n in counts.items()}
-        images = [build_x86.sources(), build_x86.sources(link=True), build_x86.sources(ble=True)]
+        images = [build_x86.sources(), build_x86.sources(link=True), build_x86.sources(ble=True),
+                  build_x86.sources(touch=True)]
         self.assertEqual(set(relative), set().union(*images))
-        for image in images:
+        for image in images[:-1]:
             self.assertLessEqual(sum(relative[f] for f in image), kloc.BUDGETS["stage1"])
+        self.assertTrue(set(kloc.TRANSITION).issubset(images[-1]))
+        for image in images:
+            base = sum(relative[f] for f in image if f not in kloc.TRANSITION)
+            self.assertLessEqual(base, kloc.BUDGETS["stage1"])
+            self.assertLessEqual(sum(relative[f] for f in image), kloc.BUDGETS["stage2"])
         self.assertTrue(all(counts.values()))
         rv = kloc.count_tree(str(build_x86.SOURCE.parent))
         self.assertFalse(set(counts).intersection(rv))

@@ -661,6 +661,16 @@ the same boot verified a correction, an 80-byte submission and recall.
 QEMU tested local takeover during keyboard input and a pending
 trial. Check Ctrl+Alt+Del on hardware when the session can be revoked.
 
+**Live native runtime.** The [touchpad experiment](gate/x86/touch/README.md)
+uses a separate receiver. Both [virtual runs](bench/results/X86-BLE.md#native-touchpad-and-live-releases)
+replaced the pointing-device runtime without rebooting. The physical Predator returned
+two I²C controllers, accepted generation 2 in RAM over Bluetooth and
+reconnected. Both controllers had memory decoding disabled. Next verify
+the assigned resources, movement and button reports from the actual pad,
+and a later generation on reinsertion of the SanDisk. Keep the
+resident radio, verifier and local takeover fixed for these trials.
+Hardware fault containment and replacement of the receiver itself remain open.
+
 **Link performance.** [The current terminal](bench/results/X86-BLE.md#physical-bluetooth-throughput-and-latency)
 installed at 101 useful bytes/s. A [live timing change](bench/results/X86-BLE.md#shorter-connection-interval)
 reduced median poll time from 523 ms to 178 ms without a reboot. The
@@ -693,8 +703,9 @@ Test the ThinkPad as a target with a second operator when available.
 | 4. Test the supervisor on hardware, Predator passed | The ThinkPad target and physical cold recovery remain open. | Two successive replacements and one failed replacement recover without moving the stick. Separately record cold and warm starts, including whether [00200504 recovery](bench/results/X86-BLE.md#bulk-receive-recovery) actually ran. |
 | 5. Decide what needs to persist | If experiments can be resent after boot, leave the boot medium unchanged. For persistent updates, first design a separately authorized, verified inactive image on removable media with a known-good boot choice and automatic fallback. | Before a physical write, show on a disposable disk that interruption at every commit boundary, a bad image and a failed reconnect all boot a working version. Verify the selected disk and exclude internal drives. |
 
-The [current build](bench/results/x86-ble/automatic/manifest.json)
-uses 1,982 of the 2,000 Stage I lines. The
+The [automatic pairing build](bench/results/x86-ble/automatic/manifest.json)
+used 1,982 of the 2,000 Stage I lines. The current ordinary BLE image
+uses 1,985. The
 [automatic pairing checks](bench/results/X86-BLE.md#automatic-ultrasonic-pairing)
 cover acquisition, local typing and silence after authentication or takeover.
 The Predator paired on the second listening window and reconnected with

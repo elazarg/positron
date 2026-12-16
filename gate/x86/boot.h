@@ -13,7 +13,7 @@ struct boot_info {
     u32 stride;                /* pixels per row, including padding */
     u32 format;                /* bytes in memory: 0 RGBx, 1 BGRx */
     u64 conventional_pages;    /* 4 KiB pages in the final EFI map */
-    u32 descriptors;
+    u32 descriptors, map_step;
     u64 image_base, image_size;
 #ifdef OPERATOR_LINK
     u32 firmware, pnvm;       /* 0 missing, 1 invalid, 2 parsed */
