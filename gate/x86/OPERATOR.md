@@ -155,6 +155,51 @@ boots. Anyone with local access can issue them.
 | `load PROGRAM` | Validate and replace the resident function. Preserve VALUE. |
 | `run` | Apply the installed function to VALUE. Reject if none is installed. |
 
+## Prepare a second machine
+
+Status on 16 December 2026: prepared, not booted. The same stick that
+booted the ThinkPad is to boot an Acer Predator PH315-52, with the
+ThinkPad staying in Linux as the operator's computer. Nothing on the
+Predator was changed. Its facts below were read over SSH from the running
+Windows installation.
+
+| Requirement | Predator PH315-52 | State |
+|---|---|---|
+| x64 UEFI firmware | Insyde V1.12 (2020), UEFI mode | Met |
+| Firmware accepts the unsigned loader | Secure Boot is **on** | **Blocks the boot** until changed in firmware setup |
+| No disk encryption that reacts to a Secure Boot change | BitLocker off on both volumes | Met |
+| i8042 keyboard | Built-in keyboard is a standard PS/2 device | Expected to work; the Bluetooth keyboard will not |
+| Local APIC, NX, four-level paging | Core i7-9750H | Expected to pass checks `110`–`112` |
+| Linear framebuffer of at least 640 × 480 | 1920 × 1080 panel on hybrid Intel and NVIDIA graphics | Unknown until the firmware hands over its mode |
+| Memory map within 256 KiB | 16 GiB | Unknown until boot |
+| Radio row | Intel 9560 at `00:14.3`, a different device from the ThinkPad's | Will read as not matched; the probe only reads that device's identity |
+| Boot media | The prepared stick | `BOOTX64.EFI`, `LINK1.EFI` and `SELFTEST.EFI` hash as in the [readback](../../bench/results/x86-live/readback.json) |
+| Operator's calculator | `python3 -m harness.x86_operator code SESSION NEXT add 8` on the ThinkPad | Gives the documented `2008 8383` for the example |
+
+Before the boot, at the Predator:
+
+1. Close work in Windows. The gate takes over the boot CPU, the remote
+   session ends, and leaving the experiment means holding the power button.
+   POSITRON reads and writes no disk. Unplugging the external drive first
+   removes any doubt.
+2. Enter firmware setup with F2 at the Acer logo. On this firmware family
+   the Secure Boot settings stay greyed out until a supervisor password is
+   set on the Security page. Then either disable Secure Boot, or keep it
+   on and use **Select an UEFI file as trusted for executing** to trust
+   `EFI/BOOT/bootx64.efi` on the stick. The second choice trusts one file
+   and leaves Windows' protection as it was; whether this machine's menu
+   offers it has not been seen. Enable **F12 Boot Menu** on the Main page.
+   Write the password down: it is needed to undo the change.
+3. Insert the stick, power on, press F12 and choose the USB entry. Then
+   follow [Try the prepared USB](#try-the-prepared-usb) from step 2, with
+   the codes computed on the ThinkPad.
+4. Afterwards power off, remove the stick, and restore the Secure Boot
+   setting if it was disabled.
+
+Record the screen after the six checks, the firmware version and the
+radio row. A red band or a fault number is a result too: see
+[the fault table](README.md#diagnose-the-last-visible-state).
+
 ## Load and Run
 
 Check that the ThinkPad screen includes **7 LOAD** and **8 RUN**.
