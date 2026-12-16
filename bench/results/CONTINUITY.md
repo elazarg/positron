@@ -120,3 +120,38 @@ evidence. Lost side effects after a supervisor crash are outside this test.
 
 The [contract guide](../../contracts/README.md) describes how to choose
 a witness and how to resume an uncertain change.
+
+## Correction, 16 December 2026
+
+A later [review](../../REVIEW.md#2-make-effects-recoverable-by-a-different-worker)
+found three defects in the code behind these trials. The recordings and
+numbers above are unchanged and still verify.
+
+- **The rehearsal receipts claimed a comparison the observer never made.**
+  Both [game journals](continuity/game/corrected/mission.jsonl) say
+  `EXEC 1 matched the registered bytes`. The observer passed the digest it
+  was given to both sides of that readback. The comparison that did happen
+  was upstream. The drive provider hashed the bytes DOS read before EXEC
+  and started the observer only on a match, as the `EXEC requested` entry
+  in each [intervention journal](continuity/game/corrected/interventions.jsonl)
+  records. The offline verifier compares that entry with the result. So the
+  identity in these two trials is supported, by a different record than the
+  receipt names. The observer now takes the launch and its digest from that
+  entry, compares it with the program it was started for, and records a
+  different digest as a divergence without grading. With no entry the
+  mission stays unknown.
+- **Applying the revision already running started a new generation.** A
+  generation that had failed could then pass on the same interval. No
+  published trial does this. In all three service runs and both rehearsals
+  every `applied` entry names a revision that differs from the one before.
+  An unchanged readback now keeps the failure and the cursor. Identical
+  bytes start a generation only when the readback names a new instance.
+- **Reconstruction rejected a correct snapshot of the opening event.** No
+  published verifier supplies one. It is now checked like any other.
+
+A rehearsal rerun on the corrected observer gave the same two verdicts,
+failed for the regression and met for the corrected build, with 139 and
+137 screen samples. It is not published. The record service was also
+rerun under two contracts. Its scripted worker never proposes the method
+already in use, so no live run exercises the unchanged path. The
+[tests](../../tests/test_continuity.py) do.

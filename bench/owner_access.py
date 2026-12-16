@@ -102,11 +102,15 @@ def check(directory, budget):
     if (events[0]["budget_ms"] != budget or replies != expected or result["status"] != target
             or result["requests"] != count or result["confirmed"] != count):
         raise ValueError("Access outcome or observed file contents differ")
+    if any(tally != dict(held=count, failed=0, unknown=0) for tally in result.get("terms", {}).values()):
+        raise ValueError("A control term was unmeasured or did not hold")
     starts = {e["request"]: e["started_ns"] for e in events if e["kind"] == "owner_request"}
     timing = [dict(receiver_ms=round((e["client_ns"]-starts[e["request"]])/1e6, 3),
                    confirmed_ms=round((e["confirmed_ns"]-starts[e["request"]])/1e6, 3))
               for e in events if e["kind"] == "control"]
-    return dict(budget_ms=budget, status=target, observations=timing)
+    # Recordings from before the terms were measured carry no tally.
+    return dict(budget_ms=budget, status=target, observations=timing,
+                terms=result.get("terms", "stated as constants, not measured"))
 
 
 def main():

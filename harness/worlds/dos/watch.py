@@ -90,15 +90,69 @@ def record(session, state):
     write_atomic(session / "watch.json", data)
 
 
+def observed_launch(session, request, launch=None):
+    """What the provider saw DOS read at EXEC. None when nothing was recorded.
+
+    The tracker hashes the bytes DOS reads immediately before EXEC and writes
+    one receipt per attempt. This reads those receipts. It never restates the
+    caller's own idea of the program. A changed file leaves no digest, so its
+    revision is None.
+    """
+    found = None
+    try:
+        lines = (session / "interventions.jsonl").read_text().splitlines()
+    except OSError:
+        return None
+    for line in lines:
+        try:
+            entry = json.loads(line)
+        except ValueError:
+            continue    # A concurrent append can leave a partial final line.
+        if not isinstance(entry, dict) or entry.get("request") != request:
+            continue
+        number, revision, when = (entry.get(k) for k in ("launch", "revision", "time"))
+        if (entry.get("event") == "EXEC requested" and launch in (None, number) and type(number) is int
+                and isinstance(revision, str) and type(when) in (int, float)):
+            # A launch number restarts with the session. The receipt time does not.
+            found = dict(launch=number, revision=revision, instance=f"EXEC {number} at {when!r}")
+        elif entry.get("event") == "revision mismatch" and launch is None:
+            found = dict(launch=None, revision=None, instance=None)
+    return found
+
+
+def attribute(intended, observed):
+    """Compare the stated program with the observed launch. Never assume a match."""
+    if observed is None:
+        return "stated"
+    if observed["revision"] != intended:
+        raise ValueError("The PC ran different bytes from the stated program")
+    return "observed"
+
+
 class ScreenEvidence:
     """A sampled surface can miss changes between frames, even at high rates."""
 
-    def __init__(self, mission, revision, launch, scope):
+    def __init__(self, mission, intended, observed, scope):
         self.mission, self.scope = mission, scope
         state = mission.view()
         worker = mission.takeover()
-        ticket = mission.prepare(worker, state["generation"], revision, state["contract"]["goal"])
-        self.generation = mission.reconcile(ticket, revision, f"EXEC {launch} matched the registered bytes")
+        # An earlier observer may have left its intent unresolved. This
+        # readback settles that ticket too. It is never replayed.
+        ticket = (state["pending"] or {}).get("ticket")
+        if ticket is None:
+            ticket = mission.prepare(worker, state["generation"], intended, state["contract"]["goal"])
+        if observed is None or observed["revision"] is None:
+            # The intent stays pending, so the mission reads unknown.
+            raise ValueError("No recorded launch identifies the running program" if observed is None
+                             else "The PC ran different bytes from the registered program")
+        actual, launch = observed["revision"], observed["launch"]
+        receipt = (f"EXEC {launch} read the intended bytes" if actual == intended
+                   else f"EXEC {launch} read {actual}, not the intended {intended}")
+        self.generation = mission.reconcile(ticket, actual, receipt, instance=observed["instance"],
+                                            unexpected=True)
+        # A mismatch is now on record as what ran. This checker was written
+        # for the intended program, so it grades nothing else.
+        attribute(intended, observed)
         self.last = 0
         self.recorded = 0
         self.previous = None
@@ -124,10 +178,12 @@ class ScreenEvidence:
         state["mission"] = view
 
 
-def follow(session, check, revision, request, launch=None, evidence=None):
+def follow(session, check, revision, request, launch=None, evidence=None, identity="stated"):
     live = session / ".live"
     surface = Surface(session)
-    state = dict(request=request, launch=launch, revision=revision, samples=0, failures=0, last_failure=None)
+    # "stated" means no launch receipt backs the revision named here.
+    state = dict(request=request, launch=launch, revision=revision, identity=identity,
+                 samples=0, failures=0, last_failure=None)
     events = session / "watch.jsonl"
     previous = previous_grade = None
     last = 0
@@ -184,14 +240,16 @@ def main():
             raise ValueError("Observer changed since registration")
         exec(compile(code, str(args.checker), "exec"), module)
         revision = args.program if args.launch else hashlib.sha256(Path(args.program).read_bytes()).hexdigest()
+        observed = observed_launch(args.session, args.request, args.launch)
         if args.contract:
             from harness.contract import Mission
             path = args.session / (hashlib.sha256(code).hexdigest() + ".sqlite")
             with Mission(path, json.loads(args.contract.read_text())) as mission:
-                evidence = ScreenEvidence(mission, revision, args.launch, args.scope)
-                follow(args.session, module["Check"](), revision, args.request, args.launch, evidence)
+                evidence = ScreenEvidence(mission, revision, observed, args.scope)
+                follow(args.session, module["Check"](), revision, args.request, args.launch, evidence, "observed")
         else:
-            follow(args.session, module["Check"](), revision, args.request, args.launch)
+            follow(args.session, module["Check"](), revision, args.request, args.launch,
+                   identity=attribute(revision, observed))
     except (ValueError, OSError) as exc:
         parser.exit(1, f"{exc}\n")
 

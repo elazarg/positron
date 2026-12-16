@@ -2,7 +2,9 @@
 
 Only the supervisor opens the journal. A worker receives a snapshot and
 proposes changes. A witness reports what it measured, independently of the
-worker. All counters are local to one implementation generation.
+worker. All counters are local to one implementation generation. A generation
+is one running instance of one revision. The same bytes started again are a
+new generation only when the readback names a new instance.
 """
 from __future__ import annotations
 
@@ -176,28 +178,54 @@ class Mission:
                                     revision=revision, prediction=prediction)
             return self._append(state, "prepared", state["pending"])
 
-    def reconcile(self, ticket, actual, receipt, *, unexpected=False):
-        """The supervisor reads the implementation back before admitting another change."""
+    def _retired(self, instance):
+        """Instances already named in a readback. An identity is never issued twice."""
+        rows = self.db.execute("SELECT data FROM history WHERE event IN ('applied','diverged','unchanged')")
+        return any(json.loads(data).get("instance") == instance for data, in rows)
+
+    def reconcile(self, ticket, actual, receipt, *, instance=None, unexpected=False):
+        """The supervisor reads the implementation back before admitting another change.
+
+        `actual` names the code. `instance` names the running thing that
+        carries it, such as one launch or one process. Only different code or
+        a verified new instance starts a generation. Reading back what was
+        already running keeps its evidence, failures and interval cursor, even
+        when the proposal named that same code.
+        """
         with self._transaction():
             _, state = self._current()
             change = state["pending"]
             now = self.clock()
-            if not change or type(ticket) is not int or ticket != change["ticket"] or not text(receipt):
+            if (not change or type(ticket) is not int or ticket != change["ticket"] or not text(receipt)
+                    or instance is not None and not text(instance)):
                 raise ValueError("Expected a pending ticket and readback receipt")
-            if actual == change["revision"] or unexpected and text(actual) and actual != state["revision"]:
+            known = state.get("instance")
+            # Without a known earlier instance there is nothing to tell a
+            # relaunch from the same process. That case reads as unchanged.
+            relaunched = None not in (instance, known) and instance != known
+            if relaunched and self._retired(instance):
+                raise ValueError("Retired instance identity. Read the running instance back.")
+            fresh = actual != state["revision"] or relaunched
+            intended = actual == change["revision"]
+            if fresh and (intended or unexpected and text(actual)):
                 if state["generation"]:
                     prior = dict(state, pending=None, checks=json.loads(encode(state["checks"])))
                     state["retired"][self._assess(prior, now)["status"]] += 1
                 state.update(revision=actual, generation=state["generation"]+1,
                              checks={}, change=change)
-                event = "applied" if actual == change["revision"] else "diverged"
-            elif actual == state["revision"]:
+                state.pop("instance", None)
+                event = "applied" if intended else "diverged"
+            elif not fresh:
                 event = "unchanged"
             else:
                 raise ValueError("Unexpected readback. Reconcile live state first.")
+            data = dict(ticket=ticket, generation=state["generation"], revision=actual,
+                        receipt=receipt, observed=now)
+            if instance is not None:
+                # Journals without instance evidence keep their earlier shape.
+                state["instance"] = data["instance"] = instance
             state["pending"] = None
-            self._append(state, event, dict(ticket=ticket, generation=state["generation"],
-                                            revision=actual, receipt=receipt, observed=now))
+            self._append(state, event, data)
             return state["generation"]
 
     def observe(self, generation, *, scope, source, first, last, seen, metrics, exhaustive=True):
@@ -223,6 +251,8 @@ class Mission:
                 matched.append(name)
                 if result["status"] == "failed" and result["last"] == last:
                     state["failures"][name] = dict(result, generation=generation, revision=state["revision"])
+                    if "instance" in state:
+                        state["failures"][name]["instance"] = state["instance"]
             self._append(state, "observed", dict(report, matched=matched, observed=now))
 
 
@@ -237,13 +267,14 @@ def reconstruct(contract, events, snapshots=()):
             event = row["event"]
             now = row.get("observed", now)
             if event == "opened" and seq == 1:
-                continue
-            if event == "takeover":
+                pass    # Mission() wrote it. A snapshot of this state is still checked below.
+            elif event == "takeover":
                 mission.takeover()
             elif event == "prepared":
                 mission.prepare(row["worker"], row["generation"], row["revision"], row["prediction"])
             elif event in ("applied", "unchanged", "diverged"):
-                mission.reconcile(row["ticket"], row["revision"], row["receipt"], unexpected=event == "diverged")
+                mission.reconcile(row["ticket"], row["revision"], row["receipt"],
+                                  instance=row.get("instance"), unexpected=event == "diverged")
             elif event == "observed":
                 mission.observe(**{k: row[k] for k in ("generation", "scope", "source", "first", "last",
                                                         "seen", "metrics", "exhaustive")})

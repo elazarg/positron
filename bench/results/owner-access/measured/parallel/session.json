@@ -1,0 +1,103 @@
+{
+  "exit_status": 0,
+  "image_sha256": "659d3048d0849dcd03308ece5214c896f657dde1c76ab7a30e9727e3ed8d309b",
+  "forks": 24,
+  "dispatches": {
+    "1": 2154
+  },
+  "migrations": 0,
+  "file_spills": 0,
+  "syscalls": {
+    "258": 24,
+    "214": 120,
+    "96": 24,
+    "99": 48,
+    "293": 24,
+    "261": 24,
+    "78": 24,
+    "278": 24,
+    "226": 24,
+    "167": 40,
+    "174": 36,
+    "79": 46,
+    "24": 26,
+    "64": 616,
+    "94": 29,
+    "176": 51,
+    "144": 39,
+    "146": 39,
+    "172": 10,
+    "134": 89,
+    "173": 10,
+    "160": 10,
+    "17": 5,
+    "56": 25,
+    "25": 13,
+    "57": 71,
+    "73": 180,
+    "63": 222,
+    "59": 10,
+    "135": 72,
+    "220": 24,
+    "177": 12,
+    "175": 12,
+    "80": 30,
+    "260": 48,
+    "29": 8,
+    "221": 18,
+    "115": 8,
+    "276": 1,
+    "71": 5,
+    "222": 5,
+    "215": 5,
+    "48": 1,
+    "35": 1,
+    "88": 1
+  },
+  "unsupported": {
+    "258": 24,
+    "293": 24,
+    "167": 40,
+    "71": 5
+  },
+  "changes": [],
+  "provider_counts": {},
+  "access": {
+    "history": {
+      "contract": "fb67687a90958a80b5244181f2815f17298508e7e8d4041649c7e7007f3de571",
+      "events": 22,
+      "status": "met",
+      "closed": true,
+      "pending": [],
+      "violations": [],
+      "assumptions_lost": []
+    },
+    "requests": 5,
+    "confirmed": 5,
+    "status": "met",
+    "coverage": "observed",
+    "terms": {
+      "authorized": {
+        "held": 5,
+        "failed": 0,
+        "unknown": 0
+      },
+      "fresh": {
+        "held": 5,
+        "failed": 0,
+        "unknown": 0
+      },
+      "state_preserved": {
+        "held": 5,
+        "failed": 0,
+        "unknown": 0
+      },
+      "rights_preserved": {
+        "held": 5,
+        "failed": 0,
+        "unknown": 0
+      }
+    }
+  },
+  "transcript_errors": []
+}
