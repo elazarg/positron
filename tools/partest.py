@@ -37,6 +37,10 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SERIAL = {
     "tests.test_m4_judgment.M4LiveShiftTests":
         "scores latency against a host-time budget; failed at load average 19",
+    "tests.test_local_agent.TestLiveExperiment":
+        "gives the machine 10 s of host time to trap before the worker is "
+        "woken; failed twice in eight full runs on a loaded host and in none "
+        "of 18 runs six at a time, so the cause is not established",
     "tests.test_operator_e0.LiveTests":
         "scores a 5 ms p95 latency budget in host time; failed one term and "
         "declared its fixture invalid beside two other emulators",

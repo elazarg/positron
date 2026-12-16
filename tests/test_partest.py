@@ -219,9 +219,10 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(argv, ["-m", "tools.partest"])
 
     def test_options_reach_the_runner(self):
-        argv, _ = self.argv("servo", "--no-qemu", "-j", "4", "--live-jobs", "2", "--slowest", "9", "-v")
+        argv, _ = self.argv("servo", "--no-qemu", "-j", "4", "--live-jobs", "2", "--slowest", "9",
+                            "--keep", "run/logs", "-v")
         self.assertEqual(argv, ["-m", "tools.partest", "--no-qemu", "-j", "4", "--live-jobs", "2",
-                                "--slowest", "9", "-k", "servo", "-v"])
+                                "--slowest", "9", "--keep", "run/logs", "-k", "servo", "-v"])
 
     def test_serial_is_plain_discovery_with_the_emulator_switch_in_the_environment(self):
         argv, env = self.argv("--serial", "--no-qemu", "servo")

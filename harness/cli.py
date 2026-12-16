@@ -166,6 +166,7 @@ def cmd_test(args) -> int:
         argv += ["-j", str(args.jobs)] if args.jobs else []
         argv += ["--live-jobs", str(args.live_jobs)] if args.live_jobs else []
         argv += ["--slowest", str(args.slowest)] if args.slowest else []
+        argv += ["--keep", args.keep] if args.keep else []
     else:
         if args.no_qemu:
             env["POSITRON_NO_QEMU"] = "1"
@@ -975,6 +976,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--live-jobs", type=int, default=0,
                     help="emulator test classes at a time (default: a quarter of the cores)")
     sp.add_argument("--slowest", type=int, default=0, help="list this many of the slowest tests")
+    sp.add_argument("--keep", help="keep each test process's log in this directory")
     sp.set_defaults(func=cmd_test)
 
     sp = sub.add_parser("build", help="build gate, recipes and workloads")

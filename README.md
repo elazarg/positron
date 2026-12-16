@@ -264,7 +264,7 @@ score elapsed host time against a budget are listed with their reasons in
 runs once and nothing is retried, so a test that fails only beside others is
 a failure until it is given a wider margin or added to that list.
 `--no-qemu` runs the first phase only, `--slowest 20` lists the slowest
-tests, and `--serial` runs one test at a time as `python3 -m unittest
+tests, `--keep DIR` keeps each test process's log, and `--serial` runs one test at a time as `python3 -m unittest
 discover -s tests -t .` does. CI uses the serial form.
 
 `./positron build` — and `./positron test`, which runs it — rewrites the tracked sidecars in

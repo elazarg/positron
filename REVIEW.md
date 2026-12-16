@@ -27,7 +27,7 @@ against `e2e675a` and are kept as the record of what was found.*
 Every row was reproduced on the earlier code before it was changed, and
 each has a test that fails there. "Open" is what the repair leaves undone.
 With every repair merged, `python3 -m unittest discover -s tests -t .` ran
-1762 tests on QEMU 10.2.1 with 10 skipped and none failing. Timing-sensitive
+2167 tests on QEMU 10.2.1 with 8 skipped and none failing. One run of three on that tree failed one host-time test, which now runs alone. Timing-sensitive
 tests were also seen to fail on a host at load average 19, on the earlier
 code as well as this one.
 
