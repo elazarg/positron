@@ -59,8 +59,10 @@ def commands(work, monitor):
         raise ValueError("Unexpected initial value")
     history = [("ready", value)]
     initial = snapshot(work, monitor)
-    actions = [("set 99", 99), ("fault", 99), ("spin", 99), ("add 1", 100),
-               ("xor 1", 101), ("park", 101)]
+    actions = [("load x dup mul 3 add", 43), ("set 99", 99), ("fault", 99), ("spin", 99),
+               ("add 1", 100), ("xor 1", 101), ("run", 10204),
+               ("load x 8 lt x 1 add x if", 10204), ("set 5", 5), ("run", 6),
+               ("set 13", 13), ("run", 13), ("park", 13)]
     for index, (text, expected) in enumerate(actions, 1):
         for key in [*code(session, index, text), "ret"]:
             monitor.execute("send-key", keys=[dict(type="qcode", data=key)], **{"hold-time": 25})

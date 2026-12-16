@@ -1,0 +1,31 @@
+{
+  "sources": {
+    "efi.c": "263435ddc6366e822d0b71fd089a6783749e27deb51cf5ee11f1c1de136596ae",
+    "platform.c": "8d35fb61ffd720c84630a2f791e6625f191970135eb175bd0b374a4deaa052ea",
+    "link_display.c": "49ce691e81f5899faec8677f782964b202d8912268ea99b92d5b4cd231b371b2",
+    "probe.c": "3038ef92831e13e039107983a1c12ba5bc3428c75bc39db0cb386a3e36959d1e",
+    "traps.S": "4106b267f2c56ec78bb981aa64b3067586727088318f3067f8ecd89c3e4e01a5",
+    "keyboard.c": "13d1cafae4b42015e7607b17df5230481844735eee0e504d96a745a1c688b7c5",
+    "link.c": "223792f0e1bfb817e366c271af25218b735f53ed257df3eccad1aae50388624a",
+    "radio.c": "20830386ac86df9e96f5842dd8343151d957aaf8f31e8129704c35a6a3470349",
+    "program.c": "0591a8c5924fe628f45d46742a0326ea59fb8e9050632a85c3061ac043a0e58c",
+    "display.c": "9d496f435b9382c7e3d3eaed003aa9deb0e8410b8082f515bb5fc1d45106bea1",
+    "program.h": "2cebf55102bfeb9b18530abf13af73687d6bcc923f165c31ed93688a6ba52929",
+    "boot.h": "7e814062b92ecfd4299a32517aec984201461e40d22d861639bd67d19efac7e6",
+    "platform.h": "a48182dcc89a6d2e4d280c5f70b0b6a5c2de3b423633995f5725d382bdca7770"
+  },
+  "lines": 1388,
+  "compiler": "Ubuntu clang version 21.1.8 (6ubuntu1)",
+  "linker": "LLD 22.1.6 (/checkout/src/llvm-project/llvm dcc3606807c989700e0ac1cac18c31741bcd40d9)",
+  "media": {
+    "image_bytes": 41943040,
+    "image_sha256": "151b4c787d8551e754a815ce70b4ae947e713d34eb61598aa5c5ba2201270f09",
+    "efi_bytes": 67072,
+    "efi_sha256": "3eb34cdb0ff9fee1a82cdd0373e01bcf2b3cd09cc8246da901344472c2b33f1a",
+    "path": "EFI/BOOT/BOOTX64.EFI",
+    "disk_guid": "0dbd6ef8-4120-5f59-960a-7525c58688f0",
+    "partition_guid": "0deca310-a85b-502d-8bdd-8d3662d76bc2",
+    "esp_first_lba": 2048,
+    "esp_sectors": 77824
+  }
+}

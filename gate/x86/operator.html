@@ -19,7 +19,9 @@ input:focus,select:focus { outline:2px solid #61ddeb }
 #session { text-transform:uppercase }
 input:disabled { opacity:.35 }
 article { border-top:1px solid #284551; padding-top:1.3rem; margin-top:1.7rem }
-output { color:#60e6ad; letter-spacing:.06em; font:bold clamp(1.8rem,8vw,3.1rem)/1.5 monospace }
+output { display:block; color:#60e6ad; letter-spacing:.06em; font:bold clamp(1.8rem,8vw,3.1rem)/1.5 monospace }
+output.long {font-size:clamp(1.1rem,6vw,1.75rem)}
+[hidden] {display:none}
 </style>
 <main>
 <header><b>POSITRON</b><span>Offline operator</span></header>
@@ -31,33 +33,63 @@ output { color:#60e6ad; letter-spacing:.06em; font:bold clamp(1.8rem,8vw,3.1rem)
 <label>ACTION<select id="action">
 <option value="2">Add</option><option value="1">Set</option><option value="3">XOR</option>
 <option value="4">Fault</option><option value="5">Spin</option><option value="6">Park</option>
+<option value="7">Load program</option><option value="8">Run program</option>
 </select></label>
 <label>VALUE · 0–999<input id="value" maxlength="3" inputmode="numeric" value="8"></label>
 </section>
+<div id="editor" hidden>
+<label>PROGRAM<input id="program" maxlength="95" autocomplete="off" spellcheck="false" value="x dup mul 3 add"></label>
+<p>Use 1–24 space-separated instructions. Push the current value with <b>x</b> or a literal 0–79. Use <b>dup mul add sub xor and or lt eq</b> or <b>if</b>. The example computes the square plus three. Load first, then select Run with the new NEXT.</p>
+</div>
 <article>
 <small>OPERATOR CODE</small>
 <output aria-live="polite">---- ----</output>
 <p id="hint"></p>
 </article>
-<p>Enter all eight digits on the ThinkPad’s number row and press Enter. Check NEXT again before each command. The four check digits catch typing errors. Anyone with the screen and keyboard can operate this test.</p>
+<p>Enter all digits on the ThinkPad’s number row and press Enter. Check NEXT again before each command. The last four digits help catch typing errors. Anyone with the screen and keyboard can operate this test.</p>
 </main>
 <script>
 const field = id => document.getElementById(id)
+function encode(source) {
+  const tokens = source.split(" ")
+  const words = ["x", "dup", "mul", "add", "sub", "xor", "and", "or", "lt", "if", "eq"]
+  if (tokens.length > 24) return ""
+  let depth = 0, body = ""
+  for (const t of tokens) {
+    const literal = /^(0|[1-9]|[1-7][0-9])$/.test(t)
+    if (!literal && !words.includes(t)) return ""
+    const token = literal ? Number(t) : 80 + words.indexOf(t)
+    const take = token <= 80 ? 0 : token === 81 ? 1 : token === 89 ? 3 : 2
+    if (take > depth) return ""
+    depth += (token === 81 ? 2 : 1) - take
+    body += String(token).padStart(2, "0")
+  }
+  return depth === 1 ? body : ""
+}
 function update() {
   const session = field("session").value.trim()
   const next = field("seq").value
   const op = Number(field("action").value)
   field("value").disabled = op > 3
+  field("editor").hidden = op !== 7
+  const body = op === 7 ? encode(field("program").value) : ""
+  document.querySelector("output").classList.toggle("long", op === 7)
   const arg = op > 3 ? "0" : field("value").value
   let result = "---- ----"
   let hint = "Enter eight hexadecimal characters, NEXT from 1 to 9999 and a decimal value when needed."
   if (/^[a-f0-9]{8}$/i.test(session) && /^[1-9][0-9]{0,3}$/.test(next) && /^[0-9]{1,3}$/.test(arg)) {
-    const word = op * 1000 + Number(arg)
-    const check = (parseInt(session,16) + Number(next)*7919 + word*3571) % 10000
-    result = word + " " + String(check).padStart(4, "0")
+    const word = op * 1000 + Number(arg) + body.length / 2
+    let check = (parseInt(session,16) + Number(next)*7919 + word*3571) % 10000
+    for (const digit of body) check = (check * 11 + Number(digit)) % 10000
+    result = (word + body + String(check).padStart(4, "0")).match(/.{1,4}/g).join(" ")
     hint = ["", "Replace the value.", "Add to the value.", "Toggle the selected bits.",
             "Exercise a protected read and recover.", "Interrupt a loop with the timer.",
-            "Stop until power off."][op]
+            "Stop until power off.", "Load this function without changing VALUE. Requires LOAD on screen.",
+            "Apply the installed function to VALUE. Requires RUN on screen."][op]
+    if (op === 7 && !body) {
+      result = "---- ----"
+      hint = "Check the instructions and spacing. The program must leave exactly one result."
+    }
     if (next === "9999" && op !== 6) hint += " The gate will then park."
   }
   document.querySelector("output").textContent = result

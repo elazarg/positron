@@ -9,16 +9,19 @@ from pathlib import Path
 import re
 import sys
 
-from harness import x86_lan as lan
+from harness import x86_lan as lan, x86_program as program
 
-OPS = ("boot", "set", "add", "xor", "fault", "spin", "park")
-STATES = ("ready", "returned", "fault", "preempted", "parked", "rejected")
+OPS = ("boot", "set", "add", "xor", "fault", "spin", "park", "load", "run")
+STATES = ("ready", "returned", "fault", "preempted", "parked", "rejected", "loaded")
 PORT = 42861
 
 
 def action(text):
-    if not isinstance(text, str) or not re.fullmatch(r"(?:set|add|xor) [0-9]{1,3}|fault|spin|park", text):
-        raise ValueError("Choose set/add/xor 0..999, fault, spin or park")
+    if isinstance(text, str) and text.startswith("load "):
+        program.evaluate(text[5:], 0)
+        return 7, text[5:]
+    if not isinstance(text, str) or not re.fullmatch(r"(?:set|add|xor) [0-9]{1,3}|fault|spin|park|run", text):
+        raise ValueError("Choose set/add/xor 0..999, fault, spin, park, load PROGRAM or run")
     name, _, num = text.partition(" ")
     return OPS.index(name), int(num or 0)
 
@@ -28,15 +31,23 @@ def code(session, sequence, text):
             or type(sequence) is not int or not 1 <= sequence <= 9999):
         raise ValueError("Use eight session hex digits and NEXT from 1 to 9999")
     op, arg = action(text)
-    word = op*1000 + arg
-    return f"{word:04d}{(int(session,16) % 10000 + sequence*7919 + word*3571) % 10000:04d}"
+    body = program.encode(arg) if op == 7 else ""
+    word = 7000 + len(body)//2 if body else op*1000 + arg
+    check_digits = (int(session,16) % 10000 + sequence*7919 + word*3571) % 10000
+    for digit in body:
+        check_digits = (check_digits * 11 + int(digit)) % 10000
+    return f"{word:04d}{body}{check_digits:04d}"
 
 
 def check(state):
-    if (not isinstance(state, dict) or set(state) != {"session", "next", "value", "last", "state"}
+    if (not isinstance(state, dict) or set(state) - {"program"} != {"session", "next", "value", "last", "state"}
             or type(state["value"]) is not int or not 0 <= state["value"] < 2**64
             or state["last"] not in OPS or state["state"] not in STATES):
         raise ValueError("Invalid gate state")
+    if "program" in state:
+        program.evaluate(state["program"], 0)
+    elif state["last"] in ("load", "run") or state["state"] == "loaded":
+        raise ValueError("Missing resident program")
     if state["next"] == 10000 and type(state["next"]) is int and state["state"] == "parked":
         code(state["session"], 9999, "park")
     else:
@@ -50,10 +61,19 @@ def expected(before, text):
         raise ValueError("Gate parked")
     op, arg = action(text)
     value = before["value"]
-    value = {1:arg, 2:(value+arg) % (1 << 64), 3:value ^ arg}.get(op, value)
-    state = {4:"fault", 5:"preempted", 6:"parked"}.get(op, "returned")
-    return dict(session=before["session"], next=before["next"]+1, last=OPS[op],
-                state="parked" if before["next"] == 9999 else state, value=value)
+    after = before.copy()
+    if op == 7:
+        after["program"] = arg
+    elif op == 8:
+        if "program" not in before:
+            raise ValueError("Load a program before running it")
+        value = program.evaluate(before["program"], value)
+    else:
+        value = {1:arg, 2:(value+arg) % (1 << 64), 3:value ^ arg}.get(op, value)
+    state = {4:"fault", 5:"preempted", 6:"parked", 7:"loaded"}.get(op, "returned")
+    after.update(next=before["next"]+1, last=OPS[op],
+                 state="parked" if before["next"] == 9999 else state, value=value)
+    return after
 
 
 def request(before, text):
@@ -99,7 +119,7 @@ def main(argv=None):
     try:
         if args.mode == "code":
             value = code(args.session, args.sequence, " ".join(args.command).lower())
-            print(value[:4], value[4:])
+            print(" ".join(value[i:i+4] for i in range(0, len(value), 4)))
             return
         key = lan.load_key(args.key) if args.key else pairing_key(getpass("Relay pairing code > "))
         with lan.connect(args.address, args.port, key, 10) as ch:
@@ -113,7 +133,7 @@ def main(argv=None):
                     emit(state)
                 return
             if not args.json:
-                print("set N | add N | xor N | fault | spin | park | quit", file=sys.stderr)
+                print("set N | add N | xor N | load PROGRAM | run | fault | spin | park | quit", file=sys.stderr)
             while state["state"] != "parked":
                 try:
                     raw = input("" if args.json else "operator > ")
@@ -131,7 +151,7 @@ def main(argv=None):
                     if text == "quit":
                         return
                     try:
-                        action(text)
+                        expected(state, text)
                     except ValueError as exc:
                         print(exc, file=sys.stderr)
                         continue

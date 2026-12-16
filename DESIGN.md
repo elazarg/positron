@@ -205,6 +205,17 @@ The relay owns a virtual UART and compares actual returns to predicted
 ones. A missing or inconsistent gate reply ends that virtual run. This
 provides no durable replay protection across boots.
 
+The [bounded x86 function](gate/x86/OPERATOR.md#load-and-run) adds
+one volatile program slot. Load validates the entire digit frame,
+token vocabulary and stack effects before replacing the slot. The
+compiler emits fixed straight-line templates with immediate literals,
+up to 24 stack pushes and one final return. Run copies the code to the
+user page and consumes the current 64-bit value. No instruction grants
+I/O, arbitrary memory addressing or loops. This compiler is trusted and
+counts toward the gate budget. Reconnection reads the complete function
+from the UART. Example selection, qualification, repair and deciding
+whether to leave an installation alone belong to the external operator.
+
 On a physical boot the same action parser uses local keyboard input.
 The loader records firmware interface availability and checks optional
 radio files before handoff. The gate then checks PCI identity once.

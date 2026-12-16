@@ -19,6 +19,15 @@ row and press Enter. Expect NEXT 2 and a hexadecimal value ending in 33.
 Use the new NEXT each time. Try Fault, Spin and Add again. Park stops
 the test. Power off, remove the stick and start normally when finished.
 
+On a screen with LOAD and RUN you can install a new function in RAM.
+Choose Load program in operator.html on the other computer. For example,
+use "x dup mul 3 add" to square the current value and add three. Type
+all groups on the ThinkPad and press Enter. Expect LOADED with the same
+value. Update NEXT in the page and choose Run program for a fresh code.
+From an initial value of 2B the result should be 73C in hex (1852).
+The backup of the six-action loader on the prepared stick is
+EFI/POSITRON/LINK1.EFI. See gate/x86/OPERATOR.md for restoration.
+
 TRY THE NETWORK OPERATOR WHILE LINUX IS RUNNING
 
 Keep the ThinkPad in its installed Linux and both machines on the same

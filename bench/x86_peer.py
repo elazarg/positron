@@ -12,7 +12,72 @@ import sys
 if __name__ == "__main__" and Path(__file__).with_name("operator.pyz").is_file():
     sys.path.insert(0, str(Path(__file__).resolve().with_name("operator.pyz")))
 
-from harness import x86_lan as lan, x86_operator as op
+from harness import x86_lan as lan, x86_operator as op, x86_program as program
+
+
+def qualify(address, port, key, cases, offers):
+    """Preview offers against supplied examples, then check native execution."""
+    if (not cases or len(cases) > 64 or
+            any(type(x) is not int or not 0 <= x <= 999 or type(y) is not int
+                or not 0 <= y <= program.MASK for x, y in cases)):
+        raise ValueError("Supply 1..64 cases with inputs 0..999 and unsigned 64-bit outputs")
+    if len(dict(cases)) != len(cases):
+        raise ValueError("Use each input once")
+    report = dict(cases=cases, previews=[], actions=[], decision="unchanged")
+
+    def record(action, state):
+        report["actions"].append(dict(action=action, **{k:v for k,v in state.items() if k != "session"}))
+
+    def preview(source):
+        values = [program.evaluate(source, x) for x, _ in cases]
+        matches = values == [y for _, y in cases]
+        report["previews"].append(dict(program=source, outputs=values, matches=matches))
+        return matches
+
+    with lan.connect(address, port, key, 10) as ch:
+        before = op.check(ch.recv())
+        record("observe", before)
+        resident = before.get("program")
+        if resident and preview(resident):
+            choice = resident
+        else:
+            choice = next((p for p in offers if preview(p)), None)
+        if choice is None:
+            report["decision"] = "declined"
+            return report
+        if before["next"] + 2*len(cases) + int(choice != resident) > 9999:
+            raise ValueError("Insufficient operations before automatic park")
+        observed = before
+        if choice != resident:
+            update = "load " + choice
+            pending = op.request(before, update)
+            ch.send(pending)
+            # Deliberately disconnect before consuming the receipt.
+    if choice != resident:
+        with lan.connect(address, port, key, 10) as ch:
+            observed = op.check(ch.recv())
+            if observed != op.expected(before, update):
+                raise RuntimeError("Update unresolved. Reobserve before deciding again.")
+            record("read back after disconnect", observed)
+            report["decision"] = "replaced" if resident else "installed"
+            ch.send(pending)
+            try:
+                ch.recv()
+            except ConnectionError:
+                pass
+            else:
+                raise RuntimeError("Stale replacement was accepted")
+    with lan.connect(address, port, key, 10) as ch:
+        if ch.recv() != observed:
+            raise RuntimeError("Gate changed between verification and exercise")
+        report["stale_retry_tested"] = choice != resident
+        for x, y in cases:
+            for command in (f"set {x}", "run"):
+                observed = op.transact(ch, observed, command)
+                record(command, observed)
+            if observed["value"] != y:
+                raise RuntimeError("Resident output failed the supplied case")
+    return report
 
 
 def exercise(address, port, key):
@@ -112,17 +177,27 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--card", metavar="SESSION")
     mode.add_argument("--rehearse", metavar="ADDRESS", help="operate and park a fresh hosted VM")
+    mode.add_argument("--qualify", metavar="ADDRESS", help="test programs on a VM, changing VALUE and testing stale retry")
+    parser.add_argument("--case", action="append", default=[], metavar="INPUT=OUTPUT")
+    parser.add_argument("--offer", action="append", default=[], metavar="PROGRAM")
     parser.add_argument("--port", type=int, default=op.PORT)
     parser.add_argument("--pair-stdin", action="store_true", help="read a pairing code from a private pipe")
     args = parser.parse_args()
-    if args.pair_stdin and (not args.rehearse or sys.stdin.isatty()):
-        parser.error("--pair-stdin requires --rehearse and a private pipe")
+    if (args.case or args.offer) and not args.qualify:
+        parser.error("--case and --offer require --qualify")
+    if args.pair_stdin and (not (args.rehearse or args.qualify) or sys.stdin.isatty()):
+        parser.error("--pair-stdin requires --rehearse or --qualify and a private pipe")
     try:
         if args.card is not None:
             print(card(args.card))
-        elif args.rehearse is not None:
+        elif args.rehearse or args.qualify:
             secret = sys.stdin.readline() if args.pair_stdin else getpass("Relay pairing code > ")
-            print(json.dumps(exercise(args.rehearse, args.port, op.pairing_key(secret))))
+            key = op.pairing_key(secret)
+            if args.qualify:
+                cases = [tuple(map(int, pair.split("="))) for pair in args.case]
+                print(json.dumps(qualify(args.qualify, args.port, key, cases, args.offer)))
+            else:
+                print(json.dumps(exercise(args.rehearse, args.port, key)))
         else:
             menu()
     except (EOFError, OSError, ValueError, RuntimeError) as exc:

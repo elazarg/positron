@@ -1,0 +1,417 @@
+{
+  "efi_sha256": "3eb34cdb0ff9fee1a82cdd0373e01bcf2b3cd09cc8246da901344472c2b33f1a",
+  "accel": "kvm",
+  "remote": "Windows",
+  "transport": "Tailscale",
+  "connections": 11,
+  "relay_matched": true,
+  "phases": [
+    {
+      "cases": [
+        [
+          2,
+          7
+        ],
+        [
+          5,
+          28
+        ],
+        [
+          8,
+          67
+        ]
+      ],
+      "previews": [
+        {
+          "program": "x dup mul",
+          "outputs": [
+            4,
+            25,
+            64
+          ],
+          "matches": false
+        },
+        {
+          "program": "x dup mul 3 add",
+          "outputs": [
+            7,
+            28,
+            67
+          ],
+          "matches": true
+        }
+      ],
+      "actions": [
+        {
+          "action": "observe",
+          "next": 1,
+          "last": "boot",
+          "state": "ready",
+          "value": 43
+        },
+        {
+          "action": "read back after disconnect",
+          "next": 2,
+          "last": "load",
+          "state": "loaded",
+          "value": 43,
+          "program": "x dup mul 3 add"
+        },
+        {
+          "action": "set 2",
+          "next": 3,
+          "last": "set",
+          "state": "returned",
+          "value": 2,
+          "program": "x dup mul 3 add"
+        },
+        {
+          "action": "run",
+          "next": 4,
+          "last": "run",
+          "state": "returned",
+          "value": 7,
+          "program": "x dup mul 3 add"
+        },
+        {
+          "action": "set 5",
+          "next": 5,
+          "last": "set",
+          "state": "returned",
+          "value": 5,
+          "program": "x dup mul 3 add"
+        },
+        {
+          "action": "run",
+          "next": 6,
+          "last": "run",
+          "state": "returned",
+          "value": 28,
+          "program": "x dup mul 3 add"
+        },
+        {
+          "action": "set 8",
+          "next": 7,
+          "last": "set",
+          "state": "returned",
+          "value": 8,
+          "program": "x dup mul 3 add"
+        },
+        {
+          "action": "run",
+          "next": 8,
+          "last": "run",
+          "state": "returned",
+          "value": 67,
+          "program": "x dup mul 3 add"
+        }
+      ],
+      "decision": "installed",
+      "stale_retry_tested": true
+    },
+    {
+      "cases": [
+        [
+          3,
+          12
+        ],
+        [
+          9,
+          84
+        ]
+      ],
+      "previews": [
+        {
+          "program": "x dup mul 3 add",
+          "outputs": [
+            12,
+            84
+          ],
+          "matches": true
+        }
+      ],
+      "actions": [
+        {
+          "action": "observe",
+          "next": 8,
+          "last": "run",
+          "state": "returned",
+          "value": 67,
+          "program": "x dup mul 3 add"
+        },
+        {
+          "action": "set 3",
+          "next": 9,
+          "last": "set",
+          "state": "returned",
+          "value": 3,
+          "program": "x dup mul 3 add"
+        },
+        {
+          "action": "run",
+          "next": 10,
+          "last": "run",
+          "state": "returned",
+          "value": 12,
+          "program": "x dup mul 3 add"
+        },
+        {
+          "action": "set 9",
+          "next": 11,
+          "last": "set",
+          "state": "returned",
+          "value": 9,
+          "program": "x dup mul 3 add"
+        },
+        {
+          "action": "run",
+          "next": 12,
+          "last": "run",
+          "state": "returned",
+          "value": 84,
+          "program": "x dup mul 3 add"
+        }
+      ],
+      "decision": "unchanged",
+      "stale_retry_tested": false
+    },
+    {
+      "cases": [
+        [
+          5,
+          6
+        ],
+        [
+          8,
+          8
+        ],
+        [
+          2,
+          3
+        ]
+      ],
+      "previews": [
+        {
+          "program": "x dup mul 3 add",
+          "outputs": [
+            28,
+            67,
+            7
+          ],
+          "matches": false
+        },
+        {
+          "program": "x 1 add",
+          "outputs": [
+            6,
+            9,
+            3
+          ],
+          "matches": false
+        }
+      ],
+      "actions": [
+        {
+          "action": "observe",
+          "next": 12,
+          "last": "run",
+          "state": "returned",
+          "value": 84,
+          "program": "x dup mul 3 add"
+        }
+      ],
+      "decision": "declined"
+    },
+    {
+      "cases": [
+        [
+          5,
+          6
+        ],
+        [
+          8,
+          8
+        ],
+        [
+          2,
+          3
+        ]
+      ],
+      "previews": [
+        {
+          "program": "x dup mul 3 add",
+          "outputs": [
+            28,
+            67,
+            7
+          ],
+          "matches": false
+        },
+        {
+          "program": "x 8 lt x 1 add x if",
+          "outputs": [
+            6,
+            8,
+            3
+          ],
+          "matches": true
+        }
+      ],
+      "actions": [
+        {
+          "action": "observe",
+          "next": 12,
+          "last": "run",
+          "state": "returned",
+          "value": 84,
+          "program": "x dup mul 3 add"
+        },
+        {
+          "action": "read back after disconnect",
+          "next": 13,
+          "last": "load",
+          "state": "loaded",
+          "value": 84,
+          "program": "x 8 lt x 1 add x if"
+        },
+        {
+          "action": "set 5",
+          "next": 14,
+          "last": "set",
+          "state": "returned",
+          "value": 5,
+          "program": "x 8 lt x 1 add x if"
+        },
+        {
+          "action": "run",
+          "next": 15,
+          "last": "run",
+          "state": "returned",
+          "value": 6,
+          "program": "x 8 lt x 1 add x if"
+        },
+        {
+          "action": "set 8",
+          "next": 16,
+          "last": "set",
+          "state": "returned",
+          "value": 8,
+          "program": "x 8 lt x 1 add x if"
+        },
+        {
+          "action": "run",
+          "next": 17,
+          "last": "run",
+          "state": "returned",
+          "value": 8,
+          "program": "x 8 lt x 1 add x if"
+        },
+        {
+          "action": "set 2",
+          "next": 18,
+          "last": "set",
+          "state": "returned",
+          "value": 2,
+          "program": "x 8 lt x 1 add x if"
+        },
+        {
+          "action": "run",
+          "next": 19,
+          "last": "run",
+          "state": "returned",
+          "value": 3,
+          "program": "x 8 lt x 1 add x if"
+        }
+      ],
+      "decision": "replaced",
+      "stale_retry_tested": true
+    },
+    {
+      "cases": [
+        [
+          0,
+          1
+        ],
+        [
+          7,
+          8
+        ],
+        [
+          13,
+          13
+        ]
+      ],
+      "previews": [
+        {
+          "program": "x 8 lt x 1 add x if",
+          "outputs": [
+            1,
+            8,
+            13
+          ],
+          "matches": true
+        }
+      ],
+      "actions": [
+        {
+          "action": "observe",
+          "next": 19,
+          "last": "run",
+          "state": "returned",
+          "value": 3,
+          "program": "x 8 lt x 1 add x if"
+        },
+        {
+          "action": "set 0",
+          "next": 20,
+          "last": "set",
+          "state": "returned",
+          "value": 0,
+          "program": "x 8 lt x 1 add x if"
+        },
+        {
+          "action": "run",
+          "next": 21,
+          "last": "run",
+          "state": "returned",
+          "value": 1,
+          "program": "x 8 lt x 1 add x if"
+        },
+        {
+          "action": "set 7",
+          "next": 22,
+          "last": "set",
+          "state": "returned",
+          "value": 7,
+          "program": "x 8 lt x 1 add x if"
+        },
+        {
+          "action": "run",
+          "next": 23,
+          "last": "run",
+          "state": "returned",
+          "value": 8,
+          "program": "x 8 lt x 1 add x if"
+        },
+        {
+          "action": "set 13",
+          "next": 24,
+          "last": "set",
+          "state": "returned",
+          "value": 13,
+          "program": "x 8 lt x 1 add x if"
+        },
+        {
+          "action": "run",
+          "next": 25,
+          "last": "run",
+          "state": "returned",
+          "value": 13,
+          "program": "x 8 lt x 1 add x if"
+        }
+      ],
+      "decision": "unchanged",
+      "stale_retry_tested": false
+    }
+  ]
+}

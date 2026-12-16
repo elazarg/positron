@@ -21,7 +21,7 @@ def client(destination):
             out.writestr(zipfile.ZipInfo(path), contents, compress_type=zipfile.ZIP_DEFLATED)
         write("__main__.py", "from harness.x86_operator import main\nmain()\n")
         write("harness/__init__.py", "")
-        for name in ("x86_lan", "x86_operator"):
+        for name in ("x86_lan", "x86_operator", "x86_program"):
             source = f"harness/{name}.py"
             write(source, (ROOT/source).read_bytes())
         write("LICENSE", (ROOT/"LICENSE").read_bytes())
@@ -48,7 +48,7 @@ def runtime(out):
         (out/module).mkdir()
         (out/module/"__init__.py").touch()
     for name in ("tools/build_x86", "tools/kloc", "tools/x86_media", "harness/rig/with_parent",
-                 "harness/rig/qmp", "harness/x86_lan", "harness/x86_operator", "harness/x86_boot",
+                 "harness/rig/qmp", "harness/x86_lan", "harness/x86_operator", "harness/x86_program", "harness/x86_boot",
                  "harness/x86_relay"):
         shutil.copyfile(ROOT/(name+".py"), out/(name+".py"))
     image = build_x86.verified_image(link=True)

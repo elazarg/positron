@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "gate/x86"
 OUTPUT = ROOT / "build/x86"
 UNITS = ("efi.c", "platform.c", "display.c", "probe.c", "traps.S")
-LINK_UNITS = ("efi.c", "platform.c", "link_display.c", "probe.c", "traps.S", "keyboard.c", "link.c", "radio.c")
+LINK_UNITS = ("efi.c", "platform.c", "link_display.c", "probe.c", "traps.S", "keyboard.c", "link.c", "radio.c", "program.c")
 FLAGS = ("--target=x86_64-pc-windows-msvc", "-std=c11", "-ffreestanding", "-mno-red-zone",
          "-mgeneral-regs-only", "-fno-stack-protector", "-fno-builtin", "-Wall", "-Wextra",
          "-Werror", "-O2")
@@ -41,7 +41,7 @@ def linker():
 
 
 def sources(link=False):
-    units = LINK_UNITS + ("display.c",) if link else UNITS
+    units = LINK_UNITS + ("display.c", "program.h") if link else UNITS
     return {name: sha256((SOURCE / name).read_bytes()).hexdigest()
             for name in (*units, "boot.h", "platform.h")}
 

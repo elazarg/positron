@@ -1,0 +1,9 @@
+{
+  "mount_read_only": true,
+  "boot_sha256": "3eb34cdb0ff9fee1a82cdd0373e01bcf2b3cd09cc8246da901344472c2b33f1a",
+  "backup_sha256": "4dba92375cd873e5cb15c96c98cdf82045aafa0b6393ceebc78334ac1022396a",
+  "selftest_sha256": "2efebc32e1ab330346ea0c1f7210fc0be117fafe33dcfbe4c59b3ceb216a6a76",
+  "kit_files": 73,
+  "kit_identical": true,
+  "radio_files_matched": 2
+}

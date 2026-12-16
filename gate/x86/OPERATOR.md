@@ -2,8 +2,9 @@
 
 The interactive image starts with the [same six checks](README.md) as
 the self-test. A successful boot continues to **OPERATOR LINK**. The
-gate accepts six operations and displays the result. There is no shell,
-general program upload, model or persistent storage in this image.
+gate accepts six original commands plus [Load and Run](#load-and-run)
+on the updated image. There is no shell, raw binary upload, model or
+persistent storage in this image.
 
 | Experiment | Where the gate runs | How the other computer participates |
 |---|---|---|
@@ -14,7 +15,10 @@ Both use the same EFI executable. The [measurements](../../bench/results/X86-LIN
 cover virtual boots, host networking and physical USB file readback.
 The [two-computer rehearsal](../../bench/results/X86-LINK.md#two-computer-rehearsal)
 used a Windows operator on the same wireless network through Tailscale.
-The [ThinkPad USB run](../../bench/results/X86-LINK.md#thinkpad-usb-run) passed. Native Wi-Fi remains unverified.
+The [ThinkPad USB run](../../bench/results/X86-LINK.md#thinkpad-usb-run)
+passed with the six original commands. The [updated loader](../../bench/results/X86-LIVE.md)
+has passed USB readback and virtual execution. Physical Load and Run,
+native Wi-Fi and a direct USB data path remain open.
 
 ## Windows companion
 
@@ -121,8 +125,11 @@ raw set 2 scan codes. USB keyboards are unsupported. The gate polls one
 CPU while waiting. Avoid leaving it running unattended. For a stall, keep
 the last visible screen and the [fault detail](README.md#diagnose-the-last-visible-state).
 The old stationary self-test remains at `EFI/POSITRON/SELFTEST.EFI`.
-Restoring that version as the fallback requires replacing the operator
-loader on the removable volume.
+The prepared stick also contains the proven six-command loader at
+`EFI/POSITRON/LINK1.EFI`. To restore that operator, check its SHA-256
+against `backup_sha256` in the [readback](../../bench/results/x86-live/readback.json).
+On the removable FAT volume only, copy it to `EFI/BOOT/BOOTX64.EFI`.
+Sync, remount read-only and compare both files before booting.
 
 The command line is equivalent to the page. This example uses a
 synthetic SESSION. Substitute the two numbers currently on screen.
@@ -145,6 +152,50 @@ boots. Anyone with local access can issue them.
 | `fault` | Run a ring 3 read of a protected page and check the resulting page fault. |
 | `spin` | Interrupt a user loop with the local APIC timer. |
 | `park` | Stop processing. The 9,999th accepted operation also parks the gate. |
+| `load PROGRAM` | Validate and replace the resident function. Preserve VALUE. |
+| `run` | Apply the installed function to VALUE. Reject if none is installed. |
+
+## Load and Run
+
+Check that the ThinkPad screen includes **7 LOAD** and **8 RUN**.
+On Windows use the updated `operator.html`. Begin at READY with NEXT 1
+and VALUE ending in 2B. Choose **Load program**, keep `x dup mul 3 add`,
+and enter every group of digits in order on the ThinkPad. Press Enter
+once at the end. Expect LOADED with NEXT 2 and VALUE still 2B. Update
+NEXT on Windows, select **Run program**, and enter the new code.
+Expect RETURNED RUN, NEXT 3 and VALUE ending in **73C** (1852).
+Try a Fault and Spin, then Set 5 and Run. Expect 1C (28). A fresh Load
+replaces the function in the same boot. Power off clears it.
+
+Each instruction is one word separated by a single space. Start with
+an empty stack and finish with exactly one item. Use 1 to 24 instructions.
+The rightmost operand is on top. Arithmetic wraps at 64 bits.
+
+| Words | Effect |
+|---|---|
+| `0` to `79`, `x`, `dup` | Push a literal, the current VALUE, or a copy of the top. |
+| `add sub mul xor and or` | Replace the last two values with their arithmetic or bitwise result. |
+| `lt eq` | Compare the last two unsigned values. Push 1 for true and 0 for false. |
+| `if` | Consume condition, true value, false value. A nonzero condition selects the true value. |
+
+The program `x 8 lt x 1 add x if` adds one below eight and passes every
+other input through. For a hosted VM, type `load x 8 lt x 1 add x if`,
+`set 5`, `run`, `quit`. Reconnect to inspect the program and value.
+The [qualification trial](../../bench/results/X86-LIVE.md#reproduce)
+previews proposed programs against supplied examples. It deliberately
+interrupts the load receipt, checks a stale retry, and changes VALUE
+while exercising each case. Use a dedicated test VM.
+
+Load uses the four-digit word 7000 plus instruction count, followed by
+two digits per instruction. Literals use 00 through 79. Codes 80 through
+90 are `x dup mul add sub xor and or lt if eq` in order. Starting with
+the ordinary four-digit check above, apply `(11 * check + digit) % 10000`
+to each body digit and append the four-digit result. Run uses word 8000.
+An invalid load leaves the program, NEXT and VALUE intact. The UART
+appends a colon and the exact installed body to every observation once
+a program is resident. The network operator decodes it into `program`.
+The physical display shows the operation and result. Keep the program
+text with the operator during a keyboard run.
 
 ## Connect through the LAN
 

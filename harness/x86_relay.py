@@ -14,17 +14,20 @@ import sys
 import tempfile
 import time
 
-from harness import x86_boot, x86_lan as lan
+from harness import x86_boot, x86_lan as lan, x86_program as program
 from harness.x86_operator import OPS, STATES, PORT, check, code, expected, pairing_key, request
 from tools import build_x86, x86_media
 
 
 def parse(data):
-    if not re.fullmatch(rb"@[0-9a-f]{12}[0-6][0-5][0-9a-f]{16}\n", data):
+    if not re.fullmatch(rb"@[0-9a-f]{12}[0-8][0-6][0-9a-f]{16}(?::[0-9]+)?\n", data):
         raise ValueError("Invalid UART record")
-    return check(dict(session=data[1:9].decode(), next=int(data[9:13],16),
-                      last=OPS[int(data[13:14])], state=STATES[int(data[14:15])],
-                      value=int(data[15:31],16)))
+    state = dict(session=data[1:9].decode(), next=int(data[9:13],16),
+                 last=OPS[int(data[13:14])], state=STATES[int(data[14:15])],
+                 value=int(data[15:31],16))
+    if data[31:32] == b":":
+        state["program"] = program.decode(data[32:-1].decode())
+    return check(state)
 
 
 class Gate:
@@ -38,7 +41,7 @@ class Gate:
 
     def read(self, seconds=5, boot=False):
         deadline = time.monotonic()+seconds
-        budget = 65536 if boot else 32
+        budget = 65536 if boot else 33 + 2*program.LIMIT
         while True:
             if b"\n" in self.buffer:
                 record, self.buffer = self.buffer.split(b"\n", 1)

@@ -1,0 +1,732 @@
+{
+  "efi_sha256": "3eb34cdb0ff9fee1a82cdd0373e01bcf2b3cd09cc8246da901344472c2b33f1a",
+  "accel": "kvm",
+  "remote": "Windows",
+  "transport": "Tailscale",
+  "connections": 9,
+  "relay_matched": true,
+  "reference": "min(4 * x + 10, 87)",
+  "offline_inputs": 1000,
+  "phases": [
+    {
+      "cases": [
+        [
+          0,
+          10
+        ],
+        [
+          1,
+          14
+        ],
+        [
+          5,
+          30
+        ],
+        [
+          9,
+          46
+        ]
+      ],
+      "previews": [
+        {
+          "program": "x 4 mul 10 add",
+          "outputs": [
+            10,
+            14,
+            30,
+            46
+          ],
+          "matches": true
+        }
+      ],
+      "actions": [
+        {
+          "action": "observe",
+          "next": 1,
+          "last": "boot",
+          "state": "ready",
+          "value": 43
+        },
+        {
+          "action": "read back after disconnect",
+          "next": 2,
+          "last": "load",
+          "state": "loaded",
+          "value": 43,
+          "program": "x 4 mul 10 add"
+        },
+        {
+          "action": "set 0",
+          "next": 3,
+          "last": "set",
+          "state": "returned",
+          "value": 0,
+          "program": "x 4 mul 10 add"
+        },
+        {
+          "action": "run",
+          "next": 4,
+          "last": "run",
+          "state": "returned",
+          "value": 10,
+          "program": "x 4 mul 10 add"
+        },
+        {
+          "action": "set 1",
+          "next": 5,
+          "last": "set",
+          "state": "returned",
+          "value": 1,
+          "program": "x 4 mul 10 add"
+        },
+        {
+          "action": "run",
+          "next": 6,
+          "last": "run",
+          "state": "returned",
+          "value": 14,
+          "program": "x 4 mul 10 add"
+        },
+        {
+          "action": "set 5",
+          "next": 7,
+          "last": "set",
+          "state": "returned",
+          "value": 5,
+          "program": "x 4 mul 10 add"
+        },
+        {
+          "action": "run",
+          "next": 8,
+          "last": "run",
+          "state": "returned",
+          "value": 30,
+          "program": "x 4 mul 10 add"
+        },
+        {
+          "action": "set 9",
+          "next": 9,
+          "last": "set",
+          "state": "returned",
+          "value": 9,
+          "program": "x 4 mul 10 add"
+        },
+        {
+          "action": "run",
+          "next": 10,
+          "last": "run",
+          "state": "returned",
+          "value": 46,
+          "program": "x 4 mul 10 add"
+        }
+      ],
+      "decision": "installed",
+      "stale_retry_tested": true
+    },
+    {
+      "cases": [
+        [
+          11,
+          54
+        ],
+        [
+          17,
+          78
+        ],
+        [
+          24,
+          87
+        ],
+        [
+          35,
+          87
+        ],
+        [
+          45,
+          87
+        ],
+        [
+          59,
+          87
+        ],
+        [
+          80,
+          87
+        ],
+        [
+          221,
+          87
+        ],
+        [
+          999,
+          87
+        ]
+      ],
+      "previews": [
+        {
+          "program": "x 4 mul 10 add",
+          "outputs": [
+            54,
+            78,
+            106,
+            150,
+            190,
+            246,
+            330,
+            894,
+            4006
+          ],
+          "matches": false
+        }
+      ],
+      "actions": [
+        {
+          "action": "observe",
+          "next": 10,
+          "last": "run",
+          "state": "returned",
+          "value": 46,
+          "program": "x 4 mul 10 add"
+        }
+      ],
+      "decision": "declined"
+    },
+    {
+      "cases": [
+        [
+          0,
+          10
+        ],
+        [
+          1,
+          14
+        ],
+        [
+          5,
+          30
+        ],
+        [
+          9,
+          46
+        ],
+        [
+          11,
+          54
+        ],
+        [
+          17,
+          78
+        ],
+        [
+          24,
+          87
+        ],
+        [
+          35,
+          87
+        ],
+        [
+          45,
+          87
+        ],
+        [
+          59,
+          87
+        ],
+        [
+          80,
+          87
+        ],
+        [
+          221,
+          87
+        ],
+        [
+          999,
+          87
+        ]
+      ],
+      "previews": [
+        {
+          "program": "x 4 mul 10 add",
+          "outputs": [
+            10,
+            14,
+            30,
+            46,
+            54,
+            78,
+            106,
+            150,
+            190,
+            246,
+            330,
+            894,
+            4006
+          ],
+          "matches": false
+        },
+        {
+          "program": "x 20 lt x 4 mul 10 add 79 8 add if",
+          "outputs": [
+            10,
+            14,
+            30,
+            46,
+            54,
+            78,
+            87,
+            87,
+            87,
+            87,
+            87,
+            87,
+            87
+          ],
+          "matches": true
+        }
+      ],
+      "actions": [
+        {
+          "action": "observe",
+          "next": 10,
+          "last": "run",
+          "state": "returned",
+          "value": 46,
+          "program": "x 4 mul 10 add"
+        },
+        {
+          "action": "read back after disconnect",
+          "next": 11,
+          "last": "load",
+          "state": "loaded",
+          "value": 46,
+          "program": "x 20 lt x 4 mul 10 add 79 8 add if"
+        },
+        {
+          "action": "set 0",
+          "next": 12,
+          "last": "set",
+          "state": "returned",
+          "value": 0,
+          "program": "x 20 lt x 4 mul 10 add 79 8 add if"
+        },
+        {
+          "action": "run",
+          "next": 13,
+          "last": "run",
+          "state": "returned",
+          "value": 10,
+          "program": "x 20 lt x 4 mul 10 add 79 8 add if"
+        },
+        {
+          "action": "set 1",
+          "next": 14,
+          "last": "set",
+          "state": "returned",
+          "value": 1,
+          "program": "x 20 lt x 4 mul 10 add 79 8 add if"
+        },
+        {
+          "action": "run",
+          "next": 15,
+          "last": "run",
+          "state": "returned",
+          "value": 14,
+          "program": "x 20 lt x 4 mul 10 add 79 8 add if"
+        },
+        {
+          "action": "set 5",
+          "next": 16,
+          "last": "set",
+          "state": "returned",
+          "value": 5,
+          "program": "x 20 lt x 4 mul 10 add 79 8 add if"
+        },
+        {
+          "action": "run",
+          "next": 17,
+          "last": "run",
+          "state": "returned",
+          "value": 30,
+          "program": "x 20 lt x 4 mul 10 add 79 8 add if"
+        },
+        {
+          "action": "set 9",
+          "next": 18,
+          "last": "set",
+          "state": "returned",
+          "value": 9,
+          "program": "x 20 lt x 4 mul 10 add 79 8 add if"
+        },
+        {
+          "action": "run",
+          "next": 19,
+          "last": "run",
+          "state": "returned",
+          "value": 46,
+          "program": "x 20 lt x 4 mul 10 add 79 8 add if"
+        },
+        {
+          "action": "set 11",
+          "next": 20,
+          "last": "set",
+          "state": "returned",
+          "value": 11,
+          "program": "x 20 lt x 4 mul 10 add 79 8 add if"
+        },
+        {
+          "action": "run",
+          "next": 21,
+          "last": "run",
+          "state": "returned",
+          "value": 54,
+          "program": "x 20 lt x 4 mul 10 add 79 8 add if"
+        },
+        {
+          "action": "set 17",
+          "next": 22,
+          "last": "set",
+          "state": "returned",
+          "value": 17,
+          "program": "x 20 lt x 4 mul 10 add 79 8 add if"
+        },
+        {
+          "action": "run",
+          "next": 23,
+          "last": "run",
+          "state": "returned",
+          "value": 78,
+          "program": "x 20 lt x 4 mul 10 add 79 8 add if"
+        },
+        {
+          "action": "set 24",
+          "next": 24,
+          "last": "set",
+          "state": "returned",
+          "value": 24,
+          "program": "x 20 lt x 4 mul 10 add 79 8 add if"
+        },
+        {
+          "action": "run",
+          "next": 25,
+          "last": "run",
+          "state": "returned",
+          "value": 87,
+          "program": "x 20 lt x 4 mul 10 add 79 8 add if"
+        },
+        {
+          "action": "set 35",
+          "next": 26,
+          "last": "set",
+          "state": "returned",
+          "value": 35,
+          "program": "x 20 lt x 4 mul 10 add 79 8 add if"
+        },
+        {
+          "action": "run",
+          "next": 27,
+          "last": "run",
+          "state": "returned",
+          "value": 87,
+          "program": "x 20 lt x 4 mul 10 add 79 8 add if"
+        },
+        {
+          "action": "set 45",
+          "next": 28,
+          "last": "set",
+          "state": "returned",
+          "value": 45,
+          "program": "x 20 lt x 4 mul 10 add 79 8 add if"
+        },
+        {
+          "action": "run",
+          "next": 29,
+          "last": "run",
+          "state": "returned",
+          "value": 87,
+          "program": "x 20 lt x 4 mul 10 add 79 8 add if"
+        },
+        {
+          "action": "set 59",
+          "next": 30,
+          "last": "set",
+          "state": "returned",
+          "value": 59,
+          "program": "x 20 lt x 4 mul 10 add 79 8 add if"
+        },
+        {
+          "action": "run",
+          "next": 31,
+          "last": "run",
+          "state": "returned",
+          "value": 87,
+          "program": "x 20 lt x 4 mul 10 add 79 8 add if"
+        },
+        {
+          "action": "set 80",
+          "next": 32,
+          "last": "set",
+          "state": "returned",
+          "value": 80,
+          "program": "x 20 lt x 4 mul 10 add 79 8 add if"
+        },
+        {
+          "action": "run",
+          "next": 33,
+          "last": "run",
+          "state": "returned",
+          "value": 87,
+          "program": "x 20 lt x 4 mul 10 add 79 8 add if"
+        },
+        {
+          "action": "set 221",
+          "next": 34,
+          "last": "set",
+          "state": "returned",
+          "value": 221,
+          "program": "x 20 lt x 4 mul 10 add 79 8 add if"
+        },
+        {
+          "action": "run",
+          "next": 35,
+          "last": "run",
+          "state": "returned",
+          "value": 87,
+          "program": "x 20 lt x 4 mul 10 add 79 8 add if"
+        },
+        {
+          "action": "set 999",
+          "next": 36,
+          "last": "set",
+          "state": "returned",
+          "value": 999,
+          "program": "x 20 lt x 4 mul 10 add 79 8 add if"
+        },
+        {
+          "action": "run",
+          "next": 37,
+          "last": "run",
+          "state": "returned",
+          "value": 87,
+          "program": "x 20 lt x 4 mul 10 add 79 8 add if"
+        }
+      ],
+      "decision": "replaced",
+      "stale_retry_tested": true
+    },
+    {
+      "cases": [
+        [
+          11,
+          54
+        ],
+        [
+          17,
+          78
+        ],
+        [
+          24,
+          87
+        ],
+        [
+          35,
+          87
+        ],
+        [
+          45,
+          87
+        ],
+        [
+          59,
+          87
+        ],
+        [
+          80,
+          87
+        ],
+        [
+          221,
+          87
+        ],
+        [
+          999,
+          87
+        ]
+      ],
+      "previews": [
+        {
+          "program": "x 20 lt x 4 mul 10 add 79 8 add if",
+          "outputs": [
+            54,
+            78,
+            87,
+            87,
+            87,
+            87,
+            87,
+            87,
+            87
+          ],
+          "matches": true
+        }
+      ],
+      "actions": [
+        {
+          "action": "observe",
+          "next": 37,
+          "last": "run",
+          "state": "returned",
+          "value": 87,
+          "program": "x 20 lt x 4 mul 10 add 79 8 add if"
+        },
+        {
+          "action": "set 11",
+          "next": 38,
+          "last": "set",
+          "state": "returned",
+          "value": 11,
+          "program": "x 20 lt x 4 mul 10 add 79 8 add if"
+        },
+        {
+          "action": "run",
+          "next": 39,
+          "last": "run",
+          "state": "returned",
+          "value": 54,
+          "program": "x 20 lt x 4 mul 10 add 79 8 add if"
+        },
+        {
+          "action": "set 17",
+          "next": 40,
+          "last": "set",
+          "state": "returned",
+          "value": 17,
+          "program": "x 20 lt x 4 mul 10 add 79 8 add if"
+        },
+        {
+          "action": "run",
+          "next": 41,
+          "last": "run",
+          "state": "returned",
+          "value": 78,
+          "program": "x 20 lt x 4 mul 10 add 79 8 add if"
+        },
+        {
+          "action": "set 24",
+          "next": 42,
+          "last": "set",
+          "state": "returned",
+          "value": 24,
+          "program": "x 20 lt x 4 mul 10 add 79 8 add if"
+        },
+        {
+          "action": "run",
+          "next": 43,
+          "last": "run",
+          "state": "returned",
+          "value": 87,
+          "program": "x 20 lt x 4 mul 10 add 79 8 add if"
+        },
+        {
+          "action": "set 35",
+          "next": 44,
+          "last": "set",
+          "state": "returned",
+          "value": 35,
+          "program": "x 20 lt x 4 mul 10 add 79 8 add if"
+        },
+        {
+          "action": "run",
+          "next": 45,
+          "last": "run",
+          "state": "returned",
+          "value": 87,
+          "program": "x 20 lt x 4 mul 10 add 79 8 add if"
+        },
+        {
+          "action": "set 45",
+          "next": 46,
+          "last": "set",
+          "state": "returned",
+          "value": 45,
+          "program": "x 20 lt x 4 mul 10 add 79 8 add if"
+        },
+        {
+          "action": "run",
+          "next": 47,
+          "last": "run",
+          "state": "returned",
+          "value": 87,
+          "program": "x 20 lt x 4 mul 10 add 79 8 add if"
+        },
+        {
+          "action": "set 59",
+          "next": 48,
+          "last": "set",
+          "state": "returned",
+          "value": 59,
+          "program": "x 20 lt x 4 mul 10 add 79 8 add if"
+        },
+        {
+          "action": "run",
+          "next": 49,
+          "last": "run",
+          "state": "returned",
+          "value": 87,
+          "program": "x 20 lt x 4 mul 10 add 79 8 add if"
+        },
+        {
+          "action": "set 80",
+          "next": 50,
+          "last": "set",
+          "state": "returned",
+          "value": 80,
+          "program": "x 20 lt x 4 mul 10 add 79 8 add if"
+        },
+        {
+          "action": "run",
+          "next": 51,
+          "last": "run",
+          "state": "returned",
+          "value": 87,
+          "program": "x 20 lt x 4 mul 10 add 79 8 add if"
+        },
+        {
+          "action": "set 221",
+          "next": 52,
+          "last": "set",
+          "state": "returned",
+          "value": 221,
+          "program": "x 20 lt x 4 mul 10 add 79 8 add if"
+        },
+        {
+          "action": "run",
+          "next": 53,
+          "last": "run",
+          "state": "returned",
+          "value": 87,
+          "program": "x 20 lt x 4 mul 10 add 79 8 add if"
+        },
+        {
+          "action": "set 999",
+          "next": 54,
+          "last": "set",
+          "state": "returned",
+          "value": 999,
+          "program": "x 20 lt x 4 mul 10 add 79 8 add if"
+        },
+        {
+          "action": "run",
+          "next": 55,
+          "last": "run",
+          "state": "returned",
+          "value": 87,
+          "program": "x 20 lt x 4 mul 10 add 79 8 add if"
+        }
+      ],
+      "decision": "unchanged",
+      "stale_retry_tested": false
+    }
+  ]
+}

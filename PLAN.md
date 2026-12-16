@@ -443,6 +443,8 @@ writes under KVM and TCG. [ThinkPad USB run](bench/results/X86-LINK.md#thinkpad-
 | Work | Next evidence |
 |---|---|
 | Physical boot | Repeat the keyboard run with the system firmware revision and boot image hash recorded. |
+| Live x86 changes | [Two-host function replacement](bench/results/X86-LIVE.md) passed on hosted KVM and TCG. Boot the read-back loader, test Load and Run before and after recovery, then supply a new function chosen after boot. Compare live outputs to independent examples. |
+| Direct cable | The [USB-C test](bench/results/X86-LIVE.md#direct-cable) reached device mode without enumeration. Establish a bidirectional host-side transfer with verified port routing and a supported cable before depending on a native driver. |
 | Operator | [Two-host reconnect and stale-command checks passed](bench/results/X86-LINK.md#two-computer-rehearsal) through a direct Tailscale connection to the hosted relay. Repeat with a native transport when ready. |
 | Operator continuity | [Windows launcher checks](bench/results/X86-LINK.md#windows-continuation) passed. A Windows Codex chat guided the physical run from screen photos. Chat transfer remains untested. |
 | Hardware in QEMU | The Intel function has its own IOMMU group and advertises a function reset. Prepare a local recovery path or independent network connection before testing exclusive device assignment. Validate reset, Linux recovery and guest access on hardware. |

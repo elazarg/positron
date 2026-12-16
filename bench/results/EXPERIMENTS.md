@@ -14,7 +14,8 @@ and server can run in separate processes.
 
 | Question | Command after building | Evidence and limit |
 |---|---|---|
-| Can the x86-64 gate recover from a user fault and a spinning program? | [Build the EFI probe](../../gate/x86/README.md) and run `./positron bench x86-boot` | [Cold USB boots](X86-BOOT.md) with two accelerators. The physical test is pending. |
+| Can the x86-64 gate recover from a user fault and a spinning program? | [Build the EFI probe](../../gate/x86/README.md) and run `./positron bench x86-boot` | [Cold USB boots](X86-BOOT.md) with two accelerators. The [first physical operator run](X86-LINK.md#thinkpad-usb-run) passed. |
+| Can a second computer install and correct an x86 function after boot? | [Start the paired operator](../../gate/x86/OPERATOR.md#windows-companion) and try Load and Run | [Live correction](X86-LIVE.md) over the hosted relay. The new USB image awaits physical testing. |
 | Which observations does the owner require? | `./positron bench oversight` | [Three policies](CONTINUITY.md) cover worker loss, selective evidence and a case requiring no intervention. |
 | Could a candidate fail during play? | `./positron bench rehearse` | [Play ahead](CONTINUITY.md#playing-ahead) checks a chosen path on separate PCs. |
 | How much does a successful run establish? | `python3 -m bench.robustness` | The [robustness review](ROBUSTNESS.md) combines live measurements with isolated operator and replay probes. This command runs only the probes. |

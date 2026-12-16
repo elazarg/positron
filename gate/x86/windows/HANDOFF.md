@@ -18,7 +18,7 @@ machine, and adapt to what it actually does.
   person at the ThinkPad. The only command path is its built-in keyboard.
   A prediction or a VM result never counts as an observation.
 
-## Repeating the experiment
+## Next physical experiment
 
 1. Run `hostname` and `git rev-parse --short HEAD` in this project.
    Confirm Codex is executing on the Windows operator before the ThinkPad
@@ -32,23 +32,25 @@ machine, and adapt to what it actually does.
    VALUE / HEX, status and the PCI, UEFI WIFI, FW and PNVM row. SESSION
    is the eight-hex-digit public label on the ThinkPad. Keep network
    pairing codes private.
-4. At READY with NEXT 1 and value 43 (hex 2B), try Add 8. Calculate the
-   code from the actual SESSION and NEXT in `gate/x86/operator.html` or
-   from the project root in PowerShell with the prepared Python install.
+4. Check for **7 LOAD** and **8 RUN**. The updated loader passed
+   [virtual runs and USB readback](../../../bench/results/X86-LIVE.md).
+   The first physical run used the earlier loader. If only six actions
+   appear, follow the original recovery sequence in the USB instructions.
+5. With LOAD available, follow the [physical test](../OPERATOR.md#load-and-run).
+   The operator can use `operator.html`. To compute a code yourself, use
+   the prepared Python install from the project root in PowerShell.
 
    ```powershell
-   & "$env:LOCALAPPDATA\Programs\Python\Python313\python.exe" -m harness.x86_operator code SESSION NEXT add 8
+   & "$env:LOCALAPPDATA\Programs\Python\Python313\python.exe" -m harness.x86_operator code SESSION NEXT load x dup mul 3 add
    ```
 
-   Replace both uppercase arguments. Give the operator one code to type
-   on the ThinkPad and ask what changed. Expect NEXT 2 and hex 33. A
-   deliberate repeat should be rejected without advancing. If already
-   in progress, work from the latest observed state.
-5. Try Fault, Spin and a fresh Add, checking recovery after each step.
-   On a mismatch stop issuing codes and diagnose from the screen. Park
-   ends the run. Record confirmed results separately from predictions.
-   Exclude photos, session labels and machine identifiers from Git.
-
-An observation can inform the next command or a source change on Windows.
-This image accepts only the [six operations](../OPERATOR.md). Changing
-the source on Windows cannot patch the currently booted ThinkPad.
+   Replace both uppercase arguments with the latest observation. Give one
+   code at a time and ask what changed. The example preserves VALUE on
+   Load, then maps 2B to 73C on Run. For any other starting value compute
+   the expected result independently. Supply a different function when
+   the operator states a new goal. Confirm it with another input and
+   check that the resident function survives Fault and Spin.
+6. Stop on any discrepancy and diagnose from the screen. Park ends the
+   run. Record confirmed results separately from predictions. Keep
+   photographs, private sessions, addresses and machine identifiers out
+   of Git. The USB-C test did not establish a data path.

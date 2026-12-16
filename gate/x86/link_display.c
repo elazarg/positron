@@ -3,6 +3,7 @@
 #define display diagnostic
 #include "display.c"
 #undef display
+#include "program.h"
 
 static int link_visible;
 
@@ -55,23 +56,23 @@ static void link_number(const struct screen *s, u32 n) {
 }
 
 static void link_guide(const struct screen *s, u32 y) {
-    static const char names[6][6] = {"SET", "ADD", "XOR", "FAULT", "SPIN", "PARK"};
+    static const char names[8][6] = {"SET", "ADD", "XOR", "FAULT", "SPIN", "PARK", "LOAD", "RUN"};
     box(s, 0, y-14, s->width, 1, LINE);
-    /* Stretch the five gaps to fit the current panel width. */
-    u32 extra = s->width + 2 - 34*12;
+    u32 k = s->width >= 600 ? 2 : 1;
+    u32 extra = s->width - 45*6*k;
     u32 x = 0;
-    for (u32 i = 0; i < 6; i++) {
+    for (u32 i = 0; i < 8; i++) {
         char n[2] = {'1'+i, 0};
-        x = text(s, x, y, 2, CYAN, n);
-        x = text(s, x+12, y, 2, DIM, names[i]);
-        x += ((i+1)*extra)/5 - (i*extra)/5;
+        x = text(s, x, y, k, CYAN, n);
+        x = text(s, x+6*k, y, k, DIM, names[i]);
+        x += ((i+1)*extra)/7 - (i*extra)/7;
     }
 }
 
 static void link_status(const struct screen *s, u32 op, u64 value, u32 state) {
-    static const char operation[7][6] = {"BOOT", "SET", "ADD", "XOR", "FAULT", "SPIN", "PARK"};
-    static const char status[6][16] = {
-        "READY", "RETURNED", "FAULT RECOVERED", "TIMER PREEMPTED", "PARKED", "CODE REJECTED"
+    static const char operation[9][6] = {"BOOT", "SET", "ADD", "XOR", "FAULT", "SPIN", "PARK", "LOAD", "RUN"};
+    static const char status[7][16] = {
+        "READY", "RETURNED", "FAULT RECOVERED", "TIMER PREEMPTED", "PARKED", "CODE REJECTED", "LOADED"
     };
     box(s, 0, 132, s->width, 47, BG);
     text(s, 0, 132, 2, DIM, "VALUE / HEX");
@@ -85,31 +86,37 @@ static void link_status(const struct screen *s, u32 op, u64 value, u32 state) {
         text(s, 0, 226, 3, GREEN, "POWER OFF TO EXIT");
         return;
     }
-    text(s, 0, 210, 2, DIM, state == 5 ? "RETRY CODE" : "OPERATOR CODE");
     text(s, s->width-202, 225, 2, DIM, "BACKSPACE  DELETE");
     text(s, s->width-202, 249, 2, DIM, "ENTER      SUBMIT");
 }
 
-static void link_entry(const struct screen *s, u32 entry, u32 digits) {
+static void link_entry(const struct screen *s, const u8 *data, u32 digits, u32 state) {
+    box(s, 0, 210, 226, 62, BG);
     char n[2] = {0};
-    box(s, 0, 233, 212, 38, BG);
-    for (u32 i = 8; i-- > 0;) {
+    if (digits > 8) {
+        for (u32 i = 0; i < digits; ++i) {
+            n[0] = '0' + data[i];
+            text(s, (i%16)*12 + (i%16)/4*10, 210 + (i/16)*16, 2, WHITE, n);
+        }
+        return;
+    }
+    text(s, 0, 210, 2, DIM, state == 5 ? "RETRY CODE" : "OPERATOR CODE");
+    for (u32 i = 0; i < 8; ++i) {
         u32 x = 24*i + (i >= 4 ? 24 : 0);
         box(s, x, 269, 20, 2, i == digits ? CYAN : LINE);
         if (i < digits) {
-            n[0] = '0' + entry%10;
-            entry /= 10;
+            n[0] = '0' + data[i];
             text(s, x, 233, 4, WHITE, n);
         }
     }
 }
 
 void link_screen(const struct boot_info *boot, u32 session, u32 sequence,
-                 u32 op, u64 value, u32 state, u32 entry, u32 digits, int radio) {
+                 u32 op, u64 value, u32 state, const u8 *entry, u32 digits, int radio) {
     static u64 previous_fb, previous_value;
     static u32 previous_session, previous_sequence, previous_op, previous_state;
     if (!boot->framebuffer || boot->format > 1 || boot->stride < boot->width ||
-        boot->width < 640 || boot->height < 480 || op > 6 || state > 5 || digits > 8)
+        boot->width < 640 || boot->height < 480 || op > 8 || state > 6 || digits > MAX_DIGITS)
         return;
     u32 k = lesser(boot->width/512, boot->height/360);
     u32 width = lesser(boot->width/k - 32, 656);
@@ -150,5 +157,5 @@ void link_screen(const struct boot_info *boot, u32 session, u32 sequence,
         previous_value = value;
     }
     if (state != 4)
-        link_entry(&s, entry, digits);
+        link_entry(&s, entry, digits, state);
 }

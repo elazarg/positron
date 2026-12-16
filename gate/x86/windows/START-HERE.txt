@@ -37,8 +37,12 @@ NEXT, the end of the hexadecimal value and the status before continuing.
 The repeat is intentional. Expect CODE REJECTED and an unchanged NEXT.
 
 For a different action or a session already in progress, open operator.html
-on Windows and use the current SESSION and NEXT. The ThinkPad only
-accepts Set, Add, XOR, Fault, Spin and Park. Park stops the test. Power off,
+on Windows and use the current SESSION and NEXT. On a ThinkPad with LOAD
+and RUN on screen, you can also load a program. Use "x dup mul 3 add"
+to square the value and add three. Enter all groups and press Enter.
+After LOADED, update NEXT and choose Run program. From an initial value
+of 2B the expected result is 73C in hex (1852). Load a different program
+to replace it without a reboot. Park stops the test. Power off,
 remove the USB stick and start the ThinkPad normally to return to Linux.
 
 The ThinkPad cannot join Wi-Fi in native mode yet. Its SSH, Tailscale
@@ -64,8 +68,10 @@ Choose 2 in Start.cmd. Press Enter for the displayed default address or
 type the address you used. Enter the temporary pairing code from the
 ThinkPad. If the default port is busy, add --port 0 to the command above
 and type ADDRESS:PORT using the port shown by the relay.
-Try add 8, fault, spin, then quit. Connect again to see the preserved
-state. Park stops the VM. Ctrl-C in the relay terminal also stops it.
+Try load x dup mul 3 add, then run, fault, spin and quit. Reconnect to
+see the installed program and current value. With an old six-action
+image, use add 8 instead of load and run. Park stops the VM. Ctrl-C in
+the relay terminal also stops it.
 The operator protocol authenticates commands. Tailscale encrypts the
 transport when used. A plain LAN connection exposes the command data.
 
