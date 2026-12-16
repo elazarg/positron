@@ -23,7 +23,7 @@ Order 3 and the research row have not started.
 
 **Status, 16 December 2026.**
 
-- **1a, done on QEMU.** [Eleven gate defects](bench/results/GATE-RECOVERY.md)
+- **1a, done on QEMU.** [Twelve gate defects](bench/results/GATE-RECOVERY.md)
   are reproduced on the earlier gate and covered by booted tests on one,
   two and four harts. `prepare` names the one hart that may `become`
   locally. Recorded transitions replay through the Lean model with
@@ -429,7 +429,7 @@ Work items:
 
 Exit (DESIGN.md §14 M5): successor entered and finalized with capsule intact; bad successor rolls back; no duplicated authority; budgets green.
 
-Current gate: **3379/4000**, now counting the 40-line linker script. M5 exit is met on the QEMU `virt` reference
+Current gate: **3387/4000**, now counting the 40-line linker script. M5 exit is met on the QEMU `virt` reference
 platform: the local constructor builds and enters one fixed-layout successor
 with exact CPU-memory ownership, the virtio-net owner crosses a tested
 reset-safe continuation boundary, bad successors roll back, and provisional

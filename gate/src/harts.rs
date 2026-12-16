@@ -366,6 +366,10 @@ pub fn park_loop(state: u32) -> ! {
             resume(hart);
         }
         service_sysreg(c);
+        // Woken because the hart that served the port was given to cargo.
+        if try_become_actuator() {
+            crate::actuator_loop();
+        }
         csr::wfi();
     }
 }
@@ -375,6 +379,14 @@ pub fn park_loop(state: u32) -> ! {
 pub fn resume_self() -> ! {
     let hart = csr::hartid();
     ACTUATOR.fetch_and(!(1u64 << hart), Ordering::AcqRel);
+    // Hand the port to a hart that is still idle.  Without this the parked
+    // harts slept on, and the port was served only from this hart's timer
+    // trap: about thirty heartbeats for one verb.
+    for other in 0..MAX_HARTS {
+        if other != hart && matches!(ctl(other).state.load(Ordering::Acquire), ST_PARKED | ST_FROZEN) {
+            clint::send_ipi(other);
+        }
+    }
     resume(hart)
 }
 

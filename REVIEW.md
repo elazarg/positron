@@ -27,7 +27,7 @@ against `e2e675a` and are kept as the record of what was found.*
 Every row was reproduced on the earlier code before it was changed, and
 each has a test that fails there. "Open" is what the repair leaves undone.
 With every repair merged, `python3 -m unittest discover -s tests -t .` ran
-1546 tests on QEMU 10.2.1 with 10 skipped and none failing. Timing-sensitive
+1550 tests on QEMU 10.2.1 with 10 skipped and none failing. Timing-sensitive
 tests were also seen to fail on a host at load average 19, on the earlier
 code as well as this one.
 
@@ -38,7 +38,7 @@ code as well as this one.
 | §1 Backstop skips the caller | Repaired | same; a sole running hart stops and the operator reconnects | None known |
 | §1 Local activation open to any hart | Repaired: `prepare` names one constructor hart, bound to its memory world and a lifetime | `TestGateTransition`, eight grant cases; [conformance check](formal/README.md) | The capability is still sequential; the grant, not secrecy, is the control. Grant lifetime defaults to 30 s of machine time. |
 | §1 Actuator mailbox; 10 MHz assumption | Repaired | `test_local_handoff_may_name_the_hart_that_serves_the_port`; waits use the platform timebase | The 1 MHz profile is compiled, not run |
-| §1 Found during the repair: `run` answered `BUSY` for code that had run; `regs` answered before a `run` took effect; an unread port stopped the gate; a stray `BUSY` from the transition lock | Repaired | [Gate record](bench/results/GATE-RECOVERY.md) with before and after counts | Frames abandoned on a stalled port are counted (`portdrops`), not resent. Verbs take about 20 heartbeats while hart 0 runs cargo. The PLIC drain loop is unbounded and no storm was reproduced. |
+| §1 Found during the repair: `run` answered `BUSY` for code that had run; `regs` answered before a `run` took effect; an unread port stopped the gate; a stray `BUSY` from the transition lock; no idle hart took the port when its server was given to cargo | Repaired | [Gate record](bench/results/GATE-RECOVERY.md) with before and after counts | Frames abandoned on a stalled port are counted (`portdrops`), not resent. With every hart busy the port is served one receive buffer per heartbeat. The PLIC drain loop is unbounded and no storm was reproduced. |
 | §1 Trace agreement with Lean | Built | `python3 -m tools.conformance corpus`; `tests.test_conformance` | A successful local become, a local ack, a rollback and a grant's expiry are inferred, because the gate sends no port event for them. A refused local call is observed from the frozen caller's trap. |
 | §2 Mission reconciliation and reconstruction | Repaired | `tests.test_continuity`, `tests.test_history` | Oversight readback is its own variable; a closed history with no obligations is still accepted |
 | §2 MindPort partial load | Repaired: answers are refused, partial or unknown, and a retry reconciles from the bytes | `tests.test_mind` | `heal.py` has the same multi-write shape and is unchanged |

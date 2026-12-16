@@ -245,6 +245,22 @@ class TestGateRecovery(unittest.TestCase):
             rig.sysreg("portdrops", "w", 0)
         self.assertEqual(caught.exception.reason, Nak.SOVEREIGNTY)
 
+    def test_an_idle_hart_takes_the_port_when_its_server_is_given_to_cargo(self):
+        """The hart serving the port was told to run cargo and the parked
+        harts slept on, so every verb waited for that hart's timer trap, one
+        receive buffer at a time: about thirty heartbeats per verb."""
+        rig = self.launch(4)
+        rig.poke(SCRATCH, SPIN)
+        rig.run(0, SCRATCH, {}, Priv.S)
+        rig.poll_events(0.0)
+        for attempt in range(40):
+            rig.poke(SCRATCH + 0x100, attempt.to_bytes(4, "little"))
+        heartbeats = sum(event.name == "tick" for event in rig.poll_events(0.0))
+        self.assertLess(heartbeats, 200, "forty verbs took more than five heartbeats each")
+        with self.assertRaises(VerbError) as caught:
+            rig.regs(0)
+        self.assertEqual(caught.exception.reason, Nak.HART_RUNNING)
+
     def test_a_verb_is_not_refused_because_an_idle_hart_polled_the_deadline(self):
         """Parked harts take the transition lock for a moment on every pass of
         their loop. A `poke` that met one was refused BUSY: 3 of 20,000 here

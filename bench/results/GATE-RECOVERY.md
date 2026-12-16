@@ -23,10 +23,11 @@ Every row is a test in [`tests/test_gate_boot.py`](../../tests/test_gate_boot.py
 | On one hart, a `regs` sent straight after `run` is answered as if the hart were still parked | `TestGateRecovery.test_a_run_of_the_port_serving_hart_is_in_effect_before_the_next_answer` | fails within 40 attempts | 40 of 40 answered `HART_RUNNING`; 0 of 60 wrong in a separate loop |
 | With the port open and nobody reading it, the hart sending a heartbeat waits for the UART inside the gate, interrupts off and port lock held | `TestGateRecovery.test_an_unread_port_does_not_stop_the_gate` | cargo ran 1.50 s into a 0.2 s silence window, for as long as the host stayed away | both harts stopped inside the window; the abandoned frames are counted in `sysreg portdrops` |
 | A `poke` is refused `BUSY` because a parked hart was polling the transition deadline at that instant | `TestGateRecovery.test_a_verb_is_not_refused_because_an_idle_hart_polled_the_deadline` | 3 of 20,000 pokes refused with two harts running | 0 of 20,000; the test sends 12,000 |
+| With the hart that serves the port given to cargo, parked harts sleep on and each verb waits about thirty heartbeats | `TestGateRecovery.test_an_idle_hart_takes_the_port_when_its_server_is_given_to_cargo` | forty verbs took 1390 heartbeats; a `poke` took 340 ms at a 10 ms heartbeat with hart 0 running | 0.9 ms a `poke`; an idle hart takes the port |
 | The polling actuator never serves its `sysreg` mailbox | `TestGateTransition.test_local_handoff_may_name_the_hart_that_serves_the_port` | handoff to the port-serving hart waits and fails | succeeds; the constructor takes over the port |
 | Any confined hart can use a prepared transition by guessing its sequential capability | `TestGateTransition.test_remote_only_prepare_gives_no_hart_the_local_aperture` | hart 1 performs the handoff with no grant | frozen with `tval = 16` (`UNAUTHORIZED`); the operator's own `activate` still succeeds |
 
-Five rows were not in the review. One S-mode `sw` of `0x5555` to `0x10_0000`
+Six rows were not in the review. One S-mode `sw` of `0x5555` to `0x10_0000`
 made QEMU exit with status 0; that register is reserved with the timer and
 port. The `run` race surfaced when the first full-suite run of the repaired
 gate shared the host with other emulators: `run` waited for a sample of
@@ -94,6 +95,8 @@ eight-byte grant as `BAD_LENGTH`.
   (`0x7c3`); the receiver sees a damaged frame and resynchronises.
 - Every taker of the transition lock except the deadline poll waits up to
   10 ms for it.
+- A hart that leaves the port to run cargo wakes the parked harts, and one
+  of them takes the port.
 - The trap stub restores `mstatus.MPP` and `MPIE` after the handler returns.
 - `harts::park_everything` includes the calling hart.
 - The actuator loop calls `harts::service_sysreg`.
@@ -103,7 +106,7 @@ eight-byte grant as `BAD_LENGTH`.
   checks the grant first and waits a bounded 10 ms for the transition lease.
 - A refused local call freezes with its reason in `tval`.
 
-Gate size: 3379 of 4000 lines. It was 3307 by the old count, which left out the 40-line linker script and is 3347 by the count used now.
+Gate size: 3387 of 4000 lines. It was 3307 by the old count, which left out the 40-line linker script and is 3347 by the count used now.
 
 ## Not verified
 
@@ -118,9 +121,9 @@ Gate size: 3379 of 4000 lines. It was 3307 by the old count, which left out the 
 - **Lost frames.** A reply or trap report abandoned on a stalled port is
   not sent again. The operator learns of the loss from `portdrops` and from
   the gap in heartbeat counts, and reads the state back with `regs`.
-- **Slow verbs while the boot hart runs cargo.** With hart 0 running, a
-  `poke` took about 220 ms at the 10 ms heartbeat and 18 ms at 1 ms, against
-  2 ms with hart 0 parked. Measured, not investigated.
+- **Every hart busy.** With no idle hart the port is still served only from
+  timer traps, one receive buffer per heartbeat. The tests that keep every
+  hart busy run at a 10 ms heartbeat.
 - **Cells and the clock.** A checked cell cannot include `mtime`, so code
   confined to a cell cannot read the clock by address. No existing workload
   does.

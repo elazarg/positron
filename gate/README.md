@@ -3,7 +3,7 @@
 The [x86-64 EFI probe](x86/README.md) is built and counted separately.
 The gate and protocol described below run on RV64.
 
-*Current Stage-II gate: **3379/4000** lines of Rust, assembly and linker script. Everything
+*Current Stage-II gate: **3387/4000** lines of Rust, assembly and linker script. Everything
 else on this machine, the operator put there.*
 
 **What installed code cannot reach.** Every PMP layout denies S- and U-mode
@@ -26,7 +26,7 @@ It never chooses among alternatives. If you find a policy in here, that is a bug
 ```
 src/
   transition.rs transactional world handoff, grants and exact rollback    819
-  harts.rs      the hart table, parking, run/park, CSR mailboxes          573
+  harts.rs      the hart table, parking, run/park, CSR mailboxes          581
   port.rs       framing, CRC32, the resynchronising decoder, every event  362
   verbs.rs      dispatch of the twelve verbs                              323
   trap.rs       the M-mode vector, fault fixup, target-hart snapshots     300
@@ -40,7 +40,7 @@ src/
   uart.rs       byte transport semantics over the platform port            12
   ../link.ld    image layout and the gate-range symbols                    40
                                                                          ----
-                                                                         3379
+                                                                         3387
 ```
 
 The per-file numbers are `python3 tools/kloc.py --stage stage2`, in its order.
