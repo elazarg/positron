@@ -450,6 +450,44 @@ class ShadowScorer(unittest.TestCase):
                              (outcome, "unknown", False))
 
 
+class AfterProjection(unittest.TestCase):
+    """Client latency just after a projection, against the rest of the run."""
+
+    def slots(self, bump: float) -> list[tuple[int, float | None]]:
+        # 100 requests a second for 20 s; projections at 5, 10 and 15 s.
+        out: list[tuple[int, float | None]] = []
+        for index in range(2000):
+            at = index * 10_000_000
+            near = any(0 <= at - shown < 100_000_000 for shown in self.SHOWN)
+            out.append((at, 1.0 + (bump if near else 0.0)))
+        return out
+
+    SHOWN = [5_000_000_000, 10_000_000_000, 15_000_000_000]
+
+    def test_no_difference_when_a_projection_costs_the_client_nothing(self):
+        found = e4.near_and_far(self.slots(0.0), self.SHOWN)
+        self.assertEqual(found["near"]["correct"], 30)
+        self.assertEqual(found["near"]["mean_ms"], found["far"]["mean_ms"])
+
+    def test_a_delay_near_projections_shows_as_a_difference(self):
+        found = e4.near_and_far(self.slots(8.0), self.SHOWN)
+        self.assertEqual((found["near"]["mean_ms"], found["far"]["mean_ms"]), (9.0, 1.0))
+        # The guard keeps requests just before and after out of both groups.
+        self.assertEqual(found["far"]["correct"], 2000 - 3 * 100)
+
+    def test_without_projections_or_receipts_there_is_nothing_to_say(self):
+        self.assertIsNone(e4.near_and_far(self.slots(0.0), []))
+        self.assertIsNone(e4.near_and_far([], self.SHOWN))
+        self.assertIsNone(e4.after_projection(Path("/nonexistent/run")))
+
+    def test_lost_requests_are_counted_not_dropped(self):
+        slots = self.slots(0.0)
+        slots[500] = (slots[500][0], None)   # just after the first projection
+        slots[100] = (slots[100][0], None)   # far from any
+        found = e4.near_and_far(slots, self.SHOWN)
+        self.assertEqual((found["near"]["not_correct"], found["far"]["not_correct"]), (1, 1))
+
+
 class Sleeping(unittest.TestCase):
     def test_a_hart_woken_by_the_tick_is_sleeping(self):
         verdict = resident.sleeping({"wakes": 10, "answers": 1}, {"wakes": 115, "answers": 4},
@@ -925,6 +963,50 @@ class LiveResident(unittest.TestCase):
                 self.assertFalse(resident.probe_done(self.rig))
                 self.assertEqual(self.rig.peek(0x8173_8000, 40), before)
 
+    def test_4b_one_page_can_be_granted_to_the_hart_and_taken_back(self):
+        """Not used by the resident: evidence for the design note only.
+
+        The gate's `pmpshared` adds one non-executable cell to a hart. The
+        profile record's page, granted that way, is writable from the cell;
+        cleared again by whoever holds the port, it traps as before.
+        """
+        page = 0x8173_8000
+        hart = self.PROBE_HART
+        resident.stopped_context(self.rig, hart)
+        self.rig.sysreg("pmpcell", "w", resident.CELL_SETTING, hart=hart)
+        self.rig.poke(page, b"\xff" * 8)
+        self.rig.sysreg("pmpshared", "w", page | 12, hart=hart)
+        view = resident.pmp_view(resident.read_pmp(self.rig, hart),
+                                 {"record": (page, 40), "next page": (page + 0x1000, 8),
+                                  "port": (0x1000_0000, 8)})
+        self.assertEqual(view["places"]["record"]["permitted"], "rw")
+        self.assertTrue(view["places"]["next page"]["denied"])
+        self.assertTrue(view["places"]["port"]["denied"])
+        self.rig.poll_events(0.05)
+        resident.probe(self.rig, hart, self.installed, page, store=True)
+        deadline = time.monotonic() + 3
+        while time.monotonic() < deadline and not resident.probe_done(self.rig):
+            time.sleep(0.01)
+        self.assertTrue(resident.probe_done(self.rig))
+        self.assertEqual(self.rig.peek(page, 8), bytes(8))
+        # Revocation: park, clear, and the same store traps.
+        self.assertFalse(resident.stopped_context(self.rig, hart)["trapped"])
+        self.rig.sysreg("pmpshared", "w", 0, hart=hart)
+        self.rig.poke(page, b"\xff" * 8)
+        self.rig.poll_events(0.05)
+        resident.probe(self.rig, hart, self.installed, page, store=True)
+        trap = None
+        deadline = time.monotonic() + 3
+        while trap is None and time.monotonic() < deadline:
+            for event in self.rig.poll_events(0.05):
+                if event.name == "trap" and event.fields.get("hart") == hart:
+                    trap = event
+        self.assertIsNotNone(trap)
+        self.assertEqual(trap.fields["cause"], 7)
+        self.assertEqual(self.rig.peek(page, 8), b"\xff" * 8)
+        self.assertFalse(resident.probe_done(self.rig))
+        resident.stopped_context(self.rig, hart)
+
     def shadow(self, generation: list[int], **changes: Any) -> resident.Shadow:
         log = self.tmp / f"shadow-{time.monotonic_ns()}.jsonl"
         return resident.Shadow(self.link, self.installed, log, variant="scripted",
@@ -953,29 +1035,54 @@ class LiveResident(unittest.TestCase):
         self.assertNotIn("resident", entry)
         shadow.close()
 
-    def test_6_a_silent_resident_is_recorded_and_can_be_continued(self):
+    def test_6_a_silent_resident_is_recorded_and_a_fresh_start_answers(self):
         observations = repertoire()["try live"][0]["observations"]
         generation = [1]
         shadow = self.shadow(generation, deadline_s=0.4)
         shadow.HOLD_S = 0
-        resident.stopped_context(self.rig, self.HART)  # the hart is parked: no answers
+        # A hart that runs and sleeps but never answers: the probe entry,
+        # aimed at an address inside the cell.
+        resident.stopped_context(self.rig, self.HART)
+        resident.probe(self.rig, self.HART, self.installed, resident.CELL_BASE + 0xF800)
         shadow.shown(1, 8, observations)
         self.pump(shadow, 3)
-        self.assertEqual(shadow.entries[0]["outcome"], "silent")
-        # Continue it where it stopped, with nothing rewritten: it answers
-        # the record that has been waiting in its cell.
-        context = resident.stopped_context(self.rig, self.HART)
-        self.assertFalse(context["trapped"])
-        from harness.protocol.schema import Priv
-        self.rig.run(self.HART, context["pc"], {}, Priv.S)
+        entry = shadow.entries[0]
+        self.assertEqual(entry["outcome"], "silent", entry.get("detail"))
+        self.assertIsNone(shadow.parked)
+        # Started again from its entry, with nothing rewritten, the policy
+        # answers the record that has been waiting in its cell.
+        resident.stopped_context(self.rig, self.HART)
+        resident.run(self.rig, self.HART, self.installed)
         deadline = time.monotonic() + 3
         raw = None
         while time.monotonic() < deadline:
             raw, _problem = self.link.read()
-            if raw is not None and raw["seq"] == shadow.entries[0]["seq"]:
+            if raw is not None and raw["seq"] == entry["seq"]:
                 break
             time.sleep(0.02)
-        self.assertEqual(raw["op"], "try")
+        self.assertEqual((raw["seq"], raw["op"]), (entry["seq"], "try"))
+        shadow.close()
+
+    def test_6b_a_resident_something_else_parked_is_resumed_where_it_stopped(self):
+        observations = repertoire()["try live"][0]["observations"]
+        generation = [1]
+        shadow = self.shadow(generation, deadline_s=0.5)
+        shadow.HOLD_S = 0
+        self.rig.poll_events(0.05)
+        shadow.seen_running = True
+        resident.stopped_context(self.rig, self.HART)  # parked behind the shadow's back
+        shadow.shown(1, 11, observations)
+        deadline = time.monotonic() + 3
+        while shadow.resumes == 0 and time.monotonic() < deadline:
+            shadow.step(self.rig.poll_events(0.05))
+        self.assertEqual(shadow.resumes, 1)
+        self.assertIsNone(shadow.parked)
+        self.pump(shadow, 2)
+        self.assertIn(shadow.entries[0]["outcome"], ("parked", "answered"))
+        shadow.shown(1, 12, observations)
+        self.pump(shadow, 3)
+        self.assertEqual(shadow.entries[1]["outcome"], "answered",
+                         shadow.entries[1].get("detail"))
         shadow.close()
 
     def test_7_a_resident_that_traps_is_parked_and_reported(self):

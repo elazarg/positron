@@ -219,24 +219,29 @@ class Link:
         self.timebase_hz = timebase_hz
         self.seq = 0
 
-    def deliver(self, data: bytes) -> dict[str, Any]:
+    def deliver(self, data: bytes, *, nudge: bool = True) -> dict[str, Any]:
         """Write one record, publish its sequence and nudge the hart.
 
         The record goes in before the mailbox word. The resident reads the
         record only after the word changes, so it never sees half of one.
         The nudge is a `sysreg` read addressed to the hart: the gate serves
         it on that hart, which ends its `wfi`. What it reads back is the
-        cell the hart is still confined to.
+        cell the hart is still confined to. Without the nudge the hart
+        finds the record when the gate's next watchdog tick wakes it.
         """
         seq = struct.unpack_from("<Q", data, 16)[0]
         started = self.clock()
         self.port.poke_chunked(PROJECTION_CELL + 8, data)
         self.port.poke(PROJECTION_CELL, struct.pack("<Q", seq))
         published = self.clock()
-        cell = self.port.sysreg("pmpcell", hart=self.hart)
+        cell = self.port.sysreg("pmpcell", hart=self.hart) if nudge else None
         return {"seq": seq, "bytes": len(data), "crc": record.record_crc(data),
                 "started_ns": started, "published_ns": published,
                 "nudged_ns": self.clock(), "cell_read_back": cell}
+
+    def answered(self) -> int:
+        """The decision cell's mailbox word: the last sequence answered."""
+        return struct.unpack("<Q", self.port.peek(DECISION_CELL, 8))[0]
 
     def read(self) -> tuple[dict[str, Any] | None, str | None]:
         """The decision cell as it is now: `(decoded, None)` or `(None, why)`."""

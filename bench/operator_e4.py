@@ -16,7 +16,8 @@ The E0 scripted policy runs as cargo on a hart of the machine
              five-hart machine, to see what its presence costs the client.
 
 `all` runs both and writes one summary. `publish` copies a finished run's
-evidence, compressed, to a directory under `bench/results/`.
+evidence, compressed, to a directory under `bench/results/`; `--run` is an
+`all` directory or a `shadow` directory.
 
 Nothing here changes the gate, gives the resident a channel, or moves
 supervision, the journal or boot into the machine. No language model is
@@ -54,6 +55,8 @@ REPLAY_HART = 1
 SHADOW_CASES = ("inherited-intrusive", "healthy-control", "cut-after-dispatch")
 #: How many replayed records are also delivered with one bit flipped.
 CORRUPTED = 120
+#: How many are delivered with no nudge, to see how long the tick takes.
+WITHOUT_NUDGE = 40
 IDLE_S = 5.0
 
 
@@ -190,7 +193,16 @@ def boot(workdir: Path) -> tuple[Any, Any, Any]:
     transcript = Transcript(str(workdir / "transcript.jsonl"),
                             meta={"backend": raw.name,
                                   "capabilities": sorted(raw.capabilities)})
-    return raw, TranscribingRig(raw, transcript), alias
+    rig = TranscribingRig(raw, transcript)
+    inner_close = rig.close
+
+    def close() -> None:
+        try:
+            inner_close()
+        finally:
+            transcript.close()
+    rig.close = close  # type: ignore[method-assign]
+    return raw, rig, alias
 
 
 def replay(out: Path, root: Path = ARCHIVE, limit: int | None = None) -> dict[str, Any]:
@@ -296,6 +308,27 @@ def replay(out: Path, root: Path = ARCHIVE, limit: int | None = None) -> dict[st
                                       "outcomes": dict(sorted(outcomes.items())),
                                       "examples": examples}
 
+        # With nobody to nudge it, when does it notice a record? This is what
+        # a supervisor on another hart would get, since cargo cannot wake cargo.
+        noticed: list[float] = []
+        unanswered = 0
+        for index, data in enumerate(records[:WITHOUT_NUDGE]):
+            time.sleep(0.013 * (index % 7))  # vary the phase against the tick
+            link.seq += 1
+            sent = link.deliver(record_with_seq(data, link.seq), nudge=False)
+            deadline = time.monotonic() + 1.0
+            while time.monotonic() < deadline and link.answered() != link.seq:
+                pass
+            if link.answered() == link.seq:
+                noticed.append(round((link.clock() - sent["published_ns"]) / 1e6, 2))
+            else:
+                unanswered += 1
+        extra["without_nudge"] = {
+            "delivered": min(WITHOUT_NUDGE, len(records)), "unanswered_within_1s": unanswered,
+            "answer_ms": _spread(noticed), "tick_ms": hello.tick_us / 1e3,
+            "note": "host time from publishing the sequence word to reading the answer's; "
+                    "each read of the word is itself a port exchange"}
+
         # Left alone, does it sleep? Its own wake counter and the host's
         # account of each vCPU thread over an idle stretch.
         if records:
@@ -390,12 +423,8 @@ def _spread(values: list[float]) -> dict[str, Any] | None:
 # -- shadow ------------------------------------------------------------------------------------
 
 
-def latency_values(run: Path) -> tuple[dict[int, list[float]], int] | None:
-    """Per-window latencies of correct replies, and the count of other slots.
-
-    Read from the client's private receipt log, which neither worker sees.
-    Latency counts from the scheduled release. None when the log is missing.
-    """
+def receipt_slots(run: Path) -> tuple[dict[str, Any], list[dict[str, Any]]] | None:
+    """The client's private receipt log: its header and one entry per slot."""
     path = run / "private" / "receipts.jsonl"
     if path.is_file():
         lines = path.read_text(encoding="utf-8").splitlines()
@@ -405,20 +434,107 @@ def latency_values(run: Path) -> tuple[dict[int, list[float]], int] | None:
     else:
         return None
     header: dict[str, Any] = {}
-    per_window: dict[int, list[float]] = {}
-    other = 0
+    slots = []
     for line in lines:
         item = json.loads(line)
         if item.get("kind") == "header":
             header = item
         elif item.get("kind") == "slot":
-            if item.get("outcome") == "correct" and item.get("reply_ns") is not None:
-                window = item["slot"] // (header["rate_hz"] * header["window_s"])
-                per_window.setdefault(window, []).append(
-                    (item["reply_ns"] - item["scheduled_ns"]) / 1e6)
-            else:
-                other += 1
+            slots.append(item)
+    return (header, slots) if header else None
+
+
+def _latency_ms(slot: dict[str, Any]) -> float | None:
+    """Latency from the scheduled release, for a correct reply; else None."""
+    if slot.get("outcome") == "correct" and slot.get("reply_ns") is not None:
+        return (slot["reply_ns"] - slot["scheduled_ns"]) / 1e6
+    return None
+
+
+def latency_values(run: Path) -> tuple[dict[int, list[float]], int] | None:
+    """Per-window latencies of correct replies, and the count of other slots.
+
+    Read from the client's private receipt log, which neither worker sees.
+    None when the log is missing.
+    """
+    found = receipt_slots(run)
+    if found is None:
+        return None
+    header, slots = found
+    per_window: dict[int, list[float]] = {}
+    other = 0
+    for slot in slots:
+        value = _latency_ms(slot)
+        if value is None:
+            other += 1
+        else:
+            window = slot["slot"] // (header["rate_hz"] * header["window_s"])
+            per_window.setdefault(window, []).append(value)
     return per_window, other
+
+
+#: This run's choice: requests released within this long after a projection
+#: was shown are "near" it, and those within the guard on either side of any
+#: projection are in neither group.
+NEAR_MS = 100.0
+GUARD_MS = 500.0
+
+
+def near_and_far(slots: list[tuple[int, float | None]], shown_ns: list[int],
+                 near_ms: float = NEAR_MS, guard_ms: float = GUARD_MS
+                 ) -> dict[str, Any] | None:
+    """Client latency just after each projection, against the rest of the run.
+
+    A projection is shown, the external worker decides, and then (in the
+    resident arm) the port and the supervisor's thread are busy with the
+    resident for some tens of milliseconds. Requests released in that
+    stretch are compared with requests of the same run released well away
+    from any projection. The contrast is within one run, so a host that is
+    slow throughout moves both groups. None when either input is empty.
+    """
+    if not slots or not shown_ns:
+        return None
+    near: list[float] = []
+    far: list[float] = []
+    lost = {"near": 0, "far": 0}
+    for scheduled, value in slots:
+        offsets = [(scheduled - at) / 1e6 for at in shown_ns]
+        if any(0 <= offset < near_ms for offset in offsets):
+            group, name = near, "near"
+        elif any(-guard_ms <= offset < guard_ms for offset in offsets):
+            continue
+        else:
+            group, name = far, "far"
+        if value is None:
+            lost[name] += 1
+        else:
+            group.append(value)
+
+    def stats(values: list[float], missing: int) -> dict[str, Any]:
+        if not values:
+            return {"correct": 0, "not_correct": missing}
+        out = _percentiles(values, missing)
+        out["mean_ms"] = round(statistics.fmean(values), 3)
+        return out
+    return {"projections": len(shown_ns), "near_ms": near_ms, "guard_ms": guard_ms,
+            "near": stats(near, lost["near"]), "far": stats(far, lost["far"])}
+
+
+def _shown_and_slots(run: Path) -> tuple[list[tuple[int, float | None]], list[int]] | None:
+    found = receipt_slots(run)
+    journal = run / "journal.jsonl"
+    if found is None or not journal.is_file():
+        return None
+    shown = [entry["mono_ns"] for entry in
+             (json.loads(line) for line in journal.read_text(encoding="utf-8").splitlines())
+             if entry.get("kind") == "observation"]
+    return [(slot["scheduled_ns"], _latency_ms(slot)) for slot in found[1]], shown
+
+
+def after_projection(run: Path) -> dict[str, Any] | None:
+    """`near_and_far` for one run, from its journal and the client's receipts."""
+    found = _shown_and_slots(run)
+    return None if found is None else near_and_far(*found)
 
 
 def _percentiles(values: list[float], other: int = 0) -> dict[str, Any]:
@@ -441,6 +557,30 @@ def latency(run: Path) -> dict[str, Any] | None:
     out = _percentiles([v for values in per_window.values() for v in values], other)
     out["window_p95_ms"] = [_percentiles(per_window[w])["p95_ms"] for w in sorted(per_window)]
     return out
+
+
+def pooled_after_projection(out: Path, results: dict[str, Any],
+                            only_valid: bool = False) -> dict[str, Any]:
+    """`near_and_far` over every run of an arm at once.
+
+    Slot times of different runs never coincide (one monotonic clock, runs
+    in sequence), so the runs' slots and projection times can be pooled.
+    """
+    table: dict[str, Any] = {}
+    for arm in ("resident", "absent"):
+        slots: list[tuple[int, float | None]] = []
+        shown: list[int] = []
+        runs = 0
+        for label, entry in results.items():
+            if entry["arm"] != arm or (only_valid and entry.get("invalid_fixture") is not False):
+                continue
+            found = _shown_and_slots(out / label)
+            if found is not None:
+                slots.extend(found[0])
+                shown.extend(found[1])
+                runs += 1
+        table[arm] = {"runs": runs, **(near_and_far(slots, shown) or {})}
+    return table
 
 
 def pooled_latency(out: Path, results: dict[str, Any]) -> dict[str, Any]:
@@ -615,6 +755,7 @@ def shadow(out: Path, cases: tuple[str, ...] = SHADOW_CASES, repeat: int = 1
                     entry["error"] = f"{type(exc).__name__}: {exc}"
                 entry["latency"] = latency(run)
                 entry["loadavg"] = _loadavg(run)
+                entry["after_projection"] = after_projection(run)
                 summary = shadow_summary(run)
                 if summary is not None:
                     _write_json(run / "shadow.json", summary)
@@ -624,6 +765,9 @@ def shadow(out: Path, cases: tuple[str, ...] = SHADOW_CASES, repeat: int = 1
                 _write_json(out / "summary.json", shadow_totals(results))
     totals = shadow_totals(results)
     totals["pooled_latency"] = pooled_latency(out, results)
+    totals["after_projection"] = {
+        "all runs": pooled_after_projection(out, results),
+        "valid fixtures only": pooled_after_projection(out, results, only_valid=True)}
     _write_json(out / "summary.json", totals)
     return totals
 
@@ -690,8 +834,20 @@ def describe(label: str, entry: dict[str, Any]) -> str:
 # -- publishing ------------------------------------------------------------------------------
 
 
-def publish(run: Path, to: Path) -> None:
-    """Copy a finished `all` run's evidence for publication, compressed."""
+#: What a reduced copy of a shadow run keeps: enough to recompute the
+#: comparison with the external worker and the client's latency, without the
+#: port transcript and the sampler log.
+REDUCED_PLAIN = ("journal.jsonl", "journal.jsonl.head", "score.json", "final-state.json",
+                 "resident.jsonl", "shadow.json", "world.json", "transcript-check.json")
+
+
+def publish(run: Path, to: Path, reduced: bool = False) -> None:
+    """Copy a finished run's evidence for publication, compressed.
+
+    `reduced` leaves out each shadow run's port transcript, sampler log and
+    worker files. The archived `score.json` is then the one computed when
+    the run was made and cannot be recomputed from the copy.
+    """
     from bench import operator_e0
 
     to.mkdir(parents=True, exist_ok=True)
@@ -705,19 +861,34 @@ def publish(run: Path, to: Path) -> None:
             if (run / "replay" / name).is_file():
                 (target / (name + ".xz")).write_bytes(
                     lzma.compress((run / "replay" / name).read_bytes(), preset=9))
-    if (run / "shadow").is_dir():
-        target = to / "shadow"
-        target.mkdir(exist_ok=True)
-        if (run / "shadow" / "summary.json").is_file():
-            shutil.copyfile(run / "shadow" / "summary.json", target / "summary.json")
-        for item in sorted((run / "shadow").iterdir()):
-            if not (item / "private" / "manifest.json").is_file():
-                continue
-            operator_e0.archive(item, target / item.name)
-            for name in ("resident.jsonl", "shadow.json"):
+    source = run / "shadow" if (run / "shadow").is_dir() else run
+    if (source / "summary.json").is_file() and source != run:
+        (to / "shadow").mkdir(exist_ok=True)
+    target = to / "shadow" if source != run else to
+    for item in sorted(source.iterdir()):
+        if not (item / "private" / "manifest.json").is_file():
+            continue
+        copy = target / item.name
+        if reduced:
+            (copy / "private").mkdir(parents=True, exist_ok=True)
+            for name in REDUCED_PLAIN:
                 if (item / name).is_file():
-                    shutil.copyfile(item / name, target / item.name / name)
-    if (run / "summary.json").is_file():
+                    shutil.copyfile(item / name, copy / name)
+            for name in ("manifest.json", "injection.json"):
+                if (item / "private" / name).is_file():
+                    shutil.copyfile(item / "private" / name, copy / "private" / name)
+            receipts = item / "private" / "receipts.jsonl"
+            if receipts.is_file():
+                (copy / "private" / "receipts.jsonl.xz").write_bytes(
+                    lzma.compress(receipts.read_bytes(), preset=9))
+            continue
+        operator_e0.archive(item, copy)
+        for name in ("resident.jsonl", "shadow.json"):
+            if (item / name).is_file():
+                shutil.copyfile(item / name, copy / name)
+    if (source / "summary.json").is_file():
+        shutil.copyfile(source / "summary.json", target / "summary.json")
+    if source != run and (run / "summary.json").is_file():
         shutil.copyfile(run / "summary.json", to / "summary.json")
 
 
@@ -738,6 +909,8 @@ def main(argv: list[str] | None = None) -> int:
     keep = sub.add_parser("publish", help="copy a run's evidence for publication")
     keep.add_argument("--run", type=Path, required=True)
     keep.add_argument("--to", type=Path, required=True)
+    keep.add_argument("--reduced", action="store_true",
+                      help="leave out each shadow run's transcript and sampler log")
     args = parser.parse_args(argv)
 
     if args.command == "replay":
@@ -761,7 +934,7 @@ def main(argv: list[str] | None = None) -> int:
                                      for k in ("deliveries", "outcomes", "comparison")}},
                          indent=1))
         return 0
-    publish(args.run, args.to)
+    publish(args.run, args.to, args.reduced)
     return 0
 
 
