@@ -118,7 +118,8 @@ Use the **UEFI SanDisk** entry for the prepared stick labeled `POSITRON`.
 Its default is the combined Bluetooth and keyboard image. The
 [Ubuntu installer and GRUB were removed](bench/results/X86-BLE.md#ubuntu-removal).
 The [local kit](gate/x86/ble/README.md#prepare-a-spare-stick)
-checks three Intel firmware pairs. Run Bleak on the other computer, then
+checks three Intel firmware pairs. On the other computer,
+[scan the boot QR or type the key](gate/x86/ble/README.md#first-physical-round-trip), then
 load [type.seed](gate/x86/ble/type.seed) to use the built-in keyboard in a
 program. The [screen](bench/results/x86-ble/console.png) shows who receives
 each keystroke. The old numeric operator remains at `EFI/POSITRON/LINK2.EFI`.

@@ -1,0 +1,53 @@
+{
+  "physical_camera": false,
+  "qemu": [
+    {
+      "accel": "kvm",
+      "physical": false,
+      "efi_sha256": "d5125fadc27e591268acfdcb89b1a40a524bdd6b3bc81cd7e575afb358a43d3a",
+      "scans_equal_to_digits": 2,
+      "authenticated": 2,
+      "cleared_after_auth": 2,
+      "old_key_rejected": true,
+      "vectors": {
+        "reference_matches": 256,
+        "decoded": 256,
+        "perspective_and_blur": 32
+      }
+    },
+    {
+      "accel": "tcg",
+      "physical": false,
+      "efi_sha256": "d5125fadc27e591268acfdcb89b1a40a524bdd6b3bc81cd7e575afb358a43d3a",
+      "scans_equal_to_digits": 2,
+      "authenticated": 2,
+      "cleared_after_auth": 2,
+      "old_key_rejected": true,
+      "vectors": {
+        "reference_matches": 256,
+        "decoded": 256,
+        "perspective_and_blur": 32
+      }
+    }
+  ],
+  "columns": [
+    "connections",
+    "retries",
+    "sum"
+  ],
+  "operator_runs": {
+    "warm": [4, 1, 91],
+    "kvm-16": [4, 1, 91],
+    "kvm-ax211": [4, 1, 91],
+    "tcg-16": [4, 1, 91],
+    "tcg-ax211": [4, 1, 91],
+    "readback-16": [4, 1, 91],
+    "readback-ax211": [4, 1, 91]
+  },
+  "unknown_usb_rejected_with_local_typing": [
+    "tcg",
+    "kvm"
+  ],
+  "verified_usb_files": 93,
+  "unchanged_files": 90
+}

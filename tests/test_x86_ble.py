@@ -11,7 +11,7 @@ import tempfile
 import unittest
 from hashlib import sha256
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from bench import ble_timing
 from harness import x86_ble as ble
@@ -19,6 +19,41 @@ from tools import build_x86, x86_ble_kit
 
 
 class ProtocolTests(unittest.TestCase):
+    def test_camera_key_is_one_exact_hex_symbol(self):
+        decoder = Mock()
+        key = bytes(range(16))
+        symbol = key.hex().upper().encode()
+        with patch.dict("sys.modules", {"zxingcpp": decoder}):
+            for codes, expected in [
+                ([], None),
+                ([symbol], key),
+                ([symbol, symbol], None),
+                ([symbol[:-1]], None),
+                ([symbol + b"\n"], None),
+                ([b"https://example.org"], None),
+                ([bytes(32)], None),
+            ]:
+                decoder.read_barcodes.return_value = [Mock(bytes=value) for value in codes]
+                self.assertEqual(ble.frame_key(object()), expected)
+
+    def test_camera_closes_on_success_cancel_and_error(self):
+        cv = Mock()
+        device = cv.VideoCapture.return_value
+        frame = Mock(shape=(720, 1280, 3))
+        device.read.return_value = True, frame
+        cv.getWindowProperty.return_value = 1
+        with patch.dict("sys.modules", {"cv2": cv}), patch.object(ble, "frame_key") as reader:
+            reader.return_value = bytes(range(16))
+            self.assertEqual(ble.camera_key(0), reader.return_value)
+            cv.waitKey.return_value = 27
+            with self.assertRaises(KeyboardInterrupt):
+                ble.camera_key(0)
+            device.read.return_value = False, None
+            with self.assertRaises(OSError):
+                ble.camera_key(0)
+        self.assertEqual(device.release.call_count, 3)
+        self.assertEqual(cv.destroyAllWindows.call_count, 2)
+
     def test_encoding_and_labels(self):
         self.assertEqual(
             ble.assemble("set r15 0xf00d\nloop: jz r15 loop\nhalt"),
@@ -139,6 +174,7 @@ class MachineTests(unittest.IsolatedAsyncioTestCase):
                 src / "machine.c",
                 src / "auth.c",
                 src / "att.c",
+                src / "qr.c",
                 "-DBLE_BOOT",
                 "-I",
                 str(src.parent),
@@ -176,6 +212,17 @@ class MachineTests(unittest.IsolatedAsyncioTestCase):
         self.lib.seed_init(self.key)
         self.lib.att_reset()
         self.op = ble.Operator(self, self.key)
+
+    def test_qr_matches_version_2_m_alphanumeric_mask_zero(self):
+        # Independent matrix from qrcode 8.2 for a deterministic public vector.
+        matrix = ctypes.create_string_buffer(625)
+        self.lib.key_qr.argtypes = ctypes.c_char_p, ctypes.c_void_p
+        self.lib.key_qr.restype = None
+        self.lib.key_qr(bytes(range(16)), matrix)
+        self.assertEqual(
+            sha256(bytes(x & 1 for x in matrix.raw)).hexdigest(),
+            "5b5201808d27b6f82fa0c62c957b0da3b3dd61344bd130db779c4c685875ba09",
+        )
 
     def call(self, packet, fn=None):
         buf = ctypes.create_string_buffer(176)

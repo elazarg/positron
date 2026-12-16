@@ -12,7 +12,9 @@ target state is volatile.
 **Physical status.** The [readback and QEMU tests](../../../bench/results/X86-BLE.md)
 passed. The [Predator](../../../bench/results/X86-BLE.md#predator-over-bluetooth)
 reported 34 USB buffers and ran programs over a direct Bluetooth connection
-from the ThinkPad. The ThinkPad has yet to run this EFI as the target.
+from the ThinkPad. The [new QR option](../../../bench/results/X86-BLE.md#boot-key-qr)
+has passed in emulation. Camera acquisition on a physical boot and the
+ThinkPad as target are still open.
 
 | Target | PCI 00:14.0 | Internal USB device | Intel firmware family |
 |---|---|---|---|
@@ -133,9 +135,22 @@ Flush, remount read-only and compare the two files.
    The machine must already permit this unsigned image.
    The image resets the Intel USB controller, including
    other ports on that controller. It uses the built-in keyboard only.
-3. Wait for **ADVERTISING**. Keep the 32 hex digits private. Do not share
-   a screenshot with the key visible. Start the following on the ThinkPad
-   and enter the key at the hidden prompt. No OS pairing is required.
+3. Wait for **ADVERTISING**. The QR contains the same secret as the 32
+   digits. Keep both off chat, recordings and shared screens. Bluetooth
+   discovery locates the target. Possession of this secret authorizes
+   commands. This image stores no operator identity between boots.
+
+For local camera input, aim the operator laptop at the QR. Bring it close
+enough to see the square and its white border. The preview closes after a
+scan, Esc or a one-minute timeout. The client processes frames locally and
+does not save them. Use `--camera 1` to select the second camera.
+
+```sh
+uv run --no-project --with bleak==3.1.0 --with opencv-python==5.1.0.95 \
+  --with zxing-cpp==3.2.2 python -m harness.x86_ble --camera
+```
+
+For manual entry use the hidden prompt. No OS pairing is required.
 
 ```sh
 uv run --no-project --with bleak==3.1.0 python -m harness.x86_ble
@@ -147,7 +162,8 @@ The footer shows the decimal **USB BUFFERS** count. The driver has stopped
 and a retry requires a new boot. A frozen startup stage can indicate a hang.
 
 If multiple targets advertise, pass `--address` with the local Bluetooth
-device address. Expect `next=1 empty` and the key to disappear from the target.
+device address. Expect `next=1 empty` and both the key and QR to disappear.
+If a secret was shared, press F2 and use the new one.
 At the `ble>` prompt enter
 
 ```text
@@ -235,6 +251,21 @@ addresses, firmware, screen photos showing secrets and private sessions.
 | LINK DOWN 00000500–00000502 | CPU random number generation failed or unavailable |
 | LINK DOWN 00000503 | Unexpected return from the radio loop |
 | LINK DOWN 00000504 | No usable UEFI stall measurement. USB takeover was skipped. |
+
+## What can be replaced live
+
+Use `load` and `run` for a new version of a program. The target stages up
+to 4 KiB and checks the full digest, instructions and branch targets
+before replacing the current program. Rejection leaves the old program
+installed. A successful load resets the registers and program counter.
+The 64 KiB of program RAM survives, so agree on its layout across versions.
+If a new program faults, its earlier writes remain. Keep the previous
+source and save any valuable state before trying a change.
+
+The EFI loader, interpreter, USB driver, Bluetooth transport and boot
+display are part of this image. Updating them requires a new USB boot.
+The radio link depends on those components, and this version has no
+independent supervisor to restore them if a replacement fails.
 
 ## Programming model
 

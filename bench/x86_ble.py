@@ -105,11 +105,20 @@ class Peer:
         raise ValueError("Overlong GATT reply")
 
 
+def check_hidden(shot):
+    _, pixel = panel(shot)
+    for x0, x1, y0, y1 in ((0, 384, 134, 148), (430, 496, 94, 160)):
+        check(
+            all(pixel(x, y) == b"\x07\x15\x21" for x in range(x0, x1) for y in range(y0, y1)),
+            "Boot key or QR still visible",
+        )
+
+
 async def exercise(peer, key, capture, press):
     op = ble.Operator(peer, key)
     state = await op.request()
     check(state.next == 1 and state.state == "empty", "Expected a fresh machine")
-    check(panel(capture())[0](0, 134, 32) == "?" * 32, "Boot secret still visible")
+    check_hidden(capture())
     forged = ble.encode(bytes(16), 1, ble.WRITE, 32, b"x")
     check(not await peer.transfer(forged), "Wrong key accepted")
     old = ble.encode(key, 1, ble.WRITE, 32, b"old")
@@ -188,6 +197,7 @@ async def exercise(peer, key, capture, press):
     check(not await peer.transfer(ble.encode(key, 1, ble.WRITE, 32, b"x")), "Old key accepted")
     replacement = ble.Operator(peer, new)
     fresh = await replacement.request()
+    check_hidden(capture())
     check(
         fresh.next == 1
         and fresh.value == finished.value
@@ -263,12 +273,7 @@ def preview(accel, output):
             and pixel(216, 211) == green,
             "Expected a central minus and an orbiting plus",
         )
-        check(
-            all(
-                pixel(x, y) == bytes.fromhex("071521") for x in range(384) for y in range(134, 148)
-            ),
-            "Refusing to save a screen with a visible boot key",
-        )
+        check_hidden(shot)
         with output.open("xb") as stream:
             stream.write(shot)
 

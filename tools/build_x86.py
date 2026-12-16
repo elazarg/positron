@@ -18,7 +18,7 @@ OUTPUT = ROOT / "build/x86"
 UNITS = ("efi.c", "platform.c", "display.c", "probe.c", "traps.S")
 LINK_UNITS = ("efi.c", "platform.c", "link_display.c", "probe.c", "traps.S", "keyboard.c", "link.c", "radio.c", "program.c")
 BLE_UNITS = ("efi.c", "keyboard.c", "ble/start.S", "ble/console.c", "ble/auth.c", "ble/machine.c",
-             "ble/usb.c", "ble/intel.c", "ble/hci.c", "ble/att.c")
+             "ble/usb.c", "ble/intel.c", "ble/hci.c", "ble/att.c", "ble/qr.c")
 FLAGS = ("--target=x86_64-pc-windows-msvc", "-std=c11", "-ffreestanding", "-mno-red-zone",
          "-mgeneral-regs-only", "-fno-stack-protector", "-fno-builtin", "-Wall", "-Wextra",
          "-Werror", "-O2")

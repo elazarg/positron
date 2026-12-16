@@ -46,6 +46,7 @@ void local_key(u8 c);
 void console_byte(u8 c);
 int keyboard_step(void);
 void rekey(void);
+void key_qr(const u8 *key, u8 modules[25][25]);
 void authenticated(u32 next);
 void show_auth(u32 next);
 void disconnected(void);

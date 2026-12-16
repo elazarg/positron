@@ -255,6 +255,35 @@ the first read of the sum. Skip the bars demo to keep the emblem visible.
 The record contains public observations and test results. The image hash
 comes from the stick readback. There was no in-guest attestation.
 
+## Boot key QR
+
+The physical operator run above used manual entry. The [next EFI
+build](x86-ble/qr-manifest.json) displays a QR and the same 32 uppercase
+digits. Its [encoder](../../gate/x86/ble/qr.c) uses a single version 2-M
+alphanumeric block with fixed mask 0. See the [block sizes](https://www.thonky.com/qr-code-tutorial/error-correction-table)
+and [format bits](https://www.thonky.com/qr-code-tutorial/format-version-tables).
+Anyone with a clear view can obtain the secret. This changes key entry
+only. Traffic is still visible and the operator is authorized for one boot.
+
+The [bench](../../bench/ble_qr.py) decoded the initial key and an F2
+replacement from the virtual display in memory. Both matched the digits,
+authenticated and disappeared from the screen. The old key failed after
+rotation. The [results](x86-ble/qr.json) include 256 public test matrices
+compared against an independent encoder, 256 matching reads by ZXing and
+32 reads with simulated perspective and blur. Run after the EFI build.
+
+```sh
+for accel in kvm tcg; do
+  uv run --no-project --with opencv-python==5.1.0.95 --with zxing-cpp==3.2.2 \
+    --with qrcode==8.2 python -m bench.ble_qr --accel "$accel" --vectors
+done
+```
+
+The SanDisk received the new loader, operator and guide after a local
+backup. The remaining 90 files matched the previous inventory. Both
+read-only USB file trials passed again. These checks exercise the decoder
+and emulated display. A physical laptop-to-laptop QR scan remains open.
+
 ## Physical evidence and open work
 
 The Predator PH315-52 reported Intel USB host 8086:A36D and Bluetooth

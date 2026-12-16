@@ -7,10 +7,12 @@ import asyncio
 import getpass
 import hmac
 import os
+import re
 import secrets
 import shlex
 import stat
 import struct
+import time
 from dataclasses import dataclass
 from hashlib import sha256
 from pathlib import Path
@@ -291,10 +293,56 @@ def private_key(path):
     return key
 
 
+def frame_key(frame):
+    """Accept one QR containing exactly the 32 printed hex digits."""
+    import zxingcpp
+
+    codes = zxingcpp.read_barcodes(frame, formats=zxingcpp.BarcodeFormat.QRCode)
+    if len(codes) == 1 and re.fullmatch(rb"[0-9A-F]{32}", codes[0].bytes):
+        return bytes.fromhex(codes[0].bytes.decode("ascii"))
+    return None
+
+
+def camera_key(index):
+    """Read locally, without saving a camera frame or opening a URL."""
+    import cv2
+
+    if index < 0:
+        raise ValueError("Choose a nonnegative camera index")
+    title = "POSITRON - Show the boot QR - Esc cancels"
+    camera = cv2.VideoCapture(index)
+    window = False
+    try:
+        if not camera.isOpened():
+            raise OSError("Camera unavailable. Check the index or use the typed key.")
+        camera.set(cv2.CAP_PROP_FRAME_WIDTH, 1920)
+        camera.set(cv2.CAP_PROP_FRAME_HEIGHT, 1080)
+        end = time.monotonic() + 60
+        while time.monotonic() < end:
+            ok, frame = camera.read()
+            if not ok:
+                raise OSError("Camera frame unavailable")
+            scale = min(1, 960 / frame.shape[1], 540 / frame.shape[0])
+            cv2.imshow(title, cv2.resize(frame, None, fx=scale, fy=scale))
+            window = True
+            if cv2.waitKey(10) == 27 or cv2.getWindowProperty(title, cv2.WND_PROP_VISIBLE) < 1:
+                raise KeyboardInterrupt
+            key = frame_key(frame)
+            if key is not None:
+                return key
+        raise TimeoutError("No boot QR found in 60 seconds. Move closer or type the key.")
+    finally:
+        camera.release()
+        if window:
+            cv2.destroyAllWindows()
+
+
 async def main(args):
     link = Bluetooth(args.address)
     if args.key_file:
         key = private_key(args.key_file)
+    elif args.camera is not None:
+        key = camera_key(args.camera)
     else:
         key = bytes.fromhex(getpass.getpass("Private boot key on target: "))
     if len(key) != 16:
@@ -332,15 +380,21 @@ if __name__ == "__main__":
     access.add_argument(
         "--key-file", type=Path, help="read a private key saved on the operator only"
     )
+    parser.add_argument(
+        "--camera", type=int, nargs="?", const=0, help="scan boot QR with camera N (default 0)"
+    )
     parser.add_argument("--address", help="Bluetooth device address if several targets are present")
     parser.add_argument(
         "-c", "--command", action="append", default=[], help="run in order, then disconnect"
     )
+    args = parser.parse_args()
+    if args.camera is not None and args.key_file:
+        parser.error("Choose one of --camera and --key-file")
     try:
-        asyncio.run(main(parser.parse_args()))
+        asyncio.run(main(args))
     except (KeyboardInterrupt, EOFError):
         pass
     except ImportError as exc:
-        parser.exit(1, f"{exc}. Install the optional Bleak client for physical Bluetooth.\n")
+        parser.exit(1, f"{exc}. Install bleak for Bluetooth and opencv-python and zxing-cpp for QR.\n")
     except (OSError, ValueError) as exc:
         parser.exit(1, f"{exc}\n")

@@ -260,7 +260,11 @@ The USB product determines the version query. The interface supplies
 configuration, interrupt packet size and polling interval. Bulk endpoints,
 Intel identity and the selected firmware hashes remain checked.
 Both paths then share one HCI, ATT and program protocol. A Bluetooth
-peripheral carries authenticated messages from one operator. Each accepted
+peripheral carries authenticated messages from one operator. Discovery is
+public. The local console presents a fresh secret as hex digits and a QR
+encoding the same digits. The operator can enter or scan it locally.
+The first authenticated request erases both representations from the
+display. F2 replaces both and invalidates the old secret. Each accepted
 number has at most one effect under the current volatile key. The most recent
 receipt survives a disconnect. An authenticated status query has a fresh
 challenge and leaves that receipt alone. Power loss discards everything.

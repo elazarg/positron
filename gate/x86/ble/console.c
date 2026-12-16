@@ -98,14 +98,14 @@ static void buffer_count(void) {
 void disconnected(void) {
     if (visible) return;
     verified = 0;
-    box(&panel, 0, 102, 496, 54, BG);
+    box(&panel, 0, 94, 496, 66, BG);
     text(&panel, 0, 110, 2, DIM, "KEY HIDDEN / F2 TO CHANGE");
 }
 
 void show_auth(u32 next) {
     phase("OPERATOR", next);
     if (!verified) {
-        box(&panel, 0, 102, 496, 54, BG);
+        box(&panel, 0, 94, 496, 66, BG);
         text(&panel, 0, 110, 2, GREEN, "AUTHENTICATED");
         visible = 0;
         verified = 1;
@@ -113,7 +113,7 @@ void show_auth(u32 next) {
 }
 
 _Noreturn void stop(u32 code) {
-    box(&panel, 0, 102, 496, 54, BG);
+    box(&panel, 0, 94, 496, 66, BG);
     status_line("LINK DOWN", code);
     text(&panel, 0, 110, 2, RED, "LOCAL KEYBOARD ONLY");
     if (last_phase) {
@@ -175,12 +175,19 @@ void rekey(void) {
     seed_init((u8 *)secret);
     visible = 1;
     verified = 0;
-    box(&panel, 0, 102, 496, 54, BG);
+    box(&panel, 0, 94, 496, 66, BG);
     text(&panel, 0, 108, 1, DIM, "PRIVATE BOOT KEY / ENTER ON THE OPERATOR / DO NOT SHARE");
     char hex[33] = {0};
     for (u32 i = 0; i < 32; i++)
         hex[i] = "0123456789ABCDEF"[(((u8 *)secret)[i / 2] >> (i % 2 ? 0 : 4)) & 15];
     text(&panel, 0, 134, 2, WHITE, hex);
+    u8 qr[25][25];
+    key_qr((const u8 *)secret, qr);
+    /* Four light modules of quiet zone on all sides. Clear with the digits. */
+    box(&panel, 430, 94, 66, 66, 0xffffff);
+    for (u32 y = 0; y < 25; y++)
+        for (u32 x = 0; x < 25; x++)
+            if (qr[y][x] & 1) box(&panel, 438 + x * 2, 102 + y * 2, 2, 2, 0);
 }
 
 _Noreturn void bootstrap(const struct boot_info *boot) {
