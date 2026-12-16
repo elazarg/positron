@@ -164,3 +164,43 @@ cables. The trial did not isolate cable speed, connector routing or
 controller support. A successful host-side enumeration would still leave
 the native transport and host driver to implement. Keep the keyboard
 available through any future device failure.
+
+## Review follow-up
+
+These notes were added on 16 December 2026 after the [combined review](../../REVIEW.md).
+The records and numbers above are unchanged.
+
+### Template compiler without the EFI toolchain
+
+Every earlier test of [the template compiler](../../gate/x86/program.c)
+booted the EFI image. That needs clang and a PE linker, so a host without
+them skipped all of it. The compiler is plain C. A host build now checks
+it wherever any C compiler is installed.
+
+```sh
+python3 -m unittest -v tests.test_x86_program.HostCompiled
+```
+
+The test builds `program.c` as a shared library with `cc`, `gcc` or
+`clang` and calls `compile_program` directly. A second table of the same
+instruction sequences lives in [the Python model](../../harness/x86_program.py)
+as `native`. For each word, each literal from 0 to 79, 600 seeded random
+valid programs and 4,000 seeded random bodies the test compares the bytes
+from C with the predicted bytes. Both sides must accept or refuse the
+same bodies, and a refusal must leave the resident program unchanged. On
+an x86-64 host the emitted bytes are then run from an executable page,
+with a return in place of the final `int 0x80`, and the result is compared
+with `evaluate` for boundary and random inputs. The cases include 24
+words, a stack 16 deep, the longest code any 24 words can produce (173
+bytes of the 387-byte buffer) and 25 words. A deliberately wrong Python
+table fails the comparison.
+
+On 16 December 2026 the seven tests passed with GCC 15.2.0 on x86-64. The
+host run differs from the gate in three ways. The compiler and flags are
+not the ones that build the image. The code runs in a Linux process, not
+at ring 3 under the gate's page tables. The return path through the trap
+handler is not exercised. The [live differential test](../../tests/test_x86_program.py)
+still covers those on a booted image. With no C compiler the seven tests
+skip and say that the templates are unchecked. On another CPU, or where
+an executable page is refused, the byte comparisons still run and
+`test_emitted_code_was_executed` skips with the reason.
