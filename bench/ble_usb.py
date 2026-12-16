@@ -67,6 +67,7 @@ class Controller:
         self.receive_errors = deque()
         self.acl = deque()
         self.replies = deque()
+        self.interval_requests = 0
         self.advertising = False
         self.commands = []
         self.config = 0
@@ -211,7 +212,15 @@ class Controller:
                     ):
                         self.event(bytes.fromhex("ff 05 06 00 09 fc 00"))
                 else:
-                    self.replies.append(data[10:])
+                    p = data[10:]
+                    if p[6:8] == b"\x05\0":
+                        if p != struct.pack("<4HBB5H", 1, 16, 12, 5, 18, 1, 8, 12, 12, 0, 500):
+                            raise ValueError("Unexpected LE connection parameters")
+                        self.interval_requests += 1
+                        # The central can decline the suggestion. ATT must still work.
+                        self.acl.append(bytes.fromhex("0120 0a00 0600 0500 13 01 0200 0100"))
+                    else:
+                        self.replies.append(p)
                     self.event(bytes.fromhex("13 05 01 0100 0100"))
             else:
                 raise ValueError("Unexpected USB bulk endpoint")
@@ -237,9 +246,11 @@ class Controller:
         self.event(bytes.fromhex("05 04 00 0100 13"))
         self.wait(lambda: self.advertising)
 
-    def att(self, data):
+    def att(self, data, *, reply=True):
         self.acl.append(struct.pack("<4H", 0x2001, len(data) + 4, len(data), 4) + data)
         self.flush()
+        if not reply:
+            return
         self.wait(lambda: self.replies)
         p = self.replies.popleft()
         if p[:8] != struct.pack("<4H", 1, len(p) - 4, len(p) - 8, 4):

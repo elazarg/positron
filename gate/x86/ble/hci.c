@@ -8,13 +8,14 @@ extern void intel_start(void);
 static u8 event[257];
 static u32 partial, source;
 u32 hci_length;
-static u32 connection = 0xffff, booting = 1, sent, secure, started;
+static u32 connection = 0xffff, booting = 1, sent, secure, started, tune;
 static u64 activity, idle_limit;
 
 /* Discovery, ATT reads and invalid messages cannot extend a connection.
  * Allow more time between commands once the operator has authenticated. */
 void authenticated(u32 next) {
     activity = ticks();
+    if (idle_limit == ms(15000)) tune = 1;
     idle_limit = ms(45000);
     show_auth(next);
 }
@@ -47,7 +48,7 @@ static u32 event_poll(void) {
     if (event[0] == 0x3e && n >= 21 && event[2] == 1 && !event[3]) {
         connection = word(event + 4);
         health.connections++;
-        sent = 0;
+        sent = tune = 0;
         activity = ticks();
         idle_limit = ms(15000);
         att_reset();
@@ -150,6 +151,16 @@ void radio_loop(void) {
             sent = 0;
             att_reset();
             advertise();
+        }
+        if (!sent && connection != 0xffff && tune && !revoke) {
+            /* LE signalling, one connection parameter request per authenticated
+             * link. 15 ms interval, zero skipped events, 5 s timeout. The
+             * central can decline or ignore it without blocking ATT. */
+            u8 update[20] = {0, 0, 16, 0, 12, 0, 5, 0, 0x12, 1, 8, 0, 12, 0, 12, 0, 0, 0, 0xf4, 1};
+            put(update, connection);
+            usb_send(update, sizeof(update));
+            sent = 1;
+            tune = 0;
         }
         if (!sent && connection != 0xffff) {
             u8 p[64];

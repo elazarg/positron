@@ -34,6 +34,8 @@ async def main(args):
         publish(args.status_file, dict(phase=phase, updated=int(time.time()),
                 next=op.state.next if op.state else None, remote=bridge.commands,
                 local_meter=bridge.local_meter, rules=len(bridge.workspace.rules) if bridge.workspace else 0,
+                fast=op.fast, streaming=link.can_stream and link.stream,
+                last_poll_ms=bridge.poll_ms, install_bytes_per_s=bridge.install_bytes_per_s,
                 transport_retries=op.retries, last_service_ms=bridge.last, max_service_ms=bridge.longest))
 
     bridge = Bridge(op, progress)

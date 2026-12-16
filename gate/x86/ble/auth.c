@@ -71,7 +71,7 @@ void sha256(const u8 *p, u32 n, u8 *digest) {
 }
 
 void sign_packet(const u8 *key, const u8 *data, u32 length, u8 *tag) {
-    u8 buf[64 + RESPONSE + 1], digest[32];
+    u8 buf[64 + REQUEST + 1], digest[32];
     if (length > sizeof(buf) - 64) stop(0x101);
     for (u32 i = 0; i < 64; i++) buf[i] = 0x36 ^ (i < 16 ? key[i] : 0);
     copy(buf + 64, data, length);

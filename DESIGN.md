@@ -243,6 +243,15 @@ recoverable execution context. Its failure must leave a local means
 to observe and control the machine. General delegation and recovery
 under privileged work remain open on x86.
 
+For the [direct Wi-Fi experiment](bench/results/X86-BLE.md#direct-wireless-datagrams)
+the unit of transfer is one complete authenticated request or reply.
+Two physical paths would share one serialized dispatcher, one sequence
+and one cached receipt. After losing a reply the operator can repeat the
+identical bytes over Bluetooth. This requires no IP layer in the gate.
+The current host test substitutes a local datagram pair for the second
+radio. A hardware driver must also honor local takeover, trial rollback
+and the existing boot key lifetime.
+
 **Direct Bluetooth experiment.** The [shared x86 image](gate/x86/ble/README.md)
 tests how little machinery can support repeated program changes over one
 physical link. The loader reads optional local radio inputs and measures
@@ -286,6 +295,14 @@ The target requests disconnection after 15 seconds without an accepted
 message on a fresh link, or after 45 seconds between accepted messages.
 Discovery traffic cannot keep the link open indefinitely. Repeated connection
 attempts and replay of observed valid messages can still deny service.
+
+The [faster transport](gate/x86/ble/README.md#protocol-and-limits)
+keeps the 23-byte ATT MTU. The target asks for shorter event spacing
+after the first successful request on a connection. The operator uses
+an authenticated capability probe before sending unacknowledged prefixes.
+The final fragment requires a write response. A lost prefix prevents
+dispatch and the operator can resend the whole request with acknowledged
+writes. Reads stay bounded at 128 data bytes. An upload can carry 512.
 
 This image uses an interpreter with separate code, staging and data arrays.
 All branches target validated instruction indices. A run spends at most
@@ -357,6 +374,12 @@ polls authenticated status, reads that line, writes one response and
 resumes the program. Only this controller owns the connection. A model
 can help design new behavior separately. No inference runs per keystroke
 or command.
+
+On the faster path the write and first run share one authenticated
+action. The gate checks that the machine is ready or yielded and the
+whole write fits before changing RAM. One receipt covers the write and
+one bounded slice, including a possible VM fault. The controller still
+decides whether to grant another slice.
 
 In the [wide version](harness/live/wide.seed) the operator supplies
 the font and a VM program that draws the entire transcript with spans.

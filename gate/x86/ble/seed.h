@@ -86,8 +86,10 @@ u32 usb_receive(u32 ep, u8 *packet);
 void radio_loop(void);
 void seed_init(const u8 *secret);
 #define BLOCK 128
-#define REQUEST (7 + BLOCK + 16)
+#define UPLOAD 512
+#define REQUEST (7 + UPLOAD + 16)
 #define RESPONSE (32 + BLOCK + 16)
+_Static_assert(REQUEST >= RESPONSE, "Signing buffer must fit replies");
 u32 exchange(const u8 *request, u32 n, u8 *reply);
 void sha256(const u8 *data, u32 length, u8 *digest);
 void sign_packet(const u8 *key, const u8 *data, u32 length, u8 *tag);

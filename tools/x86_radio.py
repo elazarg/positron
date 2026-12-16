@@ -24,18 +24,22 @@ def inventory(config):
     return dict(pci="8086:7e40", revision="20", subsystem="8086:0090", device="0000:00:14.3")
 
 
+def checked_input(firmware, source, digest):
+    path = firmware/source
+    if path.is_file():
+        data = path.read_bytes()
+    else:
+        data = subprocess.check_output(["zstd", "-dc", (firmware/(source+".zst")).resolve(strict=True)])
+    if sha256(data).hexdigest() != digest:
+        raise ValueError(f"Unexpected firmware build in {source}")
+    return data
+
+
 def stage(directory, firmware=Path("/lib/firmware")):
     buffers = {}
     report = {}
     for filename, (source, digest) in FILES.items():
-        path = firmware/source
-        if path.is_file():
-            data = path.read_bytes()
-        else:
-            data = subprocess.check_output(["zstd", "-dc", (firmware/(source+".zst")).resolve(strict=True)])
-        if sha256(data).hexdigest() != digest:
-            raise ValueError(f"Unexpected firmware build in {source}")
-        buffers[filename] = data
+        data = buffers[filename] = checked_input(firmware, source, digest)
         report[filename] = dict(source=source, size=len(data), sha256=digest)
     directory.mkdir(parents=True, exist_ok=False)
     for filename, data in buffers.items():

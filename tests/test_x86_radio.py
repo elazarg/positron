@@ -10,10 +10,24 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from bench import wifi_probe
 from tools import build_x86, x86_radio
 
 
 class Staging(unittest.TestCase):
+    def test_offline_radio_records(self):
+        header = struct.pack("<II64xII8x", 0, 0x0a4c5749, 46, 0x7e3e4b69)
+        version = record(36, header[72:84])
+        runtime = record(19, bytes(5))
+        valid = header + version + runtime
+        self.assertEqual(wifi_probe.inspect_ucode(valid),
+                         dict(api=46, build="7e3e4b69", runtime_records=1))
+        for bad in (valid[:-1], valid + b"x", valid + version, valid[1:], header + version,
+                    header + runtime, header + record(36, bytes(12)) + runtime,
+                    valid + record(19, b"x"), valid + struct.pack("<II", 0, 0xffffffff)):
+            with self.assertRaises(ValueError):
+                wifi_probe.inspect_ucode(bad)
+
     def test_exact_build_and_no_overwrite(self):
         with tempfile.TemporaryDirectory() as path:
             root = Path(path)

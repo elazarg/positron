@@ -21,7 +21,8 @@ SERVICE = "50520971-a03a-4323-b25a-df4384126201"
 CHARACTERISTIC = SERVICE[:-1] + "2"
 HEADER = struct.Struct("<IBBHHHI16s")
 STATES = ("empty", "ready", "yielded", "halted", "fault", "waiting")
-SYNC, BEGIN, APPEND, INSTALL, WRITE, READ, RUN, RESTART, TRY, CONFIRM, ABORT = range(11)
+SYNC, BEGIN, APPEND, INSTALL, WRITE, READ, RUN, RESTART, TRY, CONFIRM, ABORT, WRITE_RUN = range(12)
+UPLOAD = 512
 DIAGNOSTICS = struct.Struct("<I16s16s13I")
 TRIAL_VERSION = struct.pack("<I", 2)
 PROGRAM = struct.Struct("<II32s")
@@ -109,7 +110,8 @@ def tag(key, data):
 
 
 def encode(key, seq, op, offset=0, data=b""):
-    if len(key) != 16 or len(data) > 128 or not 0 <= offset <= 65535:
+    limit = UPLOAD if op in (BEGIN, APPEND, WRITE, WRITE_RUN) else 128
+    if len(key) != 16 or len(data) > limit or not 0 <= offset <= 65535:
         raise ValueError("Bad key, block length or offset")
     body = struct.pack("<IBH", seq, op, offset) + data
     return body + tag(key, b"Q" + body)
@@ -178,8 +180,16 @@ class Operator:
         self.state = None
         self.retries = 0
         self._proof = None
+        self.fast = self._probed = False
 
     async def request(self, op=SYNC, offset=0, data=b""):
+        # BlueZ can cache properties. Require a signed response to a fresh
+        # challenge at the new offset before changing any write semantics.
+        probe = (op == SYNC and offset == 0 and not self._probed
+                 and getattr(self.transport, "can_stream", False))
+        if probe:
+            self._probed = True
+            offset = UPLOAD
         if op == SYNC:
             seq, data = 0, secrets.token_bytes(16)
         else:
@@ -202,6 +212,8 @@ class Operator:
             except (OSError, EOFError) as exc:
                 if attempt == 2:
                     raise ConnectionError("Outcome unknown. Reconnect and inspect status") from exc
+        if probe and not raw:
+            return await self.request()  # Older loader with stale discovery metadata.
         state = decode(self.key, packet, raw)
         if state.rejected:
             if state.next == seq:
@@ -210,6 +222,8 @@ class Operator:
         if op != SYNC and (state.next != seq + 1 or state.receipt != packet[-16:]):
             raise ValueError("Receipt does not identify the request")
         self.state = state
+        if probe and state.data == TRIAL_VERSION:
+            self.fast = self.transport.stream = True
         if op == SYNC and offset == 1:
             self._proof = raw[-16:]
         return state
@@ -217,8 +231,9 @@ class Operator:
     async def stage(self, code):
         if not 0 < len(code) <= 4096 or len(code) % 4:
             raise ValueError("Invalid program size")
-        for pos in range(0, len(code), 128):
-            await self.request(APPEND if pos else BEGIN, pos, code[pos : pos + 128])
+        block = UPLOAD if self.fast else 128
+        for pos in range(0, len(code), block):
+            await self.request(APPEND if pos else BEGIN, pos, code[pos : pos + block])
 
     async def install(self, code):
         await self.stage(code)
@@ -264,8 +279,9 @@ class Operator:
     async def write(self, offset, data):
         if not data or offset < 0 or offset + len(data) > 65536:
             raise ValueError("Invalid write range")
-        for pos in range(0, len(data), 128):
-            await self.request(WRITE, offset + pos, data[pos : pos + 128])
+        block = UPLOAD if self.fast else 128
+        for pos in range(0, len(data), block):
+            await self.request(WRITE, offset + pos, data[pos : pos + block])
         return self.state
 
     async def read(self, offset, n):
@@ -285,6 +301,7 @@ class Bluetooth:
     def __init__(self, address):
         self.address = address
         self.client = None
+        self.can_stream = self.stream = False
 
     async def close(self):
         if self.client is not None:
@@ -311,20 +328,30 @@ class Bluetooth:
             self.address = devices[0].address
         self.client = client(self.address, timeout=15)
         await self.client.connect()
+        char = self.client.services.get_characteristic(CHARACTERISTIC)
+        self.can_stream = bool(char and "write-without-response" in char.properties)
 
     async def transfer(self, packet):
         from bleak.exc import BleakError
 
         try:
-            async with asyncio.timeout(12):
-                for part in fragments(packet):
-                    await self.client.write_gatt_char(CHARACTERISTIC, part, response=True)
-                reply = bytes(await self.client.read_gatt_char(CHARACTERISTIC, use_cached=False))
-                if 0 < len(reply) < 48:
-                    raise ConnectionError("Incomplete Bluetooth reply")
-                return reply
-        except BleakError as exc:
+            return await self._exchange(packet)
+        except (BleakError, OSError, EOFError) as exc:
+            # Operator retries the identical signed packet after reconnect.
+            # Keep the negotiated block size, acknowledge every fragment.
+            self.stream = False
             raise ConnectionError("GATT transfer failed") from exc
+
+    async def _exchange(self, packet):
+        stream = self.stream and self.can_stream
+        async with asyncio.timeout(12):
+            for part in fragments(packet):
+                ack = not stream or bool(part[0] & 128)
+                await self.client.write_gatt_char(CHARACTERISTIC, part, response=ack)
+            reply = bytes(await self.client.read_gatt_char(CHARACTERISTIC, use_cached=False))
+            if len(reply) < 48 and (reply or stream):
+                raise ConnectionError("Incomplete Bluetooth reply")
+            return reply
 
 
 async def command(op, line):

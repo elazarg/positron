@@ -82,7 +82,7 @@ class Peer:
         )
         char = self.radio.att(bytes.fromhex("08 0700 0900 0328"))
         check(
-            char == bytes.fromhex("09 15 0800 0a 0900") + UUID(ble.CHARACTERISTIC).bytes[::-1],
+            char == bytes.fromhex("09 15 0800 0e 0900") + UUID(ble.CHARACTERISTIC).bytes[::-1],
             "characteristic UUID",
         )
 
@@ -97,8 +97,13 @@ class Peer:
         if self.drop:
             self.drop = False
             raise ConnectionError("Deliberate lost reply")
+        return self.read()
+
+    def read(self):
         data = bytearray()
+        self.reads = 0
         while len(data) <= 176:
+            self.reads += 1
             body = self.radio.att(struct.pack("<BHH", 12, 9, len(data)) if data else b"\x0a\x09\0")
             check(body and body[0] == (13 if data else 11), "ATT read failed")
             data.extend(body[1:])

@@ -28,6 +28,12 @@ The pairing secret was retained. The [physical RAM trial](../../../bench/results
 used the new operator and an already operational radio on the Predator.
 The ThinkPad has yet to run this image as the target.
 
+On this boot a [15 ms interval request](../../../bench/results/X86-BLE.md#shorter-connection-interval)
+reduced median signed status time to 178 ms. The next build requests
+that timing itself and [batches uploads](../../../bench/results/X86-BLE.md#fewer-bluetooth-round-trips).
+Only the manual timing change has run on the Predator. The SanDisk still
+carries the earlier display build. The current operator supports both.
+
 | Target | PCI 00:14.0 | Internal USB device | Intel firmware family |
 |---|---|---|---|
 | Acer Predator PH315-52 | 8086:A36D | 8087:0AAA on port 14 | ibt-17-0-1 or ibt-17-16-1, revision 16 file selected on one cold start |
@@ -81,6 +87,7 @@ python3 -m bench.ble_monitor --accel tcg
 python3 -m bench.ble_rollback --accel tcg
 python3 -m bench.ble_live --accel tcg
 python3 -m bench.ble_live --accel tcg --wide
+python3 -m bench.ble_fast --accel tcg
 python3 -m bench.ble_typing --accel tcg
 python3 -m bench.ble_surface --accel tcg
 python3 -m bench.ble_timing --accel tcg --idle
@@ -644,6 +651,12 @@ shell, model call or access to host files from this prompt. The ThinkPad
 holds up to 64 notes and 64 function definitions in process memory.
 An optional `--status-file PATH` writes aggregate counters and phase
 to a new private path. It omits text, keys and Bluetooth addresses.
+Look for `fast` (512-byte transfers and combined replies) and
+`streaming` (unacknowledged prefixes). If only `fast` is true, every
+fragment waits for a response. `install_bytes_per_s` counts code plus
+assets from installing through the verified reconnect. `last_poll_ms`
+times one signed status check. The controller pauses for 20 ms between
+checks in fast mode and 150 ms otherwise.
 
 Type `exit` while connected to wipe the terminal's 8 KiB and stop the
 controller. The wide program also clears the display below the strip.
@@ -681,7 +694,8 @@ space-separated operands. A hash starts a comment. See [sum.seed](sum.seed),
 [bars.seed](bars.seed) and [probe.seed](probe.seed). Code is limited to
 1,024 four-byte instructions. The machine has sixteen unsigned 32-bit
 registers r0 through r15 and 65,536 bytes of data RAM. Arithmetic wraps.
-The host can read and write RAM in 128-byte blocks. Install and `restart`
+The host reads up to 128 bytes and writes up to 512 bytes per request
+(128 with the original protocol). Install and `restart`
 clear the registers and program counter and preserve memory. A new upload
 is checked in staging. An invalid replacement leaves the old program live.
 
@@ -713,14 +727,34 @@ still needs a new grant mechanism.
 ## Protocol and limits
 
 One GATT characteristic under the [service UUID](../../../harness/x86_ble.py)
-carries write requests and long reads. Each write has one byte of fragment
+carries writes and long reads. Each write has one byte of fragment
 index with bit 7 set on the final fragment, followed by at most 19 bytes.
 Index zero starts over. Disconnect discards partial messages. A request
 is a little-endian 32-bit sequence, one opcode, a 16-bit offset, up to
-128 bytes and the first 16 bytes of HMAC-SHA256 over ASCII Q and the body.
+512 data bytes and the first 16 bytes of HMAC-SHA256 over ASCII Q and the body.
 A reply carries the next number, rejection bit, machine state, instruction
 index, installed and staged byte counts, r0, the last accepted tag and
 optional data. Its own tag covers ASCII R, the request tag and reply body.
+
+After the first accepted message on each connection the target sends
+one LE connection parameter update request. It asks for a 15 ms interval,
+zero peripheral latency and a five-second supervision timeout. The
+central chooses the timing. The loader keeps serving ATT if it declines.
+
+When the characteristic advertises write without response, the operator
+first sends a fully acknowledged status query at offset 512. A signed
+version 2 response bound to that challenge enables larger BEGIN, APPEND
+and WRITE requests and WRITE_RUN (11). An empty reply triggers an ordinary
+status query for legacy firmware. A bad signature fails the request.
+This probe never authorizes trial confirmation. WRITE_RUN checks the RAM
+range and ready or yielded state, copies a nonempty block and grants one
+slice under one receipt. A program fault leaves the write in place.
+
+After negotiation, ATT Write Commands (0x52) may carry nonfinal fragments.
+Only an ATT Write Request (0x12) can finish assembly. The operator checks
+the signed reply after that write succeeds. On a transport error it falls
+back to acknowledged writes and retries the identical signed packet after
+reconnecting. A disconnect during a trial still rolls the trial back.
 
 The target draws 128 fresh bits with RDRAND at boot and on F2. Without
 audio these are the session key. With audio they are a public nonce.

@@ -1010,11 +1010,11 @@ transport retries occurred. Times below use the ThinkPad clock.
 | First request to final reply of an authenticated status poll | 34 | 523 ms | 519–569 ms |
 | Start of one poll to start of the next | 33 | 675 ms | 672–721 ms |
 
-The [operator](../../harness/x86_ble.py) sends 19 payload bytes per
+In that run the [operator](../../harness/x86_ble.py) sent 19 payload bytes per
 acknowledged write. A 39-byte status request takes three writes.
 The [target](../../gate/x86/ble/att.c) returns at most 22 bytes per
 read, so the 52-byte reply takes three reads. The [controller](../../harness/live/bridge.py)
-waits another 150 ms after polling. A 128-byte upload block needs
+waited another 150 ms after polling. A 128-byte upload block needs
 eight writes and three reads for the acknowledgment. These sequential
 exchanges explain why small payloads take appreciable time.
 
@@ -1044,6 +1044,106 @@ one-way delay, reverse bulk throughput or peak radio capacity.
    Each JSON row holds alternating transmit and receive times in ms
    since the start of the sample. Subtract the first value from the last
    for poll latency and consecutive first values for polling cadence.
+
+## Shorter connection interval
+
+On the same physical Predator boot the ThinkPad requested a 15 ms
+connection interval. The running shell and loader stayed unchanged.
+The [second 24-second sample](x86-ble/interval.json) used the same
+packet counters as the [baseline](x86-ble/link-rate.json). Both had
+one connected peer at each end, NEXT 214, 11 remote commands, 3 local
+answers and zero transport retries. No command contents were recorded.
+
+| Median | Original interval | After request |
+|---|---:|---:|
+| ATT round trip | 89.22 ms (204) | 29.68 ms (432) |
+| Authenticated poll | 523.36 ms (34) | 178.37 ms (72) |
+| Poll start to next poll start | 675.09 ms (33) | 330.10 ms (71) |
+| Host pause | 151.80 ms | 151.94 ms |
+
+To repeat with the earlier loader, first verify that the local controller
+and connection handle belong to the connected POSITRON service. With local
+administrator authorization run `hcitool -i hci0 lecup HANDLE 12 12 0 500`
+for that connection, substituting its current handle. The two interval
+values are in 1.25 ms units, latency is zero and supervision timeout is
+five seconds. Disconnect ends the change. Repeat the idle measurement
+above. The second sample started mid-poll and ended after a complete
+poll. The largest sampling gap was 2.63 ms. These are measured response
+times. We did not capture negotiated event spacing or reinstall the
+terminal. A new physical deployment is needed to measure throughput.
+
+## Fewer Bluetooth round trips
+
+The [next EFI build](x86-ble/fast-manifest.json) sends an LE connection
+parameter request after authentication, once per connection. A central
+can [decline it](https://github.com/torvalds/linux/blob/v6.12/net/bluetooth/l2cap_core.c#L4352-L4396).
+The model checks the request bytes and always declines. Both
+[TCG](x86-ble/fast-tcg.json) and [KVM](x86-ble/fast-kvm.json) produced
+the same counts across two fresh boots each. The old and new operator
+paths both ran against the new EFI image, with the same wide terminal
+and assets as the 5,372-byte physical baseline.
+
+| Work | Legacy ATT round trips | Fast ATT round trips | Fast writes without response |
+|---|---:|---:|---:|
+| Install, draw and verify reconnect | 573 | 132 | 317 |
+| Idle status | 6 | 4 | 2 |
+| First calculation including status | 24 | 12 | 7 |
+
+One round trip counts one acknowledged write or one read, including
+each read continuation. Discovery, connection setup and LE signalling
+are excluded. Fast installation used 27 signed requests, each ending
+in an acknowledged write, and 105 reads. The 317 other writes still
+consume radio capacity. These counts cannot predict elapsed time.
+
+The [test](../../bench/ble_fast.py) typed `6*7`, checked **T 42**,
+typed `7*8` and found **P 56** in the framebuffer before the next
+poll. The first result needed two action receipts instead of three.
+The second used no action. An [independent Bumble client](x86-ble/fast-interop.json)
+verified a single 512-byte write and four 128-byte reads at MTU 23.
+Host tests dropped a queued fragment, lost an execution receipt and
+checked that a capability query could not confirm a trial.
+
+```sh
+./positron build gate --platform x86-ble
+python3 -m bench.ble_fast --accel tcg
+python3 -m bench.ble_fast --accel kvm
+uv run --no-project --with bumble==0.0.236 python -m bench.ble_interop
+python3 -m unittest tests.test_x86_ble tests.test_x86_radio
+```
+
+On a future Predator boot, use the [live shell](../../gate/x86/ble/README.md#live-shell)
+and record `fast`, `streaming`, `transport_retries`, `install_bytes_per_s`
+and `last_poll_ms`. The 100 ms gap rule above applies only to the old
+controller. The new fast controller pauses 20 ms and queues writes.
+
+## Direct wireless datagrams
+
+The [Predator report](x86-ble/surface.json) gives PCI 8086:A370,
+revision 10 and subsystem 1A56:1552. Linux maps this pair to the
+[Killer 1550i](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/pcie/drv.c#L538)
+and the [9560 configuration](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/cfg/9000.c#L174-L177)
+uses the [9000 firmware family](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/cfg/9000.c#L12-L29).
+The [ThinkPad inventory](x86-link/radio.json) identifies a separate build.
+Run `python3 -m bench.wifi_probe` with both local firmware files installed.
+The [offline result](x86-ble/wifi-probe.json) checks pinned SHA-256,
+record bounds, alignment and matching version fields. It counts 13 and
+60 [runtime records](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/fw/file.h#L63-L79)
+including separators. Keep firmware bytes out of Git.
+
+One direct frame carrying 535 bytes can hold the largest signed request.
+The largest reply uses 176 bytes. In
+`tests.test_x86_ble.MachineTests.test_datagram_receipt_recovers_over_att`
+a private Unix datagram pair delivered a 512-byte write and run to the
+host build of the C dispatcher. The test discarded the reply, then
+resent the same request through ATT. It recovered the identical receipt
+and found the VM still yielded at 42. Only a new run advanced it to 43.
+LOCAL ONLY blocked the original datagram until released.
+
+No Wi-Fi device was accessed. The next hardware milestone is to bring up
+the Predator radio in isolation and observe the firmware
+[ALIVE event](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/mvm/fw.c#L279-L318)
+while retaining Bluetooth control. Direct frame support, channel setup,
+radio coexistence and throughput remain open.
 
 ## Physical evidence and open work
 

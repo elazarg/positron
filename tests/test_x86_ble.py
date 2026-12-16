@@ -8,6 +8,7 @@ import importlib.util
 import os
 import random
 import shutil
+import socket
 import subprocess
 import tempfile
 import unittest
@@ -171,8 +172,8 @@ class ProtocolTests(unittest.TestCase):
             ble_timing.trial("tcg", False)
 
     def test_fragments(self):
-        for n in range(23, 152):
-            packet = bytes(range(n))
+        for n in range(23, 24 + ble.UPLOAD):
+            packet = bytes(i % 256 for i in range(n))
             parts = list(ble.fragments(packet))
             self.assertEqual(b"".join(p[1:] for p in parts), packet)
             self.assertEqual([p[0] & 127 for p in parts], list(range(len(parts))))
@@ -420,6 +421,7 @@ class MachineTests(unittest.IsolatedAsyncioTestCase):
         from harness.live.font import FONT
 
         class Link:
+            can_stream = True
             transfer = self.transfer
 
             async def reconnect(link):
@@ -435,6 +437,8 @@ class MachineTests(unittest.IsolatedAsyncioTestCase):
             self.lib.geometry(width, height)
             bridge = Bridge(ble.Operator(Link(), self.key))
             await bridge.install(sha256(previous).hexdigest(), before.next, wide=True)
+            self.assertTrue(bridge.op.fast)
+            self.assertGreater(bridge.install_bytes_per_s, 0)
             cols = (width - 30) // 12
             rows = len(range(60, height - 45, 20))
             self.assertEqual(self.lib.dot(40, 116), 0x61ddeb)
@@ -485,7 +489,10 @@ class MachineTests(unittest.IsolatedAsyncioTestCase):
         code = ble.assemble("set r0 5\nyield\nhalt")
         await self.op.stage(code)
         trial = await self.op.request(ble.TRY, data=sha256(code).digest())
+        probe = ble.encode(self.key, 0, ble.SYNC, ble.UPLOAD, bytes(16))
+        tag = self.call(probe)[-16:]
         for op, data in ((ble.CONFIRM, bytes(16)), (ble.RUN, b""), (ble.WRITE, b"x"),
+                         (ble.CONFIRM, tag), (ble.WRITE_RUN, b"x"),
                          (ble.READ, b"\1"), (ble.INSTALL, bytes(32)), (ble.RESTART, b""),
                          (ble.TRY, bytes(32)), (ble.BEGIN, code), (ble.ABORT, b"x")):
             with self.assertRaisesRegex(ValueError, "rejected"):
@@ -982,6 +989,139 @@ class MachineTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(write(parts[2])[0], 1)
         self.assertEqual(write(parts[1])[0], 1)
         self.assertEqual((await self.op.request()).next, 1)
+
+    async def test_fast_negotiation_requires_a_bound_status_reply(self):
+        class Old:
+            can_stream = True
+            stream = False
+
+            async def transfer(link, packet):
+                if packet[5:7] == b"\0\2":
+                    return b""
+                return self.call(packet)
+
+        old = Old()
+        op = ble.Operator(old, self.key)
+        self.assertEqual((await op.request()).next, 1)
+        self.assertFalse(op.fast or old.stream)
+        self.assertEqual((await op.write(0, bytes(512))).next, 5)
+        stale = self.call(ble.encode(self.key, 0, ble.SYNC, 0, bytes(16)))
+        old.transfer = AsyncMock(return_value=stale)
+        with self.assertRaisesRegex(ValueError, "Unauthenticated"):
+            await ble.Operator(old, self.key).request()
+        self.assertFalse(old.stream)
+
+    async def test_only_acknowledged_final_fragment_executes(self):
+        data = bytes(range(256)) * 2
+        packet = ble.encode(self.key, 1, ble.WRITE, 65024, data)
+        parts = list(ble.fragments(packet))
+
+        def send(part, opcode=0x52):
+            return self.call(bytes([opcode, 9, 0]) + part, self.lib.att)
+
+        for part in parts:
+            self.assertFalse(send(part))
+        self.assertEqual((await self.op.request()).next, 1)
+        self.assertEqual(send(parts[-1], 0x12), b"\x13")
+        self.assertEqual((await self.op.request()).next, 2)
+        self.assertEqual(await self.op.read(65024, 512), data)
+        for part in parts[:-1]:
+            send(part)
+        self.assertEqual(send(parts[-1] + b"x", 0x12)[0], 1)
+        with self.assertRaises(ValueError):
+            ble.encode(self.key, 1, ble.WRITE, 0, bytes(513))
+        self.assertFalse(self.call(packet + b"x"))
+
+    async def test_datagram_receipt_recovers_over_att(self):
+        # Private socket pair stands in for a datagram radio. Both transports
+        # terminate in the same C machine with one key and one receipt.
+        await self.op.request()
+        await self.op.install(ble.assemble("load r0 r0 0\nyield\naddi r0 r0 1\nhalt"))
+        seq = self.op.state.next
+        packet = ble.encode(self.key, seq, ble.WRITE_RUN, 0, b"*" + bytes(511))
+        local = ctypes.c_uint.in_dll(self.lib, "local_only")
+        local.value = 1
+        try:
+            self.assertEqual(self.call(packet), b"")
+        finally:
+            local.value = 0
+        client, target = socket.socketpair(type=socket.SOCK_DGRAM)
+        with client, target:
+            client.settimeout(1)
+            target.settimeout(1)
+            client.send(packet)
+            original = self.call(target.recv(536))
+            target.send(original)
+            client.recv(177)  # Discard the first receipt.
+        for part in ble.fragments(packet):
+            self.assertEqual(self.call(b"\x12\x09\0" + part, self.lib.att), b"\x13")
+        recovered = b"".join(
+            self.call(req, self.lib.att)[1:] for req in
+            (b"\x0a\x09\0", b"\x0c\x09\0\x16\0", b"\x0c\x09\0\x2c\0")
+        )
+        self.assertEqual(recovered, original)
+        replay = ble.decode(self.key, packet, recovered)
+        self.assertEqual((replay.next, replay.value), (seq + 1, 42))
+        self.assertEqual((await self.op.request()).state, "yielded")
+        self.assertEqual((await self.op.request(ble.RUN)).value, 43)
+
+    async def test_stream_loss_and_lost_write_run_receipt(self):
+        class Link(ble.Bluetooth):
+            loss = None
+
+            async def reconnect(link):
+                self.lib.att_reset()
+
+            async def write_gatt_char(link, uuid, part, *, response):
+                if link.loss == "gap" and part[0] == 1:
+                    self.assertFalse(response)
+                    link.loss = None
+                    return
+                opcode = 0x12 if response else 0x52
+                result = self.call(bytes([opcode, 9, 0]) + part, self.lib.att)
+                if response and result != b"\x13":
+                    raise ConnectionError("Fragment missing")
+                if not response:
+                    self.assertEqual(result, b"")
+
+            async def read_gatt_char(link, uuid, *, use_cached):
+                if link.loss == "reply":
+                    link.loss = None
+                    raise TimeoutError()
+                result = self.call(b"\x0a\x09\0", self.lib.att)[1:]
+                while len(result) and len(result) % 22 == 0:
+                    block = self.call(b"\x0c\x09\0" + len(result).to_bytes(2, "little"), self.lib.att)
+                    if len(block) <= 1:
+                        break
+                    result += block[1:]
+                return result
+
+        link = Link(None)
+        link.client, link.can_stream = link, True
+        op = ble.Operator(link, self.key)
+        with patch.dict("sys.modules", {"bleak.exc": type("Mock", (), {"BleakError": RuntimeError})}):
+            await op.request()
+            self.assertTrue(link.stream and op.fast)
+            link.loss = "gap"
+            data = bytes(range(256)) * 2
+            self.assertEqual((await op.write(0, data)).next, 2)
+            self.assertEqual(await op.read(0, 512), data)
+            self.assertFalse(link.stream)
+            self.assertEqual(op.retries, 1)
+            await op.install(ble.assemble("load r0 r0 0\nyield\naddi r0 r0 1\nkey r1\nhalt"))
+            before = op.state.next
+            link.loss = "reply"
+            result = await op.request(ble.WRITE_RUN, 0, b"*")
+            self.assertEqual(op.retries, 2)
+            self.assertEqual((result.value, result.next, result.state), (42, before + 1, "yielded"))
+            self.assertEqual((await op.request()).value, 42)
+            for offset, body in ((0, b""), (65535, b"xx")):
+                with self.assertRaisesRegex(ValueError, "rejected"):
+                    await op.request(ble.WRITE_RUN, offset, body)
+            self.assertEqual((await op.request(ble.WRITE_RUN, 0, b"x")).state, "waiting")
+            with self.assertRaisesRegex(ValueError, "rejected"):
+                await op.request(ble.WRITE_RUN, 0, b"y")
+            self.assertEqual(await op.read(0, 1), b"x")
 
     async def test_unknown_tail_needs_sync(self):
         class Down:

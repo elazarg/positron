@@ -605,10 +605,20 @@ QEMU tested local takeover during keyboard input and a pending
 trial. Check Ctrl+Alt+Del on hardware when the session can be revoked.
 
 **Link performance.** [The current terminal](bench/results/X86-BLE.md#physical-bluetooth-throughput-and-latency)
-installed at 101 useful bytes/s. An idle status poll took a median
-523 ms across 34 observations. Measure Enter to display separately
-from controller service time and compare future protocol changes
-against the same program and asset sizes.
+installed at 101 useful bytes/s. A [live timing change](bench/results/X86-BLE.md#shorter-connection-interval)
+reduced median poll time from 523 ms to 178 ms without a reboot. The
+[next loader](bench/results/X86-BLE.md#fewer-bluetooth-round-trips) requests the
+interval after authentication, queues fragments and combines a reply with
+one run. Check whether the central accepts this on each reconnect. Compare
+the same 3,156 code bytes and 2,216 asset bytes on hardware. Record retries,
+negotiated mode, install rate and Enter to display separately from service time.
+
+**Direct Wi-Fi.** Both [firmware inputs](bench/results/X86-BLE.md#direct-wireless-datagrams)
+passed offline checks. First test Predator device ownership, bounded DMA and
+the firmware ALIVE event with a timeout and Bluetooth recovery. Then test
+one signed challenge and reply on a direct link. A custom datagram can reuse
+the same receipt across both paths. Association and framing choices depend
+on what the two radios expose. Defer general networking.
 
 **Next hardware checks.** Keep the working session for RAM experiments.
 On the next cold boot record the firmware selection and USB retries.
@@ -624,8 +634,8 @@ Test the ThinkPad as a target with a second operator when available.
 | 4. Test the supervisor on hardware, Predator passed | The ThinkPad target and physical cold recovery remain open. | Two successive replacements and one failed replacement recover without moving the stick. Separately record cold and warm starts, including whether [00200504 recovery](bench/results/X86-BLE.md#bulk-receive-recovery) actually ran. |
 | 5. Decide what needs to persist | If experiments can be resent after boot, leave the boot medium unchanged. For persistent updates, first design a separately authorized, verified inactive image on removable media with a known-good boot choice and automatic fallback. | Before a physical write, show on a disposable disk that interruption at every commit boundary, a bad image and a failed reconnect all boot a working version. Verify the selected disk and exclude internal drives. |
 
-The [current build](bench/results/x86-ble/surface-manifest.json)
-uses 1,997 of the 2,000 Stage I lines. Further growth needs a smaller
+The [current build](bench/results/x86-ble/fast-manifest.json)
+uses 1,977 of the 2,000 Stage I lines. Further growth needs a smaller
 trusted implementation or a change in where functionality lives. A RAM
 replacement does not change the next boot. A driver that owns the only
 control link needs independent recovery before it can be exchanged safely.

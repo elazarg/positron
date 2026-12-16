@@ -21,6 +21,8 @@ class Bridge:
         self.local_meter = 0
         self.longest = 0
         self.last = 0
+        self.poll_ms = 0
+        self.install_bytes_per_s = None
         self.workspace = None
 
     async def install(self, previous=None, next_number=None, *, wide=False):
@@ -37,6 +39,7 @@ class Bridge:
         info = f"USB {ui.rows(usb, wifi)[0][1]}\nBLE {health['bluetooth_usb']}\nWIFI {ui.rows(usb, wifi)[6][1]}"
         self.workspace = Workspace(info)
         self.progress("installing")
+        started = time.monotonic()
         active = await self.op.replace(self.term.code, READY)
         require(active.digest == self.term.digest, "Unexpected terminal digest")
         self.progress("drawing")
@@ -53,12 +56,16 @@ class Bridge:
         require(not info.pending and info.digest == self.term.digest, "Program changed on reconnect")
         require(self.op.state.next == state.next and self.op.state.receipt == state.receipt,
                 "Command changed during startup")
+        size = len(self.term.code) + len(self.term.assets)
+        self.install_bytes_per_s = round(size / (time.monotonic() - started), 1)
         self.progress("ready")
 
     async def step(self):
         """One status poll. Local editing and installed rules need no RUN grants."""
         before = self.op.state
+        started = time.monotonic()
         state = await self.op.request()
+        self.poll_ms = round(1000 * (time.monotonic() - started))
         require(state.next == before.next and state.receipt == before.receipt, "Another operator took over")
         if state.state == "waiting":
             require(state.pc == self.term.key_pc + 1, "Unknown keyboard request")
@@ -73,11 +80,16 @@ class Bridge:
         # recalled text in the target. Never read the loader's local pad.
         request = await self.op.read(INPUT, state.value)
         reply = self.workspace.answer(request.decode("ascii"))
-        await self.op.write(RESPONSE, reply.packet(wide=self.term.wide))
+        packet = reply.packet(wide=self.term.wide)
+        if not self.op.fast:
+            await self.op.write(RESPONSE, packet)
         # A full display clear or final wipe can exceed one slice. Continue
         # only the current response, never grant through another request.
-        for _ in range(32):
-            result = await self.op.request(ble.RUN)
+        for i in range(32):
+            if i == 0 and self.op.fast:
+                result = await self.op.request(ble.WRITE_RUN, RESPONSE, packet)
+            else:
+                result = await self.op.request(ble.RUN)
             if (not self.term.wide or result.state != "yielded" or
                     result.pc in (self.term.request_pc, self.term.key_pc)):
                 break
@@ -100,4 +112,4 @@ class Bridge:
             if phase == "answered" or time.monotonic() - last_update > 5:
                 self.progress("ready")
                 last_update = time.monotonic()
-            await asyncio.sleep(0.15)
+            await asyncio.sleep(0.02 if self.op.fast else 0.15)

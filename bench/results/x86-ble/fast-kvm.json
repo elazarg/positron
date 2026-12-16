@@ -1,0 +1,57 @@
+{
+  "physical": false,
+  "accel": "kvm",
+  "efi_sha256": "28d88901f2372ddcc8b7d238c5bc4ed13fcf2e0b9c15001f16c95e4f85b18a8c",
+  "legacy": {
+    "program_sha256": "8e8e52767dfe2ed5e9928a5ad9a3f3b609c9e85435a2f040df4ca9e54b1231c0",
+    "program_bytes": 3156,
+    "assets_bytes": 2216,
+    "install": {
+      "write_requests": 375,
+      "write_commands": 0,
+      "reads": 198,
+      "round_trips": 573
+    },
+    "poll": {
+      "write_requests": 3,
+      "write_commands": 0,
+      "reads": 3,
+      "round_trips": 6
+    },
+    "first_command_including_poll": {
+      "write_requests": 12,
+      "write_commands": 0,
+      "reads": 12,
+      "round_trips": 24
+    },
+    "first_command_receipts": 3,
+    "local_result_before_poll": true,
+    "declined_interval_requests": 2
+  },
+  "fast": {
+    "program_sha256": "8e8e52767dfe2ed5e9928a5ad9a3f3b609c9e85435a2f040df4ca9e54b1231c0",
+    "program_bytes": 3156,
+    "assets_bytes": 2216,
+    "install": {
+      "write_requests": 27,
+      "write_commands": 317,
+      "reads": 105,
+      "round_trips": 132
+    },
+    "poll": {
+      "write_requests": 1,
+      "write_commands": 2,
+      "reads": 3,
+      "round_trips": 4
+    },
+    "first_command_including_poll": {
+      "write_requests": 3,
+      "write_commands": 7,
+      "reads": 9,
+      "round_trips": 12
+    },
+    "first_command_receipts": 2,
+    "local_result_before_poll": true,
+    "declined_interval_requests": 2
+  }
+}

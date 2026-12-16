@@ -165,8 +165,13 @@ The user saw a steady bar on the Predator. The [full-width terminal](bench/resul
 fits 77 columns and 21 rows on its measured display. A scripted
 Predator run edited an 80-byte command and executed it twice locally.
 The [physical Bluetooth measurements](bench/results/X86-BLE.md#physical-bluetooth-throughput-and-latency)
-show 101 useful bytes/s during installation and a median 523 ms per
-authenticated status poll.
+show 101 useful bytes/s during the original installation. Asking for
+a [15 ms connection interval](bench/results/X86-BLE.md#shorter-connection-interval)
+cut the median authenticated poll from 523 to 178 ms on the running
+Predator. The [next loader](bench/results/X86-BLE.md#fewer-bluetooth-round-trips)
+cut installation from 573 to 132 ATT round trips in QEMU. Its physical
+upload rate is still unknown. A [Wi-Fi input check](bench/results/X86-BLE.md#direct-wireless-datagrams)
+matched both laptops' firmware files offline. Bluetooth remains the live link.
 On the updated stick **Ctrl+Alt+Del** opens **LOCAL ONLY**, revokes the
 session and keeps the VM in memory. **F2** starts fresh pairing.
 

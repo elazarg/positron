@@ -16,7 +16,7 @@ static const struct attribute {
           {0x2a01, 2, {0, 0}},
           {0x2800, 2, {1, 0x18}},
           {0x2800, 16, {UUID(1)}},
-          {0x2803, 19, {10, 9, 0, UUID(2)}},
+          {0x2803, 19, {14, 9, 0, UUID(2)}},
           {0, 0, {UUID(2)}}};
 #define LAST 9
 static u8 request[REQUEST], reply[RESPONSE];
@@ -50,8 +50,11 @@ static u32 end_group(u32 h) {
 }
 
 u32 att(const u8 *p, u32 n, u8 *out) {
-    if (!n || n > 23 || (p[0] & 0x40)) return 0;
+    if (!n || n > 23) return 0;
     u32 h = n >= 3 ? word(p + 1) : 0, end = n >= 5 ? word(p + 3) : 0;
+    /* Commands may queue prefixes. Only an acknowledged write can finish. */
+    if (p[0] == 0x52 && h == LAST && n >= 5 && !(p[3] & 128)) fragment(p + 3, n - 3);
+    if (p[0] & 0x40) return 0;
     u32 error = 6;
     out[0] = p[0] + 1;
     if (p[0] == 2 && n == 3) {

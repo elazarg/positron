@@ -1,0 +1,23 @@
+{
+  "device_access": false,
+  "firmware_loaded": false,
+  "radio_traffic": false,
+  "predator": {
+    "identity": "8086:a370 rev 10 1a56:1552",
+    "source": "iwlwifi-9000-pu-b0-jf-b0-46.ucode",
+    "size": 1519568,
+    "sha256": "9a0c5d938646942f9798e6212579c25771e4bb44301cd409b82abe361ca2c3e0",
+    "api": 46,
+    "build": "7e3e4b69",
+    "runtime_records": 13
+  },
+  "thinkpad": {
+    "identity": "8086:7e40 rev 20 8086:0090",
+    "source": "iwlwifi-ma-b0-gf-a0-89.ucode",
+    "size": 1752652,
+    "sha256": "f6e17dd2978f34c6c8fbbc9567cfcc65a23109962f4de67ec89c1ec5c8a26908",
+    "api": 89,
+    "build": "123cf747",
+    "runtime_records": 60
+  }
+}

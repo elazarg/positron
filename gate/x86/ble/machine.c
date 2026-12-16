@@ -2,7 +2,7 @@
 #include "seed.h"
 
 enum { EMPTY, READY, YIELDED, HALTED, FAULT, WAITING };
-enum { SYNC, BEGIN, APPEND, INSTALL, WRITE, READ, RUN, RESTART, TRY, CONFIRM, ABORT };
+enum { SYNC, BEGIN, APPEND, INSTALL, WRITE, READ, RUN, RESTART, TRY, CONFIRM, ABORT, WRITE_RUN };
 static struct machine {
     u8 ram[65536], code[4096];
     u32 r[16], pc, state, size;
@@ -81,65 +81,29 @@ static void run(void) {
         case 0:
             vm->state = HALTED;
             return;
-        case 1:
-            *a = x;
-            break;
-        case 2:
-            *a = b + x;
-            break;
-        case 3:
-            *a += b;
-            break;
-        case 4:
-            *a -= b;
-            break;
-        case 5:
-            *a *= b;
-            break;
-        case 6:
-            *a ^= b;
-            break;
-        case 7:
-            *a = vm->ram[(b + x) & 65535];
-            break;
-        case 8:
-            vm->ram[(b + x) & 65535] = *a;
-            break;
-        case 9:
-            if (*a) vm->pc = x;
-            break;
-        case 10:
-            if (!*a) vm->pc = x;
-            break;
-        case 11:
-            *a = *a < b;
-            break;
-        case 12:
-            *a <<= x & 31;
-            break;
-        case 13:
-            *a >>= x & 31;
-            break;
-        case 14:
-            plot(b, *a);
-            break;
+        case 1: *a = x; break;
+        case 2: *a = b + x; break;
+        case 3: *a += b; break;
+        case 4: *a -= b; break;
+        case 5: *a *= b; break;
+        case 6: *a ^= b; break;
+        case 7: *a = vm->ram[(b + x) & 65535]; break;
+        case 8: vm->ram[(b + x) & 65535] = *a; break;
+        case 9: if (*a) vm->pc = x; break;
+        case 10: if (!*a) vm->pc = x; break;
+        case 11: *a = *a < b; break;
+        case 12: *a <<= x & 31; break;
+        case 13: *a >>= x & 31; break;
+        case 14: plot(b, *a); break;
         case 15:
             return;
-        case 16:
-            *a = radio_identity(b, x);
-            break;
+        case 16: *a = radio_identity(b, x); break;
         case 17:
             vm->state = WAITING;
             return;
-        case 18:
-            console_byte((u8)*a);
-            break;
-        case 19:
-            *a = dimensions();
-            break;
-        case 20:
-            span(b, *a, x);
-            break;
+        case 18: console_byte((u8)*a); break;
+        case 19: *a = dimensions(); break;
+        case 20: span(b, *a, x); break;
         }
     }
     trial_check(TRIAL_FUEL);
@@ -192,6 +156,7 @@ static int apply(u8 op, u32 offset, const u8 *p, u32 n, u8 *out) {
         trial_check(op == CONFIRM ? TRIAL_CONFIRMED : TRIAL_ABORTED);
         return 0;
     }
+    if ((op == RUN || op == WRITE_RUN) && vm->state != READY && vm->state != YIELDED) return -1;
     switch (op) {
     case BEGIN:
     case APPEND:
@@ -204,15 +169,17 @@ static int apply(u8 op, u32 offset, const u8 *p, u32 n, u8 *out) {
         if (offset || n != 32 || !publish(p, op == TRY)) return -1;
         break;
     case WRITE:
+    case WRITE_RUN:
         if (!n || offset + n > sizeof(vm->ram)) return -1;
         copy(vm->ram + offset, p, n);
+        if (op == WRITE_RUN) run();
         break;
     case READ:
         if (n != 1 || !p[0] || p[0] > BLOCK || offset + p[0] > sizeof(vm->ram)) return -1;
         copy(out, vm->ram + offset, p[0]);
         return p[0];
     case RUN:
-        if (offset || n || (vm->state != READY && vm->state != YIELDED)) return -1;
+        if (offset || n) return -1;
         run();
         break;
     case RESTART:
@@ -228,8 +195,8 @@ static int apply(u8 op, u32 offset, const u8 *p, u32 n, u8 *out) {
 /* SYNC has a fresh operator challenge. A duplicate returns the exact previous
  * receipt even after a new connection. A rejected request consumes no number. */
 u32 exchange(const u8 *q, u32 n, u8 *reply) {
-    if (n < 23 || n > REQUEST) return 0;
-    u8 buf[RESPONSE + 1], tag[16];
+    if (local_only || n < 23 || n > REQUEST) return 0;
+    u8 buf[REQUEST + 1], tag[16];
     buf[0] = 'Q';
     copy(buf + 1, q, n - 16);
     sign_packet(key, buf, n - 15, tag);
@@ -242,6 +209,9 @@ u32 exchange(const u8 *q, u32 n, u8 *reply) {
     trial_check(0);
     int length = 0;
     if (op == SYNC) {
+        /* A signed reply bound to this offset opts into UPLOAD and WRITE_RUN.
+         * Like ordinary status it cannot provide a trial confirmation proof. */
+        if (offset == UPLOAD) offset = 0;
         if (seq || offset > 1 || n != 39) return 0;
         /* Ordinary status advertises the version. Older loaders return
          * no extension, so the client can avoid an unsupported query. */

@@ -25,7 +25,10 @@ async def test(radio, capture):
 
         def send_l2cap_pdu(self, cid, pdu):
             check(cid == att.ATT_CID, "Unexpected channel")
-            client.on_gatt_pdu(att.ATT_PDU.from_bytes(radio.att(pdu)))
+            if pdu[0] == 0x52:
+                radio.att(pdu, reply=False)
+            else:
+                client.on_gatt_pdu(att.ATT_PDU.from_bytes(radio.att(pdu)))
 
     radio.connect()
     key = bytes.fromhex(panel(capture())[0](0, 134, 32))
@@ -37,17 +40,24 @@ async def test(radio, capture):
     check(len(targets) == 1, "Missing POSITRON characteristic")
 
     class Link:
+        can_stream = bool(targets[0].properties & 4)
+        stream = False
+
         async def transfer(self, packet):
             for part in ble.fragments(packet):
-                await client.write_value(targets[0], part, with_response=True)
+                ack = not self.stream or bool(part[0] & 128)
+                await client.write_value(targets[0], part, with_response=ack)
             return await client.read_value(targets[0])
 
     operator = ble.Operator(Link(), key)
     state, health = await ble_monitor.sample(operator)
     check(health is not None and state.next == 1, "Diagnostic long read mismatch")
-    await operator.write(256, bytes(range(128)))
-    data = await operator.read(256, 128)
-    check(data == bytes(range(128)), "Long read mismatch")
+    check(operator.fast, "Missing support for write commands")
+    payload = bytes(range(256)) * 2
+    write = await operator.write(256, payload)
+    check(write.next == 2, "Expected a single upload receipt")
+    data = await operator.read(256, len(payload))
+    check(data == payload, "Long read mismatch")
     return {
         "bumble": importlib.metadata.version("bumble"),
         "diagnostic_bytes": len(state.data),
