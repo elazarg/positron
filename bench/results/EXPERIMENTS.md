@@ -9,7 +9,7 @@ The [combined implementation review](../../REVIEW.md) describes open
 recovery defects and limits on the evidence behind individual scores.
 
 The tables in the next three sections are a guided selection. The
-[index of every report](#index-of-every-report) lists the 44 other documents
+[index of every report](#index-of-every-report) lists the 45 other documents
 in this directory with the command, raw data, sample size and status of each.
 [What the gate's size does and does not cover](TRUSTED-BASE.md) separates
 the gate from the host software each claim depends on.

@@ -45,8 +45,11 @@ Order 3 and the research row have not started.
 - **3, in progress.** [E0 and E1](bench/results/OPERATOR-E0-E1.md) run with a
   scripted worker, and [E2](bench/results/OPERATOR-E2.md) passes in
   emulation with no worker; see the track below for what each exit still
-  lacks. E3, the hosted two-computer world and the matched specialization
-  benchmark are being built. No worker model has run. The physical RV64 hello needs
+  lacks. The [hosted two-computer loop](bench/results/X86-WORLD.md) is
+  measured in emulation with scripted workers: a relay attaches to a VM it
+  does not own, and the world survives replacement of the worker, of the
+  relay and of both. E3 and the matched specialization benchmark are being
+  built. No worker model has run. The physical RV64 hello needs
   the board, which is not attached to the development machine.
 
 Track each repair with its reproducer, positive and negative controls,
