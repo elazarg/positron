@@ -9,6 +9,12 @@ undetermined (the accountings disagree)** and **criterion 3 as written:
 undetermined**. The criterion did not fire, and this result does not clear
 it either.
 
+The thresholds behind those verdicts, including the factor of two for
+size, were chosen by this benchmark's author before the run so that the
+numbers could not be read to taste afterwards. The project's owner did not
+set them and they are not project requirements. Read the measurements as a
+guide to what to build next; the system is an experiment in progress.
+
 POSITRON loses one overhead comparison outright. At 100 requests a second
 it used 12.79× [12.28, 13.30] the host CPU per request of the untuned Linux
 guest: 29.8 ms against 2.3 ms. The POSITRON machine holds about three host

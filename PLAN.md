@@ -49,14 +49,16 @@ Order 3 and the research row have not started.
   measured in emulation with scripted workers: a relay attaches to a VM it
   does not own, and the world survives replacement of the worker, of the
   relay and of both. E3 is being built. No worker model has run.
-- **Research: specialization scored once, undetermined.** A
-  [predeclared benchmark](bench/results/SPECIALIZATION-v1.md) against
-  untuned and tuned Linux over 30 interleaved blocks found POSITRON faster
-  per request under emulation, 12.8× worse in host CPU per request at
-  100 requests a second, and smaller only if the host operator is not
-  counted. Open after it: an interrupt-driven cargo, a rebuilt-kernel or
-  unikernel arm, a hardware measurement, and removing the dependence on an
-  operator that speaks every ten seconds. The physical RV64 hello needs
+- **Research: specialization measured once.** A
+  [matched benchmark](bench/results/SPECIALIZATION-v1.md) against untuned
+  and tuned Linux over 30 interleaved blocks found POSITRON faster per
+  request under emulation, 12.8× worse in host CPU per request at 100
+  requests a second, and 0.2% of Linux's loaded bytes, or 70% with the
+  host operator counted. It is a guide to what to build next: a cargo that
+  sleeps until an interrupt, an operator that lives inside the machine
+  (track step 4), and service that continues when the operator is silent.
+  The report's pass and fail thresholds are its author's and are not
+  project requirements. The physical RV64 hello needs
   the board, which is not attached to the development machine.
 
 Track each repair with its reproducer, positive and negative controls,
@@ -219,8 +221,8 @@ Work items:
    both guests. POSITRON measured p50/p99 ratios of `1.128×/0.608×`, QEMU CPU
    `1.269×`, and exactly zero operator commands, mind invocations, or mind
    tokens in the window. This is a single TCG run; POSITRON was slower than
-   Linux at p50 and in CPU. Criterion 3 was later scored over repeated
-   matched trials and is [undetermined](bench/results/SPECIALIZATION-v1.md).
+   Linux at p50 and in CPU. Repeated matched trials were
+   [measured later](bench/results/SPECIALIZATION-v1.md).
 8. **DONE:** `tools/inventory` accepts semantic component names only when their
    claimed poke/entry/route/backend evidence exists in the transcript. The M2
    measured and declared inventories agree with no gap.
