@@ -604,6 +604,12 @@ the same boot verified a correction, an 80-byte submission and recall.
 QEMU tested local takeover during keyboard input and a pending
 trial. Check Ctrl+Alt+Del on hardware when the session can be revoked.
 
+**Link performance.** [The current terminal](bench/results/X86-BLE.md#physical-bluetooth-throughput-and-latency)
+installed at 101 useful bytes/s. An idle status poll took a median
+523 ms across 34 observations. Measure Enter to display separately
+from controller service time and compare future protocol changes
+against the same program and asset sizes.
+
 **Next hardware checks.** Keep the working session for RAM experiments.
 On the next cold boot record the firmware selection and USB retries.
 Test the ThinkPad as a target with a second operator when available.

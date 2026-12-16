@@ -984,6 +984,67 @@ before and after editing and repeats Tab and Enter twelve times per
 size without advancing NEXT. The [live procedure](../../gate/x86/ble/README.md#scripted-terminal-check)
 requires a known disposable halted program on the current loader.
 
+## Physical Bluetooth throughput and latency
+
+The ThinkPad delivered about **101 useful bytes per second** when
+installing the [full-width terminal](#full-width-terminal) on the
+Predator. The [measurements](x86-ble/link-rate.json) include startup
+checks, program and asset uploads, drawing, reconnect and verification.
+The timer starts with an authenticated connection. Bluetooth discovery
+and pairing precede it.
+
+| Physical shell | Code + asset bytes | Install to ready | Useful bytes/s |
+|---|---:|---:|---:|
+| [Original](x86-ble/live.json) | 1,944 + 2,216 | 45.670 s | 91.1 |
+| [First controller layout](x86-ble/surface.json) | 3,804 + 3,231 | 69.115 s | 101.8 |
+| [Full-width terminal](x86-ble/terminal.json) | 3,156 + 2,216 | 53.140 s | 101.1 |
+
+With the last shell running, the ThinkPad sampled Bluetooth packet
+counters for 24 seconds. The adapter had one connection at both ends
+of the sample. NEXT, remote and local counts stayed constant. No
+transport retries occurred. Times below use the ThinkPad clock.
+
+| Interval | Samples | Median | Range |
+|---|---:|---:|---:|
+| One outgoing ATT request to incoming reply | 204 | 89 ms | 69–134 ms |
+| First request to final reply of an authenticated status poll | 34 | 523 ms | 519–569 ms |
+| Start of one poll to start of the next | 33 | 675 ms | 672–721 ms |
+
+The [operator](../../harness/x86_ble.py) sends 19 payload bytes per
+acknowledged write. A 39-byte status request takes three writes.
+The [target](../../gate/x86/ble/att.c) returns at most 22 bytes per
+read, so the 52-byte reply takes three reads. The [controller](../../harness/live/bridge.py)
+waits another 150 ms after polling. A 128-byte upload block needs
+eight writes and three reads for the acknowledgment. These sequential
+exchanges explain why small payloads take appreciable time.
+
+At 11 remote commands, the last service time was 1.350 s and the
+maximum was 1.889 s. This measures reading a submitted line, answering
+it and receiving the RUN reply. It excludes initial detection by
+polling. Learned commands can run locally without waiting for that
+exchange. The sample gives no direct measurement of Enter to display,
+one-way delay, reverse bulk throughput or peak radio capacity.
+
+### Repeat the measurement
+
+1. Start the [live shell](../../gate/x86/ble/README.md#live-shell) with
+   an aggregate status file in a transient user unit as described
+   [above](#live-shell). Read the monotonic timestamps of `installing`,
+   `drawing` and `ready` in `journalctl --user -b -u positron-live.service -o short-monotonic`.
+   Divide code plus asset bytes by the time from installing to ready.
+2. Leave the prompt idle with one Bluetooth connection. Read the Linux
+   HCI adapter's `acl_tx` and `acl_rx` counters using `HCIGETDEVINFO`
+   about every millisecond. Timestamp changes with a monotonic clock.
+   The longest sampling gap here was 3.7 ms. No packet contents were
+   collected. Check that status counters and NEXT stayed constant.
+3. Pair each transmit increment with the following receive increment.
+   When both counters advance together, the previous response and the
+   next request share a sample. Separate groups at idle gaps over 100 ms.
+   Discard partial groups at the two edges. Verify six pairs per poll.
+   Each JSON row holds alternating transmit and receive times in ms
+   since the start of the sample. Subtract the first value from the last
+   for poll latency and consecutive first values for polling cadence.
+
 ## Physical evidence and open work
 
 The Predator PH315-52 reported Intel USB host 8086:A36D and Bluetooth

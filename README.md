@@ -164,6 +164,9 @@ polls [leave the display alone](bench/results/X86-BLE.md#operator-line).
 The user saw a steady bar on the Predator. The [full-width terminal](bench/results/X86-BLE.md#full-width-terminal)
 fits 77 columns and 21 rows on its measured display. A scripted
 Predator run edited an 80-byte command and executed it twice locally.
+The [physical Bluetooth measurements](bench/results/X86-BLE.md#physical-bluetooth-throughput-and-latency)
+show 101 useful bytes/s during installation and a median 523 ms per
+authenticated status poll.
 On the updated stick **Ctrl+Alt+Del** opens **LOCAL ONLY**, revokes the
 session and keeps the VM in memory. **F2** starts fresh pairing.
 
