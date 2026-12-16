@@ -555,6 +555,13 @@ wait for a fresh prompt. During a remote answer the pad can briefly say
 Backspace edits an 80-character draft. Tab on an empty line recalls the
 last submission.
 
+The number beside **OPERATOR** is the next authenticated command number
+in hexadecimal. Idle polls leave it unchanged. On the original version 2
+stick the label can flicker each time the controller polls. The
+[updated display code](../../../bench/results/X86-BLE.md#operator-line)
+leaves the label alone until the phase changes. It takes effect on the
+next boot from an updated stick. No pairing change is required.
+
 | Type in order | Expected response |
 |---|---|
 | `6*7` | `T 42` from the ThinkPad, plus a rule installed on the Predator |

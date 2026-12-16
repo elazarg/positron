@@ -1,0 +1,88 @@
+{
+  "physical": false,
+  "scale": 1,
+  "polls": 100,
+  "before": {
+    "source": "e37bb5e5da1e2624",
+    "efi_sha256": "40544c486a3e29ff1f3d54944cd4c6b3dcbb2618b4005bf2cd36a58b49749c7e",
+    "gate_lines": 1999,
+    "distinct_pixels_across_polls": 17856,
+    "distinct_pixels_left_of_counter_on_increment": 14472,
+    "distinct_pixels_on_increment": 17856
+  },
+  "after": {
+    "source": "a2967f3a1b8d8e53",
+    "efi_sha256": "15662959f73fa57e1d0ccef48b3f3fe68348311e1d249a7a8d469cf2447f26c2",
+    "gate_lines": 1999,
+    "distinct_pixels_across_polls": 0,
+    "distinct_pixels_left_of_counter_on_increment": 0,
+    "distinct_pixels_on_increment": 1120
+  },
+  "qemu": [
+    {
+      "test": "ble_live-kvm",
+      "accel": "kvm",
+      "revision": null,
+      "meters_verified": true
+    },
+    {
+      "test": "ble_live-tcg",
+      "accel": "tcg",
+      "revision": null,
+      "meters_verified": true
+    },
+    {
+      "test": "ble_monitor-kvm",
+      "accel": "kvm",
+      "revision": null,
+      "fresh_operator_verified_receipt": true,
+      "checked_labels": true,
+      "local_typing": true
+    },
+    {
+      "test": "ble_monitor-tcg",
+      "accel": "tcg",
+      "revision": null,
+      "fresh_operator_verified_receipt": true,
+      "checked_labels": true,
+      "local_typing": true
+    },
+    {
+      "test": "ble_rollback-kvm",
+      "accel": "kvm",
+      "revision": null,
+      "idle_expiry_seconds": 5.059,
+      "old_key_rejected": true,
+      "program_echo": true
+    },
+    {
+      "test": "ble_rollback-tcg",
+      "accel": "tcg",
+      "revision": null,
+      "idle_expiry_seconds": 5.103,
+      "old_key_rejected": true,
+      "program_echo": true
+    },
+    {
+      "test": "tcg",
+      "accel": "tcg",
+      "revision": null,
+      "sum": 91
+    },
+    {
+      "test": "unsupported",
+      "accel": "tcg",
+      "revision": null,
+      "error": "00000223",
+      "local_typing": true
+    },
+    {
+      "test": "cold",
+      "accel": "kvm",
+      "revision": 16,
+      "fresh_operator_verified_receipt": true,
+      "checked_labels": true,
+      "local_typing": true
+    }
+  ]
+}

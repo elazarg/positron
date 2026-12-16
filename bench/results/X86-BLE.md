@@ -837,6 +837,37 @@ after an orderly exit. It fills all 32 slots with degree 10 functions
 and compares 1,000 calls against Python integer arithmetic reduced to
 32 bits. Each call must leave NEXT unchanged.
 
+## Operator line
+
+The user reported a flickering **OPERATOR** line on the Predator during
+the live shell session. Every authenticated poll cleared a 496 by 36
+rectangle before drawing the same content. The [console](../../gate/x86/ble/console.c)
+now updates the label only on a phase change. A new number replaces
+the pixels of the digits directly, including their background.
+Neither change affects the authenticated timeout or the polling rate.
+
+The [host test](../../tests/test_x86_ble.py) marks a simulated framebuffer
+and counts distinct logical pixels overwritten at scale 1. It compares
+the complete row with a reference rendering through a counter carry and
+two phase changes. A final screenshot alone would miss a clear followed
+by a repaint. [Measured results](x86-ble/operator-line.json) follow.
+
+| Operation | Original version 2 | Updated |
+|---|---:|---:|
+| 100 identical authenticated display updates | 17,856 | 0 |
+| Increment NEXT, left of the digits | 14,472 | 0 |
+| Increment NEXT, total | 17,856 | 1,120 |
+
+Run `python3 -m unittest tests.test_x86_ble.MachineTests.test_operator_status_does_not_blank_during_polls`.
+The same test with the console from `3f1f40f` fails the zero-write check.
+After building the BLE image, run `python3 -m bench.ble_live --accel tcg`
+and repeat for `bench.ble_monitor` and `bench.ble_rollback`, then use
+`--accel kvm` for all three. Both modes verified the shell, diagnostics
+and the transition from RAM TRIAL back to OPERATOR after timeout.
+The standard TCG run, unsupported radio and a revision 16 KVM monitor
+run also passed. The updated EFI image still needs a physical display
+check. The running shell cannot update loader code.
+
 ## Physical evidence and open work
 
 The Predator PH315-52 reported Intel USB host 8086:A36D and Bluetooth

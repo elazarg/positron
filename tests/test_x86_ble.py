@@ -753,6 +753,66 @@ class MachineTests(unittest.IsolatedAsyncioTestCase):
             )
             subprocess.run([exe], check=True)
 
+    def test_operator_status_does_not_blank_during_polls(self):
+        # A final screenshot can't distinguish a steady label from one
+        # erased and repainted between frames. Mark the write-only surface.
+        with tempfile.TemporaryDirectory() as tmp:
+            exe = Path(tmp) / "status"
+            subprocess.run(
+                ["cc", "-std=c11", "-O2", "-ffunction-sections", "-Wl,--gc-sections",
+                 "-DBLE_BOOT", "-I", build_x86.SOURCE, "-x", "c", "-", "-o", exe],
+                input=b"""
+                #include <assert.h>
+                #include <stdio.h>
+                #include <string.h>
+                #include "ble/console.c"
+                struct diagnostics health;
+                void audio_stop(void) {}
+                static u32 fb[352][496], expected[352][496];
+                static void mark(void) { memset(fb, 0xff, sizeof(fb)); }
+                static int touched(int width) {
+                    int count = 0;
+                    for (int y = 0; y < 352; y++)
+                        for (int x = 0; x < width; x++) count += fb[y][x] != ~0u;
+                    return count;
+                }
+                static void check(const char *label, const char *number) {
+                    struct screen ref = panel;
+                    ref.origin = &expected[0][0];
+                    box(&ref, 0, 53, 496, 36, BG);
+                    text(&ref, 0, 54, 3, CYAN, label);
+                    text(&ref, 402, 58, 2, WHITE, number);
+                    assert(!memcmp(fb[53], expected[53], 36 * sizeof(fb[0])));
+                }
+                int main(void) {
+                    panel = (struct screen){&fb[0][0], 496, 1, 1, 496, 0};
+                    box(&panel, 0, 0, 496, 352, BG);
+                    phase("CONNECTED", 0);
+                    check("CONNECTED", "00000000");
+                    show_auth(0xffff);
+                    check("OPERATOR", "0000FFFF");
+                    show_auth(0x10000);
+                    check("OPERATOR", "00010000");
+                    health.trial = 1;
+                    show_auth(0x10000);
+                    check("RAM TRIAL", "00010000");
+                    health.trial = 0;
+                    show_auth(0x10000);
+                    check("OPERATOR", "00010000");
+                    mark();
+                    for (int n = 0; n < 100; n++) show_auth(0x10000);
+                    printf("%d ", touched(496));
+                    mark();
+                    show_auth(0x10001);
+                    printf("%d %d", touched(402), touched(496));
+                }
+                """,
+                check=True,
+            )
+            idle, label, counter = map(int, subprocess.check_output([exe]).split())
+            self.assertEqual((idle, label), (0, 0))
+            self.assertTrue(0 < counter <= 94 * 14)
+
     def test_main_keyboard_in_both_scan_sets(self):
         def keys(mode, text):
             return [c for key in bytes.fromhex(text) if (c := self.lib.scan(mode, key)) >= 0]

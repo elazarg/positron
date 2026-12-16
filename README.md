@@ -152,8 +152,9 @@ from the ThinkPad along with a rule. **P 56** comes from the Predator
 using that rule. The [physical run](bench/results/X86-BLE.md#live-shell)
 confirmed both answers with one remote request. Try defining
 `f(x)=x*x+1` and calling `f 7`. Four virtual boots tested local answers
-with the radio disconnected. Keep secrets out of
-the prompt. Bluetooth traffic is authenticated and unencrypted.
+with the radio disconnected. Keep secrets out of the prompt. Bluetooth
+traffic is authenticated and unencrypted. The [operator display fix](bench/results/X86-BLE.md#operator-line)
+passed in QEMU. The existing SanDisk still has the earlier display code.
 
 For the numeric experiment, [select the saved loader](gate/x86/ble/README.md#restore-the-numeric-operator).
 To [keep Codex on the Windows operator](gate/x86/OPERATOR.md#continue-on-windows),

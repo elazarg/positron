@@ -11,7 +11,7 @@ extern int key_poll(void);
 
 enum { COLS = 19, ROWS = 7 };
 static char cells[ROWS * COLS];
-static u32 cursor, dirty, focus = 2;
+static u32 cursor, dirty = 1, focus = 2;
 
 /* Buffer a whole VM slice. Only the keyboard loop repaints the text area. */
 void console_byte(u8 c) {
@@ -83,21 +83,28 @@ static void footer(int radio) {
 }
 
 static void hex_word(u32 x, u32 y, u32 detail) {
-    char hex[9] = {0};
-    for (u32 i = 0; i < 8; i++) hex[i] = "0123456789ABCDEF"[(detail >> (28 - 4 * i)) & 15];
-    text(&panel, x, y, 2, WHITE, hex);
+    /* Write each dot in its final color. Never blank the number first. */
+    for (u32 i = 0; i < 8; i++) {
+        u8 ch = "0123456789ABCDEF"[(detail >> (28 - 4 * i)) & 15];
+        for (u32 r = 0; r < 7; r++)
+            for (u32 c = 0; c < 5; c++)
+                box(&panel, x + 12*i + 2*c, y + 2*r, 2, 2, font[ch][r] & (16 >> c) ? WHITE : BG);
+    }
 }
 
 static void status_line(const char *name, u32 detail) {
-    box(&panel, 0, 53, 496, 36, BG);
-    text(&panel, 0, 54, 3, CYAN, name);
-    hex_word(402, 58, detail);
+    /* Phase names are immutable literals. Polls normally change neither field. */
+    if (name != last_phase) {
+        box(&panel, 0, 54, 402, 21, BG);
+        text(&panel, 0, 54, 3, CYAN, name);
+    }
+    if (!last_phase || detail != last_detail) hex_word(402, 58, detail);
 }
 
 void phase(const char *name, u32 detail) {
+    status_line(name, detail);
     last_phase = name;
     last_detail = detail;
-    status_line(name, detail);
     for (u32 i = 0; i < sizeof(health.phase); i++)
         health.phase[i] = *name ? *name++ : 0;
 }
@@ -214,13 +221,9 @@ void rekey(void) {
 _Noreturn void bootstrap(const struct boot_info *boot) {
     u32 k = lesser(boot->width / 544, boot->height / 384);
     volatile u32 *fb = (volatile u32 *)boot->framebuffer;
-    panel = (struct screen){fb + (boot->height - 352 * k) / 2 * boot->stride +
-                                (boot->width - 496 * k) / 2,
-                            boot->stride,
-                            boot->format,
-                            k,
-                            496,
-                            0};
+    panel = (struct screen){.origin = fb + (boot->height - 352 * k) / 2 * boot->stride +
+                                         (boot->width - 496 * k) / 2,
+                            .stride = boot->stride, .format = boot->format, .scale = k, .width = 496};
     fill(fb, boot->stride, boot->width, boot->height, pixel(BG, boot->format));
     brand(&panel);
     text(&panel, 354, 4, 2, CYAN, "BLUETOOTH LE");
@@ -230,7 +233,6 @@ _Noreturn void bootstrap(const struct boot_info *boot) {
     text(&panel, 0, 164, 2, DIM, "CANVAS");
     footer(1);
     canvas();
-    dirty = 1;
     redraw();
     key_init();
     u32 a, b, c, d;
