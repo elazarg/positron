@@ -23,11 +23,18 @@ static inline void wait_ticks(u64 duration) {
 }
 
 _Noreturn void stop(u32 code);
+int waiting(void);
+void local_pause(void);
+void local_key(u8 c);
+void console_byte(u8 c);
+int keyboard_step(void);
 void rekey(void);
 void authenticated(u32 next);
+void disconnected(void);
 u32 radio_identity(u32 function, u32 reg);
 void phase(const char *name, u32 detail);
 void plot(u32 offset, u32 color);
+extern u32 usb_product, hci_length;
 void usb_init(void);
 void usb_control(const u8 *packet, u32 n);
 void usb_send(const u8 *packet, u32 n);

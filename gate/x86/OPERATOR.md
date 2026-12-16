@@ -20,10 +20,11 @@ passed with the six original commands. The [updated loader](../../bench/results/
 passed USB readback, virtual execution and [physical function replacement](../../bench/results/X86-LIVE.md#thinkpad-function-replacement).
 Native Wi-Fi and a direct USB data path remain open.
 
-For direct wireless control of the Acer, the [Bluetooth bootstrap](ble/README.md)
-is a separate EFI build with its own operator and a programmable interpreter.
-The [USB model](../../bench/results/X86-BLE.md) passed. The original keyboard
-image, eight-digit codes and Windows launcher are unchanged.
+**The prepared SanDisk now starts the [Bluetooth and keyboard image](ble/README.md).**
+Its BLE operator and interpreter work with both modeled radios. Keep its
+private key off camera. This guide covers the earlier numeric operator,
+backed up as `EFI/POSITRON/LINK2.EFI` on that stick. The eight-digit codes
+and Windows launcher still work with that loader.
 
 ## Windows companion
 
@@ -99,6 +100,9 @@ ThinkPad directly while its network is down.
 
 ## Try the prepared USB
 
+For the numeric experiment, select `EFI/POSITRON/LINK2.EFI` using the
+firmware's boot-from-file option if available, or follow the [restore
+instructions](ble/README.md#restore-the-numeric-operator) first.
 If the operator is already prepared, go straight to the UEFI boot.
 Otherwise copy `POSITRON/operator.html` and `POSITRON/operator.pyz`
 from the stick to the other computer. The [short instructions](START-HERE.txt)
@@ -185,7 +189,7 @@ typing each code. The separate Bluetooth image has not booted on this machine ye
 | Linear framebuffer of at least 640 × 480 | 1920 × 1080 panel on hybrid Intel and NVIDIA graphics | Unknown until the firmware hands over its mode |
 | Memory map within 256 KiB | 16 GiB | Unknown until boot |
 | Radio row | Intel 9560 at `00:14.3`, a different device from the ThinkPad's | Will read as not matched; the probe only reads that device's identity |
-| Boot media | The prepared stick | `BOOTX64.EFI`, `LINK1.EFI` and `SELFTEST.EFI` hash as in the [readback](../../bench/results/x86-live/readback.json) |
+| Boot media | The prepared stick | At the time of the [numeric test](../../bench/results/x86-live/readback.json) the default was the loader now saved as `LINK2.EFI` |
 | Operator's calculator | `python3 -m harness.x86_operator code SESSION NEXT add 8` on the ThinkPad | Gives the documented `2008 8383` for the example |
 
 Before the boot, at the Predator:

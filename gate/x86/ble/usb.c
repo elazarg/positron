@@ -1,9 +1,9 @@
-/* Single full-speed device directly on the Predator's Intel root hub.
+/* Single full-speed device directly on a known Intel root hub.
  * xHCI 1.1 sections 4-6. One outstanding TD per pipe, polled events.
  * All DMA buffers live in the loaded image. No hub or storage commands. */
 #include "seed.h"
 
-#define PORT 14
+u32 usb_product;
 #define LIMIT 6000000000ULL
 #define REG(p, off) (*(volatile u32 *)((u64)(p) + (off)))
 #define WIDE(p, off) (*(volatile u64 *)((u64)(p) + (off)))
@@ -150,7 +150,7 @@ static void address(u32 port) {
     control(0x01000680, 0, 18);
     u8 *d = packets[1];
     if (d[0] != 18 || d[1] != 1 || d[4] != 0xe0 || d[5] != 1 || d[6] != 1 || d[7] != 64 ||
-        word(d + 8) != 0x8087 || word(d + 10) != 0x0aaa)
+        word(d + 8) != 0x8087 || word(d + 10) != usb_product)
         stop(0x223);
     control(0x02000680, 0, 9);
     u32 size = word(d + 2);
@@ -184,7 +184,9 @@ static void address(u32 port) {
 void usb_init(void) {
     u32 id = pci(0);
     phase("XHCI", id);
-    if ((id != 0xa36d8086 && id != 0x000d1b36) || (pci(8) >> 8) != 0x0c0330) stop(0x230);
+    if ((id != 0xa36d8086 && id != 0x7e7d8086 && id != 0x000d1b36) || (pci(8) >> 8) != 0x0c0330)
+        stop(0x230);
+    u32 port = id == 0x7e7d8086 ? 10 : 14;
     u32 bar = pci(16);
     if ((bar & 7) != 4) stop(0x231);
     u64 base = (bar & ~15u) | (u64)pci(20) << 32;
@@ -198,7 +200,7 @@ void usb_init(void) {
     irq = base + (REG(base, 24) & ~31u) + 32;
     stride = REG(base, 16) & 4 ? 64 : 32;
     u32 n = REG(base, 8), count = ((n >> 16) & 0x3e0) | (n >> 27);
-    if (count > 32 || !(REG(op, 8) & 1) || (REG(base, 4) >> 24) < PORT) stop(0x233);
+    if (count > 32 || !(REG(op, 8) & 1) || (REG(base, 4) >> 24) < port) stop(0x233);
     for (u32 off = REG(base, 16) >> 16, i = 0; off && i < 64; i++) {
         u32 cap = REG(base, off * 4);
         if ((cap & 255) == 1 && (cap & 65536)) {
@@ -229,7 +231,10 @@ void usb_init(void) {
     WIDE(irq, 16) = (u64)segment;
     REG(op, 0) = 1;
     wait_reg(op + 4, 1, 0, 0x238);
-    u32 port = PORT;
+    /* The test host can model either internal device. Only touch the
+     * recorded root port on a physical machine. */
+    if (id == 0x000d1b36 && (REG(op, 0x400 + 9 * 16) & 1)) port = 10;
+    usb_product = port == 10 ? 0x0033 : 0x0aaa;
     u64 status = op + 0x400 + (port - 1) * 16;
     REG(status, 0) = 1 << 9;
     wait_reg(status, 1, 1, 0x239);

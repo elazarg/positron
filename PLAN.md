@@ -30,7 +30,7 @@ Order 3 and the research row have not started.
   `python3 -m tools.conformance corpus`. Not done: any run on the
   BeagleV-Fire, a storm test of the PLIC drain loop, and DMA confinement.
 - **1b, done.** CI requires the gate boot suite, builds three EFI variants
-  and boots the self-test and USB Bluetooth model in TCG. The servo failure has
+  and boots the self-test, Bluetooth model and unknown-radio fallback in TCG. The servo failure has
   [three reproduced causes](bench/results/ADAPTIVE-SERVO-v0.md): a harness
   that slept without reading the port, a learner that faulted on exactly
   one ticket, and a handler that recorded the wrong ticket. With all three
@@ -516,7 +516,7 @@ writes under KVM and TCG. [ThinkPad USB run](bench/results/X86-LINK.md#thinkpad-
 | Operator | [Two-host reconnect and stale-command checks passed](bench/results/X86-LINK.md#two-computer-rehearsal) through a direct Tailscale connection to the hosted relay. Repeat with a native transport when ready. |
 | Operator continuity | [Windows launcher checks](bench/results/X86-LINK.md#windows-continuation) passed. A Windows Codex chat guided the physical run from screen photos. Chat transfer remains untested. |
 | Hardware in QEMU | The Intel function has its own IOMMU group and advertises a function reset. Prepare a local recovery path or independent network connection before testing exclusive device assignment. Validate reset, Linux recovery and guest access on hardware. |
-| Direct Bluetooth | [Four connections per boot with a modeled USB controller](bench/results/X86-BLE.md). Windows confirms the Predator’s Intel USB host, port 14 and Bluetooth ID. Boot the [separate image](gate/x86/ble/README.md), identify the actual radio revision, observe a second computer discover the service, verify a memory operation and program change after disconnect, then rotate the key locally. Track DMA ownership and independent recovery before widening hardware access. |
+| Direct Bluetooth | [One EFI, two modeled Intel radios, local program typing and USB readback](bench/results/X86-BLE.md). The prepared stick boots the [combined image](gate/x86/ble/README.md). Verify each real controller, local typing with an operator connected, replacement after disconnect, key rotation and recovery on a radio failure. Track DMA ownership and independent recovery before widening hardware access. |
 | Native Wi-Fi | The operator screen reported PCI 8086:7E40. Bring up the Intel device in a separate driver with bounded memory and DMA ownership. Require a firmware ALIVE notification, then independent receive, association and operator round-trip tests. Keep the keyboard usable through driver failure. |
 | Containment | Exercise multiple cores, independent timer recovery and device ownership. Account for firmware and DMA before admitting untrusted workloads. |
 | User environment | Add an x86-64 relay and syscall path before attempting native BusyBox. The existing Unix supervisor still assumes RV64. |

@@ -41,6 +41,13 @@ def _read(sock, n):
 class Controller:
     def __init__(self, sock, revision, files):
         self.revision = revision
+        self.ax = revision in ("ax211", "ax211-rsa")
+        self.firmware = "BTAX" if self.ax else f"BT{revision}"
+        self.device = bytearray(DEVICE)
+        if self.ax:
+            self.device[10:12] = b"\x33\x00"
+        elif revision == "unsupported":
+            self.device[10:12] = b"\x00\x00"
         self.files = files
         self.loaded = revision is None
         self.segments = [bytearray() for _ in range(4)]
@@ -73,10 +80,11 @@ class Controller:
             sizes[ep] = 64
         intervals[17] = 1
         self.send(5, types + intervals + bytes(32) + struct.pack("<32H", *sizes) + bytes(128))
-        self.send(1, b"\1" + DEVICE[4:7] + DEVICE[8:14])
+        self.send(1, b"\1" + self.device[4:7] + self.device[8:14])
 
     def event(self, payload):
-        self.events.append(payload)
+        for start in range(0, len(payload), 64):
+            self.events.append(payload[start : start + 64])
         self.flush()
 
     def flush(self):
@@ -95,13 +103,24 @@ class Controller:
             raise ValueError("Bad HCI command")
         self.commands.append(op)
         result = b"\0"
-        if op == 0xFC05:
+        if op == 0xFC05 and self.ax:
+            if p[3:] != b"\xff":
+                raise ValueError("Expected Intel TLV version request")
+            # Unknown TLV forces the last fields across a USB packet boundary.
+            result = bytes.fromhex("00 10 04 00080001 11 04 10040000 50 30") + bytes(48)
+            result += bytes(
+                [0x1C, 1, 3 if self.loaded else 1, 0x2E, 1, 0, 0x2F, 1, self.revision == "ax211"]
+            )
+        elif op == 0xFC05:
             result = bytes([0, 55, 17, self.revision or 0, 35 if self.loaded else 6, 1, 1, 1, 1, 0])
         elif op == 0xFC0D:
             result = bytes(6) + b"\1" + bytes(16)
         elif op == 0xFC01:
-            f = self.files[f"BT{self.revision}.SFI"]
-            if self.segments != [f[:128], f[644:], f[388:644], f[128:384]]:
+            f = self.files[self.firmware + ".SFI"]
+            expected = [f[:128], f[964 if self.ax else 644 :], f[388:644], f[128:384]]
+            if self.revision == "ax211":
+                expected = [f[644:772], f[964:], f[868:964], f[772:868]]
+            if self.segments != expected:
                 raise ValueError("Radio received the wrong firmware")
             self.loaded = True
             self.event(b"\xff\x07\x02" + bytes(6))
@@ -148,7 +167,7 @@ class Controller:
             payload = b""
             status = 0
             if ty == 0x80 and req == 6 and val in (256, 512):
-                payload = (DEVICE if val == 256 else CONFIG)[:size]
+                payload = (self.device if val == 256 else CONFIG)[:size]
                 size = len(payload)
             elif ty == 0x20:
                 self.command(data[10:])
@@ -171,7 +190,9 @@ class Controller:
                     self.fragments += 1
                     self.segments[p[3]].extend(p[4:])
                     self.acl.append(bytes.fromhex("0e 04 01 09 fc 00"))
-                    if len(self.segments[1]) + 644 == len(self.files[f"BT{self.revision}.SFI"]):
+                    if len(self.segments[1]) + (964 if self.ax else 644) == len(
+                        self.files[self.firmware + ".SFI"]
+                    ):
                         self.event(bytes.fromhex("ff 05 06 00 09 fc 00"))
                 else:
                     self.replies.append(data[10:])
@@ -222,21 +243,22 @@ def boot(accel="tcg", image=None, revision=None, files=None):
                 (x86_boot.OVMF / f"OVMF_{name.upper()}_4M.fd").read_bytes()
             )
         args = x86_boot._argv(accel, standalone=True)
-        if revision is not None:
+        if files:
             app = work / "stick" / x86_media.PATH
             app.parent.mkdir(parents=True)
             app.write_bytes(x86_media._read_loader(image))
             dest = work / "stick/EFI/POSITRON"
             dest.mkdir()
-            for name in ("BT0.SFI", "BT0.DDC", "BT16.SFI", "BT16.DDC"):
+            for name in files:
                 (dest / name).write_bytes(files[name])
             args = [arg.replace("file=usb.img", "file=fat:stick") for arg in args]
         args[args.index("qemu-xhci,id=xhci")] += ",addr=14.0,p2=8,p3=8"
+        port = 2 if revision in ("ax211", "ax211-rsa") else 6
         args += [
             "-chardev",
             "socket,id=bt,path=bt.sock",
             "-device",
-            "usb-redir,chardev=bt,bus=xhci.0,port=6",
+            f"usb-redir,chardev=bt,bus=xhci.0,port={port}",
         ]
         listener.bind(str(work / "bt.sock"))
         listener.listen(1)
@@ -252,13 +274,15 @@ def boot(accel="tcg", image=None, revision=None, files=None):
                         monitor.execute("screendump", filename="screen.ppm")
                         return (work / "screen.ppm").read_bytes()
 
-                    def rotate():
+                    def press(*keys):
                         monitor.execute(
-                            "send-key", keys=[{"type": "qcode", "data": "1"}], **{"hold-time": 35}
+                            "send-key",
+                            keys=[{"type": "qcode", "data": key} for key in keys],
+                            **{"hold-time": 20},
                         )
-                        radio.wait(lambda: radio.advertising, 5)
+                        time.sleep(0.055)
 
-                    yield radio, capture, rotate
+                    yield radio, capture, press
         finally:
             proc.terminate()
             proc.wait(timeout=5)

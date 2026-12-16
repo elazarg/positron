@@ -1,19 +1,34 @@
 /* Bluetooth USB primary interface. One LE peripheral connection, legacy
  * advertising and one in-flight ACL reply. No BR/EDR or key storage. */
 #include "seed.h"
-extern int key_poll(void);
 extern const u8 advert[32];
 extern u32 att(const u8 *, u32, u8 *);
 extern void att_reset(void);
 extern void intel_start(void);
-static u8 event[64];
+static u8 event[257];
+static u32 partial, source;
+u32 hci_length;
 static u32 connection = 0xffff, booting = 1, sent, secure, started;
 static u64 activity;
 
 static u32 event_poll(void) {
-    u32 n = usb_receive(3, event);
-    if (!n && booting) n = usb_receive(5, event);
-    if (n < 2 || event[1] + 2u != n) return 0;
+    /* The AX211 version event spans several interrupt packets. Secure
+     * Send acknowledgements on bulk IN are separate complete events. */
+    u8 packet[64];
+    if (!partial) source = 3;
+    u32 n = usb_receive(source, packet);
+    if (!n && !partial && booting) {
+        source = 5;
+        n = usb_receive(source, packet);
+    }
+    if (!n) return 0;
+    if (partial + n > sizeof(event)) stop(0x305);
+    copy(event + partial, packet, n);
+    partial += n;
+    if (partial < 2 || partial < event[1] + 2u) return 0;
+    n = partial;
+    partial = 0;
+    if (n != event[1] + 2u) stop(0x306);
     if (event[0] == 0xff && n >= 4) {
         if (event[2] == 6 && n == 7) {
             if (event[3] || event[6]) stop(0x301);
@@ -56,6 +71,7 @@ const u8 *hci(u32 op, const u8 *p, u32 n, u32 minimum) {
         u32 size = event_poll();
         if (size >= 6 && event[0] == 14 && word(event + 3) == op) {
             if (event[5] || size < 5 + minimum) stop(0x40000000 | (op << 8) | event[5]);
+            hci_length = size - 5;
             return event + 5;
         }
         if (ticks() - start > 6000000000ULL) stop(0x300000 | op);
@@ -63,6 +79,7 @@ const u8 *hci(u32 op, const u8 *p, u32 n, u32 minimum) {
 }
 
 static void advertise(void) {
+    disconnected();
     const u8 enable = 1;
     hci(0x200a, &enable, 1, 1);
     if (connection == 0xffff) phase("ADVERTISING", 0);
@@ -110,7 +127,7 @@ void radio_loop(void) {
         int revoke = 0;
         if (ticks() - keyboard > 1000000) {
             keyboard = ticks();
-            if (key_poll() == '1') {
+            if (keyboard_step()) {
                 att_reset();
                 rekey();
                 revoke = 1;

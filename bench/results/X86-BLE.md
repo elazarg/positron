@@ -2,31 +2,40 @@
 
 On 16 December 2026, the same [EFI binary](x86-ble/manifest.json)
 left boot services, took over QEMU's xHCI controller and exchanged
-commands with a modeled Bluetooth device. The laptop radio has **not**
-transmitted or received a POSITRON packet in these tests.
+commands with models of both laptops' Bluetooth devices. An installed
+program accepted local keyboard input while a remote operator remained
+connected. First physical boot and radio exchange are still open.
+
+![Synthetic text in the program console after authentication](x86-ble/console.png)
 
 ## Measurements
 
 The [controller model](../../bench/ble_usb.py) implements the USB redirection
 wire format on a private Unix socket. It returns a full-speed device on
-port 14, checks firmware transfers and delivers HCI events and ACL data.
+port 14 or 10, checks firmware transfers and delivers HCI events and ACL data.
 The guest runs the real loader, USB driver, Intel startup sequence,
 GATT server, authenticator and interpreter. No debug UART, radio
 passthrough, host disks or host network are attached to the VM.
 
 | Boot | Intel Secure Send fragments | USB bulk requests | Operator connections |
 |---|---:|---:|---:|
-| [TCG, already running](x86-ble/warm.json) | 0 | 475 | 4 |
-| [TCG, revision 0](x86-ble/tcg-0.json) | 2,527 | 5,529 | 4 |
-| [KVM, revision 0](x86-ble/kvm-0.json) | 2,527 | 5,529 | 4 |
-| [TCG, revision 16](x86-ble/tcg-16.json) | 2,729 | 5,933 | 4 |
-| [KVM, revision 16](x86-ble/kvm-16.json) | 2,729 | 5,933 | 4 |
+| [TCG, already running](x86-ble/warm.json) | 0 | 533 | 4 |
+| [TCG, revision 0](x86-ble/tcg-0.json) | 2,527 | 5,587 | 4 |
+| [KVM, revision 0](x86-ble/kvm-0.json) | 2,527 | 5,587 | 4 |
+| [TCG, revision 16](x86-ble/tcg-16.json) | 2,729 | 5,991 | 4 |
+| [KVM, revision 16](x86-ble/kvm-16.json) | 2,729 | 5,991 | 4 |
+| [TCG, AX211 ECDSA](x86-ble/tcg-ax211.json) | 3,333 | 7,199 | 4 |
+| [KVM, AX211 ECDSA](x86-ble/kvm-ax211.json) | 3,333 | 7,199 | 4 |
+| [KVM, AX211 RSA](x86-ble/kvm-ax211-rsa.json) | 3,335 | 7,203 | 4 |
 
 Each row is one boot on the same ThinkPad with QEMU 10.2.1. Cold runs
-place the EFI and four hash-checked local Intel files in a disposable FAT
+place the EFI and six hash-checked local Intel files in a disposable FAT
 tree. The model reassembles the header, public key, signature and body
 and compares all four with the selected input. It also compares the DDC
-configuration. Thousands of transfers exercise multiple ring wraps.
+configuration. The AX211 fixture splits a version event across two USB
+packets and models both signature choices. Thousands of transfers exercise
+multiple ring wraps. The test host uses its own PCI ID and chooses the
+profile by port. It cannot validate physical PCI selection.
 The model supplies successful firmware events. It cannot validate
 device acceptance, timing, firmware behavior or radio delivery.
 
@@ -42,17 +51,28 @@ An endless loop yielded with 32,768 and then 65,536 in r0. An instruction
 falling off the end of a replacement produced a fault. A further replacement
 used the saved byte to paint a rectangle. Three sampled pixels in the QEMU
 display matched RGB 5bafff. The last 128 bytes of RAM round-tripped. A loaded
-probe read the QEMU xHCI identity. A keyboard event changed the key, the
-old key failed and a new operator read the saved result and input. The JSON
-field `next` is the final value before local key rotation.
+probe read the QEMU xHCI identity.
 
-A [sixth boot](x86-ble/interop.json) used Bumble 0.0.236 to generate and
+The operator loaded [type.seed](../../gate/x86/ble/type.seed). QEMU sent
+Shift+A, b, Backspace and 1 through its keyboard. The screen showed A1.
+The operator read a count of four while the program waited. Enter halted
+it with a count of five. F2 changed the key. The old key failed and a new
+operator read the saved count and original RAM inputs. The JSON field
+`next` is the final value before local key rotation.
+
+An [unsupported USB product](x86-ble/unsupported.json) produced detail
+00000223. The controller received zero HCI commands and the pad echoed
+A1. A [separate demo](x86-ble/console.png) shows the default graphics and
+the same program echoing synthetic text. The capture checks that the
+private key area is blank before writing a file.
+
+An [interoperability boot](x86-ble/interop.json) used Bumble 0.0.236 to generate and
 parse ATT messages through the same USB model. It negotiated MTU 23,
 discovered three services and three characteristics, then wrote and read
 128 verified bytes. Both clients share the application protocol. The
 reported durations include the scripted actions after first connection.
 They give no estimate of over-the-air throughput. No private key,
-Bluetooth address, raw screen or firmware is in the records.
+Bluetooth address, boot key screen or firmware is in the records.
 
 ## Reproduce
 
@@ -60,10 +80,14 @@ Bluetooth address, raw screen or firmware is in the records.
 ./positron build gate --platform x86-ble
 ./positron bench x86-ble --accel tcg
 for accel in tcg kvm; do
-  for rev in 0 16; do
+  for rev in 0 16 ax211; do
     ./positron bench x86-ble --accel "$accel" --revision "$rev"
   done
 done
+./positron bench x86-ble --accel kvm --revision ax211-rsa
+./positron bench x86-ble --accel tcg --revision unsupported
+./positron bench x86-ble --accel kvm --preview build/console.ppm
+ffmpeg -i build/console.ppm -frames:v 1 build/console.png
 uv run --no-project --with bumble==0.0.236 python -m bench.ble_interop
 python3 -m unittest tests.test_x86_ble tests.test_x86_gate
 ```
@@ -74,6 +98,32 @@ The optional Bumble check uses only the modeled controller. A failed
 earlier run delivered ACL data before the USB interrupt carrying the
 connection event. The guest now waits for that event before consuming
 the pending ACL data. The bench sends both immediately.
+
+## Removable media
+
+The 57.3 GiB SanDisk had the working numeric operator as its fallback
+loader. Its SHA-256 is
+`3eb34cdb0ff9fee1a82cdd0373e01bcf2b3cd09cc8246da901344472c2b33f1a`.
+The local backup and `EFI/POSITRON/LINK2.EFI` on the volume matched that
+digest. The combined [EFI](x86-ble/manifest.json) is now the default at
+`EFI/BOOT/BOOTX64.EFI`. No partitioning or installation was needed.
+The operator files are in `POSITRON/BLE`.
+
+After a flush, unmount and read-only remount, the loader, six radio files,
+four examples, client and short guide matched the kit. The backup was
+compared again. The [Predator profile](x86-ble/readback-16.json) and
+[ThinkPad profile](x86-ble/readback-ax211.json) each completed the operator
+trial using files read from this volume. The bench verifies the EFI against
+the build and every firmware hash. QEMU boots those bytes from a temporary
+FAT tree. This does not test the stick's boot sector or physical hardware.
+
+With the same build, set USB to the read-only mount point and run
+
+```sh
+sha256sum "$USB/EFI/POSITRON/LINK2.EFI" "$USB/EFI/BOOT/BOOTX64.EFI"
+./positron bench x86-ble --accel kvm --revision 16 --readback "$USB"
+./positron bench x86-ble --accel kvm --revision ax211 --readback "$USB"
+```
 
 ## Physical evidence and open work
 
@@ -90,6 +140,20 @@ Get-PnpDevice -PresentOnly -Class Bluetooth |
 Get-CimInstance Win32_PnPEntity |
   Where-Object { $_.PNPClass -eq 'USB' -and $_.PNPDeviceID -like 'PCI*' } |
   Select-Object Name,HardwareID
+```
+
+On the ThinkPad X1 Carbon Gen 12, Linux reported 8086:7E7D at 00:14.0
+and 8087:0033 on USB port 10. Interface 0 used full speed, interrupt IN
+81 and bulk endpoints 02 and 82, all with 64-byte packets. The kernel log
+named `ibt-0180-0041.sfi` and its matching DDC. To check the local adapter
+without publishing a device address, use
+
+```sh
+cat /sys/bus/pci/devices/0000:00:14.0/{vendor,device}
+readlink -f /sys/class/bluetooth/hci0
+cat /sys/class/bluetooth/hci0/device/../{idVendor,idProduct,speed}
+cat /sys/class/bluetooth/hci0/device/ep_*/{bEndpointAddress,wMaxPacketSize}
+journalctl -k -b --no-pager | grep 'Bluetooth: hci0: Found.*ibt-'
 ```
 
 On the ThinkPad the Linux BlueZ adapter completed one four-second

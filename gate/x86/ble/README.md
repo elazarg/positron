@@ -1,16 +1,43 @@
-# Direct Bluetooth operator for the Predator
+# Local keyboard and direct Bluetooth control
 
-The goal is to boot a laptop once and change its running program from
-another laptop. The target needs no network, router, cable, installed OS
-or host relay. The ThinkPad uses Linux and Bluetooth Low Energy (BLE).
-The Predator advertises a service named POSITRON. A local key authorizes
-the operator. All target state is volatile.
+One USB image runs the same program interface on two modeled laptops. A
+user types on the target's built-in keyboard. A second computer can load,
+inspect and replace the running program over Bluetooth Low Energy (BLE).
+The target advertises POSITRON and needs no router, cable, installed OS or
+relay. The operator needs a Bluetooth adapter and the Python client. All
+target state is volatile.
 
-**Physical status.** Windows reports the expected Intel xHCI controller
-at 00:14.0 and Bluetooth device 8087:0AAA on root port 14. Only the
-[simulated USB path](../../../bench/results/X86-BLE.md) has run this EFI.
-Firmware startup, discoverability, connection and command delivery on the
-Predator remain unverified. Keep the working keyboard image on its own stick.
+![A program echoing local typing while connected to the modeled Bluetooth operator](../../../bench/results/x86-ble/console.png)
+
+**Physical status.** The [readback and QEMU tests](../../../bench/results/X86-BLE.md)
+passed. The prepared SanDisk boots this EFI by default. Neither laptop has
+yet booted this version or exchanged a real POSITRON radio packet.
+
+| Target | PCI 00:14.0 | Internal USB device | Intel firmware family |
+|---|---|---|---|
+| Acer Predator PH315-52 | 8086:A36D | 8087:0AAA on port 14 | ibt-17-0-1 or ibt-17-16-1, actual revision pending |
+| ThinkPad X1 Carbon Gen 12 | 8086:7E7D | 8087:0033 on port 10 | ibt-0180-0041, seen in the Linux boot log |
+
+USB and Intel version checks choose the startup path. Both use the same
+GATT service, operator, VM and keyboard driver. Unknown devices and
+detected radio errors leave a **LINK DOWN** detail and local typing.
+This is support for two specific configurations. A privileged fault,
+bad DMA or a hardware hang can still take down the entire image.
+
+## Type on the target
+
+* **LOCAL PAD** echoes keystrokes in a scrolling 19 by 7 text area.
+  Those characters stay outside VM RAM. The pad is volatile.
+* **PROGRAM INPUT** means the program requested the next character.
+  Each key resumes the program automatically. Programs can store what
+  you type and the operator can inspect program memory. Avoid secrets.
+* **Esc** pauses a waiting program and returns input to the pad. The
+  operator can use `run` to resume at the same keyboard instruction.
+  **F2** changes the private key and drops the connection. Use Fn with
+  F2 on keyboards configured for media keys.
+* The driver handles the US main keyboard block, Shift, Caps Lock, space,
+  Tab, Backspace and Enter. It ignores held-key repeats, arrows, USB and
+  external Bluetooth keyboards. A program controls its own echo.
 
 ## Rehearse on Linux
 
@@ -20,30 +47,35 @@ Use the [x86 build tools](../README.md#build), QEMU with the
 ```sh
 ./positron build gate --platform x86-ble
 ./positron bench x86-ble --accel tcg
+./positron bench x86-ble --accel tcg --revision unsupported
 python3 -m unittest tests.test_x86_ble tests.test_x86_gate
 ```
 
 The bench creates a disposable QEMU machine. Check for four connections,
 one retry, a sum of 91 and the two loop values 32768 and 65536. The
-USB model uses only a private Unix socket. No hardware is passed through.
+USB model uses only a private Unix socket. It verifies program echo and
+Backspace while the operator is connected. The second boot rejects a
+mismatched USB product and still echoes A1. No hardware is passed through.
 
 ## Prepare a spare stick
 
 On this Linux host the local Intel files are under `/lib/firmware/intel`.
 The kit builder accepts uncompressed files or uses `zstd` to decompress.
-It checks [four pinned hashes](../../../tools/x86_ble_kit.py) and refuses
+It checks [six pinned hashes](../../../tools/x86_ble_kit.py) and refuses
 an existing output directory. Keep these private firmware copies out of Git.
 
 ```sh
 python3 -m tools.x86_ble_kit build/predator-ble
 ./positron bench x86-ble --revision 0
 ./positron bench x86-ble --revision 16
+./positron bench x86-ble --revision ax211
 ```
 
-Keep `ble_control.py` and the three example programs on the ThinkPad. From
-inside the kit directory, `uv run --no-project --with bleak==3.1.0 python ble_control.py`
-runs the standalone client. Use `load sum.seed` there. The longer examples below
-run from a source checkout.
+Copy `ble_control.py`, the four example programs and [README.txt](README.txt)
+to the operator computer. On the prepared stick these are in `POSITRON/BLE`.
+In that folder on the operator with Python 3.11 or newer, run
+`uv run --no-project --with bleak==3.1.0 python ble_control.py`. Use
+`load type.seed` there. The longer examples below run from a source checkout.
 
 Use a spare mounted FAT32 EFI system partition. Follow the [physical
 precautions](../README.md#first-physical-boot). Confirm the removable
@@ -65,9 +97,20 @@ only to a volume without one.
 
 Eject and remount read-only to repeat the comparison before booting.
 The builder's 40 MiB virtual disk contains only the EFI file. The physical
-kit also needs `EFI/POSITRON/BT0.SFI`, `BT0.DDC`, `BT16.SFI` and `BT16.DDC`.
-The radio reports which pair to use. A controller already running firmware
-skips the download.
+kit also needs the `.SFI` and `.DDC` pairs named `BT0`, `BT16` and `BTAX`
+in `EFI/POSITRON`. A controller already running firmware skips the download.
+To repeat the [readback boots](../../../bench/results/X86-BLE.md#removable-media)
+use `--readback "$USB"` with the two cold profiles after remounting.
+
+## Restore the numeric operator
+
+The previous default is backed up at `EFI/POSITRON/LINK2.EFI` on the
+prepared stick. It supports [numeric codes and Load and Run](../OPERATOR.md).
+Use the firmware's boot-from-file option if available. To restore that
+default permanently, save the current Bluetooth EFI elsewhere first.
+Check the backup against the [recorded SHA-256](../../../bench/results/X86-BLE.md#removable-media),
+then copy it over `EFI/BOOT/BOOTX64.EFI` on the **removable volume only**.
+Flush, remount read-only and compare the two files.
 
 ## First physical round trip
 
@@ -87,9 +130,22 @@ skips the download.
 uv run --no-project --with bleak==3.1.0 python -m harness.x86_ble
 ```
 
+If **LINK DOWN** appears, try typing locally and record only the eight-digit
+detail. A status that stays stuck during startup may indicate a driver hang.
+
 If multiple targets advertise, pass `--address` with the local Bluetooth
 device address. Expect `next=1 empty` and the key to disappear from the target.
 At the `ble>` prompt enter
+
+```text
+load gate/x86/ble/type.seed
+run
+```
+
+Expect `waiting`. On the target, type a few letters, correct one with
+Backspace and press Enter. On the operator, `status` should report
+`halted` and the key count in r0 including Backspace and Enter.
+Replace it with the sum program.
 
 ```text
 write 32 070d1d2a
@@ -113,9 +169,9 @@ run
 
 The first two slices yield. The third finishes a blue rectangle using
 the previous program's result. The probe reads the USB controller ID.
-Expect `0xa36d8086` in r0 on this Predator, printed in decimal. On QEMU
-the expected ID is `0x000d1b36`. For scripted work, pass one `-c 'COMMAND'`
-per command. The default prompt keeps the key out of command arguments and files.
+Expect `0xa36d8086` in r0 on the Predator or `0x7e7d8086` on the ThinkPad,
+printed in decimal. On QEMU the expected ID is `0x000d1b36`. For scripted
+work, pass one `-c 'COMMAND'` per command. The default prompt keeps the key out of command arguments and files.
 
 To authorize repeated commands from an agent on the **Linux operator**,
 optionally keep the verified key in your private runtime directory for this
@@ -133,13 +189,13 @@ The client requires a regular file you own with permissions 0600 and
 refuses to overwrite one. Any process able to read it can act as operator.
 Remove that specific file after use. Never put it on the stick or in Git.
 
-Press **1** on the target's number row to revoke the old key and show
+Press **F2** on the target to revoke the old key and show
 a fresh one. The old connection closes. Reconnect with the new key.
 Sequence numbering starts at 1. Registers, program, pixels and RAM survive.
 The previous receipt and uncommitted upload are discarded. If a command's
 outcome is uncertain, reconnect and inspect status and RAM before continuing.
 
-Power off with the power button, remove the stick and boot Windows to exit.
+Power off with the power button, remove the stick and boot normally to exit.
 The program does not issue storage commands. Physical disk writes have
 not been instrumented. The target busy-polls a CPU. Stay with it during
 testing.
@@ -153,13 +209,13 @@ addresses, firmware, screen photos showing secrets and private sessions.
 | Display | Meaning |
 |---|---|
 | XHCI or USB PORT | Controller identity or root port status before reset |
-| HCI or INTEL VERSION | Bluetooth command path or version bytes |
+| HCI, INTEL VERSION or INTEL AX211 | Bluetooth command path or version bytes |
 | LOADING RADIO | Byte count of the selected local firmware |
 | ADVERTISING, CONNECTED or OPERATOR | Waiting for a central, connected, or next authenticated sequence number |
-| STOPPED 000002xx or 0020xxxx | USB identity, ownership, enumeration or transfer error. See [usb.c](usb.c). |
-| STOPPED 000003xx, 0030xxxx or 40xxxxxx | Bluetooth event, timeout or controller status. See [hci.c](hci.c). |
-| STOPPED 000004xx | Unsupported Intel revision, boot conditions or firmware inputs. See [intel.c](intel.c). |
-| STOPPED 000005xx | CPU random number generation failed or unavailable |
+| LINK DOWN 000002xx or 0020xxxx | USB identity, ownership, enumeration or transfer error. See [usb.c](usb.c). |
+| LINK DOWN 000003xx, 0030xxxx or 40xxxxxx | Bluetooth event, timeout or controller status. See [hci.c](hci.c). |
+| LINK DOWN 000004xx | Unsupported Intel revision, boot conditions or firmware inputs. See [intel.c](intel.c). |
+| LINK DOWN 000005xx | CPU random number generation failed or unavailable |
 
 ## Programming model
 
@@ -181,10 +237,15 @@ is checked in staging. An invalid replacement leaves the old program live.
 | `jnz A LABEL`, `jz A LABEL` | Branch on A being nonzero or zero |
 | `plot A B` | Draw RGB from A at linear offset B in the 256 by 128 canvas. Ignore offsets outside it. |
 | `pci A B N` | Read identity word N at bus 0 slot 20 function B. Only functions 0 and 3 and offsets 0, 8 and 44 are allowed. Other arguments return all ones. |
+| `key A` | Wait for one local ASCII byte, put it in A and resume. Enter is 10, Backspace 8 and Tab 9. |
+| `putc A` | Show the low byte of A on the console. Supports printable ASCII, newline, Backspace and Tab. |
 | `yield`, `halt` | Pause until another run or finish until restart or replacement |
 
-Each `run` grants at most 65,536 instructions. The counter and registers
-survive a yield. Falling off the program reports a fault. Earlier writes
+Each `run` or key delivered to a waiting program grants at most 65,536
+instructions. [type.seed](type.seed) echoes a line. A lost connection
+leaves the program running locally. Its operator can query `status`
+after reconnecting. A duplicate command returns its original receipt.
+The counter and registers survive a yield. Falling off the program reports a fault. Earlier writes
 remain visible. The machine can loop indefinitely with more grants. Its
 memory is finite. Uploaded programs have no native execution, general
 device writes or DMA authority. Adding an arbitrary new device driver

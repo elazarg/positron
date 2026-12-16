@@ -34,6 +34,8 @@ class ProtocolTests(unittest.TestCase):
             "mul r0 r16",
             "set r2 -1",
             "halt 1",
+            "key",
+            "putc r0 r1",
             "halt\n" * 1025,
         ):
             with self.subTest(text=text[:20]), self.assertRaises(ValueError):
@@ -116,6 +118,9 @@ class MachineTests(unittest.IsolatedAsyncioTestCase):
                 src / "machine.c",
                 src / "auth.c",
                 src / "att.c",
+                "-DBLE_BOOT",
+                "-I",
+                str(src.parent),
                 "-x",
                 "c",
                 "-",
@@ -124,6 +129,14 @@ class MachineTests(unittest.IsolatedAsyncioTestCase):
             input=b"""
             #include <stdlib.h>
             void stop(unsigned int code) { abort(); }
+            #include "keyboard.c"
+            int scan(int mode, int byte) {
+                translated = mode;
+                return decode(byte);
+            }
+            static unsigned char output;
+            void console_byte(unsigned char c) { output = c; }
+            int last_output(void) { return output; }
             void plot(unsigned int x,unsigned int y) {}
             void authenticated(unsigned int n) {}
             unsigned int radio_identity(unsigned int x,unsigned int y) { return 0; }
@@ -202,6 +215,69 @@ class MachineTests(unittest.IsolatedAsyncioTestCase):
         await self.op.install(ble.assemble("load r0 r0 0\nyield\naddi r0 r0 1\nhalt"))
         self.assertEqual((await self.op.request(ble.RUN)).value, 9)
         self.assertEqual((await self.op.request(ble.RUN)).value, 10)
+
+    def test_main_keyboard_in_both_scan_sets(self):
+        def keys(mode, text):
+            return [c for key in bytes.fromhex(text) if (c := self.lib.scan(mode, key)) >= 0]
+
+        # Shift + A, release, repeated b make, Caps Lock, A, 1, Caps off,
+        # question mark, space, Tab, Backspace, Enter, extended arrow, Esc, F2.
+        expected = [*b"AbA1? \t\b\n\x1b", 256]
+        self.assertEqual(
+            keys(
+                1,
+                "2a 1e 9e aa 30 30 b0 3a ba 1e 9e 02 82 3a ba "
+                "36 35 b5 b6 39 b9 0f 8f 0e 8e 1c 9c e0 48 e0 c8 01 81 3c bc",
+            ),
+            expected,
+        )
+        self.assertEqual(
+            keys(
+                0,
+                "12 1c f0 1c f0 12 32 32 f0 32 58 f0 58 1c f0 1c 16 f0 16 58 f0 58 "
+                "59 4a f0 4a f0 59 29 f0 29 0d f0 0d 66 f0 66 5a f0 5a "
+                "e0 75 e0 f0 75 76 f0 76 06 f0 06",
+            ),
+            expected,
+        )
+
+    async def test_keys_resume_once_and_only_while_waiting(self):
+        await self.op.request()
+        await self.op.install(ble.assemble("key r0\nputc r0\nkey r0\nhalt"))
+        self.lib.local_key(ord("x"))
+        self.assertEqual((await self.op.request(ble.RUN)).state, "waiting")
+        with self.assertRaisesRegex(ValueError, "rejected"):
+            await self.op.request(ble.RUN)
+        self.lib.local_key(ord("a"))
+        state = await self.op.request()
+        self.assertEqual((state.state, state.value, self.lib.last_output()), ("waiting", 97, 97))
+        self.lib.local_pause()
+        self.lib.local_key(ord("b"))
+        paused = await self.op.request()
+        self.assertEqual((paused.state, paused.pc, paused.value), ("yielded", 2, 97))
+        self.assertEqual((await self.op.request(ble.RUN)).state, "waiting")
+        self.lib.local_key(ord("c"))
+        self.lib.local_key(ord("d"))
+        done = await self.op.request()
+        self.assertEqual((done.state, done.value), ("halted", 99))
+
+    async def test_rekey_and_replacement_release_input_and_keys_have_fuel_limit(self):
+        await self.op.request()
+        code = ble.assemble("key r0\nloop: addi r0 r0 1\njnz r0 loop")
+        await self.op.install(code)
+        await self.op.request(ble.RUN)
+        self.lib.seed_init(self.key)
+        self.lib.local_key(1)
+        paused = await self.op.request()
+        self.assertEqual((paused.state, paused.pc, paused.value), ("yielded", 0, 0))
+        await self.op.request(ble.RUN)
+        await self.op.install(code)
+        self.lib.local_key(2)
+        self.assertEqual((await self.op.request()).state, "ready")
+        await self.op.request(ble.RUN)
+        self.lib.local_key(3)
+        state = await self.op.request()
+        self.assertEqual((state.state, state.value), ("yielded", 32771))
 
     async def test_invalid_att_and_lost_fragment(self):
         for n in range(25):

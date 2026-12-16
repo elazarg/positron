@@ -6,6 +6,7 @@ import argparse
 import asyncio
 import json
 import re
+import select
 import struct
 import time
 from hashlib import sha256
@@ -104,7 +105,7 @@ class Peer:
         raise ValueError("Overlong GATT reply")
 
 
-async def exercise(peer, key, capture, rotate):
+async def exercise(peer, key, capture, press):
     op = ble.Operator(peer, key)
     state = await op.request()
     check(state.next == 1 and state.state == "empty", "Expected a fresh machine")
@@ -169,7 +170,18 @@ async def exercise(peer, key, capture, rotate):
     await op.install(ble.assemble((EXAMPLES / "probe.seed").read_text()))
     hardware = await op.request(ble.RUN)
     check(hardware.value == 0x000D1B36, "Loaded probe did not report the QEMU xHCI identity")
-    rotate()
+    await op.install(ble.assemble((EXAMPLES / "type.seed").read_text()))
+    check((await op.request(ble.RUN)).state == "waiting", "Did not wait for keyboard")
+    for keys in (("shift", "a"), ("b",), ("backspace",), ("1",)):
+        press(*keys)
+    active = await op.request()
+    check(active.state == "waiting" and active.value == 4, "Typing interrupted operator")
+    check(panel(capture())[0](268, 186, 2) == "A1", "Program echo or erase failed")
+    press("ret")
+    finished = await op.request()
+    check(finished.state == "halted" and finished.value == 5, "Enter did not end the program")
+    press("f2")
+    peer.radio.wait(lambda: peer.radio.advertising, 5)
     new = bytes.fromhex(panel(capture())[0](0, 134, 32))
     check(key != new, "Key was reused")
     peer.connect()
@@ -178,7 +190,7 @@ async def exercise(peer, key, capture, rotate):
     fresh = await replacement.request()
     check(
         fresh.next == 1
-        and fresh.value == hardware.value
+        and fresh.value == finished.value
         and await replacement.read(32, 4) == values,
         "Keyboard rekey lost installed state",
     )
@@ -203,23 +215,100 @@ async def exercise(peer, key, capture, rotate):
             "framebuffer",
             "last block",
             "PCI identity",
+            "local typing with connected operator",
+            "program echo and backspace",
             "local rekey",
         ],
     }
 
 
-def trial(accel, revision=None):
+def readback(root, image):
+    """Read just the kit files. Refuse to boot any changed inputs."""
+    expected = x86_media._read_loader(image)
+    with (root / x86_media.PATH).open("rb") as stream:
+        app = stream.read(len(expected) + 1)
+    check(app == expected, "Removable EFI differs from verified build")
+    files = {}
+    for name, (_, digest) in x86_ble_kit.FILES.items():
+        with (root / "EFI/POSITRON" / name).open("rb") as stream:
+            data = stream.read(832 * 1024)
+        check(sha256(data).hexdigest() == digest, f"Unexpected {name} on removable volume")
+        files[name] = data
+    return x86_media.build(app), files
+
+
+def preview(accel, output):
+    """Render synthetic text on a fresh model. Never save the key screen."""
+    with boot(accel) as (radio, capture, press):
+        peer = Peer(radio)
+        peer.connect()
+        key = bytes.fromhex(panel(capture())[0](0, 134, 32))
+        op = ble.Operator(peer, key)
+        asyncio.run(op.request())
+        asyncio.run(op.install(ble.assemble((EXAMPLES / "type.seed").read_text())))
+        asyncio.run(op.request(ble.RUN))
+        for char in "Hello, Positron!":
+            if char == "!":
+                press("shift", "1")
+            elif char.isupper():
+                press("shift", char.lower())
+            else:
+                press({",": "comma", " ": "spc"}.get(char, char))
+        shot = capture()
+        _, pixel = panel(shot)
+        check(
+            all(
+                pixel(x, y) == bytes.fromhex("071521") for x in range(384) for y in range(134, 148)
+            ),
+            "Refusing to save a screen with a visible boot key",
+        )
+        with output.open("xb") as stream:
+            stream.write(shot)
+
+
+def trial(accel, revision=None, volume=None):
     image = build_x86.verified_image(ble=True)
-    files = x86_ble_kit.inputs(Path("/lib/firmware/intel")) if revision is not None else {}
-    with boot(accel, image, revision, files) as (radio, capture, rotate):
+    if revision == "unsupported":
+        check(volume is None, "Use a synthetic image for the unsupported radio")
+        with boot(accel, image, revision) as (radio, capture, press):
+            end = time.monotonic() + 40
+            while time.monotonic() < end:
+                if select.select([radio.sock], [], [], 0.1)[0]:
+                    radio.handle()
+                    continue
+                if panel(capture())[0](402, 58, 8) == "00000223":
+                    break
+            else:
+                raise TimeoutError("Did not reject the unsupported USB controller")
+            press("shift", "a")
+            press("1")
+            check(panel(capture())[0](268, 186, 2) == "A1", "No typing after USB failure")
+            check(not radio.commands, "Unknown controller received an HCI command")
+            return {
+                "accel": accel,
+                "physical": False,
+                "radio": "unsupported USB model",
+                "efi_sha256": sha256(x86_media._read_loader(image)).hexdigest(),
+                "error": "00000223",
+                "hci_commands": 0,
+                "local_typing": True,
+            }
+    if volume is not None:
+        check(revision is not None, "Select a revision for the readback run")
+        image, files = readback(volume, image)
+    else:
+        files = x86_ble_kit.inputs(Path("/lib/firmware/intel")) if revision is not None else {}
+    with boot(accel, image, revision, files) as (radio, capture, press):
         peer = Peer(radio)
         peer.connect()
         if files:
-            check(radio.ddc == files[f"BT{revision}.DDC"], "Wrong controller configuration")
+            check(radio.ddc == files[radio.firmware + ".DDC"], "Wrong controller configuration")
         key = bytes.fromhex(panel(capture())[0](0, 134, 32))
         start = time.monotonic()
-        result = asyncio.run(exercise(peer, key, capture, rotate))
+        result = asyncio.run(exercise(peer, key, capture, press))
         elapsed = round(time.monotonic() - start, 3)
+        if volume is not None:
+            result["readback"] = {name: sha256(data).hexdigest() for name, data in files.items()}
         return dict(
             accel=accel,
             radio="usb-redir model",
@@ -238,7 +327,21 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--accel", choices=("kvm", "tcg"), default="tcg")
     parser.add_argument(
-        "--revision", type=int, choices=(0, 16), help="exercise cold boot with local Intel files"
+        "--revision",
+        choices=("0", "16", "ax211", "ax211-rsa", "unsupported"),
+        help="model an Intel cold boot or an unknown USB ID",
+    )
+    parser.add_argument(
+        "--readback", type=Path, help="use the verified EFI and radio files on a mounted FAT volume"
+    )
+    parser.add_argument(
+        "--preview", type=Path, help="save the authenticated typing demo as a new PPM"
     )
     args = parser.parse_args()
-    print(json.dumps(trial(args.accel, args.revision), indent=2))
+    if args.preview:
+        if args.readback or args.revision:
+            parser.error("Preview uses the default synthetic radio")
+        preview(args.accel, args.preview)
+        parser.exit()
+    rev = int(args.revision) if args.revision in ("0", "16") else args.revision
+    print(json.dumps(trial(args.accel, rev, args.readback), indent=2))

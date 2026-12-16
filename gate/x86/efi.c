@@ -119,8 +119,8 @@ OFFSET(loaded_image, device, 24);
 OFFSET(file, read, 32);
 
 #ifdef BLE_BOOT
-extern u8 sfi[2][768 * 1024], ddc[2][1024];
-extern u32 sfi_size[2], ddc_size[2];
+extern u8 sfi[3][832 * 1024], ddc[3][1024];
+extern u32 sfi_size[3], ddc_size[3];
 static u32 read_local(struct file *root, const u16 *path, u8 *dest, u64 cap) {
     struct file *file = 0;
     if (root->open(root, &file, path, 1, 0) || !file) return 0;
@@ -154,6 +154,8 @@ static void radio_files(struct boot_services *bs, void *device) {
 #ifdef BLE_BOOT
     sfi_size[0] = read_local(root, u"\\EFI\\POSITRON\\BT0.SFI", sfi[0], sizeof(sfi[0]));
     sfi_size[1] = read_local(root, u"\\EFI\\POSITRON\\BT16.SFI", sfi[1], sizeof(sfi[1]));
+    sfi_size[2] = read_local(root, u"\\EFI\\POSITRON\\BTAX.SFI", sfi[2], sizeof(sfi[2]));
+    ddc_size[2] = read_local(root, u"\\EFI\\POSITRON\\BTAX.DDC", ddc[2], sizeof(ddc[2]));
     ddc_size[0] = read_local(root, u"\\EFI\\POSITRON\\BT0.DDC", ddc[0], sizeof(ddc[0]));
     ddc_size[1] = read_local(root, u"\\EFI\\POSITRON\\BT16.DDC", ddc[1], sizeof(ddc[1]));
 #else

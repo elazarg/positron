@@ -1,0 +1,9 @@
+{
+  "accel": "tcg",
+  "physical": false,
+  "radio": "unsupported USB model",
+  "efi_sha256": "17cba86d3d20a44ee6c383eba19ee06ce41f2fea82a7cd647e2d6c7c11aa08e3",
+  "error": "00000223",
+  "hci_commands": 0,
+  "local_typing": true
+}

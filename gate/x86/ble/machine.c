@@ -1,12 +1,24 @@
-/* One stopped machine. Nothing supplied by a peer becomes an x86 pointer. */
+/* One machine, resumed by a command or an awaited keystroke. Nothing supplied by a peer becomes an x86 pointer. */
 #include "seed.h"
 
-enum { EMPTY, READY, YIELDED, HALTED, FAULT };
+enum { EMPTY, READY, YIELDED, HALTED, FAULT, WAITING };
 enum { SYNC, BEGIN, APPEND, INSTALL, WRITE, READ, RUN, RESTART };
 static u8 ram[65536], code[4096], staging[4096], key[16], receipt[16], cache[RESPONSE];
 static u32 r[16], pc, state, size, staged, sequence, cached;
 
+int waiting(void) {
+    return state == WAITING;
+}
+
+void local_pause(void) {
+    if (waiting()) {
+        pc--;
+        state = YIELDED;
+    }
+}
+
 void seed_init(const u8 *secret) {
+    local_pause();
     copy(key, secret, 16);
     cached = staged = 0;
     for (u32 i = 0; i < 16; i++) receipt[i] = 0;
@@ -85,8 +97,25 @@ static void run(void) {
         case 16:
             *a = radio_identity(b, x);
             break;
+        case 17:
+            state = WAITING;
+            return;
+        case 18:
+            console_byte((u8)*a);
+            break;
         }
     }
+}
+
+/* One user key resumes one bounded slice. No queued characters survive
+ * a program change, and the local pad cannot be read from machine RAM. */
+void local_key(u8 c) {
+    if (!waiting()) {
+        console_byte(c);
+        return;
+    }
+    r[code[4 * (pc - 1) + 1] >> 4] = c;
+    run();
 }
 
 /* Check the complete candidate before the single publish point. */
@@ -97,7 +126,7 @@ static int publish(const u8 *hash) {
     if (!same(digest, hash, 32)) return 0;
     for (u32 i = 0; i < staged; i += 4) {
         u32 op = staging[i];
-        if (op > 16 || ((op == 9 || op == 10) && word(staging + i + 2) >= staged / 4)) return 0;
+        if (op > 18 || ((op == 9 || op == 10) && word(staging + i + 2) >= staged / 4)) return 0;
     }
     copy(code, staging, staged);
     size = staged;

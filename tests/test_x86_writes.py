@@ -1,4 +1,5 @@
 """Keyboard qualification against a screen-and-keyboard double, and on the real image."""
+import ast
 import os
 from pathlib import Path
 import re
@@ -226,10 +227,22 @@ class ScreenReader(unittest.TestCase):
     def test_python_font_is_the_gate_font(self):
         source = (build_x86.SOURCE/"display.c").read_text()
         table = source[source.index("static const u8 font"):source.index("};", source.index("static const u8 font"))]
+        # x86-link only compiles the shared part of the table.
+        table, marker, extra = table.partition("#ifdef BLE_BOOT")
+        self.assertTrue(marker)
         font = {char: tuple(map(int, rows.split(","))) for char, rows in re.findall(r"\['(.)'\] = \{([0-9,]+)\}", table)}
         self.assertEqual(len(font), 38)
         self.assertEqual(font, FONT)
         self.assertEqual(len(x86_boot.GLYPHS), 38)
+        glyphs = re.findall(r"\[('(\\.|.)')\] = \{([0-9,]+)\}", extra)
+        for literal, _, rows in glyphs:
+            char = ast.literal_eval(literal)
+            self.assertNotIn(char, font)
+            font[char] = tuple(map(int, rows.split(",")))
+        self.assertEqual(set(font), {chr(i) for i in range(33, 127)})
+        for rows in font.values():
+            self.assertEqual(len(rows), 7)
+            self.assertTrue(any(rows) and all(0 <= row < 32 for row in rows))
 
     def test_every_status_and_operation_round_trips(self):
         states = [dict(session="0a1b2c3d", next=n, value=v, last=last, state=state)

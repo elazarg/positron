@@ -27,6 +27,14 @@ FILES = {
         "ibt-17-16-1.ddc",
         "fe272982577efdc289cfe3e8bedafca607c0b7d6c9df1aab1880e22ef930d077",
     ),
+    "BTAX.SFI": (
+        "ibt-0180-0041.sfi",
+        "205f22d76408283bad6d26e1fe21cc30cdb0c331b41de1e6d093c9ea2401feaa",
+    ),
+    "BTAX.DDC": (
+        "ibt-0180-0041.ddc",
+        "fe272982577efdc289cfe3e8bedafca607c0b7d6c9df1aab1880e22ef930d077",
+    ),
 }
 
 
@@ -50,9 +58,9 @@ def stage(directory, firmware):
     image = build_x86.verified_image(ble=True)
     files = {x86_media.PATH: x86_media._read_loader(image)}
     files.update({"EFI/POSITRON/" + name: data for name, data in inputs(firmware).items()})
-    # The operator stays on Linux. Only EFI/ goes on the removable volume.
+    # Keep operator files separate from the EFI payload.
     files["ble_control.py"] = (build_x86.ROOT / "harness/x86_ble.py").read_bytes()
-    for name in ("sum.seed", "bars.seed", "probe.seed"):
+    for name in ("sum.seed", "bars.seed", "probe.seed", "type.seed", "README.txt"):
         files[name] = (build_x86.SOURCE / "ble" / name).read_bytes()
     directory.mkdir(parents=True, exist_ok=False)
     for name, data in files.items():

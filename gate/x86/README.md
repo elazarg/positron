@@ -1,20 +1,16 @@
 # Boot the x86-64 gate self-test
 
-**Using the prepared ThinkPad stick?** It now boots the [interactive
-operator](OPERATOR.md) after the six checks. Copy `POSITRON/operator.html`
-and `POSITRON/operator.pyz` to the second computer first. The instructions
-below describe the original `x86-uefi` build, also saved on that stick as
-`EFI/POSITRON/SELFTEST.EFI`.
+**Using the prepared SanDisk?** Its default is the [Bluetooth and keyboard
+image](ble/README.md) for the ThinkPad and Predator. Keep the private key
+off camera. The [numeric operator](OPERATOR.md) is backed up at
+`EFI/POSITRON/LINK2.EFI`. The instructions below cover the original
+`x86-uefi` build, also saved on the stick as `EFI/POSITRON/SELFTEST.EFI`.
 
 This is an experimental, unsigned EFI application for a single processor.
 It leaves UEFI boot services, installs its own page tables, runs short
 programs in ring 3 and reports on the framebuffer. It ends at a stationary
 result screen. It has no keyboard driver, Unix shell, network or storage
 driver. A successful virtual boot is the prerequisite for a physical test.
-
-The [Bluetooth bootstrap](ble/README.md) uses a separate Predator image,
-operator and USB test. It takes over a specific USB host and runs interpreted
-programs. Keep the keyboard stick for recovery.
 
 ## What works offline
 

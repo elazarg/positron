@@ -18,7 +18,7 @@ from pathlib import Path
 SERVICE = "50520971-a03a-4323-b25a-df4384126201"
 CHARACTERISTIC = SERVICE[:-1] + "2"
 HEADER = struct.Struct("<IBBHHHI16s")
-STATES = ("empty", "ready", "yielded", "halted", "fault")
+STATES = ("empty", "ready", "yielded", "halted", "fault", "waiting")
 SYNC, BEGIN, APPEND, INSTALL, WRITE, READ, RUN, RESTART = range(8)
 OPS = (
     "halt",
@@ -38,6 +38,8 @@ OPS = (
     "plot",
     "yield",
     "pci",
+    "key",
+    "putc",
 )
 
 
@@ -80,7 +82,7 @@ def assemble(source):
                     x = int(value, 0)
                     if name in ("shl", "shr") and x >= 32:
                         raise ValueError("Shift outside word")
-            elif name not in ("halt", "yield"):
+            elif name not in ("halt", "yield", "key", "putc"):
                 b = register(args.pop(0))
                 if name in ("addi", "load", "store", "pci"):
                     x = int(args.pop(0), 0)

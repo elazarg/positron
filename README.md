@@ -64,7 +64,7 @@ replay and recovery. It includes repeatable examples of failures.
 | **M4 — Judgment** (two live adaptive benchmarks; LLM clause falsified) | implemented |
 | **M5 — Become** (transactional replacement + fenced sequence-continuous NIC handoff) | implemented |
 | **M6 — Metal** (BeagleV-Fire selected; physical port and per-master DMA confinement) | in progress |
-| [**x86 direct Bluetooth**](gate/x86/ble/README.md) (Predator boot image, programmable loops and live replacement) | [QEMU USB radio model and independent GATT client](bench/results/X86-BLE.md) passed. Physical USB topology confirmed in Windows. First radio connection pending. |
+| [**x86 direct Bluetooth**](gate/x86/ble/README.md) (one image for the Predator and ThinkPad, local typing and live program replacement) | [QEMU USB models, independent GATT client and removable media readback](bench/results/X86-BLE.md) passed. Both physical radio paths await a first boot and connection. |
 | [**x86 operator**](gate/x86/OPERATOR.md) (keyboard, bounded commands and a Linux-hosted LAN relay) | [Two computers over Tailscale](bench/results/X86-LINK.md#two-computer-rehearsal), KVM and TCG. [ThinkPad USB run](bench/results/X86-LINK.md#thinkpad-usb-run) passed, observed once and transcribed by hand from screen photos that are not archived, with no hash of the binary. Hosted rehearsal: the [world survives worker and relay replacement](bench/results/X86-WORLD.md) in 140 QEMU trials on one host, with no physical second computer. A second machine [booted and accepted one command](gate/x86/OPERATOR.md#prepare-a-second-machine). Native Wi-Fi pending. |
 | [**x86 Load and Run**](gate/x86/OPERATOR.md#load-and-run) (install and replace a bounded function after boot) | [Windows operator, live correction and disk checks](bench/results/X86-LIVE.md) passed under QEMU. USB readback passed. [ThinkPad function replacement](bench/results/X86-LIVE.md#thinkpad-function-replacement) passed, observed once from screen photos. Direct USB data pending. |
 | [**x86-64 EFI self-test**](gate/x86/README.md) (single CPU, protected user execution, timer recovery and replacement) | [12 USB boots in QEMU](bench/results/X86-BOOT.md) using TCG and KVM. Physical boot pending. |
@@ -105,7 +105,7 @@ to accept commands after the same six checks.
 ./positron bench x86-link --accel tcg
 ```
 
-For the separate [Predator Bluetooth experiment](gate/x86/ble/README.md),
+For the separate [Bluetooth and keyboard experiment](gate/x86/ble/README.md),
 run the actual EFI image against a simulated USB Bluetooth controller.
 The guest leaves boot services. No host Bluetooth adapter is needed for this test.
 
@@ -114,9 +114,11 @@ The guest leaves boot services. No host Bluetooth adapter is needed for this tes
 ./positron bench x86-ble --accel tcg
 ```
 
-The physical operator uses optional Bleak on the other laptop. The
-[local kit](gate/x86/ble/README.md#prepare-a-spare-stick) needs two matching
-pairs of Intel firmware files. The original keyboard image has no BLE service.
+The prepared SanDisk now boots this image. The [local kit](gate/x86/ble/README.md#prepare-a-spare-stick)
+checks three Intel firmware pairs. Run Bleak on the other computer, then
+load [type.seed](gate/x86/ble/type.seed) to use the built-in keyboard in a
+program. The [screen](bench/results/x86-ble/console.png) shows who receives
+each keystroke. The old numeric operator remains at `EFI/POSITRON/LINK2.EFI`.
 
 To [keep Codex on the Windows operator](gate/x86/OPERATOR.md#continue-on-windows),
 move the chat there or start a new one with `Continue.cmd` before rebooting

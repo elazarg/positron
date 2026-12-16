@@ -1,0 +1,9 @@
+# Echo each keystroke locally. Count keys in r0. Enter finishes the line.
+set r2 10
+next:
+key r1
+putc r1
+addi r0 r0 1
+xor r1 r2
+jnz r1 next
+halt
