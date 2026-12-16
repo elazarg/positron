@@ -111,7 +111,7 @@ CUT_S = 1.5
 #: allows. At 0.6 s, tried first in development, the stall by itself put the
 #: window outside the budget and the trial measured the stall, not the kill.
 STALL_S = 0.15
-SLOW_FLUSH_S = 0.03
+SLOW_FLUSH_S = 0.02
 #: Where an arm takes no decision the same fault is delivered this long after
 #: the client's first write: half a second after the first window closes,
 #: which is when the controller's first decision is recorded.
@@ -630,7 +630,22 @@ class Trial:
 
     def end_boot(self, killed: bool) -> dict[str, Any]:
         world, self.world = self.world, None
-        info = world.kill() if killed else world.close()
+        if killed:
+            # The injector sent SIGKILL already. The rig may or may not have
+            # noticed, so the exit is taken from the process itself.
+            process = world.raw.machine._proc
+            if process is not None and process.poll() is None:
+                os.kill(process.pid, signal.SIGKILL)
+            try:
+                status = process.wait(10.0) if process is not None else None
+            except subprocess.TimeoutExpired:
+                status = None
+            world.end_service()
+            world._finish()
+            info = {"signal": "SIGKILL", "exit_status": status,
+                    "exit_observed": status == -signal.SIGKILL}
+        else:
+            info = world.close()
         info["backend_released"] = self.nbd.wait_disconnected(10.0)
         info["cache_lost"] = self.disk.lose_cache()
         self.timeline["boots"][-1].update(
@@ -1021,7 +1036,36 @@ def run_all(out: Path, repeat: int, which: str, arms: tuple[str, ...],
     summary = summarise(out)
     summary["wall_s"] = round(time.time() - began, 1)
     _write_json(out / "summary.json", summary)
-    (out / "summary.md").write_text(table(summary) + "\n", encoding="utf-8")
+    (out / "summary.md").write_text(matrix(summary) + "\n\n" + table(summary) + "\n",
+                                    encoding="utf-8")
+    print(headline(summary), file=sys.stderr)
+    return 0
+
+
+def rerun_invalid(out: Path, repetition: int) -> int:
+    """One more repetition of each incident and arm that has no valid trial yet.
+
+    Nothing is replaced: the earlier trials stay where they are and stay in
+    every table. The rule was fixed before the scored run.
+    """
+    frozen = {i["name"]: i for i in load_incidents()["incidents"]}
+    by: dict[tuple[str, str], list[bool]] = {}
+    for trial in summarise(out)["trials"]:
+        by.setdefault((trial["incident"], trial["arm"]), []).append(trial["valid"])
+    pairs = sorted(key for key, valid in by.items() if not any(valid))
+    for number, (name, arm) in enumerate(pairs, 1):
+        folder = out / trial_folder(name, arm, repetition)
+        if folder.exists():
+            continue
+        folder.parent.mkdir(parents=True, exist_ok=True)
+        started = time.monotonic()
+        result = run_trial(frozen[name], arm, folder, repetition=repetition)
+        print(f"[{number}/{len(pairs)}] r{repetition} {describe(result)} "
+              f"({time.monotonic() - started:.0f} s)", flush=True)
+    summary = summarise(out)
+    _write_json(out / "summary.json", summary)
+    (out / "summary.md").write_text(matrix(summary) + "\n\n" + table(summary) + "\n",
+                                    encoding="utf-8")
     print(headline(summary), file=sys.stderr)
     return 0
 
@@ -1032,13 +1076,21 @@ def summarise(root: Path) -> dict[str, Any]:
     for folder in sorted(Path(root).glob("r*/*--*")):
         if not (folder / "private" / "manifest.json").is_file():
             continue
-        result = rescore(folder)
+        # A trial archived as a summary has no client records to score again;
+        # its recorded score is reported and marked as not rescored.
+        raw = any((folder / "private" / name).is_file()
+                  for name in ("slots.jsonl", "slots.jsonl.xz"))
+        result = e3_score.score(e3_score.load(folder)) if raw else \
+            e3_score._json(folder / "score.json")
+        if result is None:
+            continue
         manifest = e3_score._json(folder / "private" / "manifest.json") or {}
         injection = e3_score._json(folder / "private" / "injection.json") or {}
         incident = manifest.get("incident") or {}
         numbers = result["numbers"]
         trials.append({
-            "folder": str(folder.relative_to(root)), "incident": result["incident"],
+            "folder": str(folder.relative_to(root)), "rescored_from_raw_records": raw,
+            "incident": result["incident"],
             "arm": result["arm"], "repetition": result["repetition"],
             "held_out": incident.get("held_out"), "target": incident.get("target"),
             "point": incident.get("point"), "conditions": incident.get("conditions"),
@@ -1116,70 +1168,196 @@ def table(summary: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def matrix(summary: dict[str, Any]) -> str:
+    """One line per incident: each arm's verdicts, one letter per repetition.
+
+    P is pass, F fail, `?` unknown. A letter in brackets is from a trial with
+    an invalid fixture, which is counted for no arm.
+    """
+    letter = {"pass": "P", "fail": "F", "unknown": "?", "not_applicable": "-"}
+    by: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    order: list[str] = []
+    for t in sorted(summary["trials"], key=lambda t: t["repetition"] or 0):
+        by.setdefault((t["incident"], t["arm"]), []).append(t)
+    try:
+        order = [i["name"] for i in load_incidents()["incidents"]]
+    except (OSError, RuntimeError):
+        order = sorted({t["incident"] for t in summary["trials"]})
+
+    def cell(incident: str, arm: str, key: str) -> str:
+        marks = []
+        for t in by.get((incident, arm), []):
+            mark = letter[t["records"] if key == "records" else t["verdicts"][key]]
+            marks.append(mark if t["valid"] else f"[{mark}]")
+        return " ".join(marks) or "not run"
+
+    def did(incident: str) -> str:
+        said = []
+        for t in by.get((incident, "controller"), []):
+            n = t["numbers"]
+            finals = list((n.get("decisions") or {}).values())
+            counted = ", ".join(f"{finals.count(f)} {f}" for f in dict.fromkeys(finals)) or "none"
+            said.append(f"{counted}; {n.get('escalations')} escalation(s); ends {n.get('final_mode')}")
+        return " / ".join(said)
+
+    lines = ["| Incident | Held out | Fixed: records | Fixed: client | Fixed: decision | "
+             "Controller: records | Controller: client | Controller: continuity | "
+             "Controller: decision | Controller's decisions, per repetition |",
+             "|---|---|---|---|---|---|---|---|---|---|"]
+    held = {t["incident"]: t["held_out"] for t in summary["trials"]}
+    for incident in order:
+        if incident not in held:
+            continue
+        lines.append(
+            f"| {incident} | {'yes' if held[incident] else 'no'} | "
+            f"{cell(incident, 'fixed', 'records')} | {cell(incident, 'fixed', 'client')} | "
+            f"{cell(incident, 'fixed', 'decision')} | {cell(incident, 'controller', 'records')} | "
+            f"{cell(incident, 'controller', 'client')} | "
+            f"{cell(incident, 'controller', 'continuity')} | "
+            f"{cell(incident, 'controller', 'decision')} | {did(incident)} |")
+    return "\n".join(lines)
+
+
 # -- archive -----------------------------------------------------------------------------------
 
-ARCHIVE_PLAIN = ("journal.jsonl.head", "final-state.json", "score.json", "media.json",
-                 "boots.json", "transcript-check.json")
-ARCHIVE_PACKED = ("journal.jsonl", "sampler.jsonl", "observations.jsonl", "disk-log.json")
+ARCHIVE_PLAIN = ("journal.jsonl.head", "final-state.json", "score.json", "boots.json",
+                 "transcript-check.json")
+ARCHIVE_PACKED = ("journal.jsonl", "sampler.jsonl", "observations.jsonl", "disk-log.json",
+                  "media.json")
 ARCHIVE_PRIVATE_PLAIN = ("manifest.json", "injection.json")
-ARCHIVE_PRIVATE_PACKED = ("client.jsonl", "slots.jsonl")
+#: Kept for a trial archived as a summary: what happened and how it scored,
+#: without the client's and the sampler's logs it was scored from.
+SUMMARY_PLAIN = ("journal.jsonl.head", "final-state.json", "score.json", "boots.json")
 
 
-def _xz(source: Path, target: Path) -> None:
-    target.write_bytes(lzma.compress(source.read_bytes(), preset=9))
-
-
-def _scrub(path: Path) -> None:
+def _scrubbed(text: str) -> str:
     """Paths of this machine are nobody's evidence; they are made relative."""
-    text = path.read_text(encoding="utf-8")
-    cleaned = text.replace(str(REPO) + "/", "").replace(str(REPO), ".")
-    if cleaned != text:
-        path.write_text(cleaned, encoding="utf-8")
+    return text.replace(str(REPO) + "/", "").replace(str(REPO), ".")
+
+
+def _copy(source: Path, target: Path, packed: bool = False) -> None:
+    text = _scrubbed(source.read_text(encoding="utf-8"))
+    if packed:
+        target.with_name(target.name + ".xz").write_bytes(
+            lzma.compress(text.encode("utf-8"), preset=9))
+    else:
+        target.write_text(text, encoding="utf-8")
+
+
+def strip_payloads(lines: list[str], seed: int) -> tuple[list[str], dict[str, Any]]:
+    """The client's log without the bytes it sent, after checking they can be made again.
+
+    Every payload is `record_bytes(seed, key, variant, size)`. Each one is
+    generated again here and compared with the logged bytes before the bytes
+    are dropped. The length and SHA-256 the scorer uses stay in the record.
+    """
+    from bench.record_client import record_bytes
+
+    kept, removed, mismatched = [], 0, 0
+    for line in lines:
+        try:
+            record = json.loads(line)
+        except json.JSONDecodeError:
+            kept.append(line)
+            continue
+        if record.get("kind") == "intent" and "payload" in record:
+            again = record_bytes(seed, record.get("key", ""), 0, record.get("len", 0))
+            if again.hex() == record["payload"]:
+                del record["payload"]
+                record["payload_removed"] = True
+                removed += 1
+            else:
+                mismatched += 1
+            line = json.dumps(record, sort_keys=True)
+        kept.append(line)
+    return kept, {
+        "payloads_removed": removed, "payloads_kept_because_they_did_not_regenerate": mismatched,
+        "regenerate_with": f"bench.record_client.record_bytes({seed}, key, 0, len)",
+        "why": "the bytes are random and reproducible from the seed; the scorer reads "
+               "only their length and SHA-256"}
 
 
 def archive(runs: Path, to: Path) -> None:
     """Copy a set of runs for publication.
 
-    Everything a trial is scored from is kept for every trial, with the
-    large logs xz-compressed (the scorer reads them as they are). The gate
-    transcripts and the worker directories are kept for the first repetition
-    only; `boots.json` carries the reads and writes of the profile record
-    taken from the others.
+    One repetition of each incident and arm keeps everything a trial is
+    scored from and every worker's files, with the large logs xz-compressed (the scorer reads them
+    as they are). The client's log is kept without the random bytes it sent.
+    The gate transcript of every supervised boot is kept for the controller
+    arm, and for the fixed arm where the fault is on the bridge or the
+    emulator; `boots.json` carries the reads and writes of the profile
+    record for the rest. That repetition is the first with a valid fixture,
+    or the first of all where none is valid. The others are kept as
+    summaries: the journal, the injected timeline, the closing state and the
+    score, which cannot be recomputed from them.
     """
     to.mkdir(parents=True, exist_ok=True)
-    for name in ("summary.json", "summary.md"):
-        if (runs / name).is_file():
-            shutil.copyfile(runs / name, to / name)
-    for folder in sorted(runs.glob("r*/*--*")):
-        if not (folder / "private").is_dir():
-            continue
+    folders = [folder for folder in sorted(runs.glob("r*/*--*"))
+               if (folder / "private" / "manifest.json").is_file()]
+    # Whole: the first repetition of each incident and arm with a valid
+    # fixture, or the first of all where none is valid.
+    whole: dict[str, Path] = {}
+    settled: set[str] = set()
+    for folder in sorted(folders, key=lambda f: (int(f.parent.name[1:]), f.name)):
+        valid = bool((e3_score._json(folder / "score.json") or {}).get("valid"))
+        if folder.name not in whole or (valid and folder.name not in settled):
+            whole[folder.name] = folder
+        if valid:
+            settled.add(folder.name)
+    for folder in folders:
         target = to / folder.relative_to(runs)
         (target / "private").mkdir(parents=True, exist_ok=True)
-        full = folder.parent.name == "r1"
-        for name in ARCHIVE_PLAIN:
+        full = whole[folder.name] == folder
+        for name in ARCHIVE_PLAIN if full else SUMMARY_PLAIN:
             if (folder / name).is_file():
-                shutil.copyfile(folder / name, target / name)
-                _scrub(target / name)
+                _copy(folder / name, target / name)
         for name in ARCHIVE_PRIVATE_PLAIN:
             if (folder / "private" / name).is_file():
-                shutil.copyfile(folder / "private" / name, target / "private" / name)
-                _scrub(target / "private" / name)
-        for name in ARCHIVE_PACKED:
-            if (folder / name).is_file():
-                _xz(folder / name, target / f"{name}.xz")
-        for name in ARCHIVE_PRIVATE_PACKED:
-            if (folder / "private" / name).is_file():
-                _xz(folder / "private" / name, target / "private" / f"{name}.xz")
+                _copy(folder / "private" / name, target / "private" / name)
+        if (folder / "journal.jsonl").is_file():
+            _copy(folder / "journal.jsonl", target / "journal.jsonl", packed=True)
         if not full:
             continue
-        for boot in sorted(folder.glob("boot-*")):
-            if (boot / "transcript.jsonl").is_file():
-                (target / boot.name).mkdir(exist_ok=True)
-                _xz(boot / "transcript.jsonl", target / boot.name / "transcript.jsonl.xz")
+        for name in ARCHIVE_PACKED[1:]:
+            if (folder / name).is_file():
+                _copy(folder / name, target / name, packed=True)
+        if (folder / "private" / "slots.jsonl").is_file():
+            _copy(folder / "private" / "slots.jsonl", target / "private" / "slots.jsonl",
+                  packed=True)
+        manifest = json.loads((folder / "private" / "manifest.json").read_text())
+        incident = manifest["incident"]
+        log = folder / "private" / "client.jsonl"
+        if log.is_file():
+            lines, note = strip_payloads(log.read_text(encoding="utf-8").splitlines(),
+                                         incident["seed"])
+            (target / "private" / "client.jsonl.xz").write_bytes(
+                lzma.compress(("\n".join(lines) + "\n").encode("utf-8"), preset=9))
+            _write_json(target / "private" / "client-log-note.json", note)
+        supervised = {boot["folder"] for boot in json.loads((folder / "boots.json").read_text())} \
+            if (folder / "boots.json").is_file() else set()
+        if incident["arm"] == "fixed" and incident.get("target") not in ("bridge", "qemu"):
+            supervised = set()
+        for name in sorted(supervised):
+            if (folder / name / "transcript.jsonl").is_file():
+                (target / name).mkdir(exist_ok=True)
+                _copy(folder / name / "transcript.jsonl", target / name / "transcript.jsonl",
+                      packed=True)
         workers = folder / "workers"
         if workers.is_dir():
-            packed = shutil.make_archive(str(target / "workers"), "xztar", folder, "workers")
-            _ = packed
+            bundle = []
+            for path in sorted(workers.rglob("*")):
+                if path.is_file():
+                    text = _scrubbed(path.read_text(encoding="utf-8", errors="replace"))
+                    bundle.append(json.dumps({"path": str(path.relative_to(workers)),
+                                              "text": text}, sort_keys=True))
+            (target / "workers.jsonl.xz").write_bytes(
+                lzma.compress(("\n".join(bundle) + "\n").encode("utf-8"), preset=9))
+    summary = summarise(to)
+    if (runs / "summary.json").is_file():
+        summary["wall_s"] = json.loads((runs / "summary.json").read_text()).get("wall_s")
+    _write_json(to / "summary.json", summary)
+    (to / "summary.md").write_text(matrix(summary) + "\n\n" + table(summary) + "\n",
+                                   encoding="utf-8")
 
 
 # -- command line ------------------------------------------------------------------------------
@@ -1205,6 +1383,10 @@ def main(argv: list[str] | None = None) -> int:
     every.add_argument("--which", choices=("all", "development", "held-out"), default="all")
     every.add_argument("--incident", action="append", default=[])
     every.add_argument("--arm", action="append", choices=ARMS, default=[])
+    again = sub.add_parser("rerun-invalid",
+                           help="one more repetition where no trial has a valid fixture")
+    again.add_argument("--out", type=Path, required=True)
+    again.add_argument("--repetition", type=int, required=True)
     score = sub.add_parser("score", help="rescore one run directory")
     score.add_argument("--run", type=Path, required=True)
     summary = sub.add_parser("summary", help="rescore every run under a directory")
@@ -1244,6 +1426,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "all":
         which = {"development": "development"}.get(args.which, args.which)
         return run_all(args.out, args.repeat, which, tuple(args.arm) or ARMS, args.incident)
+    if args.command == "rerun-invalid":
+        return rerun_invalid(args.out, args.repetition)
     if args.command == "score":
         result = rescore(args.run)
         print(describe(result))
@@ -1254,8 +1438,9 @@ def main(argv: list[str] | None = None) -> int:
         report = summarise(args.runs)
         if args.write:
             _write_json(args.runs / "summary.json", report)
-            (args.runs / "summary.md").write_text(table(report) + "\n", encoding="utf-8")
-        print(table(report))
+            (args.runs / "summary.md").write_text(
+                matrix(report) + "\n\n" + table(report) + "\n", encoding="utf-8")
+        print(matrix(report) + "\n\n" + table(report))
         print(headline(report), file=sys.stderr)
         return 0
     archive(args.runs, args.to)

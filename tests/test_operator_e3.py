@@ -493,6 +493,30 @@ class Reporting(unittest.TestCase):
         self.assertIn("qemu-system-riscv64", bill["tools"])
         self.assertEqual(len(bill["files_per_trial"]["guest images"]), 4)
 
+    def test_archived_client_logs_drop_only_bytes_that_regenerate(self) -> None:
+        from bench.record_client import record_bytes
+
+        good = {"kind": "intent", "op": "put", "key": "s3", "len": 40, "sha256": "x",
+                "payload": record_bytes(7, "s3", 0, 40).hex()}
+        other = {"kind": "intent", "op": "put", "key": "s4", "len": 40, "sha256": "y",
+                 "payload": "00" * 40}
+        reply = {"kind": "reply", "op": "put", "status": "ok"}
+        lines, note = e3.strip_payloads([json.dumps(r) for r in (good, other, reply)], 7)
+        kept = [json.loads(line) for line in lines]
+        self.assertNotIn("payload", kept[0])
+        self.assertTrue(kept[0]["payload_removed"])
+        self.assertEqual(kept[0]["sha256"], "x")
+        self.assertEqual(kept[1]["payload"], "00" * 40)
+        self.assertEqual(kept[2], reply)
+        self.assertEqual(note["payloads_removed"], 1)
+        self.assertEqual(note["payloads_kept_because_they_did_not_regenerate"], 1)
+
+    def test_published_text_carries_no_path_of_this_machine(self) -> None:
+        text = json.dumps({"cwd": str(REPO), "image": str(REPO / "build" / "gate" / "gate.elf")})
+        cleaned = e3._scrubbed(text)
+        self.assertNotIn(str(REPO), cleaned)
+        self.assertIn("build/gate/gate.elf", cleaned)
+
     def test_the_model_arm_is_reported_as_not_run(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             summary = e3.summarise(Path(folder))

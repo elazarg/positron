@@ -139,6 +139,7 @@ class Client:
         self.ended = False
         #: A cut ordered while no transport exists applies to the next one.
         self.cut_until = 0.0
+        self.notes: list[dict[str, Any]] = []
 
     # -- output ----------------------------------------------------------------
 
@@ -148,6 +149,8 @@ class Client:
             sys.stdout.flush()
 
     def record(self, value: dict[str, Any]) -> None:
+        while self.notes:
+            self.slots_file.write(json.dumps(self.notes.pop(0), sort_keys=True) + "\n")
         self.slots_file.write(json.dumps(value, sort_keys=True) + "\n")
         self.slots_file.flush()
 
@@ -177,11 +180,11 @@ class Client:
                 transport = self.engine.transport
                 if transport is not None:
                     transport.cut_until = self.cut_until
-                # Written by this thread; the slot records are written by the
-                # other. Each write is one line, and the order is not relied on.
-                self.record({"kind": "note", "text": "path cut", "seconds": seconds,
-                             "mono_ns": int(now * 1e9),
-                             "attached": transport is not None})
+                # The slot file belongs to the other thread, which writes
+                # this note with the next slot it records.
+                self.notes.append({"kind": "note", "text": "path cut", "seconds": seconds,
+                                   "mono_ns": int(now * 1e9),
+                                   "attached": transport is not None})
                 self.answer({"ok": True, "cmd": "cut", "mono_ns": int(now * 1e9),
                              "seconds": seconds})
             else:
