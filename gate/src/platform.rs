@@ -96,8 +96,10 @@ pub const BOOT_HART: usize = 0;
 pub const BOOT_HART: usize = 1;
 
 /// Build identity reported in `hello`.  Bumped by hand; the gate has no build
-/// system opinions and no version negotiation.
-pub const GATE_VER: u16 = 3;
+/// system opinions and no version negotiation.  4: local `become` needs a
+/// constructor grant, devices are reserved, `portdrops` exists.  A transcript's
+/// `hello` is how a later reader knows which contract its gate enforced.
+pub const GATE_VER: u16 = 4;
 
 // -- port transport: QEMU virt 16550, byte registers -------------------------
 

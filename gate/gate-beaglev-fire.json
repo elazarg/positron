@@ -2,7 +2,7 @@
  "args": {},
  "bss_bytes": 9900,
  "built_from": "gate",
- "elf_sha256": "sha256:56446760216324a97070a642a1e7a075c68acf09f1c579a9e80833a5b11020cd",
+ "elf_sha256": "sha256:3dc18302655efd6d075687072de4f9dae3891321d9c47ea6bf22c793396d3005",
  "entry": 2147483648,
  "load_addr": 2147483648,
  "machine": "riscv64",
@@ -29,7 +29,7 @@
    "zeros": 9900
   }
  ],
- "sha256": "sha256:9f2b783f3f8cd4e141e90bed9de7c3a14b7831d489b4f93d2ce5597ae161ad24",
+ "sha256": "sha256:4730e4bff0491e0302b0c63dfd16e9750bd7a96559bef6d0e4490b91e0968a53",
  "sidecar_version": 1,
  "size": 42608,
  "symbols": {

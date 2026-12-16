@@ -143,6 +143,16 @@ Gate size: 3379 of 4000 lines. It was 3307 by the old count, which left out the 
   port byte. Only writes are refused.
 - **The constructor's code.** A grant names a hart and its PMP world. It does
   not identify what runs there.
+- **One number for a refusal.** A refused local call reports only the NAK
+  number in `tval`. `ACCESS_FAULT` and `BAD_ARGS` each cover a refusal that
+  changed nothing and one that undid a capture, and the conformance check
+  reports those as undetermined.
+- **A rollback that fails before the handoff is provisional.** Read from the
+  source, not reproduced: if restoring the predecessor fails after a hash
+  mismatch, the phase stays `PREPARED` with the predecessor's harts parked,
+  and the deadline poll retries only a provisional transition. The refusal
+  names the hart that did not answer and the operator can run the parked
+  harts again. Forcing that failure needs a hart that ignores an IPI.
 - **Which hart served a request.** The tests arrange the roles (every hart
   busy, or a polling actuator) but the gate does not report the servicing
   hart.

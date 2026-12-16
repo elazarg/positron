@@ -865,7 +865,10 @@ generation, and to a lifetime. The gate checks the grant before it reads
 anything the caller supplied. Any other caller, a changed world or an expired
 grant freezes at the `ecall` with the refusal reason in `tval` (an `ecall` has
 none of its own), and nothing about the prepared identity changes: the named
-constructor, or the operator, can still use it. A grant ends with its
+constructor, or the operator, can still use it. A descriptor that passes
+those checks and then fails the cell hash is different: the gate has already
+captured the predecessor, and undoing that spends identity and grant
+together. A grant ends with its
 identity, on finalize, rollback or the next `prepare`, so a successor builds
 the next world only after the operator names it. The grant does not identify
 the constructor's code; the operator chose what runs in the cell it named.
