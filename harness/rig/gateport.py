@@ -805,7 +805,10 @@ class GatePortRig(Rig):
         stopped = threading.Event()
         failures: list[BaseException] = []
         held_events: list[Event] = []
-        poll_s = min(0.25, max(0.005, self.keepalive_interval / 2))
+        # Read at least every three heartbeats: the gate abandons, and counts,
+        # frames that find the port full.
+        heartbeat = self.lease_window / schema.UNREACHABLE_TICKS
+        poll_s = max(0.005, min(0.25, self.keepalive_interval / 2, 3 * heartbeat))
 
         def sustain() -> None:
             while not stopped.is_set():
@@ -1014,6 +1017,21 @@ class IdleLease:
     def needed(self) -> bool:
         return self.interval > 0
 
+    @property
+    def pause(self) -> float:
+        """Seconds between visits to the port while the session waits.
+
+        Renewing is a quarter-window matter; reading is not. The emulated port
+        holds about seven heartbeats, and a gate that finds it full abandons
+        the frame and counts it (`portdrops`) instead of waiting. So the port
+        is read at least every three heartbeats, renewal due or not.
+        """
+        interval = self.interval
+        if interval <= 0:
+            return 0.25
+        heartbeat = self.window / schema.UNREACHABLE_TICKS
+        return max(0.005, min(0.25, interval / 2, 3 * heartbeat if heartbeat > 0 else 0.25))
+
     # -- the mechanism ----------------------------------------------------
 
     def service(self) -> bool:
@@ -1059,8 +1077,7 @@ class IdleLease:
                             self.service()
                         except Exception as exc:  # noqa: BLE001 - reported, not hidden
                             self.lost = f"{type(exc).__name__}: {exc}"
-            interval = self.interval
-            self._stop.wait(0.25 if interval <= 0 else max(0.005, min(0.25, interval / 2)))
+            self._stop.wait(self.pause)
 
     @contextmanager
     def idle(self) -> Iterator[None]:

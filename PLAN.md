@@ -6,11 +6,12 @@ Ordering rule (from DESIGN.md §14): **research risk first, engineering risk las
 
 ## Immediate work
 
-The [combined review of `e2e675a`](REVIEW.md) reopens the implementation
-claim that the operator can always recover. The M5 measurements stand for
-the transitions exercised. The default RV64 layout can lose the port or
-timer, and several controllers can give the next worker a misleading
-account of an effect. Prioritize those failures before expanding authority.
+The [combined review of `e2e675a`](REVIEW.md) reopened the implementation
+claim that the operator can always recover: the default RV64 layout could
+lose the port or timer, and several controllers could give the next worker
+a misleading account of an effect. Orders 1a, 1b and 2 below are done on
+QEMU, with the limits listed in the [status table](REVIEW.md#status-after-the-repair).
+Order 3 and the research row have not started.
 
 | Order | Work and dependency | Evidence to close it |
 |---|---|---|
@@ -20,13 +21,29 @@ account of an effect. Prioritize those failures before expanding authority.
 | 3 · External worker | Run [E0](#external-operator-track), then E1 and E2 in parallel, then E3. Exercise a hosted two-computer input and display loop with the same recovery rules. | Independent client observations survive worker and relay replacement. An unseen interaction, a disconnect and a healthy run are scored separately. Keep E4 dependent on this external reference. |
 | Alongside 2–3 · Research | [M6 and specialization](REVIEW.md#5-decide-how-far-to-expand) can proceed independently when suitable hardware is available. | Record the first physical RV64 hello separately from device confinement. Score criterion 3 against a tuned, matched baseline. Publish negative outcomes. |
 
-**1b progress.** The workflow now requires the gate boot suite, builds
-both EFI variants and boots the self-test in TCG. The [historical CI
-record](bench/results/suite-765301f.json) freezes the earlier count and
-skips. The debugger binds loopback and failed startup unwinds the cables,
-process and log. The intermittent servo assertion remains open. The live
-test now prints the fault record, neighboring release timings and last
-sample on failure. See [the checks and assumptions](REVIEW.md#workshop-and-ci-repair).
+**Status, 16 December 2026.**
+
+- **1a, done on QEMU.** [Eleven gate defects](bench/results/GATE-RECOVERY.md)
+  are reproduced on the earlier gate and covered by booted tests on one,
+  two and four harts. `prepare` names the one hart that may `become`
+  locally. Recorded transitions replay through the Lean model with
+  `python3 -m tools.conformance corpus`. Not done: any run on the
+  BeagleV-Fire, a storm test of the PLIC drain loop, and DMA confinement.
+- **1b, done.** CI requires the gate boot suite, builds both EFI variants
+  and boots the self-test in TCG. The servo failure has
+  [three reproduced causes](bench/results/ADAPTIVE-SERVO-v0.md): a harness
+  that slept without reading the port, a learner that faulted on exactly
+  one ticket, and a handler that recorded the wrong ticket. With all three
+  fixed, 0 of 442 squeezed runs failed an asserted check against 33 of 200
+  before. The CI log cannot say which cause hit the original run.
+- **2, done with limits.** Replay, transcript reopening, mission
+  reconciliation, the mind's loader, the x86 relay, the Unix provider and
+  controller, the idle lease and five scorers are repaired, each with a
+  passing case, a counterexample and a missing-evidence case. The
+  [status table](REVIEW.md#status-after-the-repair) lists what each repair
+  leaves open.
+- **3 and research, not started.** E0–E3 need a worker model run against
+  the corrected rubrics. The physical RV64 hello needs the board.
 
 Track each repair with its reproducer, positive and negative controls,
 and remaining assumptions. Keep the original evidence available when
@@ -187,7 +204,8 @@ Work items:
    socket NIC, raw client, response bytes, warmup, and 200-request window for
    both guests. POSITRON measured p50/p99 ratios of `1.128×/0.608×`, QEMU CPU
    `1.269×`, and exactly zero operator commands, mind invocations, or mind
-   tokens in the window.
+   tokens in the window. This is a single TCG run; POSITRON was slower than
+   Linux at p50 and in CPU, and criterion 3 stays open.
 8. **DONE:** `tools/inventory` accepts semantic component names only when their
    claimed poke/entry/route/backend evidence exists in the transcript. The M2
    measured and declared inventories agree with no gap.
@@ -269,7 +287,7 @@ Work items:
    restoration, HTTP p99/exactness, reconfiguration time, and inventory.
 2. **V1 EVIDENCE PUBLISHED:** across three fresh-machine trials per arm, static
    and the frozen M0 keyword scanner score 9/10; numeric `planner0:slack`,
-   disclosed hand tuning, and live tool-less Sonnet score 10/10. The model used
+   disclosed hand tuning, and a live tool-less model (reported as Sonnet; no identifier recorded), n = 3 per arm, score 10/10. The model used
    3,559 tokens/$0.020582 and 5.26–6.58 s per decision; planner0 reached identical
    quality in 0.48–2.01 ms at zero token cost. M4 also exposed and fixed hidden
    switching-cost input and the missing independent keepalive while a model
@@ -282,7 +300,7 @@ Work items:
    residue, restores the original frozen register file, and executes the arm's
    final choice. Across 30 fresh machines, the old M0 adjacency and static
    policies score 11/11 on `c0` and 9/11 on `c1`; `planner0:probe`, disclosed
-   hand, and live Sonnet score 11/11 throughout. Sonnet uses 58,118 billed/cache
+   hand, and the live model (reported as Sonnet; no identifier recorded), n = 3 per arm, score 11/11 throughout. Sonnet uses 58,118 billed/cache
    tokens and $0.061144 for identical quality. Evidence:
    `bench/results/m4-diagnosis-v1/`.
 4. **DONE — PARTIAL NO-GO:** the review in `bench/results/M4-exit.md` finds that
@@ -403,7 +421,7 @@ Work items:
    concrete enforcement required by the uniqueness theorem without teaching
    the gate application sequence formats. Guest-clocked mechanism measurements
    are published: 30/30 successful 64 KiB handoffs at
-   1.583 ms p50 / 2.699 ms p99, and 100/100 forced rollbacks at 6.912 ms p50 /
+   1.583 ms p50 / 2.699 ms maximum of 30 (reported as p99), and 100/100 forced rollbacks at 6.912 ms p50 /
    8.194 ms p99 including a 5 ms deadline. A later descriptor may transfer a
    bounded generic route plus its separate I/O authority atomically; M5 does not
    smuggle PLIC access into the current one-cell descriptor merely to restore
@@ -468,12 +486,12 @@ checks into a control loop. [Virtual keyboard, hosted relay and radio
 input trials](bench/results/X86-LINK.md) passed. UEFI selects the interactive
 image directly. The legacy boot path retains GRUB. The [writable disk
 trial](bench/results/X86-LINK.md#writable-disk-check) observed zero disk
-writes under KVM and TCG. [ThinkPad USB run](bench/results/X86-LINK.md#thinkpad-usb-run) passed the keyboard and recovery sequence.
+writes under KVM and TCG. [ThinkPad USB run](bench/results/X86-LINK.md#thinkpad-usb-run) passed the keyboard and recovery sequence, observed once and transcribed by hand from screen photos that are not archived; no binary hash.
 
 | Work | Next evidence |
 |---|---|
 | Physical boot | Repeat the keyboard run with the system firmware revision and boot image hash recorded. |
-| Live x86 changes | [Two-host function replacement](bench/results/X86-LIVE.md) passed on hosted KVM and TCG. [ThinkPad function replacement](bench/results/X86-LIVE.md#thinkpad-function-replacement) passed with two inputs per function. Physical rejection of an invalid replacement remains untested. |
+| Live x86 changes | [Two-host function replacement](bench/results/X86-LIVE.md) passed on hosted KVM and TCG. [ThinkPad function replacement](bench/results/X86-LIVE.md#thinkpad-function-replacement) passed with two inputs per function, observed once from screen photos. Physical rejection of an invalid replacement remains untested. |
 | Direct cable | The [USB-C test](bench/results/X86-LIVE.md#direct-cable) reached device mode without enumeration. Establish a bidirectional host-side transfer with verified port routing and a supported cable before depending on a native driver. |
 | Operator | [Two-host reconnect and stale-command checks passed](bench/results/X86-LINK.md#two-computer-rehearsal) through a direct Tailscale connection to the hosted relay. Repeat with a native transport when ready. |
 | Operator continuity | [Windows launcher checks](bench/results/X86-LINK.md#windows-continuation) passed. A Windows Codex chat guided the physical run from screen photos. Chat transfer remains untested. |

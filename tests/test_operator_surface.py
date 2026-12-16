@@ -929,12 +929,12 @@ class TestTheLeaseOnALiveGate(unittest.TestCase):
         self.assertIn("REFUSED (hart_running)", out.getvalue(),
                       "two and a half windows of thought parked the machine under its operator")
         self.assertGreaterEqual(self.lease.answered, 4)
-        # Holding the lease also means reading the port. Nobody reading it is
-        # not merely silence in this workshop: the emulated UART backs up
-        # after about a kilobyte and the gate's heartbeat stops with it (some
-        # two dozen heartbeats arrive, however long the wait). So the
-        # heartbeats that reached the transcript are evidence the gate kept
-        # running for the whole thought, not just that it was running at the end.
+        # Holding the lease also means reading the port. The emulated UART
+        # holds about seven heartbeats; the gate abandons the rest and counts
+        # them in `portdrops` (an earlier gate waited, interrupts off, and
+        # stopped with the port). So the heartbeats that reached the
+        # transcript show the port was read for the whole thought, and the
+        # gate's own count shows what it could not deliver.
         from harness.transcript.writer import read_transcript
 
         heartbeats = sum(1 for r in read_transcript(self.path)
@@ -942,6 +942,8 @@ class TestTheLeaseOnALiveGate(unittest.TestCase):
         expected = self.THOUGHT_S / (self.PERIOD_US / 1e6)
         self.assertGreater(heartbeats, 0.6 * expected,
                            "the gate's heartbeat stalled while the operator thought")
+        self.assertLess(self.raw.sysreg("portdrops"), 0.1 * expected,
+                        "the session let the port back up while it waited")
 
         # The session dies. Nothing reads its input and nothing renews.
         self.lease.close()

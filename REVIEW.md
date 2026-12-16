@@ -1,6 +1,6 @@
 # Combined implementation review
 
-**16 December 2026 · baseline `e2e675a` · open findings**
+**16 December 2026 · baseline `e2e675a` · [status after the repair](#status-after-the-repair)**
 
 Two reviews asked complementary questions. Can the operator get control
 back? Can the next operator tell what actually happened? **Both answers
@@ -18,6 +18,37 @@ covers one boot with a human in the loop. Fable also reported that the
 headline figures in M2–M5, OPTIMIZE, ROBUSTNESS and LOCAL-AGENT recompute
 from the archived data. A reproducible score can still miss the failure
 its label suggests it detects.
+
+## Status after the repair
+
+*Added 16 December 2026. The sections below it are the review as written
+against `e2e675a` and are kept as the record of what was found.*
+
+Every row was reproduced on the earlier code before it was changed, and
+each has a test that fails there. "Open" is what the repair leaves undone.
+
+| Finding | State | Evidence | Open |
+|---|---|---|---|
+| §1 Timer, port and power switch reachable from S/U | Repaired on QEMU | [Gate record](bench/results/GATE-RECOVERY.md); `tests.test_gate_boot.TestGateRecovery` on 1, 2 and 4 harts | The BeagleV-Fire ranges compile and have not run. DMA is still an M6 obligation. A checked cell cannot include the clock. |
+| §1 Nested fault changes return privilege | Repaired | same; S and U, valid and faulting reads and writes under load | None known |
+| §1 Backstop skips the caller | Repaired | same; a sole running hart stops and the operator reconnects | None known |
+| §1 Local activation open to any hart | Repaired: `prepare` names one constructor hart, bound to its memory world and a lifetime | `TestGateTransition`, eight grant cases; [conformance check](formal/README.md) | The capability is still sequential; the grant, not secrecy, is the control. Grant lifetime defaults to 30 s of machine time. |
+| §1 Actuator mailbox; 10 MHz assumption | Repaired | `test_local_handoff_may_name_the_hart_that_serves_the_port`; waits use the platform timebase | The 1 MHz profile is compiled, not run |
+| §1 Found during the repair: `run` answered `BUSY` for code that had run; `regs` answered before a `run` took effect; an unread port stopped the gate; a stray `BUSY` from the transition lock | Repaired | [Gate record](bench/results/GATE-RECOVERY.md) with before and after counts | Frames abandoned on a stalled port are counted (`portdrops`), not resent. Verbs take about 20 heartbeats while hart 0 runs cargo. The PLIC drain loop is unbounded and no storm was reproduced. |
+| §1 Trace agreement with Lean | Built | `python3 -m tools.conformance corpus`; `tests.test_conformance` | Rollback, local ack and local become are inferred, because the gate sends no port event for them |
+| §2 Mission reconciliation and reconstruction | Repaired | `tests.test_continuity`, `tests.test_history` | Oversight readback is its own variable; a closed history with no obligations is still accepted |
+| §2 MindPort partial load | Repaired: answers are refused, partial or unknown, and a retry reconciles from the bytes | `tests.test_mind` | `heal.py` has the same multi-write shape and is unchanged |
+| §2 x86 relay loses acknowledgements | Repaired: a queryable receipt per command | `tests.test_x86_relay`, `bench.x86_link` | Receipts are in memory only. Controllers from before this change never confirm, so the relay waits 30 s after Park. |
+| §2 Unix controller and provider | Repaired: chosen and delivered replies recorded separately; guest integers range-checked; fork is atomic | `tests.test_unix_world`, `tests.test_durable` | `worlds/unix/bulk.py` still compares guest flags with host constants. Nothing is compared with a real Linux kernel. Power loss during durable creation is untested. |
+| §2 Replay and torn transcripts | Repaired: an unrecorded discrete event diverges within a stated window; a torn tail is followed by an explicit gap record | `tests.test_transcript` | `positron replay` has no `--window` option. A recording that stopped watching before its machine trapped now fails strict replay. |
+| §2 Debugger scope, failed starts, idle lease | Repaired | `tests.test_machine`, `tests.test_operator_surface` | Tested on a pty and in QEMU, not on a physical serial line |
+| §3 Keyboard qualification | Repaired: operation and outcome are decoded; the arithmetic double now fails | `tests.test_x86_writes`, `bench.x86_writes` | Images were not rebuilt locally (no clang); CI builds them |
+| §3 Local agent rubric | Repaired: each term is decided from evidence re-read from disk | `tests.test_local_agent` | The published run re-scores as 1 pass, 8 unknown. No real-model run under the new scorer. |
+| §3 Interactive verdict | Repaired: interventions and keepalives counted separately; repair needs the fault read back | `tests.test_interactive_world`, `tests.test_mind` | Interrupted loads are covered by test doubles only |
+| §3 Owner access and DOS observer | Measured, with `unknown` where no evidence exists | `tests.test_owner_access`; [recording](bench/results/owner-access/measured) | An observer started by the tracker takes its digest from the tracker's own receipt |
+| §3 Published results | Indexed: [every report](bench/results/EXPERIMENTS.md#index-of-every-report) has command, raw data, sample and status; [trusted base](bench/results/TRUSTED-BASE.md) separated | `tests.test_evidence_index` | No model identifier exists for the M4 runs. Earlier raw artifacts were rewritten in place and are listed, not restored. |
+| §4 CI and the servo failure | Repaired | CI workflow; [servo correction](bench/results/ADAPTIVE-SERVO-v0.md) | The CI log cannot say which of three causes hit the original run. `bench.adaptive_servo`'s live-upgrade stage fails on a loaded host at the baseline too. |
+| §5 External worker, two computers, physical RV64, specialization | Not started | | E0–E3 need a model run. The board is not attached to this machine. |
 
 ## How to read the findings
 
@@ -197,6 +228,6 @@ variants and checks the self-test under TCG.
 
 Repeat with `python3 -m unittest tests.test_machine tests.test_reports`
 and `python3 -m tools.ci_tests tests.test_gate_boot tests.test_adaptive_servo`
-after building. The servo failure did not recur during local investigation.
-Diagnostics preserve the guest fault and timing evidence without relaxing
-the existing success predicates. Its cause remains unknown.
+after building. The servo failure was later reproduced by confining the
+run to two busy CPUs. Three causes were found and fixed; see the
+[status table](#status-after-the-repair).

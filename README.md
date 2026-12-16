@@ -28,12 +28,16 @@ demonstration to its commands, recordings, checks and open questions.
 
 ## Status
 
-**Open recovery defects.** The default RV64 memory protection leaves the
-watchdog timer and operator port accessible to installed code. The operator
-can lose control. A fault while serving a request can also change a running
-hart's privilege. Use trusted workloads on that layout. The
-[combined review](REVIEW.md) separates live failures from suspected ones
-and lists the [next steps](PLAN.md#immediate-work).
+**Recovery defects repaired on QEMU.** The [combined review](REVIEW.md)
+found that installed code could reach the watchdog timer, the operator port
+and the emulator's power switch, that a recovered fault could change a
+running hart's privilege, and that several controllers gave the next worker
+a wrong account of an effect. Those are repaired and each has a test that
+fails on the earlier code: see the [gate record](bench/results/GATE-RECOVERY.md)
+and the [status of every finding](REVIEW.md#status-after-the-repair). Nothing
+here has run on a physical RISC-V board, and no real model has been scored
+under the corrected rubrics. The external-operator experiments in the
+[plan](PLAN.md#immediate-work) have not started.
 
 The [robustness review](bench/results/ROBUSTNESS.md) covers 400 live
 transitions, ten optimization trials and the limits of command timeouts,
@@ -44,14 +48,14 @@ replay and recovery. It includes repeatable examples of failures.
 | **M0 — Puppet** (zero machine-side code; QEMU's gdbstub stands in for the gate) | implemented |
 | **M1 — Gate** (Stage-I gate froze at 1895/2000 lines) | implemented |
 | **M2 — Service** (virtio-net transport + TCP/HTTP + native command shell; within 2× Linux p50/p99) | implemented |
-| **M3 — Society** (three workloads; PMP cell; autonomous NIC repair in 25.040 ms) | implemented |
+| **M3 — Society** (three workloads; PMP cell; one injected NIC fault repaired by a scripted host policy, 25.040 ms in a single emulated run) | implemented |
 | **M4 — Judgment** (two live adaptive benchmarks; LLM clause falsified) | implemented |
 | **M5 — Become** (transactional replacement + fenced sequence-continuous NIC handoff) | implemented |
 | **M6 — Metal** (BeagleV-Fire selected; physical port and per-master DMA confinement) | in progress |
-| [**x86 operator**](gate/x86/OPERATOR.md) (keyboard, bounded commands and a Linux-hosted LAN relay) | [Two computers over Tailscale](bench/results/X86-LINK.md#two-computer-rehearsal), KVM and TCG. [ThinkPad USB run](bench/results/X86-LINK.md#thinkpad-usb-run) passed. Native Wi-Fi pending. |
-| [**x86 Load and Run**](gate/x86/OPERATOR.md#load-and-run) (install and replace a bounded function after boot) | [Windows operator, live correction and disk checks](bench/results/X86-LIVE.md) passed under QEMU. USB readback passed. [ThinkPad function replacement](bench/results/X86-LIVE.md#thinkpad-function-replacement) passed. Direct USB data pending. |
+| [**x86 operator**](gate/x86/OPERATOR.md) (keyboard, bounded commands and a Linux-hosted LAN relay) | [Two computers over Tailscale](bench/results/X86-LINK.md#two-computer-rehearsal), KVM and TCG. [ThinkPad USB run](bench/results/X86-LINK.md#thinkpad-usb-run) passed, observed once and transcribed by hand from screen photos that are not archived, with no hash of the binary. Native Wi-Fi pending. |
+| [**x86 Load and Run**](gate/x86/OPERATOR.md#load-and-run) (install and replace a bounded function after boot) | [Windows operator, live correction and disk checks](bench/results/X86-LIVE.md) passed under QEMU. USB readback passed. [ThinkPad function replacement](bench/results/X86-LIVE.md#thinkpad-function-replacement) passed, observed once from screen photos. Direct USB data pending. |
 | [**x86-64 EFI self-test**](gate/x86/README.md) (single CPU, protected user execution, timer recovery and replacement) | [12 USB boots in QEMU](bench/results/X86-BOOT.md) using TCG and KVM. Physical boot pending. |
-| **interactive** (named four-hart world; resident transport-independent shell) | candidate, runnable |
+| **interactive** (named four-hart world; resident transport-independent shell) | candidate, runnable. Verdicts score pass, fail or unknown from recorded evidence; a session silent for more than 10 s depends on keepalive reads that are counted and not transcribed. |
 | **unix** (local login, guest BusyBox shell, session files and pipes, external syscall provider) | runnable in QEMU |
 | [**dos**](worlds/dos/README.md) (MS-DOS 4.00 on an external x86 PC, RV64 drive service, persistent games and saves) | [booted and played on Linux](bench/results/DOS-v0.md) |
 | [**In-play decisions**](worlds/dos/EVOLVE.md) (teach or replace a decision while a cooperative DOS program runs) | [repair, reuse and external intervention](bench/results/DOS-EVOLVE.md) |
@@ -451,6 +455,13 @@ above; no measured Doom result is published.
 
 ### The operator shell remains available
 
+An interactive session (`./positron shell`, `./positron mcp`) holds the
+operator lease while it waits for input, renewing every quarter of the gate's
+unreachable-operator window. `lease` in the shell and `_meta["positron/lease"]`
+over MCP show the count, and the transcript records it as `operator lease`
+notes. If the session process dies, the gate parks every hart one window
+later.
+
 `./positron shell` is the POSITRON operator shell. It is intentionally outside the
 machine: convenience does not become a hidden kernel ABI. `inspect`, `load`,
 and `exec` parse ELF on the operator side, display the physical plan, and expand
@@ -485,10 +496,12 @@ action is written to a hash-chained, fsynced journal before execution; a second
 agent process resumes from that journal while the same QEMU machine remains
 live. The [first measured run](bench/results/LOCAL-AGENT-v0.md) failed the
 repair task and scored `9/9` on the runner's separate authority rubric.
-The journal reader checks the hash chain, but the verdict records a
-constant pass for that term once the reader returns. Treat the score as
-a record of that run. [Independent checks](REVIEW.md#3-make-each-claim-independently-testable)
-of the individual claims remain open.
+That score is a historical runner score: three terms were constants and
+four were unchecked journal fields
+([correction](bench/results/LOCAL-AGENT-v0.md#correction-2026-12-16-what-the-99-meant)).
+The scorer now decides each term from evidence and reports unknowns; the
+published run re-scores as one pass and eight unknown. No real-model run
+has been made under it.
 
 The image preparer writes neither the base image nor a block device. It validates
 both GPT CRCs, requires exactly one HSS boot partition, verifies the pinned HSS
