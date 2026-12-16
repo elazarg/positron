@@ -518,13 +518,65 @@ writes under KVM and TCG. [ThinkPad USB run](bench/results/X86-LINK.md#thinkpad-
 | Operator | [Two-host reconnect and stale-command checks passed](bench/results/X86-LINK.md#two-computer-rehearsal) through a direct Tailscale connection to the hosted relay. Repeat with a native transport when ready. |
 | Operator continuity | [Windows launcher checks](bench/results/X86-LINK.md#windows-continuation) passed. A Windows Codex chat guided the physical run from screen photos. Chat transfer remains untested. |
 | Hardware in QEMU | The Intel function has its own IOMMU group and advertises a function reset. Prepare a local recovery path or independent network connection before testing exclusive device assignment. Validate reset, Linux recovery and guest access on hardware. |
-| Direct Bluetooth | [One EFI, two modeled Intel radios, local program typing and USB readback](bench/results/X86-BLE.md). The [Predator](bench/results/X86-BLE.md#predator-over-bluetooth) accepted an authenticated program, replacement and reconnect with 34 USB scratch buffers. The [reset and connection timing](bench/results/X86-BLE.md#reset-and-connection-timing) checks passed in QEMU. The [physical QR scan](bench/results/X86-BLE.md#physical-qr-scan) authenticated two connections with zero retries. Both [audible](bench/results/X86-BLE.md#audio-pairing) and [ultrasonic](bench/results/X86-BLE.md#ultrasonic-pairing) pairing worked on hardware. [Continuous F3](bench/results/X86-BLE.md#physical-reception) eliminated reported clicks on one trial. After two timeouts an operator update enabled three connections on the same boot. The [bulk receive retry](bench/results/X86-BLE.md#bulk-receive-recovery) passed fault injection. Check physical cold startup after 00200504. Repeat with the ThinkPad as target. Check physical key rotation. Track DMA ownership and independent recovery before widening hardware access. For remote updates, first isolate a recovery path, verify a staged replacement and demonstrate rollback after a failed reconnect. The current loader still requires a USB update. |
+| Direct Bluetooth | [Physical program replacement](bench/results/X86-BLE.md#predator-over-bluetooth), [QR](bench/results/X86-BLE.md#physical-qr-scan), [audible](bench/results/X86-BLE.md#audio-pairing) and [ultrasonic pairing](bench/results/X86-BLE.md#physical-reception) worked on the Predator. Follow the [remote experiment plan](#remote-experiments-on-the-predator). The ThinkPad target and physical cold-start recovery remain open. |
 | Native Wi-Fi | The operator screen reported PCI 8086:7E40. Bring up the Intel device in a separate driver with bounded memory and DMA ownership. Require a firmware ALIVE notification, then independent receive, association and operator round-trip tests. Keep the keyboard usable through driver failure. |
 | Containment | Exercise multiple cores, independent timer recovery and device ownership. Account for firmware and DMA before admitting untrusted workloads. |
 | User environment | Add an x86-64 relay and syscall path before attempting native BusyBox. The existing Unix supervisor still assumes RV64. |
 
 An internal installation remains deferred. The interactive probe still
 has no persistent boot policy or everyday recovery mechanism.
+
+#### Remote experiments on the Predator
+
+**Goal.** Leave the SanDisk in the Predator. After one local boot and
+pairing, the ThinkPad should be able to inspect the target, change a
+program, measure the result, recover from a bad experiment and repeat.
+Count the physical interventions each run needs, including USB moves,
+reboots, pairing and manual recovery.
+
+**What works today.** The [original hardware run](bench/results/X86-BLE.md#predator-over-bluetooth)
+loaded and replaced programs, retained a result over reconnect and accepted
+local typing. On the [continuous F3 build](bench/results/X86-BLE.md#physical-reception)
+the user reported no clicks. After two missed frames we changed only the
+ThinkPad receiver, paired and verified three connections on the same boot.
+The [operator procedure](gate/x86/ble/README.md#audio-pairing) keeps a
+verified session private on the operator. F2 and reboot invalidate it.
+Keep QR, manual entry and audible F4 available. Pause further audio work
+unless pairing blocks a run.
+
+**Where control stops.** The remote [program machine](gate/x86/ble/README.md#programming-model)
+can replace 4 KiB of checked code, retain 64 KiB of data and inspect selected
+PCI identity words. The keyboard pad stays private. The EFI loader, interpreter,
+USB and radio drivers share privilege. They start the link after UEFI boot
+services end. There is no independent recovery path, general hardware
+inspector or storage writer. A radio failure before advertising can still
+require someone at the machine.
+
+**Next run.** Use [probe.seed](gate/x86/ble/probe.seed) to check
+`0xa36d8086`, then [sum.seed](gate/x86/ble/sum.seed) with the four
+documented inputs. Expect `0x5b` at offset 36 across a disconnect.
+Try an invalid replacement only with disposable program state. Check the
+published code still runs and preserve the result under
+`bench/results/x86-ble/` without session material.
+
+**Proposed order for the x86 experiment**
+
+| Step | Work | Evidence to advance |
+|---|---|---|
+| 1. Repeat a remote experiment on the current boot | Use the existing operator from a fresh process. Check status, run the identity probe, replace it with a second checked program, reconnect and inspect the result. Keep the previous source and save any data the trial will change. | On the Predator, verify the expected device ID, a value retained across replacement, rejection of an invalid upload and a working predecessor. Record elapsed times, retries and local interventions. Target zero USB moves and zero extra pairings. |
+| 2. Make failures observable | Keep experiment logic on the ThinkPad. Prototype a small read-only report of build identity, boot phase, chosen firmware, USB retry counts and last program fault. Exclude credentials, local pad text and arbitrary memory. First run it in QEMU. | Distinguish a program fault, a lost reply and a radio error from a healthy run. A fresh operator can tell which action finished. Keep a local diagnostic for failures before Bluetooth starts. |
+| 3. Try replaceable code in RAM | Keep a known-good keyboard, timer and operator connection in a small supervisor. Reuse the separate [x86 recovery tests](bench/results/X86-BOOT.md) to test isolation. Validate a candidate before activation and keep the previous version available until a new operator query succeeds. | In QEMU, interrupt an upload, corrupt it, hang a candidate and drop the link during activation. Each case must leave a working command path and a known active version. Demonstrate normal typing, F2 revocation and rollback. Account for the full trusted code and DMA ownership. |
+| 4. Test the supervisor on hardware | Bundle the proven diagnostics and recovery changes into one planned USB update. Preserve the known-good boot option. Repeat the RAM trials on the Predator, then test the ThinkPad as target. | Two successive replacements and one failed replacement recover without moving the stick. Separately record cold and warm starts, including whether [00200504 recovery](bench/results/X86-BLE.md#bulk-receive-recovery) actually ran. |
+| 5. Decide what needs to persist | If experiments can be resent after boot, leave the boot medium unchanged. For persistent updates, first design a separately authorized, verified inactive image on removable media with a known-good boot choice and automatic fallback. | Before a physical write, show on a disposable disk that interruption at every commit boundary, a bad image and a failed reconnect all boot a working version. Verify the selected disk and exclude internal drives. |
+
+The [current build](bench/results/x86-ble/continuous-manifest.json)
+uses 1,919 of the 2,000 Stage I lines. Measure the new boundary before
+committing to a supervisor design. Start steps 2–3 in emulation. A RAM
+replacement does not change the next boot. A driver that owns the only
+control link needs independent recovery before it can be exchanged safely.
+Keep that question separate from the application loop. Native Wi-Fi,
+more hardware families and internal installation can wait for the first
+repeatable loop.
 
 ### Compatibility and operator integration
 
