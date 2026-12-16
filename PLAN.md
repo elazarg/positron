@@ -23,7 +23,7 @@ Order 3 and the research row have not started.
 
 **Status, 16 December 2026.**
 
-- **1a, done on QEMU.** [Twelve gate defects](bench/results/GATE-RECOVERY.md)
+- **1a, done on QEMU.** [Thirteen gate defects](bench/results/GATE-RECOVERY.md)
   are reproduced on the earlier gate and covered by booted tests on one,
   two and four harts. `prepare` names the one hart that may `become`
   locally. Recorded transitions replay through the Lean model with

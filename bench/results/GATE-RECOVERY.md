@@ -24,10 +24,11 @@ Every row is a test in [`tests/test_gate_boot.py`](../../tests/test_gate_boot.py
 | With the port open and nobody reading it, the hart sending a heartbeat waits for the UART inside the gate, interrupts off and port lock held | `TestGateRecovery.test_an_unread_port_does_not_stop_the_gate` | cargo ran 1.50 s into a 0.2 s silence window, for as long as the host stayed away | both harts stopped inside the window; the abandoned frames are counted in `sysreg portdrops` |
 | A `poke` is refused `BUSY` because a parked hart was polling the transition deadline at that instant | `TestGateRecovery.test_a_verb_is_not_refused_because_an_idle_hart_polled_the_deadline` | 3 of 20,000 pokes refused with two harts running | 0 of 20,000; the test sends 12,000 |
 | With the hart that serves the port given to cargo, parked harts sleep on and each verb waits about thirty heartbeats | `TestGateRecovery.test_an_idle_hart_takes_the_port_when_its_server_is_given_to_cargo` | forty verbs took 1390 heartbeats; a `poke` took 340 ms at a 10 ms heartbeat with hart 0 running | 0.9 ms a `poke`; an idle hart takes the port |
+| The watchdog parks every hart for silence while the operator is sending verbs | `TestGateRecovery.test_a_verb_is_not_refused_because_an_idle_hart_polled_the_deadline` (its closing check) | a running hart was found parked after 199, 799 and 999 pokes in three runs; 2 of 45 boots in the operator experiment | never in two runs of 30,000 pokes |
 | The polling actuator never serves its `sysreg` mailbox | `TestGateTransition.test_local_handoff_may_name_the_hart_that_serves_the_port` | handoff to the port-serving hart waits and fails | succeeds; the constructor takes over the port |
 | Any confined hart can use a prepared transition by guessing its sequential capability | `TestGateTransition.test_remote_only_prepare_gives_no_hart_the_local_aperture` | hart 1 performs the handoff with no grant | frozen with `tval = 16` (`UNAUTHORIZED`); the operator's own `activate` still succeeds |
 
-Six rows were not in the review. One S-mode `sw` of `0x5555` to `0x10_0000`
+Seven rows were not in the review. One S-mode `sw` of `0x5555` to `0x10_0000`
 made QEMU exit with status 0; that register is reserved with the timer and
 port. The `run` race surfaced when the first full-suite run of the repaired
 gate shared the host with other emulators: `run` waited for a sample of
@@ -36,7 +37,10 @@ The one-hart ordering fault showed up in the same fixture: the actuator
 drained every waiting frame before collecting a `run` of its own hart. The
 unread-port stall and the stray `BUSY` were found by the agents working on
 the idle lease and on the failed servo run in CI; the servo investigation
-caught a hart inside the transmit loop with a machine dump.
+caught a hart inside the transmit loop with a machine dump. The false
+silence was found by the first external-operator experiment, which lost two
+boots to it: the watchdog subtracted the time another hart had just heard
+the operator from a time it had read earlier, and the difference wrapped.
 
 The first version of the repair denied the whole CLINT. Five live suites
 then failed, because the network stacks and Doom read `mtime` at an address

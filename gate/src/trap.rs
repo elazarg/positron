@@ -426,7 +426,10 @@ pub(crate) fn watchdog(hart: usize) {
         let last = harts::LAST_HEARD.load(Ordering::Relaxed);
         let period = harts::TICK_US.load(Ordering::Relaxed);
         let silence = clint::us_to_ticks(period).saturating_mul(harts::UNREACHABLE_TICKS);
-        if now.wrapping_sub(last) > silence {
+        // `now` was read at the top of this trap.  Another hart may have heard
+        // the operator since and stored a later time; a wrapping difference
+        // then read as centuries of silence and parked a machine in mid-verb.
+        if now.saturating_sub(last) > silence {
             harts::park_everything();
         }
     }

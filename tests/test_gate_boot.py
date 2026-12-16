@@ -272,6 +272,13 @@ class TestGateRecovery(unittest.TestCase):
             rig.run(h, SCRATCH, {}, Priv.S)
         for attempt in range(12_000):
             rig.poke(SCRATCH + 0x100, attempt.to_bytes(4, "little"))
+        # Nor is a machine parked for silence while its operator is talking.
+        # The watchdog compared a time it had read earlier with the time
+        # another hart had just heard the operator, and the difference wrapped.
+        for h in (2, 3):
+            with self.assertRaises(VerbError) as caught:
+                rig.regs(h)
+            self.assertEqual(caught.exception.reason, Nak.HART_RUNNING)
 
     @staticmethod
     def layout(rig, hart):
