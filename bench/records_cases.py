@@ -150,9 +150,13 @@ class Rig:
         self.timeline["cuts"].append(entry)
         return answer
 
-    def fault_put(self, name: str, key: str, size: int) -> dict[str, Any]:
+    def fault_put(self, name: str, key: str, size: int, *, rule: dict[str, Any] | None = None,
+                  expected: list[str] | None = None,
+                  model: str = "the backend answered this one request with EIO and did not apply it",
+                  ) -> dict[str, Any]:
         """Send one put while the named device request is made to fail."""
-        rule, expected = FAULTS[name]
+        if rule is None or expected is None:
+            rule, expected = FAULTS[name]
         self.arm([rule])
         before = len(self.disk_log())
         self.begin_put(key, size)
@@ -160,12 +164,11 @@ class Rig:
         delivered = next(
             (entry for entry in self.disk_log()[before:]
              if entry.get("event") == rule["op"] and entry.get("index") == rule["index"]
-             and entry.get("result") == "error injected, not applied"), None)
+             and entry.get("result") != "ok"), None)
         self.arm([])
         self.timeline["faults"].append({
             "name": name, "rule": rule, "expected": expected, "delivered": delivered,
-            "id": answer.get("id"), "attempt": answer.get("attempt"),
-            "model": "the backend answered this one request with EIO and did not apply it",
+            "id": answer.get("id"), "attempt": answer.get("attempt"), "model": model,
         })
         return answer
 
@@ -185,11 +188,12 @@ class _ModelTransport:
         self.queue = bytearray()
         self.dead = False
 
-    def send(self, data: bytes) -> None:
+    def send(self, data: bytes, pieces: int | None = None) -> None:
         if self.dead or self.service is None:
             raise Closed("the model machine is gone")
         try:
-            self.service.feed(data)
+            for offset in range(0, len(data), pieces or len(data) or 1):
+                self.service.feed(data[offset:offset + (pieces or len(data))])
         except Held:
             self.dead = True  # the machine is stuck in a request that never completes
 

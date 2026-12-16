@@ -384,6 +384,13 @@ class NoOperatorTests(Outcomes):
     def test_counterexample_one_verb_during_service(self) -> None:
         self.outcome(v.no_operator({"boots": [
             {"boot": 1, "transcript_records": 1, "keepalive_reads": 7}]}), v.FAIL)
+        # A trap or a parked hart is the gate acting, even with no verb issued.
+        self.outcome(v.no_operator({"boots": [
+            {"boot": 1, "transcript_records": 0, "keepalive_reads": 7,
+             "other_events": ["trap"]}]}), v.FAIL)
+        self.outcome(v.no_operator({"boots": [
+            {"boot": 1, "transcript_records": 0, "keepalive_reads": 7,
+             "other_events": []}]}), v.PASS)
 
     def test_missing_evidence_a_count_that_was_never_taken(self) -> None:
         self.outcome(v.no_operator({"boots": [

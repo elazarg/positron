@@ -1,0 +1,95 @@
+{
+  "schema": 1,
+  "name": "records",
+  "status": "candidate",
+  "description": "The interactive world with a durable record service in place of the shell",
+  "minimum_harts": 4,
+  "network": {
+    "mac": "52:54:00:12:34:56",
+    "ipv4": "10.0.2.15",
+    "prefix": 24,
+    "tcp_port": 2323
+  },
+  "components": {
+    "gate": {
+      "hart": 0,
+      "image": "build/gate/gate.elf",
+      "role": "constitutional recovery and port"
+    },
+    "virtio-net": {
+      "hart": 1,
+      "image": "build/recipes/virtio-net.elf",
+      "entry": "_net_start",
+      "role": "sole NIC owner and interrupt reflex"
+    },
+    "terminal-stream": {
+      "hart": 2,
+      "image": "build/recipes/terminal-stream.elf",
+      "entry": "_terminal_stream_start",
+      "role": "TCP termination and bounded byte-stream reflex"
+    },
+    "application": {
+      "hart": 3,
+      "image": "build/workloads/record-store.elf",
+      "entry": "_record_start",
+      "role": "record service and sole owner of the block device queue"
+    },
+    "application-earlyack": {
+      "hart": 3,
+      "image": "build/workloads/record-store-earlyack.elf",
+      "entry": "_record_start",
+      "role": "defective variant for the cut tests; never installed beside the application"
+    }
+  },
+  "memory": {
+    "rx_queue": "0x81400000",
+    "tx_queue": "0x81404000",
+    "rx_buffers": "0x81410000",
+    "tx_buffers": "0x81420000",
+    "ethernet_rx_ring": "0x81600000",
+    "ethernet_tx_ring": "0x81605000",
+    "virtio_net_stack_top": "0x81700000",
+    "terminal_stack_top": "0x81710000",
+    "application_stack_top": "0x81720000",
+    "handoff_record": "0x81730000",
+    "application_input_ring": "0x81800000",
+    "application_output_ring": "0x81802000",
+    "block_queue": "0x81900000",
+    "block_buffers": "0x81910000",
+    "record_index": "0x81920000"
+  },
+  "contracts": {
+    "virtio-net->terminal-stream": "ethernet-ring-v1",
+    "terminal-stream->application": "stream-ring-v1",
+    "application-config": [
+      "input_ring",
+      "output_ring",
+      "monotonic_counter",
+      "counter_hz",
+      "block_queue",
+      "block_buffers",
+      "record_index",
+      "index_entries",
+      "boot_id",
+      "io_timeout_ms",
+      "virtio_mmio_slot[8]"
+    ],
+    "application->client": "record-frames-v1",
+    "application->disk": "record-store-v1"
+  },
+  "assurance": {
+    "gate": "mechanism-proved and tested as documented by the repository",
+    "world": "tested",
+    "isolation": "none; trusted S-mode cargo shares flat physical memory, and the block device's DMA is unconstrained"
+  },
+  "storage": {
+    "sector_bytes": 512,
+    "slot_sectors": 4,
+    "max_payload": 1024,
+    "max_slots": 1024,
+    "index_entries": 1024,
+    "block_queue_bytes": 8192,
+    "block_buffers_bytes": 20480,
+    "record_index_bytes": 65536
+  }
+}

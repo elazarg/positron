@@ -1,0 +1,69 @@
+{
+ "args": {},
+ "bss_bytes": 288,
+ "built_from": "workloads/record-store",
+ "elf_sha256": "sha256:28798dd3cd932ec346e65d429659a1b703a7a418773045550d7d03a6d753525d",
+ "entry": 2150105088,
+ "load_addr": 2150105088,
+ "machine": "riscv64",
+ "name": "record-store",
+ "notes": "Record store",
+ "priv": "S",
+ "segments": [
+  {
+   "len": 10202,
+   "paddr": 2150105088,
+   "perm": "r-x",
+   "zeros": 0
+  },
+  {
+   "len": 344,
+   "paddr": 2150115296,
+   "perm": "r--",
+   "zeros": 0
+  },
+  {
+   "len": 288,
+   "paddr": 2150115648,
+   "perm": "rw-",
+   "zeros": 288
+  }
+ ],
+ "sha256": "sha256:58c133b9345e07269e0b4c6e75cc03ccd12bfb7cd1045abdba7abe2f52cb3167",
+ "sidecar_version": 1,
+ "size": 10848,
+ "symbols": {
+  "CONFIG": 2150115648,
+  "STATS": 2150115792,
+  "_RINvMNtNtCs82pF0pqDFf4_12record_store7service5storeNtB3_5Store6commitNCNvB5_12record_start0EB7_": 2150105102,
+  "_RNvMNtNtCs82pF0pqDFf4_12record_store7service3blkNtB2_3Blk5flush": 2150105430,
+  "_RNvMNtNtCs82pF0pqDFf4_12record_store7service3blkNtB2_3Blk5start": 2150105486,
+  "_RNvMNtNtCs82pF0pqDFf4_12record_store7service3blkNtB2_3Blk7request": 2150105642,
+  "_RNvMNtNtCs82pF0pqDFf4_12record_store7service5storeNtB2_5Store10quarantine": 2150105948,
+  "_RNvMNtNtCs82pF0pqDFf4_12record_store7service5storeNtB2_5Store14record_matches": 2150105998,
+  "_RNvMNtNtCs82pF0pqDFf4_12record_store7service5storeNtB2_5Store4find": 2150106272,
+  "_RNvMNtNtCs82pF0pqDFf4_12record_store7service5storeNtB2_5Store7recover": 2150106368,
+  "_RNvMNtNtCs82pF0pqDFf4_12record_store7service6sha256NtB2_6Sha2568compress": 2150107414,
+  "_RNvNtCs60gRTuvmiBG_4core9panicking18panic_bounds_check": 2150113768,
+  "_RNvNtCs60gRTuvmiBG_4core9panicking9panic_fmt": 2150113730,
+  "_RNvNtCs82pF0pqDFf4_12record_store7service11stream_read": 2150107904,
+  "_RNvNtCs82pF0pqDFf4_12record_store7service12stream_write": 2150108002,
+  "_RNvNtCs82pF0pqDFf4_12record_store7service7publish": 2150108106,
+  "_RNvNtCs82pF0pqDFf4_12record_store7service7respond": 2150108184,
+  "_RNvNtCsf0xtwyVVZZG_17compiler_builtins3mem6memcpy": 2150113824,
+  "_RNvNtCsf0xtwyVVZZG_17compiler_builtins3mem7memmove": 2150114250,
+  "_RNvNtNtCs60gRTuvmiBG_4core5slice5index16slice_index_fail": 2150113752,
+  "_RNvNtNtCs82pF0pqDFf4_12record_store7service3blk8discover": 2150108494,
+  "_RNvNtNtCs82pF0pqDFf4_12record_store7service5store12parse_header": 2150108582,
+  "_RNvNtNtCs82pF0pqDFf4_12record_store7service5store12write_header": 2150109356,
+  "_RNvNtNtCs82pF0pqDFf4_12record_store7service6sha2566digest": 2150109788,
+  "__bss_end": 2150115936,
+  "__bss_start": 2150115648,
+  "_record_start": 2150105088,
+  "memcmp": 2150113784,
+  "memcpy": 2150115282,
+  "memmove": 2150113816,
+  "memset": 2150115164,
+  "record_start": 2150110292
+ }
+}

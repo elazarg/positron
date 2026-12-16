@@ -429,6 +429,8 @@ def cut(timeline: Any) -> dict[str, Any]:
         if entry.get("killed") is not True:
             return _term(UNKNOWN, "the machine was not seen to die at the cut", cut=entry)
         rule, held = entry.get("rule"), entry.get("held")
+        if entry.get("random") is True:
+            continue  # a kill at an unplanned instant names no request
         if rule is None:
             # A cut after acknowledgement holds nothing: the receipt is the mark.
             if entry.get("acknowledged_before_kill") is not True:
@@ -458,11 +460,16 @@ def no_operator(timeline: Any) -> dict[str, Any]:
                 return _term(UNKNOWN, "a boot has no count of transcript records or keepalive reads",
                              boot=boot.get("boot"))
         if records:
-            return _term(FAIL, f"{records} transcript record(s) were written while boot "
+            return _term(FAIL, f"{records} operator verb(s) were issued while boot "
                          f"{boot.get('boot')} served the client", boot=boot.get("boot"))
+        events = boot.get("other_events")
+        if events:
+            return _term(FAIL, f"the gate reported {len(events)} event(s) other than its "
+                         f"heartbeat while boot {boot.get('boot')} served the client: "
+                         f"{', '.join(map(str, events[:4]))}", boot=boot.get("boot"))
         reads += keepalives
-    return _term(PASS, f"0 verbs or events across {len(boots)} boot(s); {reads} keepalive read(s) "
-                 "kept the gate from parking the machine", boots=len(boots), keepalive_reads=reads)
+    return _term(PASS, f"0 operator verbs across {len(boots)} boot(s); {reads} keepalive read(s) "
+                 "renewed the gate's lease", boots=len(boots), keepalive_reads=reads)
 
 
 def compute(evidence: dict[str, Any], required: list[str]) -> dict[str, Any]:

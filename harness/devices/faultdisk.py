@@ -12,8 +12,10 @@ the plan is armed:
 
     {"op": "write" | "flush" | "read", "index": n, "action": "error"}
     {"op": ..., "index": n, "action": "hold", "when": "before" | "after"}
+    {"op": ..., "index": n, "action": "delay", "seconds": s}
 
-`error` refuses the request with an I/O error and does not apply it. `hold`
+`error` refuses the request with an I/O error and does not apply it. `delay`
+applies the request and answers it late. `hold`
 stops the disk at that request: `before` leaves it unapplied, `after` applies
 it and withholds the answer. A held disk answers nothing further; whoever
 serves it is expected to cut the machine's power next.
@@ -26,6 +28,7 @@ from __future__ import annotations
 
 import os
 import threading
+import time
 from typing import Any
 
 
@@ -58,7 +61,7 @@ class FaultDisk:
     def arm(self, rules: list[dict[str, Any]]) -> None:
         """Replace the plan and restart the counters it is matched against."""
         for rule in rules:
-            if rule.get("op") not in self._counts or rule.get("action") not in ("error", "hold"):
+            if rule.get("op") not in self._counts or rule.get("action") not in ("error", "hold", "delay"):
                 raise ValueError(f"unusable fault rule {rule!r}")
             if rule["action"] == "hold" and rule.get("when") not in ("before", "after"):
                 raise ValueError(f"a hold needs when=before|after: {rule!r}")
@@ -86,6 +89,11 @@ class FaultDisk:
             if rule is not None and rule["action"] == "error":
                 entry["result"] = "error injected, not applied"
                 raise DiskError(f"{kind} {index}: injected I/O error")
+            if rule is not None and rule["action"] == "delay":
+                entry["result"] = f"applied, answered {rule['seconds']} s late"
+                result = apply()
+                time.sleep(rule["seconds"])
+                return result
             if rule is not None and rule["when"] == "before":
                 entry["result"] = "held before applying"
                 return self._hold(entry)

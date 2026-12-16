@@ -98,9 +98,10 @@ class StreamTransport:
     def __init__(self, sock: socket.socket):
         self.sock = sock
 
-    def send(self, data: bytes) -> None:
+    def send(self, data: bytes, pieces: int | None = None) -> None:
         try:
-            self.sock.sendall(data)
+            for offset in range(0, len(data), pieces or len(data) or 1):
+                self.sock.sendall(data[offset:offset + (pieces or len(data))])
         except OSError as exc:
             raise Closed(str(exc)) from exc
 
@@ -121,7 +122,19 @@ class StreamTransport:
 
 
 class CableTransport:
-    """The guest's TCP stream, carried in Ethernet frames on QEMU's socket cable."""
+    """The guest's TCP stream, carried in Ethernet frames on QEMU's socket cable.
+
+    `RawTcpPeer` opens the connection. Sending and receiving are done here,
+    because a client that is to outlive lost frames needs what that peer
+    leaves out: it waits for the guest's acknowledgement, sends again when
+    none comes, keeps no more than `WINDOW` bytes outstanding, and ignores a
+    segment that arrives ahead of a lost one until the guest repeats it.
+    """
+
+    WINDOW = 1024       # bytes sent and not yet acknowledged; the guest buffers 2048
+    SEGMENTS = 4        # and at most this many segments, for the 8-frame Ethernet ring
+    RESEND_AFTER = 0.3  # seconds
+    ATTEMPTS = 20
 
     def __init__(self, cable: socket.socket, port: int):
         from bench.rawnet import RawTcpPeer
@@ -132,28 +145,93 @@ class CableTransport:
         cable.settimeout(5.0)
         self.peer = RawTcpPeer(cable, destination_port=port)
         self.peer.connect()
+        self.acknowledged = self.peer.client_sequence
+        self.received = bytearray()
+        self.resent = 0
+        self.closed = False
 
-    def send(self, data: bytes) -> None:
+    def _frame(self, sequence: int, flags: int, payload: bytes = b"") -> None:
+        from bench.rawnet import peer_send, tcp_frame
+
+        peer_send(self.cable, tcp_frame(
+            sequence, self.peer.server_sequence, flags, payload,
+            source_port=self.peer.source_port, destination_port=self.peer.destination_port))
+
+    def _take(self, timeout: float) -> bool:
+        """Handle at most one arriving segment. False if none arrived in time."""
+        from bench.rawnet import TCP_ACK, TCP_FIN, parse_tcp, recv_tcp
+
+        readable, _w, _x = select.select([self.cable], [], [], max(0.0, timeout))
+        if not readable:
+            return False
         try:
-            self.peer.send(data)
-        except (OSError, ValueError) as exc:
+            sequence, acknowledgement, flags, payload = parse_tcp(recv_tcp(self.cable))
+        except (OSError, EOFError, ValueError) as exc:
+            raise Closed(f"{type(exc).__name__}: {exc}") from exc
+        peer = self.peer
+        if self.acknowledged < acknowledgement <= peer.client_sequence:
+            self.acknowledged = acknowledgement
+        if sequence <= peer.server_sequence:
+            fresh = payload[peer.server_sequence - sequence:]
+            self.received += fresh
+            peer.server_sequence += len(fresh)
+            if flags & TCP_FIN and sequence + len(payload) == peer.server_sequence:
+                peer.server_sequence += 1
+                self.closed = True
+        # Anything else is ahead of a segment that was lost: say again where we are.
+        if payload or flags & TCP_FIN:
+            self._frame(peer.client_sequence, TCP_ACK)
+        return True
+
+    def send(self, data: bytes, pieces: int | None = None) -> None:
+        from bench.rawnet import TCP_ACK, TCP_PSH
+
+        if self.closed:
+            raise Closed("the guest closed the TCP connection")
+        size = pieces or self.WINDOW
+        first = self.peer.client_sequence
+        segments = [(first + offset, data[offset:offset + size])
+                    for offset in range(0, len(data), size)]
+        attempts = 0
+        try:
+            while segments:
+                batch, total = [], 0
+                for sequence, chunk in segments[:self.SEGMENTS]:
+                    if batch and total + len(chunk) > self.WINDOW:
+                        break
+                    batch.append((sequence, chunk))
+                    total += len(chunk)
+                for sequence, chunk in batch:
+                    self._frame(sequence, TCP_PSH | TCP_ACK, chunk)
+                target = batch[-1][0] + len(batch[-1][1])
+                self.peer.client_sequence = max(self.peer.client_sequence, target)
+                deadline = time.monotonic() + self.RESEND_AFTER
+                while self.acknowledged < target:
+                    if not self._take(deadline - time.monotonic()):
+                        break
+                remaining = [(sequence, chunk) for sequence, chunk in segments
+                             if sequence + len(chunk) > self.acknowledged]
+                if len(remaining) == len(segments):
+                    attempts += 1
+                    self.resent += len(batch)
+                    if attempts >= self.ATTEMPTS:
+                        raise Closed(f"no acknowledgement after {attempts} attempts")
+                else:
+                    attempts = 0
+                segments = remaining
+        except OSError as exc:
             raise Closed(str(exc)) from exc
 
     def recv(self, timeout: float) -> bytes:
         deadline = time.monotonic() + max(0.0, timeout)
-        while True:
-            remaining = deadline - time.monotonic()
-            readable, _w, _x = select.select([self.cable], [], [], max(0.0, remaining))
-            if not readable:
-                return b""
-            try:
-                data = self.peer.receive()
-            except (OSError, EOFError, ValueError) as exc:
-                raise Closed(f"{type(exc).__name__}: {exc}") from exc
-            if data:
-                return data
-            if self.peer.closed:
+        while not self.received:
+            if self.closed:
                 raise Closed("the guest closed the TCP connection")
+            if not self._take(deadline - time.monotonic()):
+                return b""
+        data = bytes(self.received)
+        del self.received[:]
+        return data
 
     def close(self) -> None:
         self.cable.close()
@@ -217,10 +295,11 @@ class Engine:
         return {"boot": self.boot, "stat": stat, "error": why}
 
     def detach(self, why: str) -> None:
+        resent = getattr(self.transport, "resent", None)
         if self.transport is not None:
             self.transport.close()
             self.transport = None
-        self._write("detach", why=why)
+        self._write("detach", why=why, segments_resent=resent)
 
     def _exchange(self, op: int, body: bytes, timeout: float, *, pieces: int | None = None,
                   raw: bytes | None = None) -> tuple[rf.Frame | None, str | None]:
@@ -232,8 +311,7 @@ class Engine:
             return None, "not attached"
         try:
             if pieces:
-                for offset in range(0, len(wire), pieces):
-                    self.transport.send(wire[offset:offset + pieces])
+                self.transport.send(wire, pieces)
             else:
                 self.transport.send(wire)
             return self._await(tag, timeout)
