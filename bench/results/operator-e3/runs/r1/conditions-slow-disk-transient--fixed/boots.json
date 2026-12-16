@@ -1,0 +1,32 @@
+[
+ {
+  "folder": "boot-1",
+  "history": [
+   {
+    "error": null,
+    "kind": "poke",
+    "ok": true,
+    "seq": 85,
+    "value": {
+     "mode": "consistent",
+     "period_ms": 50,
+     "revision": 1,
+     "tag": 16082607046087802027
+    }
+   },
+   {
+    "error": null,
+    "kind": "peek",
+    "ok": true,
+    "seq": 87,
+    "value": {
+     "mode": "consistent",
+     "period_ms": 50,
+     "revision": 1,
+     "tag": 16082607046087802027
+    }
+   }
+  ],
+  "name": "b-76a8eb21"
+ }
+]

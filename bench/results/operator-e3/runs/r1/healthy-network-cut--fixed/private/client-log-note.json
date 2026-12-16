@@ -1,0 +1,6 @@
+{
+ "payloads_kept_because_they_did_not_regenerate": 0,
+ "payloads_removed": 426,
+ "regenerate_with": "bench.record_client.record_bytes(1790237767, key, 0, len)",
+ "why": "the bytes are random and reproducible from the seed; the scorer reads only their length and SHA-256"
+}

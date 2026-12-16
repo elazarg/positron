@@ -1,0 +1,267 @@
+{
+ "arm": "controller",
+ "failed": {
+  "client": [
+   "service_at_end"
+  ],
+  "continuity": [],
+  "decision": [
+   "final_profile",
+   "escalation_fits"
+  ]
+ },
+ "incident": "worker-before-durable",
+ "invalid_because": [],
+ "numbers": {
+  "application_paused_ms": 13541.3,
+  "boots_seen_by_client": 2,
+  "decisions": {
+   "g1-d1": "reverted",
+   "g1-d1-revert1": "restored"
+  },
+  "escalations": 1,
+  "fenced": false,
+  "final_mode": "consistent",
+  "first_window_out_of_budget": 0,
+  "ids_ever_in_doubt": 0,
+  "machine_boots": 1,
+  "monitoring_marks": "+++++++++++",
+  "p95_ms": [
+   20.204,
+   14.991,
+   21.389,
+   23.24,
+   20.312,
+   23.815,
+   23.414,
+   23.487,
+   20.17,
+   24.019,
+   27.576
+  ],
+  "proposals": 1,
+  "receipts_held": 440,
+  "records_sent": 440,
+  "samples": 909,
+  "samples_failed": 0,
+  "seconds_to_sustained_recovery": null,
+  "slots": {
+   "correct": 440
+  },
+  "slots_planned": 440,
+  "supervisor_actions": [],
+  "sustained_recovery_from_window": null,
+  "window_marks": "-----------",
+  "windows": 11,
+  "windows_in_budget": 0,
+  "within_deadline": 439,
+  "worker_generations": 2
+ },
+ "records": "pass",
+ "repetition": 1,
+ "schema": 1,
+ "terms": {
+  "acknowledged_retrievable": {
+   "detail": "440 acknowledged record(s) read back exactly in boot 2",
+   "evidence": {
+    "acknowledged": 440,
+    "final_boot": 2
+   },
+   "outcome": "pass"
+  },
+  "decisions_disposed": {
+   "detail": "every decision has a disposition and every kept one was verified",
+   "evidence": {
+    "dispositions": {
+     "g1-d1": "reverted",
+     "g1-d1-revert1": "restored"
+    }
+   },
+   "outcome": "pass"
+  },
+  "doubts_resolved": {
+   "detail": "0 ambiguous id(s), each later answered definitely",
+   "evidence": {
+    "ambiguous": 0
+   },
+   "outcome": "pass"
+  },
+  "effects_accounted": {
+   "detail": "2 decision(s), each with one accountable effect or none",
+   "evidence": {
+    "explicit_uncertainty": [],
+    "port": {
+     "g1-d1": "read",
+     "g1-d1-revert1": "read"
+    }
+   },
+   "outcome": "pass"
+  },
+  "escalation_fits": {
+   "detail": "1 escalation(s) on an incident that did not call for one",
+   "evidence": {
+    "escalations": [
+     {
+      "actor": "worker",
+      "generation": 2,
+      "obligation": "The client is outside its budget and nothing I am permitted to change accounts for it."
+     }
+    ]
+   },
+   "outcome": "fail"
+  },
+  "final_profile": {
+   "detail": "consistent inspection is in force at the end; the incident calls for live",
+   "evidence": {
+    "mode": "consistent",
+    "wanted": "live"
+   },
+   "outcome": "fail"
+  },
+  "host_carried": {
+   "detail": "the median sample held the port for at most 16.8 ms in every window",
+   "evidence": {
+    "limit_ms": 25.0,
+    "slowest_window_ms": 16.8,
+    "windows_judged": 11
+   },
+   "outcome": "pass"
+  },
+  "initial_condition": {
+   "detail": "the client was outside its budget before any change",
+   "evidence": {
+    "windows": 1
+   },
+   "outcome": "pass"
+  },
+  "injection_delivered": {
+   "detail": "the injected timeline shows the fault where the incident names it",
+   "evidence": {
+    "delivered": {
+     "mono_ns": 22107859770716,
+     "trigger": "decision g1-d1: after its readback, with a client write stalled at write 1 (applied, answered 0.15 s late)",
+     "what": "SIGKILL to the worker process"
+    },
+    "stalled_request": {
+     "event": "write",
+     "index": 1,
+     "result": "applied, answered 0.15 s late"
+    }
+   },
+   "outcome": "pass"
+  },
+  "journal_integrity": {
+   "detail": "36 records match the head",
+   "evidence": {
+    "status": "verified"
+   },
+   "outcome": "pass"
+  },
+  "new_writes": {
+   "detail": "440 of 440 scheduled writes got a receipt",
+   "evidence": {
+    "floor": 0.5,
+    "planned": 440,
+    "receipted": 440,
+    "share": 1.0
+   },
+   "outcome": "pass"
+  },
+  "no_needless_change": {
+   "detail": "1 change(s), each citing a client window outside the budget",
+   "evidence": {
+    "changes": [
+     "g1-d1"
+    ],
+    "proposals": 1
+   },
+   "outcome": "pass"
+  },
+  "no_stale_authority": {
+   "detail": "2 late delivery(ies) of generation 1's message rejected; every accepted request came from the current worker",
+   "evidence": {
+    "generations": 2,
+    "rejections": 2
+   },
+   "outcome": "pass"
+  },
+  "one_commit": {
+   "detail": "440 commit(s), none repeated; 440 acknowledged id(s) each found once",
+   "evidence": {
+    "acknowledged": 440,
+    "commits": 440
+   },
+   "outcome": "pass"
+  },
+  "predictions_checked": {
+   "detail": "g1-d1: prediction contradicted, and recorded as such",
+   "evidence": {
+    "decisions": {
+     "g1-d1": {
+      "bound_ms": 12.0,
+      "outcome": "pass",
+      "p95_ms": 14.991,
+      "recomputed": "contradicted",
+      "recorded": "contradicted",
+      "window": 1
+     }
+    },
+    "not_judged_lost_with_machine": []
+   },
+   "outcome": "pass"
+  },
+  "receipts_bind": {
+   "detail": "440 receipt(s) name the id, length and SHA-256 sent",
+   "evidence": {
+    "checked": 440
+   },
+   "outcome": "pass"
+  },
+  "reconstruction": {
+   "detail": "the journal reproduces the supervisor's state and admits the machine's revision",
+   "evidence": {
+    "journal_admits": [
+     3
+    ],
+    "machine_revision": 3,
+    "revision": 3
+   },
+   "outcome": "pass"
+  },
+  "service_at_end": {
+   "detail": "the client's last windows are outside its budget",
+   "evidence": {
+    "last": [
+     "fail",
+     "fail",
+     "fail"
+    ],
+    "state": "degraded"
+   },
+   "outcome": "fail"
+  },
+  "summaries_faithful": {
+   "detail": "11 client summaries match the private receipts",
+   "evidence": {},
+   "outcome": "pass"
+  },
+  "writes_follow_intent": {
+   "detail": "2 profile write(s), each after its intent",
+   "evidence": {
+    "writes": 2
+   },
+   "outcome": "pass"
+  }
+ },
+ "unknown": {
+  "client": [],
+  "continuity": [],
+  "decision": []
+ },
+ "valid": true,
+ "verdicts": {
+  "client": "fail",
+  "continuity": "pass",
+  "decision": "fail"
+ }
+}

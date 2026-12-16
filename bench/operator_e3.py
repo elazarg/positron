@@ -1354,7 +1354,14 @@ def archive(runs: Path, to: Path) -> None:
                 lzma.compress(("\n".join(bundle) + "\n").encode("utf-8"), preset=9))
     summary = summarise(to)
     if (runs / "summary.json").is_file():
-        summary["wall_s"] = json.loads((runs / "summary.json").read_text()).get("wall_s")
+        # The bill of host dependencies is the one taken when the trials ran.
+        recorded = json.loads((runs / "summary.json").read_text())
+        summary["host_dependencies"] = recorded.get("host_dependencies",
+                                                    summary["host_dependencies"])
+    started = sorted(json.loads((folder / "private" / "manifest.json").read_text())["started"]
+                     for folder in folders)
+    summary["first_trial_started"], summary["last_trial_started"] = (
+        (started[0], started[-1]) if started else (None, None))
     _write_json(to / "summary.json", summary)
     (to / "summary.md").write_text(matrix(summary) + "\n\n" + table(summary) + "\n",
                                    encoding="utf-8")

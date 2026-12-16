@@ -542,12 +542,17 @@ over. The runner, not the operator, starts the new emulator.
 ./positron bench operator-e3 calibrate --out run/e3-cal          # 6 boots, about 2.5 minutes
 ./positron bench operator-e3 run --incident qemu-before-durable --arm controller --workdir run/e3-one
 ./positron bench operator-e3 all --out run/e3 --repeat 2         # 88 trials, about 80 minutes
+./positron bench operator-e3 rerun-invalid --out run/e3 --repetition 3   # only where no trial is valid
 ./positron bench operator-e3 score --run run/e3-one              # every term with its evidence
+./positron bench operator-e3 archive --runs run/e3 --to run/e3-archive
 ./positron bench operator-e3 summary --runs bench/results/operator-e3/runs   # rescore the archive
 ```
 
 A work directory must not exist yet. `run` refuses an incident of the
-held-out half unless `--held-out` is given.
+held-out half unless `--held-out` is given. `archive` keeps one repetition
+of each incident and arm with the records it is scored from and the others
+as summaries, and `summary` rescores what it can and says which trials it
+could not.
 
 **Incidents.** [e3_incidents.json](e3_incidents.json) lists 22, generated
 from one seed and committed before any run. Each names an initial inspection
@@ -613,7 +618,7 @@ receipt for.
 python3 -m unittest tests.test_operator_e3_score tests.test_operator_e3
 ```
 
-runs 64 tests. One boots QEMU three times and takes about a minute;
+runs 69 tests. One boots QEMU three times and takes about a minute;
 `POSITRON_NO_QEMU=1` skips it. On a host too slow for the fixture it is
 skipped as an invalid fixture; it does not pass.
 

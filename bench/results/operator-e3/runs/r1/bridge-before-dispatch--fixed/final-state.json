@@ -1,0 +1,26 @@
+{
+ "machine": {
+  "mode": "consistent",
+  "period_ms": 50,
+  "revision": 1,
+  "status": "read"
+ },
+ "runtime": {
+  "budget": null,
+  "in_force": "scripted",
+  "ineligible": {},
+  "measured": {}
+ },
+ "supervisor": {
+  "boot": "b-b9e3c148",
+  "decisions": {},
+  "fenced": false,
+  "generation": 0,
+  "outstanding": [],
+  "profile": {
+   "mode": "consistent",
+   "period_ms": 50
+  },
+  "revision": 1
+ }
+}

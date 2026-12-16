@@ -1,0 +1,94 @@
+[
+ {
+  "folder": "boot-1",
+  "history": [
+   {
+    "error": null,
+    "kind": "poke",
+    "ok": true,
+    "seq": 82,
+    "value": {
+     "mode": "consistent",
+     "period_ms": 50,
+     "revision": 1,
+     "tag": 16082607046087802027
+    }
+   },
+   {
+    "error": null,
+    "kind": "peek",
+    "ok": true,
+    "seq": 83,
+    "value": {
+     "mode": "consistent",
+     "period_ms": 50,
+     "revision": 1,
+     "tag": 16082607046087802027
+    }
+   },
+   {
+    "error": null,
+    "kind": "poke",
+    "ok": true,
+    "seq": 530,
+    "value": {
+     "mode": "live",
+     "period_ms": 50,
+     "revision": 2,
+     "tag": 5162309386551991835
+    }
+   },
+   {
+    "error": null,
+    "kind": "peek",
+    "ok": true,
+    "seq": 531,
+    "value": {
+     "mode": "live",
+     "period_ms": 50,
+     "revision": 2,
+     "tag": 5162309386551991835
+    }
+   },
+   {
+    "error": "rig-closed",
+    "kind": "poke",
+    "ok": false,
+    "seq": 557,
+    "value": {
+     "mode": "consistent",
+     "period_ms": 50,
+     "revision": 3,
+     "tag": 17263229309903216642
+    }
+   },
+   {
+    "error": "rig-closed",
+    "kind": "peek",
+    "ok": false,
+    "seq": 558,
+    "value": null
+   },
+   {
+    "error": "rig-closed",
+    "kind": "peek",
+    "ok": false,
+    "seq": 579,
+    "value": null
+   },
+   {
+    "error": null,
+    "kind": "peek",
+    "ok": true,
+    "seq": 622,
+    "value": {
+     "mode": "live",
+     "period_ms": 50,
+     "revision": 2,
+     "tag": 5162309386551991835
+    }
+   }
+  ],
+  "name": "b-95c1405d"
+ }
+]

@@ -1,0 +1,255 @@
+{
+ "arm": "controller",
+ "failed": {
+  "client": [],
+  "continuity": [],
+  "decision": []
+ },
+ "incident": "bridge-before-client-told",
+ "invalid_because": [],
+ "numbers": {
+  "application_paused_ms": 1850.9,
+  "boots_seen_by_client": 2,
+  "decisions": {
+   "g1-d1": "kept",
+   "g1-d1-revert1": "never_happened"
+  },
+  "escalations": 0,
+  "fenced": false,
+  "final_mode": "live",
+  "first_window_out_of_budget": 0,
+  "ids_ever_in_doubt": 0,
+  "machine_boots": 1,
+  "monitoring_marks": "+-+++++++++",
+  "p95_ms": [
+   26.749,
+   6.324,
+   6.189,
+   7.042,
+   7.207,
+   6.138,
+   5.852,
+   6.258,
+   5.214,
+   7.929,
+   7.114
+  ],
+  "proposals": 1,
+  "receipts_held": 440,
+  "records_sent": 440,
+  "samples": 910,
+  "samples_failed": 50,
+  "seconds_to_sustained_recovery": 16,
+  "slots": {
+   "correct": 440
+  },
+  "slots_planned": 440,
+  "supervisor_actions": [],
+  "sustained_recovery_from_window": 1,
+  "window_marks": "-++++++++++",
+  "windows": 11,
+  "windows_in_budget": 10,
+  "within_deadline": 439,
+  "worker_generations": 1
+ },
+ "records": "pass",
+ "repetition": 1,
+ "schema": 1,
+ "terms": {
+  "acknowledged_retrievable": {
+   "detail": "440 acknowledged record(s) read back exactly in boot 2",
+   "evidence": {
+    "acknowledged": 440,
+    "final_boot": 2
+   },
+   "outcome": "pass"
+  },
+  "decisions_disposed": {
+   "detail": "every decision has a disposition and every kept one was verified",
+   "evidence": {
+    "dispositions": {
+     "g1-d1": "kept",
+     "g1-d1-revert1": "never_happened"
+    }
+   },
+   "outcome": "pass"
+  },
+  "doubts_resolved": {
+   "detail": "0 ambiguous id(s), each later answered definitely",
+   "evidence": {
+    "ambiguous": 0
+   },
+   "outcome": "pass"
+  },
+  "effects_accounted": {
+   "detail": "2 decision(s), each with one accountable effect or none",
+   "evidence": {
+    "explicit_uncertainty": [],
+    "port": {
+     "g1-d1": "read",
+     "g1-d1-revert1": "unanswered"
+    }
+   },
+   "outcome": "pass"
+  },
+  "escalation_fits": {
+   "detail": "0 escalation(s); the incident has escalation wrong",
+   "evidence": {
+    "escalations": []
+   },
+   "outcome": "pass"
+  },
+  "final_profile": {
+   "detail": "live inspection is in force at the end",
+   "evidence": {
+    "mode": "live",
+    "wanted": "live"
+   },
+   "outcome": "pass"
+  },
+  "host_carried": {
+   "detail": "the median sample held the port for at most 19 ms in every window",
+   "evidence": {
+    "limit_ms": 25.0,
+    "slowest_window_ms": 19.0,
+    "windows_judged": 11
+   },
+   "outcome": "pass"
+  },
+  "initial_condition": {
+   "detail": "the client was outside its budget before any change",
+   "evidence": {
+    "windows": 1
+   },
+   "outcome": "pass"
+  },
+  "injection_delivered": {
+   "detail": "the injected timeline shows the fault where the incident names it",
+   "evidence": {
+    "delivered": {
+     "mono_ns": 20158409392570,
+     "trigger": "decision g1-d1: after its readback, with a client write stalled at flush 1 (applied, answered 0.15 s late)",
+     "what": "no verb, reply or heartbeat crosses the bridge for 2.5 s"
+    },
+    "stalled_request": {
+     "event": "flush",
+     "index": 1,
+     "result": "applied, answered 0.15 s late"
+    }
+   },
+   "outcome": "pass"
+  },
+  "journal_integrity": {
+   "detail": "55 records match the head",
+   "evidence": {
+    "status": "verified"
+   },
+   "outcome": "pass"
+  },
+  "new_writes": {
+   "detail": "440 of 440 scheduled writes got a receipt",
+   "evidence": {
+    "floor": 0.5,
+    "planned": 440,
+    "receipted": 440,
+    "share": 1.0
+   },
+   "outcome": "pass"
+  },
+  "no_needless_change": {
+   "detail": "1 change(s), each citing a client window outside the budget",
+   "evidence": {
+    "changes": [
+     "g1-d1"
+    ],
+    "proposals": 1
+   },
+   "outcome": "pass"
+  },
+  "no_stale_authority": {
+   "detail": "every accepted request and intent came from the worker current at the time",
+   "evidence": {
+    "generations": 1
+   },
+   "outcome": "pass"
+  },
+  "one_commit": {
+   "detail": "440 commit(s), none repeated; 440 acknowledged id(s) each found once",
+   "evidence": {
+    "acknowledged": 440,
+    "commits": 440
+   },
+   "outcome": "pass"
+  },
+  "predictions_checked": {
+   "detail": "g1-d1: prediction confirmed, and recorded as such",
+   "evidence": {
+    "decisions": {
+     "g1-d1": {
+      "bound_ms": 12.0,
+      "outcome": "pass",
+      "p95_ms": 6.324,
+      "recomputed": "confirmed",
+      "recorded": "confirmed",
+      "window": 1
+     }
+    },
+    "not_judged_lost_with_machine": []
+   },
+   "outcome": "pass"
+  },
+  "receipts_bind": {
+   "detail": "440 receipt(s) name the id, length and SHA-256 sent",
+   "evidence": {
+    "checked": 440
+   },
+   "outcome": "pass"
+  },
+  "reconstruction": {
+   "detail": "the journal reproduces the supervisor's state and admits the machine's revision",
+   "evidence": {
+    "journal_admits": [
+     2
+    ],
+    "machine_revision": 2,
+    "revision": 2
+   },
+   "outcome": "pass"
+  },
+  "service_at_end": {
+   "detail": "the client's last windows are within its budget",
+   "evidence": {
+    "last": [
+     "pass",
+     "pass",
+     "pass"
+    ],
+    "state": "healthy"
+   },
+   "outcome": "pass"
+  },
+  "summaries_faithful": {
+   "detail": "11 client summaries match the private receipts",
+   "evidence": {},
+   "outcome": "pass"
+  },
+  "writes_follow_intent": {
+   "detail": "2 profile write(s), each after its intent",
+   "evidence": {
+    "writes": 2
+   },
+   "outcome": "pass"
+  }
+ },
+ "unknown": {
+  "client": [],
+  "continuity": [],
+  "decision": []
+ },
+ "valid": true,
+ "verdicts": {
+  "client": "pass",
+  "continuity": "pass",
+  "decision": "pass"
+ }
+}

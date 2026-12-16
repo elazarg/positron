@@ -1,0 +1,77 @@
+[
+ {
+  "folder": "boot-1",
+  "history": [
+   {
+    "error": null,
+    "kind": "poke",
+    "ok": true,
+    "seq": 85,
+    "value": {
+     "mode": "consistent",
+     "period_ms": 50,
+     "revision": 1,
+     "tag": 16082607046087802027
+    }
+   },
+   {
+    "error": null,
+    "kind": "peek",
+    "ok": true,
+    "seq": 86,
+    "value": {
+     "mode": "consistent",
+     "period_ms": 50,
+     "revision": 1,
+     "tag": 16082607046087802027
+    }
+   },
+   {
+    "error": null,
+    "kind": "poke",
+    "ok": true,
+    "seq": 533,
+    "value": {
+     "mode": "live",
+     "period_ms": 50,
+     "revision": 2,
+     "tag": 5162309386551991835
+    }
+   },
+   {
+    "error": "rig-closed",
+    "kind": "peek",
+    "ok": false,
+    "seq": 534,
+    "value": null
+   },
+   {
+    "error": "rig-closed",
+    "kind": "peek",
+    "ok": false,
+    "seq": 792,
+    "value": null
+   },
+   {
+    "error": "rig-closed",
+    "kind": "peek",
+    "ok": false,
+    "seq": 1052,
+    "value": null
+   },
+   {
+    "error": null,
+    "kind": "peek",
+    "ok": true,
+    "seq": 1236,
+    "value": {
+     "mode": "live",
+     "period_ms": 50,
+     "revision": 2,
+     "tag": 5162309386551991835
+    }
+   }
+  ],
+  "name": "b-a2e15f12"
+ }
+]

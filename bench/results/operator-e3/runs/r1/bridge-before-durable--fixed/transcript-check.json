@@ -1,0 +1,6 @@
+{
+ "note": "validated with the blob store present, before it was removed",
+ "problems": {
+  "boot-1": []
+ }
+}

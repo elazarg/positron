@@ -524,6 +524,64 @@ class Reporting(unittest.TestCase):
         self.assertIn("model: not run", e3.headline(summary))
 
 
+class PublishedRun(unittest.TestCase):
+    """The archive under bench/results/operator-e3 says what the report says."""
+
+    ARCHIVE = REPO / "bench" / "results" / "operator-e3" / "runs"
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        if not (cls.ARCHIVE / "summary.json").is_file():
+            raise unittest.SkipTest("no published E3 run in this tree")
+        cls.recorded = json.loads((cls.ARCHIVE / "summary.json").read_text())
+        cls.rescored = e3.summarise(cls.ARCHIVE)
+
+    def test_rescoring_the_archive_gives_the_recorded_verdicts(self) -> None:
+        def view(summary: dict[str, Any]) -> dict[str, Any]:
+            return {t["folder"]: (t["valid"], t["verdicts"], t["records"], t["failed"],
+                                  t["unknown"]) for t in summary["trials"]}
+
+        self.assertEqual(view(self.rescored), view(self.recorded))
+        raw = [t for t in self.rescored["trials"] if t["rescored_from_raw_records"]]
+        self.assertEqual(len(raw), 44)
+        for trial in raw:
+            stored = json.loads((self.ARCHIVE / trial["folder"] / "score.json").read_text())
+            self.assertEqual(stored["verdicts"], trial["verdicts"], trial["folder"])
+
+    def test_the_counts_the_report_leads_with(self) -> None:
+        trials = self.rescored["trials"]
+        self.assertEqual(len(trials), 88)
+        self.assertTrue(all(t["valid"] for t in trials))
+        self.assertTrue(all(t["records"] == "pass" for t in trials))
+        self.assertTrue(all(t["verdicts"]["continuity"] == "pass" for t in trials))
+        for arm, passes in (("fixed", 6), ("controller", 31)):
+            mine = [t for t in trials if t["arm"] == arm]
+            self.assertEqual(len(mine), 44)
+            for verdict in ("client", "decision"):
+                self.assertEqual(sum(t["verdicts"][verdict] == "pass" for t in mine), passes)
+        self.assertTrue(self.rescored["arms"]["model"].startswith("not run"))
+
+    def test_every_frozen_incident_ran_in_both_arms_twice(self) -> None:
+        ran: dict[tuple[str, str], int] = {}
+        for trial in self.rescored["trials"]:
+            key = (trial["incident"], trial["arm"])
+            ran[key] = ran.get(key, 0) + 1
+        names = [i["name"] for i in e3.load_incidents()["incidents"]]
+        self.assertEqual(ran, {(name, arm): 2 for name in names for arm in e3.ARMS})
+
+    def test_no_published_file_names_a_path_of_this_machine(self) -> None:
+        import lzma
+
+        for path in (self.ARCHIVE.parent).rglob("*"):
+            if not path.is_file():
+                continue
+            data = path.read_bytes()
+            if path.suffix == ".xz":
+                data = lzma.decompress(data)
+            self.assertNotIn(b"/home/", data, path)
+            self.assertNotIn(b"/tmp/", data, path)
+
+
 @unittest.skipIf(NO_QEMU, "POSITRON_NO_QEMU is set")
 class LiveTests(unittest.TestCase):
     """One development incident end to end: three boots, one kill of the emulator."""

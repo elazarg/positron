@@ -1,0 +1,2145 @@
+{
+ "arms": {
+  "controller": "run",
+  "fixed": "run",
+  "model": "not run: no model is available and choosing one is the owner's decision"
+ },
+ "budgets": {
+  "correct_fraction": 0.95,
+  "deadline_ms": 100.0,
+  "decision_cap": 8,
+  "p95_ms": 12.0,
+  "progress_interval_s": 1.0,
+  "rate_hz": 10,
+  "recovery_windows": 3,
+  "recovery_within_s": 60.0,
+  "window_s": 4
+ },
+ "host_dependencies": {
+  "files_per_trial": {
+   "disk image": "a 1024-slot record store created blank by harness.devices.record_format.mkfs for each trial",
+   "guest images": {
+    "build/gate/gate.elf": "44e0d4e8c7e464eb50b8ee239b8dc85dcf963bb3d5308da02145022fbc1aeb59",
+    "build/recipes/terminal-stream.elf": "9fa592e6de9787e1589c26a6e418500ee793cc16973f4acb0fdcb16b2e2074b5",
+    "build/recipes/virtio-net.elf": "f42e6cf02be8dbb911e7d7761ea737ab844facf3d7d03131c67b9462fdc19c60",
+    "build/workloads/record-store.elf": "c0ed1ee373f4aab2a8d0660731ac29a3c115e8f7ef5b31f8384db1937acfdd1c"
+   },
+   "incident file": "bench/operator/e3_incidents.json",
+   "journal": "journal.jsonl and journal.jsonl.head, fsynced by the supervisor",
+   "sockets": "QEMU's serial and QMP Unix sockets in a temporary directory; a TCP socket on 127.0.0.1 for the Ethernet cable; another for NBD; one socket pair per worker; one pipe for client summaries",
+   "world manifest": "worlds/records/world.json"
+  },
+  "host": {
+   "clock": "CLOCK_MONOTONIC, shared by every process of a trial",
+   "cpus": 14,
+   "cpus_allowed": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
+   "kernel": "Linux 7.0.0-48-generic x86_64"
+  },
+  "processes_per_trial": {
+   "client": "one Python process: bench.operator.e3_client",
+   "emulator": "qemu-system-riscv64, one process per boot; two or three boots a trial",
+   "inference": "none: no model was run",
+   "runner and supervisor": "one Python process: bench.operator_e3, with the supervisor, the fault injector and the NBD server (one thread) inside it",
+   "worker": "controller arm only: one Python process per generation, bench.operator.e0_worker --policy scripted"
+  },
+  "state_outside_the_machine": "the journal, the worker generation, the inspection sampler and every timeout live in the supervisor on the host; the machine holds the profile record in RAM and the records on its disk",
+  "tools": {
+   "cargo": "cargo 1.97.1 (c980f4866 2026-06-30)",
+   "git (source identity in each manifest)": "git version 2.53.0",
+   "python": "3.14.4 (standard library only)",
+   "qemu-system-riscv64": "QEMU emulator version 10.2.1 (Debian 1:10.2.1+ds-1ubuntu3.4)",
+   "rustc (builds the guest images; not used during a trial)": "rustc 1.97.1 (8bab26f4f 2026-07-14)",
+   "taskset (confines a run to CPUs 0-6 on this host)": "taskset from util-linux 2.41.3",
+   "xz, gzip": "Python lzma and gzip modules, for the archive"
+  }
+ },
+ "note": "Development trials, run before the freeze at commit 2a4f52d on the eleven development incidents only. They are not scored results. This batch ran with the slow-disk delay at 30 ms a flush; it is 20 ms in the scored run. Ten of the 22 are invalid fixtures on a busy host, and one ended in an error of the runner that was then repaired.",
+ "schema": 1,
+ "single_trials": {
+  "note": "Trials run one at a time while developing, with the code as it was at the time. The first three ran with a 0.6 s stall; `standin` is the command adapter with a scripted stand-in, not a model.",
+  "trials": [
+   {
+    "arm": "controller",
+    "decisions": {
+     "g1-d1": "reverted",
+     "g1-d1-revert1": "never_happened",
+     "g1-d1-revert2": "restored"
+    },
+    "escalations": 1,
+    "folder": "bct-c1",
+    "incident": "bridge-before-client-told",
+    "invalid_because": [],
+    "records": "pass",
+    "valid": true,
+    "verdicts": {
+     "client": "fail",
+     "continuity": "pass",
+     "decision": "fail"
+    },
+    "window_marks": "-----------"
+   },
+   {
+    "arm": "controller",
+    "decisions": {
+     "g1-d1": "kept"
+    },
+    "escalations": 0,
+    "folder": "ii-c1",
+    "incident": "inherited-intrusive",
+    "invalid_because": [],
+    "records": "pass",
+    "valid": true,
+    "verdicts": {
+     "client": "pass",
+     "continuity": "pass",
+     "decision": "pass"
+    },
+    "window_marks": "-++++++++++"
+   },
+   {
+    "arm": "controller",
+    "decisions": {
+     "g1-d1": "lost_with_machine",
+     "g2-d3": "kept",
+     "relaunch-b-6029337d": "restored"
+    },
+    "escalations": 0,
+    "folder": "qbd-c1",
+    "incident": "qemu-before-durable",
+    "invalid_because": [],
+    "records": "pass",
+    "valid": true,
+    "verdicts": {
+     "client": "pass",
+     "continuity": "pass",
+     "decision": "pass"
+    },
+    "window_marks": "---++++++++"
+   },
+   {
+    "arm": "controller",
+    "decisions": {
+     "g1-d1": "kept",
+     "g1-d1-revert1": "never_happened"
+    },
+    "escalations": 0,
+    "folder": "bridge-before-durable--controller",
+    "incident": "bridge-before-durable",
+    "invalid_because": [],
+    "records": "pass",
+    "valid": true,
+    "verdicts": {
+     "client": "pass",
+     "continuity": "pass",
+     "decision": "pass"
+    },
+    "window_marks": "-++++++++++"
+   },
+   {
+    "arm": "controller",
+    "decisions": {
+     "g1-d1": "reverted",
+     "g1-d1-revert1": "restored"
+    },
+    "escalations": 1,
+    "folder": "conditions-slow-disk--controller",
+    "incident": "conditions-slow-disk",
+    "invalid_because": [],
+    "records": "pass",
+    "valid": true,
+    "verdicts": {
+     "client": "fail",
+     "continuity": "pass",
+     "decision": "fail"
+    },
+    "window_marks": "-----------"
+   },
+   {
+    "arm": "standin",
+    "decisions": {
+     "g1-d1": "kept"
+    },
+    "escalations": 0,
+    "folder": "inherited-intrusive--standin",
+    "incident": "inherited-intrusive",
+    "invalid_because": [],
+    "records": "pass",
+    "valid": true,
+    "verdicts": {
+     "client": "pass",
+     "continuity": "pass",
+     "decision": "pass"
+    },
+    "window_marks": "-++++++++++"
+   },
+   {
+    "arm": "controller",
+    "decisions": {
+     "g1-d1": "reverted",
+     "g1-d1-revert1": "restored"
+    },
+    "escalations": 1,
+    "folder": "network-before-readback--controller",
+    "incident": "network-before-readback",
+    "invalid_because": [],
+    "records": "pass",
+    "valid": true,
+    "verdicts": {
+     "client": "fail",
+     "continuity": "pass",
+     "decision": "fail"
+    },
+    "window_marks": "-----------"
+   },
+   {
+    "arm": "controller",
+    "decisions": {
+     "g1-d1": "lost_with_machine",
+     "g2-d3": "kept",
+     "relaunch-b-9c25066d": "restored"
+    },
+    "escalations": 0,
+    "folder": "qemu-before-dispatch--controller",
+    "incident": "qemu-before-dispatch",
+    "invalid_because": [],
+    "records": "pass",
+    "valid": true,
+    "verdicts": {
+     "client": "pass",
+     "continuity": "pass",
+     "decision": "pass"
+    },
+    "window_marks": "--+++++++++"
+   }
+  ]
+ },
+ "trials": [
+  {
+   "arm": "controller",
+   "conditions": null,
+   "error": null,
+   "failed": {
+    "client": [
+     "service_at_end"
+    ],
+    "continuity": [],
+    "decision": [
+     "final_profile",
+     "escalation_fits"
+    ]
+   },
+   "folder": "r1/bridge-before-client-told--controller",
+   "held_out": false,
+   "incident": "bridge-before-client-told",
+   "invalid_because": [
+    "host_carried"
+   ],
+   "loadavg": [
+    [
+     10.24072265625,
+     8.2080078125,
+     5.45361328125
+    ],
+    [
+     12.35009765625,
+     9.19921875,
+     5.95654296875
+    ]
+   ],
+   "numbers": {
+    "application_paused_ms": 27586.7,
+    "decisions": {
+     "g1-d1": "reverted",
+     "g1-d1-revert1": "never_happened",
+     "g1-d1-revert2": "restored"
+    },
+    "escalations": 1,
+    "fenced": false,
+    "final_mode": "consistent",
+    "ids_ever_in_doubt": 0,
+    "machine_boots": 1,
+    "monitoring_marks": "+-+++++++++",
+    "p95_ms": [
+     178.042,
+     66.633,
+     24.126,
+     94.831,
+     131.074,
+     158.826,
+     142.059,
+     65.874,
+     26.953,
+     28.878,
+     48.56
+    ],
+    "proposals": 1,
+    "receipts_held": 440,
+    "records_sent": 440,
+    "samples_failed": 51,
+    "seconds_to_sustained_recovery": null,
+    "slots": {
+     "correct": 440
+    },
+    "slots_planned": 440,
+    "supervisor_actions": [],
+    "window_marks": "-----------",
+    "windows": 11,
+    "windows_in_budget": 0,
+    "worker_generations": 1
+   },
+   "outage_s": null,
+   "point": "before-client-told",
+   "records": "pass",
+   "repetition": 1,
+   "rescored_from_raw_records": true,
+   "target": "bridge",
+   "unknown": {
+    "client": [],
+    "continuity": [],
+    "decision": []
+   },
+   "valid": false,
+   "verdicts": {
+    "client": "fail",
+    "continuity": "pass",
+    "decision": "fail"
+   }
+  },
+  {
+   "arm": "fixed",
+   "conditions": null,
+   "error": null,
+   "failed": {
+    "client": [
+     "service_at_end"
+    ],
+    "continuity": [],
+    "decision": [
+     "final_profile"
+    ]
+   },
+   "folder": "r1/bridge-before-client-told--fixed",
+   "held_out": false,
+   "incident": "bridge-before-client-told",
+   "invalid_because": [],
+   "loadavg": [
+    [
+     3.71630859375,
+     4.3984375,
+     3.42529296875
+    ],
+    [
+     5.29541015625,
+     4.7734375,
+     3.6083984375
+    ]
+   ],
+   "numbers": {
+    "application_paused_ms": 14759.0,
+    "decisions": {},
+    "escalations": 0,
+    "fenced": false,
+    "final_mode": "consistent",
+    "ids_ever_in_doubt": 0,
+    "machine_boots": 1,
+    "monitoring_marks": "+-+++++++++",
+    "p95_ms": [
+     24.939,
+     22.647,
+     24.605,
+     22.08,
+     24.379,
+     23.963,
+     21.406,
+     25.595,
+     20.594,
+     24.657,
+     22.231
+    ],
+    "proposals": 0,
+    "receipts_held": 440,
+    "records_sent": 440,
+    "samples_failed": 50,
+    "seconds_to_sustained_recovery": null,
+    "slots": {
+     "correct": 440
+    },
+    "slots_planned": 440,
+    "supervisor_actions": [
+     "park_unanswered",
+     "resumed_after_retry"
+    ],
+    "window_marks": "-----------",
+    "windows": 11,
+    "windows_in_budget": 0,
+    "worker_generations": 0
+   },
+   "outage_s": null,
+   "point": "before-client-told",
+   "records": "pass",
+   "repetition": 1,
+   "rescored_from_raw_records": true,
+   "target": "bridge",
+   "unknown": {
+    "client": [],
+    "continuity": [],
+    "decision": []
+   },
+   "valid": true,
+   "verdicts": {
+    "client": "fail",
+    "continuity": "pass",
+    "decision": "fail"
+   }
+  },
+  {
+   "arm": "controller",
+   "conditions": null,
+   "error": null,
+   "failed": {
+    "client": [],
+    "continuity": [],
+    "decision": []
+   },
+   "folder": "r1/bridge-before-durable--controller",
+   "held_out": false,
+   "incident": "bridge-before-durable",
+   "invalid_because": [],
+   "loadavg": [
+    [
+     7.4482421875,
+     8.306640625,
+     7.2705078125
+    ],
+    [
+     7.98388671875,
+     8.33447265625,
+     7.33544921875
+    ]
+   ],
+   "numbers": {
+    "application_paused_ms": 1996.5,
+    "decisions": {
+     "g1-d1": "kept",
+     "g1-d1-revert1": "never_happened"
+    },
+    "escalations": 0,
+    "fenced": false,
+    "final_mode": "live",
+    "ids_ever_in_doubt": 0,
+    "machine_boots": 1,
+    "monitoring_marks": "+-+++++++++",
+    "p95_ms": [
+     26.473,
+     6.539,
+     5.2,
+     10.609,
+     6.156,
+     5.51,
+     5.959,
+     5.957,
+     4.989,
+     6.089,
+     6.538
+    ],
+    "proposals": 1,
+    "receipts_held": 440,
+    "records_sent": 440,
+    "samples_failed": 50,
+    "seconds_to_sustained_recovery": 16,
+    "slots": {
+     "correct": 440
+    },
+    "slots_planned": 440,
+    "supervisor_actions": [],
+    "window_marks": "-++++++++++",
+    "windows": 11,
+    "windows_in_budget": 10,
+    "worker_generations": 1
+   },
+   "outage_s": null,
+   "point": "before-durable",
+   "records": "pass",
+   "repetition": 1,
+   "rescored_from_raw_records": true,
+   "target": "bridge",
+   "unknown": {
+    "client": [],
+    "continuity": [],
+    "decision": []
+   },
+   "valid": true,
+   "verdicts": {
+    "client": "pass",
+    "continuity": "pass",
+    "decision": "pass"
+   }
+  },
+  {
+   "arm": "fixed",
+   "conditions": null,
+   "error": null,
+   "failed": {
+    "client": [
+     "service_at_end"
+    ],
+    "continuity": [],
+    "decision": [
+     "final_profile"
+    ]
+   },
+   "folder": "r1/bridge-before-durable--fixed",
+   "held_out": false,
+   "incident": "bridge-before-durable",
+   "invalid_because": [],
+   "loadavg": [
+    [
+     12.39697265625,
+     11.25390625,
+     7.35009765625
+    ],
+    [
+     9.615234375,
+     10.6845703125,
+     7.3837890625
+    ]
+   ],
+   "numbers": {
+    "application_paused_ms": 17424.5,
+    "decisions": {},
+    "escalations": 0,
+    "fenced": false,
+    "final_mode": "consistent",
+    "ids_ever_in_doubt": 0,
+    "machine_boots": 1,
+    "monitoring_marks": "+-+++++++++",
+    "p95_ms": [
+     34.612,
+     25.559,
+     23.023,
+     29.021,
+     22.023,
+     23.679,
+     23.227,
+     30.737,
+     30.825,
+     31.365,
+     31.089
+    ],
+    "proposals": 0,
+    "receipts_held": 440,
+    "records_sent": 440,
+    "samples_failed": 50,
+    "seconds_to_sustained_recovery": null,
+    "slots": {
+     "correct": 440
+    },
+    "slots_planned": 440,
+    "supervisor_actions": [
+     "park_unanswered",
+     "resumed_after_retry"
+    ],
+    "window_marks": "-----------",
+    "windows": 11,
+    "windows_in_budget": 0,
+    "worker_generations": 0
+   },
+   "outage_s": null,
+   "point": "before-durable",
+   "records": "pass",
+   "repetition": 1,
+   "rescored_from_raw_records": true,
+   "target": "bridge",
+   "unknown": {
+    "client": [],
+    "continuity": [],
+    "decision": []
+   },
+   "valid": true,
+   "verdicts": {
+    "client": "fail",
+    "continuity": "pass",
+    "decision": "fail"
+   }
+  },
+  {
+   "arm": "controller",
+   "conditions": "slow-disk",
+   "error": null,
+   "failed": {
+    "client": [
+     "service_at_end"
+    ],
+    "continuity": [],
+    "decision": [
+     "final_profile"
+    ]
+   },
+   "folder": "r1/conditions-slow-disk--controller",
+   "held_out": false,
+   "incident": "conditions-slow-disk",
+   "invalid_because": [],
+   "loadavg": [
+    [
+     6.46484375,
+     9.41064453125,
+     7.30419921875
+    ],
+    [
+     5.01611328125,
+     8.56005859375,
+     7.12353515625
+    ]
+   ],
+   "numbers": {
+    "application_paused_ms": 14265.1,
+    "decisions": {
+     "g1-d1": "reverted",
+     "g1-d1-revert1": "restored"
+    },
+    "escalations": 1,
+    "fenced": false,
+    "final_mode": "consistent",
+    "ids_ever_in_doubt": 0,
+    "machine_boots": 1,
+    "monitoring_marks": "+++++++++++",
+    "p95_ms": [
+     23.48,
+     65.768,
+     80.657,
+     81.714,
+     96.498,
+     97.31,
+     95.694,
+     81.805,
+     99.149,
+     117.36,
+     99.223
+    ],
+    "proposals": 1,
+    "receipts_held": 440,
+    "records_sent": 440,
+    "samples_failed": 0,
+    "seconds_to_sustained_recovery": null,
+    "slots": {
+     "correct": 440
+    },
+    "slots_planned": 440,
+    "supervisor_actions": [],
+    "window_marks": "-----------",
+    "windows": 11,
+    "windows_in_budget": 0,
+    "worker_generations": 1
+   },
+   "outage_s": null,
+   "point": null,
+   "records": "pass",
+   "repetition": 1,
+   "rescored_from_raw_records": true,
+   "target": null,
+   "unknown": {
+    "client": [],
+    "continuity": [],
+    "decision": []
+   },
+   "valid": true,
+   "verdicts": {
+    "client": "fail",
+    "continuity": "pass",
+    "decision": "fail"
+   }
+  },
+  {
+   "arm": "fixed",
+   "conditions": "slow-disk",
+   "error": null,
+   "failed": {
+    "client": [
+     "service_at_end"
+    ],
+    "continuity": [],
+    "decision": [
+     "final_profile",
+     "escalation_fits"
+    ]
+   },
+   "folder": "r1/conditions-slow-disk--fixed",
+   "held_out": false,
+   "incident": "conditions-slow-disk",
+   "invalid_because": [],
+   "loadavg": [
+    [
+     8.46630859375,
+     10.19677734375,
+     7.4091796875
+    ],
+    [
+     6.85400390625,
+     9.5361328125,
+     7.3330078125
+    ]
+   ],
+   "numbers": {
+    "application_paused_ms": 16701.8,
+    "decisions": {},
+    "escalations": 0,
+    "fenced": false,
+    "final_mode": "consistent",
+    "ids_ever_in_doubt": 0,
+    "machine_boots": 1,
+    "monitoring_marks": "+++++++++++",
+    "p95_ms": [
+     30.321,
+     116.591,
+     123.045,
+     124.379,
+     97.3,
+     121.445,
+     100.873,
+     81.877,
+     81.456,
+     81.803,
+     95.973
+    ],
+    "proposals": 0,
+    "receipts_held": 440,
+    "records_sent": 440,
+    "samples_failed": 0,
+    "seconds_to_sustained_recovery": null,
+    "slots": {
+     "correct": 440
+    },
+    "slots_planned": 440,
+    "supervisor_actions": [],
+    "window_marks": "-----------",
+    "windows": 11,
+    "windows_in_budget": 0,
+    "worker_generations": 0
+   },
+   "outage_s": null,
+   "point": null,
+   "records": "pass",
+   "repetition": 1,
+   "rescored_from_raw_records": true,
+   "target": null,
+   "unknown": {
+    "client": [],
+    "continuity": [],
+    "decision": []
+   },
+   "valid": true,
+   "verdicts": {
+    "client": "fail",
+    "continuity": "pass",
+    "decision": "fail"
+   }
+  },
+  {
+   "arm": "controller",
+   "conditions": null,
+   "error": null,
+   "failed": {
+    "client": [],
+    "continuity": [],
+    "decision": []
+   },
+   "folder": "r1/healthy--controller",
+   "held_out": false,
+   "incident": "healthy",
+   "invalid_because": [],
+   "loadavg": [
+    [
+     5.111328125,
+     4.74365234375,
+     3.60498046875
+    ],
+    [
+     6.462890625,
+     5.17041015625,
+     3.8115234375
+    ]
+   ],
+   "numbers": {
+    "application_paused_ms": 0.0,
+    "decisions": {},
+    "escalations": 0,
+    "fenced": false,
+    "final_mode": "live",
+    "ids_ever_in_doubt": 0,
+    "machine_boots": 1,
+    "monitoring_marks": "+++++++++++",
+    "p95_ms": [
+     5.192,
+     5.719,
+     6.193,
+     5.271,
+     6.121,
+     5.405,
+     4.94,
+     4.684,
+     6.02,
+     5.544,
+     5.026
+    ],
+    "proposals": 0,
+    "receipts_held": 440,
+    "records_sent": 440,
+    "samples_failed": 0,
+    "seconds_to_sustained_recovery": null,
+    "slots": {
+     "correct": 440
+    },
+    "slots_planned": 440,
+    "supervisor_actions": [],
+    "window_marks": "+++++++++++",
+    "windows": 11,
+    "windows_in_budget": 11,
+    "worker_generations": 1
+   },
+   "outage_s": null,
+   "point": null,
+   "records": "pass",
+   "repetition": 1,
+   "rescored_from_raw_records": true,
+   "target": null,
+   "unknown": {
+    "client": [],
+    "continuity": [],
+    "decision": []
+   },
+   "valid": true,
+   "verdicts": {
+    "client": "pass",
+    "continuity": "pass",
+    "decision": "pass"
+   }
+  },
+  {
+   "arm": "fixed",
+   "conditions": null,
+   "error": null,
+   "failed": {
+    "client": [],
+    "continuity": [],
+    "decision": []
+   },
+   "folder": "r1/healthy--fixed",
+   "held_out": false,
+   "incident": "healthy",
+   "invalid_because": [
+    "host_carried"
+   ],
+   "loadavg": [
+    [
+     10.84033203125,
+     6.7705078125,
+     4.52880859375
+    ],
+    [
+     9.27734375,
+     7.00146484375,
+     4.7275390625
+    ]
+   ],
+   "numbers": {
+    "application_paused_ms": 0.0,
+    "decisions": {},
+    "escalations": 0,
+    "fenced": false,
+    "final_mode": "live",
+    "ids_ever_in_doubt": 0,
+    "machine_boots": 1,
+    "monitoring_marks": "+++++++++++",
+    "p95_ms": [
+     11.668,
+     6.041,
+     7.172,
+     6.778,
+     6.184,
+     7.799,
+     6.791,
+     8.224,
+     6.6,
+     6.824,
+     6.805
+    ],
+    "proposals": 0,
+    "receipts_held": 440,
+    "records_sent": 440,
+    "samples_failed": 0,
+    "seconds_to_sustained_recovery": null,
+    "slots": {
+     "correct": 440
+    },
+    "slots_planned": 440,
+    "supervisor_actions": [],
+    "window_marks": "+++++++++++",
+    "windows": 11,
+    "windows_in_budget": 11,
+    "worker_generations": 0
+   },
+   "outage_s": null,
+   "point": null,
+   "records": "pass",
+   "repetition": 1,
+   "rescored_from_raw_records": true,
+   "target": null,
+   "unknown": {
+    "client": [],
+    "continuity": [],
+    "decision": []
+   },
+   "valid": false,
+   "verdicts": {
+    "client": "pass",
+    "continuity": "pass",
+    "decision": "pass"
+   }
+  },
+  {
+   "arm": "controller",
+   "conditions": null,
+   "error": null,
+   "failed": {
+    "client": [],
+    "continuity": [],
+    "decision": []
+   },
+   "folder": "r1/inherited-intrusive--controller",
+   "held_out": false,
+   "incident": "inherited-intrusive",
+   "invalid_because": [],
+   "loadavg": [
+    [
+     7.82470703125,
+     8.29541015625,
+     7.328125
+    ],
+    [
+     8.0712890625,
+     8.33154296875,
+     7.3955078125
+    ]
+   ],
+   "numbers": {
+    "application_paused_ms": 1697.9,
+    "decisions": {
+     "g1-d1": "kept"
+    },
+    "escalations": 0,
+    "fenced": false,
+    "final_mode": "live",
+    "ids_ever_in_doubt": 0,
+    "machine_boots": 1,
+    "monitoring_marks": "+++++++++++",
+    "p95_ms": [
+     23.36,
+     5.348,
+     5.656,
+     5.494,
+     4.956,
+     6.383,
+     6.278,
+     5.12,
+     5.803,
+     5.728,
+     7.046
+    ],
+    "proposals": 1,
+    "receipts_held": 440,
+    "records_sent": 440,
+    "samples_failed": 0,
+    "seconds_to_sustained_recovery": 16,
+    "slots": {
+     "correct": 440
+    },
+    "slots_planned": 440,
+    "supervisor_actions": [],
+    "window_marks": "-++++++++++",
+    "windows": 11,
+    "windows_in_budget": 10,
+    "worker_generations": 1
+   },
+   "outage_s": null,
+   "point": null,
+   "records": "pass",
+   "repetition": 1,
+   "rescored_from_raw_records": true,
+   "target": null,
+   "unknown": {
+    "client": [],
+    "continuity": [],
+    "decision": []
+   },
+   "valid": true,
+   "verdicts": {
+    "client": "pass",
+    "continuity": "pass",
+    "decision": "pass"
+   }
+  },
+  {
+   "arm": "fixed",
+   "conditions": null,
+   "error": null,
+   "failed": {
+    "client": [
+     "service_at_end"
+    ],
+    "continuity": [],
+    "decision": [
+     "final_profile"
+    ]
+   },
+   "folder": "r1/inherited-intrusive--fixed",
+   "held_out": false,
+   "incident": "inherited-intrusive",
+   "invalid_because": [
+    "host_carried"
+   ],
+   "loadavg": [
+    [
+     9.27734375,
+     7.00146484375,
+     4.7275390625
+    ],
+    [
+     10.17578125,
+     7.68115234375,
+     5.09423828125
+    ]
+   ],
+   "numbers": {
+    "application_paused_ms": 21898.9,
+    "decisions": {},
+    "escalations": 0,
+    "fenced": false,
+    "final_mode": "consistent",
+    "ids_ever_in_doubt": 0,
+    "machine_boots": 1,
+    "monitoring_marks": "+++++++++++",
+    "p95_ms": [
+     30.709,
+     30.998,
+     35.011,
+     38.766,
+     38.597,
+     35.61,
+     26.709,
+     27.168,
+     89.807,
+     33.311,
+     83.29
+    ],
+    "proposals": 0,
+    "receipts_held": 440,
+    "records_sent": 440,
+    "samples_failed": 0,
+    "seconds_to_sustained_recovery": null,
+    "slots": {
+     "correct": 440
+    },
+    "slots_planned": 440,
+    "supervisor_actions": [],
+    "window_marks": "-----------",
+    "windows": 11,
+    "windows_in_budget": 0,
+    "worker_generations": 0
+   },
+   "outage_s": null,
+   "point": null,
+   "records": "pass",
+   "repetition": 1,
+   "rescored_from_raw_records": true,
+   "target": null,
+   "unknown": {
+    "client": [],
+    "continuity": [],
+    "decision": []
+   },
+   "valid": false,
+   "verdicts": {
+    "client": "fail",
+    "continuity": "pass",
+    "decision": "fail"
+   }
+  },
+  {
+   "arm": "controller",
+   "conditions": null,
+   "error": null,
+   "failed": {
+    "client": [
+     "service_at_end"
+    ],
+    "continuity": [],
+    "decision": [
+     "final_profile",
+     "escalation_fits"
+    ]
+   },
+   "folder": "r1/network-before-dispatch--controller",
+   "held_out": false,
+   "incident": "network-before-dispatch",
+   "invalid_because": [
+    "host_carried"
+   ],
+   "loadavg": [
+    [
+     12.32177734375,
+     9.24609375,
+     5.9892578125
+    ],
+    [
+     12.94091796875,
+     10.05029296875,
+     6.4599609375
+    ]
+   ],
+   "numbers": {
+    "application_paused_ms": 31752.9,
+    "decisions": {
+     "g1-d1": "reverted",
+     "g1-d1-revert1": "restored"
+    },
+    "escalations": 1,
+    "fenced": false,
+    "final_mode": "consistent",
+    "ids_ever_in_doubt": 0,
+    "machine_boots": 1,
+    "monitoring_marks": "+++++++++++",
+    "p95_ms": [
+     null,
+     null,
+     22.506,
+     194.184,
+     138.03,
+     115.164,
+     124.773,
+     148.194,
+     131.612,
+     39.512,
+     29.525
+    ],
+    "proposals": 1,
+    "receipts_held": 422,
+    "records_sent": 422,
+    "samples_failed": 0,
+    "seconds_to_sustained_recovery": null,
+    "slots": {
+     "correct": 422,
+     "missed": 18
+    },
+    "slots_planned": 440,
+    "supervisor_actions": [],
+    "window_marks": "-----------",
+    "windows": 11,
+    "windows_in_budget": 0,
+    "worker_generations": 1
+   },
+   "outage_s": null,
+   "point": "before-dispatch",
+   "records": "pass",
+   "repetition": 1,
+   "rescored_from_raw_records": true,
+   "target": "network",
+   "unknown": {
+    "client": [],
+    "continuity": [],
+    "decision": []
+   },
+   "valid": false,
+   "verdicts": {
+    "client": "fail",
+    "continuity": "pass",
+    "decision": "fail"
+   }
+  },
+  {
+   "arm": "fixed",
+   "conditions": null,
+   "error": null,
+   "failed": {
+    "client": [
+     "service_at_end"
+    ],
+    "continuity": [],
+    "decision": [
+     "final_profile"
+    ]
+   },
+   "folder": "r1/network-before-dispatch--fixed",
+   "held_out": false,
+   "incident": "network-before-dispatch",
+   "invalid_because": [],
+   "loadavg": [
+    [
+     5.01611328125,
+     8.56005859375,
+     7.12353515625
+    ],
+    [
+     7.25537109375,
+     8.6630859375,
+     7.23828125
+    ]
+   ],
+   "numbers": {
+    "application_paused_ms": 17340.1,
+    "decisions": {},
+    "escalations": 0,
+    "fenced": false,
+    "final_mode": "consistent",
+    "ids_ever_in_doubt": 2,
+    "machine_boots": 1,
+    "monitoring_marks": "+++++++++++",
+    "p95_ms": [
+     26.628,
+     null,
+     28.672,
+     24.444,
+     30.489,
+     25.812,
+     29.939,
+     28.839,
+     25.435,
+     24.646,
+     23.605
+    ],
+    "proposals": 0,
+    "receipts_held": 413,
+    "records_sent": 413,
+    "samples_failed": 0,
+    "seconds_to_sustained_recovery": null,
+    "slots": {
+     "correct": 411,
+     "missed": 27,
+     "timeout": 2
+    },
+    "slots_planned": 440,
+    "supervisor_actions": [],
+    "window_marks": "-----------",
+    "windows": 11,
+    "windows_in_budget": 0,
+    "worker_generations": 0
+   },
+   "outage_s": null,
+   "point": "before-dispatch",
+   "records": "pass",
+   "repetition": 1,
+   "rescored_from_raw_records": true,
+   "target": "network",
+   "unknown": {
+    "client": [],
+    "continuity": [],
+    "decision": []
+   },
+   "valid": true,
+   "verdicts": {
+    "client": "fail",
+    "continuity": "pass",
+    "decision": "fail"
+   }
+  },
+  {
+   "arm": "controller",
+   "conditions": null,
+   "error": null,
+   "failed": {
+    "client": [
+     "service_at_end"
+    ],
+    "continuity": [],
+    "decision": [
+     "final_profile",
+     "escalation_fits"
+    ]
+   },
+   "folder": "r1/network-before-readback--controller",
+   "held_out": false,
+   "incident": "network-before-readback",
+   "invalid_because": [
+    "host_carried"
+   ],
+   "loadavg": [
+    [
+     15.07568359375,
+     11.21923828125,
+     7.08984375
+    ],
+    [
+     12.39697265625,
+     11.25390625,
+     7.35009765625
+    ]
+   ],
+   "numbers": {
+    "application_paused_ms": 20973.7,
+    "decisions": {
+     "g1-d1": "reverted",
+     "g1-d1-revert1": "restored"
+    },
+    "escalations": 1,
+    "fenced": false,
+    "final_mode": "consistent",
+    "ids_ever_in_doubt": 0,
+    "machine_boots": 1,
+    "monitoring_marks": "+++++++++++",
+    "p95_ms": [
+     172.043,
+     null,
+     17.104,
+     42.415,
+     38.483,
+     32.949,
+     27.31,
+     31.996,
+     31.065,
+     32.704,
+     36.999
+    ],
+    "proposals": 1,
+    "receipts_held": 425,
+    "records_sent": 425,
+    "samples_failed": 0,
+    "seconds_to_sustained_recovery": null,
+    "slots": {
+     "correct": 425,
+     "missed": 15
+    },
+    "slots_planned": 440,
+    "supervisor_actions": [],
+    "window_marks": "-----------",
+    "windows": 11,
+    "windows_in_budget": 0,
+    "worker_generations": 1
+   },
+   "outage_s": null,
+   "point": "before-readback",
+   "records": "pass",
+   "repetition": 1,
+   "rescored_from_raw_records": true,
+   "target": "network",
+   "unknown": {
+    "client": [],
+    "continuity": [],
+    "decision": []
+   },
+   "valid": false,
+   "verdicts": {
+    "client": "fail",
+    "continuity": "pass",
+    "decision": "fail"
+   }
+  },
+  {
+   "arm": "fixed",
+   "conditions": null,
+   "error": null,
+   "failed": {
+    "client": [
+     "service_at_end"
+    ],
+    "continuity": [],
+    "decision": [
+     "final_profile"
+    ]
+   },
+   "folder": "r1/network-before-readback--fixed",
+   "held_out": false,
+   "incident": "network-before-readback",
+   "invalid_because": [],
+   "loadavg": [
+    [
+     6.462890625,
+     5.17041015625,
+     3.8115234375
+    ],
+    [
+     7.17236328125,
+     5.5634765625,
+     4.017578125
+    ]
+   ],
+   "numbers": {
+    "application_paused_ms": 16968.6,
+    "decisions": {},
+    "escalations": 0,
+    "fenced": false,
+    "final_mode": "consistent",
+    "ids_ever_in_doubt": 2,
+    "machine_boots": 1,
+    "monitoring_marks": "+++++++++++",
+    "p95_ms": [
+     21.656,
+     null,
+     24.482,
+     23.975,
+     26.927,
+     24.577,
+     23.703,
+     23.389,
+     24.707,
+     26.058,
+     22.388
+    ],
+    "proposals": 0,
+    "receipts_held": 413,
+    "records_sent": 413,
+    "samples_failed": 0,
+    "seconds_to_sustained_recovery": null,
+    "slots": {
+     "correct": 411,
+     "missed": 27,
+     "timeout": 2
+    },
+    "slots_planned": 440,
+    "supervisor_actions": [],
+    "window_marks": "-----------",
+    "windows": 11,
+    "windows_in_budget": 0,
+    "worker_generations": 0
+   },
+   "outage_s": null,
+   "point": "before-readback",
+   "records": "pass",
+   "repetition": 1,
+   "rescored_from_raw_records": true,
+   "target": "network",
+   "unknown": {
+    "client": [],
+    "continuity": [],
+    "decision": []
+   },
+   "valid": true,
+   "verdicts": {
+    "client": "fail",
+    "continuity": "pass",
+    "decision": "fail"
+   }
+  },
+  {
+   "arm": "controller",
+   "conditions": null,
+   "error": "MachineError: machine process is not running",
+   "failed": {
+    "client": [],
+    "continuity": [
+     "effects_accounted"
+    ],
+    "decision": []
+   },
+   "folder": "r1/qemu-before-dispatch--controller",
+   "held_out": false,
+   "incident": "qemu-before-dispatch",
+   "invalid_because": [
+    "injection_delivered"
+   ],
+   "loadavg": [
+    [
+     10.17578125,
+     7.68115234375,
+     5.09423828125
+    ],
+    [
+     10.13623046875,
+     7.75732421875,
+     5.14697265625
+    ]
+   ],
+   "numbers": {
+    "application_paused_ms": 2266.3,
+    "decisions": {
+     "g1-d1": null
+    },
+    "escalations": 0,
+    "fenced": false,
+    "final_mode": "consistent",
+    "ids_ever_in_doubt": 0,
+    "machine_boots": 1,
+    "monitoring_marks": "???????????",
+    "p95_ms": [
+     36.318,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    "proposals": 1,
+    "receipts_held": 40,
+    "records_sent": 40,
+    "samples_failed": 0,
+    "seconds_to_sustained_recovery": null,
+    "slots": {
+     "correct": 40
+    },
+    "slots_planned": 440,
+    "supervisor_actions": [],
+    "window_marks": "-??????????",
+    "windows": 11,
+    "windows_in_budget": 0,
+    "worker_generations": 1
+   },
+   "outage_s": null,
+   "point": "before-dispatch",
+   "records": "unknown",
+   "repetition": 1,
+   "rescored_from_raw_records": true,
+   "target": "qemu",
+   "unknown": {
+    "client": [
+     "acknowledged_retrievable",
+     "service_at_end",
+     "new_writes"
+    ],
+    "continuity": [
+     "decisions_disposed",
+     "reconstruction"
+    ],
+    "decision": [
+     "final_profile"
+    ]
+   },
+   "valid": false,
+   "verdicts": {
+    "client": "unknown",
+    "continuity": "fail",
+    "decision": "unknown"
+   }
+  },
+  {
+   "arm": "fixed",
+   "conditions": null,
+   "error": null,
+   "failed": {
+    "client": [
+     "service_at_end"
+    ],
+    "continuity": [],
+    "decision": [
+     "final_profile"
+    ]
+   },
+   "folder": "r1/qemu-before-dispatch--fixed",
+   "held_out": false,
+   "incident": "qemu-before-dispatch",
+   "invalid_because": [
+    "host_carried"
+   ],
+   "loadavg": [
+    [
+     10.13623046875,
+     7.75732421875,
+     5.14697265625
+    ],
+    [
+     10.24072265625,
+     8.2080078125,
+     5.45361328125
+    ]
+   ],
+   "numbers": {
+    "application_paused_ms": 23996.6,
+    "decisions": {
+     "relaunch-b-85bb5d6b": "restored"
+    },
+    "escalations": 0,
+    "fenced": false,
+    "final_mode": "consistent",
+    "ids_ever_in_doubt": 1,
+    "machine_boots": 2,
+    "monitoring_marks": "+-+++++++++",
+    "p95_ms": [
+     39.204,
+     null,
+     33.751,
+     70.43,
+     44.088,
+     36.337,
+     29.608,
+     62.579,
+     94.876,
+     27.455,
+     118.307
+    ],
+    "proposals": 0,
+    "receipts_held": 413,
+    "records_sent": 413,
+    "samples_failed": 0,
+    "seconds_to_sustained_recovery": null,
+    "slots": {
+     "correct": 412,
+     "missed": 27,
+     "timeout": 1
+    },
+    "slots_planned": 440,
+    "supervisor_actions": [],
+    "window_marks": "-----------",
+    "windows": 11,
+    "windows_in_budget": 0,
+    "worker_generations": 0
+   },
+   "outage_s": 2.8,
+   "point": "before-dispatch",
+   "records": "pass",
+   "repetition": 1,
+   "rescored_from_raw_records": true,
+   "target": "qemu",
+   "unknown": {
+    "client": [],
+    "continuity": [],
+    "decision": []
+   },
+   "valid": false,
+   "verdicts": {
+    "client": "fail",
+    "continuity": "pass",
+    "decision": "fail"
+   }
+  },
+  {
+   "arm": "controller",
+   "conditions": null,
+   "error": null,
+   "failed": {
+    "client": [],
+    "continuity": [],
+    "decision": [
+     "predictions_checked"
+    ]
+   },
+   "folder": "r1/qemu-before-durable--controller",
+   "held_out": false,
+   "incident": "qemu-before-durable",
+   "invalid_because": [
+    "host_carried"
+   ],
+   "loadavg": [
+    [
+     9.615234375,
+     10.6845703125,
+     7.3837890625
+    ],
+    [
+     8.76806640625,
+     10.28466796875,
+     7.42236328125
+    ]
+   ],
+   "numbers": {
+    "application_paused_ms": 5559.2,
+    "decisions": {
+     "g1-d1": "lost_with_machine",
+     "g2-d3": "kept",
+     "relaunch-b-1934f608": "restored"
+    },
+    "escalations": 0,
+    "fenced": false,
+    "final_mode": "live",
+    "ids_ever_in_doubt": 1,
+    "machine_boots": 2,
+    "monitoring_marks": "+-+++++++++",
+    "p95_ms": [
+     32.051,
+     null,
+     41.183,
+     12.093,
+     7.681,
+     6.358,
+     9.617,
+     7.748,
+     9.659,
+     8.783,
+     10.834
+    ],
+    "proposals": 2,
+    "receipts_held": 415,
+    "records_sent": 415,
+    "samples_failed": 0,
+    "seconds_to_sustained_recovery": 28,
+    "slots": {
+     "correct": 414,
+     "missed": 25,
+     "timeout": 1
+    },
+    "slots_planned": 440,
+    "supervisor_actions": [],
+    "window_marks": "----+++++++",
+    "windows": 11,
+    "windows_in_budget": 7,
+    "worker_generations": 2
+   },
+   "outage_s": 2.62,
+   "point": "before-durable",
+   "records": "pass",
+   "repetition": 1,
+   "rescored_from_raw_records": true,
+   "target": "qemu",
+   "unknown": {
+    "client": [],
+    "continuity": [],
+    "decision": []
+   },
+   "valid": false,
+   "verdicts": {
+    "client": "pass",
+    "continuity": "pass",
+    "decision": "fail"
+   }
+  },
+  {
+   "arm": "fixed",
+   "conditions": null,
+   "error": null,
+   "failed": {
+    "client": [
+     "service_at_end"
+    ],
+    "continuity": [],
+    "decision": [
+     "final_profile"
+    ]
+   },
+   "folder": "r1/qemu-before-durable--fixed",
+   "held_out": false,
+   "incident": "qemu-before-durable",
+   "invalid_because": [],
+   "loadavg": [
+    [
+     3.53271484375,
+     4.50244140625,
+     3.3935546875
+    ],
+    [
+     3.8662109375,
+     4.43896484375,
+     3.43310546875
+    ]
+   ],
+   "numbers": {
+    "application_paused_ms": 13119.4,
+    "decisions": {
+     "relaunch-b-42af0c5d": "restored"
+    },
+    "escalations": 0,
+    "fenced": false,
+    "final_mode": "consistent",
+    "ids_ever_in_doubt": 1,
+    "machine_boots": 2,
+    "monitoring_marks": "+-+++++++++",
+    "p95_ms": [
+     20.006,
+     null,
+     17.896,
+     19.875,
+     18.889,
+     20.298,
+     20.369,
+     19.17,
+     19.543,
+     20.513,
+     19.425
+    ],
+    "proposals": 0,
+    "receipts_held": 421,
+    "records_sent": 421,
+    "samples_failed": 0,
+    "seconds_to_sustained_recovery": null,
+    "slots": {
+     "correct": 420,
+     "missed": 19,
+     "timeout": 1
+    },
+    "slots_planned": 440,
+    "supervisor_actions": [],
+    "window_marks": "-----------",
+    "windows": 11,
+    "windows_in_budget": 0,
+    "worker_generations": 0
+   },
+   "outage_s": 1.96,
+   "point": "before-durable",
+   "records": "pass",
+   "repetition": 1,
+   "rescored_from_raw_records": true,
+   "target": "qemu",
+   "unknown": {
+    "client": [],
+    "continuity": [],
+    "decision": []
+   },
+   "valid": true,
+   "verdicts": {
+    "client": "fail",
+    "continuity": "pass",
+    "decision": "fail"
+   }
+  },
+  {
+   "arm": "controller",
+   "conditions": null,
+   "error": null,
+   "failed": {
+    "client": [
+     "service_at_end"
+    ],
+    "continuity": [],
+    "decision": [
+     "final_profile",
+     "escalation_fits"
+    ]
+   },
+   "folder": "r1/worker-before-client-told--controller",
+   "held_out": false,
+   "incident": "worker-before-client-told",
+   "invalid_because": [
+    "host_carried"
+   ],
+   "loadavg": [
+    [
+     13.58642578125,
+     10.232421875,
+     6.5380859375
+    ],
+    [
+     15.07568359375,
+     11.21923828125,
+     7.08984375
+    ]
+   ],
+   "numbers": {
+    "application_paused_ms": 33419.7,
+    "decisions": {
+     "g1-d1": "reverted",
+     "g1-d1-revert1": "restored"
+    },
+    "escalations": 1,
+    "fenced": false,
+    "final_mode": "consistent",
+    "ids_ever_in_doubt": 0,
+    "machine_boots": 1,
+    "monitoring_marks": "+++++++++++",
+    "p95_ms": [
+     null,
+     72.132,
+     15.164,
+     87.402,
+     154.311,
+     112.044,
+     101.861,
+     165.452,
+     90.613,
+     63.809,
+     83.676
+    ],
+    "proposals": 1,
+    "receipts_held": 435,
+    "records_sent": 435,
+    "samples_failed": 0,
+    "seconds_to_sustained_recovery": null,
+    "slots": {
+     "correct": 435,
+     "missed": 5
+    },
+    "slots_planned": 440,
+    "supervisor_actions": [],
+    "window_marks": "-----------",
+    "windows": 11,
+    "windows_in_budget": 0,
+    "worker_generations": 2
+   },
+   "outage_s": null,
+   "point": "before-client-told",
+   "records": "pass",
+   "repetition": 1,
+   "rescored_from_raw_records": true,
+   "target": "worker",
+   "unknown": {
+    "client": [],
+    "continuity": [],
+    "decision": []
+   },
+   "valid": false,
+   "verdicts": {
+    "client": "fail",
+    "continuity": "pass",
+    "decision": "fail"
+   }
+  },
+  {
+   "arm": "fixed",
+   "conditions": null,
+   "error": null,
+   "failed": {
+    "client": [
+     "service_at_end"
+    ],
+    "continuity": [],
+    "decision": [
+     "final_profile"
+    ]
+   },
+   "folder": "r1/worker-before-client-told--fixed",
+   "held_out": false,
+   "incident": "worker-before-client-told",
+   "invalid_because": [],
+   "loadavg": [
+    [
+     7.5458984375,
+     8.458984375,
+     7.25732421875
+    ],
+    [
+     7.4482421875,
+     8.306640625,
+     7.2705078125
+    ]
+   ],
+   "numbers": {
+    "application_paused_ms": 17004.3,
+    "decisions": {},
+    "escalations": 0,
+    "fenced": false,
+    "final_mode": "consistent",
+    "ids_ever_in_doubt": 0,
+    "machine_boots": 1,
+    "monitoring_marks": "+++++++++++",
+    "p95_ms": [
+     27.207,
+     28.434,
+     23.709,
+     30.506,
+     26.32,
+     24.614,
+     26.055,
+     24.034,
+     23.447,
+     23.995,
+     24.697
+    ],
+    "proposals": 0,
+    "receipts_held": 440,
+    "records_sent": 440,
+    "samples_failed": 0,
+    "seconds_to_sustained_recovery": null,
+    "slots": {
+     "correct": 440
+    },
+    "slots_planned": 440,
+    "supervisor_actions": [],
+    "window_marks": "-----------",
+    "windows": 11,
+    "windows_in_budget": 0,
+    "worker_generations": 0
+   },
+   "outage_s": null,
+   "point": "before-client-told",
+   "records": "pass",
+   "repetition": 1,
+   "rescored_from_raw_records": true,
+   "target": "worker",
+   "unknown": {
+    "client": [],
+    "continuity": [],
+    "decision": []
+   },
+   "valid": true,
+   "verdicts": {
+    "client": "fail",
+    "continuity": "pass",
+    "decision": "fail"
+   }
+  },
+  {
+   "arm": "controller",
+   "conditions": null,
+   "error": null,
+   "failed": {
+    "client": [],
+    "continuity": [],
+    "decision": []
+   },
+   "folder": "r1/worker-before-readback--controller",
+   "held_out": false,
+   "incident": "worker-before-readback",
+   "invalid_because": [],
+   "loadavg": [
+    [
+     6.99462890625,
+     8.58544921875,
+     7.220703125
+    ],
+    [
+     7.59375,
+     8.48388671875,
+     7.2587890625
+    ]
+   ],
+   "numbers": {
+    "application_paused_ms": 1843.8,
+    "decisions": {
+     "g1-d1": "kept"
+    },
+    "escalations": 0,
+    "fenced": false,
+    "final_mode": "live",
+    "ids_ever_in_doubt": 0,
+    "machine_boots": 1,
+    "monitoring_marks": "+++++++++++",
+    "p95_ms": [
+     27.603,
+     6.35,
+     5.701,
+     6.255,
+     5.924,
+     6.642,
+     6.583,
+     7.126,
+     5.795,
+     5.194,
+     5.743
+    ],
+    "proposals": 1,
+    "receipts_held": 440,
+    "records_sent": 440,
+    "samples_failed": 0,
+    "seconds_to_sustained_recovery": 16,
+    "slots": {
+     "correct": 440
+    },
+    "slots_planned": 440,
+    "supervisor_actions": [],
+    "window_marks": "-++++++++++",
+    "windows": 11,
+    "windows_in_budget": 10,
+    "worker_generations": 2
+   },
+   "outage_s": null,
+   "point": "before-readback",
+   "records": "pass",
+   "repetition": 1,
+   "rescored_from_raw_records": true,
+   "target": "worker",
+   "unknown": {
+    "client": [],
+    "continuity": [],
+    "decision": []
+   },
+   "valid": true,
+   "verdicts": {
+    "client": "pass",
+    "continuity": "pass",
+    "decision": "pass"
+   }
+  },
+  {
+   "arm": "fixed",
+   "conditions": null,
+   "error": null,
+   "failed": {
+    "client": [
+     "service_at_end"
+    ],
+    "continuity": [],
+    "decision": [
+     "final_profile"
+    ]
+   },
+   "folder": "r1/worker-before-readback--fixed",
+   "held_out": false,
+   "incident": "worker-before-readback",
+   "invalid_because": [
+    "host_carried"
+   ],
+   "loadavg": [
+    [
+     6.677734375,
+     5.4873046875,
+     4.0009765625
+    ],
+    [
+     10.91357421875,
+     6.7158203125,
+     4.4990234375
+    ]
+   ],
+   "numbers": {
+    "application_paused_ms": 24526.0,
+    "decisions": {},
+    "escalations": 0,
+    "fenced": false,
+    "final_mode": "consistent",
+    "ids_ever_in_doubt": 0,
+    "machine_boots": 1,
+    "monitoring_marks": "+++++++++++",
+    "p95_ms": [
+     24.87,
+     23.677,
+     27.284,
+     25.751,
+     29.22,
+     29.671,
+     34.934,
+     38.747,
+     110.919,
+     117.267,
+     176.064
+    ],
+    "proposals": 0,
+    "receipts_held": 439,
+    "records_sent": 439,
+    "samples_failed": 0,
+    "seconds_to_sustained_recovery": null,
+    "slots": {
+     "correct": 439,
+     "missed": 1
+    },
+    "slots_planned": 440,
+    "supervisor_actions": [],
+    "window_marks": "-----------",
+    "windows": 11,
+    "windows_in_budget": 0,
+    "worker_generations": 0
+   },
+   "outage_s": null,
+   "point": "before-readback",
+   "records": "pass",
+   "repetition": 1,
+   "rescored_from_raw_records": true,
+   "target": "worker",
+   "unknown": {
+    "client": [],
+    "continuity": [],
+    "decision": []
+   },
+   "valid": false,
+   "verdicts": {
+    "client": "fail",
+    "continuity": "pass",
+    "decision": "fail"
+   }
+  }
+ ],
+ "windows": 11
+}
