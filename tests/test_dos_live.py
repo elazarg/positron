@@ -9,6 +9,7 @@ from unittest.mock import Mock
 
 from bench.operator import dos_worker
 from harness.worlds.dos.tracking import digest, manifest
+from harness.worlds.dos.watch import attribute, observed_launch
 from worlds.dos.deep_check import Check as Gravity
 from worlds.dos.prism_check import Check as Glass
 from harness.worlds.dos.assist import Trial, delivery, packet, respond, resume, scene, short_path
@@ -232,6 +233,23 @@ class ContinuityTests(unittest.TestCase):
             reopened.message(b"PX1Z")
             self.assertIsNone(reopened.track.active)
             self.assertEqual(dos_worker.recent(reopened.track.receipts)[-1]["event"], "revision mismatch")
+            # An observer reads the same receipts. It cannot credit the registered program.
+            changed = observed_launch(root, reopened.ticket)
+            self.assertEqual(changed, dict(launch=None, revision=None, instance=None))
+            with self.assertRaisesRegex(ValueError, "different bytes"):
+                attribute(digest(b"data"), changed)
+            # The registered bytes read again are a numbered launch with its own identity.
+            reopened.message(b"PX1LC" + bytes(65) + b"JUMP.COM\0")
+            self.assertEqual(reopened.receive(), packet(b"H"))
+            reopened.message(b"PX1B\x04\0data")
+            reopened.message(b"PX1Z")
+            launch = dos_worker.recent(reopened.track.receipts)[-2]
+            self.assertEqual(launch["event"], "EXEC requested")
+            seen = observed_launch(root, reopened.ticket, 1)
+            self.assertEqual(seen, dict(launch=1, revision=digest(b"data"),
+                                        instance=f"EXEC 1 at {launch['time']!r}"))
+            self.assertEqual(attribute(digest(b"data"), seen), "observed")
+            self.assertIsNone(observed_launch(root, reopened.ticket, 2))
 
     def test_sentry_crossing_and_descent_are_distinct(self):
         def board(enemy):

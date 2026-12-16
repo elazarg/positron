@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 from contextlib import ExitStack
 from pathlib import Path
+import re
 import secrets
 import select
 import socket
@@ -28,9 +29,51 @@ LIMIT = 65536
 IDLE_NS = 30_000_000_000
 
 
+MARKER = "/proc/sys/kernel/random/boot_id"
+
+
+def peer_uid(sock):
+    """The kernel's record of who connected. None if it cannot be read."""
+    try:
+        _, uid, _ = struct.unpack("3i", sock.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
+    except OSError:
+        return None
+    return uid
+
+
 def peer_allowed(sock):
-    _, uid, _ = struct.unpack("3i", sock.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
-    return uid == os.geteuid()
+    return peer_uid(sock) == os.geteuid()
+
+
+def mark(tree, world):
+    """Write the boot identity once at launch. Each later console must still find it."""
+    for path in ("/proc/sys", "/proc/sys/kernel", "/proc/sys/kernel/random"):
+        tree.add(path, stat.S_IFDIR | 0o555)
+    tree.add(MARKER, stat.S_IFREG | 0o444).write(0, (world+"\n").encode())
+
+
+def namespace(provider, pid):
+    """Read the launch marker through the process that answered the challenge.
+
+    Walk up from that process's own working directory, not down from the
+    provider's current tree. A rebuilt or substituted tree yields another
+    value or none. None means the witness could not read it. This identifies
+    the namespace. It says nothing about the content of other files.
+    """
+    task = provider.tasks.get(pid)
+    node = task.cwd if task else None
+    for _ in range(4096):
+        if node is None or node.parent is node:
+            break
+        node = node.parent
+    else:
+        return None
+    try:
+        for name in MARKER.split("/")[1:]:
+            node = node.children[name]
+        return node.read(0, 65).decode("ascii").removesuffix("\n")
+    except (AttributeError, KeyError, OSError, ValueError):
+        return None
 
 
 def endpoint(directory, operation, *, rescue=False):
@@ -121,7 +164,7 @@ class Console:
         if request in access.requests:
             raise ValueError("Duplicate request")
         self.request, self.received = request, now
-        if not access.begin(request, start, now):
+        if not access.begin(request, start, now, peer_uid(self.sock)):
             raise ValueError("Console offer not granted")
         self.want_tty = command is None
         argv = ["/bin/sh", "-c", PROBE, "owner", request, "/bin/sh"]
@@ -132,14 +175,11 @@ class Console:
         provider.launch(argv, env, console=self)
         return True
 
-    def acknowledge(self, data, access, provider, original):
+    def acknowledge(self, data, access, provider):
         ack = parse(data)
         now = time.monotonic_ns()
         if (not isinstance(ack, dict) or type(ack.get("client_ns")) is not int
-                or not self.received <= ack["client_ns"] <= now or self.pending
-                or ack.get("proof") != proof_digest(self.proof)
-                or self.proof != expected(access.world, self.request)
-                or provider.tree is not original or self.pid not in provider.tasks):
+                or not self.received <= ack["client_ns"] <= now or self.pending):
             raise ValueError("Invalid control acknowledgement")
         if self.want_tty:
             size = ack.get("size")
@@ -151,7 +191,15 @@ class Console:
             os.set_blocking(master, False)
             os.set_blocking(slave, False)
             termios.tcsetwinsize(slave, size)
-        access.confirm(self.request, self.proof, ack["client_ns"], time.monotonic_ns())
+        # Hand each witness's reading to the journal. It derives the terms.
+        # The command stays held unless every term was measured and held.
+        receipt = ack.get("proof")
+        if not (isinstance(receipt, str) and re.fullmatch("[0-9a-f]{64}", receipt)):
+            receipt = None
+        if not access.confirm(self.request, bytes(self.proof), ack["client_ns"], time.monotonic_ns(),
+                              receipt=receipt, peer_uid=peer_uid(self.sock),
+                              namespace=namespace(provider, self.pid)):
+            raise ValueError("Control not confirmed")
         self.confirmed = True
         self.interactive = self.want_tty
         self.go = b"ok\n"
@@ -207,12 +255,9 @@ class Console:
 
 def serve(directory, spec, budget_ms, provider, env, *, boot=None):
     world = boot.world if boot else secrets.token_hex(16)
-    tree = provider.tree
-    for path in ("/proc/sys", "/proc/sys/kernel", "/proc/sys/kernel/random"):
-        tree.add(path, stat.S_IFDIR | 0o555)
-    tree.add("/proc/sys/kernel/random/boot_id", stat.S_IFREG | 0o444).write(0, (world+"\n").encode())
+    mark(provider.tree, world)
     terminal_type = type(provider.terminal)
-    access = Access(directory, provider.log, spec, world, budget_ms)
+    access = Access(directory, provider.log, spec, world, budget_ms, os.geteuid())
     consoles = set()
     (directory / "receipts").mkdir(mode=0o700)
     with ExitStack() as stack:
@@ -270,7 +315,7 @@ def serve(directory, spec, budget_ms, provider, env, *, boot=None):
                                 send(c.sock, b"x0")
                                 stopping = True
                                 break
-                            c.acknowledge(data, access, provider, tree)
+                            c.acknowledge(data, access, provider)
                             continue
                         if c.pump(provider):
                             continue

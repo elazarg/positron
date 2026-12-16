@@ -8,11 +8,11 @@ import threading
 import unittest
 
 from bench.robustness import delayed_service, record_cases
-from harness.contract import Mission, checked
+from harness.contract import Mission, checked, reconstruct
 from harness.transcript.replay import replay, validate
 from harness.transcript.writer import Transcript, read_transcript
 from harness.verbs.api import Event
-from harness.worlds.dos.watch import ScreenEvidence
+from harness.worlds.dos.watch import ScreenEvidence, attribute, observed_launch
 from harness.worlds.mind import MindPending, MindRefused
 from tests.test_mind import make_port, Servicer
 from tests.test_transcript import FakeRig
@@ -199,6 +199,84 @@ class ContractTests(unittest.TestCase):
         self.assertEqual(list(m.history())[-1]["event"], "diverged")
         self.assertEqual(m.view()["status"], "unknown")
 
+    def test_unchanged_readback_keeps_the_failure_and_cursor(self):
+        m = self.launch(spec())
+        self.assertEqual(self.observe(m, value=False), "failed")
+        ticket = m.prepare(1, 1, "one", "Apply the same bytes again")
+        self.assertEqual(m.reconcile(ticket, "one", "Read back the running service"), 1)
+        self.assertEqual(list(m.history())[-1]["event"], "unchanged")
+        view = m.view()
+        self.assertEqual((view["status"], view["retired"]["failed"], view["pending"]), ("failed", 0, None))
+        with self.assertRaisesRegex(ValueError, "Overlapping"):
+            self.observe(m)
+        self.assertEqual(self.observe(m, 9), "failed")
+        # A changed revision is still a new generation with its own interval.
+        ticket = m.prepare(1, 1, "two", "Fix output")
+        self.assertEqual(m.reconcile(ticket, "two", "Read back two"), 2)
+        m.observe(2, scope="live", source="client", first=1, last=8, seen=8, metrics={"ok": True})
+        self.assertEqual(m.view()["status"], "met")
+        self.assertEqual(m.view()["retired"]["failed"], 1)
+
+    def test_only_a_verified_new_instance_restarts_identical_bytes(self):
+        m = Mission(self.path, spec(), clock=lambda: self.clock)
+        self.addCleanup(m.close)
+        ticket = m.prepare(m.takeover(), 0, "one", "Expect intact records")
+        self.assertEqual(m.reconcile(ticket, "one", "First launch", instance="launch 1"), 1)
+        self.assertEqual(self.observe(m, value=False), "failed")
+        # The same instance read back again is the same generation.
+        ticket = m.prepare(1, 1, "one", "Apply the same bytes again")
+        self.assertEqual(m.reconcile(ticket, "one", "Still the first launch", instance="launch 1"), 1)
+        self.assertEqual(m.view()["status"], "failed")
+        # No instance evidence cannot stand in for a relaunch.
+        ticket = m.prepare(1, 1, "one", "Apply the same bytes again")
+        self.assertEqual(m.reconcile(ticket, "one", "Instance not observed"), 1)
+        self.assertEqual(m.view()["status"], "failed")
+        ticket = m.prepare(1, 1, "one", "Start the same bytes again")
+        for invalid in ("", 2):
+            with self.assertRaises(ValueError):
+                m.reconcile(ticket, "one", "Malformed instance", instance=invalid)
+        self.assertEqual(m.reconcile(ticket, "one", "Second launch", instance="launch 2"), 2)
+        row = list(m.history())[-1]
+        self.assertEqual((row["event"], row["revision"], row["instance"]), ("applied", "one", "launch 2"))
+        view = m.view()
+        self.assertEqual((view["status"], view["instance"], view["retired"]["failed"]), ("unknown", "launch 2", 1))
+        self.assertEqual(view["failures"]["output"]["instance"], "launch 1")
+        m.observe(2, scope="live", source="client", first=1, last=8, seen=8, metrics={"ok": True})
+        self.assertEqual(m.view()["status"], "met")
+        # A retired identity cannot buy another fresh interval.
+        ticket = m.prepare(1, 2, "one", "Start the same bytes again")
+        with self.assertRaisesRegex(ValueError, "Retired instance"):
+            m.reconcile(ticket, "one", "Replayed first launch", instance="launch 1")
+        self.assertEqual(m.view()["pending"]["ticket"], ticket)
+        # Old bytes in a new instance are not what the worker asked for.
+        self.assertEqual(m.reconcile(ticket, "one", "Still the second launch", instance="launch 2"), 2)
+        ticket = m.prepare(1, 2, "two", "Fix output")
+        with self.assertRaisesRegex(ValueError, "Unexpected readback"):
+            m.reconcile(ticket, "one", "Third launch", instance="launch 3")
+        self.assertEqual(m.reconcile(ticket, "one", "Third launch", instance="launch 3", unexpected=True), 3)
+        self.assertEqual(list(m.history())[-1]["event"], "diverged")
+        self.assertEqual(reconstruct(spec(), list(m.history()), [view])["instance"], "launch 3")
+
+    def test_reconstruction_checks_the_opening_snapshot(self):
+        contract = spec()
+        with Mission(":memory:", contract, clock=lambda: 5) as m:
+            opening = m.view()
+            ticket = m.prepare(m.takeover(), 0, "one", "Expect intact records")
+            m.reconcile(ticket, "one", "Read back from client")
+            later = m.view()
+            events = list(m.history())
+        self.assertEqual(opening["seq"], 1)
+        for snapshots in ([opening], [opening, later], [later]):
+            self.assertEqual(reconstruct(contract, events, snapshots)["generation"], 1)
+        self.assertEqual(reconstruct(contract, events[:1], [opening])["status"], "unknown")
+        for changed in (dict(opening, generation=1), dict(opening, status="met"),
+                        dict(opening, checks={"output": {"status": "met"}}), dict(opening, worker=1)):
+            with self.assertRaisesRegex(ValueError, "Incorrect assessment at mission event 1"):
+                reconstruct(contract, events, [changed])
+        # A snapshot of an event that never happened is still refused.
+        with self.assertRaisesRegex(ValueError, "diverged"):
+            reconstruct(contract, events, [dict(opening, seq=len(events)+1)])
+
     def test_sampling_and_expiry(self):
         m = self.launch(spec("sample", max_age_s=5))
         self.assertEqual(self.observe(m, seen=1), "met")
@@ -220,18 +298,18 @@ class ContractTests(unittest.TestCase):
         contract = spec()
         contract["checks"]["output"]["sources"] = ["screen"]
         with Mission(self.path, contract) as m:
-            a = ScreenEvidence(m, "rev", 1, "rehearsal")
+            a = ScreenEvidence(m, "rev", exec_receipt(1), "rehearsal")
             snap = dict(samples=1, failures=0, result=dict(status="observing", ok=True))
             a.update(snap, 1)
             self.assertEqual(snap["grade"]["assessment"], "unknown")
-            b = ScreenEvidence(m, "rev", 2, "live")
+            b = ScreenEvidence(m, "rev", exec_receipt(2), "live")
             b.update(snap, 2)
             self.assertEqual(snap["grade"]["assessment"], "unknown")
 
     def test_occlusion_preserves_failure_and_witness(self):
         contract = json.loads((ROOT/"contracts/descent.json").read_text())
         with Mission(self.path, contract) as m:
-            a = ScreenEvidence(m, "rev", 1, "rehearsal")
+            a = ScreenEvidence(m, "rev", exec_receipt(1), "rehearsal")
             for i,(status,count,faults,expected) in enumerate([
                     ("observing",0,0,"unknown"), ("observing",1,0,"met"),
                     ("failed",1,1,"failed"), ("unrecognized",0,1,"failed")], 1):
@@ -239,6 +317,104 @@ class ContractTests(unittest.TestCase):
                 a.update(snap, i)
                 self.assertEqual(snap["grade"]["assessment"], expected)
             self.assertEqual(m.view()["checks"]["descent"]["status"], "met")
+
+
+def exec_receipt(launch, revision="rev"):
+    return dict(launch=launch, revision=revision, instance=f"EXEC {launch} at {launch}.5")
+
+
+class LaunchIdentityTests(unittest.TestCase):
+    """The observer grades what the PC read at EXEC, never what it was told."""
+
+    def setUp(self):
+        root = tempfile.TemporaryDirectory()
+        self.addCleanup(root.cleanup)
+        self.session = Path(root.name)
+        contract = spec("sample")
+        contract["checks"]["output"]["sources"] = ["screen"]
+        self.mission = Mission(":memory:", contract)
+        self.addCleanup(self.mission.close)
+        self.good = dict(samples=1, failures=0, result=dict(status="observing", ok=True))
+
+    def receipts(self, *entries, tail=""):
+        lines = "".join(json.dumps(dict(time=100.25+i, **e))+"\n" for i, e in enumerate(entries))
+        (self.session/"interventions.jsonl").write_text(lines+tail)
+
+    def test_matching_launch_and_relaunch_of_the_same_bytes(self):
+        self.receipts(dict(request=4, event="EXEC requested", launch=1, revision="a"*64),
+                      dict(request=5, event="EXEC requested", launch=2, revision="a"*64))
+        first = observed_launch(self.session, 4, 1)
+        self.assertEqual(first, dict(launch=1, revision="a"*64, instance="EXEC 1 at 100.25"))
+        self.assertEqual(attribute("a"*64, first), "observed")
+        a = ScreenEvidence(self.mission, "a"*64, first, "live")
+        a.update(dict(self.good, failures=1, result=dict(status="failed", ok=False)), 1)
+        self.assertEqual(self.mission.view()["status"], "failed")
+        # The registered bytes start again. That launch earns its own interval.
+        b = ScreenEvidence(self.mission, "a"*64, observed_launch(self.session, 5, 2), "live")
+        self.assertEqual((a.generation, b.generation), (1, 2))
+        snap = dict(self.good)
+        b.update(snap, 2)
+        self.assertEqual(snap["grade"]["assessment"], "met")
+        view = self.mission.view()
+        self.assertEqual((view["revision"], view["instance"], view["retired"]["failed"]),
+                         ("a"*64, "EXEC 2 at 101.25", 1))
+        applied = [e for e in self.mission.history() if e["event"] == "applied"]
+        self.assertEqual([e["receipt"] for e in applied], ["EXEC 1 read the intended bytes",
+                                                           "EXEC 2 read the intended bytes"])
+        # The first launch cannot be presented again for another fresh interval.
+        with self.assertRaisesRegex(ValueError, "Retired instance"):
+            ScreenEvidence(self.mission, "a"*64, first, "live")
+
+    def test_mismatched_launch_fails_and_records_what_ran(self):
+        self.receipts(dict(request=4, event="EXEC requested", launch=1, revision="b"*64))
+        observed = observed_launch(self.session, 4, 1)
+        with self.assertRaisesRegex(ValueError, "different bytes"):
+            attribute("a"*64, observed)
+        with self.assertRaisesRegex(ValueError, "different bytes"):
+            ScreenEvidence(self.mission, "a"*64, observed, "live")
+        last = list(self.mission.history())[-1]
+        self.assertEqual((last["event"], last["revision"]), ("diverged", "b"*64))
+        self.assertIn("not the intended " + "a"*64, last["receipt"])
+        view = self.mission.view()
+        self.assertEqual((view["status"], view["revision"], view["pending"]), ("unknown", "b"*64, None))
+        self.assertFalse(any(e["event"] == "observed" for e in self.mission.history()))
+
+    def test_changed_file_has_no_digest_and_stays_unknown(self):
+        self.receipts(dict(request=4, event="EXEC requested", launch=1, revision="a"*64),
+                      dict(request=4, event="revision mismatch", revision="a"*64))
+        # The latest attempt under this request read other bytes.
+        observed = observed_launch(self.session, 4)
+        self.assertEqual(observed, dict(launch=None, revision=None, instance=None))
+        with self.assertRaisesRegex(ValueError, "different bytes"):
+            attribute("a"*64, observed)
+        with self.assertRaisesRegex(ValueError, "different bytes"):
+            ScreenEvidence(self.mission, "a"*64, observed, "live")
+        view = self.mission.view()
+        self.assertEqual((view["status"], view["generation"], view["pending"]["revision"]), ("unknown", 0, "a"*64))
+        # The tracker's own numbered launch is still attributable.
+        self.assertEqual(observed_launch(self.session, 4, 1)["revision"], "a"*64)
+
+    def test_missing_launch_record_is_unknown_until_one_is_observed(self):
+        self.assertIsNone(observed_launch(self.session, 4, 1))
+        self.assertEqual(attribute("a"*64, None), "stated")
+        self.receipts(dict(request=9, event="EXEC requested", launch=1, revision="a"*64),
+                      dict(request=4, event="EXEC requested", launch=2, revision="a"*64),
+                      dict(request=4, event="file accepted", revision="a"*64),
+                      tail='{"request":4,"event":"EXEC requested","launch":1,"revi')
+        self.assertIsNone(observed_launch(self.session, 4, 1))
+        with self.assertRaisesRegex(ValueError, "No recorded launch"):
+            ScreenEvidence(self.mission, "a"*64, None, "live")
+        view = self.mission.view()
+        self.assertEqual((view["status"], view["generation"]), ("unknown", 0))
+        self.assertEqual(view["pending"]["revision"], "a"*64)
+        # A later observer with a receipt settles the same ticket. Nothing is replayed.
+        later = ScreenEvidence(self.mission, "a"*64, observed_launch(self.session, 4, 2), "live")
+        self.assertEqual(later.generation, 1)
+        events = [e["event"] for e in self.mission.history()]
+        self.assertEqual((events.count("prepared"), events[-1]), (1, "applied"))
+        snap = dict(self.good)
+        later.update(snap, 1)
+        self.assertEqual(snap["grade"]["assessment"], "met")
 
 
 class RecordedTrials(unittest.TestCase):

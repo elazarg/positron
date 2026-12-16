@@ -60,6 +60,35 @@ guest retains UID and GID 1000. A guest cannot rename entries in `/etc`.
 A writable directory permits the very same names. The default Unix
 launch still ends with its terminal.
 
+The Unix adapter derives each term of a `control` event from its own
+reading and records the reading beside the term.
+
+| Term | Recorded reading | Witness |
+|---|---|---|
+| `authorized` | `peer_uid` equals the `owner_uid` in the opening event. | The host kernel's credential for the requesting socket, read again at confirmation. |
+| `fresh` | `echo` equals the request and `receipt` equals `proof`. | Guest code echoes the new nonce. The receiver acknowledges a digest of the answer it stored. |
+| `state_preserved` | `boot` and `namespace` both equal the world. | Guest code reads the marker written at launch. The supervisor reads it through the answering process. |
+| `rights_preserved` | `uid` and `gid` equal the opening values. | Guest `id` output. |
+
+A reading that could not be taken is left out, together with its term.
+The `unknown` field names every such term. A selector cannot match a
+missing field, so an unknown term leaves the duty open and the closed
+history is violated. One contrary reading records false even when another
+reading is missing. The supervisor releases the command only when all four
+terms were measured and held. The [verifier](../harness/worlds/unix/access.py)
+recomputes each term from the readings and rejects a record that states
+anything else. The `authenticated` flag of a request comes from the same
+credential, read when the request arrives. A request from a peer that is
+unmeasured or is another account opens no duty, and a world that received
+only such requests is `unexercised`.
+
+`state_preserved` identifies the namespace the new console entered. It
+does not compare file contents. The provider reports UID and GID 1000 to
+every guest process, so `rights_preserved` can differ only if the provider
+or the guest userland changes. Recordings made before 16 December 2026
+state all four terms as constants. They still verify and their result has
+no `terms` tally.
+
 The optional [durable world](../worlds/unix/README.md#recover-a-durable-home)
 separates the lifetime of a machine from the lifetime of a boot. The
 `world` binding in an access request still names exactly one boot. A
@@ -193,16 +222,32 @@ and a prediction. The single supervisor serializes the effect.
 2. `prepare(worker, generation, revision, prediction)` commits intent in
    local SQLite before an attempted change. A second proposal cannot replace it.
 3. Inspect the actual service. Call `reconcile(ticket, actual, receipt)`
-   with the observed identity. Reading back the prior identity records an
-   unchanged operation. If an unexpected third implementation is confirmed,
-   the supervisor can use `unexpected=True` to adopt that observation with
-   an explicit divergence entry. When attribution is uncertain leave the
-   ticket pending. Retrying an irreversible operation requires separate evidence.
+   with the observed identity. `actual` names the code. The optional
+   `instance` names the running thing that carries it, such as one launch
+   or one process. A generation starts only for different code or for an
+   instance that differs from the known one and was never named before.
+   Reading back what was already running records an unchanged operation,
+   even when the proposal named that same code. The failure, the interval
+   cursor and the generation number stay. Without `instance`, identical
+   bytes always read as unchanged. If something other than the proposal is
+   confirmed, the supervisor can use `unexpected=True` to adopt that
+   observation with an explicit divergence entry. This includes old code
+   in a new instance. When attribution is uncertain leave the ticket
+   pending. Retrying an irreversible operation requires separate evidence.
 4. The independent adapter calls `observe` with the confirmed generation,
    source, scope, interval, count, metrics and whether the method can cover
    all events. Stale or overlapping reports cannot certify the new generation.
    A new worker can continue from this evidence without inheriting the old
    worker's reasoning.
+
+The DOS observer takes `actual` and `instance` from the provider's
+receipt for one EXEC, which records the digest of the bytes DOS read. It
+compares that with the program it was started for. A different digest is
+recorded as a divergence and the observer stops without grading. With no
+receipt the ticket stays pending and the mission stays unknown. The record
+service applies its own monitoring method, so its readback is its own
+setting. `reconstruct` checks a snapshot of any event, including the
+opening one.
 
 The journal contains local receipts. It cannot make a file write, device
 command or controller process part of a SQLite transaction. The supervisor

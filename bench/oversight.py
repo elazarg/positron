@@ -175,7 +175,6 @@ def serve(disk, channel, fd, mission, operator, timeout):
         inspected = True
         replies, expected = [], []
         if ticket is not None:
-            first = 1
             retired = None
             # Real worker loss after selection, before independent verification.
             if seq and not operator.replaced:
@@ -188,7 +187,13 @@ def serve(disk, channel, fd, mission, operator, timeout):
                 operator.start()
                 operator.replaced = True
                 require(mission.view()["pending"] == previous["pending"], "Lost outstanding change")
+            # This supervisor applies the method itself, so the readback is its
+            # own setting and not an independent observation of the service.
+            before = mission.view()["generation"]
             generation = mission.reconcile(ticket, method, f"Serving batch at client ticket {seq+1}")
+            if generation != before:
+                # Proposing the method already in use keeps its interval cursor.
+                first = 1
             if retired is not None:
                 try:
                     mission.prepare(retired, generation, method, "Late retry")
