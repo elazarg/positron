@@ -1,0 +1,262 @@
+{
+ "arm": "positron",
+ "attempt": 0,
+ "block": -1,
+ "boot_to_first_reply_ns": 1900017224,
+ "counts": {
+  "paced": 20,
+  "sequential": 20,
+  "warmups": 20
+ },
+ "failure": null,
+ "first_reply_exact": true,
+ "host": {
+  "client_affinity": [
+   11
+  ],
+  "client_cpus": "11",
+  "host_cpu": "Intel(R) Core(TM) Ultra 7 155U",
+  "host_cpus_online": 14,
+  "host_kernel": "7.0.0-48-generic",
+  "host_machine": "x86_64",
+  "kvm_device_present": true,
+  "loadavg_after": "0.99 3.15 4.81 1/970 214312",
+  "loadavg_before": "0.99 3.15 4.81 1/969 214300",
+  "python": "3.14.4",
+  "qemu_accelerators": [
+   "tcg"
+  ],
+  "qemu_cpus": "6-10",
+  "qemu_sha256": "sha256:e87af3e3c084ab95454ddea87633d0fa4192b5e95c66e5588e86a39a484432c1",
+  "qemu_version": "QEMU emulator version 10.2.1 (Debian 1:10.2.1+ds-1ubuntu3.4)",
+  "started_utc": "2026-12-16T13:28:47Z",
+  "translation_log": true,
+  "transparent_hugepage": "always [madvise] never",
+  "wait_expired": false,
+  "wait_s": 0.0
+ },
+ "label": "",
+ "loadavg_after_windows": "0.99 3.15 4.81 5/977 214312",
+ "memory": {
+  "guest_ram_bytes": 10485760,
+  "guest_ram_mapping_bytes": 1073741824,
+  "qemu_peak_rss_bytes": 68173824,
+  "qemu_rss_bytes": 68173824
+ },
+ "operator_commands_during_windows": 0,
+ "paced_period_ns": 10000000,
+ "phase": "instrumented",
+ "positron": {
+  "checks": {
+   "HTTP accepted every connection": true,
+   "HTTP committed every response": true,
+   "HTTP completed every request": true,
+   "RX ring drained": true,
+   "TX ring drained": true,
+   "driver TX count matches committed sequences": true,
+   "driver dropped no frames": true,
+   "driver received every request path packet": true,
+   "driver transmitted response path packets": true,
+   "exact HTTP responses": true,
+   "ledger audits clean": true,
+   "ledger matches transcript": true,
+   "measured and declared inventories agree": true,
+   "network sequences recorded exactly once": true,
+   "no page tables on either cargo hart": true,
+   "no surfaced IRQ or trap": true,
+   "semantic inventory evidence accepted": true,
+   "zero operator commands in steady state": true
+  },
+  "images": {
+   "gate": "sha256:2c56aa798093897aa416e7a715a9c7695d15636b10d884ba21eee7fce72f0a44",
+   "http": "sha256:d741db9f1ea0a01d3c905c870e8001f9930385428f096af569e6b94ae8d14de6",
+   "virtio-net": "sha256:f42e6cf02be8dbb911e7d7761ea737ab844facf3d7d03131c67b9462fdc19c60"
+  },
+  "inventory": [
+   "ethernet-ring-v1",
+   "http-wiring",
+   "uart",
+   "virtio-net-reflex"
+  ],
+  "machine": {
+   "bios": "none (gate owns M-mode)",
+   "cpu": "rv64",
+   "guest_ip": "10.0.2.15/24",
+   "harts": "4",
+   "mac": "52:54:00:12:34:56",
+   "memory_mb": "1024",
+   "nic": "virtio-net-device/socket",
+   "qemu": "bench/specialization/qemu-pinned",
+   "type": "virt"
+  }
+ },
+ "qemu_affinity": [
+  "6-10"
+ ],
+ "schema": "specialization-trial-v1",
+ "status": "ok",
+ "warmup": {
+  "latency_ns": [
+   5953250,
+   293415,
+   188671,
+   175399,
+   191785,
+   178741,
+   172210,
+   178346,
+   166168,
+   166141,
+   174773,
+   169949,
+   169406,
+   175569,
+   166237,
+   168877,
+   158076,
+   159547,
+   165608,
+   161353
+  ],
+  "requests": 20,
+  "responses_exact": true
+ },
+ "windows": {
+  "boot": {
+   "client_cpu_ns": 39289364,
+   "client_wait_ns": 211136,
+   "own_cpu_ns": 1881987765,
+   "qemu_cpu_clock_ns": 1842698401,
+   "qemu_cpu_ns": 1842698401,
+   "qemu_thread_cpu_ns": {
+    "qemu-system-ris": 1842698401
+   },
+   "reserved_busy_ns": 1880000000,
+   "reserved_cpus": 6,
+   "wall_ns": 1903229044
+  },
+  "paced": {
+   "client_cpu_ns": 6694119,
+   "client_wait_ns": 0,
+   "own_cpu_ns": 607017847,
+   "qemu_cpu_clock_ns": 600323728,
+   "qemu_cpu_ns": 600323728,
+   "qemu_thread_cpu_ns": {
+    "qemu-system-ris": 600887471
+   },
+   "reserved_busy_ns": 620000000,
+   "reserved_cpus": 6,
+   "wall_ns": 201187202
+  },
+  "sequential": {
+   "client_cpu_ns": 2252182,
+   "client_wait_ns": 0,
+   "own_cpu_ns": 16730581,
+   "qemu_cpu_clock_ns": 14478399,
+   "qemu_cpu_ns": 14478399,
+   "qemu_thread_cpu_ns": {
+    "qemu-system-ris": 14042628
+   },
+   "reserved_busy_ns": 20000000,
+   "reserved_cpus": 6,
+   "wall_ns": 5332316
+  }
+ },
+ "workloads": {
+  "paced": {
+   "late_ns": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "latency_ns": [
+    442382,
+    445807,
+    358574,
+    380826,
+    334487,
+    296907,
+    242965,
+    245071,
+    222441,
+    240436,
+    221536,
+    229047,
+    215255,
+    216567,
+    210835,
+    215013,
+    213739,
+    213894,
+    221280,
+    212642
+   ],
+   "period_ns": 10000000,
+   "qemu_cpu_clock_ns": 600323728,
+   "qemu_cpu_ns": 600323728,
+   "requests": 20,
+   "responses_exact": true,
+   "wall_ns": 201187202,
+   "wire": {
+    "rx_bytes": 5400,
+    "rx_frames": 60,
+    "tx_bytes": 5000,
+    "tx_frames": 80
+   }
+  },
+  "sequential": {
+   "late_ns": [],
+   "latency_ns": [
+    238878,
+    185262,
+    173961,
+    170455,
+    167229,
+    173360,
+    181225,
+    164245,
+    161034,
+    174274,
+    172310,
+    164010,
+    163905,
+    162072,
+    158280,
+    170852,
+    167612,
+    171427,
+    165435,
+    173579
+   ],
+   "period_ns": null,
+   "qemu_cpu_clock_ns": 14478399,
+   "qemu_cpu_ns": 14478399,
+   "requests": 20,
+   "responses_exact": true,
+   "wall_ns": 5332316,
+   "wire": {
+    "rx_bytes": 5400,
+    "rx_frames": 60,
+    "tx_bytes": 5000,
+    "tx_frames": 80
+   }
+  }
+ }
+}

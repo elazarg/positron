@@ -39,6 +39,12 @@ zero mind tokens and a published abstraction inventory.
 > asks for a benefit over the best fixed mechanism in overhead or simplicity.
 > **This data does not meet criterion 3** and leaves it open.
 
+> **Later measurement (note added 2026-12-16).** A matched benchmark with a
+> predeclared rule, 30 blocks of fresh boots, pinned CPUs and a tuned Linux
+> arm is in [SPECIALIZATION-v1.md](SPECIALIZATION-v1.md). It scores
+> criterion 3 as undetermined on both overhead and simplicity. The numbers
+> in this report are unchanged.
+
 Both latency ratios pass the 2× exit threshold. CPU was required to be
 reported, not thresholded: POSITRON used 26.9% more QEMU CPU per request in this
 run. [Host CI at 765301f](suite-765301f.json) reported 974 tests with 214 skipped.

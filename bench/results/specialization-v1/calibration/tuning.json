@@ -1,0 +1,559 @@
+{
+ "key": "sequential/p50_ns",
+ "boots": 3,
+ "base": "console=ttyS0 rdinit=/server panic=-1 quiet",
+ "candidates": {
+  "A-epoll": {
+   "command_line": "console=ttyS0 rdinit=/server panic=-1 quiet",
+   "valid_values_ns": [
+    573021,
+    539207,
+    613480
+   ],
+   "median_ns": 573021,
+   "trials": [
+    {
+     "directory": "A-epoll-00-a0",
+     "state": "invalid"
+    },
+    {
+     "directory": "A-epoll-00-a1",
+     "state": "invalid"
+    },
+    {
+     "directory": "A-epoll-00-a2",
+     "state": "invalid"
+    },
+    {
+     "directory": "A-epoll-01-a0",
+     "state": "valid"
+    },
+    {
+     "directory": "A-epoll-02-a0",
+     "state": "invalid"
+    },
+    {
+     "directory": "A-epoll-02-a1",
+     "state": "invalid"
+    },
+    {
+     "directory": "A-epoll-02-a2",
+     "state": "valid"
+    },
+    {
+     "directory": "A-epoll-03-a0",
+     "state": "invalid"
+    },
+    {
+     "directory": "A-epoll-03-a1",
+     "state": "valid"
+    }
+   ],
+   "functional_lines": [
+    "POSITRON_TUNE cmdline: console=ttyS0 rdinit=/server panic=-1 quiet",
+    "POSITRON_TUNE busy_poll: 0",
+    "POSITRON_TUNE busy_read: 0",
+    "POSITRON_TUNE isolated: ",
+    "POSITRON_TUNE nohz_full: ",
+    "POSITRON_TUNE online: 0-3",
+    "POSITRON_TUNE server affinity: 0xf",
+    "POSITRON_TUNE loop: epoll",
+    "POSITRON_TUNE send: plain",
+    "POSITRON_LINUX_READY",
+    "POSITRON_TUNE interrupts after 10 connections:            CPU0       CPU1       CPU2       CPU3       "
+   ]
+  },
+  "B-spin": {
+   "command_line": "console=ttyS0 rdinit=/server panic=-1 quiet positron.tune=s",
+   "valid_values_ns": [
+    453766,
+    461718,
+    462991
+   ],
+   "median_ns": 461718,
+   "trials": [
+    {
+     "directory": "B-spin-00-a0",
+     "state": "invalid"
+    },
+    {
+     "directory": "B-spin-00-a1",
+     "state": "invalid"
+    },
+    {
+     "directory": "B-spin-00-a2",
+     "state": "invalid"
+    },
+    {
+     "directory": "B-spin-01-a0",
+     "state": "valid"
+    },
+    {
+     "directory": "B-spin-02-a0",
+     "state": "invalid"
+    },
+    {
+     "directory": "B-spin-02-a1",
+     "state": "valid"
+    },
+    {
+     "directory": "B-spin-03-a0",
+     "state": "invalid"
+    },
+    {
+     "directory": "B-spin-03-a1",
+     "state": "invalid"
+    },
+    {
+     "directory": "B-spin-03-a2",
+     "state": "invalid"
+    },
+    {
+     "directory": "B-spin-04-a0",
+     "state": "valid"
+    }
+   ],
+   "functional_lines": [
+    "POSITRON_TUNE cmdline: console=ttyS0 rdinit=/server panic=-1 quiet positron.tune=s",
+    "POSITRON_TUNE busy_poll: 0",
+    "POSITRON_TUNE busy_read: 0",
+    "POSITRON_TUNE isolated: ",
+    "POSITRON_TUNE nohz_full: ",
+    "POSITRON_TUNE online: 0-3",
+    "POSITRON_TUNE server affinity: 0xf",
+    "POSITRON_TUNE loop: spin",
+    "POSITRON_TUNE send: plain",
+    "POSITRON_LINUX_READY",
+    "POSITRON_TUNE interrupts after 10 connections:            CPU0       CPU1       CPU2       CPU3       "
+   ]
+  },
+  "C-spin-one-hart": {
+   "command_line": "console=ttyS0 rdinit=/server panic=-1 quiet isolcpus=2 positron.tune=s,a2,i2",
+   "valid_values_ns": [
+    598985,
+    529505,
+    586455
+   ],
+   "median_ns": 586455,
+   "trials": [
+    {
+     "directory": "C-spin-one-hart-00-a0",
+     "state": "valid"
+    },
+    {
+     "directory": "C-spin-one-hart-01-a0",
+     "state": "valid"
+    },
+    {
+     "directory": "C-spin-one-hart-02-a0",
+     "state": "invalid"
+    },
+    {
+     "directory": "C-spin-one-hart-02-a1",
+     "state": "invalid"
+    },
+    {
+     "directory": "C-spin-one-hart-02-a2",
+     "state": "invalid"
+    },
+    {
+     "directory": "C-spin-one-hart-03-a0",
+     "state": "invalid"
+    },
+    {
+     "directory": "C-spin-one-hart-03-a1",
+     "state": "valid"
+    }
+   ],
+   "functional_lines": [
+    "POSITRON_TUNE cmdline: console=ttyS0 rdinit=/server panic=-1 quiet isolcpus=2 positron.tune=s,a2,i2",
+    "POSITRON_TUNE NIC interrupt: 4",
+    "POSITRON_TUNE busy_poll: 0",
+    "POSITRON_TUNE busy_read: 0",
+    "POSITRON_TUNE isolated: 2",
+    "POSITRON_TUNE nohz_full: ",
+    "POSITRON_TUNE online: 0-3",
+    "POSITRON_TUNE server affinity: 0x4",
+    "POSITRON_TUNE loop: spin",
+    "POSITRON_TUNE send: plain",
+    "POSITRON_LINUX_READY",
+    "POSITRON_TUNE interrupts after 10 connections:            CPU0       CPU1       CPU2       CPU3       "
+   ]
+  },
+  "D-spin-two-harts": {
+   "command_line": "console=ttyS0 rdinit=/server panic=-1 quiet isolcpus=2 positron.tune=s,a2,i1",
+   "valid_values_ns": [
+    486398,
+    463658,
+    464226
+   ],
+   "median_ns": 464226,
+   "trials": [
+    {
+     "directory": "D-spin-two-harts-00-a0",
+     "state": "invalid"
+    },
+    {
+     "directory": "D-spin-two-harts-00-a1",
+     "state": "invalid"
+    },
+    {
+     "directory": "D-spin-two-harts-00-a2",
+     "state": "invalid"
+    },
+    {
+     "directory": "D-spin-two-harts-01-a0",
+     "state": "valid"
+    },
+    {
+     "directory": "D-spin-two-harts-02-a0",
+     "state": "invalid"
+    },
+    {
+     "directory": "D-spin-two-harts-02-a1",
+     "state": "invalid"
+    },
+    {
+     "directory": "D-spin-two-harts-02-a2",
+     "state": "valid"
+    },
+    {
+     "directory": "D-spin-two-harts-03-a0",
+     "state": "invalid"
+    },
+    {
+     "directory": "D-spin-two-harts-03-a1",
+     "state": "valid"
+    }
+   ],
+   "functional_lines": [
+    "POSITRON_TUNE cmdline: console=ttyS0 rdinit=/server panic=-1 quiet isolcpus=2 positron.tune=s,a2,i1",
+    "POSITRON_TUNE NIC interrupt: 2",
+    "POSITRON_TUNE busy_poll: 0",
+    "POSITRON_TUNE busy_read: 0",
+    "POSITRON_TUNE isolated: 2",
+    "POSITRON_TUNE nohz_full: ",
+    "POSITRON_TUNE online: 0-3",
+    "POSITRON_TUNE server affinity: 0x4",
+    "POSITRON_TUNE loop: spin",
+    "POSITRON_TUNE send: plain",
+    "POSITRON_LINUX_READY",
+    "POSITRON_TUNE interrupts after 10 connections:            CPU0       CPU1       CPU2       CPU3       "
+   ]
+  },
+  "F-epoll-busy-poll": {
+   "command_line": "console=ttyS0 rdinit=/server panic=-1 quiet positron.tune=b50",
+   "valid_values_ns": [
+    564323,
+    586450,
+    562208
+   ],
+   "median_ns": 564323,
+   "trials": [
+    {
+     "directory": "F-epoll-busy-poll-00-a0",
+     "state": "valid"
+    },
+    {
+     "directory": "F-epoll-busy-poll-01-a0",
+     "state": "valid"
+    },
+    {
+     "directory": "F-epoll-busy-poll-02-a0",
+     "state": "valid"
+    }
+   ],
+   "functional_lines": [
+    "POSITRON_TUNE cmdline: console=ttyS0 rdinit=/server panic=-1 quiet positron.tune=b50",
+    "POSITRON_TUNE busy_poll: 50",
+    "POSITRON_TUNE busy_read: 50",
+    "POSITRON_TUNE isolated: ",
+    "POSITRON_TUNE nohz_full: ",
+    "POSITRON_TUNE online: 0-3",
+    "POSITRON_TUNE server affinity: 0xf",
+    "POSITRON_TUNE loop: epoll",
+    "POSITRON_TUNE send: plain",
+    "POSITRON_LINUX_READY",
+    "POSITRON_TUNE interrupts after 10 connections:            CPU0       CPU1       CPU2       CPU3       "
+   ]
+  },
+  "G-epoll-nohlt": {
+   "command_line": "console=ttyS0 rdinit=/server panic=-1 quiet nohlt",
+   "valid_values_ns": [
+    539385,
+    527023,
+    597328
+   ],
+   "median_ns": 539385,
+   "trials": [
+    {
+     "directory": "G-epoll-nohlt-00-a0",
+     "state": "valid"
+    },
+    {
+     "directory": "G-epoll-nohlt-01-a0",
+     "state": "invalid"
+    },
+    {
+     "directory": "G-epoll-nohlt-01-a1",
+     "state": "invalid"
+    },
+    {
+     "directory": "G-epoll-nohlt-01-a2",
+     "state": "valid"
+    },
+    {
+     "directory": "G-epoll-nohlt-02-a0",
+     "state": "valid"
+    }
+   ],
+   "functional_lines": [
+    "POSITRON_TUNE cmdline: console=ttyS0 rdinit=/server panic=-1 quiet nohlt",
+    "POSITRON_TUNE busy_poll: 0",
+    "POSITRON_TUNE busy_read: 0",
+    "POSITRON_TUNE isolated: ",
+    "POSITRON_TUNE nohz_full: ",
+    "POSITRON_TUNE online: 0-3",
+    "POSITRON_TUNE server affinity: 0xf",
+    "POSITRON_TUNE loop: epoll",
+    "POSITRON_TUNE send: plain",
+    "POSITRON_LINUX_READY",
+    "POSITRON_TUNE interrupts after 10 connections:            CPU0       CPU1       CPU2       CPU3       "
+   ]
+  },
+  "H-spin-nohlt": {
+   "command_line": "console=ttyS0 rdinit=/server panic=-1 quiet nohlt positron.tune=s",
+   "valid_values_ns": [
+    477170,
+    440817,
+    453214
+   ],
+   "median_ns": 453214,
+   "trials": [
+    {
+     "directory": "H-spin-nohlt-00-a0",
+     "state": "valid"
+    },
+    {
+     "directory": "H-spin-nohlt-01-a0",
+     "state": "valid"
+    },
+    {
+     "directory": "H-spin-nohlt-02-a0",
+     "state": "valid"
+    }
+   ],
+   "functional_lines": [
+    "POSITRON_TUNE cmdline: console=ttyS0 rdinit=/server panic=-1 quiet nohlt positron.tune=s",
+    "POSITRON_TUNE busy_poll: 0",
+    "POSITRON_TUNE busy_read: 0",
+    "POSITRON_TUNE isolated: ",
+    "POSITRON_TUNE nohz_full: ",
+    "POSITRON_TUNE online: 0-3",
+    "POSITRON_TUNE server affinity: 0xf",
+    "POSITRON_TUNE loop: spin",
+    "POSITRON_TUNE send: plain",
+    "POSITRON_LINUX_READY",
+    "POSITRON_TUNE interrupts after 10 connections:            CPU0       CPU1       CPU2       CPU3       "
+   ]
+  },
+  "I-spin-one-hart-nohlt": {
+   "command_line": "console=ttyS0 rdinit=/server panic=-1 quiet nohlt isolcpus=2 positron.tune=s,a2,i2",
+   "valid_values_ns": [
+    569014,
+    618379,
+    603424
+   ],
+   "median_ns": 603424,
+   "trials": [
+    {
+     "directory": "I-spin-one-hart-nohlt-00-a0",
+     "state": "valid"
+    },
+    {
+     "directory": "I-spin-one-hart-nohlt-01-a0",
+     "state": "valid"
+    },
+    {
+     "directory": "I-spin-one-hart-nohlt-02-a0",
+     "state": "valid"
+    }
+   ],
+   "functional_lines": [
+    "POSITRON_TUNE cmdline: console=ttyS0 rdinit=/server panic=-1 quiet nohlt isolcpus=2 positron.tune=s,a2,i2",
+    "POSITRON_TUNE NIC interrupt: 4",
+    "POSITRON_TUNE busy_poll: 0",
+    "POSITRON_TUNE busy_read: 0",
+    "POSITRON_TUNE isolated: 2",
+    "POSITRON_TUNE nohz_full: ",
+    "POSITRON_TUNE online: 0-3",
+    "POSITRON_TUNE server affinity: 0x4",
+    "POSITRON_TUNE loop: spin",
+    "POSITRON_TUNE send: plain",
+    "POSITRON_LINUX_READY",
+    "POSITRON_TUNE interrupts after 10 connections:            CPU0       CPU1       CPU2       CPU3       "
+   ]
+  },
+  "J-spin-two-harts-nohlt": {
+   "command_line": "console=ttyS0 rdinit=/server panic=-1 quiet nohlt isolcpus=2 positron.tune=s,a2,i1",
+   "valid_values_ns": [
+    456425,
+    451523,
+    462691
+   ],
+   "median_ns": 456425,
+   "trials": [
+    {
+     "directory": "J-spin-two-harts-nohlt-00-a0",
+     "state": "valid"
+    },
+    {
+     "directory": "J-spin-two-harts-nohlt-01-a0",
+     "state": "valid"
+    },
+    {
+     "directory": "J-spin-two-harts-nohlt-02-a0",
+     "state": "invalid"
+    },
+    {
+     "directory": "J-spin-two-harts-nohlt-02-a1",
+     "state": "valid"
+    }
+   ],
+   "functional_lines": [
+    "POSITRON_TUNE cmdline: console=ttyS0 rdinit=/server panic=-1 quiet nohlt isolcpus=2 positron.tune=s,a2,i1",
+    "POSITRON_TUNE NIC interrupt: 2",
+    "POSITRON_TUNE busy_poll: 0",
+    "POSITRON_TUNE busy_read: 0",
+    "POSITRON_TUNE isolated: 2",
+    "POSITRON_TUNE nohz_full: ",
+    "POSITRON_TUNE online: 0-3",
+    "POSITRON_TUNE server affinity: 0x4",
+    "POSITRON_TUNE loop: spin",
+    "POSITRON_TUNE send: plain",
+    "POSITRON_LINUX_READY",
+    "POSITRON_TUNE interrupts after 10 connections:            CPU0       CPU1       CPU2       CPU3       "
+   ]
+  },
+  "H-spin-nohlt+more": {
+   "command_line": "console=ttyS0 rdinit=/server panic=-1 quiet nohlt positron.tune=s,m",
+   "valid_values_ns": [
+    485186,
+    517317,
+    527014
+   ],
+   "median_ns": 517317,
+   "trials": [
+    {
+     "directory": "H-spin-nohlt+more-00-a0",
+     "state": "valid"
+    },
+    {
+     "directory": "H-spin-nohlt+more-01-a0",
+     "state": "invalid"
+    },
+    {
+     "directory": "H-spin-nohlt+more-01-a1",
+     "state": "invalid"
+    },
+    {
+     "directory": "H-spin-nohlt+more-01-a2",
+     "state": "invalid"
+    },
+    {
+     "directory": "H-spin-nohlt+more-02-a0",
+     "state": "invalid"
+    },
+    {
+     "directory": "H-spin-nohlt+more-02-a1",
+     "state": "invalid"
+    },
+    {
+     "directory": "H-spin-nohlt+more-02-a2",
+     "state": "invalid"
+    },
+    {
+     "directory": "H-spin-nohlt+more-03-a0",
+     "state": "invalid"
+    },
+    {
+     "directory": "H-spin-nohlt+more-03-a1",
+     "state": "invalid"
+    },
+    {
+     "directory": "H-spin-nohlt+more-03-a2",
+     "state": "invalid"
+    },
+    {
+     "directory": "H-spin-nohlt+more-04-a0",
+     "state": "valid"
+    },
+    {
+     "directory": "H-spin-nohlt+more-05-a0",
+     "state": "invalid"
+    },
+    {
+     "directory": "H-spin-nohlt+more-05-a1",
+     "state": "invalid"
+    },
+    {
+     "directory": "H-spin-nohlt+more-05-a2",
+     "state": "invalid"
+    },
+    {
+     "directory": "H-spin-nohlt+more-06-a0",
+     "state": "invalid"
+    },
+    {
+     "directory": "H-spin-nohlt+more-06-a1",
+     "state": "invalid"
+    },
+    {
+     "directory": "H-spin-nohlt+more-06-a2",
+     "state": "invalid"
+    },
+    {
+     "directory": "H-spin-nohlt+more-07-a0",
+     "state": "invalid"
+    },
+    {
+     "directory": "H-spin-nohlt+more-07-a1",
+     "state": "invalid"
+    },
+    {
+     "directory": "H-spin-nohlt+more-07-a2",
+     "state": "invalid"
+    },
+    {
+     "directory": "H-spin-nohlt+more-08-a0",
+     "state": "valid"
+    }
+   ],
+   "functional_lines": [
+    "POSITRON_TUNE cmdline: console=ttyS0 rdinit=/server panic=-1 quiet nohlt positron.tune=s,m",
+    "POSITRON_TUNE busy_poll: 0",
+    "POSITRON_TUNE busy_read: 0",
+    "POSITRON_TUNE isolated: ",
+    "POSITRON_TUNE nohz_full: ",
+    "POSITRON_TUNE online: 0-3",
+    "POSITRON_TUNE server affinity: 0xf",
+    "POSITRON_TUNE loop: spin",
+    "POSITRON_TUNE send: MSG_MORE",
+    "POSITRON_LINUX_READY",
+    "POSITRON_TUNE interrupts after 10 connections:            CPU0       CPU1       CPU2       CPU3       "
+   ]
+  }
+ },
+ "stages": [
+  {
+   "stage": "loop, placement and idle",
+   "chosen": "H-spin-nohlt"
+  },
+  {
+   "stage": "MSG_MORE",
+   "chosen": "H-spin-nohlt"
+  }
+ ],
+ "chosen": "H-spin-nohlt",
+ "chosen_command_line": "console=ttyS0 rdinit=/server panic=-1 quiet nohlt positron.tune=s"
+}

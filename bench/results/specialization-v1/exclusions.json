@@ -1,0 +1,21 @@
+{
+ "schema": "specialization-exclusions-v1",
+ "decided_utc": "2026-12-16T13:21:00Z",
+ "decided_from": "each trial's own start and finish times only; no measured value was consulted",
+ "window_utc": ["2026-12-16T13:17:15Z", "2026-12-16T13:18:30Z"],
+ "reason": "host affinity was changed by the operator during the trial",
+ "caused_by": "the coordinating session: a mistaken command at 13:17:21Z set the CPU affinity of many host processes to 0-5,12,13, and full affinity was restored by about 13:18:25Z, which does not restore a process that had pinned itself",
+ "rule": "a trial is excluded if it was running at any time inside the window; timestamps have one-second resolution, so a trial that finished at 13:17:15Z is included",
+ "directories": [
+  "b15-linux-a0",
+  "b15-positron-a0",
+  "b16-linux-a0",
+  "b16-linux-tuned-a0",
+  "b16-positron-a0",
+  "b17-positron-a0",
+  "b17-linux-a0",
+  "b17-linux-tuned-a0",
+  "b17-linux-tuned-a1",
+  "b17-linux-tuned-a2"
+ ]
+}
