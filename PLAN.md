@@ -42,8 +42,11 @@ Order 3 and the research row have not started.
   passing case, a counterexample and a missing-evidence case. The
   [status table](REVIEW.md#status-after-the-repair) lists what each repair
   leaves open.
-- **3 and research, not started.** E0–E3 need a worker model run against
-  the corrected rubrics. The physical RV64 hello needs the board.
+- **3, in progress.** [E0 and E1](bench/results/OPERATOR-E0-E1.md) run with a
+  scripted worker; see the track below for what each exit still lacks. E2,
+  the hosted two-computer world and the matched specialization benchmark
+  are being built. No worker model has run. The physical RV64 hello needs
+  the board, which is not attached to the development machine.
 
 Track each repair with its reproducer, positive and negative controls,
 and remaining assumptions. Keep the original evidence available when
@@ -618,12 +621,22 @@ the mission even if a small program meets it more cheaply.
    its own inspection policy, restores client service under load, preserves
    monitoring and leaves a checkable prediction and outcome. Include a
    healthy control. Publish model failures even if the scripted path works.
+   *Status, 16 December 2026:* the runner, a scripted policy and a command
+   adapter are built, and the scripted worker meets the exit with a 5 ms
+   p95 budget (the proposed 10 ms could not tell the conditions apart).
+   [Report](bench/results/OPERATOR-E0-E1.md). No model has run, so the
+   live-worker part of the exit is open.
 - [ ] **E1 — Make the operator replaceable mid-decision.** Exercise the
    same runner at each interruption point from recorded intent through client
    verification. Force a stale worker to reply after replacement. Exit when
    every cut yields one accountable effect or explicit uncertainty, no stale
    authority, and a fresh worker finishes verifiable outstanding work. Test a
    worker-requested change of its own execution profile as a separate case.
+   *Status:* worker cuts and bridge faults gave one accountable effect or
+   explicit uncertainty in 13 of 14 runs, and all 28 late proposals were
+   rejected. Losing the supervisor is not recovered: nothing reattaches
+   and the gate parks the world after its silence window. The profile
+   change is not built yet.
 - [ ] **E2 — Give the machine a durable obligation.** In parallel with E1,
    replace the stream application with a bounded record service and add a
    guest block driver. Drive it from a client that retains receipts. Exit

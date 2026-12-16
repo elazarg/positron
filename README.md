@@ -36,8 +36,9 @@ a wrong account of an effect. Those are repaired and each has a test that
 fails on the earlier code: see the [gate record](bench/results/GATE-RECOVERY.md)
 and the [status of every finding](REVIEW.md#status-after-the-repair). Nothing
 here has run on a physical RISC-V board, and no real model has been scored
-under the corrected rubrics. The external-operator experiments in the
-[plan](PLAN.md#immediate-work) have not started.
+under the corrected rubrics. The first
+[external-operator experiment](bench/results/OPERATOR-E0-E1.md) runs with a
+scripted worker only; the [plan](PLAN.md#immediate-work) says what is open.
 
 The [robustness review](bench/results/ROBUSTNESS.md) covers 400 live
 transitions, ten optimization trials and the limits of command timeouts,
