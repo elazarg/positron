@@ -75,8 +75,9 @@ is smaller than the difference between two runs of the same arm (the
 [per-run table](#shadow-runs) has p95 from 3.2 to 6.8 ms), so this shows no
 cost and cannot rule out a small one. A second measure looks inside each
 run: replies to requests released in the 100 ms after a projection was
-shown, when the port is busy with the resident, against replies far from
-any projection in the same run.
+shown, when the port is busy with the resident, against replies more than
+500 ms from any projection in the same run. Both intervals are this
+report's choice.
 
 | | Just after a projection | Elsewhere in the same runs |
 |---|---|---|
@@ -88,8 +89,8 @@ times, which is the gate's 10 Hz watchdog tick, and its vCPU thread used
 0.00 s of host CPU. In the shadow runs its thread used 0.01 to 0.06 s over
 30 to 45 s, while each of the world's three polling harts used 24 to 45 s.
 
-**The negative cases** each have a test, and three of them also occurred
-or were provoked in the runs:
+**The negative cases** each have a test. One also occurred unprovoked in
+the runs and one was provoked in the replay:
 
 | Case | What happens | Evidence |
 |---|---|---|
@@ -204,8 +205,8 @@ and is not about the resident.
 
 Seven of the twelve runs are valid E0 fixtures and pass every E0 verdict:
 four of six with the resident and three of six without. The five others
-are the second repetition, when the host's load was higher, and they fail
-in both arms.
+are all in the second repetition, when the host's load was higher: three
+without the resident and two with it.
 
 The external worker was not made to wait. A projection is delivered to the
 resident after the external worker has answered it or 50 ms later (this
@@ -218,7 +219,8 @@ absent arm has no such figure to set beside it.
 **A whole set on an overloaded host.** The first run of the published
 procedure began at a load average of 5 and ended at 14.6 as other work
 started on the host. The E0 scorer calls nine of its twelve runs invalid
-fixtures; the client lost up to 55% of its slots in both arms. It is
+fixtures, and in the worst run of each arm the client lost more than half
+of its slots. It is
 archived as [`shadow-loaded-host/`](operator-e4-resident/shadow-loaded-host/)
 without transcripts or receipts. In it the resident answered 48 of 49
 projections, one answer was stale, and all 48 agreed with the external
@@ -287,8 +289,8 @@ The policy has none to move. `decide` is a function of one projection, and
 the resident keeps three words between decisions (the last sequence
 answered and two counters). A resident started again from its entry
 answers the record still waiting in its cell (`test_6`), and one that
-something parked is continued where it stopped (`test_6b`). The memory of the mission is somewhere else, and that is what
-has to move:
+something parked is continued where it stopped (`test_6b`). The memory of
+the mission is somewhere else, and that is what has to move:
 
 | State | Where it is today | An in-machine counterpart that exists | Gap |
 |---|---|---|---|
@@ -347,8 +349,8 @@ the function the worker process computes.
   measured as a whole host CPU per hart, or the gate grows a wake. That
   is a gate decision and this experiment did not make it.
 - **A clock is available, by CSR only.** The memory-mapped clock is
-  outside every cell (`REVIEW.md`: "a checked cell cannot include the
-  clock"), and a probe of it traps (`test_4`). The `time` CSR works from
+  outside every cell (`REVIEW.md`: "A checked cell cannot include the
+  clock."), and a probe of it traps (`test_4`). The `time` CSR works from
   the cell once the operator sets `mcounteren.TM` on that hart, which the
   gate's `sysreg` allows. Every timestamp in this report came that way.
 - **The projection is small and closed.** 412 bytes at the median carry
@@ -382,14 +384,19 @@ A write the journal has not announced is, to today's scorer, an unannounced
 change. Authority to write the record is worth moving only after the
 journal and the sampler are inside. That is the order E4 already states.
 
-Second, **the human's takeover path is the port.** Parking the resident is
-one verb, and this report's tests show a parked resident is recorded as
-silent while the external worker's decisions stand. Revoking a shared page
-is three verbs. With the port disconnected there is no such path, and the
-watchdog's only move is to park everything ten seconds after the last
-frame. Before the port goes, the gate needs a rule for who renews the
-lease locally and what a rescue console can still do, under §11's
-recoverable constitution. That is a change to the gate and to its proofs.
+Second, **the human's takeover path is the port, and nothing yet tells a
+takeover from an accident.** Parking the resident is one verb and revoking
+a shared page is three. But the shadow built here resumes a hart that
+something else parked, up to three times, because the gate's backstop
+parks harts too and a heartbeat does not say who did it. A person who
+parks the resident through the same port would see it started again. A
+takeover has to be a record the supervisor reads before it resumes
+anything, and no such record exists. With the port disconnected there is
+no takeover path at all, and the watchdog's only move is to park
+everything ten seconds after the last frame. Before the port goes, the
+gate needs a rule for who renews the lease locally and what a rescue
+console can still do, under §11's recoverable constitution. That is a
+change to the gate and to its proofs.
 
 ### A next step that needs no gate change
 

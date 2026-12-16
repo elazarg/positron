@@ -479,8 +479,9 @@ field by field with the recorded one and with what `decide` returns today
 for the same projection, so a difference can be put down to the resident,
 to a later change of the Python policy, or to an adapter's command. The
 same run flips one bit in 120 records to see them refused, runs the wrong
-policy variant on purpose to see the comparison fail, and leaves the
-resident alone for five seconds to see whether it sleeps.
+policy variant on purpose to see the comparison fail, delivers 40 records
+without waking the hart to see how long the watchdog tick takes to do it,
+and leaves the resident alone for five seconds to see whether it sleeps.
 
 **Shadow** runs three E0/E1 cases on a five-hart interactive world with the
 resident on hart 4. The supervisor ([e0_supervisor.py](e0_supervisor.py))
@@ -511,8 +512,8 @@ never waits behind a delivery to the one without.
 ```sh
 ./positron build
 ./positron bench operator-e4 replay --out run/e4-replay      # 1 boot, under a minute
-./positron bench operator-e4 shadow --out run/e4-shadow      # 6 boots, about 6 minutes
-./positron bench operator-e4 all --out run/e4 --repeat 2     # what the report archives
+./positron bench operator-e4 shadow --out run/e4-shadow      # 6 boots, about 5 minutes
+./positron bench operator-e4 all --out run/e4 --repeat 2     # 13 boots, about 11 minutes
 ./positron bench operator-e4 publish --run run/e4 --to run/e4-archive
 python3 -m unittest tests.test_operator_e4
 ```
@@ -520,7 +521,14 @@ python3 -m unittest tests.test_operator_e4
 `replay` writes `replay.jsonl` (one line per recorded case) and
 `summary.json`. `shadow` writes one E0 run directory per case and arm, with
 `resident.jsonl` and `shadow.json` beside the E0 files, and a `summary.json`
-with the paired client latency from the private receipts.
+with the client latency of each run and of each arm pooled, from the
+private receipts. `summary.json` also compares replies just after a
+projection with the rest of the same run, which does not depend on the
+host being equally busy in both arms. The E0 verdicts of each run are
+there too. They are E0's and say nothing about the resident: on a busy
+host the E0 scorer declares its own fixture invalid, with or without one.
+`publish` copies a run for the archive; `--reduced` leaves out
+transcripts, sampler logs and receipts.
 
 ## Record service under failure
 
