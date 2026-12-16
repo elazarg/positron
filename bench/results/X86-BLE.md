@@ -281,8 +281,43 @@ done
 
 The SanDisk received the new loader, operator and guide after a local
 backup. The remaining 90 files matched the previous inventory. Both
-read-only USB file trials passed again. These checks exercise the decoder
-and emulated display. A physical laptop-to-laptop QR scan remains open.
+read-only USB file trials passed again.
+
+### Physical QR scan
+
+On 16 December 2026, the ThinkPad found one POSITRON advertisement.
+Its integrated camera scanned the Predator’s screen once and closed.
+The [operator](x86-ble/qr-predator.json) verified a fresh status reply,
+disconnected, waited a second, reconnected and verified another reply
+using the same in-memory key. Both returned `next=1 empty` with zero
+retries. This run issued no program loads or RAM writes. The hash is
+from media readback. The key, frames and Bluetooth address were discarded.
+
+To repeat on a fresh boot at ADVERTISING, run this from the checkout on
+the operator with the QR in camera view. The second request gets a fresh
+challenge. A different boot or F2 requires a new scan.
+
+```sh
+uv run --no-project --with bleak==3.1.0 --with opencv-python==5.1.0.95 \
+  --with zxing-cpp==3.2.2 python - <<'PYTHON'
+import asyncio
+from harness.x86_ble import Bluetooth, Operator, camera_key
+
+async def trial():
+    link = Bluetooth(None)
+    client = Operator(link, camera_key(0))
+    for attempt in range(2):
+        if attempt:
+            await asyncio.sleep(1)
+        try:
+            await link.reconnect()
+            print(await client.request(), "retries", client.retries)
+        finally:
+            await link.close()
+
+asyncio.run(trial())
+PYTHON
+```
 
 ## Physical evidence and open work
 

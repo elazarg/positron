@@ -12,9 +12,9 @@ target state is volatile.
 **Physical status.** The [readback and QEMU tests](../../../bench/results/X86-BLE.md)
 passed. The [Predator](../../../bench/results/X86-BLE.md#predator-over-bluetooth)
 reported 34 USB buffers and ran programs over a direct Bluetooth connection
-from the ThinkPad. The [new QR option](../../../bench/results/X86-BLE.md#boot-key-qr)
-has passed in emulation. Camera acquisition on a physical boot and the
-ThinkPad as target are still open.
+from the ThinkPad. The [ThinkPad camera](../../../bench/results/X86-BLE.md#physical-qr-scan)
+read the Predator’s QR once and the operator authenticated twice.
+The ThinkPad has yet to run this image as the target.
 
 | Target | PCI 00:14.0 | Internal USB device | Intel firmware family |
 |---|---|---|---|
@@ -163,7 +163,8 @@ and a retry requires a new boot. A frozen startup stage can indicate a hang.
 
 If multiple targets advertise, pass `--address` with the local Bluetooth
 device address. Expect `next=1 empty` and both the key and QR to disappear.
-If a secret was shared, press F2 and use the new one.
+After the operator exits without saving the key, press F2 for a new QR.
+This also revokes the previous key. Use F2 if a secret was shared.
 At the `ble>` prompt enter
 
 ```text

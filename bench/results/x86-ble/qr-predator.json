@@ -1,0 +1,23 @@
+{
+  "date": "2026-12-16",
+  "physical_camera": true,
+  "target": "Predator PH315-52",
+  "operator": "ThinkPad X1 Carbon Gen 12",
+  "media_efi_sha256": "d5125fadc27e591268acfdcb89b1a40a524bdd6b3bc81cd7e575afb358a43d3a",
+  "discovered_service_count": 1,
+  "camera_scans": 1,
+  "authenticated_status": [
+    {
+      "connection": 1,
+      "next": 1,
+      "state": "empty"
+    },
+    {
+      "connection": 2,
+      "next": 1,
+      "state": "empty"
+    }
+  ],
+  "automatic_retries": 0,
+  "commands_changing_program_or_ram": 0
+}
