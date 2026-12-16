@@ -634,6 +634,22 @@ fixtures as described. Besides those:
   reports its own peak (`VmHWM`), about 10 MB for an idle interpreter. An
   overstated figure can refuse a candidate that fits; it cannot admit one
   that does not.
+- **A test was wrong about late messages.** Beside 13 other test processes
+  the process test for a kill after readback found three stale rejections
+  where it demanded two. The third is real: a worker killed just after its
+  reply had already sent its next `observe`, which the supervisor read
+  after recording the worker's exit and rejected. Reproduced in 9 of 28
+  copies run 14 at a time and never in a copy run alone. The supervisor is right and the test now
+  requires what matters: the injected proposal rejected once on each
+  channel, anything else rejected only on the dead worker's own channel,
+  nothing of its accepted after its exit, and one change in all.
+- **Live tests on a loaded host.** Before `host_carried` existed, the live
+  test of a cut before dispatch failed `expected_changes` at load 11: the
+  successor's trial was contradicted and reverted on client latency. With
+  the term, three copies of the live test class run together at a load of
+  19 skipped all twelve of their tests as invalid fixtures and failed none.
+  They pass only on a quiet host, and were not seen to pass on this one
+  after the last change.
 - A second fixed-gate set of the 13 original cases under the present
   supervisor was planned and not run: the host did not become quiet. That
   supervisor has run the original cases only in its tests and in one

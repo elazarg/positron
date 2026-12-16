@@ -2197,9 +2197,26 @@ class WorkerProcessTests(Case):
         self.assertEqual(bench.timeline["killed_exitcode"], -9)
         exits = [r for r in bench.sup.journal.records if r["kind"] == "worker_exit"]
         self.assertIn("killed by the injector", exits[0]["cause"])
-        rejected = [r for r in bench.sup.journal.records if r["kind"] == "stale_rejected"]
-        self.assertEqual(sorted(r["channel_generation"] for r in rejected), [1, 2])
-        self.assertEqual({r["digest"] for r in rejected}, {bench.timeline["stale"]["digest"]})
+        records = bench.sup.journal.records
+        rejected = [r for r in records if r["kind"] == "stale_rejected"]
+        # The injected late proposal is rejected once on each channel.
+        digest = bench.timeline["stale"]["digest"]
+        self.assertEqual(sorted(r["channel_generation"] for r in rejected
+                                if r["digest"] == digest), [1, 2], rejected)
+        # A worker killed just after its reply may already have sent its next
+        # message. Under load that message is read after the worker's exit
+        # is recorded, and it is rejected like any other from a retired
+        # generation. Nothing else may be rejected, and nothing from the
+        # killed generation may be accepted once its exit is recorded.
+        for extra in (r for r in rejected if r["digest"] != digest):
+            self.assertEqual((extra["channel_generation"], extra["claimed_generation"],
+                              extra["decision"]), (1, 1, None), extra)
+        retired = next(i for i, r in enumerate(records)
+                       if r["kind"] == "worker_exit" and r["generation"] == 1)
+        self.assertEqual(
+            [r for r in records[retired:] if r.get("generation") == 1
+             and (r["kind"] == "intent" or (r["kind"] == "request" and r.get("accepted")))],
+            [])
         self.assertEqual(bench.port.profile_pokes, 2, "exactly one change after launch")
         return bench
 
