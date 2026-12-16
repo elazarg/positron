@@ -61,6 +61,9 @@ Order 3 and the research row are in progress.
   digest and readback. It preserved the prompt on one Predator boot.
   Next interrupt the relay itself, journal the cleanup steps through a
   second interruption and score an independent client observation.
+  A later [owner disconnect](bench/results/x86-ble/handoff-d1bf4fb/followup.json)
+  left the terminal paused under a new key. Keep this case separate from
+  a relay failure and require explicit intent to take back keyboard input.
   The full RISC-V supervisor still needs a separate x86 port.
 - **Research: specialization measured once.** A
   [matched benchmark](bench/results/SPECIALIZATION-v1.md) against untuned

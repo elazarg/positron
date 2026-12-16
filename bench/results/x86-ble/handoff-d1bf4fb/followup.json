@@ -1,0 +1,27 @@
+{
+  "ready_to_stopped_seconds": 865,
+  "final_controller_report": {
+    "phase": "stopped",
+    "next": null,
+    "transport_retries": 2,
+    "last_poll_ms": 180,
+    "remote": 0,
+    "rules": 4
+  },
+  "service_advertisements_found": 1,
+  "adoption_retry_reached_ready": false,
+  "reason": "intentional disconnect reported by owner after trials",
+  "authenticated_status_with_previous_session": false,
+  "fresh_pairing": {
+    "method": "F3",
+    "authenticated_connections": 2,
+    "session_changed": true,
+    "state": "yielded",
+    "pc": 321,
+    "next": 1,
+    "staged": false,
+    "pending_trial": false,
+    "program_sha256": "8e8e52767dfe2ed5e9928a5ad9a3f3b609c9e85435a2f040df4ca9e54b1231c0",
+    "program_resumed": false
+  }
+}

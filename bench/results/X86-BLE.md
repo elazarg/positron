@@ -1250,10 +1250,26 @@ before restoring the 15 ms interval request and
 report showed a 525 ms poll. The median of the 64 later reported poll
 times was 179 ms. These measurements exclude the gap between controllers.
 
+The owner reported [deliberately dropping the link](x86-ble/handoff-d1bf4fb/followup.json)
+after both tests. The controller stopped about 865 seconds after reporting
+ready, measured between service log entries. Only the two windows above
+were scored. The last status file showed two retries and no current NEXT.
+Discovery found one POSITRON advertiser. Adoption stopped before rule
+recovery, and the previous key yielded no verifiable status reply.
+
+After [fresh F3 pairing](../../gate/x86/ble/README.md#audio-pairing),
+two connections authenticated with a different session key. The same
+terminal digest was present at NEXT 1 with no staged upload or trial.
+The program was paused at keyboard instruction 321. The operator issued
+no RUN and left input local. The observations establish program identity
+and pause state. They cannot identify the exact shortcut or attest to
+every byte of retained memory.
+
 Rehearse the cuts on the modeled radio, then rescore the live observers.
 Use `--accel kvm` on a host with KVM to repeat the second pair.
 
 ```sh
+./positron build gate --platform x86-ble
 python3 -m bench.ble_handoff --accel tcg --cut before
 python3 -m bench.ble_handoff --accel tcg --cut after
 for run in watch tuned; do
@@ -1300,6 +1316,7 @@ cover a conflicting ID, an interrupted start, damaged history, malformed
 results and tool output that must stay private.
 
 ```sh
+./positron build gate --platform x86-ble
 python3 -m unittest tests.test_ble_freehand
 for accel in tcg kvm; do
     python3 -m bench.ble_freehand --accel "$accel" | diff -u "bench/results/x86-ble/freehand/$accel.json" -
@@ -1307,8 +1324,8 @@ done
 ```
 
 Use just TCG where KVM is unavailable. The result 91 was supplied by the
-fixture. No Freehand process, provider, TCP connection or physical laptop
-participated as the target. This tests the split and recovery behavior
+fixture. The guest used the emulated radio. The test ran without
+Freehand, a model provider or a TCP link. It covers split execution and recovery
 only. Real inference, process cancellation, isolation and a resident
 agent remain [future work](../../PLAN.md#freehand-over-bluetooth).
 

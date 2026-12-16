@@ -34,7 +34,9 @@ and monitoring checks to the Predator controller. A
 [replacement writer](bench/results/X86-BLE.md#writer-replacement) verified
 a lost reply on the running machine. The new controller recovered all
 four installed rules and met the one-second reporting target on two
-21-second samples. The [plan](PLAN.md#immediate-work) tracks the next tests.
+21-second samples. After the owner disconnected, [fresh pairing](bench/results/x86-ble/handoff-d1bf4fb/followup.json)
+found the same program paused.
+The [plan](PLAN.md#immediate-work) tracks the next tests.
 
 The [external supervisor](bench/operator/OVERSIGHT.md#bridge-loss-local-takeover-and-escalation)
 checks the active trial before automatic rollback, honors declared owner holds
