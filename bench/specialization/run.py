@@ -3,6 +3,7 @@
 
     ./positron bench specialization calibrate --out run/cal --arm linux-tuned \\
         --label spin --command-line "..." --boots 3
+    ./positron bench specialization tune --out run/tuning
     ./positron bench specialization scored --out run/specialization-v1
     ./positron bench specialization simplicity --out run/specialization-v1
     ./positron bench specialization score --out run/specialization-v1
@@ -36,6 +37,33 @@ from bench.specialization import score as S  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 TRIAL_TIMEOUT_S = 420.0
+#: Before a block: how long a quiet sample must be, and how long to wait for one.
+BLOCK_QUIET_SAMPLE_S = 10.0
+BLOCK_PATIENCE_S = 1800.0
+
+
+def wait_for_quiet_host(patience_s: float) -> dict:
+    """Wait for the reserved CPUs to be quiet before starting a block.
+
+    This only chooses when a block starts. It never removes a trial: the
+    per-trial rule in `score.py` still judges every trial that then runs.
+    """
+    from bench.specialization import trial as T
+
+    cpus = sorted(set(T.cpu_list(ARMS.QEMU_CPUS)) | set(T.cpu_list(ARMS.CLIENT_CPUS)))
+    started = time.monotonic()
+    samples = 0
+    while True:
+        before = T.reserved_busy_ns(cpus)
+        time.sleep(BLOCK_QUIET_SAMPLE_S)
+        busy = (T.reserved_busy_ns(cpus) - before) / (
+            BLOCK_QUIET_SAMPLE_S * 1e9 * len(cpus)
+        )
+        samples += 1
+        waited = time.monotonic() - started
+        if busy < T.QUIET_BOUND or waited >= patience_s:
+            return {"waited_s": round(waited, 1), "samples": samples,
+                    "last_busy": round(busy, 4), "quiet": busy < T.QUIET_BOUND}
 
 
 def _git(*args: str) -> str:
@@ -134,6 +162,8 @@ def cmd_calibrate(args) -> int:
     out = args.out.resolve()
     for boot in range(args.boots):
         attempt = 0
+        if not (out / f"{args.label or args.arm}-{boot:02d}-a0" / "trial.json").exists():
+            print(f"host: {wait_for_quiet_host(args.patience)}", flush=True)
         while True:
             name = f"{args.label or args.arm}-{boot:02d}-a{attempt}"
             if (out / name / "trial.json").exists():
@@ -146,6 +176,105 @@ def cmd_calibrate(args) -> int:
             if S.trial_state(record)[0] != S.INVALID or attempt >= args.repeats:
                 break
             attempt += 1
+    return 0
+
+
+#: The tuned arm's candidates, in the order of PREDECLARATION.md's list.
+#: Stage 1 varies the serving loop, hart placement and idle behaviour.
+TUNE_BASE = "console=ttyS0 rdinit=/server panic=-1 quiet"
+TUNE_STAGE_1 = [
+    ("A-epoll", ""),
+    ("B-spin", "positron.tune=s"),
+    ("C-spin-one-hart", "isolcpus=2 positron.tune=s,a2,i2"),
+    ("D-spin-two-harts", "isolcpus=2 positron.tune=s,a2,i1"),
+    ("E-spin-two-harts-hot", "isolcpus=2 positron.tune=s,a2,i1,h1"),
+    ("F-epoll-busy-poll", "positron.tune=b50"),
+    ("G-epoll-nohlt", "nohlt"),
+    ("H-spin-nohlt", "nohlt positron.tune=s"),
+    ("I-spin-one-hart-nohlt", "nohlt isolcpus=2 positron.tune=s,a2,i2"),
+    ("J-spin-two-harts-nohlt", "nohlt isolcpus=2 positron.tune=s,a2,i1"),
+]
+TUNE_KEY = "sequential/p50_ns"
+
+
+def _with_letter(options: str, letter: str) -> str:
+    if "positron.tune=" in options:
+        return options + "," + letter
+    return (options + " positron.tune=" + letter).strip()
+
+
+def select_tuning(medians: dict[str, float | None]) -> str | None:
+    """The candidate with the lowest median; None if no candidate has one."""
+    usable = {name: value for name, value in medians.items() if value is not None}
+    if not usable:
+        return None
+    return min(sorted(usable), key=lambda name: usable[name])
+
+
+def cmd_tune(args) -> int:
+    """Choose the tuned arm by the predeclared rule, from Linux boots only."""
+    out = args.out.resolve()
+    log: dict = {"key": TUNE_KEY, "boots": args.boots, "base": TUNE_BASE,
+                 "candidates": {}, "stages": []}
+
+    def measure(name: str, options: str) -> float | None:
+        command_line = (TUNE_BASE + " " + options).strip()
+        values = []
+        trials = []
+        for boot in range(args.boots):
+            attempt = 0
+            if not (out / f"{name}-{boot:02d}-a0" / "trial.json").exists():
+                print(f"host: {wait_for_quiet_host(args.patience)}", flush=True)
+            while True:
+                directory = out / f"{name}-{boot:02d}-a{attempt}"
+                if (directory / "trial.json").exists():
+                    record = json.loads((directory / "trial.json").read_text())
+                else:
+                    record = launch("linux-tuned", directory, block=boot,
+                                    attempt=attempt, phase="calibration",
+                                    label=name, command_line=command_line)
+                state = S.trial_state(record)[0]
+                trials.append({"directory": directory.name, "state": state})
+                print(f"{name:<24} " + _line(record), flush=True)
+                if state != S.INVALID or attempt >= S.MAX_REPEATS:
+                    break
+                attempt += 1
+            if state == S.VALID and TUNE_KEY in S.trial_metrics(record):
+                values.append(S.trial_metrics(record)[TUNE_KEY])
+        median = S.nearest_rank(values, 50) if len(values) == args.boots else None
+        log["candidates"][name] = {
+            "command_line": command_line, "valid_values_ns": values,
+            "median_ns": median, "trials": trials,
+            "functional_lines": record.get("linux", {}).get("console_tune_lines", []),
+        }
+        (out / "tuning.json").write_text(json.dumps(log, indent=1) + "\n")
+        return median
+
+    out.mkdir(parents=True, exist_ok=True)
+    options = dict(TUNE_STAGE_1)
+    medians = {name: measure(name, text) for name, text in TUNE_STAGE_1}
+    best = select_tuning(medians)
+    log["stages"].append({"stage": "loop, placement and idle", "chosen": best})
+    if best is None:
+        print("no candidate has three valid boots", file=sys.stderr)
+        return 1
+    # Stage 2: one fewer frame on the wire, kept only if it is faster.
+    more = best + "+more"
+    options[more] = _with_letter(options[best], "m")
+    medians = {best: medians[best], more: measure(more, options[more])}
+    best = select_tuning(medians)
+    log["stages"].append({"stage": "MSG_MORE", "chosen": best})
+    # Stage 3: a tickless isolated hart, where a hart is isolated at all.
+    if "isolcpus=2" in options[best]:
+        tickless = best + "+nohz"
+        options[tickless] = "nohz_full=2 rcu_nocbs=2 " + options[best]
+        medians = {best: medians[best], tickless: measure(tickless, options[tickless])}
+        best = select_tuning(medians)
+        log["stages"].append({"stage": "nohz_full and rcu_nocbs", "chosen": best})
+    log["chosen"] = best
+    log["chosen_command_line"] = (TUNE_BASE + " " + options[best]).strip()
+    (out / "tuning.json").write_text(json.dumps(log, indent=1) + "\n")
+    print(f"chosen: {best}: {log['chosen_command_line']}")
     return 0
 
 
@@ -191,6 +320,11 @@ def cmd_scored(args) -> int:
 
     for block, arms in enumerate(order):
         queue = [(arm, 0) for arm in arms]
+        if not any((block, arm, 0) in done for arm in arms):
+            gate = wait_for_quiet_host(args.patience) | {"block": block}
+            manifest.setdefault("block_waits", []).append(gate)
+            save()
+            print(f"block {block}: host {gate}", flush=True)
         while queue:
             arm, attempt = queue.pop(0)
             name = f"b{block:02d}-{arm}-a{attempt}"
@@ -341,12 +475,20 @@ def main(argv: list[str] | None = None) -> int:
     cal.add_argument("--command-line")
     cal.add_argument("--boots", type=int, default=3)
     cal.add_argument("--repeats", type=int, default=S.MAX_REPEATS)
+    cal.add_argument("--patience", type=float, default=BLOCK_PATIENCE_S)
     cal.set_defaults(func=cmd_calibrate)
+
+    tune = sub.add_parser("tune", help="choose the tuned arm from Linux boots")
+    tune.add_argument("--out", required=True, type=Path)
+    tune.add_argument("--boots", type=int, default=3)
+    tune.add_argument("--patience", type=float, default=BLOCK_PATIENCE_S)
+    tune.set_defaults(func=cmd_tune)
 
     scored = sub.add_parser("scored", help="the predeclared schedule")
     scored.add_argument("--out", required=True, type=Path)
     scored.add_argument("--allow-dirty", action="store_true",
                         help="rehearsal only: run with uncommitted changes")
+    scored.add_argument("--patience", type=float, default=BLOCK_PATIENCE_S)
     scored.set_defaults(func=cmd_scored)
 
     simp = sub.add_parser("simplicity", help="count loaded and executed bytes")

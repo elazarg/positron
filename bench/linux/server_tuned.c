@@ -361,18 +361,18 @@ static void route_nic_interrupt(i64 hart)
     fail("no interrupt has a virtio0 action");
 }
 
-static i64 pin_to(i64 hart)
+static i64 pin_to(i64 pid, i64 hart)
 {
     u64 mask = 1UL << hart;
-    return syscall3(SYS_SCHED_SETAFFINITY, 0, sizeof(mask), &mask);
+    return syscall3(SYS_SCHED_SETAFFINITY, pid, sizeof(mask), &mask);
 }
 
-static void show_affinity(const char *label)
+static void show_affinity(const char *label, i64 pid)
 {
     u64 mask = 0;
     char text[24];
 
-    syscall3(SYS_SCHED_GETAFFINITY, 0, sizeof(mask), &mask);
+    syscall3(SYS_SCHED_GETAFFINITY, pid, sizeof(mask), &mask);
     hex(text, mask);
     say("POSITRON_TUNE ");
     say(label);
@@ -618,16 +618,18 @@ void _start(void)
         if (child < 0)
             fail("clone");
         if (child == 0) {
-            if (pin_to(tuning.hot_hart) < 0)
-                fail("pin spinner");
-            show_affinity("spinner affinity");
             for (;;)
                 asm volatile("" ::: "memory");
         }
+        /* The parent pins and reads back the child, so the two never
+         * write to the console at once. */
+        if (pin_to(child, tuning.hot_hart) < 0)
+            fail("pin spinner");
+        show_affinity("spinner affinity", child);
     }
-    if (tuning.server_hart >= 0 && pin_to(tuning.server_hart) < 0)
+    if (tuning.server_hart >= 0 && pin_to(0, tuning.server_hart) < 0)
         fail("pin server");
-    show_affinity("server affinity");
+    show_affinity("server affinity", 0);
     say(tuning.spin ? "POSITRON_TUNE loop: spin\n" : "POSITRON_TUNE loop: epoll\n");
     say(tuning.more ? "POSITRON_TUNE send: MSG_MORE\n" : "POSITRON_TUNE send: plain\n");
 

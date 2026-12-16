@@ -8,9 +8,13 @@ and the verdict is undetermined. No emulator runs here.
 from __future__ import annotations
 
 import copy
+import struct
 import unittest
 
+from bench.specialization import run as R
 from bench.specialization import score as S
+from bench.specialization import simplicity as C
+from bench.specialization import trial as T
 
 
 def window(*, wall=1_000_000_000, foreign=0.0, wait=0.0, cpus=6):
@@ -446,6 +450,170 @@ class TestWholeScore(unittest.TestCase):
         self.assertEqual(result["overhead"]["verdict"], S.UNDETERMINED)
         self.assertEqual(result["simplicity"]["verdict"], S.UNDETERMINED)
         self.assertEqual(result["criterion_3"], S.UNDETERMINED)
+
+
+def elf64(segments=(), sections=()) -> bytes:
+    """A minimal little-endian ELF64: only the headers the counters read."""
+    phoff = 64
+    shoff = phoff + 56 * len(segments)
+    header = b"\x7fELF\x02\x01\x01" + bytes(9) + struct.pack(
+        "<HHIQQQIHHHHHH", 2, 243, 1, 0, phoff, shoff, 0, 64, 56,
+        len(segments), 64, len(sections), 0,
+    )
+    body = b"".join(
+        struct.pack("<IIQQQQQQ", kind, 5, 0, paddr, paddr, filesz, memsz, 4096)
+        for kind, paddr, filesz, memsz in segments
+    ) + b"".join(
+        struct.pack("<IIQQQQIIQQ", 0, kind, flags, 0, 0, size, 0, 0, 1, 0)
+        for kind, flags, size in sections
+    )
+    return header + body
+
+
+class TestSimplicityCounters(unittest.TestCase):
+    def test_elf_loaded_bytes_are_file_bytes_of_load_segments(self) -> None:
+        image = elf64(segments=[(1, 0x8000_0000, 100, 4096), (1, 0x8000_2000, 50, 50),
+                                (4, 0, 999, 999)])
+        self.assertEqual(C.elf_loaded_bytes(image), 150)
+        self.assertEqual(
+            [segment["paddr"] for segment in C.elf_load_segments(image)],
+            [0x8000_0000, 0x8000_2000],
+        )
+        with self.assertRaises(ValueError):
+            C.elf_loaded_bytes(b"MZ" + bytes(100))
+
+    def test_module_bytes_exclude_bss_and_unallocated_sections(self) -> None:
+        module = elf64(sections=[(1, 2, 64), (8, 2, 1000), (1, 0, 500), (1, 6, 16)])
+        self.assertEqual(C.module_loaded_bytes(module), 80)
+
+    def test_executed_bytes_count_each_address_once(self) -> None:
+        log = [
+            "----------------",
+            "IN: ",
+            "0x80000000:  00006297          auipc                   t0,6",
+            "0x80000004:  8082              ret",
+            "",
+            "IN: ",
+            "0x80000000:  00006297          auipc                   t0,6",
+            "0xffffffff80001000:  0001              nop",
+            "0x00010000:  00000073          ecall",
+            "Trace 0: not an instruction line",
+        ]
+        seen = C.executed_instructions(log)
+        self.assertEqual(seen, {0x8000_0000: 4, 0x8000_0004: 2,
+                                0xFFFF_FFFF_8000_1000: 2, 0x1_0000: 4})
+        result = C.classify_executed(seen, C.LINUX_REGIONS)
+        self.assertEqual(result["executed_bytes"], 12)
+        self.assertEqual(result["instructions"], 4)
+        self.assertEqual(result["by_region"]["OpenSBI (M-mode, physical)"], 6)
+        self.assertEqual(result["by_region"]["kernel image"], 2)
+        self.assertEqual(result["by_region"]["user: /server"], 4)
+        self.assertEqual(result["by_region"]["elsewhere"], 0)
+        self.assertEqual(
+            C.classify_executed(seen, [])["by_region"], {"elsewhere": 12}
+        )
+
+    def test_lock_packages(self) -> None:
+        lock = (
+            'version = 4\n\n[[package]]\nname = "http"\nversion = "0.1.0"\n'
+            'dependencies = [\n "smoltcp",\n]\n\n[[package]]\n'
+            'name = "smoltcp"\nversion = "0.13.1"\nsource = "registry"\n'
+        )
+        self.assertEqual(C.lock_packages(lock),
+                         [("http", "0.1.0"), ("smoltcp", "0.13.1")])
+
+    def test_construction_totals_count_an_extension_once(self) -> None:
+        probe = {
+            "ok": True,
+            "python": "3.14.4",
+            "modules": [
+                {"name": "bench.m2_service", "kind": "repository", "bytes": 1000,
+                 "path": "bench/m2_service.py"},
+                {"name": "json", "kind": "standard library", "bytes": 300,
+                 "path": "__init__.py"},
+                {"name": "_hashlib", "kind": "extension", "bytes": 64,
+                 "path": "_hashlib.so"},
+                {"name": "sys", "kind": "built into the interpreter"},
+            ],
+            "executable_mappings": [{"file": "python3.14", "bytes": 7000},
+                                    {"file": "_hashlib.so", "bytes": 64}],
+        }
+        summary = C.summarize_construction(probe)
+        self.assertEqual(summary["total_bytes"], 1000 + 300 + 7000 + 64)
+        self.assertEqual(summary["repository_modules"], [("bench/m2_service.py", 1000)])
+        with self.assertRaises(RuntimeError):
+            C.summarize_construction(probe | {"ok": False})
+
+
+class FakeCable:
+    def __init__(self, chunks):
+        self.chunks = list(chunks)
+        self.sent = []
+
+    def recv(self, length):
+        chunk = self.chunks.pop(0)
+        assert len(chunk) <= length
+        return chunk
+
+    def sendall(self, data):
+        self.sent.append(data)
+
+    def gettimeout(self):
+        return 3.0
+
+
+class TestClientAccounting(unittest.TestCase):
+    def test_frames_are_counted_across_arbitrary_reads(self) -> None:
+        first = (60).to_bytes(4, "big") + bytes(60)
+        second = (1514).to_bytes(4, "big") + bytes(1514)
+        stream = first + second
+        cable = FakeCable([stream[:2], stream[2:4], stream[4:70], stream[70:]])
+        wire = T.CountingSocket(cable)
+        for length in (2, 2, 66, 2000):
+            wire.recv(length)
+        self.assertEqual(wire.counts(), {"tx_frames": 0, "tx_bytes": 0,
+                                         "rx_frames": 2, "rx_bytes": 1574})
+        wire.sendall((42).to_bytes(4, "big") + bytes(42))
+        self.assertEqual(wire.counts()["tx_frames"], 1)
+        self.assertEqual(wire.counts()["tx_bytes"], 42)
+        self.assertEqual(wire.gettimeout(), 3.0)
+
+    def test_cpu_list(self) -> None:
+        self.assertEqual(T.cpu_list("6-10"), [6, 7, 8, 9, 10])
+        self.assertEqual(T.cpu_list("11"), [11])
+        self.assertEqual(T.cpu_list("4,6-7"), [4, 6, 7])
+
+    def test_window_subtracts_snapshots_and_feeds_the_validity_rule(self) -> None:
+        host = T.Host([6, 7, 8, 9, 10], [11])
+        before = {"t": 0, "busy": 0, "qemu": 100, "qemu_clock": 100,
+                  "client": 10, "client_wait": 0}
+        after = {"t": 1_000_000_000, "busy": 1_500_000_000, "qemu": 700_000_100,
+                 "qemu_clock": 700_000_100, "client": 100_000_010,
+                 "client_wait": 5_000_000}
+        window = host.window(before, after)
+        self.assertEqual(window["qemu_cpu_ns"], 700_000_000)
+        self.assertEqual(window["own_cpu_ns"], 800_000_000)
+        self.assertEqual(window["reserved_cpus"], 6)
+        fractions = S.window_fractions(window)
+        self.assertAlmostEqual(fractions["foreign"], 0.7 / 6, places=6)
+        self.assertAlmostEqual(fractions["client_wait"], 0.005)
+
+
+class TestTables(unittest.TestCase):
+    def test_tables_state_the_decision_and_every_arm(self) -> None:
+        result = S.score(
+            experiment((1_150_000, 2_600_000), (1_000_000, 2_000_000),
+                       (900_000, 2_600_000), blocks=S.MIN_COMPLETE_BLOCKS),
+            COUNTS_SMALL,
+        )
+        text = R.tables(result)
+        self.assertIn("overhead: **fires**", text)
+        self.assertIn("simplicity: **does-not-fire**", text)
+        self.assertIn("criterion 3 as written: **does-not-fire**", text)
+        for arm in S.ARMS:
+            self.assertIn(f"`{arm}`", text)
+        self.assertIn("sequential/p50_ns | primary", text)
+        self.assertIn("boot_to_first_reply_ns | reported", text)
 
 
 if __name__ == "__main__":
