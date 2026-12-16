@@ -1,0 +1,35 @@
+{
+  "date": "2026-12-16",
+  "physical": true,
+  "efi_sha256_from_readback": "d4cef237ccb47bdaffc99ef22d03230c917f079f275ca7c8e05aec1ec61fb2ec",
+  "target": "Predator PH315-52",
+  "operator": "ThinkPad X1 Carbon Gen 12",
+  "first_boot_report": {
+    "error": "00200504",
+    "phase": "LOADING RADIO",
+    "detail": "000A4EAC",
+    "hcs1": "18000840",
+    "hcs2": "14200054",
+    "page": "00000001"
+  },
+  "retry_report": "ADVERTISING with F3 after a warm-start request",
+  "microphone": "PipeWire default, 16 kHz mono s16, closed before Bluetooth",
+  "audio_matches": 1,
+  "camera_used": false,
+  "verified_status": [
+    {
+      "connection": 1,
+      "next": 1,
+      "state": "empty",
+      "retries": 0
+    },
+    {
+      "connection": 2,
+      "next": 1,
+      "state": "empty",
+      "retries": 0
+    }
+  ],
+  "program_loads": 0,
+  "ram_writes": 0
+}

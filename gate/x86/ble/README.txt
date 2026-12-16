@@ -5,6 +5,8 @@ and numeric codes apply only to the separate OPERATOR LINK loader.
 
 The QR and the 32 digits contain the same private key. Never share either.
 Do not enter passwords into programs. Bluetooth traffic is unencrypted.
+If EFI/POSITRON/AUDIO.KEY exists, the USB drive contains a long-term
+pairing secret. Keep the stick private. Never share or image that file.
 
 Copy this BLE folder to the operator laptop before moving the USB drive.
 The client needs Python 3.11 or newer, Bluetooth and Bleak. With uv,
@@ -21,8 +23,15 @@ controller's scratch buffer count. If LINK DOWN appears, record the error,
 the previous stage and any HCS1, HCS2 and PAGE values. Try typing locally.
 Radio startup stops at that screen. Power off to retry.
 
-At ADVERTISING, run one of these commands in the copied folder on the
-other laptop. For local camera input, aim at the QR. Esc cancels.
+At ADVERTISING, run one of these commands in the trusted operator folder.
+For a paired Linux laptop with PipeWire, wait for "Listening", then press
+F3 on the target. The tones last about four seconds. The microphone closes
+on success or after 30 seconds. Ctrl-C cancels. If the PC speaker is silent
+or F3 is absent, use the QR or type the digits.
+
+  uv run --no-project --with bleak==3.1.0 --with numpy==2.3.5 python ble_control.py --audio
+
+For local camera input, aim at the QR. Esc cancels.
 
   uv run --no-project --with bleak==3.1.0 --with opencv-python==5.1.0.95 --with zxing-cpp==3.2.2 python ble_control.py --camera
 
@@ -39,7 +48,8 @@ When PROGRAM INPUT appears, type on the target. The program echoes your
 keys. Press Enter to finish. Type status on the operator to see the count
 in r0. The program can use your input and the operator can inspect its
 memory. Esc pauses input and returns to LOCAL PAD. F2 replaces the key
-and disconnects the operator. Use Fn with F2 if needed.
+and disconnects the operator. It also enables F3 again on a paired boot.
+Use Fn with F2 or F3 if needed. F2 leaves the USB pairing secret intact.
 
 To exit, power off, remove the USB and start normally. All work in
 POSITRON is volatile. The original numeric loader is EFI/POSITRON/LINK2.EFI

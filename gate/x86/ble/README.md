@@ -5,7 +5,8 @@ user types on the target's built-in keyboard. A second computer can load,
 inspect and replace the running program over Bluetooth Low Energy (BLE).
 The target advertises POSITRON and needs no router, cable, installed OS or
 relay. The operator needs a Bluetooth adapter and the Python client. All
-target state is volatile.
+program state is volatile. Optional audio pairing uses a persistent secret
+on the USB drive and the operator.
 
 ![A program echoing local typing while connected to the modeled Bluetooth operator](../../../bench/results/x86-ble/console.png)
 
@@ -14,11 +15,13 @@ passed. The [Predator](../../../bench/results/X86-BLE.md#predator-over-bluetooth
 reported 34 USB buffers and ran programs over a direct Bluetooth connection
 from the ThinkPad. The [ThinkPad camera](../../../bench/results/X86-BLE.md#physical-qr-scan)
 read the Predator’s QR once and the operator authenticated twice.
+The [F3 tones](../../../bench/results/X86-BLE.md#audio-pairing) also
+worked once on the Predator after a first boot failed during radio loading.
 The ThinkPad has yet to run this image as the target.
 
 | Target | PCI 00:14.0 | Internal USB device | Intel firmware family |
 |---|---|---|---|
-| Acer Predator PH315-52 | 8086:A36D | 8087:0AAA on port 14 | ibt-17-0-1 or ibt-17-16-1, actual revision pending |
+| Acer Predator PH315-52 | 8086:A36D | 8087:0AAA on port 14 | ibt-17-0-1 or ibt-17-16-1, revision 16 file selected on one cold start |
 | ThinkPad X1 Carbon Gen 12 | 8086:7E7D | 8087:0033 on port 10 | ibt-0180-0041, seen in the Linux boot log |
 
 USB and Intel version checks choose the startup path. Both use the same
@@ -123,6 +126,48 @@ Check the backup against the [recorded SHA-256](../../../bench/results/X86-BLE.m
 then copy it over `EFI/BOOT/BOOTX64.EFI` on the **removable volume only**.
 Flush, remount read-only and compare the two files.
 
+## Audio pairing
+
+The prepared ThinkPad and SanDisk already share a pairing secret.
+On a **new** pair, first build and copy the kit as above. Run this once
+from the trusted checkout on the Linux operator while the selected USB
+volume is still writable.
+
+```sh
+python3 -m tools.x86_audio_pair "${USB:?Set USB to the removable FAT mount}"
+sync -f "$USB"
+```
+
+The tool checks the mounted removable volume and its EFI against the
+local build. It creates a random 16-byte secret, refuses to overwrite
+either path and reads both copies back. The operator stores its copy
+in `~/.config/positron/audio.key` (or under `$XDG_CONFIG_HOME`) with
+mode 0600. The USB copy is `EFI/POSITRON/AUDIO.KEY`. A kit made by
+`tools.x86_ble_kit` excludes both. After provisioning, a comparison with
+the kit should show only the added key on a fresh USB. Eject it cleanly.
+
+At **ADVERTISING**, run this on the operator with the default PipeWire
+microphone available. Wait for **Listening** before pressing **F3** on
+the target (Fn+F3 on some keyboards). The target plays about four seconds
+of tones. The client keeps up to six seconds of sound in memory and
+closes the microphone before Bluetooth, on Ctrl-C or after 30 seconds.
+
+```sh
+uv run --no-project --with bleak==3.1.0 --with numpy==2.3.5 python -m harness.x86_ble --audio
+```
+
+Use `--local PATH` when provisioning a separate pair and `--audio PATH`
+when listening for it. F3 works while the key is visible. Try it again
+after the tones finish, or press F2 to start a new session. An absent,
+wrong-sized or all-identical key file disables F3. Some laptops have no
+audible PC speaker route. The QR and hidden prompt still work.
+
+**Keep the USB private.** Anyone who copies the pairing secret and hears
+the challenge can derive that session key. FAT provides no private file
+permissions. Use a trusted operator copy of the client. If a copy is
+lost, stop using that pair, power off the target and provision fresh
+media with a new private operator path. F2 changes only the session.
+
 ## First physical round trip
 
 1. On the ThinkPad enable Bluetooth and prepare the operator with
@@ -138,7 +183,8 @@ Flush, remount read-only and compare the two files.
 3. Wait for **ADVERTISING**. The QR contains the same secret as the 32
    digits. Keep both off chat, recordings and shared screens. Bluetooth
    discovery locates the target. Possession of this secret authorizes
-   commands. This image stores no operator identity between boots.
+   commands. On a [provisioned pair](#audio-pairing), the operator can
+   also listen for a challenge with `--audio`.
 
 For local camera input, aim the operator laptop at the QR. Bring it close
 enough to see the square and its white border. The preview closes after a
@@ -246,6 +292,7 @@ addresses, firmware, screen photos showing secrets and private sessions.
 | LINK DOWN 0000023C or 0000023D | Invalid capability length or unreadable USB controller registers |
 | LINK DOWN 0000023E | The controller reports too few ports for the expected radio |
 | LINK DOWN 0000023F | The controller does not advertise 4 KiB pages |
+| LINK DOWN 00200504 | USB transaction error on Bluetooth bulk IN. If this happens at LOADING RADIO, try booting Windows, enabling Bluetooth, then Restart and F12 to boot the USB. |
 | Other LINK DOWN 000002xx or 0020xxxx | USB identity, ownership, enumeration or transfer error. See [usb.c](usb.c). |
 | LINK DOWN 000003xx, 0030xxxx or 40xxxxxx | Bluetooth event, timeout or controller status. See [hci.c](hci.c). |
 | LINK DOWN 000004xx | Unsupported Intel revision, boot conditions or firmware inputs. See [intel.c](intel.c). |
@@ -314,7 +361,19 @@ A reply carries the next number, rejection bit, machine state, instruction
 index, installed and staged byte counts, r0, the last accepted tag and
 optional data. Its own tag covers ASCII R, the request tag and reply body.
 
-The target generates a fresh 128-bit secret with RDRAND. The status query
+The target draws 128 fresh bits with RDRAND at boot and on F2. Without
+audio these are the session key. With audio they are a public nonce.
+The session key is the first 16 bytes of HMAC-SHA256 under the provisioned
+secret over ASCII `POS1`, byte 1 and the nonce. Replacing byte 1 by byte
+2 gives a separate four-byte check (first four digest bytes). F3 plays
+hex `0F4B1E69`, the nonce, the check and hex `9520`, high nibble first.
+Each nibble n selects 1000 + 100n Hz for 80 ms on the PC speaker. The
+receiver uses the preamble for timing and ignores the closing notes.
+The short check filters bad audio. The client still verifies a fresh
+Bluetooth reply before accepting a session. A recording can interfere
+with pairing and cannot establish physical proximity.
+
+The status query
 uses sequence zero and a random 16-byte challenge. Each accepted action
 advances the number once. An exact retry of the latest action gets the
 saved reply. The operator retries the same bytes after a transport failure,

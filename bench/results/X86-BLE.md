@@ -319,6 +319,57 @@ asyncio.run(trial())
 PYTHON
 ```
 
+## Audio pairing
+
+The [audio build](x86-ble/audio-manifest.json) adds a local F3 key for
+paired boots. The [procedure](../../gate/x86/ble/README.md#audio-pairing)
+uses a shared 16-byte key provisioned separately from the public kit.
+The guest sends a fresh challenge and a short check in 52 audible notes
+at 1–2.5 kHz, 80 ms each. F3 repeats the current challenge until the
+operator authenticates or F2 changes the session. The PIT programming
+follows the [Linux PC speaker driver](https://github.com/torvalds/linux/blob/v6.12/drivers/input/misc/pcspkr.c#L20-L58).
+
+On 16 December 2026 the SanDisk received the loader, guide, client and
+a new pairing secret. The prior three public files were backed up locally.
+The two private copies matched after read-only remount. The other 90 files,
+including the numeric loader, were unchanged. The readback benches below
+use the EFI and six firmware files only.
+
+The [physical run](x86-ble/audio-predator.json) took two boots. The first
+reported **00200504** at **LOADING RADIO 000A4EAC**. This is an xHCI
+transaction error on bulk IN, endpoint 0x82. The phase detail is 675,500
+bytes, the size of the verified revision 16 file. It identifies the
+selection, not the offset reached or the cause of the error. The next
+boot reached ADVERTISING with F3 after a request to restart via Windows.
+The ThinkPad matched one challenge from the default PipeWire microphone,
+closed it and authenticated two independent BLE connections a second apart.
+Both returned `next=1 empty` with no retries. No program or memory was
+changed. No recording, key, address or private screen is included.
+This one success leaves range, noise tolerance and repeatability open.
+
+To repeat the two status checks, follow the physical QR trial above with
+`numpy==2.3.5` in place of the camera packages, import `audio_key` and
+`audio_path` in place of `camera_key` and use `audio_key(audio_path())`.
+Press F3 when the client is listening. To repeat the simulated trials run
+
+```sh
+./positron build gate --platform x86-ble
+for accel in kvm tcg; do
+  uv run --no-project --with numpy==2.3.5 python -m bench.ble_audio --accel "$accel"
+done
+```
+
+The [bench](../ble_audio.py) uses a disposable random key and QEMU’s
+PC speaker WAV backend. The decoder reads 16 kHz PCM from a temporary
+file. On each boot it matched the key on the virtual screen twice,
+rejected a wrong pairing key and authenticated before and after F2.
+The first key failed after F2. Local typing continued during both frames.
+Four other boots per accelerator covered missing, short, uniform and
+overlong keys. Each accepted typing and manual authentication without
+playing F3. The [results](x86-ble/audio.json) also include two QR trials,
+seven normal operator trials including two readbacks, and two unsupported
+device checks on this build.
+
 ## Physical evidence and open work
 
 The Predator PH315-52 reported Intel USB host 8086:A36D and Bluetooth
@@ -373,9 +424,9 @@ Predator's expected Jefferson Peak family, [Intel's Linux driver](https://github
 uses hardware variant, hardware revision and firmware revision. The
 device revision from Read Boot Parameters selects files for other,
 older families. The three version fields are checked by the guest before
-a cold download. The physical Predator's Read Version response remains
-unknown. The successful run did not distinguish a warm controller from a
-cold firmware download. Radio range, physical key revocation, recovery
+a cold download. The audio build selected revision 16 on one failed
+physical boot. The successful runs did not distinguish a warm controller
+from a cold firmware download. Radio range, physical key revocation, recovery
 after a controller failure and the ThinkPad as a target remain open. This image inherits firmware
 page tables and lacks independent recovery from a privileged driver
 failure. It does not establish the isolation of the ring-3 test image.

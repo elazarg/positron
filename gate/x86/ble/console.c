@@ -48,9 +48,19 @@ static void redraw(void) {
     box(&panel, 268 + (cursor % COLS) * 12, 201 + (cursor / COLS) * 18, 10, 2, CYAN);
 }
 
+static void sound_label(int active) {
+    box(&panel, 0, 120, 396, 9, BG);
+    text(&panel, 0, 120, 1, CYAN, active ? "PAIRING TONES" : "F3  PLAY PAIRING TONES");
+}
+
 int keyboard_step(void) {
     redraw();
     int key = key_poll();
+    if (visible && audio_enabled) {
+        int change = audio_step(key == 257);
+        if (change) sound_label(change > 0);
+    }
+    if (key == 257) return 0;
     if (key == 256) return 1;
     if (key == 27)
         local_pause();
@@ -105,6 +115,7 @@ void disconnected(void) {
 void show_auth(u32 next) {
     phase("OPERATOR", next);
     if (!verified) {
+        audio_stop();
         box(&panel, 0, 94, 496, 66, BG);
         text(&panel, 0, 110, 2, GREEN, "AUTHENTICATED");
         visible = 0;
@@ -113,6 +124,8 @@ void show_auth(u32 next) {
 }
 
 _Noreturn void stop(u32 code) {
+    visible = 0;
+    audio_stop();
     box(&panel, 0, 94, 496, 66, BG);
     status_line("LINK DOWN", code);
     text(&panel, 0, 110, 2, RED, "LOCAL KEYBOARD ONLY");
@@ -172,11 +185,14 @@ static u64 random_word(void) {
 void rekey(void) {
     u64 secret[2] = {random_word(), random_word()};
     if (secret[0] == secret[1]) stop(0x502);
+    audio_stop();
+    audio_prepare((u8 *)secret);
     seed_init((u8 *)secret);
     visible = 1;
     verified = 0;
     box(&panel, 0, 94, 496, 66, BG);
     text(&panel, 0, 108, 1, DIM, "PRIVATE BOOT KEY / ENTER ON THE OPERATOR / DO NOT SHARE");
+    if (audio_enabled) sound_label(0);
     char hex[33] = {0};
     for (u32 i = 0; i < 32; i++)
         hex[i] = "0123456789ABCDEF"[(((u8 *)secret)[i / 2] >> (i % 2 ? 0 : 4)) & 15];

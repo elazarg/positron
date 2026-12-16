@@ -1,0 +1,105 @@
+{
+  "tones": [
+    {
+      "accel": "kvm",
+      "efi_sha256": "d4cef237ccb47bdaffc99ef22d03230c917f079f275ca7c8e05aec1ec61fb2ec",
+      "physical": false,
+      "source": "QEMU PC speaker, 16 kHz mono PCM",
+      "authenticated_status_reads": 2,
+      "wrong_pairing_key_rejected": true,
+      "typing_during_playback": true,
+      "previous_key_rejected_after_f2": true,
+      "unpaired_or_invalid_key_boots": 4
+    },
+    {
+      "accel": "tcg",
+      "efi_sha256": "d4cef237ccb47bdaffc99ef22d03230c917f079f275ca7c8e05aec1ec61fb2ec",
+      "physical": false,
+      "source": "QEMU PC speaker, 16 kHz mono PCM",
+      "authenticated_status_reads": 2,
+      "wrong_pairing_key_rejected": true,
+      "typing_during_playback": true,
+      "previous_key_rejected_after_f2": true,
+      "unpaired_or_invalid_key_boots": 4
+    }
+  ],
+  "qr": [
+    {
+      "accel": "kvm",
+      "physical": false,
+      "efi_sha256": "d4cef237ccb47bdaffc99ef22d03230c917f079f275ca7c8e05aec1ec61fb2ec",
+      "scans_equal_to_digits": 2,
+      "authenticated": 2,
+      "cleared_after_auth": 2,
+      "old_key_rejected": true,
+      "vectors": {
+        "reference_matches": 256,
+        "decoded": 256,
+        "perspective_and_blur": 32
+      }
+    },
+    {
+      "accel": "tcg",
+      "physical": false,
+      "efi_sha256": "d4cef237ccb47bdaffc99ef22d03230c917f079f275ca7c8e05aec1ec61fb2ec",
+      "scans_equal_to_digits": 2,
+      "authenticated": 2,
+      "cleared_after_auth": 2,
+      "old_key_rejected": true,
+      "vectors": {
+        "reference_matches": 256,
+        "decoded": 256,
+        "perspective_and_blur": 32
+      }
+    }
+  ],
+  "columns": [
+    "connections",
+    "retries",
+    "sum"
+  ],
+  "operator_runs": {
+    "warm": [
+      4,
+      1,
+      91
+    ],
+    "kvm-16": [
+      4,
+      1,
+      91
+    ],
+    "kvm-ax211": [
+      4,
+      1,
+      91
+    ],
+    "tcg-16": [
+      4,
+      1,
+      91
+    ],
+    "tcg-ax211": [
+      4,
+      1,
+      91
+    ],
+    "readback-16": [
+      4,
+      1,
+      91
+    ],
+    "readback-ax211": [
+      4,
+      1,
+      91
+    ]
+  },
+  "unknown_usb_rejected_with_local_typing": [
+    "kvm",
+    "tcg"
+  ],
+  "verified_usb_files": 94,
+  "unchanged_files": 90,
+  "pair_matched_after_read_only_remount": true
+}

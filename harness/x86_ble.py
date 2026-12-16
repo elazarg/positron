@@ -276,7 +276,7 @@ async def command(op, line):
 
 
 def private_key(path):
-    """Read a boot key kept locally for repeat operator calls on Linux."""
+    """Read a private operator key on Linux."""
     if os.name != "posix":
         raise ValueError("Use the private prompt on this operating system")
     with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as stream:
@@ -289,8 +289,77 @@ def private_key(path):
             raise ValueError("Expected your own private mode 0600 key file")
         key = stream.read(17)
     if len(key) != 16:
-        raise ValueError("Expected a 16-byte boot key file")
+        raise ValueError("Expected a 16-byte key file")
     return key
+
+
+def audio_path():
+    config = os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config"
+    return Path(config) / "positron/audio.key"
+
+
+def decode_tones(pcm, root):
+    """Find one checked challenge in up to six seconds of mono 16 kHz s16le."""
+    import numpy as np
+
+    # A 40 ms window every 10 ms, sampling the 16 bins at 1000..2500 Hz.
+    if len(pcm) < 120000:
+        return None
+    samples = np.frombuffer(pcm[-192000:], dtype="<i2")
+    windows = np.lib.stride_tricks.sliding_window_view(samples, 640)[::160]
+    spectrum = np.abs(np.fft.rfft(windows * np.hanning(640)))
+    notes = spectrum[:, 40:101:4].argmax(axis=1)
+    # Try all alignments, allowing small differences in playback rate.
+    for step in (8, 7.95, 8.05, 7.9, 8.1, 7.85, 8.15):
+        offsets = np.rint(np.arange(48) * step).astype(int)
+        starts = np.arange(len(notes) - offsets[-1])
+        sync = notes[starts[:, None] + offsets[:8]]
+        matches = (sync == [0, 15, 4, 11, 1, 14, 6, 9]).sum(axis=1)
+        for start in starts[matches >= 6]:
+            data = notes[start + offsets[8:]]
+            packet = bytes((16 * data[::2] + data[1::2]).astype("u1"))
+            nonce = packet[:16]
+            if hmac.compare_digest(packet[16:], tag(root, b"POS1\x02" + nonce)[:4]):
+                return tag(root, b"POS1\x01" + nonce)
+    return None
+
+
+def audio_key(path):
+    """Listen locally for a limited time. Close the microphone before BLE."""
+    import select
+    import subprocess
+
+    root = private_key(path)
+    import numpy  # noqa: F401  Check availability before opening the microphone.
+
+    command = ["pw-record", "--raw", "--rate", "16000", "--channels", "1", "--format", "s16", "-"]
+    pcm = bytearray()
+    with subprocess.Popen(command, stdout=subprocess.PIPE, bufsize=0) as mic:
+        try:
+            print("Listening for 30 seconds. Press F3 on the target. Ctrl-C cancels.", flush=True)
+            end = time.monotonic() + 30
+            pending = 0
+            while time.monotonic() < end:
+                if not select.select([mic.stdout], [], [], 0.25)[0]:
+                    continue
+                chunk = mic.stdout.read(8192)
+                if not chunk:
+                    raise OSError("Microphone unavailable. Check the PipeWire input.")
+                pcm.extend(chunk)
+                del pcm[:-192000]
+                pending += len(chunk)
+                if pending >= 6400:
+                    pending = 0
+                    key = decode_tones(pcm[:len(pcm) & ~1], root)
+                    if key:
+                        return key
+            raise TimeoutError("No matching tones. Retry closer, use the camera or type the key.")
+        finally:
+            mic.terminate()
+            try:
+                mic.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                mic.kill()
 
 
 def frame_key(frame):
@@ -341,6 +410,8 @@ async def main(args):
     link = Bluetooth(args.address)
     if args.key_file:
         key = private_key(args.key_file)
+    elif args.audio:
+        key = audio_key(args.audio)
     elif args.camera is not None:
         key = camera_key(args.camera)
     else:
@@ -383,18 +454,22 @@ if __name__ == "__main__":
     parser.add_argument(
         "--camera", type=int, nargs="?", const=0, help="scan boot QR with camera N (default 0)"
     )
+    parser.add_argument(
+        "--audio", type=Path, nargs="?", const=audio_path(),
+        help="listen for F3 tones with PipeWire and a provisioned pairing key (Linux)",
+    )
     parser.add_argument("--address", help="Bluetooth device address if several targets are present")
     parser.add_argument(
         "-c", "--command", action="append", default=[], help="run in order, then disconnect"
     )
     args = parser.parse_args()
-    if args.camera is not None and args.key_file:
-        parser.error("Choose one of --camera and --key-file")
+    if sum(x is not None for x in (args.camera, args.key_file, args.audio)) > 1:
+        parser.error("Choose one of --audio, --camera and --key-file")
     try:
         asyncio.run(main(args))
     except (KeyboardInterrupt, EOFError):
         pass
     except ImportError as exc:
-        parser.exit(1, f"{exc}. Install bleak for Bluetooth and opencv-python and zxing-cpp for QR.\n")
+        parser.exit(1, f"{exc}. Use bleak for Bluetooth, numpy for audio, opencv-python and zxing-cpp for QR.\n")
     except (OSError, ValueError) as exc:
         parser.exit(1, f"{exc}\n")

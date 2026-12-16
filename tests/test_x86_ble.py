@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import ctypes
+import importlib.util
 import os
 import shutil
 import subprocess
@@ -15,10 +16,69 @@ from unittest.mock import Mock, patch
 
 from bench import ble_timing
 from harness import x86_ble as ble
-from tools import build_x86, x86_ble_kit
+from tools import build_x86, x86_audio_pair, x86_ble_kit
 
 
 class ProtocolTests(unittest.TestCase):
+    @unittest.skipUnless(os.name == "posix", "Linux provisioning")
+    def test_audio_pair_creates_private_matching_keys_and_never_replaces_either(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(
+            x86_audio_pair, "check_volume", return_value=-1
+        ):
+            volume = Path(tmp) / "usb"
+            local = Path(tmp) / "config/audio.key"
+            target = volume / "EFI/POSITRON/AUDIO.KEY"
+            target.parent.mkdir(parents=True)
+            x86_audio_pair.provision(volume, local)
+            key = ble.private_key(local)
+            self.assertEqual(key, target.read_bytes())
+            with self.assertRaises(ValueError):
+                x86_audio_pair.provision(volume, local.with_name("another"))
+            target.unlink()
+            with self.assertRaises(ValueError):
+                x86_audio_pair.provision(volume, local)
+            self.assertFalse(target.exists())
+            self.assertEqual(key, ble.private_key(local))
+
+    @unittest.skipUnless(importlib.util.find_spec("numpy"), "optional audio decoder")
+    def test_audio_delay_noise_drift_and_wrong_key(self):
+        import numpy as np
+
+        root = bytes(range(16))
+        nonce = bytes(reversed(root))
+        key = ble.tag(root, b"POS1\x01" + nonce)
+        check = ble.tag(root, b"POS1\x02" + nonce)[:4]
+        data = bytes.fromhex("0f4b1e69") + nonce + check
+        for length in (1264, 1280, 1296):
+            syms = [int(c, 16) for c in data.hex()]
+            hz = np.repeat(1000 + 100 * np.array(syms), length)
+            signal = 4000 * np.sin(2 * np.pi * np.cumsum(hz) / 16000)
+            signal = np.pad(signal, (7017, 2345))
+            signal += np.random.default_rng(7).normal(0, 2500, len(signal))
+            pcm = signal.astype("<i2").tobytes()
+            self.assertEqual(ble.decode_tones(pcm, root), key)
+            self.assertIsNone(ble.decode_tones(pcm, bytes(16)))
+            self.assertIsNone(ble.decode_tones(pcm[:-24000], root))
+        self.assertIsNone(ble.decode_tones(bytes(192000), root))
+
+    def test_audio_closes_microphone_on_success_cancel_and_error(self):
+        with patch.dict("sys.modules", {"numpy": Mock()}), patch.object(
+            ble, "private_key", return_value=bytes(16)
+        ), patch("subprocess.Popen") as popen, patch("select.select", return_value=([1], [], [])), \
+                patch.object(ble, "decode_tones") as decode, patch("builtins.print"):
+            mic = popen.return_value.__enter__.return_value
+            mic.stdout.read.return_value = bytes(8192)
+            decode.return_value = bytes(range(16))
+            self.assertEqual(ble.audio_key(None), decode.return_value)
+            decode.side_effect = KeyboardInterrupt
+            with self.assertRaises(KeyboardInterrupt):
+                ble.audio_key(None)
+            mic.stdout.read.return_value = b""
+            with self.assertRaises(OSError):
+                ble.audio_key(None)
+            self.assertEqual(mic.terminate.call_count, 3)
+            self.assertEqual(mic.wait.call_count, 3)
+
     def test_camera_key_is_one_exact_hex_symbol(self):
         decoder = Mock()
         key = bytes(range(16))
@@ -386,13 +446,13 @@ class MachineTests(unittest.IsolatedAsyncioTestCase):
             return [c for key in bytes.fromhex(text) if (c := self.lib.scan(mode, key)) >= 0]
 
         # Shift + A, release, repeated b make, Caps Lock, A, 1, Caps off,
-        # question mark, space, Tab, Backspace, Enter, extended arrow, Esc, F2.
-        expected = [*b"AbA1? \t\b\n\x1b", 256]
+        # question mark, space, Tab, Backspace, Enter, extended arrow, Esc, F2, F3.
+        expected = [*b"AbA1? \t\b\n\x1b", 256, 257]
         self.assertEqual(
             keys(
                 1,
                 "2a 1e 9e aa 30 30 b0 3a ba 1e 9e 02 82 3a ba "
-                "36 35 b5 b6 39 b9 0f 8f 0e 8e 1c 9c e0 48 e0 c8 01 81 3c bc",
+                "36 35 b5 b6 39 b9 0f 8f 0e 8e 1c 9c e0 48 e0 c8 01 81 3c bc 3d bd",
             ),
             expected,
         )
@@ -401,7 +461,7 @@ class MachineTests(unittest.IsolatedAsyncioTestCase):
                 0,
                 "12 1c f0 1c f0 12 32 32 f0 32 58 f0 58 1c f0 1c 16 f0 16 58 f0 58 "
                 "59 4a f0 4a f0 59 29 f0 29 0d f0 0d 66 f0 66 5a f0 5a "
-                "e0 75 e0 f0 75 76 f0 76 06 f0 06",
+                "e0 75 e0 f0 75 76 f0 76 06 f0 06 04 f0 04",
             ),
             expected,
         )

@@ -242,7 +242,7 @@ class Controller:
 
 
 @contextmanager
-def boot(accel="tcg", image=None, revision=None, files=None, *, trace=None):
+def boot(accel="tcg", image=None, revision=None, files=None, *, trace=None, speaker=False):
     with tempfile.TemporaryDirectory() as tmp, socket.socket(socket.AF_UNIX) as listener:
         work = Path(tmp)
         if image is None:
@@ -253,6 +253,9 @@ def boot(accel="tcg", image=None, revision=None, files=None, *, trace=None):
                 (x86_boot.OVMF / f"OVMF_{name.upper()}_4M.fd").read_bytes()
             )
         args = x86_boot._argv(accel, standalone=True)
+        if speaker:
+            args[args.index("-machine") + 1] += ",pcspk-audiodev=tones"
+            args += ["-audiodev", "wav,id=tones,path=tones.wav,out.frequency=16000,out.channels=1"]
         if trace is not None:
             args += [
                 "-msg",
@@ -289,6 +292,8 @@ def boot(accel="tcg", image=None, revision=None, files=None, *, trace=None):
         try:
             with listener.accept()[0] as sock:
                 radio = Controller(sock, revision, files)
+                if speaker:
+                    radio.wav = work / "tones.wav"
                 QmpClient.wait_for_socket(str(work / "qmp.sock"), time.monotonic() + 8)
                 with QmpClient(str(work / "qmp.sock"), timeout=4) as monitor:
 

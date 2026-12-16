@@ -263,11 +263,18 @@ Both paths then share one HCI, ATT and program protocol. A Bluetooth
 peripheral carries authenticated messages from one operator. Discovery is
 public. The local console presents a fresh secret as hex digits and a QR
 encoding the same digits. The operator can enter or scan it locally.
+An optional shared 128-bit key lives on the boot medium and the Linux
+operator. On these boots the loader derives the session secret from fresh
+randomness and this key. F3 plays the random challenge and a short check
+via PIT channel 2. The [operator](gate/x86/ble/README.md#audio-pairing)
+derives the same secret, closes its microphone and verifies a fresh status
+over BLE. Anyone with a copy of the USB key and the tones can do the same.
+This offers no proof of proximity or persistent machine identity.
 The first authenticated request erases both representations from the
 display. F2 replaces both and invalidates the old secret. Each accepted
 number has at most one effect under the current volatile key. The most recent
 receipt survives a disconnect. An authenticated status query has a fresh
-challenge and leaves that receipt alone. Power loss discards everything.
+challenge and leaves that receipt alone. Power loss discards session state.
 The target requests disconnection after 15 seconds without an accepted
 message on a fresh link, or after 45 seconds between accepted messages.
 Discovery traffic cannot keep the link open indefinitely. Repeated connection

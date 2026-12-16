@@ -158,6 +158,8 @@ static void radio_files(struct boot_services *bs, void *device) {
     struct file *root = 0;
     if (volume->open_volume(volume, &root) || !root) return;
 #ifdef BLE_BOOT
+    if (read_local(root, u"\\EFI\\POSITRON\\AUDIO.KEY", audio_root, sizeof(audio_root)) == 16)
+        for (u32 i = 1; i < 16; i++) audio_enabled |= audio_root[i] ^ audio_root[0];
     sfi_size[0] = read_local(root, u"\\EFI\\POSITRON\\BT0.SFI", sfi[0], sizeof(sfi[0]));
     sfi_size[1] = read_local(root, u"\\EFI\\POSITRON\\BT16.SFI", sfi[1], sizeof(sfi[1]));
     sfi_size[2] = read_local(root, u"\\EFI\\POSITRON\\BTAX.SFI", sfi[2], sizeof(sfi[2]));
