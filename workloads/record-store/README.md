@@ -54,7 +54,9 @@ without a valid commit was never acknowledged and its slot is reused. The
 following make the store read-only, and none is repaired: an uncommitted slot
 below a later commit, a commit with the wrong sequence, a commit whose record
 does not validate, and an id committed twice. Ids named by damaged history
-are answered `quarantined`.
+are answered `quarantined`, and so is any id the store does not know: the
+damage may have destroyed its commit, so the store cannot say it was never
+stored.
 
 A read that fails during this scan is not damage. The store then holds
 nothing in its index, reports `device-lost`, and answers every request for

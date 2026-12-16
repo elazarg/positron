@@ -357,8 +357,16 @@ impl Store {
             return (UNCERTAIN, 0);
         }
         let Some(at) = self.find(id) else {
-            // A store that was never read cannot be said to lack anything.
-            return (if self.unrecovered { IO_ERROR } else { NOT_FOUND }, 0);
+            // Absence can be asserted only of a store that was read and found
+            // whole. A damaged history may have lost the commit for this id.
+            let status = if self.unrecovered {
+                IO_ERROR
+            } else if self.state & STATE_QUARANTINED != 0 {
+                QUARANTINED
+            } else {
+                NOT_FOUND
+            };
+            return (status, 0);
         };
         let entry = self.index[at];
         if entry.flags & ENTRY_QUARANTINED != 0 {

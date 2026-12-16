@@ -370,6 +370,9 @@ def quarantine(client: Any, timeline: Any) -> dict[str, Any]:
             missing.append(ident)
         elif got.get("status") == "ok":
             wrong.append({"id": ident, "why": "bytes were returned for damaged history"})
+        elif got.get("status") == "not-found":
+            wrong.append({"id": ident, "why": "a record lost to the damage was reported "
+                                              "as never stored"})
     for ident, digest in (case.get("intact") or {}).items():
         got = gets.get(ident)
         if got is None:

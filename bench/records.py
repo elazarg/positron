@@ -28,6 +28,7 @@ import os
 import platform
 import queue
 import random
+import re
 import shutil
 import subprocess
 import sys
@@ -157,6 +158,8 @@ class LiveRig(Rig):
                 "boot_id": f"{boot_id:016x}", "stat": attached.get("stat"),
                 "attach_error": attached.get("error"),
                 "io_timeout_ms": self.world.resolved["io_timeout_ms"],
+                "images": self.world.resolved["images"],
+                "qemu_args": self.world.resolved["qemu_args"],
                 "fresh_ram": "a new QEMU process"}
 
     def _end(self, killed: bool) -> dict[str, Any]:
@@ -407,9 +410,12 @@ def verify(root: Path) -> int:
 
 
 def archive(source: Path, destination: Path) -> None:
-    """Copy a run's evidence: logs and transcripts compressed, blobs stored once.
+    """Copy a run's evidence: logs compressed, transcript blobs stored once.
 
-    Disk images, the gate port's raw byte stream and QEMU's sockets are left
+    Everything a trial is scored from is kept for every trial. The gate
+    transcript of each boot is kept for the first repetition of a trial only;
+    `timeline.json` carries the per-boot counts taken from the others. Disk
+    images, the gate port's raw byte stream and QEMU's sockets are left
     behind. `media.json` is the offline scan of each final image.
     """
     destination.mkdir(parents=True, exist_ok=True)
@@ -426,13 +432,15 @@ def archive(source: Path, destination: Path) -> None:
         for name in ("client.jsonl", "disk-log.json"):
             if (item / name).is_file():
                 _gzip(item / name, target / f"{name}.gz")
+        if re.search(r"-run([2-9]|[1-9][0-9]+)$", item.name):
+            continue
         for boot in sorted(item.glob("boot-*")):
+            if not (boot / "transcript.jsonl").is_file():
+                continue
             (target / boot.name).mkdir(exist_ok=True)
-            for name in ("world.json", "qemu.log"):
-                if (boot / name).is_file():
-                    shutil.copyfile(boot / name, target / boot.name / name)
-            if (boot / "transcript.jsonl").is_file():
-                _gzip(boot / "transcript.jsonl", target / boot.name / "transcript.jsonl.gz")
+            _gzip(boot / "transcript.jsonl", target / boot.name / "transcript.jsonl.gz")
+            if (boot / "qemu.log").is_file():
+                shutil.copyfile(boot / "qemu.log", target / boot.name / "qemu.log")
             for blob in (boot / "transcript.jsonl.blobs").glob("*"):
                 blobs.mkdir(exist_ok=True)
                 if not (blobs / blob.name).exists():

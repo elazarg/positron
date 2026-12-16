@@ -291,6 +291,11 @@ class QuarantineTests(Outcomes):
         self.outcome(v.quarantine(self.log(bad="ok").records, self.timeline()), v.FAIL)
         self.outcome(v.quarantine(self.log(good="quarantined").records, self.timeline()), v.FAIL)
 
+    def test_counterexample_a_record_lost_to_the_damage_called_never_stored(self) -> None:
+        # What the guest answered for a record whose commit marker was erased,
+        # until the first full run showed it.
+        self.outcome(v.quarantine(self.log(bad="not-found").records, self.timeline()), v.FAIL)
+
     def test_counterexample_the_damage_went_unreported(self) -> None:
         log = Log().attach().attach().put("new", status="read-only").get("bad", "quarantined")
         self.outcome(v.quarantine(log.records, self.timeline()), v.FAIL)

@@ -136,7 +136,6 @@ class OfflineTests(unittest.TestCase):
         (boot / "transcript.jsonl.blobs").mkdir(parents=True)
         (boot / "transcript.jsonl").write_text('{"seq": 0}\n')
         (boot / "transcript.jsonl.blobs" / "abc").write_bytes(b"blob")
-        (boot / "world.json").write_text("{}\n")
         (self.root / "run" / "summary.json").write_text("{}\n")
         archive = self.root / "archive"
         records.archive(self.root / "run", archive)
@@ -148,6 +147,18 @@ class OfflineTests(unittest.TestCase):
         self.assertTrue((archive / "good" / "client.jsonl.gz").is_file())
         self.assertFalse((archive / "good" / "client.jsonl").exists())
         self.assertEqual(records.rescore(archive / "good")["rescored"], v.PASS)
+
+    def test_the_archive_keeps_transcripts_for_the_first_repetition_only(self) -> None:
+        for name in ("good-run1", "good-run2", "good-run12"):
+            boot = self.trial(name, "healthy", v.PASS) / "boot-1"
+            boot.mkdir()
+            (boot / "transcript.jsonl").write_text('{"seq": 0}\n')
+        archive = self.root / "archive"
+        records.archive(self.root / "run", archive)
+        self.assertTrue((archive / "good-run1" / "boot-1" / "transcript.jsonl.gz").is_file())
+        for name in ("good-run2", "good-run12"):
+            self.assertFalse((archive / name / "boot-1").exists())
+            self.assertEqual(records.rescore(archive / name)["rescored"], v.PASS)
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(records.verify(archive), 0)
 

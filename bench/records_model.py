@@ -122,8 +122,11 @@ class Service:
             return answer(rf.UNCERTAIN)
         entry = self.index.get(ident)
         if entry is None:
-            # A store that was never read cannot be said to lack anything.
-            return answer(rf.IO_ERROR if self.state & rf.STATE_DEVICE_LOST else rf.NOT_FOUND)
+            # Absence can be asserted only of a store that was read and found
+            # whole. A damaged history may have lost the commit for this id.
+            if self.state & rf.STATE_DEVICE_LOST:
+                return answer(rf.IO_ERROR)
+            return answer(rf.QUARANTINED if self.state & rf.STATE_QUARANTINED else rf.NOT_FOUND)
         try:
             area = self.disk.read(rf.slot_sector(entry["slot"]) * rf.SECTOR, rf.RECORD_BYTES)
         except DiskError:

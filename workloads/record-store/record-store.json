@@ -2,7 +2,7 @@
  "args": {},
  "bss_bytes": 288,
  "built_from": "workloads/record-store",
- "elf_sha256": "sha256:ae56ceace80c5d7ca075616d170ca99f0034955eb1a09f96400f276a2085e75c",
+ "elf_sha256": "sha256:c0ed1ee373f4aab2a8d0660731ac29a3c115e8f7ef5b31f8384db1937acfdd1c",
  "entry": 2150105088,
  "load_addr": 2150105088,
  "machine": "riscv64",
@@ -11,7 +11,7 @@
  "priv": "S",
  "segments": [
   {
-   "len": 10242,
+   "len": 10250,
    "paddr": 2150105088,
    "perm": "r-x",
    "zeros": 0
@@ -29,7 +29,7 @@
    "zeros": 288
   }
  ],
- "sha256": "sha256:ccf0c27e2e93294aa99996f98df7a597bc0c4108e053bb449a647121d84fa1e5",
+ "sha256": "sha256:71c50c468e2a94cf7589103ffc118981d89629bcc05b9fd8561738fe671a7323",
  "sidecar_version": 1,
  "size": 10896,
  "symbols": {
@@ -44,15 +44,15 @@
   "_RNvMNtNtCs82pF0pqDFf4_12record_store7service5storeNtB2_5Store4find": 2150106272,
   "_RNvMNtNtCs82pF0pqDFf4_12record_store7service5storeNtB2_5Store7recover": 2150106368,
   "_RNvMNtNtCs82pF0pqDFf4_12record_store7service6sha256NtB2_6Sha2568compress": 2150107442,
-  "_RNvNtCs60gRTuvmiBG_4core9panicking18panic_bounds_check": 2150113808,
-  "_RNvNtCs60gRTuvmiBG_4core9panicking9panic_fmt": 2150113770,
+  "_RNvNtCs60gRTuvmiBG_4core9panicking18panic_bounds_check": 2150113816,
+  "_RNvNtCs60gRTuvmiBG_4core9panicking9panic_fmt": 2150113778,
   "_RNvNtCs82pF0pqDFf4_12record_store7service11stream_read": 2150107932,
   "_RNvNtCs82pF0pqDFf4_12record_store7service12stream_write": 2150108030,
   "_RNvNtCs82pF0pqDFf4_12record_store7service7publish": 2150108134,
   "_RNvNtCs82pF0pqDFf4_12record_store7service7respond": 2150108212,
-  "_RNvNtCsf0xtwyVVZZG_17compiler_builtins3mem6memcpy": 2150113864,
-  "_RNvNtCsf0xtwyVVZZG_17compiler_builtins3mem7memmove": 2150114290,
-  "_RNvNtNtCs60gRTuvmiBG_4core5slice5index16slice_index_fail": 2150113792,
+  "_RNvNtCsf0xtwyVVZZG_17compiler_builtins3mem6memcpy": 2150113872,
+  "_RNvNtCsf0xtwyVVZZG_17compiler_builtins3mem7memmove": 2150114298,
+  "_RNvNtNtCs60gRTuvmiBG_4core5slice5index16slice_index_fail": 2150113800,
   "_RNvNtNtCs82pF0pqDFf4_12record_store7service3blk8discover": 2150108522,
   "_RNvNtNtCs82pF0pqDFf4_12record_store7service5store12parse_header": 2150108610,
   "_RNvNtNtCs82pF0pqDFf4_12record_store7service5store12write_header": 2150109384,
@@ -60,10 +60,10 @@
   "__bss_end": 2150115984,
   "__bss_start": 2150115696,
   "_record_start": 2150105088,
-  "memcmp": 2150113824,
-  "memcpy": 2150115322,
-  "memmove": 2150113856,
-  "memset": 2150115204,
+  "memcmp": 2150113832,
+  "memcpy": 2150115330,
+  "memmove": 2150113864,
+  "memset": 2150115212,
   "record_start": 2150110320
  }
 }
