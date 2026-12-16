@@ -1,0 +1,27 @@
+{"type":"attach","relay":"r1","pid":102786,"t":6854.571083098,"wall":1797420177.23878,"found":{"session":"c18e7808","next":1,"value":43,"last":"boot","state":"ready","entry":""},"resolved":[],"unsettled":[],"resident":"none","damaged":false,"gap":null,"unrecorded":[]}
+{"type":"alive","relay":"r1","t":6854.5815515}
+{"type":"gap","relay":"r1","t":6854.690677715,"kind":"worker","to":6854.683648989,"pending":"2","from":6854.581042473}
+{"type":"worker","relay":"r1","t":6854.692120001,"event":"attached","lease":1,"worker":"w1","generation":1}
+{"type":"alive","relay":"r1","t":6855.585486033}
+{"type":"intent","relay":"r1","t":6856.219878729,"session":"c18e7808","sequence":1,"command":"add 16","outcome":"unknown","reply":null,"acknowledgement":"not sent","missing":[],"predicted":{"session":"c18e7808","next":2,"value":59,"last":"add","state":"returned"},"origin":"input","key":"2"}
+{"type":"receipt","relay":"r1","t":6856.563637967,"session":"c18e7808","sequence":1,"command":"add 16","outcome":"committed","reply":{"session":"c18e7808","next":2,"value":59,"last":"add","state":"returned"},"acknowledgement":"not sent","missing":[]}
+{"type":"receipt","relay":"r1","t":6856.573520555,"session":"c18e7808","sequence":1,"command":"add 16","outcome":"committed","reply":{"session":"c18e7808","next":2,"value":59,"last":"add","state":"returned"},"acknowledgement":"sent","missing":[]}
+{"type":"alive","relay":"r1","t":6856.621770979}
+{"type":"alive","relay":"r1","t":6857.632935358}
+{"type":"intent","relay":"r1","t":6858.151362773,"session":"c18e7808","sequence":2,"command":"xor 3","outcome":"unknown","reply":null,"acknowledgement":"not sent","missing":[],"predicted":{"session":"c18e7808","next":3,"value":56,"last":"xor","state":"returned"},"origin":"input","key":"3"}
+{"type":"receipt","relay":"r1","t":6858.489202075,"session":"c18e7808","sequence":2,"command":"xor 3","outcome":"committed","reply":{"session":"c18e7808","next":3,"value":56,"last":"xor","state":"returned"},"acknowledgement":"not sent","missing":[]}
+{"type":"receipt","relay":"r1","t":6858.499406712,"session":"c18e7808","sequence":2,"command":"xor 3","outcome":"committed","reply":{"session":"c18e7808","next":3,"value":56,"last":"xor","state":"returned"},"acknowledgement":"sent","missing":[]}
+{"type":"worker","relay":"r1","t":6858.542579951,"event":"lost","lease":1,"why":"ConnectionError: Peer disconnected"}
+{"type":"alive","relay":"r1","t":6858.638503816}
+{"type":"gap","relay":"r1","t":6858.646851224,"kind":"worker","to":6858.638499635,"pending":"2","from":6858.542566492}
+{"type":"worker","relay":"r1","t":6858.647597473,"event":"attached","lease":2,"worker":"w2","generation":2}
+{"type":"intent","relay":"r1","t":6858.666560746,"session":"c18e7808","sequence":3,"command":"add 4","outcome":"unknown","reply":null,"acknowledgement":"not sent","missing":[],"predicted":{"session":"c18e7808","next":4,"value":60,"last":"add","state":"returned"},"origin":"input","key":"2"}
+{"type":"receipt","relay":"r1","t":6859.009635089,"session":"c18e7808","sequence":3,"command":"add 4","outcome":"committed","reply":{"session":"c18e7808","next":4,"value":60,"last":"add","state":"returned"},"acknowledgement":"not sent","missing":[]}
+{"type":"receipt","relay":"r1","t":6859.018761825,"session":"c18e7808","sequence":3,"command":"add 4","outcome":"committed","reply":{"session":"c18e7808","next":4,"value":60,"last":"add","state":"returned"},"acknowledgement":"sent","missing":[]}
+{"type":"intent","relay":"r1","t":6859.089601689,"session":"c18e7808","sequence":4,"command":"spin","outcome":"unknown","reply":null,"acknowledgement":"not sent","missing":[],"predicted":{"session":"c18e7808","next":5,"value":60,"last":"spin","state":"preempted"},"origin":"input","key":"5"}
+{"type":"receipt","relay":"r1","t":6859.4339148,"session":"c18e7808","sequence":4,"command":"spin","outcome":"committed","reply":{"session":"c18e7808","next":5,"value":60,"last":"spin","state":"preempted"},"acknowledgement":"not sent","missing":[]}
+{"type":"receipt","relay":"r1","t":6859.442960429,"session":"c18e7808","sequence":4,"command":"spin","outcome":"committed","reply":{"session":"c18e7808","next":5,"value":60,"last":"spin","state":"preempted"},"acknowledgement":"sent","missing":[]}
+{"type":"intent","relay":"r1","t":6859.498178228,"session":"c18e7808","sequence":5,"command":"xor 1","outcome":"unknown","reply":null,"acknowledgement":"not sent","missing":[],"predicted":{"session":"c18e7808","next":6,"value":61,"last":"xor","state":"returned"},"origin":"input","key":"3"}
+{"type":"receipt","relay":"r1","t":6859.840543075,"session":"c18e7808","sequence":5,"command":"xor 1","outcome":"committed","reply":{"session":"c18e7808","next":6,"value":61,"last":"xor","state":"returned"},"acknowledgement":"not sent","missing":[]}
+{"type":"receipt","relay":"r1","t":6859.849365351,"session":"c18e7808","sequence":5,"command":"xor 1","outcome":"committed","reply":{"session":"c18e7808","next":6,"value":61,"last":"xor","state":"returned"},"acknowledgement":"sent","missing":[]}
+{"type":"alive","relay":"r1","t":6859.85013634}

@@ -1,0 +1,118 @@
+{
+ "scenario": "relay",
+ "term": "relay_replacement",
+ "expected": "pass",
+ "verdict": "pass",
+ "as_expected": true,
+ "reasons": [],
+ "measures": {
+  "inputs": 5,
+  "applied": 5,
+  "lost_inputs": 0,
+  "repeated_inputs": 0,
+  "interventions": 0,
+  "illegal_steps": 0,
+  "typeahead": 0,
+  "typeahead_applied": 0,
+  "void_keys": 0,
+  "rejections": 0,
+  "sessions": 1,
+  "replaced": 1,
+  "in_flight": 1,
+  "receipts": {
+   "committed": 5,
+   "unknown": 0,
+   "not_applied": 0
+  },
+  "latency": {
+   "count": 5,
+   "min": 0.3725,
+   "median": 0.3749,
+   "max": 1.028
+  }
+ },
+ "coverage": {
+  "samples": 54,
+  "screens": 38,
+  "period": 0.05,
+  "max_gap": 0.0568,
+  "blind": 0,
+  "blind_seconds": 0,
+  "unobserved": [],
+  "rejections_not_seen": 0
+ },
+ "withheld": [],
+ "continuity": {
+  "inputs": 5,
+  "applied": 5,
+  "lost_inputs": 0,
+  "repeated_inputs": 0,
+  "interventions": 0,
+  "illegal_steps": 0,
+  "typeahead": 0,
+  "typeahead_applied": 0,
+  "void_keys": 0,
+  "rejections": 0,
+  "sessions": 1
+ },
+ "takeovers": [
+  {
+   "relay": "r1",
+   "entry_found": "",
+   "resolved": [],
+   "unsettled": [],
+   "seconds_without_relay": null
+  },
+  {
+   "relay": "r2",
+   "entry_found": "20",
+   "resolved": [
+    {
+     "sequence": 3,
+     "command": "add 4",
+     "outcome": "withdrawn",
+     "how": "NEXT did not advance"
+    }
+   ],
+   "unsettled": [],
+   "seconds_without_relay": 0.427
+  }
+ ],
+ "latencies": [
+  {
+   "key": "2",
+   "seconds": 0.4302,
+   "outcome": "applied",
+   "typeahead": false
+  },
+  {
+   "key": "3",
+   "seconds": 0.3736,
+   "outcome": "applied",
+   "typeahead": false
+  },
+  {
+   "key": "2",
+   "seconds": 1.028,
+   "outcome": "applied",
+   "typeahead": false
+  },
+  {
+   "key": "5",
+   "seconds": 0.3725,
+   "outcome": "applied",
+   "typeahead": false
+  },
+  {
+   "key": "3",
+   "seconds": 0.3749,
+   "outcome": "applied",
+   "typeahead": false
+  }
+ ],
+ "accel": "kvm",
+ "repetition": 2,
+ "supervisor_problem": null,
+ "started": 1797420192.3750796,
+ "seconds": 3.79
+}

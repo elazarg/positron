@@ -1,0 +1,153 @@
+{
+ "scenario": "both",
+ "term": "both",
+ "expected": "pass",
+ "verdict": "pass",
+ "as_expected": true,
+ "reasons": [],
+ "measures": {
+  "worker": {
+   "inputs": 7,
+   "applied": 7,
+   "lost_inputs": 0,
+   "repeated_inputs": 0,
+   "interventions": 0,
+   "illegal_steps": 0,
+   "typeahead": 0,
+   "typeahead_applied": 0,
+   "void_keys": 0,
+   "rejections": 0,
+   "sessions": 1,
+   "replaced": 1,
+   "late_replies": 0,
+   "recovery": {
+    "count": 1,
+    "min": 0.4894,
+    "median": 0.4894,
+    "max": 0.4894
+   }
+  },
+  "relay": {
+   "inputs": 7,
+   "applied": 7,
+   "lost_inputs": 0,
+   "repeated_inputs": 0,
+   "interventions": 0,
+   "illegal_steps": 0,
+   "typeahead": 0,
+   "typeahead_applied": 0,
+   "void_keys": 0,
+   "rejections": 0,
+   "sessions": 1,
+   "replaced": 1,
+   "in_flight": 1,
+   "receipts": {
+    "committed": 7,
+    "unknown": 0,
+    "not_applied": 0
+   },
+   "latency": {
+    "count": 7,
+    "min": 0.3867,
+    "median": 0.4894,
+    "max": 1.9763
+   }
+  }
+ },
+ "coverage": {
+  "samples": 125,
+  "screens": 53,
+  "period": 0.05,
+  "max_gap": 0.0599,
+  "blind": 0,
+  "blind_seconds": 0,
+  "unobserved": [],
+  "rejections_not_seen": 0
+ },
+ "withheld": [],
+ "continuity": {
+  "inputs": 7,
+  "applied": 7,
+  "lost_inputs": 0,
+  "repeated_inputs": 0,
+  "interventions": 0,
+  "illegal_steps": 0,
+  "typeahead": 0,
+  "typeahead_applied": 0,
+  "void_keys": 0,
+  "rejections": 0,
+  "sessions": 1
+ },
+ "takeovers": [
+  {
+   "relay": "r1",
+   "entry_found": "",
+   "resolved": [],
+   "unsettled": [],
+   "seconds_without_relay": null
+  },
+  {
+   "relay": "r2",
+   "entry_found": "20",
+   "resolved": [
+    {
+     "sequence": 5,
+     "command": "add 8",
+     "outcome": "withdrawn",
+     "how": "NEXT did not advance"
+    }
+   ],
+   "unsettled": [],
+   "seconds_without_relay": 0.456
+  }
+ ],
+ "latencies": [
+  {
+   "key": "2",
+   "seconds": 1.9763,
+   "outcome": "applied",
+   "typeahead": false
+  },
+  {
+   "key": "3",
+   "seconds": 1.8507,
+   "outcome": "applied",
+   "typeahead": false
+  },
+  {
+   "key": "2",
+   "seconds": 0.4894,
+   "outcome": "applied",
+   "typeahead": false
+  },
+  {
+   "key": "3",
+   "seconds": 0.3873,
+   "outcome": "applied",
+   "typeahead": false
+  },
+  {
+   "key": "2",
+   "seconds": 1.0681,
+   "outcome": "applied",
+   "typeahead": false
+  },
+  {
+   "key": "5",
+   "seconds": 0.3896,
+   "outcome": "applied",
+   "typeahead": false
+  },
+  {
+   "key": "3",
+   "seconds": 0.3867,
+   "outcome": "applied",
+   "typeahead": false
+  }
+ ],
+ "accel": "tcg",
+ "repetition": 2,
+ "supervisor_problem": null,
+ "started": 1797419670.155523,
+ "seconds": 8.67
+}

@@ -1,0 +1,22 @@
+{"type":"start","worker":"w1","t":6814.059022185,"pid":102337,"generation":1,"knows":["0","1","2","3","4","5","6","7","8","9"],"inherited":[],"successor":false,"think":1.5,"fault":null}
+{"type":"hello","worker":"w1","t":6814.094450483,"relay":"r1","lease":1,"worker_gap":{"kind":"worker","to":6814.085200703,"pending":"2","from":6813.982713985},"relay_gap":null,"resolved":[],"unsettled":[]}
+{"type":"observation","worker":"w1","t":6814.095226485,"session":"bfa1f88e","next":1,"input":"2","observation":{"session":"bfa1f88e","next":1,"value":43,"last":"boot","state":"ready","input":"2","resident":"none"}}
+{"type":"decision","worker":"w1","t":6815.596385081,"session":"bfa1f88e","next":1,"input":"2","source":"rule","command":"add 16"}
+{"type":"result","worker":"w1","t":6815.969483754,"session":"bfa1f88e","next":1,"outcome":"committed","dropped":[]}
+{"type":"observation","worker":"w1","t":6815.970483226,"session":"bfa1f88e","next":2,"input":"3","observation":{"session":"bfa1f88e","next":2,"value":59,"last":"add","state":"returned","input":"3","resident":"none"}}
+{"type":"decision","worker":"w1","t":6817.471282005,"session":"bfa1f88e","next":2,"input":"3","source":"rule","command":"xor 3"}
+{"type":"result","worker":"w1","t":6817.846272259,"session":"bfa1f88e","next":2,"outcome":"committed","dropped":[]}
+{"type":"observation","worker":"w1","t":6817.906126938,"session":"bfa1f88e","next":3,"input":"2","observation":{"session":"bfa1f88e","next":3,"value":56,"last":"xor","state":"returned","input":"2","resident":"none"}}
+{"type":"start","worker":"w2","t":6817.99311367,"pid":102349,"generation":2,"knows":["0","1","2","3","4","5","6","7","8","9"],"inherited":[],"successor":true,"think":0.0,"fault":"meddle"}
+{"type":"hello","worker":"w2","t":6818.022589677,"relay":"r1","lease":2,"worker_gap":{"kind":"worker","to":6818.013473989,"pending":"2","from":6817.918766323},"relay_gap":null,"resolved":[],"unsettled":[]}
+{"type":"observation","worker":"w2","t":6818.023410652,"session":"bfa1f88e","next":3,"input":"2","observation":{"session":"bfa1f88e","next":3,"value":56,"last":"xor","state":"returned","input":"2","resident":"none"}}
+{"type":"decision","worker":"w2","t":6818.024108727,"session":"bfa1f88e","next":3,"input":"2","source":"rule","command":"add 4"}
+{"type":"result","worker":"w2","t":6818.386755673,"session":"bfa1f88e","next":3,"outcome":"committed","dropped":[]}
+{"type":"decision","worker":"w2","t":6818.387613094,"session":"bfa1f88e","next":4,"input":null,"command":"spin","source":"fault"}
+{"type":"result","worker":"w2","t":6818.801421726,"session":"bfa1f88e","next":4,"outcome":"committed","dropped":[]}
+{"type":"observation","worker":"w2","t":6819.902743002,"session":"bfa1f88e","next":5,"input":"5","observation":{"session":"bfa1f88e","next":5,"value":60,"last":"spin","state":"preempted","input":"5","resident":"none"}}
+{"type":"decision","worker":"w2","t":6819.911925832,"session":"bfa1f88e","next":5,"input":"5","source":"rule","command":"spin"}
+{"type":"result","worker":"w2","t":6820.278804778,"session":"bfa1f88e","next":5,"outcome":"committed","dropped":[]}
+{"type":"observation","worker":"w2","t":6820.333370364,"session":"bfa1f88e","next":6,"input":"3","observation":{"session":"bfa1f88e","next":6,"value":60,"last":"spin","state":"preempted","input":"3","resident":"none"}}
+{"type":"decision","worker":"w2","t":6820.334379602,"session":"bfa1f88e","next":6,"input":"3","source":"rule","command":"xor 1"}
+{"type":"result","worker":"w2","t":6820.69731037,"session":"bfa1f88e","next":6,"outcome":"committed","dropped":[]}

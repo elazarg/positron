@@ -1,0 +1,112 @@
+{
+ "scenario": "disconnect-relay",
+ "term": "disconnect",
+ "expected": "pass",
+ "verdict": "pass",
+ "as_expected": true,
+ "reasons": [],
+ "measures": {
+  "inputs": 4,
+  "applied": 4,
+  "lost_inputs": 0,
+  "repeated_inputs": 0,
+  "interventions": 0,
+  "illegal_steps": 0,
+  "typeahead": 1,
+  "typeahead_applied": 0,
+  "void_keys": 0,
+  "rejections": 0,
+  "sessions": 1,
+  "outages": 1,
+  "reported": 1,
+  "held": 1,
+  "dropped_typeahead": 1,
+  "recovery_seconds": [
+   0.5656
+  ]
+ },
+ "coverage": {
+  "samples": 111,
+  "screens": 32,
+  "period": 0.05,
+  "max_gap": 0.059,
+  "blind": 0,
+  "blind_seconds": 0,
+  "unobserved": [],
+  "rejections_not_seen": 0
+ },
+ "withheld": [],
+ "continuity": {
+  "inputs": 4,
+  "applied": 4,
+  "lost_inputs": 0,
+  "repeated_inputs": 0,
+  "interventions": 0,
+  "illegal_steps": 0,
+  "typeahead": 1,
+  "typeahead_applied": 0,
+  "void_keys": 0,
+  "rejections": 0,
+  "sessions": 1
+ },
+ "takeovers": [
+  {
+   "relay": "r1",
+   "entry_found": "",
+   "resolved": [],
+   "unsettled": [],
+   "seconds_without_relay": null
+  },
+  {
+   "relay": "r2",
+   "entry_found": "25",
+   "resolved": [
+    {
+     "sequence": 2,
+     "command": "xor 3",
+     "outcome": "committed",
+     "how": "NEXT advanced by one and the state matches the prediction"
+    }
+   ],
+   "unsettled": [],
+   "seconds_without_relay": 4.553
+  }
+ ],
+ "latencies": [
+  {
+   "key": "2",
+   "seconds": 0.4491,
+   "outcome": "applied",
+   "typeahead": false
+  },
+  {
+   "key": "3",
+   "seconds": 0.3811,
+   "outcome": "applied",
+   "typeahead": false
+  },
+  {
+   "key": "2",
+   "seconds": 4.6792,
+   "outcome": "applied",
+   "typeahead": false
+  },
+  {
+   "key": "5",
+   "seconds": null,
+   "outcome": "absent",
+   "typeahead": true
+  },
+  {
+   "key": "3",
+   "seconds": 0.383,
+   "outcome": "applied",
+   "typeahead": false
+  }
+ ],
+ "accel": "tcg",
+ "repetition": 3,
+ "supervisor_problem": null,
+ "started": 1797419794.806571,
+ "seconds": 7.95
+}

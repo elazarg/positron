@@ -1,0 +1,101 @@
+{
+ "scenario": "control-meddle",
+ "term": "worker_replacement",
+ "expected": "fail",
+ "verdict": "fail",
+ "as_expected": true,
+ "reasons": [
+  "NEXT 4 was a command no key asked for"
+ ],
+ "measures": {
+  "inputs": 5,
+  "applied": 5,
+  "lost_inputs": 0,
+  "repeated_inputs": 0,
+  "interventions": 1,
+  "illegal_steps": 0,
+  "typeahead": 0,
+  "typeahead_applied": 0,
+  "void_keys": 0,
+  "rejections": 0,
+  "sessions": 1,
+  "replaced": 1,
+  "late_replies": 0,
+  "recovery": {
+   "count": 1,
+   "min": 0.5051,
+   "median": 0.5051,
+   "max": 0.5051
+  }
+ },
+ "coverage": {
+  "samples": 122,
+  "screens": 43,
+  "period": 0.05,
+  "max_gap": 0.0608,
+  "blind": 0,
+  "blind_seconds": 0,
+  "unobserved": [],
+  "rejections_not_seen": 0
+ },
+ "withheld": [],
+ "continuity": {
+  "inputs": 5,
+  "applied": 5,
+  "lost_inputs": 0,
+  "repeated_inputs": 0,
+  "interventions": 1,
+  "illegal_steps": 0,
+  "typeahead": 0,
+  "typeahead_applied": 0,
+  "void_keys": 0,
+  "rejections": 0,
+  "sessions": 1
+ },
+ "takeovers": [
+  {
+   "relay": "r1",
+   "entry_found": "",
+   "resolved": [],
+   "unsettled": [],
+   "seconds_without_relay": null
+  }
+ ],
+ "latencies": [
+  {
+   "key": "2",
+   "seconds": 1.9293,
+   "outcome": "applied",
+   "typeahead": false
+  },
+  {
+   "key": "3",
+   "seconds": 1.878,
+   "outcome": "applied",
+   "typeahead": false
+  },
+  {
+   "key": "2",
+   "seconds": 0.5051,
+   "outcome": "applied",
+   "typeahead": false
+  },
+  {
+   "key": "5",
+   "seconds": 0.395,
+   "outcome": "applied",
+   "typeahead": false
+  },
+  {
+   "key": "3",
+   "seconds": 0.3907,
+   "outcome": "applied",
+   "typeahead": false
+  }
+ ],
+ "accel": "kvm",
+ "repetition": 1,
+ "supervisor_problem": null,
+ "started": 1797420135.1681318,
+ "seconds": 8.39
+}

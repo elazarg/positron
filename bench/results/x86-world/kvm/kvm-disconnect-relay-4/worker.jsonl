@@ -1,0 +1,16 @@
+{"type":"start","worker":"w1","t":7085.610515429,"pid":105998,"generation":1,"knows":["0","1","2","3","4","5","6","7","8","9"],"inherited":[],"successor":false,"think":0.0,"fault":null}
+{"type":"hello","worker":"w1","t":7085.622780048,"relay":"r1","lease":1,"worker_gap":{"kind":"worker","to":7085.612852717,"pending":"2","from":7085.562618572},"relay_gap":null,"resolved":[],"unsettled":[]}
+{"type":"observation","worker":"w1","t":7085.623409103,"session":"787bbd25","next":1,"input":"2","observation":{"session":"787bbd25","next":1,"value":43,"last":"boot","state":"ready","input":"2","resident":"none"}}
+{"type":"decision","worker":"w1","t":7085.624094376,"session":"787bbd25","next":1,"input":"2","source":"rule","command":"add 16"}
+{"type":"result","worker":"w1","t":7085.979607555,"session":"787bbd25","next":1,"outcome":"committed","dropped":[]}
+{"type":"observation","worker":"w1","t":7086.020226951,"session":"787bbd25","next":2,"input":"3","observation":{"session":"787bbd25","next":2,"value":59,"last":"add","state":"returned","input":"3","resident":"none"}}
+{"type":"decision","worker":"w1","t":7086.021259494,"session":"787bbd25","next":2,"input":"3","source":"rule","command":"xor 3"}
+{"type":"lost","worker":"w1","t":7086.362736248,"why":"ConnectionError: Peer disconnected"}
+{"type":"hello","worker":"w1","t":7090.637639295,"relay":"r2","lease":1,"worker_gap":{"kind":"worker","to":7090.631723098,"pending":"2","from":7090.540827175},"relay_gap":{"kind":"relay","to":7090.540046249,"from":7086.034248851},"resolved":[{"sequence":2,"command":"xor 3","outcome":"committed","how":"NEXT advanced by one and the state matches the prediction"}],"unsettled":[]}
+{"type":"inquiry","worker":"w1","t":7090.638420431,"session":"787bbd25","next":2,"answer":{"record":"found","receipt":{"session":"787bbd25","sequence":2,"command":"xor 3","outcome":"committed","reply":{"session":"787bbd25","next":3,"value":56,"last":"xor","state":"returned"},"acknowledgement":"not sent","missing":["gate reply: lost with the earlier relay. This state was read back by its successor"]}}}
+{"type":"observation","worker":"w1","t":7090.639093582,"session":"787bbd25","next":3,"input":"2","observation":{"session":"787bbd25","next":3,"value":56,"last":"xor","state":"returned","input":"2","resident":"none"}}
+{"type":"decision","worker":"w1","t":7090.639815368,"session":"787bbd25","next":3,"input":"2","source":"rule","command":"add 4"}
+{"type":"result","worker":"w1","t":7090.993998939,"session":"787bbd25","next":3,"outcome":"committed","dropped":[]}
+{"type":"observation","worker":"w1","t":7090.995458454,"session":"787bbd25","next":4,"input":"3","observation":{"session":"787bbd25","next":4,"value":60,"last":"add","state":"returned","input":"3","resident":"none"}}
+{"type":"decision","worker":"w1","t":7090.99627128,"session":"787bbd25","next":4,"input":"3","source":"rule","command":"xor 1"}
+{"type":"result","worker":"w1","t":7091.355994262,"session":"787bbd25","next":4,"outcome":"committed","dropped":[]}

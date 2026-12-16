@@ -1,0 +1,9 @@
+{"type": "spawn", "t": 6141.958261778, "role": "vm", "name": "vm", "pid": 93513, "accel": "tcg"}
+{"type": "spawn", "t": 6142.037677482, "role": "client", "name": "client", "pid": 93518}
+{"type": "spawn", "t": 6142.03906911, "role": "relay", "name": "r1", "pid": 93520}
+{"type": "ready", "t": 6144.007900233, "role": "relay", "name": "r1", "found": {"session": "448ef308", "next": 1, "value": 43, "last": "boot", "state": "ready", "entry": ""}, "resolved": []}
+{"type": "spawn", "t": 6144.009117856, "role": "worker", "name": "w1", "pid": 93525, "generation": 1}
+{"type": "signal", "t": 6144.925359732, "role": "relay", "name": "r1", "signal": "KILL", "pid": 93520}
+{"type": "spawn", "t": 6149.049652341, "role": "relay", "name": "r2", "pid": 93549}
+{"type": "ready", "t": 6149.150420022, "role": "relay", "name": "r2", "found": {"session": "448ef308", "next": 3, "value": 56, "last": "xor", "state": "returned", "entry": "25"}, "resolved": []}
+{"type": "teardown", "t": 6150.240028001}

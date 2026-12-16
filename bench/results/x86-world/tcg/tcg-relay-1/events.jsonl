@@ -1,0 +1,9 @@
+{"type": "spawn", "t": 6231.118452784, "role": "vm", "name": "vm", "pid": 95328, "accel": "tcg"}
+{"type": "spawn", "t": 6231.17713413, "role": "client", "name": "client", "pid": 95333}
+{"type": "spawn", "t": 6231.17774882, "role": "relay", "name": "r1", "pid": 95350}
+{"type": "ready", "t": 6232.796680388, "role": "relay", "name": "r1", "found": {"session": "06a30472", "next": 1, "value": 43, "last": "boot", "state": "ready", "entry": ""}, "resolved": []}
+{"type": "spawn", "t": 6232.797789996, "role": "worker", "name": "w1", "pid": 95372, "generation": 1}
+{"type": "signal", "t": 6234.026153528, "role": "relay", "name": "r1", "signal": "KILL", "pid": 95350}
+{"type": "spawn", "t": 6234.027364636, "role": "relay", "name": "r2", "pid": 95377}
+{"type": "ready", "t": 6234.111760002, "role": "relay", "name": "r2", "found": {"session": "06a30472", "next": 4, "value": 60, "last": "add", "state": "returned", "entry": ""}, "resolved": [{"sequence": 3, "command": "add 4", "outcome": "committed", "how": "NEXT advanced by one and the state matches the prediction"}]}
+{"type": "teardown", "t": 6235.154743236}
