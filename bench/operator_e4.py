@@ -453,6 +453,7 @@ def shadow_summary(run: Path) -> dict[str, Any] | None:
                "resident_op": (entry.get("resident") or {}).get("op"),
                "external_op": (entry.get("external") or {}).get("op"),
                "decision_us": entry.get("decision_us"), "answer_ms": entry.get("answer_ms"),
+               "held_ms": entry.get("held_ms"), "delivery_ms": entry.get("delivery_ms"),
                "record_bytes": entry.get("record_bytes"),
                "external_ms": (None if entry.get("external_ns") is None else
                                round((entry["external_ns"] - entry["shown_ns"]) / 1e6, 2))}
@@ -473,6 +474,10 @@ def shadow_summary(run: Path) -> dict[str, Any] | None:
         "decision_us": _spread([j["decision_us"] for j in judged
                                 if j["decision_us"] is not None]),
         "answer_ms": _spread([j["answer_ms"] for j in judged if j["answer_ms"] is not None]),
+        "delivery_ms": _spread([j["delivery_ms"] for j in judged
+                                if j["delivery_ms"] is not None]),
+        "external_ms": _spread([j["external_ms"] for j in judged
+                                if j["external_ms"] is not None]),
         "record_bytes": _spread([j["record_bytes"] for j in judged
                                  if j["record_bytes"] is not None]),
         "port_ms": (final or {}).get("port_ms"), "sleeping": sleep,

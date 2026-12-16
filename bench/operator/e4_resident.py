@@ -56,6 +56,7 @@ SILENT = "silent"
 STALE = "stale"
 PARKED = "parked"
 UNENCODABLE = "unencodable"
+NOT_DELIVERED = "not_delivered"
 UNKNOWN = "unknown"
 
 
@@ -284,9 +285,15 @@ class Shadow:
 
     The supervisor calls `shown` with each projection it has just sent the
     external worker, `external` with each decision that worker returns, and
-    `step` from its loop. Every delivery ends in exactly one outcome, and
+    `step` from its loop. Every projection ends in exactly one outcome, and
     none of them changes anything the supervisor does.
     """
+
+    #: Times a hart that something else parked is started again.
+    MAX_RESUMES = 3
+    #: This run's choice: how long a projection waits for the external
+    #: worker's decision before it is delivered to the resident anyway.
+    HOLD_S = 0.05
 
     def __init__(self, link: Link, installed: dict[str, Any], log: Path, *,
                  variant: str, generation: Callable[[], int],
@@ -298,6 +305,12 @@ class Shadow:
         self.deadline_ns = int(deadline_s * 1e9)
         self.deadline_s = deadline_s
         self.parked: dict[str, Any] | None = None
+        #: Heartbeats queued before the hart was started show it stopped and
+        #: say nothing. Only one that follows a heartbeat showing it running
+        #: is evidence that it stopped.
+        self.seen_running = False
+        self.resumes = 0
+        self.queued: tuple[dict[str, Any], bytes] | None = None
         self.pending: dict[str, Any] | None = None
         self.entries: list[dict[str, Any]] = []
         self.port_ns = 0
@@ -318,8 +331,21 @@ class Shadow:
 
     def shown(self, generation: int, request_id: int,
               observations: list[dict[str, Any]]) -> None:
+        """A projection the external worker has just been sent.
+
+        It is laid out now and delivered from `step`, once the external
+        worker has answered or `HOLD_S` has passed. The port and this
+        thread are the supervisor's; the worker with authority is not made
+        to wait behind a delivery to the one without.
+        """
         if self.pending is not None:
             self._finish(SILENT, detail="superseded by the next projection before an answer")
+        if self.queued is not None:
+            entry, _data = self.queued
+            self.queued = None
+            entry.update(outcome=NOT_DELIVERED, finished_ns=self.link.clock(),
+                         detail="superseded by the next projection before delivery")
+            self._write(entry)
         seq = self.link.seq = self.link.seq + 1
         entry: dict[str, Any] = {
             "kind": "delivery", "seq": seq, "generation": generation,
@@ -333,19 +359,27 @@ class Shadow:
             entry.update(outcome=UNENCODABLE, detail=str(exc))
             self._write(entry)
             return
+        entry.update(record_bytes=len(data), record_crc=record.record_crc(data),
+                     record_hex=data.hex())
         if self.parked is not None:
             entry.update(outcome=PARKED, detail="the resident's hart is stopped; "
                                                 "nothing was delivered")
             self._write(entry)
             return
+        self.queued = (entry, data)
+
+    def _deliver(self) -> None:
+        assert self.queued is not None
+        entry, data = self.queued
+        self.queued = None
         try:
             sent = self._timed(lambda: self.link.deliver(data))
         except (VerbError, RigClosed) as exc:
-            entry.update(outcome=UNKNOWN, detail=f"delivery: {type(exc).__name__}: {exc}")
+            entry.update(outcome=UNKNOWN, detail=f"delivery: {type(exc).__name__}: {exc}",
+                         finished_ns=self.link.clock())
             self._write(entry)
             return
-        entry.update(record_bytes=sent["bytes"], record_crc=sent["crc"],
-                     delivery=sent, record_hex=data.hex())
+        entry["delivery"] = sent
         self.pending = entry
 
     def external(self, generation: int, message: dict[str, Any]) -> None:
@@ -373,11 +407,30 @@ class Shadow:
             context = self._timed(lambda: stopped_context(self.link.port, self.link.hart))
         except (VerbError, RigClosed) as exc:
             context = {"error": f"{type(exc).__name__}: {exc}", "trapped": None}
-        self.parked = {"kind": "stopped", "why": why, "event": event, "context": context,
-                       "at_ns": self.link.clock(), "left_parked": True}
-        self._write(self.parked)
+        stopped = {"kind": "stopped", "why": why, "event": event, "context": context,
+                   "at_ns": self.link.clock(), "left_parked": True}
+        if context.get("trapped") is False and self.resumes < self.MAX_RESUMES:
+            # Something parked it; it did not fault. Continue it from where
+            # it stopped, as the supervisor does for the world's own harts.
+            try:
+                self._timed(lambda: self.link.port.run(
+                    self.link.hart, context["pc"], {}, Priv(context["priv"])))
+                stopped["left_parked"] = False
+                self.resumes += 1
+                self.seen_running = False
+            except (VerbError, RigClosed, ValueError) as exc:
+                stopped["resume_error"] = f"{type(exc).__name__}: {exc}"
+        self._write(stopped)
+        if stopped["left_parked"]:
+            self.parked = stopped
         if self.pending is not None:
             self._finish(PARKED, detail="the resident's hart stopped before it answered")
+        if self.queued is not None and self.parked is not None:
+            entry, _data = self.queued
+            self.queued = None
+            entry.update(outcome=PARKED, finished_ns=self.link.clock(),
+                         detail="the resident's hart is stopped; nothing was delivered")
+            self._write(entry)
 
     def step(self, events: list[Any]) -> None:
         if self.parked is None:
@@ -389,10 +442,19 @@ class Shadow:
                                   {k: v for k, v in fields.items()
                                    if isinstance(v, (int, str))})
                     break
-                if (name == "tick" and type(fields.get("running_mask")) is int
-                        and not fields["running_mask"] >> self.link.hart & 1):
-                    self._stopped("a heartbeat shows the resident's hart not running")
-                    break
+                if name == "tick" and type(fields.get("running_mask")) is int:
+                    running = bool(fields["running_mask"] >> self.link.hart & 1)
+                    if running:
+                        self.seen_running = True
+                    elif self.seen_running:
+                        self._stopped("a heartbeat shows the resident's hart not running")
+                        break
+        if self.queued is not None and self.pending is None:
+            waiting = self.queued[0]
+            if (waiting["external"] is not None
+                    or self.link.clock() - waiting["shown_ns"] >= self.HOLD_S * 1e9):
+                self._deliver()
+                return  # read on the next step: one port exchange per step
         entry = self.pending
         if entry is None:
             return
@@ -403,8 +465,11 @@ class Shadow:
             raw, problem = None, f"{type(exc).__name__}: {exc}"
         if raw is not None and raw["seq"] == entry["seq"]:
             current = self.generation()
+            sent = entry["delivery"]
             fields = {"raw": raw, "decision_us": self.link.micros(raw),
-                      "answer_ms": round((now - entry["shown_ns"]) / 1e6, 2)}
+                      "held_ms": round((sent["started_ns"] - entry["shown_ns"]) / 1e6, 2),
+                      "delivery_ms": round((sent["nudged_ns"] - sent["started_ns"]) / 1e6, 2),
+                      "answer_ms": round((now - sent["nudged_ns"]) / 1e6, 2)}
             if raw["projection_crc"] != entry["record_crc"]:
                 self._finish(STALE, detail="the answer echoes another record's checksum",
                              **fields)
@@ -420,10 +485,18 @@ class Shadow:
                     self._finish(UNKNOWN, detail=f"undecodable decision: {exc}", **fields)
                 else:
                     self._finish(ANSWERED, resident=decision, **fields)
-        elif now - entry["shown_ns"] > self.deadline_ns:
-            self._finish(SILENT, detail=problem or "the cell holds an older answer")
+        elif now - entry["delivery"]["nudged_ns"] > self.deadline_ns:
+            self._finish(SILENT, detail=problem or (
+                "the cell holds no answer to this delivery" if raw is None
+                else f"the cell holds an answer to delivery {raw['seq']}"))
 
     def close(self) -> dict[str, Any]:
+        if self.queued is not None:
+            entry, _data = self.queued
+            self.queued = None
+            entry.update(outcome=NOT_DELIVERED, finished_ns=self.link.clock(),
+                         detail="the run ended before delivery")
+            self._write(entry)
         if self.pending is not None:
             self._finish(UNKNOWN, detail="the run ended before the deadline")
         final: dict[str, Any] = {"kind": "final", "port_ms": round(self.port_ns / 1e6, 1),
@@ -502,7 +575,7 @@ def judge_shadow(entry: dict[str, Any]) -> dict[str, Any]:
     `unknown` when either side has nothing to compare.
     """
     outcome = entry.get("outcome")
-    if outcome not in (ANSWERED, REFUSED, SILENT, STALE, PARKED, UNENCODABLE):
+    if outcome not in (ANSWERED, REFUSED, SILENT, STALE, PARKED, UNENCODABLE, NOT_DELIVERED):
         return {"outcome": UNKNOWN, "comparison": UNKNOWN, "counted": False,
                 "why": entry.get("detail") or "no outcome was recorded"}
     if outcome != ANSWERED:
