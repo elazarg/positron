@@ -52,8 +52,9 @@ from __future__ import annotations
 import struct
 import tempfile
 import time
+from contextlib import contextmanager
 from dataclasses import dataclass, field
-from typing import Mapping
+from typing import Iterator, Mapping
 
 from .. import dtb as dtblib
 from ..protocol import schema
@@ -78,7 +79,10 @@ from ..verbs.api import (
     reg_sets,
 )
 from .machine import Machine, MachineConfig
-from .rsp import RspError, StopReply
+from .rsp import RspError, RspTimeout, StopReply
+
+#: The signal QEMU's gdbstub reports for a stop caused by a bare 0x03.
+SIGINT = 2
 
 #: `wfi` then `j -4` — two instructions, eight bytes, the smallest possible
 #: place for a hart to be doing nothing in particular.
@@ -226,6 +230,11 @@ class PuppetRig(Rig):
         self._hello = None
         self._state.clear()
         self._serial_mark = 0
+        # Events and timers belong to the machine that was just power-cycled.
+        # A trap noticed before the reset and delivered after it would describe
+        # a hart that no longer exists in that state.
+        self._pending.clear()
+        self._run_started.clear()
         return self.hello()
 
     def _boot(self) -> Hello:
@@ -338,6 +347,14 @@ class PuppetRig(Rig):
         running = [h for h, st in self._state.items() if st == HartState.RUNNING]
         if not running:
             return []
+        stop = self._interrupt()
+        if stop is not None:
+            # It may not have been *our* interrupt: a hart can fault at the same
+            # moment. Classify it, and keep whatever it turned out to be.
+            self._pending.extend(self._classify_stop(stop, interrupted=True))
+        return [h for h in running if self._state.get(h) == HartState.RUNNING]
+
+    def _interrupt(self) -> StopReply | None:
         stop = self.rsp.stop_and_wait(timeout=5.0)
         if stop is None:
             # The interrupt went unanswered. Either the machine stopped without
@@ -347,29 +364,59 @@ class PuppetRig(Rig):
             # again, swallow whatever is on the wire, and continue from a known
             # stopped state rather than from a guess.
             stop = self.rsp.resync(timeout=2.0)
-        if stop is not None:
-            # It may not have been *our* interrupt: a hart can fault at the same
-            # moment. Classify it, and keep whatever it turned out to be.
-            self._pending.extend(self._classify_stop(stop))
-        return [h for h in running if self._state.get(h) == HartState.RUNNING]
+        return stop
 
-    def _resume(self, harts: list[int]) -> None:
+    def _resume(self, harts: list[int], what: str = "a verb") -> None:
+        """Put back the harts a pause stopped, and never leave the books wrong.
+
+        A hart that cannot be resumed is stopped, whatever `_state` said a
+        moment ago. Leaving it marked `RUNNING` would have every later verb
+        interrupt a machine that is not running and wait for a stop that never
+        comes, so it is recorded as parked where it stands (its pc is left
+        alone: `regs` shows where it was) and the mind is told with a `stop`
+        event that names the reason.
+        """
         for hart in harts:
-            if self._state.get(hart) == HartState.RUNNING:
+            if self._state.get(hart) != HartState.RUNNING:
+                continue
+            try:
                 self.rsp.cont(self.rsp.thread_of(hart))
+            except (RspError, OSError) as exc:
+                self._state[hart] = HartState.PARKED
+                self._run_started.pop(hart, None)
+                self._pending.append(Event("stop", {
+                    "hart": hart, "signal": 0,
+                    "reason": f"not resumed after {what}: {exc}",
+                }))
+
+    @contextmanager
+    def _paused(self, what: str) -> Iterator[None]:
+        """Pause, let the caller act, resume: with every failure classified.
+
+        `peek` and `poke` already turned a transport failure into `RigClosed`
+        and a debugger refusal into `VerbError`. The other verbs let the raw
+        `RspError` (or the socket's own `OSError`) through, which the
+        transcript records as an anonymous harness exception, and `run` did
+        not resume the harts it had paused when it failed.
+        """
+        try:
+            resumed = self._pause()
+        except (RspError, OSError) as exc:
+            raise self._wrap(exc, what) from exc
+        try:
+            yield
+        except (RspError, OSError) as exc:
+            raise self._wrap(exc, what) from exc
+        finally:
+            self._resume(resumed, what)
 
     # -- verbs -------------------------------------------------------------
 
     def peek(self, addr: int, length: int) -> bytes:
         if length < 0:
             raise VerbError(Nak.BAD_ARGS, "negative length")
-        resumed = self._pause()
-        try:
+        with self._paused(f"peek 0x{addr:x}+{length}"):
             return self.rsp.read_mem(addr, length)
-        except RspError as exc:
-            raise self._wrap(exc, f"peek 0x{addr:x}+{length}") from exc
-        finally:
-            self._resume(resumed)
 
     def poke(self, addr: int, data: bytes) -> None:
         # The gate refuses writes into its own range; the puppet's stubs are the
@@ -382,13 +429,8 @@ class PuppetRig(Rig):
                 f"0x{addr:x}+{len(data)} overlaps the puppet's own range "
                 f"[0x{lo:x}, 0x{hi:x}) — the park stub and trap catcher live there",
             )
-        resumed = self._pause()
-        try:
+        with self._paused(f"poke 0x{addr:x}+{len(data)}"):
             self.rsp.write_mem(addr, data)
-        except RspError as exc:
-            raise self._wrap(exc, f"poke 0x{addr:x}+{len(data)}") from exc
-        finally:
-            self._resume(resumed)
 
     def regs(self, hart: int) -> Snapshot:
         self._check_hart(hart)
@@ -398,11 +440,8 @@ class PuppetRig(Rig):
                 f"hart {hart} is running; park it first (its registers are not a "
                 "consistent snapshot while it executes)",
             )
-        resumed = self._pause()
-        try:
+        with self._paused(f"regs hart {hart}"):
             return self._snapshot(hart)
-        finally:
-            self._resume(resumed)
 
     def run(self, hart: int, pc: int, regs: Mapping[str, int] | None = None,
             priv: Priv = Priv.M) -> None:
@@ -410,35 +449,57 @@ class PuppetRig(Rig):
         if self._state.get(hart) == HartState.RUNNING:
             raise VerbError(Nak.HART_RUNNING, f"hart {hart} is already running")
         sets = reg_sets(pc, regs)
-        resumed = self._pause()
-        self._unhalt(hart)
-        self.rsp.select_hart(hart)
-        for reg_id, value in sets:
-            if reg_id == schema.REG_PC:
-                self.rsp.write_reg(self.rsp.regnum("pc"), value)
-            else:
-                self.rsp.write_reg(reg_id, value)
-        if self.rsp.has_reg("priv"):
-            self.rsp.write_reg_named("priv", int(priv))
-        self._state[hart] = HartState.RUNNING
-        self._run_started[hart] = time.monotonic()
-        self.rsp.cont(self.rsp.thread_of(hart))
-        # And put back everyone who was already running.
-        self._resume(resumed)
+        what = f"run hart {hart} at 0x{pc:x}"
+        with self._paused(what):
+            written = 0
+            try:
+                self._unhalt(hart)
+                self.rsp.select_hart(hart)
+                for reg_id, value in sets:
+                    if reg_id == schema.REG_PC:
+                        self.rsp.write_reg(self.rsp.regnum("pc"), value)
+                    else:
+                        self.rsp.write_reg(reg_id, value)
+                    written += 1
+                if self.rsp.has_reg("priv"):
+                    self.rsp.write_reg_named("priv", int(priv))
+                self.rsp.cont(self.rsp.thread_of(hart))
+            except (RspError, OSError) as exc:
+                # The hart did not start, and saying only that would hide what
+                # did happen: some of its entry state may already be written.
+                raise self._wrap(
+                    exc, f"{what}: the hart did not start and is still parked; "
+                         f"{written} of {len(sets)} entry registers had been written"
+                ) from exc
+            # Only now is it true.
+            self._state[hart] = HartState.RUNNING
+            self._run_started[hart] = time.monotonic()
+        # `_paused` puts back everyone who was already running.
 
     def park(self, hart: int) -> Snapshot:
         self._check_hart(hart)
+        what = f"park hart {hart}"
         if self._state.get(hart) != HartState.RUNNING:
-            return self._snapshot(hart)
+            # Already stopped, but another hart may be running, and the stub
+            # answers nothing while one is: pause like any other observation.
+            with self._paused(what):
+                return self._snapshot(hart)
         others = [h for h, s in self._state.items()
                   if s == HartState.RUNNING and h != hart]
         # Any stop stops the whole VM on this gdbstub, so parking one hart is
         # unavoidably a global pause. The others are put back as they were.
-        self.rsp.stop_and_wait(timeout=5.0)
-        snap = self._snapshot(hart)
-        self._freeze(hart, HartState.PARKED)
-        for other in others:
-            self.rsp.cont(self.rsp.thread_of(other))
+        try:
+            stop = self._interrupt()
+            if stop is not None:
+                # Another hart may have trapped at this very moment; keep that.
+                self._pending.extend(self._classify_stop(stop, interrupted=True))
+            snap = self._snapshot(hart)
+            if self._state.get(hart) == HartState.RUNNING:
+                self._freeze(hart, HartState.PARKED)
+        except (RspError, OSError) as exc:
+            raise self._wrap(exc, what) from exc
+        finally:
+            self._resume(others, what)
         return snap
 
     def route(self, vec: int, target: RouteTarget) -> None:
@@ -473,8 +534,7 @@ class PuppetRig(Rig):
                 f"{name!r} is not exposed by this target description "
                 f"(QEMU decides which CSRs the gdbstub names)",
             )
-        resumed = self._pause()
-        try:
+        with self._paused(f"sysreg {name} on hart {hart}"):
             self.rsp.select_hart(hart)
             if rw == "w":
                 if value is None:
@@ -482,8 +542,6 @@ class PuppetRig(Rig):
                 self.rsp.write_reg_named(name, value)
                 return self.rsp.read_reg_named(name)
             return self.rsp.read_reg_named(name)
-        finally:
-            self._resume(resumed)
 
     # -- events ------------------------------------------------------------
 
@@ -521,13 +579,27 @@ class PuppetRig(Rig):
                 self.rsp.cont(self.rsp.thread_of(other))
         return events
 
-    def _classify_stop(self, stop: StopReply) -> list[Event]:
-        """What did that stop mean?  Freezes the hart if it was a trap."""
+    def _classify_stop(self, stop: StopReply, interrupted: bool = False) -> list[Event]:
+        """What did that stop mean?  Freezes the hart if it was a trap.
+
+        `interrupted` says the puppet itself just sent 0x03. The stop reply to
+        that interrupt is the puppet's own doing and means nothing about the
+        hart it names: QEMU names the hart resumed last, which is a hart the
+        mind has running and wants left running. Treating that reply like any
+        other stop parked the hart and rewrote its pc to the park stub, so a
+        `peek` of something unrelated silently ended the workload. A hart that
+        really is sitting on the trap catcher is still a trap, interrupt or not.
+        """
         hart = stop.hart if stop.hart is not None else 0
         events: list[Event] = []
 
         self.rsp.select_hart(hart)
         pc = self.rsp.read_reg(self.rsp.regnum("pc"))
+
+        if interrupted and stop.signal == SIGINT and not stop.exited and (
+                pc != self.trap_catch_addr
+                or self._state.get(hart) != HartState.RUNNING):
+            return events
 
         if pc == self.trap_catch_addr:
             snap = self._snapshot(hart)
@@ -624,7 +696,7 @@ class PuppetRig(Rig):
             if saved_mstatus is not None:
                 rsp.write_reg_named("mstatus", saved_mstatus)
 
-    def _wrap(self, exc: RspError, what: str) -> Exception:
+    def _wrap(self, exc: Exception, what: str) -> Exception:
         """Turn a transport failure into the right *kind* of error.
 
         A dead QEMU must not arrive as `Nak.BAD_ARGS` — a *mechanical refusal*,
@@ -634,9 +706,12 @@ class PuppetRig(Rig):
         something the machine did.
         """
         text = str(exc).lower()
-        if isinstance(exc, EOFError) or "closed" in text or "broken" in text \
-                or "refused" in text or "reset by peer" in text:
+        if isinstance(exc, (EOFError, OSError)) or "closed" in text or "broken" in text \
+                or "refused" in text or "reset by peer" in text or "not connected" in text:
             return RigClosed(f"{what}: the machine went away ({exc})")
+        if isinstance(exc, RspTimeout):
+            # Silence is not a refusal either: nothing on the machine said no.
+            return RigClosed(f"{what}: the machine did not answer ({exc})")
         return VerbError(Nak.BAD_ARGS, f"{what}: {exc}")
 
     def _check_hart(self, hart: int) -> None:

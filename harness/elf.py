@@ -350,7 +350,14 @@ class ElfImage:
             raise ElfError(f"program header table [{phoff}, {end}) "
                            f"outside a {len(blob)}-byte file")
 
-        segs: list[Segment] = []
+        # Validate every header, and the total, before copying a byte. Each
+        # header on its own can only name bytes inside the file, but nothing
+        # stops many headers naming the *same* bytes, and the table may hold
+        # as many entries as the file has room for. Copying as they were read
+        # let a few kilobytes of headers ask for file-size times entry-count
+        # of memory before any bound was consulted.
+        loads: list[tuple[int, int, int, int, int, int]] = []
+        file_total = 0
         for i in range(phnum):
             (p_type, p_flags, p_offset, p_vaddr, p_paddr, p_filesz, p_memsz,
              _p_align) = PHDR.unpack_from(blob, phoff + i * phentsize)
@@ -366,9 +373,17 @@ class ElfImage:
                 raise ElfError(f"segment {i}: file bytes "
                                f"[{p_offset}, {p_offset + p_filesz}) "
                                f"outside a {len(blob)}-byte file")
-            segs.append(Segment(vaddr=p_vaddr, paddr=p_paddr, filesz=p_filesz,
-                                memsz=p_memsz, flags=p_flags,
-                                data=blob[p_offset:p_offset + p_filesz]))
+            file_total += p_filesz
+            if file_total > MAX_FLAT_SPAN:
+                raise ElfError(
+                    f"PT_LOAD segments name {file_total} file bytes by segment {i}, "
+                    f"over the {MAX_FLAT_SPAN}-byte limit; refusing to copy them")
+            loads.append((p_vaddr, p_paddr, p_filesz, p_memsz, p_flags, p_offset))
+        segs = [
+            Segment(vaddr=vaddr, paddr=paddr, filesz=filesz, memsz=memsz,
+                    flags=flags, data=blob[offset:offset + filesz])
+            for vaddr, paddr, filesz, memsz, flags, offset in loads
+        ]
         if not segs:
             raise ElfError("no PT_LOAD segments: nothing to load")
         ElfImage._check_disjoint(segs)

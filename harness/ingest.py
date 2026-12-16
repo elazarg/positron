@@ -39,6 +39,7 @@ from __future__ import annotations
 import os
 import secrets
 import string
+import unicodedata
 from dataclasses import dataclass
 
 #: Bytes we are willing to show as characters in the ASCII gutter of a hexdump.
@@ -142,8 +143,9 @@ class Envelope:
                 out.append("\n")
             elif ch == "\t":
                 out.append("    ")
-            elif ord(ch) < 0x20 or ord(ch) == 0x7F:
-                out.append(f"\\x{ord(ch):02x}")
+            elif _acts_on_the_reader(ch):
+                code = ord(ch)
+                out.append(f"\\x{code:02x}" if code < 0x100 else f"\\u{{{code:04x}}}")
             else:
                 out.append(ch)
         body = "".join(out)
@@ -153,6 +155,28 @@ class Envelope:
         # start a new one in the reader's rendering.
         body = body.replace("```", "'''")
         return self.wrap(body or "(no output)", prov)
+
+
+#: Unicode general categories whose characters do something other than be
+#: read: controls (C0, DEL and C1), format characters (bidi overrides, isolates
+#: and marks, zero-width characters, the invisible tag block), line and
+#: paragraph separators, surrogates, private use and unassigned code points.
+_ACTING_CATEGORIES = frozenset({"Cc", "Cf", "Zl", "Zp", "Cs", "Co", "Cn"})
+
+
+def _acts_on_the_reader(ch: str) -> bool:
+    """Whether `ch` changes what a terminal or a model does with the text.
+
+    Neutralising only C0 and DEL left three doors open. U+009B is CSI as a
+    single character, so "\x9b31m" drives a terminal exactly as "\x1b[31m"
+    does. A bidi override makes the screen show a different order from the
+    one the bytes have, which is how a file name or a command is made to read
+    as something it is not. And zero-width and tag characters carry text a
+    model reads and a human reviewing the same output cannot see. All of
+    them are named by category here, not listed one by one, so a code point
+    added to Unicode later is covered when the interpreter learns of it.
+    """
+    return unicodedata.category(ch) in _ACTING_CATEGORIES
 
 
 def scrub_for_log(data: bytes, limit: int = 32) -> str:

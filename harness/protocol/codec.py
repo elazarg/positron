@@ -42,6 +42,17 @@ class ProtocolError(Exception):
     """A frame was structurally well-formed but semantically impossible."""
 
 
+def _malformed(what: str, body: bytes, exc: Exception) -> ProtocolError:
+    """A body of the wrong shape, named for what it was supposed to be.
+
+    The frame around it had a valid CRC, so this is not line noise: the sender
+    built a body this side cannot read. That is a protocol fault, and it must
+    not surface as a bare `struct.error`, which no caller classifies and which
+    the transcript would record as an anonymous harness exception.
+    """
+    return ProtocolError(f"malformed {what}: a {len(body)}-byte body ({exc})")
+
+
 # --------------------------------------------------------------------------
 # Framing
 # --------------------------------------------------------------------------
@@ -231,6 +242,13 @@ def encode_cmd(verb: Verb, **kw) -> bytes:
 
 
 def decode_cmd(verb: Verb, body: bytes) -> dict:
+    try:
+        return _decode_cmd(verb, body)
+    except struct.error as exc:
+        raise _malformed(f"{verb.name.lower()} command", body, exc) from exc
+
+
+def _decode_cmd(verb: Verb, body: bytes) -> dict:
     if verb is Verb.PEEK:
         addr, length = struct.unpack("<QI", body)
         return {"addr": addr, "length": length}
@@ -304,6 +322,13 @@ def encode_reply(verb: Verb, value=None) -> bytes:
 
 
 def decode_reply(verb: Verb, body: bytes):
+    try:
+        return _decode_reply(verb, body)
+    except struct.error as exc:
+        raise _malformed(f"{verb.name.lower()} reply", body, exc) from exc
+
+
+def _decode_reply(verb: Verb, body: bytes):
     if verb is Verb.PEEK:
         return body
     if verb in (
@@ -349,6 +374,13 @@ def encode_event(ev: Event, **kw) -> bytes:
 
 
 def decode_event(ev: Event, body: bytes) -> dict:
+    try:
+        return _decode_event(ev, body)
+    except struct.error as exc:
+        raise _malformed(f"{ev.name.lower()} event", body, exc) from exc
+
+
+def _decode_event(ev: Event, body: bytes) -> dict:
     if ev is Event.HELLO:
         f = struct.unpack("<HHIIIQQQII", body)
         return {
@@ -376,4 +408,7 @@ def encode_nak(reason: Nak, detail: int = 0) -> bytes:
 
 
 def decode_nak(body: bytes) -> int:
-    return struct.unpack("<Q", body)[0] if body else 0
+    try:
+        return struct.unpack("<Q", body)[0] if body else 0
+    except struct.error as exc:
+        raise _malformed("nak detail", body, exc) from exc

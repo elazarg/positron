@@ -16,6 +16,7 @@ changes below it would be the first millimetre of an operating system.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import json
 import os
@@ -57,18 +58,78 @@ class Session:
                                                       "capabilities": sorted(raw.capabilities)})
         self.rig: Rig = TranscribingRig(raw, self.transcript)
         self.raw = raw
+        self.lease = _lease_for(raw, self.rig, self.transcript)
 
     def close(self) -> None:
         try:
-            self.rig.close()
+            # Before the rig: the lease's closing note carries the keepalive
+            # totals, and it has to reach the transcript while one is open.
+            self.lease.close()
         finally:
-            self.transcript.close()
+            try:
+                self.rig.close()
+            finally:
+                self.transcript.close()
 
     def __enter__(self) -> "Session":
         return self
 
     def __exit__(self, *exc) -> None:
         self.close()
+
+
+def _lease_for(raw: Rig, rig: Rig, transcript):
+    """The operator lease an interactive session holds while it waits.
+
+    `positron shell` and `positron mcp` block on their input, and a person or a
+    model thinks for longer than the gate's unreachable-operator window. The
+    rule, the counting and the transcript notes are `IdleLease`'s; this only
+    supplies what it cannot know: how to drain the port through the transcriber
+    while nobody is polling, so a long wait neither loses a trap nor grows a
+    queue of heartbeats without bound.
+
+    The drain is not housekeeping. In the QEMU workshop an unread port is worse
+    than a silent operator: the emulated UART behind the serial socket backs up
+    after about a kilobyte, the gate's heartbeat blocks in UART transmit, and
+    the gate stops deciding anything, the backstop included. Measured on the
+    live gate with nobody reading: 11 to 13 heartbeats arrived in 8 s at the
+    default 100 ms period where 80 were due, and 25 in 5 s at 20 ms where 250
+    were due. An idle shell that renewed without reading would hold a lease on
+    a machine that had stopped.
+    """
+    from harness.rig.gateport import IdleLease
+
+    requeue = getattr(raw, "requeue_events", None)
+    drain = None
+    if requeue is not None:
+        def drain() -> None:
+            # Through `rig`, so every event still reaches the transcript once.
+            # Heartbeats are liveness, already recorded; anything else goes back
+            # for the operator, who has not seen it yet.
+            requeue([event for event in rig.poll_events(0.0) if event.name != "tick"])
+    return IdleLease(raw, transcript, drain=drain)
+
+
+@contextlib.contextmanager
+def _waiting(lease):
+    """Hold `lease` across a wait, when the session has one."""
+    if lease is None:
+        yield
+        return
+    with lease.idle():
+        yield
+
+
+def _lines_under_lease(lines: Iterable[str], lease) -> Iterable[str]:
+    """Yield `lines`, holding the lease only while waiting for the next one."""
+    source = iter(lines)
+    while True:
+        with _waiting(lease):
+            try:
+                line = next(source)
+            except StopIteration:
+                return
+        yield line
 
 
 # --------------------------------------------------------------------------
@@ -148,13 +209,18 @@ def cmd_console(args) -> int:
     with Session(args.backend, workdir=args.workdir, **_over(args)) as s:
         s.rig.hello()
         repl = Repl(s)
+        # A script or a `-c` list is not somebody thinking: there is no wait
+        # between its lines to hold a lease across, and renewing in the gaps
+        # would make the transcript's notes depend on thread scheduling.
         if args.script:
             with open(args.script, "r", encoding="utf-8") as f:
-                return repl.run(f)
+                return repl.run(f, wait_under_lease=False)
         if args.command:
-            return repl.run(iter(args.command))
+            return repl.run(iter(args.command), wait_under_lease=False)
         if sys.stdin.isatty():
             print(BANNER.format(backend=s.raw.name, transcript=s.path))
+            print(s.lease.line())
+            print()
         return repl.run(_prompt_lines() if sys.stdin.isatty() else sys.stdin)
     return 0
 
@@ -164,7 +230,7 @@ def cmd_mcp(args) -> int:
 
     with Session(args.backend, workdir=args.workdir, **_over(args)) as s:
         s.rig.hello()
-        PortServer(s.rig).serve()
+        PortServer(s.rig, lease=s.lease).serve()
     return 0
 
 
@@ -302,7 +368,7 @@ transcript: {transcript}
 
 Machine verbs: peek poke regs run park route tick sysreg prepare activate ack finalize
 Operator compositions: inspect load exec launch build symbols loaded watch
-Also: hello, events [timeout], serial, dtb, describe, reset, help, quit
+Also: hello, events [timeout], serial, dtb, describe, lease, reset, help, quit
 
 Compositions are expanded into the primitive transcript. There is still no
 loader, process model, or command interpreter resident on the machine.
@@ -336,6 +402,7 @@ events [timeout]                drain machine -> mind events
 serial                          everything the machine has printed
 dtb [path]                      the parsed device tree (the mind's own parser)
 describe                        what this backend can and cannot do
+lease                           who is keeping the machine from parking, and the count
 reset                           power-cycle back to hello
 """
 
@@ -353,11 +420,17 @@ class Repl:
     def __init__(self, session: Session):
         self.s = session
         self.rig = session.rig
+        self.lease = getattr(session, "lease", None)
         self.loaded: dict[str, dict[str, Any]] = {}
 
-    def run(self, lines: Iterable[str]) -> int:
+    def run(self, lines: Iterable[str], *, wait_under_lease: bool = True) -> int:
         rc = 0
-        for line in lines:
+        # The wait for the next line is where a human thinks. The lease is held
+        # across exactly that, and released before the line is acted on.
+        for line in _lines_under_lease(lines, self.lease if wait_under_lease else None):
+            alert = self.lease.take_alert() if self.lease is not None else None
+            if alert:
+                print(alert)
             line = line.strip()
             if not line or line.startswith("#"):
                 continue
@@ -643,12 +716,15 @@ class Repl:
     def do_build(self, *targets: str) -> str:
         if not targets:
             raise ValueError("build needs at least one package name")
-        proc = subprocess.run(
-            [sys.executable, os.path.join(REPO, "tools", "build.py"), *targets],
-            cwd=REPO,
-            capture_output=True,
-            text=True,
-        )
+        # A build says nothing to the gate for longer than its backstop window.
+        # It is a declared wait, so the session keeps its lease across it.
+        with _waiting(self.lease):
+            proc = subprocess.run(
+                [sys.executable, os.path.join(REPO, "tools", "build.py"), *targets],
+                cwd=REPO,
+                capture_output=True,
+                text=True,
+            )
         text = "\n".join(part.strip() for part in (proc.stdout, proc.stderr) if part.strip())
         if proc.returncode != 0:
             raise RuntimeError(text or f"build failed with status {proc.returncode}")
@@ -743,6 +819,15 @@ class Repl:
     def do_describe(self) -> str:
         d = getattr(self.s.raw, "describe", None)
         return d() if d else f"{self.s.raw.name}: {', '.join(sorted(self.s.raw.capabilities))}"
+
+    def do_lease(self, detail: str = "") -> str:
+        if self.lease is None:
+            return "lease: this session holds none"
+        if detail == "rule":
+            return self.lease.rule()
+        if detail == "json":
+            return json.dumps(self.lease.status(), indent=2, sort_keys=True)
+        return self.lease.line()
 
     def do_reset(self) -> str:
         self.rig.reset()

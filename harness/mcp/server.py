@@ -18,6 +18,14 @@ Three tools are not verbs and are marked as such in their descriptions:
 The last one exists because the workshop is the mind's test cell (§5.3), and a
 test cell you cannot reset is not a test cell.
 
+A model thinks between calls for longer than the gate's unreachable-operator
+window, and while it does this server is blocked on stdin. So the server holds
+the operator lease (`rig/gateport.py::IdleLease`) across each wait for a
+request, and reports it rather than doing so quietly: every tool result carries
+`_meta["positron/lease"]`, and `hello` prints the same line as text. That adds
+no tool and no verb. If this process dies the renewals stop and the gate parks
+the machine, which is what the backstop is for.
+
 Transport is JSON-RPC 2.0 over stdio, newline-delimited, with no dependencies:
 the `mcp` package is not installed here and adding it would put a library
 between the mind and the machine for no gain.
@@ -25,6 +33,7 @@ between the mind and the machine for no gain.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import sys
 import traceback
@@ -79,14 +88,26 @@ def parse_bytes(value: Any, what: str = "data") -> bytes:
 
 ADDR = {"type": ["string", "integer"], "description": "physical address, decimal or 0x-hex"}
 
+#: The most one `peek` call may ask for, and the longest one `poll_events` call
+#: may wait. Both are stated in the tool schemas as `maximum`, and a schema is
+#: only a description: nothing obliges a client to validate against it. So the
+#: handlers enforce the same numbers, before the request reaches the machine.
+#: An unbounded length is one frame per 4 KiB for as long as the caller likes,
+#: with the port held the whole time.
+PEEK_MAX = 1 << 20
+POLL_MAX_S = 60
+
 
 class PortServer:
     """Serves one `Rig` to one agent."""
 
-    def __init__(self, rig: Rig, out=None, env: ingest.Envelope | None = None):
+    def __init__(self, rig: Rig, out=None, env: ingest.Envelope | None = None,
+                 lease=None):
         self.rig = rig
         self.out = out or sys.stdout
         self.env = env or ingest.SESSION
+        #: The session's operator lease, if it holds one (see the module text).
+        self.lease = lease
         self._initialized = False
         self.tools = self._build_tools()
 
@@ -109,7 +130,8 @@ class PortServer:
                 ),
                 "schema": {
                     "type": "object",
-                    "properties": {"addr": ADDR, "length": {"type": "integer", "maximum": 1 << 20}},
+                    "properties": {"addr": ADDR, "length": {
+                        "type": "integer", "minimum": 0, "maximum": PEEK_MAX}},
                     "required": ["addr", "length"],
                 },
                 "fn": self._peek,
@@ -321,7 +343,9 @@ class PortServer:
                 ),
                 "schema": {
                     "type": "object",
-                    "properties": {"timeout": {"type": "number", "default": 1.0, "maximum": 60}},
+                    "properties": {"timeout": {
+                        "type": "number", "default": 1.0, "minimum": 0,
+                        "maximum": POLL_MAX_S}},
                 },
                 "fn": self._poll,
             },
@@ -341,6 +365,10 @@ class PortServer:
     def _peek(self, args: dict) -> str:
         addr = parse_int(args["addr"], "addr")
         length = parse_int(args["length"], "length")
+        if not 0 <= length <= PEEK_MAX:
+            raise ValueError(
+                f"length: {length} is outside 0..{PEEK_MAX}, the bound this tool "
+                "advertises; nothing was read. Peek a larger region in pieces")
         data = self.rig.peek_chunked(addr, length)
         return self.env.hexdump(
             data, ingest.Provenance("peek", addr, len(data)), base=addr
@@ -439,10 +467,16 @@ class PortServer:
                " FDT header yourself: magic 0xd00dfeed, totalsize at offset 4, big-endian)"),
             f"watchdog      {h.tick_us} us",
         ]
+        if self.lease is not None:
+            lines.append(self.lease.line())
         return "\n".join(lines)
 
     def _poll(self, args: dict) -> str:
         timeout = float(args.get("timeout", 1.0))
+        if not 0 <= timeout <= POLL_MAX_S:   # also false for NaN
+            raise ValueError(
+                f"timeout: {timeout} is outside 0..{POLL_MAX_S} seconds, the bound "
+                "this tool advertises; the port was not polled")
         events = self.rig.poll_events(timeout)
         if not events:
             return "no events"
@@ -508,29 +542,43 @@ class PortServer:
                 return _err(mid, -32602, f"no such tool: {name}")
             try:
                 text = tool["fn"](args)
-                return _ok(mid, {"content": [{"type": "text", "text": text}]})
+                result = {"content": [{"type": "text", "text": text}]}
             except VerbError as exc:
                 # A refusal is a real answer, not a transport failure: the mind
                 # needs to see the mechanical reason and carry on.
-                return _ok(mid, {
+                result = {
                     "content": [{"type": "text",
                                  "text": f"REFUSED ({exc.reason.name.lower()}): {exc}"}],
                     "isError": True,
-                })
+                }
             except Exception as exc:  # noqa: BLE001 - surfaced, never swallowed
-                return _ok(mid, {
+                result = {
                     "content": [{"type": "text",
                                  "text": f"{type(exc).__name__}: {exc}\n"
                                          + traceback.format_exc(limit=3)}],
                     "isError": True,
-                })
+                }
+            if self.lease is not None:
+                # How the machine was kept from parking while the mind thought,
+                # and how many reads that took: attached to every answer, so it
+                # is never something that happened behind the transcript.
+                result["_meta"] = {"positron/lease": self.lease.status()}
+            return _ok(mid, result)
         if mid is None:
             return None
         return _err(mid, -32601, f"method not found: {method}")
 
     def serve(self, stream: Iterable[str] | None = None) -> None:
         stream = stream if stream is not None else sys.stdin
-        for line in stream:
+        source = iter(stream)
+        while True:
+            # The wait for the next request is where a model thinks. The lease
+            # is held across exactly that, and released before the request runs.
+            with self._waiting():
+                try:
+                    line = next(source)
+                except StopIteration:
+                    return
             line = line.strip()
             if not line:
                 continue
@@ -542,6 +590,14 @@ class PortServer:
             reply = self.handle(msg)
             if reply is not None:
                 self._write(reply)
+
+    @contextlib.contextmanager
+    def _waiting(self):
+        if self.lease is None:
+            yield
+            return
+        with self.lease.idle():
+            yield
 
     def _write(self, obj: dict) -> None:
         self.out.write(json.dumps(obj) + "\n")

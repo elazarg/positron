@@ -20,6 +20,7 @@ import io
 import json
 import os
 import tempfile
+import time
 import unittest
 from types import SimpleNamespace
 from unittest import mock
@@ -29,6 +30,7 @@ from harness.elf import EM_RISCV, PF_R, PF_X, ElfImage, Segment
 from harness.mcp.server import PortServer, parse_bytes, parse_int
 from harness.protocol.codec import Snapshot
 from harness.protocol.schema import Nak, Priv, TICK_MIN_US
+from harness.rig.gateport import LEASE_NOTE
 from harness.verbs.api import (
     CAP_ACK,
     CAP_ACTIVATE,
@@ -42,6 +44,7 @@ from harness.verbs.api import (
     Event,
     Hello,
     Rig,
+    RigClosed,
     TransitionIdentity,
     VerbError,
     VerbUnsupported,
@@ -275,6 +278,36 @@ class TestMcpVerbsAndRefusals(unittest.TestCase):
         result = call(self.server, "peek", {"addr": "not-a-number", "length": 4})
         self.assertTrue(result["isError"])
         self.assertIn("cannot read", text_of(result))
+
+    def test_the_bounds_the_schema_advertises_are_the_bounds_that_apply(self):
+        from harness.mcp.server import PEEK_MAX, POLL_MAX_S
+
+        schema = self.server.tools["peek"]["schema"]["properties"]["length"]
+        self.assertEqual(schema["maximum"], PEEK_MAX)
+        peeks: list[int] = []
+        real_peek = self.rig.peek
+        self.rig.peek = lambda addr, length: peeks.append(length) or real_peek(addr, length)
+
+        for length in (PEEK_MAX + 1, 0xFFFF_FFFF, -1):
+            with self.subTest(length=length):
+                refused = call(self.server, "peek", {"addr": "0x80000000", "length": length})
+                self.assertTrue(refused.get("isError"))
+                self.assertIn("length", text_of(refused))
+        self.assertEqual(peeks, [], "an out-of-bounds peek reached the machine")
+        # The control: the advertised maximum itself is served.
+        allowed = call(self.server, "peek", {"addr": "0x80000000", "length": PEEK_MAX})
+        self.assertNotIn("isError", allowed)
+        self.assertEqual(sum(peeks), PEEK_MAX)
+
+        waits: list[float] = []
+        self.rig.poll_events = lambda timeout=0.0: waits.append(timeout) or []
+        for timeout in (POLL_MAX_S + 1, -1, float("inf"), float("nan")):
+            with self.subTest(timeout=timeout):
+                refused = call(self.server, "poll_events", {"timeout": timeout})
+                self.assertTrue(refused.get("isError"))
+        self.assertEqual(waits, [], "an out-of-bounds wait reached the port")
+        call(self.server, "poll_events", {"timeout": POLL_MAX_S})
+        self.assertEqual(waits, [POLL_MAX_S])
 
     def test_hello_tells_the_mind_the_dtb_length_is_its_own_problem(self):
         body = text_of(call(self.server, "hello"))
@@ -518,6 +551,438 @@ class TestTheConsole(unittest.TestCase):
             ])
         finally:
             os.unlink(path)
+
+
+class FakeClock:
+    """Time that moves only when a test says so."""
+
+    def __init__(self, start: float = 1000.0):
+        self.now = start
+
+    def __call__(self) -> float:
+        return self.now
+
+    def advance(self, seconds: float) -> None:
+        self.now += seconds
+
+
+class LeasedMachine:
+    """The gate's half of the lease, and nothing else.
+
+    It remembers when it last heard the operator and parks once a whole window
+    has gone by in silence. `renew_lease` is the only way to be heard here, so
+    whatever keeps this machine unparked is the lease and not some other
+    traffic.
+    """
+
+    name = "leased-fake"
+
+    def __init__(self, clock, window: float = 10.0):
+        self.clock = clock
+        self.lease_window = window
+        self.keepalive_interval = window * 0.25
+        self.last_heard = clock()
+        self.parked_at: float | None = None
+        self.renewals = 0
+        #: The frame reaches the gate but no answer comes back.
+        self.hears = True
+        #: The port itself is gone.
+        self.dropped = False
+
+    def watchdog(self) -> None:
+        if self.parked_at is None and self.clock() - self.last_heard > self.lease_window:
+            self.parked_at = self.clock()
+
+    @property
+    def parked(self) -> bool:
+        self.watchdog()
+        return self.parked_at is not None
+
+    def renew_lease(self) -> bool:
+        if self.dropped:
+            raise RigClosed("the port dropped: end of stream")
+        self.watchdog()
+        if not self.hears:
+            return False
+        self.last_heard = self.clock()
+        self.renewals += 1
+        return True
+
+
+class TestTheOperatorLease(unittest.TestCase):
+    """REVIEW.md §2: "Specify whether an idle session holds a lease. Count
+    renewals and test operator loss independently of quiet human input."
+
+    The rule is `IdleLease`'s docstring. These tests are its three cases with a
+    clock the test owns: the operator is quiet, the operator is gone, and the
+    evidence that the lease was renewed is missing.
+    """
+
+    STEP = 0.25
+
+    def setUp(self):
+        from harness.rig.gateport import IdleLease
+
+        self.IdleLease = IdleLease
+        self.clock = FakeClock()
+        self.machine = LeasedMachine(self.clock)
+
+    def _wait(self, seconds: float, lease=None) -> None:
+        """Let `seconds` pass with no operator input at all."""
+        for _ in range(int(seconds / self.STEP)):
+            self.clock.advance(self.STEP)
+            self.machine.watchdog()
+            if lease is not None:
+                lease.service()
+
+    def test_quiet_human_input_alone_does_not_park_the_machine(self):
+        lease = self.IdleLease(self.machine, clock=self.clock)
+        self._wait(600.0, lease)   # ten minutes of thought: sixty windows
+        self.assertFalse(self.machine.parked)
+        self.assertEqual(lease.answered, self.machine.renewals)
+        self.assertEqual(lease.unanswered, 0)
+        # One per keepalive interval: neither chatty nor late.
+        self.assertAlmostEqual(lease.answered, 600.0 / 2.5, delta=2)
+        self.assertTrue(lease.status()["held"])
+
+    def test_the_same_silence_without_a_lease_parks_it(self):
+        # The counterexample: nothing else in this fixture keeps the machine up.
+        self._wait(600.0, lease=None)
+        self.assertTrue(self.machine.parked)
+        self.assertAlmostEqual(self.machine.parked_at - 1000.0, 10.0, delta=2 * self.STEP)
+
+    def test_a_dead_session_stops_renewing_and_the_backstop_fires(self):
+        lease = self.IdleLease(self.machine, clock=self.clock)
+        self._wait(60.0, lease)
+        self.assertFalse(self.machine.parked)
+        renewed, died_at = lease.answered, self.clock()
+        # The session process dies: its lease thread dies with it, so nothing
+        # services the lease any more. No human did anything differently.
+        self._wait(30.0, lease=None)
+        self.assertTrue(self.machine.parked, "operator loss went undetected")
+        self.assertEqual(self.machine.renewals, renewed, "nothing renewed after death")
+        self.assertLessEqual(self.machine.parked_at - died_at,
+                             self.machine.lease_window + 2 * self.STEP,
+                             "the backstop fires within one window of the last renewal")
+
+    def test_an_unanswered_renewal_is_counted_not_claimed(self):
+        lease = self.IdleLease(self.machine, clock=self.clock)
+        self._wait(10.0, lease)
+        answered = lease.answered
+        self.machine.hears = False          # the gate stops answering
+        self._wait(30.0, lease)
+        self.assertEqual(lease.answered, answered, "a renewal was claimed without an answer")
+        self.assertGreater(lease.unanswered, 0)
+        self.assertEqual(lease.sent, lease.answered + lease.unanswered)
+        self.assertTrue(self.machine.parked, "and the machine really did lose its operator")
+        self.assertIn(f"{lease.unanswered} unanswered", lease.line())
+        self.assertIn("unanswered", lease.take_alert() or "")
+        self.assertIsNone(lease.take_alert(), "an alert is said once")
+
+    def test_a_dropped_port_ends_the_lease_and_says_so(self):
+        lease = self.IdleLease(self.machine, clock=self.clock)
+        self._wait(5.0, lease)
+        self.machine.dropped = True
+        self._wait(5.0, lease)
+        sent = lease.sent
+        self.assertIn("port dropped", lease.lost or "")
+        self.assertFalse(lease.status()["held"])
+        self.assertIn("LOST", lease.line())
+        self.assertIn("LOST", lease.take_alert() or "")
+        self._wait(20.0, lease)
+        self.assertEqual(lease.sent, sent, "a lost lease is not retried into noise")
+
+    def test_a_backend_without_a_backstop_needs_no_lease(self):
+        lease = self.IdleLease(FakeRig(), clock=self.clock)
+        self.assertFalse(lease.needed)
+        self.assertIn("not needed", lease.line())
+        with lease.idle():
+            self.assertFalse(lease.service())
+        self.assertIsNone(lease._thread, "no thread for a lease nobody needs")
+        lease.close()
+
+    def test_a_killed_session_leaves_a_lower_bound_in_the_transcript(self):
+        from harness.transcript.writer import Transcript, read_transcript
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "t.jsonl")
+            transcript = Transcript(path)
+            lease = self.IdleLease(self.machine, transcript, clock=self.clock)
+            self._wait(200.0, lease)
+            # Killed here: no `close`, no end-of-wait note. Only what was
+            # already written survives.
+            transcript.close()
+            notes = [r.args for r in read_transcript(path)
+                     if r.dir == "note" and r.args.get("text") == LEASE_NOTE]
+        self.assertGreaterEqual(len(notes), 3, "one note a minute while waiting")
+        recorded = sum(note["renewals"] for note in notes)
+        self.assertEqual(recorded, notes[-1]["total_renewals"])
+        self.assertLessEqual(recorded, lease.answered)
+        self.assertGreaterEqual(recorded, lease.answered - 60.0 / 2.5 - 1,
+                                "at most a minute of renewals is lost to a kill")
+
+
+class TestTheShellAndMcpHoldTheLease(unittest.TestCase):
+    """The same rule through the two real entry points, against a modelled gate.
+
+    `GatePortRig` is real, the transcript is real, `Repl.run` and
+    `PortServer.serve` are real. Only the far end of the wire is a model, with a
+    backstop window short enough to wait out several times in a test.
+    """
+
+    #: 6 ms watchdog period: a 600 ms window, renewed every 150 ms. Short
+    #: enough to outwait, long enough that a loaded test host stalling one
+    #: thread for a few hundred milliseconds does not look like operator loss.
+    TICK_US = 6_000
+    THOUGHT_S = 1.5      # two and a half windows of a human or a model thinking
+
+    def setUp(self):
+        from harness import cli
+        from harness.transcript.writer import Transcript
+        from harness.verbs.transcribe import TranscribingRig
+        from tests.test_serial import FakeGate, rig_on
+
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.gate = FakeGate(tick_us=self.TICK_US)
+        self.raw = rig_on(self.gate, liveness_factor=0.0)
+        self.path = os.path.join(self.tmp.name, "transcript.jsonl")
+        self.transcript = Transcript(self.path, meta={"backend": self.raw.name})
+        self.rig = TranscribingRig(self.raw, self.transcript)
+        self.lease = cli._lease_for(self.raw, self.rig, self.transcript)
+        self.sess = SimpleNamespace(raw=self.raw, rig=self.rig, path=self.path,
+                                    lease=self.lease, transcript=self.transcript)
+        self.addCleanup(self.transcript.close)
+        self.addCleanup(self.lease.close)
+
+    def _thoughtful(self, lines):
+        """An operator who thinks for several windows before each line."""
+        for line in lines:
+            time.sleep(self.THOUGHT_S)
+            yield line
+
+    def _records(self):
+        from harness.transcript.writer import read_transcript
+
+        return read_transcript(self.path)
+
+    def test_a_human_thinking_at_the_shell_prompt_keeps_the_machine(self):
+        from harness.cli import Repl
+
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            rc = Repl(self.sess).run(self._thoughtful(["sysreg mhartid", "lease"]))
+        self.assertEqual(rc, 0, out.getvalue())
+        self.assertFalse(self.gate.parked, "a thinking human lost the machine")
+        self.assertIn("renewals answered", out.getvalue())
+        self.assertGreaterEqual(self.lease.answered, 2 * self.THOUGHT_S / self.gate.window)
+
+    def test_the_same_human_without_the_lease_loses_it(self):
+        from harness.cli import Repl
+
+        self.sess.lease = None
+        with contextlib.redirect_stdout(io.StringIO()):
+            Repl(self.sess).run(self._thoughtful(["sysreg mhartid"]))
+        self.assertTrue(self.gate.parked, "the fixture cannot tell a lease from luck")
+
+    def test_a_model_thinking_between_mcp_calls_keeps_the_machine(self):
+        out = io.StringIO()
+        requests = [json.dumps({
+            "jsonrpc": "2.0", "id": n, "method": "tools/call",
+            "params": {"name": "hello", "arguments": {}}}) for n in (1, 2)]
+        PortServer(self.rig, out=out, lease=self.lease).serve(self._thoughtful(requests))
+        self.assertFalse(self.gate.parked, "a thinking model lost the machine")
+        first, second = (json.loads(line)["result"] for line in out.getvalue().splitlines())
+        leases = [r["_meta"]["positron/lease"] for r in (first, second)]
+        self.assertTrue(all(lease["held"] for lease in leases))
+        self.assertGreater(leases[1]["renewals"], leases[0]["renewals"],
+                           "the count is visible in every result and it moves")
+        self.assertIn("lease: held", text_of(second))
+
+    def test_an_mcp_server_without_a_lease_says_nothing_about_one(self):
+        reply = call(PortServer(self.rig, out=io.StringIO()), "hello")
+        self.assertNotIn("_meta", reply)
+        self.assertNotIn("lease", text_of(reply))
+
+    def test_a_session_that_stops_renewing_loses_the_machine(self):
+        from harness.cli import Repl
+
+        with contextlib.redirect_stdout(io.StringIO()):
+            Repl(self.sess).run(self._thoughtful(["sysreg mhartid"]))
+        self.assertFalse(self.gate.parked)
+        # The process is gone: no thread, no input, no frames.
+        self.lease.close()
+        sent = len(self.gate.commands)
+        time.sleep(2 * self.gate.window)
+        self.assertEqual(len(self.gate.commands), sent)
+        self.assertTrue(self.gate.parked, "operator loss went undetected")
+
+    def test_keepalives_are_counted_in_the_transcript_but_are_not_commands(self):
+        from harness.cli import Repl
+
+        with contextlib.redirect_stdout(io.StringIO()):
+            Repl(self.sess).run(self._thoughtful(["sysreg mhartid", "sysreg mhartid"]))
+        self.lease.close()
+        records = self._records()
+        commands = [r for r in records if r.dir == "cmd"]
+        self.assertEqual([r.name for r in commands], ["sysreg", "sysreg"],
+                         "exactly what the operator typed, and no keepalive read")
+        notes = [r.args for r in records
+                 if r.dir == "note" and r.args.get("text") == LEASE_NOTE]
+        self.assertGreaterEqual(len(notes), 2)
+        total = sum(note["renewals"] for note in notes)
+        self.assertGreater(total, 0)
+        self.assertEqual(total, notes[-1]["total_renewals"])
+        self.assertEqual(total, self.lease.answered)
+        # The wire agrees with the note: every SYSREG frame beyond the two the
+        # operator typed was a keepalive, and each answered one is in the count.
+        on_the_wire = sum(1 for verb in self.gate.verbs() if verb.name == "SYSREG")
+        self.assertEqual(on_the_wire - 2, self.raw.lease_status()["sent"])
+        self.assertEqual(notes[-1]["port_keepalives"]["sent"], on_the_wire - 2,
+                         "the closing note accounts for every keepalive frame sent")
+        self.assertEqual(notes[-1]["why"], "session closing")
+        # And the notes are ordinary transcript records: the file still
+        # validates, and a replay has only the operator's two commands to do.
+        from harness.transcript.replay import validate
+
+        self.transcript.close()
+        self.assertEqual(validate(self.path), [])
+
+    def test_a_trap_that_arrives_while_waiting_is_still_delivered(self):
+        from harness.cli import Repl
+        from harness.protocol import schema as wire
+        from harness.protocol.codec import Snapshot
+
+        def lines():
+            time.sleep(self.THOUGHT_S / 2)
+            self.gate.emit(wire.Event.TRAP, hart=1, cause=2, tval=0, epc=0x8020_0000,
+                           snapshot=Snapshot.zero())
+            self.gate.emit(wire.Event.TICK, count=1, running_mask=0)
+            time.sleep(self.THOUGHT_S / 2)
+            yield "events 0"
+
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            Repl(self.sess).run(lines())
+        self.assertIn("trap", out.getvalue().lower(),
+                      "the lease ate the event that should have woken the operator")
+        events = [r.name for r in self._records() if r.dir == "evt"]
+        self.assertEqual(events.count("trap"), 1, "recorded once, not once per drain")
+        self.assertEqual(events.count("tick"), 1)
+
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+GATE = os.path.join(REPO, "build", "gate", "gate.elf")
+
+
+@unittest.skipIf(os.environ.get("POSITRON_NO_QEMU"), "POSITRON_NO_QEMU is set")
+@unittest.skipUnless(os.path.exists(GATE), f"no gate image at {GATE}")
+class TestTheLeaseOnALiveGate(unittest.TestCase):
+    """The same two outcomes on the real gate, where the backstop is real code.
+
+    A hart spins in S-mode. The gate refuses `regs` on a running hart and
+    answers it for a parked one, so `regs` is the observation: refused means
+    the machine is still running, answered means the backstop parked it.
+    """
+
+    #: A 20 ms watchdog period: the gate parks after two seconds of silence.
+    PERIOD_US = 20_000
+    THOUGHT_S = 5.0
+
+    def setUp(self):
+        from harness import cli
+        from harness.rig.gateport import GatePortConfig, GatePortRig
+        from harness.transcript.writer import Transcript
+        from harness.verbs.transcribe import TranscribingRig
+
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        # The harness's own "the gate went quiet" detector is off: under a
+        # loaded test host the emulator can stall for longer than its budget,
+        # and this test is about the gate's detector, not the harness's.
+        self.raw = GatePortRig.launch(GatePortConfig(kernel=GATE, liveness_factor=0.0))
+        self.addCleanup(self.raw.close)
+        path = os.path.join(self.tmp.name, "transcript.jsonl")
+        transcript = Transcript(path, meta={"backend": self.raw.name})
+        self.addCleanup(transcript.close)
+        rig = TranscribingRig(self.raw, transcript)
+        self.lease = cli._lease_for(self.raw, rig, transcript)
+        self.addCleanup(self.lease.close)
+        self.sess = SimpleNamespace(raw=self.raw, rig=rig, path=path, lease=self.lease)
+        self.path = path
+
+        scratch, spin = 0x8010_0000 + 0x700, (0x0000_006F).to_bytes(4, "little")
+        self.assertEqual(rig.tick(self.PERIOD_US), self.PERIOD_US)
+        rig.poke(scratch, spin)
+        rig.run(1, scratch, {}, Priv.S)
+
+    def _think_then(self, line: str):
+        time.sleep(self.THOUGHT_S)
+        yield line
+
+    def test_a_thinking_operator_keeps_the_hart_running_and_a_dead_session_does_not(self):
+        from harness.cli import Repl
+
+        window = self.raw.lease_window
+        self.assertLess(window, self.THOUGHT_S / 2)
+
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            Repl(self.sess).run(self._think_then("regs 1"))
+        self.assertIn("REFUSED (hart_running)", out.getvalue(),
+                      "two and a half windows of thought parked the machine under its operator")
+        self.assertGreaterEqual(self.lease.answered, 4)
+        # Holding the lease also means reading the port. Nobody reading it is
+        # not merely silence in this workshop: the emulated UART backs up
+        # after about a kilobyte and the gate's heartbeat stops with it (some
+        # two dozen heartbeats arrive, however long the wait). So the
+        # heartbeats that reached the transcript are evidence the gate kept
+        # running for the whole thought, not just that it was running at the end.
+        from harness.transcript.writer import read_transcript
+
+        heartbeats = sum(1 for r in read_transcript(self.path)
+                         if r.dir == "evt" and r.name == "tick")
+        expected = self.THOUGHT_S / (self.PERIOD_US / 1e6)
+        self.assertGreater(heartbeats, 0.6 * expected,
+                           "the gate's heartbeat stalled while the operator thought")
+
+        # The session dies. Nothing reads its input and nothing renews.
+        self.lease.close()
+        sent = self.raw.lease_status()["sent"]
+        # Watch the heartbeat without saying anything: asking would itself
+        # renew the lease. Its `running_mask` drops hart 1 when the backstop
+        # parks it. The deadline is generous because a loaded host delays the
+        # emulator, not because the window is long.
+        parked_after = None
+        died_at = time.monotonic()
+        while parked_after is None and time.monotonic() - died_at < 20 * window:
+            self.raw._pump(0.2)
+            for event in self.raw._take_events():
+                if event.name == "tick" and not event.fields["running_mask"] & 0b10:
+                    parked_after = time.monotonic() - died_at
+        self.assertIsNotNone(parked_after, "a dead session went undetected")
+        self.assertEqual(self.raw.lease_status()["sent"], sent,
+                         "something kept renewing after the session died")
+        snap = self.sess.rig.regs(1)
+        self.assertEqual(snap.pc, 0x8010_0700, "the backstop parked the hart where it spun")
+
+    def test_the_same_thought_without_the_renewals_parks_the_hart(self):
+        # The counterexample changes one thing: nothing renews. The port is
+        # still read for the whole thought, without a frame being sent,
+        # because an unread port stalls this workshop's gate before its
+        # window elapses (see above) and the outcome is then a race. Read but
+        # not renewed, the gate parks the hart at its window.
+        from harness.cli import Repl
+
+        def watch_in_silence_then(line: str):
+            deadline = time.monotonic() + self.THOUGHT_S
+            while time.monotonic() < deadline:
+                self.raw._pump(0.1)
+            yield line
+
+        self.sess.lease = None
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            Repl(self.sess).run(watch_in_silence_then("regs 1"))
+        self.assertEqual(self.raw.lease_status()["sent"], 0)
+        self.assertNotIn("REFUSED", out.getvalue())
+        self.assertIn("pc", out.getvalue())
 
 
 class TestKlocBudget(unittest.TestCase):
