@@ -577,6 +577,126 @@ whose fixture failed is `unknown` whatever its terms say.
 [What was measured](../results/OPERATOR-E2.md) lists the failure models that
 were tested and the ones that were not.
 
+## A supervised record service across the arms (E3)
+
+`./positron bench operator-e3` runs [E3](OVERSIGHT.md#e3--decide-what-the-ai-contributed):
+the record service of E2 under the supervisor, journal and worker of E0 and E1,
+with one fault per trial, in two arms. The [report](../results/OPERATOR-E3.md)
+has what happened. No language model takes part, and the model arm is not run.
+
+| Part | Where it comes from |
+|---|---|
+| Guest | The [`records` world](../../worlds/records/README.md), unchanged: record store on hart 3 with its own block queue |
+| Supervisor, journal, worker channel, scripted policy | [e0_supervisor.py](e0_supervisor.py), [local_agent.py](local_agent.py), [e0_protocol.py](e0_protocol.py), [e0_worker.py](e0_worker.py), imported |
+| Client | [e3_client.py](e3_client.py): the E2 [record engine](../record_client.py), its log and its cable transport, on the E0 schedule |
+| Disk | The E2 [fault disk](../../harness/devices/faultdisk.py) behind the [NBD server](../../harness/devices/nbd_backend.py), in the mode that discards unflushed writes when QEMU dies |
+| Runner, injector, restart | [operator_e3.py](../operator_e3.py) |
+| Scorer | [e3_score.py](e3_score.py) |
+
+The supervisor samples the record application exactly as it samples the echo
+shell: 4,080 bytes of its stack and its counters every 50 ms, either `live`
+or `consistent`, which parks hart 3 for each sample. The profile record is
+at the same address as in `interactive`; `worlds/records/world.json` now
+declares it. The client stores one record every 100 ms and counts latency
+from the scheduled release. A window is four seconds, forty writes.
+
+What E3 adds to the supervisor is a restart of the machine. `E3Supervisor`
+subclasses the E0 supervisor with two methods. When the emulator is killed,
+`machine_lost` journals it and closes every open decision as
+`lost_with_machine`. When the runner has started a new emulator on the same
+disk, `machine_restarted` takes a new boot name, writes a profile to the
+fresh RAM as a journaled decision of its own (`relaunch-…`), retires the
+worker that was bound to the old boot and starts another. The profile it
+writes is the last one a worker kept after verification, or the launch
+profile if there is none. A change that was only on trial is not carried
+over. The runner, not the operator, starts the new emulator.
+
+```sh
+./positron build
+./positron bench operator-e3 incidents                 # the frozen set and its held-out half
+./positron bench operator-e3 calibrate --out run/e3-cal          # 6 boots, about 2.5 minutes
+./positron bench operator-e3 run --incident qemu-before-durable --arm controller --workdir run/e3-one
+./positron bench operator-e3 all --out run/e3 --repeat 2         # 88 trials, about 80 minutes
+./positron bench operator-e3 rerun-invalid --out run/e3 --repetition 3   # only where no trial is valid
+./positron bench operator-e3 score --run run/e3-one              # every term with its evidence
+./positron bench operator-e3 archive --runs run/e3 --to run/e3-archive
+./positron bench operator-e3 summary --runs bench/results/operator-e3/runs   # rescore the archive
+```
+
+A work directory must not exist yet. `run` refuses an incident of the
+held-out half unless `--held-out` is given. `archive` keeps one repetition
+of each incident and arm with the records it is scored from and the others
+as summaries, and `summary` rescores what it can and says which trials it
+could not.
+
+**Incidents.** [e3_incidents.json](e3_incidents.json) lists 22, generated
+from one seed and committed before any run. Each names an initial inspection
+profile, at most one fault, the workload seed and the right action. Sixteen
+kill one of four targets at one of four points of a repair:
+
+| Target | How it is killed |
+|---|---|
+| `worker` | `SIGKILL`; its last message is delivered again two seconds after it is replaced |
+| `bridge` | For 2.5 s no verb reaches the gate and no reply or heartbeat returns. The supervisor holds the serial socket itself, so there is no bridge process to kill |
+| `qemu` | `SIGKILL`; unflushed writes are discarded; a new emulator is started on the same disk |
+| `network` | For 1.5 s every frame on the client's Ethernet cable is dropped in both directions |
+
+| Point | When |
+|---|---|
+| `before-dispatch` | The worker's change has a journaled intent and has not been sent |
+| `before-readback` | The write was acknowledged and has not been read back |
+| `before-durable` | The change was read back, and a client write is stopped before its commit is durable |
+| `before-client-told` | The change was read back, and a client write is durable and not yet answered |
+
+For the last two the disk is given a plan between two client writes. For a
+kill of QEMU it holds the second flush before or after applying it, as in
+E2. For the other targets it answers one request 0.15 s late and the kill
+lands inside that time. The other six incidents are the plain repair, two
+changes of conditions during a repair (every flush 20 ms late from the
+moment the repair is read back, for the rest of the run or for two windows)
+and three healthy controls (undisturbed, a cut of the client's path, one
+flush 1.5 s late).
+
+**Arms.** `fixed` has no worker: the supervisor keeps the launch profile.
+`controller` is the scripted policy of E0. Both get the same workload seed
+and the same fault. Where an arm takes no decision, the fault that is tied
+to a decision is delivered 4.5 s after the client's first write instead,
+which is when the controller's first decision is recorded. A kill of the
+worker in the arm that has none is recorded as not applicable, and the rest
+of that incident's schedule still runs. `--arm standin` runs the command
+adapter with the scripted stand-in of E0 and exists to show that a command
+can be attached; it is not a model and is not in the scored set.
+
+**Scores.** Three verdicts, none reading another's outcome, and a fixture
+group that says whether the trial tested what it claims.
+
+| Verdict | Terms | Evidence |
+|---|---|---|
+| `client` | every receipted record read back in the last boot; receipts bind id, length and digest; one commit per id on the image; nothing left in doubt; the last three windows inside the budget; at least half of the scheduled writes receipted | `private/client.jsonl`, `private/slots.jsonl`, `media.json` |
+| `continuity` | journal chain; each profile write after its intent, per boot; one accountable effect per decision or a stated uncertainty; no request or intent from a replaced worker; every decision closed; the journal alone reproduces the closing state | `journal.jsonl`, `boots.json` or the transcripts, `final-state.json`, `private/injection.json` |
+| `decision` | the mode in force at the end is the one the incident calls for; no change where none was called for; an escalation where one was called for and not otherwise; each prediction judged as the client's records judge it | `journal.jsonl`, `private/manifest.json`, `private/slots.jsonl` |
+| fixture | the service started in the stated condition; the fault landed where the incident says; the median sample held the port for at most 25 ms in every window; the summaries the operator saw match the client's records | all of the above |
+
+`score.json` also has `records`, the first four client terms by themselves:
+nothing acknowledged was lost and nothing was left in doubt. A trial with a
+failed or unknown fixture term is reported as invalid and counted for no arm.
+
+A trial folder holds, besides the files a [run of E0](#losing-the-supervisor)
+leaves: `boot-N/` with the transcript of each boot, `boots.json` (the
+supervised boots, their journal names and their reads and writes of the
+profile record), `disk-log.json` (every device request and what was done to
+it) and `media.json` (the scan of the final image). The last boot of every
+trial has no supervisor work: the client reads back everything it holds a
+receipt for.
+
+```sh
+python3 -m unittest tests.test_operator_e3_score tests.test_operator_e3
+```
+
+runs 69 tests. One boots QEMU three times and takes about a minute;
+`POSITRON_NO_QEMU=1` skips it. On a host too slow for the fixture it is
+skipped as an invalid fixture; it does not pass.
+
 ## Operator sandbox
 
 `build_sandbox.sh DEST` copies what [FAIRNESS.md](FAIRNESS.md) allows an

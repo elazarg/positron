@@ -14,8 +14,8 @@ The [report](../results/OPERATOR-E0-E1.md) covers the TCP echo service, the
 changeable sampler, the worker channel and the interruption points, and the
 [guide](README.md#a-replaceable-worker-on-a-live-echo-service-e0-and-e1)
 describes the files. Each section below says what of it is built. No language
-model has been run, so the live-worker exit of E0 is open. The blind
-comparison, E2, E3 and E4 remain proposed.
+model has been run, so the live-worker exit of E0 is open. E2 and E3 have
+their own notes below. The blind comparison and E4 remain proposed.
 
 **First demonstration.** A client is getting slow replies. The application
 reports no errors. The operator compares client timings with the pauses it
@@ -349,6 +349,20 @@ recovery. Count the shared S-mode world and DMA path as trusted in this trial.
   and flush settings. Scope durability claims to the tested failure model.
 
 ## E3 — Decide what the AI contributed
+
+**Run with two of the three arms.** `./positron bench operator-e3` puts the
+E2 record service under the E0/E1 supervisor and worker and runs 22
+incidents in a fixed-policy arm and a scripted-controller arm. The
+[report](../results/OPERATOR-E3.md) has the results and the
+[guide](README.md#a-supervised-record-service-across-the-arms-e3) the
+files. The model arm was not run, so what a model contributes is still
+unmeasured. Of the case table below, healthy service, operator
+interference, a changing cause and worker loss during repair were run;
+missing witness and storage lookup cost were not built. Two repetitions
+were run, not five. The incident set was frozen and half of it held out
+before the first run; no prompts or model identity exist to freeze. The
+reference planner with model escalation, the cost figures beyond paused
+time and decision counts, and the monitoring-rule proposal are not built.
 
 Give every arm the same initial conditions for each case. Randomize trial order and
 hold back workloads, timings, fault combinations and injection labels. Freeze

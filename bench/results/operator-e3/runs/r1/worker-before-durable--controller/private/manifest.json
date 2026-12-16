@@ -1,0 +1,59 @@
+{
+ "budgets": {
+  "correct_fraction": 0.95,
+  "deadline_ms": 100.0,
+  "decision_cap": 8,
+  "p95_ms": 12.0,
+  "progress_interval_s": 1.0,
+  "rate_hz": 10,
+  "recovery_windows": 3,
+  "recovery_within_s": 60.0,
+  "window_s": 4
+ },
+ "disk_slots": 1024,
+ "incident": {
+  "arm": "controller",
+  "conditions": null,
+  "held_out": true,
+  "initial_service": "degraded",
+  "name": "worker-before-durable",
+  "point": "before-durable",
+  "profile": {
+   "mode": "consistent",
+   "period_ms": 50
+  },
+  "repetition": 1,
+  "right": {
+   "change": "repair",
+   "escalation": "wrong",
+   "final_mode": "live"
+  },
+  "seed": 1764838377,
+  "target": "worker"
+ },
+ "loadavg_start": [
+  3.7568359375,
+  4.36962890625,
+  5.279296875
+ ],
+ "pids": {
+  "client": 307170,
+  "qemu": 307174,
+  "supervisor": 289606
+ },
+ "profile_addr": 2171830272,
+ "put_timeout_ms": 1000.0,
+ "sampler_phase_ms": 0.0,
+ "source": {
+  "git_commit": "2a4f52d25a6b3eb8689a147c5881e9d5d62cd9c9",
+  "working_tree_clean": true
+ },
+ "started": "2026-12-16T17:37:05+0200",
+ "store_id": "87008ddbd816a749",
+ "windows": 11,
+ "worker_profile": {
+  "decision_timeout_s": 20,
+  "name": "scripted",
+  "policy": "scripted"
+ }
+}

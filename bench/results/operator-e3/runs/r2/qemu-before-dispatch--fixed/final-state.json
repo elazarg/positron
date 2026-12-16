@@ -1,0 +1,31 @@
+{
+ "machine": {
+  "mode": "consistent",
+  "period_ms": 50,
+  "revision": 2,
+  "status": "read"
+ },
+ "runtime": {
+  "budget": null,
+  "in_force": "scripted",
+  "ineligible": {},
+  "measured": {}
+ },
+ "supervisor": {
+  "boot": "b-3ad85978",
+  "decisions": {
+   "relaunch-b-3ad85978": {
+    "disposition": "restored",
+    "state": "applied"
+   }
+  },
+  "fenced": false,
+  "generation": 0,
+  "outstanding": [],
+  "profile": {
+   "mode": "consistent",
+   "period_ms": 50
+  },
+  "revision": 2
+ }
+}

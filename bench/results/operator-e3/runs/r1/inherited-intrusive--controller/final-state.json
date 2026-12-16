@@ -1,0 +1,59 @@
+{
+ "machine": {
+  "mode": "live",
+  "period_ms": 50,
+  "revision": 2,
+  "status": "read"
+ },
+ "runtime": {
+  "budget": null,
+  "in_force": "scripted",
+  "ineligible": {},
+  "measured": {
+   "scripted": {
+    "backlog_windows": {
+     "last": 0,
+     "max": 0
+    },
+    "context_observations_max": 13,
+    "cost_per_verified_repair": {
+     "decisions": 14.0,
+     "observation_bytes": 78890,
+     "worker_cpu_s": 0.07
+    },
+    "decisions": 14,
+    "failed_predictions": 0,
+    "generations": [
+     1
+    ],
+    "invalid_requests": 0,
+    "invocation_ms": {
+     "max": 4.54,
+     "median": 3.51,
+     "n": 14
+    },
+    "memory_kb": 22400,
+    "over_budget_decisions": 0,
+    "timeouts": 0,
+    "verified_repairs": 1
+   }
+  }
+ },
+ "supervisor": {
+  "boot": "b-fd53c0b4",
+  "decisions": {
+   "g1-d1": {
+    "disposition": "kept",
+    "state": "applied"
+   }
+  },
+  "fenced": false,
+  "generation": 1,
+  "outstanding": [],
+  "profile": {
+   "mode": "live",
+   "period_ms": 50
+  },
+  "revision": 2
+ }
+}

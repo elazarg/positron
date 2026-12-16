@@ -1,0 +1,56 @@
+[
+ {
+  "folder": "boot-1",
+  "history": [
+   {
+    "error": null,
+    "kind": "poke",
+    "ok": true,
+    "seq": 91,
+    "value": {
+     "mode": "consistent",
+     "period_ms": 50,
+     "revision": 1,
+     "tag": 16082607046087802027
+    }
+   },
+   {
+    "error": null,
+    "kind": "peek",
+    "ok": true,
+    "seq": 92,
+    "value": {
+     "mode": "consistent",
+     "period_ms": 50,
+     "revision": 1,
+     "tag": 16082607046087802027
+    }
+   },
+   {
+    "error": null,
+    "kind": "poke",
+    "ok": true,
+    "seq": 543,
+    "value": {
+     "mode": "live",
+     "period_ms": 50,
+     "revision": 2,
+     "tag": 5162309386551991835
+    }
+   },
+   {
+    "error": null,
+    "kind": "peek",
+    "ok": true,
+    "seq": 544,
+    "value": {
+     "mode": "live",
+     "period_ms": 50,
+     "revision": 2,
+     "tag": 5162309386551991835
+    }
+   }
+  ],
+  "name": "b-d7d3c571"
+ }
+]

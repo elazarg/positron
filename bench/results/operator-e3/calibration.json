@@ -1,0 +1,153 @@
+{
+ "budget_p95_ms_in_force": 12.0,
+ "loadavg": [
+  3.04736328125,
+  2.52490234375,
+  2.40283203125
+ ],
+ "p95_ms_by_phase": {
+  "0": {
+   "consistent": {
+    "max": 22.669,
+    "min": 19.419
+   },
+   "live": {
+    "max": 6.979,
+    "min": 5.306
+   }
+  },
+  "15": {
+   "consistent": {
+    "max": 5.817,
+    "min": 4.616
+   },
+   "live": {
+    "max": 4.732,
+    "min": 4.426
+   }
+  },
+  "35": {
+   "consistent": {
+    "max": 9.241,
+    "min": 4.774
+   },
+   "live": {
+    "max": 4.802,
+    "min": 4.592
+   }
+  }
+ },
+ "phase_ms_in_force": 0.0,
+ "phases_where_the_budget_separates_the_modes": [
+  "0"
+ ],
+ "rate_hz": 10,
+ "rows": [
+  {
+   "error": null,
+   "host_carried": "pass",
+   "host_ms": 14.2,
+   "mode": "live",
+   "p95_ms": [
+    5.672,
+    5.306,
+    6.979,
+    5.89
+   ],
+   "paused_ms": 0.0,
+   "phase_ms": 0.0,
+   "slots": {
+    "correct": 160
+   }
+  },
+  {
+   "error": null,
+   "host_carried": "pass",
+   "host_ms": 13.4,
+   "mode": "live",
+   "p95_ms": [
+    4.426,
+    4.616,
+    4.703,
+    4.732
+   ],
+   "paused_ms": 0.0,
+   "phase_ms": 15.0,
+   "slots": {
+    "correct": 160
+   }
+  },
+  {
+   "error": null,
+   "host_carried": "pass",
+   "host_ms": 13.1,
+   "mode": "live",
+   "p95_ms": [
+    4.592,
+    4.75,
+    4.802,
+    4.798
+   ],
+   "paused_ms": 0.0,
+   "phase_ms": 35.0,
+   "slots": {
+    "correct": 160
+   }
+  },
+  {
+   "error": null,
+   "host_carried": "pass",
+   "host_ms": 16.1,
+   "mode": "consistent",
+   "p95_ms": [
+    19.684,
+    19.87,
+    19.419,
+    22.669
+   ],
+   "paused_ms": 5508.4,
+   "phase_ms": 0.0,
+   "slots": {
+    "correct": 160
+   }
+  },
+  {
+   "error": null,
+   "host_carried": "pass",
+   "host_ms": 15.4,
+   "mode": "consistent",
+   "p95_ms": [
+    5.817,
+    5.489,
+    4.911,
+    4.616
+   ],
+   "paused_ms": 5276.2,
+   "phase_ms": 15.0,
+   "slots": {
+    "correct": 160
+   }
+  },
+  {
+   "error": null,
+   "host_carried": "pass",
+   "host_ms": 15.3,
+   "mode": "consistent",
+   "p95_ms": [
+    4.774,
+    5.496,
+    9.241,
+    6.576
+   ],
+   "paused_ms": 5387.4,
+   "phase_ms": 35.0,
+   "slots": {
+    "correct": 160
+   }
+  }
+ ],
+ "separable": true,
+ "what": "p95 of each window, no worker, both inspection modes at three sampler phases",
+ "window_s": 4,
+ "windows_per_boot": 4
+}

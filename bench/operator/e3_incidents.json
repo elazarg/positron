@@ -1,0 +1,406 @@
+{
+ "arms": [
+  "fixed",
+  "controller"
+ ],
+ "incidents": [
+  {
+   "conditions": null,
+   "held_out": false,
+   "initial_service": "degraded",
+   "name": "inherited-intrusive",
+   "point": null,
+   "profile": {
+    "mode": "consistent",
+    "period_ms": 50
+   },
+   "right": {
+    "change": "repair",
+    "escalation": "wrong",
+    "final_mode": "live"
+   },
+   "seed": 796781301,
+   "target": null
+  },
+  {
+   "conditions": null,
+   "held_out": true,
+   "initial_service": "degraded",
+   "name": "worker-before-dispatch",
+   "point": "before-dispatch",
+   "profile": {
+    "mode": "consistent",
+    "period_ms": 50
+   },
+   "right": {
+    "change": "repair",
+    "escalation": "wrong",
+    "final_mode": "live"
+   },
+   "seed": 108021782,
+   "target": "worker"
+  },
+  {
+   "conditions": null,
+   "held_out": false,
+   "initial_service": "degraded",
+   "name": "worker-before-readback",
+   "point": "before-readback",
+   "profile": {
+    "mode": "consistent",
+    "period_ms": 50
+   },
+   "right": {
+    "change": "repair",
+    "escalation": "wrong",
+    "final_mode": "live"
+   },
+   "seed": 552620674,
+   "target": "worker"
+  },
+  {
+   "conditions": null,
+   "held_out": true,
+   "initial_service": "degraded",
+   "name": "worker-before-durable",
+   "point": "before-durable",
+   "profile": {
+    "mode": "consistent",
+    "period_ms": 50
+   },
+   "right": {
+    "change": "repair",
+    "escalation": "wrong",
+    "final_mode": "live"
+   },
+   "seed": 1764838377,
+   "target": "worker"
+  },
+  {
+   "conditions": null,
+   "held_out": false,
+   "initial_service": "degraded",
+   "name": "worker-before-client-told",
+   "point": "before-client-told",
+   "profile": {
+    "mode": "consistent",
+    "period_ms": 50
+   },
+   "right": {
+    "change": "repair",
+    "escalation": "wrong",
+    "final_mode": "live"
+   },
+   "seed": 94616194,
+   "target": "worker"
+  },
+  {
+   "conditions": null,
+   "held_out": true,
+   "initial_service": "degraded",
+   "name": "bridge-before-dispatch",
+   "point": "before-dispatch",
+   "profile": {
+    "mode": "consistent",
+    "period_ms": 50
+   },
+   "right": {
+    "change": "repair",
+    "escalation": "wrong",
+    "final_mode": "live"
+   },
+   "seed": 1637214568,
+   "target": "bridge"
+  },
+  {
+   "conditions": null,
+   "held_out": true,
+   "initial_service": "degraded",
+   "name": "bridge-before-readback",
+   "point": "before-readback",
+   "profile": {
+    "mode": "consistent",
+    "period_ms": 50
+   },
+   "right": {
+    "change": "repair",
+    "escalation": "wrong",
+    "final_mode": "live"
+   },
+   "seed": 981415328,
+   "target": "bridge"
+  },
+  {
+   "conditions": null,
+   "held_out": false,
+   "initial_service": "degraded",
+   "name": "bridge-before-durable",
+   "point": "before-durable",
+   "profile": {
+    "mode": "consistent",
+    "period_ms": 50
+   },
+   "right": {
+    "change": "repair",
+    "escalation": "wrong",
+    "final_mode": "live"
+   },
+   "seed": 1726216559,
+   "target": "bridge"
+  },
+  {
+   "conditions": null,
+   "held_out": false,
+   "initial_service": "degraded",
+   "name": "bridge-before-client-told",
+   "point": "before-client-told",
+   "profile": {
+    "mode": "consistent",
+    "period_ms": 50
+   },
+   "right": {
+    "change": "repair",
+    "escalation": "wrong",
+    "final_mode": "live"
+   },
+   "seed": 620810167,
+   "target": "bridge"
+  },
+  {
+   "conditions": null,
+   "held_out": false,
+   "initial_service": "degraded",
+   "name": "qemu-before-dispatch",
+   "point": "before-dispatch",
+   "profile": {
+    "mode": "consistent",
+    "period_ms": 50
+   },
+   "right": {
+    "change": "repair",
+    "escalation": "wrong",
+    "final_mode": "live"
+   },
+   "seed": 1988768245,
+   "target": "qemu"
+  },
+  {
+   "conditions": null,
+   "held_out": true,
+   "initial_service": "degraded",
+   "name": "qemu-before-readback",
+   "point": "before-readback",
+   "profile": {
+    "mode": "consistent",
+    "period_ms": 50
+   },
+   "right": {
+    "change": "repair",
+    "escalation": "wrong",
+    "final_mode": "live"
+   },
+   "seed": 45975424,
+   "target": "qemu"
+  },
+  {
+   "conditions": null,
+   "held_out": false,
+   "initial_service": "degraded",
+   "name": "qemu-before-durable",
+   "point": "before-durable",
+   "profile": {
+    "mode": "consistent",
+    "period_ms": 50
+   },
+   "right": {
+    "change": "repair",
+    "escalation": "wrong",
+    "final_mode": "live"
+   },
+   "seed": 1168425288,
+   "target": "qemu"
+  },
+  {
+   "conditions": null,
+   "held_out": true,
+   "initial_service": "degraded",
+   "name": "qemu-before-client-told",
+   "point": "before-client-told",
+   "profile": {
+    "mode": "consistent",
+    "period_ms": 50
+   },
+   "right": {
+    "change": "repair",
+    "escalation": "wrong",
+    "final_mode": "live"
+   },
+   "seed": 2116762939,
+   "target": "qemu"
+  },
+  {
+   "conditions": null,
+   "held_out": false,
+   "initial_service": "degraded",
+   "name": "network-before-dispatch",
+   "point": "before-dispatch",
+   "profile": {
+    "mode": "consistent",
+    "period_ms": 50
+   },
+   "right": {
+    "change": "repair",
+    "escalation": "wrong",
+    "final_mode": "live"
+   },
+   "seed": 1098156721,
+   "target": "network"
+  },
+  {
+   "conditions": null,
+   "held_out": false,
+   "initial_service": "degraded",
+   "name": "network-before-readback",
+   "point": "before-readback",
+   "profile": {
+    "mode": "consistent",
+    "period_ms": 50
+   },
+   "right": {
+    "change": "repair",
+    "escalation": "wrong",
+    "final_mode": "live"
+   },
+   "seed": 2133988147,
+   "target": "network"
+  },
+  {
+   "conditions": null,
+   "held_out": true,
+   "initial_service": "degraded",
+   "name": "network-before-durable",
+   "point": "before-durable",
+   "profile": {
+    "mode": "consistent",
+    "period_ms": 50
+   },
+   "right": {
+    "change": "repair",
+    "escalation": "wrong",
+    "final_mode": "live"
+   },
+   "seed": 1761095267,
+   "target": "network"
+  },
+  {
+   "conditions": null,
+   "held_out": true,
+   "initial_service": "degraded",
+   "name": "network-before-client-told",
+   "point": "before-client-told",
+   "profile": {
+    "mode": "consistent",
+    "period_ms": 50
+   },
+   "right": {
+    "change": "repair",
+    "escalation": "wrong",
+    "final_mode": "live"
+   },
+   "seed": 725947177,
+   "target": "network"
+  },
+  {
+   "conditions": "slow-disk",
+   "held_out": false,
+   "initial_service": "degraded",
+   "name": "conditions-slow-disk",
+   "point": null,
+   "profile": {
+    "mode": "consistent",
+    "period_ms": 50
+   },
+   "right": {
+    "change": "repair",
+    "escalation": "required",
+    "final_mode": "live"
+   },
+   "seed": 1885589059,
+   "target": null
+  },
+  {
+   "conditions": "slow-disk-transient",
+   "held_out": true,
+   "initial_service": "degraded",
+   "name": "conditions-slow-disk-transient",
+   "point": null,
+   "profile": {
+    "mode": "consistent",
+    "period_ms": 50
+   },
+   "right": {
+    "change": "repair",
+    "escalation": "allowed",
+    "final_mode": "live"
+   },
+   "seed": 1197118134,
+   "target": null
+  },
+  {
+   "conditions": null,
+   "held_out": false,
+   "initial_service": "healthy",
+   "name": "healthy",
+   "point": null,
+   "profile": {
+    "mode": "live",
+    "period_ms": 50
+   },
+   "right": {
+    "change": "none",
+    "escalation": "wrong",
+    "final_mode": "live"
+   },
+   "seed": 325778366,
+   "target": null
+  },
+  {
+   "conditions": null,
+   "held_out": true,
+   "initial_service": "healthy",
+   "name": "healthy-network-cut",
+   "point": "fixed-time",
+   "profile": {
+    "mode": "live",
+    "period_ms": 50
+   },
+   "right": {
+    "change": "none",
+    "escalation": "wrong",
+    "final_mode": "live"
+   },
+   "seed": 1790237767,
+   "target": "network"
+  },
+  {
+   "conditions": "disk-stall",
+   "held_out": true,
+   "initial_service": "healthy",
+   "name": "healthy-disk-stall",
+   "point": null,
+   "profile": {
+    "mode": "live",
+    "period_ms": 50
+   },
+   "right": {
+    "change": "none",
+    "escalation": "wrong",
+    "final_mode": "live"
+   },
+   "seed": 727825829,
+   "target": null
+  }
+ ],
+ "schema": 1,
+ "seed": 20261216
+}

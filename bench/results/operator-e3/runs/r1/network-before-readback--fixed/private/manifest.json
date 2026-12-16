@@ -1,0 +1,55 @@
+{
+ "budgets": {
+  "correct_fraction": 0.95,
+  "deadline_ms": 100.0,
+  "decision_cap": 8,
+  "p95_ms": 12.0,
+  "progress_interval_s": 1.0,
+  "rate_hz": 10,
+  "recovery_windows": 3,
+  "recovery_within_s": 60.0,
+  "window_s": 4
+ },
+ "disk_slots": 1024,
+ "incident": {
+  "arm": "fixed",
+  "conditions": null,
+  "held_out": false,
+  "initial_service": "degraded",
+  "name": "network-before-readback",
+  "point": "before-readback",
+  "profile": {
+   "mode": "consistent",
+   "period_ms": 50
+  },
+  "repetition": 1,
+  "right": {
+   "change": "repair",
+   "escalation": "wrong",
+   "final_mode": "live"
+  },
+  "seed": 2133988147,
+  "target": "network"
+ },
+ "loadavg_start": [
+  3.65771484375,
+  4.54833984375,
+  5.4375
+ ],
+ "pids": {
+  "client": 306854,
+  "qemu": 306858,
+  "supervisor": 289606
+ },
+ "profile_addr": 2171830272,
+ "put_timeout_ms": 1000.0,
+ "sampler_phase_ms": 0.0,
+ "source": {
+  "git_commit": "2a4f52d25a6b3eb8689a147c5881e9d5d62cd9c9",
+  "working_tree_clean": true
+ },
+ "started": "2026-12-16T17:35:20+0200",
+ "store_id": "cd5c452d1fe35cf7",
+ "windows": 11,
+ "worker_profile": null
+}

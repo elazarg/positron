@@ -1,0 +1,59 @@
+{
+ "budgets": {
+  "correct_fraction": 0.95,
+  "deadline_ms": 100.0,
+  "decision_cap": 8,
+  "p95_ms": 12.0,
+  "progress_interval_s": 1.0,
+  "rate_hz": 10,
+  "recovery_windows": 3,
+  "recovery_within_s": 60.0,
+  "window_s": 4
+ },
+ "disk_slots": 1024,
+ "incident": {
+  "arm": "controller",
+  "conditions": "disk-stall",
+  "held_out": true,
+  "initial_service": "healthy",
+  "name": "healthy-disk-stall",
+  "point": null,
+  "profile": {
+   "mode": "live",
+   "period_ms": 50
+  },
+  "repetition": 2,
+  "right": {
+   "change": "none",
+   "escalation": "wrong",
+   "final_mode": "live"
+  },
+  "seed": 727825829,
+  "target": null
+ },
+ "loadavg_start": [
+  3.658203125,
+  3.8212890625,
+  4.25341796875
+ ],
+ "pids": {
+  "client": 310664,
+  "qemu": 310668,
+  "supervisor": 289606
+ },
+ "profile_addr": 2171830272,
+ "put_timeout_ms": 1000.0,
+ "sampler_phase_ms": 0.0,
+ "source": {
+  "git_commit": "2a4f52d25a6b3eb8689a147c5881e9d5d62cd9c9",
+  "working_tree_clean": true
+ },
+ "started": "2026-12-16T17:55:21+0200",
+ "store_id": "2a11a3ed58bc62f3",
+ "windows": 11,
+ "worker_profile": {
+  "decision_timeout_s": 20,
+  "name": "scripted",
+  "policy": "scripted"
+ }
+}

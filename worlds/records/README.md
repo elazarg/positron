@@ -41,6 +41,12 @@ expire.
 For failures, see `./positron bench records` in the
 [operator guide](../../bench/operator/README.md#record-service-under-failure).
 
+`world.json` also declares `operator_profile_record`, 40 bytes at
+`0x81738000` that no guest program reads. The launcher here does not touch
+it. A supervisor that inspects the record application keeps its inspection
+profile there, as it does in `interactive`; see
+[E3](../../bench/operator/README.md#a-supervised-record-service-across-the-arms-e3).
+
 ## Trusted
 
 All three S-mode components share flat physical memory, and each could

@@ -1,0 +1,105 @@
+[
+ {
+  "folder": "boot-1",
+  "history": [
+   {
+    "error": null,
+    "kind": "poke",
+    "ok": true,
+    "seq": 87,
+    "value": {
+     "mode": "consistent",
+     "period_ms": 50,
+     "revision": 1,
+     "tag": 16082607046087802027
+    }
+   },
+   {
+    "error": null,
+    "kind": "peek",
+    "ok": true,
+    "seq": 88,
+    "value": {
+     "mode": "consistent",
+     "period_ms": 50,
+     "revision": 1,
+     "tag": 16082607046087802027
+    }
+   },
+   {
+    "error": null,
+    "kind": "poke",
+    "ok": true,
+    "seq": 535,
+    "value": {
+     "mode": "live",
+     "period_ms": 50,
+     "revision": 2,
+     "tag": 5162309386551991835
+    }
+   },
+   {
+    "error": "rig-closed",
+    "kind": "peek",
+    "ok": false,
+    "seq": 536,
+    "value": null
+   }
+  ],
+  "name": "b-e76cd3c9"
+ },
+ {
+  "folder": "boot-2",
+  "history": [
+   {
+    "error": null,
+    "kind": "poke",
+    "ok": true,
+    "seq": 88,
+    "value": {
+     "mode": "consistent",
+     "period_ms": 50,
+     "revision": 2,
+     "tag": 18041459369783559821
+    }
+   },
+   {
+    "error": null,
+    "kind": "peek",
+    "ok": true,
+    "seq": 89,
+    "value": {
+     "mode": "consistent",
+     "period_ms": 50,
+     "revision": 2,
+     "tag": 18041459369783559821
+    }
+   },
+   {
+    "error": null,
+    "kind": "poke",
+    "ok": true,
+    "seq": 247,
+    "value": {
+     "mode": "live",
+     "period_ms": 50,
+     "revision": 3,
+     "tag": 16902349713114671212
+    }
+   },
+   {
+    "error": null,
+    "kind": "peek",
+    "ok": true,
+    "seq": 249,
+    "value": {
+     "mode": "live",
+     "period_ms": 50,
+     "revision": 3,
+     "tag": 16902349713114671212
+    }
+   }
+  ],
+  "name": "b-a62a819d"
+ }
+]
