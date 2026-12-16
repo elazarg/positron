@@ -272,6 +272,37 @@ class TestLoadPlan(unittest.TestCase):
         self.assertEqual(flat, b"\xaa" * 4 + bytes(12) + b"\xbb" * 4 + bytes(4))
         self.assertEqual(len(flat), img.end_addr - img.load_addr)
 
+    def test_file_bytes_are_bounded_in_total_before_any_are_copied(self):
+        # Program headers may alias the same file bytes. Each one is inside the
+        # file, so each passes its own check, and seventy of them asked the
+        # parser for seventy copies of a megabyte before anything looked at
+        # the total.
+        import tracemalloc
+
+        from harness.elf import MAX_FLAT_SPAN
+
+        size = 1 << 20
+        base = 0x8000_0000
+        aliases = MAX_FLAT_SPAN // size + 6
+
+        def image(count: int) -> bytes:
+            return make_elf(
+                [{"paddr": base, "data": b"\xa5" * size}]
+                + [{"paddr": base + (i + 1) * size, "filesz": size, "memsz": size}
+                   for i in range(count)])
+
+        hostile = image(aliases)
+        tracemalloc.start()
+        try:
+            with self.assertRaisesRegex(ElfError, "file bytes"):
+                ElfImage.parse(hostile)
+            _, peak = tracemalloc.get_traced_memory()
+        finally:
+            tracemalloc.stop()
+        self.assertLess(peak, 4 * size, "the refusal came after the copies")
+        # The control: aliasing itself is legal, and a few megabytes still parse.
+        self.assertEqual(len(ElfImage.parse(image(3)).segments), 4)
+
     def test_flat_refuses_an_absurd_span(self):
         img = ElfImage.parse(make_elf([
             {"paddr": FIXTURE_LOAD, "data": b"x"},

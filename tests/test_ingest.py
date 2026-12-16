@@ -120,6 +120,49 @@ class TestDeviceText(unittest.TestCase):
         self.assertNotIn("\x07", out)
         self.assertIn("\\x1b", out, "and the reader is shown that they were there")
 
+    def test_c1_controls_are_neutralised_like_c0(self):
+        # U+009B is CSI in one character: "\x9b31m" colours a terminal exactly
+        # as "\x1b[31m" does, and nothing below 0x20 is involved.
+        env = ingest.Envelope("testnonce123")
+        for raw in ("\x9b31mred\x9b0m", "\x9b31mred\x9b0m".encode("utf-8")):
+            with self.subTest(kind=type(raw).__name__):
+                out = env.text(raw, ingest.Provenance("serial"))
+                self.assertNotIn("\x9b", out, "a C1 CSI reached the reader")
+                self.assertIn("\\x9b31mred", out, "and the reader is shown it was there")
+        every_c1 = "".join(chr(c) for c in range(0x80, 0xA0))
+        out = env.text(every_c1, ingest.Provenance("serial"))
+        self.assertFalse(any(0x80 <= ord(ch) < 0xA0 for ch in out))
+
+    def test_bidi_overrides_cannot_reorder_what_the_reader_sees(self):
+        # "abc<RLO>fed" displays as "abcdef": the bytes say one thing and the
+        # screen another. Isolates and marks do the same with more subtlety.
+        env = ingest.Envelope("testnonce123")
+        hidden = ["\u202a", "\u202b", "\u202c", "\u202d", "\u202e",
+                  "\u2066", "\u2067", "\u2068", "\u2069",
+                  "\u200e", "\u200f", "\u061c"]
+        out = env.text("run " + "".join(hidden) + "txt.exe", ingest.Provenance("serial"))
+        for ch in hidden:
+            self.assertNotIn(ch, out, f"U+{ord(ch):04X} survived")
+        self.assertIn("\\u{202e}", out, "shown as an escape, not dropped")
+
+    def test_invisible_characters_cannot_hide_text_from_a_human(self):
+        # Zero-width characters, the tag block (text a model reads and a human
+        # cannot see), line separators that fake a new line, private use.
+        env = ingest.Envelope("testnonce123")
+        hidden = ["\u200b", "\u200c", "\u200d", "\u2060", "\ufeff", "\u00ad",
+                  "\u2028", "\u2029", "\U000e0049", "\U000e007f", "\ue000"]
+        out = env.text("ok" + "".join(hidden) + "ok", ingest.Provenance("serial"))
+        for ch in hidden:
+            self.assertNotIn(ch, out, f"U+{ord(ch):04X} survived")
+        self.assertIn("\\u{e0049}", out)
+
+    def test_ordinary_text_in_any_script_is_left_alone(self):
+        # The control: neutralising is about characters that act, not about
+        # characters that are not ASCII.
+        plain = "caf\u00e9 \u05e9\u05dc\u05d5\u05dd \u4f60\u597d \u00b5s \u2192 ok"
+        out = ingest.Envelope("testnonce123").text(plain, ingest.Provenance("serial"))
+        self.assertIn(plain, out)
+
     def test_markdown_fences_cannot_terminate_an_enclosing_block(self):
         out = ingest.Envelope("testnonce123").text("```\nescaped?\n```", ingest.Provenance("serial"))
         self.assertNotIn("```", out)
