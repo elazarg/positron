@@ -457,6 +457,40 @@ closed and the key is visible. To verify a mode independently, run
 `--audio` and press only its function key. F2 starts a fresh challenge
 after authentication. Speaker clicks and room acoustics require hardware.
 
+### Physical reception
+
+On 16 December 2026 the Predator started Windows first. The user restored
+the boot order and reported POSITRON running. The [F3 trial](x86-ble/reception.json)
+used the continuous timer. The listener reported no clicks. The first two
+30-second microphone windows timed out. During the second, a local check
+found all four carriers and matched 15 of 16 opening notes. There was no
+verified frame. No room audio was retained for replay.
+
+The receiver update kept the original decoder first. A second pass sums
+energy over three frequency bins and five overlapping windows, normalizes
+per carrier and considers four likely alignments. At each it checks the
+strongest symbols and up to 33 alternatives at six uncertain positions.
+This compensates for a weak or missed note. The four-byte check remains a
+filter. The operator still verifies the full BLE status authentication tag.
+
+With the Predator left on the same boot, the new ThinkPad receiver matched
+the next F3 attempt and authenticated. The operator saved the verified
+boot key privately and two separate invocations reconnected without the
+microphone. All six status reads reported `next=1 empty`. No program or RAM
+changed. Different microphone windows prevent a controlled comparison of
+the two decoders on physical audio. This run establishes one successful
+pairing, with no estimate of error rate or range.
+
+For the [repeatable comparison](../ble_reception.py) run
+`uv run --no-project --with numpy==2.3.5 python -m bench.ble_reception`.
+Each of 16 synthesized frames has unequal carrier amplitudes, Gaussian
+noise and one erased payload note. The original decoder recovered 10,
+the two-pass decoder recovered 16 and the wrong key matched none.
+The KVM and TCG audio benches produced the same results as the prior
+[continuous timer tests](x86-ble/continuous.json). For the physical test
+use the [session commands](../../gate/x86/ble/README.md#audio-pairing)
+and repeat the second command after disconnect.
+
 ## Physical evidence and open work
 
 The Predator PH315-52 reported Intel USB host 8086:A36D and Bluetooth

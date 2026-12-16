@@ -298,6 +298,48 @@ def audio_path():
     return Path(config) / "positron/audio.key"
 
 
+def ultrasonic_packets(spectrum, bins, sync):
+    """Combine overlapping observations of each 40 ms note in a noisy room."""
+    import numpy as np
+
+    # Include the neighbors of the nearest FFT bin for off-center carriers.
+    power = np.abs(spectrum[:, bins[:, None] + np.arange(-1, 2)]) ** 2
+    energy = np.lib.stride_tricks.sliding_window_view(power.sum(axis=2), 5, axis=0).sum(axis=2)
+    # A laptop can attenuate the four pitches quite differently. Estimate
+    # the relative gain per candidate frame, independent of its payload.
+    trials = []
+    for step in (8, 7.95, 8.05, 7.9, 8.1, 7.85, 8.15):
+        offsets = np.rint(np.arange(96) * step).astype(int)
+        starts = np.arange(len(energy) - offsets[-1])
+        header = energy[starts[:, None] + offsets[:16]]
+        gain = np.maximum(header.max(axis=1, keepdims=True), 1)
+        hits = ((header / gain).argmax(axis=2) == sync).sum(axis=1)
+        for start in starts[hits >= 12]:
+            levels = energy[start + offsets]
+            levels /= np.maximum(np.percentile(levels, 90, axis=0), 1)
+            levels /= np.maximum(levels.sum(axis=1, keepdims=True), 1e-12)
+            quality = levels[:16][np.arange(16), sync].mean() + levels[16:].max(axis=1).mean()
+            trials.append((quality, levels[16:]))
+    for _, levels in sorted(trials, key=lambda pair: -pair[0])[:4]:
+        choices = levels.argsort(axis=1)
+        data = choices[:, -1]
+        yield data
+        # A brief dropout can hide a note completely. Consider alternatives
+        # only at the six least decisive positions. The frame check and BLE
+        # authentication remain mandatory for every recovered challenge.
+        ordered = np.sort(levels, axis=1)
+        weak = np.argsort(ordered[:, -1] - ordered[:, -2])[:6]
+        for j, i in enumerate(weak):
+            for alt in choices[i, -2::-1]:
+                adjusted = data.copy()
+                adjusted[i] = alt
+                yield adjusted
+            for k in weak[:j]:
+                adjusted = data.copy()
+                adjusted[[i, k]] = choices[[i, k], -2]
+                yield adjusted
+
+
 def decode_tones(pcm, root, *, ultrasonic=False):
     """Decode mono s16le at 48 kHz for F3 or 16 kHz for the audible fallback."""
     import numpy as np
@@ -319,6 +361,14 @@ def decode_tones(pcm, root, *, ultrasonic=False):
     windows = np.lib.stride_tricks.sliding_window_view(samples, width)[::hop]
     spectrum = np.fft.rfft(windows * np.hanning(width))
     notes = np.abs(spectrum[:, bins]).argmax(axis=1)
+
+    def checked(data):
+        packet = bytes((data.reshape(20, -1) @ weights).astype("u1"))
+        nonce = packet[:16]
+        if hmac.compare_digest(packet[16:], tag(root, b"POS1\x02" + nonce)[:4]):
+            return tag(root, b"POS1\x01" + nonce)
+        return None
+
     # Try all alignments, allowing small differences in playback rate.
     for step in (8, 7.95, 8.05, 7.9, 8.1, 7.85, 8.15):
         offsets = np.rint(np.arange(24 * len(weights)) * step).astype(int)
@@ -326,11 +376,12 @@ def decode_tones(pcm, root, *, ultrasonic=False):
         header = notes[starts[:, None] + offsets[:len(sync)]]
         matches = (header == sync).sum(axis=1)
         for start in starts[matches >= len(sync) * 3 // 4]:
-            data = notes[start + offsets[len(sync):]]
-            packet = bytes((data.reshape(20, -1) @ weights).astype("u1"))
-            nonce = packet[:16]
-            if hmac.compare_digest(packet[16:], tag(root, b"POS1\x02" + nonce)[:4]):
-                return tag(root, b"POS1\x01" + nonce)
+            if key := checked(notes[start + offsets[len(sync):]]):
+                return key
+    if ultrasonic:
+        for data in ultrasonic_packets(spectrum, bins, sync):
+            if key := checked(data):
+                return key
     return None
 
 

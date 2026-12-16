@@ -61,6 +61,15 @@ class ProtocolTests(unittest.TestCase):
             self.assertIsNone(ble.decode_tones(pcm[:-24000], root))
         self.assertIsNone(ble.decode_tones(bytes(192000), root))
 
+    @unittest.skipUnless(importlib.util.find_spec("numpy"), "optional audio decoder")
+    def test_ultrasonic_reception_with_an_erased_note(self):
+        from bench.ble_reception import trial
+
+        counts = trial()
+        self.assertEqual(counts["improved"], counts["frames"])
+        self.assertEqual(counts["wrong_key_rejected"], counts["frames"])
+        self.assertIsNone(ble.decode_audio(bytes(576000), bytes(16)))
+
     def test_audio_closes_microphone_on_success_cancel_and_error(self):
         with patch.dict("sys.modules", {"numpy": Mock()}), patch.object(
             ble, "private_key", return_value=bytes(16)

@@ -18,6 +18,11 @@ read the Predator’s QR once and the operator authenticated twice.
 Both [audible](../../../bench/results/X86-BLE.md#audio-pairing) and
 [ultrasonic](../../../bench/results/X86-BLE.md#ultrasonic-pairing)
 pairing worked on the Predator. The first ultrasonic test produced clicks.
+On the [next test](../../../bench/results/X86-BLE.md#physical-reception)
+the user reported no clicks. Two timeouts preceded a successful receiver
+update on the ThinkPad. Use the current checkout or regenerate the operator
+kit to get the improved receiver. The earlier USB client still uses the
+original decoder. The loader and pairing secret are compatible with both.
 The ThinkPad has yet to run this image as the target.
 
 | Target | PCI 00:14.0 | Internal USB device | Intel firmware family |
@@ -391,6 +396,10 @@ For F3 and F5, each two-bit value n selects PIT divisor 59 − n for 40 ms.
 F3 sets up square-wave mode once and F5 sets it up for each symbol.
 For F4, each nibble n selects 1000 + 100n Hz for 80 ms. The
 receiver uses the preamble for timing and ignores the closing notes.
+If a direct read fails, it combines adjacent frequency bins and overlapping
+windows, estimates gain by carrier and tries a bounded set of alternatives
+at weak positions. The additional checks can increase false matches on
+the short audio tag. A valid authenticated BLE status is still required.
 The short check filters bad audio. The client still verifies a fresh
 Bluetooth reply before accepting a session. A recording can interfere
 with pairing and cannot establish physical proximity.

@@ -1,0 +1,36 @@
+{
+  "date": "2026-12-16",
+  "target": "Predator PH315-52",
+  "operator": "ThinkPad X1 Carbon Gen 12",
+  "efi_sha256_from_readback": "5df84073655ed3d0bb53bc785d88137cae73c4e64feadeddea4130a03932aaf0",
+  "client_sha256": "f2f3504f75a3f870dfa132614d416242238022a9a19cb34e16eb5d2c5fee0f72",
+  "synthetic": {
+    "frames": 16,
+    "original": 10,
+    "improved": 16,
+    "wrong_key_rejected": 16
+  },
+  "qemu_matches_continuous_results": [
+    "kvm",
+    "tcg"
+  ],
+  "physical": {
+    "boot_order_restored_by_user": true,
+    "requested_mode": "F3 continuous ultrasonic",
+    "listener_report": "no clicks",
+    "initial_timeouts": 2,
+    "second_attempt": {
+      "opening_notes_matched": 15,
+      "opening_notes": 16,
+      "detected_carrier_bins": 4
+    },
+    "operator_update_only": true,
+    "subsequent_matches": 1,
+    "ble_connections": 3,
+    "status_reads": 6,
+    "all_status_next": 1,
+    "all_status_state": "empty",
+    "program_loads": 0,
+    "ram_writes": 0
+  }
+}
