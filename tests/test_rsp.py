@@ -547,6 +547,361 @@ class FakeStubTest(unittest.TestCase):
 
 
 # --------------------------------------------------------------------------
+# The puppet over a stub that models a machine, not just a reply table
+# --------------------------------------------------------------------------
+
+
+class MachineStub(threading.Thread):
+    """Enough of QEMU's gdbstub to run the puppet's verbs against.
+
+    Two harts, thirty-three registers each, a byte-addressed memory, and the
+    two behaviours the puppet's pause-and-resume discipline depends on: a bare
+    0x03 stops everything and is answered with a stop reply naming a thread,
+    and `vCont;c:<thread>` resumes exactly that thread without replying.
+    """
+
+    daemon = True
+    PC = 32
+
+    def __init__(self, harts: int = 2):
+        super().__init__()
+        self.nharts = harts
+        self.regs = [dict.fromkeys(range(33), 0) for _ in range(harts)]
+        self.mem: dict[int, int] = {}
+        self.running: set[int] = set()
+        self.selected = 0
+        self.packets: list[bytes] = []
+        #: What an interrupt's stop reply says. `None`: SIGINT on the hart that
+        #: was resumed last, which is what QEMU reports.
+        self.interrupt_reply: bytes | None = None
+        #: Packets (by prefix) answered with an error instead of being obeyed.
+        self.fail: dict[bytes, bytes] = {}
+        #: Answer a packet with this prefix, then die.
+        self.die_after: bytes | None = None
+        self.last_resumed = 0
+        self.listener = socket.socket()
+        self.listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        self.listener.bind(("127.0.0.1", 0))
+        self.listener.listen(1)
+        self.port = self.listener.getsockname()[1]
+        self.conn: socket.socket | None = None
+
+    def stop(self) -> None:
+        for s in (self.conn, self.listener):
+            try:
+                if s is not None:
+                    s.close()
+            except OSError:
+                pass
+
+    def hang_up(self) -> None:
+        """The emulator dies: the connection closes under the client."""
+        if self.conn is not None:
+            self.conn.shutdown(socket.SHUT_RDWR)
+
+    def run(self) -> None:
+        try:
+            conn, _ = self.listener.accept()
+        except OSError:
+            return
+        self.conn = conn
+        buf = bytearray()
+        while True:
+            try:
+                data = conn.recv(4096)
+            except OSError:
+                return
+            if not data:
+                return
+            buf.extend(data)
+            try:
+                self._drain(conn, buf)
+            except OSError:
+                return
+
+    def _drain(self, conn: socket.socket, buf: bytearray) -> None:
+        while buf:
+            if buf[0] == 0x03:
+                del buf[:1]
+                if self.running:
+                    reply = self.interrupt_reply or (
+                        b"T02thread:p01.%02x;" % (self.last_resumed + 1))
+                    self.running.clear()
+                    conn.sendall(frame(reply))
+                continue
+            if buf[0] != ord("$"):
+                del buf[:1]          # acks, and anything else between packets
+                continue
+            end = buf.find(b"#")
+            if end < 0 or len(buf) < end + 3:
+                return
+            payload = bytes(buf[1:end])
+            del buf[:end + 3]
+            conn.sendall(b"+")
+            self.packets.append(payload)
+            reply = self._reply(payload)
+            if reply is not None:
+                conn.sendall(frame(reply))
+            if self.die_after is not None and payload.startswith(self.die_after):
+                conn.shutdown(socket.SHUT_RDWR)
+                return
+
+    def _reply(self, p: bytes) -> bytes | None:
+        for prefix, error in self.fail.items():
+            if p.startswith(prefix):
+                return error
+        if p.startswith(b"qSupported"):
+            return b"PacketSize=1000;qXfer:features:read+;vContSupported+;multiprocess+"
+        if p.startswith(b"qXfer:features:read:target.xml"):
+            from harness.protocol.schema import XREGS
+            regs = "".join(f'<reg name="{n}" bitsize="64"/>' for n in XREGS)
+            return (f'l<target><feature name="cpu">{regs}'
+                    '<reg name="pc" bitsize="64" regnum="32"/></feature></target>').encode()
+        if p == b"qfThreadInfo":
+            return b"m" + b",".join(b"p01.%02x" % (h + 1) for h in range(self.nharts))
+        if p == b"qsThreadInfo":
+            return b"l"
+        if p == b"?":
+            return b"T05thread:p01.01;"
+        if p[:2] in (b"Hg", b"Hc"):
+            self.selected = thread_to_hart(p[2:].decode())
+            return b"OK"
+        if p == b"g":
+            return b"".join(self.regs[self.selected][n].to_bytes(8, "little").hex().encode()
+                            for n in range(33))
+        if p[:1] == b"p":
+            return self.regs[self.selected][int(p[1:], 16)].to_bytes(8, "little").hex().encode()
+        if p[:1] == b"P":
+            num, _, value = p[1:].partition(b"=")
+            self.regs[self.selected][int(num, 16)] = int.from_bytes(
+                bytes.fromhex(value.decode()), "little")
+            return b"OK"
+        if p[:1] == b"m":
+            addr, _, length = p[1:].partition(b",")
+            base = int(addr, 16)
+            return bytes(self.mem.get(base + i, 0)
+                         for i in range(int(length, 16))).hex().encode()
+        if p[:1] == b"M":
+            head, _, data = p[1:].partition(b":")
+            base = int(head.split(b",")[0], 16)
+            for i, byte in enumerate(bytes.fromhex(data.decode())):
+                self.mem[base + i] = byte
+            return b"OK"
+        if p.startswith(b"vCont;c"):
+            self.last_resumed = thread_to_hart(p.split(b":")[1].decode())
+            self.running.add(self.last_resumed)
+            return None
+        if p.startswith(b"vCont;s"):
+            return b"T05thread:p01.%02x;" % (thread_to_hart(p.split(b":")[1].decode()) + 1)
+        if p[:1] in (b"Z", b"z") or p == b"D":
+            return b"OK"
+        return b""
+
+
+class PuppetOverAStubTest(unittest.TestCase):
+    """The puppet's own discipline: pause, act, put back whoever was running."""
+
+    RESERVED = 0x87FF_F000
+    LOOP = 0x8000_1000
+
+    def setUp(self):
+        from types import SimpleNamespace
+
+        from harness.rig.puppet import HartState, PuppetRig
+        from harness.verbs.api import Hello
+
+        self.HartState = HartState
+        self.stub = MachineStub()
+        self.stub.start()
+        self.client = RspClient("127.0.0.1", self.stub.port, timeout=3.0)
+        self.client.connect()
+        self.addCleanup(self.stub.stop)
+        self.addCleanup(self.client.close)
+        machine = SimpleNamespace(
+            rsp=self.client, stop=lambda: None, reset=lambda: None,
+            serial_since=lambda mark: ("", mark))
+        self.rig = PuppetRig(machine=machine)
+        self.rig._nharts = 2
+        self.rig._state = {0: HartState.PARKED, 1: HartState.PARKED}
+        self.rig.reserved_addr = self.RESERVED
+        self.rig.park_stub_addr = self.RESERVED
+        self.rig.trap_catch_addr = self.RESERVED + 0x40
+        self.rig.wake_stub_addr = self.RESERVED + 0x80
+        self.rig._hello = Hello(
+            proto_ver=1, gate_ver=0, nharts=2, boot_hart=0, gate_start=self.RESERVED,
+            gate_len=0x1000, dtb_addr=0, dtb_len=0, tick_us=0, backend=self.rig.name)
+        for hart in range(2):
+            self.stub.regs[hart][MachineStub.PC] = self.RESERVED
+
+    def _running(self, hart: int = 1) -> None:
+        from harness.protocol.schema import Priv
+
+        self.rig.run(hart, self.LOOP, {}, Priv.M)
+        self._settle()
+        self.assertEqual(self.stub.running, {hart})
+
+    def _settle(self) -> None:
+        """Let the stub thread catch up with packets that expect no reply."""
+        deadline = time.monotonic() + 2.0
+        while time.monotonic() < deadline:
+            before = len(self.stub.packets)
+            time.sleep(0.02)
+            if len(self.stub.packets) == before:
+                return
+
+    def _assert_still_running(self, hart: int = 1) -> None:
+        self._settle()
+        self.assertEqual(self.rig._state[hart], self.HartState.RUNNING,
+                         "a verb about something else parked a running hart")
+        self.assertEqual(self.stub.regs[hart][MachineStub.PC], self.LOOP,
+                         "its pc was rewritten to the park stub")
+        self.assertEqual(self.stub.running, {hart}, "it was never resumed")
+        self.assertEqual(self.rig.poll_events(0.0), [],
+                         "the puppet's own interrupt was reported as an event")
+
+    # -- the interrupt the puppet sent is not a stop the mind caused --------
+
+    def test_a_peek_while_a_hart_runs_leaves_it_running(self):
+        self._running()
+        self.stub.mem[0x8000_0000] = 0xAB
+        self.assertEqual(self.rig.peek(0x8000_0000, 2), b"\xab\x00")
+        self._assert_still_running()
+
+    def test_a_poke_while_a_hart_runs_leaves_it_running(self):
+        self._running()
+        self.rig.poke(0x8000_0100, b"\x01\x02")
+        self.assertEqual(self.stub.mem[0x8000_0101], 2)
+        self._assert_still_running()
+
+    def test_regs_of_another_hart_leaves_the_running_one_running(self):
+        self._running()
+        self.assertEqual(self.rig.regs(0).pc, self.RESERVED)
+        self._assert_still_running()
+
+    def test_parking_an_already_parked_hart_leaves_the_running_one_running(self):
+        self._running()
+        self.assertEqual(self.rig.park(0).pc, self.RESERVED)
+        self._assert_still_running()
+
+    def test_parking_the_running_hart_parks_it_and_only_it(self):
+        from harness.protocol.schema import Priv
+
+        self._running(1)
+        self.rig.run(0, self.LOOP + 0x100, {}, Priv.M)
+        self._settle()
+        snap = self.rig.park(1)
+        self._settle()
+        self.assertEqual(snap.pc, self.LOOP, "the snapshot is where it was running")
+        self.assertEqual(self.rig._state, {0: self.HartState.RUNNING, 1: self.HartState.PARKED})
+        self.assertEqual(self.stub.regs[1][MachineStub.PC], self.rig.park_stub_addr)
+        self.assertEqual(self.stub.running, {0})
+        self.assertEqual(self.rig.poll_events(0.0), [])
+
+    def test_an_interrupt_reported_on_a_parked_hart_is_not_an_event(self):
+        self._running()
+        self.stub.interrupt_reply = b"T02thread:p01.01;"   # names hart 0, which is parked
+        self.rig.peek(0x8000_0000, 1)
+        self._assert_still_running()
+
+    def test_a_trap_that_lands_during_a_pause_is_still_a_trap(self):
+        # The control: a stop that is *not* the puppet's interrupt keeps its
+        # meaning. The hart reached the trap catcher; it freezes, the mind is
+        # told, and it is not resumed.
+        self._running()
+        self.stub.regs[1][MachineStub.PC] = self.rig.trap_catch_addr
+        self.stub.interrupt_reply = b"T05thread:p01.02;"
+        self.rig.peek(0x8000_0000, 1)
+        self._settle()
+        self.assertEqual(self.rig._state[1], self.HartState.FROZEN)
+        self.assertEqual(self.stub.running, set())
+        events = self.rig.poll_events(0.0)
+        self.assertEqual([e.name for e in events], ["trap"])
+        self.assertEqual(events[0].fields["hart"], 1)
+
+    def test_a_breakpoint_elsewhere_still_parks_and_reports(self):
+        # The other control: a stop the puppet did not ask for, somewhere that
+        # is not the trap catcher, is still a stop the mind must hear about.
+        self._running()
+        self.stub.interrupt_reply = b"T05thread:p01.02;"
+        self.rig.peek(0x8000_0000, 1)
+        self._settle()
+        self.assertEqual(self.rig._state[1], self.HartState.PARKED)
+        self.assertEqual([e.name for e in self.rig.poll_events(0.0)], ["stop"])
+
+    # -- failures say what they are and leave the books true ----------------
+
+    def test_a_failed_run_puts_back_the_harts_it_paused(self):
+        from harness.protocol.schema import Priv
+        from harness.verbs.api import VerbError
+
+        self._running(1)
+        self.stub.fail[b"P"] = b"E14"            # every register write is refused
+        with self.assertRaises(VerbError) as caught:
+            self.rig.run(0, 0x8000_2000, {"a0": 7}, Priv.M)
+        self.assertIn("run hart 0", str(caught.exception))
+        self.assertEqual(self.rig._state[0], self.HartState.PARKED,
+                         "a hart that never started is not running")
+        self._settle()
+        self.assertEqual(self.rig._state[1], self.HartState.RUNNING)
+        self.assertEqual(self.stub.running, {1},
+                         "the hart paused for the failed verb was left stopped "
+                         "while the books said it was running")
+
+    def test_a_hart_that_cannot_be_resumed_is_not_called_running(self):
+        self._running(1)
+        self.stub.die_after = b"m"
+        # The peek itself is answered; what fails is putting hart 1 back,
+        # because the emulator died in between.
+        self.assertEqual(self.rig.peek(0x8000_0000, 1), b"\x00")
+        self.assertNotEqual(self.rig._state[1], self.HartState.RUNNING)
+        events = self.rig.poll_events(0.0)
+        self.assertEqual([e.name for e in events], ["stop"])
+        self.assertIn("not resumed", events[0].fields["reason"])
+
+    def test_a_dead_emulator_is_a_closed_rig_for_every_verb(self):
+        from harness.protocol.schema import Priv
+        from harness.verbs.api import RigClosed
+
+        verbs = {
+            "regs": lambda: self.rig.regs(0),
+            "run": lambda: self.rig.run(0, 0x8000_2000, {}, Priv.M),
+            "park": lambda: self.rig.park(1),
+            "sysreg": lambda: self.rig.sysreg("pc", "r", None, 0),
+            "peek": lambda: self.rig.peek(0x8000_0000, 4),
+        }
+        self._running(1)
+        self.stub.hang_up()
+        for name, verb in verbs.items():
+            with self.subTest(verb=name):
+                with self.assertRaises(RigClosed):
+                    verb()
+
+    def test_a_refused_register_access_is_a_refusal_not_a_raw_transport_error(self):
+        from harness.verbs.api import VerbError
+
+        self.stub.fail[b"p"] = b"E14"
+        with self.assertRaises(VerbError):
+            self.rig.sysreg("pc", "r", None, 0)
+        self.stub.fail = {b"g": b"E14"}
+        with self.assertRaises(VerbError):
+            self.rig.regs(0)
+        with self.assertRaises(VerbError):
+            self.rig.park(0)
+
+    def test_reset_forgets_events_from_the_previous_machine(self):
+        from harness.verbs.api import Event
+
+        self.rig._pending.append(Event("trap", {"hart": 1, "cause": 2}))
+        self.rig._run_started[1] = time.monotonic()
+        hello = self.rig._hello
+        self.rig._boot = lambda: hello        # type: ignore[method-assign]
+        self.rig.reset()
+        self.assertEqual(self.rig._pending, [],
+                         "a trap from before the power cycle was delivered after it")
+        self.assertEqual(self.rig._run_started, {})
+
+
+# --------------------------------------------------------------------------
 # Integration: a real QEMU
 # --------------------------------------------------------------------------
 
@@ -965,6 +1320,48 @@ class QemuExecutionTest(unittest.TestCase):
         second = int.from_bytes(c.read_mem(self.COUNTERS, 8), "little")
         self.assertGreater(first, 0)
         self.assertGreater(second, first)
+
+
+@unittest.skipIf(NO_QEMU, "POSITRON_NO_QEMU is set")
+class PuppetOnQemuTest(unittest.TestCase):
+    """The stub above models QEMU's interrupt reply; this checks the model."""
+
+    BASE = 0x8010_0000
+    COUNTER = BASE + 0x100
+
+    def setUp(self):
+        from harness.rig.puppet import PuppetConfig, PuppetRig
+
+        self.rig = PuppetRig.launch(PuppetConfig())
+        self.addCleanup(self.rig.close)
+
+    def _count(self) -> int:
+        return int.from_bytes(self.rig.peek(self.COUNTER, 8), "little")
+
+    def test_verbs_about_other_things_leave_a_running_hart_running(self):
+        from harness.protocol.schema import Priv
+        from harness.rig.puppet import HartState
+
+        self.rig.poke(self.BASE, counting_loop(self.BASE, self.COUNTER))
+        self.rig.run(1, self.BASE, {}, Priv.M)
+        time.sleep(0.2)
+        first = self._count()                      # a peek, while hart 1 runs
+        self.assertEqual(self.rig._state[1], HartState.RUNNING)
+        self.assertEqual(self.rig.poll_events(0.05), [],
+                         "the puppet's own interrupt became an event")
+        time.sleep(0.2)
+        second = self._count()
+        self.rig.regs(0)
+        self.rig.sysreg("mhartid", hart=0)
+        self.rig.poke(self.BASE + 0x200, b"\x00" * 8)
+        time.sleep(0.2)
+        third = self._count()
+        self.assertGreater(first, 0)
+        self.assertGreater(second, first, "the hart stopped counting after a peek")
+        self.assertGreater(third, second, "the hart stopped counting after regs/sysreg/poke")
+        snap = self.rig.park(1)
+        self.assertTrue(self.BASE <= snap.pc < self.BASE + 24,
+                        f"parked at 0x{snap.pc:x}, outside the loop it was running")
 
 
 if __name__ == "__main__":
