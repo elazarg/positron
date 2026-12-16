@@ -175,6 +175,15 @@ def fetch_debian_initrd() -> Path:
 
 def _tool(name: str) -> str:
     path = shutil.which(name)
+    if path is None and name == "clang":
+        # Same optional rootless toolchain as the EFI builder.
+        cached = REPO / "build/tools/baseline-clang/root/usr/lib/llvm-21/bin/clang"
+        path = shutil.which("clang-21") or shutil.which(str(cached))
+    if path is None and name == "rust-lld" and shutil.which("rustc"):
+        root = subprocess.check_output(["rustc", "--print", "sysroot"], cwd=REPO, text=True).strip()
+        version = subprocess.check_output(["rustc", "-vV"], cwd=REPO, text=True)
+        host = next(line[6:] for line in version.splitlines() if line.startswith("host: "))
+        path = shutil.which(str(Path(root) / "lib/rustlib" / host / "bin/rust-lld"))
     if path is None:
         raise RuntimeError(f"{name} is required to build the Linux baseline")
     return path

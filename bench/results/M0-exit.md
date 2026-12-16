@@ -11,7 +11,7 @@ PLAN.md §2 M0 exit criterion:
 - machine-side code: **zero**, as the milestone requires
 - artifacts: `m0-exit/transcript.jsonl` (+ blobs), `m0-exit/verdict.json`,
   `judgment-v0-*.json` / `.md`, `notes/m0-puppet/ledger.json`
-- suite: 974 tests, green
+- [Host CI at 765301f](suite-765301f.json) reported 974 tests with 214 skipped.
 
 ## What was demonstrated
 

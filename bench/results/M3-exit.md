@@ -11,7 +11,7 @@ The evidence is:
 - transcript and verdict: `bench/results/m3-society/`
 - ownership and assurance ledger: `notes/m3-society/ledger.json`
 - runner: `bench/m3_society.py`
-- suite: 974 tests, green
+- [Host CI at 765301f](suite-765301f.json) reported 974 tests with 214 skipped.
 - Stage-I gate: 1895/2000 lines, green
 
 ## The world that ran

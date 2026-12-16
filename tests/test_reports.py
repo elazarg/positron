@@ -18,7 +18,6 @@ one file is not still load-bearing in another.
 
 from __future__ import annotations
 
-import glob
 import json
 import os
 import re
@@ -76,18 +75,20 @@ class TestQuotedNumbersMatchTheArtifacts(unittest.TestCase):
                     self.assertEqual(int(quoted), total,
                                      f"current gate marker is stale; the gate is {total}")
 
-    def test_the_suite_size_is_current(self):
-        """Counted by discovery, not by running: exact and cheap."""
-        import unittest as ut
-
-        n = ut.defaultTestLoader.discover(
-            os.path.join(REPO, "tests"), top_level_dir=REPO).countTestCases()
-        for path in glob.glob(os.path.join(RESULTS, "M*-exit.md")):
-            name = os.path.basename(path)
-            for m in re.finditer(r"suite: (\d+) tests", read(path)):
-                with self.subTest(report=name):
-                    self.assertEqual(int(m.group(1)), n,
-                                     f"{name} quotes {m.group(1)} tests; there are {n}")
+    def test_the_host_suite_is_bound_to_its_run(self):
+        # Discovery today says nothing about which tests ran in an earlier job.
+        artifact = "suite-765301f.json"
+        run = json.loads(read(os.path.join(RESULTS, artifact)))
+        self.assertTrue(run["revision"].startswith("765301f"))
+        self.assertEqual(run["result"], "OK")
+        self.assertTrue(0 <= run["skipped"] < run["discovered"])
+        statement = (f'[Host CI at {run["revision"][:7]}]({artifact}) reported '
+                     f'{run["discovered"]} tests with {run["skipped"]} skipped.')
+        for milestone in range(5):
+            with self.subTest(milestone=milestone):
+                report = read(os.path.join(RESULTS, f"M{milestone}-exit.md"))
+                self.assertIn(statement, report)
+                self.assertNotRegex(report, r"suite: \d+ tests, green")
 
     def test_replay_counts_match_the_verdict(self):
         for name in REPORTS:

@@ -65,8 +65,15 @@ class TestAdaptiveServo(unittest.TestCase):
     def test_running_guest_recovers_without_port_commands(self):
         with tempfile.TemporaryDirectory() as tmp:
             result = trial(Path(tmp) / "repair", (14, -10), (-1, 2), local_recovery=True)
+            samples = Path(tmp) / "repair/samples.json"
+            rows = json.loads(samples.read_text()) if samples.exists() else []
+        # The temporary VM is gone by assertion time. Preserve the actual
+        # fault record, the release window and the trace tail in the CI log.
+        diagnostic = dict(recovery=result.get("recovery"),
+                          window=[r for r in rows if FAULT-2 <= r["ticket"] <= FAULT+5],
+                          tail=rows[-1:])
         for check in ("no operator intervention during entire local fault and repair",
                       "one local breakpoint consumed at the expected PC",
                       "generated instructions match fitted law before and after repair",
                       "repaired controller earned a new lease"):
-            self.assertTrue(result["checks"][check], check)
+            self.assertTrue(result["checks"][check], f"{check} {diagnostic}")

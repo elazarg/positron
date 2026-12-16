@@ -175,3 +175,28 @@ python3 -m unittest tests.test_gate_boot tests.test_adaptive_servo
    publish spread and full dependencies. Use the same execution mode
    on both sides. Check RV64 and machine-mode support before proposing
    KVM. Retain matched emulation or matched physical runs where needed.
+
+## Workshop and CI repair
+
+The workshop owns the QEMU child during startup. The debugger argument
+selects IPv4 loopback, which still requires a trusted local host. Every
+exception from spawn or handshake passes through teardown before retry
+or propagation. This includes cancellation before context entry succeeds.
+The teardown closes both clients, attempts termination and escalates to
+kill on timeout. Cleanup assumes the OS accepts those operations. The
+test doubles in `tests.test_machine` force negotiation failure and
+interruption and check the address, process wait, socket and log closure.
+
+The [earlier job](https://github.com/elazarg/positron/actions/runs/49675311703/job/153010013234)
+reported 974 tests with 214 skipped. Report tests compare each historical
+quotation with that archived summary. They cannot attest the original CI
+service. The host job prints its own totals, and mandatory RV64 runs
+reject empty suites, failures, errors and skips. A green host job alone
+says nothing about boot coverage. The separate EFI job builds both
+variants and checks the self-test under TCG.
+
+Repeat with `python3 -m unittest tests.test_machine tests.test_reports`
+and `python3 -m tools.ci_tests tests.test_gate_boot tests.test_adaptive_servo`
+after building. The servo failure did not recur during local investigation.
+Diagnostics preserve the guest fault and timing evidence without relaxing
+the existing success predicates. Its cause remains unknown.

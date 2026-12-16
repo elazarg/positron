@@ -152,18 +152,22 @@ class Machine:
                 pass
         # The port race: we bind port 0, learn the number, and close before
         # QEMU binds it, so another process could take it in between.  There is
-        # no way to hand a listening socket to `-gdb tcp::N`, so the honest fix
+        # no way to hand a listening socket to `-gdb tcp:127.0.0.1:N`, so the honest fix
         # is to notice the collision and pick again rather than to pretend.
         last: Exception | None = None
         for _ in range(5):
             port = _free_port()
+            _LIVE.add(self)
             try:
                 self._spawn(port, timeout)
-                _LIVE.add(self)
                 return
-            except MachineError as exc:
+            except BaseException as exc:
+                # __exit__ cannot clean up an unsuccessful __enter__. Include
+                # RSP protocol failures, spawn errors and interrupted startup.
+                self.stop()
+                if not isinstance(exc, MachineError):
+                    raise
                 last = exc
-                self._teardown()
                 if "bind" not in str(exc).lower() and "address" not in str(exc).lower():
                     raise
         raise MachineError(f"could not start QEMU after 5 attempts: {last}")
@@ -174,7 +178,7 @@ class Machine:
         argv = [self.cfg.qemu] + self.cfg.base_args() + [
             "-serial", serial_arg,
         ] + (["-S"] if self.cfg.paused else []) + [
-            "-gdb", f"tcp::{port}",
+            "-gdb", f"tcp:127.0.0.1:{port}",
             "-qmp", f"unix:{self.qmp_path},server=on,wait=off",
         ]
         if self.cfg.icount_shift is not None:
@@ -231,31 +235,48 @@ class Machine:
 
     def stop(self, grace: float = 2.0) -> None:
         """Terminate the machine and release everything.  Idempotent."""
-        self._teardown(grace)
-        _LIVE.discard(self)
+        try:
+            self._teardown(grace)
+        finally:
+            if self._proc is None:
+                _LIVE.discard(self)
 
     def _teardown(self, grace: float = 2.0) -> None:
-        for cable in (self._rsp, self._qmp):
+        try:
+            for cable in (self._rsp, self._qmp):
+                try:
+                    if cable is not None:
+                        cable.close()
+                except Exception:  # a dying QEMU makes every close path noisy
+                    pass
+            self._rsp = self._qmp = None
+        finally:
             try:
-                if cable is not None:
-                    cable.close()
-            except Exception:  # a dying QEMU makes every close path noisy
-                pass
-        self._rsp = None
-        self._qmp = None
-        proc, self._proc = self._proc, None
+                self._stop_child(grace)
+            finally:
+                if self._proc is not None and self._proc.returncode is not None:
+                    self._proc = None
+                self._close_log()
+
+    def _stop_child(self, grace: float) -> None:
+        proc = self._proc
         if proc is not None and proc.poll() is None:
-            proc.terminate()
             try:
+                proc.terminate()
                 proc.wait(grace)
             except subprocess.TimeoutExpired:
-                proc.kill()
-                try:
-                    proc.wait(grace)
-                except subprocess.TimeoutExpired:
-                    pass
-        if proc is not None:
-            proc.poll()  # reap
+                pass
+            finally:
+                if proc.poll() is None:
+                    proc.kill()
+                    try:
+                        proc.wait(grace)
+                    except subprocess.TimeoutExpired as exc:
+                        # Leave the handle in _LIVE for another cleanup attempt.
+                        raise MachineError("QEMU did not exit after kill") from exc
+        self._proc = None
+
+    def _close_log(self) -> None:
         log, self._log = self._log, None
         if log is not None:
             try:

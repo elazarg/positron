@@ -152,6 +152,15 @@ QEMU's gdbstub at M0 and the real gate from M1 on; the four Stage-II transition
 verbs advertise themselves only on capable backends. The M0 rig is never thrown
 away — it is the permanent workshop (DESIGN §5.3).
 
+## Test coverage
+
+The [workflow](.github/workflows/ci.yml) reports current host test totals
+and skips, runs the RV64 gate boot suite with skips treated as failures,
+and builds both EFI images before a TCG boot of the x86 self-test.
+Run `python3 -m tools.ci_tests tests.test_gate_boot` after building.
+The [historical host result](bench/results/suite-765301f.json) is tied
+to its own revision. Its skips count toward the discovered total.
+
 ## Prerequisites
 
 Run `./positron doctor` first: it reports what is missing and the command that

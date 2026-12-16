@@ -20,6 +20,14 @@ account of an effect. Prioritize those failures before expanding authority.
 | 3 · External worker | Run [E0](#external-operator-track), then E1 and E2 in parallel, then E3. Exercise a hosted two-computer input and display loop with the same recovery rules. | Independent client observations survive worker and relay replacement. An unseen interaction, a disconnect and a healthy run are scored separately. Keep E4 dependent on this external reference. |
 | Alongside 2–3 · Research | [M6 and specialization](REVIEW.md#5-decide-how-far-to-expand) can proceed independently when suitable hardware is available. | Record the first physical RV64 hello separately from device confinement. Score criterion 3 against a tuned, matched baseline. Publish negative outcomes. |
 
+**1b progress.** The workflow now requires the gate boot suite, builds
+both EFI variants and boots the self-test in TCG. The [historical CI
+record](bench/results/suite-765301f.json) freezes the earlier count and
+skips. The debugger binds loopback and failed startup unwinds the cables,
+process and log. The intermittent servo assertion remains open. The live
+test now prints the fault record, neighboring release timings and last
+sample on failure. See [the checks and assumptions](REVIEW.md#workshop-and-ci-repair).
+
 Track each repair with its reproducer, positive and negative controls,
 and remaining assumptions. Keep the original evidence available when
 superseding a result. The milestone sections below retain the historical

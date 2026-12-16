@@ -24,3 +24,8 @@ python3 bench/linux/build.py
 ```
 
 Generated files live under `build/bench/linux/` and are not authoritative.
+
+The builder prefers `clang` and `rust-lld` on PATH. It also recognizes
+`clang-21`, the EFI builder's cached local Clang 21 and the pinned Rust
+toolchain's host linker. No compiler is downloaded by this lookup.
+Use `python3 -m unittest tests.test_m2_benchmark` to check the baseline.

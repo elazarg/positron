@@ -16,7 +16,7 @@ zero mind tokens and a published abstraction inventory.
 
 Both latency ratios pass the 2× exit threshold. CPU was required to be
 reported, not thresholded: POSITRON used 26.9% more QEMU CPU per request in this
-run. Regression suite: 974 tests, green.
+run. [Host CI at 765301f](suite-765301f.json) reported 974 tests with 214 skipped.
 
 ## Controlled comparison
 

@@ -9,7 +9,7 @@ jobs:
   tests:
     # The harness is standard-library Python, so this needs no install step.
     # Tests that require an emulator skip themselves under POSITRON_NO_QEMU;
-    # they are covered locally by `./positron test` with QEMU present.
+    # the gate job below requires live coverage for the RV64 boot suite.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -19,7 +19,29 @@ jobs:
       - name: unit tests
         env:
           POSITRON_NO_QEMU: '1'
-        run: python -m unittest discover -s tests -t . --verbose
+        run: |
+          set -o pipefail
+          python -m unittest discover -s tests -t . --verbose 2>&1 | tee "$RUNNER_TEMP/host-tests.log"
+        # The run log remains authoritative if the job fails.
+      - name: report actual suite totals
+        if: always()
+        run: grep -E '^(Ran [0-9]+ tests|OK|FAILED)' "$RUNNER_TEMP/host-tests.log" >> "$GITHUB_STEP_SUMMARY"
+
+  x86:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: build both EFI images and boot in software emulation
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang lld qemu-system-x86 ovmf
+          ./positron build gate --platform x86-uefi
+          ./positron build gate --platform x86-link
+          ./positron bench x86-boot --accel tcg --timeout 45
+
 
   formal:
     # The M5 mechanism model and its proofs. Toolchain pinned in
@@ -85,15 +107,16 @@ jobs:
             sudo apt-get install -y --no-install-recommends qemu-system-misc
           fi
           qemu-system-riscv64 --version
-          python -m unittest -v \
+          python -m tools.ci_tests tests.test_gate_boot
+          python -m tools.ci_tests \
             tests.test_control_loop.LiveAuthorityTests.test_fenced_journal_survives_rollback_and_handoff \
             tests.test_control_loop.LiveAuthorityTests.test_two_gates_transfer_after_frame_loss \
             tests.test_adaptive_servo.TestAdaptiveServo.test_running_guest_recovers_without_port_commands
       - name: Unpaged exchange and live replacement
-        run: python -m unittest -v tests.test_exchange.ExchangeBootTests tests.test_exchange_console.ConsoleBootTests tests.test_dashboard.DashboardBootTests
+        run: python -m tools.ci_tests tests.test_exchange.ExchangeBootTests tests.test_exchange_console.ConsoleBootTests tests.test_dashboard.DashboardBootTests
       - name: Unix guest and live provider changes
         run: |
           ./positron world unix --command 'exit 0'
-          python -m unittest -v tests.test_unix_world.UnixBootTests
+          python -m tools.ci_tests tests.test_unix_world.UnixBootTests
       - name: gate size budget
         run: ./positron kloc --stage stage2
