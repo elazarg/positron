@@ -292,7 +292,7 @@ addresses, firmware, screen photos showing secrets and private sessions.
 | LINK DOWN 0000023C or 0000023D | Invalid capability length or unreadable USB controller registers |
 | LINK DOWN 0000023E | The controller reports too few ports for the expected radio |
 | LINK DOWN 0000023F | The controller does not advertise 4 KiB pages |
-| LINK DOWN 00200504 | USB transaction error on Bluetooth bulk IN. If this happens at LOADING RADIO, try booting Windows, enabling Bluetooth, then Restart and F12 to boot the USB. |
+| LINK DOWN 00200504 | USB transaction error on Bluetooth bulk IN. The latest build [retries a halted read three times](../../../bench/results/X86-BLE.md#bulk-receive-recovery). If this happens at LOADING RADIO, try booting Windows, enabling Bluetooth, then Restart and F12 to boot the USB. |
 | Other LINK DOWN 000002xx or 0020xxxx | USB identity, ownership, enumeration or transfer error. See [usb.c](usb.c). |
 | LINK DOWN 000003xx, 0030xxxx or 40xxxxxx | Bluetooth event, timeout or controller status. See [hci.c](hci.c). |
 | LINK DOWN 000004xx | Unsupported Intel revision, boot conditions or firmware inputs. See [intel.c](intel.c). |

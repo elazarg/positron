@@ -20,7 +20,7 @@ static _Alignas(4096) u8 in[4096], out[4096], scratch[MAX_SCRATCH][4096];
 static _Alignas(4096) u64 buffers[MAX_SCRATCH];
 static _Alignas(64) u64 dcbaa[2], segment[2];
 static _Alignas(4096) u8 packets[6][512];
-static u32 pos[7], done[6], lengths[6], stride, slot;
+static u32 pos[7], done[6], lengths[6], stride, slot, retries;
 static u32 event_size, interval;
 static u64 bell, irq, op;
 
@@ -72,11 +72,17 @@ static void poll(void) {
     u32 type = (flags >> 10) & 63, status = e->length >> 24, left = e->length & 0xffffff;
     if (type == 33 || type == 32) {
         u32 pipe = type == 33 ? 0 : (flags >> 16) & 31;
-        if (pipe >= 6 || done[pipe] || (status != 1 && !(pipe && status == 13)))
+        /* Defer a halted bulk IN endpoint to its reader. A command or
+         * an OUT transfer can still be waiting for its own completion. */
+        if (pipe == 5 && !done[5] && status == 4)
+            done[5] = ~0u;
+        else if (pipe >= 6 || done[pipe] || (status != 1 && !(pipe && status == 13)))
             stop(0x200000 | pipe << 8 | status);
-        if (type == 33) slot = flags >> 24;
-        if (left > lengths[pipe]) stop(0x202);
-        done[pipe] = lengths[pipe] - left + 1;
+        else {
+            if (type == 33) slot = flags >> 24;
+            if (left > lengths[pipe]) stop(0x202);
+            done[pipe] = lengths[pipe] - left + 1;
+        }
     } else if (type != 34)
         stop(0x20300 | type);
     ++pos[6];
@@ -125,6 +131,19 @@ static void receive(u32 ep) {
 u32 usb_receive(u32 ep, u8 *packet) {
     poll();
     if (!done[ep]) return 0;
+    if (done[ep] == ~0u) {
+        /* Reset Endpoint with Transfer State Preserve. Reuse the same
+         * single-packet IN descriptor, never resubmit a firmware write. */
+        if (retries == 3) stop(0x200504);
+        wait_reg((u64)out + stride * ep, 7, 2, 0x200504);
+        done[ep] = 0;
+        wait_ticks(ms(10u << retries++));
+        post(0, 0, 0, (slot << 24) | (ep << 16) | (14 << 10) | (1 << 9));
+        finish(0);
+        ring(ep);
+        return 0;
+    }
+    if (ep == 5) retries = 0;
     u32 n = done[ep] - 1;
     __asm__ volatile("" ::: "memory");
     copy(packet, packets[ep], n);

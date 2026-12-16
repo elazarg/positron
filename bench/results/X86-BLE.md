@@ -370,6 +370,30 @@ playing F3. The [results](x86-ble/audio.json) also include two QR trials,
 seven normal operator trials including two readbacks, and two unsupported
 device checks on this build.
 
+## Bulk receive recovery
+
+The [fault bench](../ble_retry.py) returned a USB I/O error instead of
+the next revision 16 firmware acknowledgement. It kept the acknowledgement
+queued. The prior audio EFI stopped at 00200504 on the first error.
+The [recovery build](x86-ble/retry-manifest.json) waits for xHCI to report
+a halted bulk IN endpoint, then issues Reset Endpoint with Transfer State
+Preserve and rings the same endpoint after backoff. See the [Linux bulk
+retry](https://github.com/torvalds/linux/blob/v6.12/drivers/usb/host/xhci-ring.c#L2389-L2398)
+and [command construction](https://github.com/torvalds/linux/blob/v6.12/drivers/usb/host/xhci-ring.c#L4106-L4119).
+The delays are 10, 20 and 40 ms. A completed read restores the retry budget.
+
+[Both accelerators](x86-ble/retry.json) recovered from three failures on
+fragment 1 and one each at 255, 256 and 2,729. The model checked the exact
+firmware and configuration and authenticated a status reply. Four failures
+on the first read gave 00200504 and a working local keyboard. These tests
+reproduce a completion code. They cannot identify what caused the physical
+error or guarantee that a real radio keeps the reply available.
+
+After building x86-ble with the local Intel files available, run
+`python3 -m bench.ble_retry --accel kvm` and repeat with `--accel tcg`.
+For the baseline use this bench with the source and build of the audio
+EFI at `abf9fd4` and add `--baseline`.
+
 ## Physical evidence and open work
 
 The Predator PH315-52 reported Intel USB host 8086:A36D and Bluetooth

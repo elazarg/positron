@@ -33,7 +33,7 @@ a total for each of three EFI binaries and applies the same limit to each.
 The Bluetooth image includes its interpreter, display, HMAC implementation,
 Intel startup and USB driver. It also trusts the controller, its external
 firmware and firmware page tables left in place at handoff. The USB model
-and host operator sit outside the [1,985 counted lines](x86-ble/audio-manifest.json).
+and host operator sit outside the [2,000 counted lines](x86-ble/retry-manifest.json).
 The count includes the optional PC speaker path. Audio pairing also
 depends on keeping the provisioned key private on both computers and media.
 

@@ -64,6 +64,7 @@ class Controller:
         self.interrupt = False
         self.events = deque()
         self.receives = deque()
+        self.receive_errors = deque()
         self.acl = deque()
         self.replies = deque()
         self.advertising = False
@@ -101,6 +102,11 @@ class Controller:
             self.stats["interrupts"] += 1
         while self.receives and self.acl:
             seq = self.receives.popleft()
+            if self.receive_errors and self.receive_errors[0] == self.fragments:
+                self.receive_errors.popleft()
+                # usb_redir_ioerror on IN. Leave the acknowledgement queued.
+                self.send(101, struct.pack("<BBHIH", 130, 3, 0, 0, 0), seq)
+                continue
             data = self.acl.popleft()
             self.send(101, struct.pack("<BBHIH", 130, 0, len(data), 0, 0) + data, seq)
 

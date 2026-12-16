@@ -1,0 +1,80 @@
+{
+  "baseline": {
+    "accel": "kvm",
+    "physical": false,
+    "efi_sha256": "d4cef237ccb47bdaffc99ef22d03230c917f079f275ca7c8e05aec1ec61fb2ec",
+    "revision": 16,
+    "trials": [
+      {
+        "faults_at_fragment": [
+          1
+        ],
+        "fragments": 1,
+        "error": "00200504",
+        "local_typing": true
+      }
+    ]
+  },
+  "kvm": {
+    "accel": "kvm",
+    "physical": false,
+    "efi_sha256": "e73f646a03d2f916475d6f84d8d514850474f3888f3eb347cb9ac59da190a488",
+    "revision": 16,
+    "trials": [
+      {
+        "faults_at_fragment": [
+          1,
+          1,
+          1,
+          255,
+          256,
+          2729
+        ],
+        "fragments": 2729,
+        "status_authenticated": true
+      },
+      {
+        "faults_at_fragment": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "fragments": 1,
+        "error": "00200504",
+        "local_typing": true
+      }
+    ]
+  },
+  "tcg": {
+    "accel": "tcg",
+    "physical": false,
+    "efi_sha256": "e73f646a03d2f916475d6f84d8d514850474f3888f3eb347cb9ac59da190a488",
+    "revision": 16,
+    "trials": [
+      {
+        "faults_at_fragment": [
+          1,
+          1,
+          1,
+          255,
+          256,
+          2729
+        ],
+        "fragments": 2729,
+        "status_authenticated": true
+      },
+      {
+        "faults_at_fragment": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "fragments": 1,
+        "error": "00200504",
+        "local_typing": true
+      }
+    ]
+  }
+}

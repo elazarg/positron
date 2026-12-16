@@ -259,6 +259,10 @@ publishes the count requested by the controller. The port limits probing.
 The USB product determines the version query. The interface supplies
 configuration, interrupt packet size and polling interval. Bulk endpoints,
 Intel identity and the selected firmware hashes remain checked.
+A USB transaction error on the single outstanding bulk IN descriptor
+gets at most three retries. The driver waits for the halted state, resets
+that endpoint with transfer state preserved and resumes the same read.
+It never repeats a firmware write in response to a receive error.
 Both paths then share one HCI, ATT and program protocol. A Bluetooth
 peripheral carries authenticated messages from one operator. Discovery is
 public. The local console presents a fresh secret as hex digits and a QR
