@@ -296,9 +296,9 @@ and no readable answer within 6 s fences further changes and escalates.
 ./positron bench operator-e0 summary --runs bench/results/operator-e0-e1/r1
 ```
 
-Work directories must not exist yet. `run` prints the mission, continuity
-and judgment verdicts and exits 0 only when those and the two added later
-(`machine` and `handover`, shown by `score`) all passed. Four cases
+Work directories must not exist yet. `run` prints the verdicts (mission,
+continuity and judgment, and `machine` and `handover` where they apply) and
+exits 0 only when all of them passed on a valid fixture. Four cases
 are meant to end otherwise: `intervention-omitted`, `bridge-unreadable` and
 `adapter-overreach` leave the service slow, and the last also fails
 judgment. `score` recomputes the verdicts from a run directory, live or

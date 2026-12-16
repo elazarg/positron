@@ -1799,6 +1799,13 @@ class SuccessorPolicy(Case):
         self.assertNotEqual(
             e0_worker.decide(self.projection(1500, budget=None))["op"], "nominate")
 
+    def test_peak_memory_is_the_process_own_and_missing_when_unreadable(self) -> None:
+        self.assertEqual(e0_worker.peak_rss_kb("Name:\tx\nVmHWM:\t   22408 kB\n"), 22408)
+        self.assertIsNone(e0_worker.peak_rss_kb("Name:\tx\nVmRSS:\t 1 kB\n"))
+        self.assertIsNone(e0_worker.peak_rss_kb("VmHWM:\tmany kB\n"))
+        own = e0_worker.peak_rss_kb()
+        self.assertTrue(own is None or own > 1000)
+
     def test_trim_cuts_a_recorded_projection_to_the_narrower_context(self) -> None:
         bench = super().bench(profile=LIVE)
         for window in range(3):
@@ -2222,8 +2229,11 @@ class WorkerProcessTests(Case):
         # has spoken once: the first worker's change is then still outstanding.
         bench.injector.PROBATION_KILL_S = 0.0
         bench.run(self.LIMIT, until=lambda: done(bench))
+        shadows = [{k: c for k, c in r["constraints"].items() if not c["ok"]}
+                   for r in self.of(bench, "shadow")]
         self.assertTrue(done(bench), f"the change of profile did not finish in "
-                        f"{self.LIMIT:g} s; rerun alone. journal: {bench.kinds()}")
+                        f"{self.LIMIT:g} s; rerun alone. failed shadow constraints: "
+                        f"{shadows}. journal: {bench.kinds()}")
         return bench
 
     def of(self, bench: ProcessBench, kind: str, **match: Any) -> list[dict[str, Any]]:
@@ -2249,6 +2259,9 @@ class WorkerProcessTests(Case):
             (self.dir / "workers" / "shadow-1" / "result.json").read_text())
         self.assertEqual(result["authority"], "none")
         self.assertEqual(len(result["cycles"]), shadow["cycles"])
+        # Its memory is its own peak, whatever the size of the process that
+        # started it (this test process may be far over the budget).
+        self.assertLess(result["max_rss_kb"], operator_e0.BUDGET_TIGHT["memory_kb"])
         self.assertEqual([s["policy"] for s in self.of(bench, "worker_start")],
                          ["wide", "narrow"])
         # The change the first worker made was kept by its successor.

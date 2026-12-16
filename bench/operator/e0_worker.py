@@ -427,8 +427,6 @@ def shadow(arm: Callable[[dict[str, Any]], tuple[dict[str, Any] | None, dict]],
     the time it took and the size of what was shown go to `out`. This process
     has no socket: whatever it decides, nothing happens.
     """
-    import resource
-
     cycles = []
     for line in source.read_text(encoding="utf-8").splitlines():
         recorded = json.loads(line)
@@ -445,9 +443,30 @@ def shadow(arm: Callable[[dict[str, Any]], tuple[dict[str, Any] | None, dict]],
             "bytes_shown": len(json.dumps(projection["observations"], sort_keys=True)),
             "decision": decision,
         })
-    _write(out, {"authority": "none", "cycles": cycles,
-                 "max_rss_kb": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss})
+    _write(out, {"authority": "none", "cycles": cycles, "max_rss_kb": peak_rss_kb()})
     return 0
+
+
+def peak_rss_kb(status: str | None = None) -> int | None:
+    """This process's own peak resident memory in kB, or None when unreadable.
+
+    Read from VmHWM, which starts afresh when a program is executed.
+    `ru_maxrss` does not: on Linux it also covers the parent's memory at the
+    moment of the fork, so a small program started by a large one reports the
+    large one's size.
+    """
+    if status is None:
+        try:
+            status = Path("/proc/self/status").read_text(encoding="ascii", errors="replace")
+        except OSError:
+            return None
+    for line in status.splitlines():
+        if line.startswith("VmHWM:"):
+            try:
+                return int(line.split()[1])
+            except (IndexError, ValueError):
+                return None
+    return None
 
 
 def main(argv: list[str] | None = None) -> int:

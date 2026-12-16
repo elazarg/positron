@@ -503,7 +503,7 @@ until probation:
 | Step | Recorded in all 7 runs |
 |---|---|
 | Nomination | accepted 1.5 to 1.7 s after the budget change, with `g1-d1` outstanding |
-| Shadow run | `narrow` decided the 3 recorded projections in a process with no socket: at most 101 ms a decision, about 30 MB peak, 7 observations, every decision a legal message, no change proposed on a healthy window, the same operation as the recorded worker 3 times of 3 |
+| Shadow run | `narrow` decided the 3 recorded projections in a process with no socket: at most 101 ms a decision, a reported peak of about 30 MB (overstated, see [failed trials](#failed-trials-in-the-follow-up)), 7 observations, every decision a legal message, no change proposed on a healthy window, the same operation as the recorded worker 3 times of 3 |
 | Revocation | `wide` stopped and its exit journaled before `narrow` started, 0.4 to 0.7 s after the nomination |
 | Transfer | `g1-d1` was closed by a later generation in every run, never by generation 1 |
 
@@ -623,6 +623,17 @@ fixtures as described. Besides those:
   `killed_in_probation`. It now tells a killed candidate from a probation
   that failed on its windows, and the archived scores use the corrected
   term.
+- **The shadow run's memory figure in the archived runs is wrong, on the
+  safe side.** It was read from `ru_maxrss`, which on Linux also covers the
+  parent's memory at the fork. The 28.7 to 30.2 MB recorded for the
+  candidate is therefore about the size of the supervisor that started it;
+  a `narrow` worker measured from outside was 22 MB. The whole test suite
+  found this after the runs were archived: started from a 120 MB test
+  process, the same shadow run reported 135 MB, failed its memory
+  constraint and was correctly given no worker. The shadow process now
+  reports its own peak (`VmHWM`), about 10 MB for an idle interpreter. An
+  overstated figure can refuse a candidate that fits; it cannot admit one
+  that does not.
 - A second fixed-gate set of the 13 original cases under the present
   supervisor was planned and not run: the host did not become quiet. That
   supervisor has run the original cases only in its tests and in one
