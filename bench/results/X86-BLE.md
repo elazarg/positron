@@ -491,6 +491,55 @@ The KVM and TCG audio benches produced the same results as the prior
 use the [session commands](../../gate/x86/ble/README.md#audio-pairing)
 and repeat the second command after disconnect.
 
+## Automatic ultrasonic pairing
+
+The [17 December build](x86-ble/automatic/manifest.json) uses 1,982 of
+2,000 lines. On a provisioned boot the challenge starts about two seconds
+after key setup and repeats every 12 seconds while pairing is visible.
+One frame takes 4.16 seconds. A listener opening partway through a frame
+has time for another complete one in a 30-second window. F3 can start
+early. F4 and F5 remain manual. Any start resets the repeat interval.
+The controller never opens a microphone just because the target is on.
+
+| Model | First start after advertising | Start interval | Quiet after authenticated disconnect | Quiet in LOCAL ONLY |
+|---|---:|---:|---:|---:|
+| [KVM](x86-ble/automatic/auto-kvm.json) | 2.015 s | 12.014 s | 13 s | 13 s |
+| [TCG](x86-ble/automatic/auto-tcg.json) | 2.035 s | 12.136 s | 13 s | 13 s |
+
+The [test](../ble_audio.py) polled QEMU speaker traces about every
+20 ms. It reconstructed the first frame from PIT divisors with noise and
+drift, checked local typing and used the derived key to authenticate
+during the next frame. That stopped playback. F2 generated a new key
+and armed the timer again. Ctrl+Alt+Del silenced that frame. The
+[manual KVM](x86-ble/automatic/manual-kvm.json) and
+[manual TCG](x86-ble/automatic/manual-tcg.json) tests checked F3, F4, F5
+and four missing or invalid provisioning cases each. These tests used
+temporary keys. QEMU cannot measure acoustic reception on the laptops.
+
+The SanDisk's previous default matched the
+[display build](x86-ble/surface-manifest.json). It was backed up as
+`EFI/POSITRON/BLE3.EFI`. After replacing the default, guide and operator
+helper, a read-only remount verified the backup, new files, artwork,
+existing pairing and six firmware files. Three KVM runs booted the EFI
+and firmware read back from the stick with simulated radios
+[BT16](x86-ble/automatic/read-16.json), [BT0](x86-ble/automatic/read-0.json)
+and [BTAX](x86-ble/automatic/read-ax211.json). The readback harness
+excludes the actual audio key.
+
+To repeat on Linux with NumPy and QEMU, use the first loop. The second
+loop requires a matching mounted volume in `USB`.
+
+```sh
+./positron build gate --platform x86-ble
+for accel in tcg kvm; do
+    python3 -m bench.ble_audio --accel "$accel" --automatic
+    python3 -m bench.ble_audio --accel "$accel"
+done
+for rev in 16 0 ax211; do
+    python3 -m bench.x86_ble --accel kvm --revision "$rev" --readback "$USB"
+done
+```
+
 ## Remote program replacement
 
 On 16 December 2026 a fresh ThinkPad process reused the verified session

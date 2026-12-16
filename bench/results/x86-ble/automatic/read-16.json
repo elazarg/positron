@@ -1,0 +1,70 @@
+{
+  "accel": "kvm",
+  "radio": "usb-redir model",
+  "physical": false,
+  "efi_sha256": "6c58348a74b9693fff308aec562b07477872db987b3ea61a8781fdf01f18db50",
+  "revision": 16,
+  "firmware_fragments": 2729,
+  "usb": {
+    "controls": 25,
+    "bulk": 5999,
+    "interrupts": 295,
+    "resets": 4
+  },
+  "hci_opcodes": [
+    "0xfc05",
+    "0xfc0d",
+    "0xfc01",
+    "0xfc05",
+    "0xfc8b",
+    "0xfc8b",
+    "0xc03",
+    "0xc01",
+    "0xc6d",
+    "0x2001",
+    "0x2006",
+    "0x2008",
+    "0x200a",
+    "0x200a",
+    "0x200a",
+    "0x406",
+    "0x200a"
+  ],
+  "seconds": 0.622,
+  "connections": 4,
+  "att_writes": 118,
+  "retries": 1,
+  "sum": 91,
+  "loop_values": [
+    32768,
+    65536
+  ],
+  "rgb": "5bafff",
+  "next": 30,
+  "full_block_bytes": 128,
+  "bad_loads_rejected": 2,
+  "checks": [
+    "wrong key",
+    "stale sequence",
+    "interrupted fragment",
+    "missing reply",
+    "resume loop",
+    "fallthrough fault",
+    "replacement",
+    "framebuffer",
+    "last block",
+    "PCI identity",
+    "local typing with connected operator",
+    "program echo and backspace",
+    "local rekey"
+  ],
+  "readback": {
+    "START.PIX": "0944cd130724d50cb0983678c3521cc0b3aa84b13d5afd56ce3ea40514a18750",
+    "BT0.SFI": "43f033a45d3e594ca135eba95774d7e15ab7f5f868eecc20e14724cb9200a4cd",
+    "BT0.DDC": "a251dac7382530032a8e74460edc5e22212437f70c5f57be101fb19e637aa5a8",
+    "BT16.SFI": "a0604a0685a322e0ab2c3bd019bf862498c7b2b440ca6f515e0c8d7f849ac517",
+    "BT16.DDC": "fe272982577efdc289cfe3e8bedafca607c0b7d6c9df1aab1880e22ef930d077",
+    "BTAX.SFI": "205f22d76408283bad6d26e1fe21cc30cdb0c331b41de1e6d093c9ea2401feaa",
+    "BTAX.DDC": "fe272982577efdc289cfe3e8bedafca607c0b7d6c9df1aab1880e22ef930d077"
+  }
+}

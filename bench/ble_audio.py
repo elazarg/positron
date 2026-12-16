@@ -1,4 +1,4 @@
-"""Test F3 through QEMU's PC speaker and a modeled BLE peer, with a disposable secret."""
+"""Check automatic and manual pairing with QEMU's PIT and a disposable secret."""
 
 import argparse
 import asyncio
@@ -38,10 +38,13 @@ def fallback(accel, image):
         files = {"AUDIO.KEY": data} if data else {}
         with boot(accel, image, files=files, speaker=True) as (radio, capture, press):
             radio.wait(lambda: radio.advertising, 30)
+            mark = radio.pit.stat().st_size
             press("f3")
             press("f4")
             press("f5")
             press("shift", "a")
+            time.sleep(2.5)  # Pass the automatic start deadline too.
+            check("pcspk_io_write" not in radio.pit.read_text()[mark:], "Unpaired speaker gate opened")
             read, pixel = panel(capture())
             check(all(pixel(x, y) == b"\x07\x15\x21" for y in range(120, 129)
                       for x in range(396)), "Unexpected F3 label")
@@ -112,7 +115,66 @@ def trial(accel):
     }
 
 
+def automatic(accel):
+    """Observe automatic PIT frames, including both ways to silence them."""
+    image = build_x86.verified_image(ble=True)
+    root = secrets.token_bytes(16)
+    with boot(accel, image, files={"AUDIO.KEY": root}, speaker=True) as (radio, capture, press):
+        radio.wait(lambda: radio.advertising, 30)
+        start = time.monotonic()
+        offset = radio.pit.stat().st_size
+
+        def trace():
+            return radio.pit.read_text()[offset:]
+
+        def wait_edges(count):
+            deadline = time.monotonic() + 18
+            while trace().count("pcspk_io_write") < count:
+                check(time.monotonic() < deadline, "Missing automatic speaker edge")
+                time.sleep(.02)
+            return time.monotonic() - start
+
+        def quiet():
+            mark = trace()
+            time.sleep(13)
+            check(trace() == mark, "Unexpected speaker activity")
+
+        first = wait_edges(1)
+        press("shift", "a")
+        wait_edges(2)
+        pcm = synthesize(trace(), 1)
+        derived = ble.decode_audio(pcm, root)
+        read, _ = panel(capture())
+        check(derived == bytes.fromhex(read(0, 134, 32)), "Wrong automatic challenge")
+        check(read(268, 186, 1) == "A", "Lost typing")
+        second = wait_edges(3)
+        check(1 < first < 4 and 10 < second - first < 15, "Automatic cadence changed")
+        peer = Peer(radio)
+        peer.connect()
+        asyncio.run(ble.Operator(peer, derived).request())
+        wait_edges(4)
+        check_hidden(capture())
+        partial = trace().count("pit_ioport_write [0x2]") - 208
+        check(0 < partial < 208, "Pairing did not interrupt the second frame")
+        radio.disconnect()
+        quiet()
+        press("f2")
+        wait_edges(5)
+        check(bytes.fromhex(panel(capture())[0](0, 134, 32)) != derived, "Repeated session")
+        press("ctrl", "alt", "delete")
+        wait_edges(6)
+        quiet()
+        check(trace().count("pcspk_io_write") == 6, "Extra speaker edges")
+        return dict(physical=False, accel=accel, efi_sha256=sha256(x86_media._read_loader(image)).hexdigest(),
+                    first_start_ms=round(first * 1000), interval_ms=round((second - first) * 1000),
+                    decoded_first_frame=True, authenticated_during_repeat=True,
+                    typing_during_playback=True, rearmed_on_f2=True,
+                    silent_after_disconnect_s=13, silent_in_local_only_s=13)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--accel", choices=("kvm", "tcg"), default="tcg")
-    print(json.dumps(trial(parser.parse_args().accel), indent=2))
+    parser.add_argument("--automatic", action="store_true")
+    args = parser.parse_args()
+    print(json.dumps((automatic if args.automatic else trial)(args.accel), indent=2))

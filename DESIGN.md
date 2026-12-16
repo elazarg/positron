@@ -285,9 +285,13 @@ public. The local console presents a fresh secret as hex digits and a QR
 encoding the same digits. The operator can enter or scan it locally.
 An optional shared 128-bit key lives on the boot medium and the Linux
 operator. On these boots the loader derives the session secret from fresh
-randomness and this key. F3 plays the random challenge and a short check
-via PIT channel 2 at 20.2–21.3 kHz. F4 explicitly requests an audible
-version. F3 programs the square-wave mode once. F5 keeps the original
+randomness and this key. While pairing is visible, PIT channel 2 sends
+the public challenge and a short check at 20.2–21.3 kHz. The first frame
+starts about two seconds after key setup. Subsequent starts are 12 seconds
+apart. Authentication, local takeover and link failure stop the speaker.
+Ordinary disconnects leave it silent. F2 starts a new challenge.
+F3 requests immediate playback. F4 explicitly requests an audible version.
+F3 programs the square-wave mode once. F5 keeps the original
 per-note restart for comparison. All three send the same bytes in 4.16
 seconds. The [operator](gate/x86/ble/README.md#audio-pairing)
 derives the same secret, closes its microphone and verifies a fresh status

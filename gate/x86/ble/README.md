@@ -90,6 +90,7 @@ python3 -m bench.ble_live --accel tcg --wide
 python3 -m bench.ble_fast --accel tcg
 python3 -m bench.ble_typing --accel tcg
 python3 -m bench.ble_surface --accel tcg
+python3 -m bench.ble_audio --accel tcg --automatic
 python3 -m bench.ble_timing --accel tcg --idle
 python3 -m unittest tests.test_x86_ble tests.test_ble_monitor_screen tests.test_x86_gate tests.test_ble_live
 ```
@@ -158,7 +159,9 @@ Check the backup against the [recorded SHA-256](../../../bench/results/X86-BLE.m
 then copy it over `EFI/BOOT/BOOTX64.EFI` on the **removable volume only**.
 Flush, remount read-only and compare the two files.
 
-For the preceding version 2 **Bluetooth** loader use `EFI/POSITRON/BLE2.EFI`
+For the previous manual-pairing **Bluetooth** loader use `EFI/POSITRON/BLE3.EFI`
+and the [display manifest](../../../bench/results/x86-ble/surface-manifest.json).
+For the preceding version 2 loader use `EFI/POSITRON/BLE2.EFI`
 and the [trial manifest](../../../bench/results/x86-ble/rollback-manifest.json).
 For the earlier build select `EFI/POSITRON/BLE1.EFI`
 with boot-from-file where available. To restore that file as the default,
@@ -187,9 +190,15 @@ mode 0600. The USB copy is `EFI/POSITRON/AUDIO.KEY`. A kit made by
 the kit should show only the added key on a fresh USB. Eject it cleanly.
 
 At **ADVERTISING**, run this on the operator with the default PipeWire
-microphone available. Wait for **Listening** before pressing **F3** on
-the target (Fn+F3 on some keyboards). Look for **ULTRASONIC** for about
-four seconds. The signal uses 20.2–21.3 kHz. There may be audible clicks.
+microphone available. When the target shows **AUTO 12S**, just wait.
+The first ultrasonic challenge starts about two seconds after key setup
+and repeats every 12 seconds while pairing is visible. Authentication
+stops the signal. A routine disconnect leaves it silent. Ctrl+Alt+Del
+enters silent local mode. F2 creates a new session and restarts pairing.
+
+**F3** requests the signal immediately on this and older paired builds
+(Fn+F3 on some keyboards). Look for **ULTRASONIC** for about four
+seconds. The signal uses 20.2–21.3 kHz. There may be audible clicks.
 **F5** repeats the same challenge with the original ultrasonic timing.
 It restarts the timer for each note and can click rapidly. **F4** explicitly
 plays the audible version. The same client receives all three at

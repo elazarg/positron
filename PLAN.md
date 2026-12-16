@@ -693,8 +693,11 @@ Test the ThinkPad as a target with a second operator when available.
 | 4. Test the supervisor on hardware, Predator passed | The ThinkPad target and physical cold recovery remain open. | Two successive replacements and one failed replacement recover without moving the stick. Separately record cold and warm starts, including whether [00200504 recovery](bench/results/X86-BLE.md#bulk-receive-recovery) actually ran. |
 | 5. Decide what needs to persist | If experiments can be resent after boot, leave the boot medium unchanged. For persistent updates, first design a separately authorized, verified inactive image on removable media with a known-good boot choice and automatic fallback. | Before a physical write, show on a disposable disk that interruption at every commit boundary, a bad image and a failed reconnect all boot a working version. Verify the selected disk and exclude internal drives. |
 
-The [current build](bench/results/x86-ble/fast-manifest.json)
-uses 1,977 of the 2,000 Stage I lines. Further growth needs a smaller
+The [current build](bench/results/x86-ble/automatic/manifest.json)
+uses 1,982 of the 2,000 Stage I lines. The
+[automatic pairing checks](bench/results/X86-BLE.md#automatic-ultrasonic-pairing)
+cover acquisition, local typing and silence after authentication or takeover.
+Further growth needs a smaller
 trusted implementation or a change in where functionality lives. A RAM
 replacement does not change the next boot. A driver that owns the only
 control link needs independent recovery before it can be exchanged safely.

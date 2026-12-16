@@ -26,9 +26,12 @@ the previous stage and any HCS1, HCS2 and PAGE values. Try typing locally.
 Radio startup stops at that screen. Power off to retry.
 
 At ADVERTISING, run one of these commands in the trusted operator folder.
-For a paired Linux laptop with PipeWire, wait for "Listening", then press
-F3 on the target. It tries a four-second ultrasonic signal (20.2 to
-21.3 kHz). You may hear clicks. F5 tries the original ultrasonic timing
+For a paired Linux laptop with PipeWire, start the listener and wait.
+AUTO 12S sends an ultrasonic challenge about two seconds after key setup
+and every 12 seconds until authentication. No keypress is needed. Ctrl+Alt+Del
+silences it and keeps input local. F2 starts fresh pairing.
+F3 requests the four-second signal immediately (20.2 to 21.3 kHz).
+You may hear clicks. F5 tries the original ultrasonic timing
 with a restart at every note. F4 plays audible tones only when pressed.
 The same client accepts all three. The microphone closes
 on success or after 30 seconds. Ctrl-C cancels. The QR and manual entry

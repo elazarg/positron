@@ -118,13 +118,14 @@ python3 -m bench.ble_surface --accel tcg
 ```
 
 Use the **UEFI SanDisk** entry for the prepared stick labeled `POSITRON`.
-Its [verified default](bench/results/X86-BLE.md#controller-display-and-local-recovery)
-includes local recovery, Bluetooth, diagnostics and recoverable VM replacement.
-The previous two Bluetooth images are `EFI/POSITRON/BLE2.EFI` and `BLE1.EFI`. The
+Its [verified default](bench/results/X86-BLE.md#automatic-ultrasonic-pairing)
+repeats the pairing challenge while waiting for an operator. On a
+provisioned pair, look for **AUTO 12S**. The previous manual-pairing
+loader is `EFI/POSITRON/BLE3.EFI`. The
 [Ubuntu installer and GRUB were removed](bench/results/X86-BLE.md#ubuntu-removal).
 The [local kit](gate/x86/ble/README.md#prepare-a-spare-stick)
 checks three Intel firmware pairs. On the other computer,
-[listen for F3 on a provisioned pair](gate/x86/ble/README.md#audio-pairing),
+[listen for the automatic signal on a provisioned pair](gate/x86/ble/README.md#audio-pairing),
 [scan the boot QR or type the key](gate/x86/ble/README.md#first-physical-round-trip), then
 load [type.seed](gate/x86/ble/type.seed) to use the built-in keyboard in a
 program. The [screen](bench/results/x86-ble/console.png) shows who receives

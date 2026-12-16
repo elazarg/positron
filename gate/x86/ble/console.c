@@ -54,20 +54,20 @@ static void sound_label(int active) {
     box(&panel, 0, 120, 396, 9, BG);
     text(&panel, 0, 120, 1, CYAN, active == 1 ? "ULTRASONIC" :
          active == 2 ? "AUDIBLE TONES" : active == 3 ? "ULTRASONIC / RESTART" :
-         "F3  ULTRASONIC    F4  AUDIBLE    F5  ULTRASONIC / RESTART");
+         "AUTO 12S   F3 ULTRASONIC   F4 AUDIBLE   F5 RESTART");
 }
 
 int keyboard_step(void) {
     redraw();
     int key = key_poll();
-    if (visible && audio_enabled) {
-        int change = audio_step(key >= 257 && key <= 259 ? key - 256 : 0);
-        if (change) sound_label(change);
-    }
     if (key == 260 || key == 256) {
         if (local_only || key == 260) cursor = 0;
         local_only = key == 260;
         return 1;
+    }
+    if (visible && audio_enabled) {
+        int change = audio_step(key >= 257 && key <= 259 ? key - 256 : 0);
+        if (change) sound_label(change);
     }
     if (key >= 257) return 0;
     if (key == 27)

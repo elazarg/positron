@@ -1,0 +1,16 @@
+{
+  "accel": "kvm",
+  "efi_sha256": "6c58348a74b9693fff308aec562b07477872db987b3ea61a8781fdf01f18db50",
+  "physical": false,
+  "ultrasonic_mode_writes": {
+    "f3": 1,
+    "f5": 104
+  },
+  "f3": "104 QEMU PIT divisors, synthesized fundamental with noise and drift",
+  "f4": "QEMU PC speaker, 16 kHz mono PCM upsampled to 48 kHz",
+  "authenticated_status_reads": 2,
+  "wrong_pairing_key_rejected": true,
+  "typing_during_playback": true,
+  "previous_key_rejected_after_f2": true,
+  "unpaired_or_invalid_key_boots": 4
+}

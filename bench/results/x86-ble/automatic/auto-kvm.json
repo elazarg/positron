@@ -1,0 +1,13 @@
+{
+  "physical": false,
+  "accel": "kvm",
+  "efi_sha256": "6c58348a74b9693fff308aec562b07477872db987b3ea61a8781fdf01f18db50",
+  "first_start_ms": 2015,
+  "interval_ms": 12014,
+  "decoded_first_frame": true,
+  "authenticated_during_repeat": true,
+  "typing_during_playback": true,
+  "rearmed_on_f2": true,
+  "silent_after_disconnect_s": 13,
+  "silent_in_local_only_s": 13
+}

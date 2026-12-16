@@ -1,4 +1,4 @@
-/* An opt-in PC speaker frame on PIT channel 2. Both modes play the same
+/* Provisioned PC speaker pairing on PIT channel 2. Both modes play the same
  * public challenge and check. F3 encodes two bits per 40 ms note,
  * F4 encodes four bits per 80 ms note. No secret is played. */
 #include "seed.h"
@@ -6,8 +6,9 @@
 u8 audio_root[17];
 u32 audio_enabled;
 static u8 frame[26] = {0x0f, 0x4b, 0x1e, 0x69, [24] = 0x95, 0x20};
-static u64 start;
-static u32 note, mode;
+static u64 start, next_frame;
+static u32 note;
+static int mode;
 static u8 gate;
 
 void audio_prepare(u8 *secret) {
@@ -19,6 +20,7 @@ void audio_prepare(u8 *secret) {
     message[4] = 2;
     sign_packet(audio_root, message, sizeof(message), check);
     copy(frame + 20, check, 4);
+    next_frame = ticks() + ms(2000);
 }
 
 static u8 speaker(void) {
@@ -38,7 +40,11 @@ void audio_stop(void) {
 
 /* Poll from the normal key loop. Never wait for a note to finish. */
 int audio_step(int play) {
+    /* Called only while pairing is visible. Manual mode changes take priority. */
+    if (play && start && play != mode) audio_stop();
+    if (!start && !play && ticks() >= next_frame) play = 1;
     if (play && !start && audio_enabled) {
+        next_frame = ticks() + ms(12000);
         u8 state = speaker();
         if (state & 2) return 0;
         gate = state & 1;

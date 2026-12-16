@@ -525,7 +525,7 @@ def audio_key(path):
     pcm = bytearray()
     with subprocess.Popen(command, stdout=subprocess.PIPE, bufsize=0) as mic:
         try:
-            print("Listening for 30 seconds. Press F3 (ultrasonic) or F4 (audible). Ctrl-C cancels.", flush=True)
+            print("Listening for 30 seconds. Wait for AUTO or press F3. F4 is audible. Ctrl-C cancels.", flush=True)
             end = time.monotonic() + 30
             pending = 0
             while time.monotonic() < end:
