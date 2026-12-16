@@ -90,10 +90,13 @@ def descriptor(generation: int, base: int = CELL_A, **changes) -> WorldDescripto
 class Script:
     """Write a synthetic transcript the way `TranscribingRig` would."""
 
-    def __init__(self, folder: str) -> None:
+    def __init__(self, folder: str, gate_ver: int | None = 3) -> None:
         self.path = os.path.join(folder, "transcript.jsonl")
         self.log = Transcript(self.path, meta={"backend": "test"})
-        self.log.cmd("hello", {}, result=dict(HELLO))
+        hello = dict(HELLO, gate_ver=gate_ver)
+        if gate_ver is None:
+            del hello["gate_ver"]
+        self.log.cmd("hello", {}, result=hello)
 
     def ok(self, name: str, args: dict | None = None, result=None) -> "Script":
         self.log.cmd(name, args or {}, result=result)
@@ -128,8 +131,8 @@ class ProjectionTests(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.folder = folder.name
 
-    def script(self) -> Script:
-        return Script(self.folder)
+    def script(self, gate_ver: int | None = 3) -> Script:
+        return Script(self.folder, gate_ver)
 
     # -- controls ----------------------------------------------------------
 
@@ -345,7 +348,7 @@ class ProjectionTests(unittest.TestCase):
                 lifetime_us: int = 30_000_000) -> Script:
         """Hart 1 is confined, named in `prepare`, and has a descriptor staged."""
         cell = {"csr": "pmpcell", "rw": "w", "value": BUILDER_SETTING, "hart": 1}
-        script = self.script().ok("sysreg", cell, BUILDER_SETTING)
+        script = self.script(gate_ver=4).ok("sysreg", cell, BUILDER_SETTING)
         script.ok("prepare", {"constructor": 1, "lifetime_us": lifetime_us},
                   {"generation": 1, "capability": 1})
         if world is not None:
@@ -380,16 +383,65 @@ class ProjectionTests(unittest.TestCase):
         self.assertFalse(any("predates" in text for text in projection.assumptions))
         self.assertEqual(projection.inferred, {"boot": 1, "activate": 1})
 
-    def test_a_remote_only_prepare_is_not_given_a_constructor_once_grants_are_seen(self):
-        # The same wire shape an old recording reads as "hart 1 is the
-        # constructor". Here the refusal number shows the gate checks grants.
-        script = self.local_become(self.script())
-        path = self.frozen(script, 1, 16).activate(1, descriptor(1)).done()
+    def test_the_gate_version_decides_how_an_unnamed_launch_is_read(self):
+        # One wire shape, two contracts: a prepare with no constructor, then a
+        # hart launched with the PXBECOME arguments, then an accepted port ack.
+        def recording(gate_ver):
+            self.folder = tempfile.mkdtemp(dir=self.folder)
+            return self.local_become(self.script(gate_ver)).ok("ack", {"generation": 1}).done()
+
+        old = conformance.project(recording(3))
+        self.assertEqual(old.status, "determined", old.report())
+        self.assertIn("prepare constructor=1", old.trace)
+        self.assertEqual(old.inferred.get("activate"), 1, "hart 1 was let in")
+        self.assertIn("not enforced: the hello at seq 1 reports gate version 3", old.rules[0])
+        self.assertIn("# Grant rule: not enforced", old.trace)
+
+        # From version 4 nobody was named, so no hart can have activated: the
+        # accepted ack has no explanation and the checker will say so.
+        new = conformance.project(recording(4))
+        self.assertIn("enforced: the hello at seq 1 reports gate version 4", new.rules[0])
+        self.assertIn("prepare constructor=none", new.trace)
+        self.assertNotIn("activate", kinds(new))
+        self.assertFalse(any("predates" in text for text in new.assumptions))
+
+    def test_without_a_gate_version_the_recording_decides_and_says_so(self):
+        plain = conformance.project(
+            self.local_become(self.script(None)).ok("ack", {"generation": 1}).done())
+        self.assertIn("does not report a gate version, so the recording's contents decide",
+                      plain.rules[0])
+        self.assertTrue(plain.rules[0].startswith("not enforced"))
+        self.assertIn("prepare constructor=1", plain.trace)
+
+        self.folder = tempfile.mkdtemp(dir=self.folder)
+        script = self.local_become(self.script(None))
+        shown = conformance.project(
+            self.frozen(script, 1, 16).activate(1, descriptor(1)).done())
+        self.assertEqual(shown.status, "determined", shown.report())
+        self.assertTrue(shown.rules[0].startswith("enforced"))
+        self.assertIn("reports a refusal number", shown.rules[0])
+        self.assertIn("prepare constructor=none", shown.trace)
+        self.assertEqual(self.refusals(shown), [("hart:1", "unauthorized")])
+
+    def test_a_recording_with_no_hello_states_the_fallback_and_is_not_a_success(self):
+        path = os.path.join(self.folder, "transcript.jsonl")
+        log = Transcript(path, meta={"backend": "test"})
+        log.cmd("prepare", {}, result={"generation": 1, "capability": 1})
+        log.close()
         projection = conformance.project(path)
-        self.assertEqual(projection.status, "determined", projection.report())
-        self.assertIn("prepare constructor=none", projection.trace)
-        self.assertEqual(self.refusals(projection), [("hart:1", "unauthorized")])
-        self.assertEqual(kinds(projection)[-1], "activate", "the port still activates it")
+        self.assertEqual(projection.status, "undetermined", projection.report())
+        self.assertIsNone(projection.trace)
+        self.assertEqual(len(projection.rules), 1)
+        self.assertIn("the recording has no hello, so nothing reports a gate version",
+                      projection.rules[0])
+        self.assertIn("grant rule: not enforced", projection.report())
+
+    def test_a_version_that_contradicts_the_recording_is_undetermined(self):
+        # Version 3 never sent a refusal number. A build that did, while still
+        # saying 3, is not one whose contract the recording can vouch for.
+        script = self.local_become(self.script(3))
+        self.assertUndetermined(self.frozen(script, 1, 16).done(),
+                                "which contract the gate enforced is not determined")
 
     def test_an_unnamed_hart_is_refused_and_the_named_one_loses_nothing(self):
         path = self.frozen(self.granted(descriptor(1)), 3, 16).prepare(2).done()
@@ -461,7 +513,7 @@ class ProjectionTests(unittest.TestCase):
     def test_a_refused_local_acknowledgement_is_projected_and_changes_nothing(self):
         x = [0] * 32
         x[10], x[17] = 9, LOCAL_ACK_MAGIC
-        script = self.script().prepare(1).activate(1, descriptor(1))
+        script = self.script(gate_ver=4).prepare(1).activate(1, descriptor(1))
         script.log.event("trap", {"hart": 2, "cause": 8, "epc": CELL_A + ENTRY, "tval": 15,
                                   "snapshot": {"x": x}})
         projection = conformance.project(script.ok("ack", {"generation": 1}).done())
@@ -480,7 +532,7 @@ class ProjectionTests(unittest.TestCase):
         self.assertUndetermined(lossy, "a reply or a trap event may be missing")
 
     def test_a_refused_nomination_is_marked_inadmissible_from_the_wire(self):
-        script = self.script()
+        script = self.script(gate_ver=4)
         script.nak("prepare", {"constructor": 7, "lifetime_us": 30_000_000}, "bad_args", 7)
         script.nak("prepare", {"constructor": 3, "lifetime_us": 30_000_000}, "bad_args", 3)
         projection = conformance.project(script.prepare(1).done())
@@ -541,8 +593,8 @@ class CheckerTests(unittest.TestCase):
         self.assertEqual(projection.status, "determined", projection.report())
         return self.check_text(projection.trace)
 
-    def script(self) -> Script:
-        return Script(tempfile.mkdtemp(dir=self.folder))
+    def script(self, gate_ver: int | None = 3) -> Script:
+        return Script(tempfile.mkdtemp(dir=self.folder), gate_ver)
 
     # -- the committed hand-written traces -----------------------------------
 
@@ -649,7 +701,7 @@ class CheckerTests(unittest.TestCase):
 
     def test_a_confined_nomination_refused_is_reported(self):
         cell = {"csr": "pmpcell", "rw": "w", "value": BUILDER_SETTING, "hart": 1}
-        path = (self.script().ok("sysreg", cell, BUILDER_SETTING)
+        path = (self.script(gate_ver=4).ok("sysreg", cell, BUILDER_SETTING)
                 .nak("prepare", {"constructor": 1, "lifetime_us": 30_000_000}, "bad_args", 1)
                 .done())
         verdict = self.check_transcript(path)
@@ -1193,6 +1245,9 @@ class LiveGateTests(unittest.TestCase):
 
     def agree(self, projection: conformance.Projection) -> dict[str, int]:
         self.assertEqual(projection.status, "determined", projection.report())
+        self.assertEqual(len(projection.rules), 1, projection.rules)
+        self.assertIn("reports gate version", projection.rules[0])
+        self.assertTrue(projection.rules[0].startswith("enforced"), projection.rules[0])
         trace = self.folder / "live.trace"
         trace.write_text(projection.trace, encoding="utf-8")
         verdict = conformance.check(trace, self.checker)

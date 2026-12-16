@@ -1,13 +1,14 @@
 # Projected by tools/conformance.py from formal/traces/recordings/grant-port/transcript.jsonl
-# transcript sha256: 28dd70b4fd0b6af1d2635eadb0b11b0e4773f697c8ca9e68a8044c9c7218ad37
+# transcript sha256: 5360acdf9419f0ca883e8e762426ac8483f432495efc1160718ab59a9fbe9287
 # src=observed: a port command and its reply, or a value read over the port.
 # src=inferred: not on the wire; the only hidden event that explains a later reply.
+# Grant rule: enforced: the hello at seq 2 reports gate version 4, and from version 4 a prepare with no constructor gives no hart the local become
 # Assumptions, none of them taken from the transcript itself:
 #   - the gate is in its boot state (State::new) at the first hello; the transcript does not say how long the gate had been up
 #   - the world that is running writes its generation plus 0 to 0x81800000 (tests/test_conformance.py: PUBLISH stores a1 at the address its capsule names)
 positron-trace 1
 boot src=inferred seq=2  # first hello of the recording
-mutate gate=ok count=1 src=observed seq=5
+mutate gate=ok count=1 src=observed seq=4
 activate caller=port capability=1 generation=1 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=refused reason=bad_state detail=0 src=observed seq=6
 ack caller=port generation=1 gate=refused reason=bad_state detail=0 src=observed seq=7
 finalize generation=1 gate=refused reason=bad_state detail=0 src=observed seq=8
@@ -33,15 +34,15 @@ mutate gate=ok count=2 src=observed seq=28
 activate caller=port capability=2 generation=3 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=refused reason=stale detail=2 src=observed seq=30
 activate caller=port capability=3 generation=2 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=refused reason=stale detail=2 src=observed seq=31
 activate caller=port capability=3 generation=3 hart=9 io=0 gate_untouched=1 entries_legal=0 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=refused reason=bad_args src=observed seq=32
-activate caller=port capability=3 generation=3 hart=2 io=0 gate_untouched=0 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=refused reason=bad_args src=observed seq=34
-activate caller=port capability=3 generation=3 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=0 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=refused reason=hash_mismatch src=observed seq=35
-abandon src=inferred via=hash-mismatch seq=35  # hash_mismatch is reported after the capture is undone
+activate caller=port capability=3 generation=3 hart=2 io=0 gate_untouched=0 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=refused reason=bad_args src=observed seq=33
+activate caller=port capability=3 generation=3 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=0 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=refused reason=hash_mismatch src=observed seq=34
+abandon src=inferred via=hash-mismatch seq=34  # hash_mismatch is reported after the capture is undone
 activate caller=port capability=3 generation=3 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=refused reason=bad_state detail=0 src=observed seq=36
 prepare constructor=none gate=ok issued_generation=4 issued_capability=4 src=observed seq=37
 mutate gate=ok count=2 src=observed seq=38
 activate caller=port capability=4 generation=4 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=40
 mutate gate=refused reason=bad_state detail=2 src=observed seq=41  # poke refused
-deadline src=inferred via=ack-refused seq=42  # host elapsed 305142 us, deadline 100000 us
+deadline src=inferred via=ack-refused seq=42  # host elapsed 303777 us, deadline 100000 us
 timeout src=inferred via=ack-refused seq=42
 ack caller=port generation=4 gate=refused reason=bad_state detail=0 src=observed seq=42
 finalize generation=4 gate=refused reason=bad_state detail=0 src=observed seq=46
@@ -50,7 +51,7 @@ mutate gate=ok count=2 src=observed seq=48
 activate caller=port capability=5 generation=5 hart=2 io=1 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=50
 observe effects=0 src=observed via=pmpio seq=51
 ack caller=port generation=5 gate=refused reason=bad_args src=observed seq=52
-deadline src=inferred via=prepare-accepted seq=53  # host elapsed 405719 us, deadline 200000 us
+deadline src=inferred via=prepare-accepted seq=53  # host elapsed 405288 us, deadline 200000 us
 timeout src=inferred via=prepare-accepted seq=53
 prepare constructor=none gate=ok issued_generation=6 issued_capability=6 src=observed seq=53
 mutate gate=ok count=2 src=observed seq=58
@@ -59,5 +60,5 @@ observe authority=6 src=observed via=peek seq=61 assumed=authority
 ack caller=hart:2 generation=6 gate=ok src=inferred via=io-installed seq=62  # local PXACKNOW by the successor's own hart
 observe effects=1 src=observed via=pmpio seq=62
 ack caller=port generation=6 gate=refused reason=bad_state detail=3 src=observed seq=63
-finalize generation=6 gate=ok src=observed seq=65
-mutate gate=ok count=1 src=observed seq=66
+finalize generation=6 gate=ok src=observed seq=64
+mutate gate=ok count=1 src=observed seq=65

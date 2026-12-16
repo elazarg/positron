@@ -2,6 +2,7 @@
 # transcript sha256: 287b66404a34697ae14bcb6c3cae1fcc5f34fd7a4e9614fc04e681e397e06bf3
 # src=observed: a port command and its reply, or a value read over the port.
 # src=inferred: not on the wire; the only hidden event that explains a later reply.
+# Grant rule: not enforced: the hello at seq 1 reports gate version 3, from before version 4; a hart the operator launched with the PXBECOME arguments is taken as the constructor
 # Assumptions, none of them taken from the transcript itself:
 #   - the gate is in its boot state (State::new) at the first hello; the transcript does not say how long the gate had been up
 #   - the world that is running writes its generation plus 1 to 0x80600028 (bench/control_handoff.py: wait_word(MAIL + 40, generation + 1), written by workloads/control-loop)
