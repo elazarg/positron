@@ -1,0 +1,28 @@
+{
+  "predator": {
+    "loader": "e5fc1a5b8c5e0b03",
+    "initial_next": 1,
+    "final_next": 8,
+    "vm_faults": [
+      0,
+      1
+    ],
+    "fault_pc": 2,
+    "trial_results": [
+      "fault",
+      "aborted"
+    ],
+    "scratch_restored": true,
+    "prior_sha256": "8e8e52767dfe2ed5e9928a5ad9a3f3b609c9e85435a2f040df4ca9e54b1231c0",
+    "still_paused": true,
+    "pixel_le": "ebdd61ff",
+    "retries": 0
+  },
+  "gpu_hex": "020000100008200000000000ebdd61ff0000000500000000",
+  "thinkpad": {
+    "cut": "after",
+    "submitter": "SIGILL",
+    "readback": "applied",
+    "bytes_checked": 4096
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "requested_next": 1,
+  "bridge_completed": false,
+  "gpu_dispatched": false,
+  "followup_status": "unauthenticated or missing",
+  "target_effect": "unknown"
+}

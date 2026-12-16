@@ -1,0 +1,25 @@
+{
+  "cpu_hex": "b8100000000f0585c075020f0bc3",
+  "gpu_hex": "020000100008200000000000504f53490000000500000000",
+  "controls": [
+    "EBADF",
+    "SIGILL"
+  ],
+  "pci": "8086:7d45",
+  "driver": "i915",
+  "engine": "BLT",
+  "trials": [
+    {
+      "cut": "before",
+      "submitter": "SIGILL",
+      "readback": "unchanged",
+      "bytes_checked": 4096
+    },
+    {
+      "cut": "after",
+      "submitter": "SIGILL",
+      "readback": "applied",
+      "bytes_checked": 4096
+    }
+  ]
+}

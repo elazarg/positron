@@ -86,6 +86,14 @@ and remaining assumptions. Keep the original evidence available when
 superseding a result. The milestone sections below retain the historical
 sequence and longer-term experiments.
 
+## One-shot hardware experiment
+
+The [native GPU trial](bench/results/GPU-ONCE.md) coupled a real
+Predator VM rollback with a ThinkPad graphics command and a CPU fault.
+Next test whether a replacement supervisor can recover the same evidence
+when the original owner of the buffer exits. Keep privileged driver
+failure and direct native execution on the Predator as separate tests.
+
 ## Freehand over Bluetooth
 
 **Future milestone.** Start on the Predator with a task in ordinary text.

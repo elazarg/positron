@@ -1,0 +1,29 @@
+{
+  "accel": "kvm",
+  "simulated": {
+    "loader": "cd7b6ff62b27b4b9",
+    "initial_next": 4,
+    "final_next": 11,
+    "vm_faults": [
+      0,
+      1
+    ],
+    "fault_pc": 2,
+    "trial_results": [
+      "fault",
+      "aborted"
+    ],
+    "scratch_restored": true,
+    "prior_sha256": "84fc05949dc1e486652a4ed316afb6434e9437eb30b714594a1d0b4205776602",
+    "still_paused": true,
+    "pixel_le": "ebdd61ff",
+    "retries": 0
+  },
+  "gpu_hex": "020000100008200000000000ebdd61ff0000000500000000",
+  "thinkpad": {
+    "cut": "after",
+    "submitter": "SIGILL",
+    "readback": "applied",
+    "bytes_checked": 4096
+  }
+}

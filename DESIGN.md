@@ -430,6 +430,14 @@ them with the radio disconnected. A request outside those rules waits
 for the ThinkPad. Notes and the full parser stay there. The protocol,
 EFI image and trusted code budget stay unchanged.
 
+The [one-pixel bridge](bench/results/GPU-ONCE.md) grants a single
+hardware effect on the ThinkPad. A guest trial may supply a checked
+color. The host fixes the GPU opcode, target allocation and offset.
+It verifies rollback before dispatch. The VM cannot undo the external
+effect, so a fresh process waits for device completion and checks the
+entire destination after the submitting process dies. Linux supplies
+the native fault boundary and keeps the device alive.
+
 For the proposed [Freehand experiment](PLAN.md#freehand-over-bluetooth),
 the ThinkPad controller exchanges a submitted task and small result pages.
 An isolated guest runs the agent. Only the controller owns the Bluetooth
