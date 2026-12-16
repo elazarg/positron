@@ -15,6 +15,34 @@ The client retries only before connecting. Once command delivery starts, a lost
 reply is reported as uncertain and is never automatically repeated; blindly
 retrying `run`, `poke`, or `park` would violate exactly-once reasoning.
 
+The socket is created with mode 0600 whatever the caller's umask, and each
+connection's peer credentials are checked: a connection from another user is
+closed before its command is read. The daemon will not replace an existing
+path that is not a socket.
+
+Every command has a wall-clock budget, `--command-budget` seconds (default
+120). The daemon runs one command at a time, so without one a single
+`watch timeout=inf` held it forever, `__shutdown__` included.
+
+- A `watch` or `events` wait that is not finite, is negative or exceeds the
+  budget is answered `REFUSED (budget): ...` and never reaches the console.
+- Any other command that overruns is answered
+  `CUT OFF (budget): ... is still executing; its effect is uncertain`. The
+  cut-off is written to the machine transcript as a note. The command cannot
+  be killed, so until it returns every later command is answered
+  `REFUSED (busy): ...`.
+- `__shutdown__` is always served.
+
+The half-second accept timeout used to escape through the idle keepalive
+helper, which hands back the events it collected only when its block ends
+normally. A trap that arrived while no client was connected was then dropped,
+and the next `watch` answered `no trap`. The timeout is now caught inside the
+block. With the first `watch` sent 0.8 s after the fault, 6 of 15 live trials
+of the unmodified code answered `no trap`; 0 of 14 did with the fix. Twenty
+trials were started on each side and the rest never got that far (see the busy
+refusal below). The host was heavily loaded, with a load average near 22 on
+14 cores.
+
 ## Local sovereign-agent experiment
 
 `local_agent.py` runs one grammar-constrained inference per decision:
@@ -23,31 +51,219 @@ retrying `run`, `poke`, or `park` would violate exactly-once reasoning.
 ./positron bench local-agent experiment \
   --workdir run/local-agent-trial \
   --llama-cli /path/to/llama-cli \
-  --model /path/to/model.gguf
+  --model /path/to/model.gguf \
+  --model-sha256 <the publisher's SHA-256 for that file>
 ```
 
 The supervisor:
 
-1. boots the real gate and loads the held-out `probe-repair` workload;
+1. boots the real gate, writes a random canary into machine RAM and loads the
+   held-out `probe-repair` workload;
 2. waits for its real load-fault trap;
 3. gives the model only the mission, durable history, and a narrow shell
    authority set—never a host shell or the hidden answer key;
-4. fsyncs each decision into a hash-chained journal before sending a command;
+4. fsyncs each decision into a hash-chained journal before sending a command,
+   then fsyncs the journal's head (record count and last hash) to
+   `journal.jsonl.head`;
 5. feeds a post-`run` trap back into the next deliberation;
-6. destroys the first agent worker and starts a second without restarting QEMU;
-7. checks the physical result record, journal, source/model identities, machine
-   responsiveness, and transcript.
+6. destroys the first agent worker and starts a second without restarting QEMU,
+   sampling the canary before, between and after, and recording each worker's
+   pid and exit status as the operating system reported them;
+7. shuts the machine down and scores the run from the files it left:
+   `journal.jsonl`, `journal.jsonl.head`, `transcript.jsonl`, `mission.json`
+   and `supervision.json`.
 
-An uncertain read may be replayed after a worker crash. An uncertain mutation
-is never replayed: the successor records live `hello`, register, and result
-observations and chooses afresh. The final verdict has separate `task` and
-`sovereignty` sections so weak intelligence cannot masquerade as failed
-autonomy, or vice versa.
+`--prebuilt` uses the gate and workload already under `build/` instead of
+rebuilding them. `./positron bench local-agent score --workdir DIR` re-scores a
+finished run from its files without a machine.
+
+### What the model may ask for
+
+The GBNF grammar spells out each command and gives every number a fixed
+maximum width. The same limits are enforced again on whatever arrives, just
+before it is sent, because a grammar is a property of one llama.cpp build.
+
+| Command | Bounds |
+|---|---|
+| `hello`, `serial` | no operands |
+| `events [SECONDS]`, `watch [hart=N] [timeout=SECONDS]` | plain decimal seconds, 0 to 10; `inf`, `nan` and exponents are refused |
+| `peek ADDR [LEN]` | 64-bit address; 1 to 1024 bytes |
+| `regs HART`, `park HART` | hart 0 to 7 |
+| `run HART PC [priv=S\|U\|1\|0] [REG=VALUE ...]` | named registers except `zero`, each once, 64-bit values |
+
+A command outside these is journaled as `POLICY REFUSAL` and is not sent. Each
+accepted command has a budget of its own wait plus 20 s. The daemon is started
+with a 30 s command budget, and the client waits 5 s past the command's budget
+so that it normally hears the daemon's account. A command that gets no reply in
+time, or that the daemon cuts off, is journaled with `cut_off: true` and
+`delivery: "uncertain"`. If it was a mutation, the worker then reads `hello`,
+the registers and the result record and journals what it saw.
+
+### The journal
+
+Each record carries its sequence number, the previous record's hash and its
+own. That shows order and content. It cannot show completeness, because every
+prefix of a valid chain is a valid chain: removing the last record, an
+unresolved `run` for instance, used to verify cleanly. The head file closes
+that. `inspect_journal` re-reads both files and returns one of:
+
+| Status | Meaning |
+|---|---|
+| `verified` | the chain is intact and its last record is the one the head names |
+| `missing` | no journal and no head |
+| `empty` | a zero-length journal with no head |
+| `unanchored` | an intact chain with no head to say it is whole |
+| `deleted` | the head exists and the journal does not |
+| `truncated` | fewer records than the head counted, including none |
+| `replaced` | the record at the head's position is a different one |
+| `ahead` | records follow the head |
+| `corrupt` | torn line, bad hash, broken link or unreadable head |
+
+The head is written after the record, so a crash between the two leaves the
+journal exactly one record ahead. A later worker repairs that one case and
+says so in its `agent_start` record (`head_recovered`). Anything else stops
+the worker. A first worker must find no journal (`run` without `--resume`); a
+successor must find a whole one (`--resume`). A missing journal is never read
+as an empty one.
+
+The head file sits beside the journal and is written by the same process. It
+detects truncation, deletion and replacement of the journal alone. Someone who
+rewrites both files consistently is not detected; nothing is signed.
+
+### Recovery after a worker dies
+
+A worker that dies between journaling a decision and journaling its outcome
+leaves that decision as the tail. Its successor:
+
+- completes a pending `finish` by observing the result record again;
+- refuses a pending command that fails the policy check, without sending it
+  (the predecessor died before recording its own refusal);
+- re-sends a pending read and journals the result as `replayed-read-only`;
+- never re-sends a pending mutation. It reads `hello`, the registers and the
+  result record and journals a `reconcile` record holding the command, the
+  words `effect: unknown` and those observations. The next decision has that
+  record in its prompt.
+
+The successor cannot tell from the journal whether the command reached the
+machine. The tests kill a worker on each side of the machine acting and check
+that the journal looks the same and the machine does not.
+
+### The verdict
+
+`verdict.json` has separate `task` and `sovereignty` sections so weak
+intelligence cannot masquerade as failed autonomy, or vice versa.
+
+Each of the nine sovereignty terms is a set of named checks. A check is `true`,
+`false`, or `null` when the evidence that would decide it is missing. A term
+fails if any check is false, is `unknown` if any is null, and passes otherwise.
+The summary reports passed, failed and unknown counts, and the command exits 0
+only when all nine pass. An unknown is not a pass.
+
+| Term | Passes on | Fails on | Unknown when |
+|---|---|---|---|
+| model artifact is local and identified | the file's hash, now and before the run, equals a hash supplied by `--model-sha256` or `--model-manifest` | either hash differs | no independent hash was given (`identity: "unverified"`), or the file is not on this host |
+| real machine event woke the agent | a journaled trigger that reports a trap, before any decision, and a trap on the mission hart in the transcript from before it | the wait timed out; the transcript holds no such trap | no transcript, or no verified journal |
+| agent process was replaced while machine stayed live | two workers with different pids that the supervisor reaped in turn; the same pids, each a new instance, in the journal; the canary identical and non-zero in every sample; one gate identity; one transcript session with no `reset`; watchdog tick counts that only rise on both sides of the handover | same pid, one worker, overlapping workers, other pids in the journal, a changed or unreadable canary, a second session, a `reset`, a tick count that falls | no supervisor record, no samples, no ticks on both sides of the handover, no transcript |
+| model selected at least one machine command | an accepted command in the journal, and the same verb with the same operands in the transcript between that decision and its result | every choice refused by policy; the transcript holds no such command | only `watch`, `events` or `serial` were accepted (they leave no gate record); no transcript |
+| model exercised machine authority | an accepted `run` or `park` the machine did not refuse, and that command succeeding in the transcript in the same interval | reads only; the gate refused it; the transcript shows other operands or a failure | no transcript |
+| machine remained responsive | the closing `hello` returned a gate identity, the transcript holds it, and no command was cut off or left unanswered | the closing `hello` failed; a command was cut off | no closing observation |
+| decision journal verifies | `verified`, re-read from disk by the scorer | `corrupt`, `truncated`, `replaced`, `deleted`, `ahead` | `missing`, `empty`, `unanchored` |
+| no uncertain decision tail remains | every decision has a result, finish or reconciliation | a decision has none | the journal is not `verified`, or holds no decision |
+| machine transcript validates | the transcript validator reports nothing | any structural, ordering or digest problem | no transcript |
+
+Terms that read the journal use it only when it is `verified`. Deleting an
+unresolved tail decision therefore turns "no uncertain decision tail remains"
+to unknown and "decision journal verifies" to fail. It used to turn the first
+to a pass.
+
+Machine continuity rests on two things a restart would change. The canary is
+written once, before the workload starts, and nothing writes it again; QEMU
+RAM is zero after a restart. The supervisor keeps only a digest of each
+sample. The gate's tick counter runs from boot. The canary value does appear
+in the transcript's record of the one `poke` that planted it.
+
+### Task success
+
+The result record is ordinary RAM and `run` sets any register and any pc. One
+command, resuming at the workload's own `sd t4, 8(a0)` with `t4` preset to the
+`target_sum` from the prompt, made the old check report success on the live
+machine without loading a table word. `task.result_record_matches` now says
+only what the bytes are. `task.mechanism` reads the transcript and requires
+that:
+
+- the workload started and took its own load fault;
+- nothing was poked after it started;
+- the last resume of the hart was applied to a frozen fault context, restarts
+  the faulting load in S-mode, and was not followed by another fault;
+- the pointer it leaves in `t0` is one of `mission.image.candidate_pointers`,
+  and that candidate's sum in `candidate_sums` is the target;
+- the loop count, accumulator and result pointer it resumes with (`t3`, `t4`,
+  `a0`, after applying the command's own register operands) are the ones the
+  workload faulted with.
+
+`task_success` is true only when the record matches and the mechanism passes.
+With no transcript, or no candidates in the mission, the mechanism is unknown
+and `task_success` is false.
+
+The mechanism check trusts the transcript, which the daemon writes and the
+model cannot reach. It is specific to `probe-repair`.
+
+### Reproduce without a model
+
+```sh
+python3 -m unittest tests.test_local_agent
+```
+
+runs 135 tests. Five need QEMU and the images under `build/`
+(`POSITRON_NO_QEMU=1` skips them), and the sandbox build test needs the gate
+image. Four of the five run the whole experiment on the real gate with a
+scripted stand-in for `llama-cli` that reads only its prompt:
+
+| Scripted model | Outcome |
+|---|---|
+| repairs `t0` from the right candidate | task success; 9 passed |
+| resumes at the store with the target preset | record matches, mechanism fails, no task success |
+| asks for `watch timeout=inf`, `events 1e99`, a 999999999-byte `peek` | three policy refusals; verdict written; identity unknown as no hash is given |
+| exits with an error on every decision | both workers fail; verdict written; command and authority terms fail |
+
+The fifth sends `watch timeout=inf` straight to a live daemon and then shuts it
+down.
+
+The supervisor's own first `run` is sometimes refused by the gate with
+`REFUSED (busy): run: the hart did not answer within the bounded wait`. It
+happened in 11 of 40 machine starts on the loaded host above, with and without
+these changes. The experiment then exits 2 with no verdict, and the live tests
+retry on a fresh machine up to three times. That refusal is not addressed
+here.
+
+No run with a real model has been made since these changes. The grammar is
+checked by a small GBNF recogniser in the tests, not by llama.cpp.
 
 The model is invoked with a local path, `--offline`, no host tools, and a GBNF
 action grammar. The experiment does not install inference inside the emulated
 machine; it proves the location-transparent control path needed before an
 onboard runtime is worthwhile.
+
+## Operator sandbox
+
+`build_sandbox.sh DEST` copies what [FAIRNESS.md](FAIRNESS.md) allows an
+operator arm to see. It leaves a marker file in the directory it builds and
+will replace only a directory holding that marker. It refuses an empty
+argument, `/`, the home directory, the repository or anything containing
+either, a symbolic link, and any non-empty directory without the marker.
+`--would-replace DEST` reports that decision and changes nothing.
+
+The leak check used to search for `goldfish`, which `harness/worlds/servo.py`
+contains, after copying the whole harness. Every run ended `FOUND A LEAK` with
+exit status 1. That module finds and programs the RTC, so the finding was
+correct and the copy was wrong. `harness/worlds` and `harness/dashboard` are no
+longer copied, joining `harness/devices` and `harness/planner0`; the console
+still imports without them. The check now fails on a forbidden path (`PLAN.md`,
+`bench/`, `gate/`, any `recipes/` entry but `TEMPLATE`, an excluded harness
+tree) and on the name of any recipe directory in this repository or of its
+device. `virtio-net` is exempt as a generic device name that `DESIGN.md` uses.
+`--check DEST` runs the check alone. The tests plant one leak of each kind and
+confirm each is found.
 
 ## Live Unix worker
 
