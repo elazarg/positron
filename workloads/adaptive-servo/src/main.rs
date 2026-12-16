@@ -77,11 +77,16 @@ global_asm!(
     "bnez t3,3f",
     "sd t0,56(t1)",
     "sd t2,64(t1)",
+    // The fault site is entered with the ticket being served in a0. Consume
+    // that ticket. The mailbox may already offer a later one: the clock does
+    // not wait for a worker, and the later ticket is still owed a reply.
+    "mv a5,a0",
     "ld a0,8(t1)",
     "ld a1,16(t1)",
     "ld sp,24(t1)",
-    "lwu a5,0(a0)",
-    "sd a5,72(t1)", // consume the faulting ticket
+    "sd a5,72(t1)",
+    "lwu t2,0(a0)",
+    "sd t2,112(t1)", // ticket on offer when the handler ran, for the record
     "csrr t2,satp",
     "sd t2,80(t1)",
     "ld t2,0(a1)",
@@ -116,7 +121,8 @@ global_asm!(
     "j _fault",
 );
 extern "C" {
-    fn _fault() -> !;
+    /// Programmed breakpoint. The argument is the ticket being served.
+    fn _fault(ticket: u64) -> !;
 }
 
 #[repr(C)]
@@ -441,8 +447,11 @@ unsafe extern "C" fn worker(
             );
             continue;
         }
-        if fault_at != 0 && ticket == fault_at {
-            _fault();
+        // A worker polls and is not guaranteed to observe every ticket, so the
+        // programmed fault fires on the first ticket it sees at or after
+        // `fault_at`. A restarted worker is entered with `fault_at` zero.
+        if fault_at != 0 && ticket >= fault_at {
+            _fault(ticket);
         }
         history[samples % 8] = (action, movement);
         samples += 1;

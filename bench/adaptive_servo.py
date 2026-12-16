@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 import hashlib
 import json
 import struct
@@ -9,7 +10,8 @@ import subprocess
 import time
 from pathlib import Path
 
-from bench.control_loop import GATE, ROOT, machine
+from bench.control_loop import GATE, ROOT, machine, read
+from harness.transcript.record import read_jsonl
 from harness.worlds import servo
 from harness.worlds.servo import (CLOCK, CODE_OFFSET, FIELDS, IMAGE, PERIOD_NS,
                                  ROW, TRACE, WORKERS, Servo)
@@ -98,6 +100,75 @@ def assess(rows, gains, biases, adaptive, *, local_recovery=False):
     }
 
 
+def local_recovery_checks(rows, recovery):
+    """Judge the guest's own repair from its restart record and the clock's journal.
+
+    The learner polls its mailbox and may be kept off the processor for a whole
+    period, so the programmed fault is taken on the first ticket at or after
+    FAULT that it observes. The handler's record names that ticket. The journal
+    is written by a different hart and must bracket it: the first boot never
+    answered FAULT or later, and the second boot never answered the consumed
+    ticket or an earlier one.
+
+    The operator reads the port throughout the silent window. The window is
+    silent when the transcript holds only gate heartbeats for it, no unrecorded
+    keepalive was sent, and the first command afterwards found the renewed
+    lease already journalled.
+    """
+    first = [r["learned"] & 0xffffffff for r in rows if r["learned"] >> 62 == 1]
+    second = [r["learned"] & 0xffffffff for r in rows if r["learned"] >> 62 == 2]
+    consumed = recovery.get("consumed", 0)
+    bracketed = bool(first and second) and max(first) < FAULT <= consumed < min(second)
+    renewed = next((r["ticket"] for r in rows[FAULT:] if r["owner"] == 2 and r["learned"] >> 62 == 2), None)
+    window = recovery.get("quiet_window_records")
+    return renewed, {
+        "no operator intervention during entire local fault and repair": (
+            window is not None and set(window) <= {"evt tick"}
+            and recovery.get("quiet_window_keepalives") == 0
+            and renewed is not None and renewed < recovery.get("ticket_after_quiet_window", 0)),
+        "one local breakpoint consumed at the expected PC": (
+            recovery.get("count") == 1 and recovery.get("cause") == 3 and bracketed
+            and recovery.get("expected_pc") == recovery.get("fault_pc")
+            and recovery.get("satp", 0) >> 60 == 8),
+        "programmed fault taken on its programmed ticket": consumed == FAULT,
+        "four new shadow replies restored authority": renewed == FAULT + 4,
+    }
+
+
+def stay_silent(rig, seconds):
+    """Send nothing for `seconds` of host time, and keep reading the port.
+
+    The gate emits a heartbeat every watchdog period and transmits it with
+    interrupts off. QEMU passes each UART byte to the host socket separately,
+    and the socket accepts only a few hundred unread one-byte writes. An
+    operator that stops reading therefore stalls, inside the gate, whichever
+    hart sends the next heartbeat. That hart can be the clock or a worker.
+    Returns the events read, which the transcript also records.
+    """
+    events = []
+    end = time.monotonic() + seconds
+    while (left := end - time.monotonic()) > 0:
+        events += rig.poll_events(min(0.05, left))
+    return events
+
+
+def wait_for_last_release(rig, system, limit_s=5.0):
+    """Return once the clock has journalled its last programmed release.
+
+    The release grid is absolute and the RTC follows host time, so a guest
+    that kept its deadlines is already finished when the nominal sleep ends.
+    A guest whose clock hart was held up by the host catches up afterwards.
+    Completion is therefore read from the guest. A clock that stops short is
+    an error; an unfinished journal is never assessed.
+    """
+    last = TRACE + (COUNT - 1) * ROW.size
+    deadline = time.monotonic() + limit_s
+    while read(rig, last, 1)[0] != COUNT:
+        if time.monotonic() >= deadline:
+            raise RuntimeError(f"servo clock stopped at ticket {system.ticket()} of {COUNT}")
+        time.sleep(PERIOD_NS / 1e9)
+
+
 def native_code(gain4, bias):
     reciprocal = (1024 + abs(gain4)//2) // abs(gain4)
     if gain4 < 0:
@@ -115,6 +186,7 @@ def trial(directory, gains, biases, *, adaptive=True, local_recovery=False):
         system.start(live=False, count=COUNT, gains=gains, biases=biases,
                      fault=FAULT if adaptive else 0, adaptive=adaptive, local_recovery=local_recovery)
         quiet_begin = transcript.seq
+        keepalives = rig.inner.keepalive_count
         if adaptive and not local_recovery:
             expected_pc = WORKERS[1] + system.image.symbols["_fault"] - CLOCK
             end = time.monotonic() + 4
@@ -138,17 +210,28 @@ def trial(directory, gains, biases, *, adaptive=True, local_recovery=False):
             rig.park(3)
             system.install(1)
             recovery["after_restart"] = system.ticket()
-        time.sleep((COUNT - recovery.get("after_restart", 0) + 8) * PERIOD_NS / 1e9)
+        # The operator sends nothing for the nominal length of the run. This is
+        # host time and proves nothing about the guest by itself.
+        heard = stay_silent(rig, (COUNT - recovery.get("after_restart", 0) + 8) * PERIOD_NS / 1e9)
         quiet_end = transcript.seq
+        if not local_recovery and any(event.name != "tick" for event in heard):
+            # The guest-repair trial scores this from the transcript instead.
+            raise RuntimeError(f"unexpected gate event: {[e.fields for e in heard if e.name != 'tick']}")
+        keepalives = rig.inner.keepalive_count - keepalives
+        ticket_after_quiet_window = system.ticket()
+        wait_for_last_release(rig, system)
         rig.park(1)
         if local_recovery:
-            record = struct.unpack("<14Q", rig.peek(WORKERS[1] + 0x9000, 112))
+            record = struct.unpack("<15Q", rig.peek(WORKERS[1] + 0x9000, 120))
             recovery.update({
                 "quiet_window_seq": [quiet_begin, quiet_end],
+                "quiet_window_keepalives": keepalives,
+                "ticket_after_quiet_window": ticket_after_quiet_window,
                 "count": record[6], "cause": record[7], "fault_pc": record[8],
                 "expected_pc": WORKERS[1] + system.image.symbols["_fault"] - CLOCK,
                 "consumed": record[9], "satp": record[10],
                 "frozen_native_code": struct.pack("<QQI", *record[11:14]).hex(),
+                "ticket_on_offer_in_handler": record[14],
             })
         body = rig.peek_chunked(TRACE, COUNT * ROW.size)
         rows = [dict(zip(FIELDS, record)) for record in ROW.iter_unpack(body)]
@@ -161,15 +244,11 @@ def trial(directory, gains, biases, *, adaptive=True, local_recovery=False):
         summary["checks"]["generated instructions match fitted law before and after repair"] = (
             expected_code == recovery["final_native_code"] == recovery["frozen_native_code"])
     if local_recovery:
-        renewed = next((r["ticket"] for r in rows[FAULT:] if r["owner"] == 2 and r["learned"] >> 62 == 2), None)
-        recovery["renewed_ticket"] = renewed
-        summary["checks"].update({
-            "no operator intervention during entire local fault and repair": quiet_begin == quiet_end,
-            "one local breakpoint consumed at the expected PC": (
-                recovery["count"] == 1 and recovery["cause"] == 3 and recovery["consumed"] == FAULT
-                and recovery["expected_pc"] == recovery["fault_pc"] and recovery["satp"] >> 60 == 8),
-            "four new shadow replies restored authority": renewed == FAULT + 4,
-        })
+        recovery["quiet_window_records"] = dict(Counter(
+            f"{r.dir} {r.name}" for r in read_jsonl(str(directory / "machine/transcript.jsonl"))
+            if quiet_begin <= r.seq < quiet_end))
+        recovery["renewed_ticket"], checks = local_recovery_checks(rows, recovery)
+        summary["checks"].update(checks)
     (directory / "samples.json").write_text(json.dumps(rows, separators=(",", ":")) + "\n")
     return {"gains_in_quarters": gains, "biases": biases, "recovery": recovery, **summary}
 
