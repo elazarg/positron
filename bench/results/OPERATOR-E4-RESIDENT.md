@@ -111,7 +111,7 @@ inside the cell does not.
 ```sh
 ./positron build
 ./positron bench operator-e4 all --out run/e4 --repeat 2     # 13 boots, about 11 minutes
-python3 -m unittest tests.test_operator_e4                   # 60 tests without a machine, 13 with
+python3 -m unittest tests.test_operator_e4                   # 47 tests without a machine, 13 with
 ```
 
 `replay` alone takes under a minute and `shadow` about five. The
