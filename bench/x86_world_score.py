@@ -453,15 +453,26 @@ def both(evidence, limits=LIMITS):
     return verdict("pass", [], **measures)
 
 
-def _reported(relay, role, start, stop, slack):
-    """Does the relay's journal report an absence of this role covering start..stop?"""
+def _reported(relay, start, stop, slack):
+    """Do the absences the relays journaled, taken together, cover start..stop?
+
+    A worker's absence is journaled by the relay that saw it leave and come
+    back. A relay's absence is journaled by its successor. When both were
+    gone the two records meet end to end, so they are merged before looking.
+    """
+    spans = []
     for record in relay:
         gap = record.get("gap") if record.get("type") == "attach" else record if record.get("type") == "gap" else None
-        if not gap or gap.get("kind") != role or gap.get("from") is None:
-            continue
-        if gap["from"] <= start + slack and gap["to"] >= stop - slack:
-            return gap
-    return None
+        if gap and gap.get("from") is not None:
+            spans.append((gap["from"], gap["to"]))
+    spans.sort()
+    merged = []
+    for begin, end in spans:
+        if merged and begin <= merged[-1][1] + slack:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], end))
+        else:
+            merged.append((begin, end))
+    return next((span for span in merged if span[0] <= start + slack and span[1] >= stop - slack), None)
 
 
 def disconnect(evidence, limits=LIMITS):
@@ -500,11 +511,11 @@ def disconnect(evidence, limits=LIMITS):
         if relay is None:
             unknown.append("no relay journal: cannot say whether the gap and the dropped keys were reported")
             continue
-        if _reported(relay, outage["role"], start, stop, limits["slack"]):
+        if _reported(relay, start, stop, limits["slack"]):
             reported += 1
         else:
-            fail.append(f"the relay's journal reports no {outage['role']} absence covering "
-                        f"{round(stop - start, 2)} s")
+            fail.append(f"the relay's journal reports no absence covering the {round(stop - start, 2)} s "
+                        f"without a {outage['role']}")
         told = "".join(r["keys"] for r in relay if r.get("type") == "dropped" and r["t"] > start)
         for press in ahead:
             if press["key"] in told:

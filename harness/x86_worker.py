@@ -183,7 +183,7 @@ class Worker:
         answered = {(r.get("session"), r.get("next")) for r in earlier if r.get("type") in ("result", "inquiry")}
         owed = [r for r in earlier if r.get("type") == "decision" and (r.get("session"), r["next"]) not in answered]
         self.owed = (owed[-1]["session"], owed[-1]["next"]) if owed else None
-        self.repeated = False
+        self.faulted = False
         self.write("start", pid=os.getpid(), generation=generation, knows=sorted(knows), inherited=self.inherited,
                    successor=self.successor, think=think, fault=fault)
 
@@ -231,14 +231,16 @@ class Worker:
                 self.write("result", session=frame["result"]["session"], next=frame["result"]["sequence"],
                            outcome=frame["result"]["outcome"], dropped=frame.get("dropped", []))
                 done, waiting, self.owed = waiting, None, None
-                if (self.fault == "repeat" and self.successor and not self.repeated and done
-                        and "command" in done and frame["result"]["outcome"] == "committed"
-                        and obs["input"] is None and obs["state"] != "parked"):
-                    # Injected fault: act as if the result had been lost and send the command again.
-                    self.repeated = True
-                    again = world.decision(obs, done["command"])
+                if (self.fault and self.successor and not self.faulted and done and "command" in done
+                        and frame["result"]["outcome"] == "committed" and obs["input"] is None
+                        and obs["state"] != "parked"):
+                    # Injected fault. `repeat` acts as if the result had been lost and sends the
+                    # command again. `meddle` sends a command nobody asked for that leaves VALUE alone.
+                    self.faulted = True
+                    command = done["command"] if self.fault == "repeat" else "spin"
+                    again = world.decision(obs, command)
                     self.write("decision", session=again["session"], next=again["next"], input=None,
-                               command=done["command"], source="fault")
+                               command=command, source="fault")
                     channel.send(again)
                     waiting = again
                     continue
@@ -302,7 +304,7 @@ def main(argv=None):
     parser.add_argument("--knows", default="0123456789", help="keys this worker starts with rules for")
     parser.add_argument("--adviser", help="command line of an adviser process, asked for keys with no rule")
     parser.add_argument("--think", type=float, default=0.0, help="seconds between receiving a key and answering")
-    parser.add_argument("--fault", choices=("repeat",), help="inject a named fault, for negative controls")
+    parser.add_argument("--fault", choices=("repeat", "meddle"), help="inject a named fault, for negative controls")
     parser.add_argument("--patience", type=float, default=120, help="seconds to keep looking for a relay")
     args = parser.parse_args(argv)
     if args.advise:

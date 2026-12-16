@@ -12,9 +12,10 @@ the verdict comes from `bench.x86_world_score` over the client's log.
     ./positron bench x86-world --only relay --out run/one
 
 Each scenario names the term it is scored on and the verdict it should get.
-Three are controls: one injects a worker fault and must fail, one replaces
-a worker that held nothing and must score unknown, and one withholds the
-relay's journal from the scorer and must score unknown.
+Four are controls. Two inject a worker fault and must fail: a successor
+that repeats a command, and one that sends a command nobody asked for. One
+replaces a worker that held nothing and must score unknown. One withholds
+the relay's journal from the scorer and must score unknown.
 
 This is one host standing in for two computers. See the report for what
 that leaves untested.
@@ -167,6 +168,9 @@ class Session:
             stream.close()
         x86_host.stop(self.vm)
         self.events.close()
+        for path in self.out.glob("*.stderr"):
+            if not path.stat().st_size:
+                path.unlink()
         shutil.copy(self.vm / "vm.json", self.out / "vm.json")
 
     def evidence(self):
@@ -223,6 +227,10 @@ def worker_late(s):
 
 def control_repeat(s):
     worker_replacement(s, fault="repeat")
+
+
+def control_meddle(s):
+    worker_replacement(s, fault="meddle")
 
 
 def control_idle(s):
@@ -298,6 +306,23 @@ def disconnect_relay(s):
     s.play("3")
 
 
+def disconnect_both(s):
+    s.relay("r1")
+    s.worker("w1")
+    s.play("23")
+    s.signal("w1", "KILL")
+    s.signal("r1", "KILL")
+    s.ask("press 2")                                # nothing but the gate is left to hold it
+    s.ask("show 5")
+    s.ask("press 5")
+    s.ask(f"wait {OUTAGE}")
+    s.relay("r2")
+    s.ask("wait 1")
+    s.worker("w2")
+    s.ask("settle 30", 40)
+    s.play("3")
+
+
 SCENARIOS = {
     # name: (script, term, expected verdict, what the scorer is not given)
     "healthy": (healthy, "healthy", "pass", ()),
@@ -308,7 +333,9 @@ SCENARIOS = {
     "both": (both, "both", "pass", ()),
     "disconnect-worker": (disconnect_worker, "disconnect", "pass", ()),
     "disconnect-relay": (disconnect_relay, "disconnect", "pass", ()),
+    "disconnect-both": (disconnect_both, "disconnect", "pass", ()),
     "control-repeat": (control_repeat, "worker_replacement", "fail", ()),
+    "control-meddle": (control_meddle, "worker_replacement", "fail", ()),
     "control-idle": (control_idle, "worker_replacement", "unknown", ()),
     "control-no-journal": (disconnect_relay, "disconnect", "unknown", ("relay",)),
 }
@@ -336,11 +363,14 @@ def trial(image, accel, name, out, repetition=0):
         evidence[part] = None
     result = score.score(evidence, term)
     seen = score.analyse(evidence["client"])
+    takeovers = [dict(relay=r["relay"], entry_found=r["found"]["entry"], resolved=r["resolved"],
+                      unsettled=r["unsettled"], seconds_without_relay=r["gap"] and round(r["gap"]["to"] - r["gap"]["from"], 3))
+                 for r in session.evidence()["relay"] or [] if r.get("type") == "attach"]
     report = dict(scenario=name, accel=accel, repetition=repetition, term=term, expected=expected,
                   verdict=result["verdict"], as_expected=result["verdict"] == expected, reasons=result["reasons"],
                   measures=result["measures"], coverage=result["coverage"], withheld=list(withheld),
                   supervisor_problem=problem, started=started, seconds=round(time.time() - started, 2),
-                  continuity=score.continuity(seen)["measures"],
+                  continuity=score.continuity(seen)["measures"], takeovers=takeovers,
                   latencies=[dict(key=p["key"], seconds=p["latency"], outcome=p["outcome"], typeahead=p["typeahead"])
                              for p in seen["presses"]])
     (Path(out) / "verdict.json").write_text(json.dumps(report, indent=1) + "\n")
@@ -393,7 +423,16 @@ def main(argv=None):
             print(f"{args.accel} {name:<20} {report['term']:<19} {report['verdict']:<8}"
                   f"{'' if report['as_expected'] else ' NOT AS EXPECTED '}"
                   f"{'; '.join(report['reasons'])[:150]}", flush=True)
-    summary = dict(media=x86_media.verify(image), accel=args.accel, repeat=args.repeat, limits=score.LIMITS,
+    def said(*command):
+        try:
+            return subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=10).stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            return None
+
+    host = dict(qemu=(said("qemu-system-x86_64", "--version") or "").splitlines()[:1], python=sys.version.split()[0],
+                kernel=os.uname().release, cpus=os.cpu_count(), commit=said("git", "rev-parse", "HEAD"),
+                uncommitted=said("git", "status", "--porcelain", "--untracked-files=no"))
+    summary = dict(media=x86_media.verify(image), host=host, accel=args.accel, repeat=args.repeat, limits=score.LIMITS,
                    adviser_delay=ADVISER_DELAY, think=THINK, outage=OUTAGE, observer_coverage=COVERAGE,
                    rows=summarize(reports),
                    trials=[{k: r[k] for k in ("scenario", "repetition", "term", "expected", "verdict", "as_expected",

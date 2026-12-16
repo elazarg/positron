@@ -603,7 +603,7 @@ class Disconnect(unittest.TestCase):
         self.assertEqual((measures["lost_inputs"], measures["typeahead"]), (0, 1))
 
     def test_unreported_gap_unreported_drop_or_a_change_while_absent_fails(self):
-        self.assertIn("reports no worker absence",
+        self.assertIn("reports no absence covering",
                       score.disconnect(self.story(report=False).end().evidence())["reasons"][0])
         self.assertIn("does not say so", score.disconnect(self.story(told=False).end().evidence())["reasons"][0])
         story = Story()
@@ -622,6 +622,31 @@ class Disconnect(unittest.TestCase):
         applied = self.story()
         applied.apply("5")                     # the type-ahead key came back after recovery
         self.assertEqual(score.disconnect(applied.end().evidence())["verdict"], "fail")
+
+    def test_worker_and_relay_both_gone_is_covered_by_two_records_end_to_end(self):
+        story = Story()
+        story.play("23")
+        story.signal("worker", "w1")
+        story.signal("relay", "r1")
+        start = story.t
+        story.press("2")
+        story.tick(4)
+        story.spawn("relay", "r2")
+        attached = story.tick(.5)
+        story.relay.append(dict(type="attach", relay="r2", t=attached, resolved=[],
+                                gap=dict(kind="relay", to=attached, **{"from": start - .3})))
+        story.tick(2)
+        story.spawn("worker", "w2")
+        story.relay.append(dict(type="gap", relay="r2", kind="worker", t=story.tick(), to=story.t, pending="2",
+                                **{"from": attached + .01}))
+        story.apply()
+        story.play("3")
+        result = score.disconnect(story.end().evidence())
+        self.assertEqual(outcome(result), ("pass", []))
+        self.assertEqual((result["measures"]["outages"], result["measures"]["reported"]), (2, 2))
+        # Take away the relay's own record and the first four seconds are unaccounted for.
+        partial = [r for r in story.relay if not (r["type"] == "attach" and r["relay"] == "r2")]
+        self.assertEqual(score.disconnect(story.evidence(relay=partial))["verdict"], "fail")
 
     def test_no_outage_no_key_or_no_journal_is_unknown(self):
         self.assertIn("absent for", score.disconnect(self.story(seconds=.5).end().evidence())["reasons"][0])
