@@ -256,6 +256,13 @@ def preview(accel, output):
                 press({",": "comma", " ": "spc"}.get(char, char))
         shot = capture()
         _, pixel = panel(shot)
+        bg, cyan, green = map(bytes.fromhex, ("071521", "61ddeb", "60e6ad"))
+        check(
+            pixel(128, 250) == pixel(133, 250) == bg and pixel(128, 255) == cyan
+            and pixel(212, 207) == pixel(212, 212) == pixel(217, 207) == bg
+            and pixel(216, 211) == green,
+            "Expected a central minus and an orbiting plus",
+        )
         check(
             all(
                 pixel(x, y) == bytes.fromhex("071521") for x in range(384) for y in range(134, 148)
@@ -282,7 +289,11 @@ def trial(accel, revision=None, volume=None):
                 raise TimeoutError("Did not reject the unsupported USB controller")
             press("shift", "a")
             press("1")
-            check(panel(capture())[0](268, 186, 2) == "A1", "No typing after USB failure")
+            read, _ = panel(capture())
+            check(read(268, 186, 2) == "A1", "No typing after USB failure")
+            caps = {name: read(x, 134, 8) for name, x in zip(("hcs1", "hcs2", "page"), (60, 228, 396))}
+            check(int(caps["hcs1"], 16) >> 24 >= 14 and int(caps["page"], 16) & 1, "USB diagnostics")
+            check(int(caps["hcs2"], 16) != 0xFFFFFFFF, "Invalid scratchpad report")
             check(not radio.commands, "Unknown controller received an HCI command")
             return {
                 "accel": accel,
@@ -290,6 +301,7 @@ def trial(accel, revision=None, volume=None):
                 "radio": "unsupported USB model",
                 "efi_sha256": sha256(x86_media._read_loader(image)).hexdigest(),
                 "error": "00000223",
+                "capabilities": caps,
                 "hci_commands": 0,
                 "local_typing": True,
             }
@@ -328,7 +340,7 @@ if __name__ == "__main__":
     parser.add_argument("--accel", choices=("kvm", "tcg"), default="tcg")
     parser.add_argument(
         "--revision",
-        choices=("0", "16", "ax211", "ax211-rsa", "unsupported"),
+        choices=("0", "16", "ax211", "ax211-rsa", "ax211-alt", "unsupported"),
         help="model an Intel cold boot or an unknown USB ID",
     )
     parser.add_argument(

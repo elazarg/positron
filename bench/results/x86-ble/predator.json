@@ -1,0 +1,29 @@
+{
+  "date": "2026-12-16",
+  "physical": true,
+  "target": "Predator PH315-52",
+  "operator": "ThinkPad X1 Carbon Gen 12, Linux, Bleak 3.1.0",
+  "first_boot": {
+    "media_efi_sha256": "d6484ba6e8e30a2cfc3fbcfa3d0edda58e1748a2591e7b9e0ab03817951eef60",
+    "link_down": "00000233",
+    "local_pad": true
+  },
+  "second_boot": {
+    "media_efi_sha256": "2d0ecb1984e99069a0a398513b57629812827ba9805c85b0905d36feaf55f19a",
+    "usb_buffers_displayed": 34,
+    "discovered_service_count": 1,
+    "authenticated_next": 1,
+    "probe_pci_hex": "A36D8086",
+    "sum_r0": 91,
+    "address_36_hex": "5B",
+    "reconnect_next": 9,
+    "reconnect_r0": 91,
+    "address_36_after_reconnect_hex": "5B",
+    "typing_initial_state": "waiting",
+    "typing_final_state": "halted",
+    "local_echo_reported": true,
+    "key_count_including_enter": 4,
+    "final_next": 13,
+    "automatic_retries": 0
+  }
+}

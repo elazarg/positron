@@ -254,7 +254,11 @@ It waits for firmware ownership to clear, masks legacy USB system management
 interrupts where supported and leaves the controller untouched for two
 measured milliseconds after issuing reset.
 The Predator and ThinkPad use different Intel version queries and firmware.
-Startup checks the USB identity, endpoint layout and selected firmware hashes.
+The driver reserves 1,023 zeroed 4 KiB scratch pages in the image and
+publishes the count requested by the controller. The port limits probing.
+The USB product determines the version query. The interface supplies
+configuration, interrupt packet size and polling interval. Bulk endpoints,
+Intel identity and the selected firmware hashes remain checked.
 Both paths then share one HCI, ATT and program protocol. A Bluetooth
 peripheral carries authenticated messages from one operator. Each accepted
 number has at most one effect under the current volatile key. The most recent
@@ -288,8 +292,8 @@ the inherited identity mapping. All count toward this image's size. The
 local keyboard can revoke a key while the loop is healthy. Detected startup
 and transport errors enter a keyboard loop with the detail on screen. A stalled
 controller, privileged fault or faulty DMA can require power-off. The
-[model trials](bench/results/X86-BLE.md) leave both independent recovery
-and physical Bluetooth open. The instruction set belongs to this image only.
+[physical Bluetooth run](bench/results/X86-BLE.md#predator-over-bluetooth)
+leaves independent recovery open. The instruction set belongs to this image only.
 
 **Stage II grows the gate once** — by the world-transition engine (§10), budgeted separately. That growth is deliberate, deferred until the milestone that needs it, and bound by the same checklist (§9): the transition engine validates structure and executes the swap; it chooses nothing.
 

@@ -1,6 +1,6 @@
 # Local keyboard and direct Bluetooth control
 
-One USB image runs the same program interface on two modeled laptops. A
+One USB image supports the Predator and a modeled ThinkPad target. A
 user types on the target's built-in keyboard. A second computer can load,
 inspect and replace the running program over Bluetooth Low Energy (BLE).
 The target advertises POSITRON and needs no router, cable, installed OS or
@@ -10,10 +10,9 @@ target state is volatile.
 ![A program echoing local typing while connected to the modeled Bluetooth operator](../../../bench/results/x86-ble/console.png)
 
 **Physical status.** The [readback and QEMU tests](../../../bench/results/X86-BLE.md)
-passed. The Predator first showed an Ubuntu menu during automatic boot.
-After [removing Ubuntu and GRUB](../../../bench/results/X86-BLE.md#ubuntu-removal),
-a copy of the SanDisk started this EFI in QEMU. Physical startup of this
-version and a real POSITRON radio exchange remain unverified.
+passed. The [Predator](../../../bench/results/X86-BLE.md#predator-over-bluetooth)
+reported 34 USB buffers and ran programs over a direct Bluetooth connection
+from the ThinkPad. The ThinkPad has yet to run this EFI as the target.
 
 | Target | PCI 00:14.0 | Internal USB device | Intel firmware family |
 |---|---|---|---|
@@ -23,7 +22,11 @@ version and a real POSITRON radio exchange remain unverified.
 USB and Intel version checks choose the startup path. Both use the same
 GATT service, operator, VM and keyboard driver. Unknown devices and
 detected radio errors leave a **LINK DOWN** detail and local typing.
-This is support for two specific configurations. A privileged fault,
+The root port limits probing to the expected internal device. Either approved
+Intel product can occupy that port. The driver reads the requested scratch
+buffer count, configuration value, event packet size and polling interval.
+It still requires a directly attached full-speed radio, a Bluetooth interface
+at zero, 64-byte control and bulk endpoints, and the listed Intel families. A privileged fault,
 bad DMA or a hardware hang can still take down the entire image.
 
 ## Type on the target
@@ -138,8 +141,10 @@ Flush, remount read-only and compare the two files.
 uv run --no-project --with bleak==3.1.0 python -m harness.x86_ble
 ```
 
-If **LINK DOWN** appears, try typing locally and record only the eight-digit
-detail. A status that stays stuck during startup may indicate a driver hang.
+If **LINK DOWN** appears, try typing locally. Record the eight-digit error,
+the last stage and its detail, and the HCS1, HCS2 and PAGE fields if present.
+The footer shows the decimal **USB BUFFERS** count. The driver has stopped
+and a retry requires a new boot. A frozen startup stage can indicate a hang.
 
 If multiple targets advertise, pass `--address` with the local Bluetooth
 device address. Expect `next=1 empty` and the key to disappear from the target.
@@ -220,7 +225,11 @@ addresses, firmware, screen photos showing secrets and private sessions.
 | HCI, INTEL VERSION or INTEL AX211 | Bluetooth command path or version bytes |
 | LOADING RADIO | Byte count of the selected local firmware |
 | ADVERTISING, CONNECTED or OPERATOR | Waiting for a central, connected, or next authenticated sequence number |
-| LINK DOWN 000002xx or 0020xxxx | USB identity, ownership, enumeration or transfer error. See [usb.c](usb.c). |
+| LINK DOWN 00000233 | Older image only. The 32-buffer limit, page size or port check failed. |
+| LINK DOWN 0000023C or 0000023D | Invalid capability length or unreadable USB controller registers |
+| LINK DOWN 0000023E | The controller reports too few ports for the expected radio |
+| LINK DOWN 0000023F | The controller does not advertise 4 KiB pages |
+| Other LINK DOWN 000002xx or 0020xxxx | USB identity, ownership, enumeration or transfer error. See [usb.c](usb.c). |
 | LINK DOWN 000003xx, 0030xxxx or 40xxxxxx | Bluetooth event, timeout or controller status. See [hci.c](hci.c). |
 | LINK DOWN 000004xx | Unsupported Intel revision, boot conditions or firmware inputs. See [intel.c](intel.c). |
 | LINK DOWN 00000500–00000502 | CPU random number generation failed or unavailable |

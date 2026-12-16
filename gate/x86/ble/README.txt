@@ -16,9 +16,13 @@ Save work and shut down the target normally. Disconnect other USB devices.
 Use the one-time UEFI boot menu on the Predator or ThinkPad. The firmware
 must already permit this unsigned image. POSITRON resets the USB controller.
 
-LOCAL PAD accepts typing on the built-in keyboard. If LINK DOWN appears,
-record the eight-digit detail. Local typing should still work. If you see
-ADVERTISING, run the following from the copied folder on the other laptop.
+LOCAL PAD accepts typing on the built-in keyboard. USB BUFFERS shows the
+controller's scratch buffer count. If LINK DOWN appears, record the error,
+the previous stage and any HCS1, HCS2 and PAGE values. Try typing locally.
+Radio startup stops at that screen. Power off to retry.
+
+If you see ADVERTISING, run the following from the copied folder on the
+other laptop.
 
   uv run --no-project --with bleak==3.1.0 python ble_control.py
 

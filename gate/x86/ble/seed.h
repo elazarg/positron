@@ -53,6 +53,10 @@ u32 radio_identity(u32 function, u32 reg);
 void phase(const char *name, u32 detail);
 void plot(u32 offset, u32 color);
 extern u32 usb_product, hci_length;
+/* Cached public capability registers. Never read the controller from stop(). */
+extern struct usb_caps {
+    u32 hcs1, hcs2, pages, count;
+} usb_caps;
 void usb_init(void);
 void usb_control(const u8 *packet, u32 n);
 void usb_send(const u8 *packet, u32 n);

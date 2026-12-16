@@ -1,0 +1,85 @@
+{
+  "efi_sha256": "2d0ecb1984e99069a0a398513b57629812827ba9805c85b0905d36feaf55f19a",
+  "physical": false,
+  "columns": [
+    "firmware_fragments",
+    "connections",
+    "sum",
+    "retries",
+    "att_writes",
+    "seconds"
+  ],
+  "runs": {
+    "warm": [0, 4, 91, 1, 118, 0.618],
+    "tcg-0": [2527, 4, 91, 1, 118, 0.62],
+    "tcg-16": [2729, 4, 91, 1, 118, 0.619],
+    "tcg-ax211": [3333, 4, 91, 1, 118, 0.618],
+    "tcg-ax211-alt": [3333, 4, 91, 1, 118, 1.401],
+    "kvm-0": [2527, 4, 91, 1, 118, 0.616],
+    "kvm-16": [2729, 4, 91, 1, 118, 0.615],
+    "kvm-ax211": [3333, 4, 91, 1, 118, 0.617],
+    "kvm-ax211-rsa": [3335, 4, 91, 1, 118, 0.617],
+    "kvm-ax211-alt": [3333, 4, 91, 1, 118, 1.402],
+    "readback-16": [2729, 4, 91, 1, 118, 0.614],
+    "readback-ax211": [3333, 4, 91, 1, 118, 0.617]
+  },
+  "readback": {
+    "BT0.SFI": "43f033a45d3e594ca135eba95774d7e15ab7f5f868eecc20e14724cb9200a4cd",
+    "BT0.DDC": "a251dac7382530032a8e74460edc5e22212437f70c5f57be101fb19e637aa5a8",
+    "BT16.SFI": "a0604a0685a322e0ab2c3bd019bf862498c7b2b440ca6f515e0c8d7f849ac517",
+    "BT16.DDC": "fe272982577efdc289cfe3e8bedafca607c0b7d6c9df1aab1880e22ef930d077",
+    "BTAX.SFI": "205f22d76408283bad6d26e1fe21cc30cdb0c331b41de1e6d093c9ea2401feaa",
+    "BTAX.DDC": "fe272982577efdc289cfe3e8bedafca607c0b7d6c9df1aab1880e22ef930d077"
+  },
+  "unsupported": [
+    {
+      "accel": "tcg",
+      "physical": false,
+      "radio": "unsupported USB model",
+      "efi_sha256": "2d0ecb1984e99069a0a398513b57629812827ba9805c85b0905d36feaf55f19a",
+      "error": "00000223",
+      "capabilities": {
+        "hcs1": "10001040",
+        "hcs2": "0000000F",
+        "page": "00000001"
+      },
+      "hci_commands": 0,
+      "local_typing": true
+    },
+    {
+      "accel": "kvm",
+      "physical": false,
+      "radio": "unsupported USB model",
+      "efi_sha256": "2d0ecb1984e99069a0a398513b57629812827ba9805c85b0905d36feaf55f19a",
+      "error": "00000223",
+      "capabilities": {
+        "hcs1": "10001040",
+        "hcs2": "0000000F",
+        "page": "00000001"
+      },
+      "hci_commands": 0,
+      "local_typing": true
+    }
+  ],
+  "reset_to_read_us": {
+    "kvm": [
+      2046,
+      2056,
+      2052
+    ],
+    "tcg": [
+      2090,
+      2081,
+      2073
+    ]
+  },
+  "bumble": {
+    "bumble": "0.0.236",
+    "mtu": 23,
+    "services": 3,
+    "characteristics": 3,
+    "verified": 128,
+    "radio": "usb-redir model",
+    "physical": false
+  }
+}

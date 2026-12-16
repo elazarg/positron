@@ -4,7 +4,8 @@ On 16 December 2026, the same [EFI binary](x86-ble/manifest.json)
 left boot services, took over QEMU's xHCI controller and exchanged
 commands with models of both laptops' Bluetooth devices. An installed
 program accepted local keyboard input while a remote operator remained
-connected. First physical boot and radio exchange are still open.
+connected. A [subsequent Predator boot](#predator-over-bluetooth)
+ran programs sent from the ThinkPad over the physical Bluetooth link.
 
 ![Synthetic text in the program console after authentication](x86-ble/console.png)
 
@@ -34,8 +35,8 @@ tree. The model reassembles the header, public key, signature and body
 and compares all four with the selected input. It also compares the DDC
 configuration. The AX211 fixture splits a version event across two USB
 packets and models both signature choices. Thousands of transfers exercise
-multiple ring wraps. The test host uses its own PCI ID and chooses the
-profile by port. It cannot validate physical PCI selection.
+multiple ring wraps. The test host uses its own PCI ID. The first build used the
+port to choose the profile. It cannot validate physical PCI selection.
 The model supplies successful firmware events. It cannot validate
 device acceptance, timing, firmware behavior or radio delivery.
 
@@ -145,7 +146,7 @@ The 57.3 GiB SanDisk had the working numeric operator as its fallback
 loader. Its SHA-256 is
 `3eb34cdb0ff9fee1a82cdd0373e01bcf2b3cd09cc8246da901344472c2b33f1a`.
 The local backup and `EFI/POSITRON/LINK2.EFI` on the volume matched that
-digest. The combined [EFI](x86-ble/manifest.json) is now the default at
+digest. The combined [EFI](x86-ble/manifest.json) became the default at
 `EFI/BOOT/BOOTX64.EFI`. No partitioning or installation was needed.
 The operator files are in `POSITRON/BLE`.
 
@@ -198,8 +199,61 @@ The [measurements](x86-ble/ubuntu-removal.json) cover two different checks.
   passed again. The stick was then unmounted.
 
 All four trials reached four connections, computed 91 and accepted local
-typing while connected. Booting the cleaned USB on the physical Predator
-and testing its radio remain open.
+typing while connected. The following boots used the physical stick.
+
+## Predator over Bluetooth
+
+On 16 December 2026 the Predator displayed `LINK DOWN 00000233` and
+echoed local typing. The original driver rejected more than 32 scratch
+pages, a missing 4 KiB page size or too few ports with one code. The
+next boot reported 34 buffers. This exceeds the original limit and
+matches the default `14200054` in the [Intel 300 series PCH datasheet,
+volume 2, pages 997–998](https://www.intel.com/content/dam/www/public/us/en/documents/datasheets/300-series-chipset-pch-datasheet-vol-2.pdf#page=997).
+The firmware can change this register. Only the count was transcribed.
+
+The [revised image](x86-ble/caps-manifest.json) supports the entire
+ten-bit request. See [xHCI sections 4.20 and 5.3.4](https://www.intel.com/content/dam/www/public/us/en/documents/technical-specifications/extensible-host-controler-interface-usb-xhci.pdf#page=334).
+The zero-filled storage costs about 4 MiB of RAM. The EFI file occupies
+70,656 bytes. A [host test](../../tests/test_x86_ble.py) supplied the
+Intel defaults in RAM, exercised counts 0 through 1,023, checked the
+pointer array and rejected invalid registers, page size and port count.
+The test also checks interrupt endpoint contexts. The driver converts
+the full-speed polling interval to a microframe exponent using the same
+rounding as [Linux](https://github.com/torvalds/linux/blob/v6.12/drivers/usb/host/xhci-mem.c#L1131-L1165).
+
+The [new trials](x86-ble/caps.json) include a synthetic AX211 on the
+other port with configuration 3, class on interface zero, a 16-byte
+interrupt packet and a seven-frame interval. Both accelerators passed.
+The unsupported radio exposed the three capability words on screen,
+received no HCI command and retained local typing. The preview checks
+the minus at the center and the plus on the orbit. To repeat the extra
+cases, run the commands above plus
+
+```sh
+for accel in kvm tcg; do
+  ./positron bench x86-ble --accel "$accel" --revision ax211-alt
+  ./positron bench x86-ble --accel "$accel" --revision unsupported
+done
+```
+
+The SanDisk received the revised loader and short guide. A read-only
+remount verified both replacements and 91 unchanged files. The two
+readback boots passed. The operator on the ThinkPad discovered one
+advertisement for the POSITRON service. The next [physical trial](x86-ble/predator.json)
+used Bleak 3.1.0. An authenticated status reply showed an empty machine.
+The probe returned `A36D8086`. A replacement program added four bytes
+to make 91. The operator read `5B` from address 36, disconnected, then
+read the same byte after reconnecting. It replaced the sum program with
+the keyboard echo program. The user reported seeing local text and a
+return to LOCAL PAD after Enter. The connected operator observed the
+program change from waiting to halted with a count of four. The entire
+trial took zero automatic retries. This is one run on one pair of laptops.
+
+To repeat, use the [physical procedure](../../gate/x86/ble/README.md#first-physical-round-trip).
+Run the probe, sum and typing examples in that order, reconnecting after
+the first read of the sum. Skip the bars demo to keep the emblem visible.
+The record contains public observations and test results. The image hash
+comes from the stick readback. There was no in-guest attestation.
 
 ## Physical evidence and open work
 
@@ -256,11 +310,9 @@ uses hardware variant, hardware revision and firmware revision. The
 device revision from Read Boot Parameters selects files for other,
 older families. The three version fields are checked by the guest before
 a cold download. The physical Predator's Read Version response remains
-unknown. The [physical
-procedure](../../gate/x86/ble/README.md#first-physical-round-trip) still
-needs to establish USB handoff, DMA accessibility, actual endpoint shapes,
-firmware revision, advertisement, discovery, transfer, reconnect and
-revocation with the Linux Bleak operator. This image inherits firmware
+unknown. The successful run did not distinguish a warm controller from a
+cold firmware download. Radio range, physical key revocation, recovery
+after a controller failure and the ThinkPad as a target remain open. This image inherits firmware
 page tables and lacks independent recovery from a privileged driver
 failure. It does not establish the isolation of the ring-3 test image.
 

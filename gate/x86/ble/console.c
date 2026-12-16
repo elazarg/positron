@@ -4,6 +4,8 @@
 _Alignas(16) u8 ble_stack[32768];
 static struct screen panel;
 static u32 visible, verified;
+static const char *last_phase;
+static u32 last_detail;
 extern void key_init(void);
 extern int key_poll(void);
 
@@ -68,12 +70,29 @@ static void footer(int radio) {
     text(&panel, 396, 335, 1, DIM, "POWER OFF TO EXIT");
 }
 
-void phase(const char *name, u32 detail) {
+static void hex_word(u32 x, u32 y, u32 detail) {
     char hex[9] = {0};
     for (u32 i = 0; i < 8; i++) hex[i] = "0123456789ABCDEF"[(detail >> (28 - 4 * i)) & 15];
+    text(&panel, x, y, 2, WHITE, hex);
+}
+
+static void status_line(const char *name, u32 detail) {
     box(&panel, 0, 53, 496, 36, BG);
     text(&panel, 0, 54, 3, CYAN, name);
-    text(&panel, 402, 58, 2, WHITE, hex);
+    hex_word(402, 58, detail);
+}
+
+void phase(const char *name, u32 detail) {
+    last_phase = name;
+    last_detail = detail;
+    status_line(name, detail);
+}
+
+static void buffer_count(void) {
+    if (!usb_caps.hcs1 || usb_caps.hcs1 == ~0u || usb_caps.hcs2 == ~0u || usb_caps.pages == ~0u)
+        return;
+    u32 x = text(&panel, 270, 335, 1, DIM, "USB BUFFERS ");
+    decimal(&panel, x, 335, usb_caps.count);
 }
 
 void disconnected(void) {
@@ -95,9 +114,19 @@ void show_auth(u32 next) {
 
 _Noreturn void stop(u32 code) {
     box(&panel, 0, 102, 496, 54, BG);
-    phase("LINK DOWN", code);
+    status_line("LINK DOWN", code);
     text(&panel, 0, 110, 2, RED, "LOCAL KEYBOARD ONLY");
+    if (last_phase) {
+        text(&panel, 270, 114, 1, DIM, last_phase);
+        hex_word(402, 110, last_detail);
+    }
+    if (usb_caps.hcs1 || usb_caps.hcs2 || usb_caps.pages) {
+        hex_word(text(&panel, 0, 134, 2, DIM, "HCS1 "), 134, usb_caps.hcs1);
+        hex_word(text(&panel, 168, 134, 2, DIM, "HCS2 "), 134, usb_caps.hcs2);
+        hex_word(text(&panel, 336, 134, 2, DIM, "PAGE "), 134, usb_caps.pages);
+    }
     footer(0);
+    buffer_count();
     for (;;) {
         if (keyboard_step()) local_pause();
         wait_ticks(ticks_per_ms / 2);
@@ -108,24 +137,26 @@ void plot(u32 offset, u32 color) {
     if (offset < 256 * 128) box(&panel, offset % 256, 186 + offset / 256, 1, 1, color & 0xffffff);
 }
 
-/* A pair of orbits on a dotted grid, inside the replaceable plot area. */
+/* Antihydrogen emblem. One positron on the track around an antiproton. */
 static void canvas(void) {
     for (int y = -64; y < 64; y++) {
         for (int x = -128; x < 128; x++) {
-            u32 color = 0;
-            if (!(x % 12) && !(y % 12)) color = LINE;
-            for (int sign = -1; sign <= 1; sign += 2) {
-                int a = 2 * x + sign * y, b = x - sign * 2 * y;
-                int radius = a * a + 12 * b * b;
-                if (radius > 52900 && radius < 57100) color = sign > 0 ? CYAN : 0x287691;
-            }
-            if (x * x + y * y <= 144) color = GREEN;
-            if ((x - 83) * (x - 83) + (y - 51) * (y - 51) <= 20) color = WHITE;
+            u32 color = !(x % 12) && !(y % 12) ? LINE : 0;
+            int a = 3 * x - y, b = x + 3 * y;
+            int radius = a * a + 6 * b * b;
+            if (radius >= 96500 && radius <= 103500) color = b > 0 ? 0x287691 : CYAN;
+            int core = x * x + y * y;
+            if (core <= 324) color = 0x103649;
+            if (core <= 196) color = CYAN;
+            int dx = x - 84, dy = y + 43, orbit = dx * dx + dy * dy;
+            if (orbit <= 196) color = 0x11443c;
+            if (orbit <= 100) color = GREEN;
             if (color) plot((y + 64) * 256 + x + 128, color);
         }
     }
-    box(&panel, 122, 249, 13, 3, BG);
-    box(&panel, 127, 244, 3, 13, BG);
+    box(&panel, 121, 249, 15, 3, BG);
+    box(&panel, 207, 206, 11, 3, BG);
+    box(&panel, 211, 202, 3, 11, BG);
 }
 
 static u64 random_word(void) {
@@ -186,6 +217,7 @@ _Noreturn void bootstrap(const struct boot_info *boot) {
     if (!(c & (1 << 30))) stop(0x500);
     if (!ticks_per_ms) stop(0x504);
     usb_init();
+    buffer_count();
     rekey();
     radio_loop();
     stop(0x503);

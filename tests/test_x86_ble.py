@@ -237,6 +237,75 @@ class MachineTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.op.request(ble.RUN)).value, 9)
         self.assertEqual((await self.op.request(ble.RUN)).value, 10)
 
+    def test_controller_capabilities_and_endpoints_in_ram(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            exe = Path(tmp) / "controller"
+            subprocess.run(
+                ["cc", "-std=c11", "-O2", "-I", build_x86.SOURCE, "-x", "c", "-", "-o", exe],
+                input=b"""
+                #include <assert.h>
+                #include <stdlib.h>
+                #include "ble/usb.c"
+                u64 ticks_per_ms;
+                void phase(const char *label, u32 n) { abort(); }
+                _Noreturn void stop(u32 code) { abort(); }
+                int main(void) {
+                    /* Intel 300 series PCH vol. 2, 20.2.1-4 and 20.2.11. */
+                    u32 regs[35] = {0x01000080, 0x1a000840, 0x14200054, [34] = 1};
+                    u64 base = (u64)regs;
+                    assert(!read_caps(base, 14) && usb_caps.count == 34);
+                    assert(!((u64)buffers % 4096) && !((u64)scratch % 4096));
+                    dcbaa[1] = 123;
+                    for (u32 n = 0; n <= 1023; n++) {
+                        regs[2] = ((n % 32) << 27) | ((n / 32) << 21) | (1 << 26);
+                        assert(!read_caps(base, 14) && usb_caps.count == n);
+                        prepare_scratch();
+                        assert(dcbaa[0] == (n ? (u64)buffers : 0) && dcbaa[1] == 123);
+                        if (n) assert(buffers[n-1] == (u64)scratch[n-1]);
+                        if (n < 1023) assert(!buffers[n]);
+                    }
+                    regs[2] = 0;
+                    assert(!read_caps(base, 14));
+                    prepare_scratch();
+                    assert(!dcbaa[0]);
+                    regs[34] = 2;
+                    assert(read_caps(base, 14) == 0x23f);
+                    regs[34] = 1;
+                    regs[1] = 0x0a000840;
+                    assert(read_caps(base, 14) == 0x23e && !read_caps(base, 10));
+                    regs[2] = ~0u;
+                    assert(read_caps(base, 10) == 0x23d);
+                    regs[0] = ~0u;
+                    assert(read_caps(base, 10) == 0x23c);
+
+                    u8 dev[18] = {18,1,0,2,0,0,0,64,0x87,0x80,0x33,0};
+                    assert(product(dev) == 0x33);
+                    dev[8] = 0;
+                    assert(!product(dev));
+                    u8 d[] = {9,2,39,0,1,3,0,128,50, 9,4,0,0,3,224,1,1,0,
+                              7,5,129,3,16,0,7, 7,5,2,2,64,0,0, 7,5,130,2,64,0,0};
+                    assert(!interfaces(d, sizeof(d)) && event_size == 16 && interval == 5);
+                    stride = 64;
+                    endpoint(3, 7);
+                    assert(REG(in, 256) == 5 << 16 && REG(in, 260) >> 16 == 16);
+                    assert(REG(in, 272) == (16 << 16) + 16);
+                    d[24] = 255;
+                    assert(!interfaces(d, sizeof(d)) && interval == 10);
+                    d[24] = 0;
+                    assert(interfaces(d, sizeof(d)) == 0x226);
+                    d[24] = 1;
+                    d[22] = 65;
+                    assert(interfaces(d, sizeof(d)) == 0x226);
+                    d[18] = 0;
+                    assert(interfaces(d, sizeof(d)) == 0x225);
+                    d[5] = 0;
+                    assert(interfaces(d, sizeof(d)) == 0x224);
+                }
+                """,
+                check=True,
+            )
+            subprocess.run([exe], check=True)
+
     def test_clock_failure_and_legacy_handoff_in_ram(self):
         with tempfile.TemporaryDirectory() as tmp:
             exe = Path(tmp) / "handoff"

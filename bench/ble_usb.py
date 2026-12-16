@@ -40,10 +40,16 @@ def _read(sock, n):
 
 class Controller:
     def __init__(self, sock, revision, files):
-        self.revision = revision
-        self.ax = revision in ("ax211", "ax211-rsa")
+        self.revision = "ax211" if revision == "ax211-alt" else revision
+        self.ax = self.revision in ("ax211", "ax211-rsa")
         self.firmware = "BTAX" if self.ax else f"BT{revision}"
         self.device = bytearray(DEVICE)
+        self.descriptor = bytearray(CONFIG)
+        if revision == "ax211-alt":
+            # Synthetic variant on the other port, with the class on interface 0.
+            self.device[4:7] = bytes(3)
+            self.descriptor[5] = 3
+            self.descriptor[22:25] = bytes([16, 0, 7])
         if self.ax:
             self.device[10:12] = b"\x33\x00"
         elif revision == "unsupported":
@@ -78,13 +84,14 @@ class Controller:
         for ep, kind in ((0, 0), (16, 0), (17, 3), (2, 2), (18, 2)):
             types[ep] = kind
             sizes[ep] = 64
-        intervals[17] = 1
+        sizes[17], intervals[17] = self.descriptor[22], self.descriptor[24]
         self.send(5, types + intervals + bytes(32) + struct.pack("<32H", *sizes) + bytes(128))
         self.send(1, b"\1" + self.device[4:7] + self.device[8:14])
 
     def event(self, payload):
-        for start in range(0, len(payload), 64):
-            self.events.append(payload[start : start + 64])
+        size = self.descriptor[22]
+        for start in range(0, len(payload), size):
+            self.events.append(payload[start : start + size])
         self.flush()
 
     def flush(self):
@@ -98,6 +105,8 @@ class Controller:
             self.send(101, struct.pack("<BBHIH", 130, 0, len(data), 0, 0) + data, seq)
 
     def command(self, p):
+        if self.config != self.descriptor[5]:
+            raise ValueError("HCI command before selecting the advertised configuration")
         op, n = struct.unpack_from("<HB", p)
         if len(p) != n + 3:
             raise ValueError("Bad HCI command")
@@ -149,6 +158,7 @@ class Controller:
             self.hello()
         elif kind == 3:
             self.stats["resets"] += 1
+            self.config = 0
             self.interrupt = False
             self.receives.clear()
         elif kind == 6 or kind == 7:
@@ -167,7 +177,7 @@ class Controller:
             payload = b""
             status = 0
             if ty == 0x80 and req == 6 and val in (256, 512):
-                payload = (self.device if val == 256 else CONFIG)[:size]
+                payload = (self.device if val == 256 else self.descriptor)[:size]
                 size = len(payload)
             elif ty == 0x20:
                 self.command(data[10:])
@@ -264,6 +274,7 @@ def boot(accel="tcg", image=None, revision=None, files=None, *, trace=None):
                 (dest / name).write_bytes(files[name])
             args = [arg.replace("file=usb.img", "file=fat:stick") for arg in args]
         args[args.index("qemu-xhci,id=xhci")] += ",addr=14.0,p2=8,p3=8"
+        # Exercise product selection independently of port with ax211-alt.
         port = 2 if revision in ("ax211", "ax211-rsa") else 6
         args += [
             "-chardev",

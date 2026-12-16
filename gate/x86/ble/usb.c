@@ -4,6 +4,7 @@
 #include "seed.h"
 
 u32 usb_product;
+struct usb_caps usb_caps;
 #define LIMIT ms(2500)
 #define REG(p, off) (*(volatile u32 *)((u64)(p) + (off)))
 #define WIDE(p, off) (*(volatile u64 *)((u64)(p) + (off)))
@@ -12,10 +13,15 @@ struct trb {
     u32 length, flags;
 };
 static _Alignas(4096) volatile struct trb rings[7][256];
-static _Alignas(4096) u8 in[4096], out[4096], scratch[32][4096];
-static _Alignas(64) u64 dcbaa[2], buffers[32], segment[2];
+/* HCSPARAMS2 specifies a ten-bit count. Reserve zero-filled pages in
+ * the loaded image and publish only the controller's requested subset. */
+enum { MAX_SCRATCH = 1023 };
+static _Alignas(4096) u8 in[4096], out[4096], scratch[MAX_SCRATCH][4096];
+static _Alignas(4096) u64 buffers[MAX_SCRATCH];
+static _Alignas(64) u64 dcbaa[2], segment[2];
 static _Alignas(4096) u8 packets[6][512];
 static u32 pos[7], done[6], lengths[6], stride, slot;
+static u32 event_size, interval;
 static u64 bell, irq, op;
 
 static u32 pci(u32 index) {
@@ -111,8 +117,8 @@ void usb_send(const u8 *packet, u32 n) {
 }
 
 static void receive(u32 ep) {
-    lengths[ep] = 64;
-    post(ep, (u64)packets[ep], 64, (1 << 10) | 32 | 4);
+    lengths[ep] = ep == 3 ? event_size : 64;
+    post(ep, (u64)packets[ep], lengths[ep], (1 << 10) | 32 | 4);
     ring(ep);
 }
 
@@ -129,11 +135,48 @@ u32 usb_receive(u32 ep, u8 *packet) {
 
 static void endpoint(u32 ep, u32 type) {
     u32 *p = (void *)(in + stride * (ep + 1));
-    p[0] = ep == 3 ? 3 << 16 : 0; /* full-speed interrupt every 1 ms */
-    p[1] = (64 << 16) | (type << 3) | 6;
+    u32 size = ep == 3 ? event_size : 64;
+    p[0] = ep == 3 ? interval << 16 : 0;
+    p[1] = (size << 16) | (type << 3) | 6;
     p[2] = (u32)(u64)rings[ep] | 1;
     p[3] = (u64)rings[ep] >> 32;
-    p[4] = 64 | (ep == 3 ? 64 << 16 : 0);
+    p[4] = size | (ep == 3 ? size << 16 : 0);
+}
+
+/* The port selects where to look. Only the returned Intel product ID
+ * selects a version query and firmware family. */
+static u32 product(const u8 *d) {
+    if (d[0] != 18 || d[1] != 1 || d[7] != 64 || word(d + 8) != 0x8087) return 0;
+    if ((d[4] || d[5] || d[6]) && (d[4] != 0xe0 || d[5] != 1 || d[6] != 1)) return 0;
+    u32 id = word(d + 10);
+    return id == 0x0033 || id == 0x0aaa ? id : 0;
+}
+
+static u32 interfaces(const u8 *d, u32 size) {
+    if (size < 39 || size > 512 || d[0] != 9 || d[1] != 2 || word(d + 2) != size || !d[5])
+        return 0x224;
+    u32 mask = 0, match = 0;
+    for (u32 i = 9; i < size; i += d[i]) {
+        const u8 *p = d + i;
+        if (p[0] < 2 || p[0] > size - i) return 0x225;
+        if (p[1] == 4) {
+            if (match) break;
+            match = p[0] >= 9 && !p[2] && !p[3] && p[5] == 0xe0 && p[6] == 1 && p[7] == 1;
+        }
+        if (!match || p[1] != 5 || p[0] < 7) continue;
+        u32 packet = word(p + 4);
+        if (p[2] == 0x81 && p[3] == 3 && packet && packet <= 64 && p[6]) {
+            event_size = packet;
+            /* bInterval is in full-speed frames. Round down to a power
+             * of two and convert to the xHCI microframe exponent. */
+            interval = 3;
+            for (u32 frames = p[6]; frames > 1; frames >>= 1) interval++;
+            mask |= 1;
+        }
+        if (p[2] == 0x02 && p[3] == 2 && packet == 64) mask |= 2;
+        if (p[2] == 0x82 && p[3] == 2 && packet == 64) mask |= 4;
+    }
+    return mask == 7 ? 0 : 0x226;
 }
 
 static void address(u32 port) {
@@ -149,26 +192,15 @@ static void address(u32 port) {
     wait_ticks(ms(10));
     control(0x01000680, 0, 18);
     u8 *d = packets[1];
-    if (d[0] != 18 || d[1] != 1 || d[4] != 0xe0 || d[5] != 1 || d[6] != 1 || d[7] != 64 ||
-        word(d + 8) != 0x8087 || word(d + 10) != usb_product)
-        stop(0x223);
+    usb_product = product(d);
+    if (!usb_product) stop(0x223);
     control(0x02000680, 0, 9);
     u32 size = word(d + 2);
-    if (size < 39 || size > 512 || d[5] != 1) stop(0x224);
+    if (size < 39 || size > 512) stop(0x224);
     control(0x02000680, 0, size);
-    u32 mask = 0, match = 0;
-    for (u32 i = 0; i + 2 <= size; i += d[i]) {
-        u8 *p = d + i;
-        if (p[0] < 2 || p[0] > size - i) stop(0x225);
-        if (p[1] == 4)
-            match = p[0] >= 9 && !p[2] && !p[3] && p[5] == 0xe0 && p[6] == 1 && p[7] == 1;
-        if (match && p[1] == 5 && p[0] >= 7 && word(p + 4) == 64) {
-            if (p[2] == 0x81 && p[3] == 3 && p[6] == 1) mask |= 1;
-            if (p[2] == 0x02 && p[3] == 2) mask |= 2;
-            if (p[2] == 0x82 && p[3] == 2) mask |= 4;
-        }
-    }
-    if (mask != 7) stop(0x226);
+    u32 error = interfaces(d, size);
+    if (error) stop(error);
+    u32 config = d[5];
     REG(in, 4) = 0x39;
     REG(in, stride) = (5 << 27) | (1 << 20);
     endpoint(3, 7);
@@ -176,7 +208,7 @@ static void address(u32 port) {
     endpoint(5, 6);
     post(0, (u64)in, 0, (12 << 10) | (slot << 24));
     finish(0);
-    control(0x00010900, 0, 0);
+    control((config << 16) | 0x0900, 0, 0);
     receive(3);
     receive(5);
 }
@@ -202,6 +234,29 @@ static void reset_controller(u64 addr) {
     wait_reg(addr + 4, 1 << 11, 0, 0x237);
 }
 
+static u32 read_caps(u64 base, u32 port) {
+    u32 length = REG(base, 0) & 255;
+    if (length < 32 || (length & 3)) return 0x23c;
+    op = base + length;
+    usb_caps.hcs1 = REG(base, 4);
+    usb_caps.hcs2 = REG(base, 8);
+    usb_caps.pages = REG(op, 8);
+    /* Reject absent MMIO before treating all ones as a large request. */
+    if (!usb_caps.hcs1 || usb_caps.hcs1 == ~0u || usb_caps.hcs2 == ~0u ||
+        usb_caps.pages == ~0u)
+        return 0x23d;
+    /* xHCI 5.3.4: Hi is bits 25:21, Lo is 31:27. Bit 26 is Restore. */
+    usb_caps.count = ((usb_caps.hcs2 >> 21) & 31) * 32 + (usb_caps.hcs2 >> 27);
+    if ((usb_caps.hcs1 >> 24) < port) return 0x23e;
+    if (!(usb_caps.pages & 1)) return 0x23f;
+    return 0;
+}
+
+static void prepare_scratch(void) {
+    for (u32 i = 0; i < usb_caps.count; i++) buffers[i] = (u64)scratch[i];
+    dcbaa[0] = usb_caps.count ? (u64)buffers : 0;
+}
+
 void usb_init(void) {
     u32 id = pci(0);
     phase("XHCI", id);
@@ -216,12 +271,11 @@ void usb_init(void) {
      * firmware-assigned BAR and only request bus mastering after reset. */
     u16 command = pci(4) | 2;
     __asm__ volatile("outw %%ax,%%dx" ::"a"(command), "d"(0xcfc) : "memory");
-    op = base + (REG(base, 0) & 255);
+    u32 error = read_caps(base, port);
+    if (error) stop(error);
     bell = base + (REG(base, 20) & ~3u);
     irq = base + (REG(base, 24) & ~31u) + 32;
     stride = REG(base, 16) & 4 ? 64 : 32;
-    u32 n = REG(base, 8), count = ((n >> 16) & 0x3e0) | (n >> 27);
-    if (count > 32 || !(REG(op, 8) & 1) || (REG(base, 4) >> 24) < port) stop(0x233);
     for (u32 off = REG(base, 16) >> 16, i = 0; off && i < 64; i++) {
         u32 cap = REG(base, off * 4);
         if ((cap & 255) == 1) legacy_handoff(base + off * 4, cap);
@@ -233,8 +287,7 @@ void usb_init(void) {
     reset_controller(op);
     command = pci(4) | 6;
     __asm__ volatile("outw %%ax,%%dx" ::"a"(command), "d"(0xcfc) : "memory");
-    for (u32 i = 0; i < count; i++) buffers[i] = (u64)scratch[i];
-    if (count) dcbaa[0] = (u64)buffers;
+    prepare_scratch();
     dcbaa[1] = (u64)out;
     REG(op, 56) = 1;
     WIDE(op, 48) = (u64)dcbaa;
@@ -249,7 +302,6 @@ void usb_init(void) {
     /* The test host can model either internal device. Only touch the
      * recorded root port on a physical machine. */
     if (id == 0x000d1b36 && (REG(op, 0x400 + 9 * 16) & 1)) port = 10;
-    usb_product = port == 10 ? 0x0033 : 0x0aaa;
     u64 status = op + 0x400 + (port - 1) * 16;
     REG(status, 0) = 1 << 9;
     wait_reg(status, 1, 1, 0x239);
