@@ -301,6 +301,45 @@ The program does not issue storage commands. Physical disk writes have
 not been instrumented. The target busy-polls a CPU. Stay with it during
 testing.
 
+## Run a visible remote experiment
+
+On a fresh target the status must say `empty` with no upload pending.
+This test installs programs and temporarily changes RAM bytes 32 through 36.
+Use a disposable session. First try a virtual boot from the source checkout
+with the x86-ble image built.
+
+```sh
+python3 -m bench.ble_remote --accel tcg
+```
+
+For the Predator, use the private **session** file from the
+[audio pairing procedure](#audio-pairing) or a verified session saved
+after manual or QR entry. No camera or microphone is opened here.
+
+```sh
+key="${XDG_RUNTIME_DIR:?}/positron-ble.key"
+uv run --no-project --with bleak==3.1.0 python -m bench.ble_remote --key-file "$key"
+```
+
+Expect the [PCI probe](probe.seed) to return `A36D8086` twice, including
+after the target rejects an incorrect digest. The [sum program](sum.seed)
+must return 91 and the operator must read it back before and after reconnect.
+The test saves the original five bytes in memory, restores them and checks
+them before sending the display program. A broken link or interrupted
+operator can prevent cleanup.
+
+Look under **LOCAL PAD** for `REMOTE RUN / BLE`, the controller ID, the
+calculation, `SUM = 91` and `RECONNECT OK`. **ADVERTISING** means the radio
+is available again. The report stays until typing or program output scrolls
+it away. The final halted program prints the operator's checked results, so
+its r0 is zero. The sum is in the report and the operator's JSON output.
+
+To repeat on that same boot, append `--repeat-after N`, replacing N with
+the prior report's `final_next`. Only do this if the previous display is
+still disposable. The bench checks NEXT, halted state, code size, final
+instruction position and empty staging. These checks cannot establish
+code identity. A new boot or F2 invalidates the session file.
+
 ## What to record
 
 Record the EFI hash, hardware revision, last status and eight-digit detail,

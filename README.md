@@ -124,8 +124,13 @@ checks three Intel firmware pairs. On the other computer,
 load [type.seed](gate/x86/ble/type.seed) to use the built-in keyboard in a
 program. The [screen](bench/results/x86-ble/console.png) shows who receives
 each keystroke. The old numeric operator remains at `EFI/POSITRON/LINK2.EFI`.
-The [remote experiment plan](PLAN.md#remote-experiments-on-the-predator)
-separates live program changes from future loader updates and recovery.
+[Two remote trials](bench/results/X86-BLE.md#remote-program-replacement)
+on one Predator boot rejected a wrong digest, ran the original program
+again and preserved the sum across reconnect. The [repeatable
+experiment](gate/x86/ble/README.md#run-a-visible-remote-experiment)
+leaves the results under **LOCAL PAD** even when the header returns to
+**ADVERTISING**. [Loader replacement](PLAN.md#remote-experiments-on-the-predator)
+still requires a USB update.
 
 For the numeric experiment, [select the saved loader](gate/x86/ble/README.md#restore-the-numeric-operator).
 To [keep Codex on the Windows operator](gate/x86/OPERATOR.md#continue-on-windows),

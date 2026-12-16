@@ -14,7 +14,7 @@ from hashlib import sha256
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from bench import ble_timing
+from bench import ble_remote, ble_timing
 from harness import x86_ble as ble
 from tools import build_x86, x86_audio_pair, x86_ble_kit
 
@@ -300,6 +300,34 @@ class MachineTests(unittest.IsolatedAsyncioTestCase):
 
     async def transfer(self, packet):
         return self.call(packet)
+
+    async def test_remote_trial_requires_disposable_state_and_restores_nonzero_ram(self):
+        class Link:
+            transfer = self.transfer
+
+            async def reconnect(link):
+                self.lib.att_reset()
+
+        link = Link()
+        await self.op.request()
+        original = b"saved"
+        await self.op.write(32, original)
+        display = ble_remote.display_program(ble_remote.result_lines(0, 91))
+        await self.op.install(display)
+        prior = await self.op.request(ble.RUN)
+        for wrong in (None, prior.next - 1):
+            with self.assertRaisesRegex(ValueError, "Expected"):
+                await ble_remote.exercise(link, self.key, 0, wrong)
+        self.assertEqual((await self.op.request()).next, prior.next)
+        report = await ble_remote.exercise(link, self.key, 0, prior.next)
+        current = await self.op.request()
+        self.assertEqual(current.next, report["final_next"])
+        self.assertEqual((current.state, current.size, current.staged), ("halted", len(display), 0))
+        self.assertEqual(await self.op.read(32, len(original)), original)
+        staged = await self.op.request(ble.BEGIN, data=ble.assemble("halt"))
+        with self.assertRaisesRegex(ValueError, "Pending upload"):
+            await ble_remote.exercise(link, self.key, 0, staged.next)
+        self.assertEqual((await self.op.request()).staged, 4)
 
     async def test_request_and_reply_binding(self):
         await self.op.request()

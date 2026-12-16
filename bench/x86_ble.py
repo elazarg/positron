@@ -26,7 +26,7 @@ def check(condition, message):
         raise ValueError(message)
 
 
-def panel(ppm):
+def panel(ppm, *, glyphs=GLYPHS):
     header = re.match(rb"P6\n(\d+) (\d+)\n255\n", ppm)
     w, h = map(int, header.groups())
     k = min(w // 544, h // 384)
@@ -45,7 +45,7 @@ def panel(ppm):
                 )
                 for r in range(7)
             )
-            return GLYPHS.get(rows, "?")
+            return glyphs.get(rows, "?")
 
         return "".join(digit(x + 12 * i) for i in range(n))
 

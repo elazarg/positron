@@ -491,6 +491,47 @@ The KVM and TCG audio benches produced the same results as the prior
 use the [session commands](../../gate/x86/ble/README.md#audio-pairing)
 and repeat the second command after disconnect.
 
+## Remote program replacement
+
+On 16 December 2026 a fresh ThinkPad process reused the verified session
+from the [F3 trial](#physical-reception). The [measurements](x86-ble/remote.json)
+cover two runs on the same Predator boot. Neither needed an additional
+pairing, USB move, reboot, manual recovery or automatic transport retry.
+
+| Observation | First run | Repeat |
+|---|---:|---:|
+| PCI identity before and after rejection | A36D8086 | A36D8086 |
+| NEXT across rejected install | 5 → 5 | 27 → 27 |
+| NEXT across planned reconnect | 13 → 13 | 35 → 35 |
+| Byte 36 across reconnect | 5B → 5B | 5B → 5B |
+| Discovery and connection | 6.632 s | 6.580 s |
+| First status through RAM restoration | 12.318 s | 12.947 s |
+| Print result on target | Separate upload, untimed | 5.580 s |
+
+The [operator](../ble_remote.py) staged the sum program but supplied the
+probe's SHA-256 digest. A verified rejection left the prior receipt intact.
+After RESTART cleared r0 and the program counter, the original probe read
+the same PCI identity. The correct digest then installed the staged bytes
+without a second upload. The four inputs and zero output marker survived.
+The sum was 91 in r0 and at offset 36. A fresh status after disconnect
+matched the last command receipt. The operator restored and reread the five
+original RAM bytes. These checks exercise rejection before installation.
+Recovery from a faulty program that has already run is a separate question.
+
+The first run left the radio advertising with no local output. We sent
+a 564-byte program to print the verified results. The user confirmed the
+report on the Predator. The second run included this step automatically,
+taking about 25.1 seconds from discovery through the last RUN reply.
+An independent status read found NEXT 45, a halted display program at
+instruction 141 and no staged bytes. The program prints a summary assembled
+by the operator. It does not independently verify the measurements.
+
+Follow the [visible experiment instructions](../../gate/x86/ble/README.md#run-a-visible-remote-experiment)
+and use the reported final NEXT for a repeat. The [QEMU runs](x86-ble/remote.json)
+checked all five lines by reading the framebuffer after disconnect on KVM
+and TCG. The model reports PCI identity 000D1B36. The EFI hash comes from
+the earlier SanDisk readback. The guest offers no running image attestation.
+
 ## Physical evidence and open work
 
 The Predator PH315-52 reported Intel USB host 8086:A36D and Bluetooth

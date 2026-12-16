@@ -552,18 +552,23 @@ services end. There is no independent recovery path, general hardware
 inspector or storage writer. A radio failure before advertising can still
 require someone at the machine.
 
-**Next run.** Use [probe.seed](gate/x86/ble/probe.seed) to check
-`0xa36d8086`, then [sum.seed](gate/x86/ble/sum.seed) with the four
-documented inputs. Expect `0x5b` at offset 36 across a disconnect.
-Try an invalid replacement only with disposable program state. Check the
-published code still runs and preserve the result under
-`bench/results/x86-ble/` without session material.
+**Step 1 passed twice on one Predator boot.** The [remote trial](bench/results/X86-BLE.md#remote-program-replacement)
+confirmed the original probe still ran after a rejected install, replaced
+it with the sum program and restored the five test bytes. The repeat took
+about 25 seconds including discovery, reconnect and a persistent on-screen
+report. Neither trial required moving the USB, rebooting or pairing again.
+
+**Next experiment.** Model the read-only diagnostics in step 2. Include a
+visible last result and separate it from the current connection state.
+The current ADVERTISING header returns whenever the operator disconnects.
+The [operator-side display program](gate/x86/ble/README.md#run-a-visible-remote-experiment)
+can already leave results on screen without changing the loader.
 
 **Proposed order for the x86 experiment**
 
 | Step | Work | Evidence to advance |
 |---|---|---|
-| 1. Repeat a remote experiment on the current boot | Use the existing operator from a fresh process. Check status, run the identity probe, replace it with a second checked program, reconnect and inspect the result. Keep the previous source and save any data the trial will change. | On the Predator, verify the expected device ID, a value retained across replacement, rejection of an invalid upload and a working predecessor. Record elapsed times, retries and local interventions. Target zero USB moves and zero extra pairings. |
+| 1. Remote program replacement, demonstrated | [Probe, reject, replace, reconnect and display](bench/results/X86-BLE.md#remote-program-replacement) | Two trials, no automatic retries or local recovery. The user confirmed the first report on the local pad. |
 | 2. Make failures observable | Keep experiment logic on the ThinkPad. Prototype a small read-only report of build identity, boot phase, chosen firmware, USB retry counts and last program fault. Exclude credentials, local pad text and arbitrary memory. First run it in QEMU. | Distinguish a program fault, a lost reply and a radio error from a healthy run. A fresh operator can tell which action finished. Keep a local diagnostic for failures before Bluetooth starts. |
 | 3. Try replaceable code in RAM | Keep a known-good keyboard, timer and operator connection in a small supervisor. Reuse the separate [x86 recovery tests](bench/results/X86-BOOT.md) to test isolation. Validate a candidate before activation and keep the previous version available until a new operator query succeeds. | In QEMU, interrupt an upload, corrupt it, hang a candidate and drop the link during activation. Each case must leave a working command path and a known active version. Demonstrate normal typing, F2 revocation and rollback. Account for the full trusted code and DMA ownership. |
 | 4. Test the supervisor on hardware | Bundle the proven diagnostics and recovery changes into one planned USB update. Preserve the known-good boot option. Repeat the RAM trials on the Predator, then test the ThinkPad as target. | Two successive replacements and one failed replacement recover without moving the stick. Separately record cold and warm starts, including whether [00200504 recovery](bench/results/X86-BLE.md#bulk-receive-recovery) actually ran. |
@@ -574,9 +579,9 @@ uses 1,919 of the 2,000 Stage I lines. Measure the new boundary before
 committing to a supervisor design. Start steps 2–3 in emulation. A RAM
 replacement does not change the next boot. A driver that owns the only
 control link needs independent recovery before it can be exchanged safely.
-Keep that question separate from the application loop. Native Wi-Fi,
-more hardware families and internal installation can wait for the first
-repeatable loop.
+Keep that question separate from the application loop. Prioritize
+diagnostics and recovery ahead of additional hardware families
+and internal installation.
 
 ### Compatibility and operator integration
 
