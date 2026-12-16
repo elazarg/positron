@@ -497,6 +497,13 @@ autonomous, auditable holder of the machine authority it was given.
 
 ### 5.5 A continuing mission under a replaceable operator
 
+A [development adapter](bench/operator/MEDIATED.md) can route each live
+projection through a terminal. A short digest binds the reply to a turn.
+It carries no authentication. The normal worker channel still checks
+the request and deadline. This lets us score decisions separately from
+the adapter. The pilot agent can read the fixtures and code, so these
+runs cannot measure judgment on unseen incidents.
+
 The next experiment gives the external operator responsibility for an outcome
 over time. Two things can go wrong independently. The installed world can
 violate an obligation, and the operator's own attempts to understand or repair

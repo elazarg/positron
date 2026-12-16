@@ -1,5 +1,9 @@
 # A replaceable worker on a live echo service (E0 and E1)
 
+**17 December update.** Separate [agent-mediated development pilots](../operator/MEDIATED.md)
+added three E0 trials including a late confirmation.
+The historical results below retain their original scope.
+
 On 16 December 2026 a scripted worker process ran the first two experiments
 of the [operator design](../operator/OVERSIGHT.md) against the four-hart
 [interactive world](../../worlds/interactive/world.json) in QEMU 10.2.1 on

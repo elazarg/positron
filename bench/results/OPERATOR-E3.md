@@ -1,5 +1,9 @@
 # A supervised record service across two arms (E3)
 
+**17 December update.** Separate [agent-mediated development pilots](../operator/MEDIATED.md)
+added two E3 trials with known conditions.
+The historical results below retain their original scope.
+
 **16 December 2026 · frozen at commit `2a4f52d` · QEMU 10.2.1 `virt`, TCG · rustc 1.97.1 · Python 3.14.4 · no model was run**
 
 [E3](../operator/OVERSIGHT.md#e3--decide-what-the-ai-contributed) asks what

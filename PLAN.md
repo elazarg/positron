@@ -51,7 +51,9 @@ Order 3 and the research row have not started.
   relay and of both. [E3](bench/results/OPERATOR-E3.md) compares a fixed
   policy with the scripted worker on 22 incidents. A resident copy of the scripted
   worker [shadows the external one](bench/results/OPERATOR-E4-RESIDENT.md)
-  with no authority. No worker model has run.
+  with no authority. Five [live agent pilots](bench/operator/MEDIATED.md) now cover
+  two exposed cases in each workload and one repeat. Keep the held-out
+  comparison separate.
   A [physical observer](bench/results/X86-BLE.md#observer-replacement)
   now reuses the journal and E0 scorer on the live Predator controller.
   Replacing the observer leaves the sole writer in place. On a disposable
@@ -770,8 +772,10 @@ the mission even if a small program meets it more cheaply.
    p95 budget (the proposed 10 ms could not tell the conditions apart).
    [Report](bench/results/OPERATOR-E0-E1.md). On the gate with the watchdog
    repair 26 reruns kept their verdicts, and the supervisor now reads the
-   gate's heartbeat. No model has run, so the live-worker part of the exit
-   is open.
+   gate's heartbeat. In [three exposed agent runs](bench/operator/MEDIATED.md)
+   on 17 December, a live model directed both repairs and left the healthy
+   control alone. One late decision left continuity unknown. Test an
+   isolated worker on unseen projections before drawing a comparison.
 - [ ] **E1 — Make the operator replaceable mid-decision.** Exercise the
    same runner at each interruption point from recorded intent through client
    verification. Force a stale worker to reply after replacement. Exit when
@@ -809,7 +813,10 @@ the mission even if a small program meets it more cheaply.
    38 incident trials. The scripted worker restored it in 25, never after a
    cut of the client's network path or a slowed disk, and in all 12 trials
    with a second cause it reverted its own correct change and escalated.
-   The model arm is not run. The latency budget is the report author's
+   The held-out model arm remains open. Two new
+   [development trials](bench/operator/MEDIATED.md) passed all checks
+   with model-directed decisions. Both conditions were known to the agent.
+   The latency budget is the report author's
    choice from one calibration. Found on the way: the supervisor's
    stale-evidence guard tries to revert the worker's change when the bridge
    is lost, nothing decides after an escalation, and restarting the machine
