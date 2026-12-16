@@ -463,6 +463,34 @@ class TestBodyCodecs(unittest.TestCase):
         (got,) = FrameDecoder().feed(frame)
         self.assertEqual(decode_cmd(Verb.POKE, got.body)["data"], data)
 
+    def test_a_reply_of_the_wrong_shape_is_a_protocol_error(self):
+        # Every fixed-size reply, one byte short and one byte long. The frame
+        # had a good CRC, so the decoder is the first thing to see the fault,
+        # and it must name it rather than leak `struct.error`.
+        for verb, good in (
+            (Verb.TICK, codec.encode_reply(Verb.TICK, 100_000)),
+            (Verb.SYSREG, codec.encode_reply(Verb.SYSREG, 7)),
+            (Verb.PREPARE, codec.encode_reply(Verb.PREPARE, (3, 4))),
+        ):
+            for body in (good[:-1], good + b"\0", b""):
+                with self.subTest(verb=verb.name, length=len(body)):
+                    with self.assertRaisesRegex(
+                            codec.ProtocolError, verb.name.lower()):
+                        codec.decode_reply(verb, body)
+            # The control: the right shape still decodes.
+            codec.decode_reply(verb, good)
+
+    def test_events_naks_and_commands_of_the_wrong_shape_are_protocol_errors(self):
+        with self.assertRaisesRegex(codec.ProtocolError, "hello event"):
+            codec.decode_event(schema.Event.HELLO, b"\0" * 7)
+        with self.assertRaisesRegex(codec.ProtocolError, "tick event"):
+            codec.decode_event(schema.Event.TICK, b"\0" * 15)
+        with self.assertRaisesRegex(codec.ProtocolError, "nak detail"):
+            codec.decode_nak(b"\x01\x02\x03")
+        self.assertEqual(codec.decode_nak(b""), 0, "an empty detail is zero, not a fault")
+        with self.assertRaisesRegex(codec.ProtocolError, "peek command"):
+            codec.decode_cmd(Verb.PEEK, b"\0" * 5)
+
     def test_unknown_verb_raises(self):
         with self.assertRaises(ValueError):
             decode_cmd(Verb(0x7F), b"")

@@ -53,6 +53,35 @@ from ..verbs.api import (
 )
 from .machine import Machine, MachineConfig
 
+#: What a flattened device tree may claim as its own size before the mind
+#: declines to read it. The header is machine data: believing a `totalsize` of
+#: 0xffffffff means a million 4 KiB round trips and four gigabytes held in the
+#: harness, on the word of eight bytes nothing has checked. The puppet applies
+#: the same bounds (`puppet.py::_find_dtb`).
+DTB_MIN_LEN = 64
+DTB_MAX_LEN = 1 << 20
+
+
+class UnknownNak(int):
+    """A refusal reason this harness has no name for.
+
+    The gate is allowed to be newer than the harness. `VerbError.reason` is
+    read through `.name` by the transcript, the shell and replay, so this
+    stands where a `Nak` would and says `unknown_nak_<n>` instead of borrowing
+    the name of a reason the gate did not give.
+    """
+
+    @property
+    def name(self) -> str:
+        return f"UNKNOWN_NAK_{int(self)}"
+
+    @property
+    def value(self) -> int:
+        return int(self)
+
+    def __repr__(self) -> str:
+        return f"<UnknownNak {int(self)}>"
+
 
 class _Wire(Protocol):
     def settimeout(self, timeout: float | None) -> None: ...
@@ -114,7 +143,19 @@ class GatePortRig(Rig):
         self._dtb: object | None = None
         self._last_tick = 0.0
         self._event_sink: Callable[[Event], None] | None = None
+        #: The delivery queue is appended to by whichever thread is pumping and
+        #: handed over by whichever thread polls; those need not be the same.
+        self._events_lock = threading.Lock()
+        #: Keepalive reads, counted three ways so a lease is evidence rather
+        #: than hope: sent, answered by the gate, and given up on.
         self._keepalives = 0
+        self._ka_sent = 0
+        self._ka_unanswered = 0
+        #: Tag of the one keepalive read still waiting for its answer, if any.
+        self._ka_tag: int | None = None
+        self._ka_deadline = 0.0
+        self._last_answer = 0.0
+        self._dtb_problem: str | None = None
         #: One port, one conversation at a time. Reentrant because a verb's
         #: own frame pump legitimately re-enters from the same thread.
         self._port_lock = threading.RLock()
@@ -229,7 +270,15 @@ class GatePortRig(Rig):
         self.close()
         self._hello = None
         self._dec = FrameDecoder()
-        self._events.clear()
+        with self._events_lock:
+            self._events.clear()
+        # Everything timed against the previous machine is void. A stale
+        # `_last_tick` in particular would have the liveness check declare the
+        # new machine dead for the old one's silence, on the first poll.
+        self._last_tick = 0.0
+        self._last_sent = 0.0
+        self._last_answer = 0.0
+        self._ka_tag = None
         return self.hello()
 
     def close(self) -> None:
@@ -279,33 +328,64 @@ class GatePortRig(Rig):
         self._last_sent = time.monotonic()
         return self._tag
 
-    def _pump(self, timeout: float) -> list[Frame]:
-        """Read whatever the wire has, sorting events aside from replies."""
+    def _readable_now(self) -> bool:
+        """Whether a read would return at once. Unknown counts as yes."""
+        fileno = getattr(self._sock, "fileno", None)
+        if fileno is None:
+            return True
+        try:
+            return bool(select.select([fileno()], [], [], 0)[0])
+        except (OSError, ValueError):
+            return True  # let the read itself say what is wrong with the port
+
+    def _pump(self, timeout: float, settling: bool = False) -> list[Frame]:
+        """Read whatever the wire has, sorting events aside from replies.
+
+        Returns as soon as a reply or refusal arrives, or after `timeout`. With
+        `settling`, also as soon as the outstanding keepalive is answered.
+
+        A read that returns nothing is not a timeout. Sockets and ttys say
+        "the other end is gone" with a zero-length read, and treating that as
+        quiet spins on a dead descriptor until the verb timeout and then
+        reports that the machine did not answer, when in fact nobody was
+        asked.
+        """
         if self._sock is None:
             raise RigClosed("the port is closed")
         out: list[Frame] = []
         deadline = time.monotonic() + timeout
         while True:
+            # The wire has a 50 ms transaction timeout. Even a zero-duration
+            # poll would otherwise block until a heartbeat.
+            if timeout <= 0 and not self._readable_now():
+                return out
+            data: bytes | None
             try:
-                # The QEMU socket has a 50 ms transaction timeout. Even a
-                # zero-duration poll would otherwise block until a heartbeat.
-                if (timeout <= 0 and isinstance(self._sock, socket.socket)
-                        and not select.select([self._sock], [], [], 0)[0]):
-                    return out
                 data = self._sock.recv(65536)
             except (socket.timeout, TimeoutError, BlockingIOError):
-                data = b""
+                data = None
             except OSError as exc:
                 raise RigClosed(f"the port dropped: {exc}") from exc
+            if data is not None and not data:
+                raise RigClosed(
+                    "the port dropped: the other end closed it (end of stream)")
             if data:
                 if self._log is not None:
                     self._log.write(b"<" + data)
                 for frame in self._dec.feed(data):
                     if frame.kind is Kind.EVENT:
                         self._absorb(frame)
+                    elif self._ka_tag is not None and frame.tag == self._ka_tag:
+                        # The gate answered a keepalive read. A refusal counts:
+                        # the backstop asks whether the gate *heard* a frame.
+                        self._ka_tag = None
+                        self._keepalives += 1
+                        self._last_answer = time.monotonic()
                     else:
                         out.append(frame)
             if out or time.monotonic() >= deadline:
+                return out
+            if settling and self._ka_tag is None:
                 return out
 
     def _absorb(self, frame: Frame) -> None:
@@ -324,12 +404,28 @@ class GatePortRig(Rig):
             return
         if ev is schema.Event.TRAP:
             fields["cause_name"] = _cause_name(fields["cause"])
+        elif ev is schema.Event.TICK:
+            # Stamped when heard, not when somebody drains the queue: a lease
+            # that renews without polling must not make the gate look dead.
+            self._last_tick = time.monotonic()
         self._queue_event(Event(ev.name.lower(), fields))
 
     def _queue_event(self, event: Event) -> None:
-        self._events.append(event)
+        with self._events_lock:
+            self._events.append(event)
         if self._event_sink is not None:
             self._event_sink(event)
+
+    def _take_events(self) -> list[Event]:
+        with self._events_lock:
+            out, self._events = self._events, []
+        return out
+
+    def requeue_events(self, events: list[Event]) -> None:
+        """Put back, at the head of the queue, events a helper took but did not use."""
+        if events:
+            with self._events_lock:
+                self._events[0:0] = events
 
     def _await_kind(self, kind: Kind, op: int, timeout: float) -> Frame:
         deadline = time.monotonic() + timeout
@@ -338,12 +434,14 @@ class GatePortRig(Rig):
                 if frame.kind is kind and frame.op == op:
                     return frame
             if kind is Kind.EVENT:
-                for i, ev in enumerate(self._events):
-                    if ev.name == schema.Event(op).name.lower():
-                        self._events.pop(i)
-                        return Frame(kind, op, 0, codec.encode_event(
-                            schema.Event(op),
-                            **{k: v for k, v in ev.fields.items() if k != "cause_name"}))
+                with self._events_lock:
+                    for i, ev in enumerate(self._events):
+                        if ev.name == schema.Event(op).name.lower():
+                            self._events.pop(i)
+                            return Frame(kind, op, 0, codec.encode_event(
+                                schema.Event(op),
+                                **{k: v for k, v in ev.fields.items()
+                                   if k != "cause_name"}))
         raise RigClosed(f"the gate never sent {schema.event_name(op)}")
 
     def _txn(self, verb: Verb, body: bytes = b""):
@@ -363,6 +461,10 @@ class GatePortRig(Rig):
             return self._txn_locked(verb, body)
 
     def _txn_locked(self, verb: Verb, body: bytes = b""):
+        # One outstanding command at a time, keepalives included: a read still
+        # waiting for its answer is collected (or given up on) before the verb
+        # goes out, so the two never share the gate's receive path.
+        self._settle_keepalive(self.cfg.timeout)
         tag = self._send(verb, body)
         deadline = time.monotonic() + self.cfg.timeout
         while time.monotonic() < deadline:
@@ -379,7 +481,7 @@ class GatePortRig(Rig):
                         # refusal reported as the wrong reason is worse than one
                         # reported as unknown.
                         raise VerbError(
-                            Nak.BAD_ARGS,
+                            UnknownNak(frame.op),  # type: ignore[arg-type]
                             f"{verb.name.lower()}: the gate refused with reason "
                             f"{frame.op}, which this harness does not know "
                             f"(detail 0x{detail:x})", detail) from None
@@ -474,16 +576,51 @@ class GatePortRig(Rig):
     # -- events ------------------------------------------------------------
 
     def poll_events(self, timeout: float = 0.0) -> list[Event]:
-        # Holds the same lock as `_txn`: the keepalive thread reads frames off
-        # the very same port a verb is waiting on an answer from.
-        with self._port_lock:
-            self._keepalive()
-            self._pump(timeout)
-            out, self._events = self._events, []
-            if any(ev.name == "tick" for ev in out):
-                self._last_tick = time.monotonic()
+        """Drain events, for at most `timeout` seconds (`Rig.poll_events`).
+
+        Three things used to make that bound false, and each is closed here.
+
+        * The keepalive was a full transaction, so a zero-timeout poll could
+          wait the whole verb timeout for its answer. It is now sent and left:
+          whichever pump next sees the answer counts it.
+        * The port lock was taken unconditionally, so a poll queued behind
+          another thread's verb. It now waits for the lock no longer than the
+          poll itself may take, and otherwise hands over what is already
+          queued. The thread holding the lock is talking to the gate, which is
+          all a keepalive would have achieved.
+        * A long poll sent one keepalive and then listened in silence, so
+          `events 60` parked the machine it was watching. It now listens in
+          slices and renews between them.
+        """
+        budget = max(0.0, timeout)
+        deadline = time.monotonic() + budget
+        # Holds the same lock as `_txn`: a poll reads frames off the very same
+        # port a verb is waiting on an answer from.
+        if budget > 0:
+            locked = self._port_lock.acquire(timeout=budget)
+        else:
+            locked = self._port_lock.acquire(blocking=False)
+        if not locked:
+            return self._take_events()
+        try:
+            while True:
+                self._keepalive()
+                remaining = deadline - time.monotonic()
+                self._pump(max(0.0, min(remaining, self._poll_slice())))
+                if time.monotonic() >= deadline:
+                    break
+            out = self._take_events()
             self._check_liveness()
             return out
+        finally:
+            self._port_lock.release()
+
+    def _poll_slice(self) -> float:
+        """How long to listen before checking whether a keepalive is due."""
+        interval = self.keepalive_interval
+        if interval <= 0:
+            return 0.2
+        return max(0.005, min(0.2, interval / 2))
 
     def _check_liveness(self) -> None:
         """Notice that the machine has stopped talking.
@@ -522,7 +659,7 @@ class GatePortRig(Rig):
         window = (period_us / 1e6) * schema.UNREACHABLE_TICKS
         return max(0.02, window * schema.KEEPALIVE_FRACTION)
 
-    def _keepalive(self) -> None:
+    def _keepalive(self, force: bool = False) -> bool:
         """Keep the gate's unreachable-operator backstop from firing on silence.
 
         DESIGN.md §3 promises that "if the operator is unreachable for N ticks, all
@@ -539,22 +676,102 @@ class GatePortRig(Rig):
 
         `sysreg mhartid` is a read of a read-only register: it keeps the wire warm
         and changes nothing, so it is honest to leave out of the transcript.
+
+        **It is sent, not awaited.** The answer is collected by whichever pump
+        sees it next and counted then, so this never blocks its caller, and a
+        read the gate did not answer is counted as unanswered instead of being
+        swallowed. At most one is outstanding: a second is not sent until the
+        first is answered or given up on, and no verb is sent across one.
+        Returns whether a read went out. A port that cannot be written to is
+        `RigClosed`, as it is for a verb.
         """
-        if self._hello is None:
-            return
+        if self._hello is None or self._sock is None:
+            return False
         interval = self.keepalive_interval
-        if interval <= 0 or time.monotonic() - self._last_sent < interval:
-            return
-        try:
-            self._txn(Verb.SYSREG, codec.encode_cmd(
-                Verb.SYSREG, hart=self._hello.boot_hart, csr=0xF14, rw="r", value=0))
-            self._keepalives += 1
-        except (VerbError, RigClosed):
-            pass
+        if interval <= 0 or self._keepalive_outstanding():
+            return False
+        if not force and time.monotonic() - self._last_sent < interval:
+            return False
+        self._ka_tag = self._send(Verb.SYSREG, codec.encode_cmd(
+            Verb.SYSREG, hart=self._hello.boot_hart, csr=0xF14, rw="r", value=0))
+        self._ka_sent += 1
+        # One interval, not one verb timeout: at the default period the verb
+        # timeout *is* the backstop window, and waiting that long on a frame
+        # the wire dropped would spend the whole lease on one lost read.
+        self._ka_deadline = time.monotonic() + min(self.cfg.timeout, max(interval, 0.05))
+        return True
+
+    def _keepalive_outstanding(self) -> bool:
+        if self._ka_tag is None:
+            return False
+        if time.monotonic() >= self._ka_deadline:
+            self._ka_tag = None
+            self._ka_unanswered += 1
+            return False
+        return True
+
+    def _settle_keepalive(self, wait: float) -> None:
+        """Collect the outstanding keepalive answer, for at most `wait` seconds.
+
+        With `wait` zero this takes only what has already arrived.
+        """
+        deadline = time.monotonic() + wait
+        while self._keepalive_outstanding():
+            remaining = deadline - time.monotonic()
+            # Anything else that arrives here answers no command in flight: it
+            # is a straggler from a verb that already timed out.
+            self._pump(max(0.0, min(0.2, remaining)), settling=True)
+            if remaining <= 0:
+                return
+
+    def renew_lease(self, wait: float | None = None) -> bool:
+        """Say one harmless thing to the gate now; report whether it answered.
+
+        The gate parks every hart when it hears no valid frame for
+        `UNREACHABLE_TICKS` watchdog periods. That window is a lease the
+        operator holds on the running machine, and every frame renews it. This
+        is the explicit renewal, for a session that is alive but has nothing to
+        say: an interactive shell waiting at its prompt, an MCP server waiting
+        for its model. `IdleLease` calls it; it is counted in `lease_status`.
+
+        `False` means no answer arrived within `wait` (by default, one
+        keepalive interval): the read stays outstanding and is counted when it
+        is answered or given up on. Disabled keepalives (`keepalive_s=0`) renew
+        nothing, on purpose: that setting is how the backstop is demonstrated.
+        """
+        with self._port_lock:
+            if self._hello is None or self._sock is None or self.keepalive_interval <= 0:
+                return False
+            answered = self._keepalives
+            self._settle_keepalive(0.0)
+            self._keepalive(force=True)
+            self._settle_keepalive(self.cfg.timeout if wait is None else wait)
+            return self._keepalives > answered
 
     @property
     def keepalive_count(self) -> int:
+        """Keepalive reads the gate answered."""
         return self._keepalives
+
+    @property
+    def lease_window(self) -> float:
+        """Seconds of operator silence after which the gate parks every hart."""
+        period_us = self._hello.tick_us if self._hello else schema.TICK_DEFAULT_US
+        return (period_us / 1e6) * schema.UNREACHABLE_TICKS
+
+    def lease_status(self) -> dict:
+        """The port's own count of keepalive reads: sent, answered, given up on."""
+        return {
+            "window_s": self.lease_window,
+            "interval_s": self.keepalive_interval,
+            "sent": self._ka_sent,
+            "answered": self._keepalives,
+            "unanswered": self._ka_unanswered,
+            "outstanding": self._ka_tag is not None,
+            "last_answer_age_s": (
+                round(time.monotonic() - self._last_answer, 3)
+                if self._last_answer else None),
+        }
 
     @contextmanager
     def keepalive_while_idle(self) -> Iterator[None]:
@@ -614,8 +831,16 @@ class GatePortRig(Rig):
             thread.join(max(1.0, poll_s * 4))
         if thread.is_alive():
             raise RigClosed("idle keepalive thread did not stop")
-        if held_events:
-            self._events[0:0] = held_events
+        self.requeue_events(held_events)
+        if not failures:
+            # A read sent in the last moments of the wait belongs to the wait.
+            # Collect its answer here so `keepalive_count` taken on either side
+            # of this block counts the reads the gate answered during it.
+            try:
+                with self._port_lock:
+                    self._settle_keepalive(min(0.25, max(poll_s, 0.02)))
+            except RigClosed as exc:
+                failures.append(exc)
         if failures:
             raise failures[0]
 
@@ -634,6 +859,11 @@ class GatePortRig(Rig):
             lines.append(f"  transport    : {self.cfg.serial_path} at {self.cfg.baud} baud")
         lines.append(f"  wire         : {self._dec.dropped} bytes dropped, "
                      f"{self._dec.bad_crc} bad CRCs")
+        lines.append(f"  keepalives   : {self._ka_sent} sent, {self._keepalives} answered, "
+                     f"{self._ka_unanswered} unanswered "
+                     f"(the gate parks every hart after {self.lease_window:g} s of silence)")
+        if self._dtb_problem is not None:
+            lines.append(f"  device tree  : NOT READ: {self._dtb_problem}")
         return "\n".join(lines)
 
     @property
@@ -644,15 +874,323 @@ class GatePortRig(Rig):
         is. So the mind reads the FDT header itself — magic, then `totalsize` —
         which is exactly the division of labour DESIGN.md §3 asks for.
         """
-        if self._dtb is None and self._hello is not None and self._hello.dtb_addr:
+        if (self._dtb is None and self._dtb_problem is None
+                and self._hello is not None and self._hello.dtb_addr):
             from .. import dtb as dtblib
 
-            head = self.peek(self._hello.dtb_addr, 8)
+            addr = self._hello.dtb_addr
+            head = self.peek(addr, 8)
             if head[:4] == b"\xd0\x0d\xfe\xed":
                 total = int.from_bytes(head[4:8], "big")
-                blob = self.peek_chunked(self._hello.dtb_addr, total)
+                if not DTB_MIN_LEN <= total <= DTB_MAX_LEN:
+                    # The length is the machine's claim about itself, and the
+                    # mind is about to act on it one frame per 4 KiB. Decline,
+                    # and say so where `describe` will show it: "no device
+                    # tree" and "a device tree I refused to read" are
+                    # different facts.
+                    self._dtb_problem = (
+                        f"the FDT header at 0x{addr:x} claims totalsize "
+                        f"0x{total:x}, outside {DTB_MIN_LEN}..{DTB_MAX_LEN} bytes")
+                    return None
+                blob = self.peek_chunked(addr, total)
                 self._dtb = dtblib.Dtb.parse(blob)
         return self._dtb
+
+
+#: The text of every transcript note the lease writes. A reader recovers the
+#: number of keepalive reads from these notes alone: sum `renewals`, or read
+#: `total_renewals` off the last one.
+LEASE_NOTE = "operator lease"
+
+LEASE_RULE = (
+    "An interactive session holds a lease on the machine. The gate parks every "
+    "hart after {window:g} s without a valid frame; while this session waits "
+    "for its operator it renews that lease in the background, every "
+    "{interval:g} s, with a read of a read-only register. Renewals are counted "
+    "here and summarised in the transcript as `{note}` notes, never recorded "
+    "as operator commands. The renewals come from this process: if it dies or "
+    "wedges inside a command they stop, and the gate's backstop parks the "
+    "machine as designed."
+)
+
+
+class IdleLease:
+    """The operator's lease on the machine, held while a session waits.
+
+    **The rule.** The gate cannot tell an operator that has gone from one that
+    is thinking, so it parks every hart after `UNREACHABLE_TICKS` watchdog
+    periods without a valid frame (DESIGN.md §3). A human at `positron shell`
+    and a model behind `positron mcp` both think for longer than that, and
+    while they do the session is blocked on its input and sends nothing. So
+    the session, not the human, is the lease holder:
+
+    * While the session is **waiting** - for a line from its operator, or
+      inside a host-side step it has declared with `idle()` - one background
+      thread renews the lease with `rig.renew_lease()`, once per keepalive
+      interval.
+    * While the session is **executing a command** nothing is renewed in the
+      background. The command's own frames are the renewal, and a session that
+      wedges inside a command stops talking, exactly as a dead one does.
+    * If the **process dies**, the thread dies with it, the renewals stop, and
+      the gate parks the machine one window later. Operator loss stays
+      detectable; quiet human input alone no longer looks like it.
+
+    One limit, measured and not fixed here. The backstop needs the gate to keep
+    running, and in the QEMU workshop the gate stops when nobody *reads* the
+    port: the emulated UART backs up after about a kilobyte and the heartbeat
+    blocks in transmit, before the window can elapse. A session that is alive
+    but wedged, neither renewing nor reading, therefore stalls the workshop
+    gate instead of being parked by it, and what happens when reading resumes
+    is a race. The lease's `drain` keeps a *waiting* session reading, so this
+    does not arise at a prompt; the tests that show the backstop firing keep
+    reading the port while they stay silent. A physical UART cannot back up
+    this way.
+
+    **Nothing here is silent.** Every renewal is counted as sent and as
+    answered or unanswered, `status()` and `line()` show the counts, and the
+    transcript gets a `LEASE_NOTE` note when a wait ends (and once a minute
+    during a long one) carrying the renewals since the last note, the running
+    total, and the port's own totals (`port_keepalives`), which also include
+    the reads a long `events` or `watch` sent from inside a command. A session
+    killed outright loses at most the last minute of that count; one that
+    closes leaves the final totals. Sessions that never wait (benchmarks
+    driving a rig straight through) write no lease note: their count is in
+    `GatePortRig.lease_status()` and `describe`, not in their transcript.
+    Keepalive reads are observations of a read-only register:
+    they are not written as `cmd` records, because how many were sent depends
+    on how long somebody paused, and a transcript whose commands depended on
+    that could not be replayed. The notes keep the count recoverable without
+    making it part of the replayed history.
+
+    `service()` is the whole mechanism in one deterministic step; the thread
+    only calls it on a schedule. Tests drive it directly with their own clock.
+    """
+
+    def __init__(self, raw, transcript=None, *,
+                 drain: Callable[[], None] | None = None,
+                 clock: Callable[[], float] = time.monotonic,
+                 note_every_s: float = 60.0):
+        self.raw = raw
+        self._renew: Callable[[], bool] | None = getattr(raw, "renew_lease", None)
+        self._transcript = transcript
+        self._drain = drain
+        self._clock = clock
+        self._note_every_s = note_every_s
+        self.sent = 0
+        self.answered = 0
+        self.unanswered = 0
+        #: Why the lease can no longer be renewed, once that is known.
+        self.lost: str | None = None
+        self.idle_s = 0.0
+        self._noted = (0, 0)
+        self._alerted = (0, None)
+        self._last_attempt: float | None = None
+        self._last_answer: float | None = None
+        self._last_note = clock()
+        self._depth = 0
+        self._began = 0.0
+        self._idle = threading.Event()
+        self._stop = threading.Event()
+        #: Held by whichever side currently owns the port and the transcript.
+        self._turn = threading.Lock()
+        self._thread: threading.Thread | None = None
+
+    # -- what the backend asks for ----------------------------------------
+
+    @property
+    def interval(self) -> float:
+        """Seconds between renewals; zero when this backend needs none."""
+        if self._renew is None:
+            return 0.0
+        return float(getattr(self.raw, "keepalive_interval", 0.0) or 0.0)
+
+    @property
+    def window(self) -> float:
+        return float(getattr(self.raw, "lease_window", 0.0) or 0.0)
+
+    @property
+    def needed(self) -> bool:
+        return self.interval > 0
+
+    # -- the mechanism ----------------------------------------------------
+
+    def service(self) -> bool:
+        """One step: renew if a renewal is due. Returns whether one was tried."""
+        if self._renew is None or self.lost is not None:
+            return False
+        interval = self.interval
+        if interval <= 0:
+            return False
+        now = self._clock()
+        tried = False
+        if self._last_attempt is None or now - self._last_attempt >= interval:
+            tried = True
+            self._last_attempt = now
+            self.sent += 1
+            try:
+                answered = bool(self._renew())
+            except RigClosed as exc:
+                self.unanswered += 1
+                self.lost = str(exc)
+                return True
+            if answered:
+                self.answered += 1
+                self._last_answer = now
+            else:
+                self.unanswered += 1
+        if self._drain is not None:
+            try:
+                self._drain()
+            except RigClosed as exc:
+                self.lost = str(exc)
+                return tried
+        if self._note_every_s > 0 and now - self._last_note >= self._note_every_s:
+            self._note("still waiting")
+        return tried
+
+    def _run(self) -> None:
+        while not self._stop.is_set():
+            if self._idle.is_set():
+                with self._turn:
+                    if self._idle.is_set() and not self._stop.is_set():
+                        try:
+                            self.service()
+                        except Exception as exc:  # noqa: BLE001 - reported, not hidden
+                            self.lost = f"{type(exc).__name__}: {exc}"
+            interval = self.interval
+            self._stop.wait(0.25 if interval <= 0 else max(0.005, min(0.25, interval / 2)))
+
+    @contextmanager
+    def idle(self) -> Iterator[None]:
+        """Hold the lease while the caller waits on something that is not the rig."""
+        if not self.needed:
+            yield
+            return
+        if self._depth == 0:
+            if self._thread is None:
+                self._thread = threading.Thread(
+                    target=self._run, name="positron-operator-lease", daemon=True)
+                self._thread.start()
+            self._began = self._clock()
+            self._idle.set()
+        self._depth += 1
+        try:
+            yield
+        finally:
+            self._depth -= 1
+            if self._depth == 0:
+                self._idle.clear()
+                # A renewal in flight finishes before the session touches the
+                # port or the transcript again: the two never interleave.
+                with self._turn:
+                    self.idle_s += self._clock() - self._began
+                    self._note("wait ended")
+
+    def close(self) -> None:
+        """Stop renewing and leave the totals in the transcript. Idempotent."""
+        if self._stop.is_set():
+            return
+        self._stop.set()
+        self._idle.clear()
+        if self._thread is not None:
+            self._thread.join(max(1.0, self.interval * 2))
+        with self._turn:
+            self._note("session closing", final=True)
+
+    # -- what a reader sees ------------------------------------------------
+
+    def _note(self, why: str, final: bool = False) -> None:
+        answered, unanswered = self.answered, self.unanswered
+        renewals = answered - self._noted[0]
+        missed = unanswered - self._noted[1]
+        self._last_note = self._clock()
+        if not final and not renewals and not missed:
+            return
+        if final and (self._renew is None or self._thread is None):
+            # Nothing was ever leased: a backend with no backstop, or a session
+            # that never waited (a benchmark driving the rig straight through).
+            return
+        self._noted = (answered, unanswered)
+        if self._transcript is None:
+            return
+        fields = {
+            "why": why, "renewals": renewals, "unanswered": missed,
+            "total_renewals": answered, "total_unanswered": unanswered,
+            "idle_s": round(self.idle_s, 3),
+            "window_s": self.window, "interval_s": self.interval,
+        }
+        port = getattr(self.raw, "lease_status", None)
+        if callable(port):
+            # Every keepalive read the port has sent this session, including
+            # the ones a long `events` or `watch` sent from inside a command.
+            counts = port()
+            fields["port_keepalives"] = {
+                key: counts[key] for key in ("sent", "answered", "unanswered")}
+        if self.lost is not None:
+            fields["lost"] = self.lost
+        try:
+            self._transcript.note(LEASE_NOTE, **fields)
+        except Exception:  # noqa: BLE001 - a closed transcript must not mask the session's own error
+            pass
+
+    def status(self) -> dict:
+        now = self._clock()
+        out = {
+            "needed": self.needed,
+            "held": self.needed and self.lost is None and not self._stop.is_set(),
+            "holder_pid": os.getpid(),
+            "window_s": self.window,
+            "interval_s": self.interval,
+            "renewals": self.answered,
+            "sent": self.sent,
+            "unanswered": self.unanswered,
+            "idle_s": round(self.idle_s, 3),
+            "last_renewal_age_s": (
+                None if self._last_answer is None else round(now - self._last_answer, 3)),
+            "lost": self.lost,
+        }
+        port = getattr(self.raw, "lease_status", None)
+        if callable(port):
+            out["port_keepalives"] = port()
+        return out
+
+    def line(self) -> str:
+        """One line for a prompt, a tool result, or a log."""
+        if self._renew is None:
+            return (f"lease: not needed - backend {getattr(self.raw, 'name', '?')} "
+                    "has no unreachable-operator backstop")
+        if self.interval <= 0:
+            return ("lease: NOT HELD - keepalives are disabled by configuration; the gate "
+                    f"parks every hart after {self.window:g} s of operator silence")
+        st = self.status()
+        age = st["last_renewal_age_s"]
+        text = (
+            f"lease: {'held' if st['held'] else 'NOT HELD'} by this session (pid "
+            f"{st['holder_pid']}); the gate parks every hart after {st['window_s']:g} s "
+            f"of silence, renewed every {st['interval_s']:g} s while waiting; "
+            f"{st['renewals']} renewals answered, {st['unanswered']} unanswered"
+            + ("" if age is None else f"; last answered {age:g} s ago"))
+        if self.lost is not None:
+            text += f"; LOST: {self.lost}"
+        return text
+
+    def rule(self) -> str:
+        return LEASE_RULE.format(
+            window=self.window, interval=self.interval, note=LEASE_NOTE)
+
+    def take_alert(self) -> str | None:
+        """Something the operator should be told once, or `None`."""
+        seen = (self.unanswered, self.lost)
+        if seen == self._alerted:
+            return None
+        previous, self._alerted = self._alerted, seen
+        if self.lost is not None and previous[1] is None:
+            return f"lease LOST while waiting: {self.lost}"
+        missed = self.unanswered - previous[0]
+        if missed > 0:
+            return (f"lease: {missed} renewal(s) went unanswered while waiting "
+                    f"({self.answered} answered so far)")
+        return None
 
 
 def _default_gate() -> str:

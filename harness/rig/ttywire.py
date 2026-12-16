@@ -9,6 +9,7 @@ an ordinary tty as raw 8N1 and supplies those four operations.
 from __future__ import annotations
 
 import errno
+import fcntl
 import os
 import select
 import socket
@@ -32,7 +33,26 @@ class SerialWire:
 
     ``os.open`` stays nonblocking so a missing peer cannot wedge shutdown.
     ``select`` implements the timeout expected by ``GatePortRig``.
+
+    Two things a socket gives for free and a tty does not:
+
+    * **One listener.** The port protocol pairs each answer with a command by
+      arrival, so a second process reading the same tty takes half the first
+      one's replies and both fail with "got no answer". The device is locked
+      (`flock`) and marked exclusive (`TIOCEXCL`) for as long as it is open;
+      a second open is refused as "in use" before it changes a single setting.
+    * **A write deadline that knows the line speed.** `settimeout` is the
+      *receive* poll interval, which `GatePortRig` sets to 50 ms. The largest
+      frame is 4116 bytes, 357 ms at 115200 baud. Applying the receive timeout
+      to the write abandoned a frame part-way whenever the line pushed back,
+      leaving the gate a truncated frame to resynchronise on. A write is
+      instead given the time the bytes need on the wire, with margin.
     """
+
+    #: A write may take this many times the bytes' nominal time on the line.
+    write_margin = 4.0
+    #: And never less than this, however short the write.
+    write_floor_s = 1.0
 
     def __init__(self, path: str, baud: int = 115200):
         speeds = _speeds()
@@ -43,9 +63,30 @@ class SerialWire:
         self.path = path
         self.baud = baud
         self._timeout: float | None = None
-        self._fd = os.open(path, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
-        self._original = termios.tcgetattr(self._fd)
         try:
+            self._fd = os.open(path, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
+        except OSError as exc:
+            if exc.errno == errno.EBUSY:
+                raise OSError(
+                    errno.EBUSY, f"serial port {path} is in use by another process") from exc
+            raise
+        try:
+            # Advisory, so it also stops a second harness running as root,
+            # which `TIOCEXCL` alone does not.
+            fcntl.flock(self._fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            fd, self._fd = self._fd, -1
+            os.close(fd)
+            raise OSError(
+                errno.EBUSY, f"serial port {path} is in use by another process") from exc
+        try:
+            self._original = termios.tcgetattr(self._fd)
+        except BaseException:
+            fd, self._fd = self._fd, -1
+            os.close(fd)
+            raise
+        try:
+            fcntl.ioctl(self._fd, termios.TIOCEXCL)
             attrs = termios.tcgetattr(self._fd)
             attrs[0] &= ~(
                 termios.IGNBRK
@@ -77,12 +118,20 @@ class SerialWire:
             termios.tcflush(self._fd, termios.TCIFLUSH)
         except BaseException:
             fd, self._fd = self._fd, -1
-            try:
-                termios.tcsetattr(fd, termios.TCSANOW, self._original)
-            except OSError:
-                pass
-            os.close(fd)
+            self._release(fd)
             raise
+
+    def _release(self, fd: int) -> None:
+        """Give the tty back as it was found: settings, then exclusivity."""
+        try:
+            termios.tcsetattr(fd, termios.TCSANOW, self._original)
+        except OSError:
+            pass
+        try:
+            fcntl.ioctl(fd, termios.TIOCNXCL)
+        except OSError:
+            pass
+        os.close(fd)  # which also drops the lock
 
     @property
     def closed(self) -> bool:
@@ -108,15 +157,23 @@ class SerialWire:
         except BlockingIOError:
             raise socket.timeout("serial read timed out") from None
 
+    def write_deadline(self, nbytes: int) -> float:
+        """Seconds a write of `nbytes` is allowed: its time on the line, with margin."""
+        on_the_line = nbytes * 10 / self.baud      # 8N1: ten bits a byte
+        return max(self.write_floor_s, self.write_margin * on_the_line)
+
     def sendall(self, data: bytes) -> None:
         fd = self.fileno()
         view = memoryview(data)
-        deadline = None if self._timeout is None else time.monotonic() + self._timeout
+        total = len(view)
+        started = time.monotonic()
+        deadline = started + self.write_deadline(total)
         while view:
-            wait = None if deadline is None else max(0.0, deadline - time.monotonic())
-            _, ready, _ = select.select([], [fd], [], wait)
+            _, ready, _ = select.select([], [fd], [], max(0.0, deadline - time.monotonic()))
             if not ready:
-                raise socket.timeout("serial write timed out")
+                raise socket.timeout(
+                    f"serial write stalled: {total - len(view)} of {total} bytes sent "
+                    f"in {time.monotonic() - started:.2f} s at {self.baud} baud")
             try:
                 written = os.write(fd, view)
             except BlockingIOError:
@@ -129,9 +186,4 @@ class SerialWire:
         if self.closed:
             return
         fd, self._fd = self._fd, -1
-        try:
-            termios.tcsetattr(fd, termios.TCSANOW, self._original)
-        except OSError:
-            pass
-        finally:
-            os.close(fd)
+        self._release(fd)
