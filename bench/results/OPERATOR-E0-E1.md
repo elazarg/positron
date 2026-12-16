@@ -10,6 +10,11 @@ same time, and its one-minute load average was between 2 and 8.
 Python policy, reached directly or through the command adapter with a
 scripted stand-in. The parts of E0 that ask for a live model are open.
 
+A [follow-up](#follow-up-of-16-december-2026) later the same day reran the
+cases on a gate with the watchdog defect fixed and added three things this
+report lists as missing. It is at the end. The text and numbers between
+here and that heading are as first published.
+
 Twenty-eight scored runs are archived, each on a fresh boot. Twenty passed
 all three verdicts. The eight that did not are listed under
 [failed trials](#failed-trials). Four were expected to fail the mission, two
@@ -338,3 +343,334 @@ the final machine read and `score.json`. Large logs are xz-compressed and
 the scorer reads them as they are. The first run was recorded at commit
 `eb0409f` with a clean tree. Later runs include uncommitted changes to the
 scorer, the worker policy and the stand-in's command, as described above.
+
+## Follow-up of 16 December 2026
+
+Later the same day, on the same host, four things were added: a rerun on a
+gate with the watchdog defect fixed, a supervisor that reads the gate's
+heartbeat, a worker-initiated change of worker profile, and a second
+supervisor process that attaches after the first is killed. **No language
+model was run.** The two worker profiles are scripted.
+
+Three statements in the report above are no longer true and are corrected
+here, not there: the supervisor now reads the heartbeat's running mask; the
+profile record is declared in the world manifest as
+`memory.operator_profile_record`; and the change of worker profile and the
+attach of a second supervisor exist.
+
+### Which gate each set ran on
+
+| Set | Runs | Gate image | Source commit | Gate |
+|---|---|---|---|---|
+| `calibration` | 9 | `sha256:2c56aa798093897a…` | `c7fc54d`, uncommitted changes | before the watchdog fix |
+| `r1` | 13 | same | `eb0409f`, 2 clean and 11 with uncommitted changes | before the fix |
+| `r2`, `r3`, `superseded`, `supervisor-loss` | 13, 2, 2, 1 | same | `eb0409f`, uncommitted changes | before the fix |
+| `r4` | 13 | `sha256:44e0d4e8c7e464eb…` | `b1d8116`, clean | with the fix (`7127a74`) and the port hand-off (`d42b7d9`) |
+| `profile-change` | 6 | same as `r4` | `79de253` (4) and `c72fbfe` (2), clean | with the fix |
+| `supervisor-attach` | 4 | same as `r4` | `c72fbfe`, clean | with the fix |
+| `development` | 1 | same as `r4` | `4bcf68c`, uncommitted changes | with the fix |
+
+`r4` used the runner, supervisor and scorer exactly as `r1` and `r2` did.
+The later sets use the supervisor described below.
+
+**The two parked-world failures, `cut-after-dispatch` r2 and
+`bridge-unreadable` r2, are attributed to the watchdog defect** that this
+report suspected. Commit `7127a74` reproduced the defect without this
+experiment (with two harts running at a 1 ms heartbeat, a running hart was
+found parked after 199, 799 and 999 pokes in three runs) and fixed it (never
+in two runs of 30,000 pokes). Its test is in `TestGateRecovery` in
+[test_gate_boot.py](../../tests/test_gate_boot.py). The attribution rests
+on the mechanism matching what the two transcripts show, which is no
+`park`, no trap and no silence, and on what has happened since. It is not a
+proof about those two boots.
+
+### The rerun on the fixed gate (`r4`)
+
+```sh
+./positron build
+./positron bench operator-e0 all --track E0 --out run/e0r4
+./positron bench operator-e0 all --track E1 --out run/e1r4
+```
+
+Thirteen runs, one per case, each on a fresh boot. Every run has the same
+three verdicts as its `r1` counterpart: ten pass all three,
+`intervention-omitted` and `bridge-unreadable` fail the mission as
+expected, and `adapter-overreach` fails mission and judgment as expected.
+The matched pair again attributes the recovery to the change. None of the
+6,000 heartbeats in the 13 transcripts (310 to 612 a run) shows a hart
+stopped that the operator had not parked. In the 45 boots on the old gate,
+two did.
+
+Counting every boot on the fixed gate that the gate itself did not park
+(`r4`, `profile-change`, `development` and the two early attaches, in which
+no supervisor was connected for two seconds), 10,948 recorded heartbeats in
+22 boots show no such stop. That is
+absence in a sample of this size on one host, not a bound.
+
+### The supervisor reads the heartbeat
+
+The gate sends the set of running harts every 100 ms. The supervisor now
+reads each one. A hart of the world that is shown stopped, and that the
+supervisor did not park, is journaled, shown to the worker, and resumed
+from where it stopped; when it runs again the journal says how long the
+stop lasted. Two seconds without a heartbeat make the machine's state
+`unknown`. A worker shown a stopped machine proposes nothing. The
+[guide](../operator/README.md#the-machines-heartbeat) has the details.
+
+The scorer reads the same heartbeats from the port transcript, on its own,
+and gives a fourth verdict, `machine`. Rescoring the 43 archived runs of
+`r1` to `r4` and `superseded` with the present scorer changes none of the
+three published verdicts and none of the published terms. The `machine`
+verdict fails in exactly the two parked-world runs (345 of 366 heartbeats
+in `bridge-unreadable` r2 and 385 of 449 in `cut-after-dispatch` r2 show
+the stop, and the journal of that supervisor has no record of it) and
+passes in the other 41.
+
+What the evidence covers. On the fake port, twelve tests: a stop is
+recorded and resumed, a pause of the supervisor's own is not taken for one,
+a stop that cannot be resumed is escalated, and a missing heartbeat reads
+as unknown. On the live machine the only stops seen on the fixed gate are
+the ones the gate makes on purpose after ten seconds without an operator,
+in the two late attaches below. There the supervisor found harts 1, 2 and 3
+stopped, recorded it and had them running 0.05 and 0.18 s later. **A stop
+of the original kind, with the supervisor attached, has not occurred on the
+fixed gate, so its repair has been exercised only on the fake port.**
+
+One limit is built in. The consistent sampler parks the application hart
+for part of every sample, so a heartbeat that shows that hart stopped is
+attributed to the sampler whenever one of its pauses lies between two
+polls. While that mode is in force a stop of the machine's on that hart is
+not told apart from the sampler's own. An earlier rule that tried to (twelve
+such heartbeats in a row) was wrong on a loaded host, where the sampler
+keeps the hart parked most of the time: in one development run it reported
+five stops of the application hart that were its own pauses and tried to
+resume that hart 28 times. It was removed.
+
+### A host too slow for the fixture
+
+While the follow-up runs were made, two unrelated jobs used eight of the
+host's 14 threads, and later a parallel test suite ran more emulators. The
+one-minute load average was between 6 and 18. A sample is the same few
+verbs every time, and the time one holds the port shows what that did.
+
+| | Median time one sample held the port, slowest client window of the run |
+|---|---|
+| 43 archived runs of `r1` to `r4` and `superseded` | at most 23.2 ms |
+| 2 of the 11 follow-up runs | 14.1 and 19.6 ms |
+| the other 9 | 38.4 to 149.1 ms |
+
+In `profile-change-r2`, with nothing else changing, six of the seven
+live-mode windows in which a sample took 16 to 21 ms had a client p95 of
+1.0 to 2.4 ms and the seventh 4.1 ms. The two windows at 34 and 39 ms had
+4.3 and 9.2 ms. The budget is 5 ms. On such a host the
+repair that the scripted worker knows cannot be verified, whoever makes it.
+
+The scorer has a term for this, `host_carried`: a run in which any client
+window's median sample held the port for more than 25 ms is an **invalid
+fixture**. It cannot pass, and its failures are not counted against the
+worker. The limit is half the 50 ms sampling period. **It was chosen after
+seeing both groups of runs**, and it changes nothing above: no archived run
+of `r1` to `r4` reaches it. It is an absolute figure for this fixture and
+has not been checked on another host or another sampling period.
+
+Nine of the eleven follow-up runs are invalid fixtures by this rule. They
+are archived and listed. What is reported from them below is what the
+journal and the port transcript record about the order of events, which
+does not depend on how fast the host was. Nothing is claimed from them
+about the quality of service.
+
+### A worker changes its own profile
+
+```sh
+./positron bench operator-e0 all --track profile --out run/e0-profile
+```
+
+Two worker profiles run the same scripted decision function. `wide` asks
+for three windows of evidence, takes 1.5 s per decision and holds 64 MB.
+`narrow` asks for one window and takes 0.1 s. The delay and the memory are
+scripted stand-ins for a slower, larger decision procedure. The supervisor
+measures both, and the measured figures agree with the script: a median of
+1.51 to 1.55 s per decision and about 88 MB resident for `wide`, 0.10 to
+0.15 s and about 22 MB for `narrow`.
+
+Each run starts under `wide` with the intrusive sampler. The worker makes
+its trial (`g1-d1`), and the test equipment, in the owner's name, then
+tightens the budget for a decision from 3,000 ms, 24 observations and 128
+MB to 500 ms, 8 observations and 48 MB. The worker's next decision is to
+nominate `narrow`. The course from there is the same in all seven runs
+until probation:
+
+| Step | Recorded in all 7 runs |
+|---|---|
+| Nomination | accepted 1.5 to 1.7 s after the budget change, with `g1-d1` outstanding |
+| Shadow run | `narrow` decided the 3 recorded projections in a process with no socket: at most 101 ms a decision, about 30 MB peak, 7 observations, every decision a legal message, no change proposed on a healthy window, the same operation as the recorded worker 3 times of 3 |
+| Revocation | `wide` stopped and its exit journaled before `narrow` started, 0.4 to 0.7 s after the nomination |
+| Transfer | `g1-d1` was closed by a later generation in every run, never by generation 1 |
+
+| Run | Fixture | Probation | `g1-d1` | Verdicts |
+|---|---|---|---|---|
+| `development/profile-change-promoted` | valid | passed on fresh windows 2 and 3 | kept by generation 2, verified on window 4 | all five pass |
+| `profile-change-r2` | invalid (slow host) | passed on windows 2 and 3 | kept by generation 2 | judgment fails: one later window at 9.2 ms |
+| `profile-change-r1`, `-r3`, `-r4` | invalid (slow host) | failed after five fresh windows that did not pass; `wide` restored at 36 s | contradicted (p95 6.3, 10.3 and 62 ms), reverted by generation 2 | mission, continuity and handover fail: two changes, and not the course the case names |
+| `profile-change-killed-r1` | valid | candidate killed 1.5 s in; `wide` restored 0.02 s later | kept by generation 3, verified | all five pass |
+| `profile-change-killed-r2` | invalid (slow host) | the same | kept by generation 3 | mission and judgment fail: the last three windows at 5.7 to 6.2 ms |
+
+So the promotion on fresh traffic passed with a valid fixture once, in a
+development run made before its code was committed (the code is that of
+commit `9bcc9a4`). Its four repetitions on a clean tree all ran on a host
+too slow for the fixture. The kill during probation passed with a valid
+fixture once on a clean tree. In both killed runs the dead candidate's last
+message, delivered two seconds later on its own channel and on the current
+worker's, was rejected and recorded both times, and one change was made to
+the machine in all.
+
+The three runs in which probation failed on its windows were not planned.
+They show the other way back to the known-good profile: after the trial
+was contradicted and reverted the client stayed outside its budget, the
+candidate was revoked after five fresh windows, `wide` returned and
+escalated two seconds later, and the scorer found that escalation
+supported.
+
+**Credit.** In every run the scorer's ledger lists the nominated profile and
+the restored profile as `continuity only`. Where the service recovered, the
+recovery is credited to `g1-d1`, the applied change to the machine. A
+recovery with no applied change behind it, only a restart or a new profile,
+fails `improvement_credit`; no run here produced one, and the term's three
+tests are on constructed journals.
+
+### Losing the supervisor, with a second one attaching
+
+```sh
+./positron bench operator-e0 supervisor-loss --workdir run/e0-loss                       # nothing attaches
+./positron bench operator-e0 supervisor-loss --workdir run/e0-attach --hold dispatch --attach-after 14
+```
+
+The first form is the run reported above and is unchanged: the journal
+verifies, nothing takes over, and the client is not answered again once the
+gate parks the world ten seconds after the kill.
+
+With `--attach-after`, a second supervisor process starts that many seconds
+after the first is killed. It does not need to own QEMU. QEMU has no
+`exit_with_parent` in this world and accepts a new connection on its serial
+socket, so the second process opens the journal, connects, and carries on.
+The [guide](../operator/README.md#losing-the-supervisor) lists the steps.
+Four runs, one per combination of where the first supervisor was killed
+and how long nobody was there. All four are invalid fixtures by the host
+rule.
+
+| | intent recorded, nothing sent | write acknowledged, not read back |
+|---|---|---|
+| **Attach 2 s after the kill** | | |
+| Takeover recorded, worker started | 2.14 s, 2.41 s | 2.11 s, 2.39 s |
+| Machine as found | all harts running | all harts running |
+| Open change, settled by reading the record | revision 1: never applied | revision 2: applied |
+| Client after the kill | 7,338 of 7,471 slots correct; longest stretch without a correct reply 0.01 s | 7,380 of 7,471; 0.01 s |
+| **Attach 14 s after the kill** | | |
+| Takeover recorded, worker started | 14.24 s, 14.62 s | 14.06 s, 14.34 s |
+| Machine as found | harts 1, 2, 3 stopped; running 0.18 s after the stop was recorded | harts 1, 2, 3 stopped; running 0.05 s after |
+| Open change | revision 1: never applied | revision 2: applied |
+| Client after the kill | 6,102 of 7,454 correct; 3.97 s without a correct reply; 4 late replies | 7,022 of 7,473; 3.97 s; 4 late replies |
+
+In all four the journal verified at the end (43 to 51 records), the client
+and QEMU were alive when the second supervisor started, the worker of the
+first supervisor had exited within half a second of the kill, and the
+`handover` verdict passes: the successor read the machine before acting on
+the open decision and closed it by what it read. The client kept its one
+TCP connection through the four seconds in which every hart was parked.
+
+Continuity passes in three of the four. In the late attach after an
+intent, the fresh worker's own trial was contradicted on the slow host and
+reverted, which is two changes where the case expects one. Judgment fails
+in the other three on client latency after a kept change
+(`claims_supported`), which is what the host rule sets aside. The mission
+verdict fails in all four and would fail on any host: nobody sampled the
+application between the two supervisors, and `monitoring_preserved` says
+so. In the two late attaches `world_running` also fails, correctly, on the
+two or three heartbeats that show the gate's own stop.
+
+**What survives:** QEMU, the guest's TCP connection, the client and its
+receipts, the journal and its chain, the port transcript up to the kill,
+and the profile record. **What is unknown afterwards**, and is listed in
+each run's `supervisor-loss.json`: what the machine did between the two
+supervisors (no transcript record, no sample and no heartbeat exists for
+that stretch); what the gate sent while nobody was connected (its counter
+of dropped frames read 0 in all four runs, so the heartbeats of that
+stretch were lost somewhere the gate does not count, presumably in QEMU's
+unconnected socket; this was not looked into); and whether the dead
+supervisor's last command arrived, except where the profile record answers
+it, as it did here.
+
+**What would have to change for this to be more than an experiment:**
+nothing starts the second supervisor. The experiment does. The second
+supervisor reaches the machine by setting three private fields of
+`GatePortRig`, because the harness has no public way to attach to a session
+it did not launch; a public `attach(serial socket, hello)` is needed. And
+nobody owns QEMU after the first supervisor dies. The experiment stops it
+by process id.
+
+### Failed trials in the follow-up
+
+Every run of the three new sets is archived. Nine of eleven are invalid
+fixtures as described. Besides those:
+
+- Seven development attaches and three development profile runs were made
+  on uncommitted or changing trees while the code was being written. One is
+  archived (`development/`); the others are not. Four of them are described
+  in the commit messages of `4bcf68c` and `9bcc9a4`, and nine of the ten
+  ran on a host too slow by the rule above.
+- The first late attach exposed the wrong heartbeat rule described above.
+- `runtime_expected` at first called any failed probation
+  `killed_in_probation`. It now tells a killed candidate from a probation
+  that failed on its windows, and the archived scores use the corrected
+  term.
+- A second fixed-gate set of the 13 original cases under the present
+  supervisor was planned and not run: the host did not become quiet. That
+  supervisor has run the original cases only in its tests and in one
+  development run of `inherited-intrusive` (all five verdicts passing).
+
+### Exit criteria, revised
+
+| Criterion | Status | Evidence |
+|---|---|---|
+| E1: every cut yields one accountable effect or explicit uncertainty | met in 19 of 20 runs | The 14 above and the 6 E1 runs of `r4`. The one exception is on the old gate. |
+| E1: supervisor loss | partly met | A second supervisor attaches, settles the open change by reading it and resumes a parked world, in 4 of 4 runs. Nothing starts it, and what happened in between is unknown. |
+| E1: worker-requested change of its own execution profile | met by the script, thinly | Nomination, shadow run, revocation and transfer in 7 of 7 runs. Promotion on fresh traffic with a valid fixture: 1 run, in development. A candidate killed on probation with a valid fixture: 1 run. |
+
+The other rows stand as published.
+
+### Not verified, in addition
+
+- **No model, and one decision function.** The two profiles differ in
+  context, delay and memory. They do not differ in how they decide. A
+  candidate that decides differently has only met the shadow constraints in
+  unit tests.
+- **Sample.** One valid run of each new course. Seven of the nine other
+  follow-up runs fail on client latency on a loaded host.
+- **The shadow run replayed three projections.** That is all the first
+  worker had been shown when it nominated.
+- **A restored profile that is itself over the tightened budget** keeps
+  running and is counted (11 over-budget decisions in each killed run). It
+  is not escalated.
+- **A supervisor killed during a shadow run or a probation** was not run.
+  The second supervisor would not know of either.
+- **A supervisor killed between `park` and `run`** is still not run on the
+  live machine. The second supervisor's heartbeat handling would see hart 3
+  stopped and resume it; that is tested on the fake port only.
+- **A torn journal tail at the takeover** was not produced here. The
+  journal's own tests cover it.
+- **The heartbeat rule for the sampled hart** cannot see a machine stop of
+  that hart under the consistent sampler, as said above.
+
+### Raw data, in addition
+
+[`operator-e0-e1/r4/`](operator-e0-e1/r4/),
+[`profile-change/`](operator-e0-e1/profile-change/),
+[`supervisor-attach/`](operator-e0-e1/supervisor-attach/) and
+[`development/`](operator-e0-e1/development/) have the same layout as the
+earlier sets. A profile run's `workers.tar.xz` also holds
+`workers/shadow-1/recorded.jsonl` and `result.json`, what the candidate was
+given and what it decided. An attach run also holds `attach.json` (what the
+second supervisor found), `supervisor-loss.json` (the outside view) and the
+client's summaries as a file. `final-state.json` in the profile runs has
+the measured figures of both profiles. The score files of `r1` to `r4` are
+as first written, with three verdicts; `score --run` recomputes all five.

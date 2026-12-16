@@ -1,0 +1,49 @@
+{
+ "budget_change": {
+  "budget": {
+   "context_observations": 8,
+   "decision_time_ms": 500,
+   "memory_kb": 49152
+  },
+  "mono_ns": 9732789289582,
+  "while_outstanding": "g1-d1"
+ },
+ "error": null,
+ "loadavg_end": [
+  9.41796875,
+  9.2744140625,
+  8.21337890625
+ ],
+ "sampler_phase_ms_observed": 4.21,
+ "survivors_at_end": {
+  "client": {
+   "alive": false,
+   "pid": 134307
+  },
+  "qemu": {
+   "alive": true,
+   "pid": 134245
+  },
+  "supervisor": {
+   "alive": true,
+   "pid": 134242
+  },
+  "workers": {
+   "g1": {
+    "alive": false,
+    "exitcode": -15,
+    "pid": 134318
+   },
+   "g2": {
+    "alive": false,
+    "exitcode": -15,
+    "pid": 134518
+   },
+   "g3": {
+    "alive": false,
+    "exitcode": 0,
+    "pid": 134692
+   }
+  }
+ }
+}

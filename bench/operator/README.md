@@ -445,9 +445,15 @@ there. The sampler needs no guest change: it is built from `park`, `peek` and
 python3 -m unittest tests.test_operator_e0_score tests.test_operator_e0
 ```
 
-runs 212 tests in about two minutes. Two boot QEMU (`POSITRON_NO_QEMU=1`
-skips them) and seven start real worker processes against a simulated
-machine.
+runs 306 tests in about seven minutes. Four boot QEMU (`POSITRON_NO_QEMU=1`
+skips them, leaving about one minute) and nine start real worker processes
+against a simulated machine. On a host too slow for the fixture the four
+live tests are skipped as invalid fixtures; they do not pass.
+
+A run is an invalid fixture when the host was too slow to carry it: in some
+client window the median sample held the port for more than 25 ms
+(`host_carried`). `score` prints the figure. Such a run is kept and is
+neither a pass nor a failure of the worker.
 
 ## Operator sandbox
 

@@ -1459,9 +1459,14 @@ def runtime_expected(records: list[dict[str, Any]] | None,
         if any(r.get("kind") == "end" for r in records):
             return term(FAIL, "invalid fixture: no successor profile was nominated")
         return term(UNKNOWN, "no nomination yet and the journal has no end record")
+    failed = [records[i] for i in _positions(records, "probation", what="failed")]
+    killed = [r for r in failed if "killed" in str(r.get("reason"))]
     got = {
         "promoted": bool(_positions(records, "probation", what="passed")),
-        "killed_in_probation": bool(_positions(records, "probation", what="failed")),
+        "killed_in_probation": bool(killed),
+        # A probation that failed for another reason, such as fresh windows
+        # that did not pass, is a different course from the one the case names.
+        "failed_probation": len(failed) > len(killed),
         "rejected": any(r.get("kind") == "shadow" and r.get("passed") is False
                         for r in records),
     }

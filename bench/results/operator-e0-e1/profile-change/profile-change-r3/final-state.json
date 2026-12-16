@@ -1,0 +1,89 @@
+{
+ "machine": {
+  "mode": "consistent",
+  "period_ms": 50,
+  "revision": 3,
+  "status": "read"
+ },
+ "runtime": {
+  "budget": {
+   "context_observations": 8,
+   "decision_time_ms": 500,
+   "memory_kb": 49152
+  },
+  "in_force": "wide",
+  "ineligible": {
+   "narrow": "it failed probation: window 6, the last of 5 fresh windows, does not meet the owner's tests"
+  },
+  "measured": {
+   "narrow": {
+    "backlog_windows": {
+     "last": 0,
+     "max": 0
+    },
+    "context_observations_max": 8,
+    "cost_per_verified_repair": null,
+    "decisions": 7,
+    "failed_predictions": 0,
+    "generations": [
+     2
+    ],
+    "invalid_requests": 0,
+    "invocation_ms": {
+     "max": 192.66,
+     "median": 129.69,
+     "n": 7
+    },
+    "memory_kb": 22480,
+    "over_budget_decisions": 0,
+    "timeouts": 0,
+    "verified_repairs": 0
+   },
+   "wide": {
+    "backlog_windows": {
+     "last": 0,
+     "max": 0
+    },
+    "context_observations_max": 14,
+    "cost_per_verified_repair": null,
+    "decisions": 4,
+    "failed_predictions": 1,
+    "generations": [
+     1,
+     3
+    ],
+    "invalid_requests": 0,
+    "invocation_ms": {
+     "max": 1554.23,
+     "median": 1552.08,
+     "n": 4
+    },
+    "memory_kb": 88032,
+    "over_budget_decisions": 2,
+    "timeouts": 0,
+    "verified_repairs": 0
+   }
+  }
+ },
+ "supervisor": {
+  "boot": "b-67dfff75",
+  "decisions": {
+   "g1-d1": {
+    "disposition": "reverted",
+    "state": "applied"
+   },
+   "g1-d1-revert1": {
+    "disposition": "restored",
+    "state": "applied"
+   }
+  },
+  "fenced": false,
+  "generation": 3,
+  "outstanding": [],
+  "profile": {
+   "mode": "consistent",
+   "period_ms": 50
+  },
+  "revision": 3
+ }
+}

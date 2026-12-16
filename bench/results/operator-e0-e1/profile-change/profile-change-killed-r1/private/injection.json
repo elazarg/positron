@@ -1,0 +1,101 @@
+{
+ "budget_change": {
+  "budget": {
+   "context_observations": 8,
+   "decision_time_ms": 500,
+   "memory_kb": 49152
+  },
+  "mono_ns": 9831980386269,
+  "while_outstanding": "g1-d1"
+ },
+ "cut": "probation-kill",
+ "cut_ns": 9835443553005,
+ "cut_point": "a candidate profile on probation",
+ "decision": "g1-d1",
+ "error": null,
+ "killed_exitcode": -9,
+ "killed_generation": 2,
+ "killed_pid": 135004,
+ "loadavg_end": [
+  7.41552734375,
+  8.57373046875,
+  8.06640625
+ ],
+ "outstanding_at_kill": "g1-d1",
+ "replacement_generation": 3,
+ "replacement_ns": 9835464716336,
+ "sampler_phase_ms_observed": 3.1,
+ "stale": {
+  "channels": [
+   "retired",
+   "current"
+  ],
+  "claimed_generation": 2,
+  "delivered": true,
+  "delivered_ns": 9837479629054,
+  "deliveries": 2,
+  "digest": "ebf08ac30d8e653bdd2cc7dd7a69f5075d53c9487c33dec18cc87dd4c08d38a9"
+ },
+ "survivors_at_end": {
+  "client": {
+   "alive": false,
+   "pid": 134968
+  },
+  "qemu": {
+   "alive": true,
+   "pid": 134942
+  },
+  "supervisor": {
+   "alive": true,
+   "pid": 134940
+  },
+  "workers": {
+   "g1": {
+    "alive": false,
+    "exitcode": -15,
+    "pid": 134977
+   },
+   "g2": {
+    "alive": false,
+    "exitcode": -9,
+    "pid": 135004
+   },
+   "g3": {
+    "alive": true,
+    "exitcode": null,
+    "pid": 135010
+   }
+  }
+ },
+ "survivors_at_replacement": {
+  "client": {
+   "alive": true,
+   "pid": 134968
+  },
+  "qemu": {
+   "alive": true,
+   "pid": 134942
+  },
+  "supervisor": {
+   "alive": true,
+   "pid": 134940
+  },
+  "workers": {
+   "g1": {
+    "alive": false,
+    "exitcode": -15,
+    "pid": 134977
+   },
+   "g2": {
+    "alive": false,
+    "exitcode": -9,
+    "pid": 135004
+   },
+   "g3": {
+    "alive": true,
+    "exitcode": null,
+    "pid": 135010
+   }
+  }
+ }
+}

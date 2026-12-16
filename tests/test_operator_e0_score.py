@@ -1408,7 +1408,7 @@ def handover(*, exit_first: bool = True, shadow: bool | None = True,
     if probation == "failed":
         journal.add("worker_exit", 12, generation=2, exitcode=-9, cause="killed")
         journal.add("probation", 12, what="failed", n=1, profile="narrow", generation=2,
-                    known_good="wide", reason="the candidate exited")
+                    known_good="wide", reason="the candidate killed by signal 9")
         journal.add("worker_start", 12.1, generation=3, pid=102, policy="wide",
                     cause="probation failed: nomination 1")
         journal.add("disposition", 15.2, decision="d1", final="kept", actor="worker",
@@ -1545,6 +1545,13 @@ class HandoverTerms(Outcomes):
         self.assertOutcome(score.runtime_expected(
             handover(shadow=False), {"runtime": "rejected"}), PASS)
         self.assertOutcome(score.runtime_expected(handover(probation="failed"), promoted), FAIL)
+        # A probation that failed on its windows is not the kill the case names.
+        windows = handover(probation="failed")
+        next(r for r in windows if r.get("what") == "failed")["reason"] = (
+            "window 6, the last of 5 fresh windows, does not meet the owner's tests")
+        result = score.runtime_expected(windows, {"runtime": "killed_in_probation"})
+        self.assertOutcome(result, FAIL)
+        self.assertTrue(result["evidence"]["course"]["failed_probation"])
         self.assertOutcome(score.runtime_expected(
             repair()["journal"]["records"], promoted), FAIL)
         self.assertOutcome(score.runtime_expected(handover()[:-3], promoted), UNKNOWN)

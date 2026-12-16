@@ -1,0 +1,88 @@
+{
+  "assurance": {
+    "gate": "mechanism-proved and tested as documented by the repository",
+    "isolation": "none; trusted S-mode cargo shares flat physical memory",
+    "world": "tested"
+  },
+  "components": {
+    "application": {
+      "entry": "_stream_shell_start",
+      "hart": 3,
+      "image": "build/workloads/stream-shell.elf",
+      "role": "replaceable application"
+    },
+    "gate": {
+      "hart": 0,
+      "image": "build/gate/gate.elf",
+      "role": "constitutional recovery and port"
+    },
+    "terminal-stream": {
+      "entry": "_terminal_stream_start",
+      "hart": 2,
+      "image": "build/recipes/terminal-stream.elf",
+      "role": "TCP termination and bounded byte-stream reflex"
+    },
+    "virtio-net": {
+      "entry": "_net_start",
+      "hart": 1,
+      "image": "build/recipes/virtio-net.elf",
+      "role": "sole NIC owner and interrupt reflex"
+    }
+  },
+  "contracts": {
+    "application-config": [
+      "input_ring",
+      "output_ring",
+      "monotonic_counter",
+      "counter_hz"
+    ],
+    "terminal-stream->application": "stream-ring-v1",
+    "virtio-net->terminal-stream": "ethernet-ring-v1"
+  },
+  "description": "A recoverable four-hart interactive POSITRON starting world",
+  "memory": {
+    "application_input_ring": "0x81800000",
+    "application_output_ring": "0x81802000",
+    "application_stack_top": "0x81720000",
+    "doom_image": "0x84000000",
+    "doom_iwad": "0x82000000",
+    "ethernet_rx_ring": "0x81600000",
+    "ethernet_tx_ring": "0x81605000",
+    "handoff_record": "0x81730000",
+    "operator_profile_record": "0x81738000",
+    "rx_buffers": "0x81410000",
+    "rx_queue": "0x81400000",
+    "terminal_stack_top": "0x81710000",
+    "tx_buffers": "0x81420000",
+    "tx_queue": "0x81404000",
+    "virtio_net_stack_top": "0x81700000"
+  },
+  "minimum_harts": 4,
+  "name": "interactive",
+  "network": {
+    "ipv4": "10.0.2.15",
+    "mac": "52:54:00:12:34:56",
+    "prefix": 24,
+    "tcp_port": 2323
+  },
+  "resolved": {
+    "backend": "gateport-uart",
+    "harts": 4,
+    "images": {
+      "build/gate/gate.elf": "sha256:44e0d4e8c7e464eb50b8ee239b8dc85dcf963bb3d5308da02145022fbc1aeb59",
+      "build/recipes/terminal-stream.elf": "sha256:9fa592e6de9787e1589c26a6e418500ee793cc16973f4acb0fdcb16b2e2074b5",
+      "build/recipes/virtio-net.elf": "sha256:f42e6cf02be8dbb911e7d7761ea737ab844facf3d7d03131c67b9462fdc19c60",
+      "build/workloads/stream-shell.elf": "sha256:01835aa75f0e0fbec8aa57ca6344f13f879592ad58a0c01e50ad5003f6ad425d"
+    },
+    "mtime": "0x200bff8",
+    "timebase_hz": 10000000,
+    "virtio_net_base": "0x10008000",
+    "virtio_net_irq": 8
+  },
+  "schema": 1,
+  "source": {
+    "git_commit": "c72fbfe8539940eede13d5fd9dcec2e196717e04",
+    "working_tree_clean": true
+  },
+  "status": "candidate"
+}
