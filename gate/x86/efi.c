@@ -2,6 +2,10 @@
  * (§4 tables, §7 boot services, §9 loaded image and §12.9 graphics).
  * The compiler target supplies the Microsoft x64 calling convention. */
 #include "boot.h"
+#ifdef BLE_BOOT
+#include "ble/seed.h"
+u64 ticks_per_ms;
+#endif
 
 #define EFI_INVALID_PARAMETER 0x8000000000000002ULL
 #define EFI_UNSUPPORTED       0x8000000000000003ULL
@@ -35,7 +39,8 @@ struct boot_services {
     u64 (*handle_protocol)(void *, const struct guid *, void **);
     void *protocols_and_images[9];
     u64 (*exit_boot_services)(void *, u64);
-    void *counter_and_stall[2];
+    void *counter;
+    u64 (*stall)(u64);
     u64 (*set_watchdog_timer)(u64, u64, u64, u16 *);
     void *controllers_and_protocols[7];
     u64 (*locate_protocol)(const struct guid *, void *, void **);
@@ -92,6 +97,7 @@ OFFSET(system_table, services, 96);
 OFFSET(boot_services, get_memory_map, 56);
 OFFSET(boot_services, handle_protocol, 152);
 OFFSET(boot_services, exit_boot_services, 232);
+OFFSET(boot_services, stall, 248);
 OFFSET(boot_services, set_watchdog_timer, 256);
 OFFSET(boot_services, locate_protocol, 320);
 OFFSET(loaded_image, base, 64);
@@ -271,6 +277,9 @@ u64 efi_main(void *image, struct system_table *system) {
 
 #if defined(OPERATOR_LINK) || defined(BLE_BOOT)
     radio_files(bs, loaded->device);
+#endif
+#ifdef BLE_BOOT
+    ticks_per_ms = calibrate_clock(bs->stall);
 #endif
 #ifdef OPERATOR_LINK
     /* Check only for installed interfaces. Do not scan, associate, retain

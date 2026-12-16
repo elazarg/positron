@@ -232,7 +232,7 @@ class Controller:
 
 
 @contextmanager
-def boot(accel="tcg", image=None, revision=None, files=None):
+def boot(accel="tcg", image=None, revision=None, files=None, *, trace=None):
     with tempfile.TemporaryDirectory() as tmp, socket.socket(socket.AF_UNIX) as listener:
         work = Path(tmp)
         if image is None:
@@ -243,6 +243,17 @@ def boot(accel="tcg", image=None, revision=None, files=None):
                 (x86_boot.OVMF / f"OVMF_{name.upper()}_4M.fd").read_bytes()
             )
         args = x86_boot._argv(accel, standalone=True)
+        if trace is not None:
+            args += [
+                "-msg",
+                "timestamp=on",
+                "-trace",
+                "enable=usb_xhci_*_write",
+                "-trace",
+                "enable=usb_xhci_*_read",
+                "-D",
+                str(trace.resolve()),
+            ]
         if files:
             app = work / "stick" / x86_media.PATH
             app.parent.mkdir(parents=True)

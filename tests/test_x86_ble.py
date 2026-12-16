@@ -13,6 +13,7 @@ from hashlib import sha256
 from pathlib import Path
 from unittest.mock import patch
 
+from bench import ble_timing
 from harness import x86_ble as ble
 from tools import build_x86, x86_ble_kit
 
@@ -40,6 +41,26 @@ class ProtocolTests(unittest.TestCase):
         ):
             with self.subTest(text=text[:20]), self.assertRaises(ValueError):
                 ble.assemble(text)
+
+    def test_reset_timing_uses_first_access_after_guest_reset(self):
+        reset = "2026-12-16T12:00:00.000000Z usb_xhci_oper_write off 0x0000, val 0x00000002"
+        poll = "2026-12-16T12:00:00.002001Z usb_xhci_oper_read off 0x0000, ret 0x00000000"
+        config = "2026-12-16T12:00:00.003000Z usb_xhci_oper_write off 0x0038, val 0x00000001"
+        firmware = [reset, poll, config.replace("0x00000001", "0x00000040")]
+        trace = [*firmware, reset, poll, config]
+        self.assertEqual(ble_timing.reset_gap("\n".join(trace)), 2001)
+        for events in ([], firmware, trace[:-1], [reset, config, poll]):
+            with self.assertRaises(ValueError):
+                ble_timing.reset_gap("\n".join(events))
+        early = poll.replace("002001", "000020")
+        self.assertEqual(ble_timing.reset_gap(f"{reset}\n{early}\n{poll}\n{config}"), 20)
+        with (
+            patch.object(ble_timing.build_x86, "verified_image", return_value=b"image"),
+            patch.object(ble_timing.x86_media, "_read_loader", return_value=b"efi"),
+            patch.object(ble_timing, "measure", return_value=(999, None)),
+            self.assertRaisesRegex(ValueError, "only 999 us"),
+        ):
+            ble_timing.trial("tcg", False)
 
     def test_fragments(self):
         for n in range(23, 152):
@@ -215,6 +236,34 @@ class MachineTests(unittest.IsolatedAsyncioTestCase):
         await self.op.install(ble.assemble("load r0 r0 0\nyield\naddi r0 r0 1\nhalt"))
         self.assertEqual((await self.op.request(ble.RUN)).value, 9)
         self.assertEqual((await self.op.request(ble.RUN)).value, 10)
+
+    def test_clock_failure_and_legacy_handoff_in_ram(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            exe = Path(tmp) / "handoff"
+            subprocess.run(
+                ["cc", "-std=c11", "-O2", "-I", build_x86.SOURCE, "-x", "c", "-", "-o", exe],
+                input=b"""
+                #include <stdlib.h>
+                #include "ble/usb.c"
+                u64 ticks_per_ms;
+                void phase(const char *label, u32 n) { abort(); }
+                _Noreturn void stop(u32 code) { abort(); }
+                static u64 failed_stall(u64 us) { return 1; }
+                int main(void) {
+                    if (calibrate_clock(0) || calibrate_clock(failed_stall)) return 1;
+                    ticks_per_ms = 2688000;
+                    if (ms(2) != 5376000 || ms(45000) != 120960000000ULL) return 2;
+                    volatile u32 registers[2] = {1, 0xffffffff};
+                    legacy_handoff((u64)registers, registers[0]);
+                    if (registers[0] != 1 || registers[1] != 0xe00e1fee) return 3;
+                    registers[1] = 0;
+                    legacy_handoff((u64)registers, registers[0]);
+                    return registers[1] != 0xe0000000;
+                }
+                """,
+                check=True,
+            )
+            subprocess.run([exe], check=True)
 
     def test_main_keyboard_in_both_scan_sets(self):
         def keys(mode, text):

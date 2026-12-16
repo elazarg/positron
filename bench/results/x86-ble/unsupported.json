@@ -2,7 +2,7 @@
   "accel": "tcg",
   "physical": false,
   "radio": "unsupported USB model",
-  "efi_sha256": "17cba86d3d20a44ee6c383eba19ee06ce41f2fea82a7cd647e2d6c7c11aa08e3",
+  "efi_sha256": "d6484ba6e8e30a2cfc3fbcfa3d0edda58e1748a2591e7b9e0ab03817951eef60",
   "error": "00000223",
   "hci_commands": 0,
   "local_typing": true

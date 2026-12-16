@@ -1,0 +1,15 @@
+{
+  "accel": "kvm",
+  "physical": false,
+  "efi_sha256": "d6484ba6e8e30a2cfc3fbcfa3d0edda58e1748a2591e7b9e0ab03817951eef60",
+  "reset_to_read_us": [
+    2020,
+    2022,
+    2024
+  ],
+  "unauthenticated": {
+    "public_reads": 8,
+    "disconnect_seconds": 15.03,
+    "reconnected": true
+  }
+}

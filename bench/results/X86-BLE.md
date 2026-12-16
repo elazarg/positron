@@ -74,6 +74,44 @@ reported durations include the scripted actions after first connection.
 They give no estimate of over-the-air throughput. No private key,
 Bluetooth address, boot key screen or firmware is in the records.
 
+## Reset and connection timing
+
+The original reset waited 50,000 processor ticks. At the ThinkPad's
+2,688 MHz time stamp counter frequency that is about 18.6 microseconds.
+The [Linux Intel xHCI workaround](https://github.com/torvalds/linux/blob/v6.12/drivers/usb/host/xhci.c#L199-L212)
+requires a millisecond before any further access to the host controller.
+The loader now measures three calls to [UEFI Stall](https://uefi.org/specs/UEFI/2.10/07_Services_Boot_Services.html#efi-boot-services-stall)
+with a one-millisecond request before exit. The shortest elapsed count
+sets the time scale. The USB driver orders the reset store before timing
+two milliseconds and polling the reset and ready bits. On a controller
+with a legacy capability it also masks the [legacy interrupt enables](https://github.com/torvalds/linux/blob/v6.12/drivers/usb/host/pci-quirks.c#L1127-L1133)
+after firmware releases ownership. A host unit test checks these register
+writes in RAM. Actual firmware handoff remains open.
+
+The [timing bench](../../bench/ble_timing.py) enables timestamped QEMU
+register reads and writes. It finds the last HCRST write, checks the
+very next access and verifies the one-slot configuration that distinguishes
+the guest from OVMF. Each cell holds three independent boots of the
+already-running controller model. Values are host microseconds.
+
+| Accelerator | [Earlier EFI](https://github.com/elazarg/positron/commit/5f5ed3e2e3440994b05e41e2083d1ea5e0ba9681) | Calibrated EFI |
+|---|---|---|
+| KVM | [58, 33, 51](x86-ble/before-kvm.json) | [2020, 2022, 2024](x86-ble/time-kvm.json) |
+| TCG | [69, 59, 71](x86-ble/before-tcg.json) | [2058, 2060, 2056](x86-ble/time-tcg.json) |
+
+Scheduling, trace overhead and emulation affect these observations. They
+show the gap in the compiled path. QEMU cannot reproduce the rare Intel
+hang or measure a physical controller's timing. The bench rejects a gap
+under 1,000 microseconds. For the historical measurement, build the earlier
+revision in a separate checkout and call `bench.ble_timing.measure` with
+those disk image bytes and the accelerator name.
+
+In the first corrected run on each accelerator the peer made eight public
+name reads at two-second intervals. The target requested disconnect after
+15.030 seconds under KVM and 15.202 under TCG. The authenticated operator
+then reconnected at sequence one. This checks one connection per accelerator.
+Repeated reconnects or replay of captured valid requests can still deny service.
+
 ## Reproduce
 
 ```sh
@@ -86,6 +124,8 @@ for accel in tcg kvm; do
 done
 ./positron bench x86-ble --accel kvm --revision ax211-rsa
 ./positron bench x86-ble --accel tcg --revision unsupported
+python3 -m bench.ble_timing --accel kvm --idle
+python3 -m bench.ble_timing --accel tcg --idle
 ./positron bench x86-ble --accel kvm --preview build/console.ppm
 ffmpeg -i build/console.ppm -frames:v 1 build/console.png
 uv run --no-project --with bumble==0.0.236 python -m bench.ble_interop
@@ -174,8 +214,13 @@ asyncio.run(probe())
 PY
 ```
 
-The USB revision does not select the Intel firmware build. That requires
-the controller's Read Version result after reset. The [physical
+The USB revision does not select the Intel firmware build. For the
+Predator's expected Jefferson Peak family, [Intel's Linux driver](https://github.com/torvalds/linux/blob/v6.12/drivers/bluetooth/btintel.c#L1765-L1787)
+uses hardware variant, hardware revision and firmware revision. The
+device revision from Read Boot Parameters selects files for other,
+older families. The three version fields are checked by the guest before
+a cold download. The physical Predator's Read Version response remains
+unknown. The [physical
 procedure](../../gate/x86/ble/README.md#first-physical-round-trip) still
 needs to establish USB handoff, DMA accessibility, actual endpoint shapes,
 firmware revision, advertisement, discovery, transfer, reconnect and

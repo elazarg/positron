@@ -9,7 +9,15 @@ static u8 event[257];
 static u32 partial, source;
 u32 hci_length;
 static u32 connection = 0xffff, booting = 1, sent, secure, started;
-static u64 activity;
+static u64 activity, idle_limit;
+
+/* Discovery, ATT reads and invalid messages cannot extend a connection.
+ * Allow more time between commands once the operator has authenticated. */
+void authenticated(u32 next) {
+    activity = ticks();
+    idle_limit = ms(45000);
+    show_auth(next);
+}
 
 static u32 event_poll(void) {
     /* The AX211 version event spans several interrupt packets. Secure
@@ -40,6 +48,7 @@ static u32 event_poll(void) {
         connection = word(event + 4);
         sent = 0;
         activity = ticks();
+        idle_limit = ms(15000);
         att_reset();
         phase("CONNECTED", connection);
     }
@@ -51,7 +60,7 @@ void intel_wait(u32 boot) {
     u64 start = ticks();
     while (!(boot ? started : secure)) {
         event_poll();
-        if (ticks() - start > 10000000000ULL) stop(0x302 + boot);
+        if (ticks() - start > ms(4000)) stop(0x302 + boot);
     }
 }
 
@@ -74,7 +83,7 @@ const u8 *hci(u32 op, const u8 *p, u32 n, u32 minimum) {
             hci_length = size - 5;
             return event + 5;
         }
-        if (ticks() - start > 6000000000ULL) stop(0x300000 | op);
+        if (ticks() - start > ms(2500)) stop(0x300000 | op);
     }
 }
 
@@ -104,7 +113,6 @@ static void packet(const u8 *p, u32 n) {
     put(response + 6, cid);
     usb_send(response, size + 8);
     sent = 1;
-    activity = ticks();
 }
 
 void radio_loop(void) {
@@ -125,7 +133,7 @@ void radio_loop(void) {
     u64 keyboard = ticks();
     for (;;) {
         int revoke = 0;
-        if (ticks() - keyboard > 1000000) {
+        if (ticks() - keyboard > ticks_per_ms / 2) {
             keyboard = ticks();
             if (keyboard_step()) {
                 att_reset();
@@ -145,7 +153,7 @@ void radio_loop(void) {
             n = usb_receive(5, p);
             if (n) packet(p, n);
         }
-        if (connection != 0xffff && (revoke || ticks() - activity > 120000000000ULL)) {
+        if (connection != 0xffff && (revoke || ticks() - activity > idle_limit)) {
             u8 disconnect[6] = {6, 4, 3, 0, 0, 0x13};
             put(disconnect + 3, connection);
             usb_control(disconnect, 6);

@@ -83,7 +83,7 @@ void disconnected(void) {
     text(&panel, 0, 110, 2, DIM, "KEY HIDDEN / F2 TO CHANGE");
 }
 
-void authenticated(u32 next) {
+void show_auth(u32 next) {
     phase("OPERATOR", next);
     if (!verified) {
         box(&panel, 0, 102, 496, 54, BG);
@@ -100,7 +100,7 @@ _Noreturn void stop(u32 code) {
     footer(0);
     for (;;) {
         if (keyboard_step()) local_pause();
-        wait_ticks(1000000);
+        wait_ticks(ticks_per_ms / 2);
     }
 }
 
@@ -184,6 +184,7 @@ _Noreturn void bootstrap(const struct boot_info *boot) {
     u32 a, b, c, d;
     __asm__ volatile("cpuid" : "=a"(a), "=b"(b), "=c"(c), "=d"(d) : "a"(1));
     if (!(c & (1 << 30))) stop(0x500);
+    if (!ticks_per_ms) stop(0x504);
     usb_init();
     rekey();
     radio_loop();

@@ -48,6 +48,7 @@ Use the [x86 build tools](../README.md#build), QEMU with the
 ./positron build gate --platform x86-ble
 ./positron bench x86-ble --accel tcg
 ./positron bench x86-ble --accel tcg --revision unsupported
+python3 -m bench.ble_timing --accel tcg --idle
 python3 -m unittest tests.test_x86_ble tests.test_x86_gate
 ```
 
@@ -55,7 +56,10 @@ The bench creates a disposable QEMU machine. Check for four connections,
 one retry, a sum of 91 and the two loop values 32768 and 65536. The
 USB model uses only a private Unix socket. It verifies program echo and
 Backspace while the operator is connected. The second boot rejects a
-mismatched USB product and still echoes A1. No hardware is passed through.
+mismatched USB product and still echoes A1. No hardware is passed through. The optional [timing check](../../../bench/results/X86-BLE.md#reset-and-connection-timing)
+needs timestamped QEMU xHCI register tracing. It checks the first access
+after reset on three boots and attempts to keep the link open by reading
+the public device name.
 
 ## Prepare a spare stick
 
@@ -215,7 +219,9 @@ addresses, firmware, screen photos showing secrets and private sessions.
 | LINK DOWN 000002xx or 0020xxxx | USB identity, ownership, enumeration or transfer error. See [usb.c](usb.c). |
 | LINK DOWN 000003xx, 0030xxxx or 40xxxxxx | Bluetooth event, timeout or controller status. See [hci.c](hci.c). |
 | LINK DOWN 000004xx | Unsupported Intel revision, boot conditions or firmware inputs. See [intel.c](intel.c). |
-| LINK DOWN 000005xx | CPU random number generation failed or unavailable |
+| LINK DOWN 00000500–00000502 | CPU random number generation failed or unavailable |
+| LINK DOWN 00000503 | Unexpected return from the radio loop |
+| LINK DOWN 00000504 | No usable UEFI stall measurement. USB takeover was skipped. |
 
 ## Programming model
 
@@ -271,10 +277,18 @@ up to three attempts total. A stale or conflicting action is rejected.
 Multi-block data writes can leave a prefix. Program publication checks the
 whole SHA-256 digest, opcodes and branch targets before committing.
 
+The operator has 15 seconds after connecting to send its first accepted
+message. Each accepted message refreshes a 45-second idle timeout.
+A valid `status` counts. Reading public characteristics or sending a bad
+tag does not. After an idle disconnect use the same boot key to reconnect.
+A waiting program can still accept local input.
+
 **Traffic is visible over the air.** Keep command contents non-sensitive.
 Authentication is experimental and has had no external audit. A nearby
-peer can interfere with the link or occupy the connection. Rekey locally
-to remove authority. The keyboard and interpreter share a privileged loop
-with the USB driver. A controller failure can still require a power cycle.
-There is no DMA isolation, calibrated timeout, fault containment for the
-driver or durable recovery across power loss.
+peer can still disrupt the link, reconnect repeatedly or replay a recorded
+valid message to occupy the connection. Rekey locally to remove authority.
+USB, Bluetooth and keyboard timing depend on a stable time stamp counter
+measured before firmware handoff. The keyboard and interpreter share a
+privileged loop with the USB driver. A controller failure can still require
+a power cycle. There is no DMA isolation, independent driver recovery or
+durable state across power loss.

@@ -4,7 +4,7 @@
 #include "seed.h"
 
 u32 usb_product;
-#define LIMIT 6000000000ULL
+#define LIMIT ms(2500)
 #define REG(p, off) (*(volatile u32 *)((u64)(p) + (off)))
 #define WIDE(p, off) (*(volatile u64 *)((u64)(p) + (off)))
 struct trb {
@@ -146,7 +146,7 @@ static void address(u32 port) {
     endpoint(1, 4);
     post(0, (u64)in, 0, (11 << 10) | (slot << 24));
     finish(0);
-    wait_ticks(30000000);
+    wait_ticks(ms(10));
     control(0x01000680, 0, 18);
     u8 *d = packets[1];
     if (d[0] != 18 || d[1] != 1 || d[4] != 0xe0 || d[5] != 1 || d[6] != 1 || d[7] != 64 ||
@@ -181,6 +181,27 @@ static void address(u32 port) {
     receive(5);
 }
 
+static void legacy_handoff(u64 addr, u32 cap) {
+    if (cap & (1u << 16)) {
+        REG(addr, 0) = cap | (1u << 24);
+        wait_reg(addr, 1u << 16, 0, 0x234);
+    }
+    /* USBLEGCTLSTS (xHCI 7.1.2). Mask legacy SMI enables and acknowledge
+     * the three write-one-to-clear events after BIOS ownership is clear. */
+    u32 keep = (7u << 1) | (255u << 5) | (7u << 17);
+    REG(addr, 4) = (REG(addr, 4) & keep) | (7u << 29);
+}
+
+static void reset_controller(u64 addr) {
+    REG(addr, 0) = 2;
+    /* Intel needs at least 1 ms without any xHCI register access after
+     * HCRST. Order the store before sampling the counter and allow 2 ms. */
+    __asm__ volatile("mfence" ::: "memory");
+    wait_ticks(ms(2));
+    wait_reg(addr, 2, 0, 0x236);
+    wait_reg(addr + 4, 1 << 11, 0, 0x237);
+}
+
 void usb_init(void) {
     u32 id = pci(0);
     phase("XHCI", id);
@@ -203,19 +224,13 @@ void usb_init(void) {
     if (count > 32 || !(REG(op, 8) & 1) || (REG(base, 4) >> 24) < port) stop(0x233);
     for (u32 off = REG(base, 16) >> 16, i = 0; off && i < 64; i++) {
         u32 cap = REG(base, off * 4);
-        if ((cap & 255) == 1 && (cap & 65536)) {
-            REG(base, off * 4) = cap | (1 << 24);
-            wait_reg(base + off * 4, 65536, 0, 0x234);
-        }
+        if ((cap & 255) == 1) legacy_handoff(base + off * 4, cap);
         if (!(cap & 0xff00)) break;
         off += (cap >> 8) & 255;
     }
     REG(op, 0) = 0;
     wait_reg(op + 4, 1, 1, 0x235);
-    REG(op, 0) = 2;
-    wait_ticks(50000); /* avoid touching the Intel controller immediately after reset */
-    wait_reg(op, 2, 0, 0x236);
-    wait_reg(op + 4, 1 << 11, 0, 0x237);
+    reset_controller(op);
     command = pci(4) | 6;
     __asm__ volatile("outw %%ax,%%dx" ::"a"(command), "d"(0xcfc) : "memory");
     for (u32 i = 0; i < count; i++) buffers[i] = (u64)scratch[i];
@@ -238,11 +253,11 @@ void usb_init(void) {
     u64 status = op + 0x400 + (port - 1) * 16;
     REG(status, 0) = 1 << 9;
     wait_reg(status, 1, 1, 0x239);
-    wait_ticks(600000000);
+    wait_ticks(ms(200));
     phase("USB PORT", REG(status, 0));
     REG(status, 0) = (1 << 9) | 16;
     wait_reg(status, 18, 2, 0x23a);
-    wait_ticks(60000000);
+    wait_ticks(ms(20));
     if (((REG(status, 0) >> 10) & 15) != 1) stop(0x23b);
     address(port);
 }

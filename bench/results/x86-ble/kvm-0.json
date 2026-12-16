@@ -2,7 +2,7 @@
   "accel": "kvm",
   "radio": "usb-redir model",
   "physical": false,
-  "efi_sha256": "17cba86d3d20a44ee6c383eba19ee06ce41f2fea82a7cd647e2d6c7c11aa08e3",
+  "efi_sha256": "d6484ba6e8e30a2cfc3fbcfa3d0edda58e1748a2591e7b9e0ab03817951eef60",
   "revision": 0,
   "firmware_fragments": 2527,
   "usb": {
@@ -31,7 +31,7 @@
     "0x406",
     "0x200a"
   ],
-  "seconds": 0.612,
+  "seconds": 0.615,
   "connections": 4,
   "att_writes": 118,
   "retries": 1,

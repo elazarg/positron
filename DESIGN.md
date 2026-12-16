@@ -245,8 +245,14 @@ under privileged work remain open on x86.
 
 **Direct Bluetooth experiment.** The [shared x86 image](gate/x86/ble/README.md)
 tests how little machinery can support repeated program changes over one
-physical link. The loader reads optional local radio inputs. After leaving
+physical link. The loader reads optional local radio inputs and measures
+the time stamp counter against three 1 ms UEFI stalls. It keeps the shortest
+count and assumes a stable clock on the boot CPU. A missing or implausible
+measurement leaves the keyboard active and skips USB takeover. After leaving
 boot services, the image selects a known xHCI identity and internal root port.
+It waits for firmware ownership to clear, masks legacy USB system management
+interrupts where supported and leaves the controller untouched for two
+measured milliseconds after issuing reset.
 The Predator and ThinkPad use different Intel version queries and firmware.
 Startup checks the USB identity, endpoint layout and selected firmware hashes.
 Both paths then share one HCI, ATT and program protocol. A Bluetooth
@@ -254,6 +260,10 @@ peripheral carries authenticated messages from one operator. Each accepted
 number has at most one effect under the current volatile key. The most recent
 receipt survives a disconnect. An authenticated status query has a fresh
 challenge and leaves that receipt alone. Power loss discards everything.
+The target requests disconnection after 15 seconds without an accepted
+message on a fresh link, or after 45 seconds between accepted messages.
+Discovery traffic cannot keep the link open indefinitely. Repeated connection
+attempts and replay of observed valid messages can still deny service.
 
 This image uses an interpreter with separate code, staging and data arrays.
 All branches target validated instruction indices. A run spends at most

@@ -14,8 +14,25 @@ static inline void copy(u8 *dst, const u8 *src, u32 n) {
 }
 static inline u64 ticks(void) {
     u32 hi, lo;
-    __asm__ volatile("rdtsc" : "=a"(lo), "=d"(hi));
+    __asm__ volatile("lfence; rdtsc; lfence" : "=a"(lo), "=d"(hi) : : "memory");
     return (u64)hi << 32 | lo;
+}
+/* UEFI Stall is a lower bound. The shortest sample limits the effect of
+ * interruptions. Keep only the measured count after ExitBootServices. */
+static inline u64 calibrate_clock(u64 (*stall)(u64)) {
+    if (!stall) return 0;
+    u64 best = ~0ULL;
+    for (u32 i = 0; i < 3; i++) {
+        u64 start = ticks();
+        if (stall(1000)) return 0;
+        u64 delta = ticks() - start;
+        if (delta < best) best = delta;
+    }
+    return best >= 100000 && best <= 10000000 ? best : 0;
+}
+extern u64 ticks_per_ms;
+static inline u64 ms(u32 duration) {
+    return ticks_per_ms * duration;
 }
 static inline void wait_ticks(u64 duration) {
     u64 start = ticks();
@@ -30,6 +47,7 @@ void console_byte(u8 c);
 int keyboard_step(void);
 void rekey(void);
 void authenticated(u32 next);
+void show_auth(u32 next);
 void disconnected(void);
 u32 radio_identity(u32 function, u32 reg);
 void phase(const char *name, u32 detail);
