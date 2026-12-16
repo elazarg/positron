@@ -638,8 +638,10 @@ the mission even if a small program meets it more cheaply.
    *Status, 16 December 2026:* the runner, a scripted policy and a command
    adapter are built, and the scripted worker meets the exit with a 5 ms
    p95 budget (the proposed 10 ms could not tell the conditions apart).
-   [Report](bench/results/OPERATOR-E0-E1.md). No model has run, so the
-   live-worker part of the exit is open.
+   [Report](bench/results/OPERATOR-E0-E1.md). On the gate with the watchdog
+   repair 26 reruns kept their verdicts, and the supervisor now reads the
+   gate's heartbeat. No model has run, so the live-worker part of the exit
+   is open.
 - [ ] **E1 — Make the operator replaceable mid-decision.** Exercise the
    same runner at each interruption point from recorded intent through client
    verification. Force a stale worker to reply after replacement. Exit when
@@ -648,9 +650,13 @@ the mission even if a small program meets it more cheaply.
    worker-requested change of its own execution profile as a separate case.
    *Status:* worker cuts and bridge faults gave one accountable effect or
    explicit uncertainty in 13 of 14 runs, and all 28 late proposals were
-   rejected. Losing the supervisor is not recovered: nothing reattaches
-   and the gate parks the world after its silence window. The profile
-   change is not built yet.
+   rejected. A scripted worker nominates a successor profile that is
+   shadowed without write authority, promoted on fresh traffic, and
+   replaced by the known-good profile when killed in probation: five of ten
+   runs pass every verdict and five were invalid fixtures on a busy host.
+   A second supervisor attaches to the running world after the first is
+   killed (9 of 9 attached, 4 valid), but nothing starts it, and what
+   happened in the gap is reported as unknown.
 - [ ] **E2 — Give the machine a durable obligation.** In parallel with E1,
    replace the stream application with a bounded record service and add a
    guest block driver. Drive it from a client that retains receipts. Exit
