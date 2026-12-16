@@ -108,12 +108,15 @@ def start(image, directory, accel="tcg", *, keyboard=True, lifetime=900, wait=15
         (work / f"{name}.fd").write_bytes((x86_boot.OVMF / f"OVMF_{name.upper()}_4M.fd").read_bytes())
     command = [sys.executable, "-m", "harness.x86_host", "keep", str(work.resolve()), accel,
                "keyboard" if keyboard else "uart", str(lifetime)]
-    keeper = subprocess.Popen(command, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                              stderr=(work / "keeper.stderr").open("wb"), start_new_session=True)
+    # The keeper must not be a child of this process: it has to outlive it, and nobody here
+    # will wait for it. A short-lived launcher starts it in its own session and exits.
+    launcher = ("import subprocess, sys; subprocess.Popen(sys.argv[2:], cwd=sys.argv[1], start_new_session=True, "
+                "stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=open('keeper.stderr', 'wb'))")
+    subprocess.run([sys.executable, "-c", launcher, str(ROOT), *command], cwd=work, check=True)
     deadline = time.monotonic() + wait
     names = [f"{name}.sock" for name in MONITORS] + ([] if keyboard else ["port.sock"])
     while not ((work / RECORD).exists() and all((work / name).exists() for name in names)):
-        if keeper.poll() is not None or time.monotonic() > deadline:
+        if (work / "vm.exit").exists() or time.monotonic() > deadline:
             stop(work)
             problem = (work / "keeper.stderr").read_text(errors="replace")[-500:]
             raise RuntimeError(f"The machine did not start. {problem}")
@@ -154,10 +157,6 @@ def stop(directory, wait=5):
             os.kill(pid, signal.SIGKILL)   # QEMU follows through its parent-death signal
             break
         time.sleep(.02)
-    try:
-        os.waitpid(pid, os.WNOHANG)        # reap it when this process started it
-    except OSError:
-        pass
     return True
 
 

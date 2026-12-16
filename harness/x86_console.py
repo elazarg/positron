@@ -429,8 +429,14 @@ def serve(listener, key, gate, journal, stop=None, *, name=None, tick=.04, beat=
                             or type(intro["generation"]) is not int):
                         raise ValueError("Expected a worker's name and generation")
                     if intro["generation"] < fence:
-                        fresh.send(dict(fenced=dict(generation=fence, relay=name)))
-                        raise ValueError(f"Stale worker generation {intro['generation']}; serving {fence}")
+                        write("refused", lease=lease, decision=None,
+                              reason=f"Stale worker generation {intro['generation']}; serving {fence}")
+                        try:
+                            fresh.send(dict(fenced=dict(generation=fence, relay=name)))
+                        except (OSError, ValueError):
+                            pass
+                        fresh.close()
+                        fresh = None
                 except (OSError, ValueError) as exc:
                     fresh.close()
                     write("refused", lease=lease, reason=f"{exc}"[:160], decision=None)

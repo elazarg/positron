@@ -94,11 +94,11 @@ class Session:
         return self._line(self.client, seconds)
 
     def relay(self, name):
-        process = subprocess.Popen(
-            [sys.executable, "-m", "harness.x86_console", str(self.vm), "--journal", str(self.out / "relay.jsonl"),
-             "--key", str(self.key), "--port", str(self.port), "--name", name],
-            cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True,
-            stderr=(self.out / f"{name}.stderr").open("w"))
+        with (self.out / f"{name}.stderr").open("w") as errors:
+            process = subprocess.Popen(
+                [sys.executable, "-m", "harness.x86_console", str(self.vm), "--journal", str(self.out / "relay.jsonl"),
+                 "--key", str(self.key), "--port", str(self.port), "--name", name],
+                cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True, stderr=errors)
         self.event("spawn", role="relay", name=name, pid=process.pid)
         self.processes[name] = ("relay", process)
         ready = self._line(process, 40)
@@ -115,8 +115,9 @@ class Session:
             command += ["--adviser", f"{sys.executable} -m harness.x86_worker --advise --delay {ADVISER_DELAY}"]
         if fault:
             command += ["--fault", fault]
-        process = subprocess.Popen(command, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                                   stderr=(self.out / f"{name}.stderr").open("w"))
+        with (self.out / f"{name}.stderr").open("w") as errors:
+            process = subprocess.Popen(command, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                       stderr=errors)
         self.event("spawn", role="worker", name=name, pid=process.pid, generation=self.generation)
         self.processes[name] = ("worker", process)
 
@@ -160,6 +161,10 @@ class Session:
             if process.poll() is None:
                 process.kill()
                 process.wait()
+            if process.stdout:
+                process.stdout.close()
+        for stream in (self.client.stdin, self.client.stdout):
+            stream.close()
         x86_host.stop(self.vm)
         self.events.close()
         shutil.copy(self.vm / "vm.json", self.out / "vm.json")

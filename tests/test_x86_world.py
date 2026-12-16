@@ -17,7 +17,7 @@ import unittest
 
 from bench import x86_world_score as score
 from harness import x86_boot, x86_console as console, x86_lan as lan, x86_operator as op
-from harness import x86_program as program, x86_relay as relay, x86_world as world
+from harness import x86_program as program, x86_relay as relay, x86_worker as worker, x86_world as world
 from harness.x86_console import Unreadable
 
 SESSION = "5eed1234"
@@ -735,7 +735,8 @@ class UartSuccessor(unittest.TestCase):
 
     def attach(self):
         lines, damaged = relay.Journal.load(self.path)
-        return relay.Gate.attach(self.fake.port, lines, damaged=damaged, durable=relay.Journal(self.path), name="r2")
+        return relay.Gate.attach(self.fake.port, lines, damaged=damaged, durable=relay.Journal(self.path), name="r2",
+                                 patience=2)
 
     def test_successor_continues_from_the_gate_and_the_journal(self):
         self.first.submit("set 5")
@@ -767,12 +768,9 @@ class UartSuccessor(unittest.TestCase):
 
     def test_a_gate_that_does_not_answer_leaves_the_receipt_unknown(self):
         self.first.submit("park")
+        lines, _ = relay.Journal.load(self.path)
         with self.assertRaises(TimeoutError):
-            relay.Gate.timeout, saved = .3, relay.Gate.timeout
-            try:
-                self.attach()
-            finally:
-                relay.Gate.timeout = saved
+            relay.Gate.attach(self.fake.port, lines, patience=.3)
 
 
 # ---------------------------------------------------------------------------
@@ -978,8 +976,8 @@ class ScreenRelay(unittest.TestCase):
         self.assertEqual(second.submit("run", "input")["reply"]["value"], 203)
 
 
-class Service(unittest.TestCase):
-    """The relay's conversation with workers, on the model."""
+class ServiceRig:
+    """A relay thread serving the model on a loopback port."""
 
     def setUp(self):
         self.bench = Bench(self)
@@ -1000,6 +998,8 @@ class Service(unittest.TestCase):
         thread = threading.Thread(target=console.serve, args=(listener, self.key, gate, journal, stop),
                                   kwargs=dict(name=name, tick=.01, beat=.2), daemon=True)
         thread.start()
+        self.addCleanup(thread.join, 3)     # before the journal's directory is removed
+        self.addCleanup(stop.set)
         self.thread = thread
         return gate
 
@@ -1018,6 +1018,10 @@ class Service(unittest.TestCase):
             if wanted in frame:
                 return frame
 
+
+class Service(ServiceRig, unittest.TestCase):
+    """The relay's conversation with workers, on the model."""
+
     def test_key_is_pushed_decided_and_applied_once(self):
         channel, obs = self.connect()
         self.assertIsNone(obs["input"])
@@ -1029,10 +1033,9 @@ class Service(unittest.TestCase):
         self.assertEqual((frame["result"]["outcome"], frame["observation"]["value"], frame["observation"]["input"]),
                          ("committed", 40, None))
         self.assertEqual(self.machine.accepted, ["xor 3"])
-        receipt = op.inquire(channel, SESSION, 1) if False else None   # frames interleave; ask directly below
         channel.send(dict(session=SESSION, receipt=1))
-        self.assertEqual(self.until(channel, "record")["receipt"]["acknowledgement"], "sent")
-        self.assertIsNone(receipt)
+        answer = op.check_receipt(self.until(channel, "record"), SESSION, 1)
+        self.assertEqual(answer["receipt"]["acknowledgement"], "sent")
 
     def test_stale_and_malformed_decisions_are_refused_and_change_nothing(self):
         channel, obs = self.connect()
@@ -1122,6 +1125,98 @@ class Service(unittest.TestCase):
         self.assertEqual(self.until(channel, "result")["observation"]["value"], 56)
         self.assertEqual(self.machine.accepted, ["add 16", "xor 3"])
         self.assertEqual(sorted({line["relay"] for line in self.bench.lines("alive")}), ["r1", "r2"])
+
+
+class WorkerRules(unittest.TestCase):
+    def test_rules_written_as_operand_programs_agree_with_the_law(self):
+        for value in list(range(40)) + [43, 999, 2**64 - 1, 2**64 - 3]:
+            for resident, text in (("none", None), ("known", world.BOOST)):
+                obs = dict(session=SESSION, next=1, value=value, last="boot", state="ready", resident=resident)
+                for key in world.KEYS:
+                    move = world.step(value, text, key)
+                    command = worker.apply(worker.RULES[key], dict(obs, input=key))
+                    self.assertEqual(command, move and move["command"], (value, key, resident))
+
+    def test_a_rule_must_begin_with_its_key_and_stay_in_the_bounded_language(self):
+        for key, rule in worker.RULES.items():
+            self.assertEqual(worker.check_rule(key, rule), rule)
+        for key, rule in (("2", worker.RULES["3"]), ("2", dict(command="add", operand="x 99")),
+                          ("2", dict(command="add")), ("7", dict(command="load", program="")),
+                          ("4", dict(command="fault", operand="x")), ("2", dict(command="shell")), ("2", None)):
+            with self.assertRaises(ValueError):
+                worker.check_rule(key, rule)
+        with self.assertRaises(ValueError):       # an operand the gate cannot take is not sent
+            worker.apply(dict(command="add", operand="x 70 mul"), dict(value=43))
+
+    def test_the_stand_in_adviser_answers_one_rule_per_line(self):
+        import io
+        out = io.StringIO()
+        obs = dict(session=SESSION, next=1, value=43, last="boot", state="ready", resident="none", input="7")
+        worker.advise(0, io.StringIO(json.dumps(dict(observation=obs)) + "\n"), out)
+        self.assertEqual(json.loads(out.getvalue()), dict(rule=worker.RULES["7"]))
+
+
+class WorkerProcess(ServiceRig, unittest.TestCase):
+    """A real worker against the relay on the model, with the adviser as a separate process."""
+
+    def worker(self, name, generation, **options):
+        import sys
+        path = Path(self.bench.tmp.name) / "worker.jsonl"
+        adviser = worker.Adviser([sys.executable, "-m", "harness.x86_worker", "--advise", "--delay", "0"])
+        self.addCleanup(adviser.close)
+        instance = worker.Worker(name, generation, path, adviser=adviser, **options)
+        done = threading.Event()
+        thread = threading.Thread(target=instance.run, args=(*self.endpoint, self.key, 3, done), daemon=True)
+        thread.start()
+        self.addCleanup(thread.join, 3)     # runs after the relay below has stopped and closed its channel
+        self.addCleanup(self.stop.set)
+        self.addCleanup(done.set)
+        return thread
+
+    def records(self, kind=None):
+        lines = relay.Journal.load(Path(self.bench.tmp.name) / "worker.jsonl")[0]
+        return [line for line in lines if kind in (None, line["type"])]
+
+    def press(self, keys):
+        for key in keys:
+            before = len(self.machine.keys.split("\n"))
+            self.machine.key(key)
+            end = time.monotonic() + 5
+            while len(self.machine.keys.split("\n")) == before and time.monotonic() < end:
+                time.sleep(.01)
+            time.sleep(.05)
+
+    def test_new_key_goes_to_the_adviser_once_and_a_successor_inherits_the_rule(self):
+        first = self.worker("w1", 1, knows="023569")
+        self.press("2378")
+        self.assertEqual(self.machine.accepted, ["add 16", "xor 3", "load " + world.BOOST, "run"])
+        self.assertEqual([(r["input"], r["source"]) for r in self.records("decision")],
+                         [("2", "rule"), ("3", "rule"), ("7", "adviser"), ("8", "adviser")])
+        self.press("7")
+        self.assertEqual(self.records("decision")[-1]["source"], "rule")      # asked once, then its own
+        second = self.worker("w2", 2, knows="023569")
+        self.press("81")
+        self.assertEqual([(r["worker"], r["input"], r["source"]) for r in self.records("decision")[-2:]],
+                         [("w2", "8", "inherited"), ("w2", "1", "adviser")])
+        self.assertEqual(self.records("start")[-1]["inherited"], ["7", "8"])
+        first.join(3)
+        self.assertFalse(first.is_alive())
+        self.assertEqual(self.records("fenced")[0]["worker"], "w1")           # the older worker stood down
+        # The journal alone reproduces every decision, and shows one that was altered.
+        self.assertEqual(worker.replay(self.records()), [])
+        forged = [dict(r, command="add 4") if r["type"] == "decision" and r["next"] == 1 else r
+                  for r in self.records()]
+        self.assertEqual([r["next"] for r in worker.replay(forged)], [1])
+        self.press("6")
+        second.join(3)
+        self.assertEqual(self.records()[-1]["type"], "parked")
+
+    def test_keys_with_no_meaning_are_voided_not_left_held(self):
+        self.worker("w1", 1, knows="0123456789")
+        self.press("98")
+        self.assertEqual((self.machine.accepted, self.machine.digits, self.machine.state["state"]), ([], "", "rejected"))
+        self.assertEqual([r.get("void") for r in self.records("decision")], [True, True])
+        self.assertEqual([line["keys"] for line in self.bench.lines("void")], ["9", "8"])
 
 
 if __name__ == "__main__":

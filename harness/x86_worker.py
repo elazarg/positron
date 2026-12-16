@@ -111,12 +111,14 @@ class Adviser:
         return check_rule(obs["input"], answer.get("rule"))
 
     def close(self):
-        if self.process and self.process.poll() is None:
+        if self.process:
             self.process.stdin.close()
             try:
                 self.process.wait(2)
             except subprocess.TimeoutExpired:
                 self.process.kill()
+                self.process.wait()
+            self.process.stdout.close()
 
 
 def advise(delay, stream=sys.stdin, out=sys.stdout):
@@ -264,10 +266,12 @@ class Worker:
             channel.send(answer)
             waiting = answer
 
-    def run(self, address, port, key, patience=120):
+    def run(self, address, port, key, patience=120, stop=None):
         """Connect, serve, and reconnect after a lost relay until the gate parks or patience runs out."""
         last = time.monotonic()
         while True:
+            if stop and stop.is_set():
+                return "stopped"
             try:
                 with lan.connect(address, port, key, 5) as channel:
                     channel.set_timeout(3600)

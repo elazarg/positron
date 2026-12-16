@@ -45,15 +45,16 @@ class Journal:
 
     def __init__(self, path):
         self.path = Path(path)
-        self._stream = self.path.open("ab")
+        self.path.touch()
 
     def __call__(self, record):
-        self._stream.write(json.dumps(record, separators=(",", ":")).encode() + b"\n")
-        self._stream.flush()
-        os.fsync(self._stream.fileno())
+        with self.path.open("ab") as stream:
+            stream.write(json.dumps(record, separators=(",", ":")).encode() + b"\n")
+            stream.flush()
+            os.fsync(stream.fileno())
 
     def close(self):
-        self._stream.close()
+        """Nothing is held open between lines."""
 
     @staticmethod
     def load(path):
@@ -270,27 +271,36 @@ class Gate:
         self.resolved = []
 
     @classmethod
-    def attach(cls, port, lines=(), *, damaged=False, durable=None, name=None):
+    def attach(cls, port, lines=(), *, damaged=False, durable=None, name=None, patience=20):
         """Take over a gate that is already running, from its UART and an earlier relay's journal.
 
         The gate consumes its UART in order. `?` makes it drop any unfinished
         code and report, so the reply to a `?` sent now comes after the
         result of anything an earlier relay sent. A result the earlier relay
-        never read may arrive first, so ask twice and keep the second answer:
-        both describe the state after everything earlier was consumed.
+        never read may arrive first, so ask again after the first answer and
+        keep the last one: every answer describes the state after everything
+        earlier was consumed. A gate that is still booting discards input,
+        so the question is repeated each second.
 
-        A parked or stopped gate answers nothing. Then this raises, and every
-        receipt the journal left open stays unknown.
+        A parked or stopped gate answers nothing. After `patience` seconds
+        this raises, and every receipt the journal left open stays unknown.
         """
         gate = cls.__new__(cls)
         gate.port, gate.buffer = port, b""
+        deadline = time.monotonic() + patience
+        while True:
+            port.sendall(b"?")
+            try:
+                gate.read(min(1, patience), boot=True)
+                break
+            except TimeoutError:
+                if time.monotonic() >= deadline:
+                    raise
         port.sendall(b"?")
-        gate.read()
-        port.sendall(b"?")
-        gate.state = gate.read()
+        gate.state = gate.read(boot=True)
         try:
-            while True:       # a third record is the second answer, after a stale result
-                gate.state = gate.read(.3)
+            while True:       # answers to questions asked while it booted, or after a stale result
+                gate.state = gate.read(.3, boot=True)
         except TimeoutError:
             pass
         gate.ledger = Ledger.restore(gate.state["session"], lines, damaged=damaged, durable=durable, name=name)
@@ -521,10 +531,16 @@ def main(argv=None):
     parser.add_argument("--port", type=int, default=PORT)
     parser.add_argument("--accel", choices=("tcg", "kvm"), default="tcg")
     parser.add_argument("--bundle", type=Path, help="trusted local copy of the USB runtime")
+    parser.add_argument("--attach", type=Path, metavar="DIRECTORY",
+                        help="serve a machine started with `python3 -m harness.x86_host start DIRECTORY --uart`. "
+                             "It keeps running when this relay stops")
+    parser.add_argument("--journal", type=Path, help="receipts on disk for the next relay. Required with --attach")
     keys = parser.add_mutually_exclusive_group(required=True)
     keys.add_argument("--key", type=Path)
     keys.add_argument("--pair", action="store_true", help="display a fresh secret only on the local terminal")
     args = parser.parse_args(argv)
+    if bool(args.attach) != bool(args.journal) or (args.attach and args.bundle):
+        parser.error("--attach needs --journal and no --bundle")
     try:
         if args.key:
             key = lan.load_key(args.key)
@@ -533,7 +549,9 @@ def main(argv=None):
                 parser.error("Pairing needs a private terminal")
             secret = secrets.token_hex(16)
             key = pairing_key(secret)
-        if args.bundle:
+        if args.attach:
+            bundle = image = None
+        elif args.bundle:
             from hashlib import sha256
             bundle = args.bundle.resolve()
             image = x86_media.build((bundle/"operator.efi").read_bytes())
@@ -554,19 +572,45 @@ def main(argv=None):
             if record["outcome"] != "committed" or record["missing"] or record["acknowledgement"] == "not sent":
                 print(json.dumps(dict(receipt=record)), flush=True)
 
+        @contextmanager
+        def attached():
+            """A running machine and the journal of whoever served it before."""
+            from harness import x86_host
+            lines, damaged = Journal.load(args.journal)
+            with x86_host.serial(args.attach) as port:
+                try:
+                    gate = Gate.attach(port, lines, damaged=damaged, durable=Journal(args.journal),
+                                       name=f"relay-{os.getpid()}")
+                except TimeoutError:
+                    # Parked or stopped. Nothing here can say what the open commands did.
+                    for line in lines:
+                        if line.get("type") == "intent" and not any(
+                                other.get("type") == "receipt" and other.get("sequence") == line["sequence"]
+                                and other.get("session") == line["session"] for other in lines):
+                            print(f"Receipt. NEXT {line['sequence']} {line['command']}: gate outcome unknown; "
+                                  "the gate does not answer", file=sys.stderr)
+                    raise RuntimeError("The gate does not answer. It is parked or stopped") from None
+                for item in gate.resolved:
+                    print(f"Receipt. NEXT {item['sequence']} {item['command']}: {item['outcome']} "
+                          f"({item['how']}), settled from the earlier relay's journal", file=sys.stderr)
+                yield gate
+
         ledger = None
         try:
-            with machine(image, args.accel, bundle=bundle) as gate, lan.listen(args.bind, args.port) as listener:
+            with (attached() if args.attach else machine(image, args.accel, bundle=bundle)) as gate, \
+                    lan.listen(args.bind, args.port) as listener:
                 ledger = gate.ledger
                 ledger.journal = journal
                 observe(gate.state)
                 address, port = listener.getsockname()
-                print(f"Operator ready on {address} port {port}. Ctrl-C stops this virtual machine.", flush=True)
+                print(f"Operator ready on {address} port {port}. "
+                      + ("The virtual machine keeps running when this relay stops." if args.attach
+                         else "Ctrl-C stops this virtual machine."), flush=True)
                 if args.pair:
                     print("Private pairing code", "-".join(secret[i:i+4] for i in range(0,32,4)), file=sys.stderr)
                 serve(listener, key, gate, observe)
         finally:
-            # Receipts end with this process. Say what they could not establish.
+            # Without --attach receipts end with this process. Say what they could not establish.
             problems = report(ledger) if ledger else []
             for line in problems:
                 print("Receipt.", line, file=sys.stderr)
