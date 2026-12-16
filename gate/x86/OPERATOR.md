@@ -106,11 +106,10 @@ instructions](ble/README.md#restore-the-numeric-operator) first.
 If the operator is already prepared, go straight to the UEFI boot.
 Otherwise copy `POSITRON/operator.html` and `POSITRON/operator.pyz`
 from the stick to the other computer. The [short instructions](START-HERE.txt)
-are in that folder too. **Select the UEFI USB entry.** The x64 fallback
-loader starts POSITRON directly. The volume retains an Ubuntu label and
-a [legacy GRUB boot path](../../bench/results/X86-LINK.md#read-only-inspection-of-the-prepared-stick).
-If you see an Ubuntu installer menu, power off and reselect the UEFI
-entry. The POSITRON experiment requires no installation.
+are in that folder too. **Select the UEFI USB entry.** The SanDisk volume
+is labeled `POSITRON`. The [Ubuntu installer and legacy GRUB boot code
+were removed](../../bench/results/X86-BLE.md#ubuntu-removal). Its default
+loader starts the Bluetooth console unless you restore the numeric image.
 
 1. Save work and shut down normally. Follow the [physical boot
    precautions](README.md#first-physical-boot) for an unsigned image.

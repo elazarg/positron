@@ -245,8 +245,9 @@ of the GRUB boot image and the complete 42,742-byte core from
 [Rufus 4.13](https://raw.githubusercontent.com/pbatard/rufus/v4.13/res/grub2/readme.txt).
 Both FAT boot records matched the [Rufus boot code](https://github.com/pbatard/rufus/blob/v4.13/src/ms-sys/inc/br_fat32_0x52.h).
 The remaining pre-partition gap and the last 64 sectors were zero.
-The legacy path and the Ubuntu menu remain available. The Windows
-autorun file specifies an icon and label only.
+At the time of this inspection the legacy path and Ubuntu menu were
+still available. The Windows autorun file specified an icon and label
+only. A [later cleanup](X86-BLE.md#ubuntu-removal) removed all three.
 
 ClamAV 1.5.5 reported zero detections across 1,044 nonempty files, the
 sampled boot areas and a separate scan of overlapping raw ranges of

@@ -1,0 +1,67 @@
+{
+  "volume": {
+    "label_before": "UBUNTU 25_1",
+    "label_after": "POSITRON",
+    "files_before": 1066,
+    "file_bytes_before": 5767449017,
+    "files_removed": 973,
+    "file_bytes_removed": 5698666248,
+    "files_verified_against_backup": 93,
+    "file_bytes_retained": 68782769,
+    "efi_bootx64_sha256": "d6484ba6e8e30a2cfc3fbcfa3d0edda58e1748a2591e7b9e0ab03817951eef60",
+    "link2_sha256": "3eb34cdb0ff9fee1a82cdd0373e01bcf2b3cd09cc8246da901344472c2b33f1a",
+    "fat_check_after_repair": true
+  },
+  "boot_sectors": {
+    "sector_bytes": 512,
+    "fat32_first_sector": 2048,
+    "original_mbr_code_sha256": "2c036b68af09de3b035d77a6854f5dee2318e9be2e18160e0351c31638527a24",
+    "original_grub_core_bytes": 42742,
+    "original_grub_core_sha256": "9a2c946704017fa8dc4e03a8a58d754d2d1607c2d2cd74f0e2920133f1192809",
+    "mbr_bytes_0_through_439_zero": true,
+    "mbr_bytes_440_through_511_unchanged": true,
+    "sectors_1_through_2047_zero": true
+  },
+  "qemu": {
+    "sparse_disk_before_fat_repair": [
+      {
+        "accel": "kvm",
+        "revision": 16,
+        "firmware_fragments": 2729,
+        "connections": 4,
+        "att_writes": 118,
+        "retries": 1,
+        "sum": 91
+      },
+      {
+        "accel": "tcg",
+        "revision": "ax211",
+        "firmware_fragments": 3333,
+        "connections": 4,
+        "att_writes": 118,
+        "retries": 1,
+        "sum": 91
+      }
+    ],
+    "file_readback_after_fat_repair": [
+      {
+        "accel": "kvm",
+        "revision": 16,
+        "firmware_fragments": 2729,
+        "connections": 4,
+        "att_writes": 118,
+        "retries": 1,
+        "sum": 91
+      },
+      {
+        "accel": "kvm",
+        "revision": "ax211",
+        "firmware_fragments": 3333,
+        "connections": 4,
+        "att_writes": 118,
+        "retries": 1,
+        "sum": 91
+      }
+    ]
+  }
+}

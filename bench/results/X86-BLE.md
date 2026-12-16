@@ -165,6 +165,42 @@ sha256sum "$USB/EFI/POSITRON/LINK2.EFI" "$USB/EFI/BOOT/BOOTX64.EFI"
 ./positron bench x86-ble --accel kvm --revision ax211 --readback "$USB"
 ```
 
+### Ubuntu removal
+
+On 16 December 2026 the Predator automatically reached an Ubuntu GRUB
+menu. The screen alone did not identify the boot device or mode. The
+[earlier inspection](X86-LINK.md#read-only-inspection-of-the-prepared-stick)
+had found both the Ubuntu installer and legacy GRUB on the SanDisk.
+
+After verifying a private backup of all 1,066 files, we removed the 973
+installer files, including GRUB, MokManager and the Windows autorun files.
+We saved the original boot code, cleared the first 440 bytes of the MBR
+and sectors 1 through 84, then labeled the FAT32 volume `POSITRON`.
+An independent read confirmed that the disk identifier, partition table
+and boot signature were unchanged. The entire gap before the partition
+was zero. Only `BOOTX64.EFI` remained in `EFI/BOOT`.
+
+The [measurements](x86-ble/ubuntu-removal.json) cover two different checks.
+
+* **Disk layout.** We copied the boot sectors, FAT metadata and allocated
+  clusters to their original offsets in a sparse file the size of the disk.
+  Free clusters were omitted. To repeat, use that file in place of `usb.img`
+  in the read-only QEMU drive for [bench.ble_usb.boot](../../bench/ble_usb.py).
+  Skip the temporary FAT tree and supply the pinned firmware bytes to the
+  controller model before connecting the peer. Run the [operator
+  exercise](../../bench/x86_ble.py) with KVM revision 16 and TCG AX211.
+  OVMF started POSITRON directly in both runs.
+* **Final file contents.** The volume had arrived with the FAT dirty flag
+  set. On a partition copy, `fsck.fat -a` changed only that flag. UDisks
+  repaired the unmounted volume and its follow-up check passed. On a
+  read-only remount, all 93 remaining files matched their saved SHA-256
+  hashes, including the numeric backup. Both `--readback` commands above
+  passed again. The stick was then unmounted.
+
+All four trials reached four connections, computed 91 and accepted local
+typing while connected. Booting the cleaned USB on the physical Predator
+and testing its radio remain open.
+
 ## Physical evidence and open work
 
 The Predator PH315-52 reported Intel USB host 8086:A36D and Bluetooth

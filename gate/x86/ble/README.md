@@ -10,8 +10,10 @@ target state is volatile.
 ![A program echoing local typing while connected to the modeled Bluetooth operator](../../../bench/results/x86-ble/console.png)
 
 **Physical status.** The [readback and QEMU tests](../../../bench/results/X86-BLE.md)
-passed. The prepared SanDisk boots this EFI by default. Neither laptop has
-yet booted this version or exchanged a real POSITRON radio packet.
+passed. The Predator first showed an Ubuntu menu during automatic boot.
+After [removing Ubuntu and GRUB](../../../bench/results/X86-BLE.md#ubuntu-removal),
+a copy of the SanDisk started this EFI in QEMU. Physical startup of this
+version and a real POSITRON radio exchange remain unverified.
 
 | Target | PCI 00:14.0 | Internal USB device | Intel firmware family |
 |---|---|---|---|
@@ -122,9 +124,11 @@ Flush, remount read-only and compare the two files.
    `uv run --no-project --with bleak==3.1.0 python -m harness.x86_ble --help`.
    This optional client uses the operating system's Bluetooth stack.
 2. Save work and shut down Windows normally. Unplug unrelated USB devices.
-   On the [Predator](../OPERATOR.md#prepare-a-second-machine) choose the
-   spare UEFI USB entry from F12. The machine must already permit that
-   unsigned image. The image resets the Intel USB controller, including
+   On the [Predator](../OPERATOR.md#prepare-a-second-machine) press F12
+   and choose the **UEFI SanDisk** entry. The volume label is `POSITRON`.
+   If an Ubuntu menu appears, stop and check which device was selected.
+   The machine must already permit this unsigned image.
+   The image resets the Intel USB controller, including
    other ports on that controller. It uses the built-in keyboard only.
 3. Wait for **ADVERTISING**. Keep the 32 hex digits private. Do not share
    a screenshot with the key visible. Start the following on the ThinkPad

@@ -114,20 +114,23 @@ The guest leaves boot services. No host Bluetooth adapter is needed for this tes
 ./positron bench x86-ble --accel tcg
 ```
 
-The prepared SanDisk now boots this image. The [local kit](gate/x86/ble/README.md#prepare-a-spare-stick)
+Use the **UEFI SanDisk** entry for the prepared stick labeled `POSITRON`.
+Its default is the combined Bluetooth and keyboard image. The
+[Ubuntu installer and GRUB were removed](bench/results/X86-BLE.md#ubuntu-removal).
+The [local kit](gate/x86/ble/README.md#prepare-a-spare-stick)
 checks three Intel firmware pairs. Run Bleak on the other computer, then
 load [type.seed](gate/x86/ble/type.seed) to use the built-in keyboard in a
 program. The [screen](bench/results/x86-ble/console.png) shows who receives
 each keystroke. The old numeric operator remains at `EFI/POSITRON/LINK2.EFI`.
 
+For the numeric experiment, [select the saved loader](gate/x86/ble/README.md#restore-the-numeric-operator).
 To [keep Codex on the Windows operator](gate/x86/OPERATOR.md#continue-on-windows),
 move the chat there or start a new one with `Continue.cmd` before rebooting
 the ThinkPad. Codex is optional. Select the UEFI USB entry on the ThinkPad.
 In `Start.cmd` on Windows, choose 1 and enter SESSION from the ThinkPad's
 OPERATOR LINK screen. The offline `POSITRON/operator.html` on the USB can
 also calculate the codes to type on the ThinkPad.
-The old legacy boot path still leads to GRUB. The
-[writable disk check](bench/results/X86-LINK.md#writable-disk-check)
+The [writable disk check](bench/results/X86-LINK.md#writable-disk-check)
 recorded zero writes to either simulated disk. The network
 experiment uses Linux on the ThinkPad to host the same gate under QEMU.
 The native image can check for this laptop's radio and parse its firmware.
