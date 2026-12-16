@@ -81,11 +81,76 @@ def request(before, text):
     return dict(session=before["session"], next=before["next"], command=text)
 
 
+OUTCOMES = ("committed", "diverged", "unknown")
+DELIVERY = ("not sent", "sent", "confirmed")
+
+
+class Unresolved(ValueError):
+    """The relay dispatched a command and has no usable gate reply for it."""
+
+    def __init__(self, receipt):
+        super().__init__("The command was dispatched and its result is not established. Do not repeat it")
+        self.receipt = receipt
+
+
+def check_receipt(reply, session, sequence):
+    """Validate the relay's answer about one sequence number.
+
+    `record` is "found" with a receipt, or "none" with a reason. A receipt
+    names the command, the gate's reply if one arrived, and how far the
+    acknowledgement got: "sent" means the relay wrote it to the connection,
+    "confirmed" means a controller said it has it. `missing` lists every
+    piece of evidence the relay failed to obtain or record.
+    """
+    if not isinstance(reply, dict) or reply.get("record") not in ("found", "none"):
+        raise ValueError("Invalid receipt reply")
+    if reply["record"] == "none":
+        if (set(reply) != {"record", "session", "sequence", "reason"} or not isinstance(reply["reason"], str)
+                or (reply["session"], reply["sequence"]) != (session, sequence)):
+            raise ValueError("Invalid receipt reply")
+        return reply
+    receipt = reply.get("receipt")
+    if (set(reply) != {"record", "receipt"} or not isinstance(receipt, dict)
+            or set(receipt) != {"session", "sequence", "command", "outcome", "reply", "acknowledgement", "missing"}
+            or (receipt["session"], receipt["sequence"]) != (session, sequence)
+            or receipt["outcome"] not in OUTCOMES or receipt["acknowledgement"] not in DELIVERY
+            or not isinstance(receipt["missing"], list)
+            or not all(isinstance(item, str) for item in receipt["missing"])
+            or (receipt["reply"] is None) != (receipt["outcome"] == "unknown")):
+        raise ValueError("Invalid receipt")
+    action(receipt["command"])
+    if receipt["reply"] is not None:
+        check(receipt["reply"])
+    return reply
+
+
+def inquire(channel, session, sequence):
+    """Ask what happened to one sequence number. This never changes the gate."""
+    code(session, sequence, "park")
+    channel.send(dict(session=session, receipt=sequence))
+    return check_receipt(channel.recv(), session, sequence)
+
+
+def confirm(channel, session, sequence):
+    """Tell the relay this controller holds the result of one sequence number."""
+    code(session, sequence, "park")
+    channel.send(dict(session=session, confirm=sequence))
+
+
 def transact(channel, before, text):
     channel.send(request(before, text))
-    result = check(channel.recv())
-    if result != expected(before, text):
+    result = channel.recv()
+    if isinstance(result, dict) and "record" in result:
+        raise Unresolved(check_receipt(result, before["session"], before["next"]).get("receipt"))
+    if check(result) != expected(before, text):
         raise ValueError("Unexpected result. Read current state before deciding what to do next")
+    if result["state"] == "parked":
+        # A parked gate accepts nothing more. The relay keeps answering receipt
+        # queries until some controller says it holds the final result.
+        try:
+            confirm(channel, before["session"], before["next"])
+        except OSError:
+            pass  # An earlier relay has already gone. A current one waits out its limit.
     return result
 
 
@@ -115,6 +180,8 @@ def main(argv=None):
     group.add_argument("--command", action="append", help="issue one command, may be repeated")
     group.add_argument("--json", action="store_true", help="read one tagged JSON decision per line")
     group.add_argument("--status", action="store_true")
+    group.add_argument("--receipt", type=int, metavar="NEXT",
+                       help="ask what happened to the command sent with this NEXT, then exit")
     args = parser.parse_args(argv)
     try:
         if args.mode == "code":
@@ -126,6 +193,9 @@ def main(argv=None):
             state = check(ch.recv())
             emit(state)
             if args.status:
+                return
+            if args.receipt is not None:
+                emit(inquire(ch, state["session"], args.receipt))
                 return
             if args.command:
                 for text in args.command:

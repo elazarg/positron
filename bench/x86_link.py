@@ -29,9 +29,15 @@ def trial(image, accel, *, bundle=None, bind="127.0.0.1"):
         worker = pool.submit(serve, listener, key, gate, history.append, stop)
         try:
             result = exercise(*endpoint, key)
-            worker.result(timeout=5)
+            ledger = worker.result(timeout=5)
             if result["history"] != history:
                 raise RuntimeError("Controller and relay observations disagree")
+            # The relay's own receipts must tell the same story, one per command.
+            receipts = [ledger.records.get(n) for n in range(1, len(history))]
+            if (len(ledger.records) != len(history)-1 or ledger.open() or not ledger.settled()
+                    or [r and r["reply"] for r in receipts] != history[1:]
+                    or any(not note.startswith("acknowledgement") for r in receipts for note in r["missing"])):
+                raise RuntimeError("Relay receipts are incomplete or disagree with the observations")
         finally:
             stop.set()
     return dict(accel=accel, same_host=True, **result,

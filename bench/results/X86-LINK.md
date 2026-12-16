@@ -368,3 +368,68 @@ connections faster than an honest handshake completes can still evict
 it, so a flood remains possible. An authenticated controller can still
 hold the relay for 120 seconds between frames. No two-computer or
 physical run has exercised the new path.
+
+### Receipts for committed commands
+
+The relay ran its local observer and sent the result inside one error
+handler that treated every failure as a lost controller. If the observer
+raised after the gate had executed a command, the relay dropped the
+connection and kept nothing. A probe at the earlier revision, with the
+same [model of the gate's UART](../../tests/test_x86_relay.py), showed
+both cases. After `add 8` the controller saw only a disconnect while the
+gate had moved on. After `park` the relay returned normally, the result
+was never sent and a reconnect timed out.
+
+The relay now writes a receipt before it sends a command to the gate.
+
+| Field | Meaning |
+|---|---|
+| `session`, `sequence`, `command` | The boot label, the NEXT the command was sent with and its text. |
+| `outcome` | `committed` when the gate's reply matched the prediction. `diverged` when the gate answered something else. `unknown` when no reply arrived. |
+| `reply` | The gate's record after the command. Absent for `unknown`. |
+| `acknowledgement` | `not sent`, `sent` when the relay wrote the result to the connection, or `confirmed` when a controller said it holds it. |
+| `missing` | Each piece of evidence the relay failed to get or record, such as the observer, the journal, the acknowledgement or the gate reply. |
+
+A controller can ask about any sequence on any connection. The answer is
+the receipt, or `"record":"none"` with the reason. Asking never changes
+the gate.
+
+```sh
+python3 operator.pyz connect ADDRESS --receipt 6
+```
+
+| After a commit | What the relay does |
+|---|---|
+| The observer fails | Records the gap, still sends the result and keeps serving. |
+| The result cannot be sent | Keeps the receipt for the next connection. The command is not sent again. |
+| The gate gives no reply or an unexpected one | Publishes the receipt, offers it to the controller and stops. A later command is refused. |
+| The gate parks | Answers receipt queries until a controller confirms the final result, for at most 30 seconds. |
+
+`sent` is a local fact. It does not show that the controller read the
+result. That is why the query exists and why only `confirmed` ends the
+wait after Park. The current controller confirms a parked result itself.
+An earlier controller does not, so a relay from this revision waits out
+the 30 seconds and then reports the final result as unconfirmed. At exit
+the relay prints every incomplete receipt and returns status 1 if any
+evidence is missing.
+
+```sh
+python3 -m unittest -v tests.test_x86_relay
+python3 -m bench.x86_link --accel tcg
+python3 -m bench.x86_link --accel kvm
+```
+
+The 21 tests use loopback and a model of the gate's UART. They fail the
+observer with three exception types on an update and once on the final
+Park, fail the write of a result, drop a connection before reading a result,
+withhold a gate reply and return an unexpected one. In each case the
+model gate counted exactly one submitted code. On 16 December 2026 the
+loopback bench passed on TCG and KVM with the real image. Its controller
+now asks for the receipt of the interrupted `add 7` and got `committed`
+and `sent` for sequence 6 on both, and `none` for the unused sequence 7.
+
+Receipts live in the relay process and end with it and its VM. There is
+still no journal across boots. The relay still stops when the gate reply
+is missing instead of observing the gate again. No two-computer run has
+used receipts. The Windows kit and USB prepared earlier hold the earlier
+controller and relay.
