@@ -315,6 +315,7 @@ def cmd_world(args) -> int:
         "servo": "harness.worlds.servo",
         "unix": "harness.worlds.unix",
         "dos": "harness.worlds.dos",
+        "records": "harness.worlds.records",
     }.get(args.which)
     if mod is None:
         print(f"no such world: {args.which}", file=sys.stderr)
@@ -337,6 +338,7 @@ def cmd_bench(args) -> int:
         "optimize": "bench.optimize",
         "synthesize": "bench.synthesize",
         "oversight": "bench.oversight",
+        "records": "bench.records",
         "rehearse": "bench.operator.rehearse",
         "portable": "bench.portable",
         "federate": "bench.federate",
@@ -1021,7 +1023,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.set_defaults(func=cmd_demo)
 
     sp = sub.add_parser("world", help="install and enter a named starting world")
-    sp.add_argument("which", choices=["interactive", "doom", "servo", "unix", "dos"])
+    sp.add_argument("which", choices=["interactive", "doom", "servo", "unix", "dos", "records"])
     sp.add_argument("rest", nargs=argparse.REMAINDER)
     sp.set_defaults(func=cmd_world)
 
@@ -1041,6 +1043,7 @@ def build_parser() -> argparse.ArgumentParser:
             "optimize",
             "synthesize",
             "oversight",
+            "records",
             "rehearse",
             "portable",
             "federate",

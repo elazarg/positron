@@ -1,0 +1,242 @@
+{
+  "backend": "nbd-volatile",
+  "boots": [
+    {
+      "attach_error": null,
+      "backend": {
+        "backend": "faultdisk",
+        "flush": "applies cached writes to the image file, then fsync",
+        "qemu_drive": "format=raw,cache=writeback over nbd://127.0.0.1",
+        "transport": "NBD, flush advertised, FUA not advertised",
+        "unflushed_writes_at_power_loss": "discarded",
+        "write_cache": "volatile until flush"
+      },
+      "backend_released": true,
+      "boot": 1,
+      "boot_id": "926c9ae5c2104355",
+      "cache_lost": {
+        "bytes": 0,
+        "event": "cache lost",
+        "offsets": [],
+        "writes": 0
+      },
+      "close_errors": [],
+      "device_options": "defaults",
+      "ended": "shutdown",
+      "exit_observed": true,
+      "fresh_ram": "a new QEMU process",
+      "io_timeout_ms": 5000,
+      "keepalive_errors": [],
+      "keepalive_reads": 0,
+      "lease": {
+        "keepalive_interval_s": 2.5,
+        "window_s": 10.0
+      },
+      "other_events": [],
+      "stat": {
+        "anomalies": 0,
+        "boot_id": "926c9ae5c2104355",
+        "capacity_sectors": 65,
+        "committed": 0,
+        "features": 512,
+        "flush_negotiated": true,
+        "in_doubt": 0,
+        "max_payload": 1024,
+        "slot_count": 16,
+        "state": 0,
+        "state_names": [],
+        "store_id": "1ac1c9548d8415a9",
+        "tail": 0
+      },
+      "stats": {
+        "anomalies": 0,
+        "capacity_sectors": 65,
+        "committed": 3,
+        "device_base": 268464128,
+        "device_requests": 29,
+        "device_resets": 0,
+        "error": 0,
+        "features": 512,
+        "flushes": 6,
+        "input_bytes": 581,
+        "output_bytes": 352,
+        "oversized_frames": 0,
+        "ready": 1,
+        "replies": 4,
+        "requests": 4,
+        "skipped_bytes": 0,
+        "state": 0,
+        "tail": 3
+      },
+      "transcript_records": 0,
+      "watchdog_ticks": 0
+    },
+    {
+      "attach_error": null,
+      "backend": {
+        "backend": "faultdisk",
+        "flush": "applies cached writes to the image file, then fsync",
+        "qemu_drive": "format=raw,cache=writeback over nbd://127.0.0.1",
+        "transport": "NBD, flush advertised, FUA not advertised",
+        "unflushed_writes_at_power_loss": "discarded",
+        "write_cache": "volatile until flush"
+      },
+      "backend_released": true,
+      "boot": 2,
+      "boot_id": "eed36fc4c713a28a",
+      "cache_lost": {
+        "bytes": 0,
+        "event": "cache lost",
+        "offsets": [],
+        "writes": 0
+      },
+      "close_errors": [],
+      "device_options": "defaults",
+      "ended": "shutdown",
+      "exit_observed": true,
+      "fresh_ram": "a new QEMU process",
+      "io_timeout_ms": 5000,
+      "keepalive_errors": [],
+      "keepalive_reads": 0,
+      "lease": {
+        "keepalive_interval_s": 2.5,
+        "window_s": 10.0
+      },
+      "other_events": [],
+      "stat": {
+        "anomalies": 0,
+        "boot_id": "eed36fc4c713a28a",
+        "capacity_sectors": 65,
+        "committed": 0,
+        "features": 512,
+        "flush_negotiated": true,
+        "in_doubt": 0,
+        "max_payload": 1024,
+        "slot_count": 0,
+        "state": 2,
+        "state_names": [
+          "no-store"
+        ],
+        "store_id": "0000000000000000",
+        "tail": 0
+      },
+      "stats": {
+        "anomalies": 0,
+        "capacity_sectors": 65,
+        "committed": 0,
+        "device_base": 268464128,
+        "device_requests": 1,
+        "device_resets": 0,
+        "error": 0,
+        "features": 512,
+        "flushes": 0,
+        "input_bytes": 194,
+        "output_bytes": 156,
+        "oversized_frames": 0,
+        "ready": 1,
+        "replies": 5,
+        "requests": 5,
+        "skipped_bytes": 0,
+        "state": 2,
+        "tail": 0
+      },
+      "transcript_records": 0,
+      "watchdog_ticks": 0
+    },
+    {
+      "attach_error": null,
+      "backend": {
+        "backend": "faultdisk",
+        "flush": "applies cached writes to the image file, then fsync",
+        "qemu_drive": "format=raw,cache=writeback over nbd://127.0.0.1",
+        "transport": "NBD, flush advertised, FUA not advertised",
+        "unflushed_writes_at_power_loss": "discarded",
+        "write_cache": "volatile until flush"
+      },
+      "backend_released": true,
+      "boot": 3,
+      "boot_id": "c7d3982b12c79307",
+      "cache_lost": {
+        "bytes": 0,
+        "event": "cache lost",
+        "offsets": [],
+        "writes": 0
+      },
+      "close_errors": [],
+      "device_options": "defaults",
+      "ended": "shutdown",
+      "exit_observed": true,
+      "fresh_ram": "a new QEMU process",
+      "io_timeout_ms": 5000,
+      "keepalive_errors": [],
+      "keepalive_reads": 0,
+      "lease": {
+        "keepalive_interval_s": 2.5,
+        "window_s": 10.0
+      },
+      "other_events": [],
+      "stat": {
+        "anomalies": 0,
+        "boot_id": "c7d3982b12c79307",
+        "capacity_sectors": 65,
+        "committed": 3,
+        "features": 512,
+        "flush_negotiated": true,
+        "in_doubt": 0,
+        "max_payload": 1024,
+        "slot_count": 16,
+        "state": 0,
+        "state_names": [],
+        "store_id": "1ac1c9548d8415a9",
+        "tail": 3
+      },
+      "stats": {
+        "anomalies": 0,
+        "capacity_sectors": 65,
+        "committed": 3,
+        "device_base": 268464128,
+        "device_requests": 23,
+        "device_resets": 0,
+        "error": 0,
+        "features": 512,
+        "flushes": 0,
+        "input_bytes": 128,
+        "output_bytes": 805,
+        "oversized_frames": 0,
+        "ready": 1,
+        "replies": 4,
+        "requests": 4,
+        "skipped_bytes": 0,
+        "state": 0,
+        "tail": 3
+      },
+      "transcript_records": 0,
+      "watchdog_ticks": 0
+    }
+  ],
+  "build": "record-store",
+  "case": "unreadable-at-boot",
+  "cuts": [],
+  "faults": [],
+  "seed": 1,
+  "slots": 16,
+  "store_id": "1ac1c9548d8415a9",
+  "unreadable": {
+    "boot": 2,
+    "delivered": {
+      "event": "read",
+      "index": 0,
+      "length": 512,
+      "offset": 0,
+      "result": "error injected, not applied"
+    },
+    "image_after": "2c0a9a3a36c7fb236bea33dc088b422a06980ee94cf9d4b7cb1e12c11d87d335",
+    "image_before": "2c0a9a3a36c7fb236bea33dc088b422a06980ee94cf9d4b7cb1e12c11d87d335",
+    "model": "the backend answered the guest's first read of the boot with EIO",
+    "rule": {
+      "action": "error",
+      "index": 0,
+      "op": "read"
+    }
+  }
+}

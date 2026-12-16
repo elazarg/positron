@@ -299,6 +299,14 @@ without authority. A worker cannot yet nominate a successor profile.
 > Keep my records retrievable after a reboot. Acknowledge a write only once
 > you have evidence it is durable. Tell me when you cannot establish that.
 
+**Implemented.** Run `./positron bench records`. The
+[report](../results/OPERATOR-E2.md) covers the record service, its block
+driver, the retaining client and the offline evaluator, with no worker
+running. Power loss is tested as a kill of QEMU over a backend that discards
+unflushed writes. Torn sectors, a device that reports a flush it did not
+perform, and physical media are not tested. The
+[guide](README.md#record-service-under-failure) explains the backends.
+
 Keep the NIC, single TCP connection and [stream rings](../../recipes/terminal-stream/STREAM-RING.md).
 Replace the shell on hart 3 with the record application and its sole block
 queue owner. Discover the block device at launch. The existing

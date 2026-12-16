@@ -348,6 +348,53 @@ runs 212 tests in about two minutes. Two boot QEMU (`POSITRON_NO_QEMU=1`
 skips them) and seven start real worker processes against a simulated
 machine.
 
+## Record service under failure
+
+`./positron bench records` runs [E2](OVERSIGHT.md#e2--make-success-survive-the-machine)
+with no worker: no model and no scripted decision process. A runner boots the
+[`records` world](../../worlds/records/README.md), a
+[client](../record_client.py) in its own process stores and reads records over
+TCP, and one fault is injected per trial. The trial is scored afterwards from
+three things the guest cannot write: the client's private log, the injector's
+timeline, and a scan of the disk image made on the host.
+
+```sh
+./positron build
+./positron bench records --list                       # the trials and what each should score
+./positron bench records --workdir run/e2             # all of them; about five minutes
+./positron bench records --workdir run/e2-cut --case cut-before-second-flush
+./positron bench records --verify bench/results/operator-e2   # rescore the archive offline
+./positron bench records --model                      # the cases on a host model, no machine
+```
+
+A trial is a case, a disk backend and a build.
+
+| Backend | A write the guest saw complete, at a kill of QEMU | Can inject |
+|---|---|---|
+| `file` | kept: it is in the host's page cache | nothing |
+| `nbd-volatile` | discarded unless a later flush completed | an I/O error, a late answer, or a hold on one chosen request |
+| `nbd-writethrough` | kept | the same |
+
+The two `nbd` backends are a [small NBD server](../../harness/devices/nbd_backend.py)
+in the runner, with QEMU's block layer as its client. A power cut is a hold on
+one request, `SIGKILL` to QEMU while it waits, and then the loss of whatever
+that backend loses. The next boot is a new QEMU process on the same image.
+
+The second build, `record-store-earlyack`, sends the receipt before the second
+flush. It must fail `cut-before-second-flush` and `failed-second-flush` on
+`nbd-volatile`. It passes the same cut on `nbd-writethrough`, and that trial
+is run to show it: a kill of the emulator over a backend that keeps completed
+writes cannot tell the two builds apart.
+
+Each trial folder holds `client.jsonl` (the client's log, including the bytes
+it sent), `timeline.json` (boots, backend settings, cuts and faults),
+`media.json` (the scan of the final image), `verdict.json` and a gate
+transcript for each boot. A term with no evidence is `unknown`, and a trial
+whose fixture failed is `unknown` whatever its terms say.
+
+[What was measured](../results/OPERATOR-E2.md) lists the failure models that
+were tested and the ones that were not.
+
 ## Operator sandbox
 
 `build_sandbox.sh DEST` copies what [FAIRNESS.md](FAIRNESS.md) allows an
