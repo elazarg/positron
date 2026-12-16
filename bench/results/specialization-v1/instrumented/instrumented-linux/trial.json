@@ -1,0 +1,282 @@
+{
+ "arm": "linux",
+ "attempt": 0,
+ "block": -1,
+ "boot_to_first_reply_ns": 2362926539,
+ "counts": {
+  "paced": 20,
+  "sequential": 20,
+  "warmups": 20
+ },
+ "failure": null,
+ "first_reply_exact": true,
+ "host": {
+  "client_affinity": [
+   11
+  ],
+  "client_cpus": "11",
+  "host_cpu": "Intel(R) Core(TM) Ultra 7 155U",
+  "host_cpus_online": 14,
+  "host_kernel": "7.0.0-48-generic",
+  "host_machine": "x86_64",
+  "kvm_device_present": true,
+  "loadavg_after": "1.00 3.11 4.79 1/970 214329",
+  "loadavg_before": "0.99 3.15 4.81 1/970 214317",
+  "python": "3.14.4",
+  "qemu_accelerators": [
+   "tcg"
+  ],
+  "qemu_cpus": "6-10",
+  "qemu_sha256": "sha256:e87af3e3c084ab95454ddea87633d0fa4192b5e95c66e5588e86a39a484432c1",
+  "qemu_version": "QEMU emulator version 10.2.1 (Debian 1:10.2.1+ds-1ubuntu3.4)",
+  "started_utc": "2026-12-16T13:28:49Z",
+  "translation_log": true,
+  "transparent_hugepage": "always [madvise] never",
+  "wait_expired": false,
+  "wait_s": 0.0
+ },
+ "label": "",
+ "linux": {
+  "argv": [
+   "bench/specialization/qemu-pinned",
+   "-M",
+   "virt",
+   "-m",
+   "1024M",
+   "-smp",
+   "4",
+   "-display",
+   "none",
+   "-cpu",
+   "rv64",
+   "-bios",
+   "build/bench/linux/opensbi-8f34d231fde9554e.bin",
+   "-kernel",
+   "build/bench/linux/linux-6ee827a27e45cc4a",
+   "-serial",
+   "file:run/specialization-v1/instrumented/instrumented-linux/linux/serial.log",
+   "-monitor",
+   "none",
+   "-initrd",
+   "build/bench/linux/initramfs.cpio.gz",
+   "-append",
+   "console=ttyS0 earlycon=sbi rdinit=/server panic=-1 loglevel=5",
+   "-netdev",
+   "socket,id=n0,connect=127.0.0.1:42949",
+   "-device",
+   "virtio-net-device,netdev=n0,mac=52:54:00:12:34:56"
+  ],
+  "artifacts": {
+   "initramfs": {
+    "path": "build/bench/linux/initramfs.cpio.gz",
+    "sha256": "sha256:9506ede1c425c9f10c0f5b857c9011e67566fd3c8bb59d1729bd9296c33f8ad3"
+   },
+   "kernel": {
+    "path": "build/bench/linux/linux-6ee827a27e45cc4a",
+    "sha256": "sha256:6ee827a27e45cc4a359b63d32a20a5e09b724f2ca2736447673988c756b4e304"
+   },
+   "opensbi": {
+    "path": "build/bench/linux/opensbi-8f34d231fde9554e.bin",
+    "sha256": "sha256:8f34d231fde9554e1a3c511bb1efac489da310ab0462504c512994601e12d213"
+   },
+   "server": {
+    "path": "build/bench/linux/server",
+    "sha256": "sha256:851756c29f2fb35cb8eb6361192597e9f9225938b7a9ecd9b167110d20a55441"
+   }
+  },
+  "command_line": "console=ttyS0 earlycon=sbi rdinit=/server panic=-1 loglevel=5",
+  "console_tune_lines": [
+   "POSITRON_LINUX_READY"
+  ],
+  "machine": {
+   "bios": "build/bench/linux/opensbi-8f34d231fde9554e.bin",
+   "cpu": "rv64",
+   "guest_ip": "10.0.2.15/24",
+   "harts": 4,
+   "mac": "52:54:00:12:34:56",
+   "memory_mb": 1024,
+   "nic": "virtio-net-device/socket",
+   "qemu": "bench/specialization/qemu-pinned",
+   "type": "virt"
+  },
+  "nic_interrupt_row": null
+ },
+ "loadavg_after_windows": "1.00 3.11 4.79 1/976 214329",
+ "memory": {
+  "guest_ram_bytes": 119537664,
+  "guest_ram_mapping_bytes": 1073741824,
+  "qemu_peak_rss_bytes": 255287296,
+  "qemu_rss_bytes": 255287296
+ },
+ "paced_period_ns": 10000000,
+ "phase": "instrumented",
+ "qemu_affinity": [
+  "6-10"
+ ],
+ "schema": "specialization-trial-v1",
+ "status": "ok",
+ "warmup": {
+  "latency_ns": [
+   36596004,
+   2371318,
+   1134258,
+   922678,
+   845725,
+   733184,
+   798856,
+   672649,
+   625199,
+   621046,
+   602114,
+   591739,
+   624548,
+   644219,
+   597827,
+   682901,
+   626401,
+   858137,
+   731557,
+   690218
+  ],
+  "requests": 20,
+  "responses_exact": true
+ },
+ "windows": {
+  "boot": {
+   "client_cpu_ns": 30330267,
+   "client_wait_ns": 148308,
+   "own_cpu_ns": 3343922469,
+   "qemu_cpu_clock_ns": 3313592202,
+   "qemu_cpu_ns": 3313592202,
+   "qemu_thread_cpu_ns": {
+    "qemu-system-ris": 3313592202
+   },
+   "reserved_busy_ns": 3330000000,
+   "reserved_cpus": 6,
+   "wall_ns": 2384532976
+  },
+  "paced": {
+   "client_cpu_ns": 8943058,
+   "client_wait_ns": 0,
+   "own_cpu_ns": 46354958,
+   "qemu_cpu_clock_ns": 37411900,
+   "qemu_cpu_ns": 37411900,
+   "qemu_thread_cpu_ns": {
+    "qemu-system-ris": 37417974
+   },
+   "reserved_busy_ns": 40000000,
+   "reserved_cpus": 6,
+   "wall_ns": 202097041
+  },
+  "sequential": {
+   "client_cpu_ns": 3515997,
+   "client_wait_ns": 0,
+   "own_cpu_ns": 27308929,
+   "qemu_cpu_clock_ns": 23792932,
+   "qemu_cpu_ns": 23792932,
+   "qemu_thread_cpu_ns": {
+    "qemu-system-ris": 23792932
+   },
+   "reserved_busy_ns": 20000000,
+   "reserved_cpus": 6,
+   "wall_ns": 17463325
+  }
+ },
+ "workloads": {
+  "paced": {
+   "late_ns": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "latency_ns": [
+    759370,
+    807609,
+    704708,
+    732872,
+    882031,
+    830927,
+    1372532,
+    1167110,
+    1139164,
+    1314133,
+    1194874,
+    1159465,
+    1108811,
+    1096678,
+    1132307,
+    1149702,
+    1188701,
+    1110596,
+    1151129,
+    1112500
+   ],
+   "period_ns": 10000000,
+   "qemu_cpu_clock_ns": 37411900,
+   "qemu_cpu_ns": 37411900,
+   "requests": 20,
+   "responses_exact": true,
+   "wall_ns": 202097041,
+   "wire": {
+    "rx_bytes": 7560,
+    "rx_frames": 100,
+    "tx_bytes": 6080,
+    "tx_frames": 100
+   }
+  },
+  "sequential": {
+   "late_ns": [],
+   "latency_ns": [
+    714132,
+    632005,
+    586588,
+    583166,
+    682741,
+    589190,
+    628732,
+    585535,
+    560449,
+    674267,
+    570855,
+    589029,
+    605435,
+    626852,
+    657462,
+    595887,
+    615710,
+    646466,
+    564720,
+    779309
+   ],
+   "period_ns": null,
+   "qemu_cpu_clock_ns": 23792932,
+   "qemu_cpu_ns": 23792932,
+   "requests": 20,
+   "responses_exact": true,
+   "wall_ns": 17463325,
+   "wire": {
+    "rx_bytes": 7560,
+    "rx_frames": 100,
+    "tx_bytes": 6080,
+    "tx_frames": 100
+   }
+  }
+ }
+}

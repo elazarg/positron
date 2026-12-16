@@ -334,7 +334,18 @@ def run(
     *,
     requests: int = 1,
     warmups: int = 0,
+    qemu: str | None = None,
+    window=None,
 ) -> dict:
+    """Deploy the service, measure one steady-state window and audit it.
+
+    `qemu` names the emulator command, so a caller can start the same binary
+    under a CPU-pinning wrapper. `window(client, qemu_pid)` replaces the
+    default back-to-back loop inside the measured window and returns the
+    samples; it must make exactly `requests` requests, because every count
+    checked below is compared with that number. Both default to the M2
+    behaviour. `bench/specialization` uses them.
+    """
     for path in (GATE, DRIVER, HTTP, DRIVER_SIDECAR, HTTP_SIDECAR):
         if not path.is_file():
             raise FileNotFoundError(f"missing {path}; run ./positron build first")
@@ -364,7 +375,8 @@ def run(
                     f"socket,id=n0,connect=127.0.0.1:{port}",
                     "-device",
                     "virtio-net-device,netdev=n0,mac=52:54:00:12:34:56",
-                )
+                ),
+                **({} if qemu is None else {"qemu": qemu}),
             ),
         )
     )
@@ -505,7 +517,15 @@ def run(
         transcript_before = transcript.seq
         cpu_before = process_cpu_ns(raw.machine.pid)
         started = time.perf_counter_ns()
-        samples = [client.get() for _ in range(requests)]
+        if window is None:
+            samples = [client.get() for _ in range(requests)]
+        else:
+            samples = list(window(client, raw.machine.pid))
+            if len(samples) != requests:
+                raise RuntimeError(
+                    f"the measurement window made {len(samples)} requests, "
+                    f"not the {requests} it declared"
+                )
         elapsed = time.perf_counter_ns() - started
         cpu_after = process_cpu_ns(raw.machine.pid)
         transcript_after = transcript.seq

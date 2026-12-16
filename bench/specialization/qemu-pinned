@@ -1,0 +1,15 @@
+#!/bin/sh
+# Start the emulator on the reserved CPUs. Every arm of the specialization
+# benchmark is started through this one file, so the binary, the pinning and
+# the accelerator are the same by construction. `exec` keeps the process id,
+# which the harness uses for CPU and memory accounting.
+#
+# POSITRON_SPEC_QEMU_LOG, when set, adds the translation log used to count
+# executed instruction bytes. It is never set in a timed trial.
+set -eu
+: "${POSITRON_SPEC_QEMU_CPUS:?set by bench/specialization/trial.py}"
+if [ -n "${POSITRON_SPEC_QEMU_LOG:-}" ]; then
+    exec taskset -c "$POSITRON_SPEC_QEMU_CPUS" qemu-system-riscv64 \
+        -d in_asm -D "$POSITRON_SPEC_QEMU_LOG" "$@"
+fi
+exec taskset -c "$POSITRON_SPEC_QEMU_CPUS" qemu-system-riscv64 "$@"

@@ -41,7 +41,11 @@ under the corrected rubrics. The first
 scripted worker only, and `./positron bench records` runs a guest
 [record service](bench/results/OPERATOR-E2.md) through lost replies, full
 media, failed writes and power cuts, scored from an independent client's
-receipts. The [plan](PLAN.md#immediate-work) says what is open.
+receipts. A [predeclared benchmark](bench/results/SPECIALIZATION-v1.md)
+against Linux leaves the specialization claim undetermined: faster per
+request under emulation, far more idle CPU, and smaller only if the host
+operator is not counted. The [plan](PLAN.md#immediate-work) says what is
+open.
 
 The [robustness review](bench/results/ROBUSTNESS.md) covers 400 live
 transitions, ten optimization trials and the limits of command timeouts,

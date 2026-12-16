@@ -50,6 +50,10 @@ OPENSBI = OUT / f"opensbi-{OPENSBI_SHA256[:16]}.bin"
 DEBIAN_INITRD = OUT / f"debian-initrd-{DEBIAN_INITRD_SHA256[:16]}.gz"
 SERVER = OUT / "server"
 INITRAMFS = OUT / "initramfs.cpio.gz"
+# The tuned arm of bench/specialization: the same kernel, firmware and modules
+# with a second PID 1. The files above are built exactly as before.
+TUNED_SERVER = OUT / "server-tuned"
+TUNED_INITRAMFS = OUT / "initramfs-tuned.cpio.gz"
 MODULE_PATHS = {
     "failover.ko": (
         "usr/lib/modules/6.12.86+deb13-riscv64/kernel/net/core/failover.ko.xz"
@@ -189,11 +193,11 @@ def _tool(name: str) -> str:
     return path
 
 
-def build_server() -> Path:
+def build_server(source: str = "server.c", output: Path = SERVER) -> Path:
     OUT.mkdir(parents=True, exist_ok=True)
     clang = _tool("clang")
     linker = _tool("rust-lld")
-    object_path = OUT / "server.o"
+    object_path = output.with_name(output.name + ".o")
     subprocess.run(
         [
             clang,
@@ -213,7 +217,7 @@ def build_server() -> Path:
             "-Werror",
             "-nostdlib",
             "-c",
-            str(SOURCE / "server.c"),
+            str(SOURCE / source),
             "-o",
             str(object_path),
         ],
@@ -232,13 +236,13 @@ def build_server() -> Path:
             "-T",
             str(SOURCE / "server.ld"),
             "-o",
-            str(SERVER),
+            str(output),
             str(object_path),
         ],
         check=True,
     )
-    SERVER.chmod(0o755)
-    return SERVER
+    output.chmod(0o755)
+    return output
 
 
 def _newc_entry(
@@ -372,18 +376,19 @@ def extract_modules(installer_initrd: Path) -> dict[str, bytes]:
 def build_initramfs(
     server_path: Path = SERVER,
     modules: dict[str, bytes] | None = None,
+    output: Path = INITRAMFS,
 ) -> Path:
     OUT.mkdir(parents=True, exist_ok=True)
     archive = initramfs_with_modules(server_path.read_bytes(), modules or {})
-    temporary = INITRAMFS.with_suffix(".tmp")
+    temporary = output.with_suffix(".tmp")
     try:
         with temporary.open("wb") as raw:
             with gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=0) as compressed:
                 compressed.write(archive)
-        os.replace(temporary, INITRAMFS)
+        os.replace(temporary, output)
     finally:
         temporary.unlink(missing_ok=True)
-    return INITRAMFS
+    return output
 
 
 def build(*, download: bool = True) -> dict[str, Path]:
@@ -409,6 +414,29 @@ def build(*, download: bool = True) -> dict[str, Path]:
     }
 
 
+def build_tuned() -> dict[str, Path]:
+    """Build the tuned arm's PID 1 and initramfs from cached pinned inputs.
+
+    Nothing is downloaded and none of the M2 baseline's outputs is touched.
+    The archive holds the tuned server at the same `/server` path, so the
+    kernel command line's `rdinit=` is the same for both arms.
+    """
+    for path in (KERNEL, OPENSBI, DEBIAN_INITRD):
+        if not path.exists():
+            raise FileNotFoundError(f"pinned baseline input is not cached at {path}")
+    server = build_server("server_tuned.c", TUNED_SERVER)
+    initramfs = build_initramfs(
+        server, extract_modules(DEBIAN_INITRD), TUNED_INITRAMFS
+    )
+    return {
+        "kernel": KERNEL,
+        "opensbi": OPENSBI,
+        "debian_initrd": DEBIAN_INITRD,
+        "server": server,
+        "initramfs": initramfs,
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -416,10 +444,21 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="refuse to download the pinned kernel",
     )
+    parser.add_argument(
+        "--tuned",
+        action="store_true",
+        help="also build the tuned arm's server and initramfs",
+    )
     args = parser.parse_args(argv)
     paths = build(download=not args.offline)
     for name, path in paths.items():
         print(f"{name:9} {path.relative_to(REPO)} sha256:{sha256(path)}")
+    if args.tuned:
+        for name, path in build_tuned().items():
+            if name in ("server", "initramfs"):
+                print(
+                    f"tuned {name:9} {path.relative_to(REPO)} sha256:{sha256(path)}"
+                )
     return 0
 
 

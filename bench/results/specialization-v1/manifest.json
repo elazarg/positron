@@ -1,0 +1,2705 @@
+{
+ "schema": "specialization-manifest-v1",
+ "started_utc": "2026-12-16T11:28:34Z",
+ "provenance": {
+  "commit": "eea6c33b166ed779ff69197ffb0599da581f78e5",
+  "dirty": [],
+  "predeclaration_sha256": "sha256:ccbd790208356cd8d9b866b159a6287e24640895da3caf40a6bbb3639221b25b",
+  "qemu_cpus": "6-10",
+  "client_cpus": "11",
+  "command_lines": {
+   "linux": "console=ttyS0 earlycon=sbi rdinit=/server panic=-1 loglevel=5",
+   "linux-tuned": "console=ttyS0 rdinit=/server panic=-1 quiet nohlt positron.tune=s"
+  }
+ },
+ "schedule": [
+  [
+   "linux-tuned",
+   "linux",
+   "positron"
+  ],
+  [
+   "linux-tuned",
+   "linux",
+   "positron"
+  ],
+  [
+   "linux-tuned",
+   "positron",
+   "linux"
+  ],
+  [
+   "positron",
+   "linux",
+   "linux-tuned"
+  ],
+  [
+   "linux",
+   "linux-tuned",
+   "positron"
+  ],
+  [
+   "positron",
+   "linux-tuned",
+   "linux"
+  ],
+  [
+   "positron",
+   "linux",
+   "linux-tuned"
+  ],
+  [
+   "positron",
+   "linux",
+   "linux-tuned"
+  ],
+  [
+   "linux-tuned",
+   "linux",
+   "positron"
+  ],
+  [
+   "positron",
+   "linux",
+   "linux-tuned"
+  ],
+  [
+   "linux-tuned",
+   "linux",
+   "positron"
+  ],
+  [
+   "linux",
+   "linux-tuned",
+   "positron"
+  ],
+  [
+   "positron",
+   "linux-tuned",
+   "linux"
+  ],
+  [
+   "linux-tuned",
+   "linux",
+   "positron"
+  ],
+  [
+   "linux",
+   "linux-tuned",
+   "positron"
+  ],
+  [
+   "linux-tuned",
+   "linux",
+   "positron"
+  ],
+  [
+   "linux",
+   "linux-tuned",
+   "positron"
+  ],
+  [
+   "positron",
+   "linux",
+   "linux-tuned"
+  ],
+  [
+   "linux-tuned",
+   "linux",
+   "positron"
+  ],
+  [
+   "linux",
+   "linux-tuned",
+   "positron"
+  ],
+  [
+   "linux",
+   "positron",
+   "linux-tuned"
+  ],
+  [
+   "linux-tuned",
+   "positron",
+   "linux"
+  ],
+  [
+   "positron",
+   "linux-tuned",
+   "linux"
+  ],
+  [
+   "linux",
+   "linux-tuned",
+   "positron"
+  ],
+  [
+   "linux-tuned",
+   "positron",
+   "linux"
+  ],
+  [
+   "linux-tuned",
+   "linux",
+   "positron"
+  ],
+  [
+   "linux-tuned",
+   "positron",
+   "linux"
+  ],
+  [
+   "positron",
+   "linux-tuned",
+   "linux"
+  ],
+  [
+   "positron",
+   "linux-tuned",
+   "linux"
+  ],
+  [
+   "linux",
+   "positron",
+   "linux-tuned"
+  ],
+  [
+   "linux",
+   "positron",
+   "linux-tuned"
+  ],
+  [
+   "linux-tuned",
+   "linux",
+   "positron"
+  ],
+  [
+   "linux",
+   "linux-tuned",
+   "positron"
+  ],
+  [
+   "linux",
+   "positron",
+   "linux-tuned"
+  ],
+  [
+   "positron",
+   "linux-tuned",
+   "linux"
+  ],
+  [
+   "linux-tuned",
+   "linux",
+   "positron"
+  ],
+  [
+   "linux-tuned",
+   "linux",
+   "positron"
+  ],
+  [
+   "linux-tuned",
+   "positron",
+   "linux"
+  ],
+  [
+   "linux",
+   "positron",
+   "linux-tuned"
+  ],
+  [
+   "linux",
+   "linux-tuned",
+   "positron"
+  ],
+  [
+   "linux-tuned",
+   "linux",
+   "positron"
+  ],
+  [
+   "linux-tuned",
+   "linux",
+   "positron"
+  ],
+  [
+   "linux-tuned",
+   "positron",
+   "linux"
+  ],
+  [
+   "linux-tuned",
+   "positron",
+   "linux"
+  ],
+  [
+   "linux-tuned",
+   "linux",
+   "positron"
+  ],
+  [
+   "positron",
+   "linux",
+   "linux-tuned"
+  ],
+  [
+   "linux-tuned",
+   "positron",
+   "linux"
+  ],
+  [
+   "linux",
+   "linux-tuned",
+   "positron"
+  ],
+  [
+   "linux",
+   "positron",
+   "linux-tuned"
+  ],
+  [
+   "linux",
+   "linux-tuned",
+   "positron"
+  ],
+  [
+   "positron",
+   "linux",
+   "linux-tuned"
+  ],
+  [
+   "linux-tuned",
+   "linux",
+   "positron"
+  ],
+  [
+   "linux",
+   "positron",
+   "linux-tuned"
+  ],
+  [
+   "positron",
+   "linux-tuned",
+   "linux"
+  ],
+  [
+   "linux",
+   "linux-tuned",
+   "positron"
+  ],
+  [
+   "linux-tuned",
+   "positron",
+   "linux"
+  ],
+  [
+   "linux",
+   "positron",
+   "linux-tuned"
+  ],
+  [
+   "positron",
+   "linux",
+   "linux-tuned"
+  ],
+  [
+   "linux",
+   "linux-tuned",
+   "positron"
+  ],
+  [
+   "linux-tuned",
+   "positron",
+   "linux"
+  ]
+ ],
+ "schedule_seed": 20261216,
+ "max_repeats": 5,
+ "complete_blocks_wanted": 30,
+ "rehearsal": false,
+ "executed": [
+  {
+   "block": 0,
+   "arm": "linux-tuned",
+   "attempt": 0,
+   "directory": "b00-linux-tuned-a0",
+   "state": "invalid",
+   "reasons": [
+    "sequential: client waited 0.045 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T11:28:49Z"
+  },
+  {
+   "block": 0,
+   "arm": "linux",
+   "attempt": 0,
+   "directory": "b00-linux-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T11:28:54Z"
+  },
+  {
+   "block": 0,
+   "arm": "positron",
+   "attempt": 0,
+   "directory": "b00-positron-a0",
+   "state": "invalid",
+   "reasons": [
+    "paced: foreign CPU 0.125 of the reserved CPUs exceeds 0.1"
+   ],
+   "finished_utc": "2026-12-16T11:28:59Z"
+  },
+  {
+   "block": 0,
+   "arm": "linux-tuned",
+   "attempt": 1,
+   "directory": "b00-linux-tuned-a1",
+   "state": "invalid",
+   "reasons": [
+    "sequential: client waited 0.040 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T11:29:05Z"
+  },
+  {
+   "block": 0,
+   "arm": "positron",
+   "attempt": 1,
+   "directory": "b00-positron-a1",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T11:29:10Z"
+  },
+  {
+   "block": 0,
+   "arm": "linux-tuned",
+   "attempt": 2,
+   "directory": "b00-linux-tuned-a2",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T11:29:16Z"
+  },
+  {
+   "block": 1,
+   "arm": "linux-tuned",
+   "attempt": 0,
+   "directory": "b01-linux-tuned-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T11:29:31Z"
+  },
+  {
+   "block": 1,
+   "arm": "linux",
+   "attempt": 0,
+   "directory": "b01-linux-a0",
+   "state": "invalid",
+   "reasons": [
+    "sequential: client waited 0.027 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T11:29:36Z"
+  },
+  {
+   "block": 1,
+   "arm": "positron",
+   "attempt": 0,
+   "directory": "b01-positron-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T11:29:41Z"
+  },
+  {
+   "block": 1,
+   "arm": "linux",
+   "attempt": 1,
+   "directory": "b01-linux-a1",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T11:29:46Z"
+  },
+  {
+   "block": 2,
+   "arm": "linux-tuned",
+   "attempt": 0,
+   "directory": "b02-linux-tuned-a0",
+   "state": "invalid",
+   "reasons": [
+    "paced: foreign CPU 0.404 of the reserved CPUs exceeds 0.1",
+    "paced: client waited 0.091 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T11:31:02Z"
+  },
+  {
+   "block": 2,
+   "arm": "positron",
+   "attempt": 0,
+   "directory": "b02-positron-a0",
+   "state": "invalid",
+   "reasons": [
+    "boot: foreign CPU 0.317 of the reserved CPUs exceeds 0.1",
+    "sequential: foreign CPU 0.419 of the reserved CPUs exceeds 0.1",
+    "sequential: client waited 0.069 of the window on a run queue, above 0.02",
+    "paced: foreign CPU 0.209 of the reserved CPUs exceeds 0.1"
+   ],
+   "finished_utc": "2026-12-16T11:32:00Z"
+  },
+  {
+   "block": 2,
+   "arm": "linux",
+   "attempt": 0,
+   "directory": "b02-linux-a0",
+   "state": "invalid",
+   "reasons": [
+    "sequential: foreign CPU 0.381 of the reserved CPUs exceeds 0.1",
+    "paced: foreign CPU 0.136 of the reserved CPUs exceeds 0.1"
+   ],
+   "finished_utc": "2026-12-16T11:32:06Z"
+  },
+  {
+   "block": 2,
+   "arm": "linux-tuned",
+   "attempt": 1,
+   "directory": "b02-linux-tuned-a1",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T11:32:11Z"
+  },
+  {
+   "block": 2,
+   "arm": "positron",
+   "attempt": 1,
+   "directory": "b02-positron-a1",
+   "state": "invalid",
+   "reasons": [
+    "sequential: client waited 0.020 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T11:32:16Z"
+  },
+  {
+   "block": 2,
+   "arm": "linux",
+   "attempt": 1,
+   "directory": "b02-linux-a1",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T11:32:22Z"
+  },
+  {
+   "block": 2,
+   "arm": "positron",
+   "attempt": 2,
+   "directory": "b02-positron-a2",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T11:32:27Z"
+  },
+  {
+   "block": 3,
+   "arm": "positron",
+   "attempt": 0,
+   "directory": "b03-positron-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T11:32:51Z"
+  },
+  {
+   "block": 3,
+   "arm": "linux",
+   "attempt": 0,
+   "directory": "b03-linux-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T11:32:57Z"
+  },
+  {
+   "block": 3,
+   "arm": "linux-tuned",
+   "attempt": 0,
+   "directory": "b03-linux-tuned-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T11:33:02Z"
+  },
+  {
+   "block": 4,
+   "arm": "linux",
+   "attempt": 0,
+   "directory": "b04-linux-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T11:33:17Z"
+  },
+  {
+   "block": 4,
+   "arm": "linux-tuned",
+   "attempt": 0,
+   "directory": "b04-linux-tuned-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T11:33:22Z"
+  },
+  {
+   "block": 4,
+   "arm": "positron",
+   "attempt": 0,
+   "directory": "b04-positron-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T11:33:27Z"
+  },
+  {
+   "block": 5,
+   "arm": "positron",
+   "attempt": 0,
+   "directory": "b05-positron-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T11:33:42Z"
+  },
+  {
+   "block": 5,
+   "arm": "linux-tuned",
+   "attempt": 0,
+   "directory": "b05-linux-tuned-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T11:33:47Z"
+  },
+  {
+   "block": 5,
+   "arm": "linux",
+   "attempt": 0,
+   "directory": "b05-linux-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T11:33:52Z"
+  },
+  {
+   "block": 6,
+   "arm": "positron",
+   "attempt": 0,
+   "directory": "b06-positron-a0",
+   "state": "invalid",
+   "reasons": [
+    "sequential: client waited 0.047 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T11:34:07Z"
+  },
+  {
+   "block": 6,
+   "arm": "linux",
+   "attempt": 0,
+   "directory": "b06-linux-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T11:34:13Z"
+  },
+  {
+   "block": 6,
+   "arm": "linux-tuned",
+   "attempt": 0,
+   "directory": "b06-linux-tuned-a0",
+   "state": "invalid",
+   "reasons": [
+    "sequential: foreign CPU 0.135 of the reserved CPUs exceeds 0.1",
+    "sequential: client waited 0.065 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T11:36:19Z"
+  },
+  {
+   "block": 6,
+   "arm": "positron",
+   "attempt": 1,
+   "directory": "b06-positron-a1",
+   "state": "invalid",
+   "reasons": [
+    "sequential: client waited 0.030 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T11:36:25Z"
+  },
+  {
+   "block": 6,
+   "arm": "linux-tuned",
+   "attempt": 1,
+   "directory": "b06-linux-tuned-a1",
+   "state": "invalid",
+   "reasons": [
+    "boot: foreign CPU 0.163 of the reserved CPUs exceeds 0.1",
+    "sequential: foreign CPU 0.246 of the reserved CPUs exceeds 0.1",
+    "sequential: client waited 0.150 of the window on a run queue, above 0.02",
+    "paced: foreign CPU 0.287 of the reserved CPUs exceeds 0.1",
+    "paced: client waited 0.094 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T11:36:33Z"
+  },
+  {
+   "block": 6,
+   "arm": "positron",
+   "attempt": 2,
+   "directory": "b06-positron-a2",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T11:38:31Z"
+  },
+  {
+   "block": 6,
+   "arm": "linux-tuned",
+   "attempt": 2,
+   "directory": "b06-linux-tuned-a2",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T11:38:36Z"
+  },
+  {
+   "block": 7,
+   "arm": "positron",
+   "attempt": 0,
+   "directory": "b07-positron-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T11:44:41Z"
+  },
+  {
+   "block": 7,
+   "arm": "linux",
+   "attempt": 0,
+   "directory": "b07-linux-a0",
+   "state": "invalid",
+   "reasons": [
+    "sequential: foreign CPU 0.257 of the reserved CPUs exceeds 0.1",
+    "sequential: client waited 0.038 of the window on a run queue, above 0.02",
+    "paced: foreign CPU 0.293 of the reserved CPUs exceeds 0.1"
+   ],
+   "finished_utc": "2026-12-16T11:44:47Z"
+  },
+  {
+   "block": 7,
+   "arm": "linux-tuned",
+   "attempt": 0,
+   "directory": "b07-linux-tuned-a0",
+   "state": "invalid",
+   "reasons": [
+    "boot: foreign CPU 0.105 of the reserved CPUs exceeds 0.1",
+    "sequential: foreign CPU 0.175 of the reserved CPUs exceeds 0.1",
+    "paced: foreign CPU 0.282 of the reserved CPUs exceeds 0.1",
+    "paced: client waited 0.114 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T11:46:32Z"
+  },
+  {
+   "block": 7,
+   "arm": "linux",
+   "attempt": 1,
+   "directory": "b07-linux-a1",
+   "state": "invalid",
+   "reasons": [
+    "reserved CPUs stayed busy for the whole pre-trial wait",
+    "boot: foreign CPU 0.671 of the reserved CPUs exceeds 0.1",
+    "sequential: foreign CPU 0.634 of the reserved CPUs exceeds 0.1",
+    "sequential: client waited 0.057 of the window on a run queue, above 0.02",
+    "paced: foreign CPU 0.661 of the reserved CPUs exceeds 0.1"
+   ],
+   "finished_utc": "2026-12-16T11:48:41Z"
+  },
+  {
+   "block": 7,
+   "arm": "linux-tuned",
+   "attempt": 1,
+   "directory": "b07-linux-tuned-a1",
+   "state": "invalid",
+   "reasons": [
+    "reserved CPUs stayed busy for the whole pre-trial wait",
+    "boot: foreign CPU 0.608 of the reserved CPUs exceeds 0.1",
+    "sequential: foreign CPU 0.505 of the reserved CPUs exceeds 0.1",
+    "sequential: client waited 0.159 of the window on a run queue, above 0.02",
+    "paced: foreign CPU 0.485 of the reserved CPUs exceeds 0.1",
+    "paced: client waited 0.170 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T11:50:54Z"
+  },
+  {
+   "block": 7,
+   "arm": "linux",
+   "attempt": 2,
+   "directory": "b07-linux-a2",
+   "state": "invalid",
+   "reasons": [
+    "sequential: foreign CPU 0.285 of the reserved CPUs exceeds 0.1",
+    "paced: foreign CPU 0.105 of the reserved CPUs exceeds 0.1"
+   ],
+   "finished_utc": "2026-12-16T11:51:23Z"
+  },
+  {
+   "block": 7,
+   "arm": "linux-tuned",
+   "attempt": 2,
+   "directory": "b07-linux-tuned-a2",
+   "state": "invalid",
+   "reasons": [
+    "sequential: foreign CPU 0.149 of the reserved CPUs exceeds 0.1",
+    "paced: foreign CPU 0.179 of the reserved CPUs exceeds 0.1"
+   ],
+   "finished_utc": "2026-12-16T11:51:30Z"
+  },
+  {
+   "block": 7,
+   "arm": "linux",
+   "attempt": 3,
+   "directory": "b07-linux-a3",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T11:51:36Z"
+  },
+  {
+   "block": 7,
+   "arm": "linux-tuned",
+   "attempt": 3,
+   "directory": "b07-linux-tuned-a3",
+   "state": "invalid",
+   "reasons": [
+    "boot: foreign CPU 0.121 of the reserved CPUs exceeds 0.1",
+    "sequential: foreign CPU 0.150 of the reserved CPUs exceeds 0.1"
+   ],
+   "finished_utc": "2026-12-16T11:51:42Z"
+  },
+  {
+   "block": 7,
+   "arm": "linux-tuned",
+   "attempt": 4,
+   "directory": "b07-linux-tuned-a4",
+   "state": "invalid",
+   "reasons": [
+    "boot: foreign CPU 0.169 of the reserved CPUs exceeds 0.1"
+   ],
+   "finished_utc": "2026-12-16T11:51:48Z"
+  },
+  {
+   "block": 7,
+   "arm": "linux-tuned",
+   "attempt": 5,
+   "directory": "b07-linux-tuned-a5",
+   "state": "invalid",
+   "reasons": [
+    "sequential: client waited 0.020 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T11:51:54Z"
+  },
+  {
+   "block": 8,
+   "arm": "linux-tuned",
+   "attempt": 0,
+   "directory": "b08-linux-tuned-a0",
+   "state": "invalid",
+   "reasons": [
+    "sequential: client waited 0.052 of the window on a run queue, above 0.02",
+    "paced: client waited 0.042 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T11:52:09Z"
+  },
+  {
+   "block": 8,
+   "arm": "linux",
+   "attempt": 0,
+   "directory": "b08-linux-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T11:53:10Z"
+  },
+  {
+   "block": 8,
+   "arm": "positron",
+   "attempt": 0,
+   "directory": "b08-positron-a0",
+   "state": "invalid",
+   "reasons": [
+    "reserved CPUs stayed busy for the whole pre-trial wait",
+    "boot: foreign CPU 0.385 of the reserved CPUs exceeds 0.1",
+    "sequential: foreign CPU 0.317 of the reserved CPUs exceeds 0.1",
+    "paced: foreign CPU 0.159 of the reserved CPUs exceeds 0.1"
+   ],
+   "finished_utc": "2026-12-16T11:55:16Z"
+  },
+  {
+   "block": 8,
+   "arm": "linux-tuned",
+   "attempt": 1,
+   "directory": "b08-linux-tuned-a1",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T11:55:21Z"
+  },
+  {
+   "block": 8,
+   "arm": "positron",
+   "attempt": 1,
+   "directory": "b08-positron-a1",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T11:55:26Z"
+  },
+  {
+   "block": 9,
+   "arm": "positron",
+   "attempt": 0,
+   "directory": "b09-positron-a0",
+   "state": "invalid",
+   "reasons": [
+    "boot: foreign CPU 0.205 of the reserved CPUs exceeds 0.1",
+    "sequential: foreign CPU 0.354 of the reserved CPUs exceeds 0.1",
+    "sequential: client waited 0.029 of the window on a run queue, above 0.02",
+    "paced: foreign CPU 0.553 of the reserved CPUs exceeds 0.1",
+    "paced: client waited 0.095 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T11:55:43Z"
+  },
+  {
+   "block": 9,
+   "arm": "linux",
+   "attempt": 0,
+   "directory": "b09-linux-a0",
+   "state": "invalid",
+   "reasons": [
+    "reserved CPUs stayed busy for the whole pre-trial wait",
+    "boot: foreign CPU 0.660 of the reserved CPUs exceeds 0.1",
+    "sequential: foreign CPU 0.646 of the reserved CPUs exceeds 0.1",
+    "paced: foreign CPU 0.639 of the reserved CPUs exceeds 0.1",
+    "paced: client waited 0.042 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T11:57:53Z"
+  },
+  {
+   "block": 9,
+   "arm": "linux-tuned",
+   "attempt": 0,
+   "directory": "b09-linux-tuned-a0",
+   "state": "invalid",
+   "reasons": [
+    "reserved CPUs stayed busy for the whole pre-trial wait",
+    "boot: foreign CPU 0.549 of the reserved CPUs exceeds 0.1",
+    "sequential: foreign CPU 0.624 of the reserved CPUs exceeds 0.1",
+    "sequential: client waited 0.155 of the window on a run queue, above 0.02",
+    "paced: foreign CPU 0.578 of the reserved CPUs exceeds 0.1",
+    "paced: client waited 0.161 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T12:00:11Z"
+  },
+  {
+   "block": 9,
+   "arm": "positron",
+   "attempt": 1,
+   "directory": "b09-positron-a1",
+   "state": "invalid",
+   "reasons": [
+    "reserved CPUs stayed busy for the whole pre-trial wait",
+    "boot: foreign CPU 0.830 of the reserved CPUs exceeds 0.1",
+    "sequential: foreign CPU 0.690 of the reserved CPUs exceeds 0.1",
+    "sequential: client waited 0.120 of the window on a run queue, above 0.02",
+    "paced: foreign CPU 0.661 of the reserved CPUs exceeds 0.1",
+    "paced: client waited 0.150 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T12:02:25Z"
+  },
+  {
+   "block": 9,
+   "arm": "linux",
+   "attempt": 1,
+   "directory": "b09-linux-a1",
+   "state": "invalid",
+   "reasons": [
+    "reserved CPUs stayed busy for the whole pre-trial wait",
+    "boot: foreign CPU 0.773 of the reserved CPUs exceeds 0.1",
+    "sequential: foreign CPU 0.844 of the reserved CPUs exceeds 0.1",
+    "sequential: client waited 0.154 of the window on a run queue, above 0.02",
+    "paced: foreign CPU 0.839 of the reserved CPUs exceeds 0.1",
+    "paced: client waited 0.142 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T12:04:37Z"
+  },
+  {
+   "block": 9,
+   "arm": "linux-tuned",
+   "attempt": 1,
+   "directory": "b09-linux-tuned-a1",
+   "state": "invalid",
+   "reasons": [
+    "reserved CPUs stayed busy for the whole pre-trial wait",
+    "boot: foreign CPU 0.616 of the reserved CPUs exceeds 0.1",
+    "sequential: foreign CPU 0.584 of the reserved CPUs exceeds 0.1",
+    "sequential: client waited 0.158 of the window on a run queue, above 0.02",
+    "paced: foreign CPU 0.547 of the reserved CPUs exceeds 0.1",
+    "paced: client waited 0.157 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T12:06:50Z"
+  },
+  {
+   "block": 9,
+   "arm": "positron",
+   "attempt": 2,
+   "directory": "b09-positron-a2",
+   "state": "invalid",
+   "reasons": [
+    "reserved CPUs stayed busy for the whole pre-trial wait",
+    "boot: foreign CPU 0.707 of the reserved CPUs exceeds 0.1",
+    "sequential: foreign CPU 0.658 of the reserved CPUs exceeds 0.1",
+    "sequential: client waited 0.138 of the window on a run queue, above 0.02",
+    "paced: foreign CPU 0.660 of the reserved CPUs exceeds 0.1",
+    "paced: client waited 0.132 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T12:09:01Z"
+  },
+  {
+   "block": 9,
+   "arm": "linux",
+   "attempt": 2,
+   "directory": "b09-linux-a2",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T12:09:38Z"
+  },
+  {
+   "block": 9,
+   "arm": "linux-tuned",
+   "attempt": 2,
+   "directory": "b09-linux-tuned-a2",
+   "state": "invalid",
+   "reasons": [
+    "sequential: foreign CPU 0.248 of the reserved CPUs exceeds 0.1",
+    "sequential: client waited 0.088 of the window on a run queue, above 0.02",
+    "paced: foreign CPU 0.495 of the reserved CPUs exceeds 0.1",
+    "paced: client waited 0.168 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T12:09:44Z"
+  },
+  {
+   "block": 9,
+   "arm": "positron",
+   "attempt": 3,
+   "directory": "b09-positron-a3",
+   "state": "invalid",
+   "reasons": [
+    "reserved CPUs stayed busy for the whole pre-trial wait",
+    "boot: foreign CPU 0.601 of the reserved CPUs exceeds 0.1",
+    "sequential: foreign CPU 0.523 of the reserved CPUs exceeds 0.1",
+    "sequential: client waited 0.057 of the window on a run queue, above 0.02",
+    "paced: foreign CPU 0.498 of the reserved CPUs exceeds 0.1",
+    "paced: client waited 0.068 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T12:11:52Z"
+  },
+  {
+   "block": 9,
+   "arm": "linux-tuned",
+   "attempt": 3,
+   "directory": "b09-linux-tuned-a3",
+   "state": "invalid",
+   "reasons": [
+    "reserved CPUs stayed busy for the whole pre-trial wait",
+    "boot: foreign CPU 0.599 of the reserved CPUs exceeds 0.1",
+    "sequential: foreign CPU 0.362 of the reserved CPUs exceeds 0.1",
+    "sequential: client waited 0.267 of the window on a run queue, above 0.02",
+    "paced: foreign CPU 0.330 of the reserved CPUs exceeds 0.1",
+    "paced: client waited 0.149 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T12:14:02Z"
+  },
+  {
+   "block": 9,
+   "arm": "positron",
+   "attempt": 4,
+   "directory": "b09-positron-a4",
+   "state": "invalid",
+   "reasons": [
+    "reserved CPUs stayed busy for the whole pre-trial wait",
+    "boot: foreign CPU 0.819 of the reserved CPUs exceeds 0.1",
+    "sequential: foreign CPU 0.669 of the reserved CPUs exceeds 0.1",
+    "sequential: client waited 0.154 of the window on a run queue, above 0.02",
+    "paced: foreign CPU 0.645 of the reserved CPUs exceeds 0.1",
+    "paced: client waited 0.157 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T12:16:14Z"
+  },
+  {
+   "block": 9,
+   "arm": "linux-tuned",
+   "attempt": 4,
+   "directory": "b09-linux-tuned-a4",
+   "state": "invalid",
+   "reasons": [
+    "boot: foreign CPU 0.249 of the reserved CPUs exceeds 0.1",
+    "sequential: foreign CPU 0.295 of the reserved CPUs exceeds 0.1",
+    "sequential: client waited 0.205 of the window on a run queue, above 0.02",
+    "paced: foreign CPU 0.256 of the reserved CPUs exceeds 0.1",
+    "paced: client waited 0.093 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T12:17:34Z"
+  },
+  {
+   "block": 9,
+   "arm": "positron",
+   "attempt": 5,
+   "directory": "b09-positron-a5",
+   "state": "invalid",
+   "reasons": [
+    "reserved CPUs stayed busy for the whole pre-trial wait",
+    "boot: foreign CPU 0.650 of the reserved CPUs exceeds 0.1",
+    "sequential: foreign CPU 0.588 of the reserved CPUs exceeds 0.1",
+    "sequential: client waited 0.163 of the window on a run queue, above 0.02",
+    "paced: foreign CPU 0.600 of the reserved CPUs exceeds 0.1",
+    "paced: client waited 0.129 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T12:19:43Z"
+  },
+  {
+   "block": 9,
+   "arm": "linux-tuned",
+   "attempt": 5,
+   "directory": "b09-linux-tuned-a5",
+   "state": "invalid",
+   "reasons": [
+    "reserved CPUs stayed busy for the whole pre-trial wait",
+    "boot: foreign CPU 0.440 of the reserved CPUs exceeds 0.1",
+    "sequential: foreign CPU 0.379 of the reserved CPUs exceeds 0.1",
+    "sequential: client waited 0.292 of the window on a run queue, above 0.02",
+    "paced: foreign CPU 0.331 of the reserved CPUs exceeds 0.1",
+    "paced: client waited 0.163 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T12:21:52Z"
+  },
+  {
+   "block": 10,
+   "arm": "linux-tuned",
+   "attempt": 0,
+   "directory": "b10-linux-tuned-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T12:36:57Z"
+  },
+  {
+   "block": 10,
+   "arm": "linux",
+   "attempt": 0,
+   "directory": "b10-linux-a0",
+   "state": "invalid",
+   "reasons": [
+    "boot: foreign CPU 0.117 of the reserved CPUs exceeds 0.1",
+    "sequential: foreign CPU 0.259 of the reserved CPUs exceeds 0.1",
+    "sequential: client waited 0.039 of the window on a run queue, above 0.02",
+    "paced: foreign CPU 0.159 of the reserved CPUs exceeds 0.1"
+   ],
+   "finished_utc": "2026-12-16T12:37:02Z"
+  },
+  {
+   "block": 10,
+   "arm": "positron",
+   "attempt": 0,
+   "directory": "b10-positron-a0",
+   "state": "invalid",
+   "reasons": [
+    "reserved CPUs stayed busy for the whole pre-trial wait",
+    "boot: foreign CPU 0.755 of the reserved CPUs exceeds 0.1",
+    "sequential: foreign CPU 0.654 of the reserved CPUs exceeds 0.1",
+    "sequential: client waited 0.158 of the window on a run queue, above 0.02",
+    "paced: foreign CPU 0.646 of the reserved CPUs exceeds 0.1",
+    "paced: client waited 0.114 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T12:39:14Z"
+  },
+  {
+   "block": 10,
+   "arm": "linux",
+   "attempt": 1,
+   "directory": "b10-linux-a1",
+   "state": "invalid",
+   "reasons": [
+    "reserved CPUs stayed busy for the whole pre-trial wait",
+    "boot: foreign CPU 0.751 of the reserved CPUs exceeds 0.1",
+    "sequential: foreign CPU 0.702 of the reserved CPUs exceeds 0.1",
+    "sequential: client waited 0.172 of the window on a run queue, above 0.02",
+    "paced: foreign CPU 0.658 of the reserved CPUs exceeds 0.1",
+    "paced: client waited 0.119 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T12:41:23Z"
+  },
+  {
+   "block": 10,
+   "arm": "positron",
+   "attempt": 1,
+   "directory": "b10-positron-a1",
+   "state": "invalid",
+   "reasons": [
+    "reserved CPUs stayed busy for the whole pre-trial wait",
+    "boot: foreign CPU 0.831 of the reserved CPUs exceeds 0.1",
+    "sequential: foreign CPU 0.759 of the reserved CPUs exceeds 0.1",
+    "sequential: client waited 0.105 of the window on a run queue, above 0.02",
+    "paced: foreign CPU 0.765 of the reserved CPUs exceeds 0.1",
+    "paced: client waited 0.095 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T12:43:38Z"
+  },
+  {
+   "block": 10,
+   "arm": "linux",
+   "attempt": 2,
+   "directory": "b10-linux-a2",
+   "state": "invalid",
+   "reasons": [
+    "boot: foreign CPU 0.167 of the reserved CPUs exceeds 0.1",
+    "sequential: foreign CPU 0.167 of the reserved CPUs exceeds 0.1",
+    "paced: foreign CPU 0.110 of the reserved CPUs exceeds 0.1"
+   ],
+   "finished_utc": "2026-12-16T12:45:38Z"
+  },
+  {
+   "block": 10,
+   "arm": "positron",
+   "attempt": 2,
+   "directory": "b10-positron-a2",
+   "state": "invalid",
+   "reasons": [
+    "sequential: client waited 0.055 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T12:45:43Z"
+  },
+  {
+   "block": 10,
+   "arm": "linux",
+   "attempt": 3,
+   "directory": "b10-linux-a3",
+   "state": "invalid",
+   "reasons": [
+    "boot: foreign CPU 0.344 of the reserved CPUs exceeds 0.1",
+    "sequential: foreign CPU 0.557 of the reserved CPUs exceeds 0.1",
+    "sequential: client waited 0.082 of the window on a run queue, above 0.02",
+    "paced: foreign CPU 0.432 of the reserved CPUs exceeds 0.1",
+    "paced: client waited 0.027 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T12:46:37Z"
+  },
+  {
+   "block": 10,
+   "arm": "positron",
+   "attempt": 3,
+   "directory": "b10-positron-a3",
+   "state": "invalid",
+   "reasons": [
+    "sequential: foreign CPU 0.160 of the reserved CPUs exceeds 0.1",
+    "paced: foreign CPU 0.298 of the reserved CPUs exceeds 0.1",
+    "paced: client waited 0.095 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T12:47:00Z"
+  },
+  {
+   "block": 10,
+   "arm": "linux",
+   "attempt": 4,
+   "directory": "b10-linux-a4",
+   "state": "invalid",
+   "reasons": [
+    "boot: foreign CPU 0.217 of the reserved CPUs exceeds 0.1",
+    "sequential: foreign CPU 0.363 of the reserved CPUs exceeds 0.1",
+    "paced: foreign CPU 0.234 of the reserved CPUs exceeds 0.1"
+   ],
+   "finished_utc": "2026-12-16T12:47:18Z"
+  },
+  {
+   "block": 10,
+   "arm": "positron",
+   "attempt": 4,
+   "directory": "b10-positron-a4",
+   "state": "invalid",
+   "reasons": [
+    "boot: foreign CPU 0.314 of the reserved CPUs exceeds 0.1",
+    "sequential: foreign CPU 0.340 of the reserved CPUs exceeds 0.1",
+    "paced: foreign CPU 0.356 of the reserved CPUs exceeds 0.1"
+   ],
+   "finished_utc": "2026-12-16T12:47:27Z"
+  },
+  {
+   "block": 10,
+   "arm": "linux",
+   "attempt": 5,
+   "directory": "b10-linux-a5",
+   "state": "invalid",
+   "reasons": [
+    "boot: foreign CPU 0.191 of the reserved CPUs exceeds 0.1",
+    "sequential: foreign CPU 0.443 of the reserved CPUs exceeds 0.1",
+    "paced: foreign CPU 0.446 of the reserved CPUs exceeds 0.1",
+    "paced: client waited 0.080 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T12:47:42Z"
+  },
+  {
+   "block": 10,
+   "arm": "positron",
+   "attempt": 5,
+   "directory": "b10-positron-a5",
+   "state": "invalid",
+   "reasons": [
+    "boot: foreign CPU 0.196 of the reserved CPUs exceeds 0.1",
+    "sequential: foreign CPU 0.104 of the reserved CPUs exceeds 0.1",
+    "sequential: client waited 0.110 of the window on a run queue, above 0.02",
+    "paced: foreign CPU 0.192 of the reserved CPUs exceeds 0.1",
+    "paced: client waited 0.038 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T12:47:48Z"
+  },
+  {
+   "block": 11,
+   "arm": "linux",
+   "attempt": 0,
+   "directory": "b11-linux-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T12:48:23Z"
+  },
+  {
+   "block": 11,
+   "arm": "linux-tuned",
+   "attempt": 0,
+   "directory": "b11-linux-tuned-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T12:48:28Z"
+  },
+  {
+   "block": 11,
+   "arm": "positron",
+   "attempt": 0,
+   "directory": "b11-positron-a0",
+   "state": "invalid",
+   "reasons": [
+    "boot: foreign CPU 0.225 of the reserved CPUs exceeds 0.1",
+    "paced: foreign CPU 0.188 of the reserved CPUs exceeds 0.1",
+    "paced: client waited 0.041 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T12:48:33Z"
+  },
+  {
+   "block": 11,
+   "arm": "positron",
+   "attempt": 1,
+   "directory": "b11-positron-a1",
+   "state": "invalid",
+   "reasons": [
+    "boot: foreign CPU 0.195 of the reserved CPUs exceeds 0.1",
+    "paced: foreign CPU 0.111 of the reserved CPUs exceeds 0.1",
+    "paced: client waited 0.021 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T12:48:39Z"
+  },
+  {
+   "block": 11,
+   "arm": "positron",
+   "attempt": 2,
+   "directory": "b11-positron-a2",
+   "state": "invalid",
+   "reasons": [
+    "boot: foreign CPU 0.128 of the reserved CPUs exceeds 0.1",
+    "paced: foreign CPU 0.401 of the reserved CPUs exceeds 0.1",
+    "paced: client waited 0.092 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T12:48:47Z"
+  },
+  {
+   "block": 11,
+   "arm": "positron",
+   "attempt": 3,
+   "directory": "b11-positron-a3",
+   "state": "invalid",
+   "reasons": [
+    "reserved CPUs stayed busy for the whole pre-trial wait",
+    "boot: foreign CPU 0.796 of the reserved CPUs exceeds 0.1",
+    "sequential: foreign CPU 0.658 of the reserved CPUs exceeds 0.1",
+    "sequential: client waited 0.164 of the window on a run queue, above 0.02",
+    "paced: foreign CPU 0.659 of the reserved CPUs exceeds 0.1",
+    "paced: client waited 0.148 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T12:50:58Z"
+  },
+  {
+   "block": 11,
+   "arm": "positron",
+   "attempt": 4,
+   "directory": "b11-positron-a4",
+   "state": "invalid",
+   "reasons": [
+    "reserved CPUs stayed busy for the whole pre-trial wait",
+    "boot: foreign CPU 0.852 of the reserved CPUs exceeds 0.1",
+    "sequential: foreign CPU 0.751 of the reserved CPUs exceeds 0.1",
+    "sequential: client waited 0.091 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T12:53:16Z"
+  },
+  {
+   "block": 11,
+   "arm": "positron",
+   "attempt": 5,
+   "directory": "b11-positron-a5",
+   "state": "invalid",
+   "reasons": [
+    "reserved CPUs stayed busy for the whole pre-trial wait",
+    "boot: foreign CPU 0.859 of the reserved CPUs exceeds 0.1",
+    "boot: client waited 0.023 of the window on a run queue, above 0.02",
+    "sequential: foreign CPU 0.575 of the reserved CPUs exceeds 0.1",
+    "sequential: client waited 0.149 of the window on a run queue, above 0.02",
+    "paced: foreign CPU 0.244 of the reserved CPUs exceeds 0.1"
+   ],
+   "finished_utc": "2026-12-16T12:55:26Z"
+  },
+  {
+   "block": 12,
+   "arm": "positron",
+   "attempt": 0,
+   "directory": "b12-positron-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T12:56:21Z"
+  },
+  {
+   "block": 12,
+   "arm": "linux-tuned",
+   "attempt": 0,
+   "directory": "b12-linux-tuned-a0",
+   "state": "invalid",
+   "reasons": [
+    "boot: foreign CPU 0.126 of the reserved CPUs exceeds 0.1",
+    "paced: client waited 0.021 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T12:56:27Z"
+  },
+  {
+   "block": 12,
+   "arm": "linux",
+   "attempt": 0,
+   "directory": "b12-linux-a0",
+   "state": "invalid",
+   "reasons": [
+    "boot: foreign CPU 0.185 of the reserved CPUs exceeds 0.1"
+   ],
+   "finished_utc": "2026-12-16T12:56:33Z"
+  },
+  {
+   "block": 12,
+   "arm": "linux-tuned",
+   "attempt": 1,
+   "directory": "b12-linux-tuned-a1",
+   "state": "invalid",
+   "reasons": [
+    "boot: foreign CPU 0.256 of the reserved CPUs exceeds 0.1",
+    "sequential: foreign CPU 0.167 of the reserved CPUs exceeds 0.1",
+    "paced: foreign CPU 0.173 of the reserved CPUs exceeds 0.1"
+   ],
+   "finished_utc": "2026-12-16T12:56:39Z"
+  },
+  {
+   "block": 12,
+   "arm": "linux",
+   "attempt": 1,
+   "directory": "b12-linux-a1",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T12:56:46Z"
+  },
+  {
+   "block": 12,
+   "arm": "linux-tuned",
+   "attempt": 2,
+   "directory": "b12-linux-tuned-a2",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T12:56:52Z"
+  },
+  {
+   "block": 13,
+   "arm": "linux-tuned",
+   "attempt": 0,
+   "directory": "b13-linux-tuned-a0",
+   "state": "invalid",
+   "reasons": [
+    "paced: client waited 0.033 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T13:00:08Z"
+  },
+  {
+   "block": 13,
+   "arm": "linux",
+   "attempt": 0,
+   "directory": "b13-linux-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:00:13Z"
+  },
+  {
+   "block": 13,
+   "arm": "positron",
+   "attempt": 0,
+   "directory": "b13-positron-a0",
+   "state": "invalid",
+   "reasons": [
+    "sequential: foreign CPU 0.286 of the reserved CPUs exceeds 0.1",
+    "sequential: client waited 0.080 of the window on a run queue, above 0.02",
+    "paced: foreign CPU 0.221 of the reserved CPUs exceeds 0.1",
+    "paced: client waited 0.035 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T13:00:18Z"
+  },
+  {
+   "block": 13,
+   "arm": "linux-tuned",
+   "attempt": 1,
+   "directory": "b13-linux-tuned-a1",
+   "state": "invalid",
+   "reasons": [
+    "boot: foreign CPU 0.156 of the reserved CPUs exceeds 0.1",
+    "sequential: foreign CPU 0.166 of the reserved CPUs exceeds 0.1",
+    "sequential: client waited 0.155 of the window on a run queue, above 0.02",
+    "paced: foreign CPU 0.171 of the reserved CPUs exceeds 0.1",
+    "paced: client waited 0.035 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T13:01:19Z"
+  },
+  {
+   "block": 13,
+   "arm": "positron",
+   "attempt": 1,
+   "directory": "b13-positron-a1",
+   "state": "invalid",
+   "reasons": [
+    "boot: foreign CPU 0.133 of the reserved CPUs exceeds 0.1",
+    "sequential: foreign CPU 0.310 of the reserved CPUs exceeds 0.1",
+    "sequential: client waited 0.177 of the window on a run queue, above 0.02",
+    "paced: foreign CPU 0.309 of the reserved CPUs exceeds 0.1",
+    "paced: client waited 0.077 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T13:02:16Z"
+  },
+  {
+   "block": 13,
+   "arm": "linux-tuned",
+   "attempt": 2,
+   "directory": "b13-linux-tuned-a2",
+   "state": "invalid",
+   "reasons": [
+    "boot: foreign CPU 0.108 of the reserved CPUs exceeds 0.1",
+    "sequential: client waited 0.076 of the window on a run queue, above 0.02",
+    "paced: foreign CPU 0.148 of the reserved CPUs exceeds 0.1",
+    "paced: client waited 0.036 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T13:03:40Z"
+  },
+  {
+   "block": 13,
+   "arm": "positron",
+   "attempt": 2,
+   "directory": "b13-positron-a2",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:05:03Z"
+  },
+  {
+   "block": 13,
+   "arm": "linux-tuned",
+   "attempt": 3,
+   "directory": "b13-linux-tuned-a3",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:05:08Z"
+  },
+  {
+   "block": 14,
+   "arm": "linux",
+   "attempt": 0,
+   "directory": "b14-linux-a0",
+   "state": "invalid",
+   "reasons": [
+    "paced: foreign CPU 0.156 of the reserved CPUs exceeds 0.1"
+   ],
+   "finished_utc": "2026-12-16T13:05:38Z"
+  },
+  {
+   "block": 14,
+   "arm": "linux-tuned",
+   "attempt": 0,
+   "directory": "b14-linux-tuned-a0",
+   "state": "invalid",
+   "reasons": [
+    "sequential: foreign CPU 0.122 of the reserved CPUs exceeds 0.1",
+    "sequential: client waited 0.074 of the window on a run queue, above 0.02",
+    "paced: foreign CPU 0.164 of the reserved CPUs exceeds 0.1",
+    "paced: client waited 0.026 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T13:06:44Z"
+  },
+  {
+   "block": 14,
+   "arm": "positron",
+   "attempt": 0,
+   "directory": "b14-positron-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:07:01Z"
+  },
+  {
+   "block": 14,
+   "arm": "linux",
+   "attempt": 1,
+   "directory": "b14-linux-a1",
+   "state": "invalid",
+   "reasons": [
+    "boot: foreign CPU 0.193 of the reserved CPUs exceeds 0.1",
+    "sequential: foreign CPU 0.261 of the reserved CPUs exceeds 0.1",
+    "paced: foreign CPU 0.192 of the reserved CPUs exceeds 0.1"
+   ],
+   "finished_utc": "2026-12-16T13:08:07Z"
+  },
+  {
+   "block": 14,
+   "arm": "linux-tuned",
+   "attempt": 1,
+   "directory": "b14-linux-tuned-a1",
+   "state": "invalid",
+   "reasons": [
+    "sequential: foreign CPU 0.160 of the reserved CPUs exceeds 0.1",
+    "sequential: client waited 0.049 of the window on a run queue, above 0.02",
+    "paced: foreign CPU 0.142 of the reserved CPUs exceeds 0.1",
+    "paced: client waited 0.037 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T13:09:31Z"
+  },
+  {
+   "block": 14,
+   "arm": "linux",
+   "attempt": 2,
+   "directory": "b14-linux-a2",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:10:29Z"
+  },
+  {
+   "block": 14,
+   "arm": "linux-tuned",
+   "attempt": 2,
+   "directory": "b14-linux-tuned-a2",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:10:34Z"
+  },
+  {
+   "block": 15,
+   "arm": "linux-tuned",
+   "attempt": 0,
+   "directory": "b15-linux-tuned-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:17:10Z"
+  },
+  {
+   "block": 15,
+   "arm": "linux",
+   "attempt": 0,
+   "directory": "b15-linux-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:17:15Z"
+  },
+  {
+   "block": 15,
+   "arm": "positron",
+   "attempt": 0,
+   "directory": "b15-positron-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:17:20Z"
+  },
+  {
+   "block": 16,
+   "arm": "linux",
+   "attempt": 0,
+   "directory": "b16-linux-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:17:36Z"
+  },
+  {
+   "block": 16,
+   "arm": "linux-tuned",
+   "attempt": 0,
+   "directory": "b16-linux-tuned-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:17:42Z"
+  },
+  {
+   "block": 16,
+   "arm": "positron",
+   "attempt": 0,
+   "directory": "b16-positron-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:17:47Z"
+  },
+  {
+   "block": 17,
+   "arm": "positron",
+   "attempt": 0,
+   "directory": "b17-positron-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:18:01Z"
+  },
+  {
+   "block": 17,
+   "arm": "linux",
+   "attempt": 0,
+   "directory": "b17-linux-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:18:07Z"
+  },
+  {
+   "block": 17,
+   "arm": "linux-tuned",
+   "attempt": 0,
+   "directory": "b17-linux-tuned-a0",
+   "state": "invalid",
+   "reasons": [
+    "sequential: client waited 0.056 of the window on a run queue, above 0.02",
+    "paced: foreign CPU 0.105 of the reserved CPUs exceeds 0.1",
+    "paced: client waited 0.033 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T13:18:13Z"
+  },
+  {
+   "block": 17,
+   "arm": "linux-tuned",
+   "attempt": 1,
+   "directory": "b17-linux-tuned-a1",
+   "state": "invalid",
+   "reasons": [
+    "sequential: client waited 0.023 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T13:18:24Z"
+  },
+  {
+   "block": 17,
+   "arm": "linux-tuned",
+   "attempt": 2,
+   "directory": "b17-linux-tuned-a2",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:18:30Z"
+  },
+  {
+   "block": 18,
+   "arm": "linux-tuned",
+   "attempt": 0,
+   "directory": "b18-linux-tuned-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:18:46Z"
+  },
+  {
+   "block": 18,
+   "arm": "linux",
+   "attempt": 0,
+   "directory": "b18-linux-a0",
+   "state": "invalid",
+   "reasons": [
+    "sequential: client waited 0.021 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T13:18:51Z"
+  },
+  {
+   "block": 18,
+   "arm": "positron",
+   "attempt": 0,
+   "directory": "b18-positron-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:18:56Z"
+  },
+  {
+   "block": 18,
+   "arm": "linux",
+   "attempt": 1,
+   "directory": "b18-linux-a1",
+   "state": "invalid",
+   "reasons": [
+    "sequential: client waited 0.025 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T13:19:02Z"
+  },
+  {
+   "block": 18,
+   "arm": "linux",
+   "attempt": 2,
+   "directory": "b18-linux-a2",
+   "state": "invalid",
+   "reasons": [
+    "sequential: foreign CPU 0.135 of the reserved CPUs exceeds 0.1",
+    "sequential: client waited 0.076 of the window on a run queue, above 0.02",
+    "paced: foreign CPU 0.191 of the reserved CPUs exceeds 0.1",
+    "paced: client waited 0.032 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T13:19:08Z"
+  },
+  {
+   "block": 18,
+   "arm": "linux",
+   "attempt": 3,
+   "directory": "b18-linux-a3",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:19:16Z"
+  },
+  {
+   "block": 19,
+   "arm": "linux",
+   "attempt": 0,
+   "directory": "b19-linux-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:19:31Z"
+  },
+  {
+   "block": 19,
+   "arm": "linux-tuned",
+   "attempt": 0,
+   "directory": "b19-linux-tuned-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:19:37Z"
+  },
+  {
+   "block": 19,
+   "arm": "positron",
+   "attempt": 0,
+   "directory": "b19-positron-a0",
+   "state": "invalid",
+   "reasons": [
+    "sequential: client waited 0.025 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T13:19:42Z"
+  },
+  {
+   "block": 19,
+   "arm": "positron",
+   "attempt": 1,
+   "directory": "b19-positron-a1",
+   "state": "invalid",
+   "reasons": [
+    "sequential: client waited 0.034 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T13:19:47Z"
+  },
+  {
+   "block": 19,
+   "arm": "positron",
+   "attempt": 2,
+   "directory": "b19-positron-a2",
+   "state": "invalid",
+   "reasons": [
+    "sequential: client waited 0.057 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T13:19:52Z"
+  },
+  {
+   "block": 19,
+   "arm": "positron",
+   "attempt": 3,
+   "directory": "b19-positron-a3",
+   "state": "invalid",
+   "reasons": [
+    "sequential: client waited 0.021 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T13:19:57Z"
+  },
+  {
+   "block": 19,
+   "arm": "positron",
+   "attempt": 4,
+   "directory": "b19-positron-a4",
+   "state": "invalid",
+   "reasons": [
+    "sequential: client waited 0.052 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T13:20:02Z"
+  },
+  {
+   "block": 19,
+   "arm": "positron",
+   "attempt": 5,
+   "directory": "b19-positron-a5",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:20:07Z"
+  },
+  {
+   "block": 20,
+   "arm": "linux",
+   "attempt": 0,
+   "directory": "b20-linux-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:20:22Z"
+  },
+  {
+   "block": 20,
+   "arm": "positron",
+   "attempt": 0,
+   "directory": "b20-positron-a0",
+   "state": "invalid",
+   "reasons": [
+    "sequential: client waited 0.061 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T13:20:27Z"
+  },
+  {
+   "block": 20,
+   "arm": "linux-tuned",
+   "attempt": 0,
+   "directory": "b20-linux-tuned-a0",
+   "state": "invalid",
+   "reasons": [
+    "sequential: client waited 0.078 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T13:20:32Z"
+  },
+  {
+   "block": 20,
+   "arm": "positron",
+   "attempt": 1,
+   "directory": "b20-positron-a1",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:20:37Z"
+  },
+  {
+   "block": 20,
+   "arm": "linux-tuned",
+   "attempt": 1,
+   "directory": "b20-linux-tuned-a1",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:20:43Z"
+  },
+  {
+   "block": 21,
+   "arm": "linux-tuned",
+   "attempt": 0,
+   "directory": "b21-linux-tuned-a0",
+   "state": "invalid",
+   "reasons": [
+    "paced: foreign CPU 0.181 of the reserved CPUs exceeds 0.1"
+   ],
+   "finished_utc": "2026-12-16T13:20:59Z"
+  },
+  {
+   "block": 21,
+   "arm": "positron",
+   "attempt": 0,
+   "directory": "b21-positron-a0",
+   "state": "invalid",
+   "reasons": [
+    "sequential: client waited 0.027 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T13:21:08Z"
+  },
+  {
+   "block": 21,
+   "arm": "linux",
+   "attempt": 0,
+   "directory": "b21-linux-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:21:13Z"
+  },
+  {
+   "block": 21,
+   "arm": "linux-tuned",
+   "attempt": 1,
+   "directory": "b21-linux-tuned-a1",
+   "state": "invalid",
+   "reasons": [
+    "boot: foreign CPU 0.122 of the reserved CPUs exceeds 0.1",
+    "sequential: foreign CPU 0.154 of the reserved CPUs exceeds 0.1",
+    "sequential: client waited 0.035 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T13:21:20Z"
+  },
+  {
+   "block": 21,
+   "arm": "positron",
+   "attempt": 1,
+   "directory": "b21-positron-a1",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:21:25Z"
+  },
+  {
+   "block": 21,
+   "arm": "linux-tuned",
+   "attempt": 2,
+   "directory": "b21-linux-tuned-a2",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:21:31Z"
+  },
+  {
+   "block": 22,
+   "arm": "positron",
+   "attempt": 0,
+   "directory": "b22-positron-a0",
+   "state": "invalid",
+   "reasons": [
+    "sequential: client waited 0.041 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T13:21:46Z"
+  },
+  {
+   "block": 22,
+   "arm": "linux-tuned",
+   "attempt": 0,
+   "directory": "b22-linux-tuned-a0",
+   "state": "invalid",
+   "reasons": [
+    "sequential: foreign CPU 0.109 of the reserved CPUs exceeds 0.1",
+    "sequential: client waited 0.049 of the window on a run queue, above 0.02",
+    "paced: foreign CPU 0.150 of the reserved CPUs exceeds 0.1"
+   ],
+   "finished_utc": "2026-12-16T13:21:52Z"
+  },
+  {
+   "block": 22,
+   "arm": "linux",
+   "attempt": 0,
+   "directory": "b22-linux-a0",
+   "state": "invalid",
+   "reasons": [
+    "boot: foreign CPU 0.176 of the reserved CPUs exceeds 0.1"
+   ],
+   "finished_utc": "2026-12-16T13:21:58Z"
+  },
+  {
+   "block": 22,
+   "arm": "positron",
+   "attempt": 1,
+   "directory": "b22-positron-a1",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:22:03Z"
+  },
+  {
+   "block": 22,
+   "arm": "linux-tuned",
+   "attempt": 1,
+   "directory": "b22-linux-tuned-a1",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:22:09Z"
+  },
+  {
+   "block": 22,
+   "arm": "linux",
+   "attempt": 1,
+   "directory": "b22-linux-a1",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:22:14Z"
+  },
+  {
+   "block": 23,
+   "arm": "linux",
+   "attempt": 0,
+   "directory": "b23-linux-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:22:29Z"
+  },
+  {
+   "block": 23,
+   "arm": "linux-tuned",
+   "attempt": 0,
+   "directory": "b23-linux-tuned-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:22:35Z"
+  },
+  {
+   "block": 23,
+   "arm": "positron",
+   "attempt": 0,
+   "directory": "b23-positron-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:22:40Z"
+  },
+  {
+   "block": 24,
+   "arm": "linux-tuned",
+   "attempt": 0,
+   "directory": "b24-linux-tuned-a0",
+   "state": "invalid",
+   "reasons": [
+    "sequential: client waited 0.024 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T13:22:56Z"
+  },
+  {
+   "block": 24,
+   "arm": "positron",
+   "attempt": 0,
+   "directory": "b24-positron-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:23:01Z"
+  },
+  {
+   "block": 24,
+   "arm": "linux",
+   "attempt": 0,
+   "directory": "b24-linux-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:23:06Z"
+  },
+  {
+   "block": 24,
+   "arm": "linux-tuned",
+   "attempt": 1,
+   "directory": "b24-linux-tuned-a1",
+   "state": "invalid",
+   "reasons": [
+    "sequential: client waited 0.030 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T13:23:12Z"
+  },
+  {
+   "block": 24,
+   "arm": "linux-tuned",
+   "attempt": 2,
+   "directory": "b24-linux-tuned-a2",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:23:18Z"
+  },
+  {
+   "block": 25,
+   "arm": "linux-tuned",
+   "attempt": 0,
+   "directory": "b25-linux-tuned-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:23:33Z"
+  },
+  {
+   "block": 25,
+   "arm": "linux",
+   "attempt": 0,
+   "directory": "b25-linux-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:23:39Z"
+  },
+  {
+   "block": 25,
+   "arm": "positron",
+   "attempt": 0,
+   "directory": "b25-positron-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:23:44Z"
+  },
+  {
+   "block": 26,
+   "arm": "linux-tuned",
+   "attempt": 0,
+   "directory": "b26-linux-tuned-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:23:59Z"
+  },
+  {
+   "block": 26,
+   "arm": "positron",
+   "attempt": 0,
+   "directory": "b26-positron-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:24:04Z"
+  },
+  {
+   "block": 26,
+   "arm": "linux",
+   "attempt": 0,
+   "directory": "b26-linux-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:24:10Z"
+  },
+  {
+   "block": 27,
+   "arm": "positron",
+   "attempt": 0,
+   "directory": "b27-positron-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:24:25Z"
+  },
+  {
+   "block": 27,
+   "arm": "linux-tuned",
+   "attempt": 0,
+   "directory": "b27-linux-tuned-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:24:31Z"
+  },
+  {
+   "block": 27,
+   "arm": "linux",
+   "attempt": 0,
+   "directory": "b27-linux-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:24:36Z"
+  },
+  {
+   "block": 28,
+   "arm": "positron",
+   "attempt": 0,
+   "directory": "b28-positron-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:24:51Z"
+  },
+  {
+   "block": 28,
+   "arm": "linux-tuned",
+   "attempt": 0,
+   "directory": "b28-linux-tuned-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:24:56Z"
+  },
+  {
+   "block": 28,
+   "arm": "linux",
+   "attempt": 0,
+   "directory": "b28-linux-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:25:02Z"
+  },
+  {
+   "block": 29,
+   "arm": "linux",
+   "attempt": 0,
+   "directory": "b29-linux-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:25:17Z"
+  },
+  {
+   "block": 29,
+   "arm": "positron",
+   "attempt": 0,
+   "directory": "b29-positron-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:25:22Z"
+  },
+  {
+   "block": 29,
+   "arm": "linux-tuned",
+   "attempt": 0,
+   "directory": "b29-linux-tuned-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:25:27Z"
+  },
+  {
+   "block": 30,
+   "arm": "linux",
+   "attempt": 0,
+   "directory": "b30-linux-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:25:42Z"
+  },
+  {
+   "block": 30,
+   "arm": "positron",
+   "attempt": 0,
+   "directory": "b30-positron-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:25:47Z"
+  },
+  {
+   "block": 30,
+   "arm": "linux-tuned",
+   "attempt": 0,
+   "directory": "b30-linux-tuned-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:25:52Z"
+  },
+  {
+   "block": 31,
+   "arm": "linux-tuned",
+   "attempt": 0,
+   "directory": "b31-linux-tuned-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:26:08Z"
+  },
+  {
+   "block": 31,
+   "arm": "linux",
+   "attempt": 0,
+   "directory": "b31-linux-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:26:13Z"
+  },
+  {
+   "block": 31,
+   "arm": "positron",
+   "attempt": 0,
+   "directory": "b31-positron-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:26:18Z"
+  },
+  {
+   "block": 32,
+   "arm": "linux",
+   "attempt": 0,
+   "directory": "b32-linux-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:26:33Z"
+  },
+  {
+   "block": 32,
+   "arm": "linux-tuned",
+   "attempt": 0,
+   "directory": "b32-linux-tuned-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:26:38Z"
+  },
+  {
+   "block": 32,
+   "arm": "positron",
+   "attempt": 0,
+   "directory": "b32-positron-a0",
+   "state": "invalid",
+   "reasons": [
+    "sequential: client waited 0.043 of the window on a run queue, above 0.02"
+   ],
+   "finished_utc": "2026-12-16T13:26:43Z"
+  },
+  {
+   "block": 32,
+   "arm": "positron",
+   "attempt": 1,
+   "directory": "b32-positron-a1",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:26:48Z"
+  },
+  {
+   "block": 33,
+   "arm": "linux",
+   "attempt": 0,
+   "directory": "b33-linux-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:27:03Z"
+  },
+  {
+   "block": 33,
+   "arm": "positron",
+   "attempt": 0,
+   "directory": "b33-positron-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:27:08Z"
+  },
+  {
+   "block": 33,
+   "arm": "linux-tuned",
+   "attempt": 0,
+   "directory": "b33-linux-tuned-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:27:13Z"
+  },
+  {
+   "block": 34,
+   "arm": "positron",
+   "attempt": 0,
+   "directory": "b34-positron-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:27:39Z"
+  },
+  {
+   "block": 34,
+   "arm": "linux-tuned",
+   "attempt": 0,
+   "directory": "b34-linux-tuned-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:27:44Z"
+  },
+  {
+   "block": 34,
+   "arm": "linux",
+   "attempt": 0,
+   "directory": "b34-linux-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:27:50Z"
+  },
+  {
+   "block": 35,
+   "arm": "linux-tuned",
+   "attempt": 0,
+   "directory": "b35-linux-tuned-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:28:05Z"
+  },
+  {
+   "block": 35,
+   "arm": "linux",
+   "attempt": 0,
+   "directory": "b35-linux-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:28:10Z"
+  },
+  {
+   "block": 35,
+   "arm": "positron",
+   "attempt": 0,
+   "directory": "b35-positron-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:28:15Z"
+  },
+  {
+   "block": 36,
+   "arm": "linux-tuned",
+   "attempt": 0,
+   "directory": "b36-linux-tuned-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:28:30Z"
+  },
+  {
+   "block": 36,
+   "arm": "linux",
+   "attempt": 0,
+   "directory": "b36-linux-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:28:35Z"
+  },
+  {
+   "block": 36,
+   "arm": "positron",
+   "attempt": 0,
+   "directory": "b36-positron-a0",
+   "state": "valid",
+   "reasons": [],
+   "finished_utc": "2026-12-16T13:28:40Z"
+  }
+ ],
+ "block_waits": [
+  {
+   "waited_s": 10.0,
+   "samples": 1,
+   "last_busy": 0.0145,
+   "quiet": true,
+   "block": 0
+  },
+  {
+   "waited_s": 10.0,
+   "samples": 1,
+   "last_busy": 0.0157,
+   "quiet": true,
+   "block": 1
+  },
+  {
+   "waited_s": 70.0,
+   "samples": 7,
+   "last_busy": 0.0158,
+   "quiet": true,
+   "block": 2
+  },
+  {
+   "waited_s": 20.0,
+   "samples": 2,
+   "last_busy": 0.0048,
+   "quiet": true,
+   "block": 3
+  },
+  {
+   "waited_s": 10.0,
+   "samples": 1,
+   "last_busy": 0.0035,
+   "quiet": true,
+   "block": 4
+  },
+  {
+   "waited_s": 10.0,
+   "samples": 1,
+   "last_busy": 0.0062,
+   "quiet": true,
+   "block": 5
+  },
+  {
+   "waited_s": 10.0,
+   "samples": 1,
+   "last_busy": 0.0203,
+   "quiet": true,
+   "block": 6
+  },
+  {
+   "waited_s": 360.0,
+   "samples": 36,
+   "last_busy": 0.0133,
+   "quiet": true,
+   "block": 7
+  },
+  {
+   "waited_s": 10.0,
+   "samples": 1,
+   "last_busy": 0.0153,
+   "quiet": true,
+   "block": 8
+  },
+  {
+   "waited_s": 10.0,
+   "samples": 1,
+   "last_busy": 0.0102,
+   "quiet": true,
+   "block": 9
+  },
+  {
+   "waited_s": 900.1,
+   "samples": 90,
+   "last_busy": 0.0343,
+   "quiet": true,
+   "block": 10
+  },
+  {
+   "waited_s": 30.0,
+   "samples": 3,
+   "last_busy": 0.0467,
+   "quiet": true,
+   "block": 11
+  },
+  {
+   "waited_s": 50.0,
+   "samples": 5,
+   "last_busy": 0.0422,
+   "quiet": true,
+   "block": 12
+  },
+  {
+   "waited_s": 190.0,
+   "samples": 19,
+   "last_busy": 0.0333,
+   "quiet": true,
+   "block": 13
+  },
+  {
+   "waited_s": 10.0,
+   "samples": 1,
+   "last_busy": 0.049,
+   "quiet": true,
+   "block": 14
+  },
+  {
+   "waited_s": 390.0,
+   "samples": 39,
+   "last_busy": 0.0283,
+   "quiet": true,
+   "block": 15
+  },
+  {
+   "waited_s": 10.0,
+   "samples": 1,
+   "last_busy": 0.006,
+   "quiet": true,
+   "block": 16
+  },
+  {
+   "waited_s": 10.0,
+   "samples": 1,
+   "last_busy": 0.0047,
+   "quiet": true,
+   "block": 17
+  },
+  {
+   "waited_s": 10.0,
+   "samples": 1,
+   "last_busy": 0.0275,
+   "quiet": true,
+   "block": 18
+  },
+  {
+   "waited_s": 10.0,
+   "samples": 1,
+   "last_busy": 0.0347,
+   "quiet": true,
+   "block": 19
+  },
+  {
+   "waited_s": 10.0,
+   "samples": 1,
+   "last_busy": 0.0067,
+   "quiet": true,
+   "block": 20
+  },
+  {
+   "waited_s": 10.0,
+   "samples": 1,
+   "last_busy": 0.0107,
+   "quiet": true,
+   "block": 21
+  },
+  {
+   "waited_s": 10.0,
+   "samples": 1,
+   "last_busy": 0.0162,
+   "quiet": true,
+   "block": 22
+  },
+  {
+   "waited_s": 10.0,
+   "samples": 1,
+   "last_busy": 0.0108,
+   "quiet": true,
+   "block": 23
+  },
+  {
+   "waited_s": 10.0,
+   "samples": 1,
+   "last_busy": 0.0128,
+   "quiet": true,
+   "block": 24
+  },
+  {
+   "waited_s": 10.0,
+   "samples": 1,
+   "last_busy": 0.0177,
+   "quiet": true,
+   "block": 25
+  },
+  {
+   "waited_s": 10.0,
+   "samples": 1,
+   "last_busy": 0.0085,
+   "quiet": true,
+   "block": 26
+  },
+  {
+   "waited_s": 10.0,
+   "samples": 1,
+   "last_busy": 0.015,
+   "quiet": true,
+   "block": 27
+  },
+  {
+   "waited_s": 10.0,
+   "samples": 1,
+   "last_busy": 0.0087,
+   "quiet": true,
+   "block": 28
+  },
+  {
+   "waited_s": 10.0,
+   "samples": 1,
+   "last_busy": 0.0055,
+   "quiet": true,
+   "block": 29
+  },
+  {
+   "waited_s": 10.0,
+   "samples": 1,
+   "last_busy": 0.0038,
+   "quiet": true,
+   "block": 30
+  },
+  {
+   "waited_s": 10.0,
+   "samples": 1,
+   "last_busy": 0.0018,
+   "quiet": true,
+   "block": 31
+  },
+  {
+   "waited_s": 10.0,
+   "samples": 1,
+   "last_busy": 0.0033,
+   "quiet": true,
+   "block": 32
+  },
+  {
+   "waited_s": 10.0,
+   "samples": 1,
+   "last_busy": 0.0038,
+   "quiet": true,
+   "block": 33
+  },
+  {
+   "waited_s": 10.0,
+   "samples": 1,
+   "last_busy": 0.0038,
+   "quiet": true,
+   "block": 34
+  },
+  {
+   "waited_s": 10.0,
+   "samples": 1,
+   "last_busy": 0.0038,
+   "quiet": true,
+   "block": 35
+  },
+  {
+   "waited_s": 10.0,
+   "samples": 1,
+   "last_busy": 0.005,
+   "quiet": true,
+   "block": 36
+  }
+ ],
+ "resumed_utc": [
+  "2026-12-16T13:27:24Z"
+ ],
+ "resumed_at_commits": [
+  {
+   "utc": "2026-12-16T13:27:24Z",
+   "commit": "3f6b1a53308244f570e2bd71de2bcdaeec1f41c1",
+   "exclusions": [
+    "b15-linux-a0",
+    "b15-positron-a0",
+    "b16-linux-a0",
+    "b16-linux-tuned-a0",
+    "b16-positron-a0",
+    "b17-linux-a0",
+    "b17-linux-tuned-a0",
+    "b17-linux-tuned-a1",
+    "b17-linux-tuned-a2",
+    "b17-positron-a0"
+   ]
+  }
+ ],
+ "finished_utc": "2026-12-16T13:28:40Z"
+}
