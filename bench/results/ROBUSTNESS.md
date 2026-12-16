@@ -75,6 +75,18 @@ with raw timing samples is archived for this repeat.
 | Successful handoff | 100 | 1.170 ms | 1.636 ms | 2.615 ms |
 | Forced rollback including deadline | 300 | 6.331 ms | 6.801 ms | 8.377 ms |
 
+> **What this table supports (label added 2026-12-16).** Only
+> [`robustness/transition.json`](robustness/transition.json) is archived for
+> this run. The transcript it names
+> (`build/review-b543215/transition/transcript.jsonl`), the port log, the QEMU
+> log and the gate and probe images are not in the repository. The run cannot
+> be replayed, the recorded gate hash cannot be matched to a stored image, and
+> the six passing checks are the runner's own summary. The "restored
+> predecessor progress 300 times" row in the opening table rests on this one
+> file from one machine. Recomputed from its tick arrays: both sample counts
+> and all six timings match (11,703 / 16,357 / 26,148 and 63,308 / 68,013 /
+> 83,771 ticks of 100 ns) and there are 400 generations.
+
 Ten fresh boots each ran the [same changing workload](SYNTHESIS.md) on
 one connection across 21 strategies, 576 calls each. All **120,960 replies**
 passed, of which **5,760** used the joint optimizer. Each joint pass

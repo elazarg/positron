@@ -16,6 +16,16 @@ can actually stop a device or refuse an effect.
 The [measurements and commands](bench/results/SYNTHESIS.md) distinguish
 the executable experiments from the following deployment proposals.
 
+**Evidence behind the table (label added 2026-12-16).** Each row rests on
+one emulated run on one host. None was repeated, and none used hardware of
+the class it names. The [experiment index](bench/results/EXPERIMENTS.md#index-of-every-report)
+gives the command, raw data and status for the reports cited here. The
+gate that this document calls small is 3,307 counted lines for RV64 and
+1,388 for x86-64. Every run here was also driven by about 24,000 lines of
+host Python and by QEMU or another emulator, which a port to any of these
+targets would have to replace or trust. [The trusted-base accounting](bench/results/TRUSTED-BASE.md)
+lists them per claim.
+
 ## Distributed systems
 
 This is the closest architectural match. Keep authority local to each

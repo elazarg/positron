@@ -8,6 +8,12 @@ that question on RISC-V and x86-64 machines in QEMU.
 The [combined implementation review](../../REVIEW.md) describes open
 recovery defects and limits on the evidence behind individual scores.
 
+The tables in the next three sections are a guided selection. The
+[index of every report](#index-of-every-report) lists the 41 other documents
+in this directory with the command, raw data, sample size and status of each.
+[What the gate's size does and does not cover](TRUSTED-BASE.md) separates
+the gate from the host software each claim depends on.
+
 ## Choose a demonstration
 
 Start `./positron dashboard --open` from the project root to inspect archived
@@ -17,7 +23,7 @@ and server can run in separate processes.
 
 | Question | Command after building | Evidence and limit |
 |---|---|---|
-| Can the x86-64 gate recover from a user fault and a spinning program? | [Build the EFI probe](../../gate/x86/README.md) and run `./positron bench x86-boot` | [Cold USB boots](X86-BOOT.md) with two accelerators. The [first physical operator run](X86-LINK.md#thinkpad-usb-run) passed. |
+| Can the x86-64 gate recover from a user fault and a spinning program? | [Build the EFI probe](../../gate/x86/README.md) and run `./positron bench x86-boot` | [Cold USB boots](X86-BOOT.md) with two accelerators. The [first physical operator run](X86-LINK.md#thinkpad-usb-run) is one session transcribed by hand from screen photos that are not archived, with no hash of the binary that ran. |
 | Can a second computer install and correct an x86 function after boot? | [Start the paired operator](../../gate/x86/OPERATOR.md#windows-companion) and try Load and Run | [Live correction](X86-LIVE.md) over the hosted relay. [Physical replacement](X86-LIVE.md#thinkpad-function-replacement) used screen photos and local keyboard entry. |
 | Which observations does the owner require? | `./positron bench oversight` | [Three policies](CONTINUITY.md) cover worker loss, selective evidence and a case requiring no intervention. |
 | Could a candidate fail during play? | `./positron bench rehearse` | [Play ahead](CONTINUITY.md#playing-ahead) checks a chosen path on separate PCs. |
@@ -92,6 +98,175 @@ terminal, process observations during a BusyBox session, and rewind across
 two published controller snapshots. The page fit viewports from 320 to
 1,366 pixels wide. These interaction checks used the local server and
 required no inference service.
+
+## Index of every report
+
+Every other Markdown file in this directory has one row. `python3 tools/evidence_index.py`
+fails if a report has no row, if a row links raw data that does not exist,
+or if a run directory is referenced by no report. The check covers names
+and links. It does not judge whether a status is deserved.
+
+A status says what kind of evidence stands behind the report. It is not a
+grade. A row can carry several.
+
+| Status | Meaning |
+|---|---|
+| `measured-in-emulation` | Recorded by the harness from QEMU or another emulator. No physical computer ran the code. |
+| `physical` | Includes an observation of a physical computer. |
+| `single-run` | One run per condition. There is no repeat and no spread. |
+| `small-sample` | Repeated, but with too few samples for the statistic quoted: three trials per arm, or a p99 from 30 samples. |
+| `manual-observation` | A person or assistant read a screen or terminal. The observation was not machine-recorded. |
+| `scripted-controller` | The operator's decisions came from host code written together with the scenario. |
+| `model-in-loop` | A language model made at least one decision. The row says whether its identity was recorded. |
+| `self-authored-rubric` | The tasks and the scoring were written by the system's author. |
+| `dirty-tree` | The report says the run used uncommitted changes. The commit it names is a base, and the code is identified by the publishing commit. |
+| `verdict-only` | A summary is archived without the transcript behind it. The run cannot be replayed. |
+| `test-only` | The evidence is a test that passes. No run is archived. |
+| `no-raw-data` | Nothing but the report is archived. |
+| `rewritten` | A raw artifact was overwritten after publication. See [the list below](#raw-artifacts-rewritten-after-publication). |
+| `superseded` | A later report replaces this one. |
+| `reference` | An explanatory document. It reports no measurement of its own. |
+
+Every transcript's session header names the commit that was checked out. It
+has no field for uncommitted changes. In all 32 run directories that record
+a commit (120 transcripts), the named commit is the parent of the commit
+that published the run, which is what a run made just before committing its
+own code looks like. Only [INTERACTIVE-v0](INTERACTIVE-v0.md) and [LOCAL-AGENT-v0](LOCAL-AGENT-v0.md)
+state a clean tree. For the rest, treat the publishing commit as the best
+available identity of the code.
+
+Commands assume a built checkout (`./positron build`) and an unused work
+directory. Where a row gives `--ledger`, the path is deliberately outside
+`notes/` so a repeat does not overwrite a published ledger. Commands marked
+*derived* are not documented elsewhere. They were worked out from the
+script's arguments on 2026-12-16 and checked only as far as `--help`.
+
+### Milestone reports
+
+| Report | Claim | Reproduce | Raw data | Sample | Status |
+|---|---|---|---|---|---|
+| [M0 exit](M0-exit.md) | An operator loads and runs `hello` through debugger verbs with no machine-side code, and the transcript replays to the same UART output. The judgment benchmark shows no task where a model beat a script. | `./positron demo m0` and `./positron bench judgment --all` | [`m0-exit/`](m0-exit/) | 1 demo run: 21 records, 14 commands replayed | `measured-in-emulation`, `single-run`, `self-authored-rubric`, `rewritten` |
+| [M1 exit](M1-exit.md) | The gate boots `hello`, an echo reflex runs with no gate involvement per interrupt, and a hostile reflex is recovered without resetting QEMU. | `./positron demo m1` and `python3 -m unittest tests.test_gate_boot` | [`m1-exit/`](m1-exit/) | 1 demo run: 26 commands replayed, 4 observation mismatches tolerated by a non-strict replay | `measured-in-emulation`, `single-run`, `rewritten` |
+| [M2 HTTP checkpoint](M2-http.md) | An S-mode HTTP workload answers through a separate virtio-net owner with no gate call on the packet path. | `python3 -m unittest -v tests.test_http` | none | Live tests only | `measured-in-emulation`, `test-only`, `superseded` |
+| [M2 service checkpoint](M2-service.md) | One machine built through the gate returns one exact HTTP response with zero operator commands, and four network commits reconcile with the ledger. | `python3 -m bench.m2_service --workdir run/m2-service --ledger run/m2-service/ledger.json` (*derived*) | [`m2-service/`](m2-service/) | 1 run, 1 request | `measured-in-emulation`, `single-run`, `superseded` |
+| [M2 shell checkpoint](M2-shell.md) | A native S-mode shell answers several commands on one TCP connection. | `python3 -m unittest -v tests.test_shell` | none | Live tests only | `measured-in-emulation`, `test-only` |
+| [M2 exit](M2-exit.md) | HTTP latency is within 2× of a minimal Linux guest on the same emulated machine, with zero model tokens. Ratios: p50 1.128×, p99 0.608×, CPU 1.269×. | `python3 bench/linux/build.py`, then `python3 -m bench.m2_compare --workdir run/m2-exit --ledger run/m2-exit/ledger.json` (*derived*) | [`m2-exit/`](m2-exit/) | 1 run per guest, 200 requests after 20 warm-ups | `measured-in-emulation`, `single-run`, `rewritten` |
+| [M3 progress](M3-progress.md) | One checksum job runs inside a 64 KiB PMP cell and returns the host-computed digest. | `python3 -m bench.m3_checksum --workdir run/m3-checksum --ledger run/m3-checksum/ledger.json` (*derived*) | [`m3-checksum/`](m3-checksum/) | 1 run | `measured-in-emulation`, `single-run`, `superseded` |
+| [M3 exit](M3-exit.md) | Three workloads and a NIC owner occupy four harts, one inside a PMP cell. An injected corruption of NIC code is repaired with no person acting, 25.040 ms from trap to exact response. | `python3 -m bench.m3_society --workdir run/m3-society --ledger run/m3-society/ledger.json` (*derived*) | [`m3-society/`](m3-society/) | 1 run, 1 injected fault, 1 recovery time | `measured-in-emulation`, `single-run`, `scripted-controller` |
+| [M4 progress](M4-progress.md) | First numeric workload-shift comparison: adaptive arms score 10/10, static arms 9/10. | Same as the first M4 exit command | [`m4-shift-v1/`](m4-shift-v1/) | 5 arms × 3 machines, 3 model calls | `measured-in-emulation`, `small-sample`, `model-in-loop`, `self-authored-rubric`, `superseded` |
+| [M4 exit](M4-exit.md) | Adaptation beats static policy on two task families, and a live model ties a deterministic planner at far higher latency and cost. | `python3 -m bench.m4_compare --workdir run/m4-shift --trials 3 --arm static --arm keyword --arm planner0 --arm hand --arm mind --mind-command CMD` and `python3 -m bench.m4_diagnosis_compare --workdir run/m4-diagnosis --trials 3 --arm static --arm adjacent --arm planner0 --arm hand --arm mind --mind-command CMD` (*derived*; the `CMD` used was not recorded) | [`m4-shift-v1/`](m4-shift-v1/) [`m4-diagnosis-v1/`](m4-diagnosis-v1/) | n = 3 machines per arm (shift) and per arm per scenario (diagnosis); 9 model calls; no model identifier or version in the data | `measured-in-emulation`, `small-sample`, `model-in-loop`, `self-authored-rubric` |
+| [M5 transition timing](M5-transition.md) | 30 handoffs and 100 forced rollbacks complete, each below one watchdog period. | `./positron bench transition --workdir run/transition` | [`m5-transition/`](m5-transition/) | 1 machine; 30 handoffs, so the p99 is the maximum; 100 rollbacks; RAM-only 64 KiB probe | `measured-in-emulation`, `single-run`, `small-sample`, `rewritten` |
+| [M5 progress](M5-progress.md) | A virtio-net owner crosses a fenced local `become`, and the successor continues the same Ethernet streams. | `python3 -m unittest -v tests.test_net_become` | none | Live tests; the report states five consecutive passes | `measured-in-emulation`, `test-only` |
+| [M6 progress](M6-progress.md) | Pre-hardware work for BeagleV-Fire: a target profile, a boot payload and read-only preflight instruments. The report claims no physical result. | `python3 -m unittest tests.test_beaglev_image tests.test_m6_preflight tests.test_m6_iopmp_roundtrip tests.test_polarfire_mpu tests.test_serial` | none | Synthetic tests; no board | `test-only` |
+
+### Experiment reports
+
+| Report | Claim | Reproduce | Raw data | Sample | Status |
+|---|---|---|---|---|---|
+| [Interactive world](INTERACTIVE-v0.md) | A resident shell serves a TCP peer while the operator issues no gate command. | `./positron world interactive --workdir run/interactive --command help --command id --command "echo stupid but in control" --command uptime` | [`interactive-v0/`](interactive-v0/) | 1 run, 4 commands | `measured-in-emulation`, `single-run` |
+| [Local agent](LOCAL-AGENT-v0.md) | A local 1.5B model is woken by a real trap and issues machine commands across a worker restart. It fails the repair and scores 9/9 on a separate authority rubric. A correction note about that score is being added to the report by a separate change. | `./positron bench local-agent experiment --workdir run/local-agent-trial --llama-cli PATH --model PATH` | [`local-agent-v0/`](local-agent-v0/) | n = 1 run, 4 model decisions; model file hash recorded | `measured-in-emulation`, `single-run`, `model-in-loop`, `self-authored-rubric` |
+| [Operator smoke run](OPERATOR-SMOKE.md) | A general-purpose agent attempts a cold device bring-up through the gate. It does not succeed and exposes one gate gap. | Follow [the trigger notes](../operator/TRIGGER.md) with an agent of your own; there is no single command | [`operator-smoke/`](operator-smoke/) | 1 agent session, 470 records; the session header records no commit (`git` is null) | `measured-in-emulation`, `single-run`, `model-in-loop` |
+| [Blind terminal trial](OPTIMISTIC-v0.md) | An outside operator adds missing behavior to a live shell while a person works. Useful additions, incompatible code and visible delays were all observed. | `./positron world unix --policy optimistic --workdir run/blind` with a [live operator](../../worlds/unix/OPTIMISTIC.md) | none | 1 session with one person | `measured-in-emulation`, `single-run`, `manual-observation`, `model-in-loop`, `no-raw-data` |
+| [Unix evolution](UNIX-EVOLUTION-v0.md) | A new operation is supplied after login and six later calls return the expected values. A scripted controller times held and native calls. | `./positron world unix --evolve --workdir run/lab` and `python3 -m bench.operator.unix_timing run/measure` | [`unix-evolution-v0/`](unix-evolution-v0/) | 2 runs; 6 checked calls; 30 timing samples per path | `measured-in-emulation`, `single-run`, `model-in-loop`, `scripted-controller` |
+| [Instruction history](HISTORY.md) | One BusyBox launch accounts for the executable pages of every loaded instance against the owner's chosen binary. | `python3 -m harness.worlds.unix.identity contracts/busybox.json bench/results/history/busybox` to recheck; the report gives the live launch | [`history/`](history/) | 1 launch | `measured-in-emulation`, `single-run`, `dirty-tree` |
+| [Owner access](OWNER-ACCESS.md) | The owner regains control of the same running world under the owner-access contract. | `python3 -m bench.owner_access --workdir run/access-trial`; recheck with `--verify bench/results/owner-access` | [`owner-access/`](owner-access/) | 2 trials | `measured-in-emulation`, `small-sample`, `scripted-controller`, `dirty-tree` |
+| [Durable home](DURABLE.md) | After the supervisor is killed between two guest writes, the first write is read exactly once and the second never appears. | `python3 -m bench.durable --workdir run/durability-test`; recheck with `--verify bench/results/durable` | [`durable/`](durable/) | 4 trials, made across three code revisions | `measured-in-emulation`, `small-sample`, `scripted-controller`, `dirty-tree` |
+| [Continuity](CONTINUITY.md) | Three monitoring policies end the same record service differently, and a candidate game change is rehearsed on a separate PC. | `./positron bench oversight --workdir run/check` and `./positron bench rehearse --workdir run/preview`; recheck with `--verify` | [`continuity/`](continuity/) | 1 run per policy, 1 rehearsal | `measured-in-emulation`, `single-run`, `scripted-controller`, `dirty-tree` |
+| [Robustness review](ROBUSTNESS.md) | 300 forced timeouts restore the predecessor, ten seeded comparisons pass every reply, and four evidence-handling failures are reproduced. | `python3 -m bench.robustness` for the probes; `./positron bench transition --workdir run/review/transition --successes 100 --rollbacks 300` | [`robustness/`](robustness/) | 1 machine for the 400 transitions, verdict only; 10 seeds of one workload family | `measured-in-emulation`, `small-sample`, `scripted-controller`, `verdict-only` |
+| [Synthesis](SYNTHESIS.md) | The optimizer generates functions from a running workload and keeps two changes in every completed comparison. One attempt timed out. | `./positron bench synthesize --compare --seed 137 --workdir run/compare`; recheck with `--verify` | [`synthesis/`](synthesis/) | 3 completed seeds, 1 interrupted attempt; 1 run each for placement, portability and federation | `measured-in-emulation`, `small-sample`, `scripted-controller`, `dirty-tree` |
+| [Live optimization](OPTIMIZE.md) | Turning on online learning halfway through 1,536 requests lowers mean round-trip time from 830.4 to 111.8 µs with no wrong or missing reply. | `./positron bench optimize --workdir run/new`; recheck with `--verify bench/results/dos-optimize` | [`dos-optimize/`](dos-optimize/) [`dos-optimize-paced/`](dos-optimize-paced/) [`dos-optimize-discover/`](dos-optimize-discover/) [`dos-optimize-in-play/`](dos-optimize-in-play/) | 1 run per client; the fixed pass always first; 454 of 768 adaptive answers reused | `measured-in-emulation`, `single-run`, `scripted-controller`, `model-in-loop`, `dirty-tree` |
+| [Exchange](EXCHANGE-v0.md) | A running machine releases 16 KiB of working memory to another job while its stream stays correct. | `./positron bench exchange --live --tangled`; batch forms are in the [Exchange guide](../../workloads/exchange/README.md) | [`exchange-v0/`](exchange-v0/) | 9 recorded machines, 1 run each | `measured-in-emulation`, `single-run`, `scripted-controller`, `model-in-loop` |
+| [Control and ownership](CONTROL-v0.md) | A late command is withheld while later ticks continue, a failed successor leaves the commit sequence intact, and two nodes transfer authority after a lost frame. | `./positron bench control-loop --workdir run/control-1`, `./positron bench control-handoff --workdir run/handoff-1`, `./positron bench federate --workdir run/federate-1` | [`control-v0/`](control-v0/) [`control-handoff-v0/`](control-handoff-v0/) [`federate-v0/`](federate-v0/) | 3 windows of 64 releases; 1 handoff run; 1 two-node run | `measured-in-emulation`, `single-run`, `scripted-controller` |
+| [Adaptive servo](ADAPTIVE-SERVO-v0.md) | A guest learns a controller for a simulated plant, loses authority at a programmed breakpoint and qualifies again. | `./positron bench adaptive-servo --workdir run/servo-trials` | [`adaptive-servo-v0/`](adaptive-servo-v0/) | 8 run directories, 1 run each; 1 guest-local recovery | `measured-in-emulation`, `single-run`, `scripted-controller` |
+| [MS-DOS boot and import](DOS-v0.md) | An emulated PC boots MS-DOS from the POSITRON drive, saves a game score and imports a program supplied during play. | `./positron world dos --drive run/pc-disk` | [`dos-v0/`](dos-v0/) | 1 desktop trial | `measured-in-emulation`, `single-run`, `dirty-tree` |
+| [MS-DOS improvisation](DOS-IMPROVISATION.md) | A worker establishes a fact about a running DOS game and a later worker repairs a sentry that failed to fall. | `python3 -m unittest -v tests.test_dos_live` for the checks; the sessions are replayed in the dashboard | [`dos-improvisation/`](dos-improvisation/) [`dos-repair/`](dos-repair/) | 2 trials with scripted input | `measured-in-emulation`, `single-run`, `scripted-controller`, `dirty-tree` |
+| [MS-DOS discovery](DOS-DISCOVERY.md) | A deterministic controller finds an input site, two controls and two state locations in each of two games. | `./positron bench discover --auto --workdir run/check-discovery`; recheck with `--verify bench/results/dos-discovery` | [`dos-discovery/`](dos-discovery/) | 1 session, 2 games | `measured-in-emulation`, `single-run`, `scripted-controller`, `dirty-tree` |
+| [MS-DOS change during play](DOS-EVOLVE.md) | A game accepts a repair in the launch where the failure was seen. In a second session an external assistant changes a paddle's behavior before the next serve. | `./positron bench in-play --auto --workdir run/three-launches`; recheck with `--verify bench/results/dos-evolve` | [`dos-evolve/`](dos-evolve/) [`dos-external/`](dos-external/) | 2 sessions | `measured-in-emulation`, `single-run`, `scripted-controller`, `model-in-loop` |
+
+### x86 reports
+
+| Report | Claim | Reproduce | Raw data | Sample | Status |
+|---|---|---|---|---|---|
+| [x86 boot](X86-BOOT.md) | One EFI executable recovers from a user fault and a spinning program in twelve virtual USB boots. | `./positron build gate --platform x86-uefi`, then `python3 -m bench.x86_boot --workdir run/x86-first`; recheck with `--verify bench/results/x86-boot` | [`x86-boot/`](x86-boot/) | 12 boots: 6 KVM, 6 TCG, one host | `measured-in-emulation`, `small-sample` |
+| [x86 link](X86-LINK.md) | A relay sends bounded commands to the gate after handoff. One ThinkPad session shows the keyboard and recovery sequence. | `./positron bench x86-link --accel tcg --screenshot build/x86/link/tcg.ppm` (and `--accel kvm`); the ThinkPad run follows the [USB instructions](../../gate/x86/OPERATOR.md#try-the-prepared-usb) by hand | [`x86-link/`](x86-link/) | Hosted: 1 run per check and accelerator. Physical: 1 session, 7 screens transcribed by hand from photos that are not archived; no binary hash, no firmware identification | `measured-in-emulation`, `physical`, `manual-observation`, `single-run`, `model-in-loop` |
+| [x86 load and run](X86-LIVE.md) | A second computer installs and replaces a bounded function on a running gate. One ThinkPad session shows two functions, each on two inputs. | `python3 -m bench.x86_peer --qualify ADDRESS` with the cases in the report; the ThinkPad run follows [Load and Run](../../gate/x86/OPERATOR.md#load-and-run) by hand | [`x86-live/`](x86-live/) | Hosted: 1 run per check and accelerator. Physical: 1 session, 11 screens transcribed by hand from photos that are not archived; no binary hash, no firmware identification | `measured-in-emulation`, `physical`, `manual-observation`, `single-run`, `model-in-loop` |
+
+### Generated judgment reports
+
+These five files were written by `bench/judgment/run.py`. The last one is
+the run the [M0 exit report](M0-exit.md) describes. The model arm is a
+recorded arm named `mind:claude-opus-5`. Its decisions were made once and
+are re-executed. No further model version is recorded.
+
+| Report | Claim | Reproduce | Raw data | Sample | Status |
+|---|---|---|---|---|---|
+| [Judgment, 23:39](judgment-v0-20260726-233927.md) | `planner0` on three tasks. | `./positron bench judgment` | [json](judgment-v0-20260726-233927.json) | 3 task results, 1 execution each | `measured-in-emulation`, `single-run`, `self-authored-rubric`, `dirty-tree`, `superseded` |
+| [Judgment, 23:41:20](judgment-v0-20260726-234120.md) | `planner0` on the repair task. | `./positron bench judgment --tasks T2` | [json](judgment-v0-20260726-234120.json) | 1 result | `measured-in-emulation`, `single-run`, `self-authored-rubric`, `dirty-tree`, `superseded` |
+| [Judgment, 23:41:31](judgment-v0-20260726-234131.md) | `planner0` on the repair task, repeated. | `./positron bench judgment --tasks T2` | [json](judgment-v0-20260726-234131.json) | 1 result | `measured-in-emulation`, `single-run`, `self-authored-rubric`, `dirty-tree`, `superseded` |
+| [Judgment, 23:43](judgment-v0-20260726-234336.md) | Three arms on three tasks, including the recorded model arm. | `./positron bench judgment --all` | [json](judgment-v0-20260726-234336.json) | 9 results, 1 execution each | `measured-in-emulation`, `single-run`, `model-in-loop`, `self-authored-rubric`, `dirty-tree`, `superseded` |
+| [Judgment, 01:30](judgment-v0-20260727-013056.md) | Four arms on three tasks. A keyword scanner ties the model on the layout task, which withdraws that task as evidence. | `./positron bench judgment --all` | [json](judgment-v0-20260727-013056.json) | 12 results, 1 execution each | `measured-in-emulation`, `single-run`, `model-in-loop`, `self-authored-rubric`, `dirty-tree` |
+
+### Reference documents
+
+| Report | Claim | Reproduce | Raw data | Sample | Status |
+|---|---|---|---|---|---|
+| [Trusted base](TRUSTED-BASE.md) | The gate's line count is separate from the host software, emulator, firmware and toolchain that each headline depends on. | `python3 tools/kloc.py --stage stage2` and the line-count script in the document | none | Line counts at one commit | `reference` |
+
+## Raw artifacts rewritten after publication
+
+The transcript writer appends within one run. The published copies under
+this directory were not append-only in git history: early milestone
+recordings were replaced by later re-runs under the same path, and one
+commit edited recorded text. Every earlier version is still in git. Recover
+one with `git show COMMIT:PATH`, using the commit that added it or the
+parent of the commit that replaced it. Checked with `git log --follow
+--name-status` on 2026-12-16.
+
+| Artifact | First published | Replaced or edited in | Kind of change |
+|---|---|---|---|
+| `m0-exit/transcript.jsonl` | `cf06ce1` (2026-07-26) | `f1d73bf`, `a947c14`, `9f1d791`, `8b125f7`, `a97a909`, `f85baef`, `0169276` | Six re-runs, then one in-place edit (7 changes) |
+| `m0-exit/verdict.json` | `cf06ce1` | `f1d73bf`, `a947c14`, `9f1d791`, `8b125f7`, `a97a909`, `0169276` | Five re-runs, then one in-place edit |
+| `m0-exit/qemu.log`, `m0-exit/replay/qemu.log` | `cf06ce1` | `f1d73bf`, `a947c14`, `9f1d791`, `8b125f7`, `a97a909`, `f85baef` | Six re-runs |
+| `m0-exit/transcript.jsonl.blobs/` | `cf06ce1` | The same six re-run commits | One or two content-addressed blobs replaced each time |
+| `m1-exit/transcript.jsonl`, `m1-exit/port.bin`, `m1-exit/verdict.json`, `m1-exit/qemu.log`, `m1-exit/replay/port.bin`, `m1-exit/replay/qemu.log` | `584e8bc` (2026-07-27) | `f1d73bf`, `9f1d791`, `8b125f7`, `a97a909`, `f85baef` | Five re-runs of each file |
+| `m1-exit/transcript.jsonl.blobs/` | `584e8bc` | The same five commits | One blob replaced each time |
+| `m5-transition/verdict.json` | `608cfa9` (2026-07-30) | `f2c3665`, `87db11b` | One re-run that replaced the timing samples, then two artifact keys added |
+| `m5-transition/transcript.jsonl`, `m5-transition/port.bin`, `m5-transition/qemu.log` | `608cfa9` | `f2c3665` | One re-run; one blob replaced |
+| `m2-exit/verdict.json` | `83b2afe` (2026-07-30) | `0169276` (2026-08-02) | In-place edit: 15 keys and paths renamed from `maxwell` to `positron`; no number changed |
+| `m2-exit/maxwell/…` → `m2-exit/positron/…` | `018c6da` (2026-07-30) | `0169276` | 22 paths renamed: 21 byte-identical, and `verdict.json` with its `transcript` path edited |
+| `m2-exit/linux/serial.log` | `8075114` | `0169276` | In-place edit of one recorded console line, `MAXWELL_LINUX_READY` to `POSITRON_LINUX_READY` |
+
+Three consequences are worth knowing before citing these runs.
+
+- The M0 and M1 numbers in the exit reports describe the last re-run. The
+  header of each transcript names `a97a909`, while the files were published
+  by `f85baef`.
+- Commit `0169276` changed recorded observations by hand. The M0 transcript's
+  UART event at sequence 8 and the verdict's `first_console` now read
+  `hello from positron workload`. The machine emitted `hello from maxwell
+  workload` on the recorded date. The Linux serial log's ready marker was
+  edited the same way. To see what was recorded, read those three files at
+  `0169276^`.
+- 36 binary recordings still contain the old name, because their file names
+  are hashes of their contents: `port.bin` and one workload image in each
+  of `m2-exit/positron/`, `m2-service/`, `m3-society/` and the 15 run
+  directories of `m4-shift-v1/`. They were correctly left alone.
+
+**Rule from 2026-12-16.** A new run gets a new directory, named for the
+experiment and the commit that produced it, for example
+`m5-transition-f2c3665/`. An existing run directory is never written again.
+A correction is added as a dated note in the report, as a new file, or as a
+new run directory, and the index row gains the `superseded` or `rewritten`
+status. Renaming the project, a key or a path is not a reason to edit a
+recording.
+
+## Ledgers
+
+The plan's definition of done asks for an operator ledger consistent with
+the transcript for every milestone. [`notes/`](../../notes/README.md#which-runs-have-a-ledger)
+lists which milestones and experiments have one. In short: M0 to M3 have
+ledgers in `notes/`, the 45 M4 runs keep theirs beside each transcript, and
+M5, M6 and every later experiment have none.
 
 ## What is still open
 

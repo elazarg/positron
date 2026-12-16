@@ -216,3 +216,15 @@ itself. It is now an exit check in both demos.
 - `-icount` is available in `MachineConfig` but off by default; it was not needed
   for this exit and its value for determinism is untested.
 - T2 needs a harder instance before M4 (above).
+
+## Correction note, 2026-12-16
+
+The recording this report describes is not the first one published under
+`m0-exit/`. The transcript was replaced by six later re-runs, and commit
+`0169276` then edited the recorded UART text and the verdict's `first_console`
+from `hello from maxwell workload` to `hello from positron workload` when the
+project was renamed. The machine emitted the former. The
+[experiment index](EXPERIMENTS.md#raw-artifacts-rewritten-after-publication)
+lists every commit, so each earlier version can be recovered from git. The
+judgment results cited above are single executions per task and arm, scored by
+a rubric that shares an author with the tasks.

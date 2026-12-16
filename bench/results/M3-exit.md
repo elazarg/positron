@@ -84,6 +84,19 @@ bytes, and verified the 1370-byte RX segment hash. Timing:
 | controller total | 24.339 ms |
 | surfaced trap → first exact HTTP response | **25.040 ms** |
 
+> **What this number supports (label added 2026-12-16).** 25.040 ms is one
+> observation: one run, one injection, no repeat and therefore no spread. The
+> fault was a known kind (four zeroed bytes in an immutable code segment) chosen
+> with the repair in mind, and the repair was a scripted policy,
+> `harness.heal.heal_executable_corruption`, running in host Python with the
+> authoritative ELF and the clock (`time.perf_counter_ns`) on the host, under
+> QEMU. "Autonomous" means no person and no model acted. It does not mean the
+> machine repaired itself, and the figure is not a typical or worst-case healing
+> time. Recomputed from [`m3-society/verdict.json`](m3-society/verdict.json):
+> `recovery_ns` is 25,040,495 and the controller phases 11,395,563 +
+> 10,682,898 + 2,260,293 sum to `total_ns` 24,338,754. See the
+> [experiment index](EXPERIMENTS.md#index-of-every-report).
+
 The first repaired response took 0.561 ms and the next took 0.362 ms. All warmup,
 society-window, repaired, and follow-up responses matched the exact M2 response.
 Both Ethernet rings drained, the NIC recorded zero dropped frames, and no
@@ -167,3 +180,6 @@ device-free PMP boundary. A scheduled corruption in live NIC reflex cargo froze
 with exact evidence and was diagnosed, minimally patched, verified, resumed, and
 returned an exact network response in 25.040 ms with no human. Assurance and
 inventory audits were clean.
+
+The 25.040 ms is a single run of a scripted host-side repair of one known
+fault; see the [label beside the timing table](#the-injected-failure-and-repair).

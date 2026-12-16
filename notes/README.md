@@ -21,9 +21,47 @@ notes/
 ```
 
 A machine's directory is created the first time the mind brings it up and is updated on every
-reconfiguration. Nothing here is authoritative over the transcript: `./positron notes check <machine>`
-cross-checks the ledger against the transcript that produced it, and a ledger claiming a reflex the
-transcript never installed is a bug in the mind, not in the tooling.
+reconfiguration. Nothing here is authoritative over the transcript:
+`./positron notes <ledger.json> --transcript <transcript.jsonl>` cross-checks the ledger against the
+transcript that produced it, and a ledger claiming a reflex the transcript never installed is a bug
+in the mind, not in the tooling.
+
+## Which runs have a ledger
+
+PLAN.md's definition of done asks, for every milestone, that `notes/` be consistent with the
+transcript. The ledgers stop at M3. This table is the inventory on 2026-12-16; a missing ledger is
+recorded as missing and none has been written after the fact. "Consistent" means the command above
+printed `notes are consistent` for that pair on that date.
+
+| Run | Ledger | Journal | Checked against | Result |
+|---|---|---|---|---|
+| M0 puppet | `notes/m0-puppet/ledger.json` | none | `bench/results/m0-exit/transcript.jsonl` | consistent |
+| M1 gate | `notes/m1-gate/ledger.json` | none | `bench/results/m1-exit/transcript.jsonl` | consistent |
+| M2 service checkpoint | `notes/m2-service/ledger.json` | `journal.md` | `bench/results/m2-service/transcript.jsonl` | consistent |
+| M2 exit | `notes/m2-exit/ledger.json` | `journal.md` | `bench/results/m2-exit/positron/transcript.jsonl` | consistent; the ledger's `machine` field still reads `m2-service` |
+| M3 checksum | `notes/m3-checksum/ledger.json` | none | `bench/results/m3-checksum/transcript.jsonl` | consistent |
+| M3 society | `notes/m3-society/ledger.json` | none | `bench/results/m3-society/transcript.jsonl` | consistent |
+| M4 shift, 15 runs | not in `notes/`; `bench/results/m4-shift-v1/t*/ledger.json` | none | the `transcript.jsonl` beside each | all 15 consistent |
+| M4 diagnosis, 30 runs | not in `notes/`; `bench/results/m4-diagnosis-v1/t*/ledger.json` | none | the `transcript.jsonl` beside each | all 30 consistent |
+| M5 transition timing | **none** | none | | not checkable |
+| M5 NIC `become` | **none**; the evidence is a test, with no archived run | none | | not checkable |
+| M6 | **none**; no board has run | none | | not applicable yet |
+
+No experiment after M4 has a ledger. That covers every other run directory under `bench/results/`:
+`interactive-v0`, `local-agent-v0`, `operator-smoke`, `exchange-v0`, `control-v0`,
+`control-handoff-v0`, `federate-v0`, `adaptive-servo-v0`, `dos-v0`, `dos-improvisation`,
+`dos-repair`, `dos-discovery`, `dos-evolve`, `dos-external`, the four `dos-optimize*` directories,
+`durable`, `owner-access`, `history`, `continuity`, `robustness`, `synthesis`, `unix-evolution-v0`,
+`x86-boot`, `x86-link` and `x86-live`. Several of them archive their own records instead: verdicts,
+client journals, receipts, and for `interactive-v0` a world declaration with an assurance section.
+Those are not in this ledger format and `./positron notes` does not read them, so for these runs
+ownership, irreversible commits and per-obligation assurance were never audited by this tool.
+
+Two parts of the layout above are also unused so far. No machine has a `manifests/` directory:
+assurances are stored inside `ledger.json`. Only the two M2 machines have a `journal.md`.
+
+The [experiment index](../bench/results/EXPERIMENTS.md#index-of-every-report) lists every report
+with its raw data and status.
 
 ## The ledger
 

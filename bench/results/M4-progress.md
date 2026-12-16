@@ -13,6 +13,11 @@ Evidence:
 - runner: `bench/m4_shift.py`; comparison: `bench/m4_compare.py`
 - 15 fresh QEMU `virt` machines: 5 arms × 3 trials
 
+> **Label added 2026-12-16.** n = 3 per arm on one author-designed task, one
+> model call per run, and no model identifier or version anywhere in
+> `m4-shift-v1/`. The [M4 exit report](M4-exit.md#family-1-numeric-workload-shift)
+> states what was searched and what the sample can support.
+
 ## Task
 
 Harts 1 and 2 continuously own the virtio-net reflex and exact HTTP service.

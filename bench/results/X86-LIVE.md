@@ -36,6 +36,16 @@ The replacement doubled 28 and added 1 to give 57, then returned 115
 on input 57. The screen evidence covers this boot only. It does not
 identify the running binary by hash or demonstrate a network or cable link.
 
+> **What "passed" supports here (label added 2026-12-16).** The eleven rows
+> were transcribed by hand from photographs of the screen, in one USB session
+> on one laptop, with an assistant computing each keyboard code from the
+> previous photo. The photographs are not in the repository. No hash of the
+> running binary and no firmware identification was recorded. The values are
+> self-consistent, which is all the repository lets a reader recheck:
+> 43² + 3 = 1852 = 0x73C, 5² + 3 = 28 = 0x1C, 2·28 + 1 = 57 = 0x39 and
+> 2·57 + 1 = 115 = 0x73. Each function was run on two inputs. Treat this as a
+> manual observation of one session.
+
 ## An external correction
 
 A test driver selected a slope, offset and ceiling after starting a KVM

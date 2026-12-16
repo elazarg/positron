@@ -138,6 +138,17 @@ Parsing alone does not establish radio startup or network connectivity.
 The photos do not establish the system firmware revision, exact boot
 image hash or physical disk write activity.
 
+> **What "passed" supports here (label added 2026-12-16).** The seven rows
+> were transcribed by hand from photographs of the screen, in one boot
+> session of one laptop. The photographs are not in the repository, so no
+> row can be rechecked against its source. Nothing identifies the binary
+> that ran (no hash was displayed or recorded) or the laptop's firmware.
+> The only check available from the repository is arithmetic: 2B + 8 = 33
+> and 33 + 8 = 3B in hexadecimal, and NEXT advances by one except after the
+> rejected repeat, which the table satisfies. Treat this as a manual
+> observation of one session. A repeat on the same or another machine has not
+> been recorded.
+
 ## Writable disk check
 
 The [standalone bench](../x86_writes.py) supplies writable copies of

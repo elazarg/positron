@@ -16,6 +16,19 @@ All percentiles are nearest-rank observed samples. The machine reported a
 watchdog period, every failed generation crossed its configured deadline, and
 all 130 allocated generations were strictly increasing.
 
+> **What these numbers support (label added 2026-12-16).** With 30 samples the
+> nearest-rank p99 is the 30th of 30: the handoff "p99" **is the maximum**
+> (26,985 ticks of 100 ns), and the p95 is the second largest (25,142). That
+> maximum was the first handoff after boot. Read "2.699 ms" as the worst of 30
+> on one machine. It is not an estimate of a tail. For the 100 rollbacks the
+> p99 is the 99th of 100 (81,935 ticks) and the maximum is 84,490. The probe is
+> RAM-only: one 64 KiB cell, no device, no quiescence, one QEMU 10.1.0 TCG
+> machine, guest clock. Recomputed from `successful_handoff_ticks` and
+> `rollback_total_ticks` in [`verdict.json`](m5-transition/verdict.json); all
+> ten table cells in the first two rows match. That file was replaced twice
+> after first publication; the [index](EXPERIMENTS.md#raw-artifacts-rewritten-after-publication)
+> lists the commits.
+
 ## What the clock brackets
 
 `workloads/transition-probe` is a 90-byte position-independent S-mode image. Its
