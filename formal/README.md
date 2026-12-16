@@ -173,13 +173,18 @@ the `poke` that staged it. What each number settles, checked against
 A refused `PXACKNOW` never changes the phase and is projected as a refused
 `ack`.
 
-The version numbers in `hello` did not change when grants arrived, so a
-recording cannot say which contract its gate enforced. The projection decides
-from the recording: a `prepare` that names a constructor, or a frozen caller
-with a refusal number, means grants are checked, and then no constructor is
-ever assumed. A recording with neither, in which the operator launches a hart
-with the `PXBECOME` arguments, is read as predating grants: that hart is taken
-as the constructor and the field is marked `assumed=constructor`.
+Which contract a recording was made under comes from `hello`: the gate
+reports `gate_ver` 4 from the commit that made grants part of its contract
+(`0ea61fe`). At 4 and above grants are enforced: a `prepare` with no
+constructor gives no hart the local become, and no constructor is ever
+assumed. Below 4 the old rule applies: a hart the operator launched with the
+`PXBECOME` arguments is taken as the constructor and the field is marked
+`assumed=constructor`. A `hello` with no `gate_ver`, or a recording with no
+`hello`, falls back to the recording's contents: a `prepare` that names a
+constructor, or a frozen caller with a refusal number, means grants are
+enforced. (A recording with no `hello` is undetermined for another reason: its
+starting state is unknown.) The report and the trace header state the rule
+applied and its ground on a `grant rule:` line.
 
 The result is `undetermined`, and no trace is written, when:
 
@@ -197,8 +202,11 @@ The result is `undetermined`, and no trace is written, when:
 - a hart froze at an `ecall` with BAD_ARGS, BUSY, ACCESS_FAULT or
   HASH_MISMATCH while an identity is prepared and the event has no register
   snapshot to say which call it made;
-- a constructor froze with `tval` 0 in a recording that shows no grants: a
-  gate from before refusal numbers, where the reason is not sent;
+- a constructor froze with `tval` 0 on a gate below version 4, which sent no
+  reason;
+- `hello` reports a version below 4 and the recording names a constructor or
+  carries a refusal number. `intermediate-v3-refusals` is such a recording,
+  from an unreleased build between the two contracts;
 - a local become is needed to explain a reply and its descriptor is not in the
   transcript;
 - a `portdrops` read is nonzero: the gate abandoned a frame on a stalled port,
@@ -242,7 +250,7 @@ reason that is sound; (b) means the model was extended and the proofs redone;
 | 11 | The model has `commit` and `nextCommit`. The gate has no commit verb and does not parse device records. | (a) `effectsEnabled` is observed as the successor hart's `pmpio` when the descriptor carries I/O. `commit` events occur only in hand-written traces. The journals the control benches record are not projected. |
 | 12 | The model's rollback is one step. `poll_timeout` can fail part-way and retry, leaving the gate PROVISIONAL past its deadline. | (a) for safety: the `expired` state is in the model and its invariants hold there. Nothing proves the rollback eventually runs. A stuck gate would show as a trace with `deadline` and no `timeout`. Not exercised. |
 | 13 | A refused local become or local acknowledgement freezes the calling hart. The model says a refusal changes nothing. | (a) for the protocol state: the freeze is reported as a trap event with the refusal's number, and the projection makes it an observed refused `activate` or `ack`. The table under "Observed and inferred" says which numbers settle the state. The hart's run state stays outside the model: a frozen constructor is the operator's to restart, and `grant-refusals` restarts one after each refusal. `live-local-refused`, recorded before refusal numbers, stays `undetermined`. |
-| 14 | At `88c9df4` any S-mode hart that presented the sequential capability could invoke the local become. The gate now takes the constructor in `prepare` (`0c129e6`), as the model does. | (b) The projection uses the recorded `constructor` argument and assumes nothing. Recordings that show no grants are projected as before, with `constructor=` set to the hart the operator launched and marked `assumed=constructor`. Confirmed against the Rust and recorded in `grant-refusals`: the port activates an identity that carries a live grant, one whose grant expired, and a remote-only one; `transition::activate` has no grant check. |
+| 14 | At `88c9df4` any S-mode hart that presented the sequential capability could invoke the local become. The gate now takes the constructor in `prepare` (`0c129e6`), as the model does, and reports `gate_ver` 4 for that contract (`0ea61fe`). | (b) At version 4 and above the projection uses the recorded `constructor` argument and assumes nothing. Recordings from a gate below version 4 are projected as before, with `constructor=` set to the hart the operator launched and marked `assumed=constructor`. Confirmed against the Rust and recorded in `grant-refusals`: the port activates an identity that carries a live grant, one whose grant expired, and a remote-only one; `transition::activate` has no grant check. |
 | 15 | The gate refuses a descriptor whose successor hart is the hart executing the activation. | (a) Part of `entries_legal`. For a port caller the servicing hart is not in the transcript, so such a refusal would be `undetermined` under row 7. |
 | 16 | The gate refuses `prepare` on counter overflow. The model's counters are unbounded. | (a) Unreachable: 2^64 prepares. |
 | 17 | A grant's lifetime is a clock in the gate: every local become compares `mtime` with the expiry. In the model it is the event `grantExpire`. | (a) The projection infers `grant_expire` from the one thing that shows it: the named hart, in its own world, presenting the prepared capability and generation, frozen with STALE. `activate_local` has no other cause for that. The event is marked inferred and the report puts the host time since `prepare` beside the lifetime (advisory). An expiry nobody tests leaves no event, and needs none: only a local become can tell. Recorded once, with a 1 ms grant. |
@@ -269,6 +277,7 @@ committed beside it and the test regenerates and compares them.
 | `recordings/grant-port` | 48 / 7 | boot, abandon, 2 deadline, 2 timeout, local ack | the `live-remote` scenario on the gate with grants: 21 port refusals |
 | `recordings/grant-local` | 16 / 5 | boot, 2 local become, deadline, timeout | 6 issued numbers, 2 published generations; the constructor is the one `prepare` named |
 | `recordings/grant-refusals` | 68 / 6 | boot, 3 local become, grant expiry, abandon | 9 refused local becomes (5 UNAUTHORIZED, 2 STALE, BAD_ARGS, HASH_MISMATCH), 3 refused nominations, 16 issued numbers, 6 published generations |
+| `recordings/intermediate-v3-refusals` | undetermined | | the `grant-refusals` scenario on a build that enforced grants while still reporting version 3 |
 
 All ten determined recordings agree with the model. The five bench recordings
 hold only accepted `prepare`, `activate`, `ack` and `finalize`. Their
@@ -286,9 +295,14 @@ same events as before; the comment on its first inferred become now names the
 right `run` record (the earlier projection looked launches up by capability,
 and both of its sessions issued capability 1).
 
-The `grant-*` recordings were made on the gate with grants, with
+The `grant-*` recordings were made on the gate that reports version 4, with
 `python3 -m tests.test_conformance record`; each transcript's first note has
 the image's SHA-256 and its last command reads `portdrops` as 0.
+`intermediate-v3-refusals` is the first recording of the refusal scenario,
+made on an unreleased intermediate build that enforced grants while `hello`
+still said 3. It is kept, labelled, as the case the version rule must not
+guess about: under the grant rule it agreed with the model, and it is now
+reported undetermined because its version and its contents disagree.
 `grant-refusals` is, in order: a become with nothing prepared; a remote-only
 identity refused to a hart and then activated by the port; an unnamed hart
 refused and the named one then succeeding on the same grant; a 1 ms grant

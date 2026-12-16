@@ -1,82 +1,83 @@
 # Projected by tools/conformance.py from formal/traces/recordings/grant-refusals/transcript.jsonl
-# transcript sha256: 4ad297cc7915a9288bfa1ab048831cda2b983d723e30d45e8d2ac40722c3c82a
+# transcript sha256: aea9a785db69b587c1c03ae58917b5b2ff0bb0c60c8c64d670dadb2d82a103c1
 # src=observed: a port command and its reply, or a value read over the port.
 # src=inferred: not on the wire; the only hidden event that explains a later reply.
+# Grant rule: enforced: the hello at seq 2 reports gate version 4, and from version 4 a prepare with no constructor gives no hart the local become
 # Assumptions, none of them taken from the transcript itself:
 #   - the gate is in its boot state (State::new) at the first hello; the transcript does not say how long the gate had been up
 #   - the world that is running writes its generation plus 0 to 0x81800000 (tests/test_conformance.py: PUBLISH stores a1 at the address its capsule names)
 positron-trace 1
 boot src=inferred seq=2  # first hello of the recording
-mutate gate=ok count=9 src=observed seq=5
+mutate gate=ok count=9 src=observed seq=4
 activate caller=hart:1 capability=1 generation=1 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match,ownership_exclusive gate=refused reason=unauthorized src=observed via=trap seq=14  # hart 1 froze at its PXBECOME ecall
-prepare constructor=none gate=ok issued_generation=1 issued_capability=1 src=observed seq=16
-mutate gate=ok count=6 src=observed seq=17
+prepare constructor=none gate=ok issued_generation=1 issued_capability=1 src=observed seq=15
+mutate gate=ok count=6 src=observed seq=16
 activate caller=hart:1 capability=1 generation=1 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match,ownership_exclusive gate=refused reason=unauthorized src=observed via=trap seq=23  # hart 1 froze at its PXBECOME ecall
-activate caller=port capability=1 generation=1 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=25
-observe authority=1 src=observed via=peek seq=26 assumed=authority
-mutate gate=refused reason=bad_state detail=2 src=observed seq=27  # poke refused
-ack caller=port generation=1 gate=ok src=observed seq=28
-finalize generation=1 gate=ok src=observed seq=29
-mutate gate=ok count=6 src=observed seq=30
+activate caller=port capability=1 generation=1 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=24
+observe authority=1 src=observed via=peek seq=25 assumed=authority
+mutate gate=refused reason=bad_state detail=2 src=observed seq=26  # poke refused
+ack caller=port generation=1 gate=ok src=observed seq=27
+finalize generation=1 gate=ok src=observed seq=28
+mutate gate=ok count=6 src=observed seq=29
 prepare constructor=1 gate=ok issued_generation=2 issued_capability=2 src=observed seq=36
 mutate gate=ok count=6 src=observed seq=37
-activate caller=hart:3 capability=2 generation=2 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match,ownership_exclusive gate=refused reason=unauthorized src=observed via=trap seq=44  # hart 3 froze at its PXBECOME ecall
-mutate gate=ok count=4 src=observed seq=45
-activate caller=hart:1 capability=2 generation=2 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match,ownership_exclusive gate=ok src=inferred via=published-generation seq=50  # local PXBECOME launched by the run at seq 48
+activate caller=hart:3 capability=2 generation=2 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match,ownership_exclusive gate=refused reason=unauthorized src=observed via=trap seq=43  # hart 3 froze at its PXBECOME ecall
+mutate gate=ok count=4 src=observed seq=44
+activate caller=hart:1 capability=2 generation=2 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match,ownership_exclusive gate=ok src=inferred via=published-generation seq=50  # local PXBECOME launched by the run at seq 47
 observe authority=2 src=observed via=peek seq=50 assumed=authority
-mutate gate=refused reason=bad_state detail=2 src=observed seq=52  # poke refused
-ack caller=port generation=2 gate=ok src=observed seq=53
-finalize generation=2 gate=ok src=observed seq=54
-mutate gate=ok count=4 src=observed seq=55
-prepare constructor=1 gate=ok issued_generation=3 issued_capability=3 src=observed seq=59
-mutate gate=ok count=6 src=observed seq=60
-grant_expire src=inferred via=become-stale seq=66  # host elapsed 129489 us since prepare, lifetime 1000 us
-activate caller=hart:1 capability=3 generation=3 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match,ownership_exclusive gate=refused reason=stale src=observed via=trap seq=66  # hart 1 froze at its PXBECOME ecall
-activate caller=port capability=3 generation=3 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=68
-observe authority=3 src=observed via=peek seq=69 assumed=authority
-mutate gate=refused reason=bad_state detail=2 src=observed seq=70  # poke refused
-ack caller=port generation=3 gate=ok src=observed seq=71
-finalize generation=3 gate=ok src=observed seq=72
-mutate gate=ok count=4 src=observed seq=73
-prepare constructor=1 gate=ok issued_generation=4 issued_capability=4 src=observed seq=77
-mutate gate=ok count=7 src=observed seq=78
+mutate gate=refused reason=bad_state detail=2 src=observed seq=51  # poke refused
+ack caller=port generation=2 gate=ok src=observed seq=52
+finalize generation=2 gate=ok src=observed seq=53
+mutate gate=ok count=4 src=observed seq=54
+prepare constructor=1 gate=ok issued_generation=3 issued_capability=3 src=observed seq=58
+mutate gate=ok count=6 src=observed seq=59
+grant_expire src=inferred via=become-stale seq=65  # host elapsed 128496 us since prepare, lifetime 1000 us
+activate caller=hart:1 capability=3 generation=3 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match,ownership_exclusive gate=refused reason=stale src=observed via=trap seq=65  # hart 1 froze at its PXBECOME ecall
+activate caller=port capability=3 generation=3 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=67
+observe authority=3 src=observed via=peek seq=68 assumed=authority
+mutate gate=refused reason=bad_state detail=2 src=observed seq=69  # poke refused
+ack caller=port generation=3 gate=ok src=observed seq=70
+finalize generation=3 gate=ok src=observed seq=71
+mutate gate=ok count=4 src=observed seq=72
+prepare constructor=1 gate=ok issued_generation=4 issued_capability=4 src=observed seq=76
+mutate gate=ok count=7 src=observed seq=77
 activate caller=hart:1:displaced capability=4 generation=4 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match,ownership_exclusive gate=refused reason=unauthorized src=observed via=trap seq=85  # hart 1 froze at its PXBECOME ecall
-mutate gate=ok count=5 src=observed seq=87
-activate caller=hart:1 capability=4 generation=4 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match,ownership_exclusive gate=ok src=inferred via=published-generation seq=93  # local PXBECOME launched by the run at seq 91
-observe authority=4 src=observed via=peek seq=93 assumed=authority
-mutate gate=refused reason=bad_state detail=2 src=observed seq=94  # poke refused
-ack caller=port generation=4 gate=ok src=observed seq=95
-finalize generation=4 gate=ok src=observed seq=96
-mutate gate=ok count=4 src=observed seq=97
-prepare constructor=1 gate=ok issued_generation=5 issued_capability=5 src=observed seq=101
-mutate gate=ok count=2 src=observed seq=102
-activate caller=port capability=5 generation=5 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=105
-observe authority=5 src=observed via=peek seq=106 assumed=authority
-mutate gate=refused reason=bad_state detail=2 src=observed seq=107  # poke refused
-ack caller=port generation=5 gate=ok src=observed seq=108
-finalize generation=5 gate=ok src=observed seq=109
-mutate gate=ok count=4 src=observed seq=110
-prepare constructor=1 gate=ok issued_generation=6 issued_capability=6 src=observed seq=114
-mutate gate=ok count=6 src=observed seq=115
-activate caller=hart:1 capability=6 generation=6 hart=1 io=0 gate_untouched=1 entries_legal=0 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match,ownership_exclusive gate=refused reason=bad_args src=observed via=trap seq=121  # hart 1 froze at its PXBECOME ecall
-mutate gate=ok count=4 src=observed seq=123
-activate caller=hart:1 capability=7 generation=6 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match,ownership_exclusive gate=refused reason=stale src=observed via=trap seq=127  # hart 1 froze at its PXBECOME ecall
-mutate gate=ok count=4 src=observed seq=129
-activate caller=hart:1 capability=6 generation=6 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match,ownership_exclusive gate=ok src=inferred via=published-generation seq=134  # local PXBECOME launched by the run at seq 132
-observe authority=6 src=observed via=peek seq=134 assumed=authority
-mutate gate=refused reason=bad_state detail=2 src=observed seq=135  # poke refused
-ack caller=port generation=6 gate=ok src=observed seq=136
-finalize generation=6 gate=ok src=observed seq=137
-mutate gate=ok count=2 src=observed seq=138
-prepare constructor=3 admissible=0 attested=admissible gate=refused reason=bad_args src=observed seq=140
-prepare constructor=7 admissible=0 gate=refused reason=bad_args src=observed seq=141
-mutate gate=ok count=2 src=observed seq=142
-prepare constructor=1 admissible=0 gate=refused reason=bad_args src=observed seq=145
-prepare constructor=1 gate=ok issued_generation=7 issued_capability=7 src=observed seq=146
-mutate gate=ok count=6 src=observed seq=147
-activate caller=hart:1 capability=7 generation=7 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=0 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match,ownership_exclusive gate=refused reason=hash_mismatch src=observed via=trap seq=153  # hart 1 froze at its PXBECOME ecall
-abandon src=inferred via=hash-mismatch seq=153  # hash_mismatch is reported after the capture is undone
-mutate gate=ok count=4 src=observed seq=154
-activate caller=hart:1 capability=7 generation=7 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match,ownership_exclusive gate=refused reason=unauthorized src=observed via=trap seq=159  # hart 1 froze at its PXBECOME ecall
-activate caller=port capability=7 generation=7 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=refused reason=bad_state detail=0 src=observed seq=160
-prepare constructor=none gate=ok issued_generation=8 issued_capability=8 src=observed seq=161
+mutate gate=ok count=5 src=observed seq=86
+activate caller=hart:1 capability=4 generation=4 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match,ownership_exclusive gate=ok src=inferred via=published-generation seq=92  # local PXBECOME launched by the run at seq 90
+observe authority=4 src=observed via=peek seq=92 assumed=authority
+mutate gate=refused reason=bad_state detail=2 src=observed seq=93  # poke refused
+ack caller=port generation=4 gate=ok src=observed seq=94
+finalize generation=4 gate=ok src=observed seq=95
+mutate gate=ok count=4 src=observed seq=96
+prepare constructor=1 gate=ok issued_generation=5 issued_capability=5 src=observed seq=100
+mutate gate=ok count=2 src=observed seq=101
+activate caller=port capability=5 generation=5 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=104
+observe authority=5 src=observed via=peek seq=105 assumed=authority
+mutate gate=refused reason=bad_state detail=2 src=observed seq=106  # poke refused
+ack caller=port generation=5 gate=ok src=observed seq=107
+finalize generation=5 gate=ok src=observed seq=108
+mutate gate=ok count=4 src=observed seq=109
+prepare constructor=1 gate=ok issued_generation=6 issued_capability=6 src=observed seq=113
+mutate gate=ok count=6 src=observed seq=114
+activate caller=hart:1 capability=6 generation=6 hart=1 io=0 gate_untouched=1 entries_legal=0 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match,ownership_exclusive gate=refused reason=bad_args src=observed via=trap seq=120  # hart 1 froze at its PXBECOME ecall
+mutate gate=ok count=4 src=observed seq=121
+activate caller=hart:1 capability=7 generation=6 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match,ownership_exclusive gate=refused reason=stale src=observed via=trap seq=126  # hart 1 froze at its PXBECOME ecall
+mutate gate=ok count=4 src=observed seq=127
+activate caller=hart:1 capability=6 generation=6 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match,ownership_exclusive gate=ok src=inferred via=published-generation seq=132  # local PXBECOME launched by the run at seq 130
+observe authority=6 src=observed via=peek seq=132 assumed=authority
+mutate gate=refused reason=bad_state detail=2 src=observed seq=133  # poke refused
+ack caller=port generation=6 gate=ok src=observed seq=134
+finalize generation=6 gate=ok src=observed seq=136
+mutate gate=ok count=2 src=observed seq=137
+prepare constructor=3 admissible=0 attested=admissible gate=refused reason=bad_args src=observed seq=139
+prepare constructor=7 admissible=0 gate=refused reason=bad_args src=observed seq=140
+mutate gate=ok count=2 src=observed seq=141
+prepare constructor=1 admissible=0 gate=refused reason=bad_args src=observed seq=143
+prepare constructor=1 gate=ok issued_generation=7 issued_capability=7 src=observed seq=144
+mutate gate=ok count=6 src=observed seq=145
+activate caller=hart:1 capability=7 generation=7 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=0 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match,ownership_exclusive gate=refused reason=hash_mismatch src=observed via=trap seq=151  # hart 1 froze at its PXBECOME ecall
+abandon src=inferred via=hash-mismatch seq=151  # hash_mismatch is reported after the capture is undone
+mutate gate=ok count=4 src=observed seq=152
+activate caller=hart:1 capability=7 generation=7 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match,ownership_exclusive gate=refused reason=unauthorized src=observed via=trap seq=157  # hart 1 froze at its PXBECOME ecall
+activate caller=port capability=7 generation=7 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=refused reason=bad_state detail=0 src=observed seq=158
+prepare constructor=none gate=ok issued_generation=8 issued_capability=8 src=observed seq=159

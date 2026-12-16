@@ -1,5 +1,5 @@
 {
-  "comment": "Recordings projected by tools/conformance.py. `publish` is an assumption about the workload, taken from the named source file and not from the transcript. `inferred` counts events that are not on the wire. `gate` says which gate made the recording: the version numbers in `hello` did not change when constructor grants arrived, so the recording cannot say. Regenerate the traces with `python3 -m tools.conformance corpus --write`.",
+  "comment": "Recordings projected by tools/conformance.py. `publish` is an assumption about the workload, taken from the named source file and not from the transcript. `inferred` counts events that are not on the wire. `gate` describes the gate that made the recording; the projection itself decides the grant rule from `hello`'s `gate_ver` (4 and above enforce grants). Regenerate the traces with `python3 -m tools.conformance corpus --write`.",
   "recordings": [
     {
       "name": "m5-transition",
@@ -180,7 +180,7 @@
         "bias": 0,
         "source": "tests/test_conformance.py: PUBLISH stores a1 at the address its capsule names"
       },
-      "gate": "with constructor grants; image SHA-256 in the transcript's first note",
+      "gate": "version 4, with constructor grants; image SHA-256 in the transcript's first note",
       "status": "determined",
       "inferred": {
         "abandon": 1,
@@ -205,7 +205,7 @@
         "bias": 0,
         "source": "tests/test_conformance.py: PUBLISH stores a1 at the address its capsule names"
       },
-      "gate": "with constructor grants; image SHA-256 in the transcript's first note",
+      "gate": "version 4, with constructor grants; image SHA-256 in the transcript's first note",
       "status": "determined",
       "inferred": {
         "activate": 2,
@@ -227,7 +227,7 @@
         "bias": 0,
         "source": "tests/test_conformance.py: PUBLISH stores a1 at the address its capsule names"
       },
-      "gate": "with constructor grants; image SHA-256 in the transcript's first note",
+      "gate": "version 4, with constructor grants; image SHA-256 in the transcript's first note",
       "status": "determined",
       "inferred": {
         "abandon": 1,
@@ -239,6 +239,24 @@
         "issued_numbers": 16,
         "refusal_reasons": 19,
         "authorities": 6
+      }
+    },
+    {
+      "name": "intermediate-v3-refusals",
+      "transcript": "formal/traces/recordings/intermediate-v3-refusals/transcript.jsonl",
+      "publish": {
+        "addr": "0x81800000",
+        "bias": 0,
+        "source": "tests/test_conformance.py: PUBLISH stores a1 at the address its capsule names"
+      },
+      "gate": "an unreleased intermediate build: it enforced constructor grants while `hello` still reported gate version 3",
+      "status": "undetermined",
+      "because": "which contract the gate enforced is not determined",
+      "inferred": {
+        "abandon": 1,
+        "activate": 3,
+        "boot": 1,
+        "grant_expire": 1
       }
     }
   ]

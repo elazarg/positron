@@ -92,6 +92,10 @@ ENVIRONMENTAL_REASONS = {"busy", "access_fault"}
 #: Verbs behind `verbs.rs::mutation_guard`: refused outside RUNNING/PREPARED.
 GUARDED_VERBS = {"poke", "run", "park", "route", "tick"}
 
+#: `platform::GATE_VER` from which `prepare` names the constructor and a hart
+#: nobody named is refused the local become. Below it any S-mode hart that
+#: presented the capability was let in.
+GRANT_GATE_VER = 4
 LOCAL_BECOME_MAGIC = 0x5058_4245_434F_4D45  # a7 of the PXBECOME ecall
 LOCAL_ACK_MAGIC = 0x5058_4143_4B4E_4F57  # a7 of the PXACKNOW ecall
 #: `verbs.rs::refusal`: the number a refused local caller freezes with, in `tval`.
@@ -300,6 +304,8 @@ class Projection:
     status: str  # "determined" | "undetermined" | "no-transitions"
     reasons: list[str] = field(default_factory=list)
     events: list[Event] = field(default_factory=list)
+    #: Which local-become contract the projection applied, and on what ground.
+    rules: list[str] = field(default_factory=list)
     assumptions: list[str] = field(default_factory=list)
     used: dict[str, int] = field(default_factory=dict)
     inferred: dict[str, int] = field(default_factory=dict)
@@ -324,6 +330,7 @@ class Projection:
             "# src=observed: a port command and its reply, or a value read over the port.",
             "# src=inferred: not on the wire; the only hidden event that explains a later reply.",
         ]
+        lines += [f"# Grant rule: {text}" for text in self.rules]
         if self.assumptions:
             lines.append("# Assumptions, none of them taken from the transcript itself:")
             lines += [f"#   - {text}" for text in self.assumptions]
@@ -335,6 +342,8 @@ class Projection:
         lines = [f"{self.status.upper()} {self.source}"]
         for reason in self.reasons:
             lines.append(f"  because: {reason}")
+        for text in self.rules:
+            lines.append(f"  grant rule: {text}")
         if self.used:
             used = " ".join(f"{name}={count}" for name, count in sorted(self.used.items()))
             lines.append(f"  transcript records used: {used}")
@@ -417,11 +426,16 @@ class Projector:
         self.resumed_at: int | None = None
         self.launches: dict[int, dict] = {}  # hart -> its latest PXBECOME `run`
         self.descriptors: dict[int, dict] = {}  # address -> descriptor poked there
-        #: The recording shows the gate checking grants: a `prepare` names a
-        #: constructor, or a frozen caller reports a refusal number.
-        self.grant_era = False
-        #: Only for a recording that predates grants: prepare seq -> the hart
-        #: the operator then launched with the PXBECOME arguments.
+        #: The gate that made the recording enforces constructor grants. Set
+        #: at each boot from `hello`'s `gate_ver`.
+        self.enforced = False
+        self.rules: list[str] = []
+        self.rule_grounds: set = set()
+        #: First record that only a gate with grants produces: a `prepare`
+        #: naming a constructor, or a frozen caller with a refusal number.
+        self.grant_evidence: str | None = None
+        #: prepare seq -> the hart the operator then launched with the
+        #: PXBECOME arguments. Used only under the rule from before grants.
         self.grants: dict[int, int] = {}
         #: What the transcript says each hart's PMP world is.
         self.pmp: dict[tuple[int, str], int] = {}
@@ -599,35 +613,75 @@ class Projector:
     # -- records -----------------------------------------------------------
 
     def prescan(self, records: list) -> None:
-        """Decide whether the recording shows grants, and if not, who built.
+        """Collect what the grant rule needs from the whole recording.
 
-        The gate's version numbers did not change when grants arrived, so the
-        recording itself has to show which contract it was made under. A
-        recording with no sign of grants in which the operator launches a hart
-        with the PXBECOME arguments is read the old way: that hart is taken as
-        the constructor, and the trace marks the field `assumed`.
+        Which contract applies is decided at each boot from `hello`'s
+        `gate_ver` (see `_contract`). This pass finds, for the rule from before
+        grants, the hart the operator launched with the PXBECOME arguments
+        after each `prepare`; and, for the fallback and for a cross-check, the
+        first record that only a gate with grants produces.
         """
         prepares: dict[int, int] = {}
-        launched: dict[int, int] = {}
+        greeted = False
         for record in records:
             if record.dir == "evt" and record.name == "trap":
                 if (record.args.get("cause") in (ECALL_FROM_U, ECALL_FROM_S)
-                        and record.args.get("tval") in NAK_REASON):
-                    self.grant_era = True
+                        and record.args.get("tval") in NAK_REASON
+                        and self.grant_evidence is None):
+                    self.grant_evidence = (
+                        f"the caller frozen at seq {record.seq} reports a refusal number")
             if record.dir != "cmd":
                 continue
-            if record.name == "prepare" and record.args.get("constructor") is not None:
-                self.grant_era = True
+            if (record.name == "prepare" and record.args.get("constructor") is not None
+                    and self.grant_evidence is None):
+                self.grant_evidence = f"the prepare at seq {record.seq} names a constructor"
             if not record.ok:
                 continue
-            if record.name == "prepare" and isinstance(record.result, dict):
+            if record.name in ("hello", "reset") and isinstance(record.result, dict):
+                greeted = True
+            elif record.name == "prepare" and isinstance(record.result, dict):
                 prepares[record.result.get("capability")] = record.seq
             elif record.name == "run":
                 regs = record.args.get("regs") or {}
                 if regs.get("a7") == LOCAL_BECOME_MAGIC and regs.get("a0") in prepares:
-                    launched[prepares[regs["a0"]]] = record.args.get("hart")
-        if not self.grant_era:
-            self.grants = launched
+                    self.grants[prepares[regs["a0"]]] = record.args.get("hart")
+        if not greeted:
+            self._contract(None, "the recording has no hello, so nothing reports")
+
+    def _contract(self, version, where: str) -> None:
+        """Decide whether the gate enforces constructor grants.
+
+        `version` is the `gate_ver` of the boot `where` names, or None when
+        the recording does not state one.
+        """
+        if isinstance(version, int) and version >= GRANT_GATE_VER:
+            self.enforced = True
+            rule = (f"enforced: {where} reports gate version {version}, and from version "
+                    f"{GRANT_GATE_VER} a prepare with no constructor gives no hart the "
+                    "local become")
+        elif isinstance(version, int):
+            self.enforced = False
+            rule = (f"not enforced: {where} reports gate version {version}, from before "
+                    f"version {GRANT_GATE_VER}; a hart the operator launched with the "
+                    "PXBECOME arguments is taken as the constructor")
+            if self.grant_evidence is not None:
+                self._undetermined(
+                    f"{where} reports gate version {version}, which did not check grants, "
+                    f"yet {self.grant_evidence}; which contract the gate enforced is not "
+                    "determined (an unreleased build between the two would do this)")
+        else:
+            # Fallback: nothing states the version, so the recording's own
+            # contents decide.
+            self.enforced = self.grant_evidence is not None
+            ground = self.grant_evidence or (
+                "no prepare names a constructor and no frozen caller reports a "
+                "refusal number")
+            rule = (f"{'enforced' if self.enforced else 'not enforced'}: {where} a gate "
+                    f"version, so the recording's contents decide; {ground}")
+        # A later boot that says the same thing adds nothing to the report.
+        if (self.enforced, version) not in self.rule_grounds:
+            self.rule_grounds.add((self.enforced, version))
+            self.rules.append(rule)
 
     def feed(self, record) -> None:
         if self.stopped:
@@ -663,6 +717,10 @@ class Projector:
             return
         fresh = record.name == "reset" or self.hyps[0].tag is None
         self.hello = record.result
+        if fresh or "gate_ver" in record.result:
+            version = record.result.get("gate_ver")
+            where = f"the {record.name} at seq {record.seq}"
+            self._contract(version, where if isinstance(version, int) else where + " does not report")
         if not fresh:
             return
         if len(self.hyps) > 1:
@@ -741,7 +799,7 @@ class Projector:
     def _prepare(self, record, error) -> None:
         constructor, assumed = record.args.get("constructor"), None
         lifetime = record.args.get("lifetime_us")
-        if constructor is None and record.seq in self.grants:
+        if constructor is None and not self.enforced and record.seq in self.grants:
             constructor, assumed = self.grants[record.seq], "constructor"
             self.assumptions.append(
                 f"the prepare at seq {record.seq} predates the constructor argument; it is "
@@ -1179,7 +1237,7 @@ class Projector:
     # -- result ------------------------------------------------------------
 
     def finish(self, digest: str) -> Projection:
-        result = Projection(self.source, "determined", sha256=digest,
+        result = Projection(self.source, "determined", sha256=digest, rules=self.rules,
                             assumptions=self.assumptions, used=self.used,
                             stale_publications=self.stale_publications,
                             branches=self.branches, unprojected=self.unprojected)
