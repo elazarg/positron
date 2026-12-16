@@ -99,7 +99,7 @@ class Servo:
             self.rig.poke_chunked(address, bytes(data))
         offset = lambda symbol: base + self.image.symbols[symbol] - CLOCK
         self.rig.poke(record, words(offset("_fault"), MAIL[1], base + CODE_OFFSET,
-                                    base + 65536, offset("_worker"), 2, *([0] * 8)))
+                                    base + 65536, offset("_worker"), 2, *([0] * 9)))
         self.rig.sysreg("sscratch", "w", record, hart=3)
         satp = (8 << 60) | (root >> 12)
         self.rig.sysreg("satp", "w", satp, hart=3)

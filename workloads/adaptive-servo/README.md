@@ -52,3 +52,28 @@ The guest repair uses a private Sv39 mapping of the shared exception vector.
 Its handler recognizes one fault site, consumes that ticket, clears the generated
 code, and restarts the worker from the retained model. It shares the worker's
 trust domain. The default interactive world uses operator-managed repair.
+
+The breakpoint is programmed for ticket 133. A worker polls its mailbox and the
+clock does not wait for it, so a learner whose hart is held up can miss a
+ticket. The breakpoint is therefore taken on the first ticket at or after 133
+that the learner observes. The fault site receives that ticket in `a0`. The
+handler records it as consumed, and separately records the ticket on offer when
+it ran. The benchmark verdict requires the fault on ticket 133 and the renewed
+lease on ticket 137, which holds only when the host kept every hart running.
+The live test in `tests/test_adaptive_servo.py` requires one breakpoint at the
+fault site, a consumed ticket that the clock's journal brackets, matching
+generated code and a renewed lease.
+
+## Reading the port while silent
+
+The gate sends a 36-byte heartbeat every 100 ms and transmits it with
+interrupts off. QEMU passes each UART byte to the host socket in a separate
+write, and with Linux defaults the socket accepts 278 unread one-byte writes.
+An operator that stops reading for about 0.7 s therefore blocks, inside the
+gate, whichever hart sends the eighth heartbeat. That hart can be the clock or a
+worker. It holds the port lock and stays blocked until the operator reads.
+During a silent window, keep calling `rig.poll_events()` as
+`bench.adaptive_servo.stay_silent` does. With `keepalive_s=0` this reads
+without sending. The benchmark then checks that the transcript holds only
+heartbeats for the window and that no keepalive was sent.
+[Measurements](../../bench/results/ADAPTIVE-SERVO-v0.md#correction-16-december-2026-a-blocked-hart-the-fault-trigger-and-the-live-test)
