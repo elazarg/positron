@@ -36,7 +36,7 @@ from bench.operator import e0_protocol as protocol  # noqa: E402
 
 SELECT = {"mission": True, "world": True, "runtime": True,
           "client": 3, "sampler": 3, "app": 3, "decisions": 8}
-DECISION_OPS = ("try", "resolve", "wait", "escalate")
+DECISION_OPS = ("try", "resolve", "wait", "escalate", "nominate")
 #: Fields the worker process adds itself. A decision function may not set them.
 RESERVED = ("id", "worker_generation", "boot")
 WAIT_WINDOW = {"op": "wait", "event": "client_window", "timeout_s": 12}
@@ -92,6 +92,63 @@ def _since_last_change(index: dict[str, Any]) -> dict[int, Any]:
     }
 
 
+def _successor(index: dict[str, Any]) -> dict[str, Any] | None:
+    """Nominate another worker profile when this one no longer fits its budget.
+
+    The supervisor measures what this worker spends on a decision (time,
+    evidence shown, memory) and shows that next to the budget in force. When a
+    measured figure is over the budget, and an offered profile that has not
+    been ruled out declares figures within it, that profile is nominated.
+    Work outstanding is left as it is: the journal carries it to whoever is
+    current next.
+    """
+    if index["runtime"] is None:
+        return None
+    runtime = index["runtime"]["values"]
+    budget = {k: v for k, v in (runtime.get("budget") or {}).items() if v is not None}
+    measured = runtime.get("measured") or {}
+    spent = {
+        "decision_time_ms": (measured.get("invocation_ms") or {}).get("median"),
+        "context_observations": measured.get("context_observations_max"),
+        "memory_kb": measured.get("memory_kb"),
+    }
+    over = sorted(k for k, limit in budget.items()
+                  if spent.get(k) is not None and spent[k] > limit)
+    if not over or runtime.get("nomination") or runtime.get("probation"):
+        return None
+    for offer in runtime.get("profiles_offered") or []:
+        declared = offer.get("declared") or {}
+        fits = all(declared.get(k) is not None and declared[k] <= limit
+                   for k, limit in budget.items())
+        if offer.get("eligible") and offer["name"] != runtime["worker_profile"] and fits:
+            detail = ", ".join(f"{k} {spent[k]:g} against {budget[k]:g}" for k in over)
+            return {"op": "nominate", "profile": offer["name"],
+                    "reason": f"Profile {runtime['worker_profile']} is over the budget "
+                              f"({detail}). Profile {offer['name']} declares figures "
+                              "within it.",
+                    "observations": [index["runtime"]["id"]]}
+    return None
+
+
+def trim(projection: dict[str, Any], select: dict[str, Any]) -> dict[str, Any]:
+    """A recorded projection cut down to what a narrower profile would be shown."""
+    kept: list[dict[str, Any]] = []
+    grouped: dict[str, list[dict[str, Any]]] = {}
+    for observation in projection.get("observations", []):
+        kind = observation["id"].partition("/")[0]
+        if kind in ("mission", "world", "runtime"):
+            if select.get(kind):
+                kept.append(observation)
+        else:
+            grouped.setdefault(kind, []).append(observation)
+    for kind, name in (("client", "client"), ("sampler", "sampler"), ("app", "app"),
+                       ("decision", "decisions")):
+        count = select.get(name) or 0
+        if isinstance(count, int) and count > 0:
+            kept.extend(grouped.get(kind, [])[-count:])
+    return {**projection, "observations": kept}
+
+
 def _cite(index: dict[str, Any], window: int) -> list[str]:
     return [index[kind][window]["id"] for kind in ("client", "sampler", "app")
             if window in index[kind]]
@@ -119,6 +176,9 @@ def decide(projection: dict[str, Any], variant: str = "scripted") -> dict[str, A
         # supervisor is resuming them. Client windows from such a stretch
         # say nothing about the inspection profile, so nothing is proposed.
         return dict(WAIT_SETTLE)
+    successor = _successor(index)
+    if successor is not None:
+        return successor
     if world["fenced"]:
         names = world["outstanding"]
         return {"op": "escalate",
@@ -303,11 +363,12 @@ def _write(path: Path, value: Any) -> None:
 
 
 def serve(channel: Channel, arm: Callable[[dict[str, Any]], tuple[dict[str, Any] | None, dict]],
-          workdir: Path, max_cycles: int = 10_000) -> int:
+          workdir: Path, max_cycles: int = 10_000,
+          select: dict[str, Any] | None = None) -> int:
     """Observe, decide, act. Returns the process exit status."""
     invalid = 0
     for cycle in range(1, max_cycles + 1):
-        reply = channel.request({"op": "observe", "select": SELECT})
+        reply = channel.request({"op": "observe", "select": select or SELECT})
         if reply.get("status") != "ok":
             _write(workdir / f"reply-{cycle:03d}.json", reply)
             return 4
@@ -357,11 +418,54 @@ def replay(workdir: Path, arm: Callable[[dict[str, Any]], dict[str, Any] | None]
     return out
 
 
+def shadow(arm: Callable[[dict[str, Any]], tuple[dict[str, Any] | None, dict]],
+           select: dict[str, Any], source: Path, out: Path) -> int:
+    """Decide over recorded projections with no channel to anyone.
+
+    `source` holds one recorded projection per line, as the supervisor wrote
+    them. Each is cut to this profile's context and decided on. The decision,
+    the time it took and the size of what was shown go to `out`. This process
+    has no socket: whatever it decides, nothing happens.
+    """
+    import resource
+
+    cycles = []
+    for line in source.read_text(encoding="utf-8").splitlines():
+        recorded = json.loads(line)
+        projection = trim({"schema": 1, "worker_generation": recorded["generation"],
+                           "boot": "shadow", "cycle": len(cycles) + 1,
+                           "observations": recorded["observations"]}, select)
+        started = time.monotonic()
+        decision, _record = arm(projection)
+        cycles.append({
+            "of": {"generation": recorded["generation"],
+                   "request_id": recorded["request_id"]},
+            "ms": round((time.monotonic() - started) * 1e3, 2),
+            "observations_shown": len(projection["observations"]),
+            "bytes_shown": len(json.dumps(projection["observations"], sort_keys=True)),
+            "decision": decision,
+        })
+    _write(out, {"authority": "none", "cycles": cycles,
+                 "max_rss_kb": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss})
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--fd", type=int, required=True)
-    parser.add_argument("--generation", type=int, required=True)
-    parser.add_argument("--boot", required=True)
+    parser.add_argument("--fd", type=int, default=None)
+    parser.add_argument("--generation", type=int, default=0)
+    parser.add_argument("--boot", default="shadow")
+    parser.add_argument("--select", type=json.loads, default=None,
+                        help="the evidence this profile asks for each cycle (JSON)")
+    parser.add_argument("--think-ms", type=float, default=0.0,
+                        help="scripted delay before every decision, standing in for "
+                             "the time a slower decision procedure takes")
+    parser.add_argument("--ballast-mb", type=int, default=0,
+                        help="scripted memory held for the life of the process, "
+                             "standing in for a larger decision procedure")
+    parser.add_argument("--shadow", type=Path, default=None, metavar="RECORDED",
+                        help="decide over recorded projections; needs --out, takes no --fd")
+    parser.add_argument("--out", type=Path, default=None)
     parser.add_argument("--policy", required=True,
                         choices=("scripted", "observe-only", "curious", "adapter"))
     parser.add_argument("--workdir", type=Path, required=True)
@@ -369,7 +473,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--command", nargs=argparse.REMAINDER, default=[])
     args = parser.parse_args(argv)
     args.workdir.mkdir(parents=True, exist_ok=True)
-    channel = Channel(socket.socket(fileno=args.fd), args.generation, args.boot)
+    if (args.shadow is None) == (args.fd is None):
+        parser.error("give exactly one of --fd and --shadow")
+    ballast = bytearray(args.ballast_mb << 20)
+    for offset in range(0, len(ballast), 4096):
+        ballast[offset] = 1  # touched, so that it is resident
     if args.policy == "adapter":
         if not args.command:
             parser.error("--policy adapter needs --command")
@@ -386,12 +494,21 @@ def main(argv: list[str] | None = None) -> int:
         def arm(projection: dict[str, Any]) -> tuple[dict[str, Any] | None, dict]:
             return run_command(args.command, projection, args.command_timeout)
     else:
-        _write(args.workdir / "arm.json", {"arm": args.policy, "function": "e0_worker.decide"})
+        _write(args.workdir / "arm.json", {
+            "arm": args.policy, "function": "e0_worker.decide", "select": args.select,
+            "think_ms": args.think_ms, "ballast_mb": args.ballast_mb})
 
         def arm(projection: dict[str, Any]) -> tuple[dict[str, Any] | None, dict]:
+            if args.think_ms:
+                time.sleep(args.think_ms / 1e3)
             return decide(projection, args.policy), {"arm": args.policy}
+    if args.shadow is not None:
+        if args.out is None:
+            parser.error("--shadow needs --out")
+        return shadow(arm, args.select or SELECT, args.shadow, args.out)
+    channel = Channel(socket.socket(fileno=args.fd), args.generation, args.boot)
     try:
-        return serve(channel, arm, args.workdir)
+        return serve(channel, arm, args.workdir, select=args.select)
     except ChannelClosed:
         return 5
 

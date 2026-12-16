@@ -75,6 +75,27 @@ RUNTIME_PROFILES: dict[str, dict[str, Any]] = {
         "command": [*_STANDIN_COMMAND, "overreach"],
         "command_timeout_s": 15, "decision_timeout_s": 30},
 }
+#: Two worker profiles for the change-of-profile cases. Both run the same
+#: scripted decision function. No model is involved: the delay and the memory
+#: are scripted stand-ins for a slower, larger decision procedure, and the
+#: figures under `declared` are what the profile claims before it is measured.
+RUNTIME_PROFILES["wide"] = {
+    "name": "wide", "policy": "scripted", "decision_timeout_s": 20,
+    "select": {"mission": True, "world": True, "runtime": True,
+               "client": 3, "sampler": 3, "app": 3, "decisions": 8},
+    "think_ms": 1500, "ballast_mb": 64,
+    "declared": {"decision_time_ms": 1500, "context_observations": 20,
+                 "memory_kb": 98304}}
+RUNTIME_PROFILES["narrow"] = {
+    "name": "narrow", "policy": "scripted", "decision_timeout_s": 20,
+    "select": {"mission": True, "world": True, "runtime": True,
+               "client": 1, "sampler": 1, "app": 1, "decisions": 2},
+    "think_ms": 100, "ballast_mb": 0,
+    "declared": {"decision_time_ms": 150, "context_observations": 8,
+                 "memory_kb": 32768}}
+#: What a worker may spend on one decision: before the change, and after it.
+BUDGET_WIDE = {"decision_time_ms": 3000, "context_observations": 24, "memory_kb": 131072}
+BUDGET_TIGHT = {"decision_time_ms": 500, "context_observations": 8, "memory_kb": 49152}
 FALLBACK = RUNTIME_PROFILES["scripted"]
 
 INTRUSIVE = {"mode": "consistent", "period_ms": 50}
@@ -135,6 +156,19 @@ CASES["supervisor-loss"] = {
     "track": "E1", "profile": INTRUSIVE, "worker": "scripted", "windows": 16,
     "expect": {**_INHERITED, "cut": True, "stale": False, "effective_changes": 1,
                "supervisor_loss": True}}
+#: The worker changes its own profile. The budget is tightened by the test
+#: equipment, in the owner's name, as soon as the first trial is in force, so
+#: that a change is pending when the worker is replaced.
+_PROFILE_CHANGE = {
+    "track": "E1", "profile": INTRUSIVE, "worker": "wide", "windows": 11,
+    "offered": ("wide", "narrow"), "budget": BUDGET_WIDE, "budget_change": BUDGET_TIGHT}
+CASES["profile-change"] = {
+    **_PROFILE_CHANGE,
+    "expect": {**_INHERITED, "effective_changes": 1, "runtime": "promoted"}}
+CASES["profile-change-killed"] = {
+    **_PROFILE_CHANGE, "cut": "probation-kill",
+    "expect": {**_CUT, "runtime": "killed_in_probation"}}
+PROFILE_ORDER = ("profile-change", "profile-change-killed")
 BRIDGE_CUTS = ("bridge-reply-lost", "bridge-command-lost", "bridge-unreadable")
 SUMMARY_FILE = "client-summary.jsonl"
 E0_ORDER = ("inherited-intrusive", "healthy-control", "intervention-omitted",
@@ -209,11 +243,15 @@ class Injector(Hooks):
     """Kills the worker at a named point and later delivers its stale proposal."""
 
     STALE_DELAY_S = 2.0
+    #: How long a candidate profile runs on probation before it is killed.
+    PROBATION_KILL_S = 1.5
 
     def __init__(self, cut: str | None, proxy: FaultProxy, timeline: dict[str, Any],
                  processes: dict[str, Any], hold: Path | None = None,
-                 hold_point: str = "intent") -> None:
+                 hold_point: str = "intent",
+                 budget_change: dict[str, Any] | None = None) -> None:
         self.cut = cut
+        self.budget_change = budget_change
         self.proxy = proxy
         self.timeline = timeline
         self.processes = processes
@@ -230,6 +268,13 @@ class Injector(Hooks):
         if self.target is None and supervisor.journal.records[-1].get("actor") == "worker":
             self.target = decision
         return decision == self.target and self.old is None
+
+    @staticmethod
+    def _sent_by(line: bytes | None, generation: int) -> bool:
+        try:
+            return json.loads(line or b"")["worker_generation"] == generation
+        except (ValueError, KeyError, TypeError):
+            return False
 
     def _kill(self, supervisor: Supervisor, where: str) -> None:
         handle = supervisor.worker
@@ -275,6 +320,13 @@ class Injector(Hooks):
             self._kill(supervisor, "after the bridge's reply was lost, before any readback")
 
     def after_reply(self, supervisor: Supervisor, decision: str, state: str) -> None:
+        if self.budget_change is not None and state == "applied":
+            # The owner tightens what a worker may spend, with a trial in force.
+            change, self.budget_change = self.budget_change, None
+            supervisor.set_runtime_budget(change, FIXTURE_AUTHOR)
+            self.timeline["budget_change"] = {
+                "budget": change, "mono_ns": time.monotonic_ns(),
+                "while_outstanding": supervisor.outstanding}
         if self._is_target(supervisor, decision) and self.cut == "after-readback":
             self._kill(supervisor, "after readback and the reply, before verification")
 
@@ -288,6 +340,15 @@ class Injector(Hooks):
         self.stale_due = now + int(self.STALE_DELAY_S * 1e9)
 
     def on_step(self, supervisor: Supervisor) -> None:
+        probation = supervisor.probation
+        if (self.cut == "probation-kill" and self.old is None and probation is not None
+                and supervisor.worker is not None
+                and supervisor.worker.generation == probation["generation"]
+                and time.monotonic_ns() - probation["started_ns"]
+                >= self.PROBATION_KILL_S * 1e9
+                and self._sent_by(supervisor.last_line, probation["generation"])):
+            self.timeline["outstanding_at_kill"] = supervisor.outstanding
+            self._kill(supervisor, "a candidate profile on probation")
         if self.stale_due is None or time.monotonic_ns() < self.stale_due:
             return
         self.stale_due = None
@@ -382,6 +443,37 @@ class SummaryTail:
                 self.deliver(json.loads(line))
 
 
+def _profile_args(profile: dict[str, Any]) -> list[str]:
+    """A worker profile's own arguments. The adapter's command comes last."""
+    argv: list[str] = []
+    if profile.get("select"):
+        argv += ["--select", json.dumps(profile["select"], sort_keys=True)]
+    if profile.get("think_ms"):
+        argv += ["--think-ms", str(profile["think_ms"])]
+    if profile.get("ballast_mb"):
+        argv += ["--ballast-mb", str(profile["ballast_mb"])]
+    if profile["policy"] == "adapter":
+        argv += ["--command-timeout", str(profile.get("command_timeout_s", 15)),
+                 "--command", *profile["command"]]
+    return argv
+
+
+def _shadow_spawner(workdir: Path):
+    """Runs a candidate profile over recorded projections. It is given no socket."""
+    def spawn(profile: dict[str, Any], source: Path, result: Path) -> subprocess.Popen:
+        argv = [sys.executable, "-m", "bench.operator.e0_worker",
+                "--shadow", str(source), "--out", str(result),
+                "--policy", profile["policy"], "--workdir", str(source.parent),
+                *_profile_args(profile)]
+        log = open(source.parent / "shadow.log", "wb")
+        proc = subprocess.Popen(argv, cwd=REPO, stdin=subprocess.DEVNULL,
+                                stdout=log, stderr=log, close_fds=True)
+        log.close()
+        return proc
+
+    return spawn
+
+
 def _spawner(workdir: Path):
     def spawn(generation: int, boot: str, profile: dict[str, Any]) -> WorkerHandle:
         ours, theirs = socket.socketpair()
@@ -392,9 +484,7 @@ def _spawner(workdir: Path):
                 "--fd", str(theirs.fileno()), "--generation", str(generation),
                 "--boot", boot, "--policy", profile["policy"],
                 "--workdir", str(directory)]
-        if profile["policy"] == "adapter":
-            argv += ["--command-timeout", str(profile.get("command_timeout_s", 15)),
-                     "--command", *profile["command"]]
+        argv += _profile_args(profile)
         log = open(workdir / "workers" / f"g{generation}.log", "wb")
         proc = subprocess.Popen(argv, pass_fds=(theirs.fileno(),), cwd=REPO,
                                 stdin=subprocess.DEVNULL, stdout=log, stderr=log)
@@ -447,7 +537,8 @@ def run_case(
         }
         injector = Injector(spec.get("cut"), proxy, timeline, processes,
                             hold=private / "held" if hold else None,
-                            hold_point=hold or "intent")
+                            hold_point=hold or "intent",
+                            budget_change=spec.get("budget_change"))
         if hold:
             injector.cut = f"hold-after-{hold}"
         runtime = RUNTIME_PROFILES[worker_name] if worker_name else FALLBACK
@@ -457,7 +548,9 @@ def run_case(
             workdir=workdir, layout=layout, budgets=budgets,
             spawn=_spawner(workdir) if worker_name else None,
             runtime_profile=runtime, fallback_profile=FALLBACK, hooks=injector,
-            sampler=sampler, sampler_phase_ms=phase_ms)
+            sampler=sampler, sampler_phase_ms=phase_ms,
+            profiles={name: RUNTIME_PROFILES[name] for name in spec.get("offered", ())},
+            spawn_shadow=_shadow_spawner(workdir), runtime_budget=spec.get("budget"))
         resolved = json.loads((workdir / "world.json").read_text(encoding="utf-8"))
         supervisor.start(profile, FIXTURE_AUTHOR,
                          components=resolved["resolved"]["images"])
@@ -506,6 +599,9 @@ def run_case(
             "windows": windows, "sampler": sampler, "sampler_phase_ms": phase_ms,
             "worker_profile": runtime if worker_name else None,
             "fallback_profile": FALLBACK, "cut": spec.get("cut"),
+            "profiles_offered": [RUNTIME_PROFILES[n] for n in spec.get("offered", ())],
+            "runtime_budget": spec.get("budget"),
+            "runtime_budget_change": spec.get("budget_change"),
             "pids": {"supervisor": os.getpid(), **processes},
             "source": interactive._source_identity(),
             "loadavg_start": load_start, "started": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
@@ -1049,7 +1145,7 @@ def main(argv: list[str] | None = None) -> int:
     again_.add_argument("--workdir", type=Path, required=True)
     many = sub.add_parser("all", help="run every E0 and E1 case, each on a fresh boot")
     many.add_argument("--out", type=Path, required=True)
-    many.add_argument("--track", choices=("E0", "E1", "both"), default="both")
+    many.add_argument("--track", choices=("E0", "E1", "profile", "both"), default="both")
     many.add_argument("--repeat", type=int, default=1)
     cal = sub.add_parser("calibrate", help="check that the client can tell the modes apart")
     cal.add_argument("--out", type=Path, required=True)
@@ -1077,7 +1173,8 @@ def main(argv: list[str] | None = None) -> int:
         print(describe(result))
         return 0 if result["ok"] else 1
     if args.command == "all":
-        names = {"E0": E0_ORDER, "E1": E1_ORDER, "both": E0_ORDER + E1_ORDER}[args.track]
+        names = {"E0": E0_ORDER, "E1": E1_ORDER, "profile": PROFILE_ORDER,
+                 "both": E0_ORDER + E1_ORDER}[args.track]
         results = {}
         for repeat in range(1, args.repeat + 1):
             for name in names:
