@@ -592,9 +592,16 @@ repeat and measure the delay from Enter to the next prompt. Keep the
 controller independent of model response time. Preserve an active
 prompt and learned rules when changing controller behavior.
 
+**Controller display.** The [updated stick](bench/results/X86-BLE.md#controller-display-and-local-recovery)
+booted on the Predator and paired on a second F3 listening window.
+The controller supplies the theme and can draw across the display below
+the input and link strip. A host test found zero writes on unchanged
+polls. The user confirmed the flicker was gone and the terminal still
+used the narrow pad. Move the text itself into the wider drawing area.
+QEMU tested local takeover during keyboard input and a pending
+trial. Check Ctrl+Alt+Del on hardware when the session can be revoked.
+
 **Next hardware checks.** Keep the working session for RAM experiments.
-At the next USB update, check that the [operator line](bench/results/X86-BLE.md#operator-line)
-remains steady during idle polling and while the counter advances.
 On the next cold boot record the firmware selection and USB retries.
 Test the ThinkPad as a target with a second operator when available.
 
@@ -608,8 +615,8 @@ Test the ThinkPad as a target with a second operator when available.
 | 4. Test the supervisor on hardware, Predator passed | The ThinkPad target and physical cold recovery remain open. | Two successive replacements and one failed replacement recover without moving the stick. Separately record cold and warm starts, including whether [00200504 recovery](bench/results/X86-BLE.md#bulk-receive-recovery) actually ran. |
 | 5. Decide what needs to persist | If experiments can be resent after boot, leave the boot medium unchanged. For persistent updates, first design a separately authorized, verified inactive image on removable media with a known-good boot choice and automatic fallback. | Before a physical write, show on a disposable disk that interruption at every commit boundary, a bad image and a failed reconnect all boot a working version. Verify the selected disk and exclude internal drives. |
 
-The [display fix](bench/results/x86-ble/operator-line.json)
-uses 1,999 of the 2,000 Stage I lines. Further growth needs a smaller
+The [current build](bench/results/x86-ble/surface-manifest.json)
+uses 1,997 of the 2,000 Stage I lines. Further growth needs a smaller
 trusted implementation or a change in where functionality lives. A RAM
 replacement does not change the next boot. A driver that owns the only
 control link needs independent recovery before it can be exchanged safely.

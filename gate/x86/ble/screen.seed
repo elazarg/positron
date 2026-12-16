@@ -1,0 +1,38 @@
+# Paint every usable row, then draw one stripe per local key.
+# r0 holds the packed height and width. Use repeated RUN until waiting.
+screen r0
+addi r1 r0 0
+shl r1 16
+shr r1 16
+addi r2 r0 0
+shr r2 16
+set r3 0
+set r4 0x0715
+shl r4 8
+addi r4 r4 0x21
+set r8 0
+row:
+addi r5 r3 0
+shl r5 16
+set r6 0
+paint:
+span r4 r5 64
+addi r5 r5 64
+addi r6 r6 64
+addi r7 r6 0
+lt r7 r1
+jnz r7 paint
+addi r3 r3 1
+addi r7 r3 0
+lt r7 r2
+jnz r7 more
+set r3 0
+more:
+jnz r8 next
+jnz r3 row
+next:
+key r8
+set r4 0x60e6
+shl r4 8
+add r4 r8
+jz r15 row

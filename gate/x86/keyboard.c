@@ -6,7 +6,7 @@ enum { DATA = 0x60, CONTROL = 0x64, FULL = 1, BUSY = 2, AUX = 32, ERROR = 192 };
 static u8 online, translated, extended, release, skip;
 #ifdef BLE_BOOT
 static u64 down;
-static int caps;
+static int caps, modifiers;
 #else
 static u32 down;
 #endif
@@ -32,7 +32,7 @@ void key_init(void) {
     online = extended = release = skip = 0;
     down = 0;
 #ifdef BLE_BOOT
-    caps = 0;
+    caps = modifiers = 0;
 #endif
     if (read_port(CONTROL) == 0xff || !send_byte(CONTROL, 0xad))
         return;
@@ -116,6 +116,17 @@ static int decode(u8 code) {
         release = 0;
         if (extended) {
             extended = 0;
+#ifdef BLE_BOOT
+            /* Right Ctrl/Alt and the dedicated Delete key have an E0 prefix.
+             * Left Ctrl (29) and Alt (56) already live in the main key map. */
+            int bit = code == (translated ? 0x1d : 0x14) ? 1 :
+                      code == (translated ? 0x38 : 0x11) ? 2 :
+                      code == (translated ? 0x53 : 0x71) ? 4 : 0;
+            int pressed = !keyup && !(modifiers & bit);
+            modifiers = keyup ? modifiers & ~bit : modifiers | bit;
+            if (pressed && bit == 4 && ((modifiers & 1) || (down & (1ULL << 29))) &&
+                ((modifiers & 2) || (down & (1ULL << 56)))) return 260;
+#endif
             return -1;
         }
 #ifdef BLE_BOOT

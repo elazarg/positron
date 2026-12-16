@@ -8,6 +8,7 @@ import subprocess
 from hashlib import sha256
 from pathlib import Path
 
+from harness import ble_art
 from tools import build_x86, x86_media
 
 FILES = {
@@ -57,10 +58,11 @@ def inputs(firmware):
 def stage(directory, firmware):
     image = build_x86.verified_image(ble=True)
     files = {x86_media.PATH: x86_media._read_loader(image)}
+    files["EFI/POSITRON/" + ble_art.NAME] = ble_art.encode(ble_art.theme())
     files.update({"EFI/POSITRON/" + name: data for name, data in inputs(firmware).items()})
     # Keep operator files separate from the EFI payload.
     files["ble_control.py"] = (build_x86.ROOT / "harness/x86_ble.py").read_bytes()
-    for name in ("sum.seed", "bars.seed", "probe.seed", "map.seed", "type.seed", "ready.seed", "README.txt"):
+    for name in ("sum.seed", "bars.seed", "probe.seed", "map.seed", "type.seed", "ready.seed", "screen.seed", "README.txt"):
         files[name] = (build_x86.SOURCE / "ble" / name).read_bytes()
     directory.mkdir(parents=True, exist_ok=False)
     for name, data in files.items():

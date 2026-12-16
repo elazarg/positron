@@ -27,7 +27,7 @@ void att_reset(void) {
 }
 
 static u32 fragment(const u8 *p, u32 n) {
-    if (n < 2) return 0;
+    if (local_only || n < 2) return 0;
     u32 index = p[0] & 127;
     if (!index) att_reset();
     if (index != part || used + n - 1 > REQUEST) {

@@ -26,9 +26,9 @@ class LossyPeer(Peer):
 
 
 def heading(capture, label):
-    _, pixel = panel(capture())
+    _, pixel = panel(capture(), full=True)
     for i, letter in enumerate(label):
-        rows = tuple(sum((pixel(i * 18 + 3 * x, 54 + 3 * y) == b"\x61\xdd\xeb") << (4 - x)
+        rows = tuple(sum((pixel(8 + i * 6 + x, 4 + y) == b"\x61\xdd\xeb") << (4 - x)
                          for x in range(5)) for y in range(7))
         if letter == " " and not any(rows):
             continue

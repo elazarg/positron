@@ -132,6 +132,9 @@ class ProtocolTests(unittest.TestCase):
         for text in (
             "",
             "plot r0",
+            "screen r0 r1",
+            "span r0 r1 0",
+            "span r0 r1 65",
             "again: again: halt",
             "x: halt\nx: halt",
             "jnz r1 missing",
@@ -277,6 +280,9 @@ class MachineTests(unittest.IsolatedAsyncioTestCase):
             }
             int last_output(void) { return output; }
             void plot(unsigned int x,unsigned int y) {}
+            u32 local_only;
+            u32 dimensions(void) { return 384<<16 | 640; }
+            void span(u32 xy,u32 color,u32 length) {}
             void authenticated(unsigned int n) {}
             unsigned int radio_identity(unsigned int x,unsigned int y) { return 0; }
         """,
@@ -447,7 +453,7 @@ class MachineTests(unittest.IsolatedAsyncioTestCase):
         await self.op.request(ble.RUN)
         earlier = self.lib.last_output()
         prefix = "set r0 222\nstore r0 r1 0\nstore r0 r1 65535\n"
-        for action in ("putc r0", "key r0", "plot r0 r1", "pci r0 r1 0"):
+        for action in ("putc r0", "key r0", "plot r0 r1", "pci r0 r1 0", "screen r0", "span r0 r1 64"):
             with self.assertRaisesRegex(ValueError, "early I/O"):
                 await self.op.replace(ble.assemble(prefix + action + "\nhalt"), 222)
             self.assertEqual((self.op.state.pc, self.op.state.value), (3, 27))
@@ -777,15 +783,26 @@ class MachineTests(unittest.IsolatedAsyncioTestCase):
                     return count;
                 }
                 static void check(const char *label, const char *number) {
-                    struct screen ref = panel;
+                    struct screen ref = surface;
                     ref.origin = &expected[0][0];
-                    box(&ref, 0, 53, 496, 36, BG);
-                    text(&ref, 0, 54, 3, CYAN, label);
-                    text(&ref, 402, 58, 2, WHITE, number);
-                    assert(!memcmp(fb[53], expected[53], 36 * sizeof(fb[0])));
+                    box(&ref, 0, 0, 496, 16, BG);
+                    text(&ref, 8, 4, 1, CYAN, label);
+                    text(&ref, 102, 4, 1, WHITE, number);
+                    assert(!memcmp(fb, expected, 16 * sizeof(fb[0])));
                 }
                 int main(void) {
                     panel = (struct screen){&fb[0][0], 496, 1, 1, 496, 0};
+                    surface = panel;
+                    height = 336;
+                    mark();
+                    span(0xffffffff, 1, 1);
+                    span(496, 1, 1);
+                    span(336 << 16, 1, 1);
+                    span(0, 1, 65);
+                    assert(touched(496) == 0);
+                    span(0, 1, 64);
+                    span((335 << 16) | 495, 2, 64);
+                    assert(touched(496) == 65 && fb[16][0] == 1 && fb[351][495] == 2);
                     box(&panel, 0, 0, 496, 352, BG);
                     phase("CONNECTED", 0);
                     check("CONNECTED", "00000000");
@@ -804,19 +821,24 @@ class MachineTests(unittest.IsolatedAsyncioTestCase):
                     printf("%d ", touched(496));
                     mark();
                     show_auth(0x10001);
-                    printf("%d %d", touched(402), touched(496));
+                    printf("%d %d", touched(102), touched(496));
                 }
                 """,
                 check=True,
             )
             idle, label, counter = map(int, subprocess.check_output([exe]).split())
             self.assertEqual((idle, label), (0, 0))
-            self.assertTrue(0 < counter <= 94 * 14)
+            self.assertTrue(0 < counter <= 47 * 7)
 
     def test_main_keyboard_in_both_scan_sets(self):
         def keys(mode, text):
             return [c for key in bytes.fromhex(text) if (c := self.lib.scan(mode, key)) >= 0]
 
+        # Dedicated Delete alone, Ctrl+Alt+Delete held, then right modifiers.
+        self.assertEqual(keys(1, "e0 53 e0 d3 1d 38 e0 53 e0 53 e0 d3 b8 9d "
+                                 "e0 1d e0 38 e0 53 e0 d3 e0 b8 e0 9d"), [260, 260])
+        self.assertEqual(keys(0, "e0 71 e0 f0 71 14 11 e0 71 e0 71 e0 f0 71 f0 11 f0 14 "
+                                 "e0 14 e0 11 e0 71 e0 f0 71 e0 f0 11 e0 f0 14"), [260, 260])
         # Shift + A, release, repeated b make, Caps Lock, A, 1, Caps off,
         # question mark, space, Tab, Backspace, Enter, extended arrow, Esc, F2, F3, F4, F5.
         expected = [*b"AbA1? \t\b\n\x1b", 256, 257, 258, 259]

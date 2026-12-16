@@ -30,11 +30,21 @@ def displayed(capture, result):
     raise ValueError(f"Missing simulated output {result!r}")
 
 
-async def exercise(peer, key, capture, press):
+async def exercise(peer, key, capture, press, wide=False):
     op = ble.Operator(peer, key)
     bridge = Bridge(op)
-    await bridge.install()
-    check_hidden(capture())
+    await bridge.install(wide=wide)
+    if wide:
+        # The program can repaint the former pairing area after authentication.
+        frame = capture()
+        width, height = map(int, frame.split(b"\n", 2)[1].split())
+        scale = min(width // 544, height // 384)
+        _, pixel = panel(frame, full=True)
+        check(pixel(0, 16) == bytes.fromhex("102e40"), "Missing full width title bar")
+        check(pixel(width // scale - 1, height // scale - 1) == bytes.fromhex("081b29"),
+              "Missing full width footer")
+    else:
+        check_hidden(capture())
 
     def type_line(line):
         for char in line + "\n":
@@ -73,19 +83,21 @@ async def exercise(peer, key, capture, press):
     check(await bridge.step() == "closed", "Exit did not return to local pad")
     check(await op.read(32768, 8192) == bytes(8192), "Terminal RAM not cleared")
     return dict(program_bytes=len(bridge.term.code), terminal_sha256=bridge.term.digest.hex(),
-                assets_bytes=len(bridge.term.assets), local_results_offline=[56, 50, 50, 65, 15],
+                assets_bytes=len(bridge.term.assets) + len(bridge.term.labels), local_results_offline=[56, 50, 50, 65, 15],
                 next_before_and_after_offline=[before, after], meters_verified=True,
                 dropped_reply_retries=op.retries, terminal_workspace_cleared=True, rules=len(bridge.workspace.rules))
 
 
-def simulate(accel, cold):
+def simulate(accel, cold, wide=False):
     image = build_x86.verified_image(ble=True)
     files = x86_ble_kit.inputs(Path("/lib/firmware/intel")) if cold else None
     with boot(accel, image, 16 if cold else None, files) as (radio, capture, press):
         peer = Peer(radio)
         peer.connect()
         key = bytes.fromhex(panel(capture())[0](0, 134, 32))
-        report = asyncio.run(exercise(peer, key, capture, press))
+        report = asyncio.run(exercise(peer, key, capture, press, wide))
+        if wide:
+            report["wide"] = True
         return dict(physical=False, accel=accel, revision=16 if cold else None,
                     efi_sha256=sha256(x86_media._read_loader(image)).hexdigest(), **report)
 
@@ -94,5 +106,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--accel", choices=("tcg", "kvm"), default="tcg")
     parser.add_argument("--cold", action="store_true", help="use pinned local firmware for revision 16")
+    parser.add_argument("--wide", action="store_true")
     args = parser.parse_args()
-    print(json.dumps(simulate(args.accel, args.cold), indent=2))
+    print(json.dumps(simulate(args.accel, args.cold, args.wide), indent=2))

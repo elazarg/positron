@@ -7,6 +7,7 @@ from pathlib import Path
 
 from harness import ble_monitor_screen as ui
 from harness import x86_ble as ble
+from harness.live.display import display
 
 INPUT = 35072
 RESPONSE = 35328
@@ -38,13 +39,14 @@ class Terminal:
     assets: bytes
     key_pc: int
     request_pc: int
+    labels: bytes
 
     @property
     def digest(self):
         return sha256(self.code).digest()
 
 
-def terminal(usb, wifi):
+def terminal(usb, wifi, *, wide=False):
     rows = list(ui.rows(usb, wifi))
     rows[2:6] = [
         ("THINKPAD", "", "T / REMOTE", ui.CYAN),
@@ -63,9 +65,10 @@ def terminal(usb, wifi):
     powers = struct.pack("<10I", *(10**i for i in reversed(range(10))))
     assets = pixels.ljust(2048, b"\0") + WELCOME.ljust(128, b"\0") + powers
     template = Path(__file__).with_name("terminal.seed").read_text()
-    source = template.format(canvas=ui.renderer(*parts), coefficient=WORD, local_prefix=LOCAL_PREFIX)
+    frame, labels = display() if wide else ("", b"")
+    source = template.format(canvas=frame + ui.renderer(*parts), coefficient=WORD, local_prefix=LOCAL_PREFIX)
     code = ble.assemble(source)
     ops = [ble.OPS[i] for i in code[::4]]
     if ops.count("key") != 1 or ops.count("yield") != 2:
         raise ValueError("Unexpected input or request boundary")
-    return Terminal(code, assets, ops.index("key"), len(ops) - ops[::-1].index("yield"))
+    return Terminal(code, assets, ops.index("key"), len(ops) - ops[::-1].index("yield"), labels)

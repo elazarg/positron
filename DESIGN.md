@@ -292,8 +292,27 @@ All branches target validated instruction indices. A run spends at most
 65,536 instructions before returning control. The operator supplies the next
 run, inspects memory or replaces the program. A complete digest and validation
 precede publication. Replacement preserves data and resets registers.
-The program can draw in a rectangle, write a scrolling text area and read
+The program can draw on the display, write a scrolling text area and read
 three PCI identity words for each of two fixed functions.
+
+The [display interface](gate/x86/ble/README.md#controller-display)
+reserves the top 16 logical rows for link state, keyboard ownership and
+recovery controls. The operator supplies the initial artwork as bounded
+pixel records on the boot volume. The loader can pair and display errors
+if that file is absent. Once authenticated, a program queries the available
+dimensions and draws clipped horizontal spans below the strip. The older
+canvas and scrolling pad remain available. An authenticated program can
+imitate other UI anywhere outside the strip. The strip itself never takes
+pixels from the program or the artwork. The operator chooses layout and
+text in the [wide shell](harness/live/display.py).
+
+The keyboard driver consumes Ctrl+Alt+Del locally. This returns to a
+plain pad, rotates the secret, ends any trial, discards staging and
+pauses a pending key instruction. The Bluetooth transport can keep
+advertising, but local mode rejects command fragments until F2 starts
+fresh pairing. Local mode preserves committed VM memory. A newly paired
+operator can still inspect it. Recovery relies on the same running
+keyboard and HCI loop. A stuck driver can prevent it.
 
 The [guarded replacement protocol](gate/x86/ble/README.md#try-a-program-in-ram)
 keeps two VM instances in loader memory. Immediate INSTALL still replaces

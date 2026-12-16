@@ -114,12 +114,13 @@ The guest leaves boot services. No host Bluetooth adapter is needed for this tes
 ./positron bench x86-ble --accel tcg
 python3 -m bench.ble_rollback --accel tcg
 python3 -m bench.ble_live --accel tcg
+python3 -m bench.ble_surface --accel tcg
 ```
 
 Use the **UEFI SanDisk** entry for the prepared stick labeled `POSITRON`.
-Its [verified default](bench/results/X86-BLE.md#version-2-sandisk) includes
-the keyboard, Bluetooth, diagnostics and recoverable VM replacement. The
-previous Bluetooth image is `EFI/POSITRON/BLE1.EFI`. The
+Its [verified default](bench/results/X86-BLE.md#controller-display-and-local-recovery)
+includes local recovery, Bluetooth, diagnostics and recoverable VM replacement.
+The previous two Bluetooth images are `EFI/POSITRON/BLE2.EFI` and `BLE1.EFI`. The
 [Ubuntu installer and GRUB were removed](bench/results/X86-BLE.md#ubuntu-removal).
 The [local kit](gate/x86/ble/README.md#prepare-a-spare-stick)
 checks three Intel firmware pairs. On the other computer,
@@ -153,8 +154,15 @@ using that rule. The [physical run](bench/results/X86-BLE.md#live-shell)
 confirmed both answers with one remote request. Try defining
 `f(x)=x*x+1` and calling `f 7`. Four virtual boots tested local answers
 with the radio disconnected. Keep secrets out of the prompt. Bluetooth
-traffic is authenticated and unencrypted. The [operator display fix](bench/results/X86-BLE.md#operator-line)
-passed in QEMU. The existing SanDisk still has the earlier display code.
+traffic is authenticated and unencrypted.
+
+The [wide shell](gate/x86/ble/README.md#controller-display) draws below
+a 16-row strip that shows who receives the keyboard. Unchanged status
+polls [leave the display alone](bench/results/X86-BLE.md#operator-line).
+The user saw a steady bar on the Predator. This first layout retains
+the 19-column pad for shell text.
+On the updated stick **Ctrl+Alt+Del** opens **LOCAL ONLY**, revokes the
+session and keeps the VM in memory. **F2** starts fresh pairing.
 
 For the numeric experiment, [select the saved loader](gate/x86/ble/README.md#restore-the-numeric-operator).
 To [keep Codex on the Windows operator](gate/x86/OPERATOR.md#continue-on-windows),

@@ -90,7 +90,6 @@ const u8 *hci(u32 op, const u8 *p, u32 n, u32 minimum) {
 
 static void advertise(void) {
     trial_check(TRIAL_LINK);
-    disconnected();
     const u8 enable = 1;
     hci(0x200a, &enable, 1, 1);
     if (connection == 0xffff) phase("ADVERTISING", 0);
@@ -141,6 +140,7 @@ void radio_loop(void) {
             if (keyboard_step()) {
                 att_reset();
                 rekey();
+                if (connection == 0xffff) phase("ADVERTISING", 0);
                 revoke = 1;
             }
         }

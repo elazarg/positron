@@ -859,14 +859,64 @@ by a repaint. [Measured results](x86-ble/operator-line.json) follow.
 | Increment NEXT, total | 17,856 | 1,120 |
 
 Run `python3 -m unittest tests.test_x86_ble.MachineTests.test_operator_status_does_not_blank_during_polls`.
-The same test with the console from `3f1f40f` fails the zero-write check.
+Use the test from `c350b7e` for the table above. That test with the
+console from `3f1f40f` fails the zero-write check.
 After building the BLE image, run `python3 -m bench.ble_live --accel tcg`
 and repeat for `bench.ble_monitor` and `bench.ble_rollback`, then use
 `--accel kvm` for all three. Both modes verified the shell, diagnostics
 and the transition from RAM TRIAL back to OPERATOR after timeout.
 The standard TCG run, unsupported radio and a revision 16 KVM monitor
-run also passed. The updated EFI image still needs a physical display
-check. The running shell cannot update loader code.
+run also passed. The next build included the fix on the physical stick.
+
+## Controller display and local recovery
+
+The Predator booted the [new loader](x86-ble/surface-manifest.json) and
+the user confirmed a steady status bar. They also reported that the
+shell itself was still narrow. The first controller layout fills the
+background, title and footer, but uses the old 19-column, seven-row
+pad for typing and results. The [capture](x86-ble/wide-shell.png)
+shows this limitation with simulated data.
+
+The [measurements](x86-ble/surface.json) cover the following checks.
+
+* The previous loader was saved on the ThinkPad and as
+  `EFI/POSITRON/BLE2.EFI` on the SanDisk. After the update a read-only
+  remount verified all 100 files, including 94 unchanged files. The
+  optional `START.PIX` contains 7,277 points. The two KVM readback boots
+  loaded the revision 16 and AX211 models and each returned 91.
+* The first 30-second F3 window timed out. The next matched. The
+  authenticated Predator reported source `e5fc1a5b8c5e0b03`, 34 USB
+  buffers, an already running radio and zero USB retries. The ThinkPad
+  installed 3,804 program bytes and 3,231 asset bytes. After reconnect
+  it verified the program digest and last receipt at NEXT 64. The first
+  remote request installed one rule in 1.62 seconds with zero transport
+  retries. This times the controller's handling of a single request.
+* The host test above measured zero writes on 100 unchanged polls.
+  Incrementing the smaller counter touched 280 logical pixels at scale
+  one, all inside the counter. Both keyboard scan sets recognized left
+  and right modifiers and ignored a held Delete key.
+* KVM and TCG each exposed a 640 by 384 drawing area on a 1280 by 800
+  framebuffer at scale two. A program repainted every logical pixel
+  below the reserved 16 rows and a key painted an entire scan line.
+  Both modes separately ignored a partial record and an oversized
+  artwork file and still paired. The wide layout also ran the five
+  offline answers from the [live test](#live-shell).
+* Each recorded recovery boot exercised Ctrl+Alt+Del during a keyboard
+  read and a provisional replacement. The local screen accepted typing
+  and refused command fragments. After F2 the old key failed, a new
+  operator verified the original program and RAM, and the pending
+  trial had rolled back. The paused program resumed after the first
+  takeover. The physical session was left active, so hardware recovery
+  remains unverified.
+
+To reproduce, build `x86-ble` and run the following with each accelerator.
+Use the [kit readback procedure](../../gate/x86/ble/README.md#prepare-a-spare-stick)
+for the USB comparison. The emulator uses a synthetic peer.
+
+```sh
+python3 -m bench.ble_surface --accel tcg
+python3 -m bench.ble_live --accel tcg --wide
+```
 
 ## Physical evidence and open work
 

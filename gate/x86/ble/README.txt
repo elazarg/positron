@@ -1,6 +1,8 @@
 POSITRON   /   Local keyboard and Bluetooth LE
 
-Use this guide for the BLUETOOTH LE screen. The older START-HERE file
+Use this guide for the Bluetooth loader. The optional EFI/POSITRON/START.PIX
+file supplies the artwork. The top strip remains available without it.
+The older START-HERE file
 and numeric codes apply only to the separate OPERATOR LINK loader.
 
 The QR and the 32 digits contain the same private key. Never share either.
@@ -73,6 +75,18 @@ times. Each run returns one PCI word in r0. The first three are the USB
 host identity, class/revision and subsystem. The next three are for 00:14.3.
 For the graphical control map and read-only monitor use the source checkout
 on the operator. See "Monitor the target" in gate/x86/ble/README.md.
+
+On the build with CTRL ALT DEL in the top strip, hold Ctrl and Alt and
+press the dedicated Delete key to enter LOCAL ONLY. The loader revokes
+the operator key, stops accepting commands and pauses program input.
+The old program and RAM remain on the machine. F2 allows fresh pairing.
+The previous controller's notes are lost when that process ends.
+This shortcut depends on the working keyboard and radio loop.
+
+On a disposable program slot, use "load screen.seed" and then "run".
+Repeat "run" while yielded, until PROGRAM INPUT appears. Each key draws
+one stripe. The controller can draw below the protected top strip with
+"screen r0" for dimensions and "span r1 r2 64" for up to 64 pixels.
 
 To exit, power off, remove the USB and start normally. All work in
 POSITRON is volatile. The original numeric loader is EFI/POSITRON/LINK2.EFI

@@ -1,0 +1,213 @@
+{
+  "sandisk": {
+    "files_before": 97,
+    "files_after": 100,
+    "unchanged": 94,
+    "read_only_remount": true,
+    "backup": "EFI/POSITRON/BLE2.EFI",
+    "backup_sha256": "40544c486a3e29ff1f3d54944cd4c6b3dcbb2618b4005bf2cd36a58b49749c7e",
+    "efi_sha256": "99a6d02b0c6067e055857e797be282177875d2e783abb7d125a7d361ec6746e6",
+    "startup_bytes": 58216,
+    "startup_sha256": "0944cd130724d50cb0983678c3521cc0b3aa84b13d5afd56ce3ea40514a18750"
+  },
+  "readback_qemu": [
+    {
+      "physical": false,
+      "accel": "kvm",
+      "revision": 16,
+      "firmware_fragments": 2729,
+      "sum": 91,
+      "full_block_bytes": 128
+    },
+    {
+      "physical": false,
+      "accel": "kvm",
+      "revision": "ax211",
+      "firmware_fragments": 3333,
+      "sum": 91,
+      "full_block_bytes": 128
+    }
+  ],
+  "hardware": {
+    "target": "Predator PH315-52",
+    "operator": "ThinkPad X1 Carbon Gen 12",
+    "f3_timeouts": 1,
+    "f3_matches": 1,
+    "preflight": {
+      "state": "empty",
+      "pc": 0,
+      "next": 1,
+      "code_bytes": 0,
+      "staged_bytes": 0,
+      "source": "e5fc1a5b8c5e0b03",
+      "phase": "OPERATOR",
+      "pci": [
+        [
+          "A36D8086",
+          "0C033010",
+          "13431025"
+        ],
+        [
+          "A3708086",
+          "02800010",
+          "15521A56"
+        ]
+      ],
+      "bluetooth_usb": "8087:0AAA",
+      "usb_buffers": 34,
+      "firmware": "already running",
+      "usb_retries": 0,
+      "connections": 3,
+      "vm_faults": 0,
+      "last_fault_pc": null,
+      "trial_pending": false,
+      "last_trial": "none",
+      "program_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "program_bytes": 3804,
+    "assets_bytes": 3231,
+    "terminal_sha256": "24ff1dca6eb176bee16d7109531b6ba23423f4b39c483ad83ebc86dd1fa574dd",
+    "waiting_pc": 589,
+    "verified_after_reconnect": true,
+    "ready": {
+      "phase": "ready",
+      "next": 64,
+      "remote": 0,
+      "local_meter": 0,
+      "rules": 0,
+      "transport_retries": 0,
+      "last_service_ms": 0
+    },
+    "first_request": {
+      "phase": "ready",
+      "next": 67,
+      "remote": 1,
+      "local_meter": 0,
+      "rules": 1,
+      "transport_retries": 0,
+      "last_service_ms": 1620
+    },
+    "user_report": [
+      "steady status bar",
+      "shell text still narrow"
+    ],
+    "local_recovery_tested": false
+  },
+  "host_status": {
+    "scale": 1,
+    "polls": 100,
+    "distinct_pixels_across_polls": 0,
+    "distinct_pixels_left_of_counter_on_increment": 0,
+    "distinct_pixels_on_increment": 280
+  },
+  "recovery_qemu": [
+    {
+      "accel": "kvm",
+      "efi_sha256": "99a6d02b0c6067e055857e797be282177875d2e783abb7d125a7d361ec6746e6",
+      "startup_bytes": 58216,
+      "startup_sha256": "0944cd130724d50cb0983678c3521cc0b3aa84b13d5afd56ce3ea40514a18750",
+      "invalid_art_ignored": [
+        "partial",
+        "oversize"
+      ],
+      "physical": false,
+      "framebuffer": [
+        1280,
+        800
+      ],
+      "scale": 2,
+      "usable": [
+        640,
+        384
+      ],
+      "full_repaint": true,
+      "keyboard_stripe": true,
+      "local_rescues": 2,
+      "local_input": true,
+      "blocked_fragment": true,
+      "old_key_rejected": true,
+      "program_resumed": true,
+      "trial_rolled_back": true
+    },
+    {
+      "accel": "tcg",
+      "efi_sha256": "99a6d02b0c6067e055857e797be282177875d2e783abb7d125a7d361ec6746e6",
+      "startup_bytes": 58216,
+      "startup_sha256": "0944cd130724d50cb0983678c3521cc0b3aa84b13d5afd56ce3ea40514a18750",
+      "invalid_art_ignored": [
+        "partial",
+        "oversize"
+      ],
+      "physical": false,
+      "framebuffer": [
+        1280,
+        800
+      ],
+      "scale": 2,
+      "usable": [
+        640,
+        384
+      ],
+      "full_repaint": true,
+      "keyboard_stripe": true,
+      "local_rescues": 2,
+      "local_input": true,
+      "blocked_fragment": true,
+      "old_key_rejected": true,
+      "program_resumed": true,
+      "trial_rolled_back": true
+    }
+  ],
+  "wide_qemu": [
+    {
+      "physical": false,
+      "accel": "kvm",
+      "revision": null,
+      "efi_sha256": "99a6d02b0c6067e055857e797be282177875d2e783abb7d125a7d361ec6746e6",
+      "program_bytes": 3804,
+      "terminal_sha256": "7d05c3fd0a7dfce1bf800e008a60ebb80a379600cedb38038c8861fe387c277b",
+      "assets_bytes": 3231,
+      "local_results_offline": [
+        56,
+        50,
+        50,
+        65,
+        15
+      ],
+      "next_before_and_after_offline": [
+        70,
+        70
+      ],
+      "meters_verified": true,
+      "dropped_reply_retries": 1,
+      "terminal_workspace_cleared": true,
+      "rules": 3,
+      "wide": true
+    },
+    {
+      "physical": false,
+      "accel": "tcg",
+      "revision": null,
+      "efi_sha256": "99a6d02b0c6067e055857e797be282177875d2e783abb7d125a7d361ec6746e6",
+      "program_bytes": 3804,
+      "terminal_sha256": "7d05c3fd0a7dfce1bf800e008a60ebb80a379600cedb38038c8861fe387c277b",
+      "assets_bytes": 3231,
+      "local_results_offline": [
+        56,
+        50,
+        50,
+        65,
+        15
+      ],
+      "next_before_and_after_offline": [
+        70,
+        70
+      ],
+      "meters_verified": true,
+      "dropped_reply_retries": 1,
+      "terminal_workspace_cleared": true,
+      "rules": 3,
+      "wide": true
+    }
+  ]
+}

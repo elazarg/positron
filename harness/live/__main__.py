@@ -40,7 +40,7 @@ async def main(args):
     try:
         progress("connecting")
         await link.reconnect()
-        await bridge.install(args.previous_sha256, args.replace_halted_at)
+        await bridge.install(args.previous_sha256, args.replace_halted_at, wide=args.wide)
         await bridge.serve()
     except (OSError, ValueError, EOFError):
         progress("stopped")
@@ -57,6 +57,7 @@ if __name__ == "__main__":
     parser.add_argument("--key-file", required=True, type=Path)
     parser.add_argument("--status-file", type=Path, help="new private path for aggregate status only")
     parser.add_argument("--address")
+    parser.add_argument("--wide", action="store_true", help="use the screen and span instructions")
     parser.add_argument("--replace-halted-at", type=int, metavar="NEXT")
     parser.add_argument("--previous-sha256", help="verified digest of a disposable halted program")
     args = parser.parse_args()

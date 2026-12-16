@@ -6,6 +6,7 @@ import time
 from harness import ble_monitor as monitor, ble_monitor_screen as ui, x86_ble as ble
 from harness.live.program import INPUT, READY, RESPONSE, terminal
 from harness.live.shell import Workspace
+from harness.live.display import LABELS
 
 
 def require(ok, message):
@@ -23,7 +24,7 @@ class Bridge:
         self.last = 0
         self.workspace = None
 
-    async def install(self, previous=None, next_number=None):
+    async def install(self, previous=None, next_number=None, *, wide=False):
         state, health = await monitor.sample(self.op)
         require(health and health.get("trial_pending") is False, "Expected idle version 2 loader")
         require(not state.staged, "An upload is pending")
@@ -33,7 +34,7 @@ class Bridge:
             require(state.state == "halted" and state.next == next_number and
                     previous == health["program_sha256"], "Unexpected previous program")
         usb, wifi = (row[0] for row in health["pci"])
-        self.term = terminal(usb, wifi)
+        self.term = terminal(usb, wifi, wide=wide)
         info = f"USB {ui.rows(usb, wifi)[0][1]}\nBLE {health['bluetooth_usb']}\nWIFI {ui.rows(usb, wifi)[6][1]}"
         self.workspace = Workspace(info)
         self.progress("installing")
@@ -41,7 +42,9 @@ class Bridge:
         require(active.digest == self.term.digest, "Unexpected terminal digest")
         self.progress("drawing")
         await self.op.write(ui.BASE, self.term.assets)
-        for _ in range(8):
+        if self.term.labels:
+            await self.op.write(LABELS, self.term.labels)
+        for _ in range(32):
             state = await self.op.request(ble.RUN)
             if state.state == "waiting":
                 break

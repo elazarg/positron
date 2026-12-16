@@ -13,7 +13,7 @@ from hashlib import sha256
 from pathlib import Path
 
 from bench.ble_usb import boot
-from harness import x86_ble as ble
+from harness import ble_art, x86_ble as ble
 from harness.x86_boot import GLYPHS
 from tools import build_x86, x86_ble_kit, x86_media
 
@@ -26,11 +26,13 @@ def check(condition, message):
         raise ValueError(message)
 
 
-def panel(ppm, *, glyphs=GLYPHS):
+def panel(ppm, *, glyphs=GLYPHS, full=False):
     header = re.match(rb"P6\n(\d+) (\d+)\n255\n", ppm)
     w, h = map(int, header.groups())
     k = min(w // 544, h // 384)
     left, top = (w - 496 * k) // 2, (h - 352 * k) // 2
+    if full:
+        left = top = 0
 
     def pixel(x, y):
         at = header.end() + 3 * ((top + k * y) * w + left + k * x)
@@ -239,6 +241,12 @@ def readback(root, image):
         app = stream.read(len(expected) + 1)
     check(app == expected, "Removable EFI differs from verified build")
     files = {}
+    art = root / "EFI/POSITRON" / ble_art.NAME
+    if art.exists():
+        with art.open("rb") as stream:
+            data = stream.read(65537)
+        check(data == ble_art.encode(ble_art.theme()), "Unexpected startup drawing on removable volume")
+        files[ble_art.NAME] = data
     for name, (_, digest) in x86_ble_kit.FILES.items():
         with (root / "EFI/POSITRON" / name).open("rb") as stream:
             data = stream.read(832 * 1024)
@@ -249,7 +257,7 @@ def readback(root, image):
 
 def preview(accel, output):
     """Render synthetic text on a fresh model. Never save the key screen."""
-    with boot(accel) as (radio, capture, press):
+    with boot(accel, files={ble_art.NAME: ble_art.encode(ble_art.theme())}) as (radio, capture, press):
         peer = Peer(radio)
         peer.connect()
         key = bytes.fromhex(panel(capture())[0](0, 134, 32))

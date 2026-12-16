@@ -47,6 +47,8 @@ jobs:
           python3 -m bench.ble_rollback --accel tcg
           python3 -m bench.ble_trial --accel tcg
           python3 -m bench.ble_live --accel tcg
+          python3 -m bench.ble_live --accel tcg --wide
+          python3 -m bench.ble_surface --accel tcg
           ./positron bench x86-boot --accel tcg --timeout 45
       - name: hosted world survives worker and relay replacement
         # The only place these run against images built from this commit's

@@ -107,15 +107,3 @@ static u32 decimal(const struct screen *s, u32 x, u32 y, u64 value) {
     } while (value);
     return text(s, x, y, 1, WHITE, digits + i);
 }
-
-static void brand(const struct screen *s) {
-    /* P with a positive charge. */
-    box(s, 0, 0, 5, 22, CYAN);
-    box(s, 5, 0, 10, 4, CYAN);
-    box(s, 5, 9, 10, 4, CYAN);
-    box(s, 14, 2, 5, 9, CYAN);
-    box(s, 15, 14, 3, 9, GREEN);
-    box(s, 12, 17, 9, 3, GREEN);
-    u32 x = text(s, 34, 4, 2, WHITE, "POSITRON");
-    text(s, x, 4, 2, DIM, " / X86-64");
-}

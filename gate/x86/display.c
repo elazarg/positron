@@ -1,5 +1,17 @@
 #include "draw.h"
 
+static void brand(const struct screen *s) {
+    /* P with a positive charge. */
+    box(s, 0, 0, 5, 22, CYAN);
+    box(s, 5, 0, 10, 4, CYAN);
+    box(s, 5, 9, 10, 4, CYAN);
+    box(s, 14, 2, 5, 9, CYAN);
+    box(s, 15, 14, 3, 9, GREEN);
+    box(s, 12, 17, 9, 3, GREEN);
+    u32 x = text(s, 34, 4, 2, WHITE, "POSITRON");
+    text(s, x, 4, 2, DIM, " / X86-64");
+}
+
 static const char checks[6][32] = {
     "EXIT UEFI BOOT SERVICES",
     "PRIVATE PAGE TABLES AND IDT",

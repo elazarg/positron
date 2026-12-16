@@ -22,7 +22,8 @@ On the [next test](../../../bench/results/X86-BLE.md#physical-reception)
 the user reported no clicks. Two timeouts preceded a successful receiver
 update on the ThinkPad. The [updated SanDisk](../../../bench/results/X86-BLE.md#version-2-sandisk)
 now carries the improved client, diagnostics and version 2 trial loader.
-The previous Bluetooth image is saved as `EFI/POSITRON/BLE1.EFI`.
+The [screen update](../../../bench/results/X86-BLE.md#controller-display-and-local-recovery)
+retains both previous loaders as `EFI/POSITRON/BLE2.EFI` and `BLE1.EFI`.
 The pairing secret was retained. The [physical RAM trial](../../../bench/results/X86-BLE.md#predator-ram-trial)
 used the new operator and an already operational radio on the Predator.
 The ThinkPad has yet to run this image as the target.
@@ -53,6 +54,16 @@ bad DMA or a hardware hang can still take down the entire image.
   operator can use `run` to resume at the same keyboard instruction.
   **F2** changes the private key and drops the connection. Use Fn with
   F2 on keyboards configured for media keys.
+* **Ctrl+Alt+Del** on the built-in keyboard opens **LOCAL ONLY** on
+  the build with that shortcut in the top strip. Use the dedicated
+  Delete key. This clears the controller's drawing, pauses a pending
+  keyboard read, cancels any trial or staged upload, revokes the old
+  session and refuses command fragments. The radio can still advertise
+  and accept a connection. The local pad is separate from program RAM.
+  **F2** leaves local mode and offers fresh pairing. Installed code and
+  committed VM data remain. The shell controller needs a new connection
+  and loses its process-local notes on exit. A stalled driver can also
+  stall this shortcut.
 * The driver handles the US main keyboard block, Shift, Caps Lock, space,
   Tab, Backspace and Enter. It ignores held-key repeats, arrows, USB and
   external Bluetooth keyboards. A program controls its own echo.
@@ -69,6 +80,8 @@ Use the [x86 build tools](../README.md#build), QEMU with the
 python3 -m bench.ble_monitor --accel tcg
 python3 -m bench.ble_rollback --accel tcg
 python3 -m bench.ble_live --accel tcg
+python3 -m bench.ble_live --accel tcg --wide
+python3 -m bench.ble_surface --accel tcg
 python3 -m bench.ble_timing --accel tcg --idle
 python3 -m unittest tests.test_x86_ble tests.test_ble_monitor_screen tests.test_x86_gate tests.test_ble_live
 ```
@@ -96,7 +109,7 @@ python3 -m tools.x86_ble_kit build/predator-ble
 ./positron bench x86-ble --revision ax211
 ```
 
-Copy `ble_control.py`, the six example programs and [README.txt](README.txt)
+Copy `ble_control.py`, the seven example programs and [README.txt](README.txt)
 to the operator computer. On the prepared stick these are in `POSITRON/BLE`.
 In that folder on the operator with Python 3.11 or newer, run
 `uv run --no-project --with bleak==3.1.0 python ble_control.py`. Use
@@ -137,7 +150,9 @@ Check the backup against the [recorded SHA-256](../../../bench/results/X86-BLE.m
 then copy it over `EFI/BOOT/BOOTX64.EFI` on the **removable volume only**.
 Flush, remount read-only and compare the two files.
 
-For the previous **Bluetooth** loader instead, select `EFI/POSITRON/BLE1.EFI`
+For the preceding version 2 **Bluetooth** loader use `EFI/POSITRON/BLE2.EFI`
+and the [trial manifest](../../../bench/results/x86-ble/rollback-manifest.json).
+For the earlier build select `EFI/POSITRON/BLE1.EFI`
 with boot-from-file where available. To restore that file as the default,
 follow the same procedure and check it against the
 [continuous F3 manifest](../../../bench/results/x86-ble/continuous-manifest.json).
@@ -528,6 +543,26 @@ operator verifies that version and the last confirmation receipt.
 uv run --no-project --with bleak==3.1.0 python -m bench.ble_trial --key-file "$key" --handoff-after N
 ```
 
+## Controller display
+
+The [operator](../../../harness/ble_art.py) generates optional startup
+artwork in `EFI/POSITRON/START.PIX`. It consists of up to 8,192 pairs of
+little-endian 32-bit words. Each pair is a position `(y << 16) | x` in
+the centered 496 by 352 boot panel and a color `0x00RRGGBB`. Missing,
+oversize or partial-record files leave the default background. The
+loader ignores out-of-range points. Pairing and keyboard recovery work
+without the artwork. The standard kit readback checks the default theme
+if present. Keep custom art apart from the verification kit.
+
+After authentication, a program can use **every logical row below the
+top 16**. The strip shows the link, detail word, keyboard owner and
+shortcuts. Text sent with `putc` still uses the scrolling pad. Programs
+can draw their own glyphs anywhere in the available area with `span`.
+Use [screen.seed](screen.seed) on a disposable program slot to test both
+edges. At the BLE prompt, enter `load screen.seed`, then `run`. Repeat
+`run` only while yielded. Once it says **PROGRAM INPUT**, each key
+paints a new horizontal stripe. Ctrl+Alt+Del returns to local mode.
+
 ## Live shell
 
 On a fresh version 2 boot, [pair once](#audio-pairing) and use the
@@ -536,10 +571,12 @@ Keep that terminal open and leave the Bluetooth link to this one operator.
 
 ```sh
 key="${XDG_RUNTIME_DIR:?}/positron-ble-v2.key"
-uv run --no-project --with bleak==3.1.0 python -m harness.live --key-file "$key"
+uv run --no-project --with bleak==3.1.0 python -m harness.live --key-file "$key" --wide
 ```
 
-The [controller](../../../harness/live/bridge.py) expects an empty program
+Use the path where you saved this boot's session. Omit `--wide` for the
+original version 2 build. Only the current loader accepts the new display
+instructions. The [controller](../../../harness/live/bridge.py) expects an empty program
 at NEXT 1. To replace a **disposable, halted** program instead, add
 `--replace-halted-at N --previous-sha256 HEX` using its verified decimal
 NEXT and full program digest. Both paths require empty staging, no
@@ -559,8 +596,7 @@ The number beside **OPERATOR** is the next authenticated command number
 in hexadecimal. Idle polls leave it unchanged. On the original version 2
 stick the label can flicker each time the controller polls. The
 [updated display code](../../../bench/results/X86-BLE.md#operator-line)
-leaves the label alone until the phase changes. It takes effect on the
-next boot from an updated stick. No pairing change is required.
+leaves the label alone until the phase changes.
 
 | Type in order | Expected response |
 |---|---|
@@ -574,7 +610,7 @@ next boot from an updated stick. No pairing change is required.
 | `where`, `local`, `hw` | Counts, installed rules and hardware IDs |
 | `help`, `help math`, `help files`, `help text` | Examples for the small display |
 
-![QEMU shell after one remote and one local expression](../../../bench/results/x86-ble/live-shell.png)
+![Controller-drawn wide shell in QEMU after one remote and one local expression](../../../bench/results/x86-ble/wide-shell.png)
 
 The left meters count remote answers, local answers and installations.
 Each stops growing at 32. Replacing a rule counts as another installation.
@@ -625,6 +661,8 @@ is checked in staging. An invalid replacement leaves the old program live.
 | `load A B N`, `store A B N` | Read a byte into A or write A's low byte at (B + N) modulo 65536 |
 | `jnz A LABEL`, `jz A LABEL` | Branch on A being nonzero or zero |
 | `plot A B` | Draw RGB from A at linear offset B in the 256 by 128 canvas. Ignore offsets outside it. |
+| `screen A` | Return usable logical dimensions as `(height << 16) \| width`. Origin (0, 0) is immediately below the protected strip. |
+| `span A B N` | Paint N logical pixels horizontally with RGB from A at `(y << 16) \| x` in B. Length 1 through 64. Clip at the right edge. Invalid lengths and out-of-bounds starts have no effect. |
 | `pci A B N` | Read identity word N at bus 0 slot 20 function B. Only functions 0 and 3 and offsets 0, 8 and 44 are allowed. Other arguments return all ones. |
 | `key A` | Wait for one local ASCII byte, put it in A and resume. Enter is 10, Backspace 8 and Tab 9. |
 | `putc A` | Show the low byte of A on the console. Supports printable ASCII, newline, Backspace and Tab. |

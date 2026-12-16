@@ -46,6 +46,8 @@ OPS = (
     "pci",
     "key",
     "putc",
+    "screen",
+    "span",
 )
 
 
@@ -88,10 +90,12 @@ def assemble(source):
                     x = int(value, 0)
                     if name in ("shl", "shr") and x >= 32:
                         raise ValueError("Shift outside word")
-            elif name not in ("halt", "yield", "key", "putc"):
+            elif name not in ("halt", "yield", "key", "putc", "screen"):
                 b = register(args.pop(0))
-                if name in ("addi", "load", "store", "pci"):
+                if name in ("addi", "load", "store", "pci", "span"):
                     x = int(args.pop(0), 0)
+                    if name == "span" and not 1 <= x <= 64:
+                        raise ValueError("Invalid span length")
             if args or not 0 <= x <= 65535:
                 raise ValueError("Bad operands")
             code.extend(struct.pack("<BBH", op, a * 16 + b, x))

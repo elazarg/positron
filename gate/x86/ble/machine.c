@@ -134,6 +134,12 @@ static void run(void) {
         case 18:
             console_byte((u8)*a);
             break;
+        case 19:
+            *a = dimensions();
+            break;
+        case 20:
+            span(b, *a, x);
+            break;
         }
     }
     trial_check(TRIAL_FUEL);
@@ -158,7 +164,7 @@ static int publish(const u8 *hash, int trial) {
     if (!same(digest, hash, 32)) return 0;
     for (u32 i = 0; i < staged; i += 4) {
         u32 op = staging[i];
-        if (op > 18 || ((op == 9 || op == 10) && word(staging + i + 2) >= staged / 4)) return 0;
+        if (op > 20 || ((op == 9 || op == 10) && word(staging + i + 2) >= staged / 4)) return 0;
     }
     if (trial) {
         if (waiting()) return 0;
