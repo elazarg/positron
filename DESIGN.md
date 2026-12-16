@@ -497,6 +497,12 @@ autonomous, auditable holder of the machine authority it was given.
 
 ### 5.5 A continuing mission under a replaceable operator
 
+The [long HTTP session](workloads/http/README.md#keep-a-long-client-run-alive)
+separates policy silence from loss of the operator. An explicit host lease
+can keep the gate alive while the request handler runs independently.
+Every renewal counts toward operator commands. The default scored path
+retains its zero-command requirement and the gate's timeout is unchanged.
+
 A [development adapter](bench/operator/MEDIATED.md) can route each live
 projection through a terminal. A short digest binds the reply to a turn.
 It carries no authentication. The normal worker channel still checks

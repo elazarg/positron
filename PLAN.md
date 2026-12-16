@@ -69,6 +69,10 @@ Order 3 and the research row have not started.
   host operator counted. It is a guide to what to build next: a cargo that
   sleeps until an interrupt, an operator that lives inside the machine
   (track step 4), and service that continues when the operator is silent.
+  [Opt-in renewals](workloads/http/README.md#keep-a-long-client-run-alive)
+  now keep M2 running past ten seconds at the cost of host traffic.
+  A sleeping guest still needs reliable wakeups for both shared queues.
+  Repeat the paced comparison after designing a lost-wakeup test.
   The report's pass and fail thresholds are its author's and are not
   project requirements. The physical RV64 hello needs
   the board, which is not attached to the development machine.

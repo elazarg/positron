@@ -15,6 +15,7 @@ import socket
 import struct
 import sys
 import time
+from contextlib import nullcontext
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -164,6 +165,7 @@ def _make_ledger(
     http_symbols: dict[str, int],
     tx_sequences: int,
     transcript_path: str,
+    sustain: bool = False,
 ) -> Ledger:
     ledger = Ledger(
         machine="m2-service",
@@ -298,11 +300,13 @@ def _make_ledger(
     )
     ledger.undertake(
         "steady-state-no-mind",
-        "HTTP request handling requires no operator or gate command",
+        ("HTTP request handling needs no policy intervention while the host renews the lease"
+         if sustain else "HTTP request handling requires no operator or gate command"),
         Assurance.TESTED,
         assumptions=["QEMU socket netdev accurately models virtio-net delivery"],
         residual_risk="busy polling and one connection are not yet performance-qualified",
-        evidence="verdict.json operator_commands_during_window == 0",
+        evidence=("verdict.json operator_commands_during_window == lease.sent"
+                  if sustain else "verdict.json operator_commands_during_window == 0"),
         subject="http",
     )
     ledger.undertake(
@@ -336,6 +340,7 @@ def run(
     warmups: int = 0,
     qemu: str | None = None,
     window=None,
+    sustain: bool = False,
 ) -> dict:
     """Deploy the service, measure one steady-state window and audit it.
 
@@ -344,7 +349,8 @@ def run(
     default back-to-back loop inside the measured window and returns the
     samples; it must make exactly `requests` requests, because every count
     checked below is compared with that number. Both default to the M2
-    behaviour. `bench/specialization` uses them.
+    behaviour. `bench/specialization` uses them. Long sessions can request
+    host lease renewals with `sustain=True`. Count those gate reads separately.
     """
     for path in (GATE, DRIVER, HTTP, DRIVER_SIDECAR, HTTP_SIDECAR):
         if not path.is_file():
@@ -512,23 +518,31 @@ def run(
             "<2Q", rig.peek(TX_RING + RING_PRODUCER, 16)
         )
 
-        # The measured steady-state window: only Ethernet frames cross it.
-        # The operator issues no verb and writes no transcript record.
+        # The scored default stays completely silent. In a sustained run the
+        # port may exchange keepalive reads below the transcript layer.
+        lease_before = raw.lease_status()
         transcript_before = transcript.seq
         cpu_before = process_cpu_ns(raw.machine.pid)
         started = time.perf_counter_ns()
-        if window is None:
-            samples = [client.get() for _ in range(requests)]
-        else:
-            samples = list(window(client, raw.machine.pid))
-            if len(samples) != requests:
-                raise RuntimeError(
-                    f"the measurement window made {len(samples)} requests, "
-                    f"not the {requests} it declared"
-                )
+        with raw.keepalive_while_idle() if sustain else nullcontext():
+            if window is None:
+                samples = [client.get() for _ in range(requests)]
+            else:
+                samples = list(window(client, raw.machine.pid))
+                if len(samples) != requests:
+                    raise RuntimeError(
+                        f"the measurement window made {len(samples)} requests, "
+                        f"not the {requests} it declared"
+                    )
         elapsed = time.perf_counter_ns() - started
         cpu_after = process_cpu_ns(raw.machine.pid)
         transcript_after = transcript.seq
+        lease_after = raw.lease_status()
+        lease = {k: lease_after[k] - lease_before[k] for k in ("sent", "answered", "unanswered")}
+        lease.update(enabled=sustain, window_s=lease_after["window_s"],
+                     interval_s=lease_after["interval_s"], outstanding=lease_after["outstanding"])
+        if sustain:
+            transcript.note("HTTP service host lease", **lease)
 
         tx_after = _wait_ring_drained(rig, TX_RING)
         rx_after = _wait_ring_drained(rig, RX_RING)
@@ -557,6 +571,7 @@ def run(
             http_symbols=http_symbols,
             tx_sequences=tx_sequences,
             transcript_path=os.path.relpath(transcript_path, REPO),
+            sustain=sustain,
         )
 
         transcript.note(
@@ -616,7 +631,8 @@ def run(
             "response_sha256": (
                 "sha256:" + hashlib.sha256(samples[0].response).hexdigest()
             ),
-            "operator_commands_during_window": transcript_after - transcript_before,
+            "operator_commands_during_window": transcript_after - transcript_before + lease["sent"],
+            "lease": lease,
             "mind_invocations_during_window": 0,
             "mind_tokens_during_window": 0,
             "driver_delta": [
@@ -681,9 +697,6 @@ def run(
     )
     checks = {
         "exact HTTP responses": result["responses_exact"],
-        "zero operator commands in steady state": (
-            result["operator_commands_during_window"] == 0
-        ),
         "driver received every request path packet": result["driver_delta"][2] > 0,
         "driver transmitted response path packets": result["driver_delta"][3] > 0,
         "driver dropped no frames": result["driver_delta"][4] == 0,
@@ -707,6 +720,18 @@ def run(
         ],
         "measured and declared inventories agree": not result["inventory_gaps"],
     }
+    if sustain:
+        checks["only lease reads in steady state"] = (
+            result["operator_commands_during_window"] == lease["sent"]
+        )
+        checks["all lease reads answered"] = (
+            lease["sent"] == lease["answered"] and not lease["unanswered"]
+            and not lease["outstanding"]
+        )
+    else:
+        checks["zero operator commands in steady state"] = (
+            result["operator_commands_during_window"] == 0
+        )
     result["verdict"] = checks
     result["ok"] = all(checks.values())
     with verdict_path.open("w", encoding="utf-8") as handle:
@@ -721,16 +746,21 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--ledger", required=True, type=Path)
     parser.add_argument("--requests", type=int, default=1)
     parser.add_argument("--warmups", type=int, default=0)
+    parser.add_argument("--sustain", action="store_true",
+                        help="allow counted lease renewals during long request windows")
     args = parser.parse_args(argv)
     result = run(
         args.workdir,
         args.ledger,
         requests=args.requests,
         warmups=args.warmups,
+        sustain=args.sustain,
     )
     print(f"transcript: {result['transcript']}")
     print(f"ledger:     {result['ledger']}")
     print("inventory:  {" + ", ".join(result["inventory_measured"]) + "}")
+    if args.sustain:
+        print("lease reads:", result["lease"])
     for check, passed in result["verdict"].items():
         print(f"{'PASS' if passed else 'FAIL'}  {check}")
     return 0 if result["ok"] else 1

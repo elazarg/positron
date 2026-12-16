@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import json
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -32,6 +33,8 @@ class TestM2ServiceDeployment(unittest.TestCase):
 
         self.assertTrue(result["ok"], result["verdict"])
         self.assertEqual(result["operator_commands_during_window"], 0)
+        self.assertFalse(result["lease"]["enabled"])
+        self.assertEqual(result["lease"]["sent"], 0)
         self.assertEqual(
             result["inventory_measured"],
             ["ethernet-ring-v1", "http-wiring", "uart", "virtio-net-reflex"],
@@ -40,6 +43,26 @@ class TestM2ServiceDeployment(unittest.TestCase):
         self.assertEqual(result["inventory_gaps"], [])
         self.assertEqual(result["network_committed_sequences"], [0, 1, 2, 3])
         self.assertEqual(result["satp"], {"driver": 0, "http": 0})
+
+    def test_sustained_session_accounts_for_renewals(self) -> None:
+        def window(client, _pid):
+            yield client.get()
+            time.sleep(3.2)  # One normal 2.5 s renewal interval plus polling slack.
+            yield client.get()
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            result = run(root / "run", root / "ledger.json", requests=2,
+                         window=window, sustain=True)
+            notes = [r.args for r in read_jsonl(root / "run/transcript.jsonl")
+                     if r.args.get("text") == "HTTP service host lease"]
+        self.assertTrue(result["ok"], result["verdict"])
+        lease = result["lease"]
+        self.assertTrue(lease["enabled"])
+        self.assertGreater(lease["sent"], 0)
+        self.assertEqual(lease["answered"], lease["sent"])
+        self.assertEqual(lease["sent"], result["operator_commands_during_window"])
+        self.assertEqual(notes, [dict(lease, text="HTTP service host lease")])
 
 
 class TestCommittedM2Artifacts(unittest.TestCase):

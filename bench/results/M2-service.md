@@ -6,6 +6,15 @@ This is the completed operator-flow, commit-discipline, and inventory portion
 of M2. It is not the M2 exit claim: the Linux latency/CPU comparison remains
 open.
 
+## Follow-up on 17 December 2026
+
+In a separate [pair of 100 Hz QEMU runs](m2-service/renewal-d1bf4fb/lease.json),
+the silent window produced 1,007 exact replies before timing out. With
+five counted host reads the same client completed all 1,500 in 14.99 s.
+Run `python3 -m bench.m2_lease` after building. The sustained run consumed
+44.42 QEMU CPU seconds. [Lease accounting](../../workloads/http/README.md#keep-a-long-client-run-alive)
+does not solve busy polling or survival after host loss.
+
 ## Result
 
 `bench/m2_service.py` built one machine through the real gate and left the

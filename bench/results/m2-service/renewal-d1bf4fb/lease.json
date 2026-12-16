@@ -1,0 +1,37 @@
+{
+  "physical": false,
+  "requests": 1500,
+  "period_ns": 10000000,
+  "warmups": 20,
+  "image_sha256": {
+    "gate.elf": "44e0d4e8c7e464eb50b8ee239b8dc85dcf963bb3d5308da02145022fbc1aeb59",
+    "virtio-net.elf": "f42e6cf02be8dbb911e7d7761ea737ab844facf3d7d03131c67b9462fdc19c60",
+    "http.elf": "d741db9f1ea0a01d3c905c870e8001f9930385428f096af569e6b94ae8d14de6"
+  },
+  "silent": {
+    "sustain": false,
+    "exact_replies": 1007,
+    "last_reply_ns": 10060482119,
+    "timeout_at_request": 1008,
+    "completed": false
+  },
+  "renewed": {
+    "sustain": true,
+    "exact_replies": 1500,
+    "last_reply_ns": 14990417399,
+    "completed": true,
+    "audit_passed": true,
+    "lease": {
+      "sent": 5,
+      "answered": 5,
+      "unanswered": 0,
+      "enabled": true,
+      "window_s": 10.0,
+      "interval_s": 2.5,
+      "outstanding": false
+    },
+    "operator_commands": 5,
+    "qemu_cpu_ns": 44420975582,
+    "elapsed_ns": 14991247273
+  }
+}
