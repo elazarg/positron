@@ -1,0 +1,521 @@
+{
+ "arms": {
+  "linux": {
+   "components": {
+    "loaded_images": 7,
+    "upstream_projects": 3
+   },
+   "counts": {
+    "executed_bytes_machine": 1275016,
+    "loaded_bytes_machine": 31555966,
+    "loaded_bytes_machine_construction": 31555966
+   },
+   "executed": {
+    "by_region": {
+     "OpenSBI (M-mode, physical)": 45100,
+     "elsewhere": 0,
+     "kernel before paging (physical)": 6286,
+     "kernel image": 1209602,
+     "kernel modules": 12464,
+     "reset ROM": 24,
+     "user: /server": 1540
+    },
+    "command_line": "console=ttyS0 earlycon=sbi rdinit=/server panic=-1 loglevel=5",
+    "executed_bytes": 1275016,
+    "instructions": 433330,
+    "log_bytes": 37801555,
+    "log_sha256": "sha256:31962e10c0a16f0bdbd857a14a8c956d116f1106f31f04a6c356b9398feb4f8d",
+    "requests_served": 60
+   },
+   "images": [
+    {
+     "file_bytes": 273472,
+     "image": "OpenSBI fw_dynamic",
+     "loaded_bytes": 273472,
+     "project": "OpenSBI",
+     "rule": "firmware binary file",
+     "sha256": "sha256:8f34d231fde9554e1a3c511bb1efac489da310ab0462504c512994601e12d213"
+    },
+    {
+     "file_bytes": 31172608,
+     "image": "Linux kernel Image",
+     "loaded_bytes": 31172608,
+     "project": "Linux",
+     "rule": "flat image file (not compressed)",
+     "sha256": "sha256:6ee827a27e45cc4a359b63d32a20a5e09b724f2ca2736447673988c756b4e304"
+    },
+    {
+     "file_bytes": 53390,
+     "image": "modules/failover.ko",
+     "loaded_bytes": 5663,
+     "project": "Linux",
+     "rule": "SHF_ALLOC non-NOBITS section bytes",
+     "sha256": "sha256:9aed5d38ca685d184f603613e8db55ec74afbd73aca98b666a5a16a8911c87f3"
+    },
+    {
+     "file_bytes": 107320,
+     "image": "modules/net_failover.ko",
+     "loaded_bytes": 12041,
+     "project": "Linux",
+     "rule": "SHF_ALLOC non-NOBITS section bytes",
+     "sha256": "sha256:aa53b3e40b7b9261827e7ce9d9fff6b98c57c2113c97c6c85ef9b77138349189"
+    },
+    {
+     "file_bytes": 106320,
+     "image": "modules/virtio_mmio.ko",
+     "loaded_bytes": 10402,
+     "project": "Linux",
+     "rule": "SHF_ALLOC non-NOBITS section bytes",
+     "sha256": "sha256:4648e2b07f69f69f5928bb33174c574d453610b920e777b567e2b10cf5fc3c79"
+    },
+    {
+     "file_bytes": 928584,
+     "image": "modules/virtio_net.ko",
+     "loaded_bytes": 79712,
+     "project": "Linux",
+     "rule": "SHF_ALLOC non-NOBITS section bytes",
+     "sha256": "sha256:8263e1fd730a7623808552c0ed87b1bf7dcaf5830a17ffd82cf6dc162eab0c87"
+    },
+    {
+     "file_bytes": 7112,
+     "image": "/server (PID 1)",
+     "loaded_bytes": 2068,
+     "project": "this repository",
+     "rule": "ELF PT_LOAD file bytes",
+     "sha256": "sha256:851756c29f2fb35cb8eb6361192597e9f9225938b7a9ecd9b167110d20a55441"
+    }
+   ]
+  },
+  "linux-tuned": {
+   "components": {
+    "loaded_images": 7,
+    "upstream_projects": 3
+   },
+   "counts": {
+    "executed_bytes_machine": 1276538,
+    "loaded_bytes_machine": 31560248,
+    "loaded_bytes_machine_construction": 31560248
+   },
+   "executed": {
+    "by_region": {
+     "OpenSBI (M-mode, physical)": 44644,
+     "elsewhere": 0,
+     "kernel before paging (physical)": 6290,
+     "kernel image": 1210068,
+     "kernel modules": 12476,
+     "reset ROM": 24,
+     "user: /server": 3036
+    },
+    "command_line": "console=ttyS0 rdinit=/server panic=-1 quiet nohlt positron.tune=s",
+    "executed_bytes": 1276538,
+    "instructions": 434139,
+    "log_bytes": 38099803,
+    "log_sha256": "sha256:8caf0fa97c2218254ea1b03ff9dcaefdf80e7103b0441c9ff4da5f2af1b3e52c",
+    "requests_served": 60
+   },
+   "images": [
+    {
+     "file_bytes": 273472,
+     "image": "OpenSBI fw_dynamic",
+     "loaded_bytes": 273472,
+     "project": "OpenSBI",
+     "rule": "firmware binary file",
+     "sha256": "sha256:8f34d231fde9554e1a3c511bb1efac489da310ab0462504c512994601e12d213"
+    },
+    {
+     "file_bytes": 31172608,
+     "image": "Linux kernel Image",
+     "loaded_bytes": 31172608,
+     "project": "Linux",
+     "rule": "flat image file (not compressed)",
+     "sha256": "sha256:6ee827a27e45cc4a359b63d32a20a5e09b724f2ca2736447673988c756b4e304"
+    },
+    {
+     "file_bytes": 53390,
+     "image": "modules/failover.ko",
+     "loaded_bytes": 5663,
+     "project": "Linux",
+     "rule": "SHF_ALLOC non-NOBITS section bytes",
+     "sha256": "sha256:9aed5d38ca685d184f603613e8db55ec74afbd73aca98b666a5a16a8911c87f3"
+    },
+    {
+     "file_bytes": 107320,
+     "image": "modules/net_failover.ko",
+     "loaded_bytes": 12041,
+     "project": "Linux",
+     "rule": "SHF_ALLOC non-NOBITS section bytes",
+     "sha256": "sha256:aa53b3e40b7b9261827e7ce9d9fff6b98c57c2113c97c6c85ef9b77138349189"
+    },
+    {
+     "file_bytes": 106320,
+     "image": "modules/virtio_mmio.ko",
+     "loaded_bytes": 10402,
+     "project": "Linux",
+     "rule": "SHF_ALLOC non-NOBITS section bytes",
+     "sha256": "sha256:4648e2b07f69f69f5928bb33174c574d453610b920e777b567e2b10cf5fc3c79"
+    },
+    {
+     "file_bytes": 928584,
+     "image": "modules/virtio_net.ko",
+     "loaded_bytes": 79712,
+     "project": "Linux",
+     "rule": "SHF_ALLOC non-NOBITS section bytes",
+     "sha256": "sha256:8263e1fd730a7623808552c0ed87b1bf7dcaf5830a17ffd82cf6dc162eab0c87"
+    },
+    {
+     "file_bytes": 13576,
+     "image": "/server (PID 1)",
+     "loaded_bytes": 6350,
+     "project": "this repository",
+     "rule": "ELF PT_LOAD file bytes",
+     "sha256": "sha256:c3e03176035df9d8a8eb7f2d33214edc9520a67b66fce8b9867b72472cd9af2f"
+    }
+   ]
+  },
+  "positron": {
+   "components": {
+    "loaded_images": 3,
+    "upstream_projects": 10
+   },
+   "counts": {
+    "executed_bytes_machine": 19926,
+    "loaded_bytes_machine": 57116,
+    "loaded_bytes_machine_construction": 22190021
+   },
+   "executed": {
+    "by_region": {
+     "elsewhere": 0,
+     "gate": 7176,
+     "http": 11098,
+     "reset ROM": 24,
+     "virtio-net": 1628
+    },
+    "command_line": null,
+    "executed_bytes": 19926,
+    "instructions": 6554,
+    "log_bytes": 638790,
+    "log_sha256": "sha256:5f3c3fc33335c158d016f6f88ecf7e84728a53d95fac06e9d7fea4abbc7a336c",
+    "requests_served": 60
+   },
+   "images": [
+    {
+     "file_bytes": 83512,
+     "image": "gate",
+     "loaded_bytes": 32768,
+     "project": "this repository",
+     "rule": "ELF PT_LOAD file bytes",
+     "sha256": "sha256:2c56aa798093897aa416e7a715a9c7695d15636b10d884ba21eee7fce72f0a44"
+    },
+    {
+     "file_bytes": 25544,
+     "image": "virtio-net",
+     "loaded_bytes": 3022,
+     "project": "this repository",
+     "rule": "ELF PT_LOAD file bytes",
+     "sha256": "sha256:f42e6cf02be8dbb911e7d7761ea737ab844facf3d7d03131c67b9462fdc19c60"
+    },
+    {
+     "file_bytes": 60064,
+     "image": "http",
+     "loaded_bytes": 21326,
+     "project": "this repository plus linked crates",
+     "rule": "ELF PT_LOAD file bytes",
+     "sha256": "sha256:d741db9f1ea0a01d3c905c870e8001f9930385428f096af569e6b94ae8d14de6"
+    }
+   ]
+  }
+ },
+ "counts": {
+  "linux": {
+   "executed_bytes_machine": 1275016,
+   "loaded_bytes_machine": 31555966,
+   "loaded_bytes_machine_construction": 31555966
+  },
+  "linux-tuned": {
+   "executed_bytes_machine": 1276538,
+   "loaded_bytes_machine": 31560248,
+   "loaded_bytes_machine_construction": 31560248
+  },
+  "positron": {
+   "executed_bytes_machine": 19926,
+   "loaded_bytes_machine": 57116,
+   "loaded_bytes_machine_construction": 22190021
+  }
+ },
+ "linux_sources": {
+  "not_counted": "kernel, module and OpenSBI sources are not on this host",
+  "server_lines": {
+   "linux": 339,
+   "linux-tuned": 549
+  }
+ },
+ "positron_construction_host_software": {
+  "executable_mappings": [
+   {
+    "bytes": 7477160,
+    "file": "python3.14"
+   },
+   {
+    "bytes": 32192,
+    "file": "_bz2.cpython-314-x86_64-linux-gnu.so"
+   },
+   {
+    "bytes": 64448,
+    "file": "_hashlib.cpython-314-x86_64-linux-gnu.so"
+   },
+   {
+    "bytes": 45216,
+    "file": "_lzma.cpython-314-x86_64-linux-gnu.so"
+   },
+   {
+    "bytes": 63136,
+    "file": "_zstd.cpython-314-x86_64-linux-gnu.so"
+   },
+   {
+    "bytes": 254864,
+    "file": "ld-linux-x86-64.so.2"
+   },
+   {
+    "bytes": 83120,
+    "file": "libbz2.so.1.0.4"
+   },
+   {
+    "bytes": 2190608,
+    "file": "libc.so.6"
+   },
+   {
+    "bytes": 6390624,
+    "file": "libcrypto.so.3"
+   },
+   {
+    "bytes": 190808,
+    "file": "libexpat.so.1.11.2"
+   },
+   {
+    "bytes": 215448,
+    "file": "liblzma.so.5.8.3"
+   },
+   {
+    "bytes": 1198376,
+    "file": "libm.so.6"
+   },
+   {
+    "bytes": 121272,
+    "file": "libz.so.1.3.1"
+   },
+   {
+    "bytes": 796824,
+    "file": "libzstd.so.1.5.7"
+   }
+  ],
+  "interpreter_and_shared_object_bytes": 19124096,
+  "module_counts": {
+   "built into the interpreter": 49,
+   "extension": 4,
+   "other": 3,
+   "repository": 27,
+   "standard library": 98
+  },
+  "other_module_bytes": 15806,
+  "python": "3.14.4",
+  "repository_module_bytes": 369428,
+  "repository_modules": [
+   [
+    "bench/__init__.py",
+    0
+   ],
+   [
+    "bench/m2_service.py",
+    25967
+   ],
+   [
+    "bench/perf.py",
+    1385
+   ],
+   [
+    "bench/rawnet.py",
+    17732
+   ],
+   [
+    "harness/__init__.py",
+    0
+   ],
+   [
+    "harness/become.py",
+    16563
+   ],
+   [
+    "harness/devices/__init__.py",
+    0
+   ],
+   [
+    "harness/devices/virtio_net.py",
+    15637
+   ],
+   [
+    "harness/dtb.py",
+    28895
+   ],
+   [
+    "harness/elf.py",
+    21279
+   ],
+   [
+    "harness/notes.py",
+    24303
+   ],
+   [
+    "harness/protocol/__init__.py",
+    0
+   ],
+   [
+    "harness/protocol/codec.py",
+    14381
+   ],
+   [
+    "harness/protocol/schema.py",
+    13676
+   ],
+   [
+    "harness/rig/__init__.py",
+    879
+   ],
+   [
+    "harness/rig/gateport.py",
+    57367
+   ],
+   [
+    "harness/rig/machine.py",
+    18454
+   ],
+   [
+    "harness/rig/qmp.py",
+    8482
+   ],
+   [
+    "harness/rig/rsp.py",
+    39074
+   ],
+   [
+    "harness/transcript/__init__.py",
+    0
+   ],
+   [
+    "harness/transcript/record.py",
+    6130
+   ],
+   [
+    "harness/transcript/writer.py",
+    25423
+   ],
+   [
+    "harness/verbs/__init__.py",
+    0
+   ],
+   [
+    "harness/verbs/api.py",
+    11035
+   ],
+   [
+    "harness/verbs/transcribe.py",
+    10691
+   ],
+   [
+    "tools/__init__.py",
+    0
+   ],
+   [
+    "tools/inventory.py",
+    12075
+   ]
+  ],
+  "standard_library_module_bytes": 2623575,
+  "total_bytes": 22132905
+ },
+ "positron_sources": {
+  "rows": [
+   {
+    "component": "gate",
+    "lines": 3339,
+    "project": "this repository",
+    "source": "gate/src"
+   },
+   {
+    "component": "virtio-net",
+    "lines": 691,
+    "project": "this repository",
+    "source": "recipes/virtio-net/src"
+   },
+   {
+    "component": "http",
+    "lines": 354,
+    "project": "this repository",
+    "source": "workloads/http/src"
+   },
+   {
+    "component": "bitflags 1.3.2",
+    "lines": 404,
+    "note": "whole crate source; features compiled out are still counted",
+    "project": "crate bitflags",
+    "source": "cargo registry"
+   },
+   {
+    "component": "byteorder 1.5.0",
+    "lines": 1089,
+    "note": "whole crate source; features compiled out are still counted",
+    "project": "crate byteorder",
+    "source": "cargo registry"
+   },
+   {
+    "component": "cfg-if 1.0.4",
+    "lines": 46,
+    "note": "whole crate source; features compiled out are still counted",
+    "project": "crate cfg-if",
+    "source": "cargo registry"
+   },
+   {
+    "component": "hash32 0.3.1",
+    "lines": 248,
+    "note": "whole crate source; features compiled out are still counted",
+    "project": "crate hash32",
+    "source": "cargo registry"
+   },
+   {
+    "component": "heapless 0.9.3",
+    "lines": 7829,
+    "note": "whole crate source; features compiled out are still counted",
+    "project": "crate heapless",
+    "source": "cargo registry"
+   },
+   {
+    "component": "managed 0.8.0",
+    "lines": 792,
+    "note": "whole crate source; features compiled out are still counted",
+    "project": "crate managed",
+    "source": "cargo registry"
+   },
+   {
+    "component": "smoltcp 0.13.1",
+    "lines": 35071,
+    "note": "whole crate source; features compiled out are still counted",
+    "project": "crate smoltcp",
+    "source": "cargo registry"
+   },
+   {
+    "component": "stable_deref_trait 1.2.1",
+    "lines": 68,
+    "note": "whole crate source; features compiled out are still counted",
+    "project": "crate stable_deref_trait",
+    "source": "cargo registry"
+   },
+   {
+    "component": "Rust core and compiler_builtins",
+    "lines": null,
+    "note": "linked into each image; not counted",
+    "project": "Rust standard library",
+    "source": "pinned toolchain"
+   }
+  ]
+ },
+ "schema": "specialization-simplicity-v1"
+}

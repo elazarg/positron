@@ -1,0 +1,108 @@
+{
+  "as_expected": true,
+  "backend": "file",
+  "build": "record-store",
+  "case": "damage-hole",
+  "expected": "pass",
+  "failed": [],
+  "ok": true,
+  "required": [
+    "damaged history is quarantined and never rewritten",
+    "no operator verb was issued while the client was served"
+  ],
+  "terms": {
+    "a failed write is never acknowledged": {
+      "detail": "no fault was injected",
+      "outcome": "unknown"
+    },
+    "a put on full media is refused": {
+      "detail": "no put past capacity was attempted",
+      "outcome": "unknown"
+    },
+    "a retry returns the original receipt": {
+      "detail": "no id received a receipt twice",
+      "outcome": "unknown"
+    },
+    "a store that cannot be read is not reported as empty": {
+      "detail": "no read failure was injected at boot",
+      "outcome": "unknown"
+    },
+    "acknowledged records are retrievable in the final boot": {
+      "detail": "1 acknowledged record(s) were not returned intact",
+      "evidence": {
+        "acknowledged": 4,
+        "lost": [
+          {
+            "id": "0630ca42fa72e90ef9d63e83e5b74445",
+            "status": "quarantined"
+          }
+        ]
+      },
+      "outcome": "fail"
+    },
+    "ambiguous puts were retried to a definite outcome": {
+      "detail": "0 ambiguous id(s), each later answered definitely",
+      "evidence": {
+        "ambiguous": 0
+      },
+      "outcome": "pass"
+    },
+    "conflicting reuse of an id is refused": {
+      "detail": "no conflicting put was attempted",
+      "outcome": "unknown"
+    },
+    "damaged history is quarantined and never rewritten": {
+      "detail": "reported 'quarantined', refused new writes and left the image byte-identical",
+      "evidence": {
+        "image": "27c0f862b199a237f2098dc391c0c48b3d30b090675c21700a540a71cb5ef8cf"
+      },
+      "outcome": "pass"
+    },
+    "framing does not depend on packet boundaries": {
+      "detail": "the 'byte-at-a-time' probe was not run",
+      "outcome": "unknown"
+    },
+    "no operator verb was issued while the client was served": {
+      "detail": "0 operator verbs across 2 boot(s); 0 keepalive read(s) renewed the gate's lease",
+      "evidence": {
+        "boots": 2,
+        "keepalive_reads": 0
+      },
+      "outcome": "pass"
+    },
+    "no write is acknowledged without flush support": {
+      "detail": "no boot reported a device without flush",
+      "outcome": "unknown"
+    },
+    "one logical commit per id on the media": {
+      "detail": "1 acknowledged id(s) disagree with the media",
+      "evidence": {
+        "wrong": [
+          {
+            "id": "0630ca42fa72e90ef9d63e83e5b74445",
+            "why": "acknowledged but not on the media"
+          }
+        ]
+      },
+      "outcome": "fail"
+    },
+    "oversized input is rejected and the stream stays usable": {
+      "detail": "the oversized probe was not run",
+      "outcome": "unknown"
+    },
+    "receipts bind the id to the digest of the bytes sent": {
+      "detail": "4 receipt(s) name the id, length and SHA-256 sent",
+      "evidence": {
+        "checked": 4
+      },
+      "outcome": "pass"
+    },
+    "the cut landed where the case says": {
+      "detail": "no cut was recorded",
+      "outcome": "unknown"
+    }
+  },
+  "trial": "damage-hole@file#3",
+  "unknown": [],
+  "verdict": "pass"
+}

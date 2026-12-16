@@ -42,8 +42,22 @@ Order 3 and the research row have not started.
   passing case, a counterexample and a missing-evidence case. The
   [status table](REVIEW.md#status-after-the-repair) lists what each repair
   leaves open.
-- **3 and research, not started.** E0–E3 need a worker model run against
-  the corrected rubrics. The physical RV64 hello needs the board.
+- **3, in progress.** [E0 and E1](bench/results/OPERATOR-E0-E1.md) run with a
+  scripted worker, and [E2](bench/results/OPERATOR-E2.md) passes in
+  emulation with no worker; see the track below for what each exit still
+  lacks. The [hosted two-computer loop](bench/results/X86-WORLD.md) is
+  measured in emulation with scripted workers: a relay attaches to a VM it
+  does not own, and the world survives replacement of the worker, of the
+  relay and of both. E3 is being built. No worker model has run.
+- **Research: specialization scored once, undetermined.** A
+  [predeclared benchmark](bench/results/SPECIALIZATION-v1.md) against
+  untuned and tuned Linux over 30 interleaved blocks found POSITRON faster
+  per request under emulation, 12.8× worse in host CPU per request at
+  100 requests a second, and smaller only if the host operator is not
+  counted. Open after it: an interrupt-driven cargo, a rebuilt-kernel or
+  unikernel arm, a hardware measurement, and removing the dependence on an
+  operator that speaks every ten seconds. The physical RV64 hello needs
+  the board, which is not attached to the development machine.
 
 Track each repair with its reproducer, positive and negative controls,
 and remaining assumptions. Keep the original evidence available when
@@ -205,7 +219,8 @@ Work items:
    both guests. POSITRON measured p50/p99 ratios of `1.128×/0.608×`, QEMU CPU
    `1.269×`, and exactly zero operator commands, mind invocations, or mind
    tokens in the window. This is a single TCG run; POSITRON was slower than
-   Linux at p50 and in CPU, and criterion 3 stays open.
+   Linux at p50 and in CPU. Criterion 3 was later scored over repeated
+   matched trials and is [undetermined](bench/results/SPECIALIZATION-v1.md).
 8. **DONE:** `tools/inventory` accepts semantic component names only when their
    claimed poke/entry/route/backend evidence exists in the transcript. The M2
    measured and declared inventories agree with no gap.
@@ -527,7 +542,7 @@ intent from terminal interaction.
 | **First blind trial completed** — [Optimistic Fulfillment](worlds/unix/OPTIMISTIC.md) | Client and external operator | [Partial success](bench/results/OPTIMISTIC-v0.md). New behavior worked in-session. Login, long holds, an incompatible library and missing system views exposed the operator. Next, measure first useful output and follow-up consistency on another undisclosed task. |
 | **Next** — measure model judgment and latency | E0 supervisor and independent client | Give the model and a scripted worker the same mission, exceptions and telemetry. Vary the response deadline. Compare immediate answers, new programs and delegation on unseen clients. Report late decisions, time to install, repeat latency and client-visible errors. Feed client observations back before promotion. The optional Astra adapter has only been tested offline. |
 | **After E1** — replace the decision worker | E1 supervisor | Interrupt after a settings change with a pipe active and a file unlinked but still open. The successor verifies the effect without reissuing client work. Keep provider state live. |
-| **Unix prototype** — [durable home](bench/results/DURABLE.md) | Local SQLite and independent boot receipts | Exercise power loss and alternate storage. E2 record-service persistence remains open. |
+| **Unix prototype** — [durable home](bench/results/DURABLE.md) | Local SQLite and independent boot receipts | Exercise power loss and alternate storage. E2 record-service persistence is tested in emulation. |
 | **After E3** — replace the whole provider process | World transition mechanism and E4 supervisor | Transfer task frames, mappings, descriptor aliasing, pipe bytes, terminal state and in-flight effects. Revoke the old writer. Then move the syscall path inside and measure the remaining host dependence. |
 
 The Unix session can ship independently of E0. E0's TCP experiment still
@@ -618,17 +633,33 @@ the mission even if a small program meets it more cheaply.
    its own inspection policy, restores client service under load, preserves
    monitoring and leaves a checkable prediction and outcome. Include a
    healthy control. Publish model failures even if the scripted path works.
+   *Status, 16 December 2026:* the runner, a scripted policy and a command
+   adapter are built, and the scripted worker meets the exit with a 5 ms
+   p95 budget (the proposed 10 ms could not tell the conditions apart).
+   [Report](bench/results/OPERATOR-E0-E1.md). No model has run, so the
+   live-worker part of the exit is open.
 - [ ] **E1 — Make the operator replaceable mid-decision.** Exercise the
    same runner at each interruption point from recorded intent through client
    verification. Force a stale worker to reply after replacement. Exit when
    every cut yields one accountable effect or explicit uncertainty, no stale
    authority, and a fresh worker finishes verifiable outstanding work. Test a
    worker-requested change of its own execution profile as a separate case.
+   *Status:* worker cuts and bridge faults gave one accountable effect or
+   explicit uncertainty in 13 of 14 runs, and all 28 late proposals were
+   rejected. Losing the supervisor is not recovered: nothing reattaches
+   and the gate parks the world after its silence window. The profile
+   change is not built yet.
 - [ ] **E2 — Give the machine a durable obligation.** In parallel with E1,
    replace the stream application with a bounded record service and add a
    guest block driver. Drive it from a client that retains receipts. Exit
    with the AI disabled, after testing lost replies, full media, failed
    writes and abrupt QEMU restarts against the same disk image.
+   *Status, 16 December 2026:* done in emulation with no worker:
+   [report](bench/results/OPERATOR-E2.md). 126 trials of 42 kinds behaved
+   as expected, and a build that acknowledges before its second flush is
+   caught. Power loss is a kill of QEMU over a backend that discards
+   unflushed writes; physical media, torn writes and a lying flush are
+   untested.
 - [ ] **E3 — Freeze and compare.** Combine E1 and E2. Run matched held-out
    incidents, a change in operating conditions during a repair, and healthy
    controls across all arms. Score client outcomes, operator continuity and

@@ -41,6 +41,11 @@ jobs:
           ./positron build gate --platform x86-uefi
           ./positron build gate --platform x86-link
           ./positron bench x86-boot --accel tcg --timeout 45
+      - name: hosted world survives worker and relay replacement
+        # The only place these run against images built from this commit's
+        # source: the development machine has no clang and uses older images.
+        timeout-minutes: 15
+        run: python -m tools.ci_tests tests.test_x86_world_live
 
 
   formal:

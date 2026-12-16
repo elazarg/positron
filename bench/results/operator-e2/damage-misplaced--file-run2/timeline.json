@@ -1,0 +1,183 @@
+{
+  "backend": "file",
+  "boots": [
+    {
+      "attach_error": null,
+      "backend": {
+        "backend": "QEMU raw file",
+        "cache": "writeback",
+        "flush": "fdatasync of the image file",
+        "unflushed_writes_at_power_loss": "kept: a completed write is already in the host's page cache when QEMU is killed",
+        "write_cache": "host page cache; QEMU keeps no copy of a completed write"
+      },
+      "boot": 1,
+      "boot_id": "2cf7bca4d9eeec52",
+      "close_errors": [],
+      "device_options": "defaults",
+      "ended": "shutdown",
+      "exit_observed": true,
+      "fresh_ram": "a new QEMU process",
+      "images": {
+        "build/gate/gate.elf": "sha256:2c56aa798093897aa416e7a715a9c7695d15636b10d884ba21eee7fce72f0a44",
+        "build/recipes/terminal-stream.elf": "sha256:9fa592e6de9787e1589c26a6e418500ee793cc16973f4acb0fdcb16b2e2074b5",
+        "build/recipes/virtio-net.elf": "sha256:f42e6cf02be8dbb911e7d7761ea737ab844facf3d7d03131c67b9462fdc19c60",
+        "build/workloads/record-store.elf": "sha256:c0ed1ee373f4aab2a8d0660731ac29a3c115e8f7ef5b31f8384db1937acfdd1c"
+      },
+      "io_timeout_ms": 5000,
+      "keepalive_errors": [],
+      "keepalive_reads": 0,
+      "lease": {
+        "keepalive_interval_s": 2.5,
+        "window_s": 10.0
+      },
+      "other_events": [],
+      "qemu_args": [
+        "-netdev",
+        "socket,id=n0,connect=127.0.0.1:46465",
+        "-device",
+        "virtio-net-device,netdev=n0,mac=52:54:00:12:34:56",
+        "-drive",
+        "file=./run/e2-full/damage-misplaced--file-run2/disk.img,format=raw,if=none,id=d0,cache=writeback",
+        "-device",
+        "virtio-blk-device,drive=d0"
+      ],
+      "stat": {
+        "anomalies": 0,
+        "boot_id": "2cf7bca4d9eeec52",
+        "capacity_sectors": 65,
+        "committed": 0,
+        "features": 512,
+        "flush_negotiated": true,
+        "in_doubt": 0,
+        "max_payload": 1024,
+        "slot_count": 16,
+        "state": 0,
+        "state_names": [],
+        "store_id": "c189ccf0ca16f39d",
+        "tail": 0
+      },
+      "stats": {
+        "anomalies": 0,
+        "capacity_sectors": 65,
+        "committed": 4,
+        "device_base": 268464128,
+        "device_requests": 33,
+        "device_resets": 0,
+        "error": 0,
+        "features": 512,
+        "flushes": 8,
+        "input_bytes": 970,
+        "output_bytes": 444,
+        "oversized_frames": 0,
+        "ready": 1,
+        "replies": 5,
+        "requests": 5,
+        "skipped_bytes": 0,
+        "state": 0,
+        "tail": 4
+      },
+      "transcript_records": 0,
+      "watchdog_ticks": 0
+    },
+    {
+      "attach_error": null,
+      "backend": {
+        "backend": "QEMU raw file",
+        "cache": "writeback",
+        "flush": "fdatasync of the image file",
+        "unflushed_writes_at_power_loss": "kept: a completed write is already in the host's page cache when QEMU is killed",
+        "write_cache": "host page cache; QEMU keeps no copy of a completed write"
+      },
+      "boot": 2,
+      "boot_id": "f4ee91e45f749d23",
+      "close_errors": [],
+      "device_options": "defaults",
+      "ended": "shutdown",
+      "exit_observed": true,
+      "fresh_ram": "a new QEMU process",
+      "images": {
+        "build/gate/gate.elf": "sha256:2c56aa798093897aa416e7a715a9c7695d15636b10d884ba21eee7fce72f0a44",
+        "build/recipes/terminal-stream.elf": "sha256:9fa592e6de9787e1589c26a6e418500ee793cc16973f4acb0fdcb16b2e2074b5",
+        "build/recipes/virtio-net.elf": "sha256:f42e6cf02be8dbb911e7d7761ea737ab844facf3d7d03131c67b9462fdc19c60",
+        "build/workloads/record-store.elf": "sha256:c0ed1ee373f4aab2a8d0660731ac29a3c115e8f7ef5b31f8384db1937acfdd1c"
+      },
+      "io_timeout_ms": 5000,
+      "keepalive_errors": [],
+      "keepalive_reads": 0,
+      "lease": {
+        "keepalive_interval_s": 2.5,
+        "window_s": 10.0
+      },
+      "other_events": [],
+      "qemu_args": [
+        "-netdev",
+        "socket,id=n0,connect=127.0.0.1:46465",
+        "-device",
+        "virtio-net-device,netdev=n0,mac=52:54:00:12:34:56",
+        "-drive",
+        "file=./run/e2-full/damage-misplaced--file-run2/disk.img,format=raw,if=none,id=d0,cache=writeback",
+        "-device",
+        "virtio-blk-device,drive=d0"
+      ],
+      "stat": {
+        "anomalies": 1,
+        "boot_id": "f4ee91e45f749d23",
+        "capacity_sectors": 65,
+        "committed": 4,
+        "features": 512,
+        "flush_negotiated": true,
+        "in_doubt": 0,
+        "max_payload": 1024,
+        "slot_count": 16,
+        "state": 1,
+        "state_names": [
+          "quarantined"
+        ],
+        "store_id": "c189ccf0ca16f39d",
+        "tail": 5
+      },
+      "stats": {
+        "anomalies": 1,
+        "capacity_sectors": 65,
+        "committed": 4,
+        "device_base": 268464128,
+        "device_requests": 25,
+        "device_resets": 0,
+        "error": 0,
+        "features": 512,
+        "flushes": 0,
+        "input_bytes": 277,
+        "output_bytes": 1270,
+        "oversized_frames": 0,
+        "ready": 1,
+        "replies": 6,
+        "requests": 6,
+        "skipped_bytes": 0,
+        "state": 1,
+        "tail": 5
+      },
+      "transcript_records": 0,
+      "watchdog_ticks": 0
+    }
+  ],
+  "build": "record-store",
+  "case": "damage-misplaced",
+  "cuts": [],
+  "faults": [],
+  "quarantine": {
+    "corrupt_ids": [],
+    "damage": "misplaced",
+    "expect_state": "quarantined",
+    "image_after": "dedbf350813daa687fd6e2b9f028e21fdb73613df05f83c2984765bd91b600e5",
+    "image_before": "dedbf350813daa687fd6e2b9f028e21fdb73613df05f83c2984765bd91b600e5",
+    "intact": {
+      "3b44479bee56442aee19bbd14add1290": "c869b8688745700e628d0e396c8b64cdd2266d1c0dac444eb8d8c89e2c15a52c",
+      "4ca41ca1cb51a8843134e84ee5db7860": "a6cb52d5492c74c076a8946d038329b6cde30aaccf5f628bd40bdd37b32de1fa",
+      "bd8d1be9dbc9cef918cacaad993766ed": "d87265b4833e760889edcd1a96eeebf72c8ce3d449265219ec142b7137731bbd",
+      "e75731a2a96133fcbbb760a4e21a946e": "e74b8ea2c7e182b7fe3431d281f6af3256d07a9e1ad021d72e8f45a1540146e2"
+    }
+  },
+  "seed": 2,
+  "slots": 16,
+  "store_id": "c189ccf0ca16f39d"
+}

@@ -1,0 +1,51 @@
+{
+  "anomalies": [],
+  "commits": [
+    {
+      "id": "11fd3238643b1dcc1f22b157712c762c",
+      "len": 100,
+      "seq": 1,
+      "sha256": "eae27d5d6e10bf4039da30a44b169c85a540c16fc2eda0acf8e8d94a4293b5df",
+      "slot": 0
+    },
+    {
+      "id": "9a38e6ed44021f73ec502f14a807209d",
+      "len": 0,
+      "seq": 2,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "slot": 1
+    },
+    {
+      "id": "dbaa36be56f1ceacf7641bb58e77549b",
+      "len": 1,
+      "seq": 3,
+      "sha256": "f67ab10ad4e4c53121b6a5fe4da9c10ddee905b978d3788d2723d7bfacbe28a9",
+      "slot": 2
+    },
+    {
+      "id": "6472b5e789046ecc31ec4a653b01868e",
+      "len": 511,
+      "seq": 4,
+      "sha256": "de54d59ef7a535769ca11e4a8fc34a09d3003a6c3c9f8dfe7b274312d5094df3",
+      "slot": 3
+    },
+    {
+      "id": "5fdb700818f5eb32e03932ba094c1a96",
+      "len": 512,
+      "seq": 5,
+      "sha256": "d0863927b8a694e90dd699f3e4fee4cb5b67b29d34b839c1e4babee4686bae2a",
+      "slot": 4
+    },
+    {
+      "id": "0cee95aa715cab3d6a87d4dd6900049c",
+      "len": 1024,
+      "seq": 6,
+      "sha256": "d32c1901cf33af8d57df3206bc87eb9a3de0c4f027710419bcd3f0ee74523812",
+      "slot": 5
+    }
+  ],
+  "quarantined_ids": [],
+  "slot_count": 16,
+  "store_id": "e8387618a49921dd",
+  "tail": 6
+}

@@ -1,0 +1,103 @@
+{
+  "as_expected": true,
+  "backend": "file",
+  "build": "record-store",
+  "case": "cut-after-acknowledgement",
+  "expected": "pass",
+  "failed": [],
+  "ok": true,
+  "required": [
+    "acknowledged records are retrievable in the final boot",
+    "receipts bind the id to the digest of the bytes sent",
+    "one logical commit per id on the media",
+    "ambiguous puts were retried to a definite outcome",
+    "the cut landed where the case says",
+    "no operator verb was issued while the client was served"
+  ],
+  "terms": {
+    "a failed write is never acknowledged": {
+      "detail": "no fault was injected",
+      "outcome": "unknown"
+    },
+    "a put on full media is refused": {
+      "detail": "no put past capacity was attempted",
+      "outcome": "unknown"
+    },
+    "a retry returns the original receipt": {
+      "detail": "no id received a receipt twice",
+      "outcome": "unknown"
+    },
+    "a store that cannot be read is not reported as empty": {
+      "detail": "no read failure was injected at boot",
+      "outcome": "unknown"
+    },
+    "acknowledged records are retrievable in the final boot": {
+      "detail": "5 acknowledged record(s) read back exactly in boot 2",
+      "evidence": {
+        "acknowledged": 5,
+        "final_boot": 2
+      },
+      "outcome": "pass"
+    },
+    "ambiguous puts were retried to a definite outcome": {
+      "detail": "0 ambiguous id(s), each later answered definitely",
+      "evidence": {
+        "ambiguous": 0
+      },
+      "outcome": "pass"
+    },
+    "conflicting reuse of an id is refused": {
+      "detail": "no conflicting put was attempted",
+      "outcome": "unknown"
+    },
+    "damaged history is quarantined and never rewritten": {
+      "detail": "no damaged image was presented",
+      "outcome": "unknown"
+    },
+    "framing does not depend on packet boundaries": {
+      "detail": "the 'byte-at-a-time' probe was not run",
+      "outcome": "unknown"
+    },
+    "no operator verb was issued while the client was served": {
+      "detail": "0 operator verbs across 2 boot(s); 0 keepalive read(s) renewed the gate's lease",
+      "evidence": {
+        "boots": 2,
+        "keepalive_reads": 0
+      },
+      "outcome": "pass"
+    },
+    "no write is acknowledged without flush support": {
+      "detail": "no boot reported a device without flush",
+      "outcome": "unknown"
+    },
+    "one logical commit per id on the media": {
+      "detail": "5 commit(s), none repeated; 5 acknowledged id(s) each found once",
+      "evidence": {
+        "acknowledged": 5,
+        "commits": 5
+      },
+      "outcome": "pass"
+    },
+    "oversized input is rejected and the stream stays usable": {
+      "detail": "the oversized probe was not run",
+      "outcome": "unknown"
+    },
+    "receipts bind the id to the digest of the bytes sent": {
+      "detail": "5 receipt(s) name the id, length and SHA-256 sent",
+      "evidence": {
+        "checked": 5
+      },
+      "outcome": "pass"
+    },
+    "the cut landed where the case says": {
+      "detail": "1 cut(s) at the named request, each followed by a kill",
+      "evidence": {
+        "cuts": 1
+      },
+      "outcome": "pass"
+    }
+  },
+  "trial": "cut-after-acknowledgement@file#3",
+  "unknown": [],
+  "verdict": "pass"
+}

@@ -1,0 +1,19 @@
+{"type":"start","worker":"w1","t":6771.694365079,"pid":101932,"generation":1,"knows":["0","1","2","3","4","5","6","7","8","9"],"inherited":[],"successor":false,"think":0.0,"fault":null}
+{"type":"hello","worker":"w1","t":6771.74441708,"relay":"r1","lease":1,"worker_gap":{"kind":"worker","to":6771.734868878,"pending":"2","from":6771.632079145},"relay_gap":null,"resolved":[],"unsettled":[]}
+{"type":"observation","worker":"w1","t":6771.745111545,"session":"c0810894","next":1,"input":"2","observation":{"session":"c0810894","next":1,"value":43,"last":"boot","state":"ready","input":"2","resident":"none"}}
+{"type":"decision","worker":"w1","t":6771.745956515,"session":"c0810894","next":1,"input":"2","source":"rule","command":"add 16"}
+{"type":"result","worker":"w1","t":6772.107294524,"session":"c0810894","next":1,"outcome":"committed","dropped":[]}
+{"type":"observation","worker":"w1","t":6772.108347727,"session":"c0810894","next":2,"input":"3","observation":{"session":"c0810894","next":2,"value":59,"last":"add","state":"returned","input":"3","resident":"none"}}
+{"type":"decision","worker":"w1","t":6772.108988527,"session":"c0810894","next":2,"input":"3","source":"rule","command":"xor 3"}
+{"type":"result","worker":"w1","t":6772.472391362,"session":"c0810894","next":2,"outcome":"committed","dropped":[]}
+{"type":"observation","worker":"w1","t":6772.524213265,"session":"c0810894","next":3,"input":"2","observation":{"session":"c0810894","next":3,"value":56,"last":"xor","state":"returned","input":"2","resident":"none"}}
+{"type":"decision","worker":"w1","t":6772.525138218,"session":"c0810894","next":3,"input":"2","source":"rule","command":"add 4"}
+{"type":"lost","worker":"w1","t":6772.84137158,"why":"ConnectionError: Peer disconnected"}
+{"type":"hello","worker":"w1","t":6773.106535866,"relay":"r2","lease":1,"worker_gap":{"kind":"worker","to":6773.090080512,"pending":"5","from":6772.941743761},"relay_gap":{"kind":"relay","to":6772.940798182,"from":6772.535885887},"resolved":[{"sequence":3,"command":"add 4","outcome":"committed","how":"NEXT advanced by one and the state matches the prediction"}],"unsettled":[]}
+{"type":"inquiry","worker":"w1","t":6773.107489733,"session":"c0810894","next":3,"answer":{"record":"found","receipt":{"session":"c0810894","sequence":3,"command":"add 4","outcome":"committed","reply":{"session":"c0810894","next":4,"value":60,"last":"add","state":"returned"},"acknowledgement":"not sent","missing":["gate reply: lost with the earlier relay. This state was read back by its successor"]}}}
+{"type":"observation","worker":"w1","t":6773.108104632,"session":"c0810894","next":4,"input":"5","observation":{"session":"c0810894","next":4,"value":60,"last":"add","state":"returned","input":"5","resident":"none"}}
+{"type":"decision","worker":"w1","t":6773.108778491,"session":"c0810894","next":4,"input":"5","source":"rule","command":"spin"}
+{"type":"result","worker":"w1","t":6773.478133026,"session":"c0810894","next":4,"outcome":"committed","dropped":[]}
+{"type":"observation","worker":"w1","t":6773.518309693,"session":"c0810894","next":5,"input":"3","observation":{"session":"c0810894","next":5,"value":60,"last":"spin","state":"preempted","input":"3","resident":"none"}}
+{"type":"decision","worker":"w1","t":6773.519231914,"session":"c0810894","next":5,"input":"3","source":"rule","command":"xor 1"}
+{"type":"result","worker":"w1","t":6773.875922237,"session":"c0810894","next":5,"outcome":"committed","dropped":[]}

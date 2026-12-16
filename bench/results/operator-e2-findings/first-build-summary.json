@@ -1,0 +1,32 @@
+{
+  "environment": {
+    "cpus": 14,
+    "git_commit": "c67345a569b71121d09bafba8edba5048e2ef488",
+    "host": "Linux 7.0.0-48-generic x86_64",
+    "python": "3.14.4",
+    "qemu": "QEMU emulator version 10.2.1 (Debian 1:10.2.1+ds-1ubuntu3.4)",
+    "rustc": "rustc 1.97.1 (8bab26f4f 2026-07-14)",
+    "worker": "none: no model, no scripted worker, no decision process",
+    "working_tree_clean": false
+  },
+  "repeat": 1,
+  "seed": 1,
+  "started": "2026-12-16T12:17:46+0200",
+  "trials": [
+    {
+      "as_expected": false,
+      "backend": "nbd-volatile",
+      "build": "record-store",
+      "case": "unreadable-at-boot",
+      "expected": "pass",
+      "failed": [
+        "a store that cannot be read is not reported as empty"
+      ],
+      "fixture_error": null,
+      "seconds": 9.6,
+      "trial": "unreadable-at-boot@nbd-volatile",
+      "unknown": [],
+      "verdict": "fail"
+    }
+  ]
+}

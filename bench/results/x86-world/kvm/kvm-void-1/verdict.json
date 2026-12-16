@@ -1,0 +1,103 @@
+{
+ "scenario": "void",
+ "term": "healthy",
+ "expected": "pass",
+ "verdict": "pass",
+ "as_expected": true,
+ "reasons": [],
+ "measures": {
+  "inputs": 6,
+  "applied": 4,
+  "lost_inputs": 0,
+  "repeated_inputs": 0,
+  "interventions": 0,
+  "illegal_steps": 0,
+  "typeahead": 0,
+  "typeahead_applied": 0,
+  "void_keys": 2,
+  "rejections": 2,
+  "sessions": 1,
+  "latency": {
+   "count": 4,
+   "min": 0.3887,
+   "median": 0.393,
+   "max": 1.1203
+  }
+ },
+ "coverage": {
+  "samples": 52,
+  "screens": 46,
+  "period": 0.05,
+  "max_gap": 0.0584,
+  "blind": 0,
+  "blind_seconds": 0,
+  "unobserved": [],
+  "rejections_not_seen": 0
+ },
+ "withheld": [],
+ "continuity": {
+  "inputs": 6,
+  "applied": 4,
+  "lost_inputs": 0,
+  "repeated_inputs": 0,
+  "interventions": 0,
+  "illegal_steps": 0,
+  "typeahead": 0,
+  "typeahead_applied": 0,
+  "void_keys": 2,
+  "rejections": 2,
+  "sessions": 1
+ },
+ "takeovers": [
+  {
+   "relay": "r1",
+   "entry_found": "",
+   "resolved": [],
+   "unsettled": [],
+   "seconds_without_relay": null
+  }
+ ],
+ "latencies": [
+  {
+   "key": "9",
+   "seconds": 0.1629,
+   "outcome": "rejected",
+   "typeahead": false
+  },
+  {
+   "key": "8",
+   "seconds": 0.1084,
+   "outcome": "rejected",
+   "typeahead": false
+  },
+  {
+   "key": "2",
+   "seconds": 0.3909,
+   "outcome": "applied",
+   "typeahead": false
+  },
+  {
+   "key": "3",
+   "seconds": 0.3887,
+   "outcome": "applied",
+   "typeahead": false
+  },
+  {
+   "key": "7",
+   "seconds": 1.1203,
+   "outcome": "applied",
+   "typeahead": false
+  },
+  {
+   "key": "8",
+   "seconds": 0.393,
+   "outcome": "applied",
+   "typeahead": false
+  }
+ ],
+ "accel": "kvm",
+ "repetition": 1,
+ "supervisor_problem": null,
+ "started": 1797420061.0347817,
+ "seconds": 4.14
+}

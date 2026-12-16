@@ -1,0 +1,25 @@
+{"type":"attach","relay":"r1","pid":101003,"t":6681.628451044,"wall":1797420004.2961478,"found":{"session":"d544d9a0","next":1,"value":43,"last":"boot","state":"ready","entry":""},"resolved":[],"unsettled":[],"resident":"none","damaged":false,"gap":null,"unrecorded":[]}
+{"type":"alive","relay":"r1","t":6681.638922017}
+{"type":"gap","relay":"r1","t":6681.752838802,"kind":"worker","to":6681.742967191,"pending":"2","from":6681.638381044}
+{"type":"worker","relay":"r1","t":6681.753864872,"event":"attached","lease":1,"worker":"w1","generation":1}
+{"type":"intent","relay":"r1","t":6681.773981607,"session":"d544d9a0","sequence":1,"command":"add 16","outcome":"unknown","reply":null,"acknowledgement":"not sent","missing":[],"predicted":{"session":"d544d9a0","next":2,"value":59,"last":"add","state":"returned"},"origin":"input","key":"2"}
+{"type":"receipt","relay":"r1","t":6682.121431149,"session":"d544d9a0","sequence":1,"command":"add 16","outcome":"committed","reply":{"session":"d544d9a0","next":2,"value":59,"last":"add","state":"returned"},"acknowledgement":"not sent","missing":[]}
+{"type":"receipt","relay":"r1","t":6682.13113355,"session":"d544d9a0","sequence":1,"command":"add 16","outcome":"committed","reply":{"session":"d544d9a0","next":2,"value":59,"last":"add","state":"returned"},"acknowledgement":"sent","missing":[]}
+{"type":"intent","relay":"r1","t":6682.188193588,"session":"d544d9a0","sequence":2,"command":"xor 3","outcome":"unknown","reply":null,"acknowledgement":"not sent","missing":[],"predicted":{"session":"d544d9a0","next":3,"value":56,"last":"xor","state":"returned"},"origin":"input","key":"3"}
+{"type":"receipt","relay":"r1","t":6682.532388458,"session":"d544d9a0","sequence":2,"command":"xor 3","outcome":"committed","reply":{"session":"d544d9a0","next":3,"value":56,"last":"xor","state":"returned"},"acknowledgement":"not sent","missing":[]}
+{"type":"receipt","relay":"r1","t":6682.541734132,"session":"d544d9a0","sequence":2,"command":"xor 3","outcome":"committed","reply":{"session":"d544d9a0","next":3,"value":56,"last":"xor","state":"returned"},"acknowledgement":"sent","missing":[]}
+{"type":"worker","relay":"r1","t":6682.552091055,"event":"lost","lease":1,"why":"BrokenPipeError: [Errno 32] Broken pipe"}
+{"type":"dropped","relay":"r1","t":6682.693931501,"keys":"5","reason":"type-ahead: a key was already held"}
+{"type":"alive","relay":"r1","t":6682.743128644}
+{"type":"alive","relay":"r1","t":6683.759416895}
+{"type":"alive","relay":"r1","t":6684.77978774}
+{"type":"alive","relay":"r1","t":6685.788170217}
+{"type":"gap","relay":"r1","t":6686.752906088,"kind":"worker","to":6686.745033907,"pending":"2","from":6682.552075013}
+{"type":"worker","relay":"r1","t":6686.753771262,"event":"attached","lease":2,"worker":"w2","generation":2}
+{"type":"intent","relay":"r1","t":6686.775162438,"session":"d544d9a0","sequence":3,"command":"add 4","outcome":"unknown","reply":null,"acknowledgement":"not sent","missing":[],"predicted":{"session":"d544d9a0","next":4,"value":60,"last":"add","state":"returned"},"origin":"input","key":"2"}
+{"type":"receipt","relay":"r1","t":6687.116780082,"session":"d544d9a0","sequence":3,"command":"add 4","outcome":"committed","reply":{"session":"d544d9a0","next":4,"value":60,"last":"add","state":"returned"},"acknowledgement":"not sent","missing":[]}
+{"type":"receipt","relay":"r1","t":6687.126159969,"session":"d544d9a0","sequence":3,"command":"add 4","outcome":"committed","reply":{"session":"d544d9a0","next":4,"value":60,"last":"add","state":"returned"},"acknowledgement":"sent","missing":[]}
+{"type":"alive","relay":"r1","t":6687.12680577}
+{"type":"intent","relay":"r1","t":6687.184240711,"session":"d544d9a0","sequence":4,"command":"xor 1","outcome":"unknown","reply":null,"acknowledgement":"not sent","missing":[],"predicted":{"session":"d544d9a0","next":5,"value":61,"last":"xor","state":"returned"},"origin":"input","key":"3"}
+{"type":"receipt","relay":"r1","t":6687.526553811,"session":"d544d9a0","sequence":4,"command":"xor 1","outcome":"committed","reply":{"session":"d544d9a0","next":5,"value":61,"last":"xor","state":"returned"},"acknowledgement":"not sent","missing":[]}
+{"type":"receipt","relay":"r1","t":6687.535948919,"session":"d544d9a0","sequence":4,"command":"xor 1","outcome":"committed","reply":{"session":"d544d9a0","next":5,"value":61,"last":"xor","state":"returned"},"acknowledgement":"sent","missing":[]}

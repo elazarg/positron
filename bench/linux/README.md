@@ -29,3 +29,20 @@ The builder prefers `clang` and `rust-lld` on PATH. It also recognizes
 `clang-21`, the EFI builder's cached local Clang 21 and the pinned Rust
 toolchain's host linker. No compiler is downloaded by this lookup.
 Use `python3 -m unittest tests.test_m2_benchmark` to check the baseline.
+
+## The tuned arm
+
+`python3 bench/linux/build.py --tuned` also builds a second initramfs,
+`build/bench/linux/initramfs-tuned.cpio.gz`, around `server_tuned.c`. The
+firmware, kernel and modules are the same pinned files. The M2 server and
+initramfs above are not changed by it and rebuild to the same digests.
+
+`server_tuned.c` is the same freestanding PID 1 with tunings that the kernel
+command line switches on through `positron.tune=`: `s` a non-blocking spin
+loop in place of `epoll`, `aN` pin the server to hart N, `iN` route the NIC
+interrupt to hart N, `hN` a spinning child on hart N, `bN` kernel busy
+polling for N microseconds, and `m` send the response with `MSG_MORE`. It
+prints each setting back on the console as `POSITRON_TUNE ...` after reading
+it from the kernel, so a tuning that did not take effect is visible. Which
+combination the specialization benchmark uses, and why, is recorded in
+[`bench/specialization/PREDECLARATION.md`](../specialization/PREDECLARATION.md).

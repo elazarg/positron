@@ -36,8 +36,16 @@ a wrong account of an effect. Those are repaired and each has a test that
 fails on the earlier code: see the [gate record](bench/results/GATE-RECOVERY.md)
 and the [status of every finding](REVIEW.md#status-after-the-repair). Nothing
 here has run on a physical RISC-V board, and no real model has been scored
-under the corrected rubrics. The external-operator experiments in the
-[plan](PLAN.md#immediate-work) have not started.
+under the corrected rubrics. The first
+[external-operator experiment](bench/results/OPERATOR-E0-E1.md) runs with a
+scripted worker only, and `./positron bench records` runs a guest
+[record service](bench/results/OPERATOR-E2.md) through lost replies, full
+media, failed writes and power cuts, scored from an independent client's
+receipts. A [predeclared benchmark](bench/results/SPECIALIZATION-v1.md)
+against Linux leaves the specialization claim undetermined: faster per
+request under emulation, far more idle CPU, and smaller only if the host
+operator is not counted. The [plan](PLAN.md#immediate-work) says what is
+open.
 
 The [robustness review](bench/results/ROBUSTNESS.md) covers 400 live
 transitions, ten optimization trials and the limits of command timeouts,
@@ -52,7 +60,7 @@ replay and recovery. It includes repeatable examples of failures.
 | **M4 — Judgment** (two live adaptive benchmarks; LLM clause falsified) | implemented |
 | **M5 — Become** (transactional replacement + fenced sequence-continuous NIC handoff) | implemented |
 | **M6 — Metal** (BeagleV-Fire selected; physical port and per-master DMA confinement) | in progress |
-| [**x86 operator**](gate/x86/OPERATOR.md) (keyboard, bounded commands and a Linux-hosted LAN relay) | [Two computers over Tailscale](bench/results/X86-LINK.md#two-computer-rehearsal), KVM and TCG. [ThinkPad USB run](bench/results/X86-LINK.md#thinkpad-usb-run) passed, observed once and transcribed by hand from screen photos that are not archived, with no hash of the binary. Native Wi-Fi pending. |
+| [**x86 operator**](gate/x86/OPERATOR.md) (keyboard, bounded commands and a Linux-hosted LAN relay) | [Two computers over Tailscale](bench/results/X86-LINK.md#two-computer-rehearsal), KVM and TCG. [ThinkPad USB run](bench/results/X86-LINK.md#thinkpad-usb-run) passed, observed once and transcribed by hand from screen photos that are not archived, with no hash of the binary. Hosted rehearsal: the [world survives worker and relay replacement](bench/results/X86-WORLD.md) in 140 QEMU trials on one host, with no physical second computer. Native Wi-Fi pending. |
 | [**x86 Load and Run**](gate/x86/OPERATOR.md#load-and-run) (install and replace a bounded function after boot) | [Windows operator, live correction and disk checks](bench/results/X86-LIVE.md) passed under QEMU. USB readback passed. [ThinkPad function replacement](bench/results/X86-LIVE.md#thinkpad-function-replacement) passed, observed once from screen photos. Direct USB data pending. |
 | [**x86-64 EFI self-test**](gate/x86/README.md) (single CPU, protected user execution, timer recovery and replacement) | [12 USB boots in QEMU](bench/results/X86-BOOT.md) using TCG and KVM. Physical boot pending. |
 | **interactive** (named four-hart world; resident transport-independent shell) | candidate, runnable. Verdicts score pass, fail or unknown from recorded evidence; a session silent for more than 10 s depends on keepalive reads that are counted and not transcribed. |
@@ -203,7 +211,7 @@ see `tools/install-qemu.sh`.
 ```sh
 ./positron doctor              # what a fresh clone still needs, and how to get it
 ./positron build               # gate + recipes + workloads -> build/
-./positron test                # the whole suite, including available QEMU tests
+./positron test                # the whole suite, including available QEMU tests, in three phases
 ./positron dashboard --open    # replay recordings or follow a live machine
 (cd formal && lake build)      # transition, sovereignty and servo arbitration proofs
 ./positron demo m0             # M0 exit criterion: poke and run `hello` purely through verbs
@@ -247,6 +255,17 @@ python3 -m bench.m2_compare --workdir /tmp/m2 --ledger /tmp/m2-ledger.json
 
 Every one of those writes a transcript. Transcripts that back a claim in `bench/results/` are
 committed with it; the rest are scratch.
+
+`./positron test` runs the suite in three phases so that a full run takes
+minutes. Test files that need no emulator run one process per core. Test
+classes that boot an emulator run three at a time. The few classes that
+score elapsed host time against a budget are listed with their reasons in
+[`tools/partest.py`](tools/partest.py) and run alone at the end. Every test
+runs once and nothing is retried, so a test that fails only beside others is
+a failure until it is given a wider margin or added to that list.
+`--no-qemu` runs the first phase only, `--slowest 20` lists the slowest
+tests, and `--serial` runs one test at a time as `python3 -m unittest
+discover -s tests -t .` does. CI uses the serial form.
 
 `./positron build` — and `./positron test`, which runs it — rewrites the tracked sidecars in
 `gate/`, `recipes/` and `workloads/` from the bytes it just produced. A different

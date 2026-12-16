@@ -81,6 +81,11 @@ def listen(ip: str, port: int) -> socket.socket:
     endpoint = _address(ip, port, binding=True)
     listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
+        if os.name == "posix":
+            # A relay that replaces a killed one binds the same port while the dead
+            # process's connections are still in TIME_WAIT. On POSIX this option allows
+            # that and still refuses a port another listener holds.
+            listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         listener.bind(endpoint)
         listener.listen(4)
         return listener
@@ -368,6 +373,10 @@ class Channel:
 
     def close(self):
         self._peer.close()
+
+    def fileno(self):
+        """For `select`: wait for a frame without the timeout that closes the channel."""
+        return self._peer.fileno()
 
     def __enter__(self):
         return self

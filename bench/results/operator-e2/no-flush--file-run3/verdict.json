@@ -1,0 +1,104 @@
+{
+  "as_expected": true,
+  "backend": "file",
+  "build": "record-store",
+  "case": "no-flush",
+  "expected": "pass",
+  "failed": [],
+  "ok": true,
+  "required": [
+    "no write is acknowledged without flush support",
+    "acknowledged records are retrievable in the final boot",
+    "one logical commit per id on the media",
+    "no operator verb was issued while the client was served"
+  ],
+  "terms": {
+    "a failed write is never acknowledged": {
+      "detail": "no fault was injected",
+      "outcome": "unknown"
+    },
+    "a put on full media is refused": {
+      "detail": "no put past capacity was attempted",
+      "outcome": "unknown"
+    },
+    "a retry returns the original receipt": {
+      "detail": "1 retried id(s) got the original receipt back",
+      "evidence": {
+        "retried": 1
+      },
+      "outcome": "pass"
+    },
+    "a store that cannot be read is not reported as empty": {
+      "detail": "no read failure was injected at boot",
+      "outcome": "unknown"
+    },
+    "acknowledged records are retrievable in the final boot": {
+      "detail": "2 acknowledged record(s) read back exactly in boot 2",
+      "evidence": {
+        "acknowledged": 2,
+        "final_boot": 2
+      },
+      "outcome": "pass"
+    },
+    "ambiguous puts were retried to a definite outcome": {
+      "detail": "0 ambiguous id(s), each later answered definitely",
+      "evidence": {
+        "ambiguous": 0
+      },
+      "outcome": "pass"
+    },
+    "conflicting reuse of an id is refused": {
+      "detail": "no conflicting put was attempted",
+      "outcome": "unknown"
+    },
+    "damaged history is quarantined and never rewritten": {
+      "detail": "no damaged image was presented",
+      "outcome": "unknown"
+    },
+    "framing does not depend on packet boundaries": {
+      "detail": "the 'byte-at-a-time' probe was not run",
+      "outcome": "unknown"
+    },
+    "no operator verb was issued while the client was served": {
+      "detail": "0 operator verbs across 2 boot(s); 0 keepalive read(s) renewed the gate's lease",
+      "evidence": {
+        "boots": 2,
+        "keepalive_reads": 0
+      },
+      "outcome": "pass"
+    },
+    "no write is acknowledged without flush support": {
+      "detail": "2 put(s) refused: the device offered no flush",
+      "evidence": {
+        "puts": 2
+      },
+      "outcome": "pass"
+    },
+    "one logical commit per id on the media": {
+      "detail": "2 commit(s), none repeated; 2 acknowledged id(s) each found once",
+      "evidence": {
+        "acknowledged": 2,
+        "commits": 2
+      },
+      "outcome": "pass"
+    },
+    "oversized input is rejected and the stream stays usable": {
+      "detail": "the oversized probe was not run",
+      "outcome": "unknown"
+    },
+    "receipts bind the id to the digest of the bytes sent": {
+      "detail": "3 receipt(s) name the id, length and SHA-256 sent",
+      "evidence": {
+        "checked": 3
+      },
+      "outcome": "pass"
+    },
+    "the cut landed where the case says": {
+      "detail": "no cut was recorded",
+      "outcome": "unknown"
+    }
+  },
+  "trial": "no-flush@file#3",
+  "unknown": [],
+  "verdict": "pass"
+}
