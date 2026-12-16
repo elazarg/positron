@@ -443,7 +443,8 @@ writes under KVM and TCG. Physical boot remains unverified.
 | Work | Next evidence |
 |---|---|
 | Physical boot | Cold boot the read-back image. Capture SESSION, initial value, PCI match, UEFI Wi-Fi and both file statuses. Enter a fresh command after a fault. Record the firmware, image hash and any stalled stage. |
-| Operator | Use a second machine on the LAN against the hosted relay. Repeat the lost-reply and stale-command trials across the actual network. |
+| Operator | [Two-host reconnect and stale-command checks passed](bench/results/X86-LINK.md#two-computer-rehearsal) through a direct Tailscale connection to the hosted relay. Repeat with a native transport when ready. |
+| Hardware in QEMU | The Intel function has its own IOMMU group and advertises a function reset. Prepare a local recovery path or independent network connection before testing exclusive device assignment. Validate reset, Linux recovery and guest access on hardware. |
 | Native Wi-Fi | Verify the physical PCI function after handoff. Bring up the Intel device in a separate driver with bounded memory and DMA ownership. Require a firmware ALIVE notification, then independent receive, association and operator round-trip tests. Keep the keyboard usable through driver failure. |
 | Containment | Exercise multiple cores, independent timer recovery and device ownership. Account for firmware and DMA before admitting untrusted workloads. |
 | User environment | Add an x86-64 relay and syscall path before attempting native BusyBox. The existing Unix supervisor still assumes RV64. |

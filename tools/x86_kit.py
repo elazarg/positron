@@ -1,8 +1,9 @@
-"""Prepare a portable operator and optionally a local Linux relay runtime."""
+"""Prepare a portable operator, a Windows companion or a local Linux relay kit."""
 from __future__ import annotations
 
 import argparse
 from hashlib import sha256
+from ipaddress import IPv4Address
 from pathlib import Path
 import shutil
 import subprocess
@@ -57,10 +58,23 @@ def runtime(out):
     (out/"qemu-system-x86_64").chmod(0o700)
 
 
-def kit(directory, include_runtime=False):
+def kit(directory, include_runtime=False, *, windows=False, relay=None):
+    if windows and include_runtime:
+        raise ValueError("Select either the Windows companion or the Linux relay")
+    if relay is not None:
+        if not windows:
+            raise ValueError("The optional relay address is for the Windows companion")
+        relay = IPv4Address(relay)
     directory.mkdir(parents=True, exist_ok=False)
     client(directory/"operator.pyz")
     shutil.copyfile(ROOT/"gate/x86/operator.html", directory/"operator.html")
+    if windows:
+        if relay is not None:
+            (directory/"relay.txt").write_bytes(f"{relay}\r\n".encode("ascii"))
+        shutil.copyfile(ROOT/"bench/x86_peer.py", directory/"companion.py")
+        for name in ("Start.cmd", "START-HERE.txt"):
+            data = (ROOT/"gate/x86/windows"/name).read_text(encoding="ascii")
+            (directory/name).write_bytes(data.replace("\n", "\r\n").encode("ascii"))
     if include_runtime:
         runtime(directory/"runtime")
         shutil.copyfile(ROOT/"gate/x86/START-HERE.txt", directory/"START-HERE.txt")
@@ -75,6 +89,11 @@ def kit(directory, include_runtime=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
-    parser.add_argument("--runtime", action="store_true")
+    profile = parser.add_mutually_exclusive_group()
+    profile.add_argument("--runtime", action="store_true")
+    profile.add_argument("--windows", action="store_true")
+    parser.add_argument("--relay", type=IPv4Address, help="default IPv4 address in a private Windows kit")
     args = parser.parse_args()
-    kit(args.directory, args.runtime)
+    if args.relay and not args.windows:
+        parser.error("--relay requires --windows")
+    kit(args.directory, args.runtime, windows=args.windows, relay=args.relay)

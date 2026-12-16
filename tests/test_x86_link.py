@@ -9,7 +9,7 @@ import sys
 import tempfile
 import unittest
 
-from bench import x86_link
+from bench import x86_link, x86_peer
 from harness import x86_boot, x86_operator as op, x86_relay as relay
 from tools import build_x86, x86_kit
 
@@ -27,6 +27,19 @@ class Protocol(unittest.TestCase):
             self.assertEqual(subprocess.check_output(
                 [sys.executable, "-I", a/"operator.pyz", "code", "00000000", "1", "fault"],
                 cwd=path, text=True), "4000 1919\n")
+            win = Path(path)/"Windows operator"
+            x86_kit.kit(win, windows=True, relay="192.0.2.3")
+            self.assertEqual((win/"relay.txt").read_text(), "192.0.2.3\n")
+            self.assertEqual((win/"operator.pyz").read_bytes(), (a/"operator.pyz").read_bytes())
+            self.assertIn(b"\r\n", (win/"Start.cmd").read_bytes())
+            result = subprocess.check_output(
+                [sys.executable, "-I", win/"companion.py", "--card", "12345678"], cwd=path, text=True)
+            self.assertEqual(result.count("2008 8383"), 2)
+            self.assertIn("2001 7143", result)
+            self.assertIn("TIMER PREEMPTED", result)
+            self.assertFalse((a/"relay.txt").exists())
+            with self.assertRaises(ValueError):
+                x86_kit.kit(Path(path)/"bad", include_runtime=True, windows=True)
 
     def test_all_codes_for_a_command_change_in_one_session(self):
         codes = {op.code("ab01CDEF", n, "add 999") for n in range(1, 10000)}
@@ -42,6 +55,14 @@ class Protocol(unittest.TestCase):
                                   ("00000000", True), ("00000000", 1.0)):
             with self.assertRaises(ValueError):
                 op.code(session, sequence, "set 42")
+
+        default = "192.0.2.3"
+        self.assertEqual(x86_peer.destination("", default), (default, op.PORT))
+        self.assertEqual(x86_peer.destination(":17345", default), (default, 17345))
+        self.assertEqual(x86_peer.destination("192.0.2.4:3000", default), ("192.0.2.4", 3000))
+        for address in ("", "host", ":80", "192.0.2.3:0", "192.0.2.3:65536", "192.0.2.3:-1"):
+            with self.assertRaises(ValueError):
+                x86_peer.destination(address, "")
 
     def test_result_and_recovery_prediction(self):
         before = START

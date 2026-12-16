@@ -1,0 +1,110 @@
+{
+  "network": {
+    "connections": 3,
+    "interrupted": "add 7",
+    "stale_rejected": true,
+    "target": 900,
+    "history": [
+      {
+        "next": 1,
+        "last": "boot",
+        "state": "ready",
+        "value": 43
+      },
+      {
+        "next": 2,
+        "last": "set",
+        "state": "returned",
+        "value": 530
+      },
+      {
+        "next": 3,
+        "last": "fault",
+        "state": "fault",
+        "value": 530
+      },
+      {
+        "next": 4,
+        "last": "add",
+        "state": "returned",
+        "value": 541
+      },
+      {
+        "next": 5,
+        "last": "spin",
+        "state": "preempted",
+        "value": 541
+      },
+      {
+        "next": 6,
+        "last": "xor",
+        "state": "returned",
+        "value": 568
+      },
+      {
+        "next": 7,
+        "last": "add",
+        "state": "returned",
+        "value": 575
+      },
+      {
+        "next": 8,
+        "last": "add",
+        "state": "returned",
+        "value": 900
+      },
+      {
+        "next": 9,
+        "last": "park",
+        "state": "parked",
+        "value": 900
+      }
+    ],
+    "accel": "kvm",
+    "operator": "Windows x64, Python 3.13",
+    "relay": "Linux x86-64",
+    "same_host": false,
+    "network": "Tailscale",
+    "source_address_checked": true,
+    "efi_sha256": "4dba92375cd873e5cb15c96c98cdf82045aafa0b6393ceebc78334ac1022396a",
+    "controller_matches_relay": true,
+    "elapsed_ms_including_ssh": 674.7,
+    "direct_peer_endpoint_before_and_after": true
+  },
+  "keyboard": {
+    "accel": "kvm",
+    "efi_sha256": "4dba92375cd873e5cb15c96c98cdf82045aafa0b6393ceebc78334ac1022396a",
+    "codes_from": "Windows Start.cmd",
+    "keyboard": "QEMU i8042",
+    "session_checked": true,
+    "red_rejection_visible": true,
+    "observed_next_and_value": [
+      [
+        1,
+        43
+      ],
+      [
+        2,
+        51
+      ],
+      [
+        2,
+        51
+      ],
+      [
+        3,
+        51
+      ],
+      [
+        4,
+        51
+      ],
+      [
+        5,
+        52
+      ]
+    ],
+    "virtual_pci_test_device": "00:14.3",
+    "last_config_read": "pci_cfg_read pci-testdev 00:14.3 @0x0 -> 0x51b36"
+  }
+}

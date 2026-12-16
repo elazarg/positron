@@ -41,7 +41,7 @@ replay and recovery. It includes repeatable examples of failures.
 | **M4 — Judgment** (two live adaptive benchmarks; LLM clause falsified) | implemented |
 | **M5 — Become** (transactional replacement + fenced sequence-continuous NIC handoff) | implemented |
 | **M6 — Metal** (BeagleV-Fire selected; physical port and per-master DMA confinement) | in progress |
-| [**x86 operator**](gate/x86/OPERATOR.md) (keyboard, bounded commands and a Linux-hosted LAN relay) | [TCG, KVM, USB readback and firmware parsing](bench/results/X86-LINK.md). Physical keyboard and native Wi-Fi pending. |
+| [**x86 operator**](gate/x86/OPERATOR.md) (keyboard, bounded commands and a Linux-hosted LAN relay) | [Two computers over Tailscale](bench/results/X86-LINK.md#two-computer-rehearsal), KVM and TCG. Physical boot and native Wi-Fi pending. |
 | [**x86-64 EFI self-test**](gate/x86/README.md) (single CPU, protected user execution, timer recovery and replacement) | [12 USB boots in QEMU](bench/results/X86-BOOT.md) using TCG and KVM. Physical boot pending. |
 | **interactive** (named four-hart world; resident transport-independent shell) | candidate, runnable |
 | **unix** (local login, guest BusyBox shell, session files and pipes, external syscall provider) | runnable in QEMU |
@@ -80,8 +80,10 @@ to accept commands after the same six checks.
 ./positron bench x86-link --accel tcg
 ```
 
-On the prepared USB, copy `POSITRON/operator.html` to another computer
-before booting. It computes codes to type on the laptop. Select the
+On a [prepared Windows operator](gate/x86/OPERATOR.md#windows-companion)
+open `Start.cmd` and choose 1. Alternatively, copy `POSITRON/operator.html`
+from the USB to the other computer before booting. Both show codes to
+type on the laptop. Select the
 UEFI USB entry. The old legacy boot path still leads to GRUB. The
 [writable disk check](bench/results/X86-LINK.md#writable-disk-check)
 recorded zero writes to either simulated disk. The network

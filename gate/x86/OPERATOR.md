@@ -12,12 +12,54 @@ general program upload, model or persistent storage in this image.
 
 Both use the same EFI executable. The [measurements](../../bench/results/X86-LINK.md)
 cover virtual boots, host networking and physical USB file readback.
-The first native boot and a second host across Wi-Fi remain to be tried.
+The [two-computer rehearsal](../../bench/results/X86-LINK.md#two-computer-rehearsal)
+used a Windows operator on the same wireless network through Tailscale.
+The first physical boot and native radio connection remain unverified.
+
+## Windows companion
+
+On a prepared Windows computer, open the POSITRON folder and double-click
+`Start.cmd`. The launcher uses a per-user Python 3.10 through 3.14
+installation. With a different layout, run `py -3 -I companion.py` in
+the folder using Python 3.10 or later. See the [short guide](windows/START-HERE.txt).
+
+| Choice | What to do |
+|---|---|
+| 1. Physical USB boot | At READY with NEXT 1 and VALUE 2B, enter SESSION once. Compare each predicted result with the laptop screen before typing the next code. The repeat should be rejected. |
+| 2. Interactive relay | Start the hosted relay on Linux. Enter the address or accept the displayed default. Enter the temporary pairing code. |
+| 3. Rehearsal | Use a fresh hosted relay. The controller tests a lost reply and stale action, then reaches 900 and parks the VM. It refuses a session that already advanced. |
+
+To prepare another Windows kit on the Linux host use a new directory.
+
+```sh
+python3 -m tools.x86_kit build/operator-windows --windows --relay "$(tailscale ip -4)"
+```
+
+Omit `--relay` to leave the address blank. Copy the complete directory
+to the operator computer. The optional `relay.txt` holds a private
+deployment address. Keep that file and the deployment checksums local.
+The kit contains no pairing secret. The HTML calculator works independently
+of the launcher, Python and the network.
+
+For a paired network run, leave Linux running and start the relay from
+the repository. Both computers must be able to reach each other on the
+selected network.
+
+```sh
+./positron link serve --bind "$(tailscale ip -4)" --accel kvm --pair
+```
+
+If the default port is busy after another run, append `--port 0`. Type
+the printed address and port as `ADDRESS:PORT` in the launcher, or
+`:PORT` for the saved address. With Tailscale the encrypted connection
+can travel directly across the LAN. Use the plain LAN instructions
+below only when the selected host and firewall permit that route.
 
 ## Try the prepared USB
 
-First copy `POSITRON/operator.html` and `POSITRON/operator.pyz` from the
-stick to the other computer. The [short instructions](START-HERE.txt)
+If the operator is already prepared, go straight to the UEFI boot.
+Otherwise copy `POSITRON/operator.html` and `POSITRON/operator.pyz`
+from the stick to the other computer. The [short instructions](START-HERE.txt)
 are in that folder too. **Select the UEFI USB entry.** The x64 fallback
 loader starts POSITRON directly. The volume retains an Ubuntu label and
 a [legacy GRUB boot path](../../bench/results/X86-LINK.md#read-only-inspection-of-the-prepared-stick).
@@ -107,7 +149,7 @@ One controller can hold it for up to 120 seconds between frames.
 Pairing uses a fresh 128-bit secret. The [channel](../../harness/x86_lan.py)
 checks HMAC-SHA256 proofs for both peers and derives separate keys for
 each direction using fresh nonces. Frames include sequence, length and
-a JSON object of at most 64 KiB. **Traffic is visible on the LAN.**
+a JSON object of at most 64 KiB. **On a plain LAN, traffic is visible.**
 Keep the pairing code private and send no secrets. The protocol is
 experimental. It provides no protection from denial of service.
 
@@ -130,7 +172,7 @@ and checks the prediction. A stale decision closes the connection.
 After a lost reply reconnect and inspect the new state before deciding
 again. The relay asks the gate for its state at every connection. A
 missing or inconsistent gate reply ends this VM. There is no rollback
-or cross-boot journal. The [bench controller](../../bench/x86_link.py)
+or cross-boot journal. The [bench controller](../../bench/x86_peer.py)
 uses observed state to reach a target after an interrupted reply.
 
 For unattended tests supply the same private 32-byte file via `--key`

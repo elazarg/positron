@@ -110,9 +110,9 @@ terminals also completed an addition, preemption and park. The offline
 page matched 18 generated command codes and rejected three malformed
 inputs in headless Chrome.
 
-The USB was unmounted after the trials. Firmware recognition of that
-disk, physical handoff and keyboard, PCI device presence after handoff,
-native Wi-Fi and communication between two computers remain unverified.
+Those trials used one computer. The two-host results follow below.
+Firmware recognition of the physical disk, handoff and keyboard, PCI
+device presence after handoff and native Wi-Fi remain unverified.
 
 ## Writable disk check
 
@@ -213,3 +213,86 @@ and bytecode 339. Signature scans have [size and recursion limits](https://docs.
 This check did not individually extract every nested file, audit all
 unused sectors or examine the USB controller's firmware. The stick was
 unmounted afterward. No physical boot was performed.
+
+## Two-computer rehearsal
+
+On 16 December 2026 a Windows computer running Python 3.13 controlled
+the same x86 EFI under [KVM](x86-link/peer-kvm.json) and
+[TCG](x86-link/peer-tcg.json) on the Linux laptop. Each relay accepted
+three connections from the expected peer. The Windows controller's
+state history matched the relay's observations, including 568 before
+the interrupted addition, 575 on reconnect and 900 at park. The
+controller used a fixed rule. Neither computer ran a model for the trial.
+
+A connection to the plain Wi-Fi address timed out. The Linux firewall
+logged a matching UFW block for TCP 42861. No firewall settings changed.
+A Tailscale ping reported a [direct connection](https://tailscale.com/docs/reference/connection-types)
+to the other computer's LAN address. The current endpoint matched that
+address before and after each recorded trial. These samples cannot
+establish the route taken by every individual packet. The operator
+protocol works over either transport. An explicit [firewall rule](https://ubuntu.com/server/docs/how-to/security/firewalls/)
+could restrict plain TCP access to the second host on the Wi-Fi interface.
+
+To repeat, use the [Windows companion](../../gate/x86/OPERATOR.md#windows-companion).
+Choice 2 was tested with the default address and a fresh pairing code.
+An interactive `add 8` returned 51, then park ended the VM. Choice 3
+also succeeded on a dynamically assigned port. To print JSON from a
+fresh relay, run the following on Windows, substituting its address
+and port. Enter the pairing code privately when prompted.
+
+```powershell
+py -3 -I companion.py --rehearse ADDRESS --port 42861
+```
+
+The measured runs used SSH to launch the same command with
+`--pair-stdin` and pass a fresh code through a private pipe. The
+controller connected separately to the hosted relay. Timings include
+SSH startup and exclude VM boot. Session identifiers, credentials,
+addresses and deployment files are excluded from the records.
+
+### Offline keyboard and PCI address
+
+The portable HTML and Python files on Windows matched the ones on the
+USB. For both accelerators the test booted copies of the verified EFI
+and two radio inputs from a read-only USB remount, using the standalone
+profile from [the keyboard bench](../../bench/x86_link.py). The original
+stick was unmounted. The launcher on Windows received SESSION from the
+captured screen. Its choice 1 codes were entered as virtual key presses.
+The test compared session, NEXT and VALUE after each Enter and checked
+for the red rejection indicator on the repeated code. The observed
+pairs were `(1,43) (2,51) (2,51) (3,51) (4,51) (5,52)`. To reproduce
+the codes for a new boot, use choice 1 or `py -3 -I companion.py --card SESSION`.
+
+For this check the Q35 guest also had the following emulated PCI devices
+and a configuration-read trace added to its standalone QEMU arguments.
+
+```text
+-device pci-testdev,bus=pcie.0,addr=14.0,multifunction=on
+-device pci-testdev,bus=pcie.0,addr=14.3
+-trace enable=pci_cfg_read -D pci.log
+```
+
+QEMU reported function 00:14.3. The final configuration read at offset
+zero returned the test device's identity, distinct from the targeted
+Intel device. This tests PCI addressing and the no-match path.
+
+On this laptop Linux showed the Intel Wi-Fi function alone in IOMMU
+group 12, with `flr` in `reset_method`. QEMU advertises `vfio-pci`.
+Check the current machine without changing device ownership using
+
+```sh
+dev=/sys/bus/pci/devices/0000:00:14.3
+readlink "$dev/driver"
+ls "$dev/iommu_group/devices"
+cat "$dev/reset_method"
+ip -4 route show default
+qemu-system-x86_64 -device vfio-pci,help
+```
+
+These are favorable prerequisites for [VFIO device assignment](https://docs.kernel.org/driver-api/vfio.html).
+The radio remained attached to Linux throughout. It carries the only
+active physical network path on this host. Exclusive assignment would
+interrupt the hosted relay and remote control. Test real reset, assignment
+and reattachment locally with independent recovery available. Even with
+the device assigned, the current gate only checks identity and parses
+files. It cannot start the radio or associate with a network yet.

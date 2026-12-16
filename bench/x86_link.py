@@ -10,9 +10,10 @@ import secrets
 import threading
 import time
 
+from bench.x86_peer import exercise
 from harness import x86_boot, x86_lan as lan
 from harness.rig.qmp import QmpClient
-from harness.x86_operator import code, expected, request, transact
+from harness.x86_operator import code
 from harness.x86_relay import machine, serve
 from tools import build_x86, x86_media
 
@@ -27,37 +28,13 @@ def trial(image, accel, *, bundle=None, bind="127.0.0.1"):
         history.append(gate.state)
         worker = pool.submit(serve, listener, key, gate, history.append, stop)
         try:
-            with lan.connect(*endpoint, key, 4) as ch:
-                state = ch.recv()
-                for text in ("set 530", "fault", "add 11", "spin", "xor 37"):
-                    state = transact(ch, state, text)
-                # Drop the client before receiving the next result.
-                pending = request(state, "add 7")
-                ch.send(pending)
-            with lan.connect(*endpoint, key, 4) as ch:
-                observed = ch.recv()
-                if observed != expected(state, "add 7"):
-                    raise RuntimeError("Missing or duplicate work after reconnect")
-                ch.send(pending)
-                try:
-                    ch.recv()
-                except ConnectionError:
-                    pass
-                else:
-                    raise RuntimeError("Old decision was accepted")
-            with lan.connect(*endpoint, key, 4) as ch:
-                if ch.recv() != observed:
-                    raise RuntimeError("Replay changed the gate")
-                # A simple feedback controller chooses its next addition using readback.
-                final = transact(ch, observed, f"add {900-observed['value']}")
-                if final["value"] != 900:
-                    raise RuntimeError("Failed to converge")
-                transact(ch, final, "park")
+            result = exercise(*endpoint, key)
             worker.result(timeout=5)
+            if result["history"] != history:
+                raise RuntimeError("Controller and relay observations disagree")
         finally:
             stop.set()
-    return dict(accel=accel, same_host=True, connections=3, interrupted="add 7",
-                stale_rejected=True, target=900, history=history,
+    return dict(accel=accel, same_host=True, **result,
                 link_ms=round((time.monotonic()-start)*1000, 3))
 
 
