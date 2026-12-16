@@ -4,6 +4,27 @@ Execution plan for `DESIGN.md`. The design is the authority; where this plan and
 
 Ordering rule (from DESIGN.md §14): **research risk first, engineering risk last.** The mind is in the loop from day one; hypervisor-grade work comes at the end. Each milestone ends with a go/no-go review against the falsification criteria (DESIGN.md §13) it feeds.
 
+## Immediate work
+
+The [combined review of `e2e675a`](REVIEW.md) reopens the implementation
+claim that the operator can always recover. The M5 measurements stand for
+the transitions exercised. The default RV64 layout can lose the port or
+timer, and several controllers can give the next worker a misleading
+account of an effect. Prioritize those failures before expanding authority.
+
+| Order | Work and dependency | Evidence to close it |
+|---|---|---|
+| 1a · Gate | [Restore control](REVIEW.md#1-restore-operator-control). Start with a fixture that keeps all harts busy. Protect reserved devices, restore trap state, park the caller, service the mailbox and use platform time. Decide constructor authority before admitting untrusted local transitions. | Booted one- and four-hart regressions show progress, bounded parking and reconnect. Unauthorized changes fail without altering the predecessor. Compare selected traces with Lean and retain the size budget. |
+| 1b · CI and workshop, in parallel | [Separate historical evidence from current tests](REVIEW.md#4-establish-the-test-baseline), investigate the servo failure, restrict debugger scope and clean up failed starts. | Required RV64 boot tests, x86 builds and smoke tests run in CI. Report actual skips and retain failing traces. |
+| 2 · Controllers and scoring | Start [effect recovery](REVIEW.md#2-make-effects-recoverable-by-a-different-worker) and [negative controls](REVIEW.md#3-make-each-claim-independently-testable) with isolated tests during 1a. Integrate against the repaired gate. | A fresh worker distinguishes refusal, partial effects, lost evidence and client failure. Each claimed success has a failing control. Recovery can continue from an accepted effect without forced rollback. |
+| 3 · External worker | Run [E0](#external-operator-track), then E1 and E2 in parallel, then E3. Exercise a hosted two-computer input and display loop with the same recovery rules. | Independent client observations survive worker and relay replacement. An unseen interaction, a disconnect and a healthy run are scored separately. Keep E4 dependent on this external reference. |
+| Alongside 2–3 · Research | [M6 and specialization](REVIEW.md#5-decide-how-far-to-expand) can proceed independently when suitable hardware is available. | Record the first physical RV64 hello separately from device confinement. Score criterion 3 against a tuned, matched baseline. Publish negative outcomes. |
+
+Track each repair with its reproducer, positive and negative controls,
+and remaining assumptions. Keep the original evidence available when
+superseding a result. The milestone sections below retain the historical
+sequence and longer-term experiments.
+
 ---
 
 ## 0. Standing decisions
@@ -21,7 +42,7 @@ Fixed now so work can start (revisit only with a reason):
 | Transcript | JSONL, append-only: `{seq, t_wall, dir: cmd\|evt\|note, name, args, result_digest}`; replayer ignores `t_wall`. `note` is operator prose and is never replayed. Events are *awaited* rather than re-injected, and `uart`/`tick` are streams whose count carries no information (see `harness/transcript/replay.py`) |
 | Transcript boundary | A serialized verb can change the machine before its result is recorded. Reconcile live state before continuing. A successful replay alone cannot establish a complete history or identical events. See the [recovery checks](bench/results/CONTINUITY.md) for preflight, event matching and command outcomes. |
 | Human operator surface | `./positron shell`: transparent operator-side ELF inspection, verified loading, symbol lookup, entry-state construction, launch, observation, and recovery. It expands to primitive verbs and adds no machine ABI |
-| Dev host | Windows native for harness (Python/Rust present); QEMU either native Windows or inside WSL2 — decide at M0 setup by which installs cleanly first. Beware CRLF when editing files that WSL shells execute (workspace lesson) |
+| Dev host | Linux, including WSL2, for the Python harness, builds and QEMU. Windows also runs the separate x86 operator companion. |
 | Repo | `git init` at M0; every milestone lands as reviewable commits |
 | Embodied north star | Keep robot control out of the gate: fast loops are reflexes, adaptation is the operator control plane, and irreversible actuator effects use epoch-fenced commit paths |
 | Reflex definition | Operational, not cognitive: bounded inputs, effects, latency, resources, and revocation. A reflex may be handwritten, proved, learned, or locally intelligent; the operator builds and assures it, while POSITRON defines no NN abstraction |
@@ -228,7 +249,7 @@ diagnosed, minimally patched, verified, resumed, and serving in 25.040 ms; the
 assurance ledger and measured/declarative inventories audited clean. Evidence
 and limits are in `bench/results/M3-exit.md`.
 
-### M4 — Judgment — ~1–2 weeks
+### M4 — Judgment — **CLOSED** (LLM clause falsified)
 
 **Proves or kills:** the point of the whole design — falsification #4 in full, #3 strengthened.
 
@@ -269,16 +290,16 @@ Work items:
 6. **POST-EXIT SOVEREIGNTY PROBE PUBLISHED:** a local 1.5B model woke on a real
    `probe-repair` trap, exercised `run` authority four times, crossed a forced
    agent-process replacement with the QEMU world intact, and retained a valid
-   hash-chained journal and gate transcript. It failed the task while passing
-   the independent sovereignty rubric 9/9. This validates the autonomous
-   operator path without reopening the negative M4 judgment result. Evidence:
-   `bench/results/LOCAL-AGENT-v0.md`.
+   hash-chained journal and gate transcript. It failed the task. The
+   [reported 9/9](bench/results/LOCAL-AGENT-v0.md) requires
+   [stronger independent checks](REVIEW.md#3-make-each-claim-independently-testable).
+   The negative M4 judgment result stands.
 
 Exit: **MET, CENTRAL HYPOTHESIS WEAKENED.** Reconfiguration stayed below 60 s
 and met or beat static quality; the review commits the negative LLM result and
 the operator-cascade revision.
 
-### M5 — Become — ~3–5 weeks
+### M5 — Become — **CLOSED** (QEMU reference transitions)
 
 **Proves:** transactional self-replacement — falsification #5, #6 (virtio case), #1 (v2 budget).
 
@@ -390,12 +411,13 @@ cargo has no descriptor MMIO authority. The successor resumes by polling rather
 than inheriting the predecessor's direct route. Commit uniqueness and
 provisional effect exclusion are proved in the executable model; shared cargo
 has one physical non-rewinding mapping. The sovereignty theorem is connected to
-named gate mechanisms and a live provisional-heartbeat/rollback test,
-conditional on the stated hardware premise. Physical hardware, general DMA
+named gate mechanisms and a live provisional-heartbeat/rollback test.
+The [reserve ownership premise](REVIEW.md#1-restore-operator-control) fails
+in the default layout. Physical hardware, general DMA
 confinement, and interrupt-route transfer remain M6 work rather than hidden M5
 claims.
 
-### M6 — Metal — ~4–8 weeks
+### M6 — Metal — **IN PROGRESS** (physical RV64 hello pending)
 
 **Proves:** the model survives real hardware — falsification #6 in full.
 
@@ -654,7 +676,7 @@ an embodied continuation capsule.
   further growth is for bugs only; any exception is another
   falsification-#1 data point.
 - **W3 Recipe corpus** — every recipe ships source + sidecar + a note stating its assurance level; corpus versioned with the mind, never resident on the machine (checklist §9.7). The sidecar carries the blob's SHA-256 rather than the blob: a committed binary nobody can reproduce from the source beside it is worse than no binary. CI fails if the two disagree.
-- **W4 Measurement** — `bench/results/` is append-only; every milestone's exit numbers land there with the transcript that produced them. The scoreboard tracks the §14 metrics table.
+- **W4 Measurement** — `bench/results/` contains versioned reports and recordings. Preserve raw runs, publish corrections with their evidence and keep current CI statistics separate from historical exit measurements. The scoreboard tracks the §14 metrics table.
 - **W5 Formal (Lean)** — starts after M1 freezes the protocol: executable model of the gate's state (harts, PMP range, routes, watchdog) → sovereignty invariant → M5's transition machine → transition safety, commit uniqueness, exclusive ownership (DESIGN.md §15, in that order of mechanization: transition safety first is the design's call; sovereignty is its precondition, so model it first, prove transition safety first against it).
 - **W6 Embodiment** — begins as simulation in M2 and remains outside the gate:
   deadline measurements, actuator epoch fencing, irreversible-effect accounting,

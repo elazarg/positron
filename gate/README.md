@@ -6,6 +6,12 @@ The gate and protocol described below run on RV64.
 *Current Stage-II gate: **3307/4000** lines of Rust and assembly. Everything
 else on this machine, the operator put there.*
 
+**Recovery limitation.** The default RV64 PMP layout leaves the timer and
+operator UART accessible to installed code. Use trusted workloads on this
+layout. A nested fault during port service can also change a running hart's
+privilege. The [gate review](../REVIEW.md#1-restore-operator-control)
+lists the failing cases and the tests needed to restore the guarantee.
+
 The gate is an actuator. It executes verbs arriving on the port and forwards events to the port.
 It never chooses among alternatives. If you find a policy in here, that is a bug against
 `DESIGN.md` §9, and it is the most interesting kind of bug this project can have.

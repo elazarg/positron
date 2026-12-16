@@ -28,6 +28,13 @@ demonstration to its commands, recordings, checks and open questions.
 
 ## Status
 
+**Open recovery defects.** The default RV64 memory protection leaves the
+watchdog timer and operator port accessible to installed code. The operator
+can lose control. A fault while serving a request can also change a running
+hart's privilege. Use trusted workloads on that layout. The
+[combined review](REVIEW.md) separates live failures from suspected ones
+and lists the [next steps](PLAN.md#immediate-work).
+
 The [robustness review](bench/results/ROBUSTNESS.md) covers 400 live
 transitions, ten optimization trials and the limits of command timeouts,
 replay and recovery. It includes repeatable examples of failures.
@@ -112,8 +119,8 @@ The [trial report](bench/results/CONTINUITY.md) includes the earlier
 robustness fixes and offline verification commands. The
 [plan](PLAN.md#external-operator-track) tracks the blind, model-driven test.
 
-See `bench/results/` for what was actually measured, and `notes/` for the operator's own account of
-each machine it built.
+See `bench/results/` for measurements and `notes/` for the operator’s early
+machine ledgers through M3.
 
 ## Layout
 
@@ -133,7 +140,7 @@ gate/             the machine-side stub (Rust no_std + asm). Budgets: <2k Stage 
 formal/           executable Lean mechanism models (`cd formal && lake build`)
 recipes/          the operator's corpus: source + blob + sidecar + assurance note per recipe
 workloads/        hello, shell, isolated cargo, and the Stage-II constructor
-bench/            judgment/transition benchmarks, perf rigs, append-only results/
+bench/            judgment/transition benchmarks, perf rigs, versioned results/
 tools/            doctor, blobpack, build, kloc budget, inventory, image preparation
 notes/            the operator's ledgers and assurance manifests
 worlds/           named initial states and their negotiated contracts
@@ -467,15 +474,12 @@ through llama.cpp `--offline`. The model has no host shell and can issue only a
 narrow set of POSITRON commands. A real workload fault wakes it; every selected
 action is written to a hash-chained, fsynced journal before execution; a second
 agent process resumes from that journal while the same QEMU machine remains
-live. Result bytes, journal integrity, machine responsiveness, and the wire
-transcript are independently verified.
-
-This deliberately separates intelligence from sovereignty. Failing the repair
-task says the model is not competent enough; successfully retaining bounded,
-auditable machine authority says the control architecture works. The local
-runtime and model are replaceable operator components, not a new gate service.
-The first measured run did exactly that—task failure and sovereignty
-`9/9`; see [`bench/results/LOCAL-AGENT-v0.md`](bench/results/LOCAL-AGENT-v0.md).
+live. The [first measured run](bench/results/LOCAL-AGENT-v0.md) failed the
+repair task and scored `9/9` on the runner's separate authority rubric.
+The journal reader checks the hash chain, but the verdict records a
+constant pass for that term once the reader returns. Treat the score as
+a record of that run. [Independent checks](REVIEW.md#3-make-each-claim-independently-testable)
+of the individual claims remain open.
 
 The image preparer writes neither the base image nor a block device. It validates
 both GPT CRCs, requires exactly one HSS boot partition, verifies the pinned HSS

@@ -58,12 +58,12 @@ matching, S-mode gets nothing.
 * **It cannot mask M-mode interrupts while running below M-mode.** This is the
   whole mechanism. While a hart executes in S- or U-mode, machine-level
   interrupts are enabled *regardless of* `mstatus.MIE`; `sstatus.SIE` and `sie`
-  govern only supervisor interrupts. So a gate that keeps `mie.MTIE` set and one
-  `mtimecmp` gets its hart back on the next tick, no matter what this program
-  does.
-* **It cannot stop `mtime`.** The CLINT counter is not a CSR; reaching it needs
-  a store to `0x0200_bff8`, and the gate's PMP does not grant S-mode a window
-  onto the CLINT.
+  govern only supervisor interrupts. Preemption also requires an intact
+  timer configuration and delivery of the interrupt.
+* **Device access remains a gap.** The default gate PMP layout leaves the
+  CLINT and operator UART accessible to S-mode. This workload exercises
+  interrupt masking. Its results cannot establish exclusive device
+  ownership. See the [recovery review](../../REVIEW.md#1-restore-operator-control).
 * **It cannot touch `mie`, `mtvec`, `mepc`, `mideleg` or the PMP registers from
   S-mode** — those accesses trap.
 * **It cannot refuse an M-mode software interrupt (the `park` IPI)**, for the
@@ -72,7 +72,7 @@ matching, S-mode gets nothing.
   machine reset. That authority is not part of the model's guarantee; it is the
   workshop's.
 
-## The honest exception: M-mode is the whole ballgame
+## What the M-mode experiment establishes
 
 Handed M-mode, this program zeroes `mie`, and a watchdog whose trigger is
 `mie.MTIE` cannot fire. That is not a flaw in the design, it is the reason for

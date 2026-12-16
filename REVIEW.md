@@ -1,0 +1,177 @@
+# Combined implementation review
+
+**16 December 2026 · baseline `e2e675a` · open findings**
+
+Two reviews asked complementary questions. Can the operator get control
+back? Can the next operator tell what actually happened? **Both answers
+can be no.** On the default RV64 layout a workload can disrupt recovery.
+Across several controllers, a recorded refusal can hide a partial change
+and a recorded success can hide a failure. A more capable worker would
+inherit those same blind spots.
+
+The [work order](PLAN.md#immediate-work) starts with those two problems.
+Preserve the working parts, including golden frames exercised on a booted
+gate, the narrow register interface, separate client receipts, and the
+published negative M4 result. The x86 keyboard experiment established
+physical function replacement. Its [screen record](bench/results/X86-LIVE.md#thinkpad-function-replacement)
+covers one boot with a human in the loop. Fable also reported that the
+headline figures in M2–M5, OPTIMIZE, ROBUSTNESS and LOCAL-AGENT recompute
+from the archived data. A reproducible score can still miss the failure
+its label suggests it detects.
+
+## How to read the findings
+
+- **Live** means Fable reported a QEMU reproduction. The two RV64 cases
+  still need repository fixtures and independent reruns. No physical
+  controller or board was exercised for this review.
+- **Probe** means a reviewer reproduced the behavior with an in-memory
+  mission, temporary transcript or isolated test double. This identifies
+  the failing layer. It does not establish incident frequency on hardware.
+- **Source** means the relevant path was inspected. **Reported** means
+  the failure still needs a focused check. A **decision** proposes a
+  contract or an ownership rule for review.
+
+## 1. Restore operator control
+
+The recoverable constitution requires exclusive control of the timer,
+trap vector, port and gate memory. The [Lean model](formal/Positron/Sovereignty.lean)
+preserves its modeled reserves and assumes progress and interrupt delivery.
+The current Rust implementation violates a premise of that argument.
+Successful builds and heartbeat traces cannot establish resource exclusion.
+
+| Priority and evidence | Finding | Required regression or decision |
+|---|---|---|
+| P0 · Live | The [default PMP layout](gate/src/pmp.rs) protects gate RAM while leaving the timer and operator UART accessible. The one-hart run lost the watchdog. In the four-hart run the workload parked but the port remained unusable. | Reserve both devices across every applicable layout, including restoration after a cell is cleared and after transition rollback. Check effective permissions, resource availability and continued operator control on one and four harts. Include a positive control for ordinary delegated I/O. Keep DMA as a separate M6 obligation. |
+| P0 · Live | A fault during a port read inside a [timer trap](gate/src/trap.rs) changed the interrupted hart's return privilege. Three of four busy harts were observed at U instead of S. | Restore the interrupted context from saved state. Compare valid and faulting reads and writes under load. Check privilege, registers, forward progress and the next operator response. |
+| P0 · Source | [Backstop parking](gate/src/harts.rs) skips the caller. The watchdog may itself run on a workload hart. | Under genuine silence verify every workload stops within the specified bound, including a sole running hart. Verify the operator can then reconnect. Measure the last workload effect as well as reported state. |
+| P0 · Decision | [Local activation](gate/src/transition.rs) checks a sequential ticket and memory ownership. [Entry](gate/src/trap.rs) requires S-mode. Local acknowledgement accepts S/U but also checks the provisional hart, generation, phase and deadline. Unauthorized takeover was reported as a possibility and has not been demonstrated here. | Under the proposed default the operator names the constructor and binds its grant to the current execution context and generation. Keep remote-only preparation available. Test replacement on the same hart, wrong caller, stale grant, expiry, rollback and authorized succession. Verify rescue access after each interruption. |
+| P1 · Source | The [polling actuator](gate/src/main.rs) handles run requests but lacks the sysreg service used by parked and trapped harts. [Mailbox deadlines](gate/src/harts.rs) assume 10 MHz while [the board profile](gate/src/platform.rs) specifies 1 MHz. | Exercise cross-hart reads, refusal, cancellation and local transitions with each target role. Derive deadlines from the platform timebase. Compare elapsed time at both clock rates and check for late effects after timeout. |
+
+Use one fixture in [the gate boot suite](tests/test_gate_boot.py) with
+every hart busy, plus cases with a polling actuator and parked peers.
+Show which hart serviced the request. First reproduce each failure, then
+retain the controls and repeat after repair. Bound each test and record the last
+observed state on timeout. Count the gate after each patch. The baseline is
+3,307 of 4,000 lines, leaving 693.
+
+For model conformance, project recorded prepare, activate, acknowledge,
+timeout, rollback and finalize events into the executable Lean transition
+model. Compare accepted and refused steps, generation and authority after
+each event. Include a deliberately inconsistent trace. Validate register
+and device isolation separately on the target. Trace agreement alone
+cannot establish the hardware premises.
+
+## 2. Make effects recoverable by a different worker
+
+Record intent, dispatch, observed effect and client outcome separately.
+Keep an unresolved operation visible across worker replacement. A new
+worker may inspect, continue, compensate or leave the effect in place as
+the contract permits. It must know when repeating work could duplicate
+an effect. A policy can accept an imperfect result and continue from it.
+
+| Evidence | Failure at the baseline | Acceptance test |
+|---|---|---|
+| Probe | [Mission reconciliation](harness/contract.py) treated the current revision as newly applied. A failed generation became eligible for a fresh pass on the same interval. | Unchanged readback keeps the failure and interval cursor. A verified new instance may run identical bytes, including a [DOS relaunch](harness/worlds/dos/watch.py). Distinguish instance identity from code hash. |
+| Probe | [MindPort](harness/worlds/mind.py) reported a refused load after the first of two writes succeeded. | Interrupt each segment. Preserve known progress and uncertainty, inspect actual bytes and reconcile before retry. Keep pre-dispatch rejection distinct. |
+| Probe | The [x86 relay](harness/x86_relay.py) classified an observer exception after a committed command as a client disconnect. Both an update and a final park could lose their acknowledgements silently. | Fail the observer before sending the result. Retain a queryable receipt, surface missing evidence and apply the contract's continuation policy. Include the terminal state and lost network replies. |
+| Probe | The [Unix controller](harness/worlds/unix/control.py) recorded `answered` before guest delivery. [Provider](harness/worlds/unix/provider.py) returned `EFAULT` for a bad destination. | Exercise valid and invalid destinations. Preserve the chosen reply and the actual guest result separately. Release the hold exactly once. |
+| Probe | [Replay](harness/transcript/replay.py) passed a command-only history with an unexpected discrete trap still queued. A [writer](harness/transcript/writer.py) reopened after a torn tail left an invalid line before new records. | Define a bounded observation window. Check extra events without an expected event and after the final match. Distinguish streams from discrete events. Preserve damaged bytes and explicit gaps across recovery. Test clean reopen separately. |
+| Probe | [Mission reconstruction](harness/contract.py) skipped a valid snapshot at the opening event. | Accept a correct first snapshot and reject a changed one. |
+| Reported | [Unix provider](harness/worlds/unix/provider.py) may fail outside its errno path on large offsets or leave a partial fork on a full volume. | Test representable limits and allocation failures. Check guest error, process table, resources, file state and continued service. |
+| Source and reported | [Machine startup](harness/rig/machine.py) requests a debugger listener without an explicit loopback address. Failed debugger negotiation may leave QEMU alive. [Shell](harness/cli.py) and [MCP](harness/mcp/server.py) can wait on input past the watchdog budget. | Restrict workshop debugging to a local endpoint. Verify listener scope and cleanup after every failed startup stage. Specify whether an idle session holds a lease. Count renewals and test operator loss independently of quiet human input. |
+
+Two temporary transcript checks illustrate the replay gap. Use
+`tests.test_transcript.FakeRig` and record a single successful `poke`.
+Queue a discrete trap in the test double when replay executes that
+command. Strict replay reported a match with one trap left unread.
+Separately, append an incomplete JSON object to a valid transcript,
+reopen it through `Transcript` and record another command. Validation
+and replay rejected the interior damaged line. Keep the original for
+diagnosis when starting a new segment.
+
+## 3. Make each claim independently testable
+
+For every scored term, keep a case that passes, a counterexample that
+changes the verdict, and a case with missing evidence. Declare the
+observation scope and required coverage first. A sampled screen can answer
+a sampled question. Continuous claims need evidence covering the interval,
+which can include counters or other sufficient summaries.
+
+| Review evidence | What to change |
+|---|---|
+| Probe · [Keyboard qualification](bench/x86_writes.py) | A double substituted value-preserving arithmetic for fault, spin and park and passed all 13 steps. Decode the displayed operation and outcome alongside session, sequence and value. Test rejection and terminal behavior. Keep disk counters separate. |
+| Source · [Local agent](bench/operator/local_agent.py) | The journal reader checks record hashes and sequence. The verdict assigns journal verification a constant success after construction, and a missing file can yield an empty journal. Require explicit evidence for each term, including process replacement and machine continuity. Challenge missing, empty and altered journals. Treat the published 9/9 as a historical runner score. |
+| Reported · [Interactive world](bench/results/INTERACTIVE-v0.md) | Count maintenance traffic separately from interventions. Require evidence of the intended fault before awarding repair credit. A healthy run with zero faults answers a different question. |
+| Source · [Owner access](harness/worlds/unix/access.py) and [DOS observer](harness/worlds/dos/watch.py) | Owner confirmation asserts preservation flags even though separate receipts check some outcomes. Measure rights and state independently. Compare the intended DOS identity with an observed launch and include a mismatched launch. |
+| Reported · [Published results](bench/results/EXPERIMENTS.md) | Label individual healing times and small judgment samples, model and build identity where known, and manually transcribed physical observations. Separate gate size from all trusted host software, firmware and tools needed for each claim. Preserve raw runs by identity, version corrections and link reports to available ledgers. Mark missing records explicitly. |
+
+The experiment index is selective and the machine ledgers in
+[`notes/`](notes/README.md) currently cover early milestones through M3.
+Inventory reports and their raw inputs, flag missing model versions and
+missing ledgers, and link each correction to the affected run. The
+[historical exit reports](bench/results/) have been edited in place.
+Future measurements should retain their original inputs and revision.
+
+## 4. Establish the test baseline
+
+Fable reported 980 tests with QEMU, five failed subtests and two Linux
+baseline errors attributed to missing Clang. The earlier targeted run
+passed 46 tests. Neither run establishes a green full suite. The last
+three push logs show **two independent CI failures**.
+
+| Push | Observed failure |
+|---|---|
+| [e2e675a](https://github.com/elazarg/positron/actions/runs/49698791861/job/153090654203) and [8edd11c](https://github.com/elazarg/positron/actions/runs/49695146394/job/153078413612) | Five M0–M4 report subtests compared 974 with 980. Gate and formal jobs passed. |
+| [710763f](https://github.com/elazarg/positron/actions/runs/49689705017/job/153059962326) | The live servo test failed the expected breakpoint check. Unit and formal jobs passed. Later successes leave the cause open. |
+
+Keep exit evidence tied to its producing revision. Move live suite counts
+to a generated CI summary. Change [report validation](tests/test_reports.py)
+to check historical measurements against their artifacts. Reproduce the
+servo failure with repeated runs and retain timing and fault records on
+failure. Record required tool availability including Clang.
+
+[CI](.github/workflows/ci.yml) runs selected live RV64 paths alongside
+host tests and Lean. Add the gate boot suite (77 tests at this revision),
+both x86 EFI builds and a TCG smoke run. Fail the job if a mandatory
+dependency is missing or a required test is skipped. Keep hardware results separate.
+
+From a configured checkout, use the [build prerequisites](README.md#prerequisites)
+and start with these checks. The report test is expected to fail at this baseline.
+
+```sh
+./positron kloc --stage stage2
+python3 -m unittest tests.test_reports tests.test_continuity tests.test_local_agent
+./positron build
+python3 -m unittest tests.test_gate_boot tests.test_adaptive_servo
+./positron test
+(cd formal && lake build)
+```
+
+## 5. Decide how far to expand
+
+1. **External operation.** Use [E0–E3](PLAN.md#external-operator-track)
+   to compare a scripted worker, a model and healthy controls under the
+   same contract. Start with independent client evidence that can disprove
+   the worker's success claim. Then interrupt the worker and the relay
+   separately. Require the running machine to survive both, sequence
+   asynchronous input and report gaps. Measure latency, lost or repeated
+   inputs and unnecessary interventions. Zero interventions can succeed.
+2. **Two computers.** First demonstrate keyboard input, external simulation
+   and local display in a hosted VM. Replace the simulator mid-session
+   while keeping the same visible world. Test disconnect and recovery
+   against an explicit offline policy. The [current relay](harness/x86_relay.py)
+   owns QEMU and rejects unpredicted changes. A native transport and
+   general display path remain separate x86 work. E4 moves the worker
+   inside after the external reference is measurable.
+3. **Physical RV64.** When hardware is available, capture a cold
+   [BeagleV-Fire hello](gate/targets/beaglev-fire.md#boot-media-and-cold-boot).
+   Then qualify reserve protection, monitor dependencies, DMA confinement
+   and exclusive handoff. A hello alone leaves M6 open.
+4. **Specialization.** [M2](bench/results/M2-exit.md) measured POSITRON
+   relative to Linux at 1.128× p50 latency, 0.608× p99 and 1.269× CPU
+   per request. It passed a 2× latency threshold. [Criterion 3](DESIGN.md#13-falsification-criteria)
+   remains open. Predeclare overhead and simplicity metrics, compare
+   repeated matched trials against a tuned fixed implementation and
+   publish spread and full dependencies. Use the same execution mode
+   on both sides. Check RV64 and machine-mode support before proposing
+   KVM. Retain matched emulation or matched physical runs where needed.

@@ -117,7 +117,19 @@ Three parts, two of them trivial:
   alternatives; it has no policies to consult.
 - **The port** — the wire between them, plus its transcript.
 
-**The sovereignty invariant — the single built-in policy (default constitution, §11).** The gate guarantees: *the operator can always regain control.* The gate keeps for itself exactly one timer, one trap vector, the port device, and its own write-protected memory range. A watchdog tick (default 100 ms, adjustable within [1 ms, 10 s], never off) runs the actuator loop regardless of what is executing; a trap with no installed route freezes the trapping context and becomes an event; if the operator is unreachable for N ticks, all harts park and the machine waits. Nothing installable can lock the operator out. **The operator wins.**
+**The sovereignty invariant (default constitution, §11).** The operator
+must always be able to regain control. The gate must reserve one timer,
+one trap vector, the port device and its own protected memory range. A
+watchdog tick (default 100 ms, adjustable within [1 ms, 10 s], never off)
+runs the actuator loop regardless of what is executing. An unrouted trap
+freezes the trapping context and becomes an event. After N ticks without
+the operator, all workload harts must park and the machine must wait.
+
+**Open implementation violation.** The [RV64 review](REVIEW.md#1-restore-operator-control)
+found that the default PMP layout permits workload access to the timer
+and port. Recovery under that layout currently depends on cooperation
+from installed code. This violates the recoverable constitution even
+with functioning hardware.
 
 **Boot state: the operator holds everything; the machine knows nothing.** At power-on the gate parks all harts, claims all vectors, and sends `hello` (memory map, hart count, raw device-tree blob — parsed by the mind, never by the gate). Every capability the machine ever exercises — running code on a hart, handling an interrupt, touching a device — was explicitly delegated by an operator verb, and is revocable (`park`, re-`route`). This inverts Unix, where the kernel holds everything forever and delegates nothing.
 
@@ -1052,10 +1064,13 @@ Small, mechanizable statements about the *mechanisms* — deliberately not about
   scoped allowed heartbeat; after expiry or epoch transfer, the old authority
   cannot commit another effect.
 
-Transition safety and its sovereignty precondition are now executable Lean
-models. The bounded sovereignty result explicitly assumes that physical time
-advances and the reserved M-mode timer interrupt is delivered; the gate-side
-conclusion is not presented as a proof of silicon or hidden firmware.
+Transition safety and its sovereignty precondition have executable Lean
+models. The bounded sovereignty result assumes that physical time advances,
+the reserved M-mode timer interrupt is delivered and modeled actions
+preserve the reserves. Establishing these premises for a concrete build
+requires separate implementation and platform evidence. The proposed
+[conformance checks](REVIEW.md#1-restore-operator-control) compare transition
+traces and test effective device ownership separately.
 
 ---
 

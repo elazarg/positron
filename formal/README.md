@@ -44,12 +44,16 @@ layer. Concrete correspondence is:
 | Model field | Gate mechanism |
 |---|---|
 | `gateMemoryProtected` | `pmp::lock` and refusal of gate-overlapping cells |
-| `machineTimerOwned` | `clint::arm`; `tick` is clamped and never disables it |
+| `machineTimerOwned` | `clint::arm` and a clamped `tick` program the timer. Default PMP leaves the device accessible. |
 | `machineTrapVectorOwned` | M-mode `mtvec`; installable code is U/S only |
-| `operatorPortOwned` | `trap::watchdog` services the UART port on every tick |
+| `operatorPortOwned` | `trap::watchdog` services the UART port. Default PMP leaves the device accessible. |
 | candidate recovery path | U/S privilege, absent direct routes, bounded deadline |
 
 The live transition test observes a heartbeat while a provisional successor is
 still fenced, then observes automatic rollback and resumed predecessor progress.
+The [implementation review](../REVIEW.md#1-restore-operator-control)
+records failures of timer and port ownership in the default RV64 layout.
+The theorem applies to the modeled transitions. Its application to the
+running gate depends on establishing those ownership premises.
 
 [Servo.lean](Positron/Servo.lean) models arbitration over untrusted proposals. It covers output bounds, stale tickets, permit and deadline failure, and the four-sample qualification threshold. Timing, plant identification and compiled firmware are measured separately in QEMU.

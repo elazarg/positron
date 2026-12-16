@@ -29,8 +29,8 @@ __pycache__/
 *.swp
 .DS_Store
 
-# Vendored Doom: build products and operator-supplied game data. The engine
-# source is committed; nothing generated from it is.
+# Legacy Doom build products and operator-supplied game data. Current builds
+# fetch the engine into build/ using workloads/doom/UPSTREAM.json.
 third_party/rvdoom/doom/build/
 third_party/rvdoom/doom/doomgeneric
 third_party/rvdoom/doom/doomgeneric.bin

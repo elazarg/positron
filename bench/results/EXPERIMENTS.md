@@ -5,6 +5,9 @@ memory supplies it. The useful question for each change is **which observation
 would reveal a broken promise?** These experiments exercise separate parts of
 that question on RISC-V and x86-64 machines in QEMU.
 
+The [combined implementation review](../../REVIEW.md) describes open
+recovery defects and limits on the evidence behind individual scores.
+
 ## Choose a demonstration
 
 Start `./positron dashboard --open` from the project root to inspect archived
@@ -15,7 +18,7 @@ and server can run in separate processes.
 | Question | Command after building | Evidence and limit |
 |---|---|---|
 | Can the x86-64 gate recover from a user fault and a spinning program? | [Build the EFI probe](../../gate/x86/README.md) and run `./positron bench x86-boot` | [Cold USB boots](X86-BOOT.md) with two accelerators. The [first physical operator run](X86-LINK.md#thinkpad-usb-run) passed. |
-| Can a second computer install and correct an x86 function after boot? | [Start the paired operator](../../gate/x86/OPERATOR.md#windows-companion) and try Load and Run | [Live correction](X86-LIVE.md) over the hosted relay. The new USB image awaits physical testing. |
+| Can a second computer install and correct an x86 function after boot? | [Start the paired operator](../../gate/x86/OPERATOR.md#windows-companion) and try Load and Run | [Live correction](X86-LIVE.md) over the hosted relay. [Physical replacement](X86-LIVE.md#thinkpad-function-replacement) used screen photos and local keyboard entry. |
 | Which observations does the owner require? | `./positron bench oversight` | [Three policies](CONTINUITY.md) cover worker loss, selective evidence and a case requiring no intervention. |
 | Could a candidate fail during play? | `./positron bench rehearse` | [Play ahead](CONTINUITY.md#playing-ahead) checks a chosen path on separate PCs. |
 | How much does a successful run establish? | `python3 -m bench.robustness` | The [robustness review](ROBUSTNESS.md) combines live measurements with isolated operator and replay probes. This command runs only the probes. |
