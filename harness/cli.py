@@ -1022,7 +1022,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.set_defaults(func=cmd_demo)
 
     sp = sub.add_parser("world", help="install and enter a named starting world")
-    sp.add_argument("which", choices=["interactive", "doom", "servo", "unix", "dos"])
+    sp.add_argument("which", choices=["interactive", "doom", "servo", "unix", "dos", "records"])
     sp.add_argument("rest", nargs=argparse.REMAINDER)
     sp.set_defaults(func=cmd_world)
 

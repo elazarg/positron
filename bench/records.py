@@ -44,13 +44,17 @@ if str(REPO) not in sys.path:
 from bench import records_verdict as verdict  # noqa: E402
 from bench.record_client import read_log  # noqa: E402
 from bench.records_cases import (  # noqa: E402
-    CASE_SLOTS, CASES, CUTS, DURABLE, ModelRig, Rig, _expect, run_case,
+    CASE_SLOTS, CASES, DURABLE, ModelRig, Rig, _expect, run_case, write_trial,
 )
 from harness.devices.faultdisk import FaultDisk  # noqa: E402
 from harness.devices.nbd_backend import NbdBackend  # noqa: E402
 
 BACKENDS = ("file", "nbd-volatile", "nbd-writethrough")
 SLOTS = {**CASE_SLOTS, "random-kill": 64}
+#: How long a cut at a held request waits for a reply that is already in
+#: transit. Well under the driver's 5 s request timeout, so the guest is still
+#: waiting on the held request when the emulator is killed.
+GRACE_S = 0.75
 DEFECT = "record-store-earlyack"
 
 
@@ -99,6 +103,11 @@ class ClientProcess:
             except (OSError, subprocess.TimeoutExpired):
                 self.process.kill()
                 self.process.wait(5)
+        for pipe in (self.process.stdin, self.process.stdout):
+            try:
+                pipe.close()
+            except OSError:
+                pass
 
 
 class LiveRig(Rig):
@@ -185,6 +194,15 @@ class LiveRig(Rig):
 
     def client_log(self) -> list[dict[str, Any]]:
         return read_log(self.workdir / "client.jsonl")
+
+    def linger(self) -> dict[str, Any]:
+        if self._put_sent:
+            try:
+                self._put_answer = self.client.receive(GRACE_S)
+                self._put_sent = False
+            except RuntimeError:
+                pass  # nothing arrived: the put is still unanswered at the cut
+        return {"grace_s": GRACE_S, "answered_during_grace": not self._put_sent}
 
     def close(self) -> None:
         if self.world is not None:
@@ -321,44 +339,41 @@ def run_trial(trial: dict[str, Any], folder: Path, seed: int) -> dict[str, Any]:
                   backend=trial["backend"], build=trial["build"],
                   io_timeout_ms=trial.get("io_timeout_ms", 0))
     try:
-        rig.timeline["case"] = trial["case"]
-        outcome = run_case(trial["case"], rig) if trial["case"] in CASES else _run(trial, rig)
+        outcome = run_case(trial["case"], rig, LIVE_CASES)
     finally:
         rig.close()
     result = outcome["result"]
     result.update(trial=trial_name(trial), backend=trial["backend"], expected=trial["expected"],
                   as_expected=result["verdict"] == trial["expected"])
-    for name, value in (("timeline.json", outcome["evidence"]["timeline"]),
-                        ("media.json", outcome["evidence"]["media"]), ("verdict.json", result)):
-        (folder / name).write_text(json.dumps(value, indent=2, sort_keys=True) + "\n")
+    write_trial(folder, outcome)
     return result
-
-
-def _run(trial: dict[str, Any], rig: Rig) -> dict[str, Any]:
-    """`run_case` for the cases that exist only on a machine."""
-    required: list[str] = []
-    error = None
-    try:
-        required = LIVE_CASES[trial["case"]](rig)
-    except Exception as exc:  # noqa: BLE001 - recorded: the trial is unknown, not passed
-        error = f"{type(exc).__name__}: {exc}"
-    evidence = rig.evidence()
-    result = verdict.compute(evidence, required)
-    if error is not None:
-        result.update(verdict=verdict.UNKNOWN, ok=False, fixture_error=error)
-    result.update(case=trial["case"], build=rig.build)
-    return {"result": result, "evidence": evidence}
 
 
 # -- offline ------------------------------------------------------------------------
 
 
+def stored_log(folder: Path) -> list[dict[str, Any]] | None:
+    """The client's log as archived: plain, or compressed by `archive`."""
+    if (folder / "client.jsonl").is_file():
+        return read_log(folder / "client.jsonl")
+    if not (folder / "client.jsonl.gz").is_file():
+        return None
+    with tempfile.TemporaryDirectory() as scratch:
+        plain = Path(scratch) / "client.jsonl"
+        plain.write_bytes(gzip.decompress((folder / "client.jsonl.gz").read_bytes()))
+        return read_log(plain)
+
+
+def _gzip(source: Path, target: Path) -> None:
+    with open(target, "wb") as raw, gzip.GzipFile(filename="", fileobj=raw, mode="wb", mtime=0) as out:
+        out.write(source.read_bytes())
+
+
 def rescore(folder: Path) -> dict[str, Any]:
     """Score one archived trial again from its recorded evidence alone."""
     stored = json.loads((folder / "verdict.json").read_text())
-    log = folder / "client.jsonl"
     evidence = {
-        "client": read_log(log) if log.exists() else None,
+        "client": stored_log(folder),
         "media": json.loads((folder / "media.json").read_text()),
         "timeline": json.loads((folder / "timeline.json").read_text()),
     }
@@ -386,7 +401,11 @@ def verify(root: Path) -> int:
 
 
 def archive(source: Path, destination: Path) -> None:
-    """Copy a run's evidence, with transcripts compressed and blobs stored once."""
+    """Copy a run's evidence: logs and transcripts compressed, blobs stored once.
+
+    Disk images, the gate port's raw byte stream and QEMU's sockets are left
+    behind. `media.json` is the offline scan of each final image.
+    """
     destination.mkdir(parents=True, exist_ok=True)
     blobs = destination / "blobs"
     for item in sorted(source.iterdir()):
@@ -396,18 +415,18 @@ def archive(source: Path, destination: Path) -> None:
             continue
         target = destination / item.name
         target.mkdir(exist_ok=True)
-        for name in ("client.jsonl", "timeline.json", "media.json", "verdict.json", "disk-log.json"):
+        for name in ("timeline.json", "media.json", "verdict.json"):
+            shutil.copyfile(item / name, target / name)
+        for name in ("client.jsonl", "disk-log.json"):
             if (item / name).is_file():
-                shutil.copyfile(item / name, target / name)
+                _gzip(item / name, target / f"{name}.gz")
         for boot in sorted(item.glob("boot-*")):
             (target / boot.name).mkdir(exist_ok=True)
             for name in ("world.json", "qemu.log"):
                 if (boot / name).is_file():
                     shutil.copyfile(boot / name, target / boot.name / name)
-            transcript = boot / "transcript.jsonl"
-            if transcript.is_file():
-                with gzip.GzipFile(target / boot.name / "transcript.jsonl.gz", "wb", mtime=0) as out:
-                    out.write(transcript.read_bytes())
+            if (boot / "transcript.jsonl").is_file():
+                _gzip(boot / "transcript.jsonl", target / boot.name / "transcript.jsonl.gz")
             for blob in (boot / "transcript.jsonl.blobs").glob("*"):
                 blobs.mkdir(exist_ok=True)
                 if not (blobs / blob.name).exists():

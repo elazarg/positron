@@ -102,6 +102,10 @@ class Rig:
     def client_log(self) -> list[dict[str, Any]]:
         raise NotImplementedError
 
+    def linger(self) -> dict[str, Any]:
+        """Wait for a reply in transit before a cut at a held request."""
+        return {}
+
     def close(self) -> None:
         pass
 
@@ -139,6 +143,9 @@ class Rig:
         self.begin_put(key, size)
         if rule is not None:
             entry["held"] = self.held(20.0)
+            # The machine is stopped at that request and the disk will not
+            # change. A reply already sent may still be on its way: let it land.
+            entry.update(self.linger())
             self.kill()
             answer = self.end_put()
         else:
@@ -459,13 +466,14 @@ CASES: dict[str, Callable[[Rig], list[str]]] = {
 CASE_SLOTS = {"full-media": 6}
 
 
-def run_case(name: str, rig: Rig) -> dict[str, Any]:
+def run_case(name: str, rig: Rig,
+             cases: dict[str, Callable[[Rig], list[str]]] | None = None) -> dict[str, Any]:
     """Run one case to the end and score it. A broken fixture scores unknown."""
     rig.timeline["case"] = name
     required: list[str] = []
     fixture_error = None
     try:
-        required = CASES[name](rig)
+        required = (cases or CASES)[name](rig)
     except Exception as exc:  # noqa: BLE001 - recorded: the trial is unknown, not passed
         fixture_error = f"{type(exc).__name__}: {exc}"
     evidence = rig.evidence()
