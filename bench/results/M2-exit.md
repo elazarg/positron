@@ -125,6 +125,19 @@ latency bound.
 
 ## Artifacts
 
+**Portable paths, 2026-12-17.** The archived
+[`linux/verdict.json`](m2-exit/linux/verdict.json) now uses repository-relative
+paths for four entries in `machine.argv`. Only the checkout prefix was
+removed from the `-bios`, `-kernel`, `-serial` and `-initrd` arguments.
+The serial argument retains its `file:` prefix. Commit `d1bf4fb` retains
+the earlier copy. All other bytes in this verdict, including the full
+latency samples, CPU figures and artifact hashes, are unchanged. Recheck
+the archived comparison, transcript and ledger from the repository root.
+
+```sh
+python3 -m unittest tests.test_m2_benchmark.TestCommittedM2Exit
+```
+
 - `bench/results/m2-exit/verdict.json` — comparison, ratios, and all exit checks
 - `bench/results/m2-exit/positron/` — transcript, blobs, raw port log, and
   detailed verdict

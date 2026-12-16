@@ -22,7 +22,7 @@
   "model": {
     "id": "Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF:q4_k_m",
     "network_policy": "local model path; llama.cpp --offline; no host tools exposed",
-    "path": "/home/elazarg/.cache/positron/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+    "path": "~/.cache/positron/models/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
     "runtime": "version: 1 (5f55650)\nbuilt with GNU 15.2.0 for Linux x86_64",
     "sha256": "cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046"
   },

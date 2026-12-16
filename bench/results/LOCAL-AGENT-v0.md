@@ -79,7 +79,24 @@ operator's control path.
   and event history;
 - [`mission.json`](local-agent-v0/mission.json) — prompt-visible goal, hidden
   candidates, source and model identities;
-- `port.bin`, `qemu.log`, and `server.log` — raw transport and process evidence.
+- `port.bin`, `qemu.log`, and `server.log` — transport and process evidence.
+
+### Portable paths, 2026-12-17
+
+The published copy replaces the original home directory with `~` in
+`mission.json` at `local_model.path` and in `verdict.json` at `model.path`.
+The two lines naming the transcript and socket in `server.log` now use
+repository-relative paths under `run/local-agent-v0-final/`. These four
+path prefixes are the only changes to the files at commit `d1bf4fb`.
+The model ID and digest, commands, journal, transcript, measurements
+and original verdict values are unchanged. Earlier Git revisions still
+contain the original paths.
+
+The `~` in JSON is display notation. To include a local model in the
+offline score, pass its actual path via `--model`. Rescoring without
+the model before and after the edit gave the same results shown
+[below](#what-the-retained-evidence-supports). The old journal still
+has no anchored head.
 
 ## Limits
 
@@ -104,8 +121,8 @@ advantage over deterministic control.
 
 A [review](../../REVIEW.md#3-make-each-claim-independently-testable) of the
 runner found that the sovereignty rubric could not have come out much
-differently for this run. Nothing above has been edited, and the files under
-[`local-agent-v0/`](local-agent-v0/) are as recorded.
+differently for this run. The later [path edit](#portable-paths-2026-12-17)
+left the historical score intact.
 
 Three of the nine terms were constants of the runner:
 
