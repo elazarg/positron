@@ -157,11 +157,18 @@ boots. Anyone with local access can issue them.
 
 ## Prepare a second machine
 
-Status on 16 December 2026: prepared, not booted. The same stick that
-booted the ThinkPad is to boot an Acer Predator PH315-52, with the
-ThinkPad staying in Linux as the operator's computer. Nothing on the
-Predator was changed. Its facts below were read over SSH from the running
-Windows installation.
+Status on 16 December 2026: booted once. The stick that booted the
+ThinkPad booted an Acer Predator PH315-52 to **OPERATOR LINK** after its
+owner changed the firmware's Secure Boot setting. With SESSION `86DB95EF`
+and NEXT 1, the code `2008 6198` for Add 8, computed on the ThinkPad, was
+accepted and the value ended in 33. That is the owner's report from the
+screen; no photograph, status row or further command is on record, and the
+framebuffer and memory-map rows below were not read back. The facts in the
+table were read over SSH from the running Windows installation beforehand.
+
+The image has no input but the built-in keyboard and no output but the
+screen, so a second computer cannot operate this machine without a person
+typing each code. A transport on the bare machine is not built.
 
 | Requirement | Predator PH315-52 | State |
 |---|---|---|
