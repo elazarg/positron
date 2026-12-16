@@ -1,0 +1,32 @@
+{
+  "physical": true,
+  "loader": "72f35205915a09c2",
+  "bluetooth_usb": "8087:0AAA",
+  "usb_host": "8086:A36D",
+  "phase": "empty",
+  "next": 1,
+  "staged": 0,
+  "trial": false,
+  "vm_faults": 0,
+  "usb_retries": 0,
+  "reconnect_transport_retries": 0,
+  "fast_transport": true,
+  "stream_enabled": true,
+  "status_on_fresh_connection": true,
+  "target": "Predator PH315-52",
+  "operator": "ThinkPad X1 Carbon Gen 12",
+  "client_sha256": "a60069fcc19e2c56e8cbfc9547d56106af6b03dc7b6c654a814f1e6a7fe866f1",
+  "listener_windows": 2,
+  "first_window": "timeout after 30 seconds",
+  "second_window": "matched and authenticated",
+  "manual_playback_requested": false,
+  "initial_status_reads": 2,
+  "header_best_matches": 15,
+  "header_notes": 16,
+  "carrier_contrast_db": [
+    46.8,
+    46.5,
+    44.9,
+    38.7
+  ]
+}

@@ -120,7 +120,9 @@ python3 -m bench.ble_surface --accel tcg
 Use the **UEFI SanDisk** entry for the prepared stick labeled `POSITRON`.
 Its [verified default](bench/results/X86-BLE.md#automatic-ultrasonic-pairing)
 repeats the pairing challenge while waiting for an operator. On a
-provisioned pair, look for **AUTO 12S**. The previous manual-pairing
+provisioned pair, look for **AUTO 12S**. The [Predator paired without a
+keypress](bench/results/x86-ble/automatic/predator.json) on the second
+listening window. The previous manual-pairing
 loader is `EFI/POSITRON/BLE3.EFI`. The
 [Ubuntu installer and GRUB were removed](bench/results/X86-BLE.md#ubuntu-removal).
 The [local kit](gate/x86/ble/README.md#prepare-a-spare-stick)

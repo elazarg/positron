@@ -697,8 +697,9 @@ The [current build](bench/results/x86-ble/automatic/manifest.json)
 uses 1,982 of the 2,000 Stage I lines. The
 [automatic pairing checks](bench/results/X86-BLE.md#automatic-ultrasonic-pairing)
 cover acquisition, local typing and silence after authentication or takeover.
-Further growth needs a smaller
-trusted implementation or a change in where functionality lives. A RAM
+The Predator paired on the second listening window and reconnected with
+the saved key. Measure first-window success across boots and positions.
+Further growth needs a smaller trusted implementation or a change in where functionality lives. A RAM
 replacement does not change the next boot. A driver that owns the only
 control link needs independent recovery before it can be exchanged safely.
 Keep that question separate from the application loop. Prioritize

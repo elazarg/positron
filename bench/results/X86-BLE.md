@@ -526,6 +526,30 @@ and firmware read back from the stick with simulated radios
 and [BTAX](x86-ble/automatic/read-ax211.json). The readback harness
 excludes the actual audio key.
 
+On the [physical Predator](x86-ble/automatic/predator.json) the owner
+reported AUTO 12S alternating with ULTRASONIC. No manual playback
+was requested. The first 30-second window closed without a match.
+The next window used the same decoder with extra measurements. It
+recovered the challenge and authenticated twice on one connection.
+The ThinkPad saved the verified session in private runtime storage.
+A new process then reconnected without using the microphone and
+checked the signed diagnostic record. Source fingerprint
+`72f35205915a09c2` matched this build. NEXT was 1, the program slot was
+empty and the fast transfer capability check passed. No upload or RAM
+write occurred. This establishes one successful automatic pairing.
+The timeout is unexplained. Physical reliability and the absence of
+sound after authentication were not measured.
+
+For a physical repeat, follow the [audio guide](../../gate/x86/ble/README.md#audio-pairing)
+and do not press F3 through F5. Capture only aggregate measurements.
+On the second attempt the diagnostic sampled 20 ms Hann windows every
+5 ms from the same in-memory PCM as the decoder. For each of the four
+carriers it summed the nearest FFT bin and its neighbors in power,
+then kept the maximum ratio of the 98th to the 30th percentile
+across rolling windows, in dB. The best independent header check
+matched 15 of 16 notes using the strongest normalized carrier at
+each position. The audio tag and authenticated status determine success.
+
 To repeat on Linux with NumPy and QEMU, use the first loop. The second
 loop requires a matching mounted volume in `USB`.
 
