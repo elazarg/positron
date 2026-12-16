@@ -572,11 +572,16 @@ def run_linux(
                 process.kill()
                 process.wait(timeout=5.0)
         log.close()
+        text = _console_tail(console, 200_000).splitlines()
         record["linux"]["console_tune_lines"] = [
-            line
-            for line in _console_tail(console, 200_000).splitlines()
-            if line.startswith("POSITRON_")
+            line for line in text if line.startswith("POSITRON_")
         ]
+        # The tuned server prints /proc/interrupts once during warm-up. The
+        # NIC's row shows which hart took its interrupts.
+        record["linux"]["nic_interrupt_row"] = next(
+            (" ".join(line.split()) for line in text if line.rstrip().endswith("virtio0")),
+            None,
+        )
 
 
 # -- one trial --------------------------------------------------------------

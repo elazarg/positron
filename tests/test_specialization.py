@@ -8,8 +8,13 @@ and the verdict is undetermined. No emulator runs here.
 from __future__ import annotations
 
 import copy
+import gzip
+import os
+import shutil
 import struct
+import tempfile
 import unittest
+from pathlib import Path
 
 from bench.specialization import run as R
 from bench.specialization import score as S
@@ -614,6 +619,266 @@ class TestTables(unittest.TestCase):
             self.assertIn(f"`{arm}`", text)
         self.assertIn("sequential/p50_ns | primary", text)
         self.assertIn("boot_to_first_reply_ns | reported", text)
+
+
+class TestTuningSelection(unittest.TestCase):
+    def test_lowest_median_wins_and_missing_medians_do_not_compete(self) -> None:
+        self.assertEqual(R.select_tuning({"A": 900.0, "B": 700.0, "C": None}), "B")
+        self.assertEqual(R.select_tuning({"A": 900.0, "B": 950.0}), "A")
+        self.assertIsNone(R.select_tuning({"A": None, "B": None}))
+        self.assertIsNone(R.select_tuning({}))
+
+    def test_candidates_differ_and_extend_one_command_line(self) -> None:
+        names = [name for name, _options in R.TUNE_STAGE_1]
+        options = [text for _name, text in R.TUNE_STAGE_1]
+        self.assertEqual(len(set(names)), len(names))
+        self.assertEqual(len(set(options)), len(options))
+        self.assertEqual(R._with_letter("nohlt", "m"), "nohlt positron.tune=m")
+        self.assertEqual(
+            R._with_letter("isolcpus=2 positron.tune=s,a2", "m"),
+            "isolcpus=2 positron.tune=s,a2,m",
+        )
+
+
+class TestScheduleExecution(unittest.TestCase):
+    """The scored loop with a stand-in for the trial process."""
+
+    def setUp(self) -> None:
+        import argparse
+        import json
+        from unittest import mock
+
+        from bench.specialization import arms
+
+        self.json = json
+        self.out = Path(tempfile.mkdtemp(prefix="spec-loop-"))
+        self.addCleanup(shutil.rmtree, self.out, True)
+        self.launched: list[tuple[int, str, int]] = []
+        original = S.schedule
+
+        def launch(arm, workdir, *, block, attempt, phase, **_ignored):
+            self.launched.append((block, arm, attempt))
+            record = trial(arm, block, attempt=attempt)
+            record["phase"] = phase
+            # Block 1: Linux is loaded twice, then quiet. Block 2: POSITRON
+            # is loaded every time. Block 0: the tuned arm fails outright.
+            if (block, arm) == (1, "linux") and attempt < 2:
+                record["windows"]["paced"] = window(foreign=0.5)
+            if (block, arm) == (2, "positron"):
+                record["windows"]["boot"] = window(wait=0.5)
+            if (block, arm) == (0, "linux-tuned"):
+                record["status"] = "failed"
+                record["failure"] = "QEMU exited"
+            workdir.mkdir(parents=True, exist_ok=True)
+            (workdir / "trial.json").write_text(json.dumps(record))
+            return record
+
+        for patcher in (
+            mock.patch.object(R, "launch", launch),
+            mock.patch.object(R, "wait_for_quiet_host",
+                              lambda patience: {"waited_s": 0.0, "quiet": True}),
+            mock.patch.object(R, "provenance",
+                              lambda: {"commit": "abc", "dirty": []}),
+            mock.patch.object(S, "schedule", lambda: original(blocks=3)),
+            mock.patch.object(arms, "LINUX_TUNED", "console=ttyS0"),
+        ):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        self.args = argparse.Namespace(out=self.out, allow_dirty=False, patience=0.0)
+
+    def test_invalid_trials_repeat_at_the_end_of_their_block_and_nothing_else_does(self) -> None:
+        import contextlib
+        import io
+
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(R.cmd_scored(self.args), 0)
+        order = S.schedule()
+        expected = []
+        for block, arms_in_block in enumerate(order):
+            expected += [(block, arm, 0) for arm in arms_in_block]
+            if block == 1:
+                expected += [(1, "linux", 1), (1, "linux", 2)]
+            if block == 2:
+                expected += [(2, "positron", 1), (2, "positron", 2)]
+        self.assertEqual(self.launched, expected)
+        manifest = self.json.loads((self.out / "manifest.json").read_text())
+        self.assertEqual(
+            [(item["block"], item["arm"], item["attempt"]) for item in manifest["executed"]],
+            expected,
+        )
+        states = {(item["block"], item["arm"], item["attempt"]): item["state"]
+                  for item in manifest["executed"]}
+        self.assertEqual(states[(0, "linux-tuned", 0)], S.FAILED)
+        self.assertEqual(states[(1, "linux", 1)], S.INVALID)
+        self.assertEqual(states[(1, "linux", 2)], S.VALID)
+        self.assertEqual(states[(2, "positron", 2)], S.INVALID)
+        # Every attempt keeps its record; only block 1 is complete.
+        trials = R.load_trials(self.out / "trials")
+        self.assertEqual(len(trials), len(expected))
+        self.assertEqual(sorted(S.complete_blocks(trials)), [1])
+        self.assertEqual(S.census(trials)["positron"][S.INVALID], 3)
+
+        # Running again re-reads the records and starts nothing.
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(R.cmd_scored(self.args), 0)
+        self.assertEqual(self.launched, expected)
+
+    def test_a_run_refuses_uncommitted_changes_and_an_unset_tuned_arm(self) -> None:
+        import contextlib
+        import io
+        from unittest import mock
+
+        from bench.specialization import arms
+
+        with mock.patch.object(R, "provenance",
+                               lambda: {"commit": "abc", "dirty": [" M bench/x.py"]}):
+            with contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(R.cmd_scored(self.args), 2)
+        with mock.patch.object(arms, "LINUX_TUNED", None):
+            with contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(R.cmd_scored(self.args), 2)
+        self.assertEqual(self.launched, [])
+
+
+def _linux_inputs_cached() -> bool:
+    from bench.linux import build
+
+    return all(path.exists() for path in (build.KERNEL, build.OPENSBI,
+                                         build.DEBIAN_INITRD))
+
+
+def _compiler_available() -> bool:
+    from bench.linux import build
+
+    try:
+        build._tool("clang")
+        build._tool("rust-lld")
+    except (RuntimeError, OSError):
+        return False
+    return True
+
+
+@unittest.skipUnless(_linux_inputs_cached() and _compiler_available(),
+                     "pinned Linux inputs or a compiler are not available")
+class TestTunedImage(unittest.TestCase):
+    def test_tuned_build_leaves_the_m2_image_unchanged(self) -> None:
+        from bench.linux import build
+
+        build.build(download=False)
+        before = (build.SERVER.read_bytes(), build.INITRAMFS.read_bytes())
+        tuned = build.build_tuned()
+        self.assertEqual(before, (build.SERVER.read_bytes(), build.INITRAMFS.read_bytes()))
+        stock = build._newc_files(gzip.decompress(build.INITRAMFS.read_bytes()))
+        files = build._newc_files(gzip.decompress(tuned["initramfs"].read_bytes()))
+        self.assertEqual(set(files), set(stock))
+        self.assertNotEqual(files["server"], stock["server"])
+        for name in files:
+            if name.startswith("modules/"):
+                self.assertEqual(files[name], stock[name], name)
+        first = tuned["initramfs"].read_bytes()
+        self.assertEqual(build.build_tuned()["initramfs"].read_bytes(), first)
+
+
+def _emulator_fixture() -> str | None:
+    """Why a live trial cannot run here, or None."""
+    from bench import m2_service
+    from bench.linux import build
+
+    if os.environ.get("POSITRON_NO_QEMU"):
+        return "POSITRON_NO_QEMU is set"
+    if shutil.which("qemu-system-riscv64") is None or shutil.which("taskset") is None:
+        return "qemu-system-riscv64 or taskset is not installed"
+    wanted = (m2_service.GATE, m2_service.DRIVER, m2_service.HTTP, build.KERNEL,
+              build.OPENSBI, build.INITRAMFS, build.TUNED_INITRAMFS)
+    missing = [path.name for path in wanted if not path.exists()]
+    if missing:
+        return f"not built: {missing}"
+    return None
+
+
+@unittest.skipIf(_emulator_fixture(), _emulator_fixture() or "")
+class TestLiveTrial(unittest.TestCase):
+    """One short boot per arm through the real trial code.
+
+    Nothing here depends on speed. The step timeouts are the trial's own
+    (30 s to connect, 240 s for Linux to be ready, 3 s per request), and a
+    busy host may make the trial invalid under the load rule, which is an
+    accepted outcome: the assertions are about what was recorded.
+    """
+
+    COUNTS = (3, 6, 4)
+    TUNED = ("console=ttyS0 rdinit=/server panic=-1 quiet isolcpus=2 "
+             "positron.tune=s,a2,i1,m")
+
+    def trial(self, arm: str, command_line: str | None = None) -> dict:
+        cpus = ",".join(str(cpu) for cpu in sorted(os.sched_getaffinity(0)))
+        directory = Path(tempfile.mkdtemp(prefix="spec-test-"))
+        self.addCleanup(shutil.rmtree, directory, True)
+        return T.run_trial(
+            arm, directory / "t", block=0, attempt=0, phase="calibration",
+            command_line=command_line, counts=self.COUNTS, qemu_cpus=cpus,
+            client_cpus=cpus, wait=False, ready_timeout=240.0,
+        )
+
+    def check(self, record: dict) -> None:
+        self.assertEqual(record["status"], "ok", record.get("failure"))
+        state, reasons = S.trial_state(record)
+        self.assertIn(state, (S.VALID, S.INVALID), reasons)
+        self.assertEqual(set(record["windows"]), {"boot", "sequential", "paced"})
+        for name, count in (("sequential", self.COUNTS[1]), ("paced", self.COUNTS[2])):
+            window = record["workloads"][name]
+            self.assertEqual(len(window["latency_ns"]), count)
+            self.assertTrue(all(sample > 0 for sample in window["latency_ns"]))
+            self.assertTrue(window["responses_exact"])
+            self.assertGreater(window["qemu_cpu_ns"], 0)
+            self.assertGreaterEqual(window["wire"]["tx_frames"], 4 * count)
+            self.assertGreaterEqual(window["wire"]["rx_frames"], 3 * count)
+        self.assertEqual(len(record["workloads"]["paced"]["late_ns"]), self.COUNTS[2])
+        self.assertEqual(len(record["warmup"]["latency_ns"]), self.COUNTS[0])
+        self.assertGreater(record["boot_to_first_reply_ns"], 0)
+        self.assertGreater(record["memory"]["guest_ram_bytes"], 0)
+        self.assertEqual(record["memory"]["guest_ram_mapping_bytes"], 1 << 30)
+        self.assertEqual(record["host"]["qemu_accelerators"], ["tcg"])
+        self.assertEqual(
+            T.cpu_list(record["qemu_affinity"][0]), sorted(os.sched_getaffinity(0))
+        )
+        values = S.trial_metrics(record)
+        for key in S.primary_keys():
+            self.assertIn(key, values)
+
+    def test_positron_arm(self) -> None:
+        record = self.trial("positron")
+        self.check(record)
+        self.assertEqual(record["operator_commands_during_windows"], 0)
+        self.assertTrue(all(record["positron"]["checks"].values()))
+
+    def test_linux_arm_uses_the_m2_command_line(self) -> None:
+        from bench.linux import run as m2_linux
+        from bench.specialization import arms
+
+        record = self.trial("linux")
+        self.check(record)
+        self.assertEqual(record["linux"]["command_line"], arms.LINUX_STOCK)
+        source = Path(m2_linux.__file__).read_text(encoding="utf-8")
+        for word in arms.LINUX_STOCK.split():
+            self.assertIn(word, source)
+
+    def test_tuned_arm_reads_its_settings_back(self) -> None:
+        record = self.trial("linux-tuned", self.TUNED)
+        self.check(record)
+        lines = record["linux"]["console_tune_lines"]
+        for expected in ("POSITRON_TUNE NIC interrupt: 2", "POSITRON_TUNE isolated: 2",
+                         "POSITRON_TUNE server affinity: 0x4",
+                         "POSITRON_TUNE loop: spin", "POSITRON_TUNE send: MSG_MORE"):
+            self.assertIn(expected, lines)
+
+    def test_a_tuned_trial_without_a_command_line_fails_closed(self) -> None:
+        from bench.specialization import arms
+
+        if arms.LINUX_TUNED is not None:
+            self.skipTest("the tuned command line has been fixed")
+        with self.assertRaises(ValueError):
+            self.trial("linux-tuned")
 
 
 if __name__ == "__main__":

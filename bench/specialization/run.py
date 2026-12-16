@@ -379,6 +379,54 @@ def cmd_score(args) -> int:
     return 0
 
 
+def cmd_publish(args) -> int:
+    """Copy a finished run into the results tree: every record, one full boot.
+
+    Every trial's `trial.json` is copied. The bulky per-boot files (the
+    POSITRON transcript, blobs, port log and ledger; the Linux console) are
+    copied for block 0 only, as a worked example of each arm.
+    """
+    import shutil
+
+    out = args.out.resolve()
+    dest = args.dest.resolve()
+    dest.mkdir(parents=True, exist_ok=True)
+    for name in ("manifest.json", "score.json", "simplicity.json", "tables.md"):
+        if (out / name).exists():
+            shutil.copyfile(out / name, dest / name)
+    for directory in sorted((out / "trials").iterdir()):
+        target = dest / "trials" / directory.name
+        target.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(directory / "trial.json", target / "trial.json")
+        if not directory.name.startswith("b00-"):
+            continue
+        for path in sorted(directory.rglob("*")):
+            relative = path.relative_to(directory)
+            if not path.is_file() or relative.name in ("trial.json",):
+                continue
+            if path.suffix == ".sock" or path.name.endswith(".partial"):
+                continue
+            name = "console.txt" if relative.name == "serial.log" else relative.name
+            (target / relative.parent).mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(path, target / relative.parent / name)
+    for name in ("instrumented-positron", "instrumented-linux", "instrumented-linux-tuned"):
+        source = out / "instrumented" / name / "trial.json"
+        if source.exists():
+            (dest / "instrumented" / name).mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, dest / "instrumented" / name / "trial.json")
+    if args.tuning:
+        tuning = args.tuning.resolve()
+        (dest / "calibration").mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(tuning / "tuning.json", dest / "calibration" / "tuning.json")
+        for directory in sorted(tuning.iterdir()):
+            if (directory / "trial.json").exists():
+                (dest / "calibration" / directory.name).mkdir(exist_ok=True)
+                shutil.copyfile(directory / "trial.json",
+                                dest / "calibration" / directory.name / "trial.json")
+    print(f"published to {dest}")
+    return 0
+
+
 # -- tables for the report --------------------------------------------------
 
 _UNITS = {
@@ -498,6 +546,12 @@ def main(argv: list[str] | None = None) -> int:
     score = sub.add_parser("score", help="apply the decision rule to recorded trials")
     score.add_argument("--out", required=True, type=Path)
     score.set_defaults(func=cmd_score)
+
+    publish = sub.add_parser("publish", help="copy a finished run into bench/results")
+    publish.add_argument("--out", required=True, type=Path)
+    publish.add_argument("--dest", required=True, type=Path)
+    publish.add_argument("--tuning", type=Path)
+    publish.set_defaults(func=cmd_publish)
 
     args = parser.parse_args(argv)
     return args.func(args)
