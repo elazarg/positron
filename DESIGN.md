@@ -304,6 +304,21 @@ rotation release a pending read. The most recent command receipt remains
 a snapshot even if local input has since advanced the program. A fresh
 status query returns the current state.
 
+The [control map](gate/x86/ble/README.md#monitor-the-target) is an ordinary
+program that paints a snapshot. The operator combines two PCI identities
+with the image's known interfaces. The map does not discover or grant new
+permissions. Its pixels survive a disconnect and a program swap until a
+later program draws over them. The header continues to show link state.
+
+An authenticated status challenge can also return a fixed diagnostic
+record. The build supplies a source fingerprint. Initialization records
+the six allowed PCI words, radio selection and USB buffer count. The loop
+reports phase and counts of connections, USB retries and VM faults, with
+the last faulting instruction index. Reading this record leaves the
+application, staging area, sequence and retry cache intact. Counters span
+the boot, including local key rotation. Startup failures before advertising
+remain visible only on the local screen.
+
 This is an exploratory bootstrap with a larger trust assumption than the
 ring-3 probe. The transport, interpreter and USB driver share privilege and
 the inherited identity mapping. All count toward this image's size. The

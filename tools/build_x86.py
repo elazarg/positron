@@ -52,13 +52,19 @@ def sources(link=False, *, ble=False):
             for name in files}
 
 
+def source_id(inputs):
+    """Public source fingerprint. The EFI digest is recorded separately."""
+    canonical = json.dumps(inputs, sort_keys=True, separators=(",", ":")).encode()
+    return sha256(canonical).hexdigest()[:16]
+
+
 def build(link=False, *, ble=False):
     output = OUTPUT / "ble" if ble else OUTPUT / "link" if link else OUTPUT
     units = BLE_UNITS if ble else LINK_UNITS if link else UNITS
     flags = FLAGS + (("-DOPERATOR_LINK",) if link else ())
-    if ble:
-        flags += ("-DBLE_BOOT",)
     inputs = sources(link, ble=ble)
+    if ble:
+        flags += ("-DBLE_BOOT", f'-DBLE_SOURCE_ID="{source_id(inputs)}"')
     counts = kloc.count_tree(str(SOURCE))
     lines = sum(n for path, n in counts.items() if (ROOT / path).relative_to(SOURCE).as_posix() in inputs)
     if not 0 < lines <= kloc.BUDGETS["stage1"]:

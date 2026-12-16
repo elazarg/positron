@@ -141,6 +141,7 @@ u32 usb_receive(u32 ep, u8 *packet) {
         post(0, 0, 0, (slot << 24) | (ep << 16) | (14 << 10) | (1 << 9));
         finish(0);
         ring(ep);
+        health.retries++;
         return 0;
     }
     if (ep == 5) retries = 0;
@@ -331,4 +332,11 @@ void usb_init(void) {
     wait_ticks(ms(20));
     if (((REG(status, 0) >> 10) & 15) != 1) stop(0x23b);
     address(port);
+    health.product = usb_product;
+    health.buffers = usb_caps.count;
+    for (u32 i = 0; i < 2; i++) {
+        health.pci[i][0] = radio_identity(i * 3, 0);
+        health.pci[i][1] = radio_identity(i * 3, 8);
+        health.pci[i][2] = radio_identity(i * 3, 44);
+    }
 }

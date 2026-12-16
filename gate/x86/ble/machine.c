@@ -6,6 +6,11 @@ enum { SYNC, BEGIN, APPEND, INSTALL, WRITE, READ, RUN, RESTART };
 static u8 ram[65536], code[4096], staging[4096], key[16], receipt[16], cache[RESPONSE];
 static u32 r[16], pc, state, size, staged, sequence, cached;
 
+#ifndef BLE_SOURCE_ID
+#define BLE_SOURCE_ID "0000000000000000"
+#endif
+struct diagnostics health = {.version = 1};
+
 int waiting(void) {
     return state == WAITING;
 }
@@ -19,6 +24,7 @@ void local_pause(void) {
 
 void seed_init(const u8 *secret) {
     local_pause();
+    copy(health.source, (const u8 *)BLE_SOURCE_ID, sizeof(health.source));
     copy(key, secret, 16);
     cached = staged = 0;
     for (u32 i = 0; i < 16; i++) receipt[i] = 0;
@@ -42,6 +48,8 @@ static void run(void) {
     for (u32 i = 0; i < 65536; i++) {
         if (pc >= size / 4) {
             state = FAULT;
+            health.faults++;
+            health.fault_pc = pc;
             break;
         }
         const u8 *p = code + 4 * pc++;
@@ -184,7 +192,11 @@ u32 exchange(const u8 *q, u32 n, u8 *reply) {
     }
     int length = 0;
     if (op == SYNC) {
-        if (seq || offset || n != 39) return 0;
+        if (seq || offset > 1 || n != 39) return 0;
+        /* Ordinary status advertises the version. Older loaders return
+         * no extension, so the client can avoid an unsupported query. */
+        length = offset ? sizeof(health) : sizeof(health.version);
+        copy(reply + 32, (const u8 *)&health, length);
     } else {
         length = seq == sequence && seq != 0xffffffff ? apply(op, offset, q + 7, n - 23, reply + 32)
                                                       : -1;

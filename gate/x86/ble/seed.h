@@ -59,6 +59,14 @@ u32 radio_identity(u32 function, u32 reg);
 void phase(const char *name, u32 detail);
 void plot(u32 offset, u32 color);
 extern u32 usb_product, hci_length;
+/* Optional authenticated SYNC offset 1. Only fixed public fields, never
+ * user data, pointers, keys or arbitrary register addresses. */
+extern struct diagnostics {
+    u32 version;
+    u8 source[16], phase[16];
+    u32 pci[2][3], product, buffers, firmware, retries, connections, faults, fault_pc;
+} health;
+_Static_assert(sizeof(struct diagnostics) == 88, "Diagnostic wire layout changed");
 /* Cached public capability registers. Never read the controller from stop(). */
 extern struct usb_caps {
     u32 hcs1, hcs2, pages, count;

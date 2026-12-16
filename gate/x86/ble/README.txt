@@ -54,6 +54,12 @@ memory. Esc pauses input and returns to LOCAL PAD. F2 replaces the key
 and disconnects the operator. It also enables F3 through F5 again on a paired boot.
 Use Fn with the function keys if needed. F2 leaves the USB pairing secret intact.
 
+If the installed program is disposable, load map.seed and issue run six
+times. Each run returns one PCI word in r0. The first three are the USB
+host identity, class/revision and subsystem. The next three are for 00:14.3.
+For the graphical control map and read-only monitor use the source checkout
+on the operator. See "Monitor the target" in gate/x86/ble/README.md.
+
 To exit, power off, remove the USB and start normally. All work in
 POSITRON is volatile. The original numeric loader is EFI/POSITRON/LINK2.EFI
 on the prepared stick. Keep that backup intact.

@@ -98,6 +98,8 @@ void phase(const char *name, u32 detail) {
     last_phase = name;
     last_detail = detail;
     status_line(name, detail);
+    for (u32 i = 0; i < sizeof(health.phase); i++)
+        health.phase[i] = *name ? *name++ : 0;
 }
 
 static void buffer_count(void) {

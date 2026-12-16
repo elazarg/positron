@@ -46,6 +46,7 @@ static u32 event_poll(void) {
     }
     if (event[0] == 0x3e && n >= 21 && event[2] == 1 && !event[3]) {
         connection = word(event + 4);
+        health.connections++;
         sent = 0;
         activity = ticks();
         idle_limit = ms(15000);

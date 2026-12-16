@@ -532,6 +532,86 @@ checked all five lines by reading the framebuffer after disconnect on KVM
 and TCG. The model reports PCI identity 000D1B36. The EFI hash comes from
 the earlier SanDisk readback. The guest offers no running image attestation.
 
+## Control map and diagnostics
+
+On 16 December 2026, the ThinkPad sent a [PCI probe](../../gate/x86/ble/map.seed)
+and [control map](../../harness/ble_monitor_screen.py) over the existing
+Predator connection. The user confirmed both the map and earlier program
+results on the physical display. The [record](x86-ble/monitor.json)
+separates this boot of the [existing EFI](x86-ble/continuous-manifest.json)
+from tests of the [diagnostic build](x86-ble/monitor-manifest.json).
+
+![Control map rendered from the Predator PCI measurements in a simulated framebuffer](x86-ble/map.png)
+
+The preview shows the VM canvas rendered locally from the two measured
+identities. Only those PCI rows use hardware readings. The other rows
+describe available commands and limits. The probe and the drawing run
+agreed on all six PCI words.
+
+| PCI function | Identity | Class and revision | Subsystem | Operator access |
+|---|---|---|---|---|
+| 00:14.0 | A36D8086 | 0C033010 | 13431025 | USB host dedicated to Bluetooth |
+| 00:14.3 | A3708086 | 02800010 | 15521A56 | Identity only |
+
+The first probe advanced NEXT from 45 to 53. The map run repeated the
+probe, checked an empty workspace, uploaded 1,363 bytes of tiles and a
+400-byte program, and took four execution slices to draw. The complete
+run including discovery, cleanup and a verified reconnect took 37.114 s.
+The operator needed zero automatic retries, new pairings, reboots or USB
+moves. A fresh status check and three watch samples found the 44-byte
+workspace check halted at PC 9 with NEXT 90 and zero staged bytes.
+The screen is a snapshot. No status polling is needed to keep it visible.
+See the [operator procedure](../../gate/x86/ble/README.md#monitor-the-target).
+
+### Diagnostic build in QEMU
+
+The [monitor bench](../ble_monitor.py) ran four controller states under
+each of KVM and TCG. These eight boots used the same EFI. Each returned
+source ID `64fa1921c7064fb7`, reported the expected firmware selection
+and matched the cached PCI values to a later VM probe. The bench checked
+the two header labels, all nine rows and access markers in the guest
+framebuffer after disconnect and again after program replacement. It also
+checked local typing and read back the cleared workspace.
+
+| Virtual radio at startup | Firmware reported | USB receive retries | Lost replies | VM faults |
+|---|---|---:|---:|---:|
+| Operational | already running | 0 | 1 | 1 |
+| Revision 0 | BT0 | 0 | 1 | 1 |
+| Revision 16 with injected receive errors | BT16 | 6 | 1 | 1 |
+| AX211 | BTAX | 0 | 1 | 1 |
+
+Every run began with zero VM faults. A program fell off the end at PC 1.
+That fault remained visible after installing a valid program. The model
+then dropped the reply to RUN. One operator retry recovered the cached
+response with a single sequence advance. A fresh operator verified the
+expected receipt at NEXT 55. The USB counter changed only on the two
+boots with errors injected during firmware transfer. In a separate
+recovery check, four consecutive errors produced local 00200504 and a
+working keyboard on both accelerators. The independent Bumble client
+read all 88 diagnostic bytes over an ATT MTU of 23.
+
+Rebuild and run the following commands from the checkout. The cold paths
+and the recovery bench need the [local firmware files](../../gate/x86/ble/README.md#prepare-a-spare-stick).
+
+```sh
+./positron build gate --platform x86-ble
+for accel in kvm tcg
+do
+  python3 -m bench.ble_monitor --accel "$accel"
+  for revision in 0 16 ax211
+  do
+    python3 -m bench.ble_monitor --accel "$accel" --revision "$revision"
+  done
+  python3 -m bench.ble_retry --accel "$accel"
+done
+uv run --no-project --with bumble==0.0.236 python -m bench.ble_interop
+```
+
+The richer diagnostic payload has only run in emulation. The source ID
+helps match reports to source inputs and provides no running image
+attestation. Neither the historical USB retry count on the physical boot
+nor cold radio recovery can be inferred from this experiment.
+
 ## Physical evidence and open work
 
 The Predator PH315-52 reported Intel USB host 8086:A36D and Bluetooth

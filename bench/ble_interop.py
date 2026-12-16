@@ -6,7 +6,7 @@ import json
 
 from bench.ble_usb import boot
 from bench.x86_ble import check, panel
-from harness import x86_ble as ble
+from harness import ble_monitor, x86_ble as ble
 
 
 async def test(radio, capture):
@@ -43,12 +43,14 @@ async def test(radio, capture):
             return await client.read_value(targets[0])
 
     operator = ble.Operator(Link(), key)
-    await operator.request()
+    state, health = await ble_monitor.sample(operator)
+    check(health is not None and state.next == 1, "Diagnostic long read mismatch")
     await operator.write(256, bytes(range(128)))
     data = await operator.read(256, 128)
     check(data == bytes(range(128)), "Long read mismatch")
     return {
         "bumble": importlib.metadata.version("bumble"),
+        "diagnostic_bytes": len(state.data),
         "mtu": mtu,
         "services": len(services),
         "characteristics": len(chars),

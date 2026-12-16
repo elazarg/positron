@@ -12,10 +12,10 @@ import tempfile
 import unittest
 from hashlib import sha256
 from pathlib import Path
-from unittest.mock import Mock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 from bench import ble_remote, ble_timing
-from harness import x86_ble as ble
+from harness import ble_monitor as monitor, x86_ble as ble
 from tools import build_x86, x86_audio_pair, x86_ble_kit
 
 
@@ -301,6 +301,83 @@ class MachineTests(unittest.IsolatedAsyncioTestCase):
     async def transfer(self, packet):
         return self.call(packet)
 
+    async def test_monitor_is_read_only_even_with_program_input_and_a_pending_upload(self):
+        await self.op.request()
+        await self.op.install(ble.assemble("set r0 43210\nkey r1\nhalt"))
+        await self.op.request(ble.RUN)
+        pending = await self.op.request(ble.BEGIN, data=ble.assemble("halt"))
+        current, health = await monitor.sample(self.op)
+        self.assertEqual((current.next, current.receipt), (pending.next, pending.receipt))
+        self.assertEqual((current.state, current.staged), ("waiting", 4))
+        self.assertEqual(len(current.data), 88)
+        self.assertNotIn(self.key, current.data)
+        public = monitor.summary(current, health)
+        self.assertFalse({"value", "receipt", "data"}.intersection(public))
+        self.assertNotIn("43210", str(public))
+        with self.assertRaisesRegex(ValueError, "pending upload"):
+            await monitor.draw(self.op, current, health, current.next)
+        self.assertEqual((await self.op.request()).next, pending.next)
+        self.lib.local_key(65)
+        current, _ = await monitor.sample(self.op)
+        self.assertEqual((current.state, current.staged), ("halted", 4))
+        self.assertEqual(current.receipt, pending.receipt)
+
+    async def test_monitor_rejects_bad_or_unrecognized_reports_and_supports_old_status(self):
+        state = await self.op.request()
+        self.assertEqual(state.data, monitor.VERSION)
+        legacy = ble.State(1, 0, "empty", 0, 0, 0, 0, bytes(16), b"")
+        link = Mock(request=AsyncMock(return_value=legacy))
+        self.assertEqual(await monitor.sample(link), (legacy, None))
+        link.request.assert_awaited_once_with()
+        link.request.return_value = Mock(data=b"future")
+        with self.assertRaisesRegex(ValueError, "Unsupported"):
+            await monitor.sample(link)
+        challenge = os.urandom(16)
+        for seq, offset, body in ((0, 2, challenge), (1, 1, challenge), (0, 1, challenge[:-1])):
+            self.assertEqual(self.call(ble.encode(self.key, seq, ble.SYNC, offset, body)), b"")
+        query = ble.encode(self.key, 0, ble.SYNC, 1, challenge)
+        self.assertEqual(self.call(query[:-1] + bytes([query[-1] ^ 1])), b"")
+        reply = self.call(query)
+        data = ble.decode(self.key, query, reply).data
+        with self.assertRaisesRegex(ValueError, "Unauthenticated"):
+            ble.decode(self.key, query, reply[:-1] + bytes([reply[-1] ^ 1]))
+        for bad in (data[:-1], data + b"0", bytes(len(data)), data[:68] + bytes([255]) + data[69:]):
+            with self.assertRaises(ValueError):
+                monitor.unpack_health(bad)
+
+    async def test_map_requires_disposable_code_and_unused_ram(self):
+        await self.op.request()
+        await self.op.install(ble.assemble("yield\nhalt"))
+        await self.op.request(ble.RUN)
+        current, health = await monitor.sample(self.op)
+        with self.assertRaisesRegex(ValueError, "halted program"):
+            await monitor.draw(self.op, current, health, current.next)
+        previous = await self.op.request(ble.RUN)
+        for guard in (None, previous.next - 1):
+            with self.assertRaisesRegex(ValueError, "Expected"):
+                await monitor.draw(self.op, previous, health, guard)
+        self.assertEqual((await self.op.request()).next, previous.next)
+        start = monitor.ui.BASE
+        _, tiles = monitor.ui.screen(0, 0)
+        end = start + len(tiles)
+        await self.op.write(start - 1, b"L")
+        occupied = await self.op.write(end - 1, b"XR")
+        with self.assertRaisesRegex(ValueError, "workspace is not empty"):
+            await monitor.draw(self.op, occupied, health, occupied.next)
+        self.assertEqual(await self.op.read(end - 1, 2), b"XR")
+        empty = await self.op.write(end - 1, b"\0")
+        # Exercise the original loader's six-word probe path, then
+        # independently check the workspace and both boundary bytes.
+        result = await monitor.draw(self.op, empty, None, empty.next)
+        self.assertEqual(result["usb"] + result["wifi"], ["00000000"] * 6)
+        self.assertEqual(self.op.state.state, "halted")
+        self.assertEqual(await self.op.read(start - 1, len(tiles) + 2), b"L" + bytes(len(tiles)) + b"R")
+        await self.op.write(start, b"X")
+        await self.op.request(ble.RESTART)
+        self.assertEqual((await self.op.request(ble.RUN)).value, 1)
+        self.assertEqual(await self.op.read(start, 1), b"X")
+        await self.op.write(start - 1, bytes(len(tiles) + 2))
+
     async def test_remote_trial_requires_disposable_state_and_restores_nonzero_ram(self):
         class Link:
             transfer = self.transfer
@@ -390,6 +467,7 @@ class MachineTests(unittest.IsolatedAsyncioTestCase):
                 #include <assert.h>
                 #include <stdlib.h>
                 #include "ble/usb.c"
+                struct diagnostics health;
                 u64 ticks_per_ms;
                 void phase(const char *label, u32 n) { abort(); }
                 _Noreturn void stop(u32 code) { abort(); }
@@ -458,6 +536,7 @@ class MachineTests(unittest.IsolatedAsyncioTestCase):
                 input=b"""
                 #include <stdlib.h>
                 #include "ble/usb.c"
+                struct diagnostics health;
                 u64 ticks_per_ms;
                 void phase(const char *label, u32 n) { abort(); }
                 _Noreturn void stop(u32 code) { abort(); }

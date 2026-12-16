@@ -89,6 +89,7 @@ void intel_start(void) {
     if (n <= start || n % 4 || !m) stop(0x420 + index);
     check_hash(f, n, 2 * index);
     check_hash(d, m, 2 * index + 1);
+    health.firmware = index + 1; /* zero means already operational */
     phase("LOADING RADIO", n);
     const u8 *header = f + (ecdsa ? 644 : 0);
     send_part(0, header, 128);

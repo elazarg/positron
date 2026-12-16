@@ -129,8 +129,13 @@ on one Predator boot rejected a wrong digest, ran the original program
 again and preserved the sum across reconnect. The [repeatable
 experiment](gate/x86/ble/README.md#run-a-visible-remote-experiment)
 leaves the results under **LOCAL PAD** even when the header returns to
-**ADVERTISING**. [Loader replacement](PLAN.md#remote-experiments-on-the-predator)
-still requires a USB update.
+**ADVERTISING**. The [control map](gate/x86/ble/README.md#monitor-the-target)
+on the left shows which hardware and program functions the operator can
+use. The [Predator trial](bench/results/X86-BLE.md#control-map-and-diagnostics)
+confirmed both panels together. Live status works on the current stick.
+The additional USB and fault counters have run in QEMU only.
+[Loader replacement](PLAN.md#remote-experiments-on-the-predator) still
+requires a USB update.
 
 For the numeric experiment, [select the saved loader](gate/x86/ble/README.md#restore-the-numeric-operator).
 To [keep Codex on the Windows operator](gate/x86/OPERATOR.md#continue-on-windows),

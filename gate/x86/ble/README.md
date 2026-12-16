@@ -64,8 +64,9 @@ Use the [x86 build tools](../README.md#build), QEMU with the
 ./positron build gate --platform x86-ble
 ./positron bench x86-ble --accel tcg
 ./positron bench x86-ble --accel tcg --revision unsupported
+python3 -m bench.ble_monitor --accel tcg
 python3 -m bench.ble_timing --accel tcg --idle
-python3 -m unittest tests.test_x86_ble tests.test_x86_gate
+python3 -m unittest tests.test_x86_ble tests.test_ble_monitor_screen tests.test_x86_gate
 ```
 
 The bench creates a disposable QEMU machine. Check for four connections,
@@ -340,6 +341,62 @@ still disposable. The bench checks NEXT, halted state, code size, final
 instruction position and empty staging. These checks cannot establish
 code identity. A new boot or F2 invalidates the session file.
 
+## Monitor the target
+
+![Control map showing USB radio access, programmable interfaces, local input and limits](../../../bench/results/x86-ble/map.png)
+
+This preview uses the [Predator's measured identities](../../../bench/results/X86-BLE.md#control-map-and-diagnostics).
+The left canvas holds a snapshot. Green rows show remote commands, cyan
+rows show the radio path and local input, amber means identity only, and
+gray marks unavailable or unknown access. The labels also state each
+permission. The right pad still accepts typing. **ADVERTISING** at the
+top means the radio is ready for the next connection.
+
+From the Linux operator checkout, use this boot's private session file.
+The following commands query status once or every two seconds. They work
+while an application is waiting for input and during a staged upload.
+Stop the watch with Ctrl-C to release the one Bluetooth connection.
+
+```sh
+key="${XDG_RUNTIME_DIR:?}/positron-ble.key"
+uv run --no-project --with bleak==3.1.0 python -m harness.ble_monitor --key-file "$key"
+uv run --no-project --with bleak==3.1.0 python -m harness.ble_monitor --key-file "$key" --watch
+```
+
+The monitor prints JSON with the VM state, instruction index, NEXT and
+installed and staged sizes. It omits r0, receipts and private input. The
+existing SanDisk reports extended diagnostics as unavailable. New builds
+also report a source ID, current phase, PCI words, radio product, firmware
+selection, USB buffer and retry counts, connections and program faults.
+The phase is normally OPERATOR during a query. Failures before advertising
+still require the local LINK DOWN display.
+
+**Drawing replaces the program.** Use an empty program slot or explicitly
+select a disposable halted program by adding `--replace-halted-at N` to
+the command below. Use the decimal `next` from a fresh status query for N.
+This check detects intervening commands. It cannot identify the code.
+A pending upload blocks drawing.
+
+```sh
+uv run --no-project --with bleak==3.1.0 python -m harness.ble_monitor --key-file "$key" --draw
+```
+
+The operator gets three words each for PCI 00:14.0 and 00:14.3 from the
+diagnostic record or the [six-run probe](map.seed) on the older loader.
+Other rows describe the interfaces of this image. No disk probing or
+Wi-Fi traffic occurs. An unrecognized device keeps its PCI function name.
+The [drawing program](../../../harness/ble_monitor_screen.py) uses the
+256 × 128 canvas. It leaves the pad and keyboard alone.
+
+The operator first installs a program that checks the space needed for
+the glyphs at RAM offset 0x8000. Occupied space stops drawing without
+returning or overwriting those bytes. This check already replaces the old
+program. After drawing, the operator clears and verifies the temporary
+bytes, leaves the read-only check halted and verifies the last receipt on
+reconnect. Interruption can leave partial data or a cleanup program in
+place. Inspect status before resuming. The map stays visible until reboot
+or another program draws on that canvas.
+
 ## What to record
 
 Record the EFI hash, hardware revision, last status and eight-digit detail,
@@ -443,8 +500,24 @@ The short check filters bad audio. The client still verifies a fresh
 Bluetooth reply before accepting a session. A recording can interfere
 with pairing and cannot establish physical proximity.
 
-The status query
-uses sequence zero and a random 16-byte challenge. Each accepted action
+The status query uses sequence zero and a random 16-byte challenge.
+An offset of zero returns the standard header with no data on the
+original loader, or four little-endian bytes giving version 1 on the
+diagnostic build. Only after seeing version 1 does the monitor request
+offset 1 with a new challenge. Its 88-byte payload has layout
+`<I16s16s13I` in [Python struct notation](../../../harness/ble_monitor.py).
+It starts with the version, 16 ASCII hex digits of the source fingerprint
+and the zero-padded phase. The next six words are identity, class/revision
+and subsystem for each PCI function in order. Seven words follow for
+Intel USB product, scratchpad count, firmware (0 already running, 1 BT0,
+2 BT16, 3 BTAX), USB receive retries, connections, VM faults and last
+fault PC. The last PC is meaningful when faults are nonzero. The source
+ID is the first 16 hex digits of SHA-256 over the build manifest's
+`sources` object encoded as compact, sorted JSON. Toolchain and EFI
+hashes remain separate. Status uses the same authentication as commands
+and preserves the last action receipt.
+
+Each accepted action
 advances the number once. An exact retry of the latest action gets the
 saved reply. The operator retries the same bytes after a transport failure,
 up to three attempts total. A stale or conflicting action is rejected.

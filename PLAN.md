@@ -558,25 +558,30 @@ it with the sum program and restored the five test bytes. The repeat took
 about 25 seconds including discovery, reconnect and a persistent on-screen
 report. Neither trial required moving the USB, rebooting or pairing again.
 
-**Next experiment.** Model the read-only diagnostics in step 2. Include a
-visible last result and separate it from the current connection state.
-The current ADVERTISING header returns whenever the operator disconnects.
-The [operator-side display program](gate/x86/ble/README.md#run-a-visible-remote-experiment)
-can already leave results on screen without changing the loader.
+**Step 2 passed in QEMU.** The [control map and diagnostics](bench/results/X86-BLE.md#control-map-and-diagnostics)
+separate the current link state, hardware access and last experiment result.
+The user confirmed the map beside the report on the running Predator.
+Three read-only samples left NEXT unchanged. The additional diagnostic
+record has run on eight virtual boots. It still needs a hardware trial.
+
+**Next experiment.** Establish how much trusted code and which devices a
+supervisor would need to keep the keyboard and Bluetooth available while
+trying candidate code in RAM. Start with the recovery cases below in QEMU.
+Leave the running Predator on the existing loader.
 
 **Proposed order for the x86 experiment**
 
 | Step | Work | Evidence to advance |
 |---|---|---|
 | 1. Remote program replacement, demonstrated | [Probe, reject, replace, reconnect and display](bench/results/X86-BLE.md#remote-program-replacement) | Two trials, no automatic retries or local recovery. The user confirmed the first report on the local pad. |
-| 2. Make failures observable | Keep experiment logic on the ThinkPad. Prototype a small read-only report of build identity, boot phase, chosen firmware, USB retry counts and last program fault. Exclude credentials, local pad text and arbitrary memory. First run it in QEMU. | Distinguish a program fault, a lost reply and a radio error from a healthy run. A fresh operator can tell which action finished. Keep a local diagnostic for failures before Bluetooth starts. |
+| 2. Observe failures, modeled | [Read-only monitor and hardware map](gate/x86/ble/README.md#monitor-the-target) | KVM and TCG distinguished a program fault, a dropped reply and recovered radio errors. A fresh operator verified the last receipt. A failed radio still needs local diagnosis. |
 | 3. Try replaceable code in RAM | Keep a known-good keyboard, timer and operator connection in a small supervisor. Reuse the separate [x86 recovery tests](bench/results/X86-BOOT.md) to test isolation. Validate a candidate before activation and keep the previous version available until a new operator query succeeds. | In QEMU, interrupt an upload, corrupt it, hang a candidate and drop the link during activation. Each case must leave a working command path and a known active version. Demonstrate normal typing, F2 revocation and rollback. Account for the full trusted code and DMA ownership. |
 | 4. Test the supervisor on hardware | Bundle the proven diagnostics and recovery changes into one planned USB update. Preserve the known-good boot option. Repeat the RAM trials on the Predator, then test the ThinkPad as target. | Two successive replacements and one failed replacement recover without moving the stick. Separately record cold and warm starts, including whether [00200504 recovery](bench/results/X86-BLE.md#bulk-receive-recovery) actually ran. |
 | 5. Decide what needs to persist | If experiments can be resent after boot, leave the boot medium unchanged. For persistent updates, first design a separately authorized, verified inactive image on removable media with a known-good boot choice and automatic fallback. | Before a physical write, show on a disposable disk that interruption at every commit boundary, a bad image and a failed reconnect all boot a working version. Verify the selected disk and exclude internal drives. |
 
-The [current build](bench/results/x86-ble/continuous-manifest.json)
-uses 1,919 of the 2,000 Stage I lines. Measure the new boundary before
-committing to a supervisor design. Start steps 2–3 in emulation. A RAM
+The [current build](bench/results/x86-ble/monitor-manifest.json)
+uses 1,946 of the 2,000 Stage I lines. Measure the new boundary before
+committing to a supervisor design. A RAM
 replacement does not change the next boot. A driver that owns the only
 control link needs independent recovery before it can be exchanged safely.
 Keep that question separate from the application loop. Prioritize

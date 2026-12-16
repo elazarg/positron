@@ -1,0 +1,16 @@
+# Read identity, class/revision and subsystem for each permitted PCI function.
+# Return one dword in r0 per run. No data RAM, keyboard or canvas changes.
+set r1 0
+pci r0 r1 0
+yield
+pci r0 r1 8
+yield
+pci r0 r1 44
+yield
+set r1 3
+pci r0 r1 0
+yield
+pci r0 r1 8
+yield
+pci r0 r1 44
+halt
