@@ -675,6 +675,10 @@ def describe(result: dict[str, Any]) -> str:
             line += f", {name} {verdicts[name]}"
     if result["invalid_fixture"]:
         line += "; INVALID FIXTURE"
+        host = result["terms"].get("host_carried") or {}
+        if host.get("outcome") == "fail":
+            line += (f" (slow host: a sample held the port for up to "
+                     f"{host['evidence']['slowest_window_ms']:g} ms at the median)")
     machine = result.get("machine") or {}
     if machine.get("heartbeats_with_a_hart_stopped"):
         line += (f"; the gate reported a stopped hart on "

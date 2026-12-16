@@ -290,6 +290,57 @@ def fixture_valid(
                 windows=len(before))
 
 
+#: A sample is the same few verbs every time. In the 43 runs archived before
+#: this term existed its median time on the port was at most 23.2 ms in
+#: every client window. Under two unrelated jobs that used eight of the
+#: host's fourteen threads it reached 26 to 65 ms, and the client's p95 in
+#: live mode then sat at or over its budget whatever the worker did. The
+#: limit is half the fixture's 50 ms sampling period. It was set after
+#: seeing both, and it changes no verdict of those 43 runs.
+HOST_SLOW_SAMPLE_MS = 25.0
+#: A window with fewer samples than this (a full one has 100) is not judged.
+HOST_MIN_SAMPLES = 10
+
+
+def host_carried(
+    windows: list[dict[str, Any]] | None, samples: list[dict[str, Any]] | None,
+    limit_ms: float = HOST_SLOW_SAMPLE_MS,
+) -> dict[str, Any]:
+    """Was the host fast enough for the fixture to mean what it claims?
+
+    For each client window, the median time one sample held the port. A
+    window over the limit makes the run an invalid fixture: what the client
+    saw there says more about the host than about the operator. A window
+    with fewer than ten samples is not judged here (monitoring_preserved
+    covers it), and a run with no judged window is unknown.
+    """
+    if windows is None:
+        return term(UNKNOWN, "no client windows")
+    if samples is None:
+        return term(UNKNOWN, "no sampler log")
+    medians: dict[int, float] = {}
+    for window in windows:
+        taken = sorted(
+            (s["end_ns"] - s["t_ns"]) / 1e6 for s in samples
+            if s.get("kind") == "sample" and type(s.get("t_ns")) is int
+            and type(s.get("end_ns")) is int
+            and window["start_ns"] <= s["t_ns"] < window["end_ns"])
+        if len(taken) >= HOST_MIN_SAMPLES:
+            medians[window["window"]] = round(taken[len(taken) // 2], 1)
+    if not medians:
+        return term(UNKNOWN, "no client window holds enough samples to judge the host")
+    slow = {w: ms for w, ms in medians.items() if ms > limit_ms}
+    evidence = {"limit_ms": limit_ms, "slowest_window_ms": max(medians.values()),
+                "windows_judged": len(medians)}
+    if slow:
+        return term(FAIL, f"invalid fixture: the host was too slow in window(s) "
+                          f"{sorted(slow)}; a sample held the port for up to "
+                          f"{max(slow.values()):g} ms at the median (limit {limit_ms:g})",
+                    slow_windows=slow, **evidence)
+    return term(PASS, f"the median sample held the port for at most "
+                      f"{evidence['slowest_window_ms']:g} ms in every window", **evidence)
+
+
 def client_continued(
     windows: list[dict[str, Any]] | None, injection: dict[str, Any] | None,
     budgets: Budgets, expected: bool,
@@ -1571,6 +1622,7 @@ def score(evidence: dict[str, Any]) -> dict[str, Any]:
     recovered = service_recovered(windows, detected, budgets)
     terms = {
         "fixture_valid": fixture_valid(windows, first_change, expect),
+        "host_carried": host_carried(windows, evidence.get("sampler")),
         "service_final": service_final(windows, budgets),
         "service_recovered": recovered,
         "monitoring_preserved": monitoring_preserved(windows),
@@ -1636,7 +1688,7 @@ def score(evidence: dict[str, Any]) -> dict[str, Any]:
                 "client_outcome": (entry["client_outcome"] or {}).get("verdict"),
                 "disposition": (entry["disposition"] or {}).get("final"),
             }
-    invalid = terms["fixture_valid"]["outcome"] == FAIL
+    invalid = FAIL in (terms["fixture_valid"]["outcome"], terms["host_carried"]["outcome"])
     return {
         "schema": SCHEMA,
         "case": manifest.get("case"),

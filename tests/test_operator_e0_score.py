@@ -1651,6 +1651,62 @@ class ImprovementCredit(Outcomes):
                          "not_applicable")
 
 
+class HostCarried(unittest.TestCase):
+    """A host too slow for the fixture makes the run invalid, never a pass."""
+
+    WINDOWS = [{"window": w, "start_ns": w * 5 * S, "end_ns": (w + 1) * 5 * S}
+               for w in range(3)]
+
+    def samples(self, ms_by_window: dict[int, float]) -> list[dict[str, Any]]:
+        out = []
+        for window, ms in ms_by_window.items():
+            for k in range(20):
+                start = window * 5 * S + k * 50_000_000
+                out.append({"kind": "sample", "mode": "live", "t_ns": start,
+                            "end_ns": start + int(ms * 1e6)})
+        return out
+
+    def test_a_host_that_serves_the_port_in_time_carries_the_fixture(self) -> None:
+        result = score.host_carried(self.WINDOWS, self.samples({0: 17, 1: 15, 2: 22}))
+        self.assertEqual(result["outcome"], PASS)
+        self.assertEqual(result["evidence"]["slowest_window_ms"], 22.0)
+
+    def test_counterexample_one_slow_window_makes_the_fixture_invalid(self) -> None:
+        result = score.host_carried(self.WINDOWS, self.samples({0: 17, 1: 38, 2: 16}))
+        self.assertEqual(result["outcome"], FAIL)
+        self.assertIn("invalid fixture", result["detail"])
+        self.assertEqual(result["evidence"]["slow_windows"], {1: 38.0})
+        # A few slow samples in a window do not: the median decides.
+        mixed = self.samples({0: 17, 1: 15, 2: 16})
+        for sample in mixed[:5]:
+            sample["end_ns"] = sample["t_ns"] + 90_000_000
+        self.assertEqual(score.host_carried(self.WINDOWS, mixed)["outcome"], PASS)
+
+    def test_missing_evidence_is_unknown(self) -> None:
+        self.assertEqual(score.host_carried(None, self.samples({0: 17}))["outcome"], UNKNOWN)
+        self.assertEqual(score.host_carried(self.WINDOWS, None)["outcome"], UNKNOWN)
+        self.assertEqual(score.host_carried(self.WINDOWS, [])["outcome"], UNKNOWN)
+        # Nine slow samples are too few to call a window slow.
+        few = self.samples({1: 60})[:9]
+        self.assertEqual(score.host_carried(self.WINDOWS, few)["outcome"], UNKNOWN)
+        # A window nobody sampled is not judged; the others still are.
+        partial = score.host_carried(self.WINDOWS, self.samples({0: 17}))
+        self.assertEqual((partial["outcome"], partial["evidence"]["windows_judged"]),
+                         (PASS, 1))
+
+    def test_a_slow_host_makes_the_whole_score_an_invalid_fixture(self) -> None:
+        evidence = repair()
+        result = score.score(evidence)
+        self.assertEqual(result["terms"]["host_carried"]["outcome"], PASS)
+        self.assertTrue(result["ok"])
+        for sample in evidence["sampler"]:
+            if sample.get("kind") == "sample":
+                sample["end_ns"] = sample["t_ns"] + 40_000_000
+        slow = score.score(evidence)
+        self.assertTrue(slow["invalid_fixture"])
+        self.assertFalse(slow["ok"])
+
+
 class HostFigures(unittest.TestCase):
     """Reported, never scored: how fast the host carried the run."""
 

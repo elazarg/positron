@@ -2335,8 +2335,9 @@ class LiveTests(unittest.TestCase):
         else:
             self.fail(f"the gate stopped the world in {self.ATTEMPTS} boots in a row")
         if result["invalid_fixture"]:
-            self.skipTest(f"invalid fixture on this host: "
-                          f"{result['terms']['fixture_valid']['detail']}")
+            self.skipTest("invalid fixture on this host: " + "; ".join(
+                result["terms"][name]["detail"] for name in ("fixture_valid", "host_carried")
+                if result["terms"][name]["outcome"] == e0_score.FAIL))
         return result
 
     def test_the_healthy_control_scores_zero_interventions_as_success(self) -> None:
@@ -2396,8 +2397,9 @@ class LiveTests(unittest.TestCase):
         self.assertEqual(found["record"]["status"], "read")
         result = json.loads((workdir / "score.json").read_text())
         if result["invalid_fixture"]:
-            self.skipTest(f"invalid fixture on this host: "
-                          f"{result['terms']['fixture_valid']['detail']}")
+            self.skipTest("invalid fixture on this host: " + "; ".join(
+                result["terms"][name]["detail"] for name in ("fixture_valid", "host_carried")
+                if result["terms"][name]["outcome"] == e0_score.FAIL))
         self.assertEqual(result["terms"]["supervisor_handover"]["outcome"], e0_score.PASS,
                          result["terms"]["supervisor_handover"])
         self.assertEqual(result["terms"]["expected_changes"]["outcome"], e0_score.PASS)
