@@ -225,7 +225,7 @@ class Qualification(unittest.TestCase):
 
 class ScreenReader(unittest.TestCase):
     def test_python_font_is_the_gate_font(self):
-        source = (build_x86.SOURCE/"display.c").read_text()
+        source = (build_x86.SOURCE/"draw.h").read_text()
         table = source[source.index("static const u8 font"):source.index("};", source.index("static const u8 font"))]
         # x86-link only compiles the shared part of the table.
         table, marker, extra = table.partition("#ifdef BLE_BOOT")

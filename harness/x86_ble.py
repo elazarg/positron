@@ -298,30 +298,52 @@ def audio_path():
     return Path(config) / "positron/audio.key"
 
 
-def decode_tones(pcm, root):
-    """Find one checked challenge in up to six seconds of mono 16 kHz s16le."""
+def decode_tones(pcm, root, *, ultrasonic=False):
+    """Decode mono s16le at 48 kHz for F3 or 16 kHz for the audible fallback."""
     import numpy as np
 
-    # A 40 ms window every 10 ms, sampling the 16 bins at 1000..2500 Hz.
-    if len(pcm) < 120000:
+    # Sample eight times per note. Each analysis window spans half a note.
+    if ultrasonic:
+        rate, width, hop = 48000, 960, 240
+        bins = np.rint(1193182 / np.arange(59, 55, -1) / 50).astype(int)
+        sync = [0, 0, 3, 3, 1, 0, 2, 3, 0, 1, 3, 2, 1, 2, 2, 1]
+        weights = [64, 16, 4, 1]
+    else:
+        rate, width, hop = 16000, 640, 160
+        bins = np.arange(40, 101, 4)
+        sync = [0, 15, 4, 11, 1, 14, 6, 9]
+        weights = [16, 1]
+    if len(pcm) < rate * 7.5:
         return None
-    samples = np.frombuffer(pcm[-192000:], dtype="<i2")
-    windows = np.lib.stride_tricks.sliding_window_view(samples, 640)[::160]
-    spectrum = np.abs(np.fft.rfft(windows * np.hanning(640)))
-    notes = spectrum[:, 40:101:4].argmax(axis=1)
+    samples = np.frombuffer(pcm[-12 * rate:], dtype="<i2")
+    windows = np.lib.stride_tricks.sliding_window_view(samples, width)[::hop]
+    spectrum = np.fft.rfft(windows * np.hanning(width))
+    notes = np.abs(spectrum[:, bins]).argmax(axis=1)
     # Try all alignments, allowing small differences in playback rate.
     for step in (8, 7.95, 8.05, 7.9, 8.1, 7.85, 8.15):
-        offsets = np.rint(np.arange(48) * step).astype(int)
+        offsets = np.rint(np.arange(24 * len(weights)) * step).astype(int)
         starts = np.arange(len(notes) - offsets[-1])
-        sync = notes[starts[:, None] + offsets[:8]]
-        matches = (sync == [0, 15, 4, 11, 1, 14, 6, 9]).sum(axis=1)
-        for start in starts[matches >= 6]:
-            data = notes[start + offsets[8:]]
-            packet = bytes((16 * data[::2] + data[1::2]).astype("u1"))
+        header = notes[starts[:, None] + offsets[:len(sync)]]
+        matches = (header == sync).sum(axis=1)
+        for start in starts[matches >= len(sync) * 3 // 4]:
+            data = notes[start + offsets[len(sync):]]
+            packet = bytes((data.reshape(20, -1) @ weights).astype("u1"))
             nonce = packet[:16]
             if hmac.compare_digest(packet[16:], tag(root, b"POS1\x02" + nonce)[:4]):
                 return tag(root, b"POS1\x01" + nonce)
     return None
+
+
+def decode_audio(pcm, root):
+    """Listen for either mode. Average triples for the original 16 kHz decoder."""
+    import numpy as np
+
+    key = decode_tones(pcm, root, ultrasonic=True)
+    if key or len(pcm) < 360000:
+        return key
+    samples = np.frombuffer(pcm, dtype="<i2", count=len(pcm) // 6 * 3)
+    down = samples.reshape(-1, 3).mean(axis=1).astype("<i2")
+    return decode_tones(down.tobytes(), root)
 
 
 def audio_key(path):
@@ -332,11 +354,11 @@ def audio_key(path):
     root = private_key(path)
     import numpy  # noqa: F401  Check availability before opening the microphone.
 
-    command = ["pw-record", "--raw", "--rate", "16000", "--channels", "1", "--format", "s16", "-"]
+    command = ["pw-record", "--raw", "--rate", "48000", "--channels", "1", "--format", "s16", "-"]
     pcm = bytearray()
     with subprocess.Popen(command, stdout=subprocess.PIPE, bufsize=0) as mic:
         try:
-            print("Listening for 30 seconds. Press F3 on the target. Ctrl-C cancels.", flush=True)
+            print("Listening for 30 seconds. Press F3 (ultrasonic) or F4 (audible). Ctrl-C cancels.", flush=True)
             end = time.monotonic() + 30
             pending = 0
             while time.monotonic() < end:
@@ -346,11 +368,11 @@ def audio_key(path):
                 if not chunk:
                     raise OSError("Microphone unavailable. Check the PipeWire input.")
                 pcm.extend(chunk)
-                del pcm[:-192000]
+                del pcm[:-576000]
                 pending += len(chunk)
-                if pending >= 6400:
+                if pending >= 19200:
                     pending = 0
-                    key = decode_tones(pcm[:len(pcm) & ~1], root)
+                    key = decode_audio(pcm[:len(pcm) & ~1], root)
                     if key:
                         return key
             raise TimeoutError("No matching tones. Retry closer, use the camera or type the key.")
@@ -456,7 +478,7 @@ if __name__ == "__main__":
     )
     parser.add_argument(
         "--audio", type=Path, nargs="?", const=audio_path(),
-        help="listen for F3 tones with PipeWire and a provisioned pairing key (Linux)",
+        help="listen for F3 or F4 tones with PipeWire and a provisioned pairing key (Linux)",
     )
     parser.add_argument("--address", help="Bluetooth device address if several targets are present")
     parser.add_argument(

@@ -1,0 +1,33 @@
+{
+  "sources": {
+    "efi.c": "16f07fe1b21c6a2d4f0af83938320cd6ba82e23c357a114e5b81c4c9c2b6cb58",
+    "keyboard.c": "c36f9e200c1b6f7b2d52e4f4a31169779aa2c420af34c15ec787c1b775c4a04e",
+    "ble/start.S": "8380e728a11a861259d838492124a49f8490c5fd1aa3cc08a4ac9f0412013ed5",
+    "ble/console.c": "2342bcc3f6a90c2f399fd7d89b81ee29c2f7dc99f0e1290bdc5a00f02fb205d2",
+    "ble/auth.c": "2786beefe21930c72a3f786a4b4532f4660073cb223e7152e483fac27b57e5bc",
+    "ble/machine.c": "188564dd4fc4a1579fd70dbc12b4fc774616fe9e676014bf6d735efa7737fce0",
+    "ble/usb.c": "6c40de0ea162cefb732fbd9bb19af09418b28a523e3214d96af0ef9d50ef3083",
+    "ble/intel.c": "92fbee9681573f5ad1cf6c36ade16c286122a43a3c3701716d87edaf66e49828",
+    "ble/hci.c": "3c8ebe728413e7fa834f73aa867411e23f443e9e5a3203bc72f1fcf845e70578",
+    "ble/att.c": "ae0be7ebac1b6db462c86fe3e8119fa07dda389928b0d45d5bf707e445d3c7a1",
+    "ble/qr.c": "eb3b76893bd3794162302a2f2efc2b056459a5f1e128d6cd102e69e53f5f5806",
+    "ble/tones.c": "0aa20f642fe0de7f6c5d0042070dd4ab8d44af0626e7051b745c4bb54ce2b06f",
+    "ble/seed.h": "ab92e3851dc820db3918cc07ddce0452e434e6aa48de40b4a53782a9084804a9",
+    "boot.h": "7e814062b92ecfd4299a32517aec984201461e40d22d861639bd67d19efac7e6",
+    "draw.h": "80dd08c480c8d248e6c60d0944b888a8e9c56bb05536607055da1b88226b20de"
+  },
+  "lines": 1918,
+  "compiler": "Ubuntu clang version 21.1.8 (6ubuntu1)",
+  "linker": "LLD 22.1.6 (/checkout/src/llvm-project/llvm dcc3606807c989700e0ac1cac18c31741bcd40d9)",
+  "media": {
+    "image_bytes": 41943040,
+    "image_sha256": "e78c832fe9f243b2015215db701b5d7b8faacfbc9d5d615931fc27c031d85bdd",
+    "efi_bytes": 56832,
+    "efi_sha256": "4d333516f51fdc2c98727bea41b24cba7a3ed4af277498790e44f13059b55fa5",
+    "path": "EFI/BOOT/BOOTX64.EFI",
+    "disk_guid": "0e75636c-b682-5644-ae5f-b19d0056b44f",
+    "partition_guid": "c81bd4d2-918c-5822-9020-c2975d4e2b5b",
+    "esp_first_lba": 2048,
+    "esp_sectors": 77824
+  }
+}

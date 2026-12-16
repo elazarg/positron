@@ -3,6 +3,7 @@
 import argparse
 import asyncio
 import json
+import re
 import secrets
 import time
 from hashlib import sha256
@@ -13,6 +14,23 @@ from harness import x86_ble as ble
 from tools import build_x86, x86_media
 
 
+def synthesize(trace):
+    """Model the PIT fundamental. QEMU's 32 kHz speaker cannot emit these notes."""
+    import numpy as np
+
+    pairs = re.findall(r"pit_ioport_write \[0x2\] <- (0x[0-9a-f]+)", trace)
+    gates = re.findall(r"pcspk_io_write \[0x61\] <- (0x[0-9a-f]+)", trace)
+    check([int(x, 16) & 2 for x in gates] == [2, 0], "Expected one gated frame")
+    check(len(pairs) == 208, "Expected 104 PIT notes")
+    counts = [int(a, 16) + 256 * int(b, 16) for a, b in zip(pairs[::2], pairs[1::2])]
+    check(set(counts) == {56, 57, 58, 59}, "Unexpected ultrasonic carrier")
+    # Delayed start, 0.6% longer symbols and additive Gaussian noise.
+    freq = np.repeat(1193182 / np.array(counts), 1932)
+    samples = np.pad(4000 * np.sin(2 * np.pi * np.cumsum(freq) / 48000), (12017, 0))
+    samples += np.random.default_rng(4).normal(0, 2500, len(samples))
+    return samples.astype("<i2").tobytes()
+
+
 def fallback(accel, image):
     cases = (b"", bytes(15), bytes(16), bytes(range(17)))
     for data in cases:
@@ -20,6 +38,7 @@ def fallback(accel, image):
         with boot(accel, image, files=files, speaker=True) as (radio, capture, press):
             radio.wait(lambda: radio.advertising, 30)
             press("f3")
+            press("f4")
             press("shift", "a")
             read, pixel = panel(capture())
             check(all(pixel(x, y) == b"\x07\x15\x21" for y in range(120, 129)
@@ -35,6 +54,8 @@ def fallback(accel, image):
 
 
 def trial(accel):
+    import numpy as np
+
     image = build_x86.verified_image(ble=True)
     root = secrets.token_bytes(16)
     with boot(accel, image, files={"AUDIO.KEY": root}, speaker=True) as (radio, capture, press):
@@ -46,16 +67,20 @@ def trial(accel):
                 press("f2")
             radio.wait(lambda: radio.advertising, 30)
             expected = bytes.fromhex(panel(capture())[0](0, 134, 32))
-            press("f3")
+            start = radio.pit.stat().st_size
+            press("f4" if run else "f3")
             press("shift", "a")
             time.sleep(4.4)
             wav = radio.wav.read_bytes()
-            pcm = wav[offset:]
+            if run:
+                pcm = np.repeat(np.frombuffer(wav[offset:], dtype="<i2"), 3).tobytes()
+            else:
+                pcm = synthesize(radio.pit.read_text()[start:])
             offset = len(wav)
             check(panel(capture())[0](268, 186, run + 1) == "A" * (run + 1), "Typing failed")
-            key = ble.decode_tones(pcm, root)
-            check(key == expected, "F3 did not recover the on-screen session key")
-            check(ble.decode_tones(pcm, bytes(16)) is None, "Wrong pairing key matched")
+            key = ble.decode_audio(pcm, root)
+            check(key == expected, "Did not recover the on-screen session key")
+            check(ble.decode_audio(pcm, bytes(16)) is None, "Wrong pairing key matched")
             peer.connect()
             if old:
                 check(key != old, "F2 repeated the same key")
@@ -69,7 +94,8 @@ def trial(accel):
         "accel": accel,
         "efi_sha256": sha256(x86_media._read_loader(image)).hexdigest(),
         "physical": False,
-        "source": "QEMU PC speaker, 16 kHz mono PCM",
+        "f3": "104 QEMU PIT divisors, synthesized fundamental with noise and drift",
+        "f4": "QEMU PC speaker, 16 kHz mono PCM upsampled to 48 kHz",
         "authenticated_status_reads": 2,
         "wrong_pairing_key_rejected": True,
         "typing_during_playback": True,

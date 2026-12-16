@@ -1,13 +1,13 @@
-/* An opt-in PC speaker frame on PIT channel 2. The first eight notes
- * synchronize the receiver. The next forty carry a random challenge and
- * a short check. Neither the long-term nor the session key is played. */
+/* An opt-in PC speaker frame on PIT channel 2. Both modes play the same
+ * public challenge and check. F3 encodes two bits per 40 ms note,
+ * F4 encodes four bits per 80 ms note. No secret is played. */
 #include "seed.h"
 
 u8 audio_root[17];
 u32 audio_enabled;
 static u8 frame[26] = {0x0f, 0x4b, 0x1e, 0x69, [24] = 0x95, 0x20};
 static u64 start;
-static u32 note;
+static u32 note, mode;
 static u8 gate;
 
 void audio_prepare(u8 *secret) {
@@ -42,23 +42,27 @@ int audio_step(int play) {
         u8 state = speaker();
         if (state & 2) return 0;
         gate = state & 1;
+        mode = play;
         start = ticks();
         note = ~0u;
     }
     if (!start) return 0;
-    u64 i = (ticks() - start) / ms(80);
-    if (i >= 52) {
+    u32 bits = mode == 1 ? 2 : 4, per_byte = 8 / bits;
+    u64 i = (ticks() - start) / ms(20 * bits);
+    if (i >= sizeof(frame) * per_byte) {
         audio_stop();
         return -1;
     }
     if (i == note) return 0;
     int first = note == ~0u;
     note = i;
-    u32 symbol = (frame[i / 2] >> (i % 2 ? 0 : 4)) & 15;
-    u32 divisor = 1193182 / (1000 + 100 * symbol);
+    u32 shift = 8 - bits * (1 + i % per_byte);
+    u32 symbol = (frame[i / per_byte] >> shift) & ((1u << bits) - 1);
+    /* Native PIT divisors 59..56 select 20.22..21.31 kHz. */
+    u32 divisor = mode == 1 ? 59 - symbol : 1193182 / (1000 + 100 * symbol);
     output(0x43, 0xb6);
     output(0x42, divisor);
     output(0x42, divisor >> 8);
     if (first) output(0x61, speaker() | 3);
-    return first;
+    return first ? mode : 0;
 }

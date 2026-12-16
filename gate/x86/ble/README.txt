@@ -25,9 +25,11 @@ Radio startup stops at that screen. Power off to retry.
 
 At ADVERTISING, run one of these commands in the trusted operator folder.
 For a paired Linux laptop with PipeWire, wait for "Listening", then press
-F3 on the target. The tones last about four seconds. The microphone closes
-on success or after 30 seconds. Ctrl-C cancels. If the PC speaker is silent
-or F3 is absent, use the QR or type the digits.
+F3 on the target. It tries a four-second ultrasonic signal (20.2 to
+21.3 kHz). You may hear clicks. If it fails, F4 plays audible tones
+only when pressed. The same client accepts both. The microphone closes
+on success or after 30 seconds. Ctrl-C cancels. The QR and manual entry
+also work if there is no pairing key or speaker route.
 
   uv run --no-project --with bleak==3.1.0 --with numpy==2.3.5 python ble_control.py --audio
 
@@ -48,8 +50,8 @@ When PROGRAM INPUT appears, type on the target. The program echoes your
 keys. Press Enter to finish. Type status on the operator to see the count
 in r0. The program can use your input and the operator can inspect its
 memory. Esc pauses input and returns to LOCAL PAD. F2 replaces the key
-and disconnects the operator. It also enables F3 again on a paired boot.
-Use Fn with F2 or F3 if needed. F2 leaves the USB pairing secret intact.
+and disconnects the operator. It also enables F3 and F4 again on a paired boot.
+Use Fn with the function keys if needed. F2 leaves the USB pairing secret intact.
 
 To exit, power off, remove the USB and start normally. All work in
 POSITRON is volatile. The original numeric loader is EFI/POSITRON/LINK2.EFI

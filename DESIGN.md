@@ -270,7 +270,8 @@ encoding the same digits. The operator can enter or scan it locally.
 An optional shared 128-bit key lives on the boot medium and the Linux
 operator. On these boots the loader derives the session secret from fresh
 randomness and this key. F3 plays the random challenge and a short check
-via PIT channel 2. The [operator](gate/x86/ble/README.md#audio-pairing)
+via PIT channel 2 at 20.2–21.3 kHz. F4 explicitly requests an audible
+version. Both encode the same bytes and take 4.16 seconds. The [operator](gate/x86/ble/README.md#audio-pairing)
 derives the same secret, closes its microphone and verifies a fresh status
 over BLE. Anyone with a copy of the USB key and the tones can do the same.
 This offers no proof of proximity or persistent machine identity.

@@ -15,8 +15,9 @@ passed. The [Predator](../../../bench/results/X86-BLE.md#predator-over-bluetooth
 reported 34 USB buffers and ran programs over a direct Bluetooth connection
 from the ThinkPad. The [ThinkPad camera](../../../bench/results/X86-BLE.md#physical-qr-scan)
 read the Predator’s QR once and the operator authenticated twice.
-The [F3 tones](../../../bench/results/X86-BLE.md#audio-pairing) also
-worked once on the Predator after a first boot failed during radio loading.
+Both [audible](../../../bench/results/X86-BLE.md#audio-pairing) and
+[ultrasonic](../../../bench/results/X86-BLE.md#ultrasonic-pairing)
+pairing worked on the Predator. The first ultrasonic test produced clicks.
 The ThinkPad has yet to run this image as the target.
 
 | Target | PCI 00:14.0 | Internal USB device | Intel firmware family |
@@ -148,21 +149,24 @@ the kit should show only the added key on a fresh USB. Eject it cleanly.
 
 At **ADVERTISING**, run this on the operator with the default PipeWire
 microphone available. Wait for **Listening** before pressing **F3** on
-the target (Fn+F3 on some keyboards). The target plays about four seconds
-of tones. The client keeps up to six seconds of sound in memory and
-closes the microphone before Bluetooth, on Ctrl-C or after 30 seconds.
+the target (Fn+F3 on some keyboards). Look for **ULTRASONIC** for about
+four seconds. The signal uses 20.2–21.3 kHz. There may be audible clicks.
+If it fails, **F4** explicitly plays the audible version. There is no
+automatic switch to sound. The same client receives either signal at
+48 kHz, retains up to six seconds in memory and closes the microphone
+before Bluetooth, on Ctrl-C or after 30 seconds.
 
 ```sh
 uv run --no-project --with bleak==3.1.0 --with numpy==2.3.5 python -m harness.x86_ble --audio
 ```
 
 Use `--local PATH` when provisioning a separate pair and `--audio PATH`
-when listening for it. F3 works while the key is visible. Try it again
+when listening for it. Both keys work while the secret is visible. Retry
 after the tones finish, or press F2 to start a new session. An absent,
-wrong-sized or all-identical key file disables F3. Some laptops have no
+wrong-sized or all-identical key file disables both. Some laptops have no
 audible PC speaker route. The QR and hidden prompt still work.
 
-**Keep the USB private.** Anyone who copies the pairing secret and hears
+**Keep the USB private.** Anyone who copies the pairing secret and captures
 the challenge can derive that session key. FAT provides no private file
 permissions. Use a trusted operator copy of the client. If a copy is
 lost, stop using that pair, power off the target and provision fresh
@@ -365,9 +369,10 @@ The target draws 128 fresh bits with RDRAND at boot and on F2. Without
 audio these are the session key. With audio they are a public nonce.
 The session key is the first 16 bytes of HMAC-SHA256 under the provisioned
 secret over ASCII `POS1`, byte 1 and the nonce. Replacing byte 1 by byte
-2 gives a separate four-byte check (first four digest bytes). F3 plays
-hex `0F4B1E69`, the nonce, the check and hex `9520`, high nibble first.
-Each nibble n selects 1000 + 100n Hz for 80 ms on the PC speaker. The
+2 gives a separate four-byte check (first four digest bytes). Both modes
+play hex `0F4B1E69`, the nonce, the check and hex `9520`, high bits first.
+For F3, each two-bit value n selects PIT divisor 59 − n for 40 ms.
+For F4, each nibble n selects 1000 + 100n Hz for 80 ms. The
 receiver uses the preamble for timing and ignores the closing notes.
 The short check filters bad audio. The client still verifies a fresh
 Bluetooth reply before accepting a session. A recording can interfere

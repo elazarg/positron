@@ -321,7 +321,7 @@ PYTHON
 
 ## Audio pairing
 
-The [audio build](x86-ble/audio-manifest.json) adds a local F3 key for
+The [original audio build](x86-ble/audio-manifest.json) adds a local F3 key for
 paired boots. The [procedure](../../gate/x86/ble/README.md#audio-pairing)
 uses a shared 16-byte key provisioned separately from the public kit.
 The guest sends a fresh challenge and a short check in 52 audible notes
@@ -350,7 +350,8 @@ This one success leaves range, noise tolerance and repeatability open.
 To repeat the two status checks, follow the physical QR trial above with
 `numpy==2.3.5` in place of the camera packages, import `audio_key` and
 `audio_path` in place of `camera_key` and use `audio_key(audio_path())`.
-Press F3 when the client is listening. To repeat the simulated trials run
+Press F3 on the original build or F4 on the ultrasonic build. To repeat
+the original simulated trials at `abf9fd4`, run
 
 ```sh
 ./positron build gate --platform x86-ble
@@ -393,6 +394,41 @@ After building x86-ble with the local Intel files available, run
 `python3 -m bench.ble_retry --accel kvm` and repeat with `--accel tcg`.
 For the baseline use this bench with the source and build of the audio
 EFI at `abf9fd4` and add `--baseline`.
+
+## Ultrasonic pairing
+
+On 16 December 2026 one [physical F3 trial](x86-ble/ultrasonic-predator.json)
+reached ADVERTISING. The ThinkPad matched the ultrasonic frame, closed
+its microphone and authenticated two BLE connections with zero retries.
+The user heard a sequence of fast clicks. This proves reception on this
+pair at one placement. It does not establish silent operation or show
+whether the new USB retry ran.
+
+The [new image](x86-ble/ultrasonic-manifest.json) uses PIT divisors
+59 through 56 for approximately 20,223, 20,572, 20,933 and 21,307 Hz.
+F3 sends two bits every 40 ms. F4 keeps the 80 ms audible notes.
+The 48 kHz receiver checks both patterns. For a physical repeat, use
+the [audio instructions](../../gate/x86/ble/README.md#audio-pairing)
+with F3 alone. To check a reconnect in one process, follow the two
+status checks in the audible experiment with the current receiver.
+
+[QEMU’s speaker](https://github.com/qemu/qemu/blob/v10.2.0/hw/audio/pcspk.c#L37-L39)
+has a 16 kHz ceiling. The [bench](../ble_audio.py) instead checks the
+104 channel 2 divisors and the speaker enable and disable writes.
+It synthesizes the corresponding sinusoidal fundamentals at 48 kHz,
+delays the start by 12,017 samples, extends each note from 1,920 to
+1,932 samples and adds Gaussian noise with standard deviation 2,500
+to a signal with peak 4,000. This checks the codec independently of
+speaker routing and audible transients. F4 uses QEMU’s own WAV backend.
+
+The [KVM and TCG runs](x86-ble/ultrasonic.json) each authenticated
+via both modes with an F2 between them and repeated the pairing fallback,
+USB fault, QR and radio profile checks. Use the same build and commands
+as above with the current checkout. The EFI, operator and guide were
+backed up and replaced on the SanDisk. The other 91 files were unchanged
+on read-only remount, including the pairing key. Both USB readback boots
+returned 91. The separate self-test and numeric operator builds share the
+drawing code and passed their boot and link checks.
 
 ## Physical evidence and open work
 

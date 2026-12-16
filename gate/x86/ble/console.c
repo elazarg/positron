@@ -1,5 +1,5 @@
 #include "seed.h"
-#include "../display.c"
+#include "../draw.h"
 
 _Alignas(16) u8 ble_stack[32768];
 static struct screen panel;
@@ -50,17 +50,18 @@ static void redraw(void) {
 
 static void sound_label(int active) {
     box(&panel, 0, 120, 396, 9, BG);
-    text(&panel, 0, 120, 1, CYAN, active ? "PAIRING TONES" : "F3  PLAY PAIRING TONES");
+    text(&panel, 0, 120, 1, CYAN, active == 1 ? "ULTRASONIC" :
+         active == 2 ? "AUDIBLE TONES" : "F3  ULTRASONIC    F4  AUDIBLE");
 }
 
 int keyboard_step(void) {
     redraw();
     int key = key_poll();
     if (visible && audio_enabled) {
-        int change = audio_step(key == 257);
-        if (change) sound_label(change > 0);
+        int change = audio_step(key == 257 ? 1 : key == 258 ? 2 : 0);
+        if (change) sound_label(change);
     }
-    if (key == 257) return 0;
+    if (key >= 257) return 0;
     if (key == 256) return 1;
     if (key == 27)
         local_pause();
@@ -217,14 +218,7 @@ _Noreturn void bootstrap(const struct boot_info *boot) {
                             496,
                             0};
     fill(fb, boot->stride, boot->width, boot->height, pixel(BG, boot->format));
-    box(&panel, 0, 0, 5, 22, CYAN);
-    box(&panel, 5, 0, 10, 4, CYAN);
-    box(&panel, 5, 9, 10, 4, CYAN);
-    box(&panel, 14, 2, 5, 9, CYAN);
-    box(&panel, 15, 14, 3, 9, GREEN);
-    box(&panel, 12, 17, 9, 3, GREEN);
-    u32 x = text(&panel, 34, 4, 2, WHITE, "POSITRON");
-    text(&panel, x, 4, 2, DIM, " / X86-64");
+    brand(&panel);
     text(&panel, 354, 4, 2, CYAN, "BLUETOOTH LE");
     box(&panel, 0, 38, 496, 1, LINE);
     box(&panel, 0, 92, 496, 1, LINE);

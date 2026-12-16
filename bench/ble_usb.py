@@ -262,6 +262,9 @@ def boot(accel="tcg", image=None, revision=None, files=None, *, trace=None, spea
         if speaker:
             args[args.index("-machine") + 1] += ",pcspk-audiodev=tones"
             args += ["-audiodev", "wav,id=tones,path=tones.wav,out.frequency=16000,out.channels=1"]
+            args += ["-trace", "enable=pit_ioport_write", "-trace", "enable=pcspk_io_write"]
+            if trace is None:
+                args += ["-D", "speaker.log"]
         if trace is not None:
             args += [
                 "-msg",
@@ -300,6 +303,7 @@ def boot(accel="tcg", image=None, revision=None, files=None, *, trace=None, spea
                 radio = Controller(sock, revision, files)
                 if speaker:
                     radio.wav = work / "tones.wav"
+                    radio.pit = trace or work / "speaker.log"
                 QmpClient.wait_for_socket(str(work / "qmp.sock"), time.monotonic() + 8)
                 with QmpClient(str(work / "qmp.sock"), timeout=4) as monitor:
 

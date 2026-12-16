@@ -1,0 +1,29 @@
+{
+  "date": "2026-12-16",
+  "physical": true,
+  "efi_sha256_from_readback": "4d333516f51fdc2c98727bea41b24cba7a3ed4af277498790e44f13059b55fa5",
+  "target": "Predator PH315-52",
+  "operator": "ThinkPad X1 Carbon Gen 12",
+  "microphone": "PipeWire default, 48 kHz mono s16, closed before Bluetooth",
+  "audio_matches": 1,
+  "camera_used": false,
+  "verified_status": [
+    {
+      "connection": 1,
+      "next": 1,
+      "state": "empty",
+      "retries": 0
+    },
+    {
+      "connection": 2,
+      "next": 1,
+      "state": "empty",
+      "retries": 0
+    }
+  ],
+  "program_loads": 0,
+  "ram_writes": 0,
+  "target_display": "ADVERTISING with F3 ULTRASONIC",
+  "decoder": "ultrasonic",
+  "listener_report": "sequence of fast clicks"
+}

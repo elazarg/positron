@@ -46,7 +46,8 @@ def sources(link=False, *, ble=False):
     if ble and link:
         raise ValueError("Select one x86 image")
     units = LINK_UNITS + ("display.c", "program.h") if link else UNITS
-    files = (*BLE_UNITS, "display.c", "ble/seed.h", "boot.h") if ble else (*units, "boot.h", "platform.h")
+    files = (*BLE_UNITS, "ble/seed.h", "boot.h") if ble else (*units, "boot.h", "platform.h")
+    files += ("draw.h",)
     return {name: sha256((SOURCE / name).read_bytes()).hexdigest()
             for name in files}
 

@@ -27,14 +27,7 @@ static void link_hex(const struct screen *s, u32 x, u32 y, u32 scale,
 }
 
 static void link_header(const struct screen *s, u32 session) {
-    box(s, 0, 0, 5, 22, CYAN);
-    box(s, 5, 0, 10, 4, CYAN);
-    box(s, 5, 9, 10, 4, CYAN);
-    box(s, 14, 2, 5, 9, CYAN);
-    box(s, 15, 14, 3, 9, GREEN);
-    box(s, 12, 17, 9, 3, GREEN);
-    u32 x = text(s, 34, 4, 2, WHITE, "POSITRON");
-    text(s, x, 4, 2, DIM, " / X86-64");
+    brand(s);
     text(s, s->width - 154, 4, 2, CYAN, "OPERATOR LINK");
     box(s, 0, 32, s->width, 1, LINE);
     text(s, 0, 47, 2, DIM, "SESSION");
