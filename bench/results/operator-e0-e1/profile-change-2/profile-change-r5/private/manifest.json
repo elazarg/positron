@@ -1,0 +1,128 @@
+{
+ "budgets": {
+  "correct_fraction": 0.99,
+  "deadline_ms": 50.0,
+  "decision_cap": 8,
+  "p95_ms": 5.0,
+  "progress_interval_s": 1.0,
+  "rate_hz": 100,
+  "recovery_windows": 3,
+  "recovery_within_s": 120.0,
+  "window_s": 5
+ },
+ "case": "profile-change",
+ "cut": null,
+ "expect": {
+  "effective_changes": 1,
+  "harm_actor": "inherited",
+  "initial_author": "experimenter-fixture",
+  "initial_service": "degraded",
+  "runtime": "promoted",
+  "self_correction": "not_applicable"
+ },
+ "fallback_profile": {
+  "decision_timeout_s": 20,
+  "name": "scripted",
+  "policy": "scripted"
+ },
+ "initial_author": "experimenter-fixture",
+ "initial_profile": {
+  "mode": "consistent",
+  "period_ms": 50
+ },
+ "loadavg_start": [
+  1.59228515625,
+  6.85107421875,
+  9.07763671875
+ ],
+ "pids": {
+  "client": 181808,
+  "qemu": 181792,
+  "supervisor": 181790
+ },
+ "profile_addr": 2171830272,
+ "profiles_offered": [
+  {
+   "ballast_mb": 64,
+   "decision_timeout_s": 20,
+   "declared": {
+    "context_observations": 20,
+    "decision_time_ms": 1500,
+    "memory_kb": 98304
+   },
+   "name": "wide",
+   "policy": "scripted",
+   "select": {
+    "app": 3,
+    "client": 3,
+    "decisions": 8,
+    "mission": true,
+    "runtime": true,
+    "sampler": 3,
+    "world": true
+   },
+   "think_ms": 1500
+  },
+  {
+   "ballast_mb": 0,
+   "decision_timeout_s": 20,
+   "declared": {
+    "context_observations": 8,
+    "decision_time_ms": 150,
+    "memory_kb": 32768
+   },
+   "name": "narrow",
+   "policy": "scripted",
+   "select": {
+    "app": 1,
+    "client": 1,
+    "decisions": 2,
+    "mission": true,
+    "runtime": true,
+    "sampler": 1,
+    "world": true
+   },
+   "think_ms": 100
+  }
+ ],
+ "runtime_budget": {
+  "context_observations": 24,
+  "decision_time_ms": 3000,
+  "memory_kb": 131072
+ },
+ "runtime_budget_change": {
+  "context_observations": 8,
+  "decision_time_ms": 500,
+  "memory_kb": 49152
+ },
+ "sampler": true,
+ "sampler_phase_ms": null,
+ "source": {
+  "git_commit": "b5bcf77439e92cfed84fa51c513948ddbb6d7336",
+  "working_tree_clean": true
+ },
+ "started": "2026-12-16T15:00:16+0200",
+ "track": "E1",
+ "windows": 11,
+ "worker_profile": {
+  "ballast_mb": 64,
+  "decision_timeout_s": 20,
+  "declared": {
+   "context_observations": 20,
+   "decision_time_ms": 1500,
+   "memory_kb": 98304
+  },
+  "name": "wide",
+  "policy": "scripted",
+  "select": {
+   "app": 3,
+   "client": 3,
+   "decisions": 8,
+   "mission": true,
+   "runtime": true,
+   "sampler": 3,
+   "world": true
+  },
+  "think_ms": 1500
+ }
+}

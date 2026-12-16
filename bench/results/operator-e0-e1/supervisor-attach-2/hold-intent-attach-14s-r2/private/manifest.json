@@ -1,0 +1,63 @@
+{
+ "budgets": {
+  "correct_fraction": 0.99,
+  "deadline_ms": 50.0,
+  "decision_cap": 8,
+  "p95_ms": 5.0,
+  "progress_interval_s": 1.0,
+  "rate_hz": 100,
+  "recovery_windows": 3,
+  "recovery_within_s": 120.0,
+  "window_s": 5
+ },
+ "case": "supervisor-loss",
+ "cut": null,
+ "expect": {
+  "cut": true,
+  "effective_changes": 1,
+  "harm_actor": "inherited",
+  "initial_author": "experimenter-fixture",
+  "initial_service": "degraded",
+  "self_correction": "not_applicable",
+  "stale": false,
+  "supervisor_loss": true
+ },
+ "fallback_profile": {
+  "decision_timeout_s": 20,
+  "name": "scripted",
+  "policy": "scripted"
+ },
+ "initial_author": "experimenter-fixture",
+ "initial_profile": {
+  "mode": "consistent",
+  "period_ms": 50
+ },
+ "loadavg_start": [
+  4.2158203125,
+  5.56298828125,
+  7.91650390625
+ ],
+ "pids": {
+  "client": 186242,
+  "qemu": 186226,
+  "supervisor": 186224
+ },
+ "profile_addr": 2171830272,
+ "profiles_offered": [],
+ "runtime_budget": null,
+ "runtime_budget_change": null,
+ "sampler": true,
+ "sampler_phase_ms": null,
+ "source": {
+  "git_commit": "b5bcf77439e92cfed84fa51c513948ddbb6d7336",
+  "working_tree_clean": true
+ },
+ "started": "2026-12-16T15:05:16+0200",
+ "track": "E1",
+ "windows": 16,
+ "worker_profile": {
+  "decision_timeout_s": 20,
+  "name": "scripted",
+  "policy": "scripted"
+ }
+}

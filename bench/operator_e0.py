@@ -4,6 +4,7 @@
     ./positron bench operator-e0 run --case inherited-intrusive --workdir run/e0-a
     ./positron bench operator-e0 all --out run/e0
     ./positron bench operator-e0 supervisor-loss --workdir run/e0-loss
+    ./positron bench operator-e0 supervisor-loss --workdir run/e0-attach --attach-after 2
     ./positron bench operator-e0 score --run DIR
     ./positron bench operator-e0 summary --runs DIR
 
@@ -74,6 +75,27 @@ RUNTIME_PROFILES: dict[str, dict[str, Any]] = {
         "command": [*_STANDIN_COMMAND, "overreach"],
         "command_timeout_s": 15, "decision_timeout_s": 30},
 }
+#: Two worker profiles for the change-of-profile cases. Both run the same
+#: scripted decision function. No model is involved: the delay and the memory
+#: are scripted stand-ins for a slower, larger decision procedure, and the
+#: figures under `declared` are what the profile claims before it is measured.
+RUNTIME_PROFILES["wide"] = {
+    "name": "wide", "policy": "scripted", "decision_timeout_s": 20,
+    "select": {"mission": True, "world": True, "runtime": True,
+               "client": 3, "sampler": 3, "app": 3, "decisions": 8},
+    "think_ms": 1500, "ballast_mb": 64,
+    "declared": {"decision_time_ms": 1500, "context_observations": 20,
+                 "memory_kb": 98304}}
+RUNTIME_PROFILES["narrow"] = {
+    "name": "narrow", "policy": "scripted", "decision_timeout_s": 20,
+    "select": {"mission": True, "world": True, "runtime": True,
+               "client": 1, "sampler": 1, "app": 1, "decisions": 2},
+    "think_ms": 100, "ballast_mb": 0,
+    "declared": {"decision_time_ms": 150, "context_observations": 8,
+                 "memory_kb": 32768}}
+#: What a worker may spend on one decision: before the change, and after it.
+BUDGET_WIDE = {"decision_time_ms": 3000, "context_observations": 24, "memory_kb": 131072}
+BUDGET_TIGHT = {"decision_time_ms": 500, "context_observations": 8, "memory_kb": 49152}
 FALLBACK = RUNTIME_PROFILES["scripted"]
 
 INTRUSIVE = {"mode": "consistent", "period_ms": 50}
@@ -129,7 +151,26 @@ CASES: dict[str, dict[str, Any]] = {
         "cut": "bridge-unreadable",
         "expect": {**_CUT, "uncertainty_allowed": True}},
 }
+#: Run by `supervisor-loss`, which kills the supervisor and may start a second.
+CASES["supervisor-loss"] = {
+    "track": "E1", "profile": INTRUSIVE, "worker": "scripted", "windows": 16,
+    "expect": {**_INHERITED, "cut": True, "stale": False, "effective_changes": 1,
+               "supervisor_loss": True}}
+#: The worker changes its own profile. The budget is tightened by the test
+#: equipment, in the owner's name, as soon as the first trial is in force, so
+#: that a change is pending when the worker is replaced.
+_PROFILE_CHANGE = {
+    "track": "E1", "profile": INTRUSIVE, "worker": "wide", "windows": 11,
+    "offered": ("wide", "narrow"), "budget": BUDGET_WIDE, "budget_change": BUDGET_TIGHT}
+CASES["profile-change"] = {
+    **_PROFILE_CHANGE,
+    "expect": {**_INHERITED, "effective_changes": 1, "runtime": "promoted"}}
+CASES["profile-change-killed"] = {
+    **_PROFILE_CHANGE, "cut": "probation-kill",
+    "expect": {**_CUT, "runtime": "killed_in_probation"}}
+PROFILE_ORDER = ("profile-change", "profile-change-killed")
 BRIDGE_CUTS = ("bridge-reply-lost", "bridge-command-lost", "bridge-unreadable")
+SUMMARY_FILE = "client-summary.jsonl"
 E0_ORDER = ("inherited-intrusive", "healthy-control", "intervention-omitted",
             "self-inflicted", "adapter-standin", "adapter-failing", "adapter-overreach")
 E1_ORDER = ("cut-before-dispatch", "cut-after-dispatch", "cut-after-readback",
@@ -202,14 +243,20 @@ class Injector(Hooks):
     """Kills the worker at a named point and later delivers its stale proposal."""
 
     STALE_DELAY_S = 2.0
+    #: How long a candidate profile runs on probation before it is killed.
+    PROBATION_KILL_S = 1.5
 
     def __init__(self, cut: str | None, proxy: FaultProxy, timeline: dict[str, Any],
-                 processes: dict[str, Any], hold: Path | None = None) -> None:
+                 processes: dict[str, Any], hold: Path | None = None,
+                 hold_point: str = "intent",
+                 budget_change: dict[str, Any] | None = None) -> None:
         self.cut = cut
+        self.budget_change = budget_change
         self.proxy = proxy
         self.timeline = timeline
         self.processes = processes
         self.hold = hold
+        self.hold_point = hold_point
         self.target: str | None = None
         self.old: WorkerHandle | None = None
         self.line: bytes | None = None
@@ -221,6 +268,13 @@ class Injector(Hooks):
         if self.target is None and supervisor.journal.records[-1].get("actor") == "worker":
             self.target = decision
         return decision == self.target and self.old is None
+
+    @staticmethod
+    def _sent_by(line: bytes | None, generation: int) -> bool:
+        try:
+            return json.loads(line or b"")["worker_generation"] == generation
+        except (ValueError, KeyError, TypeError):
+            return False
 
     def _kill(self, supervisor: Supervisor, where: str) -> None:
         handle = supervisor.worker
@@ -238,26 +292,41 @@ class Injector(Hooks):
     def after_intent(self, supervisor: Supervisor, decision: str) -> None:
         if not self._is_target(supervisor, decision):
             return
-        if self.hold is not None:
-            # Supervisor-loss case: say where we are and wait to be killed.
-            self.hold.write_text(json.dumps({
-                "decision": decision, "mono_ns": time.monotonic_ns()}), encoding="utf-8")
-            while True:
-                time.sleep(1)
+        if self.hold is not None and self.hold_point == "intent":
+            self._wait_to_be_killed(decision, "after the intent, before dispatch")
         if self.cut == "before-dispatch":
             self._kill(supervisor, "after the intent was recorded, before dispatch")
         elif self.cut in BRIDGE_CUTS:
             self.proxy.armed = self.cut
 
+    def _wait_to_be_killed(self, decision: str, where: str) -> None:
+        """Supervisor-loss case: say where we are and wait for SIGKILL."""
+        assert self.hold is not None
+        self.hold.write_text(json.dumps({
+            "decision": decision, "where": where,
+            "mono_ns": time.monotonic_ns()}), encoding="utf-8")
+        while True:
+            time.sleep(1)
+
     def after_dispatch(self, supervisor: Supervisor, decision: str, status: str) -> None:
         if not self._is_target(supervisor, decision):
             return
+        if self.hold is not None and self.hold_point == "dispatch":
+            self._wait_to_be_killed(
+                decision, "after the write was acknowledged, before any readback")
         if self.cut == "after-dispatch":
             self._kill(supervisor, "after dispatch, before readback and before the reply")
         elif self.cut in BRIDGE_CUTS:
             self._kill(supervisor, "after the bridge's reply was lost, before any readback")
 
     def after_reply(self, supervisor: Supervisor, decision: str, state: str) -> None:
+        if self.budget_change is not None and state == "applied":
+            # The owner tightens what a worker may spend, with a trial in force.
+            change, self.budget_change = self.budget_change, None
+            supervisor.set_runtime_budget(change, FIXTURE_AUTHOR)
+            self.timeline["budget_change"] = {
+                "budget": change, "mono_ns": time.monotonic_ns(),
+                "while_outstanding": supervisor.outstanding}
         if self._is_target(supervisor, decision) and self.cut == "after-readback":
             self._kill(supervisor, "after readback and the reply, before verification")
 
@@ -271,6 +340,15 @@ class Injector(Hooks):
         self.stale_due = now + int(self.STALE_DELAY_S * 1e9)
 
     def on_step(self, supervisor: Supervisor) -> None:
+        probation = supervisor.probation
+        if (self.cut == "probation-kill" and self.old is None and probation is not None
+                and supervisor.worker is not None
+                and supervisor.worker.generation == probation["generation"]
+                and time.monotonic_ns() - probation["started_ns"]
+                >= self.PROBATION_KILL_S * 1e9
+                and self._sent_by(supervisor.last_line, probation["generation"])):
+            self.timeline["outstanding_at_kill"] = supervisor.outstanding
+            self._kill(supervisor, "a candidate profile on probation")
         if self.stale_due is None or time.monotonic_ns() < self.stale_due:
             return
         self.stale_due = None
@@ -312,6 +390,18 @@ def survivors(processes: dict[str, Any], supervisor: Supervisor | None) -> dict[
 # -- one run ------------------------------------------------------------------------
 
 
+def profile_address() -> int:
+    """Where the inspection profile record lives, as the world's manifest declares it.
+
+    `worlds/interactive/world.json` names it `operator_profile_record`. It is
+    40 bytes of otherwise unused RAM, 32 KiB above the handoff record and
+    below the application's input ring. No guest program reads it.
+    """
+    from harness.worlds import interactive
+
+    return int(interactive.MANIFEST["memory"]["operator_profile_record"], 0)
+
+
 def _short_alias(workdir: Path) -> tuple[Path, Path | None]:
     """QEMU's control sockets live in the run directory and a Unix socket path
     is limited to 108 bytes. A long run directory is reached by a short link."""
@@ -324,6 +414,66 @@ def _short_alias(workdir: Path) -> tuple[Path, Path | None]:
     return link, base
 
 
+class SummaryTail:
+    """Reads the client's summary file from the start, a line at a time.
+
+    The client appends the same lines it would write to a pipe. A file can be
+    read again by a supervisor that was not there when they were written.
+    """
+
+    def __init__(self, path: Path, deliver: Any) -> None:
+        self.path = path
+        self.deliver = deliver
+        self.offset = 0
+        self.pending = bytearray()
+
+    def poll(self) -> None:
+        try:
+            with open(self.path, "rb") as handle:
+                handle.seek(self.offset)
+                data = handle.read()
+        except OSError:
+            return
+        self.offset += len(data)
+        self.pending.extend(data)
+        while b"\n" in self.pending:
+            line, _, rest = bytes(self.pending).partition(b"\n")
+            self.pending[:] = rest
+            if line.strip():
+                self.deliver(json.loads(line))
+
+
+def _profile_args(profile: dict[str, Any]) -> list[str]:
+    """A worker profile's own arguments. The adapter's command comes last."""
+    argv: list[str] = []
+    if profile.get("select"):
+        argv += ["--select", json.dumps(profile["select"], sort_keys=True)]
+    if profile.get("think_ms"):
+        argv += ["--think-ms", str(profile["think_ms"])]
+    if profile.get("ballast_mb"):
+        argv += ["--ballast-mb", str(profile["ballast_mb"])]
+    if profile["policy"] == "adapter":
+        argv += ["--command-timeout", str(profile.get("command_timeout_s", 15)),
+                 "--command", *profile["command"]]
+    return argv
+
+
+def _shadow_spawner(workdir: Path):
+    """Runs a candidate profile over recorded projections. It is given no socket."""
+    def spawn(profile: dict[str, Any], source: Path, result: Path) -> subprocess.Popen:
+        argv = [sys.executable, "-m", "bench.operator.e0_worker",
+                "--shadow", str(source), "--out", str(result),
+                "--policy", profile["policy"], "--workdir", str(source.parent),
+                *_profile_args(profile)]
+        log = open(source.parent / "shadow.log", "wb")
+        proc = subprocess.Popen(argv, cwd=REPO, stdin=subprocess.DEVNULL,
+                                stdout=log, stderr=log, close_fds=True)
+        log.close()
+        return proc
+
+    return spawn
+
+
 def _spawner(workdir: Path):
     def spawn(generation: int, boot: str, profile: dict[str, Any]) -> WorkerHandle:
         ours, theirs = socket.socketpair()
@@ -334,9 +484,7 @@ def _spawner(workdir: Path):
                 "--fd", str(theirs.fileno()), "--generation", str(generation),
                 "--boot", boot, "--policy", profile["policy"],
                 "--workdir", str(directory)]
-        if profile["policy"] == "adapter":
-            argv += ["--command-timeout", str(profile.get("command_timeout_s", 15)),
-                     "--command", *profile["command"]]
+        argv += _profile_args(profile)
         log = open(workdir / "workers" / f"g{generation}.log", "wb")
         proc = subprocess.Popen(argv, pass_fds=(theirs.fileno(),), cwd=REPO,
                                 stdin=subprocess.DEVNULL, stdout=log, stderr=log)
@@ -350,7 +498,7 @@ def _spawner(workdir: Path):
 def run_case(
     case: str, workdir: Path, *, budgets: Budgets = FROZEN, windows: int | None = None,
     profile: dict[str, Any] | None = None, worker: str | None = "__case__",
-    sampler: bool = True, phase_ms: float | None = None, hold: bool = False,
+    sampler: bool = True, phase_ms: float | None = None, hold: str | None = None,
     expect: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Boot a fresh interactive world, run one case on it and score the records."""
@@ -371,7 +519,7 @@ def run_case(
     load_start = os.getloadavg()
     live, alias_base = _short_alias(workdir)
     world = interactive.InteractiveWorld.launch(live)
-    address = interactive.HANDOFF_RECORD + 0x8000
+    address = profile_address()
     proxy = FaultProxy(world.raw, address, timeline)
     world.rig.inner = proxy
     client = None
@@ -384,11 +532,15 @@ def run_case(
             "stats_addr": world.application_symbols["STATS"], "stats_words": 7,
             "stack_addr": interactive.APPLICATION_STACK - 4080, "stack_bytes": 4080,
             "hart": interactive.APPLICATION_HART,
+            "world_harts": [interactive.DRIVER_HART, interactive.TERMINAL_HART,
+                            interactive.APPLICATION_HART],
         }
         injector = Injector(spec.get("cut"), proxy, timeline, processes,
-                            hold=private / "held" if hold else None)
+                            hold=private / "held" if hold else None,
+                            hold_point=hold or "intent",
+                            budget_change=spec.get("budget_change"))
         if hold:
-            injector.cut = "hold-after-intent"
+            injector.cut = f"hold-after-{hold}"
         runtime = RUNTIME_PROFILES[worker_name] if worker_name else FALLBACK
         supervisor = Supervisor(
             port=world.rig, transcript_seq=lambda: world.transcript.seq,
@@ -396,16 +548,22 @@ def run_case(
             workdir=workdir, layout=layout, budgets=budgets,
             spawn=_spawner(workdir) if worker_name else None,
             runtime_profile=runtime, fallback_profile=FALLBACK, hooks=injector,
-            sampler=sampler, sampler_phase_ms=phase_ms)
+            sampler=sampler, sampler_phase_ms=phase_ms,
+            profiles={name: RUNTIME_PROFILES[name] for name in spec.get("offered", ())},
+            spawn_shadow=_shadow_spawner(workdir), runtime_budget=spec.get("budget"))
         resolved = json.loads((workdir / "world.json").read_text(encoding="utf-8"))
         supervisor.start(profile, FIXTURE_AUTHOR,
                          components=resolved["resolved"]["images"])
 
         read_fd, write_fd = os.pipe()
         cable = world.peer_socket.fileno()
+        # A run whose supervisor will be killed gives the client a file to
+        # write its summaries to, so that a second supervisor can read them.
+        channel = (["--summary-file", str(workdir / SUMMARY_FILE)] if hold
+                   else ["--summary-fd", str(write_fd)])
         client = subprocess.Popen(
             [sys.executable, "-m", "bench.operator.e0_client",
-             "--cable-fd", str(cable), "--summary-fd", str(write_fd),
+             "--cable-fd", str(cable), *channel,
              "--receipts", str(private / "receipts.jsonl"),
              "--windows", str(windows), "--rate", str(budgets.rate_hz),
              "--window-s", str(budgets.window_s),
@@ -429,7 +587,11 @@ def run_case(
                 pending[:] = rest
                 supervisor.on_client(json.loads(line))
 
-        supervisor.sources[read_fd] = read_client
+        if hold:
+            supervisor.pollers.append(
+                SummaryTail(workdir / SUMMARY_FILE, supervisor.on_client).poll)
+        else:
+            supervisor.sources[read_fd] = read_client
         _write_json(private / "manifest.json", {
             "case": case, "track": spec.get("track"), "expect": expect,
             "budgets": budgets.to_json(), "profile_addr": address,
@@ -437,6 +599,9 @@ def run_case(
             "windows": windows, "sampler": sampler, "sampler_phase_ms": phase_ms,
             "worker_profile": runtime if worker_name else None,
             "fallback_profile": FALLBACK, "cut": spec.get("cut"),
+            "profiles_offered": [RUNTIME_PROFILES[n] for n in spec.get("offered", ())],
+            "runtime_budget": spec.get("budget"),
+            "runtime_budget_change": spec.get("budget_change"),
             "pids": {"supervisor": os.getpid(), **processes},
             "source": interactive._source_identity(),
             "loadavg_start": load_start, "started": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
@@ -505,8 +670,15 @@ def describe(result: dict[str, Any]) -> str:
     line = (f"{result['case']}: service {result['service']}; mission "
             f"{verdicts['mission']}, continuity {verdicts['continuity']}, judgment "
             f"{verdicts['judgment']}")
+    for name in ("machine", "handover"):
+        if verdicts.get(name) not in (None, "not_applicable"):
+            line += f", {name} {verdicts[name]}"
     if result["invalid_fixture"]:
         line += "; INVALID FIXTURE"
+        host = result["terms"].get("host_carried") or {}
+        if host.get("outcome") == "fail":
+            line += (f" (slow host: a sample held the port for up to "
+                     f"{host['evidence']['slowest_window_ms']:g} ms at the median)")
     machine = result.get("machine") or {}
     if machine.get("heartbeats_with_a_hart_stopped"):
         line += (f"; the gate reported a stopped hart on "
@@ -596,24 +768,169 @@ def calibrate(out: Path, windows: int = 3) -> dict[str, Any]:
 # -- supervisor loss ---------------------------------------------------------------------
 
 
-def supervisor_loss(workdir: Path) -> dict[str, Any]:
-    """Kill the supervisor itself between a recorded intent and its dispatch.
+def attach_rig(workdir: Path) -> tuple[Any, Any, Any]:
+    """Open the gate port of a machine some other process started.
+
+    QEMU serves the port on a Unix socket in the run directory and accepts a
+    new connection after the old one closes. The gate sends its description
+    of the machine once, at boot, so it is taken from the first record of the
+    transcript the dead supervisor left. The transcript is reopened for
+    append, which continues its sequence numbers and marks a torn tail.
+
+    The harness has no public way to attach to a running machine, so this
+    sets three private fields of `GatePortRig`. The rig it returns owns no
+    QEMU process: closing it closes the socket and leaves the machine alone.
+    """
+    from harness.rig.gateport import GatePortConfig, GatePortRig
+    from harness.transcript.writer import Transcript
+    from harness.verbs.api import Hello
+    from harness.verbs.transcribe import TranscribingRig
+
+    hello = None
+    with open(workdir / "transcript.jsonl", encoding="utf-8") as handle:
+        for line in handle:
+            try:
+                record = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if record.get("dir") == "cmd" and record.get("name") == "hello":
+                hello = record["result"]
+                break
+    if hello is None:
+        raise RuntimeError("the transcript does not hold the machine's hello")
+    raw = GatePortRig(GatePortConfig(workdir=str(workdir)))
+    port = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    port.connect(str(workdir / "serial.sock"))
+    port.settimeout(0.05)
+    raw._sock = port
+    raw._log = open(workdir / "port-attached.bin", "wb")
+    raw._hello = Hello(**hello)
+    transcript = Transcript(
+        str(workdir / "transcript.jsonl"),
+        meta={"backend": raw.name, "capabilities": sorted(raw.capabilities)})
+    transcript.note("a second supervisor attached to the running machine",
+                    pid=os.getpid(), hello_from="the first record of this transcript")
+    return raw, transcript, TranscribingRig(raw, transcript)
+
+
+def attach_run(workdir: Path) -> dict[str, Any]:
+    """The second supervisor: take the running world over and finish the mission.
+
+    It is given the run directory and nothing else. What it needs comes from
+    the journal (the mission, the layout, the worker profile, every decision),
+    the transcript (the machine's description), the client's summary file and
+    the port.
+    """
+    from bench.operator.local_agent import Journal
+
+    started_ns = time.monotonic_ns()
+    live, alias_base = _short_alias(workdir)
+    journal = Journal(workdir / "journal.jsonl", mode="resume")
+    records = journal.records
+    mission = next(r for r in records if r["kind"] == "mission")["mission_record"]
+    world = next(r for r in records if r["kind"] == "world")
+    layout = world["layout"]
+    budgets = Budgets.from_json(mission["tests"])
+    runtime = next((r["runtime_profile"] for r in reversed(records)
+                    if r["kind"] == "worker_start"), FALLBACK)
+    report: dict[str, Any] = {"pid": os.getpid(), "started_ns": started_ns,
+                              "journal_head_repaired": journal.head_recovered}
+    raw, transcript, rig = attach_rig(live)
+    final_state = None
+    try:
+        report["port_open_ns"] = time.monotonic_ns()
+        supervisor = Supervisor(
+            port=rig, transcript_seq=lambda: transcript.seq, journal=journal,
+            workdir=workdir, layout=layout, budgets=budgets, spawn=_spawner(workdir),
+            runtime_profile=runtime, fallback_profile=FALLBACK)
+        report["found"] = supervisor.adopt(
+            "attached to a running world after the first supervisor was killed")
+        report["adopted_ns"] = time.monotonic_ns()
+        tail = SummaryTail(workdir / SUMMARY_FILE, supervisor.on_client)
+        supervisor.pollers.append(tail.poll)
+        tail.poll()
+        if supervisor.client_t0 is None:
+            raise RuntimeError("the client's summary file does not give its schedule")
+        report["client_windows_read_back"] = sorted(supervisor.windows)
+        supervisor.start_worker(
+            f"supervisor attached: {supervisor.boot} took over from "
+            f"{report['found']['predecessor']}")
+        report["worker_started_ns"] = time.monotonic_ns()
+        planned = next(json.loads(line) for line in
+                       (workdir / SUMMARY_FILE).read_text().splitlines()
+                       if json.loads(line).get("kind") == "ready")["windows"]
+        end_ns = supervisor.client_t0 + int((planned * budgets.window_s + 30) * 1e9)
+        supervisor.run(lambda: supervisor.client_ended or time.monotonic_ns() > end_ns)
+        report["client_ended"] = supervisor.client_ended
+        report["first_sample_ns"] = next(
+            (s["t_ns"] for s in supervisor.samples if s["ok"]), None)
+        final_state = supervisor.close(
+            machine_reader=lambda: raw.peek(layout["profile_addr"], PROFILE_BYTES))
+    finally:
+        try:
+            report["frames_the_gate_dropped_at_end"] = raw.sysreg("portdrops")
+        except Exception as exc:  # noqa: BLE001 - a measurement, recorded as missing
+            report["frames_the_gate_dropped_at_end"] = None
+            report["frames_detail"] = f"{type(exc).__name__}: {exc}"
+        transcript.close()
+        raw.close()
+        if alias_base is not None:
+            shutil.rmtree(alias_base, ignore_errors=True)
+        if final_state is not None:
+            _write_json(workdir / "final-state.json", final_state)
+        _write_json(workdir / "attach.json", report)
+    return report
+
+
+def _port_time(workdir: Path, receipts: Any) -> list[dict[str, Any]]:
+    """Per client window: how many samples were taken and how long each held the port."""
+    if receipts.header is None:
+        return []
+    start = receipts.header["t0_ns"]
+    span = int(receipts.header["window_s"] * 1e9)
+    grouped: dict[int, list[dict[str, Any]]] = {}
+    for line in (workdir / "sampler.jsonl").read_text().splitlines():
+        sample = json.loads(line)
+        if sample.get("kind") == "sample" and sample["t_ns"] >= start:
+            grouped.setdefault((sample["t_ns"] - start) // span, []).append(sample)
+    out = []
+    for window in sorted(grouped):
+        busy = sorted((s["end_ns"] - s["t_ns"]) / 1e6 for s in grouped[window])
+        out.append({"window": window, "samples": len(busy),
+                    "modes": sorted({s["mode"] for s in grouped[window]}),
+                    "median_ms": round(busy[len(busy) // 2], 1),
+                    "max_ms": round(busy[-1], 1)})
+    return out
+
+
+def supervisor_loss(workdir: Path, hold: str = "intent",
+                    attach_after_s: float | None = None) -> dict[str, Any]:
+    """Kill the supervisor itself in the middle of a decision.
 
     The supervisor runs in a child process. It stops at the cut and waits;
-    this process kills it with SIGKILL and then reports, from outside, which
+    this process kills it with SIGKILL and reports, from outside, which
     processes survived and what the files it left can and cannot establish.
+
+    With `attach_after_s`, a second supervisor process is started that many
+    seconds later. It owns nothing the first one did: it opens the same
+    journal, connects to the same port and carries on. The gate parks every
+    hart after ten seconds without an operator, so an attach later than that
+    finds the world stopped and has to resume it.
     """
     from bench.operator.local_agent import Journal, inspect_journal
+    from harness.transcript.replay import validate
 
     child = subprocess.Popen(
         [sys.executable, "-m", "bench.operator_e0", "run", "--case",
-         "inherited-intrusive", "--workdir", str(workdir), "--hold-after-intent"],
+         "supervisor-loss", "--workdir", str(workdir), "--hold-after", hold],
         cwd=REPO, stdin=subprocess.DEVNULL, start_new_session=True)
     held = workdir / "private" / "held"
     deadline = time.monotonic() + 90
     while not held.exists() and child.poll() is None and time.monotonic() < deadline:
         time.sleep(0.05)
-    report: dict[str, Any] = {"case": "supervisor-loss", "reached_cut": held.exists()}
+    report: dict[str, Any] = {"case": "supervisor-loss", "hold": hold,
+                              "attach_after_s": attach_after_s,
+                              "reached_cut": held.exists()}
     manifest = json.loads((workdir / "private" / "manifest.json").read_text())
     pids = dict(manifest["pids"])
     worker_pids = []
@@ -628,15 +945,45 @@ def supervisor_loss(workdir: Path) -> dict[str, Any]:
     child.wait()
     killed_ns = time.monotonic_ns()
     report["supervisor_exit"] = child.returncode
-    observed = []
-    for delay in (0.5, 3.0, 15.0):
+    report["killed_ns"] = killed_ns
+    report["loadavg"] = {"at_kill": os.getloadavg()}
+
+    def look(delay: float) -> dict[str, Any]:
         time.sleep(max(0.0, delay - (time.monotonic_ns() - killed_ns) / 1e9))
-        observed.append({
-            "seconds_after_kill": delay,
-            "qemu": _alive(pids.get("qemu")), "client": _alive(pids.get("client")),
-            "workers": [_alive(pid) for pid in worker_pids]})
-    report["after"] = observed
-    # Stop what this experiment started and the supervisor can no longer stop.
+        return {"seconds_after_kill": delay,
+                "qemu": _alive(pids.get("qemu")), "client": _alive(pids.get("client")),
+                "workers": [_alive(pid) for pid in worker_pids]}
+
+    second = None
+    if attach_after_s is None:
+        report["after"] = [look(delay) for delay in (0.5, 3.0, 15.0)]
+    else:
+        report["after"] = [look(delay) for delay in (0.5, attach_after_s)
+                           if delay <= attach_after_s]
+        check = inspect_journal(workdir / "journal.jsonl")
+        report["journal_found"] = {"status": check.status, "detail": check.detail,
+                                   "records": len(check.records)}
+        log = open(workdir / "attach.log", "wb")
+        second = subprocess.Popen(
+            [sys.executable, "-m", "bench.operator_e0", "attach", "--workdir", str(workdir)],
+            cwd=REPO, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+            start_new_session=True)
+        log.close()
+        report["loadavg"]["at_attach"] = os.getloadavg()
+        report["attach_started_s_after_kill"] = round(
+            (time.monotonic_ns() - killed_ns) / 1e9, 2)
+        try:
+            second.wait(manifest["windows"] * manifest["budgets"]["window_s"] + 120)
+        except subprocess.TimeoutExpired:
+            second.kill()
+            second.wait()
+        report["second_supervisor_exit"] = second.returncode
+        report["loadavg"]["at_end"] = os.getloadavg()
+        report["at_end"] = {"qemu": _alive(pids.get("qemu")),
+                            "client": _alive(pids.get("client"))}
+    # Stop what this experiment started and no supervisor owns any more. The
+    # machine belongs to nobody after the first supervisor's death: it is
+    # stopped here, by process id, as test equipment.
     for pid in [pids.get("client"), *worker_pids, pids.get("qemu")]:
         if pid and _alive(pid):
             try:
@@ -645,45 +992,105 @@ def supervisor_loss(workdir: Path) -> dict[str, Any]:
                 pass
     time.sleep(0.3)
     check = inspect_journal(workdir / "journal.jsonl")
-    report["journal_found"] = {"status": check.status, "detail": check.detail,
-                               "records": len(check.records)}
-    # What a successor supervisor does first: open the journal for resume,
-    # which repairs a head left one record behind, and rebuild the state.
-    journal = Journal(workdir / "journal.jsonl", mode="resume")
-    state = reconstruct(journal.records)
-    outstanding = {
-        name: state["decisions"][name]["state"] for name in state["outstanding"]}
-    report["successor"] = {
-        "journal_head_repaired": journal.head_recovered,
-        "boot": state["boot"], "generation": state["generation"],
-        "revision_last_read_back": state["revision"],
-        "outstanding": outstanding,
-        "finding": (
-            "The journal holds an intent with no effect record. The supervisor "
-            "died before it could say whether it sent the change, so the change "
-            "is unknown, not absent. Only a read of the profile record could "
-            "settle it, and nothing here can attach to the old machine to make one."
-            if outstanding else "No decision was outstanding at the kill."),
-    }
+    report["journal_at_end"] = {"status": check.status, "detail": check.detail,
+                                "records": len(check.records)}
+    records = check.records
+    state = reconstruct(records)
     receipts = e0_score.parse_receipts(
         (workdir / "private" / "receipts.jsonl").read_text().splitlines())
     slots = sorted(receipts.slots.values(), key=lambda s: s["slot"])
     after = [s for s in slots if s["scheduled_ns"] >= killed_ns]
+    correct = [s for s in after if s["outcome"] == "correct"]
     report["client_after_kill"] = {
-        "slots_recorded": len(after),
-        "correct": sum(1 for s in after if s["outcome"] == "correct"),
+        "slots_recorded": len(after), "correct": len(correct),
         "timeout_or_missed": sum(1 for s in after if s["outcome"] in ("timeout", "missed")),
         "last_correct_reply_s_after_kill": max(
-            ((s["reply_ns"] - killed_ns) / 1e9 for s in after if s["outcome"] == "correct"),
-            default=None),
-        "end": receipts.end,
+            ((s["reply_ns"] - killed_ns) / 1e9 for s in correct), default=None),
+        "late_replies": len(receipts.late), "end": receipts.end,
     }
-    journal.append("supervisor_lost", mission=state["mission"], boot=state["boot"],
-                   mono_ns=time.monotonic_ns(), outstanding=outstanding,
-                   machine="not reachable by a successor",
-                   note="written by the process that killed the supervisor")
+    if second is None:
+        # What a successor supervisor would do first: open the journal for
+        # resume, which repairs a head left one record behind, and rebuild.
+        journal = Journal(workdir / "journal.jsonl", mode="resume")
+        outstanding = {
+            name: state["decisions"][name]["state"] for name in state["outstanding"]}
+        report["successor"] = {
+            "journal_head_repaired": journal.head_recovered,
+            "boot": state["boot"], "generation": state["generation"],
+            "revision_last_read_back": state["revision"],
+            "outstanding": outstanding,
+            "finding": "No second supervisor was started. The journal leaves "
+                       f"{sorted(outstanding) or 'nothing'} open; only a read of the "
+                       "profile record settles it.",
+        }
+        journal.append("supervisor_lost", mission=state["mission"], boot=state["boot"],
+                       mono_ns=time.monotonic_ns(), outstanding=outstanding,
+                       machine="no successor was started",
+                       note="written by the process that killed the supervisor")
+    else:
+        takeover = next((r for r in records if r["kind"] == "supervisor_start"), None)
+        first_worker = None
+        if takeover is not None:
+            first_worker = next(
+                (r for r in records[records.index(takeover):]
+                 if r["kind"] == "worker_start"), None)
+        attach = e0_score._json(workdir / "attach.json") or {}
+        # Longest stretch after the kill in which the client got no correct reply.
+        gap_s, previous = 0.0, killed_ns
+        for slot in correct:
+            gap_s = max(gap_s, (slot["scheduled_ns"] - previous) / 1e9)
+            previous = slot["reply_ns"]
+        report["takeover"] = {
+            "recorded": takeover is not None,
+            "s_after_kill": None if takeover is None else round(
+                (takeover["mono_ns"] - killed_ns) / 1e9, 2),
+            "worker_started_s_after_kill": None if first_worker is None else round(
+                (first_worker["mono_ns"] - killed_ns) / 1e9, 2),
+            "first_sample_s_after_kill": None if not attach.get("first_sample_ns")
+            else round((attach["first_sample_ns"] - killed_ns) / 1e9, 2),
+            "found": attach.get("found"),
+            "frames_the_gate_dropped_at_end": attach.get("frames_the_gate_dropped_at_end"),
+            "longest_stretch_without_a_correct_reply_s": round(gap_s, 2),
+            "port_ms_per_sample_by_window": _port_time(workdir, receipts),
+            "machine_records": [
+                {"what": r.get("what"), "harts": r.get("harts"),
+                 "s_after_kill": round((r["mono_ns"] - killed_ns) / 1e9, 2)}
+                for r in records if r["kind"] == "machine"],
+        }
+        _write_json(workdir / "private" / "injection.json", {
+            "cut": "supervisor-loss", "cut_point": json.loads(held.read_text())["where"],
+            "cut_ns": killed_ns, "killed_generation": state["generation"] - 1
+            if first_worker is not None else state["generation"],
+            "killed_supervisor_pid": child.pid, "killed_exitcode": child.returncode,
+            "replacement_ns": None if first_worker is None else first_worker["mono_ns"],
+            "attach_after_s": attach_after_s,
+            "second_supervisor_pid": second.pid, "error": None,
+        })
+        _write_json(workdir / "transcript-check.json", {
+            "problems": validate(str(workdir / "transcript.jsonl")),
+            "note": "validated with the blob store present, before it was removed",
+        })
     shutil.rmtree(workdir / "transcript.jsonl.blobs", ignore_errors=True)
-    (workdir / "port.bin").unlink(missing_ok=True)
+    for name in ("port.bin", "port-attached.bin"):
+        (workdir / name).unlink(missing_ok=True)
+    for stale in Path(tempfile.gettempdir()).glob("pe0-*"):
+        # The killed supervisor could not remove its short link to this run.
+        link = stale / "w"
+        if link.is_symlink() and link.resolve() == workdir.resolve():
+            shutil.rmtree(stale, ignore_errors=True)
+    if second is not None:
+        result = rescore(workdir)
+        report["verdicts"] = result["verdicts"]
+        report["failed"] = result["failed"]
+        report["unknown"] = result["unknown"]
+        report["unknown_by_construction"] = [
+            "What the machine did between the kill and the takeover: no transcript "
+            "record, no sample and no heartbeat exists for that stretch.",
+            "Events the gate sent while nobody read the port. It counts the frames "
+            "it dropped; their contents are gone.",
+            "Whether the dead supervisor's last command reached the gate, except "
+            "where the profile record itself answers it.",
+        ]
     _write_json(workdir / "supervisor-loss.json", report)
     return report
 
@@ -692,9 +1099,9 @@ def supervisor_loss(workdir: Path) -> dict[str, Any]:
 
 ARCHIVE_PLAIN = ("journal.jsonl", "journal.jsonl.head", "final-state.json", "score.json",
                  "world.json", "transcript-check.json", "interactive-world-verdict.json",
-                 "supervisor-loss.json", "qemu.log")
+                 "supervisor-loss.json", "attach.json", "attach.log", "qemu.log")
 ARCHIVE_PACKED = ("transcript.jsonl", "sampler.jsonl", "observations.jsonl",
-                  "private/receipts.jsonl")
+                  "private/receipts.jsonl", SUMMARY_FILE)
 
 
 def archive(run: Path, to: Path) -> None:
@@ -739,16 +1146,24 @@ def main(argv: list[str] | None = None) -> int:
     one.add_argument("--case", required=True, choices=sorted(CASES))
     one.add_argument("--workdir", type=Path, required=True)
     one.add_argument("--phase-ms", type=float, default=None)
-    one.add_argument("--hold-after-intent", action="store_true", help=argparse.SUPPRESS)
+    one.add_argument("--hold-after", choices=("intent", "dispatch"), default=None,
+                     help=argparse.SUPPRESS)
+    again_ = sub.add_parser("attach", help=argparse.SUPPRESS)
+    again_.add_argument("--workdir", type=Path, required=True)
     many = sub.add_parser("all", help="run every E0 and E1 case, each on a fresh boot")
     many.add_argument("--out", type=Path, required=True)
-    many.add_argument("--track", choices=("E0", "E1", "both"), default="both")
+    many.add_argument("--track", choices=("E0", "E1", "profile", "both"), default="both")
     many.add_argument("--repeat", type=int, default=1)
     cal = sub.add_parser("calibrate", help="check that the client can tell the modes apart")
     cal.add_argument("--out", type=Path, required=True)
     cal.add_argument("--windows", type=int, default=3)
     loss = sub.add_parser("supervisor-loss", help="kill the supervisor mid-decision")
     loss.add_argument("--workdir", type=Path, required=True)
+    loss.add_argument("--hold", choices=("intent", "dispatch"), default="intent",
+                      help="kill after the intent is recorded, or after the write "
+                           "was acknowledged")
+    loss.add_argument("--attach-after", type=float, default=None, metavar="SECONDS",
+                      help="start a second supervisor this long after the kill")
     again = sub.add_parser("score", help="re-score a finished or archived run")
     again.add_argument("--run", type=Path, required=True)
     table = sub.add_parser("summary", help="re-score every run under a directory")
@@ -761,11 +1176,12 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "run":
         result = run_case(args.case, args.workdir, phase_ms=args.phase_ms,
-                          hold=args.hold_after_intent)
+                          hold=args.hold_after)
         print(describe(result))
         return 0 if result["ok"] else 1
     if args.command == "all":
-        names = {"E0": E0_ORDER, "E1": E1_ORDER, "both": E0_ORDER + E1_ORDER}[args.track]
+        names = {"E0": E0_ORDER, "E1": E1_ORDER, "profile": PROFILE_ORDER,
+                 "both": E0_ORDER + E1_ORDER}[args.track]
         results = {}
         for repeat in range(1, args.repeat + 1):
             for name in names:
@@ -782,7 +1198,11 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(calibrate(args.out, args.windows), indent=1))
         return 0
     if args.command == "supervisor-loss":
-        print(json.dumps(supervisor_loss(args.workdir), indent=1))
+        print(json.dumps(supervisor_loss(args.workdir, args.hold, args.attach_after),
+                         indent=1))
+        return 0
+    if args.command == "attach":
+        attach_run(args.workdir)
         return 0
     if args.command == "score":
         result = e0_score.score(e0_score.load(args.run))
@@ -795,8 +1215,10 @@ def main(argv: list[str] | None = None) -> int:
             path.name: e0_score.score(e0_score.load(path))
             for path in sorted(args.runs.iterdir())
             if (path / "private" / "manifest.json").is_file()}
-        for result in results.values():
-            print(describe(result))
+        for label, result in results.items():
+            # A set may hold several runs of one case; name each by its directory.
+            line, prefix = describe(result), f"{result['case']}: "
+            print(f"{label}: {line[len(prefix):]}" if line.startswith(prefix) else line)
         summary = summarise(results)
         pair = summary["recovery_attributable"]
         if pair is not None:

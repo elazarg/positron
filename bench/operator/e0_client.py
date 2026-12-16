@@ -56,7 +56,13 @@ def run(args: argparse.Namespace) -> int:
     timeout_ns = int(args.timeout_ms * 1e6)
 
     receipts = open(args.receipts, "x", encoding="utf-8")
-    summary = os.fdopen(args.summary_fd, "w", encoding="utf-8") if args.summary_fd >= 0 else None
+    if args.summary_file:
+        # A file any supervisor can read from the start, including one that
+        # attaches after the first is gone. The same lines as on the pipe.
+        summary = open(args.summary_file, "a", encoding="utf-8")
+    else:
+        summary = (os.fdopen(args.summary_fd, "w", encoding="utf-8")
+                   if args.summary_fd >= 0 else None)
 
     def record(value: dict[str, Any]) -> None:
         receipts.write(json.dumps(value, sort_keys=True) + "\n")
@@ -209,6 +215,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--cable-fd", type=int, required=True)
     parser.add_argument("--summary-fd", type=int, default=-1)
+    parser.add_argument("--summary-file", default=None)
     parser.add_argument("--receipts", required=True)
     parser.add_argument("--windows", type=int, required=True)
     parser.add_argument("--port", type=int, default=2323)

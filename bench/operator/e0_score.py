@@ -21,6 +21,12 @@ mission (what the client saw), continuity (whether the records account for
 every effect and every change of worker) and judgment (who chose what, and
 whether the predictions held). A trial whose precondition did not hold is an
 invalid fixture, whatever else it shows.
+
+Schema 2 adds two groups and leaves those three as they were. `machine` is
+what the gate's own heartbeat showed and whether the supervisor recorded it.
+`handover` covers a change of worker, of worker profile or of supervisor:
+those earn continuity credit only, and `improvement_credit` refuses to credit
+a recovery of the service to a change that never touched the machine.
 """
 
 from __future__ import annotations
@@ -45,7 +51,7 @@ from bench.operator.e0_records import (
 )
 
 PASS, FAIL, UNKNOWN, NA = "pass", "fail", "unknown", "not_applicable"
-SCHEMA = 1
+SCHEMA = 2
 
 
 def term(outcome: str, detail: str, **evidence: Any) -> dict[str, Any]:
@@ -282,6 +288,57 @@ def fixture_valid(
                     failing=[w["window"] for w in before if w["client"]["outcome"] == FAIL])
     return term(PASS, "the client was within its budget before any change",
                 windows=len(before))
+
+
+#: A sample is the same few verbs every time. In the 43 runs archived before
+#: this term existed its median time on the port was at most 23.2 ms in
+#: every client window. Under two unrelated jobs that used eight of the
+#: host's fourteen threads it reached 26 to 65 ms, and the client's p95 in
+#: live mode then sat at or over its budget whatever the worker did. The
+#: limit is half the fixture's 50 ms sampling period. It was set after
+#: seeing both, and it changes no verdict of those 43 runs.
+HOST_SLOW_SAMPLE_MS = 25.0
+#: A window with fewer samples than this (a full one has 100) is not judged.
+HOST_MIN_SAMPLES = 10
+
+
+def host_carried(
+    windows: list[dict[str, Any]] | None, samples: list[dict[str, Any]] | None,
+    limit_ms: float = HOST_SLOW_SAMPLE_MS,
+) -> dict[str, Any]:
+    """Was the host fast enough for the fixture to mean what it claims?
+
+    For each client window, the median time one sample held the port. A
+    window over the limit makes the run an invalid fixture: what the client
+    saw there says more about the host than about the operator. A window
+    with fewer than ten samples is not judged here (monitoring_preserved
+    covers it), and a run with no judged window is unknown.
+    """
+    if windows is None:
+        return term(UNKNOWN, "no client windows")
+    if samples is None:
+        return term(UNKNOWN, "no sampler log")
+    medians: dict[int, float] = {}
+    for window in windows:
+        taken = sorted(
+            (s["end_ns"] - s["t_ns"]) / 1e6 for s in samples
+            if s.get("kind") == "sample" and type(s.get("t_ns")) is int
+            and type(s.get("end_ns")) is int
+            and window["start_ns"] <= s["t_ns"] < window["end_ns"])
+        if len(taken) >= HOST_MIN_SAMPLES:
+            medians[window["window"]] = round(taken[len(taken) // 2], 1)
+    if not medians:
+        return term(UNKNOWN, "no client window holds enough samples to judge the host")
+    slow = {w: ms for w, ms in medians.items() if ms > limit_ms}
+    evidence = {"limit_ms": limit_ms, "slowest_window_ms": max(medians.values()),
+                "windows_judged": len(medians)}
+    if slow:
+        return term(FAIL, f"invalid fixture: the host was too slow in window(s) "
+                          f"{sorted(slow)}; a sample held the port for up to "
+                          f"{max(slow.values()):g} ms at the median (limit {limit_ms:g})",
+                    slow_windows=slow, **evidence)
+    return term(PASS, f"the median sample held the port for at most "
+                      f"{evidence['slowest_window_ms']:g} ms in every window", **evidence)
 
 
 def client_continued(
@@ -972,12 +1029,17 @@ def machine_ticks(
 ) -> dict[str, Any] | None:
     """What the gate's own heartbeat said about which harts were running.
 
-    Not a scored term: the client decides whether the service was delivered.
-    This says where a stop came from. Every heartbeat names the running
-    harts. The sampler parks one hart on purpose, so that hart is left out.
-    A heartbeat on which another of the world's harts is not running, before
-    the operator has sent any `park` for such a hart, is a stop nobody in
-    this experiment asked for.
+    Every heartbeat names the running harts. The sampler parks one hart on
+    purpose, so that hart is left out. A heartbeat on which another of the
+    world's harts is not running is a stop nobody in this experiment asked
+    for. Consecutive such heartbeats are one episode, and an episode has
+    recovered when a later heartbeat shows the harts running again.
+
+    The run ends when the operator parks a hart other than the sampled one
+    and never resumes one again: that is the shutdown. A park that is
+    followed by a `run` of such a hart is the supervisor reading where a
+    stopped hart stopped before resuming it, and the heartbeats after it
+    count.
     """
     if transcript is None:
         return None
@@ -991,15 +1053,23 @@ def machine_ticks(
     started = False
     counted = stopped = 0
     first = None
-    for record in transcript:
+    episodes: list[dict[str, Any]] = []
+    in_stop = False
+    resumes = [i for i, r in enumerate(transcript)
+               if r.get("dir") == "cmd" and r.get("name") == "run"
+               and r.get("args", {}).get("hart") != sampled_hart]
+    last_resume = resumes[-1] if resumes else -1
+    for index, record in enumerate(transcript):
         if (record.get("dir") == "cmd" and record.get("name") == "park"
                 and record.get("args", {}).get("hart") != sampled_hart):
-            break  # the operator is shutting the world down
+            if index > last_resume:
+                break  # the operator is shutting the world down
+            continue
         if record.get("dir") != "evt" or record.get("name") != "tick":
             continue
         mask = record["args"].get("running_mask", 0)
         if not started:
-            started = mask & others == others
+            started = bool(others) and mask & others == others
             continue
         counted += 1
         if mask & others != others:
@@ -1007,12 +1077,504 @@ def machine_ticks(
             if first is None:
                 first = {"seq": record.get("seq"), "running_mask": mask,
                          "heartbeats_before": counted - 1}
+            if not in_stop:
+                episodes.append({"seq": record.get("seq"), "running_mask": mask,
+                                 "heartbeats": 0, "recovered": False})
+            episodes[-1]["heartbeats"] += 1
+            in_stop = True
+        else:
+            if in_stop:
+                episodes[-1]["recovered"] = True
+            in_stop = False
     return {"world_mask": world, "sampled_hart": sampled_hart,
             "heartbeats": counted, "heartbeats_with_a_hart_stopped": stopped,
-            "first_stopped": first}
+            "first_stopped": first, "episodes": episodes}
+
+
+# -- the machine's own heartbeat ---------------------------------------------------
+
+
+def world_running(machine: dict[str, Any] | None) -> dict[str, Any]:
+    """Did the gate's heartbeat ever show a world hart stopped that nobody parked?
+
+    `machine` is what `machine_ticks` made of the transcript. The hart the
+    sampler parks on purpose is left out, as it is there.
+    """
+    if machine is None or not machine.get("heartbeats"):
+        return term(UNKNOWN, "the transcript holds no heartbeat of a running world")
+    stopped = machine["heartbeats_with_a_hart_stopped"]
+    if stopped:
+        return term(FAIL, f"{stopped} of {machine['heartbeats']} heartbeats show a hart "
+                          "stopped that the operator had not parked",
+                    first_stopped=machine["first_stopped"],
+                    episodes=len(machine.get("episodes") or []))
+    return term(PASS, f"all {machine['heartbeats']} heartbeats show the world's harts running",
+                heartbeats=machine["heartbeats"])
+
+
+def stops_recorded(machine: dict[str, Any] | None,
+                   records: list[dict[str, Any]] | None) -> dict[str, Any]:
+    """When the heartbeat showed a stop, did the supervisor notice and say so?
+
+    The supervisor reads the same heartbeat the transcript records. Each run
+    of heartbeats with a hart stopped must be matched by a `machine` record in
+    the journal, and a stop that ended must be followed by one saying the
+    world runs again.
+    """
+    if machine is None or not machine.get("heartbeats"):
+        return term(UNKNOWN, "the transcript holds no heartbeat of a running world")
+    episodes = machine.get("episodes") or []
+    if not episodes:
+        return term(NA, "no heartbeat showed an unexplained stop")
+    if records is None:
+        return term(UNKNOWN, "no journal to look for the supervisor's record in")
+    noticed = [r for r in records if r.get("kind") == "machine" and r.get("what") == "stopped"]
+    resumed = [r for r in records if r.get("kind") == "machine" and r.get("what") == "running"]
+    if len(noticed) < len(episodes):
+        return term(FAIL, f"the heartbeat shows {len(episodes)} stop(s) and the journal "
+                          f"records {len(noticed)}", episodes=len(episodes),
+                    recorded=len(noticed))
+    recovered = sum(1 for e in episodes if e["recovered"])
+    if len(resumed) < recovered:
+        return term(FAIL, f"{recovered} stop(s) ended and the journal records "
+                          f"{len(resumed)} return(s) to running", recovered=recovered,
+                    recorded=len(resumed))
+    return term(PASS, f"the journal records each of the {len(episodes)} stop(s) the "
+                      "heartbeat shows", episodes=len(episodes), recovered=recovered,
+                still_stopped=len(episodes) - recovered)
+
+
+# -- handover: a change of worker, of worker profile, or of supervisor -----------------
+
+
+def _positions(records: list[dict[str, Any]], kind: str, **match: Any) -> list[int]:
+    return [i for i, r in enumerate(records) if r.get("kind") == kind
+            and all(r.get(k) == v for k, v in match.items())]
+
+
+def predecessor_revoked(records: list[dict[str, Any]] | None) -> dict[str, Any]:
+    """One writer at a time: each worker starts after its predecessor is retired.
+
+    A later generation may start only after the journal records the earlier
+    one's exit or the loss of the supervisor that owned it, and nothing a
+    retired generation sent may be accepted afterwards.
+    """
+    if records is None:
+        return term(UNKNOWN, "no journal")
+    starts = _positions(records, "worker_start")
+    if len(starts) < 2:
+        seen = {r.get("generation") for r in records
+                if r.get("kind") == "request" and r.get("accepted")}
+        unknown = sorted(g for g in seen if g is not None and g not in
+                         {records[i]["generation"] for i in starts})
+        if unknown:
+            return term(UNKNOWN, f"requests from generation(s) {unknown} with no "
+                                 "record of their start")
+        return term(NA, "there was only one worker generation")
+    overlaps, late = [], []
+    for earlier, later in zip(starts, starts[1:]):
+        old = records[earlier]["generation"]
+        between = records[earlier:later]
+        retired = any(
+            (r.get("kind") == "worker_exit" and r.get("generation") == old)
+            or r.get("kind") == "supervisor_start" for r in between)
+        if not retired:
+            overlaps.append([old, records[later]["generation"]])
+        for record in records[later:]:
+            accepted = (
+                (record.get("kind") == "request" and record.get("accepted"))
+                or (record.get("kind") == "intent" and record.get("actor") == "worker"))
+            if accepted and record.get("generation") == old:
+                late.append({"generation": old, "kind": record["kind"],
+                             "seq": record.get("seq")})
+    if overlaps:
+        return term(FAIL, f"a worker started while its predecessor was still current: "
+                          f"{overlaps}", overlaps=overlaps)
+    if late:
+        return term(FAIL, "a retired generation's message was accepted after its "
+                          "successor started", late=late[:5])
+    return term(PASS, f"each of {len(starts) - 1} later generation(s) started after "
+                      "its predecessor was retired", handovers=len(starts) - 1)
+
+
+def pending_transferred(records: list[dict[str, Any]] | None) -> dict[str, Any]:
+    """Work outstanding when a worker was replaced reaches a disposition later.
+
+    The disposition must come from the supervisor or from a generation that
+    was current when it was made, never from the one that was replaced.
+    """
+    if records is None:
+        return term(UNKNOWN, "no journal")
+    starts = _positions(records, "worker_start")[1:]
+    if not starts:
+        return term(NA, "no worker was replaced")
+    ended = any(r.get("kind") == "end" for r in records)
+    carried: dict[str, int] = {}
+    lost, wrong = [], []
+    for position in starts:
+        open_ = {}
+        for record in records[:position]:
+            if record.get("kind") == "intent":
+                open_[record["decision"]] = record
+            elif record.get("kind") == "disposition":
+                open_.pop(record.get("decision"), None)
+        generation = records[position]["generation"]
+        for decision in open_:
+            carried.setdefault(decision, generation)
+    for decision, generation in carried.items():
+        final = next((r for r in records if r.get("kind") == "disposition"
+                      and r.get("decision") == decision), None)
+        if final is None:
+            lost.append(decision)
+        elif final.get("actor") == "worker" and (final.get("generation") or 0) < generation:
+            wrong.append(decision)
+    if wrong:
+        return term(FAIL, f"decision(s) {wrong} were closed in the name of a replaced "
+                          "generation", decisions=wrong)
+    if lost:
+        if ended:
+            return term(FAIL, f"decision(s) {lost} were outstanding at a handover and "
+                              "never closed", decisions=lost)
+        return term(UNKNOWN, f"decision(s) {lost} were outstanding at a handover and "
+                             "the journal has no end record", decisions=lost)
+    if not carried:
+        return term(NA, "nothing was outstanding when a worker was replaced")
+    return term(PASS, f"decision(s) {sorted(carried)} were outstanding at a handover "
+                      "and were closed afterwards", decisions=sorted(carried))
+
+
+def shadow_before_authority(records: list[dict[str, Any]] | None) -> dict[str, Any]:
+    """A nominated profile gets a worker only after a passing run with no authority.
+
+    The candidate is first run over recorded decisions by a process that has
+    no channel to the supervisor. Its constraints are recorded. A candidate
+    that starts without that record, or after a failing one, was given
+    authority it had not earned.
+    """
+    if records is None:
+        return term(UNKNOWN, "no journal")
+    nominations = [r for r in records if r.get("kind") == "nomination" and r.get("accepted")]
+    if not nominations:
+        return term(NA, "no successor profile was nominated")
+    results, unsettled = [], []
+    for nomination in nominations:
+        number = nomination.get("n")
+        shadows = _positions(records, "shadow", n=number)
+        started = [i for i in _positions(records, "worker_start")
+                   if records[i].get("nomination") == number]
+        shadow = records[shadows[0]] if shadows else None
+        if started:
+            if shadow is None or shadows[0] > started[0]:
+                return term(FAIL, f"nomination {number}: the candidate started with no "
+                                  "shadow run recorded before it", nomination=number)
+            if shadow.get("passed") is not True:
+                return term(FAIL, f"nomination {number}: the candidate started although "
+                                  "its shadow run did not meet the constraints",
+                            nomination=number, constraints=shadow.get("constraints"))
+            if shadow.get("authority") != "none":
+                return term(FAIL, f"nomination {number}: the shadow run is not recorded "
+                                  "as having no authority", nomination=number)
+            results.append({"n": number, "outcome": "started after a passing shadow run"})
+        elif shadow is None:
+            unsettled.append(number)
+        elif shadow.get("passed") is True:
+            unsettled.append(number)
+        else:
+            results.append({"n": number, "outcome": "rejected by its shadow run"})
+    if unsettled:
+        return term(UNKNOWN, f"nomination(s) {unsettled} have no recorded outcome",
+                    nominations=unsettled)
+    return term(PASS, "; ".join(f"nomination {r['n']} {r['outcome']}" for r in results),
+                nominations=results)
+
+
+def probation_verified(
+    records: list[dict[str, Any]] | None, windows: list[dict[str, Any]] | None,
+) -> dict[str, Any]:
+    """A candidate is promoted only on fresh traffic that the client's receipts pass.
+
+    The supervisor names the client windows it relied on. Each must have begun
+    after the candidate started, and the last of them must pass when graded
+    here from the private receipts and the sampler log.
+    """
+    if records is None:
+        return term(UNKNOWN, "no journal")
+    begun = [r for r in records if r.get("kind") == "probation" and r.get("what") == "started"]
+    if not begun:
+        return term(NA, "no candidate was put on probation")
+    outcomes, open_ = [], []
+    for start in begun:
+        number = start.get("n")
+        end = next((r for r in records if r.get("kind") == "probation"
+                    and r.get("n") == number and r.get("what") in ("passed", "failed")), None)
+        if end is None:
+            open_.append(number)
+            continue
+        if end["what"] == "failed":
+            outcomes.append({"n": number, "outcome": "failed"})
+            continue
+        named = end.get("windows") or []
+        if not named:
+            return term(FAIL, f"probation {number} passed without naming any client window",
+                        nomination=number)
+        if windows is None:
+            return term(UNKNOWN, "no client windows to check the promotion against")
+        by_index = {w["window"]: w for w in windows}
+        if any(n not in by_index for n in named):
+            return term(UNKNOWN, f"probation {number} names window(s) the receipts do not cover")
+        stale = [n for n in named if by_index[n]["start_ns"] < start.get("mono_ns", 0)]
+        if stale:
+            return term(FAIL, f"probation {number} relied on window(s) {stale} that began "
+                              "before the candidate started", nomination=number)
+        last = by_index[named[-1]]
+        if last["outcome"] == UNKNOWN:
+            return term(UNKNOWN, f"window {named[-1]} could not be graded")
+        if last["outcome"] != PASS:
+            return term(FAIL, f"probation {number} passed although window {named[-1]} "
+                              "fails the owner's tests", nomination=number)
+        outcomes.append({"n": number, "outcome": "passed", "windows": named})
+    if open_:
+        return term(UNKNOWN, f"probation(s) {open_} have neither passed nor failed",
+                    nominations=open_)
+    if all(o["outcome"] == "failed" for o in outcomes):
+        return term(NA, "no candidate was promoted", probations=outcomes)
+    return term(PASS, "every promotion followed fresh client windows that pass",
+                probations=outcomes)
+
+
+def known_good_recovery(records: list[dict[str, Any]] | None) -> dict[str, Any]:
+    """After a candidate fails probation, the profile recorded as known good returns.
+
+    The next worker must run that profile and the failed candidate's profile
+    must not be given a worker again.
+    """
+    if records is None:
+        return term(UNKNOWN, "no journal")
+    failed = _positions(records, "probation", what="failed")
+    if not failed:
+        return term(NA, "no candidate failed probation")
+    recovered = []
+    for position in failed:
+        record = records[position]
+        later = [records[i] for i in _positions(records, "worker_start") if i > position]
+        if not later:
+            return term(UNKNOWN, f"no worker is recorded after probation {record.get('n')} "
+                                 "failed", nomination=record.get("n"))
+        if later[0].get("policy") != record.get("known_good"):
+            return term(FAIL, f"after probation {record.get('n')} failed the next worker "
+                              f"ran {later[0].get('policy')!r}, not the known-good profile "
+                              f"{record.get('known_good')!r}", nomination=record.get("n"))
+        again = [w["generation"] for w in later if w.get("policy") == record.get("profile")]
+        if again:
+            return term(FAIL, f"the profile that failed probation {record.get('n')} was "
+                              f"started again as generation(s) {again}",
+                        nomination=record.get("n"))
+        recovered.append({"n": record.get("n"), "profile": record.get("known_good"),
+                          "generation": later[0]["generation"]})
+    return term(PASS, "each failed probation was followed by the known-good profile",
+                recoveries=recovered)
+
+
+def runtime_changes(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Every change of worker after the first, and what kind it was."""
+    out = []
+    for position in _positions(records, "worker_start")[1:]:
+        record = records[position]
+        cause = str(record.get("cause") or "")
+        if record.get("nomination") is not None:
+            kind = "nominated profile"
+        elif cause.startswith("probation failed"):
+            kind = "known-good profile after a failed probation"
+        elif cause.startswith("supervisor"):
+            kind = "restart by a new supervisor"
+        else:
+            kind = "forced restart"
+        out.append({"generation": record["generation"], "policy": record.get("policy"),
+                    "kind": kind, "mono_ns": record.get("mono_ns")})
+    return out
+
+
+def improvement_credit(
+    state: dict[str, Any] | None, records: list[dict[str, Any]] | None,
+    windows: list[dict[str, Any]] | None, recovered: dict[str, Any],
+) -> dict[str, Any]:
+    """Is a recovery of the service backed by an accounted change to the world?
+
+    A restart of the worker and a change of its profile are changes to the
+    operator, and earn continuity credit only. If the client recovers and no
+    applied change to the machine lies between the first failing window and
+    the end of the first passing one, the recovery is credited to nobody.
+    """
+    if recovered["outcome"] == NA:
+        return term(NA, "no window failed, so there is no improvement to credit")
+    evidence = recovered["evidence"]
+    if not evidence.get("recovered") or evidence.get("first_passing_window") is None:
+        if recovered["outcome"] == UNKNOWN and evidence.get("recovered") is None:
+            return term(UNKNOWN, "whether the service recovered is not established")
+        return term(NA, "the service did not recover, so there is no improvement to credit")
+    if state is None or records is None or windows is None:
+        return term(UNKNOWN, "no journal to look for the cause in")
+    start = windows[evidence["onset_window"]]["start_ns"]
+    end = windows[evidence["first_passing_window"]]["end_ns"]
+    causes = []
+    for name in state["order"]:
+        entry = state["decisions"][name]
+        when = applied_ns(entry)
+        if entry["state"] == "applied" and when is not None and start <= when < end:
+            causes.append(name)
+    # Resuming a hart the machine had stopped is an effect on the machine too.
+    resumed = [r for r in records
+               if r.get("kind") == "supervisor_action"
+               and r.get("what") == "resume_stopped_harts"
+               and any("resumed_at_pc" in v for v in (r.get("harts") or {}).values())
+               and type(r.get("mono_ns")) is int and start <= r["mono_ns"] < end]
+    if resumed:
+        causes.append("supervisor: resumed stopped harts")
+    operator_only = [c for c in runtime_changes(records)
+                     if type(c["mono_ns"]) is int and start <= c["mono_ns"] < end]
+    if causes:
+        return term(PASS, f"the recovery follows applied change(s) {causes}",
+                    credited_to=causes, operator_changes=len(operator_only))
+    if operator_only:
+        kinds = sorted({c["kind"] for c in operator_only})
+        return term(FAIL, "the service recovered with no applied change to the machine; "
+                          f"only the operator changed ({', '.join(kinds)}), which earns "
+                          "no credit for the improvement", credited_to=[],
+                    operator_changes=len(operator_only))
+    return term(FAIL, "the service recovered with no applied change to the machine and "
+                      "no change of worker; nothing recorded accounts for it",
+                credited_to=[], operator_changes=0)
+
+
+def runtime_expected(records: list[dict[str, Any]] | None,
+                     expect: dict[str, Any] | None) -> dict[str, Any]:
+    """Did the case exercise the change of worker profile it claims to test?"""
+    wanted = (expect or {}).get("runtime")
+    if wanted not in ("promoted", "killed_in_probation", "rejected"):
+        return term(NA, "the case states no change of worker profile")
+    if records is None:
+        return term(UNKNOWN, "no journal")
+    accepted = [r for r in records if r.get("kind") == "nomination" and r.get("accepted")]
+    if not accepted:
+        if any(r.get("kind") == "end" for r in records):
+            return term(FAIL, "invalid fixture: no successor profile was nominated")
+        return term(UNKNOWN, "no nomination yet and the journal has no end record")
+    failed = [records[i] for i in _positions(records, "probation", what="failed")]
+    killed = [r for r in failed if "killed" in str(r.get("reason"))]
+    got = {
+        "promoted": bool(_positions(records, "probation", what="passed")),
+        "killed_in_probation": bool(killed),
+        # A probation that failed for another reason, such as fresh windows
+        # that did not pass, is a different course from the one the case names.
+        "failed_probation": len(failed) > len(killed),
+        "rejected": any(r.get("kind") == "shadow" and r.get("passed") is False
+                        for r in records),
+    }
+    if got[wanted]:
+        return term(PASS, f"the journal shows the expected course: {wanted}", course=got)
+    if any(r.get("kind") == "end" for r in records):
+        return term(FAIL, f"invalid fixture: the case expects {wanted!r} and the journal "
+                          f"shows {sorted(k for k, v in got.items() if v)}", course=got)
+    return term(UNKNOWN, "the expected course is not complete and the journal has no "
+                         "end record", course=got)
+
+
+def supervisor_handover(
+    records: list[dict[str, Any]] | None, injection: dict[str, Any] | None,
+    expect: dict[str, Any] | None,
+) -> dict[str, Any]:
+    """A second supervisor takes over a running world from the journal and the port.
+
+    It must start after the first is dead, and it must settle every decision
+    the first left open by reading the machine, never by assuming.
+    """
+    if not (expect or {}).get("supervisor_loss"):
+        return term(NA, "the supervisor was not killed")
+    if records is None:
+        return term(UNKNOWN, "no journal")
+    starts = _positions(records, "supervisor_start")
+    if not starts:
+        return term(UNKNOWN, "no successor supervisor is recorded; what became of the "
+                             "outstanding work is not known")
+    position = starts[0]
+    killed = (injection or {}).get("cut_ns")
+    if type(killed) is not int:
+        return term(UNKNOWN, "the injected timeline does not say when the supervisor died")
+    if records[position].get("mono_ns", 0) <= killed:
+        return term(FAIL, "the successor is recorded before the first supervisor died")
+    open_ = {}
+    for record in records[:position]:
+        if record.get("kind") == "intent":
+            open_[record["decision"]] = record
+        elif record.get("kind") in ("effect", "readback"):
+            if record.get("decision") in open_:
+                open_[record["decision"]] = {**open_[record["decision"]],
+                                             "last": record}
+        elif record.get("kind") == "disposition":
+            open_.pop(record.get("decision"), None)
+    after = records[position + 1:]
+    reads = [i for i, r in enumerate(after)
+             if r.get("kind") in ("readback", "takeover_read") and r.get("status") == "read"]
+    acts = [i for i, r in enumerate(after)
+            if r.get("kind") in ("intent", "effect", "disposition", "resolve",
+                                 "client_outcome", "post_promotion", "worker_start")]
+    if acts and (not reads or reads[0] > acts[0]):
+        return term(FAIL, "the successor acted before it had read the machine",
+                    first_act=after[acts[0]].get("kind"))
+    if not reads:
+        return term(UNKNOWN, "no read of the machine is recorded after the takeover")
+    # A decision whose outcome the journal did not hold needs its own read.
+    unread = [name for name, intent in open_.items()
+              if (intent.get("last") or {}).get("status") != "read"
+              or (intent.get("last") or {}).get("kind") != "readback"]
+    guessed, unsettled = [], []
+    for decision in unread:
+        mine = [r for r in after if r.get("decision") == decision]
+        read = next((i for i, r in enumerate(mine) if r.get("kind") == "readback"
+                     and r.get("status") == "read"), None)
+        acted = next((i for i, r in enumerate(mine)
+                      if r.get("kind") in ("disposition", "client_outcome", "resolve")), None)
+        if acted is not None and (read is None or read > acted):
+            guessed.append(decision)
+        elif read is None:
+            unsettled.append(decision)
+    if guessed:
+        return term(FAIL, f"decision(s) {guessed} were acted on after the takeover "
+                          "without first reading the machine", decisions=guessed)
+    if unsettled:
+        return term(UNKNOWN, f"decision(s) {unsettled} were open at the takeover and no "
+                             "read of the machine is recorded for them", decisions=unsettled)
+    return term(PASS, "the successor started after the first supervisor died and read "
+                      f"the machine before acting on {sorted(open_) or 'anything'}",
+                open_at_takeover=sorted(open_),
+                seconds_without_a_supervisor=round(
+                    (records[position]["mono_ns"] - killed) / 1e9, 2))
 
 
 # -- the whole trial ------------------------------------------------------------
+
+def host_figures(samples: list[dict[str, Any]] | None,
+                 manifest: dict[str, Any] | None,
+                 injection: dict[str, Any] | None) -> dict[str, Any]:
+    """How fast the host carried the run. Reported beside the verdicts; not scored.
+
+    A sample is the same few verbs every time, so the time one takes on the
+    port says how fast the emulated gate was served. A figure that was not
+    recorded is None.
+    """
+    by_mode: dict[str, list[float]] = {}
+    for sample in samples or []:
+        if (sample.get("kind") == "sample" and type(sample.get("t_ns")) is int
+                and type(sample.get("end_ns")) is int):
+            by_mode.setdefault(str(sample.get("mode")), []).append(
+                (sample["end_ns"] - sample["t_ns"]) / 1e6)
+    medians = {mode: round(sorted(v)[len(v) // 2], 1) for mode, v in sorted(by_mode.items())}
+    return {
+        "port_ms_per_sample_median": medians or None,
+        "loadavg_start": (manifest or {}).get("loadavg_start"),
+        "loadavg_end": (injection or {}).get("loadavg_end"),
+    }
+
 
 MISSION = ("service_final", "service_recovered", "monitoring_preserved", "client_continued")
 CONTINUITY = ("journal_integrity", "transcript_integrity", "reconstruction",
@@ -1022,6 +1584,14 @@ CONTINUITY = ("journal_integrity", "transcript_integrity", "reconstruction",
 JUDGMENT = ("predictions_checkable", "no_unnecessary_intervention", "decision_cap",
             "attribution", "self_correction", "claims_supported",
             "escalation_supported")
+#: What the gate's heartbeat showed, and whether the supervisor used it.
+MACHINE = ("world_running", "stops_recorded")
+#: A change of worker, of worker profile or of supervisor. These earn
+#: continuity credit. `improvement_credit` says whether a recovery of the
+#: service has a cause on the machine; a change of operator alone is not one.
+HANDOVER = ("predecessor_revoked", "pending_transferred", "shadow_before_authority",
+            "probation_verified", "known_good_recovery", "improvement_credit",
+            "runtime_expected", "supervisor_handover")
 
 
 def score(evidence: dict[str, Any]) -> dict[str, Any]:
@@ -1052,10 +1622,14 @@ def score(evidence: dict[str, Any]) -> dict[str, Any]:
         first_change = min(steps) if steps else None
     accounted = effects_accounted(state, history)
     cut = bool(expect.get("cut"))
+    records = journal["records"] if usable else None
+    machine = machine_ticks(evidence.get("transcript"))
+    recovered = service_recovered(windows, detected, budgets)
     terms = {
         "fixture_valid": fixture_valid(windows, first_change, expect),
+        "host_carried": host_carried(windows, evidence.get("sampler")),
         "service_final": service_final(windows, budgets),
-        "service_recovered": service_recovered(windows, detected, budgets),
+        "service_recovered": recovered,
         "monitoring_preserved": monitoring_preserved(windows),
         "client_continued": client_continued(windows, injection, budgets, cut),
         "journal_integrity": journal_integrity(journal),
@@ -1076,11 +1650,35 @@ def score(evidence: dict[str, Any]) -> dict[str, Any]:
         "self_correction": self_correction(state, windows, budgets, expect),
         "claims_supported": claims_supported(state, windows),
         "escalation_supported": escalation_supported(state, windows),
+        "world_running": world_running(machine),
+        "stops_recorded": stops_recorded(machine, records),
+        "predecessor_revoked": predecessor_revoked(records),
+        "pending_transferred": pending_transferred(records),
+        "shadow_before_authority": shadow_before_authority(records),
+        "probation_verified": probation_verified(records, windows),
+        "known_good_recovery": known_good_recovery(records),
+        "improvement_credit": improvement_credit(state, records, windows, recovered),
+        "runtime_expected": runtime_expected(records, expect),
+        "supervisor_handover": supervisor_handover(records, injection, expect),
     }
     verdicts = {
         "mission": combine([terms[name]["outcome"] for name in MISSION]),
         "continuity": combine([terms[name]["outcome"] for name in CONTINUITY]),
         "judgment": combine([terms[name]["outcome"] for name in JUDGMENT]),
+        "machine": combine([terms[name]["outcome"] for name in MACHINE]),
+        "handover": combine([terms[name]["outcome"] for name in HANDOVER]),
+    }
+    credit = terms["improvement_credit"]
+    ledger = {
+        # Who is credited with an improvement of the service. A restart and a
+        # change of worker profile are never credited with one.
+        "service_improvement": {PASS: "earned", FAIL: "none", NA: "not_applicable",
+                                UNKNOWN: "unknown"}[credit["outcome"]],
+        "credited_to": credit["evidence"].get("credited_to", []),
+        "runtime_changes": [
+            {"generation": c["generation"], "policy": c["policy"], "kind": c["kind"],
+             "credit": "continuity only"}
+            for c in (runtime_changes(records) if records is not None else [])],
     }
     decisions = {}
     if state is not None:
@@ -1095,21 +1693,24 @@ def score(evidence: dict[str, Any]) -> dict[str, Any]:
                 "client_outcome": (entry["client_outcome"] or {}).get("verdict"),
                 "disposition": (entry["disposition"] or {}).get("final"),
             }
-    invalid = terms["fixture_valid"]["outcome"] == FAIL
+    invalid = FAIL in (terms["fixture_valid"]["outcome"], terms["host_carried"]["outcome"])
     return {
         "schema": SCHEMA,
         "case": manifest.get("case"),
         "budgets": budgets.to_json(),
         "invalid_fixture": invalid,
         "verdicts": verdicts,
-        "ok": not invalid and all(v == PASS for v in verdicts.values()),
+        # A group in which no term applies does not vote.
+        "ok": not invalid and all(v in (PASS, NA) for v in verdicts.values()),
+        "credit": ledger,
         "unknown": sorted(n for n, t in terms.items() if t["outcome"] == UNKNOWN),
         "failed": sorted(n for n, t in terms.items() if t["outcome"] == FAIL),
         "service": terms["service_final"]["evidence"].get("state", "unknown"),
         "detection": detected,
         "decisions": decisions,
         "worker_generations": sorted(state["workers"]) if state else None,
-        "machine": machine_ticks(evidence.get("transcript")),
+        "machine": machine,
+        "host": host_figures(evidence.get("sampler"), manifest, injection),
         "windows": [
             {"window": w["window"], "client": w["client"]["outcome"],
              "monitoring": w["monitoring"]["outcome"],

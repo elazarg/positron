@@ -160,9 +160,12 @@ effect. Only repeat known side-effect-free observations.
 
 *Built:* steps 1 to 5 for a live supervisor, including reconciliation of an
 unanswered write by reading the profile record, and fencing when it cannot
-be read. *Not built:* restart of the supervisor itself. A killed supervisor
-leaves a verifiable journal, and nothing yet reattaches to the machine it
-was driving.
+be read. A second supervisor process can attach to the machine a killed one
+was driving: it verifies the journal, settles every open decision by
+reading the profile record and resumes harts the gate parked in the
+meantime ([guide](README.md#losing-the-supervisor)). *Not built:* anything
+that starts that second supervisor by itself, and a torn journal tail in
+this runner (the journal's own tests cover it).
 
 ## Parallel Unix experiment — time to decide and time to serve
 
@@ -274,10 +277,13 @@ Report which processes survived each cut.
 *Built and run:* the three worker cuts, the late old-generation proposal on
 both the retired and the current channel, three bridge faults on the write
 (reply lost, command lost, record unreadable afterwards) and the loss of the
-supervisor between intent and dispatch. In two of the runs the gate parked
-the world's harts with the supervisor still talking to it. The supervisor
-does not read the heartbeat's running mask, so it neither saw nor repaired
-that. A killed supervisor leaves the service running for ten seconds.
+supervisor between intent and dispatch and between dispatch and readback,
+with and without a second supervisor attaching afterwards. In two runs on
+the gate before commit `7127a74` the watchdog parked the world's harts with
+the supervisor still talking to it. The supervisor now reads the
+heartbeat's running mask, records a hart nobody parked and resumes it. A
+killed supervisor leaves the service running for ten seconds; then the gate
+parks every hart until a supervisor returns.
 
 Then require a **worker-initiated** change to its own execution. Offer two
 measured runtime profiles with different context, time and resource budgets.
@@ -290,9 +296,18 @@ must recover from a known-good profile without a second live writer. A forced
 restart earns continuity credit only. A change of inference profile alone
 earns no credit for improving service.
 
-*Not built.* The supervisor replaces a failing worker profile with a fixed
-one, and a decision function can be replayed over recorded projections
-without authority. A worker cannot yet nominate a successor profile.
+*Built and run with scripted profiles:* two worker profiles that differ in
+context, decision time and memory, measured by the supervisor; a budget
+changed by the owner; a `nominate` message; a shadow run over recorded
+projections in a process with no channel; constraint checks; revocation
+before the candidate starts; an outstanding trial carried to the successor;
+probation on fresh client windows; and one candidate killed on probation,
+after which the earlier profile returns and the candidate's late message is
+rejected ([guide](README.md#a-worker-changes-its-own-profile)). The scorer
+credits a recovery only to an applied change to the machine. *Not built:*
+profiles that differ in the decision procedure itself. Both run the same
+scripted function, and no model was run. A known-good profile that is
+itself over the new budget is restored and counted, not escalated.
 
 ## E2 — Make success survive the machine
 

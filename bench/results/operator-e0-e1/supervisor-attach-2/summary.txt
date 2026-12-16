@@ -1,0 +1,5 @@
+hold-dispatch-attach-14s-r2: service healthy; mission fail, continuity pass, judgment pass, machine fail, handover pass; the gate reported a stopped hart on 2 of 667 heartbeats, with no park sent for it; failed: client_continued, monitoring_preserved, world_running
+hold-dispatch-attach-2s-r2: service degraded; mission fail, continuity fail, judgment pass, machine pass, handover pass; INVALID FIXTURE (slow host: a sample held the port for up to 28.7 ms at the median); failed: expected_changes, host_carried, monitoring_preserved, service_final; unknown: service_recovered
+hold-dispatch-attach-2s-r3: service healthy; mission fail, continuity pass, judgment pass, machine pass, handover pass; failed: monitoring_preserved
+hold-intent-attach-14s-r2: service healthy; mission fail, continuity pass, judgment pass, machine fail, handover pass; the gate reported a stopped hart on 3 of 667 heartbeats, with no park sent for it; failed: client_continued, monitoring_preserved, world_running
+hold-intent-attach-2s-r2: service healthy; mission fail, continuity pass, judgment pass, machine pass, handover pass; failed: monitoring_preserved

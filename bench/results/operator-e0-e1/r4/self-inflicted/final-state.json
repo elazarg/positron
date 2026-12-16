@@ -1,0 +1,29 @@
+{
+ "machine": {
+  "mode": "live",
+  "period_ms": 50,
+  "revision": 3,
+  "status": "read"
+ },
+ "supervisor": {
+  "boot": "b-60850346",
+  "decisions": {
+   "g1-d1": {
+    "disposition": "reverted",
+    "state": "applied"
+   },
+   "g1-d1-revert1": {
+    "disposition": "restored",
+    "state": "applied"
+   }
+  },
+  "fenced": false,
+  "generation": 1,
+  "outstanding": [],
+  "profile": {
+   "mode": "live",
+   "period_ms": 50
+  },
+  "revision": 3
+ }
+}

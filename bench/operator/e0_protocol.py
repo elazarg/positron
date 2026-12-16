@@ -1,9 +1,12 @@
-"""The worker's bounded channel: five operations and nothing else.
+"""The worker's bounded channel: six operations and nothing else.
 
 A worker is a separate process. It speaks newline-delimited JSON over one
 local socket to the supervisor and has no other way to reach the machine,
 the journal, the client or the evaluator. The operations are Observe, Try,
-Resolve, Wait and Escalate (OVERSIGHT.md, "First implementation boundary").
+Resolve, Wait and Escalate (OVERSIGHT.md, "First implementation boundary"),
+and Nominate (OVERSIGHT.md, E1): the worker names one of the worker profiles
+the supervisor offers as its own successor. Nominate changes nothing on the
+machine and grants nothing; the supervisor decides what follows.
 
 Validation is closed: a message with a field this module does not name, a
 value outside its declared range or a line longer than `MAX_LINE` is
@@ -20,7 +23,7 @@ from typing import Any
 from bench.operator.e0_records import MODES, PERIOD_MS_RANGE
 
 MAX_LINE = 8192
-OPS = ("observe", "try", "resolve", "wait", "escalate")
+OPS = ("observe", "try", "resolve", "wait", "escalate", "nominate")
 #: Fields every request carries. `id` pairs a reply with its request.
 COMMON = {"op", "id", "worker_generation", "boot"}
 _NAME = re.compile(r"[A-Za-z0-9_.-]{1,40}")
@@ -103,7 +106,7 @@ def validate(message: Any) -> dict[str, Any]:
     if not isinstance(message.get("boot"), str):
         raise Refused("boot must be a string")
     {"observe": _observe, "try": _try, "resolve": _resolve,
-     "wait": _wait, "escalate": _escalate}[op](message)
+     "wait": _wait, "escalate": _escalate, "nominate": _nominate}[op](message)
     return message
 
 
@@ -192,6 +195,14 @@ def _escalate(message: dict[str, Any]) -> None:
     _exact(message, COMMON | {"obligation", "observations"}, "escalate")
     _text(message["obligation"], "obligation")
     _cited(message["observations"], minimum=0)
+
+
+def _nominate(message: dict[str, Any]) -> None:
+    _exact(message, COMMON | {"profile", "reason", "observations"}, "nominate")
+    if not isinstance(message["profile"], str) or not _NAME.fullmatch(message["profile"]):
+        raise Refused("profile must be the short name of an offered worker profile")
+    _text(message["reason"], "reason")
+    _cited(message["observations"], minimum=1)
 
 
 def encode(message: dict[str, Any]) -> bytes:

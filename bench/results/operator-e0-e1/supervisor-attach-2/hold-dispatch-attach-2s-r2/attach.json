@@ -1,0 +1,42 @@
+{
+ "adopted_ns": 12903340036702,
+ "client_ended": true,
+ "client_windows_read_back": [
+  0
+ ],
+ "first_sample_ns": 12903344429370,
+ "found": {
+  "believed_revision": 1,
+  "cause": "attached to a running world after the first supervisor was killed",
+  "frames_the_gate_dropped": 0,
+  "generation": 1,
+  "heartbeat": {
+   "heartbeat_age_ms": 0.0,
+   "heartbeats": 2,
+   "running_mask": 14,
+   "state": "running",
+   "stopped_harts": [],
+   "stops_recorded": 0
+  },
+  "outstanding": {
+   "g1-d1": "uncertain"
+  },
+  "predecessor": "b-f5bc2ca6",
+  "record": {
+   "revision": 2,
+   "status": "read"
+  },
+  "settled": {
+   "g1-d1": "applied"
+  },
+  "workers_without_exit_record": [
+   1
+  ]
+ },
+ "frames_the_gate_dropped_at_end": 0,
+ "journal_head_repaired": false,
+ "pid": 183831,
+ "port_open_ns": 12903097808036,
+ "started_ns": 12903080370816,
+ "worker_started_ns": 12903344305211
+}

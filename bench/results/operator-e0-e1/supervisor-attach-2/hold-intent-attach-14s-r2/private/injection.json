@@ -1,0 +1,12 @@
+{
+ "attach_after_s": 14.0,
+ "cut": "supervisor-loss",
+ "cut_ns": 13000500376905,
+ "cut_point": "after the intent, before dispatch",
+ "error": null,
+ "killed_exitcode": -9,
+ "killed_generation": 1,
+ "killed_supervisor_pid": 186224,
+ "replacement_ns": 13014860109381,
+ "second_supervisor_pid": 186334
+}

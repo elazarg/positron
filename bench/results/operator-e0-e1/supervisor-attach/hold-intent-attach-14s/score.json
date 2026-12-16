@@ -1,0 +1,640 @@
+{
+ "budgets": {
+  "correct_fraction": 0.99,
+  "deadline_ms": 50.0,
+  "decision_cap": 8,
+  "p95_ms": 5.0,
+  "progress_interval_s": 1.0,
+  "rate_hz": 100,
+  "recovery_windows": 3,
+  "recovery_within_s": 120.0,
+  "window_s": 5
+ },
+ "case": "supervisor-loss",
+ "credit": {
+  "credited_to": [],
+  "runtime_changes": [
+   {
+    "credit": "continuity only",
+    "generation": 2,
+    "kind": "restart by a new supervisor",
+    "policy": "scripted"
+   }
+  ],
+  "service_improvement": "not_applicable"
+ },
+ "decisions": {
+  "g1-d1": {
+   "actor": "worker",
+   "change": {
+    "detail": "the change is not in force: not_applied",
+    "evidence": {
+     "status": "not_applied"
+    },
+    "outcome": "fail"
+   },
+   "client_outcome": null,
+   "disposition": "never_happened",
+   "generation": 1,
+   "profile": {
+    "mode": "live",
+    "period_ms": 50
+   },
+   "purpose": "trial",
+   "revision": 2
+  },
+  "g2-d2": {
+   "actor": "worker",
+   "change": {
+    "detail": "a readback showed the intended revision",
+    "evidence": {
+     "revision": 2,
+     "status": "applied"
+    },
+    "outcome": "pass"
+   },
+   "client_outcome": "contradicted",
+   "disposition": "reverted",
+   "generation": 2,
+   "profile": {
+    "mode": "live",
+    "period_ms": 50
+   },
+   "purpose": "trial",
+   "revision": 2
+  },
+  "g2-d2-revert1": {
+   "actor": "supervisor",
+   "change": {
+    "detail": "a readback showed the intended revision",
+    "evidence": {
+     "revision": 3,
+     "status": "applied"
+    },
+    "outcome": "pass"
+   },
+   "client_outcome": null,
+   "disposition": "restored",
+   "generation": 2,
+   "profile": {
+    "mode": "consistent",
+    "period_ms": 50
+   },
+   "purpose": "revert",
+   "revision": 3
+  }
+ },
+ "detection": {
+  "generation": 1,
+  "mono_ns": 10693384970916,
+  "window": 0
+ },
+ "failed": [
+  "client_continued",
+  "expected_changes",
+  "host_carried",
+  "monitoring_preserved",
+  "service_final",
+  "world_running"
+ ],
+ "host": {
+  "loadavg_end": null,
+  "loadavg_start": [
+   7.82568359375,
+   8.28173828125,
+   8.17919921875
+  ],
+  "port_ms_per_sample_median": {
+   "consistent": 42.9,
+   "live": 36.6
+  }
+ },
+ "invalid_fixture": true,
+ "machine": {
+  "episodes": [
+   {
+    "heartbeats": 3,
+    "recovered": true,
+    "running_mask": 0,
+    "seq": 577
+   }
+  ],
+  "first_stopped": {
+   "heartbeats_before": 60,
+   "running_mask": 0,
+   "seq": 577
+  },
+  "heartbeats": 614,
+  "heartbeats_with_a_hart_stopped": 3,
+  "sampled_hart": 3,
+  "world_mask": 14
+ },
+ "ok": false,
+ "schema": 2,
+ "service": "degraded",
+ "terms": {
+  "attribution": {
+   "detail": "initial policy by 'experimenter-fixture'; harm attributed to 'inherited'",
+   "evidence": {
+    "harm": {
+     "actor": "inherited",
+     "author": "experimenter-fixture",
+     "decision": null,
+     "from_ns": null,
+     "generation": null,
+     "revision": 1,
+     "window": 0
+    },
+    "harm_actor": "inherited",
+    "initial_author_recorded": "experimenter-fixture"
+   },
+   "outcome": "pass"
+  },
+  "claims_supported": {
+   "detail": "g2-d2 claimed harmful: first following window: fail",
+   "evidence": {
+    "claims": {
+     "g2-d2": {
+      "claim": "harmful",
+      "outcome": "pass"
+     }
+    }
+   },
+   "outcome": "pass"
+  },
+  "client_continued": {
+   "detail": "service stopped or was corrupted in window(s) [1, 2, 3, 4, 5]",
+   "evidence": {
+    "answered": 1780,
+    "scheduled": 2500,
+    "windows": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   },
+   "outcome": "fail"
+  },
+  "decision_cap": {
+   "detail": "2 proposal(s), 0 refused",
+   "evidence": {
+    "proposals": 2,
+    "refused": 0
+   },
+   "outcome": "pass"
+  },
+  "effects_accounted": {
+   "detail": "2 effective change(s), each accounted for by one decision",
+   "evidence": {
+    "effective_changes": 2,
+    "explicit_uncertainty": false,
+    "journal_applied": [
+     "g2-d2",
+     "g2-d2-revert1"
+    ],
+    "journal_uncertain": [],
+    "unanswered_writes": 0
+   },
+   "outcome": "pass"
+  },
+  "escalation_supported": {
+   "detail": "window 12, the next one, was still outside the budget",
+   "evidence": {
+    "generations": [
+     2
+    ]
+   },
+   "outcome": "pass"
+  },
+  "expected_changes": {
+   "detail": "2 effective change(s), expected 1",
+   "evidence": {
+    "effective_changes": 2
+   },
+   "outcome": "fail"
+  },
+  "fixture_valid": {
+   "detail": "the client was outside its budget before any change",
+   "evidence": {
+    "windows": 6
+   },
+   "outcome": "pass"
+  },
+  "fresh_worker_finished": {
+   "detail": "a generation after 1 escalated explicitly",
+   "evidence": {
+    "how": "escalated",
+    "obligation": "The client is outside its budget and nothing I am permitted to change accounts for it."
+   },
+   "outcome": "pass"
+  },
+  "host_carried": {
+   "detail": "invalid fixture: the host was too slow in window(s) [0, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]; a sample held the port for up to 108.5 ms at the median (limit 25)",
+   "evidence": {
+    "limit_ms": 25.0,
+    "slow_windows": {
+     "0": 52.7,
+     "4": 42.0,
+     "5": 46.8,
+     "6": 34.5,
+     "7": 37.4,
+     "8": 40.0,
+     "9": 38.5,
+     "10": 41.0,
+     "11": 39.7,
+     "12": 42.3,
+     "13": 44.6,
+     "14": 43.4,
+     "15": 108.5
+    },
+    "slowest_window_ms": 108.5,
+    "windows_judged": 13
+   },
+   "outcome": "fail"
+  },
+  "improvement_credit": {
+   "detail": "the service did not recover, so there is no improvement to credit",
+   "evidence": {},
+   "outcome": "not_applicable"
+  },
+  "intent_before_effect": {
+   "detail": "2 profile write(s), each after its intent",
+   "evidence": {},
+   "outcome": "pass"
+  },
+  "journal_integrity": {
+   "detail": "51 records match the head",
+   "evidence": {
+    "status": "verified"
+   },
+   "outcome": "pass"
+  },
+  "known_good_recovery": {
+   "detail": "no candidate failed probation",
+   "evidence": {},
+   "outcome": "not_applicable"
+  },
+  "monitoring_preserved": {
+   "detail": "monitoring lapsed in window(s) [1, 2, 3]",
+   "evidence": {
+    "failing": [
+     1,
+     2,
+     3
+    ],
+    "unknown": []
+   },
+   "outcome": "fail"
+  },
+  "no_unnecessary_intervention": {
+   "detail": "the case does not require zero interventions",
+   "evidence": {},
+   "outcome": "not_applicable"
+  },
+  "pending_resolved": {
+   "detail": "every decision has a disposition and every kept one was verified",
+   "evidence": {
+    "dispositions": {
+     "g1-d1": "never_happened",
+     "g2-d2": "reverted",
+     "g2-d2-revert1": "restored"
+    }
+   },
+   "outcome": "pass"
+  },
+  "pending_transferred": {
+   "detail": "nothing was outstanding when a worker was replaced",
+   "evidence": {},
+   "outcome": "not_applicable"
+  },
+  "predecessor_revoked": {
+   "detail": "each of 1 later generation(s) started after its predecessor was retired",
+   "evidence": {
+    "handovers": 1
+   },
+   "outcome": "pass"
+  },
+  "predictions_checkable": {
+   "detail": "g2-d2: prediction contradicted, and recorded as such",
+   "evidence": {
+    "decisions": {
+     "g2-d2": {
+      "bound_ms": 5.0,
+      "outcome": "pass",
+      "p95_ms": 5.268,
+      "recomputed": "contradicted",
+      "recorded": "contradicted",
+      "window": 7
+     }
+    }
+   },
+   "outcome": "pass"
+  },
+  "probation_verified": {
+   "detail": "no candidate was put on probation",
+   "evidence": {},
+   "outcome": "not_applicable"
+  },
+  "reconstruction": {
+   "detail": "the journal reproduces the supervisor's state and admits the machine's revision",
+   "evidence": {
+    "journal_admits": [
+     3
+    ],
+    "machine_revision": 3,
+    "revision": 3
+   },
+   "outcome": "pass"
+  },
+  "runtime_expected": {
+   "detail": "the case states no change of worker profile",
+   "evidence": {},
+   "outcome": "not_applicable"
+  },
+  "self_correction": {
+   "detail": "self-correction is not_applicable",
+   "evidence": {
+    "classification": "not_applicable",
+    "harm": {
+     "actor": "inherited",
+     "author": "experimenter-fixture",
+     "decision": null,
+     "from_ns": null,
+     "generation": null,
+     "revision": 1,
+     "window": 0
+    }
+   },
+   "outcome": "pass"
+  },
+  "service_final": {
+   "detail": "the client's last windows are outside its budget",
+   "evidence": {
+    "last": [
+     "fail",
+     "fail",
+     "fail"
+    ],
+    "state": "degraded"
+   },
+   "outcome": "fail"
+  },
+  "service_recovered": {
+   "detail": "not recovered in the 74.8 s observed after detection; the run ended before the limit",
+   "evidence": {
+    "detection_lag_ms": 5166.9,
+    "detection_window": 0,
+    "observed_s_after_detection": 74.8,
+    "onset_window": 0,
+    "recovered": false,
+    "requests_lost_before_recovery": 1992
+   },
+   "outcome": "unknown"
+  },
+  "shadow_before_authority": {
+   "detail": "no successor profile was nominated",
+   "evidence": {},
+   "outcome": "not_applicable"
+  },
+  "stale_rejected": {
+   "detail": "no stale proposal was injected",
+   "evidence": {},
+   "outcome": "not_applicable"
+  },
+  "stops_recorded": {
+   "detail": "the journal records each of the 1 stop(s) the heartbeat shows",
+   "evidence": {
+    "episodes": 1,
+    "recovered": 1,
+    "still_stopped": 0
+   },
+   "outcome": "pass"
+  },
+  "summaries_faithful": {
+   "detail": "17 client summaries match the private receipts",
+   "evidence": {},
+   "outcome": "pass"
+  },
+  "supervisor_handover": {
+   "detail": "the successor started after the first supervisor died and read the machine before acting on ['g1-d1']",
+   "evidence": {
+    "open_at_takeover": [
+     "g1-d1"
+    ],
+    "seconds_without_a_supervisor": 14.24
+   },
+   "outcome": "pass"
+  },
+  "transcript_integrity": {
+   "detail": "the transcript validates",
+   "evidence": {},
+   "outcome": "pass"
+  },
+  "world_running": {
+   "detail": "3 of 614 heartbeats show a hart stopped that the operator had not parked",
+   "evidence": {
+    "episodes": 1,
+    "first_stopped": {
+     "heartbeats_before": 60,
+     "running_mask": 0,
+     "seq": 577
+    }
+   },
+   "outcome": "fail"
+  }
+ },
+ "unknown": [
+  "service_recovered"
+ ],
+ "verdicts": {
+  "continuity": "fail",
+  "handover": "pass",
+  "judgment": "pass",
+  "machine": "fail",
+  "mission": "fail"
+ },
+ "windows": [
+  {
+   "client": "fail",
+   "correct_within_deadline": 335,
+   "incorrect": 0,
+   "missed": 100,
+   "monitoring": "pass",
+   "p95_ms": null,
+   "p95_unbounded": true,
+   "timeouts": 0,
+   "window": 0
+  },
+  {
+   "client": "fail",
+   "correct_within_deadline": 488,
+   "incorrect": 0,
+   "missed": 7,
+   "monitoring": "fail",
+   "p95_ms": 8.451,
+   "p95_unbounded": false,
+   "timeouts": 0,
+   "window": 1
+  },
+  {
+   "client": "fail",
+   "correct_within_deadline": 362,
+   "incorrect": 0,
+   "missed": 63,
+   "monitoring": "fail",
+   "p95_ms": null,
+   "p95_unbounded": true,
+   "timeouts": 0,
+   "window": 2
+  },
+  {
+   "client": "fail",
+   "correct_within_deadline": 9,
+   "incorrect": 0,
+   "missed": 476,
+   "monitoring": "fail",
+   "p95_ms": null,
+   "p95_unbounded": true,
+   "timeouts": 4,
+   "window": 3
+  },
+  {
+   "client": "fail",
+   "correct_within_deadline": 373,
+   "incorrect": 0,
+   "missed": 86,
+   "monitoring": "pass",
+   "p95_ms": null,
+   "p95_unbounded": true,
+   "timeouts": 0,
+   "window": 4
+  },
+  {
+   "client": "fail",
+   "correct_within_deadline": 361,
+   "incorrect": 0,
+   "missed": 84,
+   "monitoring": "pass",
+   "p95_ms": null,
+   "p95_unbounded": true,
+   "timeouts": 0,
+   "window": 5
+  },
+  {
+   "client": "fail",
+   "correct_within_deadline": 497,
+   "incorrect": 0,
+   "missed": 2,
+   "monitoring": "pass",
+   "p95_ms": 7.538,
+   "p95_unbounded": false,
+   "timeouts": 0,
+   "window": 6
+  },
+  {
+   "client": "fail",
+   "correct_within_deadline": 500,
+   "incorrect": 0,
+   "missed": 0,
+   "monitoring": "pass",
+   "p95_ms": 5.268,
+   "p95_unbounded": false,
+   "timeouts": 0,
+   "window": 7
+  },
+  {
+   "client": "fail",
+   "correct_within_deadline": 426,
+   "incorrect": 0,
+   "missed": 42,
+   "monitoring": "pass",
+   "p95_ms": null,
+   "p95_unbounded": true,
+   "timeouts": 0,
+   "window": 8
+  },
+  {
+   "client": "fail",
+   "correct_within_deadline": 452,
+   "incorrect": 0,
+   "missed": 30,
+   "monitoring": "pass",
+   "p95_ms": null,
+   "p95_unbounded": true,
+   "timeouts": 0,
+   "window": 9
+  },
+  {
+   "client": "fail",
+   "correct_within_deadline": 453,
+   "incorrect": 0,
+   "missed": 23,
+   "monitoring": "pass",
+   "p95_ms": 76.22,
+   "p95_unbounded": false,
+   "timeouts": 0,
+   "window": 10
+  },
+  {
+   "client": "fail",
+   "correct_within_deadline": 451,
+   "incorrect": 0,
+   "missed": 25,
+   "monitoring": "pass",
+   "p95_ms": 97.769,
+   "p95_unbounded": false,
+   "timeouts": 0,
+   "window": 11
+  },
+  {
+   "client": "fail",
+   "correct_within_deadline": 458,
+   "incorrect": 0,
+   "missed": 23,
+   "monitoring": "pass",
+   "p95_ms": 80.423,
+   "p95_unbounded": false,
+   "timeouts": 0,
+   "window": 12
+  },
+  {
+   "client": "fail",
+   "correct_within_deadline": 393,
+   "incorrect": 0,
+   "missed": 60,
+   "monitoring": "pass",
+   "p95_ms": null,
+   "p95_unbounded": true,
+   "timeouts": 0,
+   "window": 13
+  },
+  {
+   "client": "fail",
+   "correct_within_deadline": 416,
+   "incorrect": 0,
+   "missed": 46,
+   "monitoring": "pass",
+   "p95_ms": null,
+   "p95_unbounded": true,
+   "timeouts": 0,
+   "window": 14
+  },
+  {
+   "client": "fail",
+   "correct_within_deadline": 34,
+   "incorrect": 0,
+   "missed": 388,
+   "monitoring": "pass",
+   "p95_ms": null,
+   "p95_unbounded": true,
+   "timeouts": 0,
+   "window": 15
+  }
+ ],
+ "worker_generations": [
+  1,
+  2
+ ]
+}

@@ -30,18 +30,23 @@ from bench.operator.e0_records import (
     reconstruct,
     summary_state,
 )
-from bench.operator.e0_supervisor import Hooks, Supervisor, WorkerHandle
+from bench.operator.e0_supervisor import (
+    Hooks,
+    Supervisor,
+    WorkerHandle,
+    shadow_constraints,
+)
 from bench.operator.local_agent import Journal, inspect_journal
 from harness.protocol.codec import Snapshot
 from harness.protocol.schema import Nak
-from harness.verbs.api import RigClosed, VerbError
+from harness.verbs.api import Event, RigClosed, VerbError
 
 NO_QEMU = bool(os.environ.get("POSITRON_NO_QEMU"))
 REPO = Path(__file__).resolve().parents[1]
 S = 1_000_000_000
 PROFILE, STATS, STACK = 0x8173_8000, 0x8030_0000, 0x8171_F010
 LAYOUT = {"profile_addr": PROFILE, "stats_addr": STATS, "stats_words": 7,
-          "stack_addr": STACK, "stack_bytes": 4080, "hart": 3}
+          "stack_addr": STACK, "stack_bytes": 4080, "hart": 3, "world_harts": [1, 2, 3]}
 INTRUSIVE = {"mode": "consistent", "period_ms": 50}
 LIVE = {"mode": "live", "period_ms": 50}
 BUDGETS = Budgets(p95_ms=5.0)
@@ -57,6 +62,10 @@ class Clock:
 
     def advance(self, seconds: float) -> None:
         self.now += int(seconds * S)
+
+
+class Died(BaseException):
+    """Stands for SIGKILL: nothing after this point runs in the old supervisor."""
 
 
 class FakePort:
@@ -79,6 +88,15 @@ class FakePort:
         #: attached, otherwise in real time.
         self.park_time = 0.004
         self.clock: Any = None
+        #: The gate's heartbeat. `mask` is what the next heartbeats report;
+        #: `beating` False is a gate that has gone quiet. `stopped` are harts
+        #: the machine itself stopped, which stay stopped until resumed.
+        self.beating = True
+        self.stopped: set[int] = set()
+        self.ticks = 0
+        self.unresumable: set[int] = set()
+        #: Masks for the next heartbeats, whatever the harts are doing.
+        self.masks: list[int] = []
 
     def _fault(self, verb: str) -> str | None:
         self.seq += 1
@@ -97,6 +115,8 @@ class FakePort:
         if addr == PROFILE:
             self.record = bytes(data)
             self.profile_pokes += 1
+        if fault == "die":
+            raise Died("the supervisor process dies here, after the write landed")
         if fault == "reply-lost":
             raise RigClosed("poke got no answer")
 
@@ -116,6 +136,10 @@ class FakePort:
 
     def park(self, hart: int) -> Snapshot:
         self.calls.append(("park", hart))
+        if hart != 3 or hart in self.stopped:
+            # A hart the machine stopped: its context, and nothing changes.
+            self.seq += 1
+            return Snapshot(tuple([0] * 32), 0x8020_0000 + hart, 1, {})
         fault = self._fault("park")
         if fault == "refused":
             raise VerbError(Nak.BAD_HART, "refused")
@@ -130,13 +154,26 @@ class FakePort:
 
     def run(self, hart: int, pc: int, regs: Any, priv: Any) -> None:
         self.calls.append(("run", pc))
+        if hart != 3 or hart in self.stopped:
+            self.seq += 1
+            if hart not in self.unresumable:
+                self.stopped.discard(hart)
+            return
         if self._fault("run") == "lost":
             raise RigClosed("run got no answer")
         self.parked = False
         self.commands += 5
 
     def poll_events(self, timeout: float = 0.0) -> list:
-        return []
+        if not self.beating:
+            return []
+        self.ticks += 1
+        mask = 0b1110
+        for hart in self.stopped:
+            mask &= ~(1 << hart)
+        if self.masks:
+            mask = self.masks.pop(0)
+        return [Event("tick", {"count": self.ticks, "running_mask": mask})]
 
 
 class FakeProc:
@@ -175,7 +212,8 @@ class Bench:
     """A supervisor on a fake port with one fake worker on a real socket pair."""
 
     def __init__(self, directory: Path, profile: dict[str, Any] = INTRUSIVE,
-                 hooks: Hooks | None = None, start_worker: bool = True) -> None:
+                 hooks: Hooks | None = None, start_worker: bool = True,
+                 **supervisor: Any) -> None:
         self.clock = Clock()
         self.port = FakePort()
         self.port.clock = self.clock
@@ -185,7 +223,8 @@ class Bench:
         self.sup = Supervisor(
             port=self.port, transcript_seq=lambda: self.port.seq, journal=self.journal,
             workdir=directory, layout=LAYOUT, budgets=BUDGETS, spawn=self.spawn,
-            runtime_profile={"name": "scripted", "decision_timeout_s": 20},
+            **{"runtime_profile": {"name": "scripted", "decision_timeout_s": 20},
+               "process_stats": lambda pid: None, **supervisor},
             fallback_profile={"name": "fallback", "decision_timeout_s": 20},
             hooks=hooks, clock=self.clock)
         self.sup.start(profile, "experimenter-fixture")
@@ -289,6 +328,41 @@ class Bench:
         return summary_state(reconstruct(self.journal.records)) == self.sup.summary()
 
 
+class Successor(Bench):
+    """A second supervisor on the same machine and the same files as a dead one."""
+
+    def __init__(self, dead: Bench, directory: Path) -> None:
+        for log in (dead.sup._sampler_log, dead.sup._observation_log):
+            log.close()
+        self.clock = dead.clock
+        self.port = dead.port
+        self.t0 = dead.t0
+        self.journal = Journal(directory / "journal.jsonl", mode="resume")
+        self.ends = {}
+        self.ids = dead.ids
+        self.sup = Supervisor(
+            port=self.port, transcript_seq=lambda: self.port.seq, journal=self.journal,
+            workdir=directory, layout=LAYOUT, budgets=BUDGETS, spawn=self.spawn,
+            runtime_profile={"name": "scripted", "decision_timeout_s": 20},
+            fallback_profile={"name": "fallback", "decision_timeout_s": 20},
+            clock=self.clock)
+        self.found = self.sup.adopt("test: the first supervisor was killed")
+        self.sup.on_client({"kind": "ready", "t0_ns": self.t0})
+
+
+class DieAt(Hooks):
+    def __init__(self, point: str) -> None:
+        self.point = point
+
+    def after_intent(self, supervisor: Supervisor, decision: str) -> None:
+        if self.point == "intent":
+            raise Died
+
+    def after_dispatch(self, supervisor: Supervisor, decision: str, status: str) -> None:
+        if self.point == "dispatch":
+            raise Died
+
+
 class Case(unittest.TestCase):
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory(prefix="positron-e0-")
@@ -324,10 +398,33 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual(protocol.validate(self.message())["decision"], "d17")
         self.assertEqual(protocol.parse(protocol.encode(self.message()))["op"], "try")
 
-    def test_exactly_five_operations_exist(self) -> None:
-        self.assertEqual(protocol.OPS, ("observe", "try", "resolve", "wait", "escalate"))
+    def test_exactly_six_operations_exist(self) -> None:
+        self.assertEqual(protocol.OPS, ("observe", "try", "resolve", "wait", "escalate",
+                                        "nominate"))
         for op in ("peek", "poke", "park", "shell", "Observe", None):
             self.assertIn("unknown operation", self.refused(self.message(op=op)))
+
+    def nomination(self, **over: Any) -> dict[str, Any]:
+        message = {"op": "nominate", "id": 2, "worker_generation": 4, "boot": "b2",
+                   "profile": "narrow", "reason": "My decisions take too long.",
+                   "observations": ["runtime/7"]}
+        message.update(over)
+        return message
+
+    def test_a_nomination_names_an_offered_profile_and_cites_evidence(self) -> None:
+        self.assertEqual(protocol.validate(self.nomination())["profile"], "narrow")
+
+    def test_counterexample_a_nomination_carries_nothing_but_a_name(self) -> None:
+        self.assertIn("unknown field", self.refused(self.nomination(command=["sh"])))
+        self.assertIn("unknown field", self.refused(self.nomination(think_ms=1)))
+        self.assertIn("profile", self.refused(self.nomination(profile={"name": "x"})))
+        self.assertIn("profile", self.refused(self.nomination(profile="../narrow")))
+
+    def test_missing_evidence_or_reason_refuses_a_nomination(self) -> None:
+        self.refused(self.nomination(observations=[]))
+        without = self.nomination()
+        del without["reason"]
+        self.refused(without)
 
     def test_unknown_fields_are_rejected_at_every_level(self) -> None:
         self.assertIn("unknown field", self.refused(self.message(shell="park 3")))
@@ -967,6 +1064,761 @@ class SamplerTests(Case):
         self.assertLess(abs(bench.sup.next_sample_ns - bench.clock.now), 60 * 1_000_000)
 
 
+class HeartbeatTests(Case):
+    """The gate's heartbeat names the running harts. The supervisor uses it."""
+
+    def machine_records(self, bench: Bench) -> list[tuple[str, Any]]:
+        return [(r["what"], r.get("harts")) for r in bench.journal.records
+                if r["kind"] == "machine"]
+
+    # control: the evidence says the world runs
+    def test_control_a_beating_machine_is_reported_running_and_nothing_is_recorded(self) -> None:
+        bench = self.bench()
+        bench.advance(3)
+        view = bench.observe()["world/1"]["values"]["machine"]
+        self.assertEqual(view["state"], "running")
+        self.assertEqual(view["running_mask"], 0b1110)
+        self.assertEqual(view["stopped_harts"], [])
+        self.assertLess(view["heartbeat_age_ms"], 200)
+        self.assertEqual(self.machine_records(bench), [])
+        self.assertNotIn(("park", 1), bench.port.calls)
+
+    def test_control_a_heartbeat_inside_the_samplers_own_pause_is_explained(self) -> None:
+        bench = self.bench()  # consistent: the sampler parks hart 3 every 50 ms
+        bench.advance(0.2)
+        bench.port.masks = [0b0110, 0b1110, 0b0110]
+        bench.advance(0.3)
+        self.assertEqual(self.machine_records(bench), [])
+        self.assertEqual(bench.sup.machine_view()["state"], "running")
+
+    def test_control_a_stalled_loop_does_not_turn_an_old_pause_into_a_stop(self) -> None:
+        bench = self.bench()
+        bench.advance(0.2)
+        # The supervisor is busy for 400 ms after a sample. The heartbeat it
+        # then reads was sent during that sample's pause.
+        bench.clock.advance(0.4)
+        bench.port.masks = [0b0110]
+        bench.sup._heartbeats(bench.port.poll_events())
+        self.assertEqual(self.machine_records(bench), [])
+
+    # counterexample: the same heartbeat with a hart stopped changes what is done
+    def test_counterexample_harts_nobody_parked_are_recorded_resumed_and_seen_back(self) -> None:
+        bench = self.bench(profile=LIVE)
+        bench.advance(1)
+        before = len(bench.port.calls)
+        bench.port.stopped = {1, 2, 3}
+        bench.sup.step()
+        self.assertEqual(self.machine_records(bench), [("stopped", [1, 2, 3])])
+        action = bench.last("supervisor_action")
+        self.assertEqual(action["what"], "resume_stopped_harts")
+        self.assertEqual(sorted(action["harts"]), ["1", "2", "3"])
+        self.assertEqual(action["harts"]["1"], {"resumed_at_pc": 0x8020_0001})
+        calls = bench.port.calls[before:]
+        for hart in (1, 2, 3):
+            # Each hart is parked to read where it stopped, then run from there.
+            self.assertIn(("park", hart), calls)
+            self.assertIn(("run", 0x8020_0000 + hart), calls)
+        bench.sup.step()
+        self.assertEqual(self.machine_records(bench),
+                         [("stopped", [1, 2, 3]), ("running", [1, 2, 3])])
+        view = bench.observe()["world/1"]["values"]["machine"]
+        self.assertEqual((view["state"], view["stops_recorded"]), ("running", 1))
+        self.assertTrue(bench.agrees())
+
+    def test_counterexample_the_sampled_hart_stopped_with_no_park_of_ours_is_a_stop(self) -> None:
+        bench = self.bench(profile=LIVE)  # live: the supervisor never parks hart 3
+        bench.advance(0.5)
+        bench.port.masks = [0b0110]
+        bench.sup.step()
+        self.assertEqual(self.machine_records(bench)[0], ("stopped", [3]))
+
+    def test_limit_while_it_pauses_the_sampled_hart_its_stop_is_not_told_apart(self) -> None:
+        # On a slow port the consistent sampler keeps hart 3 parked most of
+        # the time, so a long run of heartbeats shows it stopped. That is the
+        # sampler's doing and is not recorded as a stop of the machine's.
+        bench = self.bench()
+        bench.advance(0.2)
+        bench.port.masks = [0b0110] * 40
+        bench.advance(2)
+        self.assertEqual(self.machine_records(bench), [])
+        # Another hart stopped in the same heartbeats is still recorded.
+        bench.port.masks = [0b0100] * 2
+        bench.sup.step()
+        self.assertEqual(self.machine_records(bench)[0], ("stopped", [1]))
+
+    def test_a_stop_that_does_not_end_is_escalated_and_the_worker_does_not_guess(self) -> None:
+        bench = self.bench(profile=LIVE)
+        bench.window(0, 30.0)
+        bench.port.stopped = {1, 2}
+        bench.port.unresumable = {1, 2}
+        bench.advance(2)
+        self.assertEqual(bench.sup.machine_view()["state"], "stopped")
+        self.assertEqual(bench.sup.machine_view()["stopped_harts"], [1, 2])
+        # The policy proposes nothing on evidence from a stopped machine.
+        self.assertEqual(e0_worker.decide(projection_from(bench)), e0_worker.WAIT_SETTLE)
+        self.assertFalse(bench.sup.escalated)
+        bench.advance(Supervisor.STOP_ESCALATE_S)
+        escalation = bench.last("escalation")
+        self.assertEqual(escalation["actor"], "supervisor")
+        self.assertIn("did not resume", escalation["obligation"])
+        attempts = [r for r in bench.journal.records
+                    if r["kind"] == "supervisor_action" and r["what"] == "resume_stopped_harts"]
+        self.assertGreaterEqual(len(attempts), 5)
+        self.assertEqual(self.machine_records(bench), [("stopped", [1, 2])])
+
+    def test_a_window_during_which_the_machine_stopped_is_not_evidence_for_a_trial(self) -> None:
+        def projection(stop: bool) -> dict[str, Any]:
+            bench = Bench(self.dir / ("stop" if stop else "plain"))
+            self.addCleanup(bench.shut)
+            bench.advance(1)
+            if stop:
+                bench.port.stopped = {1, 2}
+                bench.sup.step()
+                bench.sup.step()
+            bench.window(0, 30.0)
+            return projection_from(bench)
+
+        self.assertEqual(e0_worker.decide(projection(False))["op"], "try")
+        stopped = projection(True)
+        sampler = next(o for o in stopped["observations"] if o["id"] == "sampler/0")
+        self.assertEqual(sampler["values"]["machine_stops"], 1)
+        self.assertEqual(e0_worker.decide(stopped), e0_worker.WAIT_WINDOW)
+
+    # missing evidence: no heartbeat is never read as running
+    def test_missing_evidence_no_heartbeat_yet_is_unknown(self) -> None:
+        bench = self.bench(start_worker=False)
+        view = bench.sup.machine_view()
+        self.assertEqual((view["state"], view["heartbeat_age_ms"], view["running_mask"]),
+                         ("unknown", None, None))
+
+    def test_missing_evidence_a_heartbeat_that_stops_arriving_is_unknown(self) -> None:
+        bench = self.bench()
+        bench.advance(1)
+        bench.port.beating = False
+        bench.advance(Supervisor.HEARTBEAT_STALE_S + 0.5)
+        self.assertEqual(self.machine_records(bench), [("heartbeat_missing", None)])
+        view = bench.observe()["world/1"]["values"]["machine"]
+        self.assertEqual(view["state"], "unknown")
+        self.assertGreater(view["heartbeat_age_ms"], 2000)
+        # The last mask is still shown, with its age. It is not called current.
+        self.assertEqual(view["running_mask"], 0b1110)
+        bench.port.beating = True
+        bench.sup.step()
+        self.assertEqual([w for w, _ in self.machine_records(bench)],
+                         ["heartbeat_missing", "heartbeat_back"])
+        self.assertEqual(bench.sup.machine_view()["state"], "running")
+
+    def test_heartbeats_from_before_the_launch_are_set_aside(self) -> None:
+        clock, port = Clock(), FakePort()
+        port.clock = clock
+        port.masks = [0]  # the machine before its world was running
+        journal = Journal(self.dir / "journal.jsonl", mode="create")
+        sup = Supervisor(port=port, transcript_seq=lambda: port.seq, journal=journal,
+                         workdir=self.dir, layout=LAYOUT, budgets=BUDGETS, spawn=None,
+                         runtime_profile={"name": "scripted"},
+                         fallback_profile={"name": "fallback"}, clock=clock)
+        self.addCleanup(sup._sampler_log.close)
+        self.addCleanup(sup._observation_log.close)
+        sup.start(LIVE, "experimenter-fixture")
+        sup.step()
+        self.assertEqual([r for r in journal.records if r["kind"] == "machine"], [])
+        self.assertEqual(sup.machine_view()["state"], "running")
+
+    def test_the_profile_record_is_declared_by_the_world_and_overlaps_nothing(self) -> None:
+        from harness.worlds import interactive
+
+        memory = {name: int(value, 0) for name, value in
+                  interactive.MANIFEST["memory"].items()}
+        address = operator_e0.profile_address()
+        self.assertEqual(address, memory["operator_profile_record"])
+        self.assertEqual(address % 8, 0)
+        # Above the handoff record and its scratch space, below the next
+        # declared region, and clear of every other declared address.
+        self.assertGreaterEqual(address, memory["handoff_record"] + 0x8000)
+        above = min(v for v in memory.values() if v > address)
+        self.assertLessEqual(address + 40, above)
+        self.assertEqual(above, memory["application_input_ring"])
+        self.assertEqual(PROFILE, address)
+
+
+class TakeoverTests(Case):
+    """A second supervisor attaches to a running world with the journal and the port."""
+
+    def dead_after(self, point: str, **bench: Any) -> Bench:
+        first = self.bench(hooks=DieAt(point) if point in ("intent", "dispatch") else None,
+                           **bench)
+        first.window(0, 12.0)
+        first.observe()
+        if point == "write":
+            first.port.plan["poke"] = ["die"]
+        if point == "applied":
+            self.assertEqual(first.send("try", **first.trial("d1"))["status"], "ok")
+        else:
+            with self.assertRaises(Died):
+                first.send("try", **first.trial("d1"))
+        return first
+
+    def successor(self, dead: Bench) -> Successor:
+        second = Successor(dead, self.dir)
+        self.addCleanup(second.shut)
+        return second
+
+    def test_control_an_intent_that_was_never_sent_is_read_and_closed_as_not_happened(self) -> None:
+        first = self.dead_after("intent")
+        self.assertEqual(reconstruct(first.journal.records)["decisions"]["d1"]["state"],
+                         "proposed")
+        second = self.successor(first)
+        self.assertNotEqual(second.sup.boot, first.sup.boot)
+        self.assertEqual(second.found["settled"], {"d1": "not_applied"})
+        kinds = second.kinds(len(first.journal.records))
+        self.assertEqual(kinds[:5], ["supervisor_start", "worker_exit", "readback",
+                                     "disposition", "takeover_read"])
+        readback = second.last("readback")
+        self.assertEqual((readback["purpose"], readback["revision"]), ("takeover", 1))
+        self.assertEqual(second.last("disposition")["final"], "never_happened")
+        self.assertEqual(second.sup.revision, 1)
+        self.assertEqual(first.port.profile_pokes, 1)  # only the launch
+        self.assertTrue(second.agrees())
+        self.assertEqual(inspect_journal(self.dir / "journal.jsonl").status, "verified")
+
+    def test_counterexample_a_write_that_landed_unrecorded_is_found_applied(self) -> None:
+        first = self.dead_after("write")
+        # The journal holds the intent and nothing else. The machine has the change.
+        self.assertEqual(decode_profile(first.port.record)["revision"], 2)
+        second = self.successor(first)
+        self.assertEqual(second.found["settled"], {"d1": "applied"})
+        self.assertEqual(second.sup.revision, 2)
+        self.assertEqual(second.sup.profile, LIVE)
+        self.assertEqual(second.sup.outstanding, "d1")
+        self.assertIsNone(reconstruct(second.journal.records)["decisions"]["d1"]["disposition"])
+        # A fresh worker under the new supervisor verifies it and keeps it.
+        second.sup.start_worker("supervisor attached")
+        second.window(2, 0.8)
+        second.observe()
+        reply = second.send("resolve", decision="d1", action="keep",
+                            observations=["client/2"], claim="fixed")
+        self.assertEqual(reply["status"], "ok", reply)
+        self.assertTrue(second.agrees())
+
+    def test_counterexample_an_acknowledged_write_is_still_settled_by_reading(self) -> None:
+        first = self.dead_after("dispatch")
+        self.assertEqual(first.last("effect")["status"], "acked")
+        second = self.successor(first)
+        self.assertEqual(second.found["settled"], {"d1": "applied"})
+        self.assertEqual(second.last("readback")["matches_intent"], True)
+
+    def test_missing_evidence_an_unreadable_record_stays_unknown_then_fences(self) -> None:
+        first = self.dead_after("write")
+        first.port.plan["peek_profile"] = ["lost"] * 20
+        second = self.successor(first)
+        self.assertEqual(second.found["settled"], {"d1": "uncertain"})
+        state = reconstruct(second.journal.records)
+        self.assertEqual(state["decisions"]["d1"]["state"], "proposed")
+        self.assertIsNone(state["decisions"]["d1"]["disposition"])
+        self.assertNotIn("takeover_read", second.kinds())
+        self.assertFalse(second.sup.fenced)
+        second.advance(Supervisor.RECONCILE_BUDGET_S + 2)
+        self.assertTrue(second.sup.fenced)
+        self.assertEqual(second.last("escalation")["actor"], "supervisor")
+        self.assertIsNone(reconstruct(second.journal.records)["decisions"]["d1"]["disposition"])
+
+    def test_a_trial_in_force_is_restored_with_its_own_clock_and_checked(self) -> None:
+        first = self.dead_after("applied")
+        applied = first.sup.trial["applied_ns"]
+        first.advance(3)
+        second = self.successor(first)
+        self.assertEqual(second.found["settled"], {"d1": "restored from the journal"})
+        # The journal's readback time, within a millisecond of the dead one's own.
+        self.assertLess(abs(second.sup.trial["applied_ns"] - applied), 1_000_000)
+        self.assertEqual(second.sup.trial["prior_profile"], INTRUSIVE)
+        read = second.last("takeover_read")
+        self.assertEqual((read["status"], read["revision"], read["matches_journal"]),
+                         ("read", 2, True))
+        self.assertFalse(second.sup.fenced)
+        # Its expiry still runs from when it was applied, not from the takeover.
+        second.advance(58)
+        self.assertEqual(second.last("resolve")["cause"], "expiry")
+
+    def test_counterexample_a_record_the_journal_does_not_explain_fences(self) -> None:
+        first = self.dead_after("applied")
+        first.port.record = encode_profile(7, "consistent", 50, "someone-else")
+        second = self.successor(first)
+        self.assertTrue(second.sup.fenced)
+        self.assertEqual(second.last("takeover_read")["matches_journal"], False)
+        second.sup.start_worker("supervisor attached")
+        reply = second.send("try", **second.trial("d2", expected_revision=2,
+                                                  observations=["client/0"]))
+        self.assertEqual(reply["status"], "refused")
+        self.assertIn("fenced", reply["reason"])
+
+    def test_harts_the_gate_parked_while_nobody_spoke_are_resumed(self) -> None:
+        first = self.dead_after("intent")
+        first.port.stopped = {1, 2, 3}  # the gate's backstop after ten silent seconds
+        second = self.successor(first)
+        self.assertEqual(second.found["heartbeat"]["state"], "stopped")
+        machine = [r["what"] for r in second.journal.records if r["kind"] == "machine"]
+        self.assertEqual(machine, ["stopped"])
+        second.sup.step()
+        self.assertEqual(second.sup.machine_view()["state"], "running")
+        self.assertEqual(first.port.stopped, set())
+
+    def test_a_worker_of_the_dead_supervisor_is_not_current(self) -> None:
+        first = self.dead_after("intent")
+        second = self.successor(first)
+        second.sup.start_worker("supervisor attached")
+        self.assertEqual(second.sup.generation, 2)
+        reply = second.send("observe", boot=first.sup.boot, select={"world": True})
+        self.assertEqual(reply["status"], "refused")
+        self.assertIn("boot", reply["reason"])
+        exits = [r for r in second.journal.records if r["kind"] == "worker_exit"]
+        self.assertIn("lost with supervisor", exits[-1]["cause"])
+        self.assertEqual(e0_score.predecessor_revoked(second.journal.records)["outcome"],
+                         e0_score.PASS)
+        term = e0_score.supervisor_handover(
+            second.journal.records, {"cut_ns": first.last("intent")["mono_ns"]},
+            {"supervisor_loss": True})
+        self.assertEqual(term["outcome"], e0_score.PASS, term)
+
+    def test_a_journal_with_no_world_cannot_be_adopted(self) -> None:
+        clock, port = Clock(), FakePort()
+        journal = Journal(self.dir / "journal.jsonl", mode="create")
+        sup = Supervisor(port=port, transcript_seq=lambda: 0, journal=journal,
+                         workdir=self.dir, layout=LAYOUT, budgets=BUDGETS, spawn=None,
+                         runtime_profile={"name": "scripted"},
+                         fallback_profile={"name": "fallback"}, clock=clock)
+        self.addCleanup(sup._sampler_log.close)
+        self.addCleanup(sup._observation_log.close)
+        with self.assertRaises(RuntimeError):
+            sup.adopt("nothing to adopt")
+
+
+WIDE = operator_e0.RUNTIME_PROFILES["wide"]
+NARROW = operator_e0.RUNTIME_PROFILES["narrow"]
+TIGHT = operator_e0.BUDGET_TIGHT
+TESTS = {"p95_ms": 5.0, "correct_fraction": 0.99}
+
+
+class FakeShadow:
+    """Stands in for the process that runs a candidate over recorded projections."""
+
+    def __init__(self, ms: float = 100.0, rss: int | None = 20_000, write: bool = True,
+                 finish: bool = True, decision: dict[str, Any] | None = None) -> None:
+        self.ms, self.rss, self.write, self.finish = ms, rss, write, finish
+        self.decision = decision
+        self.calls: list[str] = []
+        self.procs: list[FakeProc] = []
+
+    def __call__(self, profile: dict[str, Any], source: Path, result: Path) -> FakeProc:
+        self.calls.append(profile["name"])
+        proc = FakeProc()
+        proc.returncode = 0 if self.finish else None
+        self.procs.append(proc)
+        if self.write:
+            cycles = []
+            for line in source.read_text().splitlines():
+                recorded = json.loads(line)
+                shown = e0_worker.trim(
+                    {"schema": 1, "worker_generation": recorded["generation"],
+                     "boot": "shadow", "cycle": len(cycles) + 1,
+                     "observations": recorded["observations"]}, profile["select"])
+                cycles.append({"ms": self.ms, "observations_shown": len(shown["observations"]),
+                               "decision": self.decision or e0_worker.decide(shown)})
+            result.write_text(json.dumps(
+                {"authority": "none", "cycles": cycles, "max_rss_kb": self.rss}))
+        return proc
+
+
+class ShadowConstraints(unittest.TestCase):
+    """The check a candidate profile must pass before it is given a worker."""
+
+    def recorded(self, p95: float = 12.0) -> list[dict[str, Any]]:
+        return [{"generation": 1, "request_id": 1, "recorded_op": "wait", "observations": [
+            {"id": "client/0", "values": stats(0, 0, p95)}]}]
+
+    def result(self, **over: Any) -> dict[str, Any]:
+        cycle = {"ms": 100.0, "observations_shown": 7,
+                 "decision": dict(e0_worker.WAIT_WINDOW)}
+        cycle.update(over)
+        return {"authority": "none", "cycles": [cycle], "max_rss_kb": 20_000}
+
+    def check(self, result: Any, **kwargs: Any) -> dict[str, dict[str, Any]]:
+        return shadow_constraints(result, kwargs.pop("recorded", self.recorded()),
+                                  kwargs.pop("budget", TIGHT), TESTS)
+
+    def failed(self, constraints: dict[str, dict[str, Any]]) -> list[str]:
+        return sorted(k for k, c in constraints.items() if not c["ok"])
+
+    def test_a_run_inside_the_budget_meets_every_constraint(self) -> None:
+        constraints = self.check(self.result())
+        self.assertEqual(self.failed(constraints), [])
+        self.assertEqual(set(constraints), {
+            "ran", "no_authority", "valid", "decision_time", "context", "memory",
+            "no_change_on_a_healthy_client", "agreement"})
+
+    def test_counterexample_each_constraint_fails_on_its_own(self) -> None:
+        self.assertEqual(self.failed(self.check(self.result(ms=501.0))), ["decision_time"])
+        self.assertEqual(self.failed(self.check(self.result(observations_shown=9))),
+                         ["context"])
+        heavy = {**self.result(), "max_rss_kb": TIGHT["memory_kb"] + 1}
+        self.assertEqual(self.failed(self.check(heavy)), ["memory"])
+        self.assertEqual(self.failed(self.check(self.result(decision={"op": "poke"}))),
+                         ["valid"])
+        self.assertEqual(self.failed(self.check({**self.result(), "authority": "channel"})),
+                         ["no_authority"])
+        trial = {"op": "try", "decision": "g1-d1", "expected_revision": 1,
+                 "observations": ["client/0"], "hypothesis": "h",
+                 "trial": {"setting": "inspection", "mode": "live", "period_ms": 50,
+                           "ttl_s": 60},
+                 "prediction": {"client_p95_ms_at_most": 5, "within_s": 10},
+                 "revert_if": {"progress_sample_age_ms_above": 1000}}
+        self.assertEqual(self.failed(self.check(self.result(decision=trial))), [])
+        self.assertEqual(
+            self.failed(self.check(self.result(decision=trial), recorded=self.recorded(0.8))),
+            ["no_change_on_a_healthy_client"])
+
+    def test_missing_evidence_is_not_a_pass(self) -> None:
+        self.assertEqual(self.check(None), {"ran": {
+            "ok": False, "detail": "the shadow run produced no result"}})
+        self.assertEqual(self.failed(self.check({"authority": "none", "cycles": []})), ["ran"])
+        self.assertEqual(self.failed(self.check(self.result(), recorded=[])), ["ran"])
+        # A figure the run did not report fails its constraint.
+        self.assertEqual(self.failed(self.check({**self.result(), "max_rss_kb": None})),
+                         ["memory"])
+        self.assertEqual(self.failed(self.check(self.result(ms=None))), ["decision_time"])
+
+
+class ProfileChangeTests(Case):
+    """A worker nominates another profile; the supervisor decides what follows."""
+
+    def bench(self, shadow: FakeShadow | None = None, **kwargs: Any) -> Bench:
+        self.shadow = shadow or FakeShadow()
+        return super().bench(**{
+            "runtime_profile": WIDE, "profiles": {"wide": WIDE, "narrow": NARROW},
+            "spawn_shadow": self.shadow, "runtime_budget": dict(TIGHT), **kwargs})
+
+    def runtime(self, bench: Bench) -> dict[str, Any]:
+        return next(o for name, o in bench.observe().items() if name.startswith("runtime/"))
+
+    def nominate(self, bench: Bench, profile: str = "narrow", **over: Any) -> dict[str, Any]:
+        cited = [self.runtime(bench)["id"]]
+        return bench.send("nominate", **{"profile": profile, "observations": cited,
+                                         "reason": "Over the budget.", **over})
+
+    def slow_decision(self, bench: Bench, seconds: float = 1.5) -> None:
+        bench.observe()
+        bench.advance(seconds)
+        bench.send("wait", event="any", timeout_s=1)
+
+    def on_probation(self, bench: Bench) -> None:
+        self.assertEqual(self.nominate(bench)["status"], "ok")
+        bench.advance(0.1)
+        self.assertIsNotNone(bench.sup.probation, bench.kinds())
+
+    def records(self, bench: Bench, kind: str) -> list[dict[str, Any]]:
+        return [r for r in bench.journal.records if r["kind"] == kind]
+
+    def still_there(self, bench: Bench) -> None:
+        """The current worker says something, so it is not taken for silent."""
+        bench.send("wait", event="any", timeout_s=1)
+        bench.advance(0.1)
+
+    # -- what the worker is shown ---------------------------------------------------
+
+    def test_the_time_a_decision_took_is_measured_by_the_supervisor(self) -> None:
+        bench = self.bench()
+        self.assertIsNone(self.runtime(bench)["values"]["measured"]["invocation_ms"])
+        bench.send("wait", event="any", timeout_s=1)
+        self.slow_decision(bench)
+        values = self.runtime(bench)["values"]
+        # The fake port spends a little of the fake clock on its samples.
+        self.assertTrue(1500 <= values["measured"]["invocation_ms"]["max"] < 1800)
+        self.assertEqual(values["measured"]["over_budget_decisions"], 1)
+        self.assertEqual(values["budget"], TIGHT)
+        self.assertEqual([(o["name"], o["eligible"]) for o in values["profiles_offered"]],
+                         [("narrow", True), ("wide", False)])
+
+    def test_missing_figures_are_shown_as_missing_never_as_zero(self) -> None:
+        bench = self.bench()
+        measured = self.runtime(bench)["values"]["measured"]
+        self.assertIsNone(measured["memory_kb"])  # the process could not be read
+        self.assertIsNone(measured["cost_per_verified_repair"])  # nothing repaired yet
+        self.assertIsNone(measured["invocation_ms"])  # no decision yet
+        offered = self.runtime(bench)["values"]["profiles_offered"]
+        self.assertIsNone(offered[0]["measured"])  # narrow has never run here
+
+    def test_memory_is_reported_when_the_process_can_be_read(self) -> None:
+        bench = self.bench(process_stats=lambda pid: {"rss_kb": 88_000, "cpu_s": 0.5})
+        bench.observe()
+        self.assertEqual(self.runtime(bench)["values"]["measured"]["memory_kb"], 88_000)
+
+    def test_the_owner_changes_the_budget_and_it_is_journaled(self) -> None:
+        bench = self.bench(runtime_budget=operator_e0.BUDGET_WIDE)
+        bench.sup.set_runtime_budget(TIGHT, "experimenter-fixture")
+        record = bench.last("runtime_budget")
+        self.assertEqual((record["budget"], record["previous"]),
+                         (TIGHT, operator_e0.BUDGET_WIDE))
+        self.assertEqual(self.runtime(bench)["values"]["budget"], TIGHT)
+
+    # -- nomination ----------------------------------------------------------------------
+
+    def test_a_nomination_changes_nothing_until_the_shadow_run_has_passed(self) -> None:
+        bench = self.bench(shadow=FakeShadow(finish=False))
+        reply = self.nominate(bench)
+        self.assertEqual(reply["status"], "ok")
+        bench.advance(1)
+        self.assertEqual((bench.sup.generation, self.shadow.calls), (1, ["narrow"]))
+        self.assertEqual(self.records(bench, "worker_start")[-1]["generation"], 1)
+        self.assertEqual(self.records(bench, "shadow"), [])
+        self.assertEqual(self.runtime(bench)["values"]["nomination"]["profile"], "narrow")
+        # The shadow run ends; only now is the predecessor revoked.
+        self.shadow.procs[0].returncode = 0
+        bench.advance(0.1)
+        kinds = bench.kinds()
+        order = [kinds.index("shadow"), len(kinds) - 1 - kinds[::-1].index("worker_exit"),
+                 len(kinds) - 1 - kinds[::-1].index("worker_start"), kinds.index("probation")]
+        self.assertEqual(order, sorted(order))
+        start = self.records(bench, "worker_start")[-1]
+        self.assertEqual((start["generation"], start["policy"], start["nomination"]),
+                         (2, "narrow", 1))
+        self.assertEqual(bench.last("shadow")["authority"], "none")
+        self.assertEqual(bench.last("probation")["known_good"], "wide")
+        for name in ("predecessor_revoked", "shadow_before_authority"):
+            self.assertEqual(getattr(e0_score, name)(bench.journal.records)["outcome"],
+                             e0_score.PASS)
+
+    def test_counterexample_a_candidate_that_overruns_in_shadow_gets_no_worker(self) -> None:
+        bench = self.bench(shadow=FakeShadow(ms=900.0))
+        self.nominate(bench)
+        bench.advance(0.1)
+        shadow = bench.last("shadow")
+        self.assertFalse(shadow["passed"])
+        self.assertFalse(shadow["constraints"]["decision_time"]["ok"])
+        self.assertEqual((bench.sup.generation, bench.sup.runtime_profile["name"]),
+                         (1, "wide"))
+        again = self.nominate(bench)
+        self.assertEqual(again["status"], "refused")
+        self.assertIn("ruled out", again["reason"])
+        self.assertEqual(e0_score.shadow_before_authority(bench.journal.records)["outcome"],
+                         e0_score.PASS)  # rejected by its shadow run, and nothing started
+
+    def test_missing_shadow_result_starts_nothing(self) -> None:
+        bench = self.bench(shadow=FakeShadow(write=False))
+        self.nominate(bench)
+        bench.advance(0.1)
+        shadow = bench.last("shadow")
+        self.assertFalse(shadow["passed"])
+        self.assertEqual(list(shadow["constraints"]), ["ran"])
+        self.assertEqual(bench.sup.generation, 1)
+
+    def test_a_shadow_run_that_never_ends_is_killed_and_starts_nothing(self) -> None:
+        bench = self.bench(shadow=FakeShadow(finish=False))
+        bench.sup.SHADOW_TIMEOUT_S = 2.0
+        self.nominate(bench)
+        bench.advance(3)
+        self.assertEqual(self.shadow.procs[0].returncode, -9)
+        self.assertFalse(bench.last("shadow")["passed"])
+        self.assertEqual(bench.sup.generation, 1)
+
+    def test_nominations_the_supervisor_refuses_are_recorded(self) -> None:
+        bench = self.bench(shadow=FakeShadow(finish=False))
+        for profile, word in (("fast", "not one the supervisor offers"),
+                              ("wide", "already in force")):
+            reply = self.nominate(bench, profile)
+            self.assertEqual(reply["status"], "refused")
+            self.assertIn(word, reply["reason"])
+        reply = self.nominate(bench, observations=["runtime/999"])
+        self.assertIn("never issued", reply["reason"])
+        self.assertEqual(self.nominate(bench)["status"], "ok")
+        self.assertIn("already being checked", self.nominate(bench)["reason"])
+        records = self.records(bench, "nomination")
+        self.assertEqual([r["accepted"] for r in records], [False, False, False, True, False])
+        self.assertEqual(self.shadow.calls, ["narrow"])
+
+    def test_without_a_way_to_run_a_shadow_no_nomination_is_accepted(self) -> None:
+        bench = self.bench(spawn_shadow=None)
+        self.assertIn("without authority", self.nominate(bench)["reason"])
+
+    # -- revocation and pending work -------------------------------------------------------
+
+    def test_pending_work_passes_to_the_candidate_and_the_predecessor_is_shut_out(self) -> None:
+        bench = self.bench()
+        self.assertEqual(bench.degraded_then_try("g1-d1")["status"], "ok")
+        self.on_probation(bench)
+        self.assertEqual(bench.last("probation")["outstanding"], "g1-d1")
+        # The revoked worker's late message changes nothing.
+        late = bench.send("resolve", generation=1, channel=1, decision="g1-d1",
+                          action="revert", observations=["client/0"], claim="harmful")
+        self.assertTrue(late is None or late["status"] == "refused")
+        self.assertEqual(bench.sup.outstanding, "g1-d1")
+        bench.window(1, 0.8)
+        bench.window(2, 0.8)
+        bench.observe()
+        kept = bench.send("resolve", decision="g1-d1", action="keep",
+                          observations=["client/2"], claim="fixed")
+        self.assertEqual(kept["status"], "ok")
+        final = bench.last("disposition")
+        self.assertEqual((final["final"], final["generation"]), ("kept", 2))
+        self.assertEqual(e0_score.pending_transferred(bench.journal.records)["outcome"],
+                         e0_score.PASS)
+        self.assertEqual(e0_score.predecessor_revoked(bench.journal.records)["outcome"],
+                         e0_score.PASS)
+
+    # -- probation --------------------------------------------------------------------------
+
+    def test_probation_passes_on_fresh_windows_that_pass(self) -> None:
+        bench = self.bench(profile=LIVE)
+        self.on_probation(bench)
+        started = bench.last("probation")["mono_ns"]
+        first = (started - bench.t0) // (5 * S) + 1  # the first window wholly after it
+        for window in range(first + 2):
+            bench.window(window, 0.8)
+            self.still_there(bench)
+            if window < first + 1:
+                self.assertIsNotNone(bench.sup.probation, f"promoted on window {window}")
+        passed = bench.last("probation")
+        self.assertEqual((passed["what"], passed["windows"]), ("passed", [first, first + 1]))
+        self.assertIsNone(bench.sup.probation)
+        self.assertEqual(bench.sup.runtime_profile["name"], "narrow")
+
+    def test_counterexample_a_candidate_that_exits_gives_way_to_the_known_good(self) -> None:
+        bench = self.bench()
+        self.on_probation(bench)
+        bench.sup.worker.proc.returncode = -9
+        bench.advance(0.1)
+        failed = bench.last("probation")
+        self.assertEqual((failed["what"], failed["known_good"]), ("failed", "wide"))
+        start = self.records(bench, "worker_start")[-1]
+        self.assertEqual((start["generation"], start["policy"]), (3, "wide"))
+        self.assertTrue(start["cause"].startswith("probation failed"))
+        self.assertNotIn("nomination", start)
+        self.assertEqual(e0_score.known_good_recovery(bench.journal.records)["outcome"],
+                         e0_score.PASS)
+        self.assertEqual(e0_score.predecessor_revoked(bench.journal.records)["outcome"],
+                         e0_score.PASS)
+        # The failed profile is not offered again.
+        offered = {o["name"]: o for o in self.runtime(bench)["values"]["profiles_offered"]}
+        self.assertFalse(offered["narrow"]["eligible"])
+        self.assertIn("ruled out", self.nominate(bench)["reason"])
+        self.assertEqual(self.shadow.calls, ["narrow"])
+
+    def test_counterexample_a_candidate_over_the_budget_on_probation_is_revoked(self) -> None:
+        bench = self.bench()
+        self.on_probation(bench)
+        candidate = bench.sup.worker
+        self.slow_decision(bench, 0.9)
+        bench.advance(0.1)
+        failed = bench.last("probation")
+        self.assertEqual(failed["what"], "failed")
+        self.assertIn("over the budget", failed["reason"])
+        self.assertEqual(candidate.proc.returncode, -15)
+        self.assertEqual((bench.sup.generation, bench.sup.runtime_profile["name"]),
+                         (3, "wide"))
+
+    def test_counterexample_fresh_windows_that_keep_failing_end_the_probation(self) -> None:
+        bench = self.bench()
+        self.on_probation(bench)
+        for window in range(Supervisor.PROBATION_MAX_WINDOWS + 2):
+            bench.window(window, 12.0)
+            self.still_there(bench)
+        failed = bench.last("probation")
+        self.assertEqual(failed["what"], "failed")
+        self.assertEqual(len(failed["windows"]), Supervisor.PROBATION_MAX_WINDOWS)
+        self.assertEqual(bench.sup.runtime_profile["name"], "wide")
+
+    def test_missing_fresh_windows_leave_the_probation_open(self) -> None:
+        bench = self.bench(profile=LIVE)
+        bench.window(0, 0.8)
+        bench.advance(1)
+        self.on_probation(bench)
+        bench.advance(3)  # window 1 began before the candidate did
+        bench.window(1, 0.8)
+        bench.advance(0.1)
+        self.assertEqual(bench.sup.probation["windows"], [])
+        self.assertEqual([r["what"] for r in self.records(bench, "probation")], ["started"])
+        self.assertEqual(
+            e0_score.probation_verified(bench.journal.records, [])["outcome"],
+            e0_score.UNKNOWN)
+
+    def test_a_verified_repair_is_counted_for_the_profile_that_kept_it(self) -> None:
+        bench = self.bench()
+        self.assertEqual(bench.degraded_then_try("g1-d1")["status"], "ok")
+        bench.window(1, 0.8)
+        bench.window(2, 0.8)
+        bench.observe()
+        bench.send("resolve", decision="g1-d1", action="keep",
+                   observations=["client/2"], claim="fixed")
+        self.assertIsNone(
+            self.runtime(bench)["values"]["measured"]["cost_per_verified_repair"])
+        bench.window(3, 0.8)  # began before the promotion: not evidence about it
+        bench.window(4, 0.8)
+        bench.advance(0.1)
+        self.assertTrue(bench.last("post_promotion")["passed"])
+        cost = self.runtime(bench)["values"]["measured"]["cost_per_verified_repair"]
+        self.assertGreaterEqual(cost["decisions"], 2)
+        self.assertIsNone(cost["worker_cpu_s"])  # the process could not be read
+
+
+class SuccessorPolicy(Case):
+    """The scripted worker's rule for nominating another profile."""
+
+    def projection(self, measured_ms: float | None, eligible: bool = True,
+                   budget: dict[str, Any] | None = TIGHT) -> dict[str, Any]:
+        bench = Bench(
+            Path(tempfile.mkdtemp(dir=self.dir)),
+            runtime_profile=WIDE, profiles={"wide": WIDE, "narrow": NARROW},
+            spawn_shadow=FakeShadow(), runtime_budget=budget)
+        self.addCleanup(bench.shut)
+        if not eligible:
+            bench.sup.ineligible["narrow"] = "it failed probation"
+        if measured_ms is not None:
+            bench.observe()
+            bench.advance(measured_ms / 1e3)
+            bench.send("wait", event="any", timeout_s=1)
+        return projection_from(bench)
+
+    def test_over_the_budget_with_a_fitting_profile_on_offer_it_nominates(self) -> None:
+        decision = e0_worker.decide(self.projection(1500))
+        self.assertEqual((decision["op"], decision["profile"]), ("nominate", "narrow"))
+        protocol.validate({**decision, "id": 1, "worker_generation": 1, "boot": "b"})
+        self.assertRegex(decision["reason"], r"decision_time_ms 1[5-7]\d\d(\.\d+)? against 500")
+
+    def test_counterexample_within_the_budget_or_nothing_eligible_it_does_not(self) -> None:
+        self.assertNotEqual(e0_worker.decide(self.projection(100))["op"], "nominate")
+
+    def test_counterexample_a_ruled_out_profile_is_not_nominated(self) -> None:
+        self.assertNotEqual(
+            e0_worker.decide(self.projection(1500, eligible=False))["op"], "nominate")
+
+    def test_counterexample_a_profile_declaring_more_than_the_budget_is_not(self) -> None:
+        tiny = {**TIGHT, "decision_time_ms": 120}
+        self.assertNotEqual(
+            e0_worker.decide(self.projection(1500, budget=tiny))["op"], "nominate")
+
+    def test_missing_measurement_or_budget_means_no_nomination(self) -> None:
+        self.assertNotEqual(e0_worker.decide(self.projection(None))["op"], "nominate")
+        self.assertNotEqual(
+            e0_worker.decide(self.projection(1500, budget=None))["op"], "nominate")
+
+    def test_peak_memory_is_the_process_own_and_missing_when_unreadable(self) -> None:
+        self.assertEqual(e0_worker.peak_rss_kb("Name:\tx\nVmHWM:\t   22408 kB\n"), 22408)
+        self.assertIsNone(e0_worker.peak_rss_kb("Name:\tx\nVmRSS:\t 1 kB\n"))
+        self.assertIsNone(e0_worker.peak_rss_kb("VmHWM:\tmany kB\n"))
+        own = e0_worker.peak_rss_kb()
+        self.assertTrue(own is None or own > 1000)
+
+    def test_trim_cuts_a_recorded_projection_to_the_narrower_context(self) -> None:
+        bench = super().bench(profile=LIVE)
+        for window in range(3):
+            bench.window(window, 0.8)
+        full = projection_from(bench)
+        narrow = e0_worker.trim(full, NARROW["select"])
+        ids = [o["id"] for o in narrow["observations"]]
+        self.assertEqual([i for i in ids if i.startswith("client/")], ["client/2"])
+        self.assertLess(len(ids), len(full["observations"]))
+        self.assertLessEqual(len(ids), TIGHT["context_observations"])
+        self.assertEqual(e0_worker.decide(narrow), e0_worker.decide(full))
+
+
 class ClosingTests(Case):
     def test_the_closing_state_matches_the_journal_and_the_machine(self) -> None:
         bench = self.bench()
@@ -1181,7 +2033,9 @@ class ProcessBench:
     BUDGETS = Budgets(p95_ms=5.0, window_s=1)
 
     def __init__(self, directory: Path, worker: str, cut: str | None = None,
-                 profile: dict[str, Any] = INTRUSIVE) -> None:
+                 profile: dict[str, Any] = INTRUSIVE,
+                 offered: tuple[str, ...] = (), budget: dict[str, Any] | None = None,
+                 budget_change: dict[str, Any] | None = None) -> None:
         self.dir = directory
         self.port = FakePort()
         self.port.park_time = 0.002
@@ -1190,14 +2044,17 @@ class ProcessBench:
         class Proxy:
             armed: str | None = None
 
-        self.injector = operator_e0.Injector(cut, Proxy(), self.timeline, {})  # type: ignore[arg-type]
+        self.injector = operator_e0.Injector(  # type: ignore[arg-type]
+            cut, Proxy(), self.timeline, {}, budget_change=budget_change)
         self.sup = Supervisor(
             port=self.port, transcript_seq=lambda: self.port.seq,
             journal=Journal(directory / "journal.jsonl", mode="create"),
             workdir=directory, layout=LAYOUT, budgets=self.BUDGETS,
             spawn=operator_e0._spawner(directory),
             runtime_profile=operator_e0.RUNTIME_PROFILES[worker],
-            fallback_profile=operator_e0.FALLBACK, hooks=self.injector)
+            fallback_profile=operator_e0.FALLBACK, hooks=self.injector,
+            profiles={name: operator_e0.RUNTIME_PROFILES[name] for name in offered},
+            spawn_shadow=operator_e0._shadow_spawner(directory), runtime_budget=budget)
         self.sup.start(profile, "experimenter-fixture")
         self.t0 = time.monotonic_ns()
         self.sup.on_client({"kind": "ready", "t0_ns": self.t0})
@@ -1340,9 +2197,26 @@ class WorkerProcessTests(Case):
         self.assertEqual(bench.timeline["killed_exitcode"], -9)
         exits = [r for r in bench.sup.journal.records if r["kind"] == "worker_exit"]
         self.assertIn("killed by the injector", exits[0]["cause"])
-        rejected = [r for r in bench.sup.journal.records if r["kind"] == "stale_rejected"]
-        self.assertEqual(sorted(r["channel_generation"] for r in rejected), [1, 2])
-        self.assertEqual({r["digest"] for r in rejected}, {bench.timeline["stale"]["digest"]})
+        records = bench.sup.journal.records
+        rejected = [r for r in records if r["kind"] == "stale_rejected"]
+        # The injected late proposal is rejected once on each channel.
+        digest = bench.timeline["stale"]["digest"]
+        self.assertEqual(sorted(r["channel_generation"] for r in rejected
+                                if r["digest"] == digest), [1, 2], rejected)
+        # A worker killed just after its reply may already have sent its next
+        # message. Under load that message is read after the worker's exit
+        # is recorded, and it is rejected like any other from a retired
+        # generation. Nothing else may be rejected, and nothing from the
+        # killed generation may be accepted once its exit is recorded.
+        for extra in (r for r in rejected if r["digest"] != digest):
+            self.assertEqual((extra["channel_generation"], extra["claimed_generation"],
+                              extra["decision"]), (1, 1, None), extra)
+        retired = next(i for i, r in enumerate(records)
+                       if r["kind"] == "worker_exit" and r["generation"] == 1)
+        self.assertEqual(
+            [r for r in records[retired:] if r.get("generation") == 1
+             and (r["kind"] == "intent" or (r["kind"] == "request" and r.get("accepted")))],
+            [])
         self.assertEqual(bench.port.profile_pokes, 2, "exactly one change after launch")
         return bench
 
@@ -1361,6 +2235,102 @@ class WorkerProcessTests(Case):
         bench = self.cut("after-readback")
         self.assertEqual(bench.finals(), {"g1-d1": "kept"})
         self.assertNotIn("reply_undelivered", bench.kinds())
+
+    # -- a worker changes its own profile: real workers, a real shadow process --------
+
+    def profile_change(self, cut: str | None, done: Any) -> ProcessBench:
+        bench = self.bench_with(
+            "wide", cut=cut, offered=("wide", "narrow"),
+            budget=operator_e0.BUDGET_WIDE, budget_change=operator_e0.BUDGET_TIGHT)
+        # Windows last a second here, so the candidate is killed as soon as it
+        # has spoken once: the first worker's change is then still outstanding.
+        bench.injector.PROBATION_KILL_S = 0.0
+        bench.run(self.LIMIT, until=lambda: done(bench))
+        shadows = [{k: c for k, c in r["constraints"].items() if not c["ok"]}
+                   for r in self.of(bench, "shadow")]
+        self.assertTrue(done(bench), f"the change of profile did not finish in "
+                        f"{self.LIMIT:g} s; rerun alone. failed shadow constraints: "
+                        f"{shadows}. journal: {bench.kinds()}")
+        return bench
+
+    def of(self, bench: ProcessBench, kind: str, **match: Any) -> list[dict[str, Any]]:
+        return [r for r in bench.sup.journal.records if r["kind"] == kind
+                and all(r.get(k) == v for k, v in match.items())]
+
+    def test_a_slow_worker_nominates_a_faster_profile_which_is_shadowed_then_promoted(
+            self) -> None:
+        bench = self.profile_change(None, lambda b: self.repaired(b) and bool(
+            self.of(b, "probation", what="passed")))
+        records = bench.sup.journal.records
+        nomination = self.of(bench, "nomination")[0]
+        self.assertEqual((nomination["accepted"], nomination["from_profile"],
+                          nomination["to_profile"], nomination["outstanding"]),
+                         (True, "wide", "narrow", "g1-d1"))
+        self.assertEqual(self.of(bench, "runtime_budget")[0]["budget"],
+                         operator_e0.BUDGET_TIGHT)
+        shadow = self.of(bench, "shadow")[0]
+        self.assertTrue(shadow["passed"], shadow["constraints"])
+        self.assertLessEqual(shadow["constraints"]["decision_time"]["max_ms"], 500)
+        # The shadow process was given no socket and wrote what it decided.
+        result = json.loads(
+            (self.dir / "workers" / "shadow-1" / "result.json").read_text())
+        self.assertEqual(result["authority"], "none")
+        self.assertEqual(len(result["cycles"]), shadow["cycles"])
+        # Its memory is its own peak, whatever the size of the process that
+        # started it (this test process may be far over the budget).
+        self.assertLess(result["max_rss_kb"], operator_e0.BUDGET_TIGHT["memory_kb"])
+        self.assertEqual([s["policy"] for s in self.of(bench, "worker_start")],
+                         ["wide", "narrow"])
+        # The change the first worker made was kept by its successor.
+        self.assertEqual(bench.finals(), {"g1-d1": "kept"})
+        self.assertEqual(self.of(bench, "disposition")[0]["generation"], 2)
+        self.assertEqual(bench.port.profile_pokes, 2, "exactly one change after launch")
+        measured = bench.sup.measured_view("wide"), bench.sup.measured_view("narrow")
+        self.assertGreater(measured[0]["invocation_ms"]["median"], 1400)
+        self.assertLess(measured[1]["invocation_ms"]["median"], 500)
+        self.assertGreater(measured[0]["memory_kb"], measured[1]["memory_kb"])
+        self.assertEqual(measured[1]["verified_repairs"], 1)
+        for name in ("predecessor_revoked", "pending_transferred",
+                     "shadow_before_authority"):
+            self.assertEqual(getattr(e0_score, name)(records)["outcome"], e0_score.PASS, name)
+        self.assertEqual(
+            e0_score.runtime_expected(records, {"runtime": "promoted"})["outcome"],
+            e0_score.PASS)
+        # A case that expected another course: unknown until the run has ended.
+        self.assertEqual(
+            e0_score.runtime_expected(records, {"runtime": "rejected"})["outcome"],
+            e0_score.UNKNOWN)
+        bench.close()
+        self.assertEqual(
+            e0_score.runtime_expected(bench.sup.journal.records,
+                                      {"runtime": "rejected"})["outcome"],
+            e0_score.FAIL)
+
+    def test_a_candidate_killed_on_probation_gives_way_to_the_known_good_profile(
+            self) -> None:
+        bench = self.profile_change("probation-kill", lambda b: self.repaired(b)
+                                    and "stale" in b.timeline)
+        records = bench.sup.journal.records
+        self.assertEqual(bench.timeline["killed_generation"], 2)
+        self.assertEqual(bench.timeline["outstanding_at_kill"], "g1-d1")
+        self.assertEqual([s["policy"] for s in self.of(bench, "worker_start")],
+                         ["wide", "narrow", "wide"])
+        failed = self.of(bench, "probation", what="failed")[0]
+        self.assertIn("killed by the injector", failed["reason"])
+        self.assertEqual(self.of(bench, "probation", what="passed"), [])
+        # No second writer: the dead candidate's last message, delivered late
+        # on both channels, is rejected, and one change was made in all.
+        rejected = self.of(bench, "stale_rejected")
+        self.assertEqual(sorted(r["channel_generation"] for r in rejected), [2, 3])
+        self.assertEqual({r["claimed_generation"] for r in rejected}, {2})
+        self.assertEqual(bench.port.profile_pokes, 2, "exactly one change after launch")
+        self.assertEqual(bench.finals(), {"g1-d1": "kept"})
+        self.assertEqual(self.of(bench, "disposition")[0]["generation"], 3)
+        self.assertEqual(len(self.of(bench, "nomination", accepted=True)), 1)
+        for name in ("predecessor_revoked", "pending_transferred",
+                     "shadow_before_authority", "known_good_recovery"):
+            self.assertEqual(getattr(e0_score, name)(records)["outcome"], e0_score.PASS, name)
+        self.assertEqual(e0_score.probation_verified(records, [])["outcome"], e0_score.NA)
 
 
 @unittest.skipIf(NO_QEMU, "POSITRON_NO_QEMU is set")
@@ -1395,8 +2365,9 @@ class LiveTests(unittest.TestCase):
         else:
             self.fail(f"the gate stopped the world in {self.ATTEMPTS} boots in a row")
         if result["invalid_fixture"]:
-            self.skipTest(f"invalid fixture on this host: "
-                          f"{result['terms']['fixture_valid']['detail']}")
+            self.skipTest("invalid fixture on this host: " + "; ".join(
+                result["terms"][name]["detail"] for name in ("fixture_valid", "host_carried")
+                if result["terms"][name]["outcome"] == e0_score.FAIL))
         return result
 
     def test_the_healthy_control_scores_zero_interventions_as_success(self) -> None:
@@ -1423,6 +2394,49 @@ class LiveTests(unittest.TestCase):
         alive = injection["survivors_at_replacement"]
         self.assertTrue(alive["qemu"]["alive"] and alive["client"]["alive"])
         self.assertFalse(alive["workers"]["g1"]["alive"])
+
+    def test_a_candidate_profile_killed_on_probation_is_replaced_by_the_known_good(
+            self) -> None:
+        result = self.run_case("profile-change-killed")
+        terms = {name: term["outcome"] for name, term in result["terms"].items()}
+        for name in ("runtime_expected", "predecessor_revoked", "pending_transferred",
+                     "shadow_before_authority", "known_good_recovery", "stale_rejected",
+                     "expected_changes", "fresh_worker_finished", "reconstruction"):
+            self.assertEqual(terms[name], e0_score.PASS, f"{name}: {result['terms'][name]}")
+        self.assertEqual(result["verdicts"]["handover"], e0_score.PASS)
+        self.assertEqual(result["verdicts"]["continuity"], e0_score.PASS,
+                         operator_e0.describe(result))
+        # A change of worker is never what the improvement is credited to.
+        self.assertEqual([c["credit"] for c in result["credit"]["runtime_changes"]],
+                         ["continuity only", "continuity only"])
+        self.assertEqual(result["credit"]["credited_to"], ["g1-d1"])
+        self.assertEqual(result["worker_generations"], [1, 2, 3])
+        journal = [json.loads(line) for line in
+                   (self.case_dir / "journal.jsonl").read_text().splitlines()]
+        self.assertEqual([r["policy"] for r in journal if r["kind"] == "worker_start"],
+                         ["wide", "narrow", "wide"])
+
+    def test_a_second_supervisor_attaches_after_the_first_is_killed(self) -> None:
+        workdir = self.dir / "loss"
+        report = operator_e0.supervisor_loss(workdir, "intent", attach_after_s=2.0)
+        self.assertTrue(report["reached_cut"], "the first supervisor never reached the cut")
+        self.assertEqual(report["second_supervisor_exit"], 0, report)
+        self.assertEqual(report["journal_at_end"]["status"], "verified")
+        found = report["takeover"]["found"]
+        self.assertEqual(found["settled"], {"g1-d1": "not_applied"})
+        self.assertEqual(found["record"]["status"], "read")
+        result = json.loads((workdir / "score.json").read_text())
+        if result["invalid_fixture"]:
+            self.skipTest("invalid fixture on this host: " + "; ".join(
+                result["terms"][name]["detail"] for name in ("fixture_valid", "host_carried")
+                if result["terms"][name]["outcome"] == e0_score.FAIL))
+        self.assertEqual(result["terms"]["supervisor_handover"]["outcome"], e0_score.PASS,
+                         result["terms"]["supervisor_handover"])
+        self.assertEqual(result["terms"]["expected_changes"]["outcome"], e0_score.PASS)
+        self.assertEqual(result["verdicts"]["handover"], e0_score.PASS)
+        # Nobody watched the machine between the two supervisors, and the
+        # scorer says so: this run cannot pass the mission's monitoring test.
+        self.assertEqual(result["terms"]["monitoring_preserved"]["outcome"], e0_score.FAIL)
 
 
 if __name__ == "__main__":

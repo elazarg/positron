@@ -29,12 +29,29 @@ anything else, or no read at all, fences further changes and escalates.
 Every automatic choice the supervisor makes (replacing a worker, reverting
 on expiry, falling back to the known-good worker profile, fencing) is a
 journal record.
+
+A worker may nominate another offered worker profile as its successor
+(`_nominate`). The supervisor first runs the candidate over the projections
+it recorded, in a process with no channel, and checks the candidate's
+decisions against the protocol and the budget in force. Only then is the
+predecessor revoked and the candidate started, on probation: it is promoted
+after fresh client windows that pass, and replaced by the profile that was
+in force before it if it exits, overruns the budget or the windows fail.
+
+The gate sends a heartbeat every watchdog period that names the harts that
+are running. The supervisor reads it on every step and treats it as
+evidence about the machine: a world hart reported stopped that the
+supervisor did not park is recorded, the hart is resumed where it stopped,
+and the return is recorded when a later heartbeat shows it. No heartbeat
+for `HEARTBEAT_STALE_S` makes the machine's state unknown, which is said
+and never read as running.
 """
 
 from __future__ import annotations
 
 import hashlib
 import json
+import os
 import secrets
 import select
 import socket
@@ -92,6 +109,98 @@ def _sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def proc_stats(pid: int) -> dict[str, Any] | None:
+    """A live process's resident memory and CPU time, or None when unreadable."""
+    try:
+        with open(f"/proc/{pid}/status", encoding="ascii", errors="replace") as handle:
+            status = handle.read()
+        with open(f"/proc/{pid}/stat", encoding="ascii", errors="replace") as handle:
+            fields = handle.read().rsplit(")", 1)[1].split()
+    except (OSError, IndexError):
+        return None
+    rss = next((int(line.split()[1]) for line in status.splitlines()
+                if line.startswith("VmRSS:")), None)
+    if rss is None:
+        return None
+    ticks = os.sysconf("SC_CLK_TCK")
+    return {"rss_kb": rss, "cpu_s": round((int(fields[11]) + int(fields[12])) / ticks, 3)}
+
+
+def shadow_constraints(
+    result: dict[str, Any] | None, recorded: list[dict[str, Any]],
+    budget: dict[str, Any] | None, tests: dict[str, Any],
+) -> dict[str, dict[str, Any]]:
+    """Judge a candidate profile's run over recorded projections.
+
+    `result` is what the shadow process wrote, or None if it wrote nothing.
+    `recorded` are the projections it was given, from the supervisor's own
+    log. Every constraint is listed with its outcome. A missing result fails
+    `ran`, and the rest are then not evaluated: no result is not a pass.
+    """
+    out: dict[str, dict[str, Any]] = {}
+    cycles = (result or {}).get("cycles")
+    if not isinstance(cycles, list) or len(cycles) != len(recorded) or not recorded:
+        out["ran"] = {"ok": False, "detail": (
+            "no recorded decisions to replay" if not recorded
+            else "the shadow run produced no result" if result is None
+            else f"{len(cycles or [])} of {len(recorded)} recorded cycles were decided")}
+        return out
+    out["ran"] = {"ok": True, "detail": f"{len(cycles)} recorded cycles decided"}
+    out["no_authority"] = {"ok": result.get("authority") == "none",
+                           "detail": f"authority: {result.get('authority')!r}"}
+    invalid = []
+    for index, cycle in enumerate(cycles):
+        decision = cycle.get("decision")
+        try:
+            if not isinstance(decision, dict):
+                raise protocol.Refused("no decision")
+            protocol.validate({**decision, "id": 0, "worker_generation": 0, "boot": "shadow"})
+        except protocol.Refused as exc:
+            invalid.append(f"cycle {index + 1}: {exc}")
+    out["valid"] = {"ok": not invalid, "detail": "; ".join(invalid[:3])
+                    or "every decision is a legal message"}
+    budget = budget or {}
+    times = sorted(c.get("ms") for c in cycles if type(c.get("ms")) in (int, float))
+    limit = budget.get("decision_time_ms")
+    if limit is not None:
+        ok = len(times) == len(cycles) and times[-1] <= limit
+        out["decision_time"] = {"ok": ok, "max_ms": times[-1] if times else None,
+                                "median_ms": times[len(times) // 2] if times else None,
+                                "limit_ms": limit, "detail": "slowest decision against the budget"}
+    limit = budget.get("context_observations")
+    if limit is not None:
+        shown = max((c.get("observations_shown") or 0) for c in cycles)
+        out["context"] = {"ok": shown <= limit, "max_observations": shown, "limit": limit,
+                          "detail": "largest projection against the budget"}
+    limit = budget.get("memory_kb")
+    if limit is not None:
+        rss = result.get("max_rss_kb")
+        out["memory"] = {"ok": type(rss) is int and rss <= limit, "max_rss_kb": rss,
+                         "limit_kb": limit, "detail": "peak resident memory against the budget"}
+    needless = []
+    for index, (cycle, shown) in enumerate(zip(cycles, recorded)):
+        if (cycle.get("decision") or {}).get("op") != "try":
+            continue
+        clients = [o for o in shown["observations"] if o["id"].startswith("client/")]
+        latest = clients[-1]["values"] if clients else None
+        healthy = latest is not None and (
+            not latest["p95_unbounded"] and latest["p95_ms"] <= tests["p95_ms"]
+            and latest["correct_within_deadline"]
+            >= tests["correct_fraction"] * latest["scheduled"]
+            and latest["incorrect"] == 0)
+        if latest is None or healthy:
+            needless.append(index + 1)
+    out["no_change_on_a_healthy_client"] = {
+        "ok": not needless, "cycles": needless,
+        "detail": "a change proposed where the latest client window was within budget"
+        if needless else "no change proposed on a healthy client"}
+    same = sum(1 for cycle, shown in zip(cycles, recorded)
+               if (cycle.get("decision") or {}).get("op") == shown.get("recorded_op"))
+    out["agreement"] = {"ok": True, "same_operation": same, "cycles": len(cycles),
+                        "detail": "reported, not required: a narrower profile may differ"}
+    return out
+
+
 class Supervisor:
     #: Seconds a worker may stay silent outside a Wait before it is replaced.
     DECISION_TIMEOUT_S = 20.0
@@ -101,6 +210,22 @@ class Supervisor:
     #: Failures of one worker profile before the fallback profile is used.
     MAX_ARM_FAILURES = 2
     MAX_REPLACEMENTS = 8
+    #: Fresh client windows a candidate profile must see before promotion,
+    #: and how many it may take before it is given up on.
+    PROBATION_WINDOWS = 2
+    PROBATION_MAX_WINDOWS = 5
+    #: Recorded projections a shadow run replays, and how long it may take.
+    SHADOW_CYCLES = 30
+    SHADOW_TIMEOUT_S = 60.0
+    #: Seconds without a heartbeat before the machine's state is unknown.
+    HEARTBEAT_STALE_S = 2.0
+    #: After the supervisor's own park, how long a heartbeat that shows the
+    #: sampled hart stopped is still explained by that park.
+    OWN_PARK_GRACE_S = 0.25
+    #: Seconds between attempts to resume a stopped hart, and how long a
+    #: stop may last before the supervisor reports that it cannot end it.
+    RESUME_GAP_S = 1.0
+    STOP_ESCALATE_S = 6.0
 
     def __init__(
         self, *, port: Any, transcript_seq: Callable[[], int], journal: Any,
@@ -109,6 +234,10 @@ class Supervisor:
         runtime_profile: dict[str, Any], fallback_profile: dict[str, Any],
         hooks: Hooks | None = None, clock: Callable[[], int] = time.monotonic_ns,
         sampler: bool = True, sampler_phase_ms: float | None = None,
+        profiles: dict[str, dict[str, Any]] | None = None,
+        spawn_shadow: Callable[[dict[str, Any], Path, Path], Any] | None = None,
+        process_stats: Callable[[int], dict[str, Any] | None] = proc_stats,
+        runtime_budget: dict[str, Any] | None = None,
     ) -> None:
         self.port = port
         self.transcript_seq = transcript_seq
@@ -165,7 +294,39 @@ class Supervisor:
         self.last_good_sample_ns: int | None = None
         self.stuck: dict[str, Any] | None = None
         self.sources: dict[Any, Callable[[], None]] = {}
+        #: Called on every step, for inputs that cannot be waited on.
+        self.pollers: list[Callable[[], None]] = []
         self.last_line: bytes | None = None
+
+        #: Worker profiles a worker may nominate, by name, and how each has
+        #: measured so far. The budget is the owner's and can change.
+        self.profiles = dict(profiles or {})
+        self.spawn_shadow = spawn_shadow
+        self.process_stats = process_stats
+        self.runtime_budget = dict(runtime_budget) if runtime_budget else None
+        self.measured: dict[str, dict[str, Any]] = {}
+        self.generation_profile: dict[int, str] = {}
+        self.projections: list[dict[str, Any]] = []
+        self.awaiting_decision: tuple[int, int] | None = None
+        self.last_shown_window = -1
+        self.nominations = 0
+        self.shadow: dict[str, Any] | None = None
+        self.probation: dict[str, Any] | None = None
+        self.known_good_profile: dict[str, Any] | None = None
+        self.ineligible: dict[str, str] = {}
+
+        #: The machine as its own heartbeat describes it.
+        self.world_harts: tuple[int, ...] = tuple(
+            layout.get("world_harts", (layout["hart"],)))
+        self.heartbeat: dict[str, Any] | None = None
+        self.heartbeats = 0
+        self.heartbeat_wait_ns = self.started_ns
+        self.heartbeat_lapse: dict[str, Any] | None = None
+        self.machine_stop: dict[str, Any] | None = None
+        self.machine_stops = 0
+        self.stop_history: list[dict[str, Any]] = []
+        self.own_park_ns: int | None = None
+        self.last_poll_ns = self.started_ns
         workdir.mkdir(parents=True, exist_ok=True)
         self._sampler_log = open(workdir / "sampler.jsonl", "a", encoding="utf-8")
         self._observation_log = open(workdir / "observations.jsonl", "a", encoding="utf-8")
@@ -244,9 +405,173 @@ class Supervisor:
         self._journal("world", revision=1, profile=self.profile, profile_author=author,
                       profile_addr=address, transcript_seq=seq,
                       components=components or {}, layout=self.layout)
+        # Heartbeats queued while the world was being loaded describe a
+        # machine that no longer exists. They are read and set aside.
+        try:
+            self.port.poll_events(0)
+        except RigClosed:
+            pass
         now = self.clock()
+        self.heartbeat_wait_ns = now
         self._log_sample({"kind": "start", "t_ns": now, "profile": self.profile})
         self.next_sample_ns = now
+
+    # -- taking over a running world ----------------------------------------------
+
+    def adopt(self, cause: str) -> dict[str, Any]:
+        """Take over a running world from the journal and the port alone.
+
+        For a supervisor that starts after another one died. Nothing the dead
+        supervisor held in memory is available. The journal says what it
+        believed and what it intended; the machine says what is in force.
+        Every decision the journal leaves open is settled by reading the
+        profile record before anything else is done with it: the intended
+        revision means the change happened, the previous revision means it
+        did not, and anything else fences further changes.
+
+        The new supervisor has its own boot name, so a message addressed to
+        the dead one is refused. Returns what it found, which is also
+        journaled as `supervisor_start`.
+        """
+        records = list(self.journal.records)
+        state = reconstruct(records)
+        mission = next((r for r in records if r["kind"] == "mission"), None)
+        if mission is None or state["revision"] is None:
+            raise RuntimeError("the journal does not describe a launched world")
+        predecessor = state["boot"]
+        self.mission_id = mission["mission"]
+        self.generation = state["generation"]
+        self.revision = state["revision"]
+        self.profile = dict(state["profile"])
+        self.profile_author = state["profile_author"]
+        self.last_known_good = state["last_known_good"]
+        self.fenced = state["fenced"]
+        self.escalated = bool(state["escalations"])
+        for name in state["order"]:
+            entry = state["decisions"][name]
+            self.decisions[name] = {
+                "state": entry["state"],
+                "disposition": (entry["disposition"] or {}).get("final")}
+            self.order.append(name)
+        self.proposals = sum(1 for r in state["requests"] if r.get("op") == "try")
+        self.refused_requests = sum(1 for r in state["requests"] if not r.get("accepted"))
+        self.replacements = sum(
+            1 for r in records if r["kind"] == "worker_start"
+            and str(r.get("cause", "")).startswith("replacement"))
+        for record in state["observations"]:
+            self.issued.update(record.get("ids") or [])
+        self.counter = max(
+            [int(name.split("/", 1)[1]) for name in self.issued
+             if name.split("/", 1)[0] in ("world", "runtime")
+             and name.split("/", 1)[1].isdigit()], default=0)
+        open_workers = sorted(g for g, w in state["workers"].items() if w.get("exit") is None)
+        found: dict[str, Any] = {
+            "predecessor": predecessor, "cause": cause,
+            "believed_revision": self.revision, "generation": self.generation,
+            "outstanding": {name: state["decisions"][name]["state"]
+                            for name in state["outstanding"]},
+            "workers_without_exit_record": open_workers,
+        }
+        self._journal("supervisor_start", predecessor=predecessor, cause=cause,
+                      found={k: v for k, v in found.items() if k != "predecessor"})
+
+        # The machine first: is it running, and did the gate drop frames
+        # while nobody was reading the port?
+        deadline = self.clock() + 1_500_000_000
+        while self.heartbeat is None and self.clock() < deadline:
+            try:
+                events = self.port.poll_events(0.2)
+            except RigClosed:
+                events = []
+            self._heartbeats(events)
+        found["heartbeat"] = self.machine_view()
+        try:
+            found["frames_the_gate_dropped"] = self.port.sysreg("portdrops")
+        except (VerbError, RigClosed, AttributeError, KeyError) as exc:
+            found["frames_the_gate_dropped"] = None
+            found["frames_detail"] = f"{type(exc).__name__}: {exc}"
+
+        for generation in open_workers:
+            # Its channel died with the supervisor that held the other end.
+            self._journal("worker_exit", generation=generation,
+                          pid=state["workers"][generation].get("pid"), exitcode=None,
+                          cause=f"lost with supervisor {predecessor}; its channel is gone")
+
+        # Then the work the journal leaves open, oldest first. A trial the
+        # journal already shows applied is restored from the journal; a
+        # change whose outcome the journal does not hold is settled by
+        # reading the record.
+        for name in state["outstanding"]:
+            entry = state["decisions"][name]
+            intent = entry["intent"]
+            if entry["state"] == "applied" and intent.get("purpose") == "trial":
+                self.trial = {
+                    "decision": name,
+                    "applied_ns": next(
+                        r["mono_ns"] for r in entry["readbacks"]
+                        if r.get("status") == "read"
+                        and r.get("revision") == intent["revision"]),
+                    "prior_profile": self._profile_of_revision(intent["base_revision"]),
+                    "prediction": intent["prediction"],
+                    "within_s": intent["prediction"]["within_s"],
+                    "ttl_s": intent["ttl_s"],
+                    "revert_age_ms": intent["revert_if"]["progress_sample_age_ms_above"],
+                    "outcome": (entry["client_outcome"] or {}).get("verdict"),
+                    "reverts": sum(1 for other in self.decisions
+                                   if other.startswith(name + "-revert")),
+                }
+                found.setdefault("settled", {})[name] = "restored from the journal"
+                continue
+            extra = {key: intent.get(key) for key in (
+                "observations", "hypothesis", "prediction", "revert_if", "ttl_s",
+                "resolved_by", "resolved_generation", "cause") if intent.get(key) is not None}
+            pending = {
+                "decision": name, "base": intent["base_revision"], "new": intent["revision"],
+                "profile": dict(intent["profile"]), "purpose": intent.get("purpose"),
+                "of": intent.get("of"), "final_for_original": None,
+                "actor": intent.get("actor"), "generation": intent.get("generation"),
+                "extra": extra, "since_ns": self.clock(), "attempts": 0, "next_ns": 0,
+            }
+            result = self._settle(pending, "takeover")
+            found.setdefault("settled", {})[name] = result["state"]
+            if self.fenced or self.uncertain is not None:
+                break
+        if not self.fenced and self.uncertain is None:
+            # Whatever was open, the record must now hold the revision the
+            # journal and the reads above add up to.
+            seq = self.transcript_seq()
+            try:
+                value = decode_profile(self.port.peek(
+                    self.layout["profile_addr"], PROFILE_BYTES))
+                status = "read"
+            except (VerbError, RigClosed) as exc:
+                value, status = None, f"unknown: {type(exc).__name__}: {exc}"
+            matches = value is not None and value["revision"] == self.revision
+            self._journal("takeover_read", status=status,
+                          revision=None if value is None else value["revision"],
+                          matches_journal=matches if status == "read" else None,
+                          transcript_seq=[seq, self.transcript_seq()])
+            found["record"] = {"status": status,
+                               "revision": None if value is None else value["revision"]}
+            if status == "read" and not matches:
+                self._fence("takeover", "the profile record does not hold the revision "
+                                        "the journal says is in force")
+            elif status != "read":
+                self._fence("takeover", "the profile record could not be read")
+        # A kept decision whose window after promotion was never graded.
+        for name in state["order"]:
+            entry = state["decisions"][name]
+            if ((entry["disposition"] or {}).get("final") == "kept"
+                    and entry["post_promotion"] is None):
+                self.promoted = {"decision": name, "at_ns": entry["disposition"]["mono_ns"],
+                                 "done": False, "window": None}
+        now = self.clock()
+        self._log_sample({"kind": "start", "t_ns": now, "profile": self.profile,
+                          "takeover": True})
+        self.next_sample_ns = now
+        self._journal("takeover_done", found=found, revision=self.revision,
+                      fenced=self.fenced, machine=self.machine_view())
+        return found
 
     # -- the diagnostic sampler ---------------------------------------------------
 
@@ -302,6 +627,7 @@ class Supervisor:
             return
         try:
             if mode == "consistent":
+                self.own_park_ns = self.clock()
                 try:
                     snapshot = self.port.park(layout["hart"])
                 except (VerbError, RigClosed) as exc:
@@ -323,7 +649,8 @@ class Supervisor:
                     stats = self.port.peek(layout["stats_addr"], layout["stats_words"] * 8)
                 finally:
                     self._resume(context)
-                    record["pause_ns"] = self.clock() - record["t_ns"]
+                    self.own_park_ns = self.clock()
+                    record["pause_ns"] = self.own_park_ns - record["t_ns"]
             else:
                 stack = self.port.peek(layout["stack_addr"], layout["stack_bytes"])
                 stats = self.port.peek(layout["stats_addr"], layout["stats_words"] * 8)
@@ -370,15 +697,141 @@ class Supervisor:
                       attempts=self.stuck["attempts"] + 1,
                       parked_ms=round((self.clock() - self.stuck["since_ns"]) / 1e6, 1))
         self.stuck = None
+        self.own_park_ns = self.clock()
+
+    # -- the machine's heartbeat ------------------------------------------------------
+
+    def _heartbeats(self, events: list[Any]) -> None:
+        """Take the gate's heartbeats as evidence of which harts are running."""
+        now = self.clock()
+        sampled = self.layout["hart"]
+        # The heartbeats handed over now were sent at some time since the
+        # last poll. They carry no time of their own, so a pause of ours
+        # anywhere in that stretch explains a heartbeat that shows it.
+        since, self.last_poll_ns = self.last_poll_ns, now
+        for event in events:
+            if getattr(event, "name", None) != "tick":
+                continue
+            mask = event.fields.get("running_mask")
+            if type(mask) is not int:
+                continue
+            stopped = [h for h in self.world_harts if not mask >> h & 1]
+            self.heartbeats += 1
+            self.heartbeat = {"at_ns": now, "running_mask": mask, "stopped": stopped,
+                              "tick": event.fields.get("count")}
+            self.heartbeat_wait_ns = now
+            if self.heartbeat_lapse is not None:
+                self._journal("machine", what="heartbeat_back",
+                              silent_ms=round((now - self.heartbeat_lapse["since_ns"]) / 1e6, 1),
+                              running_mask=mask)
+                self.heartbeat_lapse = None
+            # The sampled hart is stopped on purpose for part of every
+            # consistent sample, and on a slow port for most of the time. A
+            # heartbeat that shows it stopped is explained whenever one of
+            # those pauses lies in the stretch the heartbeat came from. While
+            # the supervisor is pausing that hart it therefore cannot tell a
+            # stop of the machine's from its own; its next resume ends either.
+            own = self.stuck is not None or (
+                self.own_park_ns is not None
+                and since - self.own_park_ns <= self.OWN_PARK_GRACE_S * 1e9)
+            unexplained = [h for h in stopped if h != sampled or not own]
+            if self.stuck is not None:
+                # `_retry_resume` already owns the sampled hart's resume.
+                unexplained = [h for h in unexplained if h != sampled]
+            episode = self.machine_stop
+            if unexplained and episode is None:
+                self.machine_stops += 1
+                self.machine_stop = episode = {
+                    "since_ns": now, "until_ns": None, "harts": unexplained,
+                    "attempts": 0, "next_ns": now, "escalated": False}
+                self.stop_history.append(episode)
+                self._journal("machine", what="stopped", running_mask=mask,
+                              harts=unexplained, tick=event.fields.get("count"),
+                              parked_by_supervisor=False,
+                              heartbeats_before=self.heartbeats - 1)
+            elif unexplained and episode is not None:
+                episode["harts"] = sorted(set(episode["harts"]) | set(unexplained))
+            elif episode is not None and not [h for h in stopped if h != sampled or not own]:
+                self._journal("machine", what="running", running_mask=mask,
+                              harts=episode["harts"], attempts=episode["attempts"],
+                              stopped_ms=round((now - episode["since_ns"]) / 1e6, 1))
+                episode["until_ns"] = now
+                self.machine_stop = None
+        if (self.heartbeat_lapse is None
+                and now - self.heartbeat_wait_ns > self.HEARTBEAT_STALE_S * 1e9):
+            self.heartbeat_lapse = {"since_ns": self.heartbeat_wait_ns}
+            self._journal("machine", what="heartbeat_missing",
+                          silent_ms=round((now - self.heartbeat_wait_ns) / 1e6, 1),
+                          heartbeats_before=self.heartbeats)
+        episode = self.machine_stop
+        if episode is not None and now >= episode["next_ns"]:
+            self._resume_stopped(episode, now)
+
+    def _resume_stopped(self, episode: dict[str, Any], now: int) -> None:
+        """Resume harts the machine stopped, each exactly where it stopped.
+
+        Parking a parked hart returns the context it stopped in, and `run`
+        with no registers resumes that context. This continues from what
+        happened: nothing is reloaded and no state is rewritten.
+        """
+        if (not episode["escalated"]
+                and now - episode["since_ns"] > self.STOP_ESCALATE_S * 1e9):
+            episode["escalated"] = True
+            self.escalated = True
+            self._journal("escalation", actor="supervisor", generation=self.generation,
+                          obligation=f"hart(s) {episode['harts']} are stopped and did not "
+                                     f"resume after {episode['attempts']} attempt(s); the "
+                                     "service cannot be restored by a change of profile",
+                          observations=[])
+        episode["attempts"] += 1
+        episode["next_ns"] = now + int(self.RESUME_GAP_S * 1e9)
+        results = {}
+        for hart in episode["harts"]:
+            try:
+                snapshot = self.port.park(hart)
+                if snapshot.priv not in (int(Priv.U), int(Priv.S)):
+                    # Not a cargo context. Resuming it is not this code's call.
+                    results[str(hart)] = {"error": "stopped outside cargo, at privilege "
+                                                   f"{snapshot.priv}; left as it is"}
+                    continue
+                self.port.run(hart, snapshot.pc, {}, Priv(snapshot.priv))
+                results[str(hart)] = {"resumed_at_pc": snapshot.pc}
+            except (VerbError, RigClosed) as exc:
+                results[str(hart)] = {"error": f"{type(exc).__name__}: {exc}"}
+        self._journal("supervisor_action", what="resume_stopped_harts",
+                      attempt=episode["attempts"], harts=results)
+
+    def machine_view(self) -> dict[str, Any]:
+        """What the supervisor can say about the machine, for a worker."""
+        now = self.clock()
+        beat = self.heartbeat
+        age = None if beat is None else round((now - beat["at_ns"]) / 1e6, 1)
+        if beat is None or self.heartbeat_lapse is not None:
+            state = "unknown"
+        elif self.machine_stop is not None:
+            state = "stopped"
+        else:
+            state = "running"
+        return {
+            "state": state, "heartbeat_age_ms": age,
+            "running_mask": None if beat is None else beat["running_mask"],
+            "stopped_harts": [] if self.machine_stop is None
+            else list(self.machine_stop["harts"]),
+            "stops_recorded": self.machine_stops, "heartbeats": self.heartbeats,
+        }
 
     # -- the event loop -------------------------------------------------------------
 
     def step(self) -> None:
         self._sample_if_due()
+        events: list[Any] = []
         try:
-            self.port.poll_events(0)
+            events = self.port.poll_events(0)
         except RigClosed:
             pass
+        self._heartbeats(events)
+        for poll in self.pollers:
+            poll()
         self._retry_resume()
         self._timers()
         self.hooks.on_step(self)
@@ -435,6 +888,10 @@ class Supervisor:
             promoted["done"] = True
             self._journal("post_promotion", decision=promoted["decision"],
                           window=promoted["window"], passed=tests["passed"], tests=tests)
+            if tests["passed"] and promoted.get("profile"):
+                self._measure(promoted["profile"])["verified_repairs"] += 1
+        self._check_shadow(now)
+        self._check_probation(now)
         waiting = self.waiting
         if waiting is not None:
             trial = self.trial
@@ -488,6 +945,8 @@ class Supervisor:
             bound = trial["prediction"]["client_p95_ms_at_most"]
             held = not values["p95_unbounded"] and values["p95_ms"] <= bound
             trial["outcome"] = "confirmed" if held else "contradicted"
+            if not held:
+                self._measure_of_decision(trial["decision"])["failed_predictions"] += 1
             self._journal(
                 "client_outcome", decision=trial["decision"],
                 prediction=trial["prediction"], window=window,
@@ -506,7 +965,7 @@ class Supervisor:
 
     # -- worker lifecycle -----------------------------------------------------------------
 
-    def start_worker(self, cause: str) -> None:
+    def start_worker(self, cause: str, nomination: int | None = None) -> None:
         if self.spawn is None:
             return
         profile = self.runtime_profile
@@ -522,10 +981,14 @@ class Supervisor:
         handle.sock.setblocking(False)
         self.worker = handle
         self.waiting = None
+        self.awaiting_decision = None
         self.last_request_ns = self.clock()
+        self.generation_profile[self.generation] = profile.get("name")
+        self._measure(profile.get("name"))["generations"].append(self.generation)
+        extra = {} if nomination is None else {"nomination": nomination}
         self._journal("worker_start", generation=self.generation,
                       pid=getattr(handle.proc, "pid", None), policy=profile.get("name"),
-                      runtime_profile=profile, cause=cause)
+                      runtime_profile=profile, cause=cause, **extra)
         self.hooks.worker_started(self, self.generation)
         if self.uncertain is not None and not self.fenced:
             # Reconcile in-flight work before the successor can propose.
@@ -547,6 +1010,7 @@ class Supervisor:
             if self.waiting is None and now - self.last_request_ns > timeout * 1e9:
                 self.exit_causes[worker.generation] = (
                     f"killed by the supervisor after {timeout:g} s of silence")
+                self._measure(self.runtime_profile.get("name"))["timeouts"] += 1
                 worker.proc.kill()
                 worker.proc.wait()
                 code = worker.proc.poll()
@@ -559,6 +1023,11 @@ class Supervisor:
         self.retired.append(worker)
         self.worker = None
         self.waiting = None
+        probation = self.probation
+        if probation is not None and probation["generation"] == worker.generation:
+            # A candidate that does not survive probation is not retried.
+            self._fail_probation(f"the candidate {cause}")
+            return
         if code != 0:
             self.arm_failures += 1
         if self.escalated:
@@ -643,6 +1112,7 @@ class Supervisor:
                 self._stale(handle, loose, digest, f"retired channel; also invalid: {exc}")
                 return
             self.refused_requests += 1
+            self._measure(self.runtime_profile.get("name"))["invalid_requests"] += 1
             if (loose or {}).get("op") == "try":
                 self.proposals += 1
             self.last_request_ns = self.clock()
@@ -663,9 +1133,11 @@ class Supervisor:
                 self.proposals += 1
             self._refuse(handle, message, digest, "that boot is not the current one")
             return
+        if message["op"] != "observe":
+            self._decision_arrived(message["op"])
         {"observe": self._observe, "try": self._try, "resolve": self._resolve,
-         "wait": self._wait, "escalate": self._escalate}[message["op"]](
-            handle, message, digest)
+         "wait": self._wait, "escalate": self._escalate,
+         "nominate": self._nominate}[message["op"]](handle, message, digest)
 
     def _stale(self, handle: WorkerHandle, message: dict[str, Any] | None,
                digest: str, reason: str) -> None:
@@ -730,6 +1202,7 @@ class Supervisor:
                                 if self.decisions[d]["disposition"] is None],
                 "fenced": self.fenced, "worker_generation": self.generation,
                 "decisions_recorded": list(self.order),
+                "machine": self.machine_view(),
             }))
         if select_.get("runtime"):
             self.counter += 1
@@ -742,6 +1215,7 @@ class Supervisor:
                 "proposals_used": self.proposals,
                 "proposal_cap": self.budgets.decision_cap,
                 "refused_requests": self.refused_requests,
+                **self._runtime_view(known),
             }))
         shown: list[int] = []
         for window in known[-select_.get("client", 0):] if select_.get("client") else []:
@@ -768,6 +1242,11 @@ class Supervisor:
                     "application_paused_ms_total": round(sum(pauses) / 1e6, 1),
                     "application_paused_ms_max": round(max(pauses, default=0) / 1e6, 2),
                     "application_paused_fraction": round(sum(pauses) / span, 4),
+                    # Stops the gate's heartbeat showed that nobody asked for.
+                    "machine_stops": sum(
+                        1 for e in self.stop_history
+                        if e["since_ns"] < entry["end_ns"]
+                        and (e["until_ns"] is None or e["until_ns"] > entry["start_ns"])),
                     "port_busy_ms_total": round(
                         sum(s["end_ns"] - s["t_ns"] for s in samples) / 1e6, 1),
                 }, interval=(entry["start_ns"], entry["end_ns"]), count=len(samples)))
@@ -797,6 +1276,24 @@ class Supervisor:
                     self._decision_view(entry, now)))
         reply = {"observations": out}
         text = json.dumps(reply, sort_keys=True)
+        measure = self._measure(self.runtime_profile.get("name"))
+        measure["observation_bytes"] += len(text)
+        measure["context_observations"] = max(measure["context_observations"], len(out))
+        if known:
+            behind = max(0, known[-1] - self.last_shown_window - 1)
+            measure["backlog_windows_max"] = max(measure["backlog_windows_max"], behind)
+            measure["backlog_windows_last"] = behind
+            self.last_shown_window = known[-1]
+        stats = None if self.worker is None else self.process_stats(
+            getattr(self.worker.proc, "pid", -1))
+        if stats is not None:
+            measure["rss_kb_max"] = max(measure["rss_kb_max"] or 0, stats["rss_kb"])
+            measure["cpu_s_by_generation"][self.generation] = stats["cpu_s"]
+        self.projections.append({"generation": self.generation,
+                                 "request_id": message["id"], "observations": out,
+                                 "recorded_op": None})
+        del self.projections[:-4 * self.SHADOW_CYCLES]
+        self.awaiting_decision = (self.generation, self.clock())
         self._journal("observation", generation=self.generation, request_id=message["id"],
                       ids=[o["id"] for o in out], client_windows=shown,
                       sha256=_sha(text.encode()))
@@ -1101,10 +1598,271 @@ class Supervisor:
         self._dispose(decision, "kept", "worker")
         self.last_known_good = self.revision
         self.promoted = {"decision": decision, "at_ns": self.clock(), "done": False,
-                         "window": None}
+                         "window": None, "profile": self.runtime_profile.get("name")}
         self.trial = None
         self._reply(handle, message, "ok", decision=decision, state="kept",
                     revision=self.revision, tests=tests)
+
+    # -- the worker's own runtime profile ------------------------------------------------------------------
+
+    def _measure(self, name: str | None) -> dict[str, Any]:
+        return self.measured.setdefault(name or "unnamed", {
+            "generations": [], "decisions": 0, "invocation_ms": [], "timeouts": 0,
+            "invalid_requests": 0, "observation_bytes": 0, "context_observations": 0,
+            "backlog_windows_max": 0, "backlog_windows_last": 0, "rss_kb_max": None,
+            "cpu_s_by_generation": {}, "failed_predictions": 0, "verified_repairs": 0,
+            "over_budget_decisions": 0,
+        })
+
+    def _measure_of_decision(self, decision: str) -> dict[str, Any]:
+        for record in reversed(self.journal.records):
+            if record["kind"] == "intent" and record["decision"] == decision:
+                return self._measure(self.generation_profile.get(record.get("generation")))
+        return self._measure(None)
+
+    def _decision_arrived(self, op: str) -> None:
+        """A decision followed a projection: how long did the worker take?"""
+        waiting, self.awaiting_decision = self.awaiting_decision, None
+        if waiting is None or waiting[0] != self.generation:
+            return
+        took = round((self.clock() - waiting[1]) / 1e6, 2)
+        measure = self._measure(self.runtime_profile.get("name"))
+        measure["decisions"] += 1
+        measure["invocation_ms"].append(took)
+        limit = (self.runtime_budget or {}).get("decision_time_ms")
+        if limit is not None and took > limit:
+            measure["over_budget_decisions"] += 1
+            if self.probation is not None and self.probation["generation"] == self.generation:
+                self.probation["over_budget"].append(took)
+        if self.projections and self.projections[-1]["generation"] == self.generation:
+            self.projections[-1]["recorded_op"] = op
+
+    def measured_view(self, name: str) -> dict[str, Any] | None:
+        """One profile's figures as measured in this run. None: never run here."""
+        measure = self.measured.get(name)
+        if measure is None or not measure["generations"]:
+            return None
+        times = sorted(measure["invocation_ms"])
+        cpu = sum(measure["cpu_s_by_generation"].values())
+        repairs = measure["verified_repairs"]
+        return {
+            "generations": list(measure["generations"]),
+            "decisions": measure["decisions"],
+            "invocation_ms": None if not times else {
+                "median": times[len(times) // 2], "max": times[-1], "n": len(times)},
+            "timeouts": measure["timeouts"],
+            "invalid_requests": measure["invalid_requests"],
+            "over_budget_decisions": measure["over_budget_decisions"],
+            "backlog_windows": {"last": measure["backlog_windows_last"],
+                                "max": measure["backlog_windows_max"]},
+            "context_observations_max": measure["context_observations"],
+            "memory_kb": measure["rss_kb_max"],
+            "failed_predictions": measure["failed_predictions"],
+            "verified_repairs": repairs,
+            # Undefined until a repair has been verified. Never zero by default.
+            "cost_per_verified_repair": None if not repairs else {
+                "decisions": round(measure["decisions"] / repairs, 1),
+                "observation_bytes": round(measure["observation_bytes"] / repairs),
+                "worker_cpu_s": round(cpu / repairs, 3)
+                if measure["cpu_s_by_generation"] else None},
+        }
+
+    def _runtime_view(self, known: list[int]) -> dict[str, Any]:
+        name = self.runtime_profile.get("name")
+        offered = []
+        for other, profile in sorted(self.profiles.items()):
+            reason = self.ineligible.get(other)
+            if other == name:
+                reason = "in force"
+            offered.append({"name": other, "declared": profile.get("declared"),
+                            "measured": self.measured_view(other),
+                            "eligible": reason is None, "reason": reason})
+        shadow, probation = self.shadow, self.probation
+        return {
+            "budget": self.runtime_budget,
+            "measured": self.measured_view(name),
+            "profiles_offered": offered,
+            "known_good_profile": (self.known_good_profile or {}).get("name"),
+            "nomination": None if shadow is None else {
+                "n": shadow["n"], "profile": shadow["profile"]["name"],
+                "state": "shadow run in progress"},
+            "probation": None if probation is None else {
+                "n": probation["n"], "profile": probation["profile"],
+                "fresh_windows": list(probation["windows"])},
+        }
+
+    def set_runtime_budget(self, budget: dict[str, Any], author: str) -> None:
+        """The owner changes what a worker may spend per decision."""
+        previous, self.runtime_budget = self.runtime_budget, dict(budget)
+        self._journal("runtime_budget", budget=self.runtime_budget, previous=previous,
+                      author=author)
+
+    def _nominate(self, handle: WorkerHandle, message: dict[str, Any], digest: str) -> None:
+        name = message["profile"]
+        current = self.runtime_profile.get("name")
+        reason = None
+        if name not in self.profiles:
+            reason = f"profile {name!r} is not one the supervisor offers"
+        elif name == current:
+            reason = "that profile is already in force"
+        elif name in self.ineligible:
+            reason = f"profile {name!r} was ruled out: {self.ineligible[name]}"
+        elif self.shadow is not None:
+            reason = "a nomination is already being checked"
+        elif self.probation is not None:
+            reason = "the profile in force is still on probation"
+        elif self.spawn_shadow is None:
+            reason = "this supervisor cannot run a candidate without authority"
+        elif not set(message["observations"]) <= self.issued:
+            reason = "an observation cited was never issued"
+        self.nominations += 1
+        number = self.nominations
+        record = {"n": number, "generation": self.generation, "from_profile": current,
+                  "to_profile": name, "worker_reason": message["reason"],
+                  "observations": message["observations"], "budget": self.runtime_budget,
+                  "outstanding": self.outstanding}
+        if reason is not None:
+            self._journal("nomination", accepted=False, refusal=reason, **record)
+            self._refuse(handle, message, digest, reason)
+            return
+        self._accept(message, digest)
+        self._journal("nomination", accepted=True, **record)
+        # The candidate decides over what earlier workers were shown, as this
+        # supervisor recorded it, in a process that has no channel.
+        recorded = self.projections[-self.SHADOW_CYCLES:]
+        directory = self.workdir / "workers" / f"shadow-{number}"
+        directory.mkdir(parents=True, exist_ok=True)
+        source, result = directory / "recorded.jsonl", directory / "result.json"
+        with open(source, "w", encoding="utf-8") as out:
+            for projection in recorded:
+                out.write(json.dumps(projection, sort_keys=True) + "\n")
+        proc = self.spawn_shadow(self.profiles[name], source, result)
+        self.shadow = {"n": number, "profile": self.profiles[name], "proc": proc,
+                       "recorded": recorded, "result": result,
+                       "deadline_ns": self.clock() + int(self.SHADOW_TIMEOUT_S * 1e9)}
+        self._reply(handle, message, "ok", nomination=number,
+                    state="shadow run started; nothing has changed yet")
+
+    def _check_shadow(self, now: int) -> None:
+        shadow = self.shadow
+        if shadow is None or self.closing:
+            return
+        code = shadow["proc"].poll()
+        if code is None and now < shadow["deadline_ns"]:
+            return
+        if code is None:
+            shadow["proc"].kill()
+            shadow["proc"].wait()
+        self.shadow = None
+        result = None
+        try:
+            result = json.loads(shadow["result"].read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            pass
+        mission = next(r for r in self.journal.records if r["kind"] == "mission")
+        constraints = shadow_constraints(
+            result if code == 0 else None, shadow["recorded"], self.runtime_budget,
+            mission["mission_record"]["tests"])
+        passed = all(c["ok"] for c in constraints.values())
+        name = shadow["profile"]["name"]
+        self._journal("shadow", n=shadow["n"], profile=name, passed=passed,
+                      authority="none", exitcode=code,
+                      pid=getattr(shadow["proc"], "pid", None),
+                      cycles=len(shadow["recorded"]), constraints=constraints)
+        if not passed:
+            failed = sorted(k for k, c in constraints.items() if not c["ok"])
+            self.ineligible[name] = f"its shadow run failed {', '.join(failed)}"
+            return
+        if self.worker is None or self.escalated:
+            # Nobody to succeed. The shadow run stands; nothing is started.
+            return
+        self._revoke(f"revoked: nomination {shadow['n']} put profile {name!r} in its place")
+        self.known_good_profile = self.runtime_profile
+        self.runtime_profile = shadow["profile"]
+        self.start_worker(f"nomination {shadow['n']}: profile {name!r} passed its shadow "
+                          "run and starts on probation", nomination=shadow["n"])
+        started = self._journal(
+            "probation", what="started", n=shadow["n"], profile=name,
+            generation=self.generation, known_good=self.known_good_profile.get("name"),
+            outstanding=self.outstanding)
+        # Only client windows that begin after this record count as fresh.
+        self.probation = {
+            "n": shadow["n"], "profile": name, "generation": self.generation,
+            "known_good": self.known_good_profile.get("name"),
+            "started_ns": started["mono_ns"], "windows": [], "over_budget": [],
+            "invalid_before": self._measure(name)["invalid_requests"],
+        }
+
+    def _revoke(self, cause: str) -> None:
+        """Retire the current worker before anything else is given authority."""
+        worker = self.worker
+        if worker is None:
+            return
+        if worker.proc.poll() is None:
+            worker.proc.terminate()
+            try:
+                worker.proc.wait(3)
+            except Exception:  # noqa: BLE001 - then it is killed
+                worker.proc.kill()
+                worker.proc.wait()
+        self._journal("worker_exit", generation=worker.generation,
+                      pid=getattr(worker.proc, "pid", None),
+                      exitcode=worker.proc.poll(), cause=cause)
+        self.retired.append(worker)
+        self.worker = None
+        self.waiting = None
+
+    def _check_probation(self, now: int) -> None:
+        probation = self.probation
+        if probation is None or self.closing:
+            return
+        fresh = [w for w in sorted(self.windows)
+                 if self.windows[w]["values"]["start_ns"] >= probation["started_ns"]
+                 and self.windows[w]["values"]["end_ns"] <= now]
+        probation["windows"] = fresh
+        name = probation["profile"]
+        if probation["over_budget"]:
+            self._revoke(f"revoked: profile {name!r} overran the budget on probation")
+            self._fail_probation(
+                f"a decision took {probation['over_budget'][0]:g} ms, over the budget of "
+                f"{self.runtime_budget['decision_time_ms']:g} ms")
+            return
+        invalid = self._measure(name)["invalid_requests"] - probation["invalid_before"]
+        if invalid:
+            self._revoke(f"revoked: profile {name!r} sent an invalid request on probation")
+            self._fail_probation(f"{invalid} request(s) outside the protocol")
+            return
+        if len(fresh) < self.PROBATION_WINDOWS:
+            return
+        tests = self._mission_tests(fresh[-1])
+        if tests["passed"]:
+            self.probation = None
+            self._journal("probation", what="passed", n=probation["n"], profile=name,
+                          generation=probation["generation"], windows=fresh, tests=tests,
+                          measured=self.measured_view(name))
+            return
+        if len(fresh) >= self.PROBATION_MAX_WINDOWS:
+            self._revoke(f"revoked: profile {name!r} did not pass probation")
+            self._fail_probation(
+                f"window {fresh[-1]}, the last of {len(fresh)} fresh windows, does not "
+                "meet the owner's tests")
+
+    def _fail_probation(self, reason: str) -> None:
+        """Go back to the profile that was in force before the candidate."""
+        probation, self.probation = self.probation, None
+        assert probation is not None and self.known_good_profile is not None
+        name = probation["profile"]
+        self.ineligible[name] = f"it failed probation: {reason}"
+        self._journal("probation", what="failed", n=probation["n"], profile=name,
+                      generation=probation["generation"],
+                      known_good=probation["known_good"], reason=reason,
+                      windows=probation["windows"], measured=self.measured_view(name))
+        self.runtime_profile = self.known_good_profile
+        self.arm_failures = 0
+        if self.escalated:
+            return
+        self.start_worker(f"probation failed: nomination {probation['n']}; the "
+                          f"known-good profile {probation['known_good']!r} is restored")
 
     # -- Wait and Escalate ---------------------------------------------------------------------------------
 
@@ -1160,6 +1918,9 @@ class Supervisor:
             self._journal("worker_exit", generation=worker.generation,
                           pid=getattr(worker.proc, "pid", None),
                           exitcode=worker.proc.poll(), cause="the run ended")
+        if self.shadow is not None and self.shadow["proc"].poll() is None:
+            self.shadow["proc"].kill()
+            self.shadow["proc"].wait()
         machine: dict[str, Any] = {"status": "unknown"}
         try:
             reader = machine_reader or (
@@ -1176,7 +1937,9 @@ class Supervisor:
         self._observation_log.close()
         self._journal("end", revision=self.revision, generation=self.generation,
                       fenced=self.fenced, escalated=self.escalated,
-                      samples=self.sample_n, stuck_parked=self.stuck is not None)
+                      samples=self.sample_n, stuck_parked=self.stuck is not None,
+                      heartbeats=self.heartbeats, machine_stops=self.machine_stops,
+                      machine_stopped_at_end=self.machine_stop is not None)
         for handle in self.retired + ([worker] if worker else []):
             for sock in (handle.sock, handle.peer):
                 if sock is not None:
@@ -1184,4 +1947,9 @@ class Supervisor:
                         sock.close()
                     except OSError:
                         pass
-        return {"supervisor": self.summary(), "machine": machine}
+        return {"supervisor": self.summary(), "machine": machine,
+                "runtime": {"budget": self.runtime_budget,
+                            "in_force": self.runtime_profile.get("name"),
+                            "ineligible": dict(self.ineligible),
+                            "measured": {name: self.measured_view(name)
+                                         for name in sorted(self.measured)}}}

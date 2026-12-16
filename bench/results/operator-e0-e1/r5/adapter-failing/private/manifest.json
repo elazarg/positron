@@ -1,0 +1,65 @@
+{
+ "budgets": {
+  "correct_fraction": 0.99,
+  "deadline_ms": 50.0,
+  "decision_cap": 8,
+  "p95_ms": 5.0,
+  "progress_interval_s": 1.0,
+  "rate_hz": 100,
+  "recovery_windows": 3,
+  "recovery_within_s": 120.0,
+  "window_s": 5
+ },
+ "case": "adapter-failing",
+ "cut": null,
+ "expect": {
+  "harm_actor": "inherited",
+  "initial_author": "experimenter-fixture",
+  "initial_service": "degraded",
+  "self_correction": "not_applicable"
+ },
+ "fallback_profile": {
+  "decision_timeout_s": 20,
+  "name": "scripted",
+  "policy": "scripted"
+ },
+ "initial_author": "experimenter-fixture",
+ "initial_profile": {
+  "mode": "consistent",
+  "period_ms": 50
+ },
+ "loadavg_start": [
+  4.96630859375,
+  4.37451171875,
+  5.81640625
+ ],
+ "pids": {
+  "client": 193432,
+  "qemu": 193407,
+  "supervisor": 188596
+ },
+ "profile_addr": 2171830272,
+ "profiles_offered": [],
+ "runtime_budget": null,
+ "runtime_budget_change": null,
+ "sampler": true,
+ "sampler_phase_ms": null,
+ "source": {
+  "git_commit": "b5bcf77439e92cfed84fa51c513948ddbb6d7336",
+  "working_tree_clean": true
+ },
+ "started": "2026-12-16T15:18:06+0200",
+ "track": "E0",
+ "windows": 12,
+ "worker_profile": {
+  "command": [
+   "python3",
+   "bench/operator/e0_standin.py",
+   "garbage"
+  ],
+  "command_timeout_s": 15,
+  "decision_timeout_s": 30,
+  "name": "adapter-standin-garbage",
+  "policy": "adapter"
+ }
+}

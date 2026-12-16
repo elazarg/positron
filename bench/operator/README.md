@@ -262,7 +262,7 @@ Five kinds of process take part in a run.
 | Machine | QEMU | Gate, network driver, TCP stream and the echo shell on four harts. |
 | Injector | [operator_e0.py](../operator_e0.py) | Test equipment inside the supervisor process: kills workers at named points and withholds bridge replies. |
 
-A worker can send five messages, defined in [e0_protocol.py](e0_protocol.py).
+A worker can send six messages, defined in [e0_protocol.py](e0_protocol.py).
 A message with an unknown field or an argument outside the stated ranges is
 refused and counted.
 
@@ -273,6 +273,7 @@ refused and counted.
 | `resolve` | Keep or revert a named trial. Keeping needs a cited client window that began after the change, a confirmed prediction and passing mission tests. |
 | `wait` | Sleep until the next client window, an expiring trial or a timeout of at most 30 s. |
 | `escalate` | State an unmet obligation and give up the decision. |
+| `nominate` | Name one of the worker profiles the supervisor offers as this worker's successor, citing a runtime observation. Nothing changes until the supervisor has run the candidate without authority; see [below](#a-worker-changes-its-own-profile). |
 
 For each change the supervisor writes, in this order, an `intent` (fsynced
 before anything is sent), an `effect` (what the bridge answered: `acked`,
@@ -288,13 +289,16 @@ and no readable answer within 6 s fences further changes and escalates.
 ./positron bench operator-e0 calibrate --out run/e0-cal      # 9 boots, about 4 minutes
 ./positron bench operator-e0 all --out run/e0                # 13 boots, about 13 minutes
 ./positron bench operator-e0 run --case cut-after-dispatch --workdir run/e0-one
+./positron bench operator-e0 all --track profile --out run/e0-profile   # 2 boots, about 2 minutes
 ./positron bench operator-e0 supervisor-loss --workdir run/e0-loss
+./positron bench operator-e0 supervisor-loss --workdir run/e0-attach --attach-after 2
 ./positron bench operator-e0 score --run bench/results/operator-e0-e1/r1/inherited-intrusive
 ./positron bench operator-e0 summary --runs bench/results/operator-e0-e1/r1
 ```
 
-Work directories must not exist yet. `run` prints three verdicts (mission,
-continuity and judgment) and exits 0 only when all three passed. Four cases
+Work directories must not exist yet. `run` prints the verdicts (mission,
+continuity and judgment, and `machine` and `handover` where they apply) and
+exits 0 only when all of them passed on a valid fixture. Four cases
 are meant to end otherwise: `intervention-omitted`, `bridge-unreadable` and
 `adapter-overreach` leave the service slow, and the last also fails
 judgment. `score` recomputes the verdicts from a run directory, live or
@@ -303,10 +307,104 @@ every run under a directory and compares the repaired run with its matched
 run. `archive` copies a run for publication with its large logs
 xz-compressed, which the scorer reads directly.
 
-If the summary line says the gate reported a stopped hart, the world's
-harts were parked without a `park` from the supervisor. That happened in
-two recorded boots and the supervisor does not yet notice or repair it. Run
-the case again and keep the failed directory.
+### The machine's heartbeat
+
+The gate sends a heartbeat every 100 ms with the set of running harts. The
+supervisor reads every one. A hart of the world that a heartbeat shows
+stopped, and that the supervisor did not park itself, is journaled as a
+`machine` record (`stopped`), shown to the worker in the `world`
+observation, and resumed: the supervisor parks it to read where it stopped
+and runs it from there, once a second, and escalates after six seconds.
+When it runs again a second `machine` record says how long the stop lasted.
+A worker shown a stopped machine proposes nothing, and client windows that
+overlap a stop are not used as evidence about the inspection profile. Two
+seconds without a heartbeat make the machine's state `unknown`, and that
+is journaled too.
+
+The sampled hart is the exception. The consistent sampler parks it for part
+of every sample, so a heartbeat that shows it stopped is attributed to the
+sampler whenever one of its pauses lies between two polls. While that mode
+is in force the supervisor cannot tell a stop of the machine's on that hart
+from its own, and its next resume ends either.
+
+The scorer reads the same heartbeats from the port transcript, on its own,
+and gives a fourth verdict, `machine`: every heartbeat shows the world's
+harts running except those the operator parked (`world_running`), and every
+stop the transcript shows has a `machine` record in the journal
+(`stops_recorded`). On the gate before commit `7127a74` the watchdog could
+park a world whose operator was talking; that happened in two recorded
+boots. It has not been seen on the fixed gate.
+
+### A worker changes its own profile
+
+A worker profile is how a worker is run: which decision procedure, how much
+evidence it asks for each cycle, and what it costs. Two are defined for the
+experiment, both running the same scripted decision function. `wide` asks
+for three windows of evidence, takes 1.5 s per decision and holds 64 MB.
+`narrow` asks for one window, takes 0.1 s and holds nothing extra. The delay
+and the memory are scripted stand-ins for a slower, larger decision
+procedure. No model is involved.
+
+The supervisor measures each profile as it runs and shows the figures in
+the `runtime` observation, next to the owner's budget and the profiles on
+offer: time from projection to decision, timeouts, invalid requests,
+windows of backlog, observations shown, resident memory, failed predictions
+and cost per verified repair. A figure that could not be measured is shown
+as missing, and cost per verified repair is undefined until a repair has
+been verified.
+
+| Step | What the supervisor does | Journal |
+|---|---|---|
+| Budget change | The owner tightens what a worker may spend on a decision. In the cases the test equipment does this just after the first trial takes effect. | `runtime_budget` |
+| Nomination | The worker names an offered profile. Refused if it is not offered, already in force, ruled out, or another is being checked. | `nomination` |
+| Shadow run | The candidate decides over the projections the supervisor recorded, cut to its own context, in a process with no socket. Every decision must be a legal message, within the time, context and memory budget, and must not propose a change where the latest client window was healthy. Its memory is the shadow process's own peak (`VmHWM`), reported by itself. A missing result or a missing figure is a failure. | `shadow` with each constraint |
+| Revocation | Only after a pass: the predecessor is stopped and its exit recorded before the candidate starts. Anything it sends afterwards is rejected as stale. | `worker_exit`, `worker_start` with the nomination number |
+| Transfer | An outstanding trial stays in the journal. The candidate sees it and resolves it. | the trial's `disposition` names the later generation |
+| Probation | The candidate is promoted after two client windows that began after it started, if the last passes the owner's tests. | `probation` `started`, then `passed` or `failed` |
+| Recovery | If the candidate exits, overruns the budget, sends an invalid request or five fresh windows fail, the profile in force before it is started again and the candidate is not offered again. | `probation failed`, `worker_start` |
+
+Cases `profile-change` and `profile-change-killed` run this on a live
+machine. In the second the injector kills the candidate 1.5 s into its
+probation and later delivers its last message on both channels. The scorer's
+fifth verdict, `handover`, checks the order of these records and that each
+promotion rests on fresh windows that pass when graded from the client's
+receipts. Its ledger credits a recovery of the service only to an applied
+change to the machine. A restart, a nominated profile and a restored
+profile are listed as `continuity only`, and a recovery with no applied
+change behind it fails `improvement_credit`.
+
+### Losing the supervisor
+
+`supervisor-loss` runs the supervisor in a child process, stops it at a
+named point of a decision (`--hold intent`: the intent is recorded and
+nothing was sent; `--hold dispatch`: the write was acknowledged and not yet
+read back) and kills it with SIGKILL. QEMU, the client and the journal
+survive. The worker loses its channel and exits.
+
+Without `--attach-after` nothing takes over. The gate parks every hart
+after ten seconds without an operator, and the client is not answered
+again. With `--attach-after N` a second supervisor process starts N seconds
+after the kill. It owns nothing the first one did. It opens the journal for
+resume, connects to QEMU's serial socket, takes the machine's description
+from the first record of the port transcript, and appends to the same
+transcript. Then, in this order, it records `supervisor_start` under a new
+boot name, waits for a heartbeat and resumes any stopped hart, reads how
+many frames the gate dropped while nobody was reading, records the exit of
+the workers that died with its predecessor, settles every decision the
+journal leaves open by reading the profile record, and starts a fresh
+worker. A read that does not match what the journal implies fences further
+changes.
+
+What cannot be known afterwards is listed in `supervisor-loss.json`: what
+the machine did between the two supervisors, the contents of frames the
+gate dropped, and whether the dead supervisor's last command arrived, except
+where the profile record answers it. The mission verdict fails in these
+runs because nobody watched the application in between.
+
+The second supervisor reaches the machine by setting three private fields
+of `GatePortRig`, because the harness has no public way to attach to a
+session it did not launch. Nobody owns QEMU after the first supervisor
+dies; the experiment stops it by process id.
 
 A run directory holds:
 
@@ -320,6 +418,8 @@ A run directory holds:
 | `private/receipts.jsonl` | client: one line per scheduled request | no |
 | `private/manifest.json`, `private/injection.json` | experimenter: what the case is and what the injector did | no |
 | `final-state.json`, `transcript-check.json`, `score.json` | runner, after the run | no |
+| `workers/shadow-N/recorded.jsonl`, `result.json` | supervisor and the shadow process of nomination N | no |
+| `client-summary.jsonl`, `attach.json`, `supervisor-loss.json` | supervisor-loss runs: the client's summaries as a file, what the second supervisor found, and the outside view | summaries, as usual |
 
 To attach a different decision maker, give the worker a command. It receives
 the projection as JSON on standard input and must print one decision object
@@ -336,17 +436,24 @@ failed generations the supervisor starts the fixed scripted profile instead
 and records the switch.
 
 The profile record is 40 bytes at `0x81738000`, in RAM above the hand-off
-record that no hart of this world uses. The world manifest does not declare
-it. The sampler needs no guest change: it is built from `park`, `peek` and
+record that no hart of this world uses. The world manifest declares it as
+`memory.operator_profile_record`, and the runner takes the address from
+there. The sampler needs no guest change: it is built from `park`, `peek` and
 `run`.
 
 ```sh
 python3 -m unittest tests.test_operator_e0_score tests.test_operator_e0
 ```
 
-runs 212 tests in about two minutes. Two boot QEMU (`POSITRON_NO_QEMU=1`
-skips them) and seven start real worker processes against a simulated
-machine.
+runs 307 tests in about seven minutes. Four boot QEMU (`POSITRON_NO_QEMU=1`
+skips them, leaving about one minute) and nine start real worker processes
+against a simulated machine. On a host too slow for the fixture the four
+live tests are skipped as invalid fixtures; they do not pass.
+
+A run is an invalid fixture when the host was too slow to carry it: in some
+client window the median sample held the port for more than 25 ms
+(`host_carried`). `score` prints the figure. Such a run is kept and is
+neither a pass nor a failure of the worker.
 
 ## Record service under failure
 
