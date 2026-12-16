@@ -48,7 +48,8 @@ Order 3 and the research row have not started.
   lacks. The [hosted two-computer loop](bench/results/X86-WORLD.md) is
   measured in emulation with scripted workers: a relay attaches to a VM it
   does not own, and the world survives replacement of the worker, of the
-  relay and of both. E3 is being built. A resident copy of the scripted
+  relay and of both. [E3](bench/results/OPERATOR-E3.md) compares a fixed
+  policy with the scripted worker on 22 incidents. A resident copy of the scripted
   worker [shadows the external one](bench/results/OPERATOR-E4-RESIDENT.md)
   with no authority. No worker model has run.
 - **Research: specialization measured once.** A
@@ -675,6 +676,17 @@ the mission even if a small program meets it more cheaply.
    controls across all arms. Score client outcomes, operator continuity and
    decision quality independently. Publish the external reference bundle,
    including failed trials and the full bill of host dependencies.
+   *Status, 16 December 2026:* run in two of three arms
+   ([report](bench/results/OPERATOR-E3.md)). No record was lost in 88
+   trials. A fixed policy left the client outside its latency budget in all
+   38 incident trials. The scripted worker restored it in 25, never after a
+   cut of the client's network path or a slowed disk, and in all 12 trials
+   with a second cause it reverted its own correct change and escalated.
+   The model arm is not run. The latency budget is the report author's
+   choice from one calibration. Found on the way: the supervisor's
+   stale-evidence guard tries to revert the worker's change when the bridge
+   is lost, nothing decides after an escalation, and restarting the machine
+   lives in the test runner, not in the operator.
 - [ ] **E4 — Start moving inward.** Once the external worker distinguishes
    self-induced and service failures, revises a disproved diagnosis and
    resumes an interrupted repair, replay those cases with a resident decision

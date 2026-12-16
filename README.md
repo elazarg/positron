@@ -41,7 +41,9 @@ under the corrected rubrics. The first
 scripted worker only, and `./positron bench records` runs a guest
 [record service](bench/results/OPERATOR-E2.md) through lost replies, full
 media, failed writes and power cuts, scored from an independent client's
-receipts. A [resident copy of the scripted worker](bench/results/OPERATOR-E4-RESIDENT.md)
+receipts. In [E3](bench/results/OPERATOR-E3.md) records survived every
+kill in both arms, and a scripted worker restored service in 31 of 44
+trials against 6 for a fixed policy. A [resident copy of the scripted worker](bench/results/OPERATOR-E4-RESIDENT.md)
 shadows the external one from inside the machine with no authority;
 nothing else has moved inside. A [matched benchmark](bench/results/SPECIALIZATION-v1.md)
 against Linux shows where the system stands today: faster per request
