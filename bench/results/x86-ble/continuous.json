@@ -1,0 +1,129 @@
+{
+  "physical_usb": {
+    "files_verified": 94,
+    "files_unchanged": 92,
+    "pair_matched_after_read_only_remount": true
+  },
+  "qemu": [
+    {
+      "accel": "kvm",
+      "efi_sha256": "5df84073655ed3d0bb53bc785d88137cae73c4e64feadeddea4130a03932aaf0",
+      "physical": false,
+      "ultrasonic_mode_writes": {
+        "f3": 1,
+        "f5": 104
+      },
+      "f3": "104 QEMU PIT divisors, synthesized fundamental with noise and drift",
+      "f4": "QEMU PC speaker, 16 kHz mono PCM upsampled to 48 kHz",
+      "authenticated_status_reads": 2,
+      "wrong_pairing_key_rejected": true,
+      "typing_during_playback": true,
+      "previous_key_rejected_after_f2": true,
+      "unpaired_or_invalid_key_boots": 4
+    },
+    {
+      "accel": "tcg",
+      "efi_sha256": "5df84073655ed3d0bb53bc785d88137cae73c4e64feadeddea4130a03932aaf0",
+      "physical": false,
+      "ultrasonic_mode_writes": {
+        "f3": 1,
+        "f5": 104
+      },
+      "f3": "104 QEMU PIT divisors, synthesized fundamental with noise and drift",
+      "f4": "QEMU PC speaker, 16 kHz mono PCM upsampled to 48 kHz",
+      "authenticated_status_reads": 2,
+      "wrong_pairing_key_rejected": true,
+      "typing_during_playback": true,
+      "previous_key_rejected_after_f2": true,
+      "unpaired_or_invalid_key_boots": 4
+    }
+  ],
+  "checks": {
+    "kvm": {
+      "qr_authenticated": 2,
+      "usb_faults_recovered": 6,
+      "persistent_error": "00200504",
+      "unsupported_local_typing": true
+    },
+    "tcg": {
+      "qr_authenticated": 2,
+      "usb_faults_recovered": 6,
+      "persistent_error": "00200504",
+      "unsupported_local_typing": true
+    }
+  },
+  "columns": [
+    "connections",
+    "retries",
+    "sum"
+  ],
+  "operator_runs": {
+    "warm": [
+      4,
+      1,
+      91
+    ],
+    "kvm-16": [
+      4,
+      1,
+      91
+    ],
+    "kvm-ax211": [
+      4,
+      1,
+      91
+    ],
+    "tcg-16": [
+      4,
+      1,
+      91
+    ],
+    "tcg-ax211": [
+      4,
+      1,
+      91
+    ],
+    "readback-16": [
+      4,
+      1,
+      91
+    ],
+    "readback-ax211": [
+      4,
+      1,
+      91
+    ]
+  },
+  "timing": [
+    {
+      "accel": "kvm",
+      "physical": false,
+      "efi_sha256": "5df84073655ed3d0bb53bc785d88137cae73c4e64feadeddea4130a03932aaf0",
+      "reset_to_read_us": [
+        2017,
+        2017,
+        2018
+      ],
+      "unauthenticated": {
+        "public_reads": 8,
+        "disconnect_seconds": 15.041,
+        "reconnected": true
+      }
+    },
+    {
+      "accel": "tcg",
+      "physical": false,
+      "efi_sha256": "5df84073655ed3d0bb53bc785d88137cae73c4e64feadeddea4130a03932aaf0",
+      "reset_to_read_us": [
+        2051,
+        2055,
+        2049
+      ],
+      "unauthenticated": {
+        "public_reads": 8,
+        "disconnect_seconds": 15.187,
+        "reconnected": true
+      }
+    }
+  ]
+}

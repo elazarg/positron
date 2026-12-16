@@ -446,13 +446,13 @@ class MachineTests(unittest.IsolatedAsyncioTestCase):
             return [c for key in bytes.fromhex(text) if (c := self.lib.scan(mode, key)) >= 0]
 
         # Shift + A, release, repeated b make, Caps Lock, A, 1, Caps off,
-        # question mark, space, Tab, Backspace, Enter, extended arrow, Esc, F2, F3, F4.
-        expected = [*b"AbA1? \t\b\n\x1b", 256, 257, 258]
+        # question mark, space, Tab, Backspace, Enter, extended arrow, Esc, F2, F3, F4, F5.
+        expected = [*b"AbA1? \t\b\n\x1b", 256, 257, 258, 259]
         self.assertEqual(
             keys(
                 1,
                 "2a 1e 9e aa 30 30 b0 3a ba 1e 9e 02 82 3a ba "
-                "36 35 b5 b6 39 b9 0f 8f 0e 8e 1c 9c e0 48 e0 c8 01 81 3c bc 3d bd 3e be",
+                "36 35 b5 b6 39 b9 0f 8f 0e 8e 1c 9c e0 48 e0 c8 01 81 3c bc 3d bd 3e be 3f bf",
             ),
             expected,
         )
@@ -461,7 +461,7 @@ class MachineTests(unittest.IsolatedAsyncioTestCase):
                 0,
                 "12 1c f0 1c f0 12 32 32 f0 32 58 f0 58 1c f0 1c 16 f0 16 58 f0 58 "
                 "59 4a f0 4a f0 59 29 f0 29 0d f0 0d 66 f0 66 5a f0 5a "
-                "e0 75 e0 f0 75 76 f0 76 06 f0 06 04 f0 04 0c f0 0c",
+                "e0 75 e0 f0 75 76 f0 76 06 f0 06 04 f0 04 0c f0 0c 03 f0 03",
             ),
             expected,
         )

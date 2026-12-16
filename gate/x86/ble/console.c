@@ -51,14 +51,15 @@ static void redraw(void) {
 static void sound_label(int active) {
     box(&panel, 0, 120, 396, 9, BG);
     text(&panel, 0, 120, 1, CYAN, active == 1 ? "ULTRASONIC" :
-         active == 2 ? "AUDIBLE TONES" : "F3  ULTRASONIC    F4  AUDIBLE");
+         active == 2 ? "AUDIBLE TONES" : active == 3 ? "ULTRASONIC / RESTART" :
+         "F3  ULTRASONIC    F4  AUDIBLE    F5  ULTRASONIC / RESTART");
 }
 
 int keyboard_step(void) {
     redraw();
     int key = key_poll();
     if (visible && audio_enabled) {
-        int change = audio_step(key == 257 ? 1 : key == 258 ? 2 : 0);
+        int change = audio_step(key >= 257 ? key - 256 : 0);
         if (change) sound_label(change);
     }
     if (key >= 257) return 0;

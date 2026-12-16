@@ -47,7 +47,7 @@ int audio_step(int play) {
         note = ~0u;
     }
     if (!start) return 0;
-    u32 bits = mode == 1 ? 2 : 4, per_byte = 8 / bits;
+    u32 bits = mode == 2 ? 4 : 2, per_byte = 8 / bits;
     u64 i = (ticks() - start) / ms(20 * bits);
     if (i >= sizeof(frame) * per_byte) {
         audio_stop();
@@ -59,8 +59,10 @@ int audio_step(int play) {
     u32 shift = 8 - bits * (1 + i % per_byte);
     u32 symbol = (frame[i / per_byte] >> shift) & ((1u << bits) - 1);
     /* Native PIT divisors 59..56 select 20.22..21.31 kHz. */
-    u32 divisor = mode == 1 ? 59 - symbol : 1193182 / (1000 + 100 * symbol);
-    output(0x43, 0xb6);
+    u32 divisor = mode == 2 ? 1193182 / (1000 + 100 * symbol) : 59 - symbol;
+    /* F3 programs mode 3 once. A new divisor takes effect at a half-cycle
+     * boundary. F5 retains the original per-note restart for comparison. */
+    if (first || mode != 1) output(0x43, 0xb6);
     output(0x42, divisor);
     output(0x42, divisor >> 8);
     if (first) output(0x61, speaker() | 3);

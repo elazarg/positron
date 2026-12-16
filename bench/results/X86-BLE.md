@@ -430,6 +430,33 @@ on read-only remount, including the pairing key. Both USB readback boots
 returned 91. The separate self-test and numeric operator builds share the
 drawing code and passed their boot and link checks.
 
+### Continuous timer
+
+The [next EFI](x86-ble/continuous-manifest.json) sets square-wave mode
+once at the start of F3. It then writes only the channel 2 divisor.
+The [8254 mode 3 description](https://www.scs.stanford.edu/20wi-cs140/pintos/specs/8254.pdf#page=13)
+specifies when the next count takes effect at a half-cycle boundary.
+F5 keeps the earlier behavior for a comparison on the same boot.
+F4 remains the explicit audible fallback.
+
+The [new trace checks](x86-ble/continuous.json) compared F3 and F5
+before authentication. The same 104 timer divisors appeared in the same
+order. The mode register received one write on F3 and 104 on F5.
+Both QEMU accelerators passed the noise, typing, rekey, QR, USB retry,
+unknown radio and normal operator checks. The EFI and guide were backed
+up and replaced on the SanDisk. Read-only verification matched the other
+92 files, including the pairing key. Both readback profiles returned 91.
+Six additional reset traces measured 2,017–2,055 µs until the first register
+read. Unauthenticated peers making public reads disconnected after 15.041
+and 15.187 seconds. Both reconnected. Use the timing bench above with
+`--idle` on KVM and TCG.
+
+To reproduce, build x86-ble and run the audio, QR and retry benches above.
+For a listening comparison press F3 and then F5 while the operator is
+closed and the key is visible. To verify a mode independently, run
+`--audio` and press only its function key. F2 starts a fresh challenge
+after authentication. Speaker clicks and room acoustics require hardware.
+
 ## Physical evidence and open work
 
 The Predator PH315-52 reported Intel USB host 8086:A36D and Bluetooth

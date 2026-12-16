@@ -14,10 +14,11 @@ from harness import x86_ble as ble
 from tools import build_x86, x86_media
 
 
-def synthesize(trace):
+def synthesize(trace, restarts):
     """Model the PIT fundamental. QEMU's 32 kHz speaker cannot emit these notes."""
     import numpy as np
 
+    check(trace.count("pit_ioport_write [0x3] <- 0xb6") == restarts, "Unexpected mode writes")
     pairs = re.findall(r"pit_ioport_write \[0x2\] <- (0x[0-9a-f]+)", trace)
     gates = re.findall(r"pcspk_io_write \[0x61\] <- (0x[0-9a-f]+)", trace)
     check([int(x, 16) & 2 for x in gates] == [2, 0], "Expected one gated frame")
@@ -39,6 +40,7 @@ def fallback(accel, image):
             radio.wait(lambda: radio.advertising, 30)
             press("f3")
             press("f4")
+            press("f5")
             press("shift", "a")
             read, pixel = panel(capture())
             check(all(pixel(x, y) == b"\x07\x15\x21" for y in range(120, 129)
@@ -75,8 +77,13 @@ def trial(accel):
             if run:
                 pcm = np.repeat(np.frombuffer(wav[offset:], dtype="<i2"), 3).tobytes()
             else:
-                pcm = synthesize(radio.pit.read_text()[start:])
-            offset = len(wav)
+                pcm = synthesize(radio.pit.read_text()[start:], 1)
+                start = radio.pit.stat().st_size
+                press("f5")
+                time.sleep(4.4)
+                previous = synthesize(radio.pit.read_text()[start:], 104)
+                check(previous == pcm, "F3 and F5 disagree on the challenge or carriers")
+                offset = radio.wav.stat().st_size
             check(panel(capture())[0](268, 186, run + 1) == "A" * (run + 1), "Typing failed")
             key = ble.decode_audio(pcm, root)
             check(key == expected, "Did not recover the on-screen session key")
@@ -94,6 +101,7 @@ def trial(accel):
         "accel": accel,
         "efi_sha256": sha256(x86_media._read_loader(image)).hexdigest(),
         "physical": False,
+        "ultrasonic_mode_writes": {"f3": 1, "f5": 104},
         "f3": "104 QEMU PIT divisors, synthesized fundamental with noise and drift",
         "f4": "QEMU PC speaker, 16 kHz mono PCM upsampled to 48 kHz",
         "authenticated_status_reads": 2,
