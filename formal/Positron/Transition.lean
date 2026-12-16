@@ -28,10 +28,17 @@ abbrev Hart := Nat
 Who is invoking a transition step. The operator port reaches the gate through
 its framed verbs; a hart reaches it through the narrow `ecall` apertures
 (`PXBECOME`, `PXACKNOW`).
+
+The gate does not bind a hart alone. It binds a hart together with the PMP
+world that hart holds: the one it held when `prepare` named it as constructor,
+or the one activation installed for it as successor. `hart id` is a call from
+that world. `displaced id` is a call from the same hart after its world was
+changed; the gate treats it as a context nobody named.
 -/
 inductive Caller where
   | port
   | hart (id : Hart)
+  | displaced (id : Hart)
 deriving DecidableEq, Repr
 
 structure Candidate where
@@ -103,6 +110,7 @@ live grant naming exactly that hart.
 def Caller.mayActivate : Caller → Option Hart → Bool
   | .port, _ => true
   | .hart id, grant => grant = some id
+  | .displaced _, _ => false
 
 /--
 The acknowledgement rule. The port may acknowledge only a RAM-only candidate:
@@ -112,6 +120,7 @@ A hart may acknowledge only the candidate entered on that same hart.
 def Caller.mayAck : Caller → Candidate → Bool
   | .port, candidate => !candidate.ioBearing
   | .hart id, candidate => id = candidate.hart
+  | .displaced _, _ => false
 
 inductive Phase where
   | running (generation : Generation)
@@ -556,6 +565,26 @@ theorem unnamed_hart_cannot_activate
     simp [step, phase, Caller.mayActivate, other]
   exact ⟨refused, refused_leaves_machine_unchanged refused⟩
 
+/--
+A grant names a hart in the PMP world it held when it was named. The same hart
+calling from a changed world is refused in every state, whoever the grant
+names, and the machine is unchanged.
+-/
+theorem displaced_hart_cannot_activate
+    (machine : Machine)
+    (hart : Hart)
+    (supplied : Capability)
+    (candidate : Candidate) :
+    step machine (.activate (.displaced hart) supplied candidate) = none ∧
+    apply machine (.activate (.displaced hart) supplied candidate) = machine := by
+  have refused :
+      step machine (.activate (.displaced hart) supplied candidate) = none := by
+    cases machine with
+    | mk phase authority reserved effects nextGeneration nextCapability nextCommit =>
+      rcases phase with _ | ⟨_, _, _, _⟩ | ⟨_, _, _ | _⟩ | _ <;>
+        simp [step, Caller.mayActivate]
+  exact ⟨refused, refused_leaves_machine_unchanged refused⟩
+
 /-- With no constructor named, only the operator's remote `activate` remains. -/
 theorem remote_only_identity_refuses_every_hart
     {machine : Machine}
@@ -659,6 +688,17 @@ theorem other_hart_cannot_ack
     (generation : Generation) :
     step machine (.ack (.hart hart) generation) = none := by
   cases expired <;> simp [step, phase, Caller.mayAck, other]
+
+/-- A successor whose PMP world is not the one activation installed cannot acknowledge. -/
+theorem displaced_hart_cannot_ack
+    (machine : Machine)
+    (hart : Hart)
+    (generation : Generation) :
+    step machine (.ack (.displaced hart) generation) = none := by
+  cases machine with
+  | mk phase authority reserved effects nextGeneration nextCapability nextCommit =>
+    rcases phase with _ | ⟨_, _, _, _⟩ | ⟨_, _, _ | _⟩ | _ <;>
+      simp [step, Caller.mayAck]
 
 /-- A provisional successor is never rolled back before its deadline. -/
 theorem no_rollback_before_deadline

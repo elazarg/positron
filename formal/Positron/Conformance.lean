@@ -10,12 +10,17 @@ checker replays the events through the model and stops at the first event where
 the two disagree. `formal/README.md` gives the format and the list of known
 differences between the model and `gate/src/transition.rs`.
 
-Two things in this file are deliberately outside the proved model and are kept
-visibly separate from it:
+Three things in this file are deliberately outside the proved model and are
+kept visibly separate from it:
 
 * `portRefusal` predicts the *reason* a port verb is refused, following the
   order of checks in `transition.rs`. `step` only says whether it is refused.
   `portRefusal_isNone_iff_accepted` proves the two never differ on that.
+* `localReasons` does the same for a hart that calls through `ecall` and is
+  frozen with the refusal's number. It needs `GateGrant`, a copy of the grant
+  as `transition.rs` holds it: the gate keeps a grant, and remembers that it
+  expired, for longer than the model does. `localReasons_nil_iff_accepted`
+  proves this table cannot differ from `step` on acceptance either.
 * `mutate` events stand for ordinary mutating verbs (`poke`, `run`, ...), which
   the gate refuses outside `RUNNING` and `PREPARED`. They are not actions of
   `step`; the checker treats them as observations of the phase.
@@ -78,6 +83,8 @@ inductive Reason where
   | stale
   | badArgs
   | hashMismatch
+  /-- A local become from a context the grant does not name. Never a port reply. -/
+  | unauthorized
   /-- Lock contention or a hart that did not answer. Not a protocol outcome. -/
   | busy
   /-- A fault while reading the staged bytes. Not a protocol outcome. -/
@@ -89,6 +96,7 @@ def Reason.name : Reason → String
   | .stale => "stale"
   | .badArgs => "bad_args"
   | .hashMismatch => "hash_mismatch"
+  | .unauthorized => "unauthorized"
   | .busy => "busy"
   | .accessFault => "access_fault"
 
@@ -183,6 +191,117 @@ theorem portRefusal_isNone_iff_accepted
       (repeat' split) <;>
       simp_all
 
+/-! ### Local callers
+
+A hart that calls `PXBECOME` or `PXACKNOW` and is refused freezes with the
+refusal's number in `tval`. There is no detail word.
+-/
+
+/--
+The `grant` field of `State` in `transition.rs`, as far as a refusal reason
+depends on it. The gate keeps the grant from `prepare` until `finalize`, a
+rollback or the next `prepare`, and an expired grant still names its hart. The
+model keeps a grant only while the phase is `prepared` and forgets an expired
+one. No accepted step depends on the extra memory: it only decides whether a
+refused hart is told UNAUTHORIZED, STALE or BAD_STATE.
+-/
+structure GateGrant where
+  hart : Hart
+  expired : Bool
+deriving DecidableEq, Repr
+
+/-- The hart a grant still authorizes. -/
+def liveHart : Option GateGrant → Option Hart
+  | some grant => if grant.expired then none else some grant.hart
+  | none => none
+
+/-- The model's grant and the gate's grant name the same live hart. -/
+def coherent (machine : Machine) (grant : Option GateGrant) : Bool :=
+  match machine.phase with
+  | .prepared _ _ _ live => live = liveHart grant
+  | _ => true
+
+def holdsGrant (grant : Option GateGrant) : Caller → Bool
+  | .hart id =>
+    match grant with
+    | some held => held.hart = id
+    | none => false
+  | _ => false
+
+/-- Every structural fact except the page hash, which is checked after capture. -/
+def structurallySound (candidate : Candidate) : Bool :=
+  candidate.gateUntouched &&
+  candidate.entriesLegal &&
+  candidate.ownershipExclusive &&
+  candidate.successorLowerPrivilege &&
+  candidate.directRoutesAbsent &&
+  candidate.deadlineBounded
+
+/--
+The reasons `transition.rs` can freeze a local caller with, in the order
+`activate_local` and `ack_local` check. `some []` means the call is accepted;
+`none` means the action is not a local call.
+
+`activate_local` checks the grant first, then the descriptor the caller staged
+and its ownership (BAD_ARGS), then the phase and the capability. A trace cannot
+say which of those structural checks a false fact belongs to, so when a
+structural fact is false and the call is also out of phase or stale, either
+reason is a faithful answer and both are listed.
+-/
+def localReasons (machine : Machine) (grant : Option GateGrant) :
+    Action → Option (List Reason)
+  | .activate .port _ _ => none
+  | .activate caller supplied candidate =>
+    some (
+      if !holdsGrant grant caller then [.unauthorized]
+      else if (liveHart grant).isNone then [.stale]
+      else
+        let also := if structurallySound candidate then [] else [.badArgs]
+        match machine.phase with
+        | .prepared _ successor issued _ =>
+          if supplied ≠ issued || candidate.generation ≠ successor then .stale :: also
+          else if !structurallySound candidate then [.badArgs]
+          else if !candidate.pagesMatch then [.hashMismatch]
+          else []
+        | _ => .badState :: also)
+  | .ack .port _ => none
+  | .ack caller generation =>
+    some (
+      match machine.phase with
+      | .provisional _ candidate expired =>
+        if generation ≠ candidate.generation then [.stale]
+        else if expired then [.badState]
+        else if !caller.mayAck candidate then [.badArgs]
+        else []
+      | _ => [.badState])
+  | _ => none
+
+/--
+The local reason table and the model agree on acceptance, as long as the two
+copies of the grant name the same live hart. The checker tests that condition
+at every step, so this table cannot make it accept a local call the model
+forbids, or the reverse.
+-/
+theorem localReasons_nil_iff_accepted
+    (machine : Machine)
+    (grant : Option GateGrant)
+    (action : Action)
+    (reasons : List Reason)
+    (agree : coherent machine grant = true)
+    (table : localReasons machine grant action = some reasons) :
+    reasons.isEmpty = (step machine action).isSome := by
+  cases machine with
+  | mk phase authority reserved effects nextGeneration nextCapability nextCommit =>
+    rcases grant with _ | ⟨named, _ | _⟩ <;>
+      rcases phase with _ | ⟨_, _, _, _ | _⟩ | ⟨_, candidate, _ | _⟩ | _ <;>
+      rcases action with _ | ⟨_ | _ | _, _, candidate⟩ | ⟨_ | _ | _, _⟩ | _ | _ | _ | _ | _ <;>
+      simp [localReasons] at table <;>
+      subst table <;>
+      simp_all [coherent, liveHart, holdsGrant, step, structurallySound,
+        Caller.mayActivate, Caller.mayAck, Candidate.valid] <;>
+      (repeat' split) <;>
+      simp_all
+
 /-! ### Events -/
 
 inductive Spontaneous where
@@ -240,6 +359,11 @@ structure Event where
   assumed : Nat
   /-- How many identical consecutive commands this `mutate` event stands for. -/
   count : Nat
+  /--
+  For `prepare`: the nomination passes the gate's own argument checks (the
+  hart exists, is confined to a cell, and the lifetime is at least 1 ms).
+  -/
+  admissible : Bool
 deriving Repr
 
 inductive Failure where
@@ -329,6 +453,7 @@ def parseReason (line : Nat) (value : String) : Except Failure Reason :=
   else if value = "stale" then pure .stale
   else if value = "bad_args" then pure .badArgs
   else if value = "hash_mismatch" then pure .hashMismatch
+  else if value = "unauthorized" then pure .unauthorized
   else if value = "busy" then pure .busy
   else if value = "access_fault" then pure .accessFault
   else throw (.malformed s!"line {line}: unknown refusal reason `{value}`")
@@ -344,7 +469,13 @@ def parseCaller (line : Nat) (fields : Fields) : Except Failure Caller :=
         match id.toNat? with
         | some n => pure (.hart n)
         | none => throw (.malformed s!"line {line}: bad hart in `caller={value}`")
-      | _ => throw (.malformed s!"line {line}: `caller={value}` must be port or hart:N")
+      | ["hart", id, "displaced"] =>
+        match id.toNat? with
+        | some n => pure (.displaced n)
+        | none => throw (.malformed s!"line {line}: bad hart in `caller={value}`")
+      | _ =>
+        throw (.malformed
+          s!"line {line}: `caller={value}` must be port, hart:N or hart:N:displaced")
 
 def parseConstructor (line : Nat) (fields : Fields) : Except Failure (Option Hart) :=
   match lookup fields "constructor" with
@@ -370,8 +501,8 @@ def outcomeKeys : List String := ["gate", "reason", "detail"]
 def allowedKeys (kind : String) : Option (List String) :=
   if kind = "boot" then some commonKeys
   else if kind = "prepare" then
-    some (["constructor", "issued_generation", "issued_capability"] ++
-      outcomeKeys ++ commonKeys)
+    some (["constructor", "admissible", "attested", "issued_generation",
+      "issued_capability"] ++ outcomeKeys ++ commonKeys)
   else if kind = "activate" then
     some (["caller", "capability", "generation", "hart", "io", "attested"] ++
       factKeys ++ outcomeKeys ++ commonKeys)
@@ -450,6 +581,7 @@ def parseEvent (line : Nat) (text : String) : Except Failure (Option Event) := d
       attested := 0
       assumed
       count := 1
+      admissible := true
     }
     if kind = "boot" then
       pure (some { base with body := .boot })
@@ -473,6 +605,8 @@ def parseEvent (line : Nat) (text : String) : Except Failure (Option Event) := d
         let constructor ← parseConstructor line fields
         let issuedGeneration ← optNat line fields "issued_generation"
         let issuedCapability ← optNat line fields "issued_capability"
+        let admissible ← optBool line fields "admissible"
+        let attested ← nameList line fields "attested" ["admissible"]
         if outcome.accepted && (issuedGeneration.isNone || issuedCapability.isNone) then
           throw (.malformed
             s!"line {line}: an accepted prepare must state the numbers it issued")
@@ -482,7 +616,9 @@ def parseEvent (line : Nat) (text : String) : Except Failure (Option Event) := d
           pure (some { base with
             body := .attempt (.prepare constructor)
             outcome := some outcome
-            issuedGeneration, issuedCapability })
+            issuedGeneration, issuedCapability
+            attested
+            admissible := admissible.getD true })
       else if kind = "activate" then
         let caller ← parseCaller line fields
         let capability ← needNat line fields "capability"
@@ -496,7 +632,7 @@ def parseEvent (line : Nat) (text : String) : Except Failure (Option Event) := d
         let successorLowerPrivilege ← needBool line fields "lower_privilege"
         let directRoutesAbsent ← needBool line fields "routes_absent"
         let deadlineBounded ← needBool line fields "deadline_bounded"
-        let attested ← nameList line fields "attested" factKeys
+        let attested ← nameList line fields "attested" ("world" :: factKeys)
         let candidate : Candidate := {
           generation, hart
           ioBearing := io
@@ -547,6 +683,24 @@ def parseTrace (content : String) : Except Failure (List Event) :=
 
 /-! ### Replay -/
 
+/--
+What the checker carries between events: the model state with its proof of
+reachability, and the gate's own copy of the grant (see `GateGrant`).
+-/
+structure Held where
+  tracked : Tracked
+  grant : Option GateGrant
+
+def Held.boot : Held := ⟨Tracked.boot, none⟩
+
+def Held.machine (held : Held) : Machine := held.tracked.machine
+
+/-- The gate's grant after an accepted action. -/
+def grantAfter (grant : Option GateGrant) : Action → Option GateGrant
+  | .prepare constructor => constructor.map fun hart => ⟨hart, false⟩
+  | .finalize _ => none
+  | _ => grant
+
 structure KindCount where
   kind : String
   observed : Nat
@@ -582,6 +736,10 @@ def bumpKind (kinds : List KindCount) (kind : String) (inferred : Bool) :
         else { entry with observed := entry.observed + 1 }) :: rest
     else
       entry :: bumpKind rest kind inferred
+
+def describeGrant : Option GateGrant → String
+  | none => "none"
+  | some grant => s!"hart:{grant.hart}{if grant.expired then "(expired)" else ""}"
 
 def describe (machine : Machine) : String :=
   let expired := match machine.phase with
@@ -638,31 +796,45 @@ def checkObserved (event : Event) (machine : Machine) (stats : Stats) :
     stats := { stats with reserves := stats.reserves + 1 }
   pure stats
 
-/-- Compare a recorded NAK reason with the one `portRefusal` predicts. -/
-def checkReason (event : Event) (machine : Machine) (action : Action)
-    (outcome : Outcome) (stats : Stats) : Except Failure Stats := do
+/-- Compare a recorded refusal reason with the one the reason tables predict. -/
+def checkReason (event : Event) (machine : Machine) (grant : Option GateGrant)
+    (action : Action) (outcome : Outcome) (stats : Stats) : Except Failure Stats := do
   match outcome.reason with
   | none => pure stats
   | some reason =>
     if reason.environmental then
       pure { stats with environmental := stats.environmental + 1 }
-    else if !isPortVerb action then
-      throw (.malformed
-        s!"line {event.line}: only a port verb is answered with a NAK reason")
     else
-      match portRefusal machine action with
-      | none => pure stats
+      match localReasons machine grant action with
       | some expected =>
-        if expected.reason ≠ reason then
+        if outcome.detail.isSome then
+          throw (.malformed
+            s!"line {event.line}: a frozen local caller reports a reason and no detail")
+        if expected.isEmpty then
+          throw (.malformed
+            s!"line {event.line}: checker fault: the local reason table accepts a call the model refuses")
+        if !expected.contains reason then
           throw (.disagree event.line
-            s!"gate refused with {reason.name}; the model state calls for {expected.reason.name}")
-        let mut stats := { stats with reasons := stats.reasons + 1 }
-        if let (some want, some got) := (expected.detail, outcome.detail) then
-          if want ≠ got then
-            throw (.disagree event.line
-              s!"gate refused with {reason.name} detail {got}; the model state calls for detail {want}")
-          stats := { stats with details := stats.details + 1 }
-        pure stats
+            s!"gate froze the caller with {reason.name}; the model state calls for {" or ".intercalate (expected.map Reason.name)}")
+        pure { stats with reasons := stats.reasons + 1 }
+      | none =>
+        if !isPortVerb action then
+          throw (.malformed
+            s!"line {event.line}: this action is never answered with a refusal reason")
+        else
+          match portRefusal machine action with
+          | none => pure stats
+          | some expected =>
+            if expected.reason ≠ reason then
+              throw (.disagree event.line
+                s!"gate refused with {reason.name}; the model state calls for {expected.reason.name}")
+            let mut stats := { stats with reasons := stats.reasons + 1 }
+            if let (some want, some got) := (expected.detail, outcome.detail) then
+              if want ≠ got then
+                throw (.disagree event.line
+                  s!"gate refused with {reason.name} detail {got}; the model state calls for detail {want}")
+              stats := { stats with details := stats.details + 1 }
+            pure stats
 
 /--
 Verbs whose environmental refusal (`busy`: the transition lock was held, or a
@@ -684,9 +856,46 @@ def spontaneousAction : Spontaneous → Action
   | .timeout => .timeout
   | .abandon => .timeout
 
+/-- The two copies of the grant must name the same live hart after every event. -/
+def settle (event : Event) (held : Held) (stats : Stats) :
+    Except Failure (Held × Stats) :=
+  if coherent held.machine held.grant then pure (held, stats)
+  else
+    throw (.malformed
+      s!"line {event.line}: checker fault: model grant and gate grant diverged")
+
+/--
+A `prepare` whose nomination the gate's argument checks reject: an absent or
+unconfined hart, or a lifetime under 1 ms. The model's harts are abstract, so
+it has no such nomination and is not stepped. `transition.rs` checks the phase
+first, so the expected answer is BAD_STATE outside RUNNING and PREPARED and
+BAD_ARGS inside them.
+-/
+def checkInadmissible (event : Event) (held : Held) (outcome : Outcome)
+    (stats : Stats) : Except Failure (Held × Stats) := do
+  let tag := phaseTag held.machine.phase
+  let expected : Reason :=
+    if tag = .running || tag = .prepared then .badArgs else .badState
+  if outcome.accepted then
+    throw (.disagree event.line
+      "gate accepted a constructor nomination that fails its own argument checks")
+  let mut stats := { stats with outcomes := stats.outcomes + 1 }
+  match outcome.reason with
+  | none => pure ()
+  | some reason =>
+    if reason.environmental then
+      stats := { stats with environmental := stats.environmental + 1 }
+    else if reason ≠ expected then
+      throw (.disagree event.line
+        s!"gate refused the nomination with {reason.name}; the model state calls for {expected.name}")
+    else
+      stats := { stats with reasons := stats.reasons + 1 }
+  stats ← checkObserved event held.machine stats
+  pure (held, stats)
+
 /-- Replay one event. `none` is the state before the first `boot`. -/
-def checkEvent (state : Option Tracked) (stats : Stats) (event : Event) :
-    Except Failure (Tracked × Stats) := do
+def checkEvent (state : Option Held) (stats : Stats) (event : Event) :
+    Except Failure (Held × Stats) := do
   let stats := { stats with
     events := stats.events + 1
     observed := stats.observed + (if event.inferred then 0 else 1)
@@ -698,18 +907,18 @@ def checkEvent (state : Option Tracked) (stats : Stats) (event : Event) :
   }
   match event.body, state with
   | .boot, _ =>
-    let stats ← checkObserved event Tracked.boot.machine stats
-    pure (Tracked.boot, stats)
+    let stats ← checkObserved event Held.boot.machine stats
+    pure (Held.boot, stats)
   | _, none =>
     throw (.malformed s!"line {event.line}: the first event must be `boot`")
-  | .observe, some tracked =>
-    let stats ← checkObserved event tracked.machine stats
-    pure (tracked, stats)
-  | .mutate, some tracked =>
+  | .observe, some held =>
+    let stats ← checkObserved event held.machine stats
+    pure (held, stats)
+  | .mutate, some held =>
     let outcome ← match event.outcome with
       | some outcome => pure outcome
       | none => throw (.malformed s!"line {event.line}: missing field `gate`")
-    let tag := phaseTag tracked.machine.phase
+    let tag := phaseTag held.machine.phase
     let open_ := tag = .running || tag = .prepared
     let mut stats := stats
     if outcome.accepted then
@@ -732,50 +941,77 @@ def checkEvent (state : Option Tracked) (stats : Stats) (event : Event) :
         throw (.malformed
           s!"line {event.line}: a refused `mutate` must carry reason=bad_state")
     stats := { stats with outcomes := stats.outcomes + event.count }
-    stats ← checkObserved event tracked.machine stats
-    pure (tracked, stats)
-  | .spontaneous which, some tracked =>
-    let tag := phaseTag tracked.machine.phase
+    stats ← checkObserved event held.machine stats
+    pure (held, stats)
+  | .spontaneous .grantExpire, some held =>
+    -- The gate compares a clock; the trace says when the lifetime ran out.
+    match held.grant with
+    | none =>
+      throw (.disagree event.line
+        "trace reports `grant_expire`; the gate holds no grant here")
+    | some grant =>
+      if grant.expired then
+        throw (.disagree event.line
+          "trace reports `grant_expire`; the grant had already expired")
+      let expired : Option GateGrant := some { grant with expired := true }
+      match ran : step held.machine .grantExpire with
+      | some next =>
+        let stats ← checkObserved event next stats
+        settle event ⟨⟨next, Reachable.next held.tracked.reachable ran⟩, expired⟩ stats
+      | none =>
+        -- Past `prepared` the model has already dropped the grant. Only the
+        -- gate's copy changes, and with it the reason a later refusal carries.
+        let stats ← checkObserved event held.machine stats
+        settle event { held with grant := expired } stats
+  | .spontaneous which, some held =>
+    let tag := phaseTag held.machine.phase
     if which = .timeout && tag ≠ .provisional then
       throw (.disagree event.line
         s!"trace reports a deadline rollback; the model phase is {tag.name}, and the gate rolls back only a provisional successor")
     if which = .abandon && tag ≠ .prepared then
       throw (.disagree event.line
         s!"trace reports an abandoned prepared identity; the model phase is {tag.name}")
-    match ran : step tracked.machine (spontaneousAction which) with
+    match ran : step held.machine (spontaneousAction which) with
     | none =>
       throw (.disagree event.line
         s!"trace reports `{event.kind}`; the model has no such step here")
     | some next =>
       let stats ← checkObserved event next stats
-      pure (⟨next, Reachable.next tracked.reachable ran⟩, stats)
-  | .attempt action, some tracked =>
+      -- A rollback and an abandoned identity both clear the gate's grant.
+      let grant := if which = .deadline then held.grant else none
+      settle event ⟨⟨next, Reachable.next held.tracked.reachable ran⟩, grant⟩ stats
+  | .attempt action, some held =>
     let outcome ← match event.outcome with
       | some outcome => pure outcome
       | none => throw (.malformed s!"line {event.line}: missing field `gate`")
-    match ran : step tracked.machine action with
+    if !event.admissible then
+      checkInadmissible event held outcome stats
+    else
+    match ran : step held.machine action with
     | some next =>
       if outcome.accepted then
         let mut stats := { stats with outcomes := stats.outcomes + 1 }
         if let some generation := event.issuedGeneration then
-          if generation ≠ tracked.machine.nextGeneration then
+          if generation ≠ held.machine.nextGeneration then
             throw (.disagree event.line
-              s!"gate issued generation {generation}; the model issues {tracked.machine.nextGeneration}")
+              s!"gate issued generation {generation}; the model issues {held.machine.nextGeneration}")
           stats := { stats with issued := stats.issued + 1 }
         if let some capability := event.issuedCapability then
-          if capability ≠ tracked.machine.nextCapability then
+          if capability ≠ held.machine.nextCapability then
             throw (.disagree event.line
-              s!"gate issued capability {capability}; the model issues {tracked.machine.nextCapability}")
+              s!"gate issued capability {capability}; the model issues {held.machine.nextCapability}")
           stats := { stats with issued := stats.issued + 1 }
         stats ← checkObserved event next stats
-        pure (⟨next, Reachable.next tracked.reachable ran⟩, stats)
+        settle event
+          ⟨⟨next, Reachable.next held.tracked.reachable ran⟩, grantAfter held.grant action⟩
+          stats
       else if (outcome.reason.map Reason.environmental).getD false then
         if retryable action then
           -- `transition.rs` answers these verbs BUSY only before it changes
           -- the phase. The model state stands; later events test that.
           let stats := { stats with environmental := stats.environmental + 1 }
-          let stats ← checkObserved event tracked.machine stats
-          pure (tracked, stats)
+          let stats ← checkObserved event held.machine stats
+          pure (held, stats)
         else
           throw (.inconclusive event.line
             s!"gate refused with {gateReason outcome}, which is outside the protocol model; the state after this event is not determined")
@@ -785,22 +1021,26 @@ def checkEvent (state : Option Tracked) (stats : Stats) (event : Event) :
     | none =>
       if outcome.accepted then
         let why := if isPortVerb action then
-            s!" (it would {describeRefusal (portRefusal tracked.machine action)})"
-          else ""
+            s!" (it would {describeRefusal (portRefusal held.machine action)})"
+          else
+            match localReasons held.machine held.grant action with
+            | some expected =>
+              s!" (it would freeze the caller with {" or ".intercalate (expected.map Reason.name)})"
+            | none => ""
         throw (.disagree event.line s!"gate accepted; the model refuses{why}")
       else
         let stats := { stats with outcomes := stats.outcomes + 1 }
-        let stats ← checkReason event tracked.machine action outcome stats
-        let stats ← checkObserved event tracked.machine stats
-        pure (tracked, stats)
+        let stats ← checkReason event held.machine held.grant action outcome stats
+        let stats ← checkObserved event held.machine stats
+        pure (held, stats)
 
 structure Report where
-  final : Option Tracked
+  final : Option Held
   stats : Stats
 
 /-- Replay events in order, remembering the last state that agreed. -/
-def replay : Option Tracked → Stats → List Event →
-    Except (Failure × Option Tracked × Option Event) Report
+def replay : Option Held → Stats → List Event →
+    Except (Failure × Option Held × Option Event) Report
   | state, stats, [] => pure { final := state, stats }
   | state, stats, event :: rest =>
     match checkEvent state stats event with
@@ -816,7 +1056,7 @@ def renderKinds (kinds : List KindCount) : String :=
 def renderSummary (path : String) (report : Report) : String :=
   let stats := report.stats
   let final := match report.final with
-    | some tracked => describe tracked.machine
+    | some held => s!"{describe held.machine} gate_grant={describeGrant held.grant}"
     | none => "no events"
   s!"AGREE {path}\n" ++
   s!"  events: total={stats.events} observed={stats.observed} inferred={stats.inferred}\n" ++
@@ -830,14 +1070,15 @@ def renderSummary (path : String) (report : Report) : String :=
   s!"gate_attested={stats.factsAttested}; assumed_fields={stats.assumed}\n" ++
   s!"  final model state: {final}"
 
-def renderFailure (path : String) (failure : Failure) (state : Option Tracked)
+def renderFailure (path : String) (failure : Failure) (state : Option Held)
     (event : Option Event) : String × UInt32 :=
   let context :=
     (match event with
       | some event => s!"\n  event: {event.text}"
       | none => "") ++
     (match state with
-      | some tracked => s!"\n  model before: {describe tracked.machine}"
+      | some held =>
+        s!"\n  model before: {describe held.machine} gate_grant={describeGrant held.grant}"
       | none => "")
   match failure with
   | .malformed message => (s!"MALFORMED {path}: {message}", 2)

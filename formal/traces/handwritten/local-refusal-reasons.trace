@@ -1,0 +1,40 @@
+# The number a refused local caller freezes with, in the order activate_local
+# and ack_local check. The gate keeps a grant until finalize, rollback or the
+# next prepare; the model drops it at activation. Only these reasons show it.
+positron-trace 1
+boot src=observed
+# Nothing prepared: no grant, so every hart is unauthorized.
+activate caller=hart:1 capability=1 generation=1 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 gate=refused reason=unauthorized phase=running src=observed
+# A nomination the gate's argument checks reject allocates nothing.
+prepare constructor=9 admissible=0 gate=refused reason=bad_args phase=running src=observed
+prepare constructor=1 gate=ok issued_generation=1 issued_capability=1 phase=prepared src=observed
+# The grant binds the world hart 1 held when named. From another world the
+# same hart is nobody.
+activate caller=hart:1:displaced capability=1 generation=1 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 gate=refused reason=unauthorized phase=prepared src=observed
+# Wrong capability, wrong generation, an illegal descriptor.
+activate caller=hart:1 capability=7 generation=1 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 gate=refused reason=stale phase=prepared src=observed
+activate caller=hart:1 capability=1 generation=7 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 gate=refused reason=stale phase=prepared src=observed
+activate caller=hart:1 capability=1 generation=1 hart=2 io=0 gate_untouched=1 entries_legal=0 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 gate=refused reason=bad_args phase=prepared src=observed
+# The operator activates the identity itself. Hart 1 still holds the grant, so
+# it is told the phase is wrong; hart 3 is still nobody.
+activate caller=port capability=1 generation=1 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 gate=ok phase=provisional authority=1 src=observed
+activate caller=hart:1 capability=1 generation=1 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 gate=refused reason=bad_state phase=provisional src=observed
+activate caller=hart:3 capability=1 generation=1 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 gate=refused reason=unauthorized phase=provisional src=observed
+# Local acknowledgement: wrong generation, wrong hart, a changed world.
+ack caller=hart:2 generation=9 gate=refused reason=stale phase=provisional src=observed
+ack caller=hart:3 generation=1 gate=refused reason=bad_args phase=provisional src=observed
+ack caller=hart:2:displaced generation=1 gate=refused reason=bad_args phase=provisional src=observed
+# The lifetime runs out while provisional. The model has no grant left to
+# expire; the gate's copy does, and hart 1 is now told STALE before the phase.
+grant_expire phase=provisional authority=1 src=observed
+activate caller=hart:1 capability=1 generation=1 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 gate=refused reason=stale phase=provisional src=observed
+# After the deadline nobody acknowledges; the rollback clears the grant.
+deadline src=observed
+ack caller=hart:2 generation=1 gate=refused reason=bad_state phase=provisional src=observed
+timeout phase=running authority=0 src=observed
+activate caller=hart:1 capability=1 generation=1 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 gate=refused reason=unauthorized phase=running src=observed
+# Staged bytes that do not match consume the identity and its grant.
+prepare constructor=1 gate=ok issued_generation=2 issued_capability=2 src=observed
+activate caller=hart:1 capability=2 generation=2 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=0 lower_privilege=1 routes_absent=1 deadline_bounded=1 gate=refused reason=hash_mismatch src=observed
+abandon phase=running src=observed
+activate caller=hart:1 capability=2 generation=2 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 gate=refused reason=unauthorized phase=running src=observed

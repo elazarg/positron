@@ -1,84 +1,245 @@
 {
-  "comment": "Recordings projected by tools/conformance.py. `publish` and `constructor` are assumptions about the workload, taken from the named source file and not from the transcript. `inferred` counts events that are not on the wire. Regenerate the traces with `python3 -m tools.conformance corpus --write`.",
+  "comment": "Recordings projected by tools/conformance.py. `publish` is an assumption about the workload, taken from the named source file and not from the transcript. `inferred` counts events that are not on the wire. `gate` says which gate made the recording: the version numbers in `hello` did not change when constructor grants arrived, so the recording cannot say. Regenerate the traces with `python3 -m tools.conformance corpus --write`.",
   "recordings": [
     {
       "name": "m5-transition",
       "transcript": "bench/results/m5-transition/transcript.jsonl",
       "trace": "formal/traces/recordings/m5-transition.trace",
-      "publish": {"addr": "0x80600010", "bias": 0,
-                  "source": "bench/m5_transition.py: SHARED_BASE + GENERATION, written by workloads/transition-probe"},
+      "publish": {
+        "addr": "0x80600010",
+        "bias": 0,
+        "source": "bench/m5_transition.py: SHARED_BASE + GENERATION, written by workloads/transition-probe"
+      },
       "status": "determined",
-      "inferred": {"boot": 1, "deadline": 100, "timeout": 100},
-      "compared": {"issued_numbers": 260, "refusal_reasons": 89, "authorities": 30}
+      "inferred": {
+        "boot": 1,
+        "deadline": 100,
+        "timeout": 100
+      },
+      "compared": {
+        "issued_numbers": 260,
+        "refusal_reasons": 89,
+        "authorities": 30
+      },
+      "gate": "before constructor grants (bench recording)"
     },
     {
       "name": "control-handoff-v0",
       "transcript": "bench/results/control-handoff-v0/machine/transcript.jsonl",
       "trace": "formal/traces/recordings/control-handoff-v0.trace",
-      "publish": {"addr": "0x80600028", "bias": 1,
-                  "source": "bench/control_handoff.py: wait_word(MAIL + 40, generation + 1), written by workloads/control-loop"},
+      "publish": {
+        "addr": "0x80600028",
+        "bias": 1,
+        "source": "bench/control_handoff.py: wait_word(MAIL + 40, generation + 1), written by workloads/control-loop"
+      },
       "status": "determined",
-      "inferred": {"ack": 1, "boot": 1, "deadline": 1, "timeout": 1},
-      "compared": {"issued_numbers": 4, "authorities": 3, "effects": 19}
+      "inferred": {
+        "ack": 1,
+        "boot": 1,
+        "deadline": 1,
+        "timeout": 1
+      },
+      "compared": {
+        "issued_numbers": 4,
+        "authorities": 3,
+        "effects": 19
+      },
+      "gate": "before constructor grants (bench recording)"
     },
     {
       "name": "control-v0-authority",
       "transcript": "bench/results/control-v0/authority/transcript.jsonl",
       "trace": "formal/traces/recordings/control-v0-authority.trace",
-      "publish": {"addr": "0x80600028", "bias": 1,
-                  "source": "bench/control_loop.py: transfer() waits for MAIL + 40 == generation + 1, written by workloads/control-loop"},
+      "publish": {
+        "addr": "0x80600028",
+        "bias": 1,
+        "source": "bench/control_loop.py: transfer() waits for MAIL + 40 == generation + 1, written by workloads/control-loop"
+      },
       "status": "determined",
-      "inferred": {"ack": 1, "boot": 1, "deadline": 1, "timeout": 1},
-      "compared": {"issued_numbers": 4, "authorities": 3, "effects": 20}
+      "inferred": {
+        "ack": 1,
+        "boot": 1,
+        "deadline": 1,
+        "timeout": 1
+      },
+      "compared": {
+        "issued_numbers": 4,
+        "authorities": 3,
+        "effects": 20
+      },
+      "gate": "before constructor grants (bench recording)"
     },
     {
       "name": "federate-v0-source",
       "transcript": "bench/results/federate-v0/source/transcript.jsonl",
       "trace": "formal/traces/recordings/federate-v0-source.trace",
-      "publish": {"addr": "0x80600070", "bias": 1,
-                  "source": "bench/federate.py: transfer(ready_offset=READY) waits for MAIL + 112 == generation + 1"},
+      "publish": {
+        "addr": "0x80600070",
+        "bias": 1,
+        "source": "bench/federate.py: transfer(ready_offset=READY) waits for MAIL + 112 == generation + 1"
+      },
       "status": "determined",
-      "inferred": {"ack": 1, "boot": 1},
-      "compared": {"issued_numbers": 2, "authorities": 2}
+      "inferred": {
+        "ack": 1,
+        "boot": 1
+      },
+      "compared": {
+        "issued_numbers": 2,
+        "authorities": 2
+      },
+      "gate": "before constructor grants (bench recording)"
     },
     {
       "name": "synthesis-federation-source",
       "transcript": "bench/results/synthesis/federation/source/transcript.jsonl",
       "trace": "formal/traces/recordings/synthesis-federation-source.trace",
-      "publish": {"addr": "0x80600070", "bias": 1,
-                  "source": "bench/federate.py: transfer(ready_offset=READY) waits for MAIL + 112 == generation + 1"},
+      "publish": {
+        "addr": "0x80600070",
+        "bias": 1,
+        "source": "bench/federate.py: transfer(ready_offset=READY) waits for MAIL + 112 == generation + 1"
+      },
       "status": "determined",
-      "inferred": {"ack": 1, "boot": 1},
-      "compared": {"issued_numbers": 2, "authorities": 2}
+      "inferred": {
+        "ack": 1,
+        "boot": 1
+      },
+      "compared": {
+        "issued_numbers": 2,
+        "authorities": 2
+      },
+      "gate": "before constructor grants (bench recording)"
     },
     {
       "name": "live-remote",
       "transcript": "formal/traces/recordings/live-remote/transcript.jsonl",
       "trace": "formal/traces/recordings/live-remote.trace",
-      "publish": {"addr": "0x81800000", "bias": 0,
-                  "source": "tests/test_conformance.py: PUBLISH stores a1 at the address its capsule names"},
+      "publish": {
+        "addr": "0x81800000",
+        "bias": 0,
+        "source": "tests/test_conformance.py: PUBLISH stores a1 at the address its capsule names"
+      },
       "status": "determined",
-      "inferred": {"abandon": 1, "ack": 1, "boot": 1, "deadline": 2, "timeout": 2},
-      "compared": {"issued_numbers": 12, "refusal_reasons": 24, "refusal_details": 20, "effects": 2}
+      "inferred": {
+        "abandon": 1,
+        "ack": 1,
+        "boot": 1,
+        "deadline": 2,
+        "timeout": 2
+      },
+      "compared": {
+        "issued_numbers": 12,
+        "refusal_reasons": 24,
+        "refusal_details": 20,
+        "effects": 2
+      },
+      "gate": "88c9df4, before constructor grants"
     },
     {
       "name": "live-local",
       "transcript": "formal/traces/recordings/live-local/transcript.jsonl",
       "trace": "formal/traces/recordings/live-local.trace",
-      "publish": {"addr": "0x81800000", "bias": 0,
-                  "source": "tests/test_conformance.py: PUBLISH stores a1 at the address its capsule names"},
+      "publish": {
+        "addr": "0x81800000",
+        "bias": 0,
+        "source": "tests/test_conformance.py: PUBLISH stores a1 at the address its capsule names"
+      },
       "status": "determined",
-      "inferred": {"activate": 2, "boot": 1, "deadline": 1, "timeout": 1},
-      "compared": {"issued_numbers": 6, "authorities": 2}
+      "inferred": {
+        "activate": 2,
+        "boot": 1,
+        "deadline": 1,
+        "timeout": 1
+      },
+      "compared": {
+        "issued_numbers": 6,
+        "authorities": 2
+      },
+      "gate": "88c9df4, before constructor grants; the current gate refuses its unnamed constructor, so it cannot be re-recorded"
     },
     {
       "name": "live-local-refused",
       "transcript": "formal/traces/recordings/live-local-refused/transcript.jsonl",
-      "publish": {"addr": "0x81800000", "bias": 0,
-                  "source": "tests/test_conformance.py: PUBLISH stores a1 at the address its capsule names"},
+      "publish": {
+        "addr": "0x81800000",
+        "bias": 0,
+        "source": "tests/test_conformance.py: PUBLISH stores a1 at the address its capsule names"
+      },
       "status": "undetermined",
       "because": "its local become was refused",
-      "inferred": {"boot": 1}
+      "inferred": {
+        "boot": 1
+      },
+      "gate": "88c9df4, before constructor grants; the current gate refuses its unnamed constructor, so it cannot be re-recorded"
+    },
+    {
+      "name": "grant-port",
+      "transcript": "formal/traces/recordings/grant-port/transcript.jsonl",
+      "trace": "formal/traces/recordings/grant-port.trace",
+      "publish": {
+        "addr": "0x81800000",
+        "bias": 0,
+        "source": "tests/test_conformance.py: PUBLISH stores a1 at the address its capsule names"
+      },
+      "gate": "with constructor grants; image SHA-256 in the transcript's first note",
+      "status": "determined",
+      "inferred": {
+        "abandon": 1,
+        "ack": 1,
+        "boot": 1,
+        "deadline": 2,
+        "timeout": 2
+      },
+      "compared": {
+        "issued_numbers": 12,
+        "refusal_reasons": 24,
+        "refusal_details": 20,
+        "effects": 2
+      }
+    },
+    {
+      "name": "grant-local",
+      "transcript": "formal/traces/recordings/grant-local/transcript.jsonl",
+      "trace": "formal/traces/recordings/grant-local.trace",
+      "publish": {
+        "addr": "0x81800000",
+        "bias": 0,
+        "source": "tests/test_conformance.py: PUBLISH stores a1 at the address its capsule names"
+      },
+      "gate": "with constructor grants; image SHA-256 in the transcript's first note",
+      "status": "determined",
+      "inferred": {
+        "activate": 2,
+        "boot": 1,
+        "deadline": 1,
+        "timeout": 1
+      },
+      "compared": {
+        "issued_numbers": 6,
+        "authorities": 2
+      }
+    },
+    {
+      "name": "grant-refusals",
+      "transcript": "formal/traces/recordings/grant-refusals/transcript.jsonl",
+      "trace": "formal/traces/recordings/grant-refusals.trace",
+      "publish": {
+        "addr": "0x81800000",
+        "bias": 0,
+        "source": "tests/test_conformance.py: PUBLISH stores a1 at the address its capsule names"
+      },
+      "gate": "with constructor grants; image SHA-256 in the transcript's first note",
+      "status": "determined",
+      "inferred": {
+        "abandon": 1,
+        "activate": 3,
+        "boot": 1,
+        "grant_expire": 1
+      },
+      "compared": {
+        "issued_numbers": 16,
+        "refusal_reasons": 19,
+        "authorities": 6
+      }
     }
   ]
 }
