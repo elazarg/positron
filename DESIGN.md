@@ -430,6 +430,22 @@ them with the radio disconnected. A request outside those rules waits
 for the ThinkPad. Notes and the full parser stay there. The protocol,
 EFI image and trusted code budget stay unchanged.
 
+For the proposed [Freehand experiment](PLAN.md#freehand-over-bluetooth),
+the ThinkPad controller exchanges a submitted task and small result pages.
+An isolated guest runs the agent. Only the controller owns the Bluetooth
+session. [Freehand executes commands with its account's permissions](https://github.com/microsoft/FreeHand/blob/main/docs/usage.md#trust-and-permissions),
+so the guest should have no host mounts, operator socket, radio device,
+Git credentials or pairing key. Keep provider credentials in a separate
+broker. The authenticated radio link carries plaintext. Start with public
+exercise data and keep raw events, tool arguments and paths off the link.
+
+The task identifier survives transport retries. The controller journals a
+turn before launch and retains its result independently of the target's
+last command receipt. A reconnect can query that record. An unresolved
+launch stays unknown until reconciled. Local takeover revokes access to
+the Predator immediately. Only a separate acknowledgment from the host
+can establish that an external task stopped.
+
 An authenticated status challenge can also return a fixed diagnostic
 record. The build supplies a source fingerprint. Initialization records
 the six allowed PCI words, radio selection and USB buffer count. The loop

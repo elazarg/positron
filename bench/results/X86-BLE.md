@@ -1270,6 +1270,48 @@ survived each cut. Relay failure, another interruption during cleanup,
 simultaneous writers on different hosts and a full supervisor on x86
 remain untested.
 
+## Freehand task rehearsal
+
+Can the existing terminal stay useful during a long task on the ThinkPad?
+The [rehearsal](../ble_freehand.py) substitutes a single synthetic task
+for the agent. It drives the normal QEMU keyboard, terminal bytecode,
+authenticated controller and modeled USB radio. The task and status lines
+are private to this test. They are absent from the deployed shell.
+
+| Action | Framebuffer check |
+|---|---|
+| Teach `sq(x)=x*x`, then submit `ask 1 sum squares 1 to 6 as an integer` | `T 1 WORKING` |
+| Disconnect Bluetooth and type `sq 8` | `P 64` |
+| Complete the fixture on the host, type `ask 1` offline and reconnect | `T 1 DONE 91` |
+| Reopen the task journal and repeat the original submission | `T 1 DONE 91` |
+| Submit different text under ID 1 | `T 1 CONFLICT` |
+
+[TCG](x86-ble/freehand/tcg.json) and [KVM](x86-ble/freehand/kvm.json)
+each recorded one synthetic start. The last three lines consumed nine
+action receipts per run on the legacy transport. Both used the terminal
+digest from the physical handoff. The controller process survived.
+
+The fixture uses a subset of the
+[schema 1 event stream](https://github.com/microsoft/FreeHand/blob/main/docs/usage.md#headless-runs).
+Only a successful exit and a final `done` event matching the session path
+can produce a short decimal reply. The input includes a retry and repeated
+text. Keeping only the final answer prevents duplicated text. Unit tests
+cover a conflicting ID, an interrupted start, damaged history, malformed
+results and tool output that must stay private.
+
+```sh
+python3 -m unittest tests.test_ble_freehand
+for accel in tcg kvm; do
+    python3 -m bench.ble_freehand --accel "$accel" | diff -u "bench/results/x86-ble/freehand/$accel.json" -
+done
+```
+
+Use just TCG where KVM is unavailable. The result 91 was supplied by the
+fixture. No Freehand process, provider, TCP connection or physical laptop
+participated as the target. This tests the split and recovery behavior
+only. Real inference, process cancellation, isolation and a resident
+agent remain [future work](../../PLAN.md#freehand-over-bluetooth).
+
 ## Physical evidence and open work
 
 The Predator PH315-52 reported Intel USB host 8086:A36D and Bluetooth

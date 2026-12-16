@@ -1,0 +1,15 @@
+{
+  "accel": "kvm",
+  "physical": false,
+  "freehand_invoked": false,
+  "synthetic_starts": 1,
+  "terminal_sha256": "8e8e52767dfe2ed5e9928a5ad9a3f3b609c9e85435a2f040df4ca9e54b1231c0",
+  "framebuffer": [
+    "T 1 WORKING",
+    "P 64",
+    "T 1 DONE 91",
+    "T 1 DONE 91",
+    "T 1 CONFLICT"
+  ],
+  "receipts_after_reconnect": 9
+}

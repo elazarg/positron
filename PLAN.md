@@ -83,6 +83,38 @@ and remaining assumptions. Keep the original evidence available when
 superseding a result. The milestone sections below retain the historical
 sequence and longer-term experiments.
 
+## Freehand over Bluetooth
+
+**Future milestone.** Start on the Predator with a task in ordinary text.
+Let the user keep typing, check progress, interrupt the task or come back
+for its answer. The ThinkPad can proxy a task over the current Bluetooth
+link before the x86 machine has TCP. The
+[first rehearsal](bench/results/X86-BLE.md#freehand-task-rehearsal)
+uses synthetic events. The following stages still need real runs.
+
+1. **Run one real task.** Start [Freehand in headless mode](https://github.com/microsoft/FreeHand/blob/main/docs/usage.md#headless-runs)
+   in a disposable, unprivileged guest on the ThinkPad. Give it a scratch
+   exercise and access to a metered model endpoint. Feed the task to
+   `freehand -p - --json` on stdin. Return a short status and a checked
+   numeric answer. Verify the answer independently. Record end-to-end
+   time to acknowledgment and result, bytes, calls, cost and local input
+   progress while waiting. No driver or loader update is needed for the
+   line-based interface.
+2. **Keep the conversation across failures.** Give each submitted turn a
+   stable identifier and a journaled result. Use a separate status query
+   for recovery. Only a deliberate follow-up sends new text through
+   `freehand --resume ID -p - --json`. Test duplicate delivery, a relay
+   restart, a missing result, cancellation during a disconnect and local
+   takeover. Require visible uncertainty for missing evidence, no duplicate
+   launch and a separate check that a cancelled process actually stopped.
+3. **Move the decisions onto POSITRON.** Keep the model in charge of
+   its context, tool choices and budget, as in
+   [Freehand's design](https://github.com/microsoft/FreeHand#the-idea).
+   Move one useful tool and then the turn loop into replaceable cargo.
+   Repeat the same task with the ThinkPad handling only model requests,
+   credentials and network transport. Compare the two runs and show
+   which actions can still run with the link down.
+
 ---
 
 ## 0. Standing decisions
