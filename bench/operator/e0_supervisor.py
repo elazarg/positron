@@ -327,6 +327,10 @@ class Supervisor:
         self.stop_history: list[dict[str, Any]] = []
         self.own_park_ns: int | None = None
         self.last_poll_ns = self.started_ns
+        #: A resident decision worker shadowing the external one (E4), or
+        #: None. It is shown what the worker is shown and told what the
+        #: worker decided. Nothing it says is read by this class.
+        self.resident: Any = None
         workdir.mkdir(parents=True, exist_ok=True)
         self._sampler_log = open(workdir / "sampler.jsonl", "a", encoding="utf-8")
         self._observation_log = open(workdir / "observations.jsonl", "a", encoding="utf-8")
@@ -830,6 +834,8 @@ class Supervisor:
         except RigClosed:
             pass
         self._heartbeats(events)
+        if self.resident is not None:
+            self.resident.step(events)
         for poll in self.pollers:
             poll()
         self._retry_resume()
@@ -1135,6 +1141,8 @@ class Supervisor:
             return
         if message["op"] != "observe":
             self._decision_arrived(message["op"])
+            if self.resident is not None:
+                self.resident.external(self.generation, message)
         {"observe": self._observe, "try": self._try, "resolve": self._resolve,
          "wait": self._wait, "escalate": self._escalate,
          "nominate": self._nominate}[message["op"]](handle, message, digest)
@@ -1300,6 +1308,9 @@ class Supervisor:
         self._log_observation({"kind": "projection", "generation": self.generation,
                                "request_id": message["id"], "observations": out})
         self._reply(handle, message, "ok", **reply)
+        if self.resident is not None:
+            # After the reply, so the external worker never waits for this.
+            self.resident.shown(self.generation, message["id"], out)
 
     def _decision_view(self, entry: dict[str, Any], now: int) -> dict[str, Any]:
         intent = entry["intent"]
@@ -1932,6 +1943,8 @@ class Supervisor:
         except (VerbError, RigClosed) as exc:
             machine["detail"] = f"{type(exc).__name__}: {exc}"
         now = self.clock()
+        if self.resident is not None:
+            self.resident.close()
         self._log_sample({"kind": "end", "t_ns": now})
         self._sampler_log.close()
         self._observation_log.close()
