@@ -1,0 +1,222 @@
+{
+  "date": "2026-12-16",
+  "target": "Predator PH315-52",
+  "operator": "ThinkPad X1 Carbon Gen 12, Linux, Bleak 3.1.0",
+  "efi_sha256_from_readback": "40544c486a3e29ff1f3d54944cd4c6b3dcbb2618b4005bf2cd36a58b49749c7e",
+  "pairing": "F3 ultrasonic",
+  "pairing_confirmed": true,
+  "additional_pairings": 0,
+  "reboots_during_trial": 0,
+  "usb_moves_during_trial": 0,
+  "manual_recovery": 0,
+  "preflight": {
+    "state": "empty",
+    "pc": 0,
+    "next": 1,
+    "code_bytes": 0,
+    "staged_bytes": 0,
+    "source": "e37bb5e5da1e2624",
+    "phase": "OPERATOR",
+    "pci": [
+      [
+        "A36D8086",
+        "0C033010",
+        "13431025"
+      ],
+      [
+        "A3708086",
+        "02800010",
+        "15521A56"
+      ]
+    ],
+    "bluetooth_usb": "8087:0AAA",
+    "usb_buffers": 34,
+    "firmware": "already running",
+    "usb_retries": 0,
+    "connections": 2,
+    "vm_faults": 0,
+    "last_fault_pc": null,
+    "trial_pending": false,
+    "last_trial": "none",
+    "program_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "visible_trial": {
+    "physical": true,
+    "start": {
+      "state": "empty",
+      "pc": 0,
+      "next": 1,
+      "code_bytes": 0,
+      "staged_bytes": 0,
+      "source": "e37bb5e5da1e2624",
+      "phase": "OPERATOR",
+      "pci": [
+        [
+          "A36D8086",
+          "0C033010",
+          "13431025"
+        ],
+        [
+          "A3708086",
+          "02800010",
+          "15521A56"
+        ]
+      ],
+      "bluetooth_usb": "8087:0AAA",
+      "usb_buffers": 34,
+      "firmware": "already running",
+      "usb_retries": 0,
+      "connections": 3,
+      "vm_faults": 0,
+      "last_fault_pc": null,
+      "trial_pending": false,
+      "last_trial": "none",
+      "program_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "map": {
+      "usb": [
+        "A36D8086",
+        "0C033010",
+        "13431025"
+      ],
+      "wifi": [
+        "A3708086",
+        "02800010",
+        "15521A56"
+      ],
+      "program_bytes": 400,
+      "tile_bytes": 1363,
+      "slices": 4,
+      "workspace_cleared": true,
+      "final_next": 31
+    },
+    "confirmed_sha256": [
+      "823af8e117ec9d4370b6e21089c07e5777e8899f1dcb001f4259da7deb16ebb3",
+      "52e12263affc12b21d342fde2c9cf1e75b1309860d76b9527e826840f7f197c5"
+    ],
+    "rollbacks": [
+      "fuel",
+      "link down"
+    ],
+    "preserved_sum": 91,
+    "test_bytes_restored": true,
+    "verified_reconnects": 2,
+    "automatic_retries": 0,
+    "end": {
+      "state": "halted",
+      "pc": 154,
+      "next": 50,
+      "code_bytes": 616,
+      "staged_bytes": 0,
+      "source": "e37bb5e5da1e2624",
+      "phase": "OPERATOR",
+      "pci": [
+        [
+          "A36D8086",
+          "0C033010",
+          "13431025"
+        ],
+        [
+          "A3708086",
+          "02800010",
+          "15521A56"
+        ]
+      ],
+      "bluetooth_usb": "8087:0AAA",
+      "usb_buffers": 34,
+      "firmware": "already running",
+      "usb_retries": 0,
+      "connections": 5,
+      "vm_faults": 0,
+      "last_fault_pc": null,
+      "trial_pending": false,
+      "last_trial": "confirmed",
+      "program_sha256": "52e12263affc12b21d342fde2c9cf1e75b1309860d76b9527e826840f7f197c5"
+    },
+    "seconds_after_connection": 59.073
+  },
+  "fresh_status": {
+    "state": "halted",
+    "pc": 154,
+    "next": 50,
+    "code_bytes": 616,
+    "staged_bytes": 0,
+    "source": "e37bb5e5da1e2624",
+    "phase": "OPERATOR",
+    "pci": [
+      [
+        "A36D8086",
+        "0C033010",
+        "13431025"
+      ],
+      [
+        "A3708086",
+        "02800010",
+        "15521A56"
+      ]
+    ],
+    "bluetooth_usb": "8087:0AAA",
+    "usb_buffers": 34,
+    "firmware": "already running",
+    "usb_retries": 0,
+    "connections": 6,
+    "vm_faults": 0,
+    "last_fault_pc": null,
+    "trial_pending": false,
+    "last_trial": "confirmed",
+    "program_sha256": "52e12263affc12b21d342fde2c9cf1e75b1309860d76b9527e826840f7f197c5"
+  },
+  "user_confirmed_both_panels": true,
+  "handoff": {
+    "physical": true,
+    "initial_next": 50,
+    "confirmed_next": [
+      54,
+      57
+    ],
+    "confirmed_sha256": [
+      "6f37f713c154b29cc318a5b1857de705a7987d6504a068ed2ae107996c62c0d8",
+      "b8983e892a8e6d1f7b3483f6a63bd3cf6ee24c68bddf5012b7cc15fc38e36e52"
+    ],
+    "results": [
+      21,
+      42
+    ],
+    "fresh_receipt_verified": true,
+    "handoff_byte_restored": true,
+    "final_next": 58,
+    "automatic_retries": 0,
+    "seconds_after_connection": 19.294
+  },
+  "independent_final_status": {
+    "state": "halted",
+    "pc": 4,
+    "next": 58,
+    "code_bytes": 16,
+    "staged_bytes": 0,
+    "source": "e37bb5e5da1e2624",
+    "phase": "OPERATOR",
+    "pci": [
+      [
+        "A36D8086",
+        "0C033010",
+        "13431025"
+      ],
+      [
+        "A3708086",
+        "02800010",
+        "15521A56"
+      ]
+    ],
+    "bluetooth_usb": "8087:0AAA",
+    "usb_buffers": 34,
+    "firmware": "already running",
+    "usb_retries": 0,
+    "connections": 9,
+    "vm_faults": 0,
+    "last_fault_pc": null,
+    "trial_pending": false,
+    "last_trial": "confirmed",
+    "program_sha256": "b8983e892a8e6d1f7b3483f6a63bd3cf6ee24c68bddf5012b7cc15fc38e36e52"
+  }
+}

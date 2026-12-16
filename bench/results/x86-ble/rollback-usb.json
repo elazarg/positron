@@ -1,0 +1,443 @@
+{
+  "date": "2026-12-16",
+  "build_commit": "edc209d4770abfbfb3bdc5b0dfd5abdeec8f7161",
+  "usb": {
+    "model": "SanDisk 3.2Gen1",
+    "bytes": 61504880640,
+    "files_before": 94,
+    "files_after": 97,
+    "unchanged": 91,
+    "changed": [
+      "EFI/BOOT/BOOTX64.EFI",
+      "POSITRON/BLE/ble_control.py",
+      "POSITRON/BLE/README.txt"
+    ],
+    "added": [
+      "EFI/POSITRON/BLE1.EFI",
+      "POSITRON/BLE/map.seed",
+      "POSITRON/BLE/ready.seed"
+    ],
+    "default_efi_sha256": "40544c486a3e29ff1f3d54944cd4c6b3dcbb2618b4005bf2cd36a58b49749c7e",
+    "backup_efi_sha256": "5df84073655ed3d0bb53bc785d88137cae73c4e64feadeddea4130a03932aaf0",
+    "local_backup_verified": true,
+    "read_only_remount_verified": true,
+    "retained_numeric_loader": true,
+    "firmware_files_matched": 6,
+    "pairing_secret_matched": true,
+    "unmounted": true
+  },
+  "qemu_from_readback": [
+    {
+      "accel": "kvm",
+      "physical": false,
+      "revision": 16,
+      "firmware_fragments": 2729,
+      "seconds": 0.615,
+      "connections": 4,
+      "retries": 1,
+      "sum": 91,
+      "checks": [
+        "wrong key",
+        "stale sequence",
+        "interrupted fragment",
+        "missing reply",
+        "resume loop",
+        "fallthrough fault",
+        "replacement",
+        "framebuffer",
+        "last block",
+        "PCI identity",
+        "local typing with connected operator",
+        "program echo and backspace",
+        "local rekey"
+      ]
+    },
+    {
+      "accel": "kvm",
+      "physical": false,
+      "revision": "ax211",
+      "firmware_fragments": 3333,
+      "seconds": 0.618,
+      "connections": 4,
+      "retries": 1,
+      "sum": 91,
+      "checks": [
+        "wrong key",
+        "stale sequence",
+        "interrupted fragment",
+        "missing reply",
+        "resume loop",
+        "fallthrough fault",
+        "replacement",
+        "framebuffer",
+        "last block",
+        "PCI identity",
+        "local typing with connected operator",
+        "program echo and backspace",
+        "local rekey"
+      ]
+    }
+  ],
+  "rollback_from_readback": {
+    "accel": "kvm",
+    "revision": 16,
+    "physical": false,
+    "original_sha256": "da923e9de45221374343538dbe987d48b133e0e994ab526a0f903516891f9430",
+    "cases": [
+      {
+        "case": "interrupted append",
+        "last_trial": "none",
+        "next": 7,
+        "previous_hash_verified": true,
+        "pc": 3,
+        "r0": 41,
+        "ram_edges_preserved": true
+      },
+      {
+        "case": "wrong digest",
+        "last_trial": "none",
+        "next": 9,
+        "previous_hash_verified": true,
+        "pc": 3,
+        "r0": 41,
+        "ram_edges_preserved": true
+      },
+      {
+        "case": "invalid branch",
+        "last_trial": "none",
+        "next": 12,
+        "previous_hash_verified": true,
+        "pc": 3,
+        "r0": 41,
+        "ram_edges_preserved": true
+      },
+      {
+        "case": "spin: jnz r0 spin",
+        "last_trial": "fuel",
+        "next": 16,
+        "previous_hash_verified": true,
+        "pc": 3,
+        "r0": 41,
+        "ram_edges_preserved": true
+      },
+      {
+        "case": "set r0 0",
+        "last_trial": "fault",
+        "next": 20,
+        "previous_hash_verified": true,
+        "pc": 3,
+        "r0": 41,
+        "ram_edges_preserved": true
+      },
+      {
+        "case": "putc r0",
+        "last_trial": "early I/O",
+        "next": 24,
+        "previous_hash_verified": true,
+        "pc": 3,
+        "r0": 41,
+        "ram_edges_preserved": true
+      },
+      {
+        "case": "wrong startup result",
+        "last_trial": "aborted",
+        "next": 29,
+        "previous_hash_verified": true,
+        "pc": 3,
+        "r0": 41,
+        "ram_edges_preserved": true
+      },
+      {
+        "case": "disconnect after TRY",
+        "last_trial": "link down",
+        "next": 33,
+        "previous_hash_verified": true,
+        "pc": 3,
+        "r0": 41,
+        "ram_edges_preserved": true
+      },
+      {
+        "case": "disconnect before CONFIRM",
+        "last_trial": "link down",
+        "next": 37,
+        "previous_hash_verified": true,
+        "pc": 3,
+        "r0": 41,
+        "ram_edges_preserved": true
+      },
+      {
+        "case": "idle without confirmation",
+        "last_trial": "timeout",
+        "next": 41,
+        "previous_hash_verified": true,
+        "pc": 3,
+        "r0": 41,
+        "ram_edges_preserved": true
+      },
+      {
+        "case": "F2 during trial",
+        "last_trial": "rekey",
+        "next": 1,
+        "previous_hash_verified": true,
+        "pc": 3,
+        "r0": 41,
+        "ram_edges_preserved": true
+      }
+    ],
+    "idle_expiry_seconds": 5.036,
+    "prior_resumed_r0": 42,
+    "old_key_rejected": true,
+    "local_pad_during_trial": true,
+    "lost_confirm_recovered": true,
+    "next_across_first_replacement": [
+      5,
+      8
+    ],
+    "confirmed_sha256": [
+      "a8940281a1d066ffa87581a6cf0a0f535aa3467176304d2ca55fbcd75cffc14a",
+      "4d36c90922f4474bd8cc0bdf80bb7392da340ce627ca1a41d52eacb90c6692f3"
+    ],
+    "fresh_operator_verified": true,
+    "ram_after_both": 91,
+    "program_echo": true,
+    "final_next": 14
+  },
+  "visible_rehearsals": [
+    {
+      "accel": "kvm",
+      "visible_after_disconnect": true,
+      "handoff": {
+        "physical": false,
+        "initial_next": 50,
+        "confirmed_next": [
+          54,
+          57
+        ],
+        "confirmed_sha256": [
+          "6f37f713c154b29cc318a5b1857de705a7987d6504a068ed2ae107996c62c0d8",
+          "b8983e892a8e6d1f7b3483f6a63bd3cf6ee24c68bddf5012b7cc15fc38e36e52"
+        ],
+        "results": [
+          21,
+          42
+        ],
+        "fresh_receipt_verified": true,
+        "handoff_byte_restored": true,
+        "final_next": 58,
+        "automatic_retries": 0,
+        "seconds_after_connection": 0.187
+      },
+      "physical": false,
+      "start": {
+        "state": "empty",
+        "pc": 0,
+        "next": 1,
+        "code_bytes": 0,
+        "staged_bytes": 0,
+        "source": "e37bb5e5da1e2624",
+        "phase": "OPERATOR",
+        "pci": [
+          [
+            "000D1B36",
+            "0C033001",
+            "11001AF4"
+          ],
+          [
+            "FFFFFFFF",
+            "FFFFFFFF",
+            "FFFFFFFF"
+          ]
+        ],
+        "bluetooth_usb": "8087:0AAA",
+        "usb_buffers": 0,
+        "firmware": "already running",
+        "usb_retries": 0,
+        "connections": 1,
+        "vm_faults": 0,
+        "last_fault_pc": null,
+        "trial_pending": false,
+        "last_trial": "none",
+        "program_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "map": {
+        "usb": [
+          "000D1B36",
+          "0C033001",
+          "11001AF4"
+        ],
+        "wifi": [
+          "FFFFFFFF",
+          "FFFFFFFF",
+          "FFFFFFFF"
+        ],
+        "program_bytes": 400,
+        "tile_bytes": 1355,
+        "slices": 4,
+        "workspace_cleared": true,
+        "final_next": 31
+      },
+      "confirmed_sha256": [
+        "823af8e117ec9d4370b6e21089c07e5777e8899f1dcb001f4259da7deb16ebb3",
+        "52e12263affc12b21d342fde2c9cf1e75b1309860d76b9527e826840f7f197c5"
+      ],
+      "rollbacks": [
+        "fuel",
+        "link down"
+      ],
+      "preserved_sum": 91,
+      "test_bytes_restored": true,
+      "verified_reconnects": 2,
+      "automatic_retries": 0,
+      "end": {
+        "state": "halted",
+        "pc": 154,
+        "next": 50,
+        "code_bytes": 616,
+        "staged_bytes": 0,
+        "source": "e37bb5e5da1e2624",
+        "phase": "OPERATOR",
+        "pci": [
+          [
+            "000D1B36",
+            "0C033001",
+            "11001AF4"
+          ],
+          [
+            "FFFFFFFF",
+            "FFFFFFFF",
+            "FFFFFFFF"
+          ]
+        ],
+        "bluetooth_usb": "8087:0AAA",
+        "usb_buffers": 0,
+        "firmware": "already running",
+        "usb_retries": 0,
+        "connections": 3,
+        "vm_faults": 0,
+        "last_fault_pc": null,
+        "trial_pending": false,
+        "last_trial": "confirmed",
+        "program_sha256": "52e12263affc12b21d342fde2c9cf1e75b1309860d76b9527e826840f7f197c5"
+      },
+      "seconds_after_connection": 0.597
+    },
+    {
+      "accel": "tcg",
+      "visible_after_disconnect": true,
+      "handoff": {
+        "physical": false,
+        "initial_next": 50,
+        "confirmed_next": [
+          54,
+          57
+        ],
+        "confirmed_sha256": [
+          "6f37f713c154b29cc318a5b1857de705a7987d6504a068ed2ae107996c62c0d8",
+          "b8983e892a8e6d1f7b3483f6a63bd3cf6ee24c68bddf5012b7cc15fc38e36e52"
+        ],
+        "results": [
+          21,
+          42
+        ],
+        "fresh_receipt_verified": true,
+        "handoff_byte_restored": true,
+        "final_next": 58,
+        "automatic_retries": 0,
+        "seconds_after_connection": 0.187
+      },
+      "physical": false,
+      "start": {
+        "state": "empty",
+        "pc": 0,
+        "next": 1,
+        "code_bytes": 0,
+        "staged_bytes": 0,
+        "source": "e37bb5e5da1e2624",
+        "phase": "OPERATOR",
+        "pci": [
+          [
+            "000D1B36",
+            "0C033001",
+            "11001AF4"
+          ],
+          [
+            "FFFFFFFF",
+            "FFFFFFFF",
+            "FFFFFFFF"
+          ]
+        ],
+        "bluetooth_usb": "8087:0AAA",
+        "usb_buffers": 0,
+        "firmware": "already running",
+        "usb_retries": 0,
+        "connections": 1,
+        "vm_faults": 0,
+        "last_fault_pc": null,
+        "trial_pending": false,
+        "last_trial": "none",
+        "program_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "map": {
+        "usb": [
+          "000D1B36",
+          "0C033001",
+          "11001AF4"
+        ],
+        "wifi": [
+          "FFFFFFFF",
+          "FFFFFFFF",
+          "FFFFFFFF"
+        ],
+        "program_bytes": 400,
+        "tile_bytes": 1355,
+        "slices": 4,
+        "workspace_cleared": true,
+        "final_next": 31
+      },
+      "confirmed_sha256": [
+        "823af8e117ec9d4370b6e21089c07e5777e8899f1dcb001f4259da7deb16ebb3",
+        "52e12263affc12b21d342fde2c9cf1e75b1309860d76b9527e826840f7f197c5"
+      ],
+      "rollbacks": [
+        "fuel",
+        "link down"
+      ],
+      "preserved_sum": 91,
+      "test_bytes_restored": true,
+      "verified_reconnects": 2,
+      "automatic_retries": 0,
+      "end": {
+        "state": "halted",
+        "pc": 154,
+        "next": 50,
+        "code_bytes": 616,
+        "staged_bytes": 0,
+        "source": "e37bb5e5da1e2624",
+        "phase": "OPERATOR",
+        "pci": [
+          [
+            "000D1B36",
+            "0C033001",
+            "11001AF4"
+          ],
+          [
+            "FFFFFFFF",
+            "FFFFFFFF",
+            "FFFFFFFF"
+          ]
+        ],
+        "bluetooth_usb": "8087:0AAA",
+        "usb_buffers": 0,
+        "firmware": "already running",
+        "usb_retries": 0,
+        "connections": 3,
+        "vm_faults": 0,
+        "last_fault_pc": null,
+        "trial_pending": false,
+        "last_trial": "confirmed",
+        "program_sha256": "52e12263affc12b21d342fde2c9cf1e75b1309860d76b9527e826840f7f197c5"
+      },
+      "seconds_after_connection": 0.601
+    }
+  ]
+}

@@ -20,9 +20,11 @@ Both [audible](../../../bench/results/X86-BLE.md#audio-pairing) and
 pairing worked on the Predator. The first ultrasonic test produced clicks.
 On the [next test](../../../bench/results/X86-BLE.md#physical-reception)
 the user reported no clicks. Two timeouts preceded a successful receiver
-update on the ThinkPad. Use the current checkout or regenerate the operator
-kit to get the improved receiver. The earlier USB client still uses the
-original decoder. The loader and pairing secret are compatible with both.
+update on the ThinkPad. The [updated SanDisk](../../../bench/results/X86-BLE.md#version-2-sandisk)
+now carries the improved client, diagnostics and version 2 trial loader.
+The previous Bluetooth image is saved as `EFI/POSITRON/BLE1.EFI`.
+The pairing secret was retained. The [physical RAM trial](../../../bench/results/X86-BLE.md#predator-ram-trial)
+used the new operator and an already operational radio on the Predator.
 The ThinkPad has yet to run this image as the target.
 
 | Target | PCI 00:14.0 | Internal USB device | Intel firmware family |
@@ -133,6 +135,12 @@ default permanently, save the current Bluetooth EFI elsewhere first.
 Check the backup against the [recorded SHA-256](../../../bench/results/X86-BLE.md#removable-media),
 then copy it over `EFI/BOOT/BOOTX64.EFI` on the **removable volume only**.
 Flush, remount read-only and compare the two files.
+
+For the previous **Bluetooth** loader instead, select `EFI/POSITRON/BLE1.EFI`
+with boot-from-file where available. To restore that file as the default,
+follow the same procedure and check it against the
+[continuous F3 manifest](../../../bench/results/x86-ble/continuous-manifest.json).
+The backup is a manual fallback. No firmware boot entries were added.
 
 ## Audio pairing
 
@@ -366,7 +374,7 @@ uv run --no-project --with bleak==3.1.0 python -m harness.ble_monitor --key-file
 
 The monitor prints JSON with the VM state, instruction index, NEXT and
 installed and staged sizes. It omits r0, receipts and private input. The
-existing SanDisk reports extended diagnostics as unavailable. New builds
+earlier SanDisk image reports extended diagnostics as unavailable. New builds
 also report a source ID, current phase, PCI words, radio product, firmware
 selection, USB buffer and retry counts, connections and program faults.
 Version 2 adds the selected program's SHA-256, whether it is on trial and
@@ -427,7 +435,7 @@ addresses, firmware, screen photos showing secrets and private sessions.
 ## What can be replaced live
 
 Use `replace FILE EXPECTED_R0` for [guarded replacement](#try-a-program-in-ram)
-on version 2. The existing SanDisk supports `load` and `run` for immediate
+on version 2. Both Bluetooth loaders support `load` and `run` for immediate
 replacement. The target stages up
 to 4 KiB and checks the full digest, instructions and branch targets
 before replacing the current program. Rejection leaves the old program
@@ -443,7 +451,8 @@ independent supervisor to restore them if a replacement fails.
 
 ## Try a program in RAM
 
-Tested on [six virtual boots](../../../bench/results/X86-BLE.md#recoverable-ram-replacement).
+Tested on [six virtual boots](../../../bench/results/X86-BLE.md#recoverable-ram-replacement)
+and [one Predator boot](../../../bench/results/X86-BLE.md#predator-ram-trial).
 The original Predator loader cannot perform a trial. The new operator
 checks support before uploading. Use the operator prompt in a disposable
 session with the examples in the current directory. Finish PROGRAM INPUT
@@ -480,6 +489,43 @@ confirmation leaves the old program selected. Once confirmation takes
 effect the new program survives disconnect. Rollback ends at that point.
 Startup checks only exercise the first slice. Later program faults can
 leave writes behind. All versions are lost on power-off.
+
+## Run a visible rollback trial
+
+The [trial](../../../bench/ble_trial.py) requires a fresh boot with no
+program or staged upload, NEXT 1, a matching source ID and unused test
+bytes. It draws the control map, confirms a program that calculates 91,
+tries a loop and disconnects during another candidate's startup. Each
+rollback must preserve the sum, the program hash and both the register
+and memory results. A second confirmed program clears the five test
+bytes. After another reconnect the operator tells it to print the result.
+
+Rehearse with `python3 -m bench.ble_trial --accel tcg` after building
+the BLE image. To run on a disposable Predator boot, use the [private
+session](#audio-pairing) saved after authentication. Exit any other
+operator session first. Use the matching local checkout and the path
+where you saved the current boot key.
+
+```sh
+key="${XDG_RUNTIME_DIR:?}/positron-ble-v2.key"
+uv run --no-project --with bleak==3.1.0 python -m bench.ble_trial --key-file "$key"
+```
+
+Expect **CONTROL MAP** beside **RAM TRIAL / BLE**, **SUM = 91**,
+**LOOP ROLLED BACK**, **LINK ROLLED BACK** and **2 COMMITS OK**.
+The final screen reports checks performed by the operator. A second run
+on the same boot will stop before changing the installed program.
+
+To test two consecutive replacements after this report, use the
+decimal `end.next` from the trial in place of N. This checks the
+installed report's digest and halted state before replacing its code.
+It leaves both panels visible. One program writes 21 into an unused byte.
+The next doubles it, clears the byte and halts with 42 in r0. A fresh
+operator verifies that version and the last confirmation receipt.
+
+```sh
+uv run --no-project --with bleak==3.1.0 python -m bench.ble_trial --key-file "$key" --handoff-after N
+```
 
 ## Programming model
 

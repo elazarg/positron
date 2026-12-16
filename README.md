@@ -116,7 +116,9 @@ python3 -m bench.ble_rollback --accel tcg
 ```
 
 Use the **UEFI SanDisk** entry for the prepared stick labeled `POSITRON`.
-Its default is the combined Bluetooth and keyboard image. The
+Its [verified default](bench/results/X86-BLE.md#version-2-sandisk) includes
+the keyboard, Bluetooth, diagnostics and recoverable VM replacement. The
+previous Bluetooth image is `EFI/POSITRON/BLE1.EFI`. The
 [Ubuntu installer and GRUB were removed](bench/results/X86-BLE.md#ubuntu-removal).
 The [local kit](gate/x86/ble/README.md#prepare-a-spare-stick)
 checks three Intel firmware pairs. On the other computer,
@@ -134,10 +136,12 @@ leaves the results under **LOCAL PAD** even when the header returns to
 on the left shows which hardware and program functions the operator can
 use. The [Predator trial](bench/results/X86-BLE.md#control-map-and-diagnostics)
 confirmed both panels together. Live status works on the current stick.
-The additional USB and fault counters and [recoverable RAM replacement](gate/x86/ble/README.md#try-a-program-in-ram)
-have run in QEMU only. On [six virtual boots](bench/results/X86-BLE.md#recoverable-ram-replacement),
-the previous program survived 11 failure cases per boot, then the
-operator confirmed two successive replacements.
+The [updated Predator](bench/results/X86-BLE.md#predator-ram-trial)
+reported USB diagnostics, restored the sum after a looping candidate
+and again after a deliberate disconnect, and showed both results. Two
+further replacements passed 21 between programs and returned 42.
+[Six virtual boots](bench/results/X86-BLE.md#recoverable-ram-replacement)
+tested 11 failure cases each. See the [guarded replacement guide](gate/x86/ble/README.md#try-a-program-in-ram).
 [Loader replacement](PLAN.md#remote-experiments-on-the-predator) still
 requires a USB update.
 

@@ -562,7 +562,7 @@ report. Neither trial required moving the USB, rebooting or pairing again.
 separate the current link state, hardware access and last experiment result.
 The user confirmed the map beside the report on the running Predator.
 Three read-only samples left NEXT unchanged. The additional diagnostic
-record has run on eight virtual boots. It still needs a hardware trial.
+record ran on eight virtual boots and on the updated Predator in step 4.
 
 **Step 3 passed for VM programs in QEMU.** The [RAM trial](bench/results/X86-BLE.md#recoverable-ram-replacement)
 kept the old program and data intact across 11 failure cases on each of
@@ -571,10 +571,17 @@ operator identified the active version. The loader retains the keyboard,
 timekeeping, screen, radio and all USB DMA. Replacing native drivers or
 recovering a failed loader remains open.
 
-**Next experiment.** Use one backed-up USB update for the diagnostics
-and guarded replacement build. Verify the running source ID against
-the build, then repeat the [RAM trial](gate/x86/ble/README.md#try-a-program-in-ram)
-over physical Bluetooth. Keep the earlier boot image available.
+**Step 4 passed on one Predator boot with an operational radio.**
+The [updated SanDisk](bench/results/X86-BLE.md#version-2-sandisk) retains
+the previous Bluetooth and numeric loaders. All 97 files passed readback.
+The [physical trial](bench/results/X86-BLE.md#predator-ram-trial) preserved
+91 after a looping candidate and a disconnected trial. Two more programs
+then committed consecutively, handed off 21 and returned 42. Nine
+connections used one F3 pairing. No further USB move or reboot was needed.
+
+**Next hardware checks.** Keep the working session for RAM experiments.
+On the next cold boot record the firmware selection and USB retries.
+Test the ThinkPad as a target with a second operator when available.
 
 **Proposed order for the x86 experiment**
 
@@ -583,7 +590,7 @@ over physical Bluetooth. Keep the earlier boot image available.
 | 1. Remote program replacement, demonstrated | [Probe, reject, replace, reconnect and display](bench/results/X86-BLE.md#remote-program-replacement) | Two trials, no automatic retries or local recovery. The user confirmed the first report on the local pad. |
 | 2. Observe failures, modeled | [Read-only monitor and hardware map](gate/x86/ble/README.md#monitor-the-target) | KVM and TCG distinguished a program fault, a dropped reply and recovered radio errors. A fresh operator verified the last receipt. A failed radio still needs local diagnosis. |
 | 3. Try replaceable code in RAM, modeled | [Two VM instances and a confirmed startup slice](bench/results/X86-BLE.md#recoverable-ram-replacement) | Both accelerators recovered from interrupted, corrupt and looping candidates, link loss and timeout. Local typing and F2 worked. The separate [ring 3 tests](bench/results/X86-BOOT.md) passed on both accelerators. |
-| 4. Test the supervisor on hardware | Bundle the proven diagnostics and recovery changes into one planned USB update. Preserve the known-good boot option. Repeat the RAM trials on the Predator, then test the ThinkPad as target. | Two successive replacements and one failed replacement recover without moving the stick. Separately record cold and warm starts, including whether [00200504 recovery](bench/results/X86-BLE.md#bulk-receive-recovery) actually ran. |
+| 4. Test the supervisor on hardware, Predator passed | The ThinkPad target and physical cold recovery remain open. | Two successive replacements and one failed replacement recover without moving the stick. Separately record cold and warm starts, including whether [00200504 recovery](bench/results/X86-BLE.md#bulk-receive-recovery) actually ran. |
 | 5. Decide what needs to persist | If experiments can be resent after boot, leave the boot medium unchanged. For persistent updates, first design a separately authorized, verified inactive image on removable media with a known-good boot choice and automatic fallback. | Before a physical write, show on a disposable disk that interruption at every commit boundary, a bad image and a failed reconnect all boot a working version. Verify the selected disk and exclude internal drives. |
 
 The [current build](bench/results/x86-ble/rollback-manifest.json)

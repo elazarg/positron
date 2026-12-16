@@ -619,8 +619,8 @@ passed three KVM and three TCG boots with a simulated operational radio.
 Every boot ran the same [11 failure cases](../ble_rollback.py), resumed
 the previous program, confirmed two replacements and exercised local
 typing. The [record](x86-ble/rollback.json) stores the identical checks
-once alongside the six individual timings. There has been no physical
-boot of this build. The source ID is `e37bb5e5da1e2624`.
+once alongside the six individual timings. A [later hardware run](#predator-ram-trial)
+reported the same source ID, `e37bb5e5da1e2624`.
 
 | Failure during the experiment | Evidence on every boot |
 |---|---|
@@ -695,6 +695,80 @@ python3 -m unittest tests.test_x86_ble
 uv run --no-project --with bumble==0.0.236 python -m bench.ble_interop
 ```
 
+## Version 2 SanDisk
+
+On 16 December 2026 the 57.3 GiB removable SanDisk labeled POSITRON
+received the [guarded VM build](x86-ble/rollback-manifest.json). The old
+default matched the [continuous F3 image](x86-ble/continuous-manifest.json).
+We verified the pairing secret against its separate operator copy and
+compared all 94 original files before changing anything.
+
+The [readback record](x86-ble/rollback-usb.json) covers 97 files after
+a read-only remount. Of the original files, 91 stayed identical, including
+the six Intel firmware files, pairing secret and numeric keyboard loader.
+The EFI default, operator script and operator guide changed. The new files
+were `map.seed`, `ready.seed` and the old Bluetooth loader at
+`EFI/POSITRON/BLE1.EFI`. A separate local backup retained the three
+replaced files. No partition or firmware setting changed.
+
+The update used the [local kit](../../gate/x86/ble/README.md#prepare-a-spare-stick).
+On this previously provisioned volume, the operator saved and verified
+the old files, wrote each replacement to a fresh temporary file, flushed
+and checked it, then renamed it into place. The boot file was last.
+Use the [manual fallback](../../gate/x86/ble/README.md#restore-the-numeric-operator)
+if needed. Power loss during a FAT update remains untested.
+
+Two KVM boots used just the EFI and pinned radio files from the read-only
+mount. Revision 16 received 2,729 firmware fragments and AX211 received
+3,333. Each run authenticated, exercised four connections and returned
+91 with the expected single retry. A third readback boot on revision 16
+passed all 11 rollback cases, both confirmations and keyboard echo.
+The pairing secret stayed outside the emulator. The volume passed a
+second read-only comparison and was unmounted.
+
+The [visible trial](../../gate/x86/ble/README.md#run-a-visible-rollback-trial)
+also ran on local images under KVM and TCG. Both checked the map and
+five report lines after disconnect. These virtual boots preceded the
+physical trial below.
+
+## Predator RAM trial
+
+On 16 December 2026 the Predator booted the [updated SanDisk](#version-2-sandisk)
+and paired once with the ThinkPad using F3. The [operator record](x86-ble/rollback-predator.json)
+shows source ID `e37bb5e5da1e2624`, USB radio 8087:0AAA, 34 scratchpad
+buffers and zero USB receive retries. The radio reported firmware already
+running. This run provides no evidence of physical cold firmware recovery.
+The EFI digest comes from removable media readback. The running image
+reports its own source fingerprint.
+
+The [visible test](../ble_trial.py) began with a fresh program slot and
+five unused bytes. It drew the control map, checked that the temporary
+tiles were cleared and ran the following sequence over Bluetooth.
+
+| Step | Observed result |
+|---|---|
+| Confirm the sum program | 7 + 13 + 29 + 42 yielded 91 in r0 and at offset 36. |
+| Trial writes 1 at 36 and loops | The instruction limit restored the prior code, register and data. The operator verified the fuel outcome. |
+| Trial writes 2 at 36 and yields | The operator verified the pending version, then disconnected before confirming. Reconnect returned the prior program hash, 91 and the link down outcome. |
+| Confirm the report program | It loaded the preserved result, cleared the five test bytes and yielded. After reconnect the operator verified its identity and cleared bytes, then ran the display code. |
+| Check a fresh connection | The display program remained halted at PC 154 with NEXT 50. The user confirmed the map and the five report lines together. |
+| Confirm two more programs in sequence | The first stored 21 at offset 36. Its successor read that value, doubled it and cleared the byte. NEXT advanced from 54 to 57 for the second replacement. |
+| Reconnect and check the handoff | A fresh operator verified the confirmation receipt, program hash, r0 of 42 and zero at 36. A separate status check found NEXT 58, halted at PC 4, with no pending trial or upload. |
+
+The visible run took 59.073 seconds and the follow-up took 19.294 seconds,
+measured after initial connection and including the planned reconnects.
+Both reported zero automatic retries. Across nine connections the session
+needed no additional pairing, reboot, USB move or local recovery.
+The two follow-up programs leave the canvas and pad alone. The report
+on the pad describes the first two confirmations. The active 16-byte
+program is the later one that returned 42.
+
+Follow the [operator guide](../../gate/x86/ble/README.md#run-a-visible-rollback-trial)
+on a fresh version 2 boot to repeat both parts. KVM and TCG also verified
+the map and report after the last program change. This experiment covers
+VM application startup. It cannot replace the privileged EFI or radio
+driver, and it does not preserve application state across a power cycle.
+
 ## Physical evidence and open work
 
 The Predator PH315-52 reported Intel USB host 8086:A36D and Bluetooth
@@ -750,8 +824,9 @@ uses hardware variant, hardware revision and firmware revision. The
 device revision from Read Boot Parameters selects files for other,
 older families. The three version fields are checked by the guest before
 a cold download. The audio build selected revision 16 on one failed
-physical boot. The successful runs did not distinguish a warm controller
-from a cold firmware download. Radio range, physical key revocation, recovery
+physical boot. The first successful runs could not distinguish a warm
+controller from a cold firmware download. Version 2 reported an already
+operational radio on its first physical trial. Radio range, physical key revocation, recovery
 after a controller failure and the ThinkPad as a target remain open. This image inherits firmware
 page tables and lacks independent recovery from a privileged driver
 failure. It does not establish the isolation of the ring-3 test image.
