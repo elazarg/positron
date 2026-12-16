@@ -100,11 +100,25 @@ class Tree(unittest.TestCase):
                     stream.write(text)
             return {os.path.basename(k): v for k, v in kloc.count_tree(root).items()}
 
-    def test_every_counted_kind_is_visible(self):
+    def test_every_shipped_kind_is_visible(self):
+        script = "/* layout */\nENTRY(_start)\n\nSECTIONS\n{\n    . = 0x80000000; /* base */\n}\n"
         counts = self.count({"a.rs": "fn a() {}\n", "b.c": "int b;\n", "b.h": "int b;\n",
                              "t.S": "#include \"b.h\"\n# note\nret\n", "u.s": "# note\nret\n",
-                             "README.md": "# not code\n", "notes.txt": "x\n"})
-        self.assertEqual(counts, {"a.rs": 1, "b.c": 1, "b.h": 1, "t.S": 2, "u.s": 1})
+                             "link.ld": script, "README.md": "# not code\n", "notes.txt": "x\n"})
+        self.assertEqual(counts, {"a.rs": 1, "b.c": 1, "b.h": 1, "t.S": 2, "u.s": 1, "link.ld": 5})
+
+    def test_linker_script_comments_are_block_only(self):
+        self.assertEqual(kloc.strip_ld("/* a\n b */\nSTACK_SIZE = 4096;   /* bytes */\n\n. = ALIGN(16);\n"),
+                         ["STACK_SIZE = 4096;", ". = ALIGN(16);"])
+        # Outside a comment `//` is ordinary script text and `/*` in a quoted name is not a comment.
+        self.assertEqual(len(kloc.strip_ld('INPUT("a/*.o")\n*(.text //x)\nEND\n')), 3)
+
+    def test_the_gate_linker_script_is_counted(self):
+        counts = kloc.count_tree(os.path.join(kloc.REPO, "gate"))
+        script = os.path.join("gate", "link.ld")
+        if not os.path.exists(os.path.join(kloc.REPO, script)):
+            self.skipTest("no gate/link.ld in this tree")
+        self.assertGreater(counts.get(script, 0), 0)
 
     def test_x86_port_does_not_count_the_rv64_gate_or_the_reverse(self):
         rv = kloc.count_tree(os.path.join(kloc.REPO, "gate"))

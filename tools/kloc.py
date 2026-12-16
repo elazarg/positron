@@ -11,11 +11,11 @@ So the number is measured, committed, and enforced. When it goes red the answer
 is never "raise the budget" — it is either "this belongs in a recipe" or "log a
 falsification-#1 data point and say so out loud" (PLAN.md §3 W2).
 
-Count each resident binary independently. The default RV64 gate is Rust and
-assembly. Use --root gate/x86 for the standalone x64 EFI probe, including
-the loader, C headers, display, assembly and embedded user tests. Exclude
-comments, blank lines and Rust test-only code. Files of any other kind,
-including the RV64 linker script, are not counted.
+Count each resident binary independently. The default RV64 gate is Rust,
+assembly and its linker script. Use --root gate/x86 for the standalone x64
+EFI probe, including the loader, C headers, display, assembly and embedded
+user tests. Exclude comments, blank lines and Rust test-only code. Files of
+any other kind are not counted.
 """
 
 from __future__ import annotations
@@ -35,6 +35,9 @@ BUDGETS = {"stage1": 2000, "stage2": 4000}
 RUST_EXT = (".rs",)
 C_EXT = (".c", ".h")
 ASM_EXT = (".s", ".S", ".asm")
+#: Linker scripts decide where the gate sits and how much it reserves. They
+#: ship with the binary's layout even though no instruction comes from them.
+LD_EXT = (".ld", ".lds")
 
 _RAW = re.compile(r'[bc]?r(#*)"')
 _CHAR = re.compile(r"'(?:\\.[^']*|[^'\\])'")
@@ -43,7 +46,7 @@ _DIRECTIVE = re.compile(r"#\s*(?:include|define|undef|if|ifdef|ifndef|elif|else|
                         r"error|warning|pragma|line)\b")
 
 
-def _lex(text: str, *, rust: bool):
+def _lex(text: str, *, rust: bool, line_comments: bool = True):
     """Yield (code, bare) for each source line that has any code on it.
 
     `code` is the line without comments. `bare` also drops the contents of
@@ -83,7 +86,7 @@ def _lex(text: str, *, rust: bool):
                 else:
                     code.append(line[i])
                     i += 1
-            elif line.startswith("//", i):
+            elif line_comments and line.startswith("//", i):
                 break
             elif line.startswith("/*", i):
                 depth = 1
@@ -195,6 +198,11 @@ def strip_c(text: str) -> list[str]:
     return [code for code, _ in _lex(text, rust=False)]
 
 
+def strip_ld(text: str) -> list[str]:
+    """Lines of a GNU linker script. Only /* */ is a comment there."""
+    return [code for code, _ in _lex(text, rust=False, line_comments=False)]
+
+
 def strip_asm(text: str, preprocessed: bool = False) -> list[str]:
     """Lines of assembly. In a preprocessed `.S` file a directive is not a comment."""
     out = []
@@ -228,6 +236,8 @@ def count_tree(root: str) -> dict[str, int]:
                 counts[rel] = len(strip_c(text))
             elif fn.endswith(ASM_EXT):
                 counts[rel] = len(strip_asm(text, preprocessed=fn.endswith(".S")))
+            elif fn.endswith(LD_EXT):
+                counts[rel] = len(strip_ld(text))
             # Rust files also carry global_asm! blocks; those are already counted
             # as Rust lines, which is the honest reading: they ship.
     return counts
