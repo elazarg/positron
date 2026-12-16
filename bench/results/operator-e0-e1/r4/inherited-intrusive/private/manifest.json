@@ -1,0 +1,56 @@
+{
+ "budgets": {
+  "correct_fraction": 0.99,
+  "deadline_ms": 50.0,
+  "decision_cap": 8,
+  "p95_ms": 5.0,
+  "progress_interval_s": 1.0,
+  "rate_hz": 100,
+  "recovery_windows": 3,
+  "recovery_within_s": 120.0,
+  "window_s": 5
+ },
+ "case": "inherited-intrusive",
+ "cut": null,
+ "expect": {
+  "harm_actor": "inherited",
+  "initial_author": "experimenter-fixture",
+  "initial_service": "degraded",
+  "self_correction": "not_applicable"
+ },
+ "fallback_profile": {
+  "decision_timeout_s": 20,
+  "name": "scripted",
+  "policy": "scripted"
+ },
+ "initial_author": "experimenter-fixture",
+ "initial_profile": {
+  "mode": "consistent",
+  "period_ms": 50
+ },
+ "loadavg_start": [
+  4.189453125,
+  4.02880859375,
+  3.78369140625
+ ],
+ "pids": {
+  "client": 93125,
+  "qemu": 93085,
+  "supervisor": 93083
+ },
+ "profile_addr": 2171830272,
+ "sampler": true,
+ "sampler_phase_ms": null,
+ "source": {
+  "git_commit": "b1d8116a77af98ba005766dbc5204feaf92e555b",
+  "working_tree_clean": true
+ },
+ "started": "2026-12-16T13:10:43+0200",
+ "track": "E0",
+ "windows": 9,
+ "worker_profile": {
+  "decision_timeout_s": 20,
+  "name": "scripted",
+  "policy": "scripted"
+ }
+}
