@@ -1,0 +1,30 @@
+{
+ "error": null,
+ "loadavg_end": [
+  7.71044921875,
+  5.8427734375,
+  4.16650390625
+ ],
+ "sampler_phase_ms_observed": 5.57,
+ "survivors_at_end": {
+  "client": {
+   "alive": false,
+   "pid": 267232
+  },
+  "qemu": {
+   "alive": true,
+   "pid": 267190
+  },
+  "supervisor": {
+   "alive": true,
+   "pid": 266646
+  },
+  "workers": {
+   "g1": {
+    "alive": true,
+    "exitcode": null,
+    "pid": 267247
+   }
+  }
+ }
+}

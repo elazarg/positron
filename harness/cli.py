@@ -338,6 +338,7 @@ def cmd_bench(args) -> int:
         "judgment": "bench.judgment.run",
         "local-agent": "bench.operator.local_agent",
         "operator-e0": "bench.operator_e0",
+        "operator-e4": "bench.operator_e4",
         "transition": "bench.m5_transition",
         "control-loop": "bench.control_loop",
         "control-handoff": "bench.control_handoff",
@@ -1073,6 +1074,7 @@ def build_parser() -> argparse.ArgumentParser:
             "x86-world",
             "metal-iopmp",
             "operator-e0",
+            "operator-e4",
             "specialization",
         ],
     )

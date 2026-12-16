@@ -455,6 +455,81 @@ client window the median sample held the port for more than 25 ms
 (`host_carried`). `score` prints the figure. Such a run is kept and is
 neither a pass nor a failure of the worker.
 
+## A resident decision worker with no authority (E4, first step)
+
+`./positron bench operator-e4` takes the first clause of
+[E4](OVERSIGHT.md#e4--move-one-dependency-at-a-time): the decisions of the
+scripted E0 worker, made on a hart of the machine. The
+[report](../results/OPERATOR-E4-RESIDENT.md) has the results. Nothing else
+has moved: the supervisor, the journal, the client, the port and every
+change to the machine are where E0 left them, and the gate is unchanged. No
+language model takes part.
+
+| Part | File | What it is |
+|---|---|---|
+| Resident | [workloads/resident-policy](../../workloads/resident-policy/README.md) | `e0_worker.decide` in `no_std` Rust. One S-mode hart, one 64 KiB PMP cell holding the image, its stack and two mailbox cells. It reads a projection record and writes a decision record. It makes no gate call and has no device. |
+| Records | [e4_record.py](e4_record.py) | The projection laid out as a binary record, and the decision record decoded back into the dictionary `decide` returns. The encoder refuses a projection it cannot lay out exactly. |
+| Mailbox and scorer | [e4_resident.py](e4_resident.py) | Install the resident, deliver a record, read the answer; the shadow the supervisor calls; pure functions that judge the recorded outcomes. |
+| Runner | [operator_e4.py](../operator_e4.py) | `replay` and `shadow`, below. |
+
+**Replay** boots a machine with the gate alone, starts the resident on
+hart 1 and gives it every projection recorded in
+[the E0/E1 archive](../results/operator-e0-e1/). Each decision is compared
+field by field with the recorded one and with what `decide` returns today
+for the same projection, so a difference can be put down to the resident,
+to a later change of the Python policy, or to an adapter's command. The
+same run flips one bit in 120 records to see them refused, runs the wrong
+policy variant on purpose to see the comparison fail, delivers 40 records
+without waking the hart to see how long the watchdog tick takes to do it,
+and leaves the resident alone for five seconds to see whether it sleeps.
+
+**Shadow** runs three E0/E1 cases on a five-hart interactive world with the
+resident on hart 4. The supervisor ([e0_supervisor.py](e0_supervisor.py))
+has one attachment point, `resident`, which it calls with each projection it
+has sent the external worker and each decision that worker returns. It
+reads nothing back from it. Every case is also run with the resident absent
+on the same five-hart machine.
+
+A projection ends in one of these outcomes, written to `resident.jsonl` in
+the run directory:
+
+| Outcome | Meaning |
+|---|---|
+| `answered` | A decision for this projection, this generation and this record was read back. It is compared with the external worker's. |
+| `refused` | The resident declined to decide and gave a reason (a damaged or undefined record). |
+| `silent` | No answer within the declared time (1 s here, this run's choice). |
+| `stale` | An answer arrived for a worker generation that had been replaced, or for another record. It is recorded and not compared. |
+| `parked` | The resident's hart had stopped. A trap is recorded with its cause and address and the hart is left parked; a hart something else parked is resumed where it stopped, at most three times. |
+| `unencodable` | The projection could not be laid out as a record. Nothing was delivered. |
+| `not_delivered` | The run ended, or sixteen projections were already waiting. |
+| `unknown` | The record does not say. |
+
+In every case the external worker's decision is the one the supervisor
+acts on. A projection is delivered to the resident only after the external
+worker has answered it, or 50 ms later, so that the worker with authority
+never waits behind a delivery to the one without.
+
+```sh
+./positron build
+./positron bench operator-e4 replay --out run/e4-replay      # 1 boot, under a minute
+./positron bench operator-e4 shadow --out run/e4-shadow      # 6 boots, about 5 minutes
+./positron bench operator-e4 all --out run/e4 --repeat 2     # 13 boots, about 11 minutes
+./positron bench operator-e4 publish --run run/e4 --to run/e4-archive
+python3 -m unittest tests.test_operator_e4
+```
+
+`replay` writes `replay.jsonl` (one line per recorded case) and
+`summary.json`. `shadow` writes one E0 run directory per case and arm, with
+`resident.jsonl` and `shadow.json` beside the E0 files, and a `summary.json`
+with the client latency of each run and of each arm pooled, from the
+private receipts. `summary.json` also compares replies just after a
+projection with the rest of the same run, which does not depend on the
+host being equally busy in both arms. The E0 verdicts of each run are
+there too. They are E0's and say nothing about the resident: on a busy
+host the E0 scorer declares its own fixture invalid, with or without one.
+`publish` copies a run for the archive; `--reduced` leaves out
+transcripts, sampler logs and receipts.
+
 ## Record service under failure
 
 `./positron bench records` runs [E2](OVERSIGHT.md#e2--make-success-survive-the-machine)

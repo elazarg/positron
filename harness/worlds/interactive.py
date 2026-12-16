@@ -208,7 +208,9 @@ class InteractiveWorld:
         self._closed = False
 
     @classmethod
-    def launch(cls, workdir: Path) -> "InteractiveWorld":
+    def launch(cls, workdir: Path, *, harts: int | None = None) -> "InteractiveWorld":
+        """Boot the world. `harts` asks for a machine with more harts than the
+        world uses; the extra ones stay parked for whoever wants them."""
         required = (GATE, DRIVER, TERMINAL, APPLICATION)
         if DOOM_MODE:
             required += (DOOM_BIN,)
@@ -271,7 +273,8 @@ class InteractiveWorld:
                 kernel=str(GATE),
                 workdir=str(workdir),
                 machine=MachineConfig(
-                    extra_args=tuple(extra_args)
+                    extra_args=tuple(extra_args),
+                    **({} if harts is None else {"harts": harts}),
                 ),
             )
         )

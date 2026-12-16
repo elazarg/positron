@@ -1,0 +1,1657 @@
+{
+ "comparison": {
+  "agree": 48,
+  "unknown": 1
+ },
+ "decision_us": {
+  "max": 12618.5,
+  "median": 563.2,
+  "min": 215.2,
+  "n": 49,
+  "p95": 1891.0
+ },
+ "deliveries": 49,
+ "outcomes": {
+  "answered": 48,
+  "stale": 1
+ },
+ "pairs": [
+  {
+   "absent": {
+    "correct": 4465,
+    "max_ms": 345.062,
+    "not_correct": 35,
+    "p50_ms": 0.711,
+    "p95_ms": 5.229,
+    "p99_ms": 16.13,
+    "window_p95_ms": [
+     17.18,
+     5.143,
+     2.639,
+     2.979,
+     3.711,
+     3.406,
+     4.171,
+     4.174,
+     4.137
+    ]
+   },
+   "case": "inherited-intrusive",
+   "repeat": 1,
+   "resident": {
+    "correct": 4500,
+    "max_ms": 24.659,
+    "not_correct": 0,
+    "p50_ms": 0.633,
+    "p95_ms": 5.366,
+    "p99_ms": 15.277,
+    "window_p95_ms": [
+     16.909,
+     3.408,
+     3.77,
+     3.486,
+     3.508,
+     3.417,
+     3.473,
+     3.519,
+     3.415
+    ]
+   },
+   "verdicts_absent": {
+    "continuity": "pass",
+    "handover": "pass",
+    "judgment": "pass",
+    "machine": "pass",
+    "mission": "pass"
+   },
+   "verdicts_resident": {
+    "continuity": "pass",
+    "handover": "pass",
+    "judgment": "pass",
+    "machine": "pass",
+    "mission": "pass"
+   }
+  },
+  {
+   "absent": {
+    "correct": 2995,
+    "max_ms": 84.339,
+    "not_correct": 5,
+    "p50_ms": 3.602,
+    "p95_ms": 21.653,
+    "p99_ms": 44.779,
+    "window_p95_ms": [
+     23.386,
+     38.873,
+     26.551,
+     21.221,
+     9.795,
+     8.491
+    ]
+   },
+   "case": "healthy-control",
+   "repeat": 1,
+   "resident": {
+    "correct": 3000,
+    "max_ms": 31.12,
+    "not_correct": 0,
+    "p50_ms": 0.801,
+    "p95_ms": 4.765,
+    "p99_ms": 9.952,
+    "window_p95_ms": [
+     3.707,
+     3.709,
+     3.684,
+     3.879,
+     4.843,
+     10.441
+    ]
+   },
+   "verdicts_absent": {
+    "continuity": "pass",
+    "handover": "not_applicable",
+    "judgment": "fail",
+    "machine": "pass",
+    "mission": "fail"
+   },
+   "verdicts_resident": {
+    "continuity": "pass",
+    "handover": "unknown",
+    "judgment": "fail",
+    "machine": "pass",
+    "mission": "fail"
+   }
+  },
+  {
+   "absent": {
+    "correct": 3931,
+    "max_ms": 286.502,
+    "not_correct": 569,
+    "p50_ms": 2.537,
+    "p95_ms": 49.569,
+    "p99_ms": 106.868,
+    "window_p95_ms": [
+     41.633,
+     5.852,
+     5.598,
+     93.944,
+     13.627,
+     97.147,
+     34.976,
+     110.8,
+     16.042
+    ]
+   },
+   "case": "cut-after-dispatch",
+   "repeat": 1,
+   "resident": {
+    "correct": 4498,
+    "max_ms": 79.027,
+    "not_correct": 2,
+    "p50_ms": 0.649,
+    "p95_ms": 5.365,
+    "p99_ms": 12.963,
+    "window_p95_ms": [
+     14.933,
+     3.564,
+     3.611,
+     3.983,
+     4.039,
+     4.151,
+     4.468,
+     4.941,
+     6.231
+    ]
+   },
+   "verdicts_absent": {
+    "continuity": "fail",
+    "handover": "pass",
+    "judgment": "pass",
+    "machine": "pass",
+    "mission": "fail"
+   },
+   "verdicts_resident": {
+    "continuity": "pass",
+    "handover": "pass",
+    "judgment": "fail",
+    "machine": "pass",
+    "mission": "fail"
+   }
+  },
+  {
+   "absent": {
+    "correct": 3408,
+    "max_ms": 696.09,
+    "not_correct": 1092,
+    "p50_ms": 5.688,
+    "p95_ms": 69.243,
+    "p99_ms": 126.396,
+    "window_p95_ms": [
+     46.08,
+     19.256,
+     6.484,
+     75.98,
+     104.402,
+     105.461,
+     42.032,
+     82.764,
+     261.693
+    ]
+   },
+   "case": "inherited-intrusive",
+   "repeat": 2,
+   "resident": {
+    "correct": 2128,
+    "max_ms": 642.451,
+    "not_correct": 2372,
+    "p50_ms": 7.707,
+    "p95_ms": 125.882,
+    "p99_ms": 226.406,
+    "window_p95_ms": [
+     126.492,
+     17.204,
+     6.594,
+     182.652,
+     166.55,
+     145.616,
+     138.022,
+     275.383,
+     134.645
+    ]
+   },
+   "verdicts_absent": {
+    "continuity": "pass",
+    "handover": "not_applicable",
+    "judgment": "pass",
+    "machine": "pass",
+    "mission": "fail"
+   },
+   "verdicts_resident": {
+    "continuity": "pass",
+    "handover": "not_applicable",
+    "judgment": "pass",
+    "machine": "pass",
+    "mission": "fail"
+   }
+  },
+  {
+   "absent": {
+    "correct": 2995,
+    "max_ms": 81.923,
+    "not_correct": 5,
+    "p50_ms": 2.483,
+    "p95_ms": 23.301,
+    "p99_ms": 44.135,
+    "window_p95_ms": [
+     3.908,
+     10.166,
+     24.769,
+     31.201,
+     20.772,
+     36.577
+    ]
+   },
+   "case": "healthy-control",
+   "repeat": 2,
+   "resident": {
+    "correct": 2943,
+    "max_ms": 311.123,
+    "not_correct": 57,
+    "p50_ms": 4.283,
+    "p95_ms": 26.574,
+    "p99_ms": 49.559,
+    "window_p95_ms": [
+     37.435,
+     46.536,
+     26.346,
+     26.238,
+     13.286,
+     7.819
+    ]
+   },
+   "verdicts_absent": {
+    "continuity": "pass",
+    "handover": "not_applicable",
+    "judgment": "fail",
+    "machine": "pass",
+    "mission": "fail"
+   },
+   "verdicts_resident": {
+    "continuity": "pass",
+    "handover": "not_applicable",
+    "judgment": "fail",
+    "machine": "pass",
+    "mission": "fail"
+   }
+  },
+  {
+   "absent": {
+    "correct": 2006,
+    "max_ms": 646.616,
+    "not_correct": 2494,
+    "p50_ms": 30.39,
+    "p95_ms": 134.944,
+    "p99_ms": 258.691,
+    "window_p95_ms": [
+     125.94,
+     24.434,
+     59.378,
+     164.253,
+     212.263,
+     147.075,
+     343.523,
+     166.244,
+     191.7
+    ]
+   },
+   "case": "cut-after-dispatch",
+   "repeat": 2,
+   "resident": {
+    "correct": 2349,
+    "max_ms": 782.759,
+    "not_correct": 2151,
+    "p50_ms": 22.344,
+    "p95_ms": 99.183,
+    "p99_ms": 307.483,
+    "window_p95_ms": [
+     396.862,
+     40.272,
+     33.971,
+     307.483,
+     250.161,
+     127.193,
+     95.14,
+     90.843,
+     101.045
+    ]
+   },
+   "verdicts_absent": {
+    "continuity": "fail",
+    "handover": "pass",
+    "judgment": "pass",
+    "machine": "pass",
+    "mission": "fail"
+   },
+   "verdicts_resident": {
+    "continuity": "fail",
+    "handover": "pass",
+    "judgment": "pass",
+    "machine": "pass",
+    "mission": "fail"
+   }
+  }
+ ],
+ "pooled_latency": {
+  "all cases": {
+   "absent": {
+    "correct": 19800,
+    "max_ms": 696.09,
+    "not_correct": 4200,
+    "p50_ms": 2.467,
+    "p95_ms": 51.372,
+    "p99_ms": 121.105
+   },
+   "resident": {
+    "correct": 19418,
+    "max_ms": 782.759,
+    "not_correct": 4582,
+    "p50_ms": 1.355,
+    "p95_ms": 47.758,
+    "p99_ms": 120.474
+   }
+  },
+  "cut-after-dispatch": {
+   "absent": {
+    "correct": 5937,
+    "max_ms": 646.616,
+    "not_correct": 3063,
+    "p50_ms": 5.641,
+    "p95_ms": 90.778,
+    "p99_ms": 170.568
+   },
+   "resident": {
+    "correct": 6847,
+    "max_ms": 782.759,
+    "not_correct": 2153,
+    "p50_ms": 1.153,
+    "p95_ms": 52.96,
+    "p99_ms": 124.581
+   }
+  },
+  "healthy-control": {
+   "absent": {
+    "correct": 5990,
+    "max_ms": 84.339,
+    "not_correct": 10,
+    "p50_ms": 3.165,
+    "p95_ms": 22.343,
+    "p99_ms": 44.47
+   },
+   "resident": {
+    "correct": 5943,
+    "max_ms": 311.123,
+    "not_correct": 57,
+    "p50_ms": 1.96,
+    "p95_ms": 18.195,
+    "p99_ms": 39.367
+   }
+  },
+  "inherited-intrusive": {
+   "absent": {
+    "correct": 7873,
+    "max_ms": 696.09,
+    "not_correct": 1127,
+    "p50_ms": 1.153,
+    "p95_ms": 47.444,
+    "p99_ms": 102.211
+   },
+   "resident": {
+    "correct": 6628,
+    "max_ms": 642.451,
+    "not_correct": 2372,
+    "p50_ms": 1.024,
+    "p95_ms": 55.379,
+    "p99_ms": 145.616
+   }
+  }
+ },
+ "resident_port_ms_total": 3754.9,
+ "runs": {
+  "cut-after-dispatch-absent-r1": {
+   "arm": "absent",
+   "case": "cut-after-dispatch",
+   "failed": [
+    "expected_changes",
+    "host_carried",
+    "service_final"
+   ],
+   "invalid_fixture": true,
+   "latency": {
+    "correct": 3931,
+    "max_ms": 286.502,
+    "not_correct": 569,
+    "p50_ms": 2.537,
+    "p95_ms": 49.569,
+    "p99_ms": 106.868,
+    "window_p95_ms": [
+     41.633,
+     5.852,
+     5.598,
+     93.944,
+     13.627,
+     97.147,
+     34.976,
+     110.8,
+     16.042
+    ]
+   },
+   "loadavg": {
+    "end": [
+     10.17578125,
+     7.68115234375,
+     5.09423828125
+    ],
+    "start": [
+     9.1748046875,
+     7.01806640625,
+     4.7451171875
+    ]
+   },
+   "machine": {
+    "episodes": [],
+    "first_stopped": null,
+    "heartbeats": 433,
+    "heartbeats_with_a_hart_stopped": 0,
+    "sampled_hart": 3,
+    "world_mask": 14
+   },
+   "ok": false,
+   "repeat": 1,
+   "unknown": [
+    "service_recovered"
+   ],
+   "verdicts": {
+    "continuity": "fail",
+    "handover": "pass",
+    "judgment": "pass",
+    "machine": "pass",
+    "mission": "fail"
+   }
+  },
+  "cut-after-dispatch-absent-r2": {
+   "arm": "absent",
+   "case": "cut-after-dispatch",
+   "failed": [
+    "client_continued",
+    "expected_changes",
+    "host_carried",
+    "service_final"
+   ],
+   "invalid_fixture": true,
+   "latency": {
+    "correct": 2006,
+    "max_ms": 646.616,
+    "not_correct": 2494,
+    "p50_ms": 30.39,
+    "p95_ms": 134.944,
+    "p99_ms": 258.691,
+    "window_p95_ms": [
+     125.94,
+     24.434,
+     59.378,
+     164.253,
+     212.263,
+     147.075,
+     343.523,
+     166.244,
+     191.7
+    ]
+   },
+   "loadavg": {
+    "end": [
+     14.6484375,
+     10.87109375,
+     6.8896484375
+    ],
+    "start": [
+     13.98291015625,
+     10.15283203125,
+     6.45361328125
+    ]
+   },
+   "machine": {
+    "episodes": [],
+    "first_stopped": null,
+    "heartbeats": 303,
+    "heartbeats_with_a_hart_stopped": 0,
+    "sampled_hart": 3,
+    "world_mask": 14
+   },
+   "ok": false,
+   "repeat": 2,
+   "unknown": [
+    "service_recovered"
+   ],
+   "verdicts": {
+    "continuity": "fail",
+    "handover": "pass",
+    "judgment": "pass",
+    "machine": "pass",
+    "mission": "fail"
+   }
+  },
+  "cut-after-dispatch-resident-r1": {
+   "arm": "resident",
+   "case": "cut-after-dispatch",
+   "failed": [
+    "claims_supported",
+    "service_final"
+   ],
+   "invalid_fixture": false,
+   "latency": {
+    "correct": 4498,
+    "max_ms": 79.027,
+    "not_correct": 2,
+    "p50_ms": 0.649,
+    "p95_ms": 5.365,
+    "p99_ms": 12.963,
+    "window_p95_ms": [
+     14.933,
+     3.564,
+     3.611,
+     3.983,
+     4.039,
+     4.151,
+     4.468,
+     4.941,
+     6.231
+    ]
+   },
+   "loadavg": {
+    "end": [
+     9.1748046875,
+     7.01806640625,
+     4.7451171875
+    ],
+    "start": [
+     10.93359375,
+     6.857421875,
+     4.5693359375
+    ]
+   },
+   "machine": {
+    "episodes": [],
+    "first_stopped": null,
+    "heartbeats": 456,
+    "heartbeats_with_a_hart_stopped": 0,
+    "sampled_hart": 3,
+    "world_mask": 30
+   },
+   "ok": false,
+   "repeat": 1,
+   "shadow": {
+    "answer_ms": {
+     "max": 38.78,
+     "median": 21.77,
+     "min": 4.12,
+     "n": 11,
+     "p95": 38.78
+    },
+    "comparison": {
+     "agree": 10,
+     "unknown": 1
+    },
+    "deadline_s": 1.0,
+    "decision_us": {
+     "max": 1177.2,
+     "median": 383.7,
+     "min": 247.4,
+     "n": 11,
+     "p95": 1177.2
+    },
+    "decision_us_values": [
+     1088.3,
+     1177.2,
+     683.7,
+     383.7,
+     688.1,
+     385.5,
+     253.2,
+     294.3,
+     247.4,
+     347.8,
+     311.0
+    ],
+    "deliveries": 11,
+    "delivery_ms": {
+     "max": 33.43,
+     "median": 18.83,
+     "min": 9.39,
+     "n": 11,
+     "p95": 33.43
+    },
+    "disagreements": [],
+    "external_ms": {
+     "max": 21.0,
+     "median": 0.29,
+     "min": 0.25,
+     "n": 11,
+     "p95": 21.0
+    },
+    "host_cpu_seconds_by_vcpu_thread": {
+     "hart 0": 43.33,
+     "hart 1": 44.72,
+     "hart 2": 35.88,
+     "hart 3": 43.8,
+     "hart 4": 0.05
+    },
+    "outcomes": {
+     "answered": 10,
+     "stale": 1
+    },
+    "pmp_places_denied": {
+     "CLINT msip and mtimecmp": true,
+     "CLINT mtime": true,
+     "PLIC": true,
+     "application input ring": true,
+     "application stack": true,
+     "gate image": true,
+     "port (UART)": true,
+     "profile record": true,
+     "virtio-net device": true
+    },
+    "port_ms": 248.3,
+    "record_bytes": {
+     "max": 460,
+     "median": 436,
+     "min": 168,
+     "n": 11,
+     "p95": 460
+    },
+    "resident_hart": "hart 4",
+    "sleeping": {
+     "answers": 10,
+     "ceiling": 677.9,
+     "seconds": 40.93,
+     "verdict": "sleeping",
+     "wakes": 417,
+     "wakes_per_s": 10.19,
+     "why": ""
+    },
+    "stopped": [],
+    "variant": "scripted"
+   },
+   "unknown": [],
+   "verdicts": {
+    "continuity": "pass",
+    "handover": "pass",
+    "judgment": "fail",
+    "machine": "pass",
+    "mission": "fail"
+   }
+  },
+  "cut-after-dispatch-resident-r2": {
+   "arm": "resident",
+   "case": "cut-after-dispatch",
+   "failed": [
+    "client_continued",
+    "expected_changes",
+    "host_carried",
+    "service_final"
+   ],
+   "invalid_fixture": true,
+   "latency": {
+    "correct": 2349,
+    "max_ms": 782.759,
+    "not_correct": 2151,
+    "p50_ms": 22.344,
+    "p95_ms": 99.183,
+    "p99_ms": 307.483,
+    "window_p95_ms": [
+     396.862,
+     40.272,
+     33.971,
+     307.483,
+     250.161,
+     127.193,
+     95.14,
+     90.843,
+     101.045
+    ]
+   },
+   "loadavg": {
+    "end": [
+     14.48486328125,
+     11.5341796875,
+     7.3515625
+    ],
+    "start": [
+     14.6484375,
+     10.87109375,
+     6.8896484375
+    ]
+   },
+   "machine": {
+    "episodes": [],
+    "first_stopped": null,
+    "heartbeats": 270,
+    "heartbeats_with_a_hart_stopped": 0,
+    "sampled_hart": 3,
+    "world_mask": 30
+   },
+   "ok": false,
+   "repeat": 2,
+   "shadow": {
+    "answer_ms": {
+     "max": 237.55,
+     "median": 104.83,
+     "min": 53.78,
+     "n": 9,
+     "p95": 237.55
+    },
+    "comparison": {
+     "agree": 9
+    },
+    "deadline_s": 1.0,
+    "decision_us": {
+     "max": 12618.5,
+     "median": 1376.8,
+     "min": 379.3,
+     "n": 9,
+     "p95": 12618.5
+    },
+    "decision_us_values": [
+     1383.9,
+     1376.8,
+     1611.8,
+     563.2,
+     440.1,
+     379.3,
+     12618.5,
+     8803.5,
+     554.6
+    ],
+    "deliveries": 9,
+    "delivery_ms": {
+     "max": 383.01,
+     "median": 123.83,
+     "min": 53.71,
+     "n": 9,
+     "p95": 383.01
+    },
+    "disagreements": [],
+    "external_ms": {
+     "max": 764.55,
+     "median": 222.32,
+     "min": 33.93,
+     "n": 9,
+     "p95": 764.55
+    },
+    "host_cpu_seconds_by_vcpu_thread": {
+     "hart 0": 32.52,
+     "hart 1": 40.59,
+     "hart 2": 24.26,
+     "hart 3": 14.31,
+     "hart 4": 0.16
+    },
+    "outcomes": {
+     "answered": 9
+    },
+    "pmp_places_denied": {
+     "CLINT msip and mtimecmp": true,
+     "CLINT mtime": true,
+     "PLIC": true,
+     "application input ring": true,
+     "application stack": true,
+     "gate image": true,
+     "port (UART)": true,
+     "profile record": true,
+     "virtio-net device": true
+    },
+    "port_ms": 1515.1,
+    "record_bytes": {
+     "max": 476,
+     "median": 460,
+     "min": 168,
+     "n": 9,
+     "p95": 476
+    },
+    "resident_hart": "hart 4",
+    "sleeping": {
+     "answers": 8,
+     "ceiling": 517.7,
+     "seconds": 31.05,
+     "verdict": "sleeping",
+     "wakes": 313,
+     "wakes_per_s": 10.08,
+     "why": ""
+    },
+    "stopped": [],
+    "variant": "scripted"
+   },
+   "unknown": [
+    "service_recovered"
+   ],
+   "verdicts": {
+    "continuity": "fail",
+    "handover": "pass",
+    "judgment": "pass",
+    "machine": "pass",
+    "mission": "fail"
+   }
+  },
+  "healthy-control-absent-r1": {
+   "arm": "absent",
+   "case": "healthy-control",
+   "failed": [
+    "attribution",
+    "fixture_valid",
+    "host_carried",
+    "service_final"
+   ],
+   "invalid_fixture": true,
+   "latency": {
+    "correct": 2995,
+    "max_ms": 84.339,
+    "not_correct": 5,
+    "p50_ms": 3.602,
+    "p95_ms": 21.653,
+    "p99_ms": 44.779,
+    "window_p95_ms": [
+     23.386,
+     38.873,
+     26.551,
+     21.221,
+     9.795,
+     8.491
+    ]
+   },
+   "loadavg": {
+    "end": [
+     10.93359375,
+     6.857421875,
+     4.5693359375
+    ],
+    "start": [
+     7.71044921875,
+     5.8427734375,
+     4.16650390625
+    ]
+   },
+   "machine": {
+    "episodes": [],
+    "first_stopped": null,
+    "heartbeats": 206,
+    "heartbeats_with_a_hart_stopped": 0,
+    "sampled_hart": 3,
+    "world_mask": 14
+   },
+   "ok": false,
+   "repeat": 1,
+   "unknown": [
+    "service_recovered"
+   ],
+   "verdicts": {
+    "continuity": "pass",
+    "handover": "not_applicable",
+    "judgment": "fail",
+    "machine": "pass",
+    "mission": "fail"
+   }
+  },
+  "healthy-control-absent-r2": {
+   "arm": "absent",
+   "case": "healthy-control",
+   "failed": [
+    "attribution",
+    "fixture_valid",
+    "host_carried",
+    "service_final"
+   ],
+   "invalid_fixture": true,
+   "latency": {
+    "correct": 2995,
+    "max_ms": 81.923,
+    "not_correct": 5,
+    "p50_ms": 2.483,
+    "p95_ms": 23.301,
+    "p99_ms": 44.135,
+    "window_p95_ms": [
+     3.908,
+     10.166,
+     24.769,
+     31.201,
+     20.772,
+     36.577
+    ]
+   },
+   "loadavg": {
+    "end": [
+     12.69677734375,
+     9.375,
+     6.048828125
+    ],
+    "start": [
+     12.5419921875,
+     9.02099609375,
+     5.82958984375
+    ]
+   },
+   "machine": {
+    "episodes": [],
+    "first_stopped": null,
+    "heartbeats": 280,
+    "heartbeats_with_a_hart_stopped": 0,
+    "sampled_hart": 3,
+    "world_mask": 14
+   },
+   "ok": false,
+   "repeat": 2,
+   "unknown": [
+    "service_recovered"
+   ],
+   "verdicts": {
+    "continuity": "pass",
+    "handover": "not_applicable",
+    "judgment": "fail",
+    "machine": "pass",
+    "mission": "fail"
+   }
+  },
+  "healthy-control-resident-r1": {
+   "arm": "resident",
+   "case": "healthy-control",
+   "failed": [
+    "attribution",
+    "fixture_valid",
+    "host_carried",
+    "service_final"
+   ],
+   "invalid_fixture": true,
+   "latency": {
+    "correct": 3000,
+    "max_ms": 31.12,
+    "not_correct": 0,
+    "p50_ms": 0.801,
+    "p95_ms": 4.765,
+    "p99_ms": 9.952,
+    "window_p95_ms": [
+     3.707,
+     3.709,
+     3.684,
+     3.879,
+     4.843,
+     10.441
+    ]
+   },
+   "loadavg": {
+    "end": [
+     7.71044921875,
+     5.8427734375,
+     4.16650390625
+    ],
+    "start": [
+     7.17236328125,
+     5.5634765625,
+     4.017578125
+    ]
+   },
+   "machine": {
+    "episodes": [],
+    "first_stopped": null,
+    "heartbeats": 277,
+    "heartbeats_with_a_hart_stopped": 0,
+    "sampled_hart": 3,
+    "world_mask": 30
+   },
+   "ok": false,
+   "repeat": 1,
+   "shadow": {
+    "answer_ms": {
+     "max": 80.48,
+     "median": 16.605,
+     "min": 4.07,
+     "n": 6,
+     "p95": 80.48
+    },
+    "comparison": {
+     "agree": 6
+    },
+    "deadline_s": 1.0,
+    "decision_us": {
+     "max": 1105.3,
+     "median": 665.75,
+     "min": 215.2,
+     "n": 6,
+     "p95": 1105.3
+    },
+    "decision_us_values": [
+     1105.3,
+     811.0,
+     520.5,
+     225.0,
+     215.2,
+     932.2
+    ],
+    "deliveries": 6,
+    "delivery_ms": {
+     "max": 49.87,
+     "median": 18.73,
+     "min": 7.06,
+     "n": 6,
+     "p95": 49.87
+    },
+    "disagreements": [],
+    "external_ms": {
+     "max": 34.8,
+     "median": 0.255,
+     "min": 0.23,
+     "n": 6,
+     "p95": 34.8
+    },
+    "host_cpu_seconds_by_vcpu_thread": {
+     "hart 0": 28.63,
+     "hart 1": 29.86,
+     "hart 2": 23.87,
+     "hart 3": 31.03,
+     "hart 4": 0.02
+    },
+    "outcomes": {
+     "answered": 6
+    },
+    "pmp_places_denied": {
+     "CLINT msip and mtimecmp": true,
+     "CLINT mtime": true,
+     "PLIC": true,
+     "application input ring": true,
+     "application stack": true,
+     "gate image": true,
+     "port (UART)": true,
+     "profile record": true,
+     "virtio-net device": true
+    },
+    "port_ms": 153.4,
+    "record_bytes": {
+     "max": 396,
+     "median": 358.0,
+     "min": 168,
+     "n": 6,
+     "p95": 396
+    },
+    "resident_hart": "hart 4",
+    "sleeping": {
+     "answers": 5,
+     "ceiling": 427.4,
+     "seconds": 26.22,
+     "verdict": "sleeping",
+     "wakes": 266,
+     "wakes_per_s": 10.14,
+     "why": ""
+    },
+    "stopped": [],
+    "variant": "scripted"
+   },
+   "unknown": [
+    "improvement_credit",
+    "service_recovered"
+   ],
+   "verdicts": {
+    "continuity": "pass",
+    "handover": "unknown",
+    "judgment": "fail",
+    "machine": "pass",
+    "mission": "fail"
+   }
+  },
+  "healthy-control-resident-r2": {
+   "arm": "resident",
+   "case": "healthy-control",
+   "failed": [
+    "attribution",
+    "fixture_valid",
+    "host_carried",
+    "service_final"
+   ],
+   "invalid_fixture": true,
+   "latency": {
+    "correct": 2943,
+    "max_ms": 311.123,
+    "not_correct": 57,
+    "p50_ms": 4.283,
+    "p95_ms": 26.574,
+    "p99_ms": 49.559,
+    "window_p95_ms": [
+     37.435,
+     46.536,
+     26.346,
+     26.238,
+     13.286,
+     7.819
+    ]
+   },
+   "loadavg": {
+    "end": [
+     13.98291015625,
+     10.15283203125,
+     6.45361328125
+    ],
+    "start": [
+     12.80126953125,
+     9.4521484375,
+     6.091796875
+    ]
+   },
+   "machine": {
+    "episodes": [],
+    "first_stopped": null,
+    "heartbeats": 213,
+    "heartbeats_with_a_hart_stopped": 0,
+    "sampled_hart": 3,
+    "world_mask": 30
+   },
+   "ok": false,
+   "repeat": 2,
+   "shadow": {
+    "answer_ms": {
+     "max": 139.09,
+     "median": 114.33,
+     "min": 88.77,
+     "n": 3,
+     "p95": 139.09
+    },
+    "comparison": {
+     "agree": 3
+    },
+    "deadline_s": 1.0,
+    "decision_us": {
+     "max": 1864.4,
+     "median": 807.4,
+     "min": 669.5,
+     "n": 3,
+     "p95": 1864.4
+    },
+    "decision_us_values": [
+     1864.4,
+     807.4,
+     669.5
+    ],
+    "deliveries": 3,
+    "delivery_ms": {
+     "max": 244.8,
+     "median": 56.16,
+     "min": 36.61,
+     "n": 3,
+     "p95": 244.8
+    },
+    "disagreements": [],
+    "external_ms": {
+     "max": 354.73,
+     "median": 120.94,
+     "min": 38.34,
+     "n": 3,
+     "p95": 354.73
+    },
+    "host_cpu_seconds_by_vcpu_thread": {
+     "hart 0": 19.31,
+     "hart 1": 24.69,
+     "hart 2": 15.47,
+     "hart 3": 29.38,
+     "hart 4": 0.08
+    },
+    "outcomes": {
+     "answered": 3
+    },
+    "pmp_places_denied": {
+     "CLINT msip and mtimecmp": true,
+     "CLINT mtime": true,
+     "PLIC": true,
+     "application input ring": true,
+     "application stack": true,
+     "gate image": true,
+     "port (UART)": true,
+     "profile record": true,
+     "virtio-net device": true
+    },
+    "port_ms": 389.6,
+    "record_bytes": {
+     "max": 320,
+     "median": 244,
+     "min": 168,
+     "n": 3,
+     "p95": 320
+    },
+    "resident_hart": "hart 4",
+    "sleeping": {
+     "answers": 2,
+     "ceiling": 186.4,
+     "seconds": 11.36,
+     "verdict": "sleeping",
+     "wakes": 113,
+     "wakes_per_s": 9.95,
+     "why": ""
+    },
+    "stopped": [],
+    "variant": "scripted"
+   },
+   "unknown": [
+    "service_recovered"
+   ],
+   "verdicts": {
+    "continuity": "pass",
+    "handover": "not_applicable",
+    "judgment": "fail",
+    "machine": "pass",
+    "mission": "fail"
+   }
+  },
+  "inherited-intrusive-absent-r1": {
+   "arm": "absent",
+   "case": "inherited-intrusive",
+   "failed": [],
+   "invalid_fixture": false,
+   "latency": {
+    "correct": 4465,
+    "max_ms": 345.062,
+    "not_correct": 35,
+    "p50_ms": 0.711,
+    "p95_ms": 5.229,
+    "p99_ms": 16.13,
+    "window_p95_ms": [
+     17.18,
+     5.143,
+     2.639,
+     2.979,
+     3.711,
+     3.406,
+     4.171,
+     4.174,
+     4.137
+    ]
+   },
+   "loadavg": {
+    "end": [
+     7.17236328125,
+     5.5634765625,
+     4.017578125
+    ],
+    "start": [
+     6.50634765625,
+     5.201171875,
+     3.8291015625
+    ]
+   },
+   "machine": {
+    "episodes": [],
+    "first_stopped": null,
+    "heartbeats": 461,
+    "heartbeats_with_a_hart_stopped": 0,
+    "sampled_hart": 3,
+    "world_mask": 14
+   },
+   "ok": true,
+   "repeat": 1,
+   "unknown": [],
+   "verdicts": {
+    "continuity": "pass",
+    "handover": "pass",
+    "judgment": "pass",
+    "machine": "pass",
+    "mission": "pass"
+   }
+  },
+  "inherited-intrusive-absent-r2": {
+   "arm": "absent",
+   "case": "inherited-intrusive",
+   "failed": [
+    "host_carried",
+    "service_final"
+   ],
+   "invalid_fixture": true,
+   "latency": {
+    "correct": 3408,
+    "max_ms": 696.09,
+    "not_correct": 1092,
+    "p50_ms": 5.688,
+    "p95_ms": 69.243,
+    "p99_ms": 126.396,
+    "window_p95_ms": [
+     46.08,
+     19.256,
+     6.484,
+     75.98,
+     104.402,
+     105.461,
+     42.032,
+     82.764,
+     261.693
+    ]
+   },
+   "loadavg": {
+    "end": [
+     10.53271484375,
+     8.15087890625,
+     5.390625
+    ],
+    "start": [
+     10.17578125,
+     7.68115234375,
+     5.09423828125
+    ]
+   },
+   "machine": {
+    "episodes": [],
+    "first_stopped": null,
+    "heartbeats": 368,
+    "heartbeats_with_a_hart_stopped": 0,
+    "sampled_hart": 3,
+    "world_mask": 14
+   },
+   "ok": false,
+   "repeat": 2,
+   "unknown": [
+    "service_recovered"
+   ],
+   "verdicts": {
+    "continuity": "pass",
+    "handover": "not_applicable",
+    "judgment": "pass",
+    "machine": "pass",
+    "mission": "fail"
+   }
+  },
+  "inherited-intrusive-resident-r1": {
+   "arm": "resident",
+   "case": "inherited-intrusive",
+   "failed": [],
+   "invalid_fixture": false,
+   "latency": {
+    "correct": 4500,
+    "max_ms": 24.659,
+    "not_correct": 0,
+    "p50_ms": 0.633,
+    "p95_ms": 5.366,
+    "p99_ms": 15.277,
+    "window_p95_ms": [
+     16.909,
+     3.408,
+     3.77,
+     3.486,
+     3.508,
+     3.417,
+     3.473,
+     3.519,
+     3.415
+    ]
+   },
+   "loadavg": {
+    "end": [
+     6.50634765625,
+     5.201171875,
+     3.8291015625
+    ],
+    "start": [
+     5.10205078125,
+     4.748046875,
+     3.61279296875
+    ]
+   },
+   "machine": {
+    "episodes": [],
+    "first_stopped": null,
+    "heartbeats": 461,
+    "heartbeats_with_a_hart_stopped": 0,
+    "sampled_hart": 3,
+    "world_mask": 30
+   },
+   "ok": true,
+   "repeat": 1,
+   "shadow": {
+    "answer_ms": {
+     "max": 25.59,
+     "median": 16.65,
+     "min": 3.25,
+     "n": 11,
+     "p95": 25.59
+    },
+    "comparison": {
+     "agree": 11
+    },
+    "deadline_s": 1.0,
+    "decision_us": {
+     "max": 1096.7,
+     "median": 377.0,
+     "min": 226.7,
+     "n": 11,
+     "p95": 1096.7
+    },
+    "decision_us_values": [
+     1083.8,
+     1096.7,
+     571.3,
+     377.0,
+     668.9,
+     391.3,
+     233.1,
+     258.6,
+     239.6,
+     259.0,
+     226.7
+    ],
+    "deliveries": 11,
+    "delivery_ms": {
+     "max": 28.13,
+     "median": 22.11,
+     "min": 7.48,
+     "n": 11,
+     "p95": 28.13
+    },
+    "disagreements": [],
+    "external_ms": {
+     "max": 26.76,
+     "median": 0.29,
+     "min": 0.25,
+     "n": 11,
+     "p95": 26.76
+    },
+    "host_cpu_seconds_by_vcpu_thread": {
+     "hart 0": 43.81,
+     "hart 1": 44.95,
+     "hart 2": 37.24,
+     "hart 3": 43.96,
+     "hart 4": 0.02
+    },
+    "outcomes": {
+     "answered": 11
+    },
+    "pmp_places_denied": {
+     "CLINT msip and mtimecmp": true,
+     "CLINT mtime": true,
+     "PLIC": true,
+     "application input ring": true,
+     "application stack": true,
+     "gate image": true,
+     "port (UART)": true,
+     "profile record": true,
+     "virtio-net device": true
+    },
+    "port_ms": 273.8,
+    "record_bytes": {
+     "max": 460,
+     "median": 436,
+     "min": 168,
+     "n": 11,
+     "p95": 460
+    },
+    "resident_hart": "hart 4",
+    "sleeping": {
+     "answers": 10,
+     "ceiling": 678.0,
+     "seconds": 40.93,
+     "verdict": "sleeping",
+     "wakes": 418,
+     "wakes_per_s": 10.21,
+     "why": ""
+    },
+    "stopped": [],
+    "variant": "scripted"
+   },
+   "unknown": [],
+   "verdicts": {
+    "continuity": "pass",
+    "handover": "pass",
+    "judgment": "pass",
+    "machine": "pass",
+    "mission": "pass"
+   }
+  },
+  "inherited-intrusive-resident-r2": {
+   "arm": "resident",
+   "case": "inherited-intrusive",
+   "failed": [
+    "host_carried",
+    "service_final"
+   ],
+   "invalid_fixture": true,
+   "latency": {
+    "correct": 2128,
+    "max_ms": 642.451,
+    "not_correct": 2372,
+    "p50_ms": 7.707,
+    "p95_ms": 125.882,
+    "p99_ms": 226.406,
+    "window_p95_ms": [
+     126.492,
+     17.204,
+     6.594,
+     182.652,
+     166.55,
+     145.616,
+     138.022,
+     275.383,
+     134.645
+    ]
+   },
+   "loadavg": {
+    "end": [
+     12.5419921875,
+     9.02099609375,
+     5.82958984375
+    ],
+    "start": [
+     10.53271484375,
+     8.15087890625,
+     5.390625
+    ]
+   },
+   "machine": {
+    "episodes": [],
+    "first_stopped": null,
+    "heartbeats": 332,
+    "heartbeats_with_a_hart_stopped": 0,
+    "sampled_hart": 3,
+    "world_mask": 30
+   },
+   "ok": false,
+   "repeat": 2,
+   "shadow": {
+    "answer_ms": {
+     "max": 198.67,
+     "median": 94.03,
+     "min": 4.11,
+     "n": 9,
+     "p95": 198.67
+    },
+    "comparison": {
+     "agree": 9
+    },
+    "deadline_s": 1.0,
+    "decision_us": {
+     "max": 1891.0,
+     "median": 598.3,
+     "min": 343.5,
+     "n": 9,
+     "p95": 1891.0
+    },
+    "decision_us_values": [
+     1094.7,
+     1891.0,
+     625.5,
+     365.7,
+     598.3,
+     436.9,
+     1162.9,
+     480.3,
+     343.5
+    ],
+    "deliveries": 9,
+    "delivery_ms": {
+     "max": 195.99,
+     "median": 123.81,
+     "min": 12.76,
+     "n": 9,
+     "p95": 195.99
+    },
+    "disagreements": [],
+    "external_ms": {
+     "max": 687.64,
+     "median": 213.97,
+     "min": 0.22,
+     "n": 9,
+     "p95": 687.64
+    },
+    "host_cpu_seconds_by_vcpu_thread": {
+     "hart 0": 34.03,
+     "hart 1": 41.31,
+     "hart 2": 26.6,
+     "hart 3": 14.79,
+     "hart 4": 0.08
+    },
+    "outcomes": {
+     "answered": 9
+    },
+    "pmp_places_denied": {
+     "CLINT msip and mtimecmp": true,
+     "CLINT mtime": true,
+     "PLIC": true,
+     "application input ring": true,
+     "application stack": true,
+     "gate image": true,
+     "port (UART)": true,
+     "profile record": true,
+     "virtio-net device": true
+    },
+    "port_ms": 1174.7,
+    "record_bytes": {
+     "max": 476,
+     "median": 460,
+     "min": 168,
+     "n": 9,
+     "p95": 476
+    },
+    "resident_hart": "hart 4",
+    "sleeping": {
+     "answers": 8,
+     "ceiling": 526.9,
+     "seconds": 31.66,
+     "verdict": "sleeping",
+     "wakes": 319,
+     "wakes_per_s": 10.08,
+     "why": ""
+    },
+    "stopped": [],
+    "variant": "scripted"
+   },
+   "unknown": [
+    "service_recovered"
+   ],
+   "verdicts": {
+    "continuity": "pass",
+    "handover": "not_applicable",
+    "judgment": "pass",
+    "machine": "pass",
+    "mission": "fail"
+   }
+  }
+ },
+ "schema": 1
+}

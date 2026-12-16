@@ -499,9 +499,15 @@ def run_case(
     case: str, workdir: Path, *, budgets: Budgets = FROZEN, windows: int | None = None,
     profile: dict[str, Any] | None = None, worker: str | None = "__case__",
     sampler: bool = True, phase_ms: float | None = None, hold: str | None = None,
-    expect: dict[str, Any] | None = None,
+    expect: dict[str, Any] | None = None, harts: int | None = None,
+    resident: Any = None,
 ) -> dict[str, Any]:
-    """Boot a fresh interactive world, run one case on it and score the records."""
+    """Boot a fresh interactive world, run one case on it and score the records.
+
+    `harts` boots a machine with spare harts. `resident(world, supervisor,
+    workdir)` may then attach a resident decision worker to the supervisor
+    (E4); it returns the object the supervisor calls, or None.
+    """
     from bench.operator.local_agent import Journal
     from harness.transcript.replay import validate
     from harness.worlds import interactive
@@ -518,7 +524,8 @@ def run_case(
     processes: dict[str, Any] = {}
     load_start = os.getloadavg()
     live, alias_base = _short_alias(workdir)
-    world = interactive.InteractiveWorld.launch(live)
+    world = (interactive.InteractiveWorld.launch(live) if harts is None
+             else interactive.InteractiveWorld.launch(live, harts=harts))
     address = profile_address()
     proxy = FaultProxy(world.raw, address, timeline)
     world.rig.inner = proxy
@@ -554,6 +561,8 @@ def run_case(
         resolved = json.loads((workdir / "world.json").read_text(encoding="utf-8"))
         supervisor.start(profile, FIXTURE_AUTHOR,
                          components=resolved["resolved"]["images"])
+        if resident is not None:
+            supervisor.resident = resident(world, supervisor, workdir)
 
         read_fd, write_fd = os.pipe()
         cable = world.peer_socket.fileno()

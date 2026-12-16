@@ -1,0 +1,50 @@
+{
+ "machine": {
+  "mode": "live",
+  "period_ms": 50,
+  "revision": 1,
+  "status": "read"
+ },
+ "runtime": {
+  "budget": null,
+  "in_force": "scripted",
+  "ineligible": {},
+  "measured": {
+   "scripted": {
+    "backlog_windows": {
+     "last": 0,
+     "max": 0
+    },
+    "context_observations_max": 12,
+    "cost_per_verified_repair": null,
+    "decisions": 4,
+    "failed_predictions": 0,
+    "generations": [
+     1
+    ],
+    "invalid_requests": 0,
+    "invocation_ms": {
+     "max": 96.56,
+     "median": 18.22,
+     "n": 4
+    },
+    "memory_kb": 22360,
+    "over_budget_decisions": 0,
+    "timeouts": 0,
+    "verified_repairs": 0
+   }
+  }
+ },
+ "supervisor": {
+  "boot": "b-64416fc4",
+  "decisions": {},
+  "fenced": false,
+  "generation": 1,
+  "outstanding": [],
+  "profile": {
+   "mode": "live",
+   "period_ms": 50
+  },
+  "revision": 1
+ }
+}

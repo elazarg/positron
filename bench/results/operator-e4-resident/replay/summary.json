@@ -1,0 +1,426 @@
+{
+ "all": {
+  "against_python": {
+   "agree": 961
+  },
+  "against_recorded": {
+   "agree": 792,
+   "disagree": 159,
+   "unknown": 10
+  },
+  "cases": 961,
+  "decision_us": {
+   "max": 1122.7,
+   "median": 177.5,
+   "min": 65.1,
+   "n": 961,
+   "p95": 237.6
+  },
+  "host_round_trip_ms": {
+   "max": 18.83,
+   "median": 13.32,
+   "min": 7.89,
+   "n": 961,
+   "p95": 15.22
+  },
+  "outcomes": {
+   "answered": 961
+  }
+ },
+ "by_arm": {
+  "adapter": {
+   "against_python": {
+    "agree": 204
+   },
+   "against_recorded": {
+    "agree": 48,
+    "disagree": 156
+   },
+   "cases": 204,
+   "decision_us": {
+    "max": 255.9,
+    "median": 162.45,
+    "min": 65.9,
+    "n": 204,
+    "p95": 210.5
+   },
+   "host_round_trip_ms": {
+    "max": 18.83,
+    "median": 12.69,
+    "min": 7.89,
+    "n": 204,
+    "p95": 14.14
+   },
+   "outcomes": {
+    "answered": 204
+   }
+  },
+  "curious": {
+   "against_python": {
+    "agree": 60
+   },
+   "against_recorded": {
+    "agree": 58,
+    "disagree": 2
+   },
+   "cases": 60,
+   "decision_us": {
+    "max": 256.3,
+    "median": 191.85,
+    "min": 68.6,
+    "n": 60,
+    "p95": 232.6
+   },
+   "host_round_trip_ms": {
+    "max": 15.63,
+    "median": 14.105,
+    "min": 7.97,
+    "n": 60,
+    "p95": 15.44
+   },
+   "outcomes": {
+    "answered": 60
+   }
+  },
+  "observe-only": {
+   "against_python": {
+    "agree": 36
+   },
+   "against_recorded": {
+    "agree": 36
+   },
+   "cases": 36,
+   "decision_us": {
+    "max": 200.1,
+    "median": 155.8,
+    "min": 66.4,
+    "n": 36,
+    "p95": 194.0
+   },
+   "host_round_trip_ms": {
+    "max": 13.35,
+    "median": 12.625,
+    "min": 8.01,
+    "n": 36,
+    "p95": 13.04
+   },
+   "outcomes": {
+    "answered": 36
+   }
+  },
+  "scripted": {
+   "against_python": {
+    "agree": 661
+   },
+   "against_recorded": {
+    "agree": 650,
+    "disagree": 1,
+    "unknown": 10
+   },
+   "cases": 661,
+   "decision_us": {
+    "max": 1122.7,
+    "median": 183.0,
+    "min": 65.1,
+    "n": 661,
+    "p95": 245.4
+   },
+   "host_round_trip_ms": {
+    "max": 17.4,
+    "median": 13.49,
+    "min": 7.95,
+    "n": 661,
+    "p95": 15.95
+   },
+   "outcomes": {
+    "answered": 661
+   }
+  }
+ },
+ "by_recorded_op": {
+  "None": {
+   "disagree": 24,
+   "unknown": 10
+  },
+  "escalate": {
+   "agree": 14,
+   "disagree": 3
+  },
+  "nominate": {
+   "agree": 10
+  },
+  "resolve": {
+   "agree": 58
+  },
+  "try": {
+   "agree": 76,
+   "disagree": 132
+  },
+  "wait": {
+   "agree": 634
+  }
+ },
+ "corrupted_records": {
+  "delivered": 120,
+  "examples": [
+   {
+    "bit": 5,
+    "outcome": "refused: bad magic",
+    "record_bytes": 296
+   },
+   {
+    "bit": 42,
+    "outcome": "refused: checksum mismatch",
+    "record_bytes": 372
+   },
+   {
+    "bit": 79,
+    "outcome": "refused: length does not match the counts",
+    "record_bytes": 436
+   },
+   {
+    "bit": 116,
+    "outcome": "refused: checksum mismatch",
+    "record_bytes": 436
+   },
+   {
+    "bit": 153,
+    "outcome": "refused: checksum mismatch",
+    "record_bytes": 436
+   }
+  ],
+  "outcomes": {
+   "refused: bad magic": 1,
+   "refused: checksum mismatch": 118,
+   "refused: length does not match the counts": 1
+  }
+ },
+ "disagreements": 159,
+ "disagreements_by_attribution": {
+  "the resident agrees with the Python policy as it is now; the recorded decision came from something else": 159
+ },
+ "fields_not_carried": [
+  "boot, cycle and schema of the projection",
+  "source, age_ms, interval_ms, complete and sample_count of every observation",
+  "mission: everything but tests.p95_ms and tests.correct_fraction",
+  "world: boot, profile_author, last_known_good_revision, worker_generation, the names in decisions_recorded (their count is carried), and of machine everything but state",
+  "runtime: decision_timeout_s, proposal counts, replacements, known_good_profile, the content of nomination and probation (whether each is set is carried), and of each offered profile its measured figures and reason",
+  "client: answered, missed, timeouts and max_ms",
+  "sampler: modes, period_ms, sample counts, pause totals and port time",
+  "app: every value (only that the window has an entry is carried)",
+  "decision: everything but purpose, state, profile and the verdict and window of client_outcome"
+ ],
+ "final_pmp": {
+  "pmpaddr0": 543424512,
+  "pmpaddr1": 543440896,
+  "pmpaddr2": 4611686018427387903,
+  "pmpaddr3": 8404992,
+  "pmpaddr4": 67108864,
+  "pmpaddr5": 67109888,
+  "pmpaddr6": 536870912,
+  "pmpaddr7": 536890368,
+  "pmpaddr8": 4611686018427387903,
+  "pmpcell": 2173698064,
+  "pmpcfg0": 528136,
+  "pmpcfg2": 0
+ },
+ "idle": {
+  "host_cpu_seconds_by_vcpu_thread": {
+   "hart 0": 5.02,
+   "hart 1": 0.0,
+   "hart 2": 0.0,
+   "hart 3": 0.0
+  },
+  "resident_hart": "hart 1",
+  "seconds": 5.02,
+  "sleeping": {
+   "answers": 1,
+   "ceiling": 85.4,
+   "seconds": 5.02,
+   "verdict": "sleeping",
+   "wakes": 51,
+   "wakes_per_s": 10.15,
+   "why": ""
+  }
+ },
+ "install": {
+  "cell": [
+   2173698048,
+   2173763584
+  ],
+  "cell_setting": 2173698064,
+  "decision_cell": 2173755392,
+  "entry": 2173698048,
+  "hart": 1,
+  "image_bytes": 13184,
+  "mcounteren": 2,
+  "pmp": {
+   "pmpaddr0": 543424512,
+   "pmpaddr1": 543440896,
+   "pmpaddr2": 4611686018427387903,
+   "pmpaddr3": 8404992,
+   "pmpaddr4": 67108864,
+   "pmpaddr5": 67109888,
+   "pmpaddr6": 536870912,
+   "pmpaddr7": 536890368,
+   "pmpaddr8": 4611686018427387903,
+   "pmpcell": 2173698064,
+   "pmpcfg0": 528136,
+   "pmpcfg2": 0
+  },
+  "probe_entry": 2173698064,
+  "projection_cell": 2173751296,
+  "stack_top": 2173747200,
+  "timed": true
+ },
+ "pmp_view": {
+  "cell_reachable": "rwx",
+  "entries": [
+   {
+    "end": 2173698048,
+    "index": 0,
+    "mode": "tor",
+    "r": false,
+    "start": 0,
+    "w": false,
+    "x": false
+   },
+   {
+    "end": 2173763584,
+    "index": 1,
+    "mode": "tor",
+    "r": true,
+    "start": 2173698048,
+    "w": true,
+    "x": true
+   },
+   {
+    "end": 18446744073709551612,
+    "index": 2,
+    "mode": "tor",
+    "r": false,
+    "start": 2173763584,
+    "w": false,
+    "x": false
+   },
+   {
+    "end": 33619968,
+    "index": 3,
+    "mode": "off",
+    "r": false,
+    "start": 18446744073709551612,
+    "w": false,
+    "x": false
+   },
+   {
+    "end": 268435456,
+    "index": 4,
+    "mode": "off",
+    "r": false,
+    "start": 33619968,
+    "w": false,
+    "x": false
+   },
+   {
+    "end": 268439552,
+    "index": 5,
+    "mode": "off",
+    "r": false,
+    "start": 268435456,
+    "w": false,
+    "x": false
+   },
+   {
+    "end": 2147483648,
+    "index": 6,
+    "mode": "off",
+    "r": false,
+    "start": 268439552,
+    "w": false,
+    "x": false
+   },
+   {
+    "end": 2147561472,
+    "index": 7,
+    "mode": "off",
+    "r": false,
+    "start": 2147483648,
+    "w": false,
+    "x": false
+   },
+   {
+    "end": 18446744073709551612,
+    "index": 8,
+    "mode": "off",
+    "r": false,
+    "start": 2147561472,
+    "w": false,
+    "x": false
+   }
+  ],
+  "interpreted": true,
+  "places": {
+   "CLINT msip and mtimecmp": {
+    "address": 33554432,
+    "denied": true,
+    "length": 8,
+    "permitted": ""
+   },
+   "CLINT mtime": {
+    "address": 33603576,
+    "denied": true,
+    "length": 8,
+    "permitted": ""
+   },
+   "gate image": {
+    "address": 2147483648,
+    "denied": true,
+    "length": 8,
+    "permitted": ""
+   },
+   "port (UART)": {
+    "address": 268435456,
+    "denied": true,
+    "length": 8,
+    "permitted": ""
+   }
+  }
+ },
+ "record_bytes": {
+  "max": 604,
+  "median": 412,
+  "min": 168,
+  "n": 961,
+  "p95": 500
+ },
+ "replay_seconds": 12.7,
+ "schema": 1,
+ "sleep_during_replay": {
+  "answers": 960,
+  "ceiling": 5954.3,
+  "seconds": 12.69,
+  "verdict": "sleeping",
+  "wakes": 1081,
+  "wakes_per_s": 85.22,
+  "why": ""
+ },
+ "source": "bench/results/operator-e0-e1",
+ "tick_us": 100000,
+ "without_nudge": {
+  "answer_ms": {
+   "max": 89.99,
+   "median": 50.39,
+   "min": 8.11,
+   "n": 40,
+   "p95": 89.68
+  },
+  "delivered": 40,
+  "note": "host time from publishing the sequence word to reading the answer's; each read of the word is itself a port exchange",
+  "tick_ms": 100.0,
+  "unanswered_within_1s": 0
+ },
+ "wrong_variant_control": {
+  "cases": 60,
+  "differ_from_recorded": 8
+ }
+}
