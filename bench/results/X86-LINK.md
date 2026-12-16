@@ -331,3 +331,40 @@ interrupt the hosted relay and remote control. Test real reset, assignment
 and reattachment locally with independent recovery available. Even with
 the device assigned, the current gate only checks identity and parses
 files. It cannot start the radio or associate with a network yet.
+
+## Review follow-up
+
+These notes were added on 16 December 2026 after the [combined review](../../REVIEW.md).
+The records and numbers above are unchanged.
+
+### Connections that never authenticate
+
+The relay used to run one handshake at a time with a three-second limit.
+A peer without the key could open a socket, say nothing and repeat every
+three seconds. The controller then waited behind it for as long as that
+continued. The [operator guide](../../gate/x86/OPERATOR.md#connect-through-the-lan)
+already said the protocol gave no protection from denial of service.
+This case needed no flood, only one idle socket at a time.
+
+The relay now hands its listener to `Acceptor` in [the channel module](../../harness/x86_lan.py).
+One background thread advances every handshake without blocking on any.
+Each connection has its own three-second deadline. At most eight
+unauthenticated connections are held. A ninth closes the oldest. A peer
+that proves the key waits in a queue of two for the relay loop.
+
+```sh
+python3 -m unittest -v tests.test_x86_lan.LanAcceptor tests.test_x86_relay.Admission
+```
+
+Against the earlier relay, a controller behind three silent connections
+and one half-finished handshake timed out after five seconds. It now
+connects and completes a command in under 1.5 seconds with those four
+still open, and with twelve open. The tests also cover expiry at each
+connection's own deadline, eviction order, a wrong proof and shutdown.
+They use loopback and a [model of the gate's UART](../../tests/test_x86_relay.py).
+
+This bounds the cost of silent and slow peers. A peer that opens eight
+connections faster than an honest handshake completes can still evict
+it, so a flood remains possible. An authenticated controller can still
+hold the relay for 120 seconds between frames. No two-computer or
+physical run has exercised the new path.

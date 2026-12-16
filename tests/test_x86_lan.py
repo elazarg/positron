@@ -8,6 +8,7 @@ import socket
 import stat
 import struct
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 
@@ -163,3 +164,136 @@ class LanChannels(unittest.TestCase):
         client, server = self.pair()
         server.send({"fresh": True})
         self.assertEqual(client.recv(), {"fresh": True})
+
+
+class LanAcceptor(unittest.TestCase):
+    """Handshakes that run beside each other, each with its own deadline."""
+
+    def setUp(self):
+        self.key = secrets.token_bytes(32)
+        self.listener = lan.listen(LOCAL, 0)
+        self.addCleanup(self.listener.close)
+        self.endpoint = self.listener.getsockname()
+
+    def door(self, timeout=2, **limits):
+        door = lan.Acceptor(self.listener, self.key, timeout, **limits)
+        self.addCleanup(door.close)
+        return door
+
+    def stranger(self):
+        """Connect and read the greeting, so the relay is known to hold this peer."""
+        sock = socket.create_connection(self.endpoint, timeout=2)
+        self.addCleanup(sock.close)
+        self.assertTrue(lan._read(sock, len(lan._MAGIC) + 32, lan._deadline(2)).startswith(lan._MAGIC))
+        return sock
+
+    def honest(self, door, limit=1):
+        start = time.monotonic()
+        client = lan.connect(*self.endpoint, self.key, 2)
+        self.addCleanup(client.close)
+        server = door.get(2)
+        self.addCleanup(server.close)
+        self.assertLess(time.monotonic() - start, limit)
+        client.send({"n": 1})
+        server.send({"reply": server.recv()})
+        self.assertEqual(client.recv(), {"reply": {"n": 1}})
+        return client, server
+
+    def test_control_one_peer_at_a_time_still_works(self):
+        door = self.door()
+        self.honest(door)
+        self.honest(door)
+        self.assertEqual(door.counts, dict(authenticated=2, refused=0, expired=0, evicted=0, superseded=0))
+        with self.assertRaises(TimeoutError):
+            door.get(.05)
+
+    def test_silent_and_partial_peers_do_not_delay_an_honest_one(self):
+        door = self.door(timeout=2)
+        silent = [self.stranger() for _ in range(3)]
+        partial = self.stranger()
+        partial.sendall(b"x" * 63)
+        self.honest(door)
+        # A sequential accept would have spent two seconds on each of the four.
+        self.assertEqual(door.counts["authenticated"], 1)
+        self.assertEqual(door.counts["expired"], 0)
+        for sock in (*silent, partial):
+            sock.settimeout(.05)
+            with self.assertRaises(TimeoutError):
+                sock.recv(1)
+
+    def test_each_handshake_expires_at_its_own_deadline(self):
+        door = self.door(timeout=.3)
+        first = self.stranger()
+        time.sleep(.2)
+        second = self.stranger()
+        second.sendall(b"x" * 10)
+        self.assertEqual(first.recv(1), b"")
+        elapsed = time.monotonic()
+        self.assertEqual(second.recv(1), b"")
+        self.assertGreater(time.monotonic() - elapsed, .05)
+        self.assertEqual(door.counts["expired"], 2)
+        self.honest(door)
+
+    def test_unauthenticated_connections_are_capped_oldest_first(self):
+        door = self.door(timeout=5, pending=3)
+        held = [self.stranger() for _ in range(5)]
+        for sock in held[:2]:
+            self.assertEqual(sock.recv(1), b"")
+        for sock in held[2:]:
+            sock.settimeout(.05)
+            with self.assertRaises(TimeoutError):
+                sock.recv(1)
+        self.assertEqual((door.counts["evicted"], door.counts["expired"]), (2, 0))
+        self.honest(door)
+        self.assertEqual(door.counts["evicted"], 3)
+
+    def test_wrong_proof_is_refused_and_counted(self):
+        door = self.door()
+        with self.assertRaises(OSError):
+            lan.connect(*self.endpoint, secrets.token_bytes(32), 2)
+        liar = self.stranger()
+        liar.sendall(bytes(64))
+        self.assertEqual(liar.recv(1), b"")
+        self.assertEqual(door.counts["refused"], 2)
+        with self.assertRaises(TimeoutError):
+            door.get(.05)
+        self.honest(door)
+
+    def test_unclaimed_authenticated_peers_are_bounded_newest_kept(self):
+        door = self.door(ready=1)
+        old = lan.connect(*self.endpoint, self.key, 2)
+        self.addCleanup(old.close)
+        new = lan.connect(*self.endpoint, self.key, 2)
+        self.addCleanup(new.close)
+        with self.assertRaises(ConnectionError):
+            old.recv()
+        server = door.get(2)
+        self.addCleanup(server.close)
+        server.send({"kept": True})
+        self.assertEqual(new.recv(), {"kept": True})
+        self.assertEqual(door.counts["superseded"], 1)
+
+    def test_close_drops_held_peers_and_returns_the_listener(self):
+        door = self.door(timeout=5)
+        held = self.stranger()
+        waiting = lan.connect(*self.endpoint, self.key, 2)
+        self.addCleanup(waiting.close)
+        door.close()
+        door.close()
+        self.assertEqual(held.recv(1), b"")
+        with self.assertRaises(ConnectionError):
+            waiting.recv()
+        with self.assertRaises(TimeoutError):
+            door.get(.05)
+        with ThreadPoolExecutor(1) as pool:
+            future = pool.submit(lan.accept, self.listener, self.key, 2)
+            with lan.connect(*self.endpoint, self.key, 2) as client, future.result(timeout=3) as server:
+                server.send({"again": True})
+                self.assertEqual(client.recv(), {"again": True})
+
+    def test_limits_and_key_are_checked_before_any_thread_starts(self):
+        for key, timeout, limits in ((self.key[:-1], 1, {}), (self.key, 0, {}), (self.key, 1, dict(pending=0)),
+                                     (self.key, 1, dict(ready=0)), (self.key, 1, dict(pending=True))):
+            with self.assertRaises(ValueError):
+                lan.Acceptor(self.listener, key, timeout, **limits)
+        self.assertIsNone(self.listener.gettimeout())

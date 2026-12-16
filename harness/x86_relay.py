@@ -130,31 +130,36 @@ def machine(image, accel="tcg", *, keyboard=False, bundle=None, radio=None):
 
 
 def serve(listener, key, gate, observe=None, stop=None):
-    """A lost controller cannot roll back guest state or implicitly retry work."""
-    while gate.state["state"] != "parked" and not (stop and stop.is_set()):
-        try:
-            with lan.accept(listener, key, 3) as channel:
-                try:
-                    gate.confirm()
-                except (OSError, ValueError) as exc:
-                    raise RuntimeError("Gate state unavailable") from exc
-                channel.send(gate.state)
-                channel.set_timeout(120)
-                while gate.state["state"] != "parked":
-                    decision = channel.recv()
-                    text = decision.get("command")
-                    if type(decision.get("next")) is not int or decision != request(gate.state, text):
-                        raise ValueError("Stale or invalid decision")
+    """A lost controller cannot roll back guest state or implicitly retry work.
+
+    Peers authenticate in the background, each against its own three-second
+    deadline, so a silent connection never holds up the controller.
+    """
+    with lan.Acceptor(listener, key, 3) as door:
+        while gate.state["state"] != "parked" and not (stop and stop.is_set()):
+            try:
+                with door.get(.25) as channel:
                     try:
-                        gate.submit(text)
+                        gate.confirm()
                     except (OSError, ValueError) as exc:
-                        raise RuntimeError("Lost gate response. Stopping without retry") from exc
-                    if observe:
-                        observe(gate.state)
+                        raise RuntimeError("Gate state unavailable") from exc
                     channel.send(gate.state)
-        except (OSError, ValueError):
-            # Only transport and proposal errors are recoverable here.
-            continue
+                    channel.set_timeout(120)
+                    while gate.state["state"] != "parked":
+                        decision = channel.recv()
+                        text = decision.get("command")
+                        if type(decision.get("next")) is not int or decision != request(gate.state, text):
+                            raise ValueError("Stale or invalid decision")
+                        try:
+                            gate.submit(text)
+                        except (OSError, ValueError) as exc:
+                            raise RuntimeError("Lost gate response. Stopping without retry") from exc
+                        if observe:
+                            observe(gate.state)
+                        channel.send(gate.state)
+            except (OSError, ValueError):
+                # Only transport and proposal errors are recoverable here.
+                continue
 
 
 def main(argv=None):
