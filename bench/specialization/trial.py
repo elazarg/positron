@@ -97,6 +97,19 @@ def process_sched_ns(pid: int) -> tuple[int, int]:
     return ran, waited
 
 
+def thread_cpu_ns(pid: int) -> dict[str, int]:
+    """Scheduled nanoseconds per thread name, e.g. `CPU 2/TCG` for one hart."""
+    out: dict[str, int] = {}
+    for task in (Path("/proc") / str(pid) / "task").glob("*"):
+        try:
+            name = (task / "comm").read_text(encoding="ascii", errors="replace").strip()
+            ran = int((task / "schedstat").read_text(encoding="ascii").split()[0])
+        except (FileNotFoundError, ProcessLookupError, IndexError, ValueError):
+            continue
+        out[name] = out.get(name, 0) + ran
+    return out
+
+
 def process_cpu_clock_ns(pid: int) -> int | None:
     """The kernel's CPU clock for a whole process, as a cross-check."""
     try:
@@ -115,15 +128,18 @@ class Host:
     def snapshot(self, qemu_pid: int | None) -> dict:
         qemu_ran = 0
         clock = None
+        threads: dict[str, int] = {}
         if qemu_pid is not None:
             qemu_ran, _ = process_sched_ns(qemu_pid)
             clock = process_cpu_clock_ns(qemu_pid)
+            threads = thread_cpu_ns(qemu_pid)
         client_ran, client_waited = process_sched_ns(self.me)
         return {
             "t": time.perf_counter_ns(),
             "busy": reserved_busy_ns(self.cpus),
             "qemu": qemu_ran,
             "qemu_clock": clock,
+            "qemu_threads": threads,
             "client": client_ran,
             "client_wait": client_waited,
         }
@@ -140,6 +156,11 @@ class Host:
             "own_cpu_ns": qemu + client,
             "qemu_cpu_ns": qemu,
             "qemu_cpu_clock_ns": clock,
+            # Reported only: which emulator threads ran. One per hart.
+            "qemu_thread_cpu_ns": {
+                name: ran - before.get("qemu_threads", {}).get(name, 0)
+                for name, ran in sorted(after.get("qemu_threads", {}).items())
+            },
             "client_cpu_ns": client,
             "client_wait_ns": after["client_wait"] - before["client_wait"],
             "reserved_cpus": len(self.cpus),

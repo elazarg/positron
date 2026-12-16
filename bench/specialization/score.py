@@ -31,9 +31,15 @@ REPORTED_METRICS = (
 TRIAL_METRICS = ("boot_to_first_reply_ns", "guest_ram_bytes", "qemu_peak_rss_bytes")
 
 SCHEDULE_SEED = 20261216
+#: Complete blocks wanted, and the fewest that allow a decisive verdict.
 BLOCKS = 30
 MIN_COMPLETE_BLOCKS = 24
-MAX_REPEATS = 2
+#: Amendment 1 (before any scored trial): on a host shared with other
+#: emulators an invalid trial is repeated up to five times, not two, and the
+#: schedule continues past block 30, from the same generator, until 30 blocks
+#: are complete or 60 have been started.
+MAX_REPEATS = 5
+MAX_BLOCKS_STARTED = 60
 
 FOREIGN_BOUND = 0.10
 CLIENT_WAIT_BOUND = 0.02

@@ -8,11 +8,12 @@
     ./positron bench specialization simplicity --out run/specialization-v1
     ./positron bench specialization score --out run/specialization-v1
 
-`scored` executes the predeclared schedule: 30 blocks, each one fresh boot
-of every arm in the block's drawn order. A trial that the predeclared rule
-finds invalid is repeated at the end of its block, at most twice per arm.
-Nothing else is repeated and nothing is deleted: every attempt keeps its
-directory and its line in `manifest.json`. `score` reads those directories
+`scored` executes the predeclared schedule: blocks of one fresh boot of
+every arm in the block's drawn order, until 30 blocks are complete. A trial
+that the predeclared rule finds invalid is repeated at the end of its block,
+a bounded number of times per arm (`score.MAX_REPEATS`). Nothing else is
+repeated and nothing is deleted: every attempt keeps its directory and its
+line in `manifest.json`. `score` reads those directories
 and applies `score.py`; it runs no emulator.
 """
 
@@ -298,7 +299,7 @@ def cmd_scored(args) -> int:
         print("uncommitted changes under the measured tree:", *here["dirty"],
               sep="\n  ", file=sys.stderr)
         return 2
-    order = S.schedule()
+    order = S.schedule(S.MAX_BLOCKS_STARTED)
     if args.rehearsal_blocks:
         # A rehearsal runs the first blocks of the real schedule to exercise
         # the pipeline. It is marked, and `publish` refuses it.
@@ -320,6 +321,7 @@ def cmd_scored(args) -> int:
             "schedule": order,
             "schedule_seed": S.SCHEDULE_SEED,
             "max_repeats": S.MAX_REPEATS,
+            "complete_blocks_wanted": S.BLOCKS,
             "rehearsal": bool(args.rehearsal_blocks),
             "executed": [],
         }
@@ -330,7 +332,16 @@ def cmd_scored(args) -> int:
         temporary.write_text(json.dumps(manifest, indent=1) + "\n", encoding="utf-8")
         os.replace(temporary, manifest_path)
 
+    def complete_count() -> int:
+        if not trials_dir.exists():
+            return 0
+        return len(S.complete_blocks(load_trials(trials_dir)))
+
     for block, arms in enumerate(order):
+        # Stop once the wanted number of blocks is complete. This looks at
+        # which trials were valid, never at what they measured.
+        if complete_count() >= S.BLOCKS:
+            break
         queue = [(arm, 0) for arm in arms]
         if not any((block, arm, 0) in done for arm in arms):
             gate = wait_for_quiet_host(args.patience) | {"block": block}
@@ -358,7 +369,8 @@ def cmd_scored(args) -> int:
     manifest["finished_utc"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     save()
     complete = S.complete_blocks(load_trials(trials_dir))
-    print(f"{len(complete)} of {len(order)} blocks complete")
+    started = len({item["block"] for item in manifest["executed"]})
+    print(f"{len(complete)} blocks complete of {started} started")
     return 0
 
 

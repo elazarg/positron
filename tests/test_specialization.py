@@ -116,6 +116,11 @@ class TestSchedule(unittest.TestCase):
         self.assertEqual(firsts, set(S.ARMS), "every arm leads some block")
         self.assertNotEqual(order, S.schedule(seed=S.SCHEDULE_SEED + 1))
 
+    def test_a_longer_schedule_continues_the_same_sequence(self) -> None:
+        longer = S.schedule(S.MAX_BLOCKS_STARTED)
+        self.assertEqual(len(longer), S.MAX_BLOCKS_STARTED)
+        self.assertEqual(longer[: S.BLOCKS], S.schedule())
+
 
 class TestTrialState(unittest.TestCase):
     def test_quiet_successful_trial_is_valid(self) -> None:
@@ -679,7 +684,7 @@ class TestScheduleExecution(unittest.TestCase):
                               lambda patience: {"waited_s": 0.0, "quiet": True}),
             mock.patch.object(R, "provenance",
                               lambda: {"commit": "abc", "dirty": []}),
-            mock.patch.object(S, "schedule", lambda: original(blocks=3)),
+            mock.patch.object(S, "schedule", lambda blocks=None: original(blocks=3)),
             mock.patch.object(arms, "LINUX_TUNED", "console=ttyS0"),
         ):
             patcher.start()
@@ -700,7 +705,8 @@ class TestScheduleExecution(unittest.TestCase):
             if block == 1:
                 expected += [(1, "linux", 1), (1, "linux", 2)]
             if block == 2:
-                expected += [(2, "positron", 1), (2, "positron", 2)]
+                expected += [(2, "positron", attempt)
+                             for attempt in range(1, S.MAX_REPEATS + 1)]
         self.assertEqual(self.launched, expected)
         manifest = self.json.loads((self.out / "manifest.json").read_text())
         self.assertEqual(
@@ -712,12 +718,13 @@ class TestScheduleExecution(unittest.TestCase):
         self.assertEqual(states[(0, "linux-tuned", 0)], S.FAILED)
         self.assertEqual(states[(1, "linux", 1)], S.INVALID)
         self.assertEqual(states[(1, "linux", 2)], S.VALID)
-        self.assertEqual(states[(2, "positron", 2)], S.INVALID)
+        self.assertEqual(states[(2, "positron", S.MAX_REPEATS)], S.INVALID)
+        self.assertNotIn((2, "positron", S.MAX_REPEATS + 1), states)
         # Every attempt keeps its record; only block 1 is complete.
         trials = R.load_trials(self.out / "trials")
         self.assertEqual(len(trials), len(expected))
         self.assertEqual(sorted(S.complete_blocks(trials)), [1])
-        self.assertEqual(S.census(trials)["positron"][S.INVALID], 3)
+        self.assertEqual(S.census(trials)["positron"][S.INVALID], S.MAX_REPEATS + 1)
 
         self.assertFalse(manifest["rehearsal"])
         self.assertIn("finished_utc", manifest)
@@ -726,6 +733,17 @@ class TestScheduleExecution(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(R.cmd_scored(self.args), 0)
         self.assertEqual(self.launched, expected)
+
+    def test_the_run_stops_when_enough_blocks_are_complete(self) -> None:
+        import contextlib
+        import io
+        from unittest import mock
+
+        with mock.patch.object(S, "BLOCKS", 1):
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(R.cmd_scored(self.args), 0)
+        # Block 0 is incomplete (a failure), block 1 completes, block 2 never starts.
+        self.assertEqual({block for block, _arm, _attempt in self.launched}, {0, 1})
 
     def test_a_rehearsal_is_marked_and_cannot_be_published(self) -> None:
         import argparse
