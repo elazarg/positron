@@ -53,7 +53,7 @@ def rows(usb_id, wifi_id):
     )
 
 
-def _image(usb_id, wifi_id):
+def tiles(entries, title="CONTROL MAP", subtitle="SNAPSHOT", icons=ICONS):
     palette = (WHITE, DIM, CYAN, MINT, GOLD)
     atlas = {}
     commands = bytearray()
@@ -87,12 +87,12 @@ def _image(usb_id, wifi_id):
                 bits = bytes(sum(128 >> c for c in range(8) if atom(x + c, y + r) == color)
                              for r in range(8))
                 tile(5 + x, 2 + y, color, bits)
-    label(36, 7, CYAN, "CONTROL MAP")
-    label(201, 7, DIM, "SNAPSHOT")
+    label(36, 7, CYAN, title)
+    label(249 - len(subtitle) * 6, 7, DIM, subtitle)
 
-    for i, (name, detail, access, color) in enumerate(rows(usb_id, wifi_id)):
+    for i, (name, detail, access, color) in enumerate(entries):
         y = 25 + 11 * i + 2 * (i >= 2) + 2 * (i >= 6)
-        tile(8, y, color, bytes.fromhex(ICONS[i]))
+        tile(8, y, color, bytes.fromhex(icons[i]))
         label(23, y, WHITE, name)
         label(89, y, DIM, detail)
         tile(158, y, color, bytes([0, 0, 0x70, 0x70, 0x70, 0, 0, 0]))
@@ -104,7 +104,12 @@ def _image(usb_id, wifi_id):
 
 def screen(usb_id: int, wifi_id: int) -> tuple[bytes, bytes]:
     """Return VM code and a read-only blob to place at 0x8000 until HALT."""
-    palette, atlas, commands = _image(usb_id, wifi_id)
+    palette, atlas, commands = tiles(rows(usb_id, wifi_id))
+    return assemble(renderer(palette, atlas, commands) + "halt"), palette + atlas + commands
+
+
+def renderer(palette, atlas, commands):
+    """Assembly for the canvas with r1 initially zero. Falls through when complete."""
     glyphs = BASE + len(palette)
     start = glyphs + len(atlas)
     # Paint solid horizontal bands in increasing framebuffer order.
@@ -125,7 +130,7 @@ def screen(usb_id: int, wifi_id: int) -> tuple[bytes, bytes]:
         """)
     # Each command is x, y, tile index, palette offset. Tile rows are
     # MSB-first, with zero bits transparent and trailing blanks skipped.
-    code = assemble("".join(fills) + f"""
+    return "".join(fills) + f"""
         set r6 {start}
         set r8 {start + len(commands)}
         set r9 1
@@ -166,6 +171,4 @@ def screen(usb_id: int, wifi_id: int) -> tuple[bytes, bytes]:
         addi r7 r6 0
         lt r7 r8
         jnz r7 tile
-        halt
-    """)
-    return code, palette + atlas + commands
+    """

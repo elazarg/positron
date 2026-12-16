@@ -1,0 +1,445 @@
+# A bounded terminal on the existing Bluetooth VM. r15 is zero, r14 one.
+# During TRY, reject nonempty workspace without exposing any old bytes.
+set r1 32768
+set r2 8192
+set r14 1
+check_ram:
+load r3 r1 0
+jnz r3 occupied
+addi r1 r1 1
+sub r2 r14
+jnz r2 check_ram
+set r0 2026
+yield
+set r1 0
+{canvas}
+set r1 34816
+greeting:
+load r2 r1 0
+jz r2 prompt
+putc r2
+addi r1 r1 1
+jz r15 greeting
+occupied:
+halt
+
+# The program owns characters only while the loader displays PROGRAM INPUT.
+# The draft (35072) stays local. 35200 holds the last line for Tab.
+prompt:
+set r12 0
+set r1 62
+putc r1
+set r1 32
+putc r1
+next_key:
+# Only the local activity meter is visible in idle status, never a key.
+load r0 r15 35457
+key r1
+set r2 10
+xor r2 r1
+jz r2 submit
+set r2 8
+xor r2 r1
+jz r2 erase
+set r2 9
+xor r2 r1
+jz r2 recall
+set r2 80
+xor r2 r12
+jz r2 next_key
+store r1 r12 35072
+addi r12 r12 1
+putc r1
+jz r15 next_key
+erase:
+jz r12 next_key
+sub r12 r14
+store r15 r12 35072
+putc r1
+jz r15 next_key
+recall:
+jnz r12 next_key
+load r3 r15 35281
+recall_char:
+jz r3 next_key
+load r1 r12 35200
+store r1 r12 35072
+putc r1
+addi r12 r12 1
+sub r3 r14
+jz r15 recall_char
+
+submit:
+putc r1
+jz r12 prompt
+store r12 r15 35281
+set r3 0
+set r4 0
+save_char:
+load r1 r3 35072
+store r1 r3 35200
+# Send redirections and pipelines to the operator.
+set r2 62
+xor r2 r1
+jz r2 special
+set r2 124
+xor r2 r1
+jnz r2 saved
+special:
+set r4 1
+saved:
+addi r3 r3 1
+addi r2 r3 0
+lt r2 r12
+jnz r2 save_char
+jnz r4 remote
+
+# 32 slots of 64 bytes at 36864. Each has a mode, a terminated
+# command name, and optional polynomial coefficients in descending order.
+set r5 36864
+slot:
+load r2 r5 0
+jz r2 remote
+set r3 0
+set r1 8
+xor r1 r2
+jz r1 infix
+compare:
+addi r6 r5 1
+add r6 r3
+load r7 r6 0
+jz r7 matched
+addi r6 r3 0
+lt r6 r12
+jz r6 advance
+load r6 r3 35072
+xor r6 r7
+jnz r6 advance
+addi r3 r3 1
+jz r15 compare
+advance:
+addi r5 r5 64
+set r1 38912
+xor r1 r5
+jnz r1 slot
+jz r15 remote
+infix:
+load r1 r15 35072
+set r4 48
+addi r6 r1 0
+lt r6 r4
+jnz r6 advance
+set r4 58
+lt r1 r4
+jz r1 advance
+jz r15 numeric
+matched:
+addi r1 r3 0
+lt r1 r12
+jz r1 remote
+load r1 r3 35072
+set r4 32
+xor r1 r4
+jz r1 argument
+# Accept f(7) as well as f 7. Discard the closing parenthesis
+# only for local parsing. Keep the full request length for fallback.
+set r4 7
+xor r4 r2
+jnz r4 advance
+load r1 r3 35072
+set r4 40
+xor r1 r4
+jnz r1 advance
+addi r6 r12 0
+sub r6 r14
+load r1 r6 35072
+set r4 41
+xor r1 r4
+jnz r1 remote
+addi r3 r3 1
+addi r4 r3 0
+lt r4 r6
+jz r4 remote
+jz r15 numeric_limit
+argument:
+addi r3 r3 1
+addi r4 r12 0
+sub r4 r3
+jz r4 remote
+set r6 6
+addi r1 r2 0
+lt r1 r6
+jz r1 numeric
+
+# Modes 1..5: echo, length, upper, lower and reverse.
+set r6 2
+xor r6 r2
+jnz r6 text_result
+addi r8 r4 0
+jz r15 decimal
+text_result:
+{local_prefix}
+set r6 5
+xor r6 r2
+jnz r6 text_loop
+addi r3 r12 0
+reverse_char:
+sub r3 r14
+load r1 r3 35072
+putc r1
+sub r4 r14
+jnz r4 reverse_char
+jz r15 local_done
+text_loop:
+load r1 r3 35072
+set r6 3
+xor r6 r2
+jnz r6 lower
+set r6 97
+jz r15 convert
+lower:
+set r6 4
+xor r6 r2
+jnz r6 plain
+set r6 65
+convert:
+addi r7 r1 0
+sub r7 r6
+set r6 26
+lt r7 r6
+jz r7 plain
+set r6 32
+xor r1 r6
+plain:
+putc r1
+addi r3 r3 1
+sub r4 r14
+jnz r4 text_loop
+jz r15 local_done
+
+# Modes 6..8: sum of decimals, unary polynomial, simple binary arithmetic.
+# Unrecognized syntax falls through unchanged for the operator to parse.
+numeric:
+addi r6 r12 0
+numeric_limit:
+# Use r0 as the local parse limit. A remote fallback restores the full length.
+addi r0 r6 0
+set r7 0
+set r8 0
+set r9 0
+set r10 0
+digit:
+load r4 r3 35072
+addi r3 r3 1
+addi r1 r4 0
+set r6 48
+sub r1 r6
+addi r6 r1 0
+set r11 10
+lt r6 r11
+jz r6 separator
+mul r7 r11
+add r7 r1
+set r10 1
+jz r15 more
+separator:
+jz r10 remote
+set r6 6
+xor r6 r2
+jnz r6 binary
+set r6 32
+xor r6 r4
+jnz r6 remote
+add r8 r7
+jz r15 reset_number
+binary:
+set r6 8
+xor r6 r2
+jnz r6 remote
+jnz r9 remote
+addi r9 r4 0
+addi r8 r7 0
+reset_number:
+set r7 0
+set r10 0
+more:
+addi r6 r3 0
+lt r6 r0
+jnz r6 digit
+jz r10 remote
+set r6 7
+xor r6 r2
+jz r6 polynomial
+set r6 6
+xor r6 r2
+jz r6 plus
+set r6 43
+xor r6 r9
+jz r6 plus
+set r6 45
+xor r6 r9
+jz r6 minus
+set r6 42
+xor r6 r9
+jnz r6 remote
+mul r8 r7
+jz r15 decimal
+minus:
+sub r8 r7
+jz r15 decimal
+plus:
+add r8 r7
+jz r15 decimal
+polynomial:
+load r10 r5 16
+set r1 12
+addi r6 r10 0
+lt r6 r1
+jz r6 remote
+jz r10 remote
+addi r5 r5 17
+coefficient:
+mul r8 r7
+{coefficient}
+add r8 r4
+addi r5 r5 4
+sub r10 r14
+jnz r10 coefficient
+
+# Print a signed 32-bit value. The ten powers of ten are at 34944.
+decimal:
+{local_prefix}
+addi r6 r8 0
+shr r6 31
+jz r6 positive
+set r1 45
+putc r1
+set r1 0
+sub r1 r8
+addi r8 r1 0
+positive:
+set r5 34944
+set r10 10
+set r11 0
+place:
+{coefficient}
+set r1 48
+subtract:
+addi r6 r8 0
+lt r6 r4
+jnz r6 emit
+sub r8 r4
+addi r1 r1 1
+set r11 1
+jz r15 subtract
+emit:
+jnz r11 show
+addi r6 r10 0
+sub r6 r14
+jnz r6 skip_zero
+show:
+putc r1
+skip_zero:
+addi r5 r5 4
+sub r10 r14
+jnz r10 place
+local_done:
+set r13 1
+jz r15 count
+
+# Yield only on a submitted line. r0 reports its exact byte length.
+remote:
+set r1 84
+putc r1
+set r1 32
+putc r1
+addi r0 r12 0
+yield
+load r2 r15 35328
+set r1 255
+xor r1 r2
+jz r1 quit
+set r1 35329
+jz r2 response
+set r4 33
+addi r3 r2 0
+lt r3 r4
+jz r3 quit
+sub r2 r14
+shl r2 6
+addi r2 r2 36864
+set r4 64
+install:
+load r3 r1 0
+store r3 r2 0
+addi r1 r1 1
+addi r2 r2 1
+sub r4 r14
+jnz r4 install
+set r13 2
+jz r15 count
+after_install:
+set r1 35393
+response:
+set r4 35456
+reply_char:
+addi r2 r1 0
+lt r2 r4
+jz r2 remote_done
+load r2 r1 0
+jz r2 remote_done
+putc r2
+addi r1 r1 1
+jz r15 reply_char
+remote_done:
+set r13 0
+
+# Three 64-pixel meters at x=89, y=50,61,72. Commands saturate at
+# 32. Redefining a rule adds another install.
+count:
+load r1 r13 35456
+set r2 32
+xor r2 r1
+jz r2 counted
+set r2 2816
+mul r2 r13
+addi r2 r2 12889
+addi r3 r1 0
+shl r3 1
+add r2 r3
+addi r1 r1 1
+store r1 r13 35456
+set r4 25053
+shl r4 8
+addi r4 r4 235
+jz r13 paint
+set r4 24806
+shl r4 8
+addi r4 r4 173
+paint:
+set r5 5
+bar:
+plot r4 r2
+addi r2 r2 1
+plot r4 r2
+addi r2 r2 255
+sub r5 r14
+jnz r5 bar
+counted:
+set r1 2
+xor r1 r13
+jz r1 after_install
+set r1 10
+putc r1
+jz r15 prompt
+quit:
+set r1 10
+putc r1
+set r1 32768
+set r2 8192
+wipe:
+store r15 r1 0
+addi r1 r1 1
+sub r2 r14
+jnz r2 wipe
+halt

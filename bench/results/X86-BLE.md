@@ -769,6 +769,74 @@ the map and report after the last program change. This experiment covers
 VM application startup. It cannot replace the privileged EFI or radio
 driver, and it does not preserve application state across a power cycle.
 
+## Live shell
+
+On the same Predator boot, the [controller](../../harness/live/bridge.py)
+checked the halted program at NEXT 58 and installed a 1,944-byte
+[terminal](../../harness/live/terminal.seed) with 2,216 bytes of assets.
+After a deliberate reconnect the controller verified the active hash
+and receipt. The program waited at PC 124 with NEXT 98. The
+[measurements](x86-ble/live.json) cover one physical session on the
+ThinkPad and Predator and four QEMU configurations. PCI labels affect
+the tile layout, so the generated programs have different hashes.
+
+| Predator keyboard | Screen confirmed by the user | ThinkPad observation |
+|---|---|---|
+| `6*7` | T 42 | One submitted line, one installed rule. READ, WRITE and RUN took NEXT from 98 to 101. |
+| `7*8` | P 56 | The local count rose to one. NEXT stayed at 101. |
+
+The authenticated link was open during both answers. Status polls
+continue without consuming NEXT. The remote request took 1,710 ms
+from detecting the yield through receiving the RUN reply. That excludes
+the initial polling delay. We have no timing measurement of the local
+answer. There were no transport retries, USB moves, reboots or additional
+pairings. During a 45.008 s sample covering those two inputs, the
+ThinkPad service used 0.126 s of CPU time (0.28% of one core) and ended
+at 38.2 MiB of memory. This includes the launcher, excludes system
+Bluetooth services and measures mostly waiting. No model was running
+in the controller.
+
+To reproduce, follow the [live shell guide](../../gate/x86/ble/README.md#live-shell)
+with a fresh version 2 target. Supply `--status-file` with an unused
+path in the private runtime directory and read the aggregate counters
+after each prompt. For the resource sample run the operator with
+`systemd-run --user --collect --unit=positron-live --working-directory="$PWD"`
+before the absolute path to `uv` and its arguments. Sample
+`systemctl --user show -p CPUUsageNSec -p MemoryCurrent positron-live.service`
+twice, 45 seconds apart. Divide the CPU counter difference by elapsed
+monotonic time in nanoseconds. Avoid recording the session key, receipts
+or user submissions. The running service used the initial wording of
+`help where`, subsequently shortened to fit the five response lines.
+
+![QEMU display after the first two expressions](x86-ble/live-shell.png)
+
+The [QEMU test](../ble_live.py) uses a simulated radio and the real
+keyboard path. After `6*7` and `f(x)=x*x+1` the peer disconnects.
+New operands, two function call spellings, Tab recall and a Backspace
+edit yielded 56, 50, 50, 65 and 15 on screen. NEXT remained 47.
+The test verifies the three meter lengths, drops a reply, recovers with
+one retry, checks a downloaded uppercase rule and confirms that `exit`
+leaves all 8 KiB zero. After building the BLE image, run
+
+```sh
+python3 -m bench.ble_live --accel tcg
+python3 -m bench.ble_live --accel kvm
+```
+
+Add `--cold` to each command with the pinned Intel firmware available
+locally to simulate revision 16. The illustration is a separate KVM
+capture using synthetic input. Only QEMU tested disconnected execution
+and the new function with this shell. Power loss and controller process
+exit still end the shared workspace.
+
+For a separate capacity check, run
+`python3 -m unittest tests.test_x86_ble.MachineTests.test_live_terminal_compiles_rules_and_reuses_them_locally`.
+The [host test](../../tests/test_x86_ble.py) compiles the C interpreter,
+checks refusal with one occupied workspace byte and restarts the shell
+after an orderly exit. It fills all 32 slots with degree 10 functions
+and compares 1,000 calls against Python integer arithmetic reduced to
+32 bits. Each call must leave NEXT unchanged.
+
 ## Physical evidence and open work
 
 The Predator PH315-52 reported Intel USB host 8086:A36D and Bluetooth

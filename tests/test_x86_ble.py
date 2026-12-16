@@ -6,6 +6,7 @@ import asyncio
 import ctypes
 import importlib.util
 import os
+import random
 import shutil
 import subprocess
 import tempfile
@@ -263,7 +264,17 @@ class MachineTests(unittest.IsolatedAsyncioTestCase):
                 return decode(byte);
             }
             static unsigned char output;
-            void console_byte(unsigned char c) { output = c; }
+            static char line[1024];
+            static unsigned used;
+            void console_byte(unsigned char c) {
+                output = c;
+                if (used < sizeof(line) - 1) line[used++] = c;
+            }
+            const char *take_output(void) {
+                line[used] = 0;
+                used = 0;
+                return line;
+            }
             int last_output(void) { return output; }
             void plot(unsigned int x,unsigned int y) {}
             void authenticated(unsigned int n) {}
@@ -277,6 +288,7 @@ class MachineTests(unittest.IsolatedAsyncioTestCase):
             ctypes.c_void_p,
         )
         cls.lib.seed_init.argtypes = (ctypes.c_char_p,)
+        cls.lib.take_output.restype = ctypes.c_char_p
 
     def setUp(self):
         self.key = os.urandom(16)
@@ -302,6 +314,93 @@ class MachineTests(unittest.IsolatedAsyncioTestCase):
 
     async def transfer(self, packet):
         return self.call(packet)
+
+    async def test_live_terminal_compiles_rules_and_reuses_them_locally(self):
+        from harness.live.bridge import Bridge
+        from harness.live.shell import signed
+
+        class Link:
+            transfer = self.transfer
+
+            async def reconnect(link):
+                self.lib.att_reset()
+
+        await self.op.request()
+        await self.op.write(0x8000, bytes(8192))
+        old = ble.assemble("halt")
+        await self.op.install(old)
+        before = await self.op.request(ble.RUN)
+        bridge = Bridge(ble.Operator(Link(), self.key))
+        with self.assertRaisesRegex(ValueError, "previous"):
+            await bridge.install("0" * 64, before.next)
+        await self.op.write(0x9fff, b"X")
+        with self.assertRaisesRegex(ValueError, "Startup check failed"):
+            await bridge.install(sha256(old).hexdigest(), self.op.state.next)
+        self.assertEqual((await self.op.program()).digest, sha256(old).digest())
+        self.assertEqual(await self.op.read(0x9fff, 1), b"X")
+        before = await self.op.write(0x9fff, b"\0")
+        await bridge.install(sha256(old).hexdigest(), before.next)
+        self.lib.take_output()
+        self.lib.local_pause()
+        self.assertEqual(await bridge.step(), "paused")
+        await bridge.op.request(ble.RUN)
+        self.assertEqual(await bridge.step(), "ready")
+
+        async def line(text, local, expected):
+            number = bridge.op.state.next
+            for ch in text + "\n":
+                self.lib.local_key(ord(ch))
+            self.assertEqual(await bridge.step(), "ready" if local else "answered", text)
+            self.assertEqual(bridge.op.state.next, number + (0 if local else 3))
+            printed = self.lib.take_output().decode("ascii")
+            self.assertTrue(printed.endswith(("\nP " if local else "\nT ") + expected + "\n> "),
+                            repr(printed))
+
+        for x, y in [(6, 7), (7, 8), (0, 0), (2147483648, 1), (1, 4000000000)]:
+            await line(f"{x}*{y}", x != 6, str(signed(x*y)))
+        await line("7-11", True, "-4")
+        await line("10+23", True, "33")
+        await line("2+3*4", False, "14")
+        await line("sum 7 13", False, "20")
+        await line("sum 7 13 29 42", True, "91")
+        await line("f(x)=x*x+1", False, "Defined f\nTry f 7")
+        for x in [0, 1, 9, 1024, 65535, 4294967295]:
+            await line(f"f {x}", True, str(signed(x*x+1)))
+            await line(f"f({x})", True, str(signed(x*x+1)))
+        await line("f(x)=3-5*x", False, "Defined f\nTry f 7")
+        await line("f 7", True, "-32")
+        for cmd, output in [("rev AbZ", "ZbA"), ("echo AbZ", "AbZ"), ("len AbZ", "3"),
+                            ("upper AbZ", "ABZ"), ("lower AbZ", "abz")]:
+            await line(cmd, False, output)
+            await line("\t", True, output)
+        await line("echo hello > msg", False, "Saved msg")
+        await line("cat msg", False, "hello")
+        await line("len " + "a" * 76 + "extra", True, "76")
+        await line("sum 2 9\b3", True, "5")
+        for ch in "exit\n":
+            self.lib.local_key(ord(ch))
+        self.assertEqual(await bridge.step(), "closed")
+        self.assertEqual(await bridge.op.read(0x8000, 8192), bytes(8192))
+
+        # Start again after exit. Fill every slot, then exercise maximum
+        # degree, 14-character names, long inputs and saturated meters.
+        await bridge.install(bridge.term.digest.hex(), bridge.op.state.next)
+        self.lib.take_output()
+        for i in range(32):
+            name = f"functionname{i:02d}"
+            for ch in f"{name}(x)={i+1}*x^10-762*x^3+107\n":
+                self.lib.local_key(ord(ch))
+            self.assertEqual(await bridge.step(), "answered")
+            self.assertIn(b"\nT Defined ", self.lib.take_output())
+        rng = random.Random(64)
+        for _ in range(1000):
+            i, x = rng.randrange(32), rng.randrange(10**64)
+            value = ctypes.c_int32((i+1)*x**10 - 762*x**3 + 107).value
+            await line(f"functionname{i:02d}({x})", True, str(value))
+        self.assertEqual(bridge.local_meter, 32)
+        for ch in "exit\n":
+            self.lib.local_key(ord(ch))
+        self.assertEqual(await bridge.step(), "closed")
 
     async def test_trial_needs_proof_from_the_latest_extended_status(self):
         await self.op.request()

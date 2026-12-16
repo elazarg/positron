@@ -579,6 +579,19 @@ The [physical trial](bench/results/X86-BLE.md#predator-ram-trial) preserved
 then committed consecutively, handed off 21 and returned 42. Nine
 connections used one F3 pairing. No further USB move or reboot was needed.
 
+**Using that session.** The [live shell](gate/x86/ble/README.md#live-shell)
+replaced the halted handoff program on the same boot. The ThinkPad
+verified the new program after reconnect. The user saw T 42 and P 56.
+One remote request, one rule installation and one local answer were
+recorded. The remote service time was 1.71 seconds for that one request.
+A deterministic controller handles submitted lines and installs
+reusable operations in Predator RAM, including functions defined at the
+prompt. The [disconnected test](bench/results/X86-BLE.md#live-shell)
+ran on four virtual boots. Next, check which operations people actually
+repeat and measure the delay from Enter to the next prompt. Keep the
+controller independent of model response time. Preserve an active
+prompt and learned rules when changing controller behavior.
+
 **Next hardware checks.** Keep the working session for RAM experiments.
 On the next cold boot record the firmware selection and USB retries.
 Test the ThinkPad as a target with a second operator when available.

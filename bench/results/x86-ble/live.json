@@ -1,0 +1,156 @@
+{
+  "date": "2026-12-16",
+  "hardware": {
+    "target": "Predator PH315-52",
+    "operator": "ThinkPad X1 Carbon Gen 12, Linux, Bleak 3.1.0",
+    "source": "e37bb5e5da1e2624",
+    "same_boot_as": "rollback-predator.json",
+    "previous_sha256": "b8983e892a8e6d1f7b3483f6a63bd3cf6ee24c68bddf5012b7cc15fc38e36e52",
+    "previous_next": 58,
+    "program_bytes": 1944,
+    "assets_bytes": 2216,
+    "terminal_sha256": "0820e69d63a31e97ba7557e2b080802b121c1a82a6e960b2b213ab99dbcab675",
+    "waiting_pc": 124,
+    "verified_after_reconnect": true,
+    "additional_pairings": 0,
+    "additional_usb_moves": 0,
+    "additional_reboots": 0,
+    "ready": {
+      "phase": "ready",
+      "next": 98,
+      "remote": 0,
+      "local_meter": 0,
+      "rules": 0,
+      "transport_retries": 0,
+      "last_service_ms": 0,
+      "max_service_ms": 0
+    },
+    "first_pair": {
+      "phase": "ready",
+      "next": 101,
+      "remote": 1,
+      "local_meter": 1,
+      "rules": 1,
+      "transport_retries": 0,
+      "last_service_ms": 1710,
+      "max_service_ms": 1710
+    },
+    "user_confirmed_display": [
+      "T 42",
+      "P 56"
+    ],
+    "service_sample": {
+      "elapsed_ns": 45008280703,
+      "service_cpu_ns": 126461000,
+      "memory_current_bytes": 40083456,
+      "next": [
+        98,
+        101
+      ],
+      "last_update_delta_s": 46,
+      "transport_retries": 0,
+      "local_meter": [
+        0,
+        1
+      ]
+    }
+  },
+  "qemu": [
+    {
+      "physical": false,
+      "accel": "kvm",
+      "revision": null,
+      "efi_sha256": "40544c486a3e29ff1f3d54944cd4c6b3dcbb2618b4005bf2cd36a58b49749c7e",
+      "program_bytes": 1944,
+      "terminal_sha256": "aeb9ac15bd6c86b4949da69ecd20f635bfd595c958bd5c7ad3715f423cb5aa2f",
+      "assets_bytes": 2216,
+      "local_results_offline": [
+        56,
+        50,
+        50,
+        65,
+        15
+      ],
+      "next_before_and_after_offline": [
+        47,
+        47
+      ],
+      "meters_verified": true,
+      "dropped_reply_retries": 1,
+      "terminal_workspace_cleared": true,
+      "rules": 3
+    },
+    {
+      "physical": false,
+      "accel": "tcg",
+      "revision": null,
+      "efi_sha256": "40544c486a3e29ff1f3d54944cd4c6b3dcbb2618b4005bf2cd36a58b49749c7e",
+      "program_bytes": 1944,
+      "terminal_sha256": "aeb9ac15bd6c86b4949da69ecd20f635bfd595c958bd5c7ad3715f423cb5aa2f",
+      "assets_bytes": 2216,
+      "local_results_offline": [
+        56,
+        50,
+        50,
+        65,
+        15
+      ],
+      "next_before_and_after_offline": [
+        47,
+        47
+      ],
+      "meters_verified": true,
+      "dropped_reply_retries": 1,
+      "terminal_workspace_cleared": true,
+      "rules": 3
+    },
+    {
+      "physical": false,
+      "accel": "kvm",
+      "revision": 16,
+      "efi_sha256": "40544c486a3e29ff1f3d54944cd4c6b3dcbb2618b4005bf2cd36a58b49749c7e",
+      "program_bytes": 1944,
+      "terminal_sha256": "aeb9ac15bd6c86b4949da69ecd20f635bfd595c958bd5c7ad3715f423cb5aa2f",
+      "assets_bytes": 2216,
+      "local_results_offline": [
+        56,
+        50,
+        50,
+        65,
+        15
+      ],
+      "next_before_and_after_offline": [
+        47,
+        47
+      ],
+      "meters_verified": true,
+      "dropped_reply_retries": 1,
+      "terminal_workspace_cleared": true,
+      "rules": 3
+    },
+    {
+      "physical": false,
+      "accel": "tcg",
+      "revision": 16,
+      "efi_sha256": "40544c486a3e29ff1f3d54944cd4c6b3dcbb2618b4005bf2cd36a58b49749c7e",
+      "program_bytes": 1944,
+      "terminal_sha256": "aeb9ac15bd6c86b4949da69ecd20f635bfd595c958bd5c7ad3715f423cb5aa2f",
+      "assets_bytes": 2216,
+      "local_results_offline": [
+        56,
+        50,
+        50,
+        65,
+        15
+      ],
+      "next_before_and_after_offline": [
+        47,
+        47
+      ],
+      "meters_verified": true,
+      "dropped_reply_retries": 1,
+      "terminal_workspace_cleared": true,
+      "rules": 3
+    }
+  ]
+}

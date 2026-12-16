@@ -68,8 +68,9 @@ Use the [x86 build tools](../README.md#build), QEMU with the
 ./positron bench x86-ble --accel tcg --revision unsupported
 python3 -m bench.ble_monitor --accel tcg
 python3 -m bench.ble_rollback --accel tcg
+python3 -m bench.ble_live --accel tcg
 python3 -m bench.ble_timing --accel tcg --idle
-python3 -m unittest tests.test_x86_ble tests.test_ble_monitor_screen tests.test_x86_gate
+python3 -m unittest tests.test_x86_ble tests.test_ble_monitor_screen tests.test_x86_gate tests.test_ble_live
 ```
 
 The bench creates a disposable QEMU machine. Check for four connections,
@@ -526,6 +527,77 @@ operator verifies that version and the last confirmation receipt.
 ```sh
 uv run --no-project --with bleak==3.1.0 python -m bench.ble_trial --key-file "$key" --handoff-after N
 ```
+
+## Live shell
+
+On a fresh version 2 boot, [pair once](#audio-pairing) and use the
+private session file on the ThinkPad. Run this from the repository root.
+Keep that terminal open and leave the Bluetooth link to this one operator.
+
+```sh
+key="${XDG_RUNTIME_DIR:?}/positron-ble-v2.key"
+uv run --no-project --with bleak==3.1.0 python -m harness.live --key-file "$key"
+```
+
+The [controller](../../../harness/live/bridge.py) expects an empty program
+at NEXT 1. To replace a **disposable, halted** program instead, add
+`--replace-halted-at N --previous-sha256 HEX` using its verified decimal
+NEXT and full program digest. Both paths require empty staging, no
+pending trial and 8 KiB of zeroed RAM at 0x8000 through 0x9fff. The
+terminal checks RAM during its private startup slice. Confirmation
+replaces the previous code. The controller then writes the artwork, runs
+to the keyboard prompt and reconnects to verify the installed program.
+
+Wait for **ready** on the ThinkPad and **PROGRAM INPUT** with `>` on the
+Predator. Use the built-in keyboard. Press Enter after each line and
+wait for a fresh prompt. During a remote answer the pad can briefly say
+**LOCAL PAD**. Keys typed there do not enter the next command.
+Backspace edits an 80-character draft. Tab on an empty line recalls the
+last submission.
+
+| Type in order | Expected response |
+|---|---|
+| `6*7` | `T 42` from the ThinkPad, plus a rule installed on the Predator |
+| `7*8` | `P 56` computed locally with new operands |
+| `f(x)=x*x+1` | `T Defined f` and a suggested call |
+| `f 7` or `f(7)` | `P 50` |
+| `f(x)=3*x-1` then `f 7` | The same slot now gives `P 20` |
+| `upper hello` then `upper again` | `T HELLO` then `P AGAIN` |
+| `echo hello > note` then `cat note` | The ThinkPad saves and returns a session note |
+| `where`, `local`, `hw` | Counts, installed rules and hardware IDs |
+| `help`, `help math`, `help files`, `help text` | Examples for the small display |
+
+![QEMU shell after one remote and one local expression](../../../bench/results/x86-ble/live-shell.png)
+
+The left meters count remote answers, local answers and installations.
+Each stops growing at 32. Replacing a rule counts as another installation.
+The [terminal](../../../harness/live/terminal.seed) has 32 slots. It
+can compute two nonnegative decimal operands joined by `+`, `-` or `*`
+without spaces, `sum 7 13 29 42`, and functions of one nonnegative
+decimal argument. Functions are polynomials in `x` through degree 10.
+Arithmetic wraps to signed 32 bits. Text operations include `echo`,
+`len`, `upper`, `lower` and `rev`. A short first example can teach
+each operation. The [ThinkPad](../../../harness/live/shell.py) handles
+more complex expressions, negative arguments, help, notes and new rules.
+Remote output is limited to five lines and can be shortened. Commands
+outside installed rules wait for the link, even if the next command
+would have worked offline.
+
+**Avoid secrets.** The link authenticates messages without encryption.
+The controller reads submitted lines that need help. The operator key
+also permits inspection of program RAM. There is no underlying host
+shell, model call or access to host files from this prompt. The ThinkPad
+holds up to 64 notes and 64 function definitions in process memory.
+An optional `--status-file PATH` writes aggregate counters and phase
+to a new private path. It omits text, keys and Bluetooth addresses.
+
+Type `exit` while connected to wipe the terminal's 8 KiB and stop the
+controller. Displayed text can remain. **Esc** during input immediately
+returns to the pad, pauses the program and ends the controller without
+wiping RAM. **F2** revokes the boot key. Stopping a transient user service
+with `systemctl --user stop positron-live.service` ends the ThinkPad
+process if launched under that name. Process exit loses the notes.
+There is no automatic workspace recovery after process exit or reboot.
 
 ## Programming model
 

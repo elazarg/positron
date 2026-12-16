@@ -330,6 +330,24 @@ with the image's known interfaces. The map does not discover or grant new
 permissions. Its pixels survive a disconnect and a program swap until a
 later program draws over them. The header continues to show link state.
 
+The [live shell](gate/x86/ble/README.md#live-shell) splits work at a
+submitted line. The Predator edits and echoes locally. A rule it already
+has can finish the request in the same keyboard slice. Otherwise the
+terminal yields with the line length. A deterministic ThinkPad controller
+polls authenticated status, reads that line, writes one response and
+resumes the program. Only this controller owns the connection. A model
+can help design new behavior separately. No inference runs per keystroke
+or command.
+
+The terminal occupies a checked program slot and uses 8 KiB of VM data.
+Its startup slice checks for unused RAM before confirmation. Each reply
+can install one 64-byte rule in that RAM. A rule selects a local operation
+or supplies coefficients for a named polynomial. Redefinition rewrites
+the same slot. Future arguments can be new, and the terminal evaluates
+them with the radio disconnected. A request outside those rules waits
+for the ThinkPad. Notes and the full parser stay there. The protocol,
+EFI image and trusted code budget stay unchanged.
+
 An authenticated status challenge can also return a fixed diagnostic
 record. The build supplies a source fingerprint. Initialization records
 the six allowed PCI words, radio selection and USB buffer count. The loop

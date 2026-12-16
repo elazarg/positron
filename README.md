@@ -113,6 +113,7 @@ The guest leaves boot services. No host Bluetooth adapter is needed for this tes
 ./positron build gate --platform x86-ble
 ./positron bench x86-ble --accel tcg
 python3 -m bench.ble_rollback --accel tcg
+python3 -m bench.ble_live --accel tcg
 ```
 
 Use the **UEFI SanDisk** entry for the prepared stick labeled `POSITRON`.
@@ -144,6 +145,15 @@ further replacements passed 21 between programs and returned 42.
 tested 11 failure cases each. See the [guarded replacement guide](gate/x86/ble/README.md#try-a-program-in-ram).
 [Loader replacement](PLAN.md#remote-experiments-on-the-predator) still
 requires a USB update.
+
+The [live shell](gate/x86/ble/README.md#live-shell) runs on that same
+loader. At **PROGRAM INPUT**, try `6*7` and then `7*8`. **T 42** comes
+from the ThinkPad along with a rule. **P 56** comes from the Predator
+using that rule. The [physical run](bench/results/X86-BLE.md#live-shell)
+confirmed both answers with one remote request. Try defining
+`f(x)=x*x+1` and calling `f 7`. Four virtual boots tested local answers
+with the radio disconnected. Keep secrets out of
+the prompt. Bluetooth traffic is authenticated and unencrypted.
 
 For the numeric experiment, [select the saved loader](gate/x86/ble/README.md#restore-the-numeric-operator).
 To [keep Codex on the Windows operator](gate/x86/OPERATOR.md#continue-on-windows),
