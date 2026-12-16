@@ -467,8 +467,13 @@ class Supervisor:
         """The owner's tests on one closed window, from summary and sampler."""
         values = self.windows[window]["values"]
         client = client_window(values, self.budgets)
+        # The sampler has run since launch and is running now, so its log
+        # covers the window; the two bare records say so. A summary can arrive
+        # a few milliseconds before the window's nominal end, and an interval
+        # that already holds a sample cannot become empty in that time.
         monitoring = monitoring_window(
-            self.samples + [{"t_ns": self.started_ns}, {"t_ns": self.clock()}],
+            self.samples + [{"t_ns": self.started_ns},
+                            {"t_ns": max(self.clock(), values["end_ns"])}],
             values["start_ns"], values["end_ns"], self.budgets)
         return {"window": window, "client": client["outcome"],
                 "client_checks": client["evidence"].get("checks"),
@@ -654,6 +659,8 @@ class Supervisor:
             return
         self.last_request_ns = self.clock()
         if message["boot"] != self.boot:
+            if message["op"] == "try":
+                self.proposals += 1
             self._refuse(handle, message, digest, "that boot is not the current one")
             return
         {"observe": self._observe, "try": self._try, "resolve": self._resolve,

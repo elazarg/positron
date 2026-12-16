@@ -549,7 +549,7 @@ def calibrate(out: Path, windows: int = 3) -> dict[str, Any]:
                                   and window["p95_ms"] <= FROZEN.p95_ms
                                   and window["client"] != e0_score.UNKNOWN
                                   and window["incorrect"] == 0),
-                "samples": len(busy),
+                "samples_in_boot": len(busy),
                 "pause_ms_median": round(pauses[len(pauses) // 2], 2) if pauses else None,
                 "port_busy_ms_median": round(busy[len(busy) // 2], 2) if busy else None,
             })
