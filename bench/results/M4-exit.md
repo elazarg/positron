@@ -20,6 +20,26 @@ planner. The original “the OS is a mind” reference architecture is withdrawn
 
 ## Family 1: numeric workload shift
 
+> **What these tables support (label added 2026-12-16).** Each cell below is
+> n = 3 fresh machines: three per arm in Family 1, three per arm per scenario
+> in Family 2. Both task families and both rubrics were written by the
+> project's author. The model arm made one call per run, 3 in Family 1 and 6
+> in Family 2, nine calls in all. "Tools disabled" is this report's statement:
+> the command line given to `--mind-command` was not recorded. **No model
+> identifier or version is recorded**: a bytewise search on 2026-12-16 of all
+> 487 files under `m4-shift-v1/` and `m4-diagnosis-v1/` for vendor, family and
+> model names found none, and the only occurrences of "model" are the device
+> tree's string table. "Sonnet" in this report is therefore unverifiable from
+> the data, as are provider, sampling settings and prompt-cache state.
+> Recomputed from the two `comparison.json` files: every score, every
+> decision-time range, 3,559 tokens and $0.020582 for Family 1, 58,118 tokens
+> and $0.061144 for Family 2, and `calls` = 1 in each model run. What the data
+> supports: on these two author-designed tasks, in these nine calls, an
+> unidentified model's choice matched a deterministic planner's. Scores at the
+> ceiling (10/10, 11/11) cannot rank the arms that reached it, and three
+> trials cannot bound a failure rate. It does not support a general statement
+> about model judgment or about any particular model version.
+
 While exact HTTP received a paced 100 requests/s, two batch residents occupied
 the remaining harts and a third numeric obligation arrived. Each arm could wait
 or borrow a resident whose measured rate, pause budget, and physical switch cost
@@ -97,6 +117,15 @@ served exact HTTP within the declared 2× Linux threshold, while each deployment
 published a short exact inventory. This does not prove universal superiority;
 it shows that the gate/operator split has not yet imposed a general-purpose
 abstraction tax.
+
+> **Correction (2026-12-16).** "Does not fire" overstates this. The
+> [M2 run](M2-exit.md) measured POSITRON at 1.128× Linux at the median and
+> 1.269× in CPU per request, against a generic Debian kernel, in one run under
+> emulation. Passing a 2× threshold is M2's exit criterion.
+> [Criterion 3](../../DESIGN.md#13-falsification-criteria) asks whether an
+> operator-built world beats the best fixed mechanism in overhead or in
+> simplicity. That data does not show either, so criterion 3 is neither met
+> nor fired: it is untested. No simplicity metric was predeclared.
 
 **#4 Judgment does not pay: the LLM clause fires; the static clause does not.**
 Adaptive choices beat frozen policies in both M4 families. Live Sonnet then tied

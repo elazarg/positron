@@ -49,6 +49,22 @@ microseconds. The 99th percentile uses the nearest rank.
 | Two repeating keys again | 256 | 841.1 | 62.9 | 826.4 | 31.2 | 1,126.4 | 248.9 |
 | Entire pass | 768 | 830.4 | 111.8 | 800.4 | 41.5 | 1,541.2 | 946.2 |
 
+> **What this table supports (label added 2026-12-16).** One run: one
+> machine, one connection, 768 fixed calls and then 768 adaptive calls. The
+> fixed pass always ran first, so order and cold start are confounded with
+> the treatment and there is no repeat to separate them. The recording was
+> made from uncommitted changes on top of `7e2a256`. Its session header names
+> only that commit and carries no dirty flag, so the code that produced it is
+> identified by the commit that published it (`5f6d58b`), on trust. Of the
+> 768 adaptive answers, 454 were reused from a memo of checked answers (206
+> and 248 in the two phases that alternate **two keys**, none in the
+> changing-threshold phase) and 314 were evaluated natively. Much of the gain
+> in the two-key rows is therefore a cache hit on a two-entry workload.
+> Recomputed from [`responses.jsonl`](dos-optimize/responses.jsonl) and the
+> window notes in [`transcript.jsonl`](dos-optimize/transcript.jsonl): all 24
+> timing cells, both longest gaps, the 314 and 454 totals and the per-phase
+> reuse counts match.
+
 The longest gap through a reply was 11.53 ms in the fixed pass and
 1.27 ms in the adaptive pass. The first interval starts with the client.
 The [response journal](dos-optimize/responses.jsonl) stores the ticket,

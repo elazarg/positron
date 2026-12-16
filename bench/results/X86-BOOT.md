@@ -6,6 +6,14 @@ returned to the gate from a user-mode page fault, interrupted a loop
 and ran new code. The final result stayed on the screen. **A physical
 cold boot is still pending.**
 
+> **Label added 2026-12-16.** The twelve boots are six under KVM and six
+> under TCG on one host, recounted from [`boots.json`](x86-boot/boots.json).
+> "Pending" was true of this report's run. Two later ThinkPad sessions are
+> recorded in [X86-LINK](X86-LINK.md#thinkpad-usb-run) and
+> [X86-LIVE](X86-LIVE.md#thinkpad-function-replacement) as hand-transcribed
+> screen photographs, one session each, with no binary hash and no archived
+> photos. They are manual observations and do not replace a recorded cold boot.
+
 ![Standalone KVM screen](x86-boot/standalone.png)
 
 ## Reproduce

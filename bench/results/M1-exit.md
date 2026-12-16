@@ -316,3 +316,12 @@ itself. It is now an exit check in both demos.
   the gate park the machine while the mind was mid-thought.
 - **No measurement of steady-state overhead against a baseline.** That is M2, and it needs the Linux
   comparison rig.
+
+## Correction note, 2026-12-16
+
+The recording this report describes is the sixth published under `m1-exit/`:
+the transcript, `port.bin`, verdict and logs were each replaced by five later
+re-runs. The [experiment index](EXPERIMENTS.md#raw-artifacts-rewritten-after-publication)
+lists the commits, so each earlier version can be recovered from git. The exit
+evidence is one demo run; its replay tolerated four observation mismatches in
+non-strict mode, as `m1-exit/verdict.json` records.

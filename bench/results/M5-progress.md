@@ -75,3 +75,9 @@ predecessor progress.
 forced 5 ms-deadline rollbacks (total p50 6.912 ms, p99 8.194 ms; deadline
 overshoot p99 3.194 ms). This closes the missing measurement, scoped to QEMU
 TCG and the gate core rather than NIC quiescence or physical hardware.
+
+> **Label added 2026-12-16.** With 30 handoffs the p99 quoted above is the
+> largest of the 30 samples, from one machine, in a RAM-only 64 KiB probe.
+> See the [label in the transition report](M5-transition.md). The NIC
+> transition itself has no archived run: its evidence is
+> `tests/test_net_become.py` passing.
