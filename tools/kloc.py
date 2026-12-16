@@ -14,7 +14,8 @@ falsification-#1 data point and say so out loud" (PLAN.md §3 W2).
 Count each resident binary independently. The default RV64 gate is Rust and
 assembly. Use --root gate/x86 for the standalone x64 EFI probe, including
 the loader, C headers, display, assembly and embedded user tests. Exclude
-comments, blank lines and Rust test-only code.
+comments, blank lines and Rust test-only code. Files of any other kind,
+including the RV64 linker script, are not counted.
 """
 
 from __future__ import annotations
@@ -32,83 +33,176 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BUDGETS = {"stage1": 2000, "stage2": 4000}
 
 RUST_EXT = (".rs",)
+C_EXT = (".c", ".h")
 ASM_EXT = (".s", ".S", ".asm")
+
+_RAW = re.compile(r'[bc]?r(#*)"')
+_CHAR = re.compile(r"'(?:\\.[^']*|[^'\\])'")
+_ATTRIBUTE = re.compile(r"#\[cfg\(test\)\]")
+_DIRECTIVE = re.compile(r"#\s*(?:include|define|undef|if|ifdef|ifndef|elif|else|endif|"
+                        r"error|warning|pragma|line)\b")
+
+
+def _lex(text: str, *, rust: bool):
+    """Yield (code, bare) for each source line that has any code on it.
+
+    `code` is the line without comments. `bare` also drops the contents of
+    string and character literals, so braces and attributes are only ever
+    looked for in code. A literal is skipped as one unit, which is what keeps a
+    quoted comment opener or brace from changing what the following lines mean.
+
+    Rust nests block comments, has raw strings and lets a string run across
+    lines. C does none of those. An unterminated C string ends with its line,
+    so one stray quote cannot hide the comments after it.
+    """
+    depth = 0      # block comment nesting
+    closer = ""    # non-empty inside a string: the text that ends it
+    for line in text.splitlines():
+        code: list[str] = []
+        bare: list[str] = []
+        i, n = 0, len(line)
+        while i < n:
+            if depth:
+                if line.startswith("*/", i):
+                    depth -= 1
+                    i += 2
+                elif rust and line.startswith("/*", i):
+                    depth += 1
+                    i += 2
+                else:
+                    i += 1
+            elif closer:
+                if closer == '"' and line[i] == "\\":
+                    code.append(line[i:i+2])
+                    i += 2
+                elif line.startswith(closer, i):
+                    code.append(closer)
+                    bare.append('"')
+                    i += len(closer)
+                    closer = ""
+                else:
+                    code.append(line[i])
+                    i += 1
+            elif line.startswith("//", i):
+                break
+            elif line.startswith("/*", i):
+                depth = 1
+                i += 2
+            elif line[i] == '"':
+                closer = '"'
+                code.append('"')
+                bare.append('"')
+                i += 1
+            elif line[i] == "'":
+                literal = _CHAR.match(line, i)
+                if literal:                      # otherwise a lifetime or a label
+                    code.append(literal.group())
+                    bare.append("''")
+                    i = literal.end()
+                else:
+                    code.append("'")
+                    bare.append("'")
+                    i += 1
+            else:
+                raw = None
+                if rust and line[i] in "bcr" and not (i and (line[i-1].isalnum() or line[i-1] == "_")):
+                    raw = _RAW.match(line, i)
+                if raw:
+                    closer = '"' + raw.group(1)
+                    code.append(raw.group())
+                    bare.append('"')
+                    i = raw.end()
+                else:
+                    code.append(line[i])
+                    bare.append(line[i])
+                    i += 1
+        if closer and not rust and not line.endswith("\\"):
+            closer = ""
+        stripped = "".join(code).strip()
+        if stripped:
+            # A line made only of string contents still ships.
+            yield stripped, "".join(bare).strip() or '"'
+
+
+def _item(bare: str) -> str:
+    """What follows any leading attributes. Empty when the line holds only attributes."""
+    while bare.startswith("#"):
+        level = 0
+        for i, ch in enumerate(bare):
+            level += (ch == "[") - (ch == "]")
+            if ch == "]" and level == 0:
+                bare = bare[i+1:].lstrip()
+                break
+        else:
+            return ""  # the attribute continues on another line
+    return bare
 
 
 def strip_rust(text: str) -> list[str]:
     """Lines of Rust that are actually code: no comments, no blanks, no tests."""
-    # Block comments first (Rust nests them; handle the common non-nested case
-    # and then a simple depth counter for the rest).
     out: list[str] = []
-    depth = 0
     in_test_cfg = False
     test_brace_depth = 0
     test_opened = False
-    for raw in text.splitlines():
-        line = raw
-        # nested /* */ handling
-        rebuilt = []
-        i = 0
-        while i < len(line):
-            if depth == 0 and line.startswith("/*", i):
-                depth += 1
-                i += 2
-            elif depth > 0 and line.startswith("/*", i):
-                depth += 1
-                i += 2
-            elif depth > 0 and line.startswith("*/", i):
-                depth -= 1
-                i += 2
-            elif depth == 0:
-                rebuilt.append(line[i])
-                i += 1
-            else:
-                i += 1
-        line = "".join(rebuilt)
-        line = re.sub(r"//.*$", "", line)
-        stripped = line.strip()
-        if not stripped:
-            continue
+    for stripped, bare in _lex(text, rust=True):
         # #[cfg(test)] mod ... { ... } does not ship.
-        if not in_test_cfg and re.match(r"#\[cfg\(test\)\]", stripped):
+        if not in_test_cfg:
+            attribute = _ATTRIBUTE.match(bare)
+            if not attribute:
+                out.append(stripped)
+                continue
             in_test_cfg = True
             test_brace_depth = 0
             test_opened = False
-            continue
-        if in_test_cfg:
-            # Skipping a test block is a four-state problem, and every state has
-            # to be spelled out, because a state machine that stays armed
-            # swallows the rest of the file and under-counts the one budget that
-            # fails the build:
-            #
-            #   * the attribute line may be followed by `mod t {` (opens here),
-            #   * ... or by a one-line `fn t() {}` (opens and closes here),
-            #   * ... or by a brace-less item, `mod tests;`, which never opens at
-            #     all and spends the attribute on that line,
-            #   * and the closing `}` belongs to the block, so the *next* line is
-            #     the first that ships.
-            test_brace_depth += stripped.count("{") - stripped.count("}")
-            if test_opened and test_brace_depth <= 0:
-                in_test_cfg = False
-            elif test_brace_depth > 0:
-                test_opened = True
-            elif "{" in stripped:
-                in_test_cfg = False  # opened and closed on this one line
-            elif not stripped.startswith("#"):
-                # No brace anywhere and not another attribute: a brace-less item,
-                # complete on this line.  A multi-line brace-less item would leave
-                # its continuation counted as shipped — an over-count, which is the
-                # safe direction for a budget.
-                in_test_cfg = False
-            continue
-        out.append(stripped)
+            # The item may follow on the same line: `#[cfg(test)] use x;`.
+            # Leaving it unread would spend the attribute on the next line,
+            # which ships.
+            bare = bare[attribute.end():].lstrip()
+        # Skipping a test block is a four-state problem, and every state has
+        # to be spelled out, because a state machine that stays armed
+        # swallows the rest of the file and under-counts the one budget that
+        # fails the build:
+        #
+        #   * the attribute may be followed by `mod t {` (opens here),
+        #   * ... or by a one-line `fn t() {}` (opens and closes here),
+        #   * ... or by a brace-less item, `mod tests;`, which never opens at
+        #     all and spends the attribute on that line,
+        #   * and the closing `}` belongs to the block, so the *next* line is
+        #     the first that ships.
+        #
+        # Braces are counted in `bare`, so one inside a string or character
+        # literal neither opens nor closes the block.
+        if not test_opened:
+            bare = _item(bare)
+            if not bare:
+                continue  # only attributes so far; the item is still to come
+        test_brace_depth += bare.count("{") - bare.count("}")
+        if test_opened and test_brace_depth <= 0:
+            in_test_cfg = False
+        elif test_brace_depth > 0:
+            test_opened = True
+        else:
+            # Opened and closed on this one line, or a brace-less item that is
+            # complete on this line. A multi-line brace-less item would leave
+            # its continuation counted as shipped — an over-count, which is the
+            # safe direction for a budget.
+            in_test_cfg = False
     return out
 
 
-def strip_asm(text: str) -> list[str]:
+def strip_c(text: str) -> list[str]:
+    """Lines of C that are code. Preprocessor lines count; comments and blanks do not."""
+    return [code for code, _ in _lex(text, rust=False)]
+
+
+def strip_asm(text: str, preprocessed: bool = False) -> list[str]:
+    """Lines of assembly. In a preprocessed `.S` file a directive is not a comment."""
     out = []
     for raw in text.splitlines():
-        line = re.sub(r"(#|//|;).*$", "", raw).strip()
+        if preprocessed and _DIRECTIVE.match(raw.lstrip()):
+            line = re.sub(r"//.*$", "", raw).strip()
+        else:
+            line = re.sub(r"(#|//|;).*$", "", raw).strip()
         if line:
             out.append(line)
     return out
@@ -128,10 +222,12 @@ def count_tree(root: str) -> dict[str, int]:
                     text = handle.read()
             except OSError:
                 continue
-            if fn.endswith(RUST_EXT + (".c", ".h")):
+            if fn.endswith(RUST_EXT):
                 counts[rel] = len(strip_rust(text))
+            elif fn.endswith(C_EXT):
+                counts[rel] = len(strip_c(text))
             elif fn.endswith(ASM_EXT):
-                counts[rel] = len(strip_asm(text))
+                counts[rel] = len(strip_asm(text, preprocessed=fn.endswith(".S")))
             # Rust files also carry global_asm! blocks; those are already counted
             # as Rust lines, which is the honest reading: they ship.
     return counts
