@@ -343,6 +343,7 @@ def cmd_bench(args) -> int:
         "x86-boot": "harness.x86_boot",
         "x86-link": "bench.x86_link",
         "metal-iopmp": "bench.m6_iopmp_roundtrip",
+        "specialization": "bench.specialization.run",
     }.get(args.which)
     if module is None:
         print(f"no such benchmark: {args.which}", file=sys.stderr)
@@ -1047,6 +1048,7 @@ def build_parser() -> argparse.ArgumentParser:
             "x86-boot",
             "x86-link",
             "metal-iopmp",
+            "specialization",
         ],
     )
     sp.add_argument("rest", nargs=argparse.REMAINDER)
