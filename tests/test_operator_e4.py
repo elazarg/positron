@@ -174,10 +174,10 @@ def decision_cell(seq: int, generation: int, crc: int, *, op: int = 1, reason: i
     for index, (kind, number) in enumerate(refs):
         struct.pack_into("<B3xI", body, 144 + 8 * index, kind, number)
     body[240:240 + len(name_a)] = name_a.encode()
-    body[256:256 + len(name_b)] = name_b.encode()
-    body[272] = len(names)
+    body[272:272 + len(name_b)] = name_b.encode()
+    body[304] = len(names)
     for index, name in enumerate(names):
-        body[280 + 24 * index:280 + 24 * index + len(name)] = name.encode()
+        body[312 + 24 * index:312 + 24 * index + len(name)] = name.encode()
     struct.pack_into("<I", body, 4, zlib.crc32(bytes(body[8:])))
     return struct.pack("<Q", seq if word is None else word) + bytes(body)
 
@@ -600,6 +600,29 @@ class ShadowBehaviour(unittest.TestCase):
         self.assertEqual(entry["outcome"], "silent")
         self.assertEqual(entry["external"], {"op": "wait"})  # and that decision stands
         self.assertEqual(resident.judge_shadow(entry)["comparison"], "unknown")
+
+    def test_projections_wait_their_turn_and_each_is_answered(self):
+        self.port.answer = waits
+        for request in (1001, 1003, 1005):
+            self.shadow.shown(1, request, self.observations)
+        self.steps(12)
+        self.assertEqual([e["outcome"] for e in self.shadow.entries], ["answered"] * 3)
+        self.assertEqual([e["raw"]["seq"] for e in self.shadow.entries], [1, 2, 3])
+
+    def test_closing_gives_waiting_projections_their_turn(self):
+        self.port.answer = waits
+        self.shadow.HOLD_S = 3600
+        self.shadow.shown(1, 1001, self.observations)
+        self.shadow.shown(1, 1003, self.observations)
+        self.shadow.close()
+        self.assertEqual([e["outcome"] for e in self.shadow.entries], ["answered"] * 2)
+
+    def test_a_backlog_beyond_its_bound_is_recorded_not_grown(self):
+        self.shadow.HOLD_S = 3600
+        for request in range(self.shadow.MAX_BACKLOG + 2):
+            self.shadow.shown(1, request, self.observations)
+        self.assertEqual([e["outcome"] for e in self.shadow.entries[-2:]],
+                         ["not_delivered"] * 2)
 
     def test_an_old_answer_in_the_cell_is_not_taken_for_a_new_one(self):
         self.port.answer = waits

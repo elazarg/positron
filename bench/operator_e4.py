@@ -390,11 +390,11 @@ def _spread(values: list[float]) -> dict[str, Any] | None:
 # -- shadow ------------------------------------------------------------------------------------
 
 
-def latency(run: Path) -> dict[str, Any] | None:
-    """The client's own receipts for a run: latency from scheduled release.
+def latency_values(run: Path) -> tuple[dict[int, list[float]], int] | None:
+    """Per-window latencies of correct replies, and the count of other slots.
 
-    Read from the private receipt log, which neither worker sees. None when
-    the log is missing.
+    Read from the client's private receipt log, which neither worker sees.
+    Latency counts from the scheduled release. None when the log is missing.
     """
     path = run / "private" / "receipts.jsonl"
     if path.is_file():
@@ -404,7 +404,7 @@ def latency(run: Path) -> dict[str, Any] | None:
                           encoding="utf-8").read().splitlines()
     else:
         return None
-    header = None
+    header: dict[str, Any] = {}
     per_window: dict[int, list[float]] = {}
     other = 0
     for line in lines:
@@ -413,23 +413,53 @@ def latency(run: Path) -> dict[str, Any] | None:
             header = item
         elif item.get("kind") == "slot":
             if item.get("outcome") == "correct" and item.get("reply_ns") is not None:
-                window = (item["slot"] * 1000 // header["rate_hz"]) // (header["window_s"] * 1000)
+                window = item["slot"] // (header["rate_hz"] * header["window_s"])
                 per_window.setdefault(window, []).append(
                     (item["reply_ns"] - item["scheduled_ns"]) / 1e6)
             else:
                 other += 1
-    everything = sorted(value for values in per_window.values() for value in values)
-    if not everything:
+    return per_window, other
+
+
+def _percentiles(values: list[float], other: int = 0) -> dict[str, Any]:
+    ordered = sorted(values)
+    if not ordered:
         return {"correct": 0, "not_correct": other}
 
-    def at(values: list[float], fraction: float) -> float:
-        return round(values[min(len(values) - 1, int(fraction * len(values)))], 3)
-    return {
-        "correct": len(everything), "not_correct": other,
-        "p50_ms": at(everything, 0.50), "p95_ms": at(everything, 0.95),
-        "p99_ms": at(everything, 0.99), "max_ms": round(everything[-1], 3),
-        "window_p95_ms": [at(sorted(per_window[w]), 0.95) for w in sorted(per_window)],
-    }
+    def at(fraction: float) -> float:
+        return round(ordered[min(len(ordered) - 1, int(fraction * len(ordered)))], 3)
+    return {"correct": len(ordered), "not_correct": other, "p50_ms": at(0.50),
+            "p95_ms": at(0.95), "p99_ms": at(0.99), "max_ms": round(ordered[-1], 3)}
+
+
+def latency(run: Path) -> dict[str, Any] | None:
+    """One run's client latency: overall and the p95 of each 5 s window."""
+    found = latency_values(run)
+    if found is None:
+        return None
+    per_window, other = found
+    out = _percentiles([v for values in per_window.values() for v in values], other)
+    out["window_p95_ms"] = [_percentiles(per_window[w])["p95_ms"] for w in sorted(per_window)]
+    return out
+
+
+def pooled_latency(out: Path, results: dict[str, Any]) -> dict[str, Any]:
+    """Every correct reply of every run of an arm, pooled, by case and overall."""
+    pools: dict[tuple[str, str], list[float]] = {}
+    others: dict[tuple[str, str], int] = {}
+    for label, entry in results.items():
+        found = latency_values(out / label)
+        if found is None:
+            continue
+        per_window, other = found
+        for key in ((entry["case"], entry["arm"]), ("all cases", entry["arm"])):
+            pools.setdefault(key, []).extend(
+                v for values in per_window.values() for v in values)
+            others[key] = others.get(key, 0) + other
+    table: dict[str, Any] = {}
+    for (case, arm), values in sorted(pools.items()):
+        table.setdefault(case, {})[arm] = _percentiles(values, others[(case, arm)])
+    return table
 
 
 def shadow_summary(run: Path) -> dict[str, Any] | None:
@@ -451,6 +481,8 @@ def shadow_summary(run: Path) -> dict[str, Any] | None:
     judged = [{**resident.judge_shadow(entry), "seq": entry["seq"],
                "generation": entry["generation"],
                "resident_op": (entry.get("resident") or {}).get("op"),
+               # What an ignored answer said, for the record only.
+               "raw_op": (entry.get("raw") or {}).get("op"),
                "external_op": (entry.get("external") or {}).get("op"),
                "decision_us": entry.get("decision_us"), "answer_ms": entry.get("answer_ms"),
                "held_ms": entry.get("held_ms"), "delivery_ms": entry.get("delivery_ms"),
@@ -480,6 +512,8 @@ def shadow_summary(run: Path) -> dict[str, Any] | None:
                                 if j["external_ms"] is not None]),
         "record_bytes": _spread([j["record_bytes"] for j in judged
                                  if j["record_bytes"] is not None]),
+        "decision_us_values": [j["decision_us"] for j in judged
+                               if j["decision_us"] is not None],
         "port_ms": (final or {}).get("port_ms"), "sleeping": sleep,
         "host_cpu_seconds_by_vcpu_thread": cpu_spent(
             (install or {}).get("threads"), threads),
@@ -580,6 +614,7 @@ def shadow(out: Path, cases: tuple[str, ...] = SHADOW_CASES, repeat: int = 1
                 except Exception as exc:  # noqa: BLE001 - a failed trial is still a trial
                     entry["error"] = f"{type(exc).__name__}: {exc}"
                 entry["latency"] = latency(run)
+                entry["loadavg"] = _loadavg(run)
                 summary = shadow_summary(run)
                 if summary is not None:
                     _write_json(run / "shadow.json", summary)
@@ -587,7 +622,19 @@ def shadow(out: Path, cases: tuple[str, ...] = SHADOW_CASES, repeat: int = 1
                 results[label] = entry
                 print(describe(label, entry), flush=True)
                 _write_json(out / "summary.json", shadow_totals(results))
-    return shadow_totals(results)
+    totals = shadow_totals(results)
+    totals["pooled_latency"] = pooled_latency(out, results)
+    _write_json(out / "summary.json", totals)
+    return totals
+
+
+def _loadavg(run: Path) -> dict[str, Any] | None:
+    try:
+        manifest = json.loads((run / "private" / "manifest.json").read_text())
+        injection = json.loads((run / "private" / "injection.json").read_text())
+    except (OSError, ValueError):
+        return None
+    return {"start": manifest.get("loadavg_start"), "end": injection.get("loadavg_end")}
 
 
 def shadow_totals(results: dict[str, Any]) -> dict[str, Any]:
@@ -615,14 +662,14 @@ def shadow_totals(results: dict[str, Any]) -> dict[str, Any]:
             "verdicts_resident": entry.get("verdicts"),
             "verdicts_absent": None if other is None else other.get("verdicts"),
         })
+    port_ms = 0.0
     for entry in results.values():
-        spread = (entry.get("shadow") or {}).get("decision_us")
-        if spread:
-            micros.append(spread["median"])
+        micros.extend((entry.get("shadow") or {}).get("decision_us_values") or [])
+        port_ms += (entry.get("shadow") or {}).get("port_ms") or 0.0
     return {"schema": 1, "runs": results, "deliveries": sum(outcomes.values()),
             "outcomes": dict(sorted(outcomes.items())),
             "comparison": dict(sorted(comparison.items())), "pairs": pairs,
-            "median_decision_us_by_run": micros}
+            "decision_us": _spread(micros), "resident_port_ms_total": round(port_ms, 1)}
 
 
 def describe(label: str, entry: dict[str, Any]) -> str:

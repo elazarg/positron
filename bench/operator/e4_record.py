@@ -32,8 +32,8 @@ PROJECTION_MAGIC = 0x4A50_3445  # "E4PJ"
 DECISION_MAGIC = 0x4344_3445  # "E4DC"
 VERSION = 1
 MAX_RECORD = 4088
-FIXED = 152
-DECISION_LEN = 472
+FIXED = 168
+DECISION_LEN = 504
 CELL_DECISION_BYTES = 8 + DECISION_LEN
 
 MAX_OUTSTANDING = 8
@@ -42,7 +42,7 @@ MAX_WINDOWS = 16
 MAX_DECISIONS = 16
 MAX_REFS = 12
 NAME = 24
-PROFILE_NAME = 16
+PROFILE_NAME = 32
 
 VARIANTS = ("scripted", "observe-only", "curious")
 #: Budget keys in sorted order, which is the order the policy reports them in.
@@ -235,7 +235,7 @@ def encode(projection: dict[str, Any], variant: str, seq: int) -> bytes:
         outstanding = b"".join(_name(n, "an outstanding decision name", NAME)
                                for n in names)
 
-    runtime_fixed = struct.pack("<IBBBBB7x3d3d16s", 0, 0, 0, 0, 0, 0,
+    runtime_fixed = struct.pack("<IBBBBB7x3d3d32s", 0, 0, 0, 0, 0, 0,
                                 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, b"")
     offers = b""
     if "runtime" in singles:
@@ -264,7 +264,7 @@ def encode(projection: dict[str, Any], variant: str, seq: int) -> bytes:
         budget_mask, budget_values = _masked(budget, BUDGET_KEYS, "budget")
         spent_mask, spent_values = _masked(spent, BUDGET_KEYS, "measured")
         runtime_fixed = struct.pack(
-            "<IBBBBB7x3d3d16s", _numbered(singles["runtime"]["id"], "runtime"),
+            "<IBBBBB7x3d3d32s", _numbered(singles["runtime"]["id"], "runtime"),
             1 if runtime.get("nomination") else 0, 1 if runtime.get("probation") else 0,
             len(offered), budget_mask, spent_mask, *budget_values, *spent_values,
             _name(_get(runtime, "worker_profile", "runtime"), "worker_profile",
@@ -277,7 +277,7 @@ def encode(projection: dict[str, Any], variant: str, seq: int) -> bytes:
                 raise Unencodable("an offered profile's declared figures are not an object")
             mask, values = _masked(declared, BUDGET_KEYS, "declared")
             offers += struct.pack(
-                "<16sBB6x3d", _name(_get(offer, "name", "an offered profile"),
+                "<32sBB6x3d", _name(_get(offer, "name", "an offered profile"),
                                     "an offered profile's name", PROFILE_NAME),
                 1 if offer.get("eligible") else 0, mask, *values)
 
@@ -395,10 +395,10 @@ def decode(cell: bytes) -> dict[str, Any]:
     numbers = struct.unpack_from("<5I", record, 68)
     share = struct.unpack_from("<Q", record, 88)[0]
     floats = struct.unpack_from("<6d", record, 96)
-    n_names = record[272]
+    n_names = record[304]
     if n_refs > MAX_REFS or n_names > MAX_OUTSTANDING:
         raise BadRecord(f"{n_refs} references, {n_names} names")
-    names = [_text(record[280 + NAME * i:280 + NAME * (i + 1)], "a name")
+    names = [_text(record[312 + NAME * i:312 + NAME * (i + 1)], "a name")
              for i in range(n_names)]
     refs = []
     for i in range(n_refs):
@@ -412,8 +412,8 @@ def decode(cell: bytes) -> dict[str, Any]:
         "wakes": wakes, "answers": answers, "template": template, "a": a, "b": b,
         "numbers": list(numbers), "share_tenths": share, "floats": list(floats),
         "refs": refs, "names": names,
-        "name_a": _text(record[240:256], "a profile name"),
-        "name_b": _text(record[256:272], "a profile name"),
+        "name_a": _text(record[240:272], "a profile name"),
+        "name_b": _text(record[272:304], "a profile name"),
     }
 
 

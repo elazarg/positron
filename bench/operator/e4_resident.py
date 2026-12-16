@@ -294,6 +294,10 @@ class Shadow:
     #: This run's choice: how long a projection waits for the external
     #: worker's decision before it is delivered to the resident anyway.
     HOLD_S = 0.05
+    #: Projections that may wait for delivery, and how long closing waits
+    #: for the ones still waiting.
+    MAX_BACKLOG = 16
+    CLOSE_S = 3.0
 
     def __init__(self, link: Link, installed: dict[str, Any], log: Path, *,
                  variant: str, generation: Callable[[], int],
@@ -310,7 +314,7 @@ class Shadow:
         #: is evidence that it stopped.
         self.seen_running = False
         self.resumes = 0
-        self.queued: tuple[dict[str, Any], bytes] | None = None
+        self.backlog: list[tuple[dict[str, Any], bytes]] = []
         self.pending: dict[str, Any] | None = None
         self.entries: list[dict[str, Any]] = []
         self.port_ns = 0
@@ -336,16 +340,10 @@ class Shadow:
         It is laid out now and delivered from `step`, once the external
         worker has answered or `HOLD_S` has passed. The port and this
         thread are the supervisor's; the worker with authority is not made
-        to wait behind a delivery to the one without.
+        to wait behind a delivery to the one without. Projections wait
+        their turn: the external worker often asks for the next one before
+        the resident has been given the last.
         """
-        if self.pending is not None:
-            self._finish(SILENT, detail="superseded by the next projection before an answer")
-        if self.queued is not None:
-            entry, _data = self.queued
-            self.queued = None
-            entry.update(outcome=NOT_DELIVERED, finished_ns=self.link.clock(),
-                         detail="superseded by the next projection before delivery")
-            self._write(entry)
         seq = self.link.seq = self.link.seq + 1
         entry: dict[str, Any] = {
             "kind": "delivery", "seq": seq, "generation": generation,
@@ -366,12 +364,19 @@ class Shadow:
                                                 "nothing was delivered")
             self._write(entry)
             return
-        self.queued = (entry, data)
+        if len(self.backlog) >= self.MAX_BACKLOG:
+            entry.update(outcome=NOT_DELIVERED, finished_ns=self.link.clock(),
+                         detail=f"{len(self.backlog)} projections were already waiting")
+            self._write(entry)
+            return
+        self.backlog.append((entry, data))
+
+    @property
+    def queued(self) -> tuple[dict[str, Any], bytes] | None:
+        return self.backlog[0] if self.backlog else None
 
     def _deliver(self) -> None:
-        assert self.queued is not None
-        entry, data = self.queued
-        self.queued = None
+        entry, data = self.backlog.pop(0)
         try:
             sent = self._timed(lambda: self.link.deliver(data))
         except (VerbError, RigClosed) as exc:
@@ -425,14 +430,14 @@ class Shadow:
             self.parked = stopped
         if self.pending is not None:
             self._finish(PARKED, detail="the resident's hart stopped before it answered")
-        if self.queued is not None and self.parked is not None:
-            entry, _data = self.queued
-            self.queued = None
+        while self.backlog and self.parked is not None:
+            entry, _data = self.backlog.pop(0)
             entry.update(outcome=PARKED, finished_ns=self.link.clock(),
                          detail="the resident's hart is stopped; nothing was delivered")
             self._write(entry)
 
     def step(self, events: list[Any]) -> None:
+        """One turn: at most one exchange with the resident's cell."""
         if self.parked is None:
             for event in events:
                 name = getattr(event, "name", None)
@@ -491,9 +496,14 @@ class Shadow:
                 else f"the cell holds an answer to delivery {raw['seq']}"))
 
     def close(self) -> dict[str, Any]:
-        if self.queued is not None:
-            entry, _data = self.queued
-            self.queued = None
+        # Give what is still waiting its turn, for a bounded time.
+        self.HOLD_S = 0
+        deadline = self.link.clock() + int(self.CLOSE_S * 1e9)
+        while (self.pending is not None or self.backlog) and self.link.clock() < deadline:
+            self.step([])
+            time.sleep(0.002)
+        while self.backlog:
+            entry, _data = self.backlog.pop(0)
             entry.update(outcome=NOT_DELIVERED, finished_ns=self.link.clock(),
                          detail="the run ended before delivery")
             self._write(entry)

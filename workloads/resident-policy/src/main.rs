@@ -62,8 +62,8 @@ const PROJECTION_MAGIC: u32 = 0x4a50_3445; // "E4PJ"
 const DECISION_MAGIC: u32 = 0x4344_3445; // "E4DC"
 const VERSION: u16 = 1;
 const MAX_RECORD: usize = 4088;
-const FIXED: usize = 152;
-const DECISION_LEN: usize = 472;
+const FIXED: usize = 168;
+const DECISION_LEN: usize = 504;
 
 const MAX_OUTSTANDING: usize = 8;
 const MAX_OFFERS: usize = 8;
@@ -71,7 +71,9 @@ const MAX_WINDOWS: usize = 16;
 const MAX_DECISIONS: usize = 16;
 const MAX_REFS: usize = 12;
 const NAME: usize = 24;
-const PROFILE_NAME: usize = 16;
+/// One offered profile: name, eligible, declared-figures mask, three figures.
+const OFFER: usize = PROFILE_NAME + 8 + 24;
+const PROFILE_NAME: usize = 32;
 
 const OP_REFUSED: u8 = 0;
 const OP_WAIT: u8 = 1;
@@ -260,7 +262,7 @@ impl<'a> View<'a> {
         &self.b[o..o + NAME]
     }
     fn offer(&self, i: usize) -> usize {
-        self.offers + 48 * i
+        self.offers + OFFER * i
     }
     fn client(&self, i: usize) -> usize {
         self.clients + 40 * i
@@ -336,7 +338,7 @@ fn parse(b: &[u8]) -> Result<View<'_>, u8> {
     }
     let outstanding = FIXED;
     let offers = outstanding + NAME * n_outstanding;
-    let clients = offers + 48 * n_offers;
+    let clients = offers + OFFER * n_offers;
     let samplers = clients + 40 * n_client;
     let apps = samplers + 32 * n_sampler;
     let decisions = apps + 4 * n_app;
@@ -387,7 +389,10 @@ fn parse(b: &[u8]) -> Result<View<'_>, u8> {
         }
         for i in 0..n_offers {
             let o = v.offer(i);
-            if !name_ok(&b[o..o + PROFILE_NAME]) || !is_bool(b[o + 16]) || b[o + 17] > 7 {
+            if !name_ok(&b[o..o + PROFILE_NAME])
+                || !is_bool(b[o + PROFILE_NAME])
+                || b[o + PROFILE_NAME + 1] > 7
+            {
                 return Err(REFUSED_FIELD);
             }
         }
@@ -576,17 +581,18 @@ fn successor(v: &View) -> Option<Decision> {
     for i in 0..v.n_offers {
         let o = v.offer(i);
         let name = &v.b[o..o + PROFILE_NAME];
-        let declared = v.b[o + 17];
+        let declared = v.b[o + PROFILE_NAME + 1];
         let mut fits = true;
         for k in 0..3 {
             let bit = 1u8 << k;
             if budget & bit != 0
-                && !(declared & bit != 0 && f64_at(v.b, o + 24 + 8 * k) <= v.budget(k))
+                && !(declared & bit != 0
+                    && f64_at(v.b, o + PROFILE_NAME + 8 + 8 * k) <= v.budget(k))
             {
                 fits = false;
             }
         }
-        if v.b[o + 16] != 0 && name != v.worker_profile() && fits {
+        if v.b[o + PROFILE_NAME] != 0 && name != v.worker_profile() && fits {
             let mut d = Decision::new(OP_NOMINATE);
             d.name_a.copy_from_slice(name);
             d.name_b.copy_from_slice(v.worker_profile());
@@ -815,11 +821,11 @@ fn lay_out(out: &mut [u8], d: &Decision, stamp: &Stamp) {
         out[144 + 8 * i] = d.refs[i].0;
         put32(out, 148 + 8 * i, d.refs[i].1);
     }
-    out[240..256].copy_from_slice(&d.name_a);
-    out[256..272].copy_from_slice(&d.name_b);
-    out[272] = d.n_names as u8;
+    out[240..272].copy_from_slice(&d.name_a);
+    out[272..304].copy_from_slice(&d.name_b);
+    out[304] = d.n_names as u8;
     for i in 0..d.n_names {
-        out[280 + NAME * i..280 + NAME * (i + 1)].copy_from_slice(&d.names[i]);
+        out[312 + NAME * i..312 + NAME * (i + 1)].copy_from_slice(&d.names[i]);
     }
     let crc = crc32(&out[8..]);
     put32(out, 4, crc);
