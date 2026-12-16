@@ -1,0 +1,13 @@
+# A clean handoff, with every field the model has stated after every event.
+# RAM-only candidate on hart 2, acknowledged and finalized by the operator.
+positron-trace 1
+boot phase=running authority=0 effects=1 reserved=0 src=observed
+prepare constructor=none gate=ok issued_generation=1 issued_capability=1 phase=prepared authority=0 effects=1 reserved=0 src=observed
+mutate gate=ok count=2 src=observed  # staging pokes are still allowed
+activate caller=port capability=1 generation=1 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 gate=ok phase=provisional authority=1 effects=0 reserved=1 src=observed
+mutate gate=refused reason=bad_state detail=2 src=observed
+ack caller=port generation=1 gate=ok phase=acknowledged authority=1 effects=1 reserved=1 src=observed
+mutate gate=refused reason=bad_state detail=3 src=observed
+finalize generation=1 gate=ok phase=running authority=1 effects=1 reserved=0 src=observed
+mutate gate=ok src=observed
+prepare constructor=none gate=ok issued_generation=2 issued_capability=2 phase=prepared authority=1 src=observed

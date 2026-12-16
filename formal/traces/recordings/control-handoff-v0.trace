@@ -1,0 +1,45 @@
+# Projected by tools/conformance.py from bench/results/control-handoff-v0/machine/transcript.jsonl
+# transcript sha256: 287b66404a34697ae14bcb6c3cae1fcc5f34fd7a4e9614fc04e681e397e06bf3
+# src=observed: a port command and its reply, or a value read over the port.
+# src=inferred: not on the wire; the only hidden event that explains a later reply.
+# Assumptions, none of them taken from the transcript itself:
+#   - the gate is in its boot state (State::new) at the first hello; the transcript does not say how long the gate had been up
+#   - the world that is running writes its generation plus 1 to 0x80600028 (bench/control_handoff.py: wait_word(MAIL + 40, generation + 1), written by workloads/control-loop)
+positron-trace 1
+boot src=inferred seq=1  # first hello of the recording
+mutate gate=ok count=59 src=observed seq=7
+observe authority=0 src=observed via=peek seq=95 assumed=authority
+mutate gate=ok count=9 src=observed seq=96
+prepare constructor=none gate=ok issued_generation=1 issued_capability=1 src=observed seq=110
+mutate gate=ok count=1 src=observed seq=111
+activate caller=port capability=1 generation=1 hart=2 io=1 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=112
+observe authority=1 src=observed via=peek seq=113 assumed=authority
+observe effects=0 src=observed via=pmpio seq=114
+observe effects=0 src=observed via=pmpio seq=115
+observe effects=0 src=observed via=pmpio seq=116
+observe effects=0 src=observed via=pmpio seq=117
+observe effects=0 src=observed via=pmpio seq=118
+observe effects=0 src=observed via=pmpio seq=119
+observe effects=0 src=observed via=pmpio seq=121
+observe effects=0 src=observed via=pmpio seq=122
+observe effects=0 src=observed via=pmpio seq=123
+observe effects=0 src=observed via=pmpio seq=124
+observe effects=0 src=observed via=pmpio seq=125
+observe effects=0 src=observed via=pmpio seq=126
+observe effects=0 src=observed via=pmpio seq=127
+observe effects=0 src=observed via=pmpio seq=128
+observe effects=0 src=observed via=pmpio seq=130
+observe effects=0 src=observed via=pmpio seq=131
+observe effects=0 src=observed via=pmpio seq=132
+observe effects=0 src=observed via=pmpio seq=133
+deadline src=inferred via=io-installed seq=134  # host elapsed 204453 us, deadline 200000 us
+timeout src=inferred via=io-installed seq=134
+observe effects=1 src=observed via=pmpio seq=134
+mutate gate=ok count=9 src=observed seq=135
+prepare constructor=none gate=ok issued_generation=2 issued_capability=2 src=observed seq=149
+mutate gate=ok count=1 src=observed seq=150
+activate caller=port capability=2 generation=2 hart=2 io=1 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=151
+observe authority=2 src=observed via=peek seq=152 assumed=authority
+ack caller=hart:2 generation=2 gate=ok src=inferred via=finalize-accepted seq=153  # local PXACKNOW by the successor's own hart
+finalize generation=2 gate=ok src=observed seq=153
+mutate gate=ok count=9 src=observed seq=154

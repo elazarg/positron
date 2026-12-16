@@ -8,8 +8,10 @@ the state that is easiest to get subtly wrong:
 * the independently stored authoritative generation;
 * whether predecessor storage is still reserved for rollback;
 * whether irreversible external-effect authority is installed;
-* monotonically allocated generation and capability numbers; and
-* the next sequence number for irreversible external commits.
+* monotonically allocated generation and capability numbers;
+* the next sequence number for irreversible external commits;
+* who may invoke each step: the operator port or one named hart; and
+* whether a provisional successor's acknowledgement deadline has passed.
 
 `step` is the specification. An invalid or stale command has no transition.
 -/
@@ -20,8 +22,27 @@ abbrev Generation := Nat
 abbrev Capability := Nat
 abbrev CommitSeq := Nat
 
+abbrev Hart := Nat
+
+/--
+Who is invoking a transition step. The operator port reaches the gate through
+its framed verbs; a hart reaches it through the narrow `ecall` apertures
+(`PXBECOME`, `PXACKNOW`).
+-/
+inductive Caller where
+  | port
+  | hart (id : Hart)
+deriving DecidableEq, Repr
+
 structure Candidate where
   generation : Generation
+  /-- The hart the successor is entered on. Only it may acknowledge locally. -/
+  hart : Hart
+  /--
+  The descriptor names an I/O cell. Activation withholds it; only the
+  successor's own acknowledgement may install it.
+  -/
+  ioBearing : Bool
   /-- The successor RAM cell is disjoint from the protected gate image. -/
   gateUntouched : Bool
   /-- Entry pc, stack, capsule, and descriptor ranges are structurally legal. -/
@@ -74,13 +95,44 @@ def Candidate.valid (candidate : Candidate) : Bool :=
   candidate.directRoutesAbsent &&
   candidate.deadlineBounded
 
+/--
+The local-activation rule. The operator port may always activate the identity
+it prepared. A hart may activate it only while the prepared phase carries a
+live grant naming exactly that hart.
+-/
+def Caller.mayActivate : Caller → Option Hart → Bool
+  | .port, _ => true
+  | .hart id, grant => grant = some id
+
+/--
+The acknowledgement rule. The port may acknowledge only a RAM-only candidate:
+installing I/O authority on a running remote hart would race its execution.
+A hart may acknowledge only the candidate entered on that same hart.
+-/
+def Caller.mayAck : Caller → Candidate → Bool
+  | .port, candidate => !candidate.ioBearing
+  | .hart id, candidate => id = candidate.hart
+
 inductive Phase where
   | running (generation : Generation)
+  /--
+  `grant` is the constructor hart the operator named in `prepare`, while that
+  grant is live. `none` means the identity is usable only by the operator's
+  remote `activate`: either no constructor was named or its grant expired.
+  -/
   | prepared
       (predecessor : Generation)
       (successor : Generation)
       (capability : Capability)
-  | provisional (predecessor : Generation) (candidate : Candidate)
+      (grant : Option Hart)
+  /--
+  `expired` records that the acknowledgement deadline has passed while the
+  rollback has not yet run. Acknowledgement is refused from then on.
+  -/
+  | provisional
+      (predecessor : Generation)
+      (candidate : Candidate)
+      (expired : Bool)
   | acknowledged (predecessor : Generation) (candidate : Candidate)
 deriving DecidableEq, Repr
 
@@ -103,20 +155,40 @@ structure Machine where
   nextCommit : CommitSeq
 deriving DecidableEq, Repr
 
-def Machine.boot (generation : Generation := 0) : Machine where
+/--
+The boot state. The first capability is a parameter because the model and the
+concrete gate number capabilities from different origins: the Rust gate keeps
+zero as its "no capability" value and issues from one. Every theorem below
+holds for every origin.
+-/
+def Machine.boot
+    (generation : Generation := 0)
+    (capability : Capability := 0) : Machine where
   phase := .running generation
   authority := generation
   predecessorReserved := false
   effectsEnabled := true
   nextGeneration := generation + 1
-  nextCapability := 0
+  nextCapability := capability
   nextCommit := 0
 
 inductive Action where
-  | prepare
-  | activate (capability : Capability) (candidate : Candidate)
-  | ack (generation : Generation)
+  /--
+  `constructor` names the one hart allowed to invoke the local become for the
+  identity being prepared. `none` prepares a remote-only identity.
+  -/
+  | prepare (constructor : Option Hart)
+  | activate (caller : Caller) (capability : Capability) (candidate : Candidate)
+  | ack (caller : Caller) (generation : Generation)
   | finalize (generation : Generation)
+  /-- The lifetime of the prepared constructor grant elapses. -/
+  | grantExpire
+  /-- The acknowledgement deadline of a provisional successor passes. -/
+  | deadline
+  /--
+  From `prepared`: the prepared identity is abandoned. From `provisional`: the
+  rollback that restores the predecessor, enabled only after `deadline`.
+  -/
   | timeout
   /--
   A world may commit only while its generation is authoritative and the
@@ -136,35 +208,40 @@ validation later fails or a provisional successor times out.
 -/
 def step (machine : Machine) (action : Action) : Option Machine :=
   match machine.phase, action with
-  | .running predecessor, .prepare =>
+  | .running predecessor, .prepare constructor =>
     some {
       machine with
-      phase := .prepared predecessor machine.nextGeneration machine.nextCapability
+      phase :=
+        .prepared predecessor machine.nextGeneration machine.nextCapability constructor
       nextGeneration := machine.nextGeneration + 1
       nextCapability := machine.nextCapability + 1
     }
-  | .prepared predecessor _ _, .prepare =>
+  | .prepared predecessor _ _ _, .prepare constructor =>
     some {
       machine with
-      phase := .prepared predecessor machine.nextGeneration machine.nextCapability
+      phase :=
+        .prepared predecessor machine.nextGeneration machine.nextCapability constructor
       nextGeneration := machine.nextGeneration + 1
       nextCapability := machine.nextCapability + 1
     }
-  | .prepared predecessor successor issued, .activate supplied candidate =>
-    if supplied = issued &&
+  | .prepared predecessor successor issued grant, .activate caller supplied candidate =>
+    if caller.mayActivate grant &&
+        supplied = issued &&
         candidate.generation = successor &&
         candidate.valid then
       some {
         machine with
-        phase := .provisional predecessor candidate
+        phase := .provisional predecessor candidate false
         authority := candidate.generation
         predecessorReserved := true
         effectsEnabled := false
       }
     else
       none
-  | .provisional predecessor candidate, .ack generation =>
-    if generation = candidate.generation then
+  | .prepared predecessor successor issued (some _), .grantExpire =>
+    some { machine with phase := .prepared predecessor successor issued none }
+  | .provisional predecessor candidate false, .ack caller generation =>
+    if generation = candidate.generation && caller.mayAck candidate then
       some {
         machine with
         phase := .acknowledged predecessor candidate
@@ -172,6 +249,8 @@ def step (machine : Machine) (action : Action) : Option Machine :=
       }
     else
       none
+  | .provisional predecessor candidate false, .deadline =>
+    some { machine with phase := .provisional predecessor candidate true }
   | .acknowledged _ candidate, .finalize generation =>
     if generation = candidate.generation then
       some {
@@ -181,9 +260,9 @@ def step (machine : Machine) (action : Action) : Option Machine :=
       }
     else
       none
-  | .prepared predecessor _ _, .timeout =>
+  | .prepared predecessor _ _ _, .timeout =>
     some { machine with phase := .running predecessor }
-  | .provisional predecessor _, .timeout =>
+  | .provisional predecessor _ true, .timeout =>
       some {
         machine with
         phase := .running predecessor
@@ -198,6 +277,10 @@ def step (machine : Machine) (action : Action) : Option Machine :=
       none
   | _, _ => none
 
+/-- What the machine is after an attempted action: a refusal changes nothing. -/
+def apply (machine : Machine) (action : Action) : Machine :=
+  (step machine action).getD machine
+
 /--
 The representation invariant. In particular, authority is checked against the
 phase rather than defined by it.
@@ -209,14 +292,14 @@ def Invariant (machine : Machine) : Prop :=
       machine.predecessorReserved = false ∧
       machine.effectsEnabled = true ∧
       generation < machine.nextGeneration
-  | .prepared predecessor successor capability =>
+  | .prepared predecessor successor capability _ =>
       machine.authority = predecessor ∧
       machine.predecessorReserved = false ∧
       machine.effectsEnabled = true ∧
       predecessor < successor ∧
       successor < machine.nextGeneration ∧
       capability < machine.nextCapability
-  | .provisional predecessor candidate =>
+  | .provisional predecessor candidate _ =>
       machine.authority = candidate.generation ∧
       machine.predecessorReserved = true ∧
       machine.effectsEnabled = false ∧
@@ -231,8 +314,8 @@ def Invariant (machine : Machine) : Prop :=
       candidate.generation < machine.nextGeneration ∧
       candidate.valid = true
 
-theorem boot_invariant (generation : Generation) :
-    Invariant (Machine.boot generation) := by
+theorem boot_invariant (generation : Generation) (capability : Capability := 0) :
+    Invariant (Machine.boot generation capability) := by
   simp [Invariant, Machine.boot]
 
 theorem step_preserves_invariant
@@ -243,16 +326,15 @@ theorem step_preserves_invariant
     Invariant next := by
   cases machine with
   | mk phase authority reserved effects nextGeneration nextCapability nextCommit =>
-    cases phase <;> cases action
-    all_goals simp only [step] at ran
-    all_goals try split at ran
-    all_goals simp at ran
-    all_goals subst next
+    rcases phase with _ | ⟨_, _, _, _ | _⟩ | ⟨_, _, _ | _⟩ | _ <;> cases action
+    all_goals simp [step] at ran
+    all_goals first | (obtain ⟨_, rfl⟩ := ran) | subst ran
     all_goals simp_all [Invariant, Candidate.valid]
     all_goals exact Nat.lt_trans safe.2.2.2.1 safe.2.2.2.2.1
 
 inductive Reachable : Machine → Prop where
-  | boot (generation : Generation) : Reachable (Machine.boot generation)
+  | boot (generation : Generation) (capability : Capability) :
+      Reachable (Machine.boot generation capability)
   | next
       {machine next : Machine}
       {action : Action}
@@ -263,7 +345,7 @@ inductive Reachable : Machine → Prop where
 theorem reachable_invariant {machine : Machine} (reachable : Reachable machine) :
     Invariant machine := by
   induction reachable with
-  | boot generation => exact boot_invariant generation
+  | boot generation capability => exact boot_invariant generation capability
   | next before ran ih => exact step_preserves_invariant ih ran
 
 /--
@@ -277,11 +359,11 @@ theorem transition_safety {machine : Machine} (reachable : Reachable machine) :
         machine.authority = generation ∧
         machine.predecessorReserved = false ∧
         machine.effectsEnabled = true
-    | .prepared predecessor _ _ =>
+    | .prepared predecessor _ _ _ =>
         machine.authority = predecessor ∧
         machine.predecessorReserved = false ∧
         machine.effectsEnabled = true
-    | .provisional _ candidate =>
+    | .provisional _ candidate _ =>
         candidate.valid = true ∧
         machine.authority = candidate.generation ∧
         machine.predecessorReserved = true ∧
@@ -303,11 +385,9 @@ theorem commit_counter_monotone
     machine.nextCommit ≤ next.nextCommit := by
   cases machine with
   | mk phase authority reserved effects nextGeneration nextCapability nextCommit =>
-    cases phase <;> cases action
-    all_goals simp only [step] at ran
-    all_goals try split at ran
-    all_goals simp at ran
-    all_goals subst next
+    rcases phase with _ | ⟨_, _, _, _ | _⟩ | ⟨_, _, _ | _⟩ | _ <;> cases action
+    all_goals simp [step] at ran
+    all_goals first | (obtain ⟨_, rfl⟩ := ran) | subst ran
     all_goals simp
 
 /--
@@ -343,11 +423,10 @@ theorem accepted_commit_allocates
     next.nextCommit = machine.nextCommit + 1 := by
   cases machine with
   | mk phase authority reserved effects nextGeneration nextCapability nextCommit =>
-    cases phase <;> simp only [step] at ran
-    all_goals split at ran
-    all_goals simp at ran
-    all_goals subst next
-    all_goals simp_all
+    rcases phase with _ | ⟨_, _, _, _ | _⟩ | ⟨_, _, _ | _⟩ | _
+    all_goals simp [step] at ran
+    all_goals obtain ⟨⟨rfl, _⟩, rfl⟩ := ran
+    all_goals simp
 
 /--
 Even the generation named as authoritative during validation cannot commit an
@@ -357,8 +436,9 @@ theorem provisional_cannot_commit
     {machine : Machine}
     {predecessor actor : Generation}
     {candidate : Candidate}
+    {expired : Bool}
     (safe : Invariant machine)
-    (phase : machine.phase = .provisional predecessor candidate) :
+    (phase : machine.phase = .provisional predecessor candidate expired) :
     step machine (.commit actor) = none := by
   simp only [Invariant, phase] at safe
   simp [step, phase, safe.2.2]
@@ -402,15 +482,209 @@ theorem rollback_preserves_durable_counters
     {machine next : Machine}
     {predecessor : Generation}
     {candidate : Candidate}
-    (phase : machine.phase = .provisional predecessor candidate)
+    {expired : Bool}
+    (phase : machine.phase = .provisional predecessor candidate expired)
     (ran : step machine .timeout = some next) :
     next.phase = .running predecessor ∧
     next.authority = predecessor ∧
     next.nextGeneration = machine.nextGeneration ∧
     next.nextCapability = machine.nextCapability ∧
     next.nextCommit = machine.nextCommit := by
-  simp only [step, phase, Option.some.injEq] at ran
-  subst next
-  simp
+  cases expired
+  · simp [step, phase] at ran
+  · simp only [step, phase, Option.some.injEq] at ran
+    subst next
+    simp
+
+/-! ### Who may invoke a step
+
+The statements below fix the local-transition authority rule: a prepared
+identity can be activated by the operator port, or by the one hart named in the
+`prepare` that allocated it while that grant is live, and by nobody else.
+-/
+
+/-- A refusal leaves the machine exactly as it was. -/
+theorem refused_leaves_machine_unchanged
+    {machine : Machine}
+    {action : Action}
+    (refused : step machine action = none) :
+    apply machine action = machine := by
+  simp [apply, refused]
+
+/--
+Every accepted activation presented the capability issued by the current
+`prepare`, named its generation, passed structural validation, and came from
+the port or from the hart named by the live grant.
+-/
+theorem accepted_activation_was_authorized
+    {machine next : Machine}
+    {caller : Caller}
+    {supplied : Capability}
+    {candidate : Candidate}
+    (ran : step machine (.activate caller supplied candidate) = some next) :
+    ∃ predecessor grant,
+      machine.phase =
+        .prepared predecessor candidate.generation supplied grant ∧
+      caller.mayActivate grant = true ∧
+      candidate.valid = true ∧
+      next.phase = .provisional predecessor candidate false := by
+  cases machine with
+  | mk phase authority reserved effects nextGeneration nextCapability nextCommit =>
+    rcases phase with _ | ⟨predecessor, _, _, grant⟩ | ⟨_, _, _ | _⟩ | _
+    all_goals simp [step] at ran
+    obtain ⟨⟨⟨⟨allowed, rfl⟩, rfl⟩, valid⟩, rfl⟩ := ran
+    exact ⟨predecessor, grant, rfl, allowed, valid, rfl⟩
+
+/--
+A local become by any hart other than the one named in `prepare` is refused,
+and the machine is unchanged. `grant = none` covers both a remote-only
+identity and a grant whose lifetime has elapsed.
+-/
+theorem unnamed_hart_cannot_activate
+    {machine : Machine}
+    {predecessor successor : Generation}
+    {capability supplied : Capability}
+    {grant : Option Hart}
+    {hart : Hart}
+    {candidate : Candidate}
+    (phase : machine.phase = .prepared predecessor successor capability grant)
+    (other : grant ≠ some hart) :
+    step machine (.activate (.hart hart) supplied candidate) = none ∧
+    apply machine (.activate (.hart hart) supplied candidate) = machine := by
+  have refused :
+      step machine (.activate (.hart hart) supplied candidate) = none := by
+    simp [step, phase, Caller.mayActivate, other]
+  exact ⟨refused, refused_leaves_machine_unchanged refused⟩
+
+/-- With no constructor named, only the operator's remote `activate` remains. -/
+theorem remote_only_identity_refuses_every_hart
+    {machine : Machine}
+    {predecessor successor : Generation}
+    {capability : Capability}
+    (phase : machine.phase = .prepared predecessor successor capability none)
+    (hart : Hart)
+    (supplied : Capability)
+    (candidate : Candidate) :
+    step machine (.activate (.hart hart) supplied candidate) = none :=
+  (unnamed_hart_cannot_activate phase (by simp)).1
+
+/-- Once the grant lifetime elapses, no hart can use the prepared identity. -/
+theorem expired_grant_refuses_every_hart
+    {machine next : Machine}
+    (ran : step machine .grantExpire = some next)
+    (hart : Hart)
+    (supplied : Capability)
+    (candidate : Candidate) :
+    step next (.activate (.hart hart) supplied candidate) = none := by
+  cases machine with
+  | mk phase authority reserved effects nextGeneration nextCapability nextCommit =>
+    rcases phase with _ | ⟨_, _, _, _ | _⟩ | ⟨_, _, _ | _⟩ | _
+    all_goals simp [step] at ran
+    subst ran
+    simp [step, Caller.mayActivate]
+
+/--
+Grant expiry removes only the grant. The operator can still activate the same
+identity remotely, so expiry never strands a prepared machine.
+-/
+theorem grant_expiry_keeps_identity
+    {machine next : Machine}
+    (ran : step machine .grantExpire = some next) :
+    ∃ predecessor successor capability hart,
+      machine.phase = .prepared predecessor successor capability (some hart) ∧
+      next = { machine with
+        phase := .prepared predecessor successor capability none } := by
+  cases machine with
+  | mk phase authority reserved effects nextGeneration nextCapability nextCommit =>
+    rcases phase with _ | ⟨predecessor, successor, capability, _ | hart⟩ |
+      ⟨_, _, _ | _⟩ | _
+    all_goals simp [step] at ran
+    subst ran
+    exact ⟨predecessor, successor, capability, hart, rfl, rfl⟩
+
+/--
+A grant belongs to the `prepare` that issued it. Preparing again replaces the
+identity and its grant together, so a grant from an abandoned identity
+authorizes nothing.
+-/
+theorem prepare_binds_grant_to_fresh_identity
+    {machine next : Machine}
+    {constructor : Option Hart}
+    (ran : step machine (.prepare constructor) = some next) :
+    ∃ predecessor,
+      next.phase =
+        .prepared predecessor machine.nextGeneration machine.nextCapability
+          constructor := by
+  cases machine with
+  | mk phase authority reserved effects nextGeneration nextCapability nextCommit =>
+    rcases phase with predecessor | ⟨predecessor, _, _, _⟩ | ⟨_, _, _ | _⟩ | _
+    all_goals simp [step] at ran
+    all_goals subst ran
+    all_goals exact ⟨predecessor, rfl⟩
+
+/-! ### Who may acknowledge, and when -/
+
+/-- After the deadline has passed, no caller can acknowledge. -/
+theorem late_ack_refused
+    {machine : Machine}
+    {predecessor : Generation}
+    {candidate : Candidate}
+    (phase : machine.phase = .provisional predecessor candidate true)
+    (caller : Caller)
+    (generation : Generation) :
+    step machine (.ack caller generation) = none := by
+  simp [step, phase]
+
+/-- The port cannot acknowledge a candidate whose descriptor carries I/O. -/
+theorem port_cannot_ack_io_bearing
+    {machine : Machine}
+    {predecessor : Generation}
+    {candidate : Candidate}
+    {expired : Bool}
+    (phase : machine.phase = .provisional predecessor candidate expired)
+    (io : candidate.ioBearing = true)
+    (generation : Generation) :
+    step machine (.ack .port generation) = none := by
+  cases expired <;> simp [step, phase, Caller.mayAck, io]
+
+/-- Only the hart the successor was entered on can acknowledge locally. -/
+theorem other_hart_cannot_ack
+    {machine : Machine}
+    {predecessor : Generation}
+    {candidate : Candidate}
+    {expired : Bool}
+    {hart : Hart}
+    (phase : machine.phase = .provisional predecessor candidate expired)
+    (other : hart ≠ candidate.hart)
+    (generation : Generation) :
+    step machine (.ack (.hart hart) generation) = none := by
+  cases expired <;> simp [step, phase, Caller.mayAck, other]
+
+/-- A provisional successor is never rolled back before its deadline. -/
+theorem no_rollback_before_deadline
+    {machine : Machine}
+    {predecessor : Generation}
+    {candidate : Candidate}
+    (phase : machine.phase = .provisional predecessor candidate false) :
+    step machine .timeout = none := by
+  simp [step, phase]
+
+/--
+Passing the deadline changes nothing but the flag: the successor stays
+authoritative, the predecessor stays reserved, and effects stay withheld until
+the rollback itself runs.
+-/
+theorem deadline_only_marks_expiry
+    {machine next : Machine}
+    (ran : step machine .deadline = some next) :
+    ∃ predecessor candidate,
+      machine.phase = .provisional predecessor candidate false ∧
+      next = { machine with phase := .provisional predecessor candidate true } := by
+  cases machine with
+  | mk phase authority reserved effects nextGeneration nextCapability nextCommit =>
+    rcases phase with _ | ⟨_, _, _, _ | _⟩ | ⟨predecessor, candidate, _ | _⟩ | _
+    all_goals simp [step] at ran
+    subst ran
+    exact ⟨predecessor, candidate, rfl, rfl⟩
 
 end Positron.Transition

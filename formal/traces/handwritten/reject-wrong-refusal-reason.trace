@@ -1,0 +1,5 @@
+# INCONSISTENT ON PURPOSE. Both sides refuse, but the "gate" says the
+# capability is stale when the phase alone forbids the verb.
+positron-trace 1
+boot src=observed
+activate caller=port capability=1 generation=1 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 gate=refused reason=stale detail=1 src=observed

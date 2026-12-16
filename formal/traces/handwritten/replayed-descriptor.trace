@@ -1,0 +1,13 @@
+# A descriptor sealed for an abandoned generation is replayed under the live
+# capability. Then a descriptor that already ran is replayed after finalize.
+positron-trace 1
+boot src=observed
+prepare constructor=none gate=ok issued_generation=1 issued_capability=1 src=observed
+prepare constructor=none gate=ok issued_generation=2 issued_capability=2 src=observed
+activate caller=port capability=2 generation=1 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 gate=refused reason=stale detail=1 phase=prepared src=observed
+activate caller=port capability=2 generation=2 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 gate=ok src=observed
+ack caller=port generation=2 gate=ok src=observed
+finalize generation=2 gate=ok phase=running authority=2 src=observed
+activate caller=port capability=2 generation=2 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 gate=refused reason=bad_state detail=0 phase=running authority=2 src=observed
+prepare constructor=none gate=ok issued_generation=3 issued_capability=3 src=observed
+activate caller=port capability=2 generation=2 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 gate=refused reason=stale detail=2 phase=prepared authority=2 src=observed

@@ -1,0 +1,12 @@
+# Finalize is refused until the successor has been acknowledged, and refused
+# again once it has been consumed.
+positron-trace 1
+boot src=observed
+finalize generation=0 gate=refused reason=bad_state detail=0 src=observed
+prepare constructor=none gate=ok issued_generation=1 issued_capability=1 src=observed
+finalize generation=1 gate=refused reason=bad_state detail=1 src=observed
+activate caller=port capability=1 generation=1 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 gate=ok src=observed
+finalize generation=1 gate=refused reason=bad_state detail=2 phase=provisional authority=1 reserved=1 src=observed
+ack caller=port generation=1 gate=ok src=observed
+finalize generation=1 gate=ok phase=running authority=1 reserved=0 src=observed
+finalize generation=1 gate=refused reason=bad_state detail=0 src=observed

@@ -1,0 +1,8 @@
+# Preparing again abandons the first identity. Its capability is refused, and
+# the refusal leaves the second identity usable.
+positron-trace 1
+boot src=observed
+prepare constructor=none gate=ok issued_generation=1 issued_capability=1 src=observed
+prepare constructor=none gate=ok issued_generation=2 issued_capability=2 src=observed
+activate caller=port capability=1 generation=2 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 gate=refused reason=stale detail=1 phase=prepared authority=0 src=observed
+activate caller=port capability=2 generation=2 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 gate=ok phase=provisional authority=2 src=observed

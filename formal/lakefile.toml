@@ -1,6 +1,10 @@
 name = "positron_formal"
 version = "0.1.0"
-defaultTargets = ["Positron"]
+defaultTargets = ["Positron", "conform"]
 
 [[lean_lib]]
 name = "Positron"
+
+[[lean_exe]]
+name = "conform"
+root = "Conform"

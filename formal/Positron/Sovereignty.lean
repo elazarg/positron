@@ -76,8 +76,11 @@ def Runtime.WellFormed (runtime : Runtime) : Prop :=
   | .actuator => True
   | .world generation => generation = runtime.protocol.authority
 
-def Runtime.boot (generation : Generation) (periodUs : Micros) : Runtime where
-  protocol := Machine.boot generation
+def Runtime.boot
+    (generation : Generation)
+    (periodUs : Micros)
+    (capability : Capability := 0) : Runtime where
+  protocol := Machine.boot generation capability
   control := .actuator
   reserves := Reserves.recoverable
   periodUs := periodUs
@@ -86,9 +89,10 @@ def Runtime.boot (generation : Generation) (periodUs : Micros) : Runtime where
 theorem boot_wellFormed
     {generation : Generation}
     {periodUs : Micros}
+    {capability : Capability}
     (minimum : watchdogMinUs ≤ periodUs)
     (maximum : periodUs ≤ watchdogMaxUs) :
-    (Runtime.boot generation periodUs).WellFormed := by
+    (Runtime.boot generation periodUs capability).WellFormed := by
   simp [Runtime.WellFormed, Runtime.boot, Reserves.valid,
     Reserves.recoverable, boot_invariant, minimum, maximum]
 
@@ -99,7 +103,7 @@ after the step (notably the predecessor after timeout rollback).
 -/
 def controlAfter (before : Control) (action : Action) (after : Machine) : Control :=
   match action with
-  | .activate _ _ => .world after.authority
+  | .activate _ _ _ => .world after.authority
   | _ =>
     match before with
     | .actuator => .actuator
@@ -203,9 +207,10 @@ inductive RuntimeReachable : Runtime → Prop where
   | boot
       (generation : Generation)
       (periodUs : Micros)
+      (capability : Capability)
       (minimum : watchdogMinUs ≤ periodUs)
       (maximum : periodUs ≤ watchdogMaxUs) :
-      RuntimeReachable (Runtime.boot generation periodUs)
+      RuntimeReachable (Runtime.boot generation periodUs capability)
   | protocol
       {runtime next : Runtime}
       {action : Action}
@@ -223,7 +228,7 @@ theorem runtime_reachable_wellFormed
     (reachable : RuntimeReachable runtime) :
     runtime.WellFormed := by
   induction reachable with
-  | boot generation periodUs minimum maximum =>
+  | boot generation periodUs capability minimum maximum =>
       exact boot_wellFormed minimum maximum
   | protocol before ran safe =>
       exact protocol_step_preserves_wellFormed safe ran
@@ -259,7 +264,7 @@ theorem authoritative_candidate_keeps_recovery_path
     {machine : Machine}
     (reachable : Reachable machine) :
     match machine.phase with
-    | .provisional _ candidate
+    | .provisional _ candidate _
     | .acknowledged _ candidate =>
         candidate.successorLowerPrivilege = true ∧
         candidate.directRoutesAbsent = true ∧

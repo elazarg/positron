@@ -1,0 +1,13 @@
+# Refusals that keep the prepared identity, and the one that drops it.
+# bad_args comes from structural validation, before anything is captured.
+# hash_mismatch is found after the predecessor has been captured; undoing that
+# capture returns the gate to RUNNING, so the same capability is then refused
+# by phase.
+positron-trace 1
+boot src=observed
+prepare constructor=none gate=ok issued_generation=1 issued_capability=1 src=observed
+activate caller=port capability=1 generation=1 hart=2 io=0 gate_untouched=1 entries_legal=0 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 gate=refused reason=bad_args phase=prepared src=observed
+activate caller=port capability=1 generation=1 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=0 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=refused reason=hash_mismatch src=observed
+abandon phase=running authority=0 src=inferred
+activate caller=port capability=1 generation=1 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 gate=refused reason=bad_state detail=0 src=observed
+prepare constructor=none gate=ok issued_generation=2 issued_capability=2 src=observed
