@@ -323,6 +323,31 @@ class Continuity(unittest.TestCase):
         seen = score.analyse(story.end().client)
         self.assertEqual([(p["valid"], p["outcome"]) for p in seen["presses"]], [(False, "rejected"), (True, "applied")])
         self.assertEqual(score.continuity(seen)["verdict"], "pass")
+        # The same key gains a meaning later. Its step belongs to the later press, not the rejected one.
+        story = Story()
+        story.press("8")
+        story.screen(state="rejected", entry="")
+        story.play("78")
+        seen = score.analyse(story.end().client)
+        self.assertEqual([(p["key"], p["valid"], p["outcome"]) for p in seen["presses"]],
+                         [("8", False, "rejected"), ("7", True, "applied"), ("8", True, "applied")])
+        self.assertEqual(outcome(score.continuity(seen)), ("pass", []))
+        # A key rejected while the display already said so, too fast for the client to see it held.
+        story = Story()
+        story.press("9")
+        story.screen(state="rejected", entry="")
+        story.press("8", show=False)
+        story.client.append(dict(type="quiet", t=story.tick(.6), index=1, **{"from": story.t - .5}))
+        story.play("78")
+        seen = score.analyse(story.end().client)
+        self.assertEqual([(p["key"], p["outcome"], p["unseen"]) for p in seen["presses"]],
+                         [("9", "rejected", False), ("8", "rejected", True), ("7", "applied", False),
+                          ("8", "applied", False)])
+        self.assertEqual(outcome(score.continuity(seen)), ("pass", []))
+        self.assertEqual(score.score(story.evidence(), "healthy")["coverage"]["rejections_not_seen"], 1)
+        # Without the client's own record that the key was gone, the same log is not a pass.
+        bare = [r for r in story.client if r["type"] != "quiet"]
+        self.assertEqual(score.continuity(score.analyse(bare))["verdict"], "fail")
         silent = Story()
         silent.press("9")
         silent.tick(3)
@@ -910,6 +935,45 @@ class ScreenRelay(unittest.TestCase):
         with self.assertRaises(ValueError):
             gate.void()
 
+    def next_key_right_after_enter(self, key):
+        """The person presses `key` the moment the gate has consumed the relay's Enter."""
+        def race(char):
+            if char == "\n":
+                self.machine.after_key = None
+                self.machine.key(key)
+        self.machine.after_key = race
+
+    def test_a_key_pressed_before_the_relay_looks_again_does_not_hide_a_rejection(self):
+        # Found on the real image: the relay waited for an empty entry it never got to see.
+        gate = self.bench.gate()
+        self.machine.key("9")
+        self.next_key_right_after_enter("2")
+        self.assertEqual(gate.void(), "9")
+        self.assertEqual((gate.state["state"], gate.entry), ("rejected", "2"))
+        self.assertEqual(gate.submit("add 16", "input")["outcome"], "committed")
+        # The same after a whole code that the gate rejects.
+        self.machine.key("2")
+
+        def spoil(char):
+            if char == "\n":
+                self.machine.on_key = None
+                self.machine.key("9")
+        self.machine.on_key = spoil
+        self.next_key_right_after_enter("3")
+        record = gate.submit("add 16", "input")
+        self.assertEqual((record["outcome"], gate.entry, gate.state["next"]), ("rejected", "3", 2))
+
+    def test_a_rejection_that_cannot_be_told_from_no_rejection_is_not_claimed(self):
+        gate = self.bench.gate()
+        self.machine.key("9")
+        self.assertEqual(gate.void(), "9")            # the display now says rejected
+        self.machine.key("9")
+        self.next_key_right_after_enter("9")          # the same key again, before the relay looks
+        with self.assertRaises(TimeoutError):
+            gate.void()                               # rejected and "9" before, rejected and "9" after
+        self.assertEqual(gate.void(), "9")            # asked again, it sees the entry empty
+        self.assertEqual((gate.entry, self.machine.accepted), ("", []))
+
     def test_display_that_shows_no_result_leaves_the_receipt_unknown(self):
         gate = self.bench.gate()
         gate.settle = .3
@@ -1132,6 +1196,39 @@ class Service(ServiceRig, unittest.TestCase):
         self.assertEqual((frame["voided"], frame["observation"]["state"]), ("9", "rejected"))
         self.assertEqual(self.bench.lines("void")[0]["keys"], "9")
 
+    def test_worker_always_gets_an_answer_even_when_the_relay_could_not_confirm_its_void(self):
+        # Found on the real image: the relay journaled its trouble and told the worker nothing,
+        # so the worker waited for ever and the next key was never served.
+        channel, _ = self.connect()
+        self.machine.key("9")
+        channel.send(world.decision(self.until(channel, "observation")["observation"]))
+        self.until(channel, "voided")
+        self.machine.key("9")
+        obs = self.held(channel, "9")
+        self.assertEqual(obs["state"], "rejected")
+
+        def again(char):
+            if char == "\n":
+                self.machine.after_key = None
+                self.machine.key("9")
+        self.machine.after_key = again
+        channel.send(world.decision(obs))
+        frame = self.until(channel, "refused")
+        self.assertIn("Not established", frame["refused"])
+        self.assertEqual(frame["observation"]["input"], "9")
+        channel.send(world.decision(frame["observation"]))
+        self.assertEqual(self.until(channel, "voided")["voided"], "9")
+        self.machine.key("2")
+        channel.send(world.decision(self.held(channel, "2"), "add 16"))
+        self.assertEqual(self.until(channel, "result")["result"]["outcome"], "committed")
+        self.assertEqual(len(self.bench.lines("trouble")), 1)
+
+    def held(self, channel, key):
+        while True:
+            obs = self.until(channel, "observation")["observation"]
+            if obs["input"] == key:
+                return obs
+
     def test_whole_code_typed_at_the_keyboard_is_journaled_as_not_the_relays(self):
         channel, _ = self.connect()
         with self.machine.lock:                     # faster than the relay looks: it sees only the result.
@@ -1242,6 +1339,10 @@ class WorkerProcess(ServiceRig, unittest.TestCase):
         self.press("7")
         self.assertEqual(self.records("decision")[-1]["source"], "rule")      # asked once, then its own
         second = self.worker("w2", 2, knows="023569")
+        end = time.monotonic() + 5      # until then the first worker may still answer, and may
+        while not any(line.get("generation") == 2 for line in self.bench.lines("worker")):
+            self.assertLess(time.monotonic(), end, "the relay never served the second worker")
+            time.sleep(.01)
         self.press("81")
         self.assertEqual([(r["worker"], r["input"], r["source"]) for r in self.records("decision")[-2:]],
                          [("w2", "8", "inherited"), ("w2", "1", "adviser")])
@@ -1264,6 +1365,43 @@ class WorkerProcess(ServiceRig, unittest.TestCase):
         self.assertEqual((self.machine.accepted, self.machine.digits, self.machine.state["state"]), ([], "", "rejected"))
         self.assertEqual([r.get("void") for r in self.records("decision")], [True, True])
         self.assertEqual([line["keys"] for line in self.bench.lines("void")], ["9", "8"])
+
+
+class ClientOnModel(unittest.TestCase):
+    """The independent client's own code, reading the model's screen."""
+
+    def test_key_rejected_between_two_readings_is_recorded_as_gone_and_scored_from_that_record(self):
+        # Found on the real image: the client waited thirty seconds for a change it could not see.
+        from bench.x86_world_client import Client
+        machine = Machine()
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        log = Path(tmp.name) / "client.jsonl"
+        client = Client(None, log, period=.02, console=FakeConsole(machine))
+        self.addCleanup(client.close)
+        client.press("9")
+        machine.key("\n")                           # a relay voids it; the client sees CODE REJECTED
+        self.assertTrue(client.settle(5)["settled"])
+
+        def vanish(char):                           # the next void lands before the client reads again
+            machine.after_key = None
+            machine.key("\n")
+        machine.after_key = vanish
+        started = time.monotonic()
+        client.press("8")
+        reply = client.settle(10)
+        self.assertTrue(reply["settled"])
+        self.assertLess(time.monotonic() - started, 3)
+        self.assertEqual((reply["screen"]["state"], reply["screen"]["entry"]), ("rejected", ""))
+        records = relay.Journal.load(log)[0]
+        self.assertEqual([r["index"] for r in records if r["type"] == "quiet"], [1])
+        seen = score.analyse(records)
+        self.assertEqual([(p["key"], p["outcome"], p["unseen"]) for p in seen["presses"]],
+                         [("9", "rejected", False), ("8", "rejected", True)])
+        # A key that is simply held is never taken for gone.
+        client.press("2")
+        self.assertFalse(client.settle(1.2)["settled"])
+        self.assertEqual(client.latest["entry"], "2")
 
 
 ARCHIVE = Path(__file__).resolve().parents[1] / "bench/results/x86-world"

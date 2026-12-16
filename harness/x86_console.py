@@ -134,6 +134,21 @@ class ScreenGate:
                 raise TimeoutError(f"Gate display: {problem}")
             time.sleep(.02)
 
+    def _entered(self, sequence, typed, seconds=None):
+        """Wait until the display shows that the gate consumed an Enter after `typed`.
+
+        An accepted code advances NEXT. A rejected one shows CODE REJECTED and
+        clears the entry, and a person may press the next key before this
+        relay looks again. So an empty entry is not required: it is enough
+        that the status became rejected, or that the entry no longer begins
+        with what was typed. If the status said rejected before and the same
+        digits are in the entry afterwards, nothing on the display tells the
+        two apart, and this times out without claiming either.
+        """
+        was = self.state["state"]
+        return self.wait(lambda s: s["next"] != sequence or (
+            s["state"] == "rejected" and (was != "rejected" or not s["entry"].startswith(typed))), seconds)
+
     def refresh(self):
         """Read the display once. Returns True when the gate changed without this relay."""
         screen = self.console.read()
@@ -264,7 +279,7 @@ class ScreenGate:
                 self.ledger.finish(record)
                 return record
             self.console.press(["\n"])
-            screen = self.wait(lambda s: s["next"] != sequence or (s["entry"] == "" and s["state"] == "rejected"))
+            screen = self._entered(sequence, digits)
         except (OSError, TimeoutError, ValueError) as exc:
             self.ledger.note(record, "gate display", exc)
             self.ledger.finish(record)
@@ -287,13 +302,17 @@ class ScreenGate:
         return record
 
     def void(self):
-        """End an entry that has no valid completion. The gate rejects it and shows that."""
+        """End an entry that has no valid completion. The gate rejects it and shows that.
+
+        Raises TimeoutError when the display cannot show whether it did. Nothing
+        was applied either way, and asking again is safe.
+        """
         self.refresh()
         sequence, held = self.state["next"], self.entry
         if not held:
             raise ValueError("Nothing to void")
         self.console.press(["\n"])
-        screen = self.wait(lambda s: s["next"] != sequence or (s["entry"] == "" and s["state"] == "rejected"))
+        screen = self._entered(sequence, held, min(self.settle, 2))
         self.state, self.entry = world.core(screen), screen["entry"]
         if screen["next"] != sequence:
             self._learn_resident()
@@ -491,6 +510,9 @@ def serve(listener, key, gate, journal, stop=None, *, name=None, tick=.04, beat=
                       unsettled=[r["sequence"] for r in unsettled])
                 if unsettled:
                     send(dict(result=unsettled[-1], dropped=flush_dropped(), observation=gate.observation()))
+                else:
+                    # Every decision gets an answer. A worker left waiting would hold the world still.
+                    refuse(f"Not established. {exc}"[:160], message)
     if channel:
         channel.close()
     return ledger

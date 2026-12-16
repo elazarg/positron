@@ -41,6 +41,8 @@ from harness.x86_console import Console, Unreadable
 COVERAGE = (
     "It samples the display. A state shown for less than one sampling period can be missed; "
     "a skipped NEXT is detected and scored unknown.",
+    "Two rejections in a row look like one. A key that is rejected while the display already says "
+    "CODE REJECTED may never be seen in the entry. The client then records only that its key is gone.",
     "Latency is an upper bound: the time of the first reading that shows the result.",
     "The display never shows the text of a loaded program. A wrong program is seen only at the next boost.",
     "It cannot tell who pressed a key. It knows only which keys it pressed itself.",
@@ -50,9 +52,13 @@ COVERAGE = (
 
 
 class Client:
-    def __init__(self, directory, log, period=.05):
-        self.console = Console(directory, "client")
+    QUIET = .5      # seconds of CODE REJECTED and an empty entry after a press that mean the key is gone
+
+    def __init__(self, directory, log, period=.05, console=None):
+        self.console = console or Console(directory, "client")
         self.period = period
+        self.quiet_since = None     # first of an unbroken run of readings: rejected, entry empty
+        self.waiting = None         # index of the last press whose fate has not been seen
         self.lock = threading.Lock()          # one monitor connection, two threads
         fd = os.open(log, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         self.log = os.fdopen(fd, "w")
@@ -92,11 +98,24 @@ class Client:
                            kind="unreadable" if self.failed_since else "gap", frames=self.failed_since)
         self.last_good, self.failed_since = now, 0
         shown = {name: screen[name] for name in ("session", "next", "value", "last", "state", "entry", "exit")}
+        if shown["state"] == "rejected" and shown["entry"] == "":
+            self.quiet_since = self.quiet_since or now
+            if self.waiting is not None and now - self.quiet_since >= self.QUIET:
+                # Nothing on the display changed since the press, or it changed and changed back
+                # between two readings. Either way the key is not held and nothing was applied.
+                self.write(type="quiet", t=now, index=self.waiting, **{"from": self.quiet_since})
+                self.waiting = None
+                self.rejections += 1
+        else:
+            self.quiet_since = None
         if shown != self.latest:
             before = self.latest
+            if before and shown["next"] != before["next"]:
+                self.waiting = None
             if (before and shown["state"] == "rejected" and shown["entry"] == "" and shown["next"] == before["next"]
                     and (before["state"] != "rejected" or before["entry"] != "")):
                 self.rejections += 1
+                self.waiting = None
             self.latest = shown
             self.write(type="screen", t=now, **shown)
         return shown
@@ -120,6 +139,9 @@ class Client:
             now = time.monotonic()
             self.write(type="press", t=now, index=index, key=key)
             self.console.press([key])
+            if not (self.latest and self.latest["entry"]):
+                self.waiting = index        # pressed into an empty entry: this key's fate is owed
+            self.quiet_since = None         # only readings taken after the press count
         return dict(pressed=index, key=key, t=now)
 
     def until(self, done, seconds):

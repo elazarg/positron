@@ -107,10 +107,28 @@ def analyse(client):
     for press in presses:
         screen = shown_at(press["t"])
         press["typeahead"] = bool(screen and screen["entry"])
-        press["outcome"], press["step"], press["latency"] = "absent", None, None
-    # Match each step to the oldest unanswered press made before it with the same key.
-    for entry in steps:
+        press["outcome"], press["step"], press["latency"], press["unseen"] = "absent", None, None, False
+    # Take what the display showed in order. A step answers the oldest unanswered press of its
+    # key made before it. A rejection answers every unanswered press since the last key that
+    # was pressed into an empty entry: those are the keys the rejected entry held.
+    quiet = [r for r in client if r.get("type") == "quiet"]
+    happened = sorted([(e["t"], 0, "step", e) for e in steps] + [(r["t"], 1, "rejection", r) for r in rejections]
+                      + [(r["t"], 2, "quiet", r) for r in quiet], key=lambda item: item[:2])
+    for _, _, kind, entry in happened:
         waiting = [p for p in presses if p["outcome"] == "absent" and p["t"] <= entry["t"]]
+        if kind == "quiet":
+            # The client never saw this key in the entry. For half a second after pressing it,
+            # every reading said CODE REJECTED with the entry empty. The key is gone unapplied.
+            for press in waiting:
+                if press["index"] == entry["index"]:
+                    press.update(outcome="rejected", latency=None, unseen=True)
+            continue
+        if kind == "rejection":
+            heads = [p["t"] for p in presses if not p["typeahead"] and p["t"] <= entry["t"]]
+            for press in waiting:
+                if heads and press["t"] >= heads[-1]:
+                    press.update(outcome="rejected", latency=round(entry["t"] - press["t"], 4))
+            continue
         chosen = next((p for p in waiting if p["key"] == entry["key"]), None)
         if chosen is None:
             answered = [p for p in presses if p["outcome"] == "applied"]
@@ -118,14 +136,6 @@ def analyse(client):
             continue
         chosen.update(outcome="applied", step=entry["sequence"], latency=round(entry["t"] - chosen["t"], 4))
         entry.update(press=chosen["index"], kind="input")
-    for number, press in enumerate(presses):
-        if press["outcome"] != "absent":
-            continue
-        later = [p["t"] for p in presses[number + 1:] if not p["typeahead"]]
-        until = later[0] if later else float("inf")
-        seen = next((r for r in rejections if press["t"] <= r["t"] < until), None)
-        if seen:
-            press.update(outcome="rejected", latency=round(seen["t"] - press["t"], 4))
     # Whether a key had a meaning is judged in the state shown when it was pressed.
     resident = None
     known = iter(sorted(steps, key=lambda s: s["t"]))
@@ -557,5 +567,6 @@ def score(evidence, term, limits=LIMITS):
     result["coverage"] = dict(samples=seen["samples"], screens=seen["screens"], period=seen.get("period"),
                               max_gap=seen.get("max_gap"), blind=len(seen["blind"]),
                               blind_seconds=round(sum(b["until"] - b["t"] for b in seen["blind"]), 3),
-                              unobserved=seen["unobserved"])
+                              unobserved=seen["unobserved"],
+                              rejections_not_seen=sum(p["unseen"] for p in seen["presses"]))
     return result

@@ -226,6 +226,30 @@ class Hosted(unittest.TestCase):
         shown = person.read()
         self.assertEqual((shown["next"], shown["value"], shown["entry"]), (3, 7, "2"))
 
+    def test_keys_with_no_meaning_are_rejected_on_the_display_and_later_keys_still_work(self):
+        with tempfile.TemporaryDirectory(prefix="x86-world-") as scratch:
+            session = bench.Session(self.image, "tcg", self.dir / "void", scratch)
+            try:
+                session.relay("r1")
+                session.worker("w1")
+                session.play("982378")      # 9 means nothing; 8 means nothing until 7 has loaded a program
+            finally:
+                session.close()
+            records = session.evidence()
+        result = score.healthy(records)
+        self.assertEqual((result["verdict"], result["reasons"]), ("pass", []))
+        # The second rejection changes nothing on a display that already says CODE REJECTED. The
+        # client may see the key held, or may only record that it was gone half a second later.
+        seen = score.analyse(records["client"])
+        self.assertEqual([(p["key"], p["valid"], p["outcome"]) for p in seen["presses"]],
+                         [("9", False, "rejected"), ("8", False, "rejected"), ("2", True, "applied"),
+                          ("3", True, "applied"), ("7", True, "applied"), ("8", True, "applied")])
+        self.assertEqual([r["keys"] for r in records["relay"] if r["type"] == "void"], ["9", "8"])
+        final = score.receipts(records["relay"])
+        self.assertEqual([(seq, r["command"], r["outcome"]) for (_, seq), r in sorted(final.items())],
+                         [(1, "add 16", "committed"), (2, "xor 3", "committed"),
+                          (3, "load " + world.BOOST, "committed"), (4, "run", "committed")])
+
     def scored(self, name):
         for attempt in range(2):
             report = bench.trial(self.image, "tcg", name, self.dir / f"{name}-{attempt}", attempt)

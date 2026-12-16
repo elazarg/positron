@@ -307,10 +307,11 @@ another with a higher `--generation`. The keeper ends the VM after
 **The world.** The VM boots the same operator image in its keyboard
 profile. VALUE is `4 × distance + gear`. A person presses one key. That key
 is the first digit of an operator code, so the gate itself holds it and
-draws it under OPERATOR CODE. The worker supplies the rest of the code,
-which depends on the current VALUE. The relay types those digits and Enter.
+draws it under OPERATOR CODE. The worker decides the command that completes
+it, which depends on the current VALUE. The relay types that command's
+remaining digits and Enter.
 
-| Key | Move | The worker completes it with |
+| Key | Move | The worker decides |
 |---|---|---|
 | 1 | Reset | `set gear`. Distance becomes 0. |
 | 2 | Drive | `add 4 × (gear + 1)` |

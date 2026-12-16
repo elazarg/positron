@@ -225,6 +225,12 @@ def healthy(s):
     s.play("2325427826")
 
 
+def void(s):
+    s.relay("r1")
+    s.worker("w1")
+    s.play("982378")        # 9 means nothing; 8 means nothing until 7 has loaded a program
+
+
 def unseen(s):
     s.relay("r1")
     s.worker("w1", knows="0234569", adviser=True)   # no rule for 1 reset, 7 tune or 8 boost
@@ -362,6 +368,7 @@ def disconnect_both(s):
 SCENARIOS = {
     # name: (script, term, expected verdict, what the scorer is not given)
     "healthy": (healthy, "healthy", "pass", ()),
+    "void": (void, "healthy", "pass", ()),
     "unseen": (unseen, "unseen", "pass", ()),
     "worker": (worker_replacement, "worker_replacement", "pass", ()),
     "worker-late": (worker_late, "worker_replacement", "pass", ()),
