@@ -42,7 +42,7 @@ replay and recovery. It includes repeatable examples of failures.
 | **M5 — Become** (transactional replacement + fenced sequence-continuous NIC handoff) | implemented |
 | **M6 — Metal** (BeagleV-Fire selected; physical port and per-master DMA confinement) | in progress |
 | [**x86 operator**](gate/x86/OPERATOR.md) (keyboard, bounded commands and a Linux-hosted LAN relay) | [Two computers over Tailscale](bench/results/X86-LINK.md#two-computer-rehearsal), KVM and TCG. [ThinkPad USB run](bench/results/X86-LINK.md#thinkpad-usb-run) passed. Native Wi-Fi pending. |
-| [**x86 Load and Run**](gate/x86/OPERATOR.md#load-and-run) (install and replace a bounded function after boot) | [Windows operator, live correction and disk checks](bench/results/X86-LIVE.md) passed under QEMU. USB readback passed. Physical execution and direct USB data pending. |
+| [**x86 Load and Run**](gate/x86/OPERATOR.md#load-and-run) (install and replace a bounded function after boot) | [Windows operator, live correction and disk checks](bench/results/X86-LIVE.md) passed under QEMU. USB readback passed. [ThinkPad function replacement](bench/results/X86-LIVE.md#thinkpad-function-replacement) passed. Direct USB data pending. |
 | [**x86-64 EFI self-test**](gate/x86/README.md) (single CPU, protected user execution, timer recovery and replacement) | [12 USB boots in QEMU](bench/results/X86-BOOT.md) using TCG and KVM. Physical boot pending. |
 | **interactive** (named four-hart world; resident transport-independent shell) | candidate, runnable |
 | **unix** (local login, guest BusyBox shell, session files and pipes, external syscall provider) | runnable in QEMU |

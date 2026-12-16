@@ -18,7 +18,9 @@ machine, and adapt to what it actually does.
   person at the ThinkPad. The only command path is its built-in keyboard.
   A prediction or a VM result never counts as an observation.
 
-## Next physical experiment
+The [second physical run](../../../bench/results/X86-LIVE.md#thinkpad-function-replacement) completed Load, Run, recovery, replacement and Park.
+
+## Repeating the physical experiment
 
 1. Run `hostname` and `git rev-parse --short HEAD` in this project.
    Confirm Codex is executing on the Windows operator before the ThinkPad

@@ -17,8 +17,8 @@ The [two-computer rehearsal](../../bench/results/X86-LINK.md#two-computer-rehear
 used a Windows operator on the same wireless network through Tailscale.
 The [ThinkPad USB run](../../bench/results/X86-LINK.md#thinkpad-usb-run)
 passed with the six original commands. The [updated loader](../../bench/results/X86-LIVE.md)
-has passed USB readback and virtual execution. Physical Load and Run,
-native Wi-Fi and a direct USB data path remain open.
+passed USB readback, virtual execution and [physical function replacement](../../bench/results/X86-LIVE.md#thinkpad-function-replacement).
+Native Wi-Fi and a direct USB data path remain open.
 
 ## Windows companion
 

@@ -4,8 +4,37 @@ On 16 December 2026 a separate Windows operator changed the function on
 a running x86 gate under QEMU. The ThinkPad ran Linux and hosted the VM.
 The Windows client connected to the operator relay over Tailscale. The
 [physical boot](X86-LINK.md#thinkpad-usb-run) used the earlier loader.
-The new image has passed virtual boots and USB readback. Its first
-physical execution is still open.
+The updated loader passed virtual boots, USB readback and a second
+physical run with keyboard input.
+
+## ThinkPad function replacement
+
+On 16 December 2026 the operator photographed the boot screen and each
+of ten command results in one ThinkPad USB session. Codex on Windows
+computed each code from the latest screen. To repeat the run, follow
+[Load and Run](../../gate/x86/OPERATOR.md#load-and-run) and enter the
+operations below in order. Use the current session and NEXT each time.
+
+| Operation | Display | NEXT | VALUE (hex) |
+|---|---|---:|---:|
+| Boot | READY | 1 | 2B |
+| Load `x dup mul 3 add` | LOADED | 2 | 2B |
+| Run | RETURNED RUN | 3 | 73C |
+| Fault | FAULT RECOVERED | 4 | 73C |
+| Spin | TIMER PREEMPTED | 5 | 73C |
+| Set 5 | RETURNED SET | 6 | 05 |
+| Run | RETURNED RUN | 7 | 1C |
+| Load `x 2 mul 1 add` | LOADED | 8 | 1C |
+| Run | RETURNED RUN | 9 | 39 |
+| Run | RETURNED RUN | 10 | 73 |
+| Park | PARKED, POWER OFF TO EXIT | 11 | 73 |
+
+The first function squared 43 and added 3 to give 1852. After Fault and
+Spin it returned 28 for input 5 without a reload. Both loads preserved
+VALUE. At input 28 the original function would have returned 787.
+The replacement doubled 28 and added 1 to give 57, then returned 115
+on input 57. The screen evidence covers this boot only. It does not
+identify the running binary by hash or demonstrate a network or cable link.
 
 ## An external correction
 
