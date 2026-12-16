@@ -1,0 +1,5 @@
+# INCONSISTENT ON PURPOSE. The nomination fails the gate's own argument
+# checks (no such hart) and the "gate" issues an identity for it.
+positron-trace 1
+boot src=observed
+prepare constructor=9 admissible=0 gate=ok issued_generation=1 issued_capability=1 src=observed

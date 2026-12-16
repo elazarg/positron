@@ -1,0 +1,29 @@
+# Projected by tools/conformance.py from formal/traces/recordings/grant-local/transcript.jsonl
+# transcript sha256: 93d34a34575dce9f9eceb23909b2efa6c872a002bb03ed007347b7431cce400a
+# src=observed: a port command and its reply, or a value read over the port.
+# src=inferred: not on the wire; the only hidden event that explains a later reply.
+# Assumptions, none of them taken from the transcript itself:
+#   - the gate is in its boot state (State::new) at the first hello; the transcript does not say how long the gate had been up
+#   - the world that is running writes its generation plus 0 to 0x81800000 (tests/test_conformance.py: PUBLISH stores a1 at the address its capsule names)
+positron-trace 1
+boot src=inferred seq=2  # first hello of the recording
+mutate gate=ok count=3 src=observed seq=4
+prepare constructor=1 gate=ok issued_generation=1 issued_capability=1 src=observed seq=8
+mutate gate=ok count=6 src=observed seq=9
+activate caller=hart:1 capability=1 generation=1 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match,ownership_exclusive gate=ok src=inferred via=published-generation seq=17  # local PXBECOME launched by the run at seq 14
+observe authority=1 src=observed via=peek seq=17 assumed=authority
+mutate gate=refused reason=bad_state detail=2 src=observed seq=18  # poke refused
+ack caller=port generation=1 gate=ok src=observed seq=19
+finalize generation=1 gate=ok src=observed seq=20
+mutate gate=ok count=2 src=observed seq=21
+boot src=observed seq=23  # the rig restarted the machine
+mutate gate=ok count=3 src=observed seq=26
+prepare constructor=1 gate=ok issued_generation=1 issued_capability=1 src=observed seq=29
+mutate gate=ok count=6 src=observed seq=30
+activate caller=hart:1 capability=1 generation=1 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match,ownership_exclusive gate=ok src=inferred via=published-generation seq=37  # local PXBECOME launched by the run at seq 35
+observe authority=1 src=observed via=peek seq=37 assumed=authority
+mutate gate=refused reason=bad_state detail=2 src=observed seq=38  # poke refused
+deadline src=inferred via=ack-refused seq=39  # host elapsed 363012 us, deadline 150000 us
+timeout src=inferred via=ack-refused seq=39
+ack caller=port generation=1 gate=refused reason=bad_state detail=0 src=observed seq=39
+prepare constructor=none gate=ok issued_generation=2 issued_capability=2 src=observed seq=45

@@ -10,8 +10,9 @@ verdict, and a case where the evidence is missing:
 * `LiveGateTests` — a booted gate driven through refusals, rollbacks and local
   transitions, recorded, projected and checked. Needs QEMU and `build/`.
 
-`python3 -m tests.test_conformance record` re-records the live recordings
-committed under `formal/traces/recordings/live-*/`.
+`python3 -m tests.test_conformance record` re-records the recordings committed
+under `formal/traces/recordings/grant-*/`. The `live-*` recordings beside them
+were made on the gate before constructor grants and cannot be made again.
 """
 
 from __future__ import annotations
@@ -56,7 +57,8 @@ CELL_SIZE = 0x1_0000
 BUILDER_SETTING = CELL_A | 17  # A and B together: the constructor's cell
 SHARED_BASE = 0x8180_0000
 SHARED_SETTING = SHARED_BASE | 16
-IO_SETTING = 0x1000 | 12
+IO_SETTING = 0x1000_1000 | 12  # a virtio slot; the gate reserves the other devices
+OTHER_CELL = 0x8060_0000  # a second confined hart's cell, for a caller nobody named
 SCRATCH = 0x8010_0000
 ENTRY, CODE_AREA = 0x100, 32
 CAPSULE, CAPSULE_LEN = 0x800, 16
@@ -337,6 +339,157 @@ class ProjectionTests(unittest.TestCase):
         script.log.event("trap", {"hart": 1, "cause": 9, "epc": CELL_B})
         self.assertUndetermined(script.prepare(2).done(), "its local become was refused")
 
+    # -- constructor grants and refusal numbers ------------------------------
+
+    def granted(self, world: WorldDescriptor | None = None,
+                lifetime_us: int = 30_000_000) -> Script:
+        """Hart 1 is confined, named in `prepare`, and has a descriptor staged."""
+        cell = {"csr": "pmpcell", "rw": "w", "value": BUILDER_SETTING, "hart": 1}
+        script = self.script().ok("sysreg", cell, BUILDER_SETTING)
+        script.ok("prepare", {"constructor": 1, "lifetime_us": lifetime_us},
+                  {"generation": 1, "capability": 1})
+        if world is not None:
+            script.poke(CELL_B + 0x1000, world.encode())
+        return script
+
+    @staticmethod
+    def frozen(script: Script, hart: int, reason: int, capability: int = 1) -> Script:
+        """The trap event of a hart refused at its PXBECOME ecall."""
+        x = [0] * 32
+        x[10], x[11], x[12], x[17] = capability, CELL_B + 0x1000, 112, LOCAL_BECOME_MAGIC
+        script.log.event("trap", {"hart": hart, "cause": 9, "epc": CELL_B, "tval": reason,
+                                  "snapshot": {"x": x}})
+        return script
+
+    @staticmethod
+    def refusals(projection: conformance.Projection) -> list[tuple[str, str]]:
+        return [(dict(item.fields)["caller"], dict(item.fields)["reason"])
+                for item in projection.events
+                if item.kind == "activate" and dict(item.fields)["gate"] == "refused"]
+
+    def test_the_constructor_argument_is_used_and_nothing_is_assumed(self):
+        launch = {"hart": 1, "pc": CELL_B, "priv": 1,
+                  "regs": {"a0": 1, "a1": CELL_B + 0x1000, "a2": 112, "a7": LOCAL_BECOME_MAGIC}}
+        path = (self.granted(descriptor(1)).ok("run", launch)
+                .ok("ack", {"generation": 1}).ok("finalize", {"generation": 1}).done())
+        projection = conformance.project(path)
+        self.assertEqual(projection.status, "determined", projection.report())
+        prepare = next(item for item in projection.events if item.kind == "prepare")
+        self.assertEqual(dict(prepare.fields)["constructor"], 1)
+        self.assertNotIn("assumed", dict(prepare.fields))
+        self.assertFalse(any("predates" in text for text in projection.assumptions))
+        self.assertEqual(projection.inferred, {"boot": 1, "activate": 1})
+
+    def test_a_remote_only_prepare_is_not_given_a_constructor_once_grants_are_seen(self):
+        # The same wire shape an old recording reads as "hart 1 is the
+        # constructor". Here the refusal number shows the gate checks grants.
+        script = self.local_become(self.script())
+        path = self.frozen(script, 1, 16).activate(1, descriptor(1)).done()
+        projection = conformance.project(path)
+        self.assertEqual(projection.status, "determined", projection.report())
+        self.assertIn("prepare constructor=none", projection.trace)
+        self.assertEqual(self.refusals(projection), [("hart:1", "unauthorized")])
+        self.assertEqual(kinds(projection)[-1], "activate", "the port still activates it")
+
+    def test_an_unnamed_hart_is_refused_and_the_named_one_loses_nothing(self):
+        path = self.frozen(self.granted(descriptor(1)), 3, 16).prepare(2).done()
+        projection = conformance.project(path)
+        self.assertEqual(projection.status, "determined", projection.report())
+        self.assertEqual(self.refusals(projection), [("hart:3", "unauthorized")])
+        self.assertEqual(projection.inferred, {"boot": 1}, "the refusal is on the wire")
+
+    def test_a_stale_refusal_with_the_right_numbers_means_the_grant_ran_out(self):
+        script = self.frozen(self.granted(descriptor(1), lifetime_us=1_000), 1, 15)
+        projection = conformance.project(script.activate(1, descriptor(1)).done())
+        self.assertEqual(projection.status, "determined", projection.report())
+        self.assertEqual(kinds(projection)[-3:], ["grant_expire", "activate", "activate"])
+        self.assertTrue(projection.events[-3].inferred)
+        self.assertEqual(projection.inferred, {"boot": 1, "grant_expire": 1})
+        self.assertEqual(len(projection.expiry_timing), 1)
+
+    def test_a_stale_refusal_for_a_wrong_capability_infers_no_expiry(self):
+        path = self.frozen(self.granted(descriptor(1)), 1, 15, capability=9).done()
+        projection = conformance.project(path)
+        self.assertEqual(projection.status, "determined", projection.report())
+        self.assertEqual(projection.inferred, {"boot": 1})
+        self.assertEqual(self.refusals(projection), [("hart:1", "stale")])
+
+    def test_a_changed_world_makes_the_named_hart_a_displaced_caller(self):
+        shared = {"csr": "pmpshared", "rw": "w", "value": SHARED_SETTING, "hart": 1}
+        script = self.granted(descriptor(1)).ok("sysreg", shared, SHARED_SETTING)
+        projection = conformance.project(self.frozen(script, 1, 16).done())
+        self.assertEqual(projection.status, "determined", projection.report())
+        self.assertEqual(self.refusals(projection), [("hart:1:displaced", "unauthorized")])
+        self.assertNotIn("world", projection.trace.split("attested=")[-1].split()[0],
+                         "both values are in the transcript, so the change is computed")
+
+    def test_bad_args_is_settled_only_by_a_fact_the_transcript_holds(self):
+        # The descriptor names the caller's own hart: `validate` refuses that
+        # before anything is captured, so the identity survives.
+        own = conformance.project(
+            self.frozen(self.granted(descriptor(1, hart=1)), 1, 4).done())
+        self.assertEqual(own.status, "determined", own.report())
+        self.assertIn("entries_legal=0", own.trace)
+        # Nothing the transcript holds explains this one.
+        path = self.frozen(self.granted(descriptor(1)), 1, 4).done()
+        self.assertUndetermined(path, "whether the prepared identity survived")
+
+    def test_a_busy_or_faulting_become_is_undetermined(self):
+        for number in (11, 12):
+            with self.subTest(tval=number):
+                path = self.frozen(self.granted(descriptor(1)), 1, number).done()
+                self.assertUndetermined(path, "does not say whether the transition state")
+
+    def test_a_hash_mismatch_become_spends_the_identity_and_the_grant(self):
+        script = self.frozen(self.granted(descriptor(1)), 1, 14)
+        projection = conformance.project(self.frozen(script, 1, 16).done())
+        self.assertEqual(projection.status, "determined", projection.report())
+        self.assertEqual(kinds(projection)[-3:], ["activate", "abandon", "activate"])
+        self.assertEqual(self.refusals(projection),
+                         [("hart:1", "hash_mismatch"), ("hart:1", "unauthorized")])
+
+    def test_a_refusal_without_its_descriptor_tells_the_phase_or_nothing(self):
+        # Authority is checked before the caller's memory is read, so this
+        # refusal changed nothing whatever the descriptor said.
+        projection = conformance.project(self.frozen(self.granted(), 3, 16).prepare(2).done())
+        self.assertEqual(projection.status, "determined", projection.report())
+        self.assertEqual(projection.unprojected, 1)
+        self.assertEqual(self.refusals(projection), [])
+        self.assertUndetermined(self.frozen(self.granted(), 1, 4).done(),
+                                "descriptor it presented is not in the transcript")
+
+    def test_a_refused_local_acknowledgement_is_projected_and_changes_nothing(self):
+        x = [0] * 32
+        x[10], x[17] = 9, LOCAL_ACK_MAGIC
+        script = self.script().prepare(1).activate(1, descriptor(1))
+        script.log.event("trap", {"hart": 2, "cause": 8, "epc": CELL_A + ENTRY, "tval": 15,
+                                  "snapshot": {"x": x}})
+        projection = conformance.project(script.ok("ack", {"generation": 1}).done())
+        self.assertEqual(projection.status, "determined", projection.report())
+        self.assertIn("ack caller=hart:2 generation=9 gate=refused reason=stale", projection.trace)
+        self.assertEqual(kinds(projection)[-2:], ["ack", "ack"])
+
+    def test_a_recording_that_lost_frames_is_undetermined(self):
+        # A refused local call is on the wire only as a trap event. If the
+        # gate abandoned a frame, that event may be the one that is missing.
+        drops = {"csr": "portdrops", "rw": "r", "value": None, "hart": 0}
+        whole = self.granted(descriptor(1)).ok("sysreg", drops, 0).prepare(2).done()
+        self.assertEqual(conformance.project(whole).status, "determined")
+        self.folder = tempfile.mkdtemp(dir=self.folder)
+        lossy = self.granted(descriptor(1)).ok("sysreg", drops, 2).prepare(2).done()
+        self.assertUndetermined(lossy, "a reply or a trap event may be missing")
+
+    def test_a_refused_nomination_is_marked_inadmissible_from_the_wire(self):
+        script = self.script()
+        script.nak("prepare", {"constructor": 7, "lifetime_us": 30_000_000}, "bad_args", 7)
+        script.nak("prepare", {"constructor": 3, "lifetime_us": 30_000_000}, "bad_args", 3)
+        projection = conformance.project(script.prepare(1).done())
+        self.assertEqual(projection.status, "determined", projection.report())
+        self.assertIn("prepare constructor=7 admissible=0 gate=refused", projection.trace)
+        self.assertIn("prepare constructor=3 admissible=0 gate=refused", projection.trace,
+                      "hart 3 has no cell since boot")
+        self.assertNotIn("attested=admissible", projection.trace)
+
     # -- published generations -----------------------------------------------
 
     def test_a_published_generation_is_compared_and_marked_assumed(self):
@@ -413,6 +566,13 @@ class CheckerTests(unittest.TestCase):
             "reject-capability-reissued": (9, "gate issued generation 1; the model issues 2"),
             "reject-early-rollback": (7, "the model has no such step here"),
             "reject-wrong-refusal-reason": (5, "the model state calls for bad_state"),
+            "reject-displaced-hart-activates":
+                (6, "it would freeze the caller with unauthorized"),
+            "reject-expired-grant-activates": (7, "it would freeze the caller with stale"),
+            "reject-unnamed-hart-told-stale": (7, "the model state calls for unauthorized"),
+            "reject-grant-survives-rollback": (9, "the model state calls for unauthorized"),
+            "reject-inadmissible-nomination-accepted":
+                (5, "fails its own argument checks"),
         }
         for name, (line, message) in expected.items():
             with self.subTest(trace=name):
@@ -463,6 +623,60 @@ class CheckerTests(unittest.TestCase):
         verdict = self.check_transcript(recording(0))
         self.assertEqual(verdict.status, conformance.DISAGREE, verdict.text)
         self.assertIn("effect", verdict.text)
+
+    # -- constructor grants ---------------------------------------------------
+
+    granted, frozen = ProjectionTests.granted, staticmethod(ProjectionTests.frozen)
+
+    def test_refused_local_becomes_agree_and_a_wrong_number_does_not(self):
+        def recording(unnamed: int, named: int) -> str:
+            script = self.frozen(self.granted(descriptor(1), lifetime_us=1_000), 3, unnamed)
+            return self.frozen(script, 1, named).activate(1, descriptor(1)).done()
+
+        verdict = self.check_transcript(recording(16, 15))
+        self.assertTrue(verdict.agrees, verdict.text)
+        self.assertEqual(lean_summary(verdict.text)["refusal_reasons"], 2)
+        # Hart 3 was never named: STALE is the answer for an expired grant.
+        verdict = self.check_transcript(recording(15, 15))
+        self.assertEqual(verdict.status, conformance.DISAGREE, verdict.text)
+        self.assertIn("calls for unauthorized", verdict.text)
+
+    def test_a_named_hart_in_its_own_world_told_unauthorized_is_reported(self):
+        path = self.frozen(self.granted(descriptor(1)), 1, 16).done()
+        verdict = self.check_transcript(path)
+        self.assertEqual(verdict.status, conformance.DISAGREE, verdict.text)
+        self.assertIn("gate refused (unauthorized); the model accepts", verdict.text)
+
+    def test_a_confined_nomination_refused_is_reported(self):
+        cell = {"csr": "pmpcell", "rw": "w", "value": BUILDER_SETTING, "hart": 1}
+        path = (self.script().ok("sysreg", cell, BUILDER_SETTING)
+                .nak("prepare", {"constructor": 1, "lifetime_us": 30_000_000}, "bad_args", 1)
+                .done())
+        verdict = self.check_transcript(path)
+        self.assertEqual(verdict.status, conformance.DISAGREE, verdict.text)
+        self.assertIn("gate refused (bad_args); the model accepts", verdict.text)
+
+    def test_an_activation_after_a_spent_grant_is_reported(self):
+        script = self.frozen(self.granted(descriptor(1)), 1, 14)
+        verdict = self.check_transcript(script.activate(1, descriptor(1)).done())
+        self.assertEqual(verdict.status, conformance.DISAGREE, verdict.text)
+        self.assertIn("gate accepted; the model refuses", verdict.text)
+
+    def test_a_tampered_refusal_number_in_a_real_recording_is_rejected(self):
+        source = REPO / "formal/traces/recordings/grant-refusals/transcript.jsonl"
+        self.assertTrue(self.check_transcript(str(source), publish=(SHARED_BASE, 0)).agrees)
+        records = [json.loads(line) for line in source.read_text().splitlines()]
+        target = next(r for r in records if r["name"] == "trap" and r["args"]["hart"] == 3)
+        self.assertEqual(target["args"]["tval"], 16)
+        target["args"]["tval"] = 13
+        folder = Path(tempfile.mkdtemp(dir=self.folder))
+        shutil.copytree(str(source) + ".blobs", folder / "transcript.jsonl.blobs")
+        tampered = folder / "transcript.jsonl"
+        tampered.write_text("".join(json.dumps(r) + "\n" for r in records))
+        verdict = self.check_transcript(str(tampered), publish=(SHARED_BASE, 0))
+        self.assertEqual(verdict.status, conformance.DISAGREE, verdict.text)
+        self.assertIn(f"seq={target['seq']}", verdict.text)
+        self.assertIn("calls for unauthorized", verdict.text)
 
     def test_a_busy_activation_is_inconclusive(self):
         facts = " ".join(f"{name}=1" for name in conformance.FACTS)
@@ -661,9 +875,9 @@ class Session:
     def call(self, verb, *args, **named):
         """Issue a verb, asking again while the gate answers BUSY.
 
-        Every port verb takes the transition lock with a single attempt, and
-        the parked harts' actuator loops take the same lock to poll the
-        deadline. A spurious BUSY is therefore ordinary; each one is recorded.
+        The gate at 88c9df4 took the transition lock with a single attempt and
+        could answer BUSY to any verb. The current gate waits a bounded time,
+        so a BUSY here is rare; each one is still recorded.
         """
         for _ in range(50):
             try:
@@ -691,27 +905,52 @@ class Session:
             time.sleep(0.005)
         raise AssertionError(f"generation {generation} was never published")
 
-    def frozen(self, hart: int, timeout: float = 3.0) -> bool:
+    def frozen(self, hart: int, reason: Nak, timeout: float = 3.0) -> None:
+        """Wait for `hart` to freeze at its ecall with `reason` in `tval`."""
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
             for item in self.rig.poll_events(0.05):
                 if item.name == "trap" and item.fields.get("hart") == hart:
-                    return True
-        return False
+                    got = item.fields.get("tval")
+                    if got != reason:
+                        raise AssertionError(
+                            f"hart {hart} froze with tval {got}, expected {reason.name}")
+                    return
+        raise AssertionError(f"hart {hart} was never reported frozen")
 
-    def launch_constructor(self, capability: int, world: WorldDescriptor) -> None:
-        """Hart 1, confined to A and B, invokes PXBECOME from B for a successor in A."""
+    def confine(self, hart: int = 1, cell: int = BUILDER_SETTING) -> None:
+        """Give a hart the world a grant will bind. Finalize clears it again."""
+        self.call(self.rig.sysreg, "pmpcell", "w", cell, hart=hart)
+        self.call(self.rig.sysreg, "pmpshared", "w", SHARED_SETTING, hart=hart)
+
+    def become(self, capability: int, world: WorldDescriptor, hart: int = 1,
+               base: int = CELL_B) -> None:
+        """`hart` invokes PXBECOME from `base`, presenting `world`."""
         rig, call = self.rig, self.call
-        call(rig.poke, CELL_B, BECOME)
-        call(rig.poke, CELL_B + 0x1000, world.encode())
-        call(rig.poke, CELL_B + 0x1800, bytes(8))
-        call(rig.sysreg, "pmpcell", "w", BUILDER_SETTING, hart=1)
-        call(rig.sysreg, "pmpshared", "w", SHARED_SETTING, hart=1)
-        call(rig.run, 1, CELL_B, {
-            "a0": capability, "a1": CELL_B + 0x1000, "a2": 112, "a3": CELL_B | 16,
-            "a4": CELL_B + 0x1800, "a5": 0xBEEF, "sp": CELL_B + CELL_SIZE,
+        call(rig.poke, base, BECOME)
+        call(rig.poke, base + 0x1000, world.encode())
+        call(rig.poke, base + 0x1800, bytes(8))
+        call(rig.run, hart, base, {
+            "a0": capability, "a1": base + 0x1000, "a2": 112, "a3": base | 16,
+            "a4": base + 0x1800, "a5": 0xBEEF, "sp": base + CELL_SIZE,
             "a7": LOCAL_BECOME_MAGIC,
         }, Priv.S)
+
+    def complete(self) -> None:
+        """Every frame the gate sent arrived: no reply or trap event is missing."""
+        if self.call(self.rig.sysreg, "portdrops") != 0:
+            raise AssertionError("the gate abandoned a frame during the recording")
+
+    def handoff(self, generation: int) -> None:
+        """The successor published; the operator acknowledges and finalizes."""
+        self.published(generation)
+        self.refused(Nak.BAD_STATE, self.rig.poke, SCRATCH, b"\x5a")
+        self.call(self.rig.ack, generation)
+        self.call(self.rig.finalize, generation)
+        # The next constructor's cell contains this world's cell, and a local
+        # become is refused while another running hart holds part of it.
+        self.call(self.rig.park, 2)
+        self.call(self.rig.poke, SHARED_BASE, bytes(8))
 
 
 def drive_remote(session: Session) -> None:
@@ -791,57 +1030,133 @@ def drive_remote(session: Session) -> None:
     refused(Nak.BAD_STATE, rig.ack, owner.generation)
     call(rig.finalize, owner.generation)
     call(rig.poke, SCRATCH, b"\x5a")
+    session.complete()
 
 
-def drive_local(session: Session) -> bool:
-    """A local become that is acknowledged, then one that rolls back.
-
-    Returns False if this gate refuses a local become that `prepare` did not
-    grant, which is what the constructor-hart protocol change will do.
-    """
+def drive_local(session: Session) -> None:
+    """A granted local become that is acknowledged, then one that rolls back."""
     rig, call = session.rig, session.call
     to_shared = struct.pack("<Q", SHARED_BASE)
-    for acknowledged in (True, False):
-        session.reset()
-        call(rig.poke, SHARED_BASE, bytes(8))
-        identity = call(rig.prepare)
-        world = session.stage(CELL_A, identity.generation, PUBLISH, to_shared,
-                              deadline_us=5_000_000 if acknowledged else 150_000)
-        session.launch_constructor(identity.capability, world)
-        try:
-            session.published(identity.generation, timeout=1.5)
-        except AssertionError:
-            if session.frozen(1, timeout=0.5):
-                return False
-            raise
-        session.refused(Nak.BAD_STATE, rig.poke, SCRATCH, b"\x5a")
-        if acknowledged:
-            call(rig.ack, identity.generation)
-            call(rig.finalize, identity.generation)
-        else:
-            time.sleep(0.35)
-            session.refused(Nak.BAD_STATE, rig.ack, identity.generation)
-            if int.from_bytes(call(rig.peek, CELL_B + 0x1800, 8), "little") != 0xBEEF:
-                raise AssertionError("the constructor did not resume after its ecall")
-            call(rig.prepare)
-    return True
+    call(rig.poke, SHARED_BASE, bytes(8))
 
+    session.confine()
+    kept = call(rig.prepare, 1)
+    world = session.stage(CELL_A, kept.generation, PUBLISH, to_shared, deadline_us=5_000_000)
+    session.become(kept.capability, world)
+    session.handoff(kept.generation)
 
-def drive_local_refused(session: Session) -> None:
-    """A local become the gate refuses: the constructor freezes at its ecall."""
-    rig, call = session.rig, session.call
-    identity = call(rig.prepare)
-    world = session.stage(CELL_A, identity.generation, SPIN)
-    session.launch_constructor(identity.capability, replace(world, cell_hash=bytes(32)))
-    if not session.frozen(1):
-        raise AssertionError("the refused constructor was never reported frozen")
+    session.reset()
+    call(rig.poke, SHARED_BASE, bytes(8))
+    session.confine()
+    lost = call(rig.prepare, 1)
+    world = session.stage(CELL_A, lost.generation, PUBLISH, to_shared, deadline_us=150_000)
+    session.become(lost.capability, world)
+    session.published(lost.generation)
+    session.refused(Nak.BAD_STATE, rig.poke, SCRATCH, b"\x5a")
+    time.sleep(0.35)
+    session.refused(Nak.BAD_STATE, rig.ack, lost.generation)
+    if int.from_bytes(call(rig.peek, CELL_B + 0x1800, 8), "little") != 0xBEEF:
+        raise AssertionError("the constructor did not resume after its ecall")
+    # The rollback spent the grant with the identity: the operator starts again.
     call(rig.prepare)
+    session.complete()
+
+
+def drive_refusals(session: Session) -> None:
+    """Every way the gate refuses a local become, and what stays usable after."""
+    rig, call, refused = session.rig, session.call, session.refused
+    to_shared = struct.pack("<Q", SHARED_BASE)
+    call(rig.poke, SHARED_BASE, bytes(8))
+
+    # Nothing is prepared: no hart holds a grant.
+    session.confine()
+    world = session.stage(CELL_A, 1, PUBLISH, to_shared, deadline_us=5_000_000)
+    session.become(1, world)
+    session.frozen(1, Nak.UNAUTHORIZED)
+
+    # A remote-only identity. The constructor is refused; the port is not.
+    remote = call(rig.prepare)
+    world = session.stage(CELL_A, remote.generation, PUBLISH, to_shared, deadline_us=5_000_000)
+    session.become(remote.capability, world)
+    session.frozen(1, Nak.UNAUTHORIZED)
+    call(rig.activate, remote.capability, world)
+    session.handoff(remote.generation)
+
+    # Hart 1 is named. Hart 3, confined elsewhere, knows the capability and
+    # asks first. Its refusal costs hart 1 nothing.
+    session.confine()
+    session.confine(3, OTHER_CELL | 17)
+    named = call(rig.prepare, 1)
+    world = session.stage(CELL_A, named.generation, PUBLISH, to_shared, deadline_us=5_000_000)
+    session.become(named.capability, world, hart=3, base=OTHER_CELL + CELL_SIZE)
+    session.frozen(3, Nak.UNAUTHORIZED)
+    session.become(named.capability, world)
+    session.handoff(named.generation)
+
+    # A grant that runs out. The identity is still the operator's to activate.
+    session.confine()
+    brief = call(rig.prepare, 1, 1_000)
+    world = session.stage(CELL_A, brief.generation, PUBLISH, to_shared, deadline_us=5_000_000)
+    time.sleep(0.05)
+    session.become(brief.capability, world)
+    session.frozen(1, Nak.STALE)
+    call(rig.activate, brief.capability, world)
+    session.handoff(brief.generation)
+
+    # The grant binds the world the constructor held when it was named. Change
+    # the world and the hart is refused; put it back and the same grant works.
+    session.confine()
+    bound = call(rig.prepare, 1)
+    world = session.stage(CELL_A, bound.generation, PUBLISH, to_shared, deadline_us=5_000_000)
+    call(rig.sysreg, "pmpshared", "w", 0, hart=1)
+    session.become(bound.capability, world)
+    session.frozen(1, Nak.UNAUTHORIZED)
+    call(rig.sysreg, "pmpshared", "w", SHARED_SETTING, hart=1)
+    session.become(bound.capability, world)
+    session.handoff(bound.generation)
+
+    # A live grant does not take the identity away from the operator.
+    session.confine()
+    shared = call(rig.prepare, 1)
+    world = session.stage(CELL_A, shared.generation, PUBLISH, to_shared, deadline_us=5_000_000)
+    call(rig.activate, shared.capability, world)
+    session.handoff(shared.generation)
+
+    # A descriptor the gate rejects, corrected and retried inside one grant.
+    session.confine()
+    retried = call(rig.prepare, 1)
+    world = session.stage(CELL_A, retried.generation, PUBLISH, to_shared, deadline_us=5_000_000)
+    session.become(retried.capability, replace(world, hart=1))
+    session.frozen(1, Nak.BAD_ARGS)
+    session.become(retried.capability + 1, world)
+    session.frozen(1, Nak.STALE)
+    session.become(retried.capability, world)
+    session.handoff(retried.generation)
+
+    # Nominations the gate does not accept allocate nothing.
+    refused(Nak.BAD_ARGS, rig.prepare, 3)       # finalize left hart 3 unconfined
+    refused(Nak.BAD_ARGS, rig.prepare, 7)       # no such hart
+    session.confine()
+    refused(Nak.BAD_ARGS, rig.prepare, 1, 999)  # under a millisecond
+
+    # Staged bytes that do not match: the refusal consumes identity and grant.
+    spent = call(rig.prepare, 1)
+    world = session.stage(CELL_A, spent.generation, PUBLISH, to_shared, deadline_us=5_000_000)
+    session.become(spent.capability, replace(world, cell_hash=bytes(32)))
+    session.frozen(1, Nak.HASH_MISMATCH)
+    session.become(spent.capability, world)
+    session.frozen(1, Nak.UNAUTHORIZED)
+    refused(Nak.BAD_STATE, rig.activate, spent.capability, world)
+    fresh = call(rig.prepare)
+    if fresh.generation != spent.generation + 1:
+        raise AssertionError("a refused nomination or activation allocated an identity")
+    session.complete()
 
 
 LIVE_SCENARIOS = {
-    "live-remote": drive_remote,
-    "live-local": drive_local,
-    "live-local-refused": drive_local_refused,
+    "grant-port": drive_remote,
+    "grant-local": drive_local,
+    "grant-refusals": drive_refusals,
 }
 
 
@@ -885,7 +1200,7 @@ class LiveGateTests(unittest.TestCase):
         return lean_summary(verdict.text)
 
     def test_port_refusals_and_rollbacks_agree_with_the_model(self):
-        _, projection = self.checked("live-remote")
+        _, projection = self.checked("grant-port")
         summary = self.agree(projection)
         self.assertEqual(projection.inferred,
                          {"boot": 1, "abandon": 1, "deadline": 2, "timeout": 2, "ack": 1})
@@ -895,18 +1210,28 @@ class LiveGateTests(unittest.TestCase):
         self.assertEqual(refusals, 21)
         self.assertGreaterEqual(summary["refusal_reasons"], refusals)
 
-    def test_local_becomes_agree_with_the_model(self):
-        granted, projection = self.checked("live-local")
-        if not granted:
-            self.skipTest("this gate refuses a local become that prepare did not grant; "
-                          "re-record with the constructor argument")
+    def test_granted_local_becomes_agree_with_the_model(self):
+        _, projection = self.checked("grant-local")
         self.agree(projection)
-        self.assertEqual(projection.inferred.get("activate"), 2)
-        self.assertEqual(projection.inferred.get("timeout"), 1)
+        self.assertEqual(projection.inferred,
+                         {"boot": 1, "activate": 2, "deadline": 1, "timeout": 1})
+        self.assertFalse(any("predates" in text for text in projection.assumptions),
+                         "the constructor is the one `prepare` named, not an assumption")
+        self.assertEqual(projection.trace.count("prepare constructor=1 gate=ok"), 2)
 
-    def test_a_refused_local_become_is_undetermined(self):
-        _, projection = self.checked("live-local-refused")
-        self.assertEqual(projection.status, "undetermined", projection.report())
+    def test_refused_local_becomes_are_settled_by_their_refusal_number(self):
+        _, projection = self.checked("grant-refusals")
+        summary = self.agree(projection)
+        used = {name: count for name, count in projection.used.items()
+                if name.startswith("become:") or name == "prepare:bad_args"}
+        self.assertEqual(used, {"become:unauthorized": 5, "become:stale": 2,
+                                "become:bad_args": 1, "become:hash_mismatch": 1,
+                                "prepare:bad_args": 3})
+        self.assertEqual(projection.inferred,
+                         {"boot": 1, "activate": 3, "grant_expire": 1, "abandon": 1})
+        self.assertEqual(projection.unprojected, 0)
+        self.assertIn("caller=hart:1:displaced", projection.trace)
+        self.assertGreaterEqual(summary["refusal_reasons"], 9 + 3)
 
 
 def main(argv: list[str]) -> int:

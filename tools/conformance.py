@@ -16,12 +16,18 @@ first event where model and gate disagree.
 What is observed and what is inferred
 -------------------------------------
 
-A transcript records operator-port commands and their replies. Three things
+A transcript records operator-port commands and their replies. Four things
 the engine does never appear as commands:
 
 * the deadline rollback of a provisional successor;
-* an acknowledgement a successor makes for itself through `ecall`; and
-* a local become, where a constructor hart activates through `ecall`.
+* an acknowledgement a successor makes for itself through `ecall`;
+* a local become that succeeds, where a constructor hart activates through
+  `ecall` and simply stops; and
+* the moment a constructor grant's lifetime runs out.
+
+A local call the gate *refuses* is on the wire: the caller freezes, and the
+trap event carries the refusal's number in `tval` and the call's arguments in
+its register snapshot. Those are projected as observed events.
 
 The projection therefore tracks which phases are *consistent with the wire*.
 Every reply narrows that set: `prepare` is accepted only in RUNNING or
@@ -87,6 +93,13 @@ ENVIRONMENTAL_REASONS = {"busy", "access_fault"}
 GUARDED_VERBS = {"poke", "run", "park", "route", "tick"}
 
 LOCAL_BECOME_MAGIC = 0x5058_4245_434F_4D45  # a7 of the PXBECOME ecall
+LOCAL_ACK_MAGIC = 0x5058_4143_4B4E_4F57  # a7 of the PXACKNOW ecall
+#: `verbs.rs::refusal`: the number a refused local caller freezes with, in `tval`.
+NAK_REASON = {4: "bad_args", 11: "busy", 12: "access_fault", 13: "bad_state",
+              14: "hash_mismatch", 15: "stale", 16: "unauthorized"}
+#: The PMP world a grant binds (`transition.rs::world_of`).
+PMP_CSRS = ("pmpcell", "pmpio", "pmpshared")
+PMP_NUMBERS = {0x7C0: "pmpcell", 0x7C1: "pmpio", 0x7C2: "pmpshared"}
 DESCRIPTOR_LEN = 112
 CELL_MIN_SHIFT, CELL_MAX_SHIFT = 12, 24  # pmp.rs, transition.rs
 DEADLINE_MIN_US, DEADLINE_MAX_US = 1_000, 10_000_000  # transition.rs
@@ -201,6 +214,8 @@ class Event:
     comment: str = ""
     #: For an inferred `deadline`: (host microseconds since activate, deadline_us).
     timing: tuple[int, int] | None = None
+    #: For an inferred `grant_expire`: (host microseconds since prepare, lifetime_us).
+    lifetime: tuple[int, int] | None = None
 
     @property
     def inferred(self) -> bool:
@@ -231,9 +246,23 @@ class Candidate:
 
 @dataclass(frozen=True)
 class Prepared:
+    """The identity `prepare` issued and the gate's grant for it.
+
+    The gate keeps the grant until finalize, rollback or the next prepare, so
+    this value stays on a hypothesis through PROVISIONAL and ACKNOWLEDGED.
+    """
+
     generation: int
     capability: int
     grant: int | None
+    seq: int = 0
+    t_wall: float = 0.0
+    #: None when the recording predates the constructor argument.
+    lifetime_us: int | None = None
+    expired: bool = False
+    #: `[pmpcell, pmpio, pmpshared]` of the constructor when it was named;
+    #: None where the transcript does not say.
+    world: tuple = (None, None, None)
 
 
 @dataclass(frozen=True)
@@ -276,6 +305,10 @@ class Projection:
     inferred: dict[str, int] = field(default_factory=dict)
     #: (host microseconds between activate and the evidence, deadline_us)
     rollback_timing: list[tuple[int, int]] = field(default_factory=list)
+    #: (host microseconds between prepare and the refusal, lifetime_us)
+    expiry_timing: list[tuple[int, int]] = field(default_factory=list)
+    #: Refused local calls that tell the phase but could not be made model events.
+    unprojected: int = 0
     stale_publications: int = 0
     #: How often one reply had more than one hidden explanation.
     branches: int = 0
@@ -318,6 +351,14 @@ class Projection:
                 f"  inferred rollbacks: {len(self.rollback_timing)}; host clock shows the "
                 f"deadline already past for {late} (smallest margin {margin} us; "
                 "t_wall is advisory and excludes the activate round trip)")
+        if self.expiry_timing:
+            late = sum(1 for elapsed, lifetime in self.expiry_timing if elapsed >= lifetime)
+            lines.append(
+                f"  inferred grant expiries: {len(self.expiry_timing)}; host clock shows the "
+                f"lifetime already past for {late} (t_wall is advisory)")
+        if self.unprojected:
+            lines.append(f"  refused local calls not made into events (arguments not in the "
+                         f"transcript; the phase is unchanged): {self.unprojected}")
         if self.branches:
             settled = ("later replies ruled out all but one" if self.status == "determined"
                        else "later replies did not settle them")
@@ -374,9 +415,19 @@ class Projector:
         self.transitions = 0
         self.stopped = False
         self.resumed_at: int | None = None
-        self.launches: dict[int, dict] = {}  # capability -> PXBECOME `run` record
+        self.launches: dict[int, dict] = {}  # hart -> its latest PXBECOME `run`
         self.descriptors: dict[int, dict] = {}  # address -> descriptor poked there
-        self.grants: dict[int, int] = {}  # prepare seq -> constructor hart
+        #: The recording shows the gate checking grants: a `prepare` names a
+        #: constructor, or a frozen caller reports a refusal number.
+        self.grant_era = False
+        #: Only for a recording that predates grants: prepare seq -> the hart
+        #: the operator then launched with the PXBECOME arguments.
+        self.grants: dict[int, int] = {}
+        #: What the transcript says each hart's PMP world is.
+        self.pmp: dict[tuple[int, str], int] = {}
+        self.pmp_zero = False  # unlisted entries are zero (true after boot)
+        self.pmp_written: dict[tuple[int, str], int] = {}  # -> seq of last write
+        self.unprojected = 0
         if publish is not None:
             self.assumptions.append(
                 f"the world that is running writes its generation plus {publish[1]} to "
@@ -404,7 +455,7 @@ class Projector:
     # -- hidden events -----------------------------------------------------
 
     def _hidden_steps(self, h: Hypothesis, record, via: str) -> list[Hypothesis]:
-        """Everything the gate can do from `h` without a port command."""
+        """Everything the gate can do to the phase from `h` without a port command."""
         steps: list[Hypothesis] = []
         seq = record.seq
         if h.tag == PROVISIONAL and h.candidate is not None:
@@ -422,17 +473,39 @@ class Projector:
                 h, tag=RUNNING, prepared=None, candidate=None,
                 discarded=h.discarded | {h.candidate.generation},
             ).add(event("timeout", src="inferred", via=via, seq=seq)))
-        elif h.tag == PREPARED and h.prepared is not None and h.prepared.grant is not None:
+        elif (h.tag == PREPARED and h.prepared is not None and h.prepared.grant is not None
+              and not h.prepared.expired):
             local = self._local_activation(h, record, via)
             if local is not None:
                 steps.append(local)
         return steps
 
+    def _grant_steps(self, h: Hypothesis, record, via: str) -> list[Hypothesis]:
+        """The one hidden change to a grant: its lifetime runs out.
+
+        Kept apart from `_hidden_steps`: nothing but a refused local become
+        depends on it, so no other reply is ever explained by it.
+        """
+        prepared = h.prepared
+        if (prepared is None or prepared.grant is None or prepared.expired
+                or prepared.lifetime_us is None):
+            return []
+        elapsed = int(round((record.t_wall - prepared.t_wall) * 1_000_000))
+        return [replace(h, prepared=replace(prepared, expired=True)).add(replace(event(
+            "grant_expire",
+            f"host elapsed {elapsed} us since prepare, lifetime {prepared.lifetime_us} us",
+            src="inferred", via=via, seq=record.seq),
+            lifetime=(elapsed, prepared.lifetime_us)))]
+
     def _local_activation(self, h: Hypothesis, record, via: str) -> Hypothesis | None:
         """A local become by the granted hart, if its descriptor is on the wire."""
         prepared = h.prepared
-        launch = self.launches.get(prepared.capability)
-        descriptor = self.descriptors.get(launch["descriptor_addr"]) if launch else None
+        launch = self.launches.get(prepared.grant)
+        if launch is None or launch["capability"] != prepared.capability:
+            return None
+        if self._world(h) == "changed":
+            return None
+        descriptor = self.descriptors.get(launch["descriptor_addr"])
         if descriptor is None:
             self._undetermined(
                 f"seq {record.seq}: a local become by hart {prepared.grant} would explain "
@@ -450,27 +523,35 @@ class Projector:
             io=bool(descriptor.get("io_cell", 0)), **facts, attested=",".join(attested),
             gate="ok", src="inferred", via=via, seq=record.seq))
 
-    def _explain(self, h: Hypothesis, allowed: set[str], record, via: str,
+    def _explain(self, h: Hypothesis, fits, record, via: str, steps,
                  depth: int = 3) -> list[Hypothesis]:
-        if h.tag in allowed:
+        if fits(h):
             return [h]
         if depth == 0:
             return []
         found: list[Hypothesis] = []
-        for step in self._hidden_steps(h, record, via):
-            found += self._explain(step, allowed, record, via, depth - 1)
+        for step in steps(h, record, via):
+            found += self._explain(step, fits, record, via, steps, depth - 1)
         return found
 
-    def _require(self, allowed: Iterable[str], record, via: str) -> None:
-        """Keep only explanations whose phase is in `allowed`, adding hidden events.
+    def _require(self, allowed, record, via: str, *, grant: bool = False) -> None:
+        """Keep only explanations that fit this record, adding hidden events.
 
-        If nothing fits, the explanations are left as they were. The event that
-        follows then contradicts the model, and the Lean checker reports it.
+        `allowed` is a set of phase tags, or a test on a hypothesis. If nothing
+        fits, the explanations are left as they were. The event that follows
+        then contradicts the model, and the Lean checker reports it.
         """
-        allowed = set(allowed)
+        if callable(allowed):
+            fits = allowed
+        else:
+            tags = set(allowed)
+
+            def fits(h: Hypothesis) -> bool:
+                return h.tag in tags
+        steps = self._grant_steps if grant else self._hidden_steps
         explained: list[Hypothesis] = []
         for h in self.hyps:
-            explained += self._explain(h, allowed, record, via)
+            explained += self._explain(h, fits, record, via, steps)
         if not explained:
             return
         if len(explained) > MAX_HYPOTHESES:
@@ -478,27 +559,75 @@ class Projector:
             explained = explained[:MAX_HYPOTHESES]
         if len(explained) > len(self.hyps):
             self.branches += 1
+        if not grant and any(new is not old for new, old in zip(explained, self.hyps)):
+            # A hidden activation, acknowledgement or rollback rewrote PMP worlds.
+            self._forget_worlds()
         self.hyps = explained
+
+    # -- PMP worlds, as far as the transcript shows them ---------------------
+
+    def _pmp(self, hart: int, csr: str) -> int | None:
+        return self.pmp.get((hart, csr), 0 if self.pmp_zero else None)
+
+    def _forget_worlds(self) -> None:
+        self.pmp.clear()
+        self.pmp_zero = False
+
+    def _world(self, h: Hypothesis) -> str:
+        """Whether the constructor still holds the world its grant bound.
+
+        `intact`, `changed`, or `unknown` when the operator wrote one of the
+        three registers after the `prepare` and the transcript does not hold
+        both the old and the new value.
+        """
+        prepared = h.prepared
+        if prepared is None or prepared.grant is None or prepared.lifetime_us is None:
+            return "intact"
+        if h.candidate is not None and h.candidate.hart == prepared.grant:
+            return "unknown"  # activation installed the successor's world on that hart
+        status = "intact"
+        for csr, before in zip(PMP_CSRS, prepared.world):
+            if self.pmp_written.get((prepared.grant, csr), -1) <= prepared.seq:
+                continue
+            now = self._pmp(prepared.grant, csr)
+            if before is None or now is None:
+                status = "unknown"
+            elif now != before:
+                return "changed"
+        return status
 
     # -- records -----------------------------------------------------------
 
     def prescan(self, records: list) -> None:
-        """Find PXBECOME launches, so the `prepare` before each can name its hart."""
+        """Decide whether the recording shows grants, and if not, who built.
+
+        The gate's version numbers did not change when grants arrived, so the
+        recording itself has to show which contract it was made under. A
+        recording with no sign of grants in which the operator launches a hart
+        with the PXBECOME arguments is read the old way: that hart is taken as
+        the constructor, and the trace marks the field `assumed`.
+        """
         prepares: dict[int, int] = {}
+        launched: dict[int, int] = {}
         for record in records:
-            if record.dir != "cmd" or not record.ok:
+            if record.dir == "evt" and record.name == "trap":
+                if (record.args.get("cause") in (ECALL_FROM_U, ECALL_FROM_S)
+                        and record.args.get("tval") in NAK_REASON):
+                    self.grant_era = True
+            if record.dir != "cmd":
+                continue
+            if record.name == "prepare" and record.args.get("constructor") is not None:
+                self.grant_era = True
+            if not record.ok:
                 continue
             if record.name == "prepare" and isinstance(record.result, dict):
                 prepares[record.result.get("capability")] = record.seq
             elif record.name == "run":
                 regs = record.args.get("regs") or {}
                 if regs.get("a7") == LOCAL_BECOME_MAGIC and regs.get("a0") in prepares:
-                    self.launches[regs["a0"]] = {
-                        "seq": record.seq, "hart": record.args.get("hart"),
-                        "capability": regs["a0"], "descriptor_addr": regs.get("a1"),
-                        "t_wall": record.t_wall,
-                    }
-                    self.grants[prepares[regs["a0"]]] = record.args.get("hart")
+                    launched[prepares[regs["a0"]]] = record.args.get("hart")
+        if not self.grant_era:
+            self.grants = launched
 
     def feed(self, record) -> None:
         if self.stopped:
@@ -542,8 +671,11 @@ class Projector:
                 "hidden-event sequence still fitted the wire")
         self.direct.clear()
         self.last_published = None
-        self.launches = {c: l for c, l in self.launches.items() if l["seq"] > record.seq}
+        self.launches.clear()
         self.descriptors.clear()
+        self.pmp.clear()
+        self.pmp_zero = True
+        self.pmp_written.clear()
         self._count(record.name)
         if record.name == "reset":
             boot = event("boot", "the rig restarted the machine", src="observed", seq=record.seq)
@@ -593,11 +725,22 @@ class Projector:
     def _phase_of(self, record) -> set[str] | None:
         return PHASE_CODE.get((record.meta or {}).get("detail"))
 
+    def _admissible(self, constructor: int, lifetime: int | None) -> bool | None:
+        """`transition::prepare`'s checks on a nomination; None when not on the wire."""
+        harts = (self.hello or {}).get("nharts")
+        if harts is not None and not 0 <= constructor < harts:
+            return False
+        if lifetime is not None and lifetime < DEADLINE_MIN_US:
+            return False
+        cell = self._pmp(constructor, "pmpcell")
+        if cell is None:
+            return None
+        # A nonzero value is one the gate accepted in a `sysreg` write.
+        return cell != 0
+
     def _prepare(self, record, error) -> None:
-        constructor, assumed = None, None
-        for key in ("constructor", "constructor_hart", "hart"):
-            if record.args.get(key) is not None:
-                constructor = record.args[key]
+        constructor, assumed = record.args.get("constructor"), None
+        lifetime = record.args.get("lifetime_us")
         if constructor is None and record.seq in self.grants:
             constructor, assumed = self.grants[record.seq], "constructor"
             self.assumptions.append(
@@ -607,19 +750,35 @@ class Projector:
         elif constructor is None and self.constructor_hart is not None:
             constructor, assumed = self.constructor_hart, "constructor"
         fields = {"constructor": "none" if constructor is None else constructor}
+        named = constructor is not None and assumed is None
+        admissible = self._admissible(constructor, lifetime) if named else True
         if error is None:
             self._require(OPEN, record, "prepare-accepted")
             identity = record.result
-            self._all(event("prepare", **fields, gate="ok",
+            self._all(event("prepare", **fields,
+                            admissible=False if admissible is False else None, gate="ok",
                             issued_generation=identity["generation"],
                             issued_capability=identity["capability"],
                             src="observed", seq=record.seq, assumed=assumed))
-            prepared = Prepared(identity["generation"], identity["capability"], constructor)
+            world = (tuple(self._pmp(constructor, csr) for csr in PMP_CSRS)
+                     if named else (None, None, None))
+            prepared = Prepared(identity["generation"], identity["capability"], constructor,
+                                seq=record.seq, t_wall=record.t_wall,
+                                lifetime_us=lifetime if named else None, world=world)
             self._map(lambda h: replace(h, tag=PREPARED, prepared=prepared, candidate=None))
             return
+        attested = None
         if error == "bad_state" and self._phase_of(record):
             self._require(self._phase_of(record), record, "prepare-refused")
-        self._all(event("prepare", **fields, **self._refusal(record, error),
+            admissible = True  # the phase is checked first; the nomination was not reached
+        elif error == "bad_args":
+            # After the phase check: the hart is absent or unconfined, or the
+            # lifetime is under a millisecond. Nothing is allocated.
+            self._require(OPEN, record, "prepare-refused")
+            if admissible is None:
+                admissible, attested = False, "admissible"
+        self._all(event("prepare", **fields, admissible=False if admissible is False else None,
+                        attested=attested, **self._refusal(record, error),
                         src="observed", seq=record.seq, assumed=assumed))
 
     def _activate(self, record, error) -> None:
@@ -636,6 +795,7 @@ class Projector:
                                   descriptor.get("io_cell", 0), descriptor["deadline_us"],
                                   record.t_wall)
             self._map(lambda h: replace(h, tag=PROVISIONAL, candidate=candidate))
+            self._forget_worlds()
             return
         abandon = False
         if error == "bad_state" and self._phase_of(record):
@@ -692,6 +852,7 @@ class Projector:
             self._require({ACKNOWLEDGED}, record, "finalize-accepted")
             self._all(event("finalize", **fields, gate="ok", src="observed", seq=record.seq))
             self._map(lambda h: replace(h, tag=RUNNING, prepared=None, candidate=None))
+            self._forget_worlds()
             return
         if error == "bad_state" and self._phase_of(record):
             self._require(self._phase_of(record), record, "finalize-refused")
@@ -732,8 +893,21 @@ class Projector:
         self.hyps = merged
 
     def _remember(self, record) -> None:
-        """Side information later inference needs: routes and poked descriptors."""
-        if record.name == "route":
+        """Side information later inference needs: routes, launches, PMP worlds
+        and poked descriptors."""
+        if record.name == "run":
+            regs = record.args.get("regs") or {}
+            hart = record.args.get("hart")
+            if regs.get("a7") == LOCAL_BECOME_MAGIC:
+                self.launches[hart] = {
+                    "seq": record.seq, "hart": hart, "capability": regs.get("a0"),
+                    "descriptor_addr": regs.get("a1"), "t_wall": record.t_wall,
+                }
+            else:
+                self.launches.pop(hart, None)
+        elif record.name == "sysreg":
+            self._note_pmp(record, written=True)
+        elif record.name == "route":
             target = record.args.get("target") or {}
             if target.get("kind") == "direct":
                 self.direct.add(record.args.get("vec"))
@@ -785,8 +959,33 @@ class Projector:
                      seq=record.seq, assumed="authority")
         self.hyps = [h if old else h.add(seen) for h, old in zip(self.hyps, stale)]
 
+    def _note_pmp(self, record, *, written: bool) -> None:
+        csr = record.args.get("csr")
+        csr = PMP_NUMBERS.get(csr, csr)
+        if csr not in PMP_CSRS:
+            return
+        key = (record.args.get("hart", 0), csr)
+        value = record.result if isinstance(record.result, int) else record.args.get("value")
+        if isinstance(value, int):
+            self.pmp[key] = value
+        else:
+            self.pmp.pop(key, None)
+        if written:
+            self.pmp_written[key] = record.seq
+
     def _sysreg_read(self, record) -> None:
         """`pmpio` of the successor hart: the model's `effectsEnabled`."""
+        self._note_pmp(record, written=False)
+        if record.args.get("csr") in ("portdrops", 0x7C3) and isinstance(record.result, int):
+            # Frames the gate cut short because nobody was reading the port.
+            # A refused local call reaches the recording only as such a frame.
+            self._count("sysreg:portdrops")
+            if record.result:
+                self._undetermined(
+                    f"seq {record.seq}: the gate counts {record.result} frame(s) abandoned on "
+                    "a stalled port (`portdrops`); a reply or a trap event may be missing "
+                    "from the recording")
+            return
         if record.args.get("csr") not in ("pmpio", 0x7C1) or not isinstance(record.result, int):
             return
         relevant = [h for h in self.hyps if h.candidate is not None and h.candidate.io_cell
@@ -812,17 +1011,170 @@ class Projector:
                             seq=record.seq))
 
     def _trap(self, record) -> None:
-        """A constructor frozen at its PXBECOME ecall: the local become was refused."""
-        for h in self.hyps:
-            grant = h.prepared.grant if h.tag == PREPARED and h.prepared else None
-            if (grant is not None and record.args.get("hart") == grant
-                    and record.args.get("cause") in (ECALL_FROM_U, ECALL_FROM_S)):
+        """A hart frozen at an `ecall`: a local call the gate refused."""
+        args = record.args
+        if args.get("cause") not in (ECALL_FROM_U, ECALL_FROM_S) or self.hyps[0].tag is None:
+            return
+        hart = args.get("hart")
+        x = (args.get("snapshot") or {}).get("x") or []
+        launch = self.launches.pop(hart, None)
+        call = x[17] if len(x) > 17 else (LOCAL_BECOME_MAGIC if launch else None)
+        reason = NAK_REASON.get(args.get("tval"))
+        if reason is None:
+            # `tval` is zero: an ordinary unrouted ecall, or a refusal by a
+            # gate that predates refusal numbers.
+            for h in self.hyps:
+                grant = h.prepared.grant if h.tag == PREPARED and h.prepared else None
+                if grant is not None and hart == grant and call in (None, LOCAL_BECOME_MAGIC):
+                    self._undetermined(
+                        f"seq {record.seq}: hart {grant} froze at an ecall while holding the "
+                        "constructor grant, so its local become was refused; the transcript "
+                        "carries no reason, and whether the prepared identity survived is "
+                        "not on the wire")
+                    return
+            return
+        if call == LOCAL_BECOME_MAGIC and args.get("cause") == ECALL_FROM_S:
+            if len(x) > 12:
+                capability, address, length = x[10], x[11], x[12]
+            else:
+                capability, address, length = (launch["capability"], launch["descriptor_addr"],
+                                               DESCRIPTOR_LEN)
+            self._refused_become(record, hart, reason, capability, address, length)
+            return
+        if call == LOCAL_ACK_MAGIC and len(x) > 10:
+            self._refused_ack(record, hart, reason, x[10])
+            return
+        # A call whose arguments are not on the wire. `ack_local` changes
+        # nothing when it refuses. A refused become can only change the phase
+        # from PREPARED, and only with one of the reasons below.
+        if reason in ("bad_args", "busy", "access_fault", "hash_mismatch") and any(
+                h.tag == PREPARED for h in self.hyps) and call != LOCAL_ACK_MAGIC:
+            self._undetermined(
+                f"seq {record.seq}: hart {hart} froze at an ecall with `{reason}`, and the "
+                "event does not show which gate call it made")
+        self.unprojected += 1
+        self._count(f"local-call-refused:{reason}")
+
+    def _refused_ack(self, record, hart: int, reason: str, generation: int) -> None:
+        """Project a refused `PXACKNOW`. `ack_local` never changes the phase."""
+        self.transitions += 1
+        self._count(f"local-ack:{reason}")
+        via = f"local-ack-{reason.replace('_', '-')}"
+        if reason == "stale":
+            self._require({PROVISIONAL, EXPIRED}, record, via)
+        elif reason == "bad_args":
+            # The wrong hart, or the right hart outside the world activation gave it.
+            self._require({PROVISIONAL}, record, via)
+        elif reason == "bad_state":
+            # Not provisional, or provisional with the deadline already past.
+            self._require({RUNNING, PREPARED, EXPIRED, ACKNOWLEDGED}, record, via)
+
+        def refused(h: Hypothesis) -> Hypothesis:
+            own = h.candidate is not None and h.candidate.hart == hart
+            displaced = reason == "bad_args" and own
+            return h.add(event(
+                "ack", f"hart {hart} froze at its PXACKNOW ecall",
+                caller=f"hart:{hart}:displaced" if displaced else f"hart:{hart}",
+                generation=generation, gate="refused", reason=reason,
+                src="observed", via="trap", seq=record.seq))
+
+        self._map(refused)
+
+    def _refused_become(self, record, hart: int, reason: str, capability: int,
+                        address: int, length: int) -> None:
+        """Project a refused `PXBECOME`, in the order `activate_local` checks."""
+        self.transitions += 1
+        self._count(f"become:{reason}")
+        descriptor = self.descriptors.get(address) if length == DESCRIPTOR_LEN else None
+
+        def names(h: Hypothesis) -> bool:
+            return h.prepared is not None and h.prepared.grant == hart
+
+        def held(h: Hypothesis) -> bool:  # the grant check passes
+            return names(h) and self._world(h) != "changed"
+
+        def mismatched(h: Hypothesis) -> bool:  # a STALE that is not expiry
+            return h.tag == PREPARED and (
+                capability != h.prepared.capability
+                or (descriptor is not None
+                    and descriptor["generation"] != h.prepared.generation))
+
+        via = f"become-{reason.replace('_', '-')}"
+        abandon = False
+        if reason == "unauthorized":
+            # Wrong hart, changed world, or no grant at all (RUNNING, or a
+            # remote-only prepare). Nothing was read and nothing changed.
+            self._require(lambda h: not names(h) or self._world(h) != "intact", record, via)
+        elif reason == "stale":
+            # An expired grant, checked before anything else; or, in PREPARED,
+            # a capability or generation that is not the prepared one.
+            if descriptor is None and any(
+                    names(h) and not h.prepared.expired and h.tag == PREPARED
+                    and capability == h.prepared.capability for h in self.hyps):
                 self._undetermined(
-                    f"seq {record.seq}: hart {grant} froze at an ecall while holding the "
-                    "constructor grant, so its local become was refused; the transcript "
-                    "carries no reason, and whether the prepared identity survived is "
-                    "not on the wire")
-                return
+                    f"seq {record.seq}: hart {hart} was refused with `stale` and the "
+                    "descriptor it presented is not in the transcript, so an expired grant "
+                    "cannot be told from a wrong generation")
+            self._require(lambda h: held(h) and (h.prepared.expired or mismatched(h)),
+                          record, via, grant=True)
+        elif reason == "bad_state":
+            self._require(lambda h: held(h) and not h.prepared.expired
+                          and h.tag in (PROVISIONAL, EXPIRED, ACKNOWLEDGED), record, via)
+        elif reason == "hash_mismatch":
+            # Reported only after `restore_predecessor` has dropped the identity.
+            self._require(lambda h: held(h) and not h.prepared.expired and h.tag == PREPARED,
+                          record, via)
+            abandon = True
+        else:
+            self._require(lambda h: held(h) and not h.prepared.expired, record, via)
+        if descriptor is None:
+            # The refusal still tells the phase; the model event needs the
+            # candidate, which the transcript does not hold.
+            self.unprojected += 1
+            if reason not in ("unauthorized", "stale", "bad_state"):
+                self._undetermined(
+                    f"seq {record.seq}: hart {hart}'s local become was refused with "
+                    f"`{reason}` and the descriptor it presented is not in the transcript")
+            return
+        facts, attested = candidate_facts(descriptor, self.hello, bool(self.direct), local=True)
+        if descriptor["hart"] == hart:
+            facts["entries_legal"] = False  # `validate`: a caller cannot replace itself
+        if reason == "hash_mismatch":
+            facts["pages_match"] = False
+        elif reason == "bad_args":
+            computed = [name for name in FACTS if name not in attested]
+            if all(facts[name] for name in computed):
+                # Before capture (ownership, validation) the identity survives;
+                # after it (staging the successor's PMP world) it does not.
+                self._undetermined(
+                    f"seq {record.seq}: hart {hart}'s local become was refused with bad_args, "
+                    "yet every structural fact the transcript settles holds; the cause, and "
+                    "whether the prepared identity survived, are not on the wire")
+                facts["ownership_exclusive"] = False
+        elif reason in ("busy", "access_fault"):
+            # Before the capture, after it was undone, or with the undo incomplete.
+            self._undetermined(
+                f"seq {record.seq}: hart {hart}'s local become was refused with `{reason}`; "
+                "that refusal does not say whether the transition state changed")
+
+        def refused(h: Hypothesis) -> Hypothesis:
+            world = self._world(h) if names(h) else "intact"
+            displaced = world == "changed" or (world == "unknown" and reason == "unauthorized")
+            marks = attested + (["world"] if displaced and world == "unknown" else [])
+            return h.add(event(
+                "activate", f"hart {hart} froze at its PXBECOME ecall",
+                caller=f"hart:{hart}:displaced" if displaced else f"hart:{hart}",
+                capability=capability, generation=descriptor["generation"],
+                hart=descriptor["hart"], io=bool(descriptor.get("io_cell", 0)), **facts,
+                attested=",".join(marks), gate="refused", reason=reason,
+                src="observed", via="trap", seq=record.seq))
+
+        self._map(refused)
+        if abandon:
+            self._all(event("abandon", "hash_mismatch is reported after the capture is undone",
+                            src="inferred", via="hash-mismatch", seq=record.seq))
+            self._map(lambda h: replace(h, tag=RUNNING, prepared=None, candidate=None))
+            self._forget_worlds()
 
     # -- result ------------------------------------------------------------
 
@@ -830,7 +1182,7 @@ class Projector:
         result = Projection(self.source, "determined", sha256=digest,
                             assumptions=self.assumptions, used=self.used,
                             stale_publications=self.stale_publications,
-                            branches=self.branches)
+                            branches=self.branches, unprojected=self.unprojected)
         if self.transitions == 0:
             result.status = "no-transitions"
             return result
@@ -846,6 +1198,8 @@ class Projector:
                 result.inferred[item.kind] = result.inferred.get(item.kind, 0) + 1
             if item.timing is not None:
                 result.rollback_timing.append(item.timing)
+            if item.lifetime is not None:
+                result.expiry_timing.append(item.lifetime)
         if self.reasons:
             result.status = "undetermined"
         return result

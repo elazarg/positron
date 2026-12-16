@@ -1,0 +1,7 @@
+# INCONSISTENT ON PURPOSE. Hart 3 was never named. The "gate" freezes it with
+# STALE, the reason for an expired grant, where the grant check comes first
+# and must say UNAUTHORIZED.
+positron-trace 1
+boot src=observed
+prepare constructor=1 gate=ok issued_generation=1 issued_capability=1 src=observed
+activate caller=hart:3 capability=1 generation=1 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 gate=refused reason=stale src=observed
