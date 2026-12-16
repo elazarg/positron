@@ -68,7 +68,7 @@ replay and recovery. It includes repeatable examples of failures.
 of the gate from the parts tested on smaller processors, MPI ranks,
 independent nodes and a simulated quantum experiment.
 
-Current gate: **3327/4000** lines of Rust and assembly.
+Current gate: **3379/4000** lines of Rust, assembly and linker script.
 
 The separate x86-64 boot experiment has its own size check. To build
 the removable loader and see its standalone screen under QEMU, run

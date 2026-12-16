@@ -223,6 +223,40 @@ class TestGateRecovery(unittest.TestCase):
                 self.assertEqual(rig.park(0).x[10], 73)
                 rig.close()
 
+    def test_an_unread_port_does_not_stop_the_gate(self):
+        """The emulated UART stops accepting bytes about 280 bytes after the
+        host stops reading. The gate used to wait for it inside the heartbeat,
+        interrupts off and port lock held, so cargo outlived the silence window
+        for as long as the host stayed away."""
+        mtime, hz = 0x0200_BFF8, 10_000_000
+        rig = self.launch(2)
+        rig.tick(2_000)  # 2 ms heartbeat, 200 ms silence window
+        # `ld a1,0(a0); j .-4`: each hart keeps the last time it saw in a1.
+        rig.poke(SCRATCH, struct.pack("<II", 0x0005_3583, 0xFFDF_F06F))
+        for h in range(2):
+            rig.run(h, SCRATCH, {"a0": mtime, "a1": 0}, Priv.S)
+        started = int.from_bytes(rig.peek(mtime, 8), "little")
+        time.sleep(1.5)  # nobody reads, nobody speaks
+        for h in range(2):
+            ran_for = (rig.regs(h).x[11] - started) / hz
+            self.assertLess(ran_for, 0.75, f"hart {h} ran {ran_for:.2f} s into a 0.2 s window")
+        self.assertGreater(rig.sysreg("portdrops"), 0)
+        with self.assertRaises(VerbError) as caught:
+            rig.sysreg("portdrops", "w", 0)
+        self.assertEqual(caught.exception.reason, Nak.SOVEREIGNTY)
+
+    def test_a_verb_is_not_refused_because_an_idle_hart_polled_the_deadline(self):
+        """Parked harts take the transition lock for a moment on every pass of
+        their loop. A `poke` that met one was refused BUSY: 3 of 20,000 here
+        on the old gate, 40 of 40,000 in the servo investigation."""
+        rig = self.launch(4)
+        rig.tick(1_000)
+        rig.poke(SCRATCH, SPIN)
+        for h in (2, 3):
+            rig.run(h, SCRATCH, {}, Priv.S)
+        for attempt in range(12_000):
+            rig.poke(SCRATCH + 0x100, attempt.to_bytes(4, "little"))
+
     @staticmethod
     def layout(rig, hart):
         """The hart's live PMP table as [(end address, cfg byte)], off entries dropped."""

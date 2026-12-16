@@ -3,14 +3,16 @@
 The [x86-64 EFI probe](x86/README.md) is built and counted separately.
 The gate and protocol described below run on RV64.
 
-*Current Stage-II gate: **3327/4000** lines of Rust and assembly. Everything
+*Current Stage-II gate: **3379/4000** lines of Rust, assembly and linker script. Everything
 else on this machine, the operator put there.*
 
 **What installed code cannot reach.** Every PMP layout denies S- and U-mode
 the gate image and the devices the gate lives through: the timer and IPI
 block, the port UART and, on QEMU, the power-off register. The clock itself
-stays readable and is not writable. No checked cell may overlap them and the
-operator's own `poke` is refused there too. A fault
+stays readable and is not writable. No checked cell may overlap these ranges
+and the operator's own `poke` is refused there too. The gate never waits more
+than 50 ms for the port's transmitter: a frame nobody is reading is cut short
+and counted in `sysreg portdrops`. A fault
 the gate recovers from while answering the port no longer changes the
 privilege of the code it interrupted, and the silence backstop parks the hart
 that notices the silence along with the rest. A local `become` is honoured
@@ -24,20 +26,21 @@ It never chooses among alternatives. If you find a policy in here, that is a bug
 ```
 src/
   transition.rs transactional world handoff, grants and exact rollback    819
-  harts.rs      the hart table, parking, run/park, CSR mailboxes          570
-  port.rs       framing, CRC32, the resynchronising decoder, every event  359
+  harts.rs      the hart table, parking, run/park, CSR mailboxes          573
+  port.rs       framing, CRC32, the resynchronising decoder, every event  362
   verbs.rs      dispatch of the twelve verbs                              323
   trap.rs       the M-mode vector, fault fixup, target-hart snapshots     300
   route.rs      transactional routes, mideleg/medeleg, the PLIC           239
-  platform.rs   the RV64 runtime hardware boundary and reserved devices   181
+  platform.rs   the RV64 runtime hardware boundary and reserved devices   192
   main.rs       entry, the boot handshake, hello, the actuator loop       143
   csr.rs        the curated and sovereignty-safe CSR table                119
   pmp.rs        reserved-device layout + checked per-hart PMP cells       113
   sha256.rs     collision-resistant successor-cell sealing                108
   clint.rs      watchdog timing policy over the platform clock             36
-  uart.rs       byte transport semantics over the platform port            17
+  uart.rs       byte transport semantics over the platform port            12
+  ../link.ld    image layout and the gate-range symbols                    40
                                                                          ----
-                                                                         3327
+                                                                         3379
 ```
 
 The per-file numbers are `python3 tools/kloc.py --stage stage2`, in its order.

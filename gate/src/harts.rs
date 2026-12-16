@@ -603,6 +603,9 @@ pub fn sysreg(hart: usize, num: u16, write: bool, value: u64) -> Result<u64, Ref
     if !present(hart) {
         return Err(Refusal::BadHart);
     }
+    if num == crate::port::DROPS_CSR {
+        return if write { Err(Refusal::Sovereignty) } else { Ok(crate::port::DROPPED.load(Ordering::Relaxed)) };
+    }
     if (num == crate::pmp::CELL_CSR || num == crate::pmp::IO_CSR || num == crate::pmp::SHARED_CSR)
         && write
         && ctl(hart).state.load(Ordering::Acquire) == ST_RUNNING

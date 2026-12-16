@@ -21,16 +21,21 @@ Every row is a test in [`tests/test_gate_boot.py`](../../tests/test_gate_boot.py
 | The silence backstop skips the hart that notices the silence | `TestGateRecovery.test_silence_stops_even_the_hart_servicing_the_port` | a sole running hart, and one of four, never parks | every hart parks; the next `regs` answers without a park or reset; `run` works again |
 | `run` of code that traps on its first instruction is answered `BUSY` two seconds later, although the code ran | `TestGateRecovery.test_run_of_code_that_faults_at_once_is_not_reported_busy` | fails on the first attempt with the test pinned to one CPU (`taskset -c 0`); rare on an idle host | 150 consecutive runs acknowledged, each followed by its trap |
 | On one hart, a `regs` sent straight after `run` is answered as if the hart were still parked | `TestGateRecovery.test_a_run_of_the_port_serving_hart_is_in_effect_before_the_next_answer` | fails within 40 attempts | 40 of 40 answered `HART_RUNNING`; 0 of 60 wrong in a separate loop |
+| With the port open and nobody reading it, the hart sending a heartbeat waits for the UART inside the gate, interrupts off and port lock held | `TestGateRecovery.test_an_unread_port_does_not_stop_the_gate` | cargo ran 1.50 s into a 0.2 s silence window, for as long as the host stayed away | both harts stopped inside the window; the abandoned frames are counted in `sysreg portdrops` |
+| A `poke` is refused `BUSY` because a parked hart was polling the transition deadline at that instant | `TestGateRecovery.test_a_verb_is_not_refused_because_an_idle_hart_polled_the_deadline` | 3 of 20,000 pokes refused with two harts running | 0 of 20,000; the test sends 12,000 |
 | The polling actuator never serves its `sysreg` mailbox | `TestGateTransition.test_local_handoff_may_name_the_hart_that_serves_the_port` | handoff to the port-serving hart waits and fails | succeeds; the constructor takes over the port |
 | Any confined hart can use a prepared transition by guessing its sequential capability | `TestGateTransition.test_remote_only_prepare_gives_no_hart_the_local_aperture` | hart 1 performs the handoff with no grant | frozen with `tval = 16` (`UNAUTHORIZED`); the operator's own `activate` still succeeds |
 
-Three rows were not in the review. One S-mode `sw` of `0x5555` to `0x10_0000`
+Five rows were not in the review. One S-mode `sw` of `0x5555` to `0x10_0000`
 made QEMU exit with status 0; that register is reserved with the timer and
 port. The `run` race surfaced when the first full-suite run of the repaired
 gate shared the host with other emulators: `run` waited for a sample of
 `RUNNING`, and a hart that had already trapped again was never seen running.
 The one-hart ordering fault showed up in the same fixture: the actuator
-drained every waiting frame before collecting a `run` of its own hart.
+drained every waiting frame before collecting a `run` of its own hart. The
+unread-port stall and the stray `BUSY` were found by the agents working on
+the idle lease and on the failed servo run in CI; the servo investigation
+caught a hart inside the transmit loop with a machine dump.
 
 The first version of the repair denied the whole CLINT. Five live suites
 then failed, because the network stacks and Doom read `mtime` at an address
@@ -83,6 +88,12 @@ eight-byte grant as `BAD_LENGTH`.
   and `pmp::cell_range` refuses any cell that overlaps one.
 - `run` is acknowledged by a per-hart resume counter, and the port stops
   draining frames while a `run` of the servicing hart is waiting.
+- A byte waits at most 50 ms for the transmitter. After one stall, later
+  bytes do not wait until the transmitter is seen empty again. A frame cut
+  short this way is counted in the new read-only register `portdrops`
+  (`0x7c3`); the receiver sees a damaged frame and resynchronises.
+- Every taker of the transition lock except the deadline poll waits up to
+  10 ms for it.
 - The trap stub restores `mstatus.MPP` and `MPIE` after the handler returns.
 - `harts::park_everything` includes the calling hart.
 - The actuator loop calls `harts::service_sysreg`.
@@ -92,7 +103,7 @@ eight-byte grant as `BAD_LENGTH`.
   checks the grant first and waits a bounded 10 ms for the transition lease.
 - A refused local call freezes with its reason in `tval`.
 
-Gate size: 3327 of 4000 lines (was 3307).
+Gate size: 3379 of 4000 lines. It was 3307 by the old count, which left out the 40-line linker script and is 3347 by the count used now.
 
 ## Not verified
 
@@ -104,14 +115,12 @@ Gate size: 3327 of 4000 lines (was 3307).
   9 of 10 on both the old and the repaired gate while the host ran at load
   average 19 on 14 cores, and 10 of 10 on the repaired gate between those
   runs. It is a latency budget measured in host time.
-- **A host that stops reading.** Found while testing the idle lease: with
-  the serial socket open and nobody reading it, QEMU holds the UART's
-  transmit register full, the hart sending a heartbeat blocks in the gate
-  with the port lock held, and the silence backstop does not run. In 3 of 8
-  trials a workload hart was still running after the window. A session that
-  reads, or a host that closes the socket, parks correctly. A UART without
-  flow control cannot block this way, so this may be specific to the
-  emulated socket; it is not fixed.
+- **Lost frames.** A reply or trap report abandoned on a stalled port is
+  not sent again. The operator learns of the loss from `portdrops` and from
+  the gap in heartbeat counts, and reads the state back with `regs`.
+- **Slow verbs while the boot hart runs cargo.** With hart 0 running, a
+  `poke` took about 220 ms at the 10 ms heartbeat and 18 ms at 1 ms, against
+  2 ms with hart 0 parked. Measured, not investigated.
 - **Cells and the clock.** A checked cell cannot include `mtime`, so code
   confined to a cell cannot read the clock by address. No existing workload
   does.

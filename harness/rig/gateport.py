@@ -1254,6 +1254,8 @@ CSR_NUMBERS: dict[str, int] = {
     "pmpcell": 0x7C0,
     "pmpio": 0x7C1,
     "pmpshared": 0x7C2,
+    # Frames the gate abandoned because nobody was reading the port.  Read-only.
+    "portdrops": 0x7C3,
     "cycle": 0xC00, "time": 0xC01, "instret": 0xC02,
     "mvendorid": 0xF11, "marchid": 0xF12, "mimpid": 0xF13, "mhartid": 0xF14,
 }

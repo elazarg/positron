@@ -272,21 +272,21 @@ static LOCK: AtomicBool = AtomicBool::new(false);
 
 struct Guard;
 impl Guard {
-    fn take() -> Result<Self, Refusal> {
+    fn try_take() -> Result<Self, Refusal> {
         LOCK.compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed)
             .map(|_| Guard)
             .map_err(|_| Refusal::Busy(0))
     }
 
-    /// A local acknowledgement can collide with a watchdog's very short
-    /// timeout poll. Give that critical section a bounded chance to finish;
-    /// one unlucky compare-exchange must not turn a valid successor into a
-    /// fault. The bound also prevents a port operation waiting on this hart
-    /// from deadlocking against its ecall.
-    fn take_local() -> Result<Self, Refusal> {
+    /// Every hart's actuator loop takes this lock for a moment to poll the
+    /// transition deadline. One unlucky compare-exchange must not refuse an
+    /// operator's verb or turn a valid successor's call into a fault, so a
+    /// taker waits a bounded time. The bound keeps a port verb and a local
+    /// ecall that wait on each other from deadlocking.
+    fn take() -> Result<Self, Refusal> {
         let deadline = clint::mtime().wrapping_add(clint::us_to_ticks(LOCAL_LOCK_WAIT_US));
         loop {
-            if let Ok(guard) = Self::take() {
+            if let Ok(guard) = Self::try_take() {
                 return Ok(guard);
             }
             if clint::mtime() >= deadline {
@@ -298,7 +298,7 @@ impl Guard {
 
     /// The transition state is mutable only while this unique lease is held.
     fn state(&mut self) -> &mut State {
-        // SAFETY: `Guard::take` is the only constructor and `LOCK` admits one
+        // SAFETY: `Guard::try_take` is the only constructor and `LOCK` admits one
         // live guard. The returned borrow cannot outlive that guard.
         unsafe { &mut *STATE.as_ptr() }
     }
@@ -781,7 +781,7 @@ pub fn activate_local(
         // Bounded wait, as for `ack_local`: the actuator's timeout poll holds
         // this lease for an instant on every turn, and losing one
         // compare-exchange to it must not freeze an authorized constructor.
-        let mut guard = Guard::take_local()?;
+        let mut guard = Guard::take()?;
         // Authority first, before anything the caller supplied is read.  A
         // refusal here changes nothing: the prepared identity and its grant
         // stay exactly as the operator left them.
@@ -853,7 +853,7 @@ pub fn ack(generation: u64) -> Result<(), Refusal> {
 /// deliberately withheld. No lower-privilege instruction executes between the
 /// PMP write and ending the rollback window.
 pub fn ack_local(generation: u64) -> Result<(), Refusal> {
-    let mut guard = Guard::take_local()?;
+    let mut guard = Guard::take()?;
     let hart = csr::hartid();
     let state = guard.state();
     if state.phase != PROVISIONAL {
@@ -940,7 +940,7 @@ pub fn finalize(generation: u64) -> Result<(), Refusal> {
 }
 
 pub fn poll_timeout() {
-    let Ok(mut guard) = Guard::take() else {
+    let Ok(mut guard) = Guard::try_take() else {
         return;
     };
     let state = guard.state();

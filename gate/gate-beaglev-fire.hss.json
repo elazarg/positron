@@ -5,11 +5,11 @@
  "config": "gate/targets/beaglev-fire-hss.yaml",
  "gate_elf": {
   "path": "build/gate/gate-beaglev-fire.elf",
-  "sha256": "sha256:763125c7909943dd171b34131c304e73b5a400fcb25edab9836e302bc59b8ddf"
+  "sha256": "sha256:56446760216324a97070a642a1e7a075c68acf09f1c579a9e80833a5b11020cd"
  },
  "payload": {
   "path": "build/gate/gate-beaglev-fire.hss.bin",
-  "size": 34344,
-  "sha256": "sha256:e6c460adc3656a07867e71733a81b9f72bdf8fb8be2c8a5c72498b97bbea261a"
+  "size": 34520,
+  "sha256": "sha256:843a5427bebb6ac42a594e06eefb77244f258796588b024b164395b64c0d31d6"
  }
 }

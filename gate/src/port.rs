@@ -267,9 +267,16 @@ unsafe fn with_rx<R>(f: impl FnOnce(&mut Decoder) -> R) -> R {
 #[cfg(not(test))]
 pub fn send(kind: u8, op: u16, tag: u32, blen: usize) {
     let body = unsafe { &(&(*TX.as_ptr()).0)[..blen] };
-    crate::uart::put(&header(kind, op, tag, body));
-    crate::uart::put(body);
+    if !(crate::uart::put(&header(kind, op, tag, body)) && crate::uart::put(body)) {
+        // Nobody is reading.  The frame is cut short and counted; the gate
+        // keeps its clock, its locks and the silence backstop.
+        DROPPED.fetch_add(1, Ordering::Relaxed);
+    }
 }
+
+/// Frames abandoned on a stalled wire since boot: `sysreg portdrops`.
+pub static DROPPED: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
+pub const DROPS_CSR: u16 = 0x7c3;
 
 /// At most one frame per call, so the actuator loop keeps its turn short.
 #[cfg(not(test))]

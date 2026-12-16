@@ -15,14 +15,9 @@ pub fn init() {
     crate::platform::uart_init()
 }
 
-pub fn putb(b: u8) {
-    crate::platform::uart_putb(b)
-}
-
-pub fn put(bytes: &[u8]) {
-    for &b in bytes {
-        putb(b);
-    }
+/// False if the wire stalled; the bytes after the stall are not sent.
+pub fn put(bytes: &[u8]) -> bool {
+    bytes.iter().all(|&b| crate::platform::uart_putb(b))
 }
 
 /// One byte, or `None` if the receive FIFO is empty.  Never blocks: the actuator

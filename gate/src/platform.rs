@@ -141,10 +141,27 @@ pub fn uart_init() {
     }
 }
 
-pub fn uart_putb(byte: u8) {
+/// How long one byte may wait for the transmitter.  A wire drains a byte in
+/// under a tenth of a millisecond; an emulated one stops for as long as the
+/// host stops reading.  The gate must not stop with it.
+const UART_STALL_US: u64 = 50_000;
+static UART_STALLED: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+
+/// False if the byte was not sent.  Once the wire has stalled, later bytes do
+/// not wait at all until the transmitter is seen empty again.
+pub fn uart_putb(byte: u8) -> bool {
+    use core::sync::atomic::Ordering::Relaxed;
     unsafe {
-        while uart_read(UART_LSR) & UART_LSR_THRE == 0 {}
+        let deadline = mtime() + TIMEBASE_HZ / 1_000_000 * UART_STALL_US;
+        while uart_read(UART_LSR) & UART_LSR_THRE == 0 {
+            if UART_STALLED.load(Relaxed) || mtime() >= deadline {
+                UART_STALLED.store(true, Relaxed);
+                return false;
+            }
+        }
+        UART_STALLED.store(false, Relaxed);
         uart_write(UART_THR, byte);
+        true
     }
 }
 
