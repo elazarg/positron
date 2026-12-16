@@ -7,11 +7,12 @@ import json
 import os
 from pathlib import Path
 import secrets
+import shutil
 import sqlite3
 import subprocess
 import sys
 import tempfile
-from contextlib import closing, contextmanager
+from contextlib import ExitStack, closing, contextmanager
 
 from harness.contract import encode
 from harness.history import parse
@@ -20,6 +21,8 @@ from harness.transcript.writer import read_transcript
 from .files import Tree
 from .home import DATABASE, Home
 from .identity import IMAGE_HASH
+
+STAGING = "creating-"  # A directory holding an unpublished database.
 
 
 @contextmanager
@@ -64,6 +67,47 @@ def new_profile(db, args):
             initial_digest TEXT, final_revision INTEGER, final_digest TEXT, outcome INTEGER)""")
 
 
+def claim(directory):
+    """Take a new work directory, or one whose creation stopped before publication."""
+    try:
+        directory.mkdir(mode=0o700, parents=True, exist_ok=False)
+        return
+    except FileExistsError:
+        pass
+    with private(directory, exclusive=True):
+        names = [entry.name for entry in directory.iterdir()]
+        if DATABASE in names:
+            raise ValueError("This directory already holds a durable world. Use --recover")
+        if any(not name.startswith(STAGING) for name in names):
+            raise ValueError("A new durable world needs an unused directory")
+        # Nothing was published, so nothing here was ever a guest's home.
+        for name in names:
+            shutil.rmtree(directory / name)
+
+
+def create(directory, args):
+    """Publish a complete database or none.
+
+    It holds the machine profile and revision 1, the empty home. Every boot,
+    including the first, restores a committed home. A launch that fails at any
+    later point therefore leaves a world that --recover accepts.
+    """
+    stage = Path(tempfile.mkdtemp(prefix=STAGING, dir=directory))
+    try:
+        with closing(Home(stage, create=True)) as home:
+            new_profile(home.db, args)
+            home.save(Tree(b""))
+        # A link never replaces an existing home, whoever else was launched here.
+        os.link(stage / DATABASE, directory / DATABASE)
+        fd = os.open(directory, os.O_DIRECTORY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+    finally:
+        shutil.rmtree(stage, ignore_errors=True)
+
+
 def boot_dir(directory, epoch):
     if type(epoch) is not int or epoch < 1:
         raise ValueError("Invalid boot number")
@@ -97,18 +141,16 @@ class Boot:
         self.directory.mkdir(mode=0o700)
 
     def mount(self, provider):
-        if self.epoch == 1 and "source" not in self.profile:
-            self.home.save(provider.tree)
-        else:
-            self.home.restore(provider.tree)
-            preceding = self.home.db.execute(
-                "SELECT final_revision,final_digest FROM boots WHERE epoch<? "
-                "AND initial_revision IS NOT NULL ORDER BY epoch DESC LIMIT 1", (self.epoch,)).fetchone()
-            if preceding is None and "source" in self.profile:
-                source = self.profile["source"]
-                preceding = (source["revision"], source["digest"])
-            if preceding and preceding[0] is not None and preceding != (self.home.revision, self.home.digest):
-                raise ValueError("The committed home disagrees with its predecessor")
+        # Creation committed revision 1. No boot ever starts from an unsaved home.
+        self.home.restore(provider.tree)
+        preceding = self.home.db.execute(
+            "SELECT final_revision,final_digest FROM boots WHERE epoch<? "
+            "AND initial_revision IS NOT NULL ORDER BY epoch DESC LIMIT 1", (self.epoch,)).fetchone()
+        if preceding is None and "source" in self.profile:
+            source = self.profile["source"]
+            preceding = (source["revision"], source["digest"])
+        if preceding and preceding[0] is not None and preceding != (self.home.revision, self.home.digest):
+            raise ValueError("The committed home disagrees with its predecessor")
         with self.home.db:
             self.home.db.execute("UPDATE boots SET initial_revision=?,initial_digest=? WHERE epoch=?",
                                  (self.home.revision, self.home.digest, self.epoch))
@@ -133,9 +175,11 @@ class Boot:
 
 
 def run(args, directory, binary, session):
-    with private(directory, exclusive=True), closing(Home(directory, create=not args.recover)) as home:
+    with ExitStack() as stack:
+        stack.enter_context(private(directory, exclusive=True))
         if not args.recover:
-            new_profile(home.db, args)
+            create(directory, args)
+        home = stack.enter_context(closing(Home(directory)))
         profile = settings(home.db)
         if args.expect_machine is not None and args.expect_machine != profile["machine"]:
             raise ValueError("Unexpected machine identity")

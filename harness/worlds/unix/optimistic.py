@@ -13,6 +13,7 @@ import secrets
 import stat
 import time
 
+from . import abi
 from .workshop import Reply
 
 
@@ -134,7 +135,7 @@ class Optimistic:
             path = task.mem.string(a)
             args = tuple(s[:256] for s in task.mem.strings(b)[:12])
             return self.hold(world, task, "exec", result, path, args)
-        if nr in (48, 79, 439) or (nr == 56 and not flags & (os.O_CREAT | os.O_TRUNC | os.O_ACCMODE)):
+        if nr in (48, 79, 439) or (nr == 56 and not flags & (abi.O_CREAT | abi.O_TRUNC | abi.O_ACCMODE)):
             path = task.mem.string(b)
             # The last search directory is an alias of /bin. Leave earlier
             # unsuccessful checks alone so normal PATH resolution can proceed.
@@ -163,10 +164,11 @@ class Optimistic:
         try:
             result = provide(world, task)
         except OSError as exc:
+            # The exception carries a host number. The held result is the guest's.
             if exc.errno == errno.ENOENT:
-                return self.missing(world, task, -errno.ENOENT)
+                return self.missing(world, task, -abi.ENOENT)
             raise
-        if result == -errno.ENOSYS and nr not in self.optional:
+        if result == -abi.ENOSYS and nr not in self.optional:
             return self.hold(world, task, "syscall", result)
         if (nr == 63 and result and 0 < result <= task.frame[15]
                 and task.get(task.frame[13]).node is world.tree.tty):

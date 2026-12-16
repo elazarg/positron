@@ -15,6 +15,7 @@ import tty
 
 from harness.contract import encode
 from harness.history import parse
+from . import abi
 from .access import Access, expected, identifier, proof_digest
 
 # No client text interpolated. The shell waits for the receiver to check
@@ -66,6 +67,8 @@ class Console:
         self.sock = sock
         self.tty = terminal_type(True)
         self.pid = self.request = self.status = None
+        # This console's foreground process group. The guest shell moves it
+        # with TIOCSPGRP. Ctrl-C ends the group it names at that moment.
         self.foreground = None
         self.created = time.monotonic_ns()
         self.confirmed = self.interactive = False
@@ -186,11 +189,15 @@ class Console:
             if b"\x03" in self.input:
                 self.input = self.input.rsplit(b"\x03", 1)[1]
                 termios.tcflush(self.tty.input, termios.TCIFLUSH)
-                for p in list(provider.tasks.values()):
-                    if p.console is self and p.group == self.foreground and p.pid != self.pid:
-                        provider.finish(p, 2)
-                self.tty.cancel_line(self.foreground == self.pid)
+                self.interrupt(provider)
         return True
+
+    def interrupt(self, provider):
+        """Deliver Ctrl-C to this console's foreground job, never to its shell."""
+        for p in list(provider.tasks.values()):
+            if p.console is self and p.group == self.foreground and p.pid != self.pid:
+                provider.finish(p, abi.SIGINT)
+        self.tty.cancel_line(self.foreground == self.pid)
 
     def close(self, provider, access):
         status = self.status if self.status is not None else -1

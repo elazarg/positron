@@ -7,10 +7,14 @@ from pathlib import Path
 import shutil
 import sqlite3
 import stat
+import subprocess
 import tempfile
+from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 from bench import durable as trial
+from harness.history import parse
 from harness.worlds.unix import durable
 from harness.worlds.unix.files import BLOCK, Tree
 from harness.worlds.unix.home import Home, digest
@@ -161,6 +165,119 @@ class HomeTests(unittest.TestCase):
             self.fail("Public directory accepted")
 
 
+class CreationTests(unittest.TestCase):
+    """A launch can stop anywhere. The directory must stay startable or recoverable."""
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name) / "machine"
+        self.contract = parse((ROOT / "contracts/owner-access.json").read_text())
+        self.seen = []
+
+    def launch(self, session, recover=False):
+        args = SimpleNamespace(recover=self.root if recover else None, contract=self.contract,
+                               access_ms=2000, harts=2, expect_machine=None)
+        return durable.run(args, self.root, b"", session)
+
+    @staticmethod
+    def lost(args, directory, binary, *, boot):
+        raise RuntimeError("machine lost before the home was mounted")
+
+    def served(self, create=None):
+        def session(args, directory, binary, *, boot):
+            provider = SimpleNamespace(tree=Tree(b"fixture"), harts=range(1, 3), home_store=None,
+                                       reserve_hart=None, log=SimpleNamespace(note=lambda *a, **k: None))
+            boot.mount(provider)
+            self.seen.append((boot.epoch, boot.home.revision, sorted(provider.tree.home.children)))
+            if create:
+                provider.tree.create(provider.tree.home, create, REGULAR).write(0, b"kept")
+                boot.home.save(provider.tree)
+            return 0
+        return session
+
+    def boots(self):
+        with closing(durable.read_db(self.root)) as db:
+            return db.execute("SELECT epoch,initial_revision,final_revision,outcome FROM boots").fetchall()
+
+    def test_first_boot_restores_the_home_committed_at_creation(self):
+        durable.claim(self.root)
+        self.assertEqual(self.launch(self.served("file")), 0)
+        self.assertEqual(self.launch(self.served(), recover=True), 0)
+        self.assertEqual(self.seen, [(1, 1, []), (2, 2, ["file"])])
+        self.assertEqual(self.boots(), [(1, 1, 2, 0), (2, 2, 2, 0)])
+        self.assertEqual([p.name for p in self.root.iterdir() if p.name.startswith(durable.STAGING)], [])
+
+    def test_a_first_boot_lost_before_the_mount_is_recovered(self):
+        durable.claim(self.root)
+        with self.assertRaisesRegex(RuntimeError, "machine lost"):
+            self.launch(self.lost)
+        # The lost boot stays on record as unclosed, with no home revision of its own.
+        report = durable.inspect(self.root)
+        self.assertEqual((report["revision"], [(b["epoch"], b["start"], b["access"]) for b in report["boots"]]),
+                         (1, [(1, None, "unclosed")]))
+        database = (self.root / "home.sqlite").read_bytes()
+        with self.assertRaisesRegex(ValueError, "Use --recover"):
+            durable.claim(self.root)
+        with self.assertRaises(FileExistsError):
+            self.launch(self.served("intruder"))
+        self.assertEqual((self.root / "home.sqlite").read_bytes(), database)
+        self.assertEqual(self.launch(self.served("file"), recover=True), 0)
+        self.assertEqual(self.launch(self.served(), recover=True), 0)
+        self.assertEqual(self.seen, [(2, 1, []), (3, 2, ["file"])])
+        self.assertEqual(self.boots(), [(1, None, None, None), (2, 1, 2, 0), (3, 2, 2, 0)])
+
+    def test_creation_stopped_before_publication_can_be_repeated(self):
+        durable.claim(self.root)
+        with patch.object(Home, "save", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+            self.launch(self.served())
+        self.assertEqual(list(self.root.iterdir()), [])
+        # A killed launcher cannot tidy up. Leave what it would leave.
+        stage = self.root / (durable.STAGING + "killed")
+        stage.mkdir()
+        (stage / "home.sqlite").write_bytes(b"partial")
+        (stage / "home.sqlite-journal").write_bytes(b"partial")
+        # Nothing was published, so there is nothing to recover and nothing is invented.
+        with self.assertRaises(sqlite3.OperationalError):
+            self.launch(self.served(), recover=True)
+        self.assertEqual(self.seen, [])
+        durable.claim(self.root)
+        self.assertEqual(list(self.root.iterdir()), [])
+        self.assertEqual(self.launch(self.served("file")), 0)
+        self.assertEqual(self.launch(self.served(), recover=True), 0)
+        self.assertEqual(self.seen, [(1, 1, []), (2, 2, ["file"])])
+
+    def test_claim_leaves_occupied_or_shared_directories_alone(self):
+        self.root.mkdir(mode=0o700)
+        (self.root / "notes.txt").write_text("mine")
+        with self.assertRaisesRegex(ValueError, "unused directory"):
+            durable.claim(self.root)
+        (self.root / (durable.STAGING + "x")).mkdir()
+        with self.assertRaisesRegex(ValueError, "unused directory"):
+            durable.claim(self.root)
+        self.assertEqual(sorted(p.name for p in self.root.iterdir()), [durable.STAGING + "x", "notes.txt"])
+        (self.root / "notes.txt").unlink()
+        self.root.chmod(0o755)
+        with self.assertRaisesRegex(ValueError, "private directory"):
+            durable.claim(self.root)
+        self.assertTrue((self.root / (durable.STAGING + "x")).is_dir())
+        self.root.chmod(0o700)
+        with durable.private(self.root, exclusive=True):
+            with self.assertRaisesRegex(ValueError, "already owns"):
+                durable.claim(self.root)
+
+    def test_a_database_without_a_committed_home_is_never_given_an_empty_one(self):
+        durable.claim(self.root)
+        self.assertEqual(self.launch(self.served("file")), 0)
+        with closing(sqlite3.connect(self.root / "home.sqlite")) as db, db:
+            db.execute("DELETE FROM state")
+        with self.assertRaisesRegex(ValueError, "Missing or corrupt guest home manifest"):
+            self.launch(self.served(), recover=True)
+        with self.assertRaises(ValueError):
+            durable.inspect(self.root)
+        self.assertEqual(self.seen, [(1, 1, [])])
+
+
 @unittest.skipIf(os.environ.get("POSITRON_NO_QEMU"), "POSITRON_NO_QEMU is set")
 @unittest.skipUnless(GATE.exists() and RELAY.exists() and shutil.which("qemu-system-riscv64")
                      and (ROOT / "build/cache/busybox-riscv64").exists(), "cache the Unix world first")
@@ -200,6 +317,29 @@ class LiveTests(unittest.TestCase):
         info = durable.inspect(self.root)
         self.assertEqual([b["access"] for b in info["boots"]], ["met", "met"])
         self.assertEqual(info["boots"][0]["end"], info["boots"][1]["start"])
+
+    def test_launch_that_cannot_start_its_machine_is_recovered_with_its_identity(self):
+        # No emulator on PATH. The launch fails after it has created the world and its first boot.
+        failed = subprocess.run(trial.CLI + ["--durable", "--workdir", str(self.root)],
+                                env={**os.environ, "PATH": "/nonexistent"}, stdin=subprocess.DEVNULL,
+                                capture_output=True, text=True, timeout=30)
+        self.assertEqual(failed.returncode, 1, failed.stderr)
+        self.assertIn("QEMU failed to come up", failed.stderr)
+        before = durable.inspect(self.root)
+        self.assertEqual([(b["start"], b["access"]) for b in before["boots"]], [(None, "unclosed")])
+        self.assertFalse((self.root / "current.json").exists())
+        trial.command("--durable", "--workdir", str(self.root), status=2)
+        for epoch, script, expected in ((2, "test -z \"$(ls -A)\" && echo kept > text && cat text", ["kept"]),
+                                        (3, "cat text", ["kept"])):
+            server = trial.start("--recover", str(self.root), "--expect-machine", before["machine"])
+            self.addCleanup(trial.cleanup, server)
+            self.assertEqual(trial.wait_for(self.root, server, epoch)["machine"], before["machine"])
+            self.assertEqual(trial.command("--attach", str(self.root), "--command", script), expected)
+            trial.command("--stop", str(self.root))
+            self.assertEqual(server.wait(timeout=10), 0)
+        after = durable.inspect(self.root)
+        self.assertEqual([b["access"] for b in after["boots"]], ["unclosed", "met", "met"])
+        self.assertEqual((after["boots"][1]["start"], after["boots"][1]["end"]), (1, after["boots"][2]["start"]))
 
     def test_corrupt_store_cannot_start_a_fresh_empty_home(self):
         first = trial.start("--durable", "--workdir", str(self.root))

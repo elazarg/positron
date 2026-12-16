@@ -147,3 +147,38 @@ host power loss or malicious alteration of all receipts was tested.
 SQLite and the underlying filesystem supply the local transaction
 guarantees. Digests detect inconsistent data under that trust model.
 A full host disk or a wedged provider can affect both console paths.
+
+## Note of 16 December 2026 on creation
+
+The trials above start from a world whose first boot succeeded. They say
+nothing about a first launch that fails. At that revision it could not be
+repeated or recovered. The launcher created the database and its first
+boot row, then saved the first home only when the provider mounted it. A
+failure in between left tables with no committed home. `--durable` then
+refused the existing directory and `--recover` reported a missing
+manifest. A probe reproduced this with a session that stops before the
+mount.
+
+Creation now builds the database in a `creating-*` staging directory and
+links it into place in one step. The published file holds the machine
+profile and revision 1, the empty home. Every boot restores a committed
+home, including the first. The numbers in the tables above are unaffected.
+Revision 1 is still the empty home and later revisions count as before.
+The published recordings still verify offline with the commands under
+Reproduce.
+
+```sh
+python3 -m unittest tests.test_durable.CreationTests
+python3 -m unittest tests.test_durable.LiveTests.test_launch_that_cannot_start_its_machine_is_recovered_with_its_identity
+```
+
+The first command needs no emulator. It stops a launch before publication
+and before the first mount, repeats or recovers it, and checks that an
+existing home is never replaced. A database with no committed home is
+still refused, so a missing home is never replaced by an empty one. The
+second command hides the emulator from a real launch, then recovers the
+same machine twice and reads back a file. A directory left by the earlier
+code in the failed state is not repaired. Power loss during creation and
+a failure of the final directory sync are untested. The watcher still
+stops when its first supervisor dies before publishing `current.json`.
+Run `--recover` by hand in that case.

@@ -13,6 +13,7 @@ import socket
 import time
 from types import ModuleType
 
+from . import abi
 from .machine import MASK
 from .workshop import Failure, Program, Reply, number, registers
 
@@ -31,6 +32,10 @@ class Services:
     @staticmethod
     def place(world, ready, free):
         return zip(ready, free)
+
+    @staticmethod
+    def settled(world, task, nr, result):
+        """The provider wrote `result` to the caller, or None if the frame was replaced."""
 
 
 def catalog(paths):
@@ -68,6 +73,8 @@ class Control:
         self.policy = policy
         self.recent = deque(maxlen=16)
         self.watch = self.held = self.reply = None
+        self.delivering = {}
+        self.releases = 0
         self.outcomes = deque(maxlen=16)
         self.last_failure = None
         self.committed = ["initial"]
@@ -98,6 +105,7 @@ class Control:
             "dispatches": dict(world.dispatches), "migrations": world.migrations,
             "file_spills": world.spills, "free_bytes": world.tree.free(),
             "provider_counts": dict(world.provider_counts),
+            "provider_faults": dict(world.fault_counts), "recent_faults": list(world.faults),
             **({"evolution": {**self.evidence(), "recent": list(self.recent),
                               "watch": self.watch, "held": self.question()}}
                if self.workshop else {}),
@@ -133,12 +141,44 @@ class Control:
             return {"id": self.token, "request": registers(self.held),
                     "remaining_ms": max(0, int((self.deadline - time.monotonic()) * 1000))}
 
+    @staticmethod
+    def chosen(reply):
+        """Describe a reply without its bytes. Guest data stays out of the record."""
+        return dict(value=abi.s64(reply.value), index=reply.index, size=len(reply.data),
+                    sha256=hashlib.sha256(reply.data).hexdigest())
+
     def release(self, world, outcome):
-        event = dict(id=self.token, nr=self.held.frame[20], outcome=outcome,
-                     elapsed_us=int((time.monotonic() - self.since) * 1e6))
+        """End the hold. Every hold reaches this exactly once, whatever the path."""
+        task, reply = self.held, self.reply
+        self.held = self.reply = None
+        self.releases += 1
+        event = dict(id=self.token, nr=task.frame[20], outcome=outcome,
+                     elapsed_us=int((time.monotonic() - self.since) * 1e6),
+                     chosen=self.chosen(reply) if reply else None, delivered=None)
+        if outcome == "answered":
+            # The choice is a fact now. What the caller received is a later one.
+            self.delivering[task.pid] = event
+        else:
+            self.conclude(world, event)
+        return event
+
+    def conclude(self, world, event):
         world.log.note("controller reply", **event)
         self.outcomes.append(event)
-        self.held = self.reply = None
+
+    def settled(self, world, task, nr, result):
+        event = self.delivering.pop(task.pid, None)
+        if event is None:
+            return
+        chosen, copied = event["chosen"], event.pop("copied", 0)
+        if result is None:
+            event["outcome"] = "delivery failed"
+        else:
+            value = abi.s64(result)
+            event["delivered"] = dict(value=value, errno=abi.ERRNO_NAMES.get(-value), copied=copied)
+            if value != chosen["value"] or copied != chosen["size"]:
+                event["outcome"] = "delivery failed"
+        self.conclude(world, event)
 
     def tick(self, world):
         if self.policy:
@@ -148,8 +188,15 @@ class Control:
             self.change(world, "expired", self.previous)
         if self.held and self.held.pid not in world.tasks:
             self.release(world, "caller gone")
-        if self.held and now >= self.deadline:
+        # An accepted answer is delivered at the caller's next step. The
+        # deadline bounds the decision, so it cannot retract that answer.
+        if self.held and self.reply is None and now >= self.deadline:
             self.release(world, "missed deadline")
+        for pid in [pid for pid in self.delivering if pid not in world.tasks]:
+            event = self.delivering.pop(pid)
+            event.pop("copied", None)
+            event["outcome"] = "caller gone"
+            self.conclude(world, event)
 
     def evolve(self, world, args):
         op, _, *params = args
@@ -165,6 +212,8 @@ class Control:
                      Reply(int(params[1]), int(params[2]), bytes.fromhex(params[3])))
             self.workshop.check(self.held.frame[20], reply)
             self.reply = reply
+            world.log.note("controller reply chosen", id=self.token, nr=self.held.frame[20],
+                           chosen=self.chosen(reply))
         elif op == "cancel" and not params:
             self.watch = None
             if self.held:
@@ -250,12 +299,28 @@ class Control:
             if self.reply is None:
                 return None
             reply = self.reply
-            self.release(world, "answered")
-            return reply.apply(task)
+            event = self.release(world, "answered")
+            # A bad destination raises here and reaches the caller as EFAULT.
+            value = reply.apply(task)
+            event["copied"] = len(reply.data)
+            return value
         if not self.workshop:
             return self.implementations[self.active].syscall(world, task)
         impl, result = self.dispatch(world, "syscall", registers(task), task)
-        return result.apply(task) if result is not None else impl.syscall(world, task)
+        if result is None:
+            return impl.syscall(world, task)
+        try:
+            return result.apply(task)
+        except OSError as exc:
+            # "returned" above describes the program. The caller receives this error.
+            event = dict(digest=impl.digest, operation="deliver", nr=task.frame[20],
+                         outcome="delivery failed", chosen=self.chosen(result),
+                         delivered=dict(value=-abi.guest_errno(exc.errno),
+                                        errno=abi.ERRNO_NAMES[abi.guest_errno(exc.errno)], copied=0))
+            self.outcomes.append(event)
+            world.provider_counts["rv64_undelivered"] += 1
+            world.log.note("RV64 provider", **event)
+            raise
 
     def place(self, world, ready, free):
         if not self.workshop:
