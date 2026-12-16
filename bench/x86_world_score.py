@@ -236,11 +236,16 @@ def fixture(events):
 
 
 def _removals(fix, role):
-    """Each time the supervisor took a process of this role out of service, with its successor's start."""
-    out = []
+    """Each process of this role the supervisor took out of service, with its successor's start.
+
+    The first STOP or KILL of a process counts. Killing a process that was
+    already stopped or replaced removes nothing that was serving.
+    """
+    out, gone = [], set()
     for signal in fix[role]["signals"]:
-        if signal["signal"] not in ("KILL", "STOP"):
+        if signal["signal"] not in ("KILL", "STOP") or signal["name"] in gone:
             continue
+        gone.add(signal["name"])
         after = [s for s in fix[role]["spawns"] if s["t"] >= signal["t"]]
         out.append(dict(name=signal["name"], t=signal["t"], signal=signal["signal"],
                         successor=after[0] if after else None))

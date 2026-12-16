@@ -301,7 +301,8 @@ class ScreenGate:
         return held
 
 
-def serve(listener, key, gate, journal, stop=None, *, name=None, tick=.04, beat=1.0, linger=5.0, gap=None):
+def serve(listener, key, gate, journal, stop=None, *, name=None, tick=.04, beat=1.0, linger=5.0, gap=None,
+          fence=0):
     """Serve the newest authenticated worker until the gate parks or `stop` is set.
 
     The relay pushes an observation whenever the display or the held key
@@ -309,9 +310,11 @@ def serve(listener, key, gate, journal, stop=None, *, name=None, tick=.04, beat=
     current observation. Anything else is refused and journaled, and changes
     nothing: that covers a late reply from a worker that was replaced. A new
     authenticated connection replaces the old one, which is closed unread.
+    Each worker gives a generation first. One lower than `fence`, the highest
+    this machine's relays have served, is turned away.
     """
     ledger = gate.ledger
-    channel, pushed, lease = None, None, 0
+    channel, pushed, lease, intro = None, None, 0, None
     without_worker = time.monotonic()
     blind_since = None
     last_beat = 0.0
@@ -418,15 +421,31 @@ def serve(listener, key, gate, journal, stop=None, *, name=None, tick=.04, beat=
                 write("blind", why=str(exc)[:120])
             dropped = flush_dropped()
             if fresh:
+                # A worker says who it is first. One that was replaced cannot take the machine back.
+                try:
+                    fresh.set_timeout(2)
+                    intro = fresh.recv()
+                    if (set(intro) != {"worker", "generation"} or not isinstance(intro["worker"], str)
+                            or type(intro["generation"]) is not int):
+                        raise ValueError("Expected a worker's name and generation")
+                    if intro["generation"] < fence:
+                        fresh.send(dict(fenced=dict(generation=fence, relay=name)))
+                        raise ValueError(f"Stale worker generation {intro['generation']}; serving {fence}")
+                except (OSError, ValueError) as exc:
+                    fresh.close()
+                    write("refused", lease=lease, reason=f"{exc}"[:160], decision=None)
+                    fresh = None
+            if fresh:
                 if channel:
                     channel.close()
                     write("worker", event="superseded", lease=lease)
                     without_worker = now
                 lease += 1
+                fence = intro["generation"]
                 channel, pushed = fresh, None
                 absence = dict(kind="worker", to=now, pending=gate.entry[:1] or None, **{"from": without_worker})
                 write("gap", **absence)
-                write("worker", event="attached", lease=lease)
+                write("worker", event="attached", lease=lease, worker=intro["worker"], generation=fence)
                 without_worker = None
                 hello = dict(relay=name, lease=lease, policy=POLICY, resolved=gate.resolved,
                              unsettled=[r["sequence"] for r in ledger.open()], damaged=ledger.damaged,
@@ -485,6 +504,7 @@ def attach(directory, journal_path, name):
         raise
     now = time.monotonic()
     gap = dict(kind="relay", to=now, **{"from": max(earlier)}) if earlier else None
+    gate.fence = max((line.get("generation", 0) for line in lines if line.get("type") == "worker"), default=0)
     record = dict(type="attach", relay=name, pid=os.getpid(), t=now, wall=time.time(), found=gate.found,
                   resolved=gate.resolved, unsettled=[r["sequence"] for r in gate.ledger.open()],
                   resident=gate.resident, damaged=damaged, gap=gap,
@@ -510,7 +530,7 @@ def main(argv=None):
         gate, journal, record = attach(args.directory, args.journal, args.name)
         with lan.listen(args.bind, args.port) as listener:
             print(json.dumps(dict(ready=args.name, port=listener.getsockname()[1], attach=record)), flush=True)
-            ledger = serve(listener, key, gate, journal, name=args.name, gap=record["gap"])
+            ledger = serve(listener, key, gate, journal, name=args.name, gap=record["gap"], fence=gate.fence)
         if ledger.open():
             parser.exit(1, "Relay stopped with unsettled receipts.\n")
     except KeyboardInterrupt:

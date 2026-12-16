@@ -445,6 +445,8 @@ class WorkerReplacement(unittest.TestCase):
             story.signal("worker", "w1", "CONT")
             story.tick(1)
         story.play("5")
+        if late:
+            story.signal("worker", "w1", "KILL")    # cleanup of a worker that was already replaced
         return story
 
     def test_interrupted_key_applied_once_by_the_successor_passes(self):
@@ -1001,9 +1003,10 @@ class Service(unittest.TestCase):
         self.thread = thread
         return gate
 
-    def connect(self):
+    def connect(self, generation=1):
         channel = lan.connect(*self.endpoint, self.key, 5)
         self.addCleanup(channel.close)
+        channel.send(dict(worker=f"w{generation}", generation=generation))
         frame = channel.recv()
         self.assertEqual(frame["hello"]["policy"], console.POLICY)
         return channel, world.check_observation(frame["observation"])
@@ -1052,7 +1055,7 @@ class Service(unittest.TestCase):
         old, obs = self.connect()
         self.machine.key("2")
         held = self.until(old, "observation")["observation"]
-        new, seen = self.connect()
+        new, seen = self.connect(2)
         self.assertEqual(seen["input"], "2")        # the successor is told the key the machine still holds
         new.send(world.decision(seen, "add 16"))
         self.assertEqual(self.until(new, "result")["result"]["outcome"], "committed")
@@ -1063,6 +1066,15 @@ class Service(unittest.TestCase):
         self.assertEqual(self.machine.accepted, ["add 16"])
         events = [line["event"] for line in self.bench.lines("worker")]
         self.assertEqual(events, ["attached", "superseded", "attached"])
+        # The replaced worker reconnects. Its generation is behind, so it is turned away.
+        again = lan.connect(*self.endpoint, self.key, 5)
+        self.addCleanup(again.close)
+        again.send(dict(worker="w1", generation=1))
+        self.assertEqual(again.recv()["fenced"]["generation"], 2)
+        self.assertIn("Stale worker generation 1", self.bench.lines("refused")[-1]["reason"])
+        self.machine.key("5")
+        while self.until(new, "observation")["observation"]["input"] != "5":
+            pass                                    # the newer worker still has the machine
 
     def test_type_ahead_and_absence_are_reported_to_the_next_worker(self):
         first, _ = self.connect()
