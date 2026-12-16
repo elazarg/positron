@@ -1,0 +1,238 @@
+{
+  "hardware": {
+    "target": "Predator PH315-52",
+    "operator": "ThinkPad X1 Carbon Gen 12",
+    "additional_usb_moves": 0,
+    "additional_pairings": 0,
+    "dimensions": {
+      "previous_next": 70,
+      "previous_sha256": "24ff1dca6eb176bee16d7109531b6ba23423f4b39c483ad83ebc86dd1fa574dd",
+      "next": 74,
+      "digest": "3f21eac009a3e44c078836705f5e7bbce03d83bbe40d22d48c5d92761ca10d9a",
+      "source": "e5fc1a5b8c5e0b03",
+      "transport_retries": 0,
+      "vm_faults": 0,
+      "verified_reconnect": true,
+      "usable": [
+        960,
+        524
+      ]
+    },
+    "rehearsal": {
+      "physical": true,
+      "previous_next": 74,
+      "next": 134,
+      "digest": "8fca861c9ca34232d337d9439f8b4f61d5f16cb8a3171ffeb0267a6113e20765",
+      "script_bytes": 3172,
+      "terminal_bytes": 3156,
+      "command_bytes": 80,
+      "remote_answers": 1,
+      "local_answers": 2,
+      "result_bytes": 74,
+      "recall_verified": true,
+      "verified_reconnect": true,
+      "transport_retries": 0,
+      "vm_faults": 0
+    },
+    "interactive": {
+      "previous_next": 134,
+      "previous_sha256": "8fca861c9ca34232d337d9439f8b4f61d5f16cb8a3171ffeb0267a6113e20765",
+      "terminal_sha256": "8e8e52767dfe2ed5e9928a5ad9a3f3b609c9e85435a2f040df4ca9e54b1231c0",
+      "program_bytes": 3156,
+      "assets_bytes": 2216,
+      "state": "waiting",
+      "waiting_pc": 322,
+      "verified_reconnect": true,
+      "next": 181,
+      "transport_retries": 0,
+      "calculated_columns": 77,
+      "calculated_rows": 21,
+      "physical_display_checked": false,
+      "sample": {
+        "next": 190,
+        "remote": 3,
+        "local_meter": 3,
+        "rules": 2,
+        "transport_retries": 0,
+        "last_service_ms": 1755,
+        "max_service_ms": 1755
+      }
+    }
+  },
+  "host_c_vm": {
+    "usable_sizes": [
+      [
+        544,
+        368
+      ],
+      [
+        640,
+        384
+      ],
+      [
+        960,
+        524
+      ],
+      [
+        1366,
+        752
+      ]
+    ],
+    "input_bytes": 80,
+    "tab_repeats_per_size": 12,
+    "local_answers_per_size": 13,
+    "next_unchanged_during_local_answers": true
+  },
+  "qemu": [
+    {
+      "typing": {
+        "physical": false,
+        "accel": "kvm",
+        "previous_next": null,
+        "next": 60,
+        "digest": "8fca861c9ca34232d337d9439f8b4f61d5f16cb8a3171ffeb0267a6113e20765",
+        "script_bytes": 3172,
+        "terminal_bytes": 3156,
+        "command_bytes": 80,
+        "remote_answers": 1,
+        "local_answers": 2,
+        "result_bytes": 74,
+        "recall_verified": true,
+        "verified_reconnect": true,
+        "transport_retries": 0,
+        "vm_faults": 0
+      },
+      "wide": {
+        "physical": false,
+        "accel": "kvm",
+        "revision": null,
+        "efi_sha256": "99a6d02b0c6067e055857e797be282177875d2e783abb7d125a7d361ec6746e6",
+        "program_bytes": 3156,
+        "terminal_sha256": "8e8e52767dfe2ed5e9928a5ad9a3f3b609c9e85435a2f040df4ca9e54b1231c0",
+        "assets_bytes": 2216,
+        "local_results_offline": [
+          56,
+          50,
+          50,
+          65,
+          15
+        ],
+        "next_before_and_after_offline": [
+          54,
+          54
+        ],
+        "meters_verified": true,
+        "dropped_reply_retries": 1,
+        "terminal_workspace_cleared": true,
+        "rules": 4,
+        "columns": 50,
+        "usable": [
+          640,
+          384
+        ],
+        "checked_line_cells": 42,
+        "transcript_cleared": true,
+        "wide": true
+      },
+      "pad": {
+        "physical": false,
+        "accel": "kvm",
+        "revision": null,
+        "efi_sha256": "99a6d02b0c6067e055857e797be282177875d2e783abb7d125a7d361ec6746e6",
+        "program_bytes": 1944,
+        "terminal_sha256": "aeb9ac15bd6c86b4949da69ecd20f635bfd595c958bd5c7ad3715f423cb5aa2f",
+        "assets_bytes": 2216,
+        "local_results_offline": [
+          56,
+          50,
+          50,
+          65,
+          15
+        ],
+        "next_before_and_after_offline": [
+          47,
+          47
+        ],
+        "meters_verified": true,
+        "dropped_reply_retries": 1,
+        "terminal_workspace_cleared": true,
+        "rules": 3
+      }
+    },
+    {
+      "typing": {
+        "physical": false,
+        "accel": "tcg",
+        "previous_next": null,
+        "next": 60,
+        "digest": "8fca861c9ca34232d337d9439f8b4f61d5f16cb8a3171ffeb0267a6113e20765",
+        "script_bytes": 3172,
+        "terminal_bytes": 3156,
+        "command_bytes": 80,
+        "remote_answers": 1,
+        "local_answers": 2,
+        "result_bytes": 74,
+        "recall_verified": true,
+        "verified_reconnect": true,
+        "transport_retries": 0,
+        "vm_faults": 0
+      },
+      "wide": {
+        "physical": false,
+        "accel": "tcg",
+        "revision": null,
+        "efi_sha256": "99a6d02b0c6067e055857e797be282177875d2e783abb7d125a7d361ec6746e6",
+        "program_bytes": 3156,
+        "terminal_sha256": "8e8e52767dfe2ed5e9928a5ad9a3f3b609c9e85435a2f040df4ca9e54b1231c0",
+        "assets_bytes": 2216,
+        "local_results_offline": [
+          56,
+          50,
+          50,
+          65,
+          15
+        ],
+        "next_before_and_after_offline": [
+          54,
+          54
+        ],
+        "meters_verified": true,
+        "dropped_reply_retries": 1,
+        "terminal_workspace_cleared": true,
+        "rules": 4,
+        "columns": 50,
+        "usable": [
+          640,
+          384
+        ],
+        "checked_line_cells": 42,
+        "transcript_cleared": true,
+        "wide": true
+      },
+      "pad": {
+        "physical": false,
+        "accel": "tcg",
+        "revision": null,
+        "efi_sha256": "99a6d02b0c6067e055857e797be282177875d2e783abb7d125a7d361ec6746e6",
+        "program_bytes": 1944,
+        "terminal_sha256": "aeb9ac15bd6c86b4949da69ecd20f635bfd595c958bd5c7ad3715f423cb5aa2f",
+        "assets_bytes": 2216,
+        "local_results_offline": [
+          56,
+          50,
+          50,
+          65,
+          15
+        ],
+        "next_before_and_after_offline": [
+          47,
+          47
+        ],
+        "meters_verified": true,
+        "dropped_reply_retries": 1,
+        "terminal_workspace_cleared": true,
+        "rules": 3
+      }
+    }
+  ]
+}

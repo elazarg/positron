@@ -11,67 +11,8 @@ sub r2 r14
 jnz r2 check_ram
 set r0 2026
 yield
-set r1 0
-{canvas}
-set r1 34816
-greeting:
-load r2 r1 0
-jz r2 prompt
-putc r2
-addi r1 r1 1
-jz r15 greeting
-occupied:
-halt
-
-# The program owns characters only while the loader displays PROGRAM INPUT.
-# The draft (35072) stays local. 35200 holds the last line for Tab.
-prompt:
-set r12 0
-set r1 62
-putc r1
-set r1 32
-putc r1
-next_key:
-# Only the local activity meter is visible in idle status, never a key.
-load r0 r15 35457
-key r1
-set r2 10
-xor r2 r1
-jz r2 submit
-set r2 8
-xor r2 r1
-jz r2 erase
-set r2 9
-xor r2 r1
-jz r2 recall
-set r2 80
-xor r2 r12
-jz r2 next_key
-store r1 r12 35072
-addi r12 r12 1
-putc r1
-jz r15 next_key
-erase:
-jz r12 next_key
-sub r12 r14
-store r15 r12 35072
-putc r1
-jz r15 next_key
-recall:
-jnz r12 next_key
-load r3 r15 35281
-recall_char:
-jz r3 next_key
-load r1 r12 35200
-store r1 r12 35072
-putc r1
-addi r12 r12 1
-sub r3 r14
-jz r15 recall_char
-
-submit:
-putc r1
-jz r12 prompt
+{keyboard}
+submitted:
 store r12 r15 35281
 set r3 0
 set r4 0
@@ -186,7 +127,7 @@ addi r3 r12 0
 reverse_char:
 sub r3 r14
 load r1 r3 35072
-putc r1
+{emit}
 sub r4 r14
 jnz r4 reverse_char
 jz r15 local_done
@@ -211,7 +152,7 @@ jz r7 plain
 set r6 32
 xor r1 r6
 plain:
-putc r1
+{emit}
 addi r3 r3 1
 sub r4 r14
 jnz r4 text_loop
@@ -313,7 +254,7 @@ addi r6 r8 0
 shr r6 31
 jz r6 positive
 set r1 45
-putc r1
+{emit}
 set r1 0
 sub r1 r8
 addi r8 r1 0
@@ -338,21 +279,19 @@ addi r6 r10 0
 sub r6 r14
 jnz r6 skip_zero
 show:
-putc r1
+{emit}
 skip_zero:
 addi r5 r5 4
 sub r10 r14
 jnz r10 place
 local_done:
+{end_local}
 set r13 1
 jz r15 count
 
 # Yield only on a submitted line. r0 reports its exact byte length.
 remote:
-set r1 84
-putc r1
-set r1 32
-putc r1
+{remote_prefix}
 addi r0 r12 0
 yield
 load r2 r15 35328
@@ -381,60 +320,23 @@ jz r15 count
 after_install:
 set r1 35393
 response:
-set r4 35456
-reply_char:
-addi r2 r1 0
-lt r2 r4
-jz r2 remote_done
-load r2 r1 0
-jz r2 remote_done
-putc r2
-addi r1 r1 1
-jz r15 reply_char
-remote_done:
+{response}
 set r13 0
 
-# Three 64-pixel meters at x=89, y=50,61,72. Commands saturate at
-# 32. Redefining a rule adds another install.
+# Saturate three counters at 32. Redefining a rule adds another install.
 count:
 load r1 r13 35456
 set r2 32
 xor r2 r1
 jz r2 counted
-set r2 2816
-mul r2 r13
-addi r2 r2 12889
-addi r3 r1 0
-shl r3 1
-add r2 r3
-addi r1 r1 1
-store r1 r13 35456
-set r4 25053
-shl r4 8
-addi r4 r4 235
-jz r13 paint
-set r4 24806
-shl r4 8
-addi r4 r4 173
-paint:
-set r5 5
-bar:
-plot r4 r2
-addi r2 r2 1
-plot r4 r2
-addi r2 r2 255
-sub r5 r14
-jnz r5 bar
+{meter}
 counted:
 set r1 2
 xor r1 r13
 jz r1 after_install
-set r1 10
-putc r1
-jz r15 prompt
+{result}
 quit:
-set r1 10
-putc r1
+{leave}
 set r1 32768
 set r2 8192
 wipe:

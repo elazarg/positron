@@ -281,8 +281,15 @@ class MachineTests(unittest.IsolatedAsyncioTestCase):
             int last_output(void) { return output; }
             void plot(unsigned int x,unsigned int y) {}
             u32 local_only;
-            u32 dimensions(void) { return 384<<16 | 640; }
-            void span(u32 xy,u32 color,u32 length) {}
+            static u32 width = 640, height = 384, fb[800][1600];
+            void geometry(u32 w, u32 h) { width=w; height=h; }
+            u32 dimensions(void) { return height<<16 | width; }
+            void span(u32 xy,u32 color,u32 length) {
+                u32 x=xy&65535, y=xy>>16;
+                if (x>=width || y>=height || !length || length>64) abort();
+                for (u32 i=0; i<length && x+i<width; ++i) fb[y][x+i]=color;
+            }
+            u32 dot(u32 x, u32 y) { return fb[y][x]; }
             void authenticated(unsigned int n) {}
             unsigned int radio_identity(unsigned int x,unsigned int y) { return 0; }
         """,
@@ -407,6 +414,69 @@ class MachineTests(unittest.IsolatedAsyncioTestCase):
         for ch in "exit\n":
             self.lib.local_key(ord(ch))
         self.assertEqual(await bridge.step(), "closed")
+
+    async def test_full_width_input_and_output(self):
+        from harness.live.bridge import Bridge
+        from harness.live.font import FONT
+
+        class Link:
+            transfer = self.transfer
+
+            async def reconnect(link):
+                self.lib.att_reset()
+
+        await self.op.request()
+        await self.op.write(0x8000, bytes(8192))
+        previous = ble.assemble("halt")
+        await self.op.install(previous)
+        before = await self.op.request(ble.RUN)
+        self.addCleanup(self.lib.geometry, 640, 384)
+        for width, height in [(544, 368), (640, 384), (960, 524), (1366, 752)]:
+            self.lib.geometry(width, height)
+            bridge = Bridge(ble.Operator(Link(), self.key))
+            await bridge.install(sha256(previous).hexdigest(), before.next, wide=True)
+            cols = (width - 30) // 12
+            rows = len(range(60, height - 45, 20))
+            self.assertEqual(self.lib.dot(40, 116), 0x61ddeb)
+
+            def type_keys(line):
+                for c in line:
+                    self.lib.local_key(ord(c))
+
+            def check_text(row, line, color, start=0):
+                for i, c in enumerate(line, start):
+                    x, y = 16 + (i % cols)*12, 60 + ((row + i//cols) % rows)*20
+                    base = 8 * (ord(c)-32)
+                    for dy, bits in enumerate(FONT[base:base+7]):
+                        for dx in range(5):
+                            actual = self.lib.dot(x+2*dx, y+2*dy)
+                            self.assertEqual(actual, color if bits & (16 >> dx) else 0x071521,
+                                             (width, i, x, y, c))
+
+            type_keys("upper hello\n")
+            self.assertEqual(await bridge.step(), "answered")
+            check_text(3, "T HELLO", 0x61ddeb)
+            before_local = bridge.op.state.next
+            line = "upper " + "ab"*37
+            boundary = min(cols-2, len(line))
+            type_keys(line[:boundary-1] + "x\b" + line[boundary-1:] + "ignored")
+            check_text(4, "> ", 0x61ddeb)
+            check_text(4, line, 0xeff7ff, start=2)
+            type_keys("\n")
+            self.assertEqual(await bridge.step(), "ready")
+            check_text(4 + 1 + 82//cols, "P " + line[6:].upper(), 0x60e6ad)
+            for _ in range(12):
+                type_keys("\t\n")
+                self.assertEqual(await bridge.step(), "ready")
+            self.assertEqual(bridge.local_meter, 13)
+            self.assertEqual(bridge.op.state.next, before_local)
+            type_keys("clear\n")
+            self.assertEqual(await bridge.step(), "answered")
+            self.assertEqual(self.lib.dot(40, 76), 0x61ddeb)
+            type_keys("exit\n")
+            self.assertEqual(await bridge.step(), "closed")
+            self.assertEqual(await bridge.op.read(32768, 8192), bytes(8192))
+            previous, before = bridge.term.code, bridge.op.state
 
     async def test_trial_needs_proof_from_the_latest_extended_status(self):
         await self.op.request()

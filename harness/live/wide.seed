@@ -1,0 +1,258 @@
+# r10 = x, r11 = row, r12 = draft length, r9 = next byte.
+# r13 selects remote/local results (0/1), installs (2), welcome (3),
+# prompt (4), draft (5), or submission (6). r14=1 and r15=0 throughout.
+{frame}
+set r11 0
+set r10 16
+set r13 3
+set r9 34819
+{dim}
+jz r15 string
+occupied:
+halt
+
+# Draw directly into the guest display. Glyphs are 10 by 14 on a
+# 12 by 20 grid. Newlines and right-edge wraps share the same path.
+string:
+screen r7
+shl r7 16
+shr r7 16
+set r8 1
+shl r8 16
+read_char:
+load r1 r9 0
+jz r1 end_string
+addi r9 r9 1
+set r2 10
+xor r2 r1
+jz r2 advance_line
+shl r1 3
+set r3 7
+set r4 20
+mul r4 r11
+addi r4 r4 60
+shl r4 16
+add r4 r10
+scanline:
+load r2 r1 32512
+shl r2 27
+{dots}
+set r6 10
+sub r4 r6
+add r4 r8
+add r4 r8
+addi r1 r1 1
+sub r3 r14
+jnz r3 scanline
+addi r10 r10 12
+addi r2 r10 25
+lt r2 r7
+jnz r2 read_char
+jz r15 advance_line
+
+end_string:
+set r2 4
+addi r3 r13 0
+lt r3 r2
+jz r3 cursor
+set r13 4
+
+# One blank row separates the newest line from older output after
+# wrapping to the top. Only erase that row, never redraw the transcript.
+advance_line:
+screen r7
+addi r5 r7 0
+shr r5 16
+shl r7 16
+shr r7 16
+addi r11 r11 1
+set r1 20
+mul r1 r11
+addi r1 r1 105
+lt r1 r5
+jnz r1 row_ok
+set r11 0
+row_ok:
+addi r1 r11 1
+set r2 20
+mul r1 r2
+addi r1 r1 60
+addi r2 r1 45
+lt r2 r5
+jnz r2 clear_row
+set r1 60
+clear_row:
+{clear}
+set r3 18
+clear_scan:
+addi r2 r1 0
+shl r2 16
+set r5 0
+clear_span:
+span r4 r2 64
+addi r2 r2 64
+addi r5 r5 64
+addi r6 r5 0
+lt r6 r7
+jnz r6 clear_span
+addi r1 r1 1
+sub r3 r14
+jnz r3 clear_scan
+set r10 16
+set r1 6
+xor r1 r13
+jz r1 begin_request
+set r1 4
+xor r1 r13
+jnz r1 read_char
+prompt:
+store r11 r15 35460
+set r12 0
+set r13 4
+set r9 34816
+{cyan}
+jz r15 string
+
+cursor:
+set r2 20
+mul r2 r11
+addi r2 r2 76
+shl r2 16
+add r2 r10
+{cyan}
+span r0 r2 10
+next_key:
+load r0 r15 35457
+key r1
+{bg}
+span r0 r2 10
+set r2 10
+xor r2 r1
+jz r2 submit
+set r2 8
+xor r2 r1
+jz r2 erase
+set r2 9
+xor r2 r1
+jz r2 recall
+set r2 80
+xor r2 r12
+jz r2 cursor
+addi r9 r12 35072
+store r1 r9 0
+addi r12 r12 1
+echo:
+store r15 r12 35072
+set r13 5
+{white}
+jz r15 string
+
+# At least 42 cells fit on each row, so the prompt and 80-byte
+# draft can cross at most one row boundary.
+erase:
+jz r12 cursor
+sub r12 r14
+store r15 r12 35072
+set r1 16
+xor r1 r10
+jnz r1 same_line
+load r11 r15 35460
+set r10 12
+mul r10 r12
+addi r10 r10 52
+same_line:
+set r1 12
+sub r10 r1
+set r2 20
+mul r2 r11
+addi r2 r2 60
+shl r2 16
+add r2 r10
+set r3 14
+set r4 1
+shl r4 16
+erase_row:
+span r0 r2 10
+add r2 r4
+sub r3 r14
+jnz r3 erase_row
+jz r15 cursor
+recall:
+jnz r12 cursor
+load r3 r15 35281
+set r9 35072
+recall_char:
+jz r3 echo
+load r1 r12 35200
+store r1 r12 35072
+addi r12 r12 1
+sub r3 r14
+jz r15 recall_char
+submit:
+set r13 6
+jz r15 advance_line
+begin_request:
+jz r12 prompt
+store r11 r15 35459
+jz r15 submitted
+
+# Three bars in the header. The count register is r1. Preserve
+# the result pointer in r9 while updating the corresponding bar.
+bar:
+screen r2
+shl r2 16
+shr r2 16
+set r3 320
+sub r2 r3
+set r3 120
+mul r3 r13
+add r2 r3
+add r2 r1
+add r2 r1
+addi r1 r1 1
+store r1 r13 35456
+set r3 27
+shl r3 16
+add r2 r3
+{cyan}
+jz r13 bar_paint
+{mint}
+bar_paint:
+set r3 5
+set r4 1
+shl r4 16
+bar_row:
+span r0 r2 2
+add r2 r4
+sub r3 r14
+jnz r3 bar_row
+jz r15 counted
+
+# A remote packet's slot and rule have already been consumed. Reuse
+# those two leading bytes (or the gap before the packet) for the prefix.
+answer:
+load r1 r9 0
+set r2 12
+xor r2 r1
+jnz r2 show_answer
+{size}
+set r3 47
+{clear_body}
+set r10 16
+set r11 0
+jz r15 prompt
+show_answer:
+load r11 r15 35459
+set r10 16
+sub r9 r14
+set r1 32
+store r1 r9 0
+sub r9 r14
+set r1 84
+{cyan}
+jz r13 prefix
+set r1 80
+{mint}
+prefix:
+store r1 r9 0
+jz r15 string

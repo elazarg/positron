@@ -114,6 +114,8 @@ The guest leaves boot services. No host Bluetooth adapter is needed for this tes
 ./positron bench x86-ble --accel tcg
 python3 -m bench.ble_rollback --accel tcg
 python3 -m bench.ble_live --accel tcg
+python3 -m bench.ble_live --accel tcg --wide
+python3 -m bench.ble_typing --accel tcg
 python3 -m bench.ble_surface --accel tcg
 ```
 
@@ -159,8 +161,9 @@ traffic is authenticated and unencrypted.
 The [wide shell](gate/x86/ble/README.md#controller-display) draws below
 a 16-row strip that shows who receives the keyboard. Unchanged status
 polls [leave the display alone](bench/results/X86-BLE.md#operator-line).
-The user saw a steady bar on the Predator. This first layout retains
-the 19-column pad for shell text.
+The user saw a steady bar on the Predator. The [full-width terminal](bench/results/X86-BLE.md#full-width-terminal)
+fits 77 columns and 21 rows on its measured display. A scripted
+Predator run edited an 80-byte command and executed it twice locally.
 On the updated stick **Ctrl+Alt+Del** opens **LOCAL ONLY**, revokes the
 session and keeps the VM in memory. **F2** starts fresh pairing.
 

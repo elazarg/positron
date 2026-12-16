@@ -1,0 +1,61 @@
+set r1 0
+{canvas}
+set r1 34816
+greeting:
+load r2 r1 0
+jz r2 prompt
+putc r2
+addi r1 r1 1
+jz r15 greeting
+occupied:
+halt
+
+# The program owns characters only while the loader displays PROGRAM INPUT.
+# The draft (35072) stays local. 35200 holds the last line for Tab.
+prompt:
+set r12 0
+set r1 62
+putc r1
+set r1 32
+putc r1
+next_key:
+# Only the local activity meter is visible in idle status, never a key.
+load r0 r15 35457
+key r1
+set r2 10
+xor r2 r1
+jz r2 submit
+set r2 8
+xor r2 r1
+jz r2 erase
+set r2 9
+xor r2 r1
+jz r2 recall
+set r2 80
+xor r2 r12
+jz r2 next_key
+store r1 r12 35072
+addi r12 r12 1
+putc r1
+jz r15 next_key
+erase:
+jz r12 next_key
+sub r12 r14
+store r15 r12 35072
+putc r1
+jz r15 next_key
+recall:
+jnz r12 next_key
+load r3 r15 35281
+recall_char:
+jz r3 next_key
+load r1 r12 35200
+store r1 r12 35072
+putc r1
+addi r12 r12 1
+sub r3 r14
+jz r15 recall_char
+
+submit:
+putc r1
+jz r12 prompt

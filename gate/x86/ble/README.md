@@ -81,6 +81,7 @@ python3 -m bench.ble_monitor --accel tcg
 python3 -m bench.ble_rollback --accel tcg
 python3 -m bench.ble_live --accel tcg
 python3 -m bench.ble_live --accel tcg --wide
+python3 -m bench.ble_typing --accel tcg
 python3 -m bench.ble_surface --accel tcg
 python3 -m bench.ble_timing --accel tcg --idle
 python3 -m unittest tests.test_x86_ble tests.test_ble_monitor_screen tests.test_x86_gate tests.test_ble_live
@@ -592,6 +593,15 @@ wait for a fresh prompt. During a remote answer the pad can briefly say
 Backspace edits an 80-character draft. Tab on an empty line recalls the
 last submission.
 
+With `--wide`, the [program](../../../harness/live/wide.seed) draws
+the prompt, draft and results across the screen. The Predator's reported
+960 by 524 logical area fits 77 columns and 21 rows. The cursor wraps
+back to the top at the bottom edge. One blank row separates new output
+from old text. Use `clear` to erase the transcript and keep your rules.
+For a quick width check, type `upper how far does this line reach` and
+then `upper a second example runs on the predator`. The first answer
+should be cyan and the second green on a fresh shell.
+
 The number beside **OPERATOR** is the next authenticated command number
 in hexadecimal. Idle polls leave it unchanged. On the original version 2
 stick the label can flicker each time the controller polls. The
@@ -610,9 +620,9 @@ leaves the label alone until the phase changes.
 | `where`, `local`, `hw` | Counts, installed rules and hardware IDs |
 | `help`, `help math`, `help files`, `help text` | Examples for the small display |
 
-![Controller-drawn wide shell in QEMU after one remote and one local expression](../../../bench/results/x86-ble/wide-shell.png)
+![Full-width keyboard input and local and remote results in QEMU](../../../bench/results/x86-ble/terminal.png)
 
-The left meters count remote answers, local answers and installations.
+The meters above the text count remote answers, local answers and installations.
 Each stops growing at 32. Replacing a rule counts as another installation.
 The [terminal](../../../harness/live/terminal.seed) has 32 slots. It
 can compute two nonnegative decimal operands joined by `+`, `-` or `*`
@@ -622,7 +632,8 @@ Arithmetic wraps to signed 32 bits. Text operations include `echo`,
 `len`, `upper`, `lower` and `rev`. A short first example can teach
 each operation. The [ThinkPad](../../../harness/live/shell.py) handles
 more complex expressions, negative arguments, help, notes and new rules.
-Remote output is limited to five lines and can be shortened. Commands
+Remote output is limited to five explicit lines and 126 text bytes
+(62 with a new rule). The wide program wraps at the right margin. Commands
 outside installed rules wait for the link, even if the next command
 would have worked offline.
 
@@ -635,12 +646,33 @@ An optional `--status-file PATH` writes aggregate counters and phase
 to a new private path. It omits text, keys and Bluetooth addresses.
 
 Type `exit` while connected to wipe the terminal's 8 KiB and stop the
-controller. Displayed text can remain. **Esc** during input immediately
+controller. The wide program also clears the display below the strip.
+The original pad can retain text. **Esc** during input immediately
 returns to the pad, pauses the program and ends the controller without
 wiping RAM. **F2** revokes the boot key. Stopping a transient user service
 with `systemctl --user stop positron-live.service` ends the ThinkPad
 process if launched under that name. Process exit loses the notes.
 There is no automatic workspace recovery after process exit or reboot.
+
+### Scripted terminal check
+
+To rehearse without a typist, run `python3 -m bench.ble_typing --accel tcg`.
+The [test program](../../../bench/ble_typing.py) substitutes a fixed
+byte sequence for its own keyboard read. It checks a newly taught rule,
+an 80-byte command, correction, recall and orderly exit. It cannot
+check physical keys or verify pixels on a laptop.
+
+To run on a **disposable halted program**, stop the previous controller
+and check `state`, `next` and `program_sha256` with the [monitor](#monitor-the-target).
+Substitute the decimal NEXT and full SHA-256 below. This replaces the
+halted program, uses the same empty 8 KiB workspace as the live shell
+and leaves a halted test program. Use the resulting `next` and `digest`
+with `harness.live --wide` to start the interactive version.
+
+```sh
+uv run --no-project --with bleak==3.1.0 python -m bench.ble_typing \
+  --key-file "$key" --replace-halted-at N --previous-sha256 HEX
+```
 
 ## Programming model
 

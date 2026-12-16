@@ -596,8 +596,11 @@ prompt and learned rules when changing controller behavior.
 booted on the Predator and paired on a second F3 listening window.
 The controller supplies the theme and can draw across the display below
 the input and link strip. A host test found zero writes on unchanged
-polls. The user confirmed the flicker was gone and the terminal still
-used the narrow pad. Move the text itself into the wider drawing area.
+polls. The user confirmed the flicker was gone and pointed out that the
+first layout kept the narrow pad. The [full-width program](bench/results/X86-BLE.md#full-width-terminal)
+now draws the text itself. The Predator reported 960 by 524 usable
+logical pixels, enough for 77 columns by 21 rows. A scripted run on
+the same boot verified a correction, an 80-byte submission and recall.
 QEMU tested local takeover during keyboard input and a pending
 trial. Check Ctrl+Alt+Del on hardware when the session can be revoked.
 

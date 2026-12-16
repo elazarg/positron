@@ -18,6 +18,18 @@ class LiveTests(unittest.TestCase):
             reply = self.shell.answer(("help " + topic).strip())
             self.assertEqual(reply.packet(), b"\0" + content.encode("ascii") + b"\0")
 
+    def test_wide_replies_use_the_guest_line_width(self):
+        value = "abcdefghijklmnopqrstuvwxyz0123456789"
+        reply = self.shell.answer("upper " + value)
+        self.assertIn(b"\n", reply.packet()[65:])
+        self.assertEqual(reply.packet(wide=True)[65:], value.upper().encode() + b"\0")
+        self.assertEqual(self.shell.answer("clear").packet(wide=True), b"\0\x0c\0")
+        for i in range(25):
+            self.shell.answer(f"echo x > file{i:02d}")
+        result = self.shell.answer("ls").packet(wide=True)
+        self.assertEqual(len(result), 128)
+        self.assertTrue(result.endswith(b"...\0"))
+
     def test_no_host_operations_or_path_traversal(self):
         for line in ("ls /", "rm ../file", "cat /etc/passwd", "echo hi > ../file",
                      "__import__('os')", "calc (1).__class__", "f(x)=open('file')"):
@@ -65,6 +77,11 @@ class LiveTests(unittest.TestCase):
         self.assertEqual(sha256(code).hexdigest(),
                          "69379ab52f6eb09d3aad0452d17816dbd33bd1f2ca41fb31a7997ec30a5cf91b")
         app = terminal(0xA36D8086, 0xA3708086)
+        self.assertEqual(app.digest.hex(),
+                         "0820e69d63a31e97ba7557e2b080802b121c1a82a6e960b2b213ab99dbcab675")
+        wide = terminal(0xA36D8086, 0xA3708086, wide=True)
+        self.assertLessEqual(len(wide.code), 4096)
+        self.assertLessEqual(len(wide.assets) + ui.BASE, 35072)
         self.assertLessEqual(len(app.code), 4096)
         self.assertLessEqual(len(app.assets) + ui.BASE, 35072)
         self.assertEqual(self.shell.answer("exit").packet(), b"\xff")

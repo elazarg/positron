@@ -909,7 +909,8 @@ The [measurements](x86-ble/surface.json) cover the following checks.
   takeover. The physical session was left active, so hardware recovery
   remains unverified.
 
-To reproduce, build `x86-ble` and run the following with each accelerator.
+To reproduce this first layout use commit `f6cc3b0`. Build `x86-ble`
+and run the following with each accelerator.
 Use the [kit readback procedure](../../gate/x86/ble/README.md#prepare-a-spare-stick)
 for the USB comparison. The emulator uses a synthetic peer.
 
@@ -917,6 +918,71 @@ for the USB comparison. The emulator uses a synthetic peer.
 python3 -m bench.ble_surface --accel tcg
 python3 -m bench.ble_live --accel tcg --wide
 ```
+
+## Full-width terminal
+
+The [new program](../../harness/live/wide.seed) draws the prompt,
+draft and output with horizontal spans. The [first layout](#controller-display-and-local-recovery)
+used the loader's 19-column pad for those. The new shell combines a
+downloaded [font](../../harness/live/font.py), a 12 by 20 character
+cell and 16-pixel side margins. At the bottom, output continues at the
+top with a blank line ahead. `clear` clears the transcript and retains
+the installed rules. The [measurement file](x86-ble/terminal.json)
+separates hardware, emulation and host checks.
+
+![Synthetic QEMU transcript with a long remote and local answer](x86-ble/terminal.png)
+
+The user ended the first program with `exit`. The ThinkPad checked
+that the expected version was halted at NEXT 70 with no staging or
+pending trial. The four-instruction probe below returned 960 by 524
+usable logical pixels on the physical Predator. The corresponding
+terminal fits 77 columns and 21 rows. These dimensions come from the
+VM and the layout calculation. The illustration above uses a separate
+QEMU boot at 50 columns and 14 rows.
+
+```text
+set r0 2026
+yield
+screen r0
+halt
+```
+
+The [scripted run](../../bench/ble_typing.py) replaced the halted probe.
+The same program ran under KVM, TCG and on the Predator. It substitutes a
+fixed byte stream for the keyboard instruction. The ThinkPad answered
+one `upper` request and sent the rule. The program corrected an error
+at the physical line boundary, submitted 80 bytes, recalled with Tab
+and submitted again. The controller verified the final 74-byte result,
+two local answers, one installation and an orderly exit. It reconnected
+at NEXT 134 with the expected program and receipt. There were zero
+transport retries and zero new VM faults on the physical run. The
+interactive program then took over the same boot by Bluetooth. The
+controller sent 3,156 code bytes and 2,216 asset bytes, reached the
+keyboard read at PC 322 and verified the digest and receipt on reconnect
+at NEXT 181. No transport retries were needed. The sequence required no
+new pairing, disk write on the target or USB move. At NEXT 190 the
+interactive controller reported three remote answers, three local
+answers, two rules and zero retries. Only aggregate counters were
+recorded. The physical display still needs an independent check.
+
+For a repeatable keyboard and framebuffer test, run these commands
+after building `x86-ble`. Repeat each QEMU command with `--accel kvm`.
+
+```sh
+python3 -m bench.ble_live --accel tcg --wide
+python3 -m bench.ble_live --accel tcg
+python3 -m bench.ble_typing --accel tcg
+python3 -m unittest tests.test_x86_ble.MachineTests.test_full_width_input_and_output
+```
+
+The two wide QEMU boots read 42-cell answers directly from the
+framebuffer, checked five local answers while disconnected, recovered
+a dropped reply and checked `clear` and `exit`. The original pad ran on
+both accelerators. The host test exercises the C VM at four viewport
+sizes, including the reported Predator size. It checks glyph pixels
+before and after editing and repeats Tab and Enter twelve times per
+size without advancing NEXT. The [live procedure](../../gate/x86/ble/README.md#scripted-terminal-check)
+requires a known disposable halted program on the current loader.
 
 ## Physical evidence and open work
 

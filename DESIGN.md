@@ -358,6 +358,15 @@ resumes the program. Only this controller owns the connection. A model
 can help design new behavior separately. No inference runs per keystroke
 or command.
 
+In the [wide version](harness/live/wide.seed) the operator supplies
+the font and a VM program that draws the entire transcript with spans.
+The VM measures its viewport and wraps text at the right edge. It cycles
+through rows with a blank line ahead of the prompt. Moving to a new
+row clears one line, so a key need never repaint the whole transcript.
+The ThinkPad can grant additional slices during an explicit clear or exit.
+The original pad and the wide terminal share the rule evaluator and the
+packet format. Only the original pad needs the operator to wrap short lines.
+
 The terminal occupies a checked program slot and uses 8 KiB of VM data.
 Its startup slice checks for unused RAM before confirmation. Each reply
 can install one 64-byte rule in that RAM. A rule selects a local operation

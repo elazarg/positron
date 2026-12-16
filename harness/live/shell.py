@@ -95,15 +95,20 @@ class Reply:
     slot: int = 0
     payload: bytes = b""
 
-    def packet(self):
+    def packet(self, *, wide=False):
         if self.slot == 255:
             return b"\xff"
         if not 0 <= self.slot <= 32 or len(self.payload) != (64 if self.slot else 0):
             raise ValueError("Invalid reply")
-        # A 19-column display wraps on column 19. Keep explicit lines
-        # narrower than that and leave room for the next prompt.
+        if wide and self.text == "\n" * 4 and not self.slot:
+            return b"\0\x0c\0"
+        # Only the old pad needs hard line breaks at 19 columns.
+        # The wide renderer wraps at the target's actual right edge.
         lines = []
         for i, part in enumerate(self.text.split("\n")):
+            if wide:
+                lines.append(part)
+                continue
             width = 16 if i == 0 else 18
             lines.extend(textwrap.wrap(part, width, replace_whitespace=False, drop_whitespace=False)
                          or [""])

@@ -6,7 +6,6 @@ import time
 from harness import ble_monitor as monitor, ble_monitor_screen as ui, x86_ble as ble
 from harness.live.program import INPUT, READY, RESPONSE, terminal
 from harness.live.shell import Workspace
-from harness.live.display import LABELS
 
 
 def require(ok, message):
@@ -42,8 +41,6 @@ class Bridge:
         require(active.digest == self.term.digest, "Unexpected terminal digest")
         self.progress("drawing")
         await self.op.write(ui.BASE, self.term.assets)
-        if self.term.labels:
-            await self.op.write(LABELS, self.term.labels)
         for _ in range(32):
             state = await self.op.request(ble.RUN)
             if state.state == "waiting":
@@ -76,8 +73,14 @@ class Bridge:
         # recalled text in the target. Never read the loader's local pad.
         request = await self.op.read(INPUT, state.value)
         reply = self.workspace.answer(request.decode("ascii"))
-        await self.op.write(RESPONSE, reply.packet())
-        result = await self.op.request(ble.RUN)
+        await self.op.write(RESPONSE, reply.packet(wide=self.term.wide))
+        # A full display clear or final wipe can exceed one slice. Continue
+        # only the current response, never grant through another request.
+        for _ in range(32):
+            result = await self.op.request(ble.RUN)
+            if (not self.term.wide or result.state != "yielded" or
+                    result.pc in (self.term.request_pc, self.term.key_pc)):
+                break
         self.commands += 1
         self.last = round(1000 * (time.monotonic() - start))
         self.longest = max(self.longest, self.last)
