@@ -163,7 +163,8 @@ cut the median authenticated poll from 523 to 178 ms on the running
 Predator. The [next loader](bench/results/X86-BLE.md#fewer-bluetooth-round-trips)
 cut installation from 573 to 132 ATT round trips in QEMU. Its physical
 upload rate is still unknown. A [Wi-Fi input check](bench/results/X86-BLE.md#direct-wireless-datagrams)
-matched both laptops' firmware files offline. Bluetooth remains the live link.
+matched both laptops' firmware files offline. A [simulated Predator startup](bench/WIFI.md)
+reassembled all nine initialization sections. Bluetooth remains the live link.
 On the updated stick **Ctrl+Alt+Del** opens **LOCAL ONLY**, revokes the
 session and keeps the VM in memory. **F2** starts fresh pairing.
 

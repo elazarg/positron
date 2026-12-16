@@ -627,8 +627,10 @@ the same 3,156 code bytes and 2,216 asset bytes on hardware. Record retries,
 negotiated mode, install rate and Enter to display separately from service time.
 
 **Direct Wi-Fi.** Both [firmware inputs](bench/results/X86-BLE.md#direct-wireless-datagrams)
-passed offline checks. First test Predator device ownership, bounded DMA and
-the firmware ALIVE event with a timeout and Bluetooth recovery. Then test
+passed offline checks. The [isolated sequencer](bench/WIFI.md) reconstructed
+548,520 bytes, stopped on all 149 simulated timeouts and parsed synthetic
+ALIVE messages. Next test Predator device ownership, bounded DMA and
+an actual ALIVE event with a timeout and Bluetooth recovery. Then test
 one signed challenge and reply on a direct link. A custom datagram can reuse
 the same receipt across both paths. Association and framing choices depend
 on what the two radios expose. Defer general networking.

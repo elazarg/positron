@@ -1,0 +1,38 @@
+{
+  "physical": false,
+  "device_access": false,
+  "firmware_loaded": false,
+  "radio_traffic": false,
+  "firmware": "iwlwifi-9000-pu-b0-jf-b0-46.ucode",
+  "sha256": "9a0c5d938646942f9798e6212579c25771e4bb44301cd409b82abe361ca2c3e0",
+  "init_sections": 9,
+  "section_sizes": [
+    712,
+    96704,
+    152988,
+    113980,
+    28928,
+    696,
+    65536,
+    32768,
+    56208
+  ],
+  "payload_bytes": 548520,
+  "payload_sha256": "61a214f929f0ff364f40d70d5f29eaa395db63145f743b0ccc42d1d535206c10",
+  "page_bytes": 4096,
+  "transfers": 138,
+  "status_or_masks": [
+    1,
+    3,
+    7,
+    15,
+    31,
+    63,
+    127,
+    255,
+    511
+  ],
+  "timed_out_operations": 149,
+  "simulated_alive_version": 3,
+  "late_alive_rejected": true
+}

@@ -252,6 +252,13 @@ The current host test substitutes a local datagram pair for the second
 radio. A hardware driver must also honor local takeover, trial rollback
 and the existing boot key lifetime.
 
+The [9560 prototype](bench/WIFI.md) stays outside the gate. A freestanding
+sequencer describes one initialization transfer at a time. Its caller
+must supply a verified, immutable image and a single isolated 4 KiB page.
+Each operation has a completion ticket and deadline. The host model
+checks addresses and reconstructs bytes. Actual device ownership, DMA
+confinement and quiescence after failure remain open.
+
 **Direct Bluetooth experiment.** The [shared x86 image](gate/x86/ble/README.md)
 tests how little machinery can support repeated program changes over one
 physical link. The loader reads optional local radio inputs and measures

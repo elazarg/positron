@@ -1145,6 +1145,13 @@ the Predator radio in isolation and observe the firmware
 while retaining Bluetooth control. Direct frame support, channel setup,
 radio coexistence and throughput remain open.
 
+On 17 December the [initialization sequencer](../WIFI.md) prepared
+138 transfers covering the nine INIT sections of the Predator file.
+The [model run](x86-ble/wifi-alive.json) checked the 548,520 bytes
+against an independent parse, accepted a synthetic ALIVE and stopped at
+all 149 injected timeouts. Run `python3 -m bench.wifi_alive` with the
+same firmware. The EFI binary contains none of this prototype.
+
 ## Observer replacement
 
 On 17 December 2026 local time, a separate ThinkPad process monitored
