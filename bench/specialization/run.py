@@ -600,9 +600,11 @@ def tables(result: dict) -> str:
 def thread_table(trials: list[dict]) -> str:
     """Reported only: how busy each emulator thread was, per arm and window.
 
-    The share is a thread's scheduled time over the window's wall time, so
-    1.00 is one host CPU held for the whole window. The median is taken over
-    the arm's valid trials. A hart is one `CPU n/TCG` thread.
+    The share is scheduled time over the window's wall time, so 1.00 is one
+    host CPU held for the whole window. Threads are grouped by name and the
+    median is taken over the arm's valid trials. QEMU names a hart's thread
+    `CPU n/TCG` only when asked to; without that every thread carries the
+    process name and the one column is the whole emulator.
     """
     import statistics
 
@@ -619,9 +621,9 @@ def thread_table(trials: list[dict]) -> str:
             cell = shares.setdefault((trial["arm"], window), {})
             for name, ran in threads.items():
                 cell.setdefault(name, []).append(ran / wall)
-    lines = ["### Emulator CPU by thread", "",
-             "Median share of one host CPU over the window, across the arm's valid "
-             "trials. Reported only.", ""]
+    lines = ["### Emulator CPU by thread name", "",
+             "Median number of host CPUs held over the window, across the arm's "
+             "valid trials, summed over the threads of each name. Reported only.", ""]
     if not shares:
         return "\n".join(lines + ["No data.", ""])
     names = sorted({name for cell in shares.values() for name in cell})
