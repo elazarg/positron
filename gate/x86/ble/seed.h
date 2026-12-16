@@ -1,0 +1,43 @@
+#ifndef POSITRON_SEED_H
+#define POSITRON_SEED_H
+#include "../boot.h"
+
+static inline u32 word(const u8 *p) {
+    return p[0] | (u32)p[1] << 8;
+}
+static inline void put(u8 *p, u32 n) {
+    p[0] = n;
+    p[1] = n >> 8;
+}
+static inline void copy(u8 *dst, const u8 *src, u32 n) {
+    for (u32 i = 0; i < n; i++) dst[i] = src[i];
+}
+static inline u64 ticks(void) {
+    u32 hi, lo;
+    __asm__ volatile("rdtsc" : "=a"(lo), "=d"(hi));
+    return (u64)hi << 32 | lo;
+}
+static inline void wait_ticks(u64 duration) {
+    u64 start = ticks();
+    while (ticks() - start < duration) __asm__ volatile("pause");
+}
+
+_Noreturn void stop(u32 code);
+void rekey(void);
+void authenticated(u32 next);
+u32 radio_identity(u32 function, u32 reg);
+void phase(const char *name, u32 detail);
+void plot(u32 offset, u32 color);
+void usb_init(void);
+void usb_control(const u8 *packet, u32 n);
+void usb_send(const u8 *packet, u32 n);
+u32 usb_receive(u32 ep, u8 *packet);
+void radio_loop(void);
+void seed_init(const u8 *secret);
+#define BLOCK 128
+#define REQUEST (7 + BLOCK + 16)
+#define RESPONSE (32 + BLOCK + 16)
+u32 exchange(const u8 *request, u32 n, u8 *reply);
+void sha256(const u8 *data, u32 length, u8 *digest);
+void sign_packet(const u8 *key, const u8 *data, u32 length, u8 *tag);
+#endif

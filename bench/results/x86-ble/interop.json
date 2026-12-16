@@ -1,0 +1,9 @@
+{
+  "bumble": "0.0.236",
+  "mtu": 23,
+  "services": 3,
+  "characteristics": 3,
+  "verified": 128,
+  "radio": "usb-redir model",
+  "physical": false
+}

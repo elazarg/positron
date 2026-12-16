@@ -27,6 +27,14 @@ The two gates are separate binaries with different feature sets. The x86
 gate is a single-processor EFI application and has none of the RV64 gate's
 transition engine. Neither count is a size for "POSITRON".
 
+**Later x86 split.** The historical count above predates the
+[direct Bluetooth experiment](X86-BLE.md). The size command now prints
+a total for each of three EFI binaries and applies the same limit to each.
+The Bluetooth image includes its interpreter, display, HMAC implementation,
+Intel startup and USB driver. It also trusts the controller, its external
+firmware and firmware page tables left in place at handoff. The USB model
+and host operator sit outside the [1,446 counted lines](x86-ble/manifest.json).
+
 ## Code installed on the machine
 
 The gate runs what the operator installs. A claim about a service also

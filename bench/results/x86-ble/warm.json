@@ -1,0 +1,54 @@
+{
+  "accel": "tcg",
+  "radio": "usb-redir model",
+  "physical": false,
+  "efi_sha256": "d517b3e9064726c877256da4d0d37c918639048641ed2fdce9adf33dc2a3dbc3",
+  "revision": null,
+  "firmware_fragments": 0,
+  "usb": {
+    "controls": 20,
+    "bulk": 475,
+    "interrupts": 256,
+    "resets": 4
+  },
+  "hci_opcodes": [
+    "0xfc05",
+    "0xc03",
+    "0xc01",
+    "0xc6d",
+    "0x2001",
+    "0x2006",
+    "0x2008",
+    "0x200a",
+    "0x200a",
+    "0x200a",
+    "0x406",
+    "0x200a"
+  ],
+  "seconds": 0.247,
+  "connections": 4,
+  "att_writes": 104,
+  "retries": 1,
+  "sum": 91,
+  "loop_values": [
+    32768,
+    65536
+  ],
+  "rgb": "5bafff",
+  "next": 27,
+  "full_block_bytes": 128,
+  "bad_loads_rejected": 2,
+  "checks": [
+    "wrong key",
+    "stale sequence",
+    "interrupted fragment",
+    "missing reply",
+    "resume loop",
+    "fallthrough fault",
+    "replacement",
+    "framebuffer",
+    "last block",
+    "PCI identity",
+    "local rekey"
+  ]
+}

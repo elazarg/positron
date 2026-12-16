@@ -17,6 +17,8 @@ SOURCE = ROOT / "gate/x86"
 OUTPUT = ROOT / "build/x86"
 UNITS = ("efi.c", "platform.c", "display.c", "probe.c", "traps.S")
 LINK_UNITS = ("efi.c", "platform.c", "link_display.c", "probe.c", "traps.S", "keyboard.c", "link.c", "radio.c", "program.c")
+BLE_UNITS = ("efi.c", "keyboard.c", "ble/start.S", "ble/console.c", "ble/auth.c", "ble/machine.c",
+             "ble/usb.c", "ble/intel.c", "ble/hci.c", "ble/att.c")
 FLAGS = ("--target=x86_64-pc-windows-msvc", "-std=c11", "-ffreestanding", "-mno-red-zone",
          "-mgeneral-regs-only", "-fno-stack-protector", "-fno-builtin", "-Wall", "-Wextra",
          "-Werror", "-O2")
@@ -40,19 +42,24 @@ def linker():
     return [str(path), "-flavor", "link"] if path.is_file() else ["lld-link"]
 
 
-def sources(link=False):
+def sources(link=False, *, ble=False):
+    if ble and link:
+        raise ValueError("Select one x86 image")
     units = LINK_UNITS + ("display.c", "program.h") if link else UNITS
+    files = (*BLE_UNITS, "display.c", "ble/seed.h", "boot.h") if ble else (*units, "boot.h", "platform.h")
     return {name: sha256((SOURCE / name).read_bytes()).hexdigest()
-            for name in (*units, "boot.h", "platform.h")}
+            for name in files}
 
 
-def build(link=False):
-    output = OUTPUT / "link" if link else OUTPUT
-    units = LINK_UNITS if link else UNITS
+def build(link=False, *, ble=False):
+    output = OUTPUT / "ble" if ble else OUTPUT / "link" if link else OUTPUT
+    units = BLE_UNITS if ble else LINK_UNITS if link else UNITS
     flags = FLAGS + (("-DOPERATOR_LINK",) if link else ())
-    inputs = sources(link)
+    if ble:
+        flags += ("-DBLE_BOOT",)
+    inputs = sources(link, ble=ble)
     counts = kloc.count_tree(str(SOURCE))
-    lines = sum(n for path, n in counts.items() if Path(path).name in inputs)
+    lines = sum(n for path, n in counts.items() if (ROOT / path).relative_to(SOURCE).as_posix() in inputs)
     if not 0 < lines <= kloc.BUDGETS["stage1"]:
         raise ValueError(f"x64 gate self-test outside the Stage I budget ({lines} lines)")
     cc, ld = compiler(), linker()
@@ -64,7 +71,7 @@ def build(link=False):
         tmp = Path(path)
         objects = []
         for name in units:
-            objects.append(name + ".obj")
+            objects.append(Path(name).name + ".obj")
             subprocess.run([cc, *flags, "-c", str(SOURCE / name), "-o", objects[-1]],
                            cwd=tmp, check=True)
         subprocess.run([*ld, "/subsystem:efi_application", "/entry:efi_main", "/nodefaultlib",
@@ -73,7 +80,7 @@ def build(link=False):
         loader = (tmp / "loader.efi").read_bytes()
         image = x86_media.build(loader)
         record["media"] = x86_media.verify(image)
-        if record["media"]["efi_sha256"] != sha256(loader).hexdigest() or sources(link) != record["sources"]:
+        if record["media"]["efi_sha256"] != sha256(loader).hexdigest() or sources(link, ble=ble) != record["sources"]:
             raise ValueError("Build inputs changed or loader readback failed")
         # Replace only regular build artifacts. Publish the manifest last.
         files = {x86_media.PATH: loader, "positron.img": image,
@@ -90,11 +97,11 @@ def build(link=False):
     return record
 
 
-def verified_image(link=False):
+def verified_image(link=False, *, ble=False):
     """Do not boot stale media by accident. This is a local build, not a signature."""
-    output = OUTPUT / "link" if link else OUTPUT
+    output = OUTPUT / "ble" if ble else OUTPUT / "link" if link else OUTPUT
     record = json.loads((output / "manifest.json").read_text())
-    if record["sources"] != sources(link):
+    if record["sources"] != sources(link, ble=ble):
         raise ValueError("Gate sources changed. Rebuild the x86 image")
     image = (output / "positron.img").read_bytes()
     loader = (output / x86_media.PATH).read_bytes()
@@ -106,8 +113,11 @@ def verified_image(link=False):
 if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--link", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--link", action="store_true")
+    mode.add_argument("--ble", action="store_true")
+    args = parser.parse_args()
     try:
-        print(json.dumps(build(parser.parse_args().link), indent=2))
+        print(json.dumps(build(args.link, ble=args.ble), indent=2))
     except (OSError, ValueError, subprocess.CalledProcessError) as exc:
         sys.exit(f"Cannot build the x86 gate. {exc}")

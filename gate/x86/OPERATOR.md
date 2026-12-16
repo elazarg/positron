@@ -20,6 +20,11 @@ passed with the six original commands. The [updated loader](../../bench/results/
 passed USB readback, virtual execution and [physical function replacement](../../bench/results/X86-LIVE.md#thinkpad-function-replacement).
 Native Wi-Fi and a direct USB data path remain open.
 
+For direct wireless control of the Acer, the [Bluetooth bootstrap](ble/README.md)
+is a separate EFI build with its own operator and a programmable interpreter.
+The [USB model](../../bench/results/X86-BLE.md) passed. The original keyboard
+image, eight-digit codes and Windows launcher are unchanged.
+
 ## Windows companion
 
 On a prepared Windows computer, open the POSITRON folder and double-click
@@ -168,7 +173,7 @@ table were read over SSH from the running Windows installation beforehand.
 
 The image has no input but the built-in keyboard and no output but the
 screen, so a second computer cannot operate this machine without a person
-typing each code. A transport on the bare machine is not built.
+typing each code. The separate Bluetooth image has not booted on this machine yet.
 
 | Requirement | Predator PH315-52 | State |
 |---|---|---|

@@ -1,0 +1,344 @@
+"""Direct Bluetooth operator for the x86-ble image. Only live GATT needs Bleak."""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import getpass
+import hmac
+import os
+import secrets
+import shlex
+import stat
+import struct
+from dataclasses import dataclass
+from hashlib import sha256
+from pathlib import Path
+
+SERVICE = "50520971-a03a-4323-b25a-df4384126201"
+CHARACTERISTIC = SERVICE[:-1] + "2"
+HEADER = struct.Struct("<IBBHHHI16s")
+STATES = ("empty", "ready", "yielded", "halted", "fault")
+SYNC, BEGIN, APPEND, INSTALL, WRITE, READ, RUN, RESTART = range(8)
+OPS = (
+    "halt",
+    "set",
+    "addi",
+    "add",
+    "sub",
+    "mul",
+    "xor",
+    "load",
+    "store",
+    "jnz",
+    "jz",
+    "lt",
+    "shl",
+    "shr",
+    "plot",
+    "yield",
+    "pci",
+)
+
+
+def assemble(source):
+    """Two-pass assembler. Labels refer to instruction numbers."""
+    lines, labels = [], {}
+    for number, line in enumerate(source.splitlines(), 1):
+        tokens = line.partition("#")[0].split()
+        if not tokens:
+            continue
+        if tokens[0].endswith(":"):
+            name = tokens.pop(0)[:-1]
+            if not name.isidentifier() or name in labels:
+                raise ValueError(f"Invalid or repeated label at line {number}")
+            labels[name] = len(lines)
+        if tokens:
+            lines.append((number, tokens))
+    if not 1 <= len(lines) <= 1024:
+        raise ValueError("Expected 1 to 1024 instructions")
+
+    def register(s):
+        if s not in {f"r{i}" for i in range(16)}:
+            raise ValueError("Invalid register")
+        return int(s[1:])
+
+    code = bytearray()
+    for number, (name, *args) in lines:
+        try:
+            op = OPS.index(name)
+            a = b = x = 0
+            if name not in ("halt", "yield"):
+                a = register(args.pop(0))
+            if name in ("set", "shl", "shr", "jnz", "jz"):
+                value = args.pop(0)
+                if name in ("jnz", "jz"):
+                    x = labels[value] if value in labels else int(value, 0)
+                    if x >= len(lines):
+                        raise ValueError("Branch outside program")
+                else:
+                    x = int(value, 0)
+                    if name in ("shl", "shr") and x >= 32:
+                        raise ValueError("Shift outside word")
+            elif name not in ("halt", "yield"):
+                b = register(args.pop(0))
+                if name in ("addi", "load", "store", "pci"):
+                    x = int(args.pop(0), 0)
+            if args or not 0 <= x <= 65535:
+                raise ValueError("Bad operands")
+            code.extend(struct.pack("<BBH", op, a * 16 + b, x))
+        except (IndexError, ValueError) as exc:
+            raise ValueError(f"Invalid instruction at line {number}: {name}") from exc
+    return bytes(code)
+
+
+def tag(key, data):
+    return hmac.digest(key, data, "sha256")[:16]
+
+
+def encode(key, seq, op, offset=0, data=b""):
+    if len(key) != 16 or len(data) > 128 or not 0 <= offset <= 65535:
+        raise ValueError("Bad key, block length or offset")
+    body = struct.pack("<IBH", seq, op, offset) + data
+    return body + tag(key, b"Q" + body)
+
+
+def fragments(packet):
+    for start in range(0, len(packet), 19):
+        last = 128 if start + 19 >= len(packet) else 0
+        yield bytes([last | start // 19]) + packet[start : start + 19]
+
+
+@dataclass(frozen=True)
+class State:
+    next: int
+    rejected: int
+    state: str
+    pc: int
+    size: int
+    staged: int
+    value: int
+    receipt: bytes
+    data: bytes
+
+    def __str__(self):
+        return (
+            f"next={self.next} {self.state} pc={self.pc} code={self.size} "
+            f"staged={self.staged} r0={self.value}"
+        )
+
+
+def decode(key, request, reply):
+    if not 48 <= len(reply) <= 176 or not hmac.compare_digest(
+        tag(key, b"R" + request[-16:] + reply[:-16]), reply[-16:]
+    ):
+        raise ValueError("Unauthenticated or missing reply. Check the boot key")
+    seq, rejected, state, pc, size, staged, value, receipt = HEADER.unpack_from(reply)
+    if state >= len(STATES) or rejected > 1 or not seq:
+        raise ValueError("Malformed state")
+    return State(seq, rejected, STATES[state], pc, size, staged, value, receipt, reply[32:-16])
+
+
+class Operator:
+    def __init__(self, transport, key):
+        self.transport = transport
+        self.key = key
+        self.state = None
+        self.retries = 0
+
+    async def request(self, op=SYNC, offset=0, data=b""):
+        if op == SYNC:
+            seq, data = 0, secrets.token_bytes(16)
+        else:
+            if self.state is None:
+                raise ValueError("Read status first")
+            seq = self.state.next
+        packet = encode(self.key, seq, op, offset, data)
+        # A new connection does not authorize a new sequence for this action.
+        # Keep retrying precisely this packet, including its authentication tag.
+        # From dispatch until authentication we cannot trust the old NEXT.
+        self.state = None
+        for attempt in range(3):
+            try:
+                if attempt:
+                    self.retries += 1
+                    await self.transport.reconnect()
+                raw = await self.transport.transfer(packet)
+                break
+            except (OSError, EOFError) as exc:
+                if attempt == 2:
+                    raise ConnectionError("Outcome unknown. Reconnect and inspect status") from exc
+        state = decode(self.key, packet, raw)
+        if state.rejected:
+            if state.next == seq:
+                self.state = state
+            raise ValueError(f"Gate rejected command. {state}")
+        if op != SYNC and (state.next != seq + 1 or state.receipt != packet[-16:]):
+            raise ValueError("Receipt does not identify the request")
+        self.state = state
+        return state
+
+    async def install(self, code):
+        if not 0 < len(code) <= 4096 or len(code) % 4:
+            raise ValueError("Invalid program size")
+        for pos in range(0, len(code), 128):
+            await self.request(APPEND if pos else BEGIN, pos, code[pos : pos + 128])
+        return await self.request(INSTALL, data=sha256(code).digest())
+
+    async def write(self, offset, data):
+        if not data or offset < 0 or offset + len(data) > 65536:
+            raise ValueError("Invalid write range")
+        for pos in range(0, len(data), 128):
+            await self.request(WRITE, offset + pos, data[pos : pos + 128])
+        return self.state
+
+    async def read(self, offset, n):
+        if not 0 < n <= 65536 - offset or offset < 0:
+            raise ValueError("Invalid read range")
+        buf = bytearray()
+        while len(buf) < n:
+            length = min(n - len(buf), 128)
+            block = await self.request(READ, offset + len(buf), bytes([length]))
+            if len(block.data) != length:
+                raise ValueError("Wrong read length")
+            buf.extend(block.data)
+        return bytes(buf)
+
+
+class Bluetooth:
+    def __init__(self, address):
+        self.address = address
+        self.client = None
+
+    async def close(self):
+        if self.client is not None:
+            await self.client.disconnect()
+            self.client = None
+
+    async def reconnect(self):
+        from bleak import BleakClient, BleakScanner
+        from bleak.exc import BleakError
+
+        try:
+            await self.close()
+            await self._connect(BleakClient, BleakScanner)
+        except BleakError as exc:
+            raise ConnectionError("Bluetooth connection failed") from exc
+
+    async def _connect(self, client, scanner):
+        if self.address is None:
+            devices = await scanner.discover(timeout=5, service_uuids=[SERVICE])
+            if len(devices) != 1:
+                raise ConnectionError(
+                    f"Found {len(devices)} POSITRON radios. Select one with --address"
+                )
+            self.address = devices[0].address
+        self.client = client(self.address, timeout=15)
+        await self.client.connect()
+
+    async def transfer(self, packet):
+        from bleak.exc import BleakError
+
+        try:
+            async with asyncio.timeout(12):
+                for part in fragments(packet):
+                    await self.client.write_gatt_char(CHARACTERISTIC, part, response=True)
+                reply = bytes(await self.client.read_gatt_char(CHARACTERISTIC, use_cached=False))
+                if 0 < len(reply) < 48:
+                    raise ConnectionError("Incomplete Bluetooth reply")
+                return reply
+        except BleakError as exc:
+            raise ConnectionError("GATT transfer failed") from exc
+
+
+async def command(op, line):
+    match shlex.split(line):
+        case ["status"]:
+            return await op.request()
+        case ["load", path]:
+            return await op.install(assemble(Path(path).read_text()))
+        case ["write", addr, data]:
+            return await op.write(int(addr, 0), bytes.fromhex(data))
+        case ["read", addr, n]:
+            return (await op.read(int(addr, 0), int(n, 0))).hex()
+        case ["run"]:
+            return await op.request(RUN)
+        case ["restart"]:
+            return await op.request(RESTART)
+        case _:
+            raise ValueError(
+                "Use status, load FILE, write ADDR HEX, read ADDR SIZE, run, restart or quit"
+            )
+
+
+def private_key(path):
+    """Read a boot key kept locally for repeat operator calls on Linux."""
+    if os.name != "posix":
+        raise ValueError("Use the private prompt on this operating system")
+    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as stream:
+        info = os.fstat(stream.fileno())
+        if (
+            not stat.S_ISREG(info.st_mode)
+            or info.st_uid != os.geteuid()
+            or stat.S_IMODE(info.st_mode) != 0o600
+        ):
+            raise ValueError("Expected your own private mode 0600 key file")
+        key = stream.read(17)
+    if len(key) != 16:
+        raise ValueError("Expected a 16-byte boot key file")
+    return key
+
+
+async def main(args):
+    link = Bluetooth(args.address)
+    if args.key_file:
+        key = private_key(args.key_file)
+    else:
+        key = bytes.fromhex(getpass.getpass("Private boot key on target: "))
+    if len(key) != 16:
+        raise ValueError("Expected 32 hex digits")
+    op = Operator(link, key)
+    try:
+        await link.reconnect()
+        print(await op.request())
+        if args.save_key:
+            if os.name != "posix":
+                raise ValueError("Saving a key requires POSIX file permissions")
+            flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+            with os.fdopen(os.open(args.save_key, flags, 0o600), "wb") as stream:
+                stream.write(key)
+        for line in args.command:
+            print(await command(op, line))
+        while not args.command:
+            line = await asyncio.to_thread(input, "ble> ")
+            if line.strip() == "quit":
+                return
+            try:
+                print(await command(op, line))
+            except (ValueError, FileNotFoundError) as exc:
+                print(exc)
+    finally:
+        await link.close()
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    access = parser.add_mutually_exclusive_group()
+    access.add_argument(
+        "--save-key", type=Path, help="store a verified key in a new private local file"
+    )
+    access.add_argument(
+        "--key-file", type=Path, help="read a private key saved on the operator only"
+    )
+    parser.add_argument("--address", help="Bluetooth device address if several targets are present")
+    parser.add_argument(
+        "-c", "--command", action="append", default=[], help="run in order, then disconnect"
+    )
+    try:
+        asyncio.run(main(parser.parse_args()))
+    except (KeyboardInterrupt, EOFError):
+        pass
+    except ImportError as exc:
+        parser.exit(1, f"{exc}. Install the optional Bleak client for physical Bluetooth.\n")
+    except (OSError, ValueError) as exc:
+        parser.exit(1, f"{exc}\n")

@@ -1,0 +1,243 @@
+/* Single full-speed device directly on the Predator's Intel root hub.
+ * xHCI 1.1 sections 4-6. One outstanding TD per pipe, polled events.
+ * All DMA buffers live in the loaded image. No hub or storage commands. */
+#include "seed.h"
+
+#define PORT 14
+#define LIMIT 6000000000ULL
+#define REG(p, off) (*(volatile u32 *)((u64)(p) + (off)))
+#define WIDE(p, off) (*(volatile u64 *)((u64)(p) + (off)))
+struct trb {
+    u64 address;
+    u32 length, flags;
+};
+static _Alignas(4096) volatile struct trb rings[7][256];
+static _Alignas(4096) u8 in[4096], out[4096], scratch[32][4096];
+static _Alignas(64) u64 dcbaa[2], buffers[32], segment[2];
+static _Alignas(4096) u8 packets[6][512];
+static u32 pos[7], done[6], lengths[6], stride, slot;
+static u64 bell, irq, op;
+
+static u32 pci(u32 index) {
+    u32 value;
+    __asm__ volatile("outl %0,%%dx" ::"a"(0x8000a000u + index), "d"(0xcf8));
+    __asm__ volatile("inl %%dx,%0" : "=a"(value) : "d"(0xcfc));
+    return value;
+}
+
+/* Expose three identity words from just the two radio-related functions.
+ * A user instruction can never select a BAR, write config data or touch DMA. */
+u32 radio_identity(u32 function, u32 reg) {
+    if ((function != 0 && function != 3) || (reg != 0 && reg != 8 && reg != 44)) return ~0u;
+    return pci((function << 8) | reg);
+}
+
+static void wait_reg(u64 addr, u32 mask, u32 expected, u32 code) {
+    u64 start = ticks();
+    while ((REG(addr, 0) & mask) != expected) {
+        if (ticks() - start > LIMIT) stop(code);
+        __asm__ volatile("pause");
+    }
+}
+
+static void post(u32 pipe, u64 address, u32 size, u32 flags) {
+    u32 i = pos[pipe]++, cycle = 1 ^ ((i >> 8) & 1);
+    volatile struct trb *trb = &rings[pipe][i & 255];
+    trb->address = address;
+    trb->length = size;
+    trb->flags = flags | cycle;
+    if ((i & 255) == 254) {
+        trb[1].address = (u64)rings[pipe];
+        trb[1].length = 0;
+        trb[1].flags = (6 << 10) | 2 | cycle;
+        ++pos[pipe];
+    }
+}
+
+static void ring(u32 pipe) {
+    __asm__ volatile("mfence" ::: "memory");
+    REG(bell, pipe ? slot * 4 : 0) = pipe;
+}
+
+static void poll(void) {
+    volatile struct trb *e = &rings[6][pos[6] & 255];
+    u32 flags = e->flags;
+    if (!((flags ^ (pos[6] >> 8)) & 1)) return;
+    u32 type = (flags >> 10) & 63, status = e->length >> 24, left = e->length & 0xffffff;
+    if (type == 33 || type == 32) {
+        u32 pipe = type == 33 ? 0 : (flags >> 16) & 31;
+        if (pipe >= 6 || done[pipe] || (status != 1 && !(pipe && status == 13)))
+            stop(0x200000 | pipe << 8 | status);
+        if (type == 33) slot = flags >> 24;
+        if (left > lengths[pipe]) stop(0x202);
+        done[pipe] = lengths[pipe] - left + 1;
+    } else if (type != 34)
+        stop(0x20300 | type);
+    ++pos[6];
+    WIDE(irq, 24) = (u64)&rings[6][pos[6] & 255] | 8;
+}
+
+static void finish(u32 pipe) {
+    ring(pipe);
+    u64 start = ticks();
+    while (!done[pipe]) {
+        poll();
+        if (ticks() - start > LIMIT) stop(0x210 + pipe);
+    }
+    done[pipe] = 0;
+}
+
+static void control(u32 setup, const u8 *src, u32 n) {
+    u32 read = setup & 128;
+    if (n > 512) stop(0x220);
+    if (!read && n) copy(packets[1], src, n);
+    u32 direction = !n ? 0 : read ? 3 : 2;
+    post(1, setup | (u64)n << 48, 8, (2 << 10) | (1 << 6) | (direction << 16));
+    if (n) post(1, (u64)packets[1], n, (3 << 10) | (read ? 1 << 16 : 0));
+    post(1, 0, 0, (4 << 10) | (1 << 5) | (read ? 0 : 1 << 16));
+    finish(1);
+    __asm__ volatile("" ::: "memory");
+}
+
+void usb_control(const u8 *packet, u32 n) {
+    control(0x20, packet, n);
+}
+
+void usb_send(const u8 *packet, u32 n) {
+    if (!n || n > 512) stop(0x221);
+    copy(packets[4], packet, n);
+    post(4, (u64)packets[4], n, (1 << 10) | 32);
+    finish(4);
+}
+
+static void receive(u32 ep) {
+    lengths[ep] = 64;
+    post(ep, (u64)packets[ep], 64, (1 << 10) | 32 | 4);
+    ring(ep);
+}
+
+u32 usb_receive(u32 ep, u8 *packet) {
+    poll();
+    if (!done[ep]) return 0;
+    u32 n = done[ep] - 1;
+    __asm__ volatile("" ::: "memory");
+    copy(packet, packets[ep], n);
+    done[ep] = 0;
+    receive(ep);
+    return n;
+}
+
+static void endpoint(u32 ep, u32 type) {
+    u32 *p = (void *)(in + stride * (ep + 1));
+    p[0] = ep == 3 ? 3 << 16 : 0; /* full-speed interrupt every 1 ms */
+    p[1] = (64 << 16) | (type << 3) | 6;
+    p[2] = (u32)(u64)rings[ep] | 1;
+    p[3] = (u64)rings[ep] >> 32;
+    p[4] = 64 | (ep == 3 ? 64 << 16 : 0);
+}
+
+static void address(u32 port) {
+    post(0, 0, 0, 9 << 10);
+    finish(0);
+    if (slot != 1) stop(0x222);
+    REG(in, 4) = 3;
+    REG(in, stride) = (1 << 27) | (1 << 20);
+    REG(in, stride + 4) = port << 16;
+    endpoint(1, 4);
+    post(0, (u64)in, 0, (11 << 10) | (slot << 24));
+    finish(0);
+    wait_ticks(30000000);
+    control(0x01000680, 0, 18);
+    u8 *d = packets[1];
+    if (d[0] != 18 || d[1] != 1 || d[4] != 0xe0 || d[5] != 1 || d[6] != 1 || d[7] != 64 ||
+        word(d + 8) != 0x8087 || word(d + 10) != 0x0aaa)
+        stop(0x223);
+    control(0x02000680, 0, 9);
+    u32 size = word(d + 2);
+    if (size < 39 || size > 512 || d[5] != 1) stop(0x224);
+    control(0x02000680, 0, size);
+    u32 mask = 0, match = 0;
+    for (u32 i = 0; i + 2 <= size; i += d[i]) {
+        u8 *p = d + i;
+        if (p[0] < 2 || p[0] > size - i) stop(0x225);
+        if (p[1] == 4)
+            match = p[0] >= 9 && !p[2] && !p[3] && p[5] == 0xe0 && p[6] == 1 && p[7] == 1;
+        if (match && p[1] == 5 && p[0] >= 7 && word(p + 4) == 64) {
+            if (p[2] == 0x81 && p[3] == 3 && p[6] == 1) mask |= 1;
+            if (p[2] == 0x02 && p[3] == 2) mask |= 2;
+            if (p[2] == 0x82 && p[3] == 2) mask |= 4;
+        }
+    }
+    if (mask != 7) stop(0x226);
+    REG(in, 4) = 0x39;
+    REG(in, stride) = (5 << 27) | (1 << 20);
+    endpoint(3, 7);
+    endpoint(4, 2);
+    endpoint(5, 6);
+    post(0, (u64)in, 0, (12 << 10) | (slot << 24));
+    finish(0);
+    control(0x00010900, 0, 0);
+    receive(3);
+    receive(5);
+}
+
+void usb_init(void) {
+    u32 id = pci(0);
+    phase("XHCI", id);
+    if ((id != 0xa36d8086 && id != 0x000d1b36) || (pci(8) >> 8) != 0x0c0330) stop(0x230);
+    u32 bar = pci(16);
+    if ((bar & 7) != 4) stop(0x231);
+    u64 base = (bar & ~15u) | (u64)pci(20) << 32;
+    if (!base || base >= (1ULL << 46)) stop(0x232);
+    /* Firmware may have cleared the memory decoder on exit. Keep the
+     * firmware-assigned BAR and only request bus mastering after reset. */
+    u16 command = pci(4) | 2;
+    __asm__ volatile("outw %%ax,%%dx" ::"a"(command), "d"(0xcfc) : "memory");
+    op = base + (REG(base, 0) & 255);
+    bell = base + (REG(base, 20) & ~3u);
+    irq = base + (REG(base, 24) & ~31u) + 32;
+    stride = REG(base, 16) & 4 ? 64 : 32;
+    u32 n = REG(base, 8), count = ((n >> 16) & 0x3e0) | (n >> 27);
+    if (count > 32 || !(REG(op, 8) & 1) || (REG(base, 4) >> 24) < PORT) stop(0x233);
+    for (u32 off = REG(base, 16) >> 16, i = 0; off && i < 64; i++) {
+        u32 cap = REG(base, off * 4);
+        if ((cap & 255) == 1 && (cap & 65536)) {
+            REG(base, off * 4) = cap | (1 << 24);
+            wait_reg(base + off * 4, 65536, 0, 0x234);
+        }
+        if (!(cap & 0xff00)) break;
+        off += (cap >> 8) & 255;
+    }
+    REG(op, 0) = 0;
+    wait_reg(op + 4, 1, 1, 0x235);
+    REG(op, 0) = 2;
+    wait_ticks(50000); /* avoid touching the Intel controller immediately after reset */
+    wait_reg(op, 2, 0, 0x236);
+    wait_reg(op + 4, 1 << 11, 0, 0x237);
+    command = pci(4) | 6;
+    __asm__ volatile("outw %%ax,%%dx" ::"a"(command), "d"(0xcfc) : "memory");
+    for (u32 i = 0; i < count; i++) buffers[i] = (u64)scratch[i];
+    if (count) dcbaa[0] = (u64)buffers;
+    dcbaa[1] = (u64)out;
+    REG(op, 56) = 1;
+    WIDE(op, 48) = (u64)dcbaa;
+    WIDE(op, 24) = (u64)rings[0] | 1;
+    segment[0] = (u64)rings[6];
+    segment[1] = 256;
+    REG(irq, 8) = 1;
+    WIDE(irq, 24) = segment[0];
+    WIDE(irq, 16) = (u64)segment;
+    REG(op, 0) = 1;
+    wait_reg(op + 4, 1, 0, 0x238);
+    u32 port = PORT;
+    u64 status = op + 0x400 + (port - 1) * 16;
+    REG(status, 0) = 1 << 9;
+    wait_reg(status, 1, 1, 0x239);
+    wait_ticks(600000000);
+    phase("USB PORT", REG(status, 0));
+    REG(status, 0) = (1 << 9) | 16;
+    wait_reg(status, 18, 2, 0x23a);
+    wait_ticks(60000000);
+    if (((REG(status, 0) >> 10) & 15) != 1) stop(0x23b);
+    address(port);
+}

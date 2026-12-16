@@ -423,20 +423,20 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--list", action="store_true", help="list packages and exit")
     parser.add_argument(
         "--platform",
-        choices=(*GATE_PLATFORMS, "x86-uefi", "x86-link"),
+        choices=(*GATE_PLATFORMS, "x86-uefi", "x86-link", "x86-ble"),
         default="qemu-virt",
         help="gate hardware profile (default: qemu-virt)",
     )
     parser.add_argument("-v", "--verbose", action="store_true", help="show every command")
     args = parser.parse_args(argv)
 
-    if args.platform in ("x86-uefi", "x86-link"):
+    if args.platform in ("x86-uefi", "x86-link", "x86-ble"):
         if args.names not in ([], ["gate"]):
             parser.error("x86 platforms build the gate only")
         if args.list:
             print("gate\tgate/x86")
             return 0
-        options = ["--link"] if args.platform == "x86-link" else []
+        options = {"x86-link": ["--link"], "x86-ble": ["--ble"]}.get(args.platform, [])
         return subprocess.call([sys.executable, "-m", "tools.build_x86", *options], cwd=REPO)
 
     try:

@@ -243,6 +243,31 @@ recoverable execution context. Its failure must leave a local means
 to observe and control the machine. General delegation and recovery
 under privileged work remain open on x86.
 
+**Direct Bluetooth experiment.** The [Predator image](gate/x86/ble/README.md)
+tests how little machinery can support repeated program changes over one
+physical link. The loader reads optional local radio inputs. After leaving
+boot services, the image owns a single USB host controller. A Bluetooth
+peripheral carries authenticated messages from one operator. Each accepted
+number has at most one effect under the current volatile key. The most recent
+receipt survives a disconnect. An authenticated status query has a fresh
+challenge and leaves that receipt alone. Power loss discards everything.
+
+This image uses an interpreter with separate code, staging and data arrays.
+All branches target validated instruction indices. A run spends at most
+65,536 instructions before returning control. The operator supplies the next
+run, inspects memory or replaces the program. A complete digest and validation
+precede publication. Replacement preserves data and resets registers.
+The only physical I/O exposed to a program is a rectangle of the framebuffer
+and three PCI identity words for each of two fixed functions.
+
+This is an exploratory bootstrap with a larger trust assumption than the
+ring-3 probe. The transport, interpreter and USB driver share privilege and
+the inherited identity mapping. All count toward this image's size. The
+local keyboard can revoke a key while the loop is healthy. A stalled
+controller, privileged fault or faulty DMA can require power-off. The
+[model trials](bench/results/X86-BLE.md) leave both independent recovery
+and physical Bluetooth open. The instruction set belongs to this image only.
+
 **Stage II grows the gate once** — by the world-transition engine (§10), budgeted separately. That growth is deliberate, deferred until the milestone that needs it, and bound by the same checklist (§9): the transition engine validates structure and executes the swap; it chooses nothing.
 
 ---

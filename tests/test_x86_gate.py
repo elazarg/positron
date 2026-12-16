@@ -15,8 +15,11 @@ from tests.test_x86_media import loader
 class GateTests(unittest.TestCase):
     def test_port_budget_includes_loader_display_and_machine_code(self):
         counts = kloc.count_tree(str(build_x86.SOURCE))
-        self.assertEqual({Path(f).name for f in counts}, set(build_x86.sources(link=True)))
-        self.assertLessEqual(sum(counts.values()), kloc.BUDGETS["stage1"])
+        relative = {Path(f).relative_to("gate/x86").as_posix(): n for f, n in counts.items()}
+        images = [build_x86.sources(), build_x86.sources(link=True), build_x86.sources(ble=True)]
+        self.assertEqual(set(relative), set().union(*images))
+        for image in images:
+            self.assertLessEqual(sum(relative[f] for f in image), kloc.BUDGETS["stage1"])
         self.assertTrue(all(counts.values()))
         rv = kloc.count_tree(str(build_x86.SOURCE.parent))
         self.assertFalse(set(counts).intersection(rv))

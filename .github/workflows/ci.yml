@@ -34,12 +34,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
-      - name: build both EFI images and boot in software emulation
+      - name: build three EFI images and boot in software emulation
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends clang lld qemu-system-x86 ovmf
           ./positron build gate --platform x86-uefi
           ./positron build gate --platform x86-link
+          ./positron build gate --platform x86-ble
+          ./positron bench x86-ble --accel tcg
           ./positron bench x86-boot --accel tcg --timeout 45
       - name: hosted world survives worker and relay replacement
         # The only place these run against images built from this commit's

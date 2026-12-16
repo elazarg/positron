@@ -64,6 +64,7 @@ replay and recovery. It includes repeatable examples of failures.
 | **M4 — Judgment** (two live adaptive benchmarks; LLM clause falsified) | implemented |
 | **M5 — Become** (transactional replacement + fenced sequence-continuous NIC handoff) | implemented |
 | **M6 — Metal** (BeagleV-Fire selected; physical port and per-master DMA confinement) | in progress |
+| [**x86 direct Bluetooth**](gate/x86/ble/README.md) (Predator boot image, programmable loops and live replacement) | [QEMU USB radio model and independent GATT client](bench/results/X86-BLE.md) passed. Physical USB topology confirmed in Windows. First radio connection pending. |
 | [**x86 operator**](gate/x86/OPERATOR.md) (keyboard, bounded commands and a Linux-hosted LAN relay) | [Two computers over Tailscale](bench/results/X86-LINK.md#two-computer-rehearsal), KVM and TCG. [ThinkPad USB run](bench/results/X86-LINK.md#thinkpad-usb-run) passed, observed once and transcribed by hand from screen photos that are not archived, with no hash of the binary. Hosted rehearsal: the [world survives worker and relay replacement](bench/results/X86-WORLD.md) in 140 QEMU trials on one host, with no physical second computer. A second machine [booted and accepted one command](gate/x86/OPERATOR.md#prepare-a-second-machine). Native Wi-Fi pending. |
 | [**x86 Load and Run**](gate/x86/OPERATOR.md#load-and-run) (install and replace a bounded function after boot) | [Windows operator, live correction and disk checks](bench/results/X86-LIVE.md) passed under QEMU. USB readback passed. [ThinkPad function replacement](bench/results/X86-LIVE.md#thinkpad-function-replacement) passed, observed once from screen photos. Direct USB data pending. |
 | [**x86-64 EFI self-test**](gate/x86/README.md) (single CPU, protected user execution, timer recovery and replacement) | [12 USB boots in QEMU](bench/results/X86-BOOT.md) using TCG and KVM. Physical boot pending. |
@@ -104,6 +105,19 @@ to accept commands after the same six checks.
 ./positron bench x86-link --accel tcg
 ```
 
+For the separate [Predator Bluetooth experiment](gate/x86/ble/README.md),
+run the actual EFI image against a simulated USB Bluetooth controller.
+The guest leaves boot services. No host Bluetooth adapter is needed for this test.
+
+```sh
+./positron build gate --platform x86-ble
+./positron bench x86-ble --accel tcg
+```
+
+The physical operator uses optional Bleak on the other laptop. The
+[local kit](gate/x86/ble/README.md#prepare-a-spare-stick) needs two matching
+pairs of Intel firmware files. The original keyboard image has no BLE service.
+
 To [keep Codex on the Windows operator](gate/x86/OPERATOR.md#continue-on-windows),
 move the chat there or start a new one with `Continue.cmd` before rebooting
 the ThinkPad. Codex is optional. Select the UEFI USB entry on the ThinkPad.
@@ -141,7 +155,7 @@ machine ledgers through M3.
 ## Layout
 
 ```
-harness/          the operator side of the port — Python, standard library only
+harness/          Python operator tools (optional Bleak for physical Bluetooth)
   dashboard/        local browser inspector for live sessions and recorded evidence
   protocol/         frame schema + codec + golden frames (shared truth with gate/)
   rig/              QEMU workshop and physical tty backends for the same gate port
@@ -172,7 +186,8 @@ away — it is the permanent workshop (DESIGN §5.3).
 
 The [workflow](.github/workflows/ci.yml) reports current host test totals
 and skips, runs the RV64 gate boot suite with skips treated as failures,
-and builds both EFI images before a TCG boot of the x86 self-test.
+and builds all three EFI images. It boots the x86 self-test and the
+Bluetooth experiment with a simulated controller under TCG.
 Run `python3 -m tools.ci_tests tests.test_gate_boot` after building.
 The [historical host result](bench/results/suite-765301f.json) is tied
 to its own revision. Its skips count toward the discovered total.

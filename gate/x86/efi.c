@@ -101,7 +101,7 @@ OFFSET(memory_descriptor, pages, 24);
 static struct boot_info boot;
 _Alignas(8) static u8 memory_map[256 * 1024];
 
-#ifdef OPERATOR_LINK
+#if defined(OPERATOR_LINK) || defined(BLE_BOOT)
 /* Optional local radio inputs from the volume that loaded this image.
  * UEFI Simple File System and EFI_FILE_PROTOCOL, read only. */
 struct file {
@@ -118,6 +118,17 @@ struct volume {
 OFFSET(loaded_image, device, 24);
 OFFSET(file, read, 32);
 
+#ifdef BLE_BOOT
+extern u8 sfi[2][768 * 1024], ddc[2][1024];
+extern u32 sfi_size[2], ddc_size[2];
+static u32 read_local(struct file *root, const u16 *path, u8 *dest, u64 cap) {
+    struct file *file = 0;
+    if (root->open(root, &file, path, 1, 0) || !file) return 0;
+    u64 n = cap, err = file->read(file, &n, dest);
+    file->close(file);
+    return !err && n < cap ? n : 0;
+}
+#else
 static u32 read_radio(struct file *root, const u16 *path, int pnvm) {
     static u8 ucode[1752652+1], board[55096+1];
     struct file *file = 0;
@@ -129,6 +140,8 @@ static u32 read_radio(struct file *root, const u16 *path, int pnvm) {
     return !error && size < capacity && radio_parse(buffer, (u32)size, pnvm) ? 2 : 1;
 }
 
+#endif
+
 static void radio_files(struct boot_services *bs, void *device) {
     static const struct guid fs = {
         0x964e5b22, 0x6459, 0x11d2, {0x8e,0x39,0x00,0xa0,0xc9,0x69,0x72,0x3b}
@@ -138,8 +151,15 @@ static void radio_files(struct boot_services *bs, void *device) {
     struct volume *volume = protocol;
     struct file *root = 0;
     if (volume->open_volume(volume, &root) || !root) return;
+#ifdef BLE_BOOT
+    sfi_size[0] = read_local(root, u"\\EFI\\POSITRON\\BT0.SFI", sfi[0], sizeof(sfi[0]));
+    sfi_size[1] = read_local(root, u"\\EFI\\POSITRON\\BT16.SFI", sfi[1], sizeof(sfi[1]));
+    ddc_size[0] = read_local(root, u"\\EFI\\POSITRON\\BT0.DDC", ddc[0], sizeof(ddc[0]));
+    ddc_size[1] = read_local(root, u"\\EFI\\POSITRON\\BT16.DDC", ddc[1], sizeof(ddc[1]));
+#else
     boot.firmware = read_radio(root, u"\\EFI\\POSITRON\\WIFI.UC", 0);
     boot.pnvm = read_radio(root, u"\\EFI\\POSITRON\\WIFI.PNV", 1);
+#endif
     root->close(root);
 }
 #endif
@@ -247,8 +267,10 @@ u64 efi_main(void *image, struct system_table *system) {
     if (bs->set_watchdog_timer(0, 0x10000, 0, 0))
         return reject(system, u"POSITRON: could not disable EFI watchdog\r\n");
 
-#ifdef OPERATOR_LINK
+#if defined(OPERATOR_LINK) || defined(BLE_BOOT)
     radio_files(bs, loaded->device);
+#endif
+#ifdef OPERATOR_LINK
     /* Check only for installed interfaces. Do not scan, associate, retain
      * the interfaces after handoff or assume they cover the onboard NIC. */
     static const struct guid wifi[] = {

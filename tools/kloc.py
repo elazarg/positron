@@ -12,10 +12,10 @@ is never "raise the budget" — it is either "this belongs in a recipe" or "log 
 falsification-#1 data point and say so out loud" (PLAN.md §3 W2).
 
 Count each resident binary independently. The default RV64 gate is Rust,
-assembly and its linker script. Use --root gate/x86 for the standalone x64
-EFI probe, including the loader, C headers, display, assembly and embedded
-user tests. Exclude comments, blank lines and Rust test-only code. Files of
-any other kind are not counted.
+assembly and its linker script. Use --root gate/x86 for per-image EFI totals,
+including the loader, C headers, display, assembly and embedded user tests.
+Exclude comments, blank lines and Rust test-only code. Files of any other
+kind are not counted.
 """
 
 from __future__ import annotations
@@ -253,11 +253,25 @@ def main(argv: list[str] | None = None) -> int:
 
     budget = args.budget if args.budget is not None else BUDGETS[args.stage]
     counts = count_tree(args.root) if os.path.isdir(args.root) else {}
-    total = sum(counts.values())
+    images = {}
+    if os.path.realpath(args.root) == os.path.join(REPO, "gate", "x86"):
+        # Three different binaries share sources. Account for all reachable
+        # translation units and included headers in each binary separately.
+        if not __package__:
+            sys.path.insert(0, REPO)
+        from tools import build_x86
+        for name, files in (("x86-uefi", build_x86.sources()),
+                            ("x86-link", build_x86.sources(link=True)),
+                            ("x86-ble", build_x86.sources(ble=True))):
+            images[name] = sum(counts[os.path.join("gate", "x86", f)] for f in files)
+    total = max(images.values()) if images else sum(counts.values())
     ok = total <= budget
 
     if args.json:
-        json.dump({"total": total, "budget": budget, "ok": ok, "files": counts},
+        report = {"total": total, "budget": budget, "ok": ok, "files": counts}
+        if images:
+            report["images"] = images
+        json.dump(report,
                   sys.stdout, indent=2, sort_keys=True)
         print()
     else:
@@ -266,7 +280,10 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  {f:<{width}}  {counts[f]:5d}")
         print(f"  {'':<{width}}  {'-' * 5}")
         verdict = "OK" if ok else "OVER BUDGET"
-        print(f"  {'gate total':<{width}}  {total:5d} / {budget}  {verdict}")
+        for name, lines in images.items():
+            print(f"  {name:<{width}}  {lines:5d}")
+        label = "largest image" if images else "gate total"
+        print(f"  {label:<{width}}  {total:5d} / {budget}  {verdict}")
         if not ok:
             print()
             print("  The budget is a design constraint (DESIGN.md §2), and going over it is a")

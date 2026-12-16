@@ -12,6 +12,10 @@ programs in ring 3 and reports on the framebuffer. It ends at a stationary
 result screen. It has no keyboard driver, Unix shell, network or storage
 driver. A successful virtual boot is the prerequisite for a physical test.
 
+The [Bluetooth bootstrap](ble/README.md) uses a separate Predator image,
+operator and USB test. It takes over a specific USB host and runs interpreted
+programs. Keep the keyboard stick for recovery.
+
 ## What works offline
 
 UEFI loads one file from USB. That file contains the gate, the test
@@ -39,7 +43,8 @@ target is required.
 python3 tools/kloc.py --root gate/x86
 ```
 
-The builder produces three files under `build/x86/`.
+The size command reports each image separately and checks the largest
+against the unchanged 2,000-line limit. The builder produces three files under `build/x86/`.
 
 | File | Purpose |
 |---|---|
