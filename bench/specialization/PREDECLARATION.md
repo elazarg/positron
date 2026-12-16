@@ -293,4 +293,109 @@ trial nothing is amended except to record a deviation that happened.
 
 ## Amendments
 
-None yet.
+### Amendment 1, 2026-12-16, before any scored trial
+
+The body above is unchanged. This amendment fixes what the body left to
+calibration and records where the method had to differ. It was written
+after calibration and development boots of all three arms on a loaded host,
+so its author had seen unscored numbers for every arm. It changes no
+metric, no metric's role, no statistic and no part of the decision rule.
+
+**1. The tuned arm.** The chosen kernel command line is
+
+    console=ttyS0 rdinit=/server panic=-1 quiet nohlt positron.tune=s
+
+with `bench/linux/server_tuned.c`: tunings 1, 2 and 5 of the candidate
+list. Medians over each candidate's three valid calibration boots, in
+milliseconds, with CPU as host CPU per request:
+
+| Candidate | options after the base | seq p50 | seq p99 | seq CPU | paced p50 | paced p99 | paced CPU | boots run |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| `A-epoll` | none | 0.573 | 0.823 | 1.16 | 1.081 | 2.034 | 2.22 | 9 |
+| `B-spin` | `positron.tune=s` | 0.462 | 1.261 | 1.43 | 0.911 | 3.833 | 11.66 | 10 |
+| `C-spin-one-hart` | `isolcpus=2 positron.tune=s,a2,i2` | 0.586 | 0.927 | 1.04 | 0.893 | 2.406 | 10.57 | 7 |
+| `D-spin-two-harts` | `isolcpus=2 positron.tune=s,a2,i1` | 0.464 | 1.041 | 1.39 | 0.773 | 2.142 | 11.45 | 9 |
+| `F-epoll-busy-poll` | `positron.tune=b50` | 0.564 | 1.066 | 1.22 | 1.109 | 2.130 | 2.43 | 3 |
+| `G-epoll-nohlt` | `nohlt` | 0.539 | 1.246 | 3.26 | 0.979 | 4.762 | 40.15 | 5 |
+| `H-spin-nohlt` | `nohlt positron.tune=s` | **0.453** | 0.720 | 2.82 | 0.947 | 6.762 | 40.10 | 3 |
+| `I-spin-one-hart-nohlt` | `nohlt isolcpus=2 positron.tune=s,a2,i2` | 0.603 | 1.019 | 3.90 | 0.992 | 4.874 | 40.14 | 3 |
+| `J-spin-two-harts-nohlt` | `nohlt isolcpus=2 positron.tune=s,a2,i1` | 0.456 | 1.507 | 2.91 | 0.985 | 4.446 | 40.02 | 4 |
+| `H-spin-nohlt+more` | `nohlt positron.tune=s,m` | 0.517 | 3.575 | 3.14 | 1.054 | 5.667 | 40.04 | 21 |
+
+The base is `console=ttyS0 rdinit=/server panic=-1 quiet`. The selection
+rule picks the lowest sequential p50, which is `H-spin-nohlt`. Three things
+about this choice are stated now so that the report cannot present them as
+discoveries:
+
+- `H`, `J`, `B` and `D` are within 2.5% of each other on three boots each.
+  The rule separates them; the data do not.
+- `nohlt` keeps all four harts out of `wfi`, so the chosen arm holds about
+  four host CPUs whether or not a request is in flight (40 ms of host CPU
+  per request at the paced rate). `B-spin` reaches a p50 2% higher for
+  about 11.7 ms. The CPU comparison between POSITRON and the tuned arm
+  therefore depends on a near tie in the selection. The report states the
+  calibration CPU of `B-spin` beside the scored result.
+- `H-spin-nohlt+more` needed 21 boots to get three valid ones and was
+  measured on a busier host than `H-spin-nohlt`. `MSG_MORE` does remove one
+  frame per request; whether it is slower or was unlucky is not known.
+
+How calibration differed from the candidate list: tuning 4 is done by
+writing `/proc/irq/<n>/smp_affinity` for the NIC's interrupt after the
+driver loads, because `/proc/irq/default_smp_affinity` written before the
+load did not move it; tuning 5's spinning thread was implemented and not
+made a candidate, because the kernel accepts `nohlt`; `nohz_full=` and
+`rcu_nocbs=` are accepted by this kernel and were not reached, because the
+selection did not choose an `isolcpus=` candidate. Each candidate was booted
+until it had three boots that the invalid-trial rule passes, with at most
+ten boot slots of three attempts each. All calibration records, valid or
+not, are published under `specialization-v1/calibration/`.
+
+**2. Feasibility on a shared host.** Other emulators kept the reserved CPUs
+between 40% and 80% busy for most of calibration, with quiet stretches of a
+few minutes. The two invalid-trial bounds are not changed: they were not
+shown to be below the accounting noise on a quiet host, so the body does
+not allow changing them. What is changed, as the pre-trial wait and as
+sample sizes for feasibility:
+
+- Before the first trial of each block the harness also waits for one 10 s
+  sample in which the reserved CPUs are less than 5% busy, for at most
+  30 minutes, and records the wait. The 0.5 s wait before each trial stays.
+- An invalid trial is repeated at the end of its block up to five times per
+  arm, not twice.
+- The schedule continues past block 30 from the same generator, so its
+  first 30 blocks are the ones the body describes, until 30 blocks are
+  complete or 60 have been started. The stopping test reads only which
+  trials were valid and successful, never a measured value. The minimum of
+  24 complete blocks for a decisive verdict is unchanged.
+
+Validity depends on foreign CPU and on client run-queue wait, not on which
+arm ran. The report gives the invalid count for each arm so that a
+difference between arms can be seen.
+
+**3. Executed bytes are deduplicated by address only.** QEMU 10.2.1 writes
+no privilege level into the `-d in_asm` log. Distinct addresses are
+counted. Code reached at one address in two privilege levels counts once,
+which can only lower a count, and the physical and virtual views of the
+Linux kernel image are counted as the log shows them.
+
+**4. The interpreter is counted for POSITRON's construction.** The
+operator and the measuring client are one Python process. "Software both
+arms need" excludes the client; the interpreter and the standard-library
+modules that the bring-up imports are counted for POSITRON all the same,
+because the Linux arms need no interpreter to reach their first reply. The
+set is taken from a real bring-up: every module in `sys.modules` after it
+and every executable mapping of the process.
+
+**5. Additional records, reported only.** Each window records the scheduled
+time of every emulator thread, so that the report can say how many harts an
+arm keeps busy. A window that stops part-way is recorded with the samples
+it completed and is not scored.
+
+**6. Operator silence, found before the scored run.** In an unscored boot
+with the paced window lengthened to 1500 requests the POSITRON service
+answered 990 and then stopped. The operator sends nothing while the client
+is measuring, and the gate parks every hart after 100 silent ticks of
+100 ms. The scored windows end within about 5 s of the last operator frame
+and do not reach this. The workloads are not changed. The report states it
+as a run-time dependency on host software that the Linux arms do not have,
+alongside the count of operator commands during the windows.

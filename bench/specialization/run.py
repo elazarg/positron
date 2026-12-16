@@ -398,7 +398,7 @@ def cmd_score(args) -> int:
     (out / "score.json").write_text(
         json.dumps(result, indent=1, sort_keys=True) + "\n", encoding="utf-8"
     )
-    text = tables(result)
+    text = tables(result) + "\n" + thread_table(trials)
     if simplicity_path.exists():
         text += "\n" + simplicity_tables(
             json.loads(simplicity_path.read_text(encoding="utf-8")), result
@@ -543,6 +543,47 @@ def tables(result: dict) -> str:
             lines.append(f"  - {reason}")
     lines.append(f"- criterion 3 as written: **{result['criterion_3']}**")
     return "\n".join(lines) + "\n"
+
+
+def thread_table(trials: list[dict]) -> str:
+    """Reported only: how busy each emulator thread was, per arm and window.
+
+    The share is a thread's scheduled time over the window's wall time, so
+    1.00 is one host CPU held for the whole window. The median is taken over
+    the arm's valid trials. A hart is one `CPU n/TCG` thread.
+    """
+    import statistics
+
+    shares: dict[tuple[str, str], dict[str, list[float]]] = {}
+    for trial in trials:
+        if S.trial_state(trial)[0] != S.VALID:
+            continue
+        for window in S.WORKLOADS:
+            record = trial.get("windows", {}).get(window) or {}
+            wall = record.get("wall_ns")
+            threads = record.get("qemu_thread_cpu_ns")
+            if not wall or not isinstance(threads, dict):
+                continue
+            cell = shares.setdefault((trial["arm"], window), {})
+            for name, ran in threads.items():
+                cell.setdefault(name, []).append(ran / wall)
+    lines = ["### Emulator CPU by thread", "",
+             "Median share of one host CPU over the window, across the arm's valid "
+             "trials. Reported only.", ""]
+    if not shares:
+        return "\n".join(lines + ["No data.", ""])
+    names = sorted({name for cell in shares.values() for name in cell})
+    lines.append("| Arm | window | " + " | ".join(f"`{name}`" for name in names) + " |")
+    lines.append("|---|---|" + "---:|" * len(names))
+    for arm in S.ARMS:
+        for window in S.WORKLOADS:
+            cell = shares.get((arm, window))
+            if cell is None:
+                continue
+            row = [f"{statistics.median(cell[name]):.2f}" if name in cell else "none"
+                   for name in names]
+            lines.append(f"| `{arm}` | {window} | " + " | ".join(row) + " |")
+    return "\n".join(lines + [""])
 
 
 def simplicity_tables(simplicity: dict, result: dict) -> str:

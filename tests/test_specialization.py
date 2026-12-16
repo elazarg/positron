@@ -626,6 +626,39 @@ class TestTables(unittest.TestCase):
         self.assertIn("boot_to_first_reply_ns | reported", text)
 
 
+class TestThreadTable(unittest.TestCase):
+    def with_threads(self, arm, block, shares, *, foreign=0.0):
+        item = trial(arm, block)
+        for name in S.WORKLOADS:
+            item["windows"][name] = window(foreign=foreign)
+            wall = item["windows"][name]["wall_ns"]
+            item["windows"][name]["qemu_thread_cpu_ns"] = {
+                thread: int(share * wall) for thread, share in shares.items()
+            }
+        return item
+
+    def test_the_median_share_of_each_thread_is_reported_per_arm(self) -> None:
+        trials = [
+            self.with_threads("positron", block, {"CPU 1/TCG": share, "CPU 3/TCG": 0.0})
+            for block, share in enumerate((0.90, 1.00, 0.98))
+        ] + [self.with_threads("linux", 0, {"CPU 0/TCG": 0.25})]
+        text = R.thread_table(trials)
+        self.assertIn("| `positron` | sequential | none | 0.98 | 0.00 |", text)
+        self.assertIn("| `linux` | paced | 0.25 | none | none |", text)
+
+    def test_an_invalid_trial_does_not_move_the_median(self) -> None:
+        trials = [
+            self.with_threads("linux", 0, {"CPU 0/TCG": 0.25}),
+            self.with_threads("linux", 1, {"CPU 0/TCG": 0.99}, foreign=0.5),
+        ]
+        self.assertEqual(S.trial_state(trials[1])[0], S.INVALID)
+        self.assertIn("| `linux` | sequential | 0.25 |", R.thread_table(trials))
+
+    def test_trials_without_thread_records_yield_no_data(self) -> None:
+        self.assertIn("No data.", R.thread_table([trial("linux", 0)]))
+        self.assertIn("No data.", R.thread_table([]))
+
+
 class TestTuningSelection(unittest.TestCase):
     def test_lowest_median_wins_and_missing_medians_do_not_compete(self) -> None:
         self.assertEqual(R.select_tuning({"A": 900.0, "B": 700.0, "C": None}), "B")
