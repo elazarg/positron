@@ -1,4 +1,10 @@
-"""Observe block I/O during a standalone boot with two disposable writable disks."""
+"""Qualify the keyboard operator on a standalone boot with two disposable writable disks.
+
+Two questions are answered separately. `behaviour`: did the screen say the
+gate did each requested kind of operation, refuse an invalid code and stay
+parked. `storage`: did either disk see a write or discard. Neither result
+stands in for the other, and a missing measurement fails its own result.
+"""
 from __future__ import annotations
 
 import argparse
@@ -10,10 +16,10 @@ import subprocess
 import tempfile
 import time
 
-from bench.x86_link import read_display
+from bench.x86_link import read_screen, shown
 from harness.rig.qmp import QmpClient
 from harness.x86_boot import OVMF, _argv
-from harness.x86_operator import code
+from harness.x86_operator import code, expected
 from tools import build_x86, x86_media, x86_radio
 
 
@@ -40,38 +46,135 @@ def snapshot(work, monitor):
                 vars_sha256=sha256((work/"vars.fd").read_bytes()).hexdigest())
 
 
-def commands(work, monitor):
-    def screen(index):
-        end = time.monotonic() + (20 if index == 1 else 4)
-        while time.monotonic() < end:
-            monitor.execute("screendump", filename="screen.ppm")
+ACTIONS = ("load x dup mul 3 add", "set 99", "fault", "spin", "add 1", "xor 1", "run",
+           "load x 8 lt x 1 add x if", "set 5", "run", "set 13", "run", "park")
+
+
+def commands(work, monitor, *, pause=.075, boot=20, patience=4, settle=1):
+    """Type every action and return (behaviour, storage).
+
+    After each Enter the whole screen must match the controller's model:
+    session, NEXT, VALUE, the operation the gate names and the outcome it
+    reports. The right number after the wrong kind of operation fails. Two
+    codes that must be refused are typed along the way, and one more after
+    Park, which must change nothing.
+    """
+    steps = []
+    behaviour = dict(passed=False, failure=None, steps=steps)
+    points = {}
+
+    def measure(name):
+        try:
+            points[name] = snapshot(work, monitor)
+        except Exception as exc:  # a counter that cannot be read is a missing measurement
+            points[name] = None
+            points.setdefault("error", f"{type(exc).__name__}: {exc}")
+
+    def look():
+        monitor.execute("screendump", filename="screen.ppm")
+        return (work/"screen.ppm").read_bytes()
+
+    def wait_for(wanted, seconds):
+        """The first screen that satisfies `wanted`, else the last readable one, else None."""
+        end = time.monotonic() + seconds
+        seen = None
+        while True:
             try:
-                session, number, value = read_display((work/"screen.ppm").read_bytes())
-                if number == index:
-                    return session, value
+                seen = read_screen(look())
+                if wanted(seen):
+                    return seen
             except ValueError:
                 pass
-            time.sleep(.1)
-        raise TimeoutError(f"Missing screen for NEXT {index}")
+            if time.monotonic() >= end:
+                return seen
+            time.sleep(min(.1, seconds/4))
 
-    session, value = screen(1)
-    if value != 43:
-        raise ValueError("Unexpected initial value")
-    history = [("ready", value)]
-    initial = snapshot(work, monitor)
-    actions = [("load x dup mul 3 add", 43), ("set 99", 99), ("fault", 99), ("spin", 99),
-               ("add 1", 100), ("xor 1", 101), ("run", 10204),
-               ("load x 8 lt x 1 add x if", 10204), ("set 5", 5), ("run", 6),
-               ("set 13", 13), ("run", 13), ("park", 13)]
-    for index, (text, expected) in enumerate(actions, 1):
-        for key in [*code(session, index, text), "ret"]:
+    def record(check, command, wanted, seen, extra=True):
+        passed = seen == wanted and extra
+        public = lambda screen: screen and {k: v for k, v in screen.items() if k != "session"}
+        steps.append(dict(check=check, command=command, expected=public(wanted), observed=public(seen),
+                          same_session=bool(seen) and seen["session"] == wanted["session"], passed=passed))
+        if seen is None:
+            raise TimeoutError(f"No readable screen after {command}")
+        if not passed:
+            raise ValueError(f"After {command} the screen showed {seen['state']} {seen['last']} "
+                             f"NEXT {seen['next']} VALUE {seen['value']}, expected {wanted['state']} "
+                             f"{wanted['last']} NEXT {wanted['next']} VALUE {wanted['value']}"
+                             + ("" if extra else " and no change after Park"))
+
+    def type_code(digits):
+        for key in [*digits, "ret"]:
             monitor.execute("send-key", keys=[dict(type="qcode", data=key)], **{"hold-time": 25})
-            time.sleep(.075)
-        if screen(index + 1) != (session, expected):
-            raise ValueError(f"Unexpected result after {text}")
-        history.append((text, expected))
-    monitor.execute("stop")
-    return history, initial, snapshot(work, monitor)
+            time.sleep(pause)
+
+    def refuse(digits, why, model):
+        """An invalid code must show CODE REJECTED and leave every other field alone."""
+        type_code(digits)
+        wanted = shown(dict(model, state="rejected"))
+        record("rejection", why, wanted, wait_for(wanted.__eq__, patience))
+
+    try:
+        first = wait_for(lambda screen: True, boot)
+        if first is None:
+            raise TimeoutError("No readable screen at boot")
+        model = dict(session=first["session"], next=1, last="boot", state="ready", value=43)
+        record("boot", "boot", shown(model), first)
+        measure("ready")
+        refuse(code(model["session"], 1, "run"), "run with no program loaded", model)
+        for text in ACTIONS:
+            digits = code(model["session"], model["next"], text)
+            type_code(digits)
+            model = expected(model, text)
+            wanted = shown(model)
+            record("command", text, wanted, wait_for(wanted.__eq__, patience))
+            if text == "set 99":
+                refuse(digits, "repeat of the accepted code for set 99", model)
+        # A parked gate has halted. A correct code for the next sequence must do nothing at all.
+        frame = look()
+        type_code(code(model["session"], model["next"], "add 1"))
+        time.sleep(settle)
+        after = look()
+        try:
+            seen = read_screen(after)
+        except ValueError:
+            seen = None
+        record("terminal", "add 1 after park", shown(model), seen, after == frame)
+        behaviour["passed"] = True
+    except (ValueError, TimeoutError) as exc:
+        behaviour["failure"] = str(exc)
+    finally:
+        if "ready" not in points:
+            measure("ready")
+        monitor.execute("stop")
+        measure("parked")
+    return behaviour, storage(points.get("ready"), points.get("parked"), points.get("error"))
+
+
+def storage(ready, parked, error=None):
+    """Judge the disk counters on their own. `ready` and `parked` are the two snapshots."""
+    failure = None
+    if ready is None or parked is None:
+        failure = f"No counters for both disks at both points. {error}"
+    elif not all(ready["reads"].values()):
+        failure = "Expected both disks to be visible to firmware"
+    elif ready["vars_sha256"] != parked["vars_sha256"]:
+        failure = "Firmware variable file changed during operator actions"
+    else:
+        active = sorted({name for point in (ready, parked) for name, stats in point["writes"].items()
+                         if any(stats.values())})
+        if active:
+            failure = "Write or discard activity on " + " and ".join(active)
+    return dict(passed=failure is None, failure=failure, ready=ready, parked=parked)
+
+
+def verdict(report):
+    """Every reason the run is not qualified. Empty only when both results are present and passed."""
+    problems = []
+    for name in ("behaviour", "storage"):
+        result = report.get(name)
+        if not result or result.get("passed") is not True:
+            problems.append(f"{name}: {result['failure'] if result else 'no result'}")
+    return problems
 
 
 def trial(accel, radio=None):
@@ -106,7 +209,7 @@ def trial(accel, radio=None):
                               if b["device"] in ("stick", "internal")}
                     if any(blocks[d]["ro"] for d in ("stick", "internal")):
                         raise RuntimeError("Test requires both disks to be writable")
-                    history, initial, final = commands(work, monitor)
+                    behaviour, disks = commands(work, monitor)
                     monitor.execute("quit")
                     if process.wait(timeout=5):
                         raise RuntimeError("Unexpected emulator exit")
@@ -114,16 +217,11 @@ def trial(accel, radio=None):
                 if process.poll() is None:
                     process.kill()
         after = digests()
-        report = dict(accel=accel, efi_sha256=media["efi_sha256"], radio_files=bool(radio),
-                      history=history, ready=initial, parked=final, before=before, after=after)
-        if not initial["reads"]["stick"] or not initial["reads"]["internal"]:
-            raise RuntimeError("Expected both disks to be visible to firmware")
-        if initial["vars_sha256"] != final["vars_sha256"]:
-            raise RuntimeError(f"Firmware variable file changed during operator actions {report}")
-        if before != after or any(any(stats.values()) for point in (initial, final)
-                                  for stats in point["writes"].values()):
-            raise RuntimeError(f"Unexpected disk activity {report}")
-        return report
+        disks.update(before=before, after=after)
+        if disks["passed"] and before != after:
+            disks.update(passed=False, failure="A disk image differs after the run")
+        return dict(accel=accel, efi_sha256=media["efi_sha256"], radio_files=bool(radio),
+                    behaviour=behaviour, storage=disks)
 
 
 if __name__ == "__main__":
@@ -131,4 +229,8 @@ if __name__ == "__main__":
     parser.add_argument("--accel", choices=["tcg", "kvm"], default="tcg")
     parser.add_argument("--radio", type=Path, help="copy verified radio inputs with mtools")
     options = parser.parse_args()
-    print(json.dumps(trial(options.accel, options.radio), indent=2))
+    report = trial(options.accel, options.radio)
+    print(json.dumps(report, indent=2))
+    problems = verdict(report)
+    if problems:
+        raise SystemExit("Not qualified. " + " | ".join(problems))

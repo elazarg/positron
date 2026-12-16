@@ -129,6 +129,15 @@ and Spin. Neither virtual drive reported writes or discards. This
 instrumentation covers simulated disks only. The checks do not establish
 physical disk activity or resistance to malicious devices.
 
+**Correction, 16 December 2026.** For those two keyboard trials the bench
+compared only session, NEXT and VALUE after each of the 13 actions. Fault,
+Spin and Park leave VALUE unchanged. The records therefore show the
+predicted numbers through both function installs and every Run. They do
+not show that the screen reported a fault recovery, a preemption or a
+parked gate. A double that ran `add 0` in place of all three passed the
+bench as it was then. The current check and its first results are under
+[Keyboard qualification](X86-LINK.md#keyboard-qualification).
+
 ## Direct cable
 
 A USB-C cable connected the two computers while they ran Linux and

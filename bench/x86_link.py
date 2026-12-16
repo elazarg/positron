@@ -13,7 +13,7 @@ import time
 from bench.x86_peer import exercise
 from harness import x86_boot, x86_lan as lan
 from harness.rig.qmp import QmpClient
-from harness.x86_operator import code
+from harness.x86_operator import OPS, code
 from harness.x86_relay import machine, serve
 from tools import build_x86, x86_media
 
@@ -44,7 +44,20 @@ def trial(image, accel, *, bundle=None, bind="127.0.0.1"):
                 link_ms=round((time.monotonic()-start)*1000, 3))
 
 
-def read_display(ppm):
+STATUS = {"READY": "ready", "RETURNED": "returned", "FAULT RECOVERED": "fault", "TIMER PREEMPTED": "preempted",
+          "PARKED": "parked", "CODE REJECTED": "rejected", "LOADED": "loaded"}
+
+
+def read_screen(ppm):
+    """Decode what the operator screen says: identity, value, operation and outcome.
+
+    The result uses the controller's names. `last` and `state` come from the
+    operation and status text the gate drew, so a result with the right
+    number and the wrong kind of operation is visible. `prompt` is the entry
+    label and `exit` is the POWER OFF TO EXIT line of a parked gate.
+    This reads the gate's own claim. It is not an independent measurement
+    of the fault or the timer interrupt.
+    """
     header = re.match(rb"P6\n(\d+) (\d+)\n255\n", ppm)
     if not header:
         raise ValueError("Unexpected framebuffer")
@@ -64,15 +77,40 @@ def read_display(ppm):
                 i = ((y0 + k*(y+scale*r))*w + x0 + k*(x+scale*c))*3
                 row = (row << 1) | (data[i:i+3] == color)
             rows.append(row)
-        return x86_boot.GLYPHS.get(tuple(rows), "?")
+        return x86_boot.GLYPHS.get(tuple(rows), "?" if any(rows) else " ")
 
-    white, green = bytes.fromhex("eff7ff"), bytes.fromhex("60e6ad")
-    session = "".join(glyph(i*24,72,4,white) for i in range(8))
-    value = "".join(glyph(i*18,158,3,white) for i in range(16))
-    index = "".join(glyph(width-24*i+4,72,4,green) for i in range(5,0,-1)).lstrip("?")
-    if not re.fullmatch("[A-F0-9]{8}",session) or not index.isdecimal():
+    def text(x, y, scale, color, count):
+        return "".join(glyph(x + 6*scale*i, y, scale, bytes.fromhex(color)) for i in range(count)).rstrip()
+
+    white, green, red, cyan, dim = "eff7ff", "60e6ad", "ff836e", "61ddeb", "91aabf"
+    session = text(0, 72, 4, white, 8)
+    value = text(0, 158, 3, white, 16)
+    index = "".join(glyph(width-24*i+4, 72, 4, bytes.fromhex(green)) for i in range(5,0,-1)).lstrip("? ")
+    if not re.fullmatch("[A-F0-9]{8}",session) or not index.isdecimal() or not re.fullmatch("[A-F0-9]{16}", value):
         raise ValueError("Session not ready")
-    return session.lower(), int(index), int(value,16)
+    right = width-214
+    status = text(right, 132, 2, green, 15) or text(right, 132, 2, red, 15)
+    operation = text(right+108, 158, 3, cyan, 5)
+    if status not in STATUS or operation.lower() not in OPS or (status == "CODE REJECTED") != bool(
+            text(right, 132, 2, red, 15)):
+        raise ValueError(f"Unreadable status {status!r} or operation {operation!r}")
+    return dict(session=session.lower(), next=int(index), value=int(value,16),
+                last=operation.lower(), state=STATUS[status],
+                prompt=text(0, 210, 2, dim, 13) or None, exit=text(0, 226, 3, green, 17) == "POWER OFF TO EXIT")
+
+
+def shown(state):
+    """What the screen must say for a controller state. The program text is not displayed."""
+    return dict(session=state["session"], next=state["next"], value=state["value"], last=state["last"],
+                state=state["state"], exit=state["state"] == "parked",
+                prompt=None if state["state"] == "parked" else
+                "RETRY CODE" if state["state"] == "rejected" else "OPERATOR CODE")
+
+
+def read_display(ppm):
+    """Session, NEXT and VALUE only. Use `read_screen` to check what was done."""
+    screen = read_screen(ppm)
+    return screen["session"], screen["next"], screen["value"]
 
 
 def keyboard(image, accel, screenshot=None, radio=None):
@@ -84,17 +122,17 @@ def keyboard(image, accel, screenshot=None, radio=None):
                 monitor.execute("screendump", filename="link.ppm")
                 return (work/"link.ppm").read_bytes()
 
-            def wait_for(index, seconds=3):
+            def wait_for(index, seconds=3, state=None):
                 deadline = time.monotonic()+seconds
                 while time.monotonic() < deadline:
                     try:
-                        current = read_display(capture())
-                        if current[1] == index:
+                        current = read_screen(capture())
+                        if current["next"] == index and state in (None, current["state"]):
                             return current
                     except ValueError:
                         pass
                     time.sleep(.1)
-                raise TimeoutError(f"Failed to observe NEXT {index}")
+                raise TimeoutError(f"Failed to observe NEXT {index}" + (f" with {state}" if state else ""))
 
             def type_code(digits):
                 for qcode in [*digits, "ret"]:
@@ -102,24 +140,30 @@ def keyboard(image, accel, screenshot=None, radio=None):
                     time.sleep(.075)
 
             first = wait_for(1, 20)
-            session = first[0]
+            session = first["session"]
             ticket = code(session, 1, "add 8")
             type_code(["2","backspace",*ticket])
             second = wait_for(2)
             type_code(ticket)
-            time.sleep(.3)
-            rejected = read_display(capture())
+            rejected = wait_for(2, state="rejected")
             type_code(code(session, 2, "spin"))
             third = wait_for(3)
             type_code(code(session, 3, "add 1"))
             fourth = wait_for(4)
-            observations = [first, second, rejected, third, fourth]
+            screens = [first, second, rejected, third, fourth]
+            observations = [(s["session"], s["next"], s["value"]) for s in screens]
             if observations != [(session,i,v) for i,v in [(1,43),(2,51),(2,51),(3,51),(4,52)]]:
                 raise ValueError(f"Unexpected keyboard results {observations}")
+            # The numbers alone cannot tell a preempted loop from arithmetic that keeps VALUE.
+            status = [(s["last"], s["state"]) for s in screens]
+            if status != [("boot","ready"), ("add","returned"), ("add","rejected"), ("spin","preempted"),
+                          ("add","returned")]:
+                raise ValueError(f"Unexpected operations or outcomes on screen {status}")
             if screenshot:
                 with screenshot.open("xb") as output:
                     output.write(capture())
-            return dict(accel=accel, standalone=True, radio_files=radio is not None, screen=observations)
+            return dict(accel=accel, standalone=True, radio_files=radio is not None, screen=observations,
+                        status=status)
 
 
 if __name__ == "__main__":

@@ -110,3 +110,4 @@ class LinkBoot(unittest.TestCase):
     def test_reject_stale_keyboard_code_and_accept_fresh_one(self):
         result = x86_link.keyboard(build_x86.verified_image(True),"tcg")
         self.assertEqual(result["screen"][-1][1:], (4,52))
+        self.assertEqual(result["status"][2:4], [("add","rejected"), ("spin","preempted")])

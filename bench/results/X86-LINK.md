@@ -175,6 +175,14 @@ TCG run without the radio files also passed. As a negative control,
 injecting a write count of one into the internal disk statistics caused
 the bench to fail.
 
+**Correction, 16 December 2026.** For these two records the bench compared
+only session, NEXT and VALUE after each action. It did not read the
+operation or status text. Fault, Spin and Park leave VALUE unchanged, so
+the records show the predicted numbers. They do not show which operation
+the gate reported. A test double that ran `add 0` in place of all three
+passed every step of the bench as it was then. The disk counters are
+unaffected. See [Keyboard qualification](#keyboard-qualification).
+
 These observations cover the recorded execution paths in QEMU. They
 provide no guarantee about firmware behavior on a physical laptop,
 device firmware on a removable drive or unrelated boot paths.
@@ -433,3 +441,58 @@ still no journal across boots. The relay still stops when the gate reply
 is missing instead of observing the gate again. No two-computer run has
 used receipts. The Windows kit and USB prepared earlier hold the earlier
 controller and relay.
+
+### Keyboard qualification
+
+[The standalone bench](../x86_writes.py) types codes on the emulated
+keyboard and reads the result from the screen. It used to compare
+session, NEXT and VALUE. A double that substituted value-preserving
+arithmetic for Fault, Spin and Park gave the same three numbers and
+passed all 13 steps, ending without ever parking.
+
+The bench now decodes the whole operator screen with `read_screen` in
+[the link bench](../x86_link.py). That adds the operation name, the
+status line, the entry prompt and the POWER OFF TO EXIT line. Each step
+must match the controller's model in every field. The Python glyph table
+is tested against the font in [the display source](../../gate/x86/display.c).
+
+| Check | What must be on screen |
+|---|---|
+| Boot | READY, BOOT, NEXT 1, VALUE 2B |
+| 13 commands | The predicted NEXT and VALUE, the requested operation and its outcome. Fault needs FAULT RECOVERED and FAULT. Spin needs TIMER PREEMPTED and SPIN. Park needs PARKED, PARK and POWER OFF TO EXIT. |
+| Two invalid codes | Run with no program loaded, then a repeat of an accepted code. Each needs CODE REJECTED in red, RETRY CODE and no change to NEXT, VALUE or the operation shown. |
+| After Park | A correct code for the next sequence is typed. The frame must be identical afterwards. |
+
+The report holds two results. `behaviour` lists every step with what was
+expected and observed. `storage` holds the disk counters, the variable
+file hash and the image hashes. Each has its own `passed` and `failure`.
+A behaviour failure no longer prevents the disk measurement, and a clean
+disk no longer implies the commands ran. A screen that cannot be read
+and a counter that cannot be read fail their own result. The command
+exits with status 1 unless both pass.
+
+```sh
+python3 -m unittest -v tests.test_x86_writes
+python3 -m bench.x86_writes --accel tcg
+python3 -m bench.x86_writes --accel kvm
+```
+
+On 16 December 2026 [TCG](x86-link/qualify-tcg.json) and
+[KVM](x86-link/qualify-kvm.json) each passed 17 screen checks on the
+image from the [earlier build](x86-live/manifest.json): boot, 13
+commands, two rejections and the check after Park. Both read 271,360
+bytes from the virtual USB and 55,808 from the NVMe disk by READY and
+reported zero writes and discards. Against a keyboard and screen double,
+the arithmetic substitution now fails at Fault with the numbers still
+matching. Substituting any one of the three fails at that step. A gate
+that accepts a repeated code, changes VALUE on rejection, keeps running
+after Park or omits the exit line also fails. A nonzero write counter
+fails storage while behaviour passes. The [port-free keyboard run](../x86_link.py)
+in the link bench checks operation and outcome in the same way.
+
+The screen is the gate's own statement of what it did. This check shows
+the gate reported a recovered fault and a timer preemption. The
+[self-test trace](X86-BOOT.md) and the live UART tests remain the
+evidence that those paths execute. The run with radio files was not
+repeated because mtools is not installed on the test host. The image was
+not rebuilt for this check. No physical keyboard run used the new bench.
