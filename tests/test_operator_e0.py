@@ -34,14 +34,14 @@ from bench.operator.e0_supervisor import Hooks, Supervisor, WorkerHandle
 from bench.operator.local_agent import Journal, inspect_journal
 from harness.protocol.codec import Snapshot
 from harness.protocol.schema import Nak
-from harness.verbs.api import RigClosed, VerbError
+from harness.verbs.api import Event, RigClosed, VerbError
 
 NO_QEMU = bool(os.environ.get("POSITRON_NO_QEMU"))
 REPO = Path(__file__).resolve().parents[1]
 S = 1_000_000_000
 PROFILE, STATS, STACK = 0x8173_8000, 0x8030_0000, 0x8171_F010
 LAYOUT = {"profile_addr": PROFILE, "stats_addr": STATS, "stats_words": 7,
-          "stack_addr": STACK, "stack_bytes": 4080, "hart": 3}
+          "stack_addr": STACK, "stack_bytes": 4080, "hart": 3, "world_harts": [1, 2, 3]}
 INTRUSIVE = {"mode": "consistent", "period_ms": 50}
 LIVE = {"mode": "live", "period_ms": 50}
 BUDGETS = Budgets(p95_ms=5.0)
@@ -79,6 +79,15 @@ class FakePort:
         #: attached, otherwise in real time.
         self.park_time = 0.004
         self.clock: Any = None
+        #: The gate's heartbeat. `mask` is what the next heartbeats report;
+        #: `beating` False is a gate that has gone quiet. `stopped` are harts
+        #: the machine itself stopped, which stay stopped until resumed.
+        self.beating = True
+        self.stopped: set[int] = set()
+        self.ticks = 0
+        self.unresumable: set[int] = set()
+        #: Masks for the next heartbeats, whatever the harts are doing.
+        self.masks: list[int] = []
 
     def _fault(self, verb: str) -> str | None:
         self.seq += 1
@@ -116,6 +125,10 @@ class FakePort:
 
     def park(self, hart: int) -> Snapshot:
         self.calls.append(("park", hart))
+        if hart != 3 or hart in self.stopped:
+            # A hart the machine stopped: its context, and nothing changes.
+            self.seq += 1
+            return Snapshot(tuple([0] * 32), 0x8020_0000 + hart, 1, {})
         fault = self._fault("park")
         if fault == "refused":
             raise VerbError(Nak.BAD_HART, "refused")
@@ -130,13 +143,26 @@ class FakePort:
 
     def run(self, hart: int, pc: int, regs: Any, priv: Any) -> None:
         self.calls.append(("run", pc))
+        if hart != 3 or hart in self.stopped:
+            self.seq += 1
+            if hart not in self.unresumable:
+                self.stopped.discard(hart)
+            return
         if self._fault("run") == "lost":
             raise RigClosed("run got no answer")
         self.parked = False
         self.commands += 5
 
     def poll_events(self, timeout: float = 0.0) -> list:
-        return []
+        if not self.beating:
+            return []
+        self.ticks += 1
+        mask = 0b1110
+        for hart in self.stopped:
+            mask &= ~(1 << hart)
+        if self.masks:
+            mask = self.masks.pop(0)
+        return [Event("tick", {"count": self.ticks, "running_mask": mask})]
 
 
 class FakeProc:
@@ -965,6 +991,169 @@ class SamplerTests(Case):
         bench.sup.align_sampler(t0)
         self.assertEqual((bench.sup.next_sample_ns - t0) % (50 * 1_000_000), 2_500_000)
         self.assertLess(abs(bench.sup.next_sample_ns - bench.clock.now), 60 * 1_000_000)
+
+
+class HeartbeatTests(Case):
+    """The gate's heartbeat names the running harts. The supervisor uses it."""
+
+    def machine_records(self, bench: Bench) -> list[tuple[str, Any]]:
+        return [(r["what"], r.get("harts")) for r in bench.journal.records
+                if r["kind"] == "machine"]
+
+    # control: the evidence says the world runs
+    def test_control_a_beating_machine_is_reported_running_and_nothing_is_recorded(self) -> None:
+        bench = self.bench()
+        bench.advance(3)
+        view = bench.observe()["world/1"]["values"]["machine"]
+        self.assertEqual(view["state"], "running")
+        self.assertEqual(view["running_mask"], 0b1110)
+        self.assertEqual(view["stopped_harts"], [])
+        self.assertLess(view["heartbeat_age_ms"], 200)
+        self.assertEqual(self.machine_records(bench), [])
+        self.assertNotIn(("park", 1), bench.port.calls)
+
+    def test_control_a_heartbeat_inside_the_samplers_own_pause_is_explained(self) -> None:
+        bench = self.bench()  # consistent: the sampler parks hart 3 every 50 ms
+        bench.advance(0.2)
+        bench.port.masks = [0b0110, 0b1110, 0b0110]
+        bench.advance(0.3)
+        self.assertEqual(self.machine_records(bench), [])
+        self.assertEqual(bench.sup.machine_view()["state"], "running")
+
+    # counterexample: the same heartbeat with a hart stopped changes what is done
+    def test_counterexample_harts_nobody_parked_are_recorded_resumed_and_seen_back(self) -> None:
+        bench = self.bench(profile=LIVE)
+        bench.advance(1)
+        before = len(bench.port.calls)
+        bench.port.stopped = {1, 2, 3}
+        bench.sup.step()
+        self.assertEqual(self.machine_records(bench), [("stopped", [1, 2, 3])])
+        action = bench.last("supervisor_action")
+        self.assertEqual(action["what"], "resume_stopped_harts")
+        self.assertEqual(sorted(action["harts"]), ["1", "2", "3"])
+        self.assertEqual(action["harts"]["1"], {"resumed_at_pc": 0x8020_0001})
+        calls = bench.port.calls[before:]
+        for hart in (1, 2, 3):
+            # Each hart is parked to read where it stopped, then run from there.
+            self.assertIn(("park", hart), calls)
+            self.assertIn(("run", 0x8020_0000 + hart), calls)
+        bench.sup.step()
+        self.assertEqual(self.machine_records(bench),
+                         [("stopped", [1, 2, 3]), ("running", [1, 2, 3])])
+        view = bench.observe()["world/1"]["values"]["machine"]
+        self.assertEqual((view["state"], view["stops_recorded"]), ("running", 1))
+        self.assertTrue(bench.agrees())
+
+    def test_counterexample_the_sampled_hart_stopped_with_no_park_of_ours_is_a_stop(self) -> None:
+        bench = self.bench(profile=LIVE)  # live: the supervisor never parks hart 3
+        bench.advance(0.5)
+        bench.port.masks = [0b0110]
+        bench.sup.step()
+        self.assertEqual(self.machine_records(bench)[0], ("stopped", [3]))
+
+    def test_counterexample_a_long_run_of_stopped_heartbeats_is_not_our_pause(self) -> None:
+        bench = self.bench()
+        bench.advance(0.2)
+        bench.port.masks = [0b0110] * (Supervisor.OWN_PARK_RUN - 1)
+        bench.advance(0.05 * (Supervisor.OWN_PARK_RUN - 1))
+        self.assertEqual(self.machine_records(bench), [])
+        bench.port.masks = [0b0110] * Supervisor.OWN_PARK_RUN
+        bench.advance(0.05 * Supervisor.OWN_PARK_RUN)
+        self.assertEqual(self.machine_records(bench)[0], ("stopped", [3]))
+
+    def test_a_stop_that_does_not_end_is_escalated_and_the_worker_does_not_guess(self) -> None:
+        bench = self.bench(profile=LIVE)
+        bench.window(0, 30.0)
+        bench.port.stopped = {1, 2}
+        bench.port.unresumable = {1, 2}
+        bench.advance(2)
+        self.assertEqual(bench.sup.machine_view()["state"], "stopped")
+        self.assertEqual(bench.sup.machine_view()["stopped_harts"], [1, 2])
+        # The policy proposes nothing on evidence from a stopped machine.
+        self.assertEqual(e0_worker.decide(projection_from(bench)), e0_worker.WAIT_SETTLE)
+        self.assertFalse(bench.sup.escalated)
+        bench.advance(Supervisor.STOP_ESCALATE_S)
+        escalation = bench.last("escalation")
+        self.assertEqual(escalation["actor"], "supervisor")
+        self.assertIn("did not resume", escalation["obligation"])
+        attempts = [r for r in bench.journal.records
+                    if r["kind"] == "supervisor_action" and r["what"] == "resume_stopped_harts"]
+        self.assertGreaterEqual(len(attempts), 5)
+        self.assertEqual(self.machine_records(bench), [("stopped", [1, 2])])
+
+    def test_a_window_during_which_the_machine_stopped_is_not_evidence_for_a_trial(self) -> None:
+        def projection(stop: bool) -> dict[str, Any]:
+            bench = Bench(self.dir / ("stop" if stop else "plain"))
+            self.addCleanup(bench.shut)
+            bench.advance(1)
+            if stop:
+                bench.port.stopped = {1, 2}
+                bench.sup.step()
+                bench.sup.step()
+            bench.window(0, 30.0)
+            return projection_from(bench)
+
+        self.assertEqual(e0_worker.decide(projection(False))["op"], "try")
+        stopped = projection(True)
+        sampler = next(o for o in stopped["observations"] if o["id"] == "sampler/0")
+        self.assertEqual(sampler["values"]["machine_stops"], 1)
+        self.assertEqual(e0_worker.decide(stopped), e0_worker.WAIT_WINDOW)
+
+    # missing evidence: no heartbeat is never read as running
+    def test_missing_evidence_no_heartbeat_yet_is_unknown(self) -> None:
+        bench = self.bench(start_worker=False)
+        view = bench.sup.machine_view()
+        self.assertEqual((view["state"], view["heartbeat_age_ms"], view["running_mask"]),
+                         ("unknown", None, None))
+
+    def test_missing_evidence_a_heartbeat_that_stops_arriving_is_unknown(self) -> None:
+        bench = self.bench()
+        bench.advance(1)
+        bench.port.beating = False
+        bench.advance(Supervisor.HEARTBEAT_STALE_S + 0.5)
+        self.assertEqual(self.machine_records(bench), [("heartbeat_missing", None)])
+        view = bench.observe()["world/1"]["values"]["machine"]
+        self.assertEqual(view["state"], "unknown")
+        self.assertGreater(view["heartbeat_age_ms"], 2000)
+        # The last mask is still shown, with its age. It is not called current.
+        self.assertEqual(view["running_mask"], 0b1110)
+        bench.port.beating = True
+        bench.sup.step()
+        self.assertEqual([w for w, _ in self.machine_records(bench)],
+                         ["heartbeat_missing", "heartbeat_back"])
+        self.assertEqual(bench.sup.machine_view()["state"], "running")
+
+    def test_heartbeats_from_before_the_launch_are_set_aside(self) -> None:
+        clock, port = Clock(), FakePort()
+        port.clock = clock
+        port.masks = [0]  # the machine before its world was running
+        journal = Journal(self.dir / "journal.jsonl", mode="create")
+        sup = Supervisor(port=port, transcript_seq=lambda: port.seq, journal=journal,
+                         workdir=self.dir, layout=LAYOUT, budgets=BUDGETS, spawn=None,
+                         runtime_profile={"name": "scripted"},
+                         fallback_profile={"name": "fallback"}, clock=clock)
+        self.addCleanup(sup._sampler_log.close)
+        self.addCleanup(sup._observation_log.close)
+        sup.start(LIVE, "experimenter-fixture")
+        sup.step()
+        self.assertEqual([r for r in journal.records if r["kind"] == "machine"], [])
+        self.assertEqual(sup.machine_view()["state"], "running")
+
+    def test_the_profile_record_is_declared_by_the_world_and_overlaps_nothing(self) -> None:
+        from harness.worlds import interactive
+
+        memory = {name: int(value, 0) for name, value in
+                  interactive.MANIFEST["memory"].items()}
+        address = operator_e0.profile_address()
+        self.assertEqual(address, memory["operator_profile_record"])
+        self.assertEqual(address % 8, 0)
+        # Above the handoff record and its scratch space, below the next
+        # declared region, and clear of every other declared address.
+        self.assertGreaterEqual(address, memory["handoff_record"] + 0x8000)
+        above = min(v for v in memory.values() if v > address)
+        self.assertLessEqual(address + 40, above)
+        self.assertEqual(above, memory["application_input_ring"])
+        self.assertEqual(PROFILE, address)
 
 
 class ClosingTests(Case):

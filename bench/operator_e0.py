@@ -312,6 +312,18 @@ def survivors(processes: dict[str, Any], supervisor: Supervisor | None) -> dict[
 # -- one run ------------------------------------------------------------------------
 
 
+def profile_address() -> int:
+    """Where the inspection profile record lives, as the world's manifest declares it.
+
+    `worlds/interactive/world.json` names it `operator_profile_record`. It is
+    40 bytes of otherwise unused RAM, 32 KiB above the handoff record and
+    below the application's input ring. No guest program reads it.
+    """
+    from harness.worlds import interactive
+
+    return int(interactive.MANIFEST["memory"]["operator_profile_record"], 0)
+
+
 def _short_alias(workdir: Path) -> tuple[Path, Path | None]:
     """QEMU's control sockets live in the run directory and a Unix socket path
     is limited to 108 bytes. A long run directory is reached by a short link."""
@@ -371,7 +383,7 @@ def run_case(
     load_start = os.getloadavg()
     live, alias_base = _short_alias(workdir)
     world = interactive.InteractiveWorld.launch(live)
-    address = interactive.HANDOFF_RECORD + 0x8000
+    address = profile_address()
     proxy = FaultProxy(world.raw, address, timeline)
     world.rig.inner = proxy
     client = None
@@ -384,6 +396,8 @@ def run_case(
             "stats_addr": world.application_symbols["STATS"], "stats_words": 7,
             "stack_addr": interactive.APPLICATION_STACK - 4080, "stack_bytes": 4080,
             "hart": interactive.APPLICATION_HART,
+            "world_harts": [interactive.DRIVER_HART, interactive.TERMINAL_HART,
+                            interactive.APPLICATION_HART],
         }
         injector = Injector(spec.get("cut"), proxy, timeline, processes,
                             hold=private / "held" if hold else None)

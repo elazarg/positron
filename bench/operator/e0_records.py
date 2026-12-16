@@ -252,6 +252,7 @@ def reconstruct(records: list[dict[str, Any]]) -> dict[str, Any]:
         "decisions": {}, "order": [], "workers": {},
         "stale_rejected": [], "escalations": [], "requests": [],
         "observations": [], "ended": False,
+        "supervisors": [], "machine": [], "runtime": [],
     }
     decisions: dict[str, dict[str, Any]] = state["decisions"]
     for record in records:
@@ -334,6 +335,15 @@ def reconstruct(records: list[dict[str, Any]]) -> dict[str, Any]:
             state["stale_rejected"].append(record)
         elif kind == "escalation":
             state["escalations"].append(record)
+        elif kind == "supervisor_start":
+            # A second supervisor took the world over. Its boot is the
+            # current one; workers of the earlier boot are not current.
+            state["boot"] = record.get("boot")
+            state["supervisors"].append(record)
+        elif kind == "machine":
+            state["machine"].append(record)
+        elif kind in ("runtime_budget", "nomination", "shadow", "probation"):
+            state["runtime"].append(record)
         elif kind == "end":
             state["ended"] = True
     outstanding = [

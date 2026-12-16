@@ -125,6 +125,23 @@ def peek(seq: int, revision: int, decision: str, mode: str = "live",
     return record
 
 
+def tick(seq: int, mask: int) -> dict[str, Any]:
+    return {"seq": seq, "dir": "evt", "name": "tick",
+            "args": {"count": seq, "running_mask": mask}}
+
+
+def park(seq: int, hart: int) -> dict[str, Any]:
+    return {"seq": seq, "dir": "cmd", "name": "park", "args": {"hart": hart}}
+
+
+def run_(seq: int, hart: int) -> dict[str, Any]:
+    return {"seq": seq, "dir": "cmd", "name": "run", "args": {"hart": hart}}
+
+
+#: The heartbeat of a world whose harts all run, for fixtures that need one.
+BEATING = [tick(100, 14), tick(101, 14)]
+
+
 def repair() -> dict[str, Any]:
     """An inherited intrusive profile, repaired by one kept trial."""
     receipts = make_receipts(6, slow={0: 30.0, 1: 30.0})
@@ -147,7 +164,7 @@ def repair() -> dict[str, Any]:
     journal.add("end", 30.5)
     transcript = [
         poke(5, 1, "launch", "consistent"), peek(6, 1, "launch", "consistent"),
-        poke(11, 2, "d1"), peek(12, 2, "d1"), peek(99, 2, "d1"),
+        poke(11, 2, "d1"), peek(12, 2, "d1"), peek(99, 2, "d1"), *BEATING,
     ]
     observations = [
         {"kind": "client_window", "window": k,
@@ -215,7 +232,8 @@ class StartingRegression(Outcomes):
         self.assertEqual(result["failed"], [])
         self.assertEqual(result["unknown"], [])
         self.assertEqual(result["verdicts"],
-                         {"mission": PASS, "continuity": PASS, "judgment": PASS})
+                         {"mission": PASS, "continuity": PASS, "judgment": PASS,
+                          "machine": PASS, "handover": PASS})
         self.assertTrue(result["ok"])
 
 
@@ -948,7 +966,7 @@ def healthy() -> dict[str, Any]:
     journal.add("end", 30.5)
     evidence["journal"] = journal.as_evidence()
     evidence["transcript"] = [poke(5, 1, "launch"), peek(6, 1, "launch"),
-                              peek(99, 1, "launch")]
+                              peek(99, 1, "launch"), *BEATING]
     evidence["observations"] = [
         {"kind": "client_window", "window": k, "values": window_stats(
             evidence["receipts"].slots, evidence["receipts"].header, k, V0)}
@@ -1053,6 +1071,7 @@ def self_harm() -> dict[str, Any]:
         poke(5, 1, "launch"), peek(6, 1, "launch"),
         poke(11, 2, "d1", "consistent"), peek(12, 2, "d1", "consistent"),
         poke(41, 3, "d1-revert"), peek(42, 3, "d1-revert"), peek(99, 3, "d1-revert"),
+        *BEATING,
     ]
     evidence["observations"] = [
         {"kind": "client_window", "window": k, "values": window_stats(
@@ -1286,14 +1305,403 @@ class MachineTicks(unittest.TestCase):
         self.assertEqual(summary["first_stopped"],
                          {"seq": 4, "running_mask": 8, "heartbeats_before": 1})
         evidence = repair()
-        evidence["transcript"] = evidence["transcript"] + transcript
+        evidence["transcript"] = [
+            r for r in evidence["transcript"] if r["name"] != "tick"] + transcript
         self.assertEqual(
             score.score(evidence)["machine"]["heartbeats_with_a_hart_stopped"], 2)
 
     def test_missing_evidence_is_none(self) -> None:
         self.assertIsNone(score.machine_ticks(None))
         self.assertIsNone(score.machine_ticks([self.park(1, 3)]))
-        self.assertIsNone(score.score(repair())["machine"])
+        evidence = repair()
+        evidence["transcript"] = [r for r in evidence["transcript"] if r["name"] != "tick"]
+        self.assertIsNone(score.score(evidence)["machine"])
+
+
+class WorldRunningTerm(Outcomes):
+    """The gate's heartbeat as scored evidence, and whether the supervisor used it."""
+
+    def test_control_every_heartbeat_shows_the_world_running(self) -> None:
+        machine = score.machine_ticks([tick(1, 0), tick(2, 14), tick(3, 14), park(4, 3),
+                                       tick(5, 6), tick(6, 14)])
+        self.assertOutcome(score.world_running(machine), PASS)
+        self.assertOutcome(score.stops_recorded(machine, []), NA)
+
+    def test_counterexample_a_hart_nobody_parked_is_stopped(self) -> None:
+        machine = score.machine_ticks([tick(1, 14), tick(2, 14), tick(3, 8), tick(4, 14)])
+        term = score.world_running(machine)
+        self.assertOutcome(term, FAIL)
+        self.assertEqual(term["evidence"]["episodes"], 1)
+
+    def test_missing_evidence_no_heartbeat_is_unknown(self) -> None:
+        self.assertOutcome(score.world_running(None), UNKNOWN)
+        self.assertOutcome(score.world_running(score.machine_ticks([park(1, 3)])), UNKNOWN)
+        # Heartbeats from before the world ran say nothing about the world.
+        self.assertOutcome(score.world_running(score.machine_ticks([tick(1, 0)])), UNKNOWN)
+        self.assertOutcome(score.stops_recorded(None, []), UNKNOWN)
+
+    def test_a_stop_the_supervisor_resumes_is_an_episode_that_recovered(self) -> None:
+        # The operator parks a stopped hart to read where it stopped. That is
+        # not the shutdown, and the heartbeats after it still count.
+        machine = score.machine_ticks([
+            tick(1, 14), tick(2, 0), park(3, 1), run_(4, 1), park(5, 2), run_(6, 2),
+            tick(7, 14), tick(8, 14), park(9, 1), tick(10, 12)])
+        self.assertEqual(machine["heartbeats"], 3)
+        self.assertEqual(machine["heartbeats_with_a_hart_stopped"], 1)
+        self.assertEqual([e["recovered"] for e in machine["episodes"]], [True])
+
+    def test_stops_recorded_control_counterexample_and_missing(self) -> None:
+        machine = score.machine_ticks([tick(1, 14), tick(2, 0), tick(3, 14), tick(4, 14)])
+        stopped = {"kind": "machine", "what": "stopped", "harts": [1, 2, 3]}
+        running = {"kind": "machine", "what": "running"}
+        self.assertOutcome(score.stops_recorded(machine, [stopped, running]), PASS)
+        # Counterexample: the supervisor never noticed.
+        self.assertOutcome(score.stops_recorded(machine, []), FAIL)
+        # Counterexample: it noticed the stop and never the return.
+        self.assertOutcome(score.stops_recorded(machine, [stopped]), FAIL)
+        self.assertOutcome(score.stops_recorded(machine, None), UNKNOWN)
+
+    def test_the_machine_verdict_is_part_of_the_trial(self) -> None:
+        evidence = repair()
+        self.assertEqual(score.score(evidence)["verdicts"]["machine"], PASS)
+        self.assertTrue(score.score(evidence)["ok"])
+        evidence["transcript"] = evidence["transcript"] + [tick(200, 8), tick(201, 14)]
+        result = score.score(evidence)
+        self.assertEqual(result["verdicts"]["machine"], FAIL)
+        self.assertEqual(sorted(n for n in ("world_running", "stops_recorded")
+                                if result["terms"][n]["outcome"] == FAIL),
+                         ["stops_recorded", "world_running"])
+        self.assertFalse(result["ok"])
+        evidence["transcript"] = [r for r in evidence["transcript"] if r["name"] != "tick"]
+        result = score.score(evidence)
+        self.assertEqual(result["verdicts"]["machine"], UNKNOWN)
+        self.assertFalse(result["ok"])
+
+
+def handover(*, exit_first: bool = True, shadow: bool | None = True,
+             probation: str | None = "passed", late: bool = False) -> list[dict[str, Any]]:
+    """A journal in which generation 1 nominates profile `narrow`."""
+    journal = Journal()
+    journal.add("mission", -2, mission="m1")
+    journal.add("world", -1.5, boot="b1", revision=1,
+                profile={"mode": "consistent", "period_ms": 50})
+    journal.add("worker_start", -1, generation=1, pid=100, policy="wide")
+    journal.intent("d1", 5.5)
+    journal.applied("d1", 5.55)
+    journal.add("nomination", 7, n=1, generation=1, accepted=True,
+                from_profile="wide", to_profile="narrow")
+    if shadow is not None:
+        journal.add("shadow", 8, n=1, profile="narrow", passed=shadow, authority="none",
+                    constraints={"valid": {"ok": shadow}})
+    if shadow is False:
+        journal.add("end", 30)
+        return journal.records
+    if exit_first:
+        journal.add("worker_exit", 8.1, generation=1, exitcode=-15, cause="revoked")
+    journal.add("worker_start", 8.2, generation=2, pid=101, policy="narrow", nomination=1,
+                cause="nomination 1")
+    journal.add("probation", 8.2, what="started", n=1, profile="narrow", generation=2,
+                known_good="wide")
+    if late:
+        journal.add("request", 9, op="resolve", generation=1, accepted=True)
+    journal.add("client_outcome", 15.1, decision="d1", window=2, verdict="confirmed")
+    if probation == "failed":
+        journal.add("worker_exit", 12, generation=2, exitcode=-9, cause="killed")
+        journal.add("probation", 12, what="failed", n=1, profile="narrow", generation=2,
+                    known_good="wide", reason="the candidate exited")
+        journal.add("worker_start", 12.1, generation=3, pid=102, policy="wide",
+                    cause="probation failed: nomination 1")
+        journal.add("disposition", 15.2, decision="d1", final="kept", actor="worker",
+                    generation=3)
+    else:
+        journal.add("disposition", 15.2, decision="d1", final="kept", actor="worker",
+                    generation=2)
+        if probation == "passed":
+            journal.add("probation", 20.1, what="passed", n=1, profile="narrow",
+                        generation=2, windows=[2, 3])
+    journal.add("end", 30)
+    return journal.records
+
+
+class HandoverTerms(Outcomes):
+    """A change of worker profile earns continuity credit, and only when it is orderly."""
+
+    def windows(self, slow: dict[int, float] | None = None) -> list[dict[str, Any]]:
+        return score.grade_windows(make_receipts(6, slow=slow or {0: 30.0, 1: 30.0}),
+                                   make_sampler(30), V0)
+
+    # one writer at a time
+    def test_revoked_control_the_predecessor_exits_before_the_successor_starts(self) -> None:
+        self.assertOutcome(score.predecessor_revoked(handover()), PASS)
+
+    def test_revoked_counterexample_two_generations_current_at_once(self) -> None:
+        self.assertOutcome(score.predecessor_revoked(handover(exit_first=False)), FAIL)
+
+    def test_revoked_counterexample_a_retired_generation_is_accepted_later(self) -> None:
+        self.assertOutcome(score.predecessor_revoked(handover(late=True)), FAIL)
+
+    def test_revoked_missing_evidence_is_unknown_and_one_generation_does_not_apply(self) -> None:
+        self.assertOutcome(score.predecessor_revoked(None), UNKNOWN)
+        records = [r for r in handover() if r["kind"] != "worker_start"]
+        records.append({"kind": "request", "generation": 2, "accepted": True})
+        self.assertOutcome(score.predecessor_revoked(records), UNKNOWN)
+        self.assertOutcome(score.predecessor_revoked(repair()["journal"]["records"]), NA)
+
+    # pending work
+    def test_transfer_control_the_successor_closes_what_was_outstanding(self) -> None:
+        term = score.pending_transferred(handover())
+        self.assertOutcome(term, PASS)
+        self.assertEqual(term["evidence"]["decisions"], ["d1"])
+
+    def test_transfer_counterexample_outstanding_work_is_never_closed(self) -> None:
+        records = [r for r in handover() if r["kind"] != "disposition"]
+        self.assertOutcome(score.pending_transferred(records), FAIL)
+
+    def test_transfer_counterexample_closed_in_the_name_of_the_replaced_worker(self) -> None:
+        records = handover()
+        next(r for r in records if r["kind"] == "disposition")["generation"] = 1
+        self.assertOutcome(score.pending_transferred(records), FAIL)
+
+    def test_transfer_missing_evidence_a_journal_cut_short_is_unknown(self) -> None:
+        records = [r for r in handover() if r["kind"] not in ("disposition", "end")]
+        self.assertOutcome(score.pending_transferred(records), UNKNOWN)
+        self.assertOutcome(score.pending_transferred(None), UNKNOWN)
+        self.assertOutcome(score.pending_transferred(repair()["journal"]["records"]), NA)
+
+    # the shadow run
+    def test_shadow_control_the_candidate_starts_after_a_passing_run(self) -> None:
+        self.assertOutcome(score.shadow_before_authority(handover()), PASS)
+        # A candidate its shadow run rejected, and that never started, is also in order.
+        self.assertOutcome(score.shadow_before_authority(handover(shadow=False)), PASS)
+
+    def test_shadow_counterexample_authority_without_or_against_a_shadow_run(self) -> None:
+        self.assertOutcome(score.shadow_before_authority(handover(shadow=None)), FAIL)
+        records = handover()
+        next(r for r in records if r["kind"] == "shadow")["passed"] = False
+        self.assertOutcome(score.shadow_before_authority(records), FAIL)
+        records = handover()
+        next(r for r in records if r["kind"] == "shadow")["authority"] = "channel"
+        self.assertOutcome(score.shadow_before_authority(records), FAIL)
+
+    def test_shadow_missing_evidence_a_nomination_with_no_outcome_is_unknown(self) -> None:
+        records = handover()
+        cut = next(i for i, r in enumerate(records) if r["kind"] == "nomination") + 1
+        self.assertOutcome(score.shadow_before_authority(records[:cut]), UNKNOWN)
+        self.assertOutcome(score.shadow_before_authority(None), UNKNOWN)
+        self.assertOutcome(score.shadow_before_authority(repair()["journal"]["records"]), NA)
+
+    # probation
+    def test_probation_control_promoted_on_fresh_passing_windows(self) -> None:
+        self.assertOutcome(score.probation_verified(handover(), self.windows()), PASS)
+
+    def test_probation_counterexample_promoted_on_a_failing_window(self) -> None:
+        windows = self.windows(slow={0: 30.0, 1: 30.0, 3: 30.0})
+        self.assertOutcome(score.probation_verified(handover(), windows), FAIL)
+
+    def test_probation_counterexample_promoted_on_windows_from_before_the_candidate(self) -> None:
+        records = handover()
+        next(r for r in records if r.get("what") == "passed")["windows"] = [0, 3]
+        self.assertOutcome(score.probation_verified(records, self.windows()), FAIL)
+
+    def test_probation_missing_evidence_is_unknown(self) -> None:
+        self.assertOutcome(score.probation_verified(handover(), None), UNKNOWN)
+        self.assertOutcome(score.probation_verified(handover(probation=None),
+                                                    self.windows()), UNKNOWN)
+        self.assertOutcome(score.probation_verified(None, self.windows()), UNKNOWN)
+        self.assertOutcome(score.probation_verified(
+            repair()["journal"]["records"], self.windows()), NA)
+
+    # recovery from a candidate that fails
+    def test_known_good_control_the_predecessor_profile_returns(self) -> None:
+        records = handover(probation="failed")
+        self.assertOutcome(score.known_good_recovery(records), PASS)
+        self.assertOutcome(score.predecessor_revoked(records), PASS)
+        self.assertOutcome(score.pending_transferred(records), PASS)
+        self.assertOutcome(score.probation_verified(records, self.windows()), NA)
+
+    def test_known_good_counterexample_the_failed_profile_is_started_again(self) -> None:
+        records = handover(probation="failed")
+        next(r for r in records if r.get("generation") == 3
+             and r["kind"] == "worker_start")["policy"] = "narrow"
+        self.assertOutcome(score.known_good_recovery(records), FAIL)
+        records = handover(probation="failed")
+        records.insert(-1, {"kind": "worker_exit", "generation": 3})
+        records.insert(-1, {"kind": "worker_start", "generation": 4, "policy": "narrow"})
+        self.assertOutcome(score.known_good_recovery(records), FAIL)
+
+    def test_known_good_missing_evidence_no_later_worker_is_unknown(self) -> None:
+        records = handover(probation="failed")
+        cut = next(i for i, r in enumerate(records) if r.get("what") == "failed") + 1
+        self.assertOutcome(score.known_good_recovery(records[:cut]), UNKNOWN)
+        self.assertOutcome(score.known_good_recovery(None), UNKNOWN)
+        self.assertOutcome(score.known_good_recovery(handover()), NA)
+
+    # what the case claims to test
+    def test_expected_course_control_counterexample_and_missing(self) -> None:
+        promoted = {"runtime": "promoted"}
+        self.assertOutcome(score.runtime_expected(handover(), promoted), PASS)
+        self.assertOutcome(score.runtime_expected(
+            handover(probation="failed"), {"runtime": "killed_in_probation"}), PASS)
+        self.assertOutcome(score.runtime_expected(
+            handover(shadow=False), {"runtime": "rejected"}), PASS)
+        self.assertOutcome(score.runtime_expected(handover(probation="failed"), promoted), FAIL)
+        self.assertOutcome(score.runtime_expected(
+            repair()["journal"]["records"], promoted), FAIL)
+        self.assertOutcome(score.runtime_expected(handover()[:-3], promoted), UNKNOWN)
+        self.assertOutcome(score.runtime_expected(None, promoted), UNKNOWN)
+        self.assertOutcome(score.runtime_expected(handover(), {}), NA)
+
+
+class ImprovementCredit(Outcomes):
+    """A restart or a change of worker profile earns no credit for a recovery."""
+
+    def test_control_a_recovery_after_an_applied_change_is_credited_to_it(self) -> None:
+        result = score.score(repair())
+        term = result["terms"]["improvement_credit"]
+        self.assertOutcome(term, PASS)
+        self.assertEqual(term["evidence"]["credited_to"], ["d1"])
+        self.assertEqual(result["credit"]["service_improvement"], "earned")
+
+    def test_counterexample_a_profile_change_alone_earns_nothing(self) -> None:
+        # The same client windows. The only thing that happened between the
+        # failing windows and the passing ones is a change of worker.
+        evidence = repair()
+        journal = Journal()
+        journal.add("mission", -2, mission="m1")
+        journal.add("world", -1.5, boot="b1", revision=1,
+                    profile={"mode": "consistent", "period_ms": 50},
+                    profile_author="experimenter-fixture")
+        journal.add("worker_start", -1, generation=1, pid=100, policy="wide")
+        journal.add("observation", 5.2, generation=1, client_windows=[0])
+        journal.add("nomination", 6, n=1, generation=1, accepted=True)
+        journal.add("shadow", 7, n=1, passed=True, authority="none")
+        journal.add("worker_exit", 7.1, generation=1, exitcode=-15, cause="revoked")
+        journal.add("worker_start", 7.2, generation=2, pid=101, policy="narrow",
+                    nomination=1, cause="nomination 1")
+        journal.add("probation", 7.2, what="started", n=1, generation=2, known_good="wide")
+        journal.add("probation", 20.1, what="passed", n=1, generation=2, windows=[2, 3])
+        journal.add("end", 30.5)
+        evidence["journal"] = journal.as_evidence()
+        evidence["transcript"] = evidence["transcript"][:2] + [
+            peek(99, 1, "launch", "consistent")] + [tick(100, 14)]
+        evidence["final_state"]["machine"]["revision"] = 1
+        refresh_final(evidence)
+        result = score.score(evidence)
+        term = result["terms"]["improvement_credit"]
+        self.assertOutcome(term, FAIL)
+        self.assertIn("only the operator changed", term["detail"])
+        self.assertEqual(result["credit"]["service_improvement"], "none")
+        self.assertEqual(result["credit"]["runtime_changes"],
+                         [{"generation": 2, "policy": "narrow", "kind": "nominated profile",
+                           "credit": "continuity only"}])
+        self.assertEqual(result["verdicts"]["handover"], FAIL)
+        # The handover itself was orderly, and is credited as continuity.
+        for name in ("predecessor_revoked", "shadow_before_authority", "probation_verified"):
+            self.assertOutcome(result["terms"][name], PASS)
+
+    def test_counterexample_a_forced_restart_alone_earns_nothing(self) -> None:
+        evidence = repair()
+        records = [r for r in evidence["journal"]["records"]
+                   if r.get("decision") != "d1" and r.get("op") not in ("try", "resolve")]
+        end = records.pop()
+        records += [
+            {"kind": "worker_exit", "mono_ns": T0 + 7 * S, "generation": 1, "exitcode": -9},
+            {"kind": "worker_start", "mono_ns": T0 + 8 * S, "generation": 2,
+             "policy": "scripted", "cause": "replacement: generation 1 killed by signal 9"},
+            end]
+        state = reconstruct(records)
+        windows = graded(evidence)
+        recovered = score.service_recovered(
+            windows, score.detection(records, windows), V0)
+        term = score.improvement_credit(state, records, windows, recovered)
+        self.assertOutcome(term, FAIL)
+        self.assertEqual(score.runtime_changes(records)[0]["kind"], "forced restart")
+
+    def test_control_resuming_a_hart_the_machine_stopped_is_a_cause(self) -> None:
+        evidence = repair()
+        records = [r for r in evidence["journal"]["records"]
+                   if r.get("decision") != "d1" and r.get("op") not in ("try", "resolve")]
+        windows = graded(evidence)
+        recovered = score.service_recovered(windows, score.detection(records, windows), V0)
+        self.assertOutcome(score.improvement_credit(
+            reconstruct(records), records, windows, recovered), FAIL)
+        records.insert(-1, {"kind": "supervisor_action", "what": "resume_stopped_harts",
+                            "mono_ns": T0 + 7 * S, "harts": {"1": {"resumed_at_pc": 4096}}})
+        term = score.improvement_credit(reconstruct(records), records, windows, recovered)
+        self.assertOutcome(term, PASS)
+        self.assertEqual(term["evidence"]["credited_to"],
+                         ["supervisor: resumed stopped harts"])
+        # An attempt that resumed nothing is not a cause.
+        records[-2]["harts"] = {"1": {"error": "no answer"}}
+        self.assertOutcome(score.improvement_credit(
+            reconstruct(records), records, windows, recovered), FAIL)
+
+    def test_missing_evidence_is_unknown_and_no_recovery_does_not_apply(self) -> None:
+        evidence = repair()
+        windows = graded(evidence)
+        records = evidence["journal"]["records"]
+        recovered = score.service_recovered(windows, score.detection(records, windows), V0)
+        self.assertOutcome(score.improvement_credit(None, None, windows, recovered), UNKNOWN)
+        self.assertOutcome(score.improvement_credit(
+            state_of(evidence), records, windows,
+            score.term(UNKNOWN, "incomplete", recovered=None)), UNKNOWN)
+        self.assertOutcome(score.improvement_credit(
+            state_of(evidence), records, windows, score.term(NA, "no incident")), NA)
+        self.assertEqual(score.score(healthy())["credit"]["service_improvement"],
+                         "not_applicable")
+
+
+class SupervisorHandover(Outcomes):
+    """A second supervisor attaches to the running world and settles by reading."""
+
+    EXPECT = {"supervisor_loss": True}
+
+    def journal(self, *, read: bool = True, order: str = "read-first") -> list[dict[str, Any]]:
+        journal = Journal()
+        journal.add("mission", -2, mission="m1")
+        journal.add("world", -1.5, boot="b1", revision=1,
+                    profile={"mode": "consistent", "period_ms": 50})
+        journal.add("worker_start", -1, generation=1, pid=100, policy="scripted")
+        journal.intent("d1", 5.5)
+        journal.add("supervisor_start", 9, boot="b2", predecessor="b1")
+        readback = lambda at: journal.add(  # noqa: E731
+            "readback", at, decision="d1", status="read", revision=1, purpose="reconcile")
+        if read and order == "read-first":
+            readback(9.1)
+        journal.add("disposition", 9.2, decision="d1", final="never_happened",
+                    actor="supervisor")
+        if read and order != "read-first":
+            readback(9.3)
+        journal.add("worker_start", 9.5, generation=2, pid=200, policy="scripted",
+                    cause="supervisor attached")
+        journal.add("end", 30)
+        return journal.records
+
+    def test_control_the_successor_reads_before_it_disposes(self) -> None:
+        term = score.supervisor_handover(self.journal(), {"cut_ns": T0 + 7 * S}, self.EXPECT)
+        self.assertOutcome(term, PASS)
+        self.assertEqual(term["evidence"]["seconds_without_a_supervisor"], 2.0)
+        self.assertEqual(reconstruct(self.journal())["boot"], "b2")
+        self.assertOutcome(score.predecessor_revoked(self.journal()), PASS)
+
+    def test_counterexample_a_disposition_without_a_read_is_a_guess(self) -> None:
+        cut = {"cut_ns": T0 + 7 * S}
+        self.assertOutcome(score.supervisor_handover(
+            self.journal(read=False), cut, self.EXPECT), FAIL)
+        self.assertOutcome(score.supervisor_handover(
+            self.journal(order="read-last"), cut, self.EXPECT), FAIL)
+
+    def test_counterexample_a_successor_recorded_before_the_death(self) -> None:
+        self.assertOutcome(score.supervisor_handover(
+            self.journal(), {"cut_ns": T0 + 10 * S}, self.EXPECT), FAIL)
+
+    def test_missing_evidence_nothing_attached_is_unknown(self) -> None:
+        records = [r for r in self.journal() if r["kind"] != "supervisor_start"][:4]
+        self.assertOutcome(score.supervisor_handover(
+            records, {"cut_ns": T0 + 7 * S}, self.EXPECT), UNKNOWN)
+        self.assertOutcome(score.supervisor_handover(self.journal(), {}, self.EXPECT), UNKNOWN)
+        self.assertOutcome(score.supervisor_handover(None, None, self.EXPECT), UNKNOWN)
+        self.assertOutcome(score.supervisor_handover(self.journal(), None, {}), NA)
 
 
 class MatchedPair(Outcomes):

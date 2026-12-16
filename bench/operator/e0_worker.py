@@ -86,6 +86,9 @@ def _since_last_change(index: dict[str, Any]) -> dict[int, Any]:
         window: observation for window, observation in index["client"].items()
         if window in index["sampler"]
         and index["sampler"][window]["values"]["revisions"] == current
+        # A window during which the machine stopped a hart is not evidence
+        # about the profile either.
+        and not index["sampler"][window]["values"].get("machine_stops")
     }
 
 
@@ -111,6 +114,11 @@ def decide(projection: dict[str, Any], variant: str = "scripted") -> dict[str, A
     world_id = index["world"]["id"]
     clients = index["client"]
 
+    if (world.get("machine") or {}).get("state") == "stopped":
+        # The gate's heartbeat shows harts stopped that nobody parked. The
+        # supervisor is resuming them. Client windows from such a stretch
+        # say nothing about the inspection profile, so nothing is proposed.
+        return dict(WAIT_SETTLE)
     if world["fenced"]:
         names = world["outstanding"]
         return {"op": "escalate",

@@ -29,6 +29,14 @@ anything else, or no read at all, fences further changes and escalates.
 Every automatic choice the supervisor makes (replacing a worker, reverting
 on expiry, falling back to the known-good worker profile, fencing) is a
 journal record.
+
+The gate sends a heartbeat every watchdog period that names the harts that
+are running. The supervisor reads it on every step and treats it as
+evidence about the machine: a world hart reported stopped that the
+supervisor did not park is recorded, the hart is resumed where it stopped,
+and the return is recorded when a later heartbeat shows it. No heartbeat
+for `HEARTBEAT_STALE_S` makes the machine's state unknown, which is said
+and never read as running.
 """
 
 from __future__ import annotations
@@ -101,6 +109,19 @@ class Supervisor:
     #: Failures of one worker profile before the fallback profile is used.
     MAX_ARM_FAILURES = 2
     MAX_REPLACEMENTS = 8
+    #: Seconds without a heartbeat before the machine's state is unknown.
+    HEARTBEAT_STALE_S = 2.0
+    #: After the supervisor's own park, how long a heartbeat that shows the
+    #: sampled hart stopped is still explained by that park.
+    OWN_PARK_GRACE_S = 0.25
+    #: Consecutive heartbeats with the sampled hart stopped that its own
+    #: parks cannot explain. At a 16 ms pause every 50 ms about one heartbeat
+    #: in three lands inside a pause; twelve in a row do not.
+    OWN_PARK_RUN = 12
+    #: Seconds between attempts to resume a stopped hart, and how long a
+    #: stop may last before the supervisor reports that it cannot end it.
+    RESUME_GAP_S = 1.0
+    STOP_ESCALATE_S = 6.0
 
     def __init__(
         self, *, port: Any, transcript_seq: Callable[[], int], journal: Any,
@@ -165,7 +186,22 @@ class Supervisor:
         self.last_good_sample_ns: int | None = None
         self.stuck: dict[str, Any] | None = None
         self.sources: dict[Any, Callable[[], None]] = {}
+        #: Called on every step, for inputs that cannot be waited on.
+        self.pollers: list[Callable[[], None]] = []
         self.last_line: bytes | None = None
+
+        #: The machine as its own heartbeat describes it.
+        self.world_harts: tuple[int, ...] = tuple(
+            layout.get("world_harts", (layout["hart"],)))
+        self.heartbeat: dict[str, Any] | None = None
+        self.heartbeats = 0
+        self.heartbeat_wait_ns = self.started_ns
+        self.heartbeat_lapse: dict[str, Any] | None = None
+        self.machine_stop: dict[str, Any] | None = None
+        self.machine_stops = 0
+        self.stop_history: list[dict[str, Any]] = []
+        self.own_park_ns: int | None = None
+        self.sampled_stopped_run = 0
         workdir.mkdir(parents=True, exist_ok=True)
         self._sampler_log = open(workdir / "sampler.jsonl", "a", encoding="utf-8")
         self._observation_log = open(workdir / "observations.jsonl", "a", encoding="utf-8")
@@ -244,7 +280,14 @@ class Supervisor:
         self._journal("world", revision=1, profile=self.profile, profile_author=author,
                       profile_addr=address, transcript_seq=seq,
                       components=components or {}, layout=self.layout)
+        # Heartbeats queued while the world was being loaded describe a
+        # machine that no longer exists. They are read and set aside.
+        try:
+            self.port.poll_events(0)
+        except RigClosed:
+            pass
         now = self.clock()
+        self.heartbeat_wait_ns = now
         self._log_sample({"kind": "start", "t_ns": now, "profile": self.profile})
         self.next_sample_ns = now
 
@@ -302,6 +345,7 @@ class Supervisor:
             return
         try:
             if mode == "consistent":
+                self.own_park_ns = self.clock()
                 try:
                     snapshot = self.port.park(layout["hart"])
                 except (VerbError, RigClosed) as exc:
@@ -323,7 +367,8 @@ class Supervisor:
                     stats = self.port.peek(layout["stats_addr"], layout["stats_words"] * 8)
                 finally:
                     self._resume(context)
-                    record["pause_ns"] = self.clock() - record["t_ns"]
+                    self.own_park_ns = self.clock()
+                    record["pause_ns"] = self.own_park_ns - record["t_ns"]
             else:
                 stack = self.port.peek(layout["stack_addr"], layout["stack_bytes"])
                 stats = self.port.peek(layout["stats_addr"], layout["stats_words"] * 8)
@@ -370,15 +415,140 @@ class Supervisor:
                       attempts=self.stuck["attempts"] + 1,
                       parked_ms=round((self.clock() - self.stuck["since_ns"]) / 1e6, 1))
         self.stuck = None
+        self.own_park_ns = self.clock()
+
+    # -- the machine's heartbeat ------------------------------------------------------
+
+    def _heartbeats(self, events: list[Any]) -> None:
+        """Take the gate's heartbeats as evidence of which harts are running."""
+        now = self.clock()
+        sampled = self.layout["hart"]
+        for event in events:
+            if getattr(event, "name", None) != "tick":
+                continue
+            mask = event.fields.get("running_mask")
+            if type(mask) is not int:
+                continue
+            stopped = [h for h in self.world_harts if not mask >> h & 1]
+            self.heartbeats += 1
+            self.heartbeat = {"at_ns": now, "running_mask": mask, "stopped": stopped,
+                              "tick": event.fields.get("count")}
+            self.heartbeat_wait_ns = now
+            if self.heartbeat_lapse is not None:
+                self._journal("machine", what="heartbeat_back",
+                              silent_ms=round((now - self.heartbeat_lapse["since_ns"]) / 1e6, 1),
+                              running_mask=mask)
+                self.heartbeat_lapse = None
+            # The sampled hart is stopped on purpose for a few milliseconds
+            # of every consistent sample. A heartbeat taken inside one of
+            # those pauses is explained; a long run of them is not.
+            own = self.stuck is not None or (
+                self.own_park_ns is not None
+                and now - self.own_park_ns <= self.OWN_PARK_GRACE_S * 1e9)
+            if sampled in stopped:
+                self.sampled_stopped_run += 1
+            else:
+                self.sampled_stopped_run = 0
+            unexplained = [
+                h for h in stopped
+                if h != sampled or not own or self.sampled_stopped_run >= self.OWN_PARK_RUN]
+            if self.stuck is not None:
+                # `_retry_resume` already owns the sampled hart's resume.
+                unexplained = [h for h in unexplained if h != sampled]
+            episode = self.machine_stop
+            if unexplained and episode is None:
+                self.machine_stops += 1
+                self.machine_stop = episode = {
+                    "since_ns": now, "until_ns": None, "harts": unexplained,
+                    "attempts": 0, "next_ns": now, "escalated": False}
+                self.stop_history.append(episode)
+                self._journal("machine", what="stopped", running_mask=mask,
+                              harts=unexplained, tick=event.fields.get("count"),
+                              parked_by_supervisor=False,
+                              heartbeats_before=self.heartbeats - 1)
+            elif unexplained and episode is not None:
+                episode["harts"] = sorted(set(episode["harts"]) | set(unexplained))
+            elif episode is not None and not [h for h in stopped if h != sampled or not own]:
+                self._journal("machine", what="running", running_mask=mask,
+                              harts=episode["harts"], attempts=episode["attempts"],
+                              stopped_ms=round((now - episode["since_ns"]) / 1e6, 1))
+                episode["until_ns"] = now
+                self.machine_stop = None
+        if (self.heartbeat_lapse is None
+                and now - self.heartbeat_wait_ns > self.HEARTBEAT_STALE_S * 1e9):
+            self.heartbeat_lapse = {"since_ns": self.heartbeat_wait_ns}
+            self._journal("machine", what="heartbeat_missing",
+                          silent_ms=round((now - self.heartbeat_wait_ns) / 1e6, 1),
+                          heartbeats_before=self.heartbeats)
+        episode = self.machine_stop
+        if episode is not None and now >= episode["next_ns"]:
+            self._resume_stopped(episode, now)
+
+    def _resume_stopped(self, episode: dict[str, Any], now: int) -> None:
+        """Resume harts the machine stopped, each exactly where it stopped.
+
+        Parking a parked hart returns the context it stopped in, and `run`
+        with no registers resumes that context. This continues from what
+        happened: nothing is reloaded and no state is rewritten.
+        """
+        if (not episode["escalated"]
+                and now - episode["since_ns"] > self.STOP_ESCALATE_S * 1e9):
+            episode["escalated"] = True
+            self.escalated = True
+            self._journal("escalation", actor="supervisor", generation=self.generation,
+                          obligation=f"hart(s) {episode['harts']} are stopped and did not "
+                                     f"resume after {episode['attempts']} attempt(s); the "
+                                     "service cannot be restored by a change of profile",
+                          observations=[])
+        episode["attempts"] += 1
+        episode["next_ns"] = now + int(self.RESUME_GAP_S * 1e9)
+        results = {}
+        for hart in episode["harts"]:
+            try:
+                snapshot = self.port.park(hart)
+                if snapshot.priv not in (int(Priv.U), int(Priv.S)):
+                    # Not a cargo context. Resuming it is not this code's call.
+                    results[str(hart)] = {"error": "stopped outside cargo, at privilege "
+                                                   f"{snapshot.priv}; left as it is"}
+                    continue
+                self.port.run(hart, snapshot.pc, {}, Priv(snapshot.priv))
+                results[str(hart)] = {"resumed_at_pc": snapshot.pc}
+            except (VerbError, RigClosed) as exc:
+                results[str(hart)] = {"error": f"{type(exc).__name__}: {exc}"}
+        self._journal("supervisor_action", what="resume_stopped_harts",
+                      attempt=episode["attempts"], harts=results)
+
+    def machine_view(self) -> dict[str, Any]:
+        """What the supervisor can say about the machine, for a worker."""
+        now = self.clock()
+        beat = self.heartbeat
+        age = None if beat is None else round((now - beat["at_ns"]) / 1e6, 1)
+        if beat is None or self.heartbeat_lapse is not None:
+            state = "unknown"
+        elif self.machine_stop is not None:
+            state = "stopped"
+        else:
+            state = "running"
+        return {
+            "state": state, "heartbeat_age_ms": age,
+            "running_mask": None if beat is None else beat["running_mask"],
+            "stopped_harts": [] if self.machine_stop is None
+            else list(self.machine_stop["harts"]),
+            "stops_recorded": self.machine_stops, "heartbeats": self.heartbeats,
+        }
 
     # -- the event loop -------------------------------------------------------------
 
     def step(self) -> None:
         self._sample_if_due()
+        events: list[Any] = []
         try:
-            self.port.poll_events(0)
+            events = self.port.poll_events(0)
         except RigClosed:
             pass
+        self._heartbeats(events)
+        for poll in self.pollers:
+            poll()
         self._retry_resume()
         self._timers()
         self.hooks.on_step(self)
@@ -730,6 +900,7 @@ class Supervisor:
                                 if self.decisions[d]["disposition"] is None],
                 "fenced": self.fenced, "worker_generation": self.generation,
                 "decisions_recorded": list(self.order),
+                "machine": self.machine_view(),
             }))
         if select_.get("runtime"):
             self.counter += 1
@@ -768,6 +939,11 @@ class Supervisor:
                     "application_paused_ms_total": round(sum(pauses) / 1e6, 1),
                     "application_paused_ms_max": round(max(pauses, default=0) / 1e6, 2),
                     "application_paused_fraction": round(sum(pauses) / span, 4),
+                    # Stops the gate's heartbeat showed that nobody asked for.
+                    "machine_stops": sum(
+                        1 for e in self.stop_history
+                        if e["since_ns"] < entry["end_ns"]
+                        and (e["until_ns"] is None or e["until_ns"] > entry["start_ns"])),
                     "port_busy_ms_total": round(
                         sum(s["end_ns"] - s["t_ns"] for s in samples) / 1e6, 1),
                 }, interval=(entry["start_ns"], entry["end_ns"]), count=len(samples)))
@@ -1176,7 +1352,9 @@ class Supervisor:
         self._observation_log.close()
         self._journal("end", revision=self.revision, generation=self.generation,
                       fenced=self.fenced, escalated=self.escalated,
-                      samples=self.sample_n, stuck_parked=self.stuck is not None)
+                      samples=self.sample_n, stuck_parked=self.stuck is not None,
+                      heartbeats=self.heartbeats, machine_stops=self.machine_stops,
+                      machine_stopped_at_end=self.machine_stop is not None)
         for handle in self.retired + ([worker] if worker else []):
             for sock in (handle.sock, handle.peer):
                 if sock is not None:
