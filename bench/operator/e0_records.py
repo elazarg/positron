@@ -221,8 +221,8 @@ DECISION_STATES = (
 
 #: Final dispositions a decision can be given.
 DISPOSITIONS = (
-    "kept", "reverted", "expired", "never_happened", "superseded",
-    "escalated_uncertain", "open_at_end",
+    "kept", "reverted", "expired", "never_happened", "restored",
+    "escalated_uncertain",
 )
 
 

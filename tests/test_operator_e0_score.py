@@ -1025,12 +1025,9 @@ def self_harm() -> dict[str, Any]:
     journal.intent("d1-revert", 15.35, base=2, revision=3, purpose="revert",
                    actor="supervisor", seq=40, prediction={})
     journal.applied("d1-revert", 15.4, revision=3)
-    journal.add("disposition", 15.5, decision="d1-revert", final="kept", generation=1)
+    journal.add("disposition", 15.5, decision="d1-revert", final="restored", generation=1)
     journal.add("disposition", 15.5, decision="d1", final="reverted", generation=1)
     journal.add("end", 40.5)
-    for record in journal.records:
-        if record["kind"] == "disposition" and record["decision"] == "d1-revert":
-            record["final"] = "superseded"
     evidence["journal"] = journal.as_evidence()
     evidence["transcript"] = [
         poke(5, 1, "launch"), peek(6, 1, "launch"),

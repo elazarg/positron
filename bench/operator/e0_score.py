@@ -368,9 +368,11 @@ def intent_before_effect(
     """Every write of the profile record follows a durable intent that names it."""
     if state is None:
         return term(UNKNOWN, "no journal")
-    if state.get("orphans"):
+    orphans = [r.get("kind") for r in state.get("orphans", [])
+               if r.get("kind") in ("effect", "readback")]
+    if orphans:
         return term(FAIL, "the journal records an effect with no preceding intent",
-                    orphans=[r.get("kind") for r in state["orphans"]])
+                    orphans=orphans)
     if history is None:
         return term(UNKNOWN, "no transcript to check the order against")
     pokes = [item for item in history if item["kind"] == "poke"]
@@ -492,11 +494,16 @@ def stale_rejected(
     if accepted:
         return term(FAIL, "a stale proposal produced a recorded intent", decisions=accepted)
     rejections = [r for r in state["stale_rejected"] if r.get("digest") == stale.get("digest")]
-    if rejections:
-        return term(PASS, "the late proposal was rejected and recorded",
+    deliveries = stale.get("deliveries", 1)
+    if rejections and len(rejections) >= deliveries:
+        return term(PASS, f"{len(rejections)} late delivery(ies) rejected and recorded",
                     reason=rejections[0].get("reason"),
-                    claimed_generation=generation,
+                    claimed_generation=generation, deliveries=deliveries,
+                    channels=[r.get("channel_generation") for r in rejections],
                     current_generation=rejections[0].get("current_generation"))
+    if rejections:
+        return term(UNKNOWN, f"{deliveries} late deliveries were made and only "
+                             f"{len(rejections)} rejection(s) are recorded")
     return term(UNKNOWN, "the injector delivered a stale proposal and the journal "
                          "records neither a rejection nor an effect")
 
@@ -539,7 +546,9 @@ def reconstruction(
                 machine_revision=machine.get("revision"))
 
 
-FINAL = ("kept", "reverted", "expired", "never_happened", "superseded",
+#: Dispositions that close a decision. `restored` is a revert that took
+#: effect: the profile it names is the earlier one, back in force.
+FINAL = ("kept", "reverted", "expired", "never_happened", "restored",
          "escalated_uncertain")
 
 
@@ -1049,11 +1058,25 @@ def recovery_attributable(with_change: dict[str, Any] | None,
 # -- loading a run directory ------------------------------------------------------
 
 
+def _text(path: Path) -> str | None:
+    """A file's text, or that of its gzipped copy in a published archive."""
+    import gzip
+
+    if path.is_file():
+        return path.read_text(encoding="utf-8")
+    packed = path.with_name(path.name + ".gz")
+    if packed.is_file():
+        with gzip.open(packed, "rt", encoding="utf-8") as handle:
+            return handle.read()
+    return None
+
+
 def _jsonl(path: Path) -> list[dict[str, Any]] | None:
-    if not path.is_file():
+    text = _text(path)
+    if text is None:
         return None
     out = []
-    for line in path.read_text(encoding="utf-8").splitlines():
+    for line in text.splitlines():
         if line.strip():
             try:
                 out.append(json.loads(line))
@@ -1076,10 +1099,9 @@ def load(run: Path, *, validate_transcript: bool = True) -> dict[str, Any]:
     from bench.operator.local_agent import inspect_journal
 
     manifest = _json(run / "private" / "manifest.json")
-    receipts_path = run / "private" / "receipts.jsonl"
+    receipts_text = _text(run / "private" / "receipts.jsonl")
     receipts = (
-        parse_receipts(receipts_path.read_text(encoding="utf-8").splitlines())
-        if receipts_path.is_file() else None
+        parse_receipts(receipts_text.splitlines()) if receipts_text is not None else None
     )
     check = inspect_journal(run / "journal.jsonl")
     journal = {"status": check.status, "detail": check.detail, "records": check.records}
@@ -1090,7 +1112,7 @@ def load(run: Path, *, validate_transcript: bool = True) -> dict[str, Any]:
         # Blobs are not archived with a published run, so the check made while
         # they were still on disk is the one that can be complete.
         problems = recorded.get("problems")
-    elif validate_transcript and transcript is not None:
+    elif validate_transcript and (run / "transcript.jsonl").is_file():
         from harness.transcript.replay import validate
 
         problems = validate(str(run / "transcript.jsonl"))
