@@ -1,0 +1,168 @@
+{
+  "checks": {
+    "all components became ready": true,
+    "application produced output": true,
+    "cargo ran without page tables": true,
+    "clean shutdown": true,
+    "no component reported an error": true,
+    "no operator intervention during interaction": false,
+    "no surfaced IRQ or trap": true,
+    "terminal accepted a connection": true,
+    "transcript validates structurally": true
+  },
+  "close_errors": [],
+  "interaction": {
+    "keepalive_dependency": {
+      "statement": "the interaction's length or the gate's unreachable-operator window was not recorded",
+      "status": "unknown"
+    },
+    "keepalive_reads": null,
+    "seconds": null,
+    "transcript_records": null,
+    "unreachable_window_seconds": 10.0
+  },
+  "keepalive_reads_during_interaction": "unknown",
+  "mind": null,
+  "ok": false,
+  "operator_commands_during_interaction": null,
+  "source": {
+    "git_commit": "9628aabc1435eb78c60578f474140957d457380b",
+    "working_tree_clean": true
+  },
+  "state": {
+    "rings": {
+      "application_input": {
+        "consumer": 69000,
+        "producer": 69000
+      },
+      "application_output": {
+        "consumer": 84059,
+        "producer": 84059
+      },
+      "ethernet_rx": {
+        "consumer": 7969,
+        "producer": 7969
+      },
+      "ethernet_tx": {
+        "consumer": 4968,
+        "producer": 4968
+      }
+    },
+    "satp": {
+      "1": 0,
+      "2": 0,
+      "3": 0
+    },
+    "stats": {
+      "application": [
+        1,
+        0,
+        69000,
+        84059,
+        3000,
+        9001,
+        0
+      ],
+      "terminal-stream": [
+        1,
+        0,
+        7969,
+        4968,
+        0,
+        69000,
+        84059,
+        1,
+        0
+      ],
+      "virtio-net": [
+        1,
+        0,
+        7969,
+        4968,
+        0,
+        7969,
+        4968,
+        7969,
+        4968,
+        0
+      ]
+    },
+    "surfaced_events": []
+  },
+  "terms": {
+    "all components became ready": {
+      "detail": "every component reported ready at close",
+      "evidence": {
+        "ready": {
+          "application": 1,
+          "terminal-stream": 1,
+          "virtio-net": 1
+        }
+      },
+      "outcome": "pass"
+    },
+    "application produced output": {
+      "detail": "84059 output byte(s)",
+      "evidence": {
+        "produced": 84059
+      },
+      "outcome": "pass"
+    },
+    "cargo ran without page tables": {
+      "detail": "satp was zero on every cargo hart",
+      "evidence": {
+        "satp": {
+          "1": 0,
+          "2": 0,
+          "3": 0
+        }
+      },
+      "outcome": "pass"
+    },
+    "clean shutdown": {
+      "detail": "observation, parking and close raised nothing",
+      "outcome": "pass"
+    },
+    "no component reported an error": {
+      "detail": "every error slot was zero at close",
+      "evidence": {
+        "errors": {
+          "application": 0,
+          "terminal-stream": 0,
+          "virtio-net": 0
+        }
+      },
+      "outcome": "pass"
+    },
+    "no operator intervention during interaction": {
+      "detail": "the interaction window was never closed, so interventions were not counted",
+      "evidence": {
+        "keepalive_dependency": "unknown",
+        "keepalive_reads": "unknown",
+        "operator_interventions": null
+      },
+      "outcome": "unknown"
+    },
+    "no surfaced IRQ or trap": {
+      "detail": "no IRQ or trap was waiting at close",
+      "outcome": "pass"
+    },
+    "terminal accepted a connection": {
+      "detail": "terminal-stream accepted 1 connection(s)",
+      "evidence": {
+        "accepted": 1
+      },
+      "outcome": "pass"
+    },
+    "transcript validates structurally": {
+      "detail": "the transcript validates structurally",
+      "outcome": "pass"
+    }
+  },
+  "transcript_problems": [],
+  "unknown": [
+    "no operator intervention during interaction"
+  ],
+  "verdict_schema": 2,
+  "world": "interactive"
+}

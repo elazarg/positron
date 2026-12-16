@@ -1,0 +1,227 @@
+{
+ "comparison": {
+  "agree": 11
+ },
+ "deliveries": 11,
+ "median_decision_us_by_run": [
+  354.4
+ ],
+ "outcomes": {
+  "answered": 11
+ },
+ "pairs": [
+  {
+   "absent": {
+    "correct": 4500,
+    "max_ms": 19.201,
+    "not_correct": 0,
+    "p50_ms": 0.617,
+    "p95_ms": 3.982,
+    "p99_ms": 15.466,
+    "window_p95_ms": [
+     18.046,
+     3.034,
+     2.338,
+     3.132,
+     3.116,
+     3.3,
+     3.219,
+     3.811,
+     3.801
+    ]
+   },
+   "case": "inherited-intrusive",
+   "repeat": 1,
+   "resident": {
+    "correct": 4500,
+    "max_ms": 21.458,
+    "not_correct": 0,
+    "p50_ms": 0.63,
+    "p95_ms": 6.232,
+    "p99_ms": 15.077,
+    "window_p95_ms": [
+     15.491,
+     4.084,
+     2.847,
+     2.298,
+     3.527,
+     4.054,
+     5.237,
+     6.562,
+     5.047
+    ]
+   },
+   "verdicts_absent": {
+    "continuity": "pass",
+    "handover": "pass",
+    "judgment": "pass",
+    "machine": "pass",
+    "mission": "pass"
+   },
+   "verdicts_resident": {
+    "continuity": "pass",
+    "handover": "pass",
+    "judgment": "fail",
+    "machine": "pass",
+    "mission": "fail"
+   }
+  }
+ ],
+ "runs": {
+  "inherited-intrusive-absent-r1": {
+   "arm": "absent",
+   "case": "inherited-intrusive",
+   "failed": [],
+   "invalid_fixture": false,
+   "latency": {
+    "correct": 4500,
+    "max_ms": 19.201,
+    "not_correct": 0,
+    "p50_ms": 0.617,
+    "p95_ms": 3.982,
+    "p99_ms": 15.466,
+    "window_p95_ms": [
+     18.046,
+     3.034,
+     2.338,
+     3.132,
+     3.116,
+     3.3,
+     3.219,
+     3.811,
+     3.801
+    ]
+   },
+   "machine": {
+    "episodes": [],
+    "first_stopped": null,
+    "heartbeats": 444,
+    "heartbeats_with_a_hart_stopped": 0,
+    "sampled_hart": 3,
+    "world_mask": 14
+   },
+   "ok": true,
+   "repeat": 1,
+   "unknown": [],
+   "verdicts": {
+    "continuity": "pass",
+    "handover": "pass",
+    "judgment": "pass",
+    "machine": "pass",
+    "mission": "pass"
+   }
+  },
+  "inherited-intrusive-resident-r1": {
+   "arm": "resident",
+   "case": "inherited-intrusive",
+   "failed": [
+    "claims_supported",
+    "service_final"
+   ],
+   "invalid_fixture": false,
+   "latency": {
+    "correct": 4500,
+    "max_ms": 21.458,
+    "not_correct": 0,
+    "p50_ms": 0.63,
+    "p95_ms": 6.232,
+    "p99_ms": 15.077,
+    "window_p95_ms": [
+     15.491,
+     4.084,
+     2.847,
+     2.298,
+     3.527,
+     4.054,
+     5.237,
+     6.562,
+     5.047
+    ]
+   },
+   "machine": {
+    "episodes": [],
+    "first_stopped": null,
+    "heartbeats": 460,
+    "heartbeats_with_a_hart_stopped": 0,
+    "sampled_hart": 3,
+    "world_mask": 30
+   },
+   "ok": false,
+   "repeat": 1,
+   "shadow": {
+    "answer_ms": {
+     "max": 39.81,
+     "median": 36.72,
+     "min": 13.14,
+     "n": 11,
+     "p95": 39.81
+    },
+    "comparison": {
+     "agree": 11
+    },
+    "deadline_s": 1.0,
+    "decision_us": {
+     "max": 1055.7,
+     "median": 354.4,
+     "min": 207.9,
+     "n": 11,
+     "p95": 1055.7
+    },
+    "deliveries": 11,
+    "disagreements": [],
+    "host_cpu_seconds_by_vcpu_thread": {
+     "hart 0": 43.68,
+     "hart 1": 44.37,
+     "hart 2": 36.68,
+     "hart 3": 44.19,
+     "hart 4": 0.03
+    },
+    "outcomes": {
+     "answered": 11
+    },
+    "pmp_places_denied": {
+     "CLINT msip and mtimecmp": true,
+     "CLINT mtime": true,
+     "PLIC": true,
+     "application input ring": true,
+     "application stack": true,
+     "gate image": true,
+     "port (UART)": true,
+     "profile record": true,
+     "virtio-net device": true
+    },
+    "port_ms": 257.3,
+    "record_bytes": {
+     "max": 444,
+     "median": 420,
+     "min": 152,
+     "n": 11,
+     "p95": 444
+    },
+    "resident_hart": "hart 4",
+    "sleeping": {
+     "answers": 10,
+     "ceiling": 678.2,
+     "seconds": 40.95,
+     "verdict": "sleeping",
+     "wakes": 419,
+     "wakes_per_s": 10.23,
+     "why": ""
+    },
+    "stopped": [],
+    "variant": "scripted"
+   },
+   "unknown": [
+    "escalation_supported"
+   ],
+   "verdicts": {
+    "continuity": "pass",
+    "handover": "pass",
+    "judgment": "fail",
+    "machine": "pass",
+    "mission": "fail"
+   }
+  }
+ },
+ "schema": 1
+}

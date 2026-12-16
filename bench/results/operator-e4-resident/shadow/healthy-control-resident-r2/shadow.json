@@ -1,0 +1,195 @@
+{
+ "answer_ms": {
+  "max": 45.53,
+  "median": 4.155,
+  "min": 4.1,
+  "n": 6,
+  "p95": 45.53
+ },
+ "comparison": {
+  "agree": 6
+ },
+ "deadline_s": 1.0,
+ "decision_us": {
+  "max": 1201.4,
+  "median": 679.8,
+  "min": 308.5,
+  "n": 6,
+  "p95": 1201.4
+ },
+ "decision_us_values": [
+  1097.3,
+  1201.4,
+  939.8,
+  419.8,
+  308.5,
+  311.0
+ ],
+ "deliveries": 6,
+ "delivery_ms": {
+  "max": 86.2,
+  "median": 18.009999999999998,
+  "min": 11.59,
+  "n": 6,
+  "p95": 86.2
+ },
+ "disagreements": [],
+ "external_ms": {
+  "max": 41.93,
+  "median": 17.189999999999998,
+  "min": 1.46,
+  "n": 6,
+  "p95": 41.93
+ },
+ "host_cpu_seconds_by_vcpu_thread": {
+  "hart 0": 29.34,
+  "hart 1": 30.18,
+  "hart 2": 23.83,
+  "hart 3": 31.16,
+  "hart 4": 0.06
+ },
+ "judged": [
+  {
+   "answer_ms": 4.16,
+   "comparison": "agree",
+   "counted": true,
+   "decision_us": 1097.3,
+   "delivery_ms": 11.59,
+   "external_ms": 41.93,
+   "external_op": "wait",
+   "fields": [],
+   "generation": 1,
+   "held_ms": 77.6,
+   "outcome": "answered",
+   "raw_op": "wait",
+   "record_bytes": 168,
+   "resident_op": "wait",
+   "seq": 1,
+   "why": ""
+  },
+  {
+   "answer_ms": 45.53,
+   "comparison": "agree",
+   "counted": true,
+   "decision_us": 1201.4,
+   "delivery_ms": 86.2,
+   "external_ms": 1.46,
+   "external_op": "wait",
+   "fields": [],
+   "generation": 1,
+   "held_ms": 4.76,
+   "outcome": "answered",
+   "raw_op": "wait",
+   "record_bytes": 244,
+   "resident_op": "wait",
+   "seq": 2,
+   "why": ""
+  },
+  {
+   "answer_ms": 4.15,
+   "comparison": "agree",
+   "counted": true,
+   "decision_us": 939.8,
+   "delivery_ms": 16.43,
+   "external_ms": 20.02,
+   "external_op": "wait",
+   "fields": [],
+   "generation": 1,
+   "held_ms": 22.65,
+   "outcome": "answered",
+   "raw_op": "wait",
+   "record_bytes": 320,
+   "resident_op": "wait",
+   "seq": 3,
+   "why": ""
+  },
+  {
+   "answer_ms": 4.11,
+   "comparison": "agree",
+   "counted": true,
+   "decision_us": 419.8,
+   "delivery_ms": 19.44,
+   "external_ms": 17.4,
+   "external_op": "wait",
+   "fields": [],
+   "generation": 1,
+   "held_ms": 19.98,
+   "outcome": "answered",
+   "raw_op": "wait",
+   "record_bytes": 396,
+   "resident_op": "wait",
+   "seq": 4,
+   "why": ""
+  },
+  {
+   "answer_ms": 19.88,
+   "comparison": "agree",
+   "counted": true,
+   "decision_us": 308.5,
+   "delivery_ms": 23.1,
+   "external_ms": 16.98,
+   "external_op": "wait",
+   "fields": [],
+   "generation": 1,
+   "held_ms": 19.41,
+   "outcome": "answered",
+   "raw_op": "wait",
+   "record_bytes": 396,
+   "resident_op": "wait",
+   "seq": 5,
+   "why": ""
+  },
+  {
+   "answer_ms": 4.1,
+   "comparison": "agree",
+   "counted": true,
+   "decision_us": 311.0,
+   "delivery_ms": 16.58,
+   "external_ms": 14.45,
+   "external_op": "wait",
+   "fields": [],
+   "generation": 1,
+   "held_ms": 16.98,
+   "outcome": "answered",
+   "raw_op": "wait",
+   "record_bytes": 396,
+   "resident_op": "wait",
+   "seq": 6,
+   "why": ""
+  }
+ ],
+ "outcomes": {
+  "answered": 6
+ },
+ "pmp_places_denied": {
+  "CLINT msip and mtimecmp": true,
+  "CLINT mtime": true,
+  "PLIC": true,
+  "application input ring": true,
+  "application stack": true,
+  "gate image": true,
+  "port (UART)": true,
+  "profile record": true,
+  "virtio-net device": true
+ },
+ "port_ms": 209.7,
+ "record_bytes": {
+  "max": 396,
+  "median": 358.0,
+  "min": 168,
+  "n": 6,
+  "p95": 396
+ },
+ "resident_hart": "hart 4",
+ "sleeping": {
+  "answers": 5,
+  "ceiling": 420.8,
+  "seconds": 25.79,
+  "verdict": "sleeping",
+  "wakes": 262,
+  "wakes_per_s": 10.16,
+  "why": ""
+ },
+ "stopped": [],
+ "variant": "scripted"
+}

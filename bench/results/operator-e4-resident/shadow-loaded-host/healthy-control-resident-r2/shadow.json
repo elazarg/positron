@@ -1,0 +1,138 @@
+{
+ "answer_ms": {
+  "max": 139.09,
+  "median": 114.33,
+  "min": 88.77,
+  "n": 3,
+  "p95": 139.09
+ },
+ "comparison": {
+  "agree": 3
+ },
+ "deadline_s": 1.0,
+ "decision_us": {
+  "max": 1864.4,
+  "median": 807.4,
+  "min": 669.5,
+  "n": 3,
+  "p95": 1864.4
+ },
+ "decision_us_values": [
+  1864.4,
+  807.4,
+  669.5
+ ],
+ "deliveries": 3,
+ "delivery_ms": {
+  "max": 244.8,
+  "median": 56.16,
+  "min": 36.61,
+  "n": 3,
+  "p95": 244.8
+ },
+ "disagreements": [],
+ "external_ms": {
+  "max": 354.73,
+  "median": 120.94,
+  "min": 38.34,
+  "n": 3,
+  "p95": 354.73
+ },
+ "host_cpu_seconds_by_vcpu_thread": {
+  "hart 0": 19.31,
+  "hart 1": 24.69,
+  "hart 2": 15.47,
+  "hart 3": 29.38,
+  "hart 4": 0.08
+ },
+ "judged": [
+  {
+   "answer_ms": 88.77,
+   "comparison": "agree",
+   "counted": true,
+   "decision_us": 1864.4,
+   "delivery_ms": 36.61,
+   "external_ms": 38.34,
+   "external_op": "wait",
+   "fields": [],
+   "generation": 1,
+   "held_ms": 89.51,
+   "outcome": "answered",
+   "raw_op": "wait",
+   "record_bytes": 168,
+   "resident_op": "wait",
+   "seq": 1,
+   "why": ""
+  },
+  {
+   "answer_ms": 114.33,
+   "comparison": "agree",
+   "counted": true,
+   "decision_us": 807.4,
+   "delivery_ms": 56.16,
+   "external_ms": 120.94,
+   "external_op": "wait",
+   "fields": [],
+   "generation": 1,
+   "held_ms": 64.57,
+   "outcome": "answered",
+   "raw_op": "wait",
+   "record_bytes": 244,
+   "resident_op": "wait",
+   "seq": 2,
+   "why": ""
+  },
+  {
+   "answer_ms": 139.09,
+   "comparison": "agree",
+   "counted": true,
+   "decision_us": 669.5,
+   "delivery_ms": 244.8,
+   "external_ms": 354.73,
+   "external_op": "escalate",
+   "fields": [],
+   "generation": 1,
+   "held_ms": 109.73,
+   "outcome": "answered",
+   "raw_op": "escalate",
+   "record_bytes": 320,
+   "resident_op": "escalate",
+   "seq": 3,
+   "why": ""
+  }
+ ],
+ "outcomes": {
+  "answered": 3
+ },
+ "pmp_places_denied": {
+  "CLINT msip and mtimecmp": true,
+  "CLINT mtime": true,
+  "PLIC": true,
+  "application input ring": true,
+  "application stack": true,
+  "gate image": true,
+  "port (UART)": true,
+  "profile record": true,
+  "virtio-net device": true
+ },
+ "port_ms": 389.6,
+ "record_bytes": {
+  "max": 320,
+  "median": 244,
+  "min": 168,
+  "n": 3,
+  "p95": 320
+ },
+ "resident_hart": "hart 4",
+ "sleeping": {
+  "answers": 2,
+  "ceiling": 186.4,
+  "seconds": 11.36,
+  "verdict": "sleeping",
+  "wakes": 113,
+  "wakes_per_s": 9.95,
+  "why": ""
+ },
+ "stopped": [],
+ "variant": "scripted"
+}

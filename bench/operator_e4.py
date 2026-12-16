@@ -835,8 +835,9 @@ def describe(label: str, entry: dict[str, Any]) -> str:
 
 
 #: What a reduced copy of a shadow run keeps: enough to recompute the
-#: comparison with the external worker and the client's latency, without the
-#: port transcript and the sampler log.
+#: comparison with the external worker. The port transcript, the sampler log
+#: and the client's receipts are left out; the latency figures of such a run
+#: are in its set's `summary.json` only.
 REDUCED_PLAIN = ("journal.jsonl", "journal.jsonl.head", "score.json", "final-state.json",
                  "resident.jsonl", "shadow.json", "world.json", "transcript-check.json")
 
@@ -844,9 +845,9 @@ REDUCED_PLAIN = ("journal.jsonl", "journal.jsonl.head", "score.json", "final-sta
 def publish(run: Path, to: Path, reduced: bool = False) -> None:
     """Copy a finished run's evidence for publication, compressed.
 
-    `reduced` leaves out each shadow run's port transcript, sampler log and
-    worker files. The archived `score.json` is then the one computed when
-    the run was made and cannot be recomputed from the copy.
+    `reduced` leaves out each shadow run's port transcript, sampler log,
+    receipts and worker files. The archived `score.json` is then the one
+    computed when the run was made and cannot be recomputed from the copy.
     """
     from bench import operator_e0
 
@@ -877,10 +878,6 @@ def publish(run: Path, to: Path, reduced: bool = False) -> None:
             for name in ("manifest.json", "injection.json"):
                 if (item / "private" / name).is_file():
                     shutil.copyfile(item / "private" / name, copy / "private" / name)
-            receipts = item / "private" / "receipts.jsonl"
-            if receipts.is_file():
-                (copy / "private" / "receipts.jsonl.xz").write_bytes(
-                    lzma.compress(receipts.read_bytes(), preset=9))
             continue
         operator_e0.archive(item, copy)
         for name in ("resident.jsonl", "shadow.json"):
@@ -910,7 +907,7 @@ def main(argv: list[str] | None = None) -> int:
     keep.add_argument("--run", type=Path, required=True)
     keep.add_argument("--to", type=Path, required=True)
     keep.add_argument("--reduced", action="store_true",
-                      help="leave out each shadow run's transcript and sampler log")
+                      help="leave out each shadow run's transcript, sampler log and receipts")
     args = parser.parse_args(argv)
 
     if args.command == "replay":

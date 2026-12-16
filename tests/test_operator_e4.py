@@ -752,14 +752,34 @@ class Published(unittest.TestCase):
     @unittest.skipUnless((PUBLISHED / "shadow" / "summary.json").is_file(),
                          "no published shadow runs")
     def test_every_shadow_run_is_rejudged_from_its_own_records(self):
+        for name in ("shadow", "shadow-loaded-host"):
+            summary = json.loads((PUBLISHED / name / "summary.json").read_text())
+            outcomes: dict[str, int] = {}
+            for label, entry in summary["runs"].items():
+                if entry["arm"] != "resident" or "shadow" not in entry:
+                    continue
+                with self.subTest(set=name, run=label):
+                    again = e4.shadow_summary(PUBLISHED / name / label)
+                    self.assertEqual(again["outcomes"], entry["shadow"]["outcomes"])
+                    self.assertEqual(again["comparison"], entry["shadow"]["comparison"])
+                    self.assertEqual(again["comparison"].get("disagree", 0), 0)
+                    for outcome, count in again["outcomes"].items():
+                        outcomes[outcome] = outcomes.get(outcome, 0) + count
+            self.assertEqual(outcomes, summary["outcomes"])
+
+    @unittest.skipUnless((PUBLISHED / "shadow" / "summary.json").is_file(),
+                         "no published shadow runs")
+    def test_the_latency_figures_are_recomputable_from_the_receipts(self):
         summary = json.loads((PUBLISHED / "shadow" / "summary.json").read_text())
         for label, entry in summary["runs"].items():
-            if entry["arm"] != "resident" or "shadow" not in entry:
-                continue
             with self.subTest(label):
-                again = e4.shadow_summary(PUBLISHED / "shadow" / label)
-                self.assertEqual(again["outcomes"], entry["shadow"]["outcomes"])
-                self.assertEqual(again["comparison"], entry["shadow"]["comparison"])
+                self.assertEqual(e4.latency(PUBLISHED / "shadow" / label), entry["latency"])
+        again = json.loads(json.dumps(
+            e4.pooled_latency(PUBLISHED / "shadow", summary["runs"])))
+        self.assertEqual(again, summary["pooled_latency"])
+        again = json.loads(json.dumps(
+            e4.pooled_after_projection(PUBLISHED / "shadow", summary["runs"])))
+        self.assertEqual(again, summary["after_projection"]["all runs"])
 
     @unittest.skipUnless(PUBLISHED.is_dir(), "nothing published")
     def test_no_path_of_this_machine_is_published(self):
