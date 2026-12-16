@@ -64,6 +64,15 @@ jobs:
       - name: lake build
         working-directory: formal
         run: lake build
+      - name: recorded transitions agree with the model
+        # Replays the archived and hand-written transition traces through the
+        # Lean model. Fails on the first disagreement, and on a trace that is
+        # meant to be rejected and is not.
+        env:
+          POSITRON_NO_QEMU: '1'
+        run: |
+          python3 -m tools.conformance corpus
+          python3 -m tools.ci_tests tests.test_conformance.ProjectionTests tests.test_conformance.CheckerTests
 
   gate:
     # The machine-side stub and the operator's corpus actually compile for
