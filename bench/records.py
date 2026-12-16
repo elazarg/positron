@@ -159,7 +159,9 @@ class LiveRig(Rig):
                 "attach_error": attached.get("error"),
                 "io_timeout_ms": self.world.resolved["io_timeout_ms"],
                 "images": self.world.resolved["images"],
-                "qemu_args": self.world.resolved["qemu_args"],
+                # Relative to the checkout: where it lives is nobody's evidence.
+                "qemu_args": [arg.replace(str(REPO), ".")
+                              for arg in self.world.resolved["qemu_args"]],
                 "fresh_ram": "a new QEMU process"}
 
     def _end(self, killed: bool) -> dict[str, Any]:

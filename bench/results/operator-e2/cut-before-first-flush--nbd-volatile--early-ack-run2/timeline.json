@@ -1,0 +1,191 @@
+{
+  "backend": "nbd-volatile",
+  "boots": [
+    {
+      "attach_error": null,
+      "backend": {
+        "backend": "faultdisk",
+        "flush": "applies cached writes to the image file, then fsync",
+        "qemu_drive": "format=raw,cache=writeback over nbd://127.0.0.1",
+        "transport": "NBD, flush advertised, FUA not advertised",
+        "unflushed_writes_at_power_loss": "discarded",
+        "write_cache": "volatile until flush"
+      },
+      "backend_released": true,
+      "boot": 1,
+      "boot_id": "7d6b7e6559b5a97c",
+      "cache_lost": {
+        "bytes": 1536,
+        "event": "cache lost",
+        "offsets": [
+          6656
+        ],
+        "writes": 1
+      },
+      "device_options": "defaults",
+      "ended": "killed",
+      "exit_observed": true,
+      "exit_status": -9,
+      "fresh_ram": "a new QEMU process",
+      "images": {
+        "build/gate/gate.elf": "sha256:2c56aa798093897aa416e7a715a9c7695d15636b10d884ba21eee7fce72f0a44",
+        "build/recipes/terminal-stream.elf": "sha256:9fa592e6de9787e1589c26a6e418500ee793cc16973f4acb0fdcb16b2e2074b5",
+        "build/recipes/virtio-net.elf": "sha256:f42e6cf02be8dbb911e7d7761ea737ab844facf3d7d03131c67b9462fdc19c60",
+        "build/workloads/record-store-earlyack.elf": "sha256:db866a837a70416720bef6536f2ee4e1be05fe296c6a436db10408ed4004a4a7"
+      },
+      "io_timeout_ms": 5000,
+      "keepalive_errors": [],
+      "keepalive_reads": 0,
+      "killed_at": 1797418624.9292462,
+      "lease": {
+        "keepalive_interval_s": 2.5,
+        "window_s": 10.0
+      },
+      "other_events": [],
+      "pid": 78856,
+      "qemu_args": [
+        "-netdev",
+        "socket,id=n0,connect=127.0.0.1:44499",
+        "-device",
+        "virtio-net-device,netdev=n0,mac=52:54:00:12:34:56",
+        "-drive",
+        "file=nbd://127.0.0.1:39687,format=raw,if=none,id=d0,cache=writeback",
+        "-device",
+        "virtio-blk-device,drive=d0"
+      ],
+      "signal": "SIGKILL",
+      "stat": {
+        "anomalies": 0,
+        "boot_id": "7d6b7e6559b5a97c",
+        "capacity_sectors": 65,
+        "committed": 0,
+        "features": 512,
+        "flush_negotiated": true,
+        "in_doubt": 0,
+        "max_payload": 1024,
+        "slot_count": 16,
+        "state": 0,
+        "state_names": [],
+        "store_id": "d77a6706dd1cfe31",
+        "tail": 0
+      },
+      "transcript_records": 0,
+      "watchdog_ticks": 7
+    },
+    {
+      "attach_error": null,
+      "backend": {
+        "backend": "faultdisk",
+        "flush": "applies cached writes to the image file, then fsync",
+        "qemu_drive": "format=raw,cache=writeback over nbd://127.0.0.1",
+        "transport": "NBD, flush advertised, FUA not advertised",
+        "unflushed_writes_at_power_loss": "discarded",
+        "write_cache": "volatile until flush"
+      },
+      "backend_released": true,
+      "boot": 2,
+      "boot_id": "b4a0797522551c3e",
+      "cache_lost": {
+        "bytes": 0,
+        "event": "cache lost",
+        "offsets": [],
+        "writes": 0
+      },
+      "close_errors": [],
+      "device_options": "defaults",
+      "ended": "shutdown",
+      "exit_observed": true,
+      "fresh_ram": "a new QEMU process",
+      "images": {
+        "build/gate/gate.elf": "sha256:2c56aa798093897aa416e7a715a9c7695d15636b10d884ba21eee7fce72f0a44",
+        "build/recipes/terminal-stream.elf": "sha256:9fa592e6de9787e1589c26a6e418500ee793cc16973f4acb0fdcb16b2e2074b5",
+        "build/recipes/virtio-net.elf": "sha256:f42e6cf02be8dbb911e7d7761ea737ab844facf3d7d03131c67b9462fdc19c60",
+        "build/workloads/record-store-earlyack.elf": "sha256:db866a837a70416720bef6536f2ee4e1be05fe296c6a436db10408ed4004a4a7"
+      },
+      "io_timeout_ms": 5000,
+      "keepalive_errors": [],
+      "keepalive_reads": 0,
+      "lease": {
+        "keepalive_interval_s": 2.5,
+        "window_s": 10.0
+      },
+      "other_events": [],
+      "qemu_args": [
+        "-netdev",
+        "socket,id=n0,connect=127.0.0.1:44499",
+        "-device",
+        "virtio-net-device,netdev=n0,mac=52:54:00:12:34:56",
+        "-drive",
+        "file=nbd://127.0.0.1:39687,format=raw,if=none,id=d0,cache=writeback",
+        "-device",
+        "virtio-blk-device,drive=d0"
+      ],
+      "stat": {
+        "anomalies": 0,
+        "boot_id": "b4a0797522551c3e",
+        "capacity_sectors": 65,
+        "committed": 3,
+        "features": 512,
+        "flush_negotiated": true,
+        "in_doubt": 0,
+        "max_payload": 1024,
+        "slot_count": 16,
+        "state": 0,
+        "state_names": [],
+        "store_id": "d77a6706dd1cfe31",
+        "tail": 3
+      },
+      "stats": {
+        "anomalies": 0,
+        "capacity_sectors": 65,
+        "committed": 5,
+        "device_base": 268464128,
+        "device_requests": 33,
+        "device_resets": 0,
+        "error": 0,
+        "features": 512,
+        "flushes": 4,
+        "input_bytes": 1112,
+        "output_bytes": 2760,
+        "oversized_frames": 0,
+        "ready": 1,
+        "replies": 8,
+        "requests": 8,
+        "skipped_bytes": 0,
+        "state": 0,
+        "tail": 5
+      },
+      "transcript_records": 0,
+      "watchdog_ticks": 0
+    }
+  ],
+  "build": "record-store-earlyack",
+  "case": "cut-before-first-flush",
+  "cuts": [
+    {
+      "answered_during_grace": false,
+      "boot": 1,
+      "client_saw": "no-reply",
+      "grace_s": 0.75,
+      "held": {
+        "event": "flush",
+        "index": 0,
+        "length": 0,
+        "offset": 0,
+        "result": "held before applying"
+      },
+      "killed": true,
+      "name": "before-first-flush",
+      "rule": {
+        "action": "hold",
+        "index": 0,
+        "op": "flush",
+        "when": "before"
+      }
+    }
+  ],
+  "faults": [],
+  "seed": 2,
+  "slots": 16,
+  "store_id": "d77a6706dd1cfe31"
+}

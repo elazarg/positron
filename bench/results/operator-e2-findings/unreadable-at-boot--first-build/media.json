@@ -1,0 +1,30 @@
+{
+  "anomalies": [],
+  "commits": [
+    {
+      "id": "2d4545201bcc72a4405f5ee3e5ca46e1",
+      "len": 150,
+      "seq": 1,
+      "sha256": "b8d3397265eadf13d776fa7a0967af3d67e46e110df8c0a1e1b876cc9d99f820",
+      "slot": 0
+    },
+    {
+      "id": "3cb802acaf4d51093415d811d734cf97",
+      "len": 151,
+      "seq": 2,
+      "sha256": "c30002d46ffaaff144dd067629c4023ee2502837c53c6179cab3787f7fd984a8",
+      "slot": 1
+    },
+    {
+      "id": "c9d4a7383adfa058cb828183c3f74999",
+      "len": 152,
+      "seq": 3,
+      "sha256": "08f654d8912634ac45da46415812982dc20fe21be42a45c1a8cf6b86b68c2811",
+      "slot": 2
+    }
+  ],
+  "quarantined_ids": [],
+  "slot_count": 16,
+  "store_id": "1ac1c9548d8415a9",
+  "tail": 3
+}
