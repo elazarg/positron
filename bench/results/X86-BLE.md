@@ -1511,5 +1511,58 @@ body digest matched both QEMU runs. A new connection [confirmed generation
 2](x86-touch/live-scan.json) without reboot or re-pairing. The first
 [PS/2 attempt](x86-touch/live-ps2.json) timed out after one byte. Both
 I²C probes stopped before MMIO because the PCI memory decoder was off.
-This is one observation. Physical pointer movement and live USB takeover
-remain open.
+The next trials used the same boot.
+
+### Physical driver and dedicated dashboard
+
+The [trial record](x86-touch/predator.json) covers one Predator on
+17 December. Each release was signed on the ThinkPad, installed in
+RAM over Bluetooth and checked after reconnect. The separate KVM
+rehearsals used PS/2 and tested local takeover. QEMU had no Synaptics
+device. The intermediate drivers are identified by digest. The final
+[driver build](x86-touch/generation6.json) and [dashboard](x86-touch/panel.json)
+are reproducible from the source.
+
+| Generation | Transfer and confirmation | Physical observation |
+|---|---:|---|
+| 3 | 14.174 s | Both register addresses failed the range check (8). |
+| 4 | 14.508 s | Both controllers lacked assigned register addresses (9). |
+| 5 | 14.487 s | Both reported a low-power state (10). |
+| 6 | 14.225 s | Both enabled. Address 0x15 failed on both. I²C 1 at 0x2C returned Synaptics 06CB:CD41. |
+
+Generation 6 requested D0, waited 12 ms, assigned a register window
+to each unassigned and disabled function, enabled memory decoding
+and checked the reset and DesignWare registers. The register choices
+follow Slim Bootloader's [Coffee Lake reservations](https://github.com/slimbootloader/slimbootloader/blob/master/Silicon/CoffeelakePkg/Include/PchReservedResources.h)
+and [Serial IO function map](https://github.com/slimbootloader/slimbootloader/blob/master/Silicon/CoffeelakePkg/Library/PchSerialIoLib/PchSerialIoLib.c).
+This run did not test conflicts with other firmware resource layouts.
+HID power and reset completed. The 665-byte report descriptor led
+to report 2 and buttons at offset 3 followed by signed X and Y.
+
+The owner saw movement and green on press, but also drift after lift.
+Generation 6 accepted 6,154 reports in 6,155 polls. Generation 7 ignores
+successive identical button and relative motion bytes. That can discard
+genuine equal deltas. The owner confirmed the dashboard and stop on
+lift. Click feedback on this release is unconfirmed on hardware. The
+host C test repeats each of two samples 100 times and checks both the
+suppression and the change to green on press.
+
+![Predator inventory replayed by the signed runtime in QEMU](x86-touch/replay.png)
+
+This is a half-size QEMU replay of the first authenticated snapshot.
+The top status line belongs to QEMU. The pointer area is empty in
+emulation. [KVM](x86-touch/sim-kvm.json) and [TCG](x86-touch/sim-tcg.json)
+checked the original EFI digest and linker offsets, drew the scene and
+a patch and cleared the dashboard on local takeover.
+
+The physical [first scene](x86-touch/panel.json) used 313 commands,
+4,319 bytes and 37 acknowledged drawing requests. The [follow-up](x86-touch/panel-refresh.json)
+used 58 commands, 1,082 bytes and 10 requests. Neither had a retry.
+From sampling to the result file timestamp the two runs took roughly
+16.3 and 4.0 seconds, including verification. Each block drew directly
+to the visible framebuffer. These are approximate controller times,
+not scanout measurements. The hardware map and activity text reflect
+the last sample. Only the pointer and link badge ran locally.
+See the [reproduction steps](../../gate/x86/touch/README.md#dedicated-screen).
+USB insertion on the physical Predator and recovery from a native hang
+remain untested.

@@ -1,0 +1,228 @@
+{
+  "target": "Acer PH315-52",
+  "date_local": "2026-12-17",
+  "physical": true,
+  "source": "972b8c7e5cd34114",
+  "boots": 1,
+  "updates": [
+    {
+      "generation": 3,
+      "bytes": 4436,
+      "body_sha256": "01074fc91d7d4edaf7b2cc44770b546118434db8a8c1022285a908c89affdcfb",
+      "control_source_sha256": "945cfb635f24aedbcb728477ac303119c9f404e454afe3b6a673df84ab918d46",
+      "elapsed_s": 14.174,
+      "update_retries": 0,
+      "scan_retries": 0,
+      "reconnected": true,
+      "trial": 0,
+      "attempts": [
+        {
+          "bus": 1,
+          "device": 21,
+          "status": 0,
+          "resets": 0,
+          "error": 8,
+          "ready": 0
+        },
+        {
+          "bus": 0,
+          "device": 21,
+          "status": 0,
+          "resets": 0,
+          "error": 8,
+          "ready": 0
+        }
+      ],
+      "separate_kvm_rehearsal": {
+        "efi_source": "e5306bc3285b5801",
+        "ps2_packet_count": 1,
+        "local_takeover": true
+      }
+    },
+    {
+      "generation": 4,
+      "bytes": 4436,
+      "body_sha256": "614a2ae7f2cad219dc80d588a24ad6016362a32017860f0ea142af81a36e1de5",
+      "control_source_sha256": "0b40db0c26fee08848d0b8986b54d94863c357259baa52044077e59fff0dd71f",
+      "elapsed_s": 14.508,
+      "update_retries": 0,
+      "scan_retries": 0,
+      "reconnected": true,
+      "trial": 0,
+      "attempts": [
+        {
+          "bus": 1,
+          "device": 21,
+          "status": 0,
+          "resets": 0,
+          "error": 9,
+          "ready": 0
+        },
+        {
+          "bus": 0,
+          "device": 21,
+          "status": 0,
+          "resets": 0,
+          "error": 9,
+          "ready": 0
+        },
+        {
+          "bus": 1,
+          "device": 44,
+          "status": 0,
+          "resets": 0,
+          "error": 9,
+          "ready": 0
+        },
+        {
+          "bus": 0,
+          "device": 44,
+          "status": 0,
+          "resets": 0,
+          "error": 9,
+          "ready": 0
+        }
+      ],
+      "separate_kvm_rehearsal": {
+        "efi_source": "405693cf3e05a56b",
+        "ps2_packet_count": 1,
+        "local_takeover": true
+      }
+    },
+    {
+      "generation": 5,
+      "bytes": 4436,
+      "body_sha256": "e8f28557bca7179bf0c510bdff1a912290e5313eb89c90abff877df98c740787",
+      "control_source_sha256": "4e354950c1099e3cc11afb397bb10765f26d6e8134b341d4106b7256908a0b4f",
+      "elapsed_s": 14.487,
+      "update_retries": 0,
+      "scan_retries": 0,
+      "reconnected": true,
+      "trial": 0,
+      "attempts": [
+        {
+          "bus": 1,
+          "device": 21,
+          "status": 0,
+          "resets": 0,
+          "error": 10,
+          "ready": 0
+        },
+        {
+          "bus": 0,
+          "device": 21,
+          "status": 0,
+          "resets": 0,
+          "error": 10,
+          "ready": 0
+        },
+        {
+          "bus": 1,
+          "device": 44,
+          "status": 0,
+          "resets": 0,
+          "error": 10,
+          "ready": 0
+        },
+        {
+          "bus": 0,
+          "device": 44,
+          "status": 0,
+          "resets": 0,
+          "error": 10,
+          "ready": 0
+        }
+      ],
+      "separate_kvm_rehearsal": {
+        "efi_source": "3ad4978b1e1c9e6d",
+        "ps2_packet_count": 1,
+        "local_takeover": true
+      }
+    },
+    {
+      "generation": 6,
+      "bytes": 4436,
+      "body_sha256": "4f253b0303dc4710706c92fc796af4162c02a6bc9afd8ff967297ddaae9ad801",
+      "control_source_sha256": "8eda789f9c1f45029f333ae6dfb08c41719976931952d0d818eacc335dc88113",
+      "elapsed_s": 14.225,
+      "update_retries": 0,
+      "scan_retries": 0,
+      "reconnected": true,
+      "trial": 0,
+      "attempts": [
+        {
+          "bus": 1,
+          "device": 21,
+          "status": 2,
+          "resets": 7,
+          "error": 1090519041,
+          "ready": 0
+        },
+        {
+          "bus": 0,
+          "device": 21,
+          "status": 2,
+          "resets": 7,
+          "error": 1090519041,
+          "ready": 0
+        },
+        {
+          "bus": 1,
+          "device": 44,
+          "status": 2,
+          "resets": 7,
+          "error": 0,
+          "ready": 1
+        }
+      ],
+      "separate_kvm_rehearsal": {
+        "efi_source": "bf80aff8f06b8d59",
+        "ps2_packet_count": 1,
+        "local_takeover": true
+      }
+    }
+  ],
+  "device": {
+    "bus": 1,
+    "address": "0x2c",
+    "hid_id": "06CB:CD41",
+    "max_input_bytes": 64,
+    "wake_error": 0,
+    "reset_error": 0,
+    "report_descriptor_bytes": 665,
+    "report_descriptor_sha256": "c81d49fa5f19869840c9031135efddcfe32ede0b2678fa0a5616cb838b39e9c1",
+    "report_id": 2,
+    "button_offset": 3
+  },
+  "driver_counts": [
+    {
+      "mode": 4,
+      "error": 0,
+      "packets": 14,
+      "polls": 15
+    },
+    {
+      "mode": 4,
+      "error": 0,
+      "packets": 6154,
+      "polls": 6155
+    }
+  ],
+  "owner_observations": {
+    "6": {
+      "motion": true,
+      "green_on_press": true,
+      "continued_after_lift": true
+    },
+    "7": {
+      "dashboard": true,
+      "continued_after_lift": false,
+      "green_on_press": null
+    }
+  },
+  "display_timing_method": "Approximate wall time from the sampled_at timestamp to the JSON output file modification time on the ThinkPad. Includes replies and verification.",
+  "display_elapsed_s": {
+    "panel": 16.333,
+    "panel-refresh": 4.049
+  }
+}

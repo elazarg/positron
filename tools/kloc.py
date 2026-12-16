@@ -276,6 +276,7 @@ def main(argv: list[str] | None = None) -> int:
         images["x86-touch base"] = images.pop("x86-touch")
         if args.stage == "stage2":
             images["x86-touch + transition"] = combined
+            images["x86-touch + observer"] = combined + counts["gate/x86/touch/observer.c"]
     total = max(images.values()) if images else sum(counts.values())
     ok = total <= budget and combined <= BUDGETS["stage2"]
 

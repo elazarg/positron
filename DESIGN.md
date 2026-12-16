@@ -461,12 +461,23 @@ function pointer. A freshly inserted USB release uses the same validator,
 then checks the runtime's own version locally. No USB file or disk state
 is updated by the receiver.
 
-This is a separate x86 transition experiment. Its base uses 1,998 lines,
-including session handling, the runtime and the hand-written bytes.
-The two-slot transition, signature check, key loading and read-only USB
-release transport add 352, for 2,350 total. The build checks both the
-2,000-line base and 4,000-line transition limits. This cooperative
-handoff provides neither RV64 memory isolation nor a full world swap.
+The installed receiver has 1,998 base lines and 352 transition lines.
+The updated driver takes the source tree to 2,000 base lines and 2,352
+with transition. Including the signed dashboard adds 154 unique lines.
+The packager also charges for a previous runtime during handoff against
+the 4,000-line transition limit. This cooperative handoff provides
+neither RV64 memory isolation nor a full world swap.
+
+The [dashboard](gate/x86/touch/README.md#dedicated-screen) is a live
+runtime. The boot ABI exposes only a small plotting area. The dashboard
+therefore uses the installed receiver's specific linker layout, checked
+against a byte-identical rebuild, to find its boot framebuffer, font and
+connection state. No pointer comes from a drawing request. The resident
+status strip and takeover path remain independent. The ThinkPad supplies
+a timestamped scene from public observations and operator intent. The
+target polls the physical pad and paints the pointer and link locally.
+Only the device descriptor establishes which of the firmware names is
+active. Decoding a packet does not establish that someone moved a finger.
 
 The [one-pixel bridge](bench/results/GPU-ONCE.md) grants a single
 hardware effect on the ThinkPad. A guest trial may supply a checked

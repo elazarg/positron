@@ -1,0 +1,15 @@
+{
+  "full": {
+    "blocks": 37,
+    "commands": 313,
+    "bytes": 4319
+  },
+  "partial": {
+    "blocks": 9,
+    "commands": 55,
+    "bytes": 987
+  },
+  "takeover": true,
+  "accel": "tcg",
+  "runtime": "eb6b3384e6a8b9320b3720e2ca402e6b5ca082eda22e23f2f94be3d460089f08"
+}

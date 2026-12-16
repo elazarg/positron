@@ -97,4 +97,3 @@ static int update(u32 offset, const u8 *p, u32 n) {
     live.staged = offset+n;
     return 0;
 }
-

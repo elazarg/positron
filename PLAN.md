@@ -663,12 +663,13 @@ trial. Check Ctrl+Alt+Del on hardware when the session can be revoked.
 
 **Live native runtime.** The [touchpad experiment](gate/x86/touch/README.md)
 uses a separate receiver. Both [virtual runs](bench/results/X86-BLE.md#native-touchpad-and-live-releases)
-replaced the pointing-device runtime without rebooting. The physical Predator returned
-two I²C controllers, accepted generation 2 in RAM over Bluetooth and
-reconnected. Both controllers had memory decoding disabled. Next verify
-the assigned resources, movement and button reports from the actual pad,
-and a later generation on reinsertion of the SanDisk. Keep the
-resident radio, verifier and local takeover fixed for these trials.
+replaced the pointing-device runtime without rebooting. The [physical Predator](bench/results/X86-BLE.md#physical-driver-and-dedicated-dashboard)
+accepted generations 2–7 in RAM on one boot. Waking the controller and
+assigning its registers exposed a Synaptics pad. The owner saw motion
+and a green click indicator in generation 6, then the dashboard and a
+stop on lift in generation 7. Verify the click again, move text layout to
+the target, repeat after a cold boot and test a signed release on SanDisk
+reinsertion. Keep the radio, verifier and local takeover fixed for these trials.
 Hardware fault containment and replacement of the receiver itself remain open.
 
 **Link performance.** [The current terminal](bench/results/X86-BLE.md#physical-bluetooth-throughput-and-latency)

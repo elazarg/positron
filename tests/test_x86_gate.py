@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 
 from harness import x86_boot
-from tools import build_x86, kloc, x86_media
+from tools import build_x86, kloc, touch_observer, x86_media
 from tests.test_x86_media import loader
 
 
@@ -18,7 +18,9 @@ class GateTests(unittest.TestCase):
         relative = {Path(f).relative_to("gate/x86").as_posix(): n for f, n in counts.items()}
         images = [build_x86.sources(), build_x86.sources(link=True), build_x86.sources(ble=True),
                   build_x86.sources(touch=True)]
-        self.assertEqual(set(relative), set().union(*images))
+        observer = set(touch_observer.observer_sources())
+        self.assertEqual(set(relative), set().union(*images, observer))
+        self.assertLessEqual(sum(relative[f] for f in set(images[-1]) | observer), kloc.BUDGETS["stage2"])
         for image in images[:-1]:
             self.assertLessEqual(sum(relative[f] for f in image), kloc.BUDGETS["stage1"])
         self.assertTrue(set(kloc.TRANSITION).issubset(images[-1]))

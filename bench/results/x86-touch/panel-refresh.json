@@ -1,0 +1,128 @@
+{
+  "build": {
+    "generation": 7,
+    "source": "972b8c7e5cd34114",
+    "sha256": "eb6b3384e6a8b9320b3720e2ca402e6b5ca082eda22e23f2f94be3d460089f08",
+    "signed_bytes": 4430,
+    "sources": {
+      "touch/observer.c": "cb8a423bfcc6bba9d5c944bfbb6a2c434704fdbca0ffc508252d4451d6f60f5e",
+      "touch/ports.S": "fbb3c31d64011a66cc233be92d477a1cfdaa90206dee43720da145fc7459acf0",
+      "touch/pad.h": "3a5730b67f71b6e276c0aa23ea629023600c5fa6ef6b977701171e6751fe99fb",
+      "boot.h": "611b69171033feeeac01d441735e44d21f44272c9559fbf2010fbfbcc1a6b486",
+      "ble/seed.h": "88544313b89dc832e0cb13f9a95e3bf0d00284fe49d0b19045554672c53cf79b"
+    },
+    "lines_with_headers": 315
+  },
+  "display": {
+    "blocks": 10,
+    "commands": 58,
+    "bytes": 1082
+  },
+  "state": {
+    "sampled_at": 1797465067.1644478,
+    "generation": 7,
+    "trial": false,
+    "hardware": [
+      {
+        "id": "cpu",
+        "name": "Processor",
+        "detail": "x86-64 \u00b7 native runtime",
+        "state": "active"
+      },
+      {
+        "id": "usb",
+        "name": "USB host",
+        "detail": "8086:A36D \u00b7 xHCI",
+        "state": "active"
+      },
+      {
+        "id": "ble",
+        "name": "Bluetooth",
+        "detail": "8087:0AAA \u00b7 verified",
+        "state": "active"
+      },
+      {
+        "id": "wifi",
+        "name": "Wi-Fi",
+        "detail": "8086:A370 \u00b7 PCI only",
+        "state": "detected"
+      },
+      {
+        "id": "keys",
+        "name": "Keyboard",
+        "detail": "i8042 \u00b7 local takeover",
+        "state": "detected"
+      },
+      {
+        "id": "display",
+        "name": "Display",
+        "detail": "GOP \u00b7 boot framebuffer",
+        "state": "detected"
+      },
+      {
+        "id": "i2c",
+        "name": "I\u00b2C host",
+        "detail": "8086:A368 / 8086:A369",
+        "state": "active"
+      },
+      {
+        "id": "pad",
+        "name": "Touchpad",
+        "detail": "Synaptics 06CB:CD41",
+        "state": "active"
+      }
+    ],
+    "beliefs": [
+      {
+        "title": "Runtime 7 replied",
+        "detail": "Resident and running versions agree",
+        "state": "confirmed"
+      },
+      {
+        "title": "HID device identified",
+        "detail": "06CB:CD41 on I\u00b2C 1",
+        "state": "confirmed"
+      },
+      {
+        "title": "Pointer reports",
+        "detail": "370 decoded \u00b7 15352 I\u00b2C polls",
+        "state": "confirmed"
+      }
+    ],
+    "source": "972b8c7e5cd34114",
+    "tables": 15,
+    "now": "Tracking local input",
+    "next": "Verify click feedback",
+    "detail": "2 I\u00b2C functions \u00b7 15 ACPI tables",
+    "focus": "pad",
+    "target": "Predator",
+    "model": "Acer PH315-52",
+    "operator": "ThinkPad",
+    "link": "online",
+    "events": [
+      {
+        "at": 1797465067.164456,
+        "text": "Motion and stop on lift confirmed locally",
+        "state": "active"
+      },
+      {
+        "at": 1797465067.164455,
+        "text": "Hardware inventory refreshed",
+        "state": "active"
+      },
+      {
+        "at": 1797465065.348529,
+        "text": "Runtime 7 verified in RAM",
+        "state": "active"
+      },
+      {
+        "at": 1797465064.5395103,
+        "text": "Synaptics 06CB:CD41 on I2C 1",
+        "state": "active"
+      }
+    ]
+  },
+  "retries": 0,
+  "pointer_active": true,
+  "changed_reports": 510
+}

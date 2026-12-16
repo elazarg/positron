@@ -32,10 +32,7 @@ static void move(u8 *p, int ps2) {
     pointer(pad.buttons ? 0x60e6ad : 0x61ddeb);
 }
 
-static void fail(u32 code) {
-    pad.error = code;
-    pad.mode = 0;
-}
+static void fail(u32 code) { pad.error = code; pad.mode = 0; }
 static void mouse(u8 command) {
     if (!aux_send(0xd4,0x64) || !aux_send(command,0x60)) fail(1);
     since = ticks();
@@ -45,8 +42,7 @@ static void aux_input(u8 byte) {
     pad.bytes++;
     if (pad.mode < 3) {
         if (byte == 0xfe) return fail(6);
-        if (byte != 0xfa) return;
-        if (++pad.mode == 2) mouse(0xf4);
+        if (byte == 0xfa && ++pad.mode == 2) mouse(0xf4);
     } else if (used || (byte & 8)) {
         packet[used++] = byte;
         if (used == 3) {
@@ -62,21 +58,36 @@ static int transfer(u32 reg, u32 writes, u8 *out, u32 reads) {
     for (u32 i = 0; i < writes; i++) commands[i+1] = (reg >> (8*i)) & 255;
     for (u32 i = 0; i < reads; i++) commands[writes+i+1] = i || !writes ? 0x100 : 0x500;
     commands[writes+reads] |= 0x200;
-    u32 err = dw_transfer(bar,commands,writes+reads,out);
-    if (err) fail(err);
-    return !err;
+    if ((pad.error = dw_transfer(bar,commands,writes+reads,out))) pad.mode = 0;
+    return !pad.error;
 }
 
 static void probe(u32 bus, u32 profile) {
     u32 at = 0x800 + (bus << 8);
     pad.bus = bus;
     pad.device = profile ? 0x2c : 0x15;
-    pad.status = api->config(at+4) & 65535;
-    u32 low = api->config(at+16);
     if (api->hardware->bus[bus] != 0xa3688086 + (bus << 16)) return fail(3);
-    if (!(pad.status & 2)) return fail(7);
-    if ((low & 0xfff) != 4 || api->config(at+20) || low < 0x80000000 || low >= 0xfff00000) return fail(8);
-    bar = (volatile u32 *)(u64)(low & ~15u);
+    /* Cannon Lake 00:15.0/1 Serial IO apertures. Assign only a disabled,
+     * unassigned function, with power on and no bus mastering. Never
+     * relocate an existing mapping or write the status half of COMMAND. */
+    u32 command = api->config(at+4) & 65535, high = api->config(at+20);
+    u32 pm = api->config(at+0x84);
+    if (pm & 3) {
+        __asm__ volatile(".byte 0xee" :: "d"(0xcfc), "a"(pm & ~3u) : "memory");
+        wait_ticks(api->clock*12);
+        if (api->config(at+0x84) & 3) return fail(10);
+    }
+    u32 low = api->config(at+16);
+    if (low == 4 && !high && !command && bus < 2) {
+        __asm__ volatile(".byte 0xef" :: "d"(0xcfc), "a"(0xfe020000u + bus*8192) : "memory");
+        low = api->config(at+16);
+    }
+    u64 base = (low & ~15u) | (u64)high<<32;
+    if ((low & 0xfff) != 4 || base < 0x80000000 || base >= (1ULL<<46)) return fail(!base ? 9 : 8);
+    if (!(api->config(at+4) & 2)) __asm__ volatile(".byte 0x66,0xef" :: "d"(0xcfc), "a"(command | 2) : "memory");
+    if (!((pad.status = api->config(at+4) & 65535) & 2)) return fail(7);
+    bar = (volatile u32 *)base;
+    if (bar[0x204/4] < 3) bar[0x204/4] = 3;
     pad.resets = bar[0x204/4];
     if ((pad.resets & 3) != 3 || bar[0xfc/4] != 0x44570140 || bar[0x70/4] & 1) return fail(4);
     u8 d[30];
@@ -98,8 +109,7 @@ static void poll(void) {
     if (n < 5 || n > word(descriptor+10)) return;
     copy(last,input,n);
     pad.last_size = n;
-    if (n >= layout[1]+3u && (!layout[0] || input[2] == layout[0]))
-        move(input+layout[1],0);
+    if (n >= layout[1]+3u && (!layout[0] || input[2] == layout[0])) move(input+layout[1],0);
 }
 
 static int command(u32 action, const u8 *p, u32 n) {
@@ -113,10 +123,8 @@ static int command(u32 action, const u8 *p, u32 n) {
         probe(p[0],p[1]);
     } else if (pad.ready && action >= 3 && action <= 5 && !n) {
         pad.mode = pad.error = 0;
-        if (action == 5) {
-            report_size = 0;
-            if (transfer(word(descriptor+6),2,reports,word(descriptor+4))) report_size = word(descriptor+4);
-        } else transfer(word(descriptor+16) | (action == 3 ? 0x08000000 : 0x01000000),4,input,0);
+        if (action == 5) report_size = transfer(word(descriptor+6),2,reports,word(descriptor+4)) ? word(descriptor+4) : 0;
+        else transfer(word(descriptor+16) | (action == 3 ? 0x08000000 : 0x01000000),4,input,0);
     } else if (pad.ready && action == 6 && n == 2 && p[1] >= 2 && p[1]+3u <= word(descriptor+10)) {
         copy(layout,p,2);
         pad.mode = 4;
@@ -128,11 +136,8 @@ static int command(u32 action, const u8 *p, u32 n) {
 }
 
 static int report(u32 page, u8 *dst) {
-    if (page == 14) {
-        put(dst,POS_VERSION);
-        put(dst+2,POS_VERSION >> 16);
-        return 4;
-    }
+    const u32 version = POS_VERSION;
+    if (page == 14) { copy(dst,(const u8 *)&version,4); return 4; }
     if (page == 2) {
         copy(dst,(u8 *)api->hardware,sizeof(info));
         copy(dst+sizeof(info),(u8 *)&pad,sizeof(pad));
