@@ -31,6 +31,14 @@ exception is plainly not a `VerbError`, so a caller can tell the two apart.
 `poll_events` is deliberately not recorded as a command: *when* the mind chose
 to drain the queue is not replayable and not interesting, while the events
 themselves are, and each becomes an `evt` record.
+
+A `hello` event is recorded like any other, with one exception.  A backend that
+reports events as it ingests them shows this wrapper the `hello` frame that its
+own `hello()` or `reset()` is waiting for; that one is the command's result and
+is recorded there.  Every other `hello` is the machine announcing itself
+unasked (the gate rebooted, the board was power-cycled) and becomes an `evt`
+record, because a reboot nobody recorded is exactly the kind of history a later
+reader cannot reconstruct.
 """
 
 from __future__ import annotations
@@ -64,13 +72,27 @@ class TranscribingRig(Rig):
         self.close_transcript = close_transcript
         self._noted_close = False
         self._observed: list[Event] = []
+        #: True while a `hello`/`reset` is in flight and has not yet been shown
+        #: the `hello` frame it is waiting for.
+        self._awaiting_hello = False
         self._has_event_sink = inner.set_event_sink(self._observe_event)
 
     def _observe_event(self, event: Event) -> None:
         # `hello()` already records the opening event as its result, and the
         # backend consumes that one frame while bootstrapping the connection.
-        if event.name != "hello":
-            self._observed.append(event)
+        # Only that one: a later `hello` is a reboot, and a reboot is history.
+        if event.name == "hello" and self._awaiting_hello:
+            self._awaiting_hello = False
+            return
+        self._observed.append(event)
+
+    def _handshake(self, name: str, thunk: Callable[[], Any]) -> Any:
+        """Run `hello` or `reset`, which consume the machine's opening frame."""
+        self._awaiting_hello = True
+        try:
+            return self._call(name, {}, thunk)
+        finally:
+            self._awaiting_hello = False
 
     def _flush_observed(self) -> None:
         pending, self._observed = self._observed, []
@@ -124,10 +146,10 @@ class TranscribingRig(Rig):
     # -- lifecycle ---------------------------------------------------------
 
     def hello(self) -> Hello:
-        return self._call("hello", {}, self.inner.hello)
+        return self._handshake("hello", self.inner.hello)
 
     def reset(self) -> Hello:
-        return self._call("reset", {}, self.inner.reset)
+        return self._handshake("reset", self.inner.reset)
 
     def close(self) -> None:
         try:

@@ -17,9 +17,26 @@ direction, name, arguments, result digest and refusal status.  What is ignored:
   forms carry the hash that proves it.
 * `note` records — operator prose is not a machine operation.  A count is
   reported at the end so a prose-only difference is still visible.
+* how many *stream* events there are — `tick`, `uart` and the rest of
+  `replay.STREAM_EVENTS`.  The same heartbeat or the same console bytes arrive
+  as one event or five depending on when the harness polled, so two identical
+  sessions never had the same count and every pair of gate transcripts
+  "differed".  They are left out of the alignment, exactly as replay leaves
+  them out of its one-for-one matching.  What replay does still require of a
+  stream is that it exists at all.  Replay can wait for a heartbeat; a diff of
+  two finished files cannot, so a kind of stream present in one transcript and
+  absent from the other is reported as *not established*: either the machine
+  was silent, or that session stopped watching sooner.  The counts are printed
+  either way.
 
 Alignment uses `difflib.SequenceMatcher` over per-record keys, so an inserted
 or deleted command shifts the diff rather than misaligning everything after it.
+
+Exit status of the CLI (`main`, and `positron diff`): 0 when no difference was
+found and nothing stands in the way of saying so; 1 on a semantic difference; 2
+when no difference was found but sameness is not established, because a
+transcript is damaged (unparseable lines, a torn final line, an explicit gap)
+or unreadable, or because a stream exists on one side only.
 """
 
 from __future__ import annotations
@@ -27,24 +44,20 @@ from __future__ import annotations
 import argparse
 import difflib
 import sys
+from collections import Counter
+from dataclasses import dataclass
 from typing import Any, Iterable
 
 from .record import DIR_CMD, DIR_EVT, DIR_NOTE, Record, canonical
-from .writer import is_payload, scan
+from .replay import STREAM_EVENTS
+from .writer import is_payload, scan, strip_representation
 
 #: Longest record rendering printed in a diff block before elision.
 _WIDTH = 220
 
 
-def _norm(value: Any) -> Any:
-    """Strip representation-only differences from a record field."""
-    if is_payload(value):
-        return {"len": value["len"], "sha256": value["sha256"]}
-    if isinstance(value, dict):
-        return {k: _norm(v) for k, v in sorted(value.items())}
-    if isinstance(value, (list, tuple)):
-        return [_norm(v) for v in value]
-    return value
+#: Strip representation-only differences from a record field.
+_norm = strip_representation
 
 
 def _key(rec: Record) -> str:
@@ -114,12 +127,33 @@ def _outcome(rec: Record) -> str:
     return "ok" if rec.ok else f"refused({rec.error})"
 
 
+def _is_stream(rec: Record) -> bool:
+    return rec.dir == DIR_EVT and rec.name in STREAM_EVENTS
+
+
 def _semantic(records: Iterable[Record]) -> list[Record]:
-    return [r for r in records if r.dir in (DIR_CMD, DIR_EVT)]
+    return [r for r in records if r.dir in (DIR_CMD, DIR_EVT) and not _is_stream(r)]
 
 
-def diff(a_path: str, b_path: str) -> list[str]:
-    """Human-readable diff of two transcripts.  Empty semantic diff => "identical"."""
+@dataclass(frozen=True)
+class Comparison:
+    """A diff and the two facts a caller needs without parsing its text."""
+
+    lines: list[str]
+    #: The transcripts record different behaviour.
+    different: bool
+    #: Why "no difference" would not mean "the same": damage, or a stream that
+    #: only one side has.  Empty when nothing stands in the way.
+    unestablished: list[str]
+
+    @property
+    def status(self) -> int:
+        """The CLI exit status: 0 identical, 1 different, 2 not established."""
+        return 1 if self.different else 2 if self.unestablished else 0
+
+
+def compare(a_path: str, b_path: str) -> Comparison:
+    """Diff two transcripts and say whether they differ."""
     sa, sb = scan(a_path), scan(b_path)
     ra, rb = _semantic(sa.records), _semantic(sb.records)
     ka, kb = [_key(r) for r in ra], [_key(r) for r in rb]
@@ -128,14 +162,25 @@ def diff(a_path: str, b_path: str) -> list[str]:
         f"--- a {a_path} ({len(sa.records)} records, {len(ra)} operations)",
         f"+++ b {b_path} ({len(sb.records)} records, {len(rb)} operations)",
     ]
+    doubts: list[str] = []
     for label, sc in (("a", sa), ("b", sb)):
         if sc.truncated:
-            out.append(f"!!! {label} is truncated: that session crashed mid-record")
+            doubts.append(f"{label} is truncated: that session crashed mid-record")
         if sc.corrupt:
-            out.append(f"!!! {label} has {sc.corrupt} unparseable records")
+            doubts.append(f"{label} has {sc.corrupt} unparseable records")
+        for gap in sc.gaps:
+            doubts.append(f"{label} has an explicit gap: {gap.describe()}")
+    out.extend(f"!!! {doubt}" for doubt in doubts)
 
     ops = difflib.SequenceMatcher(a=ka, b=kb, autojunk=False).get_opcodes()
     changes = [op for op in ops if op[0] != "equal"]
+
+    # Streams: which kinds exist is behaviour, how many events is poll timing.
+    streams_a = Counter(r.name for r in sa.records if _is_stream(r))
+    streams_b = Counter(r.name for r in sb.records if _is_stream(r))
+    one_sided = sorted(k for k in set(streams_a) | set(streams_b)
+                       if bool(streams_a[k]) != bool(streams_b[k]))
+
     if not changes:
         out.append(f"no semantic divergence ({len(ra)} operations compared)")
     else:
@@ -160,11 +205,40 @@ def diff(a_path: str, b_path: str) -> list[str]:
             out.extend(f"- {_render(r)}" for r in ra[i1:i2])
             out.extend(f"+ {_render(r)}" for r in rb[j1:j2])
 
+    for kind in one_sided:
+        doubt = (f"stream {kind!r}: {streams_a[kind]} event(s) in a, {streams_b[kind]} "
+                 "in b, so it is present on one side only")
+        doubts.append(doubt)
+        out.append(f"!!! {doubt}")
+    counted = sorted(k for k in set(streams_a) | set(streams_b) if k not in one_sided)
+    if counted:
+        out.append("(stream events not aligned: "
+                   + ", ".join(f"{k} {streams_a[k]} in a, {streams_b[k]} in b" for k in counted)
+                   + " — how many is poll timing, not behaviour)")
     na = [r for r in sa.records if r.dir == DIR_NOTE]
     nb = [r for r in sb.records if r.dir == DIR_NOTE]
     if [r.args.get("text") for r in na] != [r.args.get("text") for r in nb]:
         out.append(f"(notes differ: {len(na)} in a, {len(nb)} in b — prose, not behaviour)")
-    return out
+    if doubts and not changes:
+        out.append("(this does not establish that the sessions were the same: see the "
+                   "!!! lines above)")
+    return Comparison(out, bool(changes), doubts)
+
+
+def diff(a_path: str, b_path: str) -> list[str]:
+    """Human-readable diff of two transcripts.  Empty semantic diff => "identical"."""
+    return compare(a_path, b_path).lines
+
+
+def run(a_path: str, b_path: str) -> int:
+    """Print the diff and return the exit status described in the module docstring."""
+    try:
+        result = compare(a_path, b_path)
+    except OSError as exc:
+        print(f"cannot read a transcript: {exc}", file=sys.stderr)
+        return 2
+    print("\n".join(result.lines))
+    return result.status
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -174,9 +248,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("a")
     ap.add_argument("b")
     args = ap.parse_args(argv)
-    lines = diff(args.a, args.b)
-    print("\n".join(lines))
-    return 0 if any(line.startswith("no semantic divergence") for line in lines) else 1
+    return run(args.a, args.b)
 
 
 if __name__ == "__main__":  # pragma: no cover

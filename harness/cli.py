@@ -191,12 +191,12 @@ def cmd_replay(args) -> int:
 
 
 def cmd_diff(args) -> int:
-    from harness.transcript.differ import diff
+    # 0 the same, 1 different, 2 not established (a transcript is damaged or
+    # unreadable, or a stream exists on one side only). A diff that always
+    # exits 0 cannot be used in a script.
+    from harness.transcript.differ import run
 
-    lines = diff(args.a, args.b)
-    for line in lines:
-        print(line)
-    return 0
+    return run(args.a, args.b)
 
 
 def cmd_notes(args) -> int:

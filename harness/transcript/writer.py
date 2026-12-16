@@ -12,7 +12,12 @@ written defensively:
   the file byte-identical on a Windows dev host (PLAN.md §0 warns about CRLF).
 * **A partial trailing line is terminated on reopen**, never appended to.  A
   crashed writer leaves half a line; concatenating the next session onto it
-  would turn one lost record into two.
+  would turn one lost record into two.  The damaged bytes stay where they are
+  and a `gap` record is written straight after them, naming their length and
+  hash: see "Gaps" below.
+* **One writer per file.**  The writer holds an exclusive advisory lock on the
+  transcript for its lifetime, so a second opener fails with
+  `TranscriptLocked` instead of interleaving sequence numbers.
 * **Byte payloads are content-addressed out of the log** via `record.BlobStore`,
   so a 4 MiB `poke` costs one hash in the JSONL and the file stays readable.
 * **The digest is taken of the value the rig actually returned**, before any
@@ -24,10 +29,31 @@ seq 0, so `Transcript.seq` is both "the seq the next record will get" and "the
 number of records written so far".  Reopening an existing transcript continues
 after the highest seq already present, because a resumed session is still the
 same history.
+
+Gaps
+----
+
+A writer that dies inside `write` leaves a line that does not parse.  The
+record it was writing described something that had already happened (records
+are written after the verb returns), so the machine's history has a hole at
+exactly that point, and nothing later can fill it.  Reopening such a file:
+
+1. leaves the damaged bytes in place, adding only the missing newline;
+2. writes a `note`/`gap` record immediately after them, in the sequence slot
+   the lost record would have had, carrying the damaged region's offset,
+   length and sha256 and the seq of the last intact record;
+3. then writes the usual resumed session header and carries on.
+
+`scan` reports such a region in `Scan.gaps` rather than `Scan.corrupt`, but
+only while the bytes above the marker still hash to what the marker says.  An
+unparseable line with no marker, a marker whose bytes were edited, and a
+marker whose bytes were removed are all still corruption.  A reopen of a file
+that ends cleanly writes no marker and is unchanged.
 """
 
 from __future__ import annotations
 
+import errno
 import json
 import os
 import subprocess
@@ -45,9 +71,16 @@ from .record import (
     INLINE_MAX,
     BlobStore,
     Record,
+    _default,
     digest,
     encode_bytes,
+    sha256,
 )
+
+try:  # POSIX only; the lock is skipped where it does not exist
+    import fcntl
+except ImportError:  # pragma: no cover - Windows
+    fcntl = None  # type: ignore[assignment]
 
 #: Version of the *transcript* format (not the port protocol).  Bump when the
 #: meaning of an existing field changes; adding fields does not require it.
@@ -57,8 +90,16 @@ SCHEMA_VERSION = 1
 SESSION_RECORD = "session"
 
 
+#: Name of the `note` record that marks a place where history is uncertain.
+GAP_RECORD = "gap"
+
+
 class TranscriptError(Exception):
     """A transcript file could not be read as one."""
+
+
+class TranscriptLocked(TranscriptError):
+    """Another writer already holds this transcript open."""
 
 
 # --------------------------------------------------------------------------
@@ -108,6 +149,38 @@ def is_payload(d: Any) -> bool:
     )
 
 
+def strip_representation(value: Any) -> Any:
+    """A recorded value with byte payloads reduced to what identifies them.
+
+    The same bytes inlined as hex in one record and offloaded to a blob in
+    another are the same bytes, and both forms carry the hash that proves it.
+    """
+    if is_payload(value):
+        return {"len": value["len"], "sha256": value["sha256"]}
+    if isinstance(value, dict):
+        return {k: strip_representation(v) for k, v in sorted(value.items())}
+    if isinstance(value, (list, tuple)):
+        return [strip_representation(v) for v in value]
+    return value
+
+
+class _NoBlobs:
+    """Stands in for the blob store when a value is encoded but not stored."""
+
+    def get(self) -> None:
+        return None
+
+
+def wire_json(value: Any) -> Any:
+    """`value` exactly as a record would hold it after a round trip through JSON.
+
+    Nothing is written anywhere: a large byte payload keeps its length and hash
+    and simply has no body.
+    """
+    return json.loads(json.dumps(_encode_payload(value, _NoBlobs()), sort_keys=True,
+                                 default=_default))
+
+
 class _LazyBlobs:
     """A `BlobStore` that is not created until something actually needs it."""
 
@@ -133,16 +206,46 @@ class _LazyBlobs:
 
 
 @dataclass(frozen=True)
+class Gap:
+    """A declared hole in a transcript: damaged bytes and the marker after them.
+
+    The bytes are still in the file, directly above the marker, and still hash
+    to `sha256`; that is what separates a gap from corruption.
+    """
+
+    #: Seq of the `gap` marker, which is the slot the first lost record had.
+    seq: int
+    #: Seq of the last intact record before the damage, or -1 if there is none.
+    after_seq: int
+    #: 1-based line number and file offset of the first damaged byte.
+    line: int
+    offset: int
+    #: The damaged bytes exactly as preserved, including line terminators.
+    data: bytes
+    sha256: str
+
+    def describe(self) -> str:
+        where = f"after seq {self.after_seq}" if self.after_seq >= 0 else "before any record"
+        return (f"line {self.line}: explicit gap {where}: {len(self.data)} damaged bytes "
+                f"preserved at offset {self.offset} ({self.sha256}); at least one "
+                "record is lost")
+
+
+@dataclass(frozen=True)
 class Scan:
     """The result of reading a transcript that may have died mid-write."""
 
     records: list[Record]
     #: The file ended with an unterminated line — a session that crashed.
     truncated: bool = False
-    #: Complete lines that did not parse.  Real corruption, not a crash.
+    #: Complete lines that did not parse and that no `gap` record accounts for.
+    #: Real corruption, not a crash.
     corrupt: int = 0
-    #: Human-readable notes about everything the scan had to forgive.
+    #: Human-readable notes about the damage the scan had to forgive.  Declared
+    #: gaps are not listed here: they are in `gaps`, each with `describe()`.
     problems: list[str] = field(default_factory=list)
+    #: Damaged regions that a later writer found, preserved and marked.
+    gaps: list[Gap] = field(default_factory=list)
 
 
 def iter_records(path: str, *, tolerant: bool = True) -> Iterator[Record]:
@@ -172,20 +275,47 @@ def iter_records(path: str, *, tolerant: bool = True) -> Iterator[Record]:
             yield rec
 
 
+def is_gap(rec: Record) -> bool:
+    """True for the marker a reopening writer leaves after damaged bytes."""
+    return rec.dir == DIR_NOTE and rec.name == GAP_RECORD
+
+
 def scan(path: str) -> Scan:
-    """Read a whole transcript, reporting what was wrong with it."""
+    """Read a whole transcript, reporting what was wrong with it.
+
+    A run of unparseable lines is a *gap* when the record that follows it is a
+    `gap` marker whose length and hash match those bytes, and corruption
+    otherwise.  The marker is kept in `records`: it holds a sequence number.
+    """
     records: list[Record] = []
     problems: list[str] = []
+    gaps: list[Gap] = []
     truncated = False
     corrupt = 0
+    #: The open run of damaged lines: (lineno, error) each, and their raw bytes.
+    run: list[tuple[int, str]] = []
+    run_bytes = bytearray()
+    run_offset = 0
+
+    def unaccounted() -> None:
+        nonlocal corrupt
+        corrupt += len(run)
+        problems.extend(f"line {n}: unparseable record: {why}" for n, why in run)
+        run.clear()
+        run_bytes.clear()
+
+    offset = 0
     with open(path, "rb") as f:
         for lineno, line in enumerate(f, 1):
+            start, offset = offset, offset + len(line)
             complete = line.endswith(b"\n")
             text = line.strip()
             if not text:
+                if run:
+                    run_bytes += line  # still inside the damaged region
                 continue
             try:
-                records.append(Record.from_json(json.loads(text)))
+                rec = Record.from_json(json.loads(text))
             except (ValueError, KeyError, TypeError) as exc:
                 if not complete:
                     truncated = True
@@ -193,9 +323,33 @@ def scan(path: str) -> Scan:
                         f"line {lineno}: truncated final line ({len(line)} bytes): {exc}"
                     )
                     break
-                corrupt += 1
-                problems.append(f"line {lineno}: unparseable record: {exc}")
-    return Scan(records, truncated, corrupt, problems)
+                if not run:
+                    run_offset = start
+                run.append((lineno, str(exc)))
+                run_bytes += line
+                continue
+            if is_gap(rec):
+                data = bytes(run_bytes)
+                if (run and rec.args.get("damaged_len") == len(data)
+                        and rec.args.get("damaged_sha256") == sha256(data)):
+                    after = records[-1].seq if records else -1
+                    gaps.append(Gap(rec.seq, after, run[0][0], run_offset, data, sha256(data)))
+                    run.clear()
+                    run_bytes.clear()
+                else:
+                    # The marker promises bytes that are not there as described.
+                    unaccounted()
+                    corrupt += 1
+                    problems.append(
+                        f"line {lineno}: gap marker at seq {rec.seq} names "
+                        f"{rec.args.get('damaged_len')} damaged bytes "
+                        f"({rec.args.get('damaged_sha256')}) that are not the bytes above it")
+            elif run:
+                unaccounted()
+            records.append(rec)
+    if run:
+        unaccounted()
+    return Scan(records, truncated, corrupt, problems, gaps)
 
 
 def read_transcript(path: str, *, tolerant: bool = True) -> list[Record]:
@@ -203,34 +357,82 @@ def read_transcript(path: str, *, tolerant: bool = True) -> list[Record]:
     return list(iter_records(path, tolerant=tolerant))
 
 
-def _last_seq(path: str) -> int:
-    """Walk backwards to the last complete record, even across a long torn tail."""
+def _lines_reversed(source) -> Iterator[tuple[int, bytes]]:
+    """Yield (offset, raw line) from the last line of a binary file to the first.
+
+    Lines keep their terminator, so `offset + len(line)` is where the next one
+    starts.  Reads backwards in blocks: reopening a long transcript must not
+    cost a pass over all of it.
+    """
+    pos = source.seek(0, os.SEEK_END)
+    head = b""  # file[pos : pos + len(head)]; its first line may start earlier
+    while pos:
+        step = min(pos, 65536)
+        pos -= step
+        source.seek(pos)
+        head = source.read(step) + head
+        cut = head.find(b"\n")
+        if cut < 0:
+            continue
+        whole, head = head[cut + 1:], head[:cut + 1]
+        lines = whole.split(b"\n")
+        last = lines.pop()  # b"" unless the file ends without a newline
+        offsets = []
+        at = pos + cut + 1
+        for line in lines:
+            offsets.append((at, line + b"\n"))
+            at += len(line) + 1
+        if last:
+            offsets.append((at, last))
+        yield from reversed(offsets)
+    if head:
+        yield 0, head
+
+
+def _tail(path: str) -> tuple[int, int]:
+    """The last record that parses: (its seq, the offset just past its line).
+
+    (-1, 0) when the file is missing or holds no record at all.  Everything
+    from the returned offset to the end of the file is blank or damaged.
+    """
     try:
         source = open(path, "rb")
     except FileNotFoundError:
-        return -1
+        return -1, 0
     with source:
-        pos = source.seek(0, os.SEEK_END)
-        pieces = []
-        while pos:
-            length = min(pos, 65536)
-            pos -= length
-            source.seek(pos)
-            parts = source.read(length).split(b"\n")
-            for i in reversed(range(len(parts))):
-                pieces.append(parts[i])
-                if i == 0 and pos:
-                    break
-                line = b"".join(reversed(pieces)).strip()
-                pieces.clear()
-                if not line:
-                    continue
-                try:
-                    rec = Record.from_json(json.loads(line))
-                except (ValueError, KeyError, TypeError):
-                    continue
-                return rec.seq
-    return -1
+        for offset, line in _lines_reversed(source):
+            text = line.strip()
+            if not text:
+                continue
+            try:
+                rec = Record.from_json(json.loads(text))
+            except (ValueError, KeyError, TypeError):
+                continue
+            return rec.seq, offset + len(line)
+    return -1, 0
+
+
+def _last_seq(path: str) -> int:
+    """Seq of the last complete record, even across a long torn tail."""
+    return _tail(path)[0]
+
+
+def _damaged_tail(path: str, start: int) -> tuple[int, bytes]:
+    """The bytes after the last intact record, minus any leading blank lines.
+
+    Returns (offset of the first damaged byte, the bytes).  Empty bytes mean the
+    file ends cleanly, give or take a missing final newline.
+    """
+    with open(path, "rb") as f:
+        f.seek(start)
+        rest = f.read()
+    while rest:
+        line, nl, after = rest.partition(b"\n")
+        if line.strip():
+            break
+        start += len(line) + len(nl)
+        rest = after
+    return start, rest
 
 
 def _ends_with_newline(path: str) -> bool:
@@ -281,15 +483,69 @@ class Transcript:
             os.makedirs(parent, exist_ok=True)
         self.blobs = _LazyBlobs(blobs if blobs is not None else blob_root(self.path))
         self._lock = threading.RLock()
-        self._seq = _last_seq(self.path) + 1
-        resumed = self._seq > 0
-        # Never append onto a torn line: that would lose the next record too.
-        needs_nl = os.path.exists(self.path) and not _ends_with_newline(self.path)
-        self._f = open(self.path, "a", buffering=1, encoding="utf-8", newline="\n")
-        if needs_nl:
-            self._f.write("\n")
         self._closed = False
-        self._header(meta or {}, resumed)
+        #: Whether this writer holds the exclusive lock.  False only where the
+        #: platform or the filesystem has no advisory locks to take.
+        self.locked = False
+        self._f = open(self.path, "a", buffering=1, encoding="utf-8", newline="\n")
+        try:
+            # Lock before reading the tail: two openers that both read "last seq
+            # is 7" and both write seq 8 are the failure this exists to prevent.
+            self._acquire()
+            last, end = _tail(self.path)
+            self._seq = last + 1
+            gap = self._recover_tail(last, end)
+            self._header(meta or {}, resumed=last >= 0 or gap)
+        except BaseException:
+            self._f.close()
+            raise
+
+    def _acquire(self) -> None:
+        if fcntl is None:  # pragma: no cover - Windows
+            return
+        try:
+            fcntl.flock(self._f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            if exc.errno in (errno.EWOULDBLOCK, errno.EAGAIN, errno.EACCES):
+                raise TranscriptLocked(
+                    f"transcript {self.path} is already open for writing. Two "
+                    "writers on one file would interleave sequence numbers; close "
+                    "the other session or record to a different path") from exc
+            return  # a filesystem without locks: carry on as before, unlocked
+        self.locked = True
+
+    def _recover_tail(self, last: int, end: int) -> bool:
+        """Terminate and mark whatever a dead writer left after the last record.
+
+        Returns True if a gap was declared.  A file that ends cleanly is not
+        touched, and one that only lacks its final newline gets the newline.
+        """
+        start, damaged = _damaged_tail(self.path, end)
+        if not damaged.strip():
+            # Never append onto an unterminated line, even an intact one.
+            if not _ends_with_newline(self.path):
+                self._f.write("\n")
+            return False
+        torn = not damaged.endswith(b"\n")
+        region = damaged + (b"\n" if torn else b"")
+        where = f"after seq {last}" if last >= 0 else "before any record"
+        marker = Record(seq=self._seq, dir=DIR_NOTE, name=GAP_RECORD, args={
+            "text": (f"history is uncertain here: {len(region)} bytes {where} do not "
+                     "parse as a record and are preserved above this marker. At "
+                     "least one completed operation or event is lost, and the "
+                     "machine may have changed in ways no record describes."),
+            "cause": "torn final line" if torn else "unparseable final lines",
+            "after_seq": last,
+            "damaged_offset": start,
+            "damaged_len": len(region),
+            "damaged_sha256": sha256(region),
+        })
+        # One write, so the terminator and the marker reach the file together.
+        # A crash between them would leave a complete damaged line with nothing
+        # after it, which the next reopen treats the same way.
+        self._f.write(("\n" if torn else "") + marker.line() + "\n")
+        self._seq += 1
+        return True
 
     # -- records -----------------------------------------------------------
 
@@ -368,6 +624,14 @@ class Transcript:
                 self._f.flush()
                 os.fsync(self._f.fileno())
             finally:
+                if self.locked:
+                    # Explicitly, not by closing: a forked child may still hold
+                    # this descriptor, and the lock belongs to all its copies.
+                    try:
+                        fcntl.flock(self._f.fileno(), fcntl.LOCK_UN)
+                    except OSError:  # pragma: no cover - closing releases it too
+                        pass
+                    self.locked = False
                 self._f.close()
 
     def __enter__(self) -> "Transcript":

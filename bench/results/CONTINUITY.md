@@ -118,6 +118,63 @@ history and binds command payloads in memory. A torn final line permits
 explicit prefix replay. A complete missing suffix still requires outside
 evidence. Lost side effects after a supervisor crash are outside this test.
 
+**Note, 2026-12-16.** The paragraph above describes the transcript tools
+as they were when these probes were recorded. Re-running the probes gives
+the same [results](continuity/probes.json). Six things about
+[replay](../../harness/transcript/replay.py), the
+[writer](../../harness/transcript/writer.py) and the
+[differ](../../harness/transcript/differ.py) have changed since, and two of
+them mean an earlier "replayed without divergence" claimed less than it said.
+
+- Replay used to poll for events only when the recording expected one. A
+  command-only recording replayed on a machine that trapped was reported as
+  matched. Replay now drains the rig with a zero timeout after every command
+  and watches for 0.5 s after the last record. A discrete event the
+  recording does not have is a divergence that names the event, in strict
+  and in loose replay. `tick` and `uart` stay exempt. The result text states
+  the window. An event that arrives after the window is not seen. A
+  recording that stopped watching before its own machine trapped now fails
+  strict replay against an identical machine, and the report says that this
+  is one of the two possible readings.
+- A transcript reopened after a torn final line could never be validated or
+  replayed again. The writer now leaves the damaged bytes in place and
+  writes a `gap` record after them with their offset, length and hash.
+  Validation lists it as one "explicit gap" entry and no longer as an
+  unparseable record. `validate(path, allow_gaps=True)` leaves it out.
+  Replay re-issues nothing for the lost record, replays the records on both
+  sides on the same machine and compares all of them. A later divergence
+  names the gap as its first suspect. A match says that the final machine
+  state is not established. An unparseable line with no marker, or a marker
+  whose bytes were edited or removed, is still refused before the first
+  write. A clean reopen writes no marker.
+- A `hello` that arrives in the middle of a session is a reboot. It was
+  dropped from the transcript. It is now an event record, and a reboot on
+  one side only is a divergence.
+- Two writers on one path produced sequence 0, 1, 1, 2. The writer now holds
+  an exclusive `flock` for its lifetime and the second opener gets
+  `TranscriptLocked`. There is no lock on a platform without `fcntl`.
+- `positron diff` counted every `tick` and `uart` record, so two identical
+  gate sessions always differed, and it always exited 0. Stream counts are
+  now printed and not aligned. The exit status is 0 for no difference, 1 for
+  a difference and 2 when sameness is not established: a damaged
+  transcript, an explicit gap, or a stream present on one side only.
+- A recorded puppet `stop` or `host-watchdog` event could not match its own
+  replay, and `--rig gate:kernel=...` failed in the replay module's CLI.
+
+To reproduce: `python3 -m unittest tests.test_transcript -v` (103 tests, no
+emulator) and `python3 -m bench.robustness`. One live check on the QEMU gate:
+an illegal instruction run in S-mode and a recording closed before its trap
+arrived fails strict replay with `trap {"cause":2,...}` named, and the same
+session recorded with the trap replays as matched. The M0 and M1 demos were
+re-run under the new check and still replay without divergence (14 and 26
+commands). Replaying 5,001 gate commands took about 11 s, of which the
+per-command drains were 0.12 s. Replaying 2,001 puppet commands took 84 s,
+of which the drains were 0.3 s.
+
+Not verified: the lock on Windows, the 0.5 s window on a physical serial
+port, and a real mid-session gate reboot. The reboot tests use a test double
+with the gate rig's event plumbing.
+
 The [contract guide](../../contracts/README.md) describes how to choose
 a witness and how to resume an uncertain change.
 
