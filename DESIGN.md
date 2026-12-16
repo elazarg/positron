@@ -1040,7 +1040,7 @@ Each of these, if it fires, is publishable: it locates the boundary between hist
 
 **M4 result:** criterion #4's LLM-grade-judgment clause fired, while its
 static-adaptation clause did not. Adaptive controls beat static defaults, but
-live Sonnet tied tiny planners on both credible M4 families at much greater
+a live model (reported as Sonnet; no identifier recorded, n = 3 per arm) tied tiny planners on both credible M4 families at much greater
 latency and nonzero cost. The original “OS is a mind” thesis is therefore
 withdrawn. The mechanism thesis—an external operator constructing minimal,
 specialized, auditable worlds through a tiny gate—continues to M5 without
@@ -1058,7 +1058,7 @@ Reference target: QEMU `virt` RISC-V64 — cleanest boot, PMP, hardware interrup
 | 1 | **Gate** | the real stub (~1.5–2 kloc) | Boot to `hello`; mind installs a UART echo reflex via `route`; watchdog demonstrably recovers from a hostile spin-loop reflex. |
 | 2 | **Service** | unchanged | virtio-net reflex + TCP recipe serve HTTP. Steady-state p50/p99 within 2× of minimal Linux+epoll on the same VM; zero mind tokens in steady state. |
 | 3 | **Society** | + bounded per-hart PMP-cell control (78 lines; the earlier “unchanged” estimate was false), then 16 lines of context/watchdog/interrupt repairs exposed by the society | Three workloads, one untrusted (operator picks the isolation: PMP cell or wasm). Injected reflex crash → autonomous heal < 5 min, no human. **Met: 25.040 ms.** |
-| 4 | **Judgment** | unchanged | **Met, with a negative central result.** Workload shift and ambiguous live repair both beat static policy through adaptation; live Sonnet tied deterministic planners in quality and lost sharply on latency/cost. Falsification #4's LLM clause fired; evidence is `bench/results/M4-exit.md`. |
+| 4 | **Judgment** | unchanged | **Met, with a negative central result.** Workload shift and ambiguous live repair both beat static policy through adaptation; a live model (reported as Sonnet; no identifier recorded, n = 3 per arm) tied deterministic planners in quality and lost sharply on latency/cost. Falsification #4's LLM clause fired; evidence is `bench/results/M4-exit.md`. |
 | 5 | **Become** | + transition engine (gate < 4 kloc) | Local constructor builds a successor world (new layout, new local autonomy), `become`s into it, capsule intact, predecessor released only after ack. A deliberately bad successor misses its deadline and rolls back. Sequence numbers provably do not repeat across the rollback. |
 | 6 | **Metal** | physical RISC-V port | BeagleV-Fire with its retained E51 firmware reduced to an explicit constitutional root: one real DMA-capable device confined by its per-master IOPMP, delegated to an untrusted partition, and moved across a world transition without duplicated authority. |
 | 7 | **Embody** | unchanged generic gate; separate constitutional safety root | A physical sensor→control→actuator loop runs entirely in reflexes at its declared deadline. Actuator commands are epoch-fenced. Fixed code plus hardware accepts only fresh, correctly scoped, externally signed allowed heartbeats; stale and replayed permission fail closed. |
@@ -1124,7 +1124,7 @@ traces and test effective device ownership separately.
 - **Exokernel** — closest kin, but exokernels ship in-kernel multiplexing policy (ownership tables, packet filters); POSITRON's ownership table is the mind's ledger.
 - **Synthesis (Massalin)** — runtime kernel specialization without intelligence; reflex installation is Synthesis with a mind.
 - **eBPF** — installed, checked fast paths inside a fixed kernel; POSITRON is reflexes all the way down.
-- **seL4** — the TCB-minimization gold standard with a rich fixed abstraction (caps/IPC); the gate is smaller and abstraction-free, and verifying it is a worthy successor goal.
+- **seL4** — the TCB-minimization gold standard with a rich fixed abstraction (caps/IPC). The gate is smaller and abstraction-free, but seL4 is verified and the gate is not, and every POSITRON result also depends on host software that [the gate's size does not count](bench/results/TRUSTED-BASE.md). Verifying the gate is a worthy successor goal.
 - **Unikernels** — specialization decided by humans at build time; POSITRON decides at runtime, per machine, continuously.
 - **Theseus** — state management for live evolution; the no-hidden-state principle of §10.3 is its lesson taken to whole-world scope.
 - **Proof-carrying code** — expensive proof, cheap checking; in POSITRON this lives in the operator's toolbox (§5.2–5.3), not at the platform's front door.

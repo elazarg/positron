@@ -235,9 +235,14 @@ checks HMAC-SHA256 proofs for both peers and derives separate keys for
 each direction using fresh nonces. Frames include sequence, length and
 a JSON object of at most 64 KiB. **On a plain LAN, traffic is visible.**
 Keep the pairing code private and send no secrets. The protocol is
-experimental. It provides no protection from denial of service.
+experimental. Silent connections no longer block the controller. A connection flood still can.
 
 ### External decisions
+
+The relay keeps a receipt for every command in the current boot.
+`connect ADDRESS --receipt N` returns it or states that none exists.
+After Park the relay answers for up to 30 seconds unless a controller
+confirms the final result. Receipts live in memory and end with the relay.
 
 Use `connect ADDRESS --json` for a decision process. It gets one line of
 JSON at connect and one after each accepted action. It must return one
