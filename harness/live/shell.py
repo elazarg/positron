@@ -128,6 +128,32 @@ class Workspace:
         self.functions = {}
         self.files = {}
 
+    def recover_rules(self, table):
+        """Rebuild the installed table only. Never interpret slots as input lines."""
+        if len(table) != 32 * 64:
+            raise ValueError("Expected the entire rule table")
+        rules, functions = {}, {}
+        modes = {mode: verb for verb, (mode, _) in TEXT.items()}
+        modes.update({6: "sum", 8: ""})
+        for offset in range(0, len(table), 64):
+            slot = table[offset:offset + 64]
+            if not any(slot):
+                continue
+            mode, raw, count = struct.unpack_from("<B15sB", slot)
+            name = raw.split(b"\0", 1)[0].decode("ascii")
+            key = name if mode != 8 else "a+b"
+            if (offset != 64 * len(rules) or key in rules or count > 11
+                    or (mode == 7 and name in RESERVED)
+                    or (mode != 7 and name != modes.get(mode))):
+                raise ValueError("Unexpected installed rule")
+            coefficients = list(reversed(struct.unpack_from(f"<{count}i", slot, 17)))
+            if slot != rule(mode, name, coefficients):
+                raise ValueError("Noncanonical installed rule")
+            if mode == 7:
+                functions[key] = coefficients
+            rules[key] = len(rules) + 1
+        self.rules, self.functions = rules, functions
+
     def teach(self, text, key, payload):
         if key not in self.rules and len(self.rules) >= 32:
             return Reply(text + "\nRemote only")

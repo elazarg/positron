@@ -396,6 +396,22 @@ Readiness alone establishes neither client success nor the disposition
 of an outstanding action. A replacement writer would need fresh,
 authenticated machine evidence and exclusive control of the link.
 
+The [RAM handoff](bench/ble_handoff.py) exercises that boundary for
+one scratch operation. A relay owns the link. It cuts a child writer,
+closes its private channel and waits for exit before reconnecting
+and starting the successor. A private journal records intent first.
+Fresh program identity, NEXT and an independently reconstructed request
+tag distinguish the prior read from the planned write. Both cases require
+RAM readback. Only a matching applied write permits a journaled restore.
+The receiver never repeats the uncertain write. This is a one-cut test.
+The relay retains authority and there is no distributed writer election.
+
+The Linux controller and handoff runner take the same advisory lock on
+the open key file. A second copy of the key can bypass this local convention.
+A replacement shell controller checks the running program, sequence and
+input position before rebuilding the installed rule table. The only state
+it recovers is state already represented on the target.
+
 In the [wide version](harness/live/wide.seed) the operator supplies
 the font and a VM program that draws the entire transcript with spans.
 The VM measures its viewport and wraps text at the right edge. It cycles

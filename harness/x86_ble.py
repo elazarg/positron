@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+from contextlib import contextmanager
 import getpass
 import hmac
 import os
@@ -379,8 +380,9 @@ async def command(op, line):
             )
 
 
-def private_key(path):
-    """Read a private operator key on Linux."""
+@contextmanager
+def key_session(path, *, exclusive=True):
+    """Keep a cooperative local writer lock on the open session file."""
     if os.name != "posix":
         raise ValueError("Use the private prompt on this operating system")
     with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as stream:
@@ -391,10 +393,20 @@ def private_key(path):
             or stat.S_IMODE(info.st_mode) != 0o600
         ):
             raise ValueError("Expected your own private mode 0600 key file")
+        if exclusive:
+            import fcntl
+
+            fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
         key = stream.read(17)
-    if len(key) != 16:
-        raise ValueError("Expected a 16-byte key file")
-    return key
+        if len(key) != 16:
+            raise ValueError("Expected a 16-byte key file")
+        yield key
+
+
+def private_key(path):
+    """Read a private operator key on Linux."""
+    with key_session(path, exclusive=False) as key:
+        return key
 
 
 def audio_path():

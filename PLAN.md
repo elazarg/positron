@@ -11,7 +11,7 @@ claim that the operator can always recover: the default RV64 layout could
 lose the port or timer, and several controllers could give the next worker
 a misleading account of an effect. Orders 1a, 1b and 2 below are done on
 QEMU, with the limits listed in the [status table](REVIEW.md#status-after-the-repair).
-Order 3 and the research row have not started.
+Order 3 and the research row are in progress.
 
 | Order | Work and dependency | Evidence to close it |
 |---|---|---|
@@ -21,7 +21,7 @@ Order 3 and the research row have not started.
 | 3 · External worker | Run [E0](#external-operator-track), then E1 and E2 in parallel, then E3. Exercise a hosted two-computer input and display loop with the same recovery rules. | Independent client observations survive worker and relay replacement. An unseen interaction, a disconnect and a healthy run are scored separately. Keep E4 dependent on this external reference. |
 | Alongside 2–3 · Research | [M6 and specialization](REVIEW.md#5-decide-how-far-to-expand) can proceed independently when suitable hardware is available. | Record the first physical RV64 hello separately from device confinement. Score criterion 3 against a tuned, matched baseline. Publish negative outcomes. |
 
-**Status, 16 December 2026.**
+**Status, 17 December 2026.**
 
 - **1a, done on QEMU.** [Thirteen gate defects](bench/results/GATE-RECOVERY.md)
   are reproduced on the earlier gate and covered by booted tests on one,
@@ -56,11 +56,12 @@ Order 3 and the research row have not started.
   comparison separate.
   A [physical observer](bench/results/X86-BLE.md#observer-replacement)
   now reuses the journal and E0 scorer on the live Predator controller.
-  Replacing the observer leaves the sole writer in place. On a disposable
-  terminal, next journal one intent, interrupt after dispatch and recover
-  from authenticated NEXT, receipt and program readback. Keep the old
-  writer fenced. Score a separate client observation before claiming
-  worker or relay replacement on hardware.
+  The [first writer replacement](bench/results/X86-BLE.md#writer-replacement)
+  recovered a 16-byte RAM write from authenticated NEXT, receipt, program
+  digest and readback. It preserved the prompt on one Predator boot.
+  Next interrupt the relay itself, journal the cleanup steps through a
+  second interruption and score an independent client observation.
+  The full RISC-V supervisor still needs a separate x86 port.
 - **Research: specialization measured once.** A
   [matched benchmark](bench/results/SPECIALIZATION-v1.md) against untuned
   and tuned Linux over 30 interleaved blocks found POSITRON faster per

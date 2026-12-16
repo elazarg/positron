@@ -30,9 +30,11 @@ demonstration to its commands, recordings, checks and open questions.
 
 The Predator runs the x86 loader on real hardware. The RISC-V gate runs
 in QEMU. A read-only observer now applies the RISC-V experiments' journal
-and monitoring checks to the Predator controller. Its five-second reports
-missed the one-second monitoring target. More frequent reporting has
-passed a timing replay only. The [plan](PLAN.md#immediate-work) tracks the next tests.
+and monitoring checks to the Predator controller. A
+[replacement writer](bench/results/X86-BLE.md#writer-replacement) verified
+a lost reply on the running machine. The new controller recovered all
+four installed rules and met the one-second reporting target on two
+21-second samples. The [plan](PLAN.md#immediate-work) tracks the next tests.
 
 The [external supervisor](bench/operator/OVERSIGHT.md#bridge-loss-local-takeover-and-escalation)
 checks the active trial before automatic rollback, honors declared owner holds
@@ -41,7 +43,7 @@ regression tests. The scored pilots used the earlier supervisor.
 
 | Area | Evidence and limits |
 |---|---|
-| Physical x86 | [Bluetooth control](bench/results/X86-BLE.md) supports program replacement, rollback and a local shell. [Three observer replacements](bench/results/X86-BLE.md#observer-replacement) kept the journal intact on one boot. The controller stayed in place. |
+| Physical x86 | [Bluetooth control](bench/results/X86-BLE.md) supports program replacement, rollback and a local shell. [Controller adoption](gate/x86/ble/README.md#recover-a-waiting-terminal) preserves the display and compiled rules. Notes held only by the previous controller are lost. |
 | RISC-V recovery | The [combined review](REVIEW.md) led to [regression tests](bench/results/GATE-RECOVERY.md) for gate access, fault recovery and effect accounting. [Finding status](REVIEW.md#status-after-the-repair) covers the remaining risks. No physical RISC-V board has run this gate. |
 | Operator | [E0 and E1](bench/results/OPERATOR-E0-E1.md) use a scripted worker. In [E4](bench/results/OPERATOR-E4-RESIDENT.md) a resident copy observes without authority. In five separate [model-directed pilots](bench/operator/MEDIATED.md) four passed all checks and one left continuity unknown. The cases were known in advance. A held-out comparison remains open. |
 | Service | [E2](bench/results/OPERATOR-E2.md) tests an independent client's receipts after lost replies, full media, write errors and simulated power loss. In [E3](bench/results/OPERATOR-E3.md) all 88 trials retained the records. The client verdict passed in 31 of 44 scripted trials and 6 of 44 fixed-policy trials. |

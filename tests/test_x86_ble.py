@@ -196,6 +196,11 @@ class ProtocolTests(unittest.TestCase):
                 ble.private_key(path)
             path.chmod(0o600)
             self.assertEqual(ble.private_key(path), bytes(16))
+            with ble.key_session(path):
+                with self.assertRaises(BlockingIOError), ble.key_session(path):
+                    self.fail("Second cooperative controller obtained the same key")
+            with ble.key_session(path) as key:
+                self.assertEqual(key, bytes(16))
             link = path.with_name("alias")
             link.symlink_to(path)
             with self.assertRaises(OSError):
@@ -1031,6 +1036,46 @@ class MachineTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ValueError):
             ble.encode(self.key, 1, ble.WRITE, 0, bytes(513))
         self.assertFalse(self.call(packet + b"x"))
+
+    async def test_writer_replacement_fences_a_conflicting_receipt(self):
+        from bench import ble_handoff as hand
+        from harness.live.bridge import Bridge
+
+        class Link:
+            transfer = self.transfer
+
+            async def reconnect(link):
+                self.lib.att_reset()
+
+        await self.op.request()
+        await self.op.write(32768, bytes(8192))
+        await self.op.install(ble.assemble("halt"))
+        halted = await self.op.request(ble.RUN)
+        bridge = Bridge(ble.Operator(Link(), self.key))
+        await bridge.install(sha256(ble.assemble("halt")).hexdigest(), halted.next, wide=True)
+        old = bridge.op
+        before = old.state.next
+        with self.assertRaisesRegex(ValueError, "specified NEXT"):
+            await Bridge(self.op).resume(before + 1, wide=True)
+        with self.assertRaisesRegex(ValueError, "specified NEXT"):
+            await Bridge(self.op).resume(before)
+        self.assertEqual((await old.request()).next, before)
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "handoff.jsonl"
+            with patch.object(old, "write", side_effect=InterruptedError):
+                with self.assertRaises(InterruptedError):
+                    await hand.propose(old, path, before)
+            hand.Journal(path, mode="resume").append("cut")
+            # Another action consumed exactly the number the writer intended.
+            await old.write(hand.SCRATCH, b"Q" * 16)
+            with self.assertRaisesRegex(ValueError, "competing writer"):
+                await hand.reconcile(ble.Operator(Link(), self.key), path)
+            self.assertEqual((await old.request()).next, before + 2)
+            self.assertEqual(await old.read(hand.SCRATCH, 16), b"Q" * 16)
+            with self.assertRaisesRegex(ValueError, "occupied"):
+                await hand.propose(old, Path(root) / "occupied.jsonl", old.state.next)
+            await old.write(hand.SCRATCH, hand.ZERO)
+            self.lib.local_pause()
 
     async def test_datagram_receipt_recovers_over_att(self):
         # Private socket pair stands in for a datagram radio. Both transports

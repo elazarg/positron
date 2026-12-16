@@ -1202,10 +1202,73 @@ The updated controller publishes a completed idle poll when at least
 A [timing replay](../../tests/test_ble_watch.py) applied this schedule to
 both packet-counter captures. Each trace had a publication in every
 one-second bucket from second 1 through second 22 (exclusive). This
-replays timestamps only. The new cadence still needs a live test.
+replays timestamps only. The [later live tests](#writer-replacement)
+measured actual publications after switching controllers.
 The observer did not replace the writer, supervisor, relay or decision
 worker. No RISC-V heartbeat, model, user-visible result or isolation
 claim follows from this check.
+
+## Writer replacement
+
+On 17 December 2026 the ThinkPad replaced a writer while the Predator
+stayed at the wide terminal's input prompt. The [runner](../ble_handoff.py)
+reserved the last 16 bytes of the terminal's scratch area at 40944 after
+reading all zeroes. The parent relay verified the child writer's durable
+intent, sent the marker and killed the child after receiving the reply
+but before delivering it. The parent closed that channel, reaped the
+writer and reconnected. The successor used the private journal and a
+fresh authenticated program digest, instruction position, NEXT and
+receipt. It compared the receipt with the tag computed for the exact
+request. It then checked RAM and recorded a separate intent to restore
+zeroes. It never sent the marker a second time.
+
+| [Recorded cuts](x86-ble/handoff-d1bf4fb/results.json) | NEXT at start | NEXT after verification | Marker writes | Restores |
+|---|---:|---:|---:|---:|
+| QEMU TCG and KVM, before dispatch, once each | 51 | 53 | 0 | 0 |
+| QEMU TCG and KVM, after dispatch, once each | 51 | 56 | 1 | 1 |
+| Predator, after dispatch, once | 214 | 219 | 1 | 1 |
+
+The first physical discovery attempt found no radio after the previous
+controller stopped. There was no journal or request. After the connection
+cleared, NEXT was still 214. From preparation, the writer died at 0.993 s,
+the successor verified NEXT 216 and the receipt for WRITE 215 at 5.985 s
+and the zero check completed at 9.091 s. The private journal verified
+locally. The published projection omits the marker, tags and session
+material, so it cannot independently authenticate the physical events.
+
+The [new controller](../../gate/x86/ble/README.md#recover-a-waiting-terminal)
+read the 32 rule slots in 16 requests. It recovered four installed rules,
+reached NEXT 235 and reported zero transport retries. It left the program
+and display in place. Temporary state held only by the old ThinkPad
+process was lost. This run used the previous loader without fast transfers.
+The new SIGTERM cleanup handler was added after the switch.
+
+Two more observer replacements on that boot covered all 21 one-second
+intervals in each run. There were [31 fresh reports](x86-ble/handoff-d1bf4fb/watch/score.json)
+before restoring the 15 ms interval request and
+[64 afterward](x86-ble/handoff-d1bf4fb/tuned/score.json). The first ready
+report showed a 525 ms poll. The median of the 64 later reported poll
+times was 179 ms. These measurements exclude the gap between controllers.
+
+Rehearse the cuts on the modeled radio, then rescore the live observers.
+Use `--accel kvm` on a host with KVM to repeat the second pair.
+
+```sh
+python3 -m bench.ble_handoff --accel tcg --cut before
+python3 -m bench.ble_handoff --accel tcg --cut after
+for run in watch tuned; do
+    d=bench/results/x86-ble/handoff-d1bf4fb/$run
+    python3 -m bench.ble_watch "$d" | diff -u "$d/score.json" -
+done
+python3 -m unittest tests.test_x86_ble tests.test_ble_live tests.test_ble_watch
+```
+
+All four rehearsals checked the framebuffer for `T 42`, `P 56` and
+`T RAM` across adoption. There was no independent client on the physical
+machine, so client continuity remains **unknown**. The parent relay
+survived each cut. Relay failure, another interruption during cleanup,
+simultaneous writers on different hosts and a full supervisor on x86
+remain untested.
 
 ## Physical evidence and open work
 

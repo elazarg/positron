@@ -18,6 +18,24 @@ class LiveTests(unittest.TestCase):
             reply = self.shell.answer(("help " + topic).strip())
             self.assertEqual(reply.packet(), b"\0" + content.encode("ascii") + b"\0")
 
+    def test_rebuild_canonical_rules_and_reuse_slots(self):
+        packets = [self.shell.answer(s).payload for s in
+                   ("6*7", "f(x)=x*x-2", "upper text", "sum 1 2")]
+        table = b"".join(packets).ljust(2048, b"\0")
+        successor = Workspace()
+        successor.recover_rules(table)
+        self.assertEqual(successor.rules, self.shell.rules)
+        self.assertEqual(successor.functions, self.shell.functions)
+        self.assertEqual(successor.answer("f 5").text, "23")
+        self.assertEqual(successor.answer("f(x)=x*x").slot, 2)
+        self.assertEqual(successor.answer("len hello").slot, 5)
+        before = dict(successor.rules)
+        for bad in (table[:-1], bytes(64) + table[64:], table[:64]*2 + table[128:],
+                    b"\xff" + table[1:], table[:63] + b"x" + table[64:]):
+            with self.assertRaises(ValueError):
+                successor.recover_rules(bad)
+            self.assertEqual(successor.rules, before)
+
     def test_wide_replies_use_the_guest_line_width(self):
         value = "abcdefghijklmnopqrstuvwxyz0123456789"
         reply = self.shell.answer("upper " + value)

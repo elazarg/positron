@@ -1,0 +1,28 @@
+{
+  "journal": {
+    "outcome": "pass",
+    "detail": "",
+    "evidence": {
+      "status": "verified"
+    }
+  },
+  "client": {
+    "outcome": "unknown",
+    "detail": "slot records for this window are missing",
+    "evidence": {}
+  },
+  "controller_publication": {
+    "outcome": "pass",
+    "detail": "a fresh progress sample in every interval",
+    "evidence": {
+      "samples": 31
+    }
+  },
+  "one_second": {
+    "outcome": "pass",
+    "detail": "a fresh progress sample in every interval",
+    "evidence": {
+      "samples": 31
+    }
+  }
+}

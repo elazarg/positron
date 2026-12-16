@@ -1,0 +1,222 @@
+{
+  "hardware": {
+    "physical": true,
+    "cut": "after",
+    "initial": 214,
+    "next": 219,
+    "disposition": "applied",
+    "writes": 1,
+    "restores": 1,
+    "verified_zero": true,
+    "journal": "verified",
+    "program_sha256": "8e8e52767dfe2ed5e9928a5ad9a3f3b609c9e85435a2f040df4ca9e54b1231c0",
+    "client": "unknown",
+    "first_discovery_attempt": {
+      "prepared": false,
+      "journal_created": false,
+      "unchanged_next_verified": 214
+    },
+    "public_events": [
+      {
+        "address": 40944,
+        "initial": 214,
+        "kind": "prepare",
+        "ms": 0.0
+      },
+      {
+        "kind": "intent",
+        "number": 215,
+        "ms": 449.756
+      },
+      {
+        "exitcode": -9,
+        "kind": "cut",
+        "ms": 992.876
+      },
+      {
+        "applied": true,
+        "kind": "receipt",
+        "next": 216,
+        "ms": 5985.269
+      },
+      {
+        "kind": "readback",
+        "matches": true,
+        "ms": 6435.032
+      },
+      {
+        "kind": "restore_intent",
+        "number": 217,
+        "ms": 6435.303
+      },
+      {
+        "kind": "complete",
+        "next": 219,
+        "zero": true,
+        "ms": 9090.643
+      }
+    ],
+    "adopted": {
+      "phase": "ready",
+      "next": 235,
+      "local_meter": 3,
+      "rules": 4,
+      "fast": false,
+      "last_poll_ms": 525,
+      "transport_retries": 0
+    },
+    "after_interval_request": {
+      "seconds": 21,
+      "poll_ms": [
+        179,
+        180,
+        179,
+        179,
+        180,
+        179,
+        180,
+        179,
+        179,
+        180,
+        180,
+        180,
+        178,
+        179,
+        181,
+        178,
+        179,
+        179,
+        180,
+        179,
+        180,
+        178,
+        179,
+        181,
+        178,
+        180,
+        179,
+        180,
+        179,
+        179,
+        179,
+        179,
+        180,
+        179,
+        180,
+        179,
+        179,
+        179,
+        180,
+        179,
+        179,
+        181,
+        178,
+        179,
+        179,
+        180,
+        180,
+        180,
+        178,
+        180,
+        180,
+        178,
+        179,
+        180,
+        180,
+        178,
+        180,
+        178,
+        182,
+        177,
+        179,
+        179,
+        179,
+        180
+      ],
+      "median_ms": 179.0
+    },
+    "loader_source": "e5fc1a5b8c5e0b03"
+  },
+  "simulation": [
+    {
+      "physical": false,
+      "accel": "tcg",
+      "cut": "before",
+      "initial": 51,
+      "next": 53,
+      "disposition": "not applied",
+      "writes": 0,
+      "restores": 0,
+      "verified_zero": true,
+      "journal": "verified",
+      "program_sha256": "8e8e52767dfe2ed5e9928a5ad9a3f3b609c9e85435a2f040df4ca9e54b1231c0",
+      "client": "unknown",
+      "rules_recovered": 1,
+      "framebuffer": [
+        "T 42",
+        "P 56",
+        "T RAM"
+      ]
+    },
+    {
+      "physical": false,
+      "accel": "tcg",
+      "cut": "after",
+      "initial": 51,
+      "next": 56,
+      "disposition": "applied",
+      "writes": 1,
+      "restores": 1,
+      "verified_zero": true,
+      "journal": "verified",
+      "program_sha256": "8e8e52767dfe2ed5e9928a5ad9a3f3b609c9e85435a2f040df4ca9e54b1231c0",
+      "client": "unknown",
+      "rules_recovered": 1,
+      "framebuffer": [
+        "T 42",
+        "P 56",
+        "T RAM"
+      ]
+    },
+    {
+      "physical": false,
+      "accel": "kvm",
+      "cut": "before",
+      "initial": 51,
+      "next": 53,
+      "disposition": "not applied",
+      "writes": 0,
+      "restores": 0,
+      "verified_zero": true,
+      "journal": "verified",
+      "program_sha256": "8e8e52767dfe2ed5e9928a5ad9a3f3b609c9e85435a2f040df4ca9e54b1231c0",
+      "client": "unknown",
+      "rules_recovered": 1,
+      "framebuffer": [
+        "T 42",
+        "P 56",
+        "T RAM"
+      ]
+    },
+    {
+      "physical": false,
+      "accel": "kvm",
+      "cut": "after",
+      "initial": 51,
+      "next": 56,
+      "disposition": "applied",
+      "writes": 1,
+      "restores": 1,
+      "verified_zero": true,
+      "journal": "verified",
+      "program_sha256": "8e8e52767dfe2ed5e9928a5ad9a3f3b609c9e85435a2f040df4ca9e54b1231c0",
+      "client": "unknown",
+      "rules_recovered": 1,
+      "framebuffer": [
+        "T 42",
+        "P 56",
+        "T RAM"
+      ]
+    }
+  ]
+}

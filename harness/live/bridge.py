@@ -34,10 +34,7 @@ class Bridge:
         else:
             require(state.state == "halted" and state.next == next_number and
                     previous == health["program_sha256"], "Unexpected previous program")
-        usb, wifi = (row[0] for row in health["pci"])
-        self.term = terminal(usb, wifi, wide=wide)
-        info = f"USB {ui.rows(usb, wifi)[0][1]}\nBLE {health['bluetooth_usb']}\nWIFI {ui.rows(usb, wifi)[6][1]}"
-        self.workspace = Workspace(info)
+        self.prepare(health, wide)
         self.progress("installing")
         started = time.monotonic()
         active = await self.op.replace(self.term.code, READY)
@@ -58,6 +55,27 @@ class Bridge:
                 "Command changed during startup")
         size = len(self.term.code) + len(self.term.assets)
         self.install_bytes_per_s = round(size / (time.monotonic() - started), 1)
+        self.progress("ready")
+
+    def prepare(self, health, wide):
+        usb, wifi = (row[0] for row in health["pci"])
+        self.term = terminal(usb, wifi, wide=wide)
+        info = f"USB {ui.rows(usb, wifi)[0][1]}\nBLE {health['bluetooth_usb']}\nWIFI {ui.rows(usb, wifi)[6][1]}"
+        self.workspace = Workspace(info)
+
+    async def resume(self, next_number, *, wide=False):
+        """Adopt an existing key wait. No code, RAM or screen writes."""
+        state, health = await monitor.sample(self.op)
+        require(health and health.get("trial_pending") is False, "Expected version 2")
+        self.prepare(health, wide)
+        require(state.next == next_number and not state.staged
+                and health["program_sha256"] == self.term.digest.hex()
+                and state.state == "waiting" and state.pc == self.term.key_pc + 1,
+                "Expected the known terminal waiting at the specified NEXT")
+        self.progress("recovering")
+        self.workspace.recover_rules(await self.op.read(36864, 32 * 64))
+        # A submission can arrive during readback. step handles it normally.
+        self.local_meter = state.value
         self.progress("ready")
 
     async def step(self):

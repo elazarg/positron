@@ -4,6 +4,7 @@ import argparse
 import asyncio
 import json
 import os
+import signal
 import sys
 import tempfile
 import time
@@ -22,8 +23,18 @@ def publish(path, record):
 
 
 async def main(args):
+    with ble.key_session(args.key_file) as key:
+        loop = asyncio.get_running_loop()
+        loop.add_signal_handler(signal.SIGTERM, asyncio.current_task().cancel)
+        try:
+            return await serve(args, key)
+        finally:
+            loop.remove_signal_handler(signal.SIGTERM)
+
+
+async def serve(args, key):
     link = ble.Bluetooth(args.address)
-    op = ble.Operator(link, ble.private_key(args.key_file))
+    op = ble.Operator(link, key)
     last = None
 
     def progress(phase):
@@ -43,8 +54,15 @@ async def main(args):
     try:
         progress("connecting")
         await link.reconnect()
-        await bridge.install(args.previous_sha256, args.replace_halted_at, wide=args.wide)
+        if args.resume_waiting_at is not None:
+            await bridge.resume(args.resume_waiting_at, wide=args.wide)
+        else:
+            await bridge.install(args.previous_sha256, args.replace_halted_at, wide=args.wide)
         await bridge.serve()
+    except asyncio.CancelledError:
+        # Let BlueZ release the link before another operator scans for it.
+        progress("stopped")
+        raise
     except (OSError, ValueError, EOFError):
         progress("stopped")
         # Transport exceptions and old command errors may include identifiers
@@ -61,7 +79,10 @@ if __name__ == "__main__":
     parser.add_argument("--status-file", type=Path, help="new private path for aggregate status only")
     parser.add_argument("--address")
     parser.add_argument("--wide", action="store_true", help="use the screen and span instructions")
-    parser.add_argument("--replace-halted-at", type=int, metavar="NEXT")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--replace-halted-at", type=int, metavar="NEXT")
+    mode.add_argument("--resume-waiting-at", type=int, metavar="NEXT",
+                      help="adopt the existing prompt and installed rules without reinstalling")
     parser.add_argument("--previous-sha256", help="verified digest of a disposable halted program")
     args = parser.parse_args()
     if (args.replace_halted_at is None) != (args.previous_sha256 is None):
@@ -70,5 +91,7 @@ if __name__ == "__main__":
         parser.error("Choose an unused status path")
     try:
         raise SystemExit(asyncio.run(main(args)))
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, asyncio.CancelledError):
         pass
+    except BlockingIOError:
+        parser.exit(1, "Another controller holds this session.\n")

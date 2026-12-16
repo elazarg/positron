@@ -739,6 +739,45 @@ memory is finite. Uploaded programs have no native execution, general
 device writes or DMA authority. Adding an arbitrary new device driver
 still needs a new grant mechanism.
 
+## Recover a waiting terminal
+
+The Linux controller can adopt a known terminal at its input prompt
+without reinstalling or redrawing it. Use the same boot key and match
+the original choice of `--wide`. Stop the old controller first. Its
+temporary notes and functions without installed slots will be lost.
+Keep the target on and leave the prompt idle. Use a fresh status path.
+
+```sh
+uv run --no-project --with bleak==3.1.0 python -m harness.x86_ble --key-file "$key" -c status
+# Set next to the authenticated NEXT just read.
+uv run --no-project --with bleak==3.1.0 python -m harness.live --key-file "$key" --wide \
+    --resume-waiting-at "$next" --status-file "$XDG_RUNTIME_DIR/positron-adopted.json"
+```
+
+The replacement checks the digest and keyboard instruction, rejects a
+trial or staged upload and reads only the 32 installed rule slots. These
+16 authenticated reads advance NEXT. Invalid tables stop adoption.
+An interrupted adoption needs a fresh status check. A resumed shell has
+fresh host counters. Program counters, display, draft and learned rules
+remain on the target. A killed process can leave a Bluetooth connection
+open until the 45-second idle timeout. Normal SIGTERM now requests cleanup.
+
+For the separate [lost-reply experiment](../../../bench/results/X86-BLE.md#writer-replacement),
+run `python3 -m bench.ble_handoff --cut after` or `--cut before` in QEMU.
+Physical mode writes a scratch marker and restores it. It requires a
+waiting wide terminal, no competing operator and an unused private journal
+directory. To reproduce the after-dispatch cut before adopting the terminal,
+run the following command with its current NEXT.
+
+```sh
+uv run --no-project --with bleak==3.1.0 python -m bench.ble_handoff --cut after \
+    --key-file "$key" --at "$next" --directory "$XDG_RUNTIME_DIR/positron-cut-1"
+```
+
+Use the returned NEXT for adoption. On failure retain the private journal
+and inspect the actual machine. Never assume cleanup succeeded after a
+second interruption. Other clients with the same key can interfere.
+
 ## Protocol and limits
 
 One GATT characteristic under the [service UUID](../../../harness/x86_ble.py)
