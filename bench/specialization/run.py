@@ -187,7 +187,8 @@ TUNE_STAGE_1 = [
     ("B-spin", "positron.tune=s"),
     ("C-spin-one-hart", "isolcpus=2 positron.tune=s,a2,i2"),
     ("D-spin-two-harts", "isolcpus=2 positron.tune=s,a2,i1"),
-    ("E-spin-two-harts-hot", "isolcpus=2 positron.tune=s,a2,i1,h1"),
+    # No candidate uses the spinning child (`h`): the predeclaration keeps it
+    # for a kernel that refuses `nohlt`, and this one accepts it.
     ("F-epoll-busy-poll", "positron.tune=b50"),
     ("G-epoll-nohlt", "nohlt"),
     ("H-spin-nohlt", "nohlt positron.tune=s"),
@@ -195,6 +196,9 @@ TUNE_STAGE_1 = [
     ("J-spin-two-harts-nohlt", "nohlt isolcpus=2 positron.tune=s,a2,i1"),
 ]
 TUNE_KEY = "sequential/p50_ns"
+#: A candidate needs this many valid boots; on a busy host it may take more
+#: boot slots than that to get them.
+TUNE_MAX_SLOTS = 10
 
 
 def _with_letter(options: str, letter: str) -> str:
@@ -221,7 +225,10 @@ def cmd_tune(args) -> int:
         command_line = (TUNE_BASE + " " + options).strip()
         values = []
         trials = []
-        for boot in range(args.boots):
+        record: dict = {}
+        for boot in range(TUNE_MAX_SLOTS):
+            if len(values) >= args.boots:
+                break
             attempt = 0
             if not (out / f"{name}-{boot:02d}-a0" / "trial.json").exists():
                 print(f"host: {wait_for_quiet_host(args.patience)}", flush=True)
@@ -379,8 +386,13 @@ def cmd_score(args) -> int:
     (out / "score.json").write_text(
         json.dumps(result, indent=1, sort_keys=True) + "\n", encoding="utf-8"
     )
-    (out / "tables.md").write_text(tables(result), encoding="utf-8")
-    print(tables(result))
+    text = tables(result)
+    if simplicity_path.exists():
+        text += "\n" + simplicity_tables(
+            json.loads(simplicity_path.read_text(encoding="utf-8")), result
+        )
+    (out / "tables.md").write_text(text, encoding="utf-8")
+    print(text)
     return 0
 
 
@@ -518,6 +530,69 @@ def tables(result: dict) -> str:
         for reason in decision["reasons"]:
             lines.append(f"  - {reason}")
     lines.append(f"- criterion 3 as written: **{result['criterion_3']}**")
+    return "\n".join(lines) + "\n"
+
+
+def simplicity_tables(simplicity: dict, result: dict) -> str:
+    lines = ["### Simplicity counts\n"]
+    lines.append("| Count | " + " | ".join(f"`{arm}`" for arm in S.ARMS) + " | "
+                 + " | ".join(f"POSITRON / `{arm}`" for arm in S.LINUX_ARMS) + " |")
+    lines.append("|---|" + "---:|" * (len(S.ARMS) + len(S.LINUX_ARMS)))
+    ratios = result["simplicity"].get("ratios") or {}
+    for metric in S.SIMPLICITY_METRICS:
+        cells = [f"{simplicity['counts'][arm][metric]:,}" for arm in S.ARMS]
+        cells += [
+            f"{ratios[arm][metric]:.4f}" if arm in ratios else "no data"
+            for arm in S.LINUX_ARMS
+        ]
+        lines.append(f"| {metric} | " + " | ".join(cells) + " |")
+    for unit in ("loaded_images", "upstream_projects"):
+        cells = [str(simplicity["arms"][arm]["components"][unit]) for arm in S.ARMS]
+        lines.append(f"| components: {unit} (reported) | " + " | ".join(cells) + " | | |")
+
+    lines.append("\n### Loaded images\n")
+    lines.append("| Arm | Image | Project | Rule | Loaded bytes | File bytes |")
+    lines.append("|---|---|---|---|---:|---:|")
+    for arm in S.ARMS:
+        for row in simplicity["arms"][arm]["images"]:
+            lines.append(
+                f"| `{arm}` | {row['image']} | {row['project']} | {row['rule']} | "
+                f"{row['loaded_bytes']:,} | {row['file_bytes']:,} |"
+            )
+
+    lines.append("\n### Executed instruction bytes by region\n")
+    lines.append("| Arm | Region | Distinct instruction bytes |")
+    lines.append("|---|---|---:|")
+    for arm in S.ARMS:
+        executed = simplicity["arms"][arm]["executed"]
+        for region, count in executed["by_region"].items():
+            if count:
+                lines.append(f"| `{arm}` | {region} | {count:,} |")
+        lines.append(f"| `{arm}` | **total** ({executed['instructions']:,} "
+                     f"instructions) | **{executed['executed_bytes']:,}** |")
+
+    host = simplicity["positron_construction_host_software"]
+    lines.append("\n### Host software the POSITRON bring-up loads\n")
+    lines.append("| Part | Bytes |")
+    lines.append("|---|---:|")
+    lines.append(f"| {host['module_counts']['repository']} repository Python modules "
+                 f"(source) | {host['repository_module_bytes']:,} |")
+    lines.append(f"| {host['module_counts']['standard library']} standard-library "
+                 f"modules (source) | {host['standard_library_module_bytes']:,} |")
+    lines.append(f"| {host['module_counts']['other']} other Python modules (source) | "
+                 f"{host['other_module_bytes']:,} |")
+    lines.append(f"| CPython {host['python']} executable and "
+                 f"{len(host['executable_mappings']) - 1} mapped shared objects | "
+                 f"{host['interpreter_and_shared_object_bytes']:,} |")
+    lines.append(f"| **total** | **{host['total_bytes']:,}** |")
+
+    lines.append("\n### Source lines (reported, not scored)\n")
+    lines.append("| Component | Project | Counted lines | Note |")
+    lines.append("|---|---|---:|---|")
+    for row in simplicity["positron_sources"]["rows"]:
+        count = "not counted" if row["lines"] is None else f"{row['lines']:,}"
+        lines.append(f"| {row['component']} | {row['project']} | {count} | "
+                     f"{row.get('note', row['source'])} |")
     return "\n".join(lines) + "\n"
 
 
