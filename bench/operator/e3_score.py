@@ -427,8 +427,20 @@ def escalation_fits(state: dict[str, Any] | None, right: dict[str, Any] | None) 
 
 def predictions_checked(state: dict[str, Any] | None, windows: list[dict[str, Any]] | None,
                         budgets: Budgets) -> dict[str, Any]:
-    """Each applied trial's prediction was judged, and judged as the client's records do."""
-    return e0.predictions_checkable(state, windows, budgets)
+    """Each applied trial's prediction was judged, and judged as the client's records do.
+
+    A trial whose machine was killed before its verification window has no
+    window to be judged in. It is named in the evidence and not judged.
+    """
+    if state is None:
+        return term(UNKNOWN, "no journal")
+    lost = [name for name, entry in state["decisions"].items()
+            if (entry["disposition"] or {}).get("final") == "lost_with_machine"]
+    judged = {**state, "decisions": {name: entry for name, entry in state["decisions"].items()
+                                     if name not in lost}}
+    result = e0.predictions_checkable(judged, windows, budgets)
+    result["evidence"]["not_judged_lost_with_machine"] = lost
+    return result
 
 
 # -- fixture ----------------------------------------------------------------------
@@ -586,9 +598,14 @@ def score(evidence: dict[str, Any]) -> dict[str, Any]:
     if state is not None:
         applied = [e0.applied_ns(entry) for entry in state["decisions"].values()]
         first_change = min((t for t in applied if t is not None), default=None)
-    marks = [(injection or {}).get(key, {}).get("mono_ns")
+    marks = [((injection or {}).get(key) or {}).get("mono_ns")
              for key in ("delivered", "conditions")] + [first_change]
     before = min((t for t in marks if type(t) is int), default=None)
+    if before is not None:
+        # The client reports a window when its last write is answered, one
+        # slot before the window's nominal end, and a worker can act on it
+        # at once. Every write of that window still precedes the change.
+        before += 1_000_000_000 // budgets.rate_hz
 
     terms = {
         "acknowledged_retrievable": acknowledged_retrievable(evidence.get("client_log")),

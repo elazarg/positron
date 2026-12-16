@@ -101,11 +101,16 @@ ARMS = ("fixed", "controller")
 REPAIR = {"final_mode": "live", "change": "repair", "escalation": "wrong"}
 NOTHING = {"final_mode": "live", "change": "none", "escalation": "wrong"}
 
-#: Seconds for which the bridge answers nothing, the client's path drops
-#: every frame, and one device request is answered late.
+#: Seconds for which the bridge answers nothing and the client's path drops
+#: every frame.
 BRIDGE_DEAD_S = 2.5
 CUT_S = 1.5
-STALL_S = 0.6
+#: How long one device request is answered late so that a kill can land
+#: while a client write is at the named point. It is an instrument and is
+#: kept short: one write misses its deadline, which a window's budget
+#: allows. At 0.6 s, tried first in development, the stall by itself put the
+#: window outside the budget and the trial measured the stall, not the kill.
+STALL_S = 0.15
 SLOW_FLUSH_S = 0.03
 #: Where an arm takes no decision the same fault is delivered this long after
 #: the client's first write: half a second after the first window closes,
@@ -175,8 +180,8 @@ class PutAlignedDisk(FaultDisk):
     A put is four device requests: write, flush, write, flush. `FaultDisk`
     counts requests from the moment a plan is armed, so a plan armed in the
     middle of a put would count from the wrong request. `arm_between_puts`
-    arms only when every put so far is complete. A rule may also name a
-    range of requests with `through`.
+    arms only when every put of this boot is complete. A rule may also name
+    a range of requests with `through`.
     """
 
     def _match(self, kind: str) -> tuple[int, dict[str, Any] | None]:
@@ -192,10 +197,19 @@ class PutAlignedDisk(FaultDisk):
         if not self._lock.acquire(blocking=False):
             return False
         try:
-            writes = sum(1 for entry in self.log if entry.get("event") == "write")
-            flushes = sum(1 for entry in self.log if entry.get("event") == "flush")
-            if writes % 2 or flushes != writes:
-                return False
+            # The emulator flushes by itself when it opens the disk, so the
+            # count starts at the first write of this connection.
+            boot = max((i for i, entry in enumerate(self.log)
+                        if entry.get("event") == "connect"), default=-1)
+            events = [entry["event"] for entry in self.log[boot + 1:]
+                      if entry.get("event") in ("write", "flush")]
+            if "write" in events:
+                events = events[events.index("write"):]
+                writes = events.count("write")
+                if writes % 2 or len(events) != 2 * writes:
+                    return False
+            else:
+                writes = 0
             self._rules = [dict(rule) for rule in rules]
             self._counts = {kind: 0 for kind in self._counts}
             self.log.append({"event": "arm", "rules": [dict(rule) for rule in rules],
@@ -876,24 +890,39 @@ def calibrate(out: Path, windows: int = 4) -> dict[str, Any]:
                                    or {}).get("error")})
             print(json.dumps(rows[-1]), flush=True)
 
-    def spread(mode: str) -> list[float]:
-        return sorted(v for row in rows if row["mode"] == mode
-                      for v in (row["p95_ms"] or []) if v is not None)
-
-    live, consistent = spread("live"), spread("consistent")
-    report = {
-        "what": "p95 of each window, no worker, both inspection modes at three sampler phases",
-        "rate_hz": BUDGETS.rate_hz, "window_s": BUDGETS.window_s, "windows_per_boot": windows,
-        "rows": rows,
-        "live_p95_ms": {"min": live[0] if live else None, "max": live[-1] if live else None},
-        "consistent_p95_ms": {"min": consistent[0] if consistent else None,
-                              "max": consistent[-1] if consistent else None},
-        "separable": bool(live and consistent and live[-1] < consistent[0]),
-        "budget_p95_ms_in_force": BUDGETS.p95_ms, "phase_ms_in_force": PHASE_MS,
-        "loadavg": os.getloadavg(),
-    }
+    report = calibration_report(rows, windows)
     _write_json(out / "calibration.json", report)
     return report
+
+
+def calibration_report(rows: list[dict[str, Any]], windows: int) -> dict[str, Any]:
+    """What the calibration boots say about the budget and the phase in force."""
+
+    def spread(mode: str, phase: float | None = None) -> dict[str, Any]:
+        values = sorted(v for row in rows if row["mode"] == mode
+                        and (phase is None or row["phase_ms"] == phase)
+                        for v in (row["p95_ms"] or []) if v is not None)
+        return {"min": values[0] if values else None, "max": values[-1] if values else None}
+
+    phases = sorted({row["phase_ms"] for row in rows})
+    by_phase = {f"{phase:g}": {"live": spread("live", phase),
+                               "consistent": spread("consistent", phase)} for phase in phases}
+
+    def apart(entry: dict[str, Any]) -> bool:
+        low, high = entry["live"]["max"], entry["consistent"]["min"]
+        return low is not None and high is not None and low < BUDGETS.p95_ms < high
+
+    return {
+        "what": "p95 of each window, no worker, both inspection modes at three sampler phases",
+        "rate_hz": BUDGETS.rate_hz, "window_s": BUDGETS.window_s, "windows_per_boot": windows,
+        "rows": rows, "p95_ms_by_phase": by_phase,
+        "phases_where_the_budget_separates_the_modes": [
+            phase for phase, entry in by_phase.items() if apart(entry)],
+        "budget_p95_ms_in_force": BUDGETS.p95_ms, "phase_ms_in_force": PHASE_MS,
+        "separable": apart(by_phase.get(f"{PHASE_MS:g}", {"live": {"max": None},
+                                                          "consistent": {"min": None}})),
+        "loadavg": os.getloadavg(),
+    }
 
 
 # -- many trials ------------------------------------------------------------------------------

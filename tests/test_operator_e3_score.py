@@ -186,7 +186,7 @@ def repaired() -> dict:
         "sampler": sampler(), "journal": journal.evidence(),
         "final_state": {"supervisor": summary_state(reconstruct(journal.records)),
                         "machine": {"status": "read", "revision": 2}},
-        "observations": observations, "injection": {"boots": []},
+        "observations": observations, "injection": {"delivered": None, "error": None},
         "boots": [{"name": "b1", "folder": "boot-1", "history": history}],
     }
 
@@ -511,6 +511,15 @@ class DecisionTerms(Outcomes):
         fixed = Journal().launch().end()
         self.outcome(s.predictions_checked(reconstruct(fixed.records), windows_of(good), BUDGETS),
                      s.NA)
+        # An applied trial with no outcome recorded is unknown, unless its
+        # machine was killed before any window could judge it.
+        open_ = Journal().launch().worker(1).at(5.5).trial("g1-d1", 1, 1).applied("g1-d1", 2)
+        self.outcome(s.predictions_checked(reconstruct(open_.records), windows_of(good), BUDGETS),
+                     s.UNKNOWN)
+        open_.add("disposition", decision="g1-d1", final="lost_with_machine", actor="supervisor")
+        term = self.outcome(s.predictions_checked(reconstruct(open_.records), windows_of(good),
+                                                  BUDGETS), s.NA)
+        self.assertEqual(term["evidence"]["not_judged_lost_with_machine"], ["g1-d1"])
 
 
 class FixtureTerms(Outcomes):
