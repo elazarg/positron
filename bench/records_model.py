@@ -122,7 +122,8 @@ class Service:
             return answer(rf.UNCERTAIN)
         entry = self.index.get(ident)
         if entry is None:
-            return answer(rf.NOT_FOUND)
+            # A store that was never read cannot be said to lack anything.
+            return answer(rf.IO_ERROR if self.state & rf.STATE_DEVICE_LOST else rf.NOT_FOUND)
         try:
             area = self.disk.read(rf.slot_sector(entry["slot"]) * rf.SECTOR, rf.RECORD_BYTES)
         except DiskError:

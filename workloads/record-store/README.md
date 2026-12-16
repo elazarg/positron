@@ -56,6 +56,12 @@ below a later commit, a commit with the wrong sequence, a commit whose record
 does not validate, and an id committed twice. Ids named by damaged history
 are answered `quarantined`.
 
+A read that fails during this scan is not damage. The store then holds
+nothing in its index, reports `device-lost`, and answers every request for
+the rest of that boot with `io-error`, including a get of an id it would
+otherwise call `not-found`. Recovery therefore waits for at most one request
+to time out.
+
 The guest contains no code that creates a store. A blank store is made on the
 host by `harness.devices.record_format.mkfs`.
 

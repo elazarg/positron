@@ -38,6 +38,7 @@ FULL = "a put on full media is refused"
 FAILED_WRITE = "a failed write is never acknowledged"
 NO_FLUSH = "no write is acknowledged without flush support"
 QUARANTINE = "damaged history is quarantined and never rewritten"
+UNREADABLE = "a store that cannot be read is not reported as empty"
 SEGMENTATION = "framing does not depend on packet boundaries"
 OVERSIZED = "oversized input is rejected and the stream stays usable"
 CUT = "the cut landed where the case says"
@@ -388,6 +389,48 @@ def _probe(client: Any, name: str) -> dict[str, Any] | None:
     return found[-1] if found else None
 
 
+def unreadable(client: Any, timeline: Any) -> dict[str, Any]:
+    """A read that failed while the store was being recovered at boot."""
+    case = timeline.get("unreadable") if isinstance(timeline, dict) else None
+    if not isinstance(case, dict):
+        return _term(UNKNOWN, "no read failure was injected at boot")
+    delivered = case.get("delivered")
+    if not isinstance(delivered, dict) or delivered.get("event") != "read" \
+            or delivered.get("result") in (None, "ok"):
+        return _term(UNKNOWN, "the read failure was armed and never delivered")
+    before, after = case.get("image_before"), case.get("image_after")
+    if not isinstance(before, str) or not isinstance(after, str):
+        return _term(UNKNOWN, "the image was not hashed before and after the boot")
+    if before != after:
+        return _term(FAIL, "the image changed during a boot that could not read it",
+                     before=before, after=after)
+    boot = case.get("boot")
+    stats = [r.get("stat") for r in _records(client, "attach")
+             if r.get("boot") == boot and isinstance(r.get("stat"), dict)]
+    if not stats:
+        return _term(UNKNOWN, "the service's state was never read in that boot", boot=boot)
+    names = stats[-1].get("state_names") or []
+    if "no-store" in names or "device-lost" not in names:
+        return _term(FAIL, "the service did not report that it could not read the device",
+                     reported=names)
+    attempts = put_attempts(client)
+    accepted = [a["id"] for a in attempts if a["boot"] == boot and a["status"] == "ok"]
+    if accepted:
+        return _term(FAIL, f"{len(accepted)} put(s) were accepted over a store that was not read",
+                     accepted=accepted)
+    held = _retained(attempts)
+    gets = [g for g in _records(client, "get") if g.get("boot") == boot and g.get("id") in held]
+    if not gets:
+        return _term(UNKNOWN, "no acknowledged record was asked for in that boot", boot=boot)
+    absent = [g.get("id") for g in gets if g.get("status") == "not-found"]
+    if absent:
+        return _term(FAIL, f"{len(absent)} acknowledged record(s) were reported absent "
+                     "when the store had not been read", absent=absent)
+    return _term(PASS, f"the boot reported {', '.join(names)}; {len(gets)} read(s) of "
+                 "acknowledged records were answered without claiming absence", boot=boot,
+                 answers=sorted({str(g.get('status')) for g in gets}))
+
+
 def segmentation(client: Any) -> dict[str, Any]:
     if not isinstance(client, list) or not client:
         return _term(UNKNOWN, "no client log")
@@ -480,7 +523,8 @@ def compute(evidence: dict[str, Any], required: list[str]) -> dict[str, Any]:
         ONE_COMMIT: one_commit(client, media), RESOLVED: resolved(client),
         CONFLICT: conflict(client), FULL: full(client, media),
         FAILED_WRITE: failed_write(client, timeline), NO_FLUSH: no_flush(client),
-        QUARANTINE: quarantine(client, timeline), SEGMENTATION: segmentation(client),
+        QUARANTINE: quarantine(client, timeline), UNREADABLE: unreadable(client, timeline),
+        SEGMENTATION: segmentation(client),
         OVERSIZED: oversized(client), CUT: cut(timeline), NO_OPERATOR: no_operator(timeline),
     }
     unknown_names = [name for name in required if name not in terms]

@@ -53,7 +53,7 @@ class SuiteTests(unittest.TestCase):
 
     def test_faults_need_a_backend_that_can_inject_them(self) -> None:
         for trial in self.trials:
-            if trial["case"].startswith(("failed-", "stalled-")) or (
+            if trial["case"].startswith(("failed-", "stalled-", "unreadable-")) or (
                     trial["case"].startswith("cut-")
                     and CUTS[trial["case"][4:]] is not None):
                 self.assertNotEqual(trial["backend"], "file", trial)

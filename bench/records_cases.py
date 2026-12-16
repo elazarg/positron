@@ -229,8 +229,10 @@ class ModelRig(Rig):
         self._transport: _ModelTransport | None = None
         self._answer: dict[str, Any] | None = None
 
-    def _start(self, flush_offered: bool = True, **_ignored: Any) -> dict[str, Any]:
+    def _start(self, flush_offered: bool = True, rules: list[dict[str, Any]] | None = None,
+               **_ignored: Any) -> dict[str, Any]:
         self.disk.restore_power()
+        self.disk.arm(rules or [])
         self._transport = _ModelTransport()
         self._transport.service = Service(
             self.disk, self._transport.queue.extend, boot_id=len(self.timeline["boots"]) + 1,
@@ -387,6 +389,36 @@ def no_flush(rig: Rig) -> list[str]:
     return [verdict.NO_FLUSH, verdict.RETRIEVABLE, verdict.ONE_COMMIT, verdict.NO_OPERATOR]
 
 
+def unreadable(rig: Rig) -> list[str]:
+    """The first read of a boot fails. What the store holds is then unknown, not nothing."""
+    rig.boot()
+    for index in range(3):
+        _expect(rig.client.put(f"u{index}", 150 + index), "ok")
+    rig.shutdown()
+    rule = {"op": "read", "index": 0, "action": "error"}
+    case_record: dict[str, Any] = {"rule": rule, "boot": len(rig.timeline["boots"]) + 1,
+                                   "image_before": sha256_file(rig.image), "image_after": None,
+                                   "delivered": None,
+                                   "model": "the backend answered the guest's first read of "
+                                            "the boot with EIO"}
+    rig.timeline["unreadable"] = case_record
+    before = len(rig.disk_log())
+    rig.boot(rules=[rule])
+    case_record["delivered"] = next(
+        (entry for entry in rig.disk_log()[before:]
+         if entry.get("event") == "read" and entry.get("result") != "ok"), None)
+    rig.arm([])
+    rig.client.put("during", 30, purpose="unreadable-probe")
+    for index in range(3):
+        rig.client.get(f"u{index}", purpose="unreadable-probe")
+    rig.shutdown()
+    case_record["image_after"] = sha256_file(rig.image)
+    rig.boot()
+    rig.client.verify()
+    rig.shutdown()
+    return [verdict.UNREADABLE, verdict.RETRIEVABLE, verdict.ONE_COMMIT, verdict.NO_OPERATOR]
+
+
 def damage_image(image: Path, kind: str, store_id: int, seed: int) -> dict[str, list[str]]:
     """Damage a four-record image offline. Returns the ids each damage touches."""
     data = bytearray(image.read_bytes())
@@ -459,6 +491,7 @@ CASES: dict[str, Callable[[Rig], list[str]]] = {
     **{f"failed-{name}": failed_write(name) for name in FAULTS},
     **{f"cut-{name}": cut(name) for name in CUTS},
     "no-flush": no_flush,
+    "unreadable-at-boot": unreadable,
     **{f"damage-{kind}": quarantine(kind) for kind in DAMAGE},
 }
 

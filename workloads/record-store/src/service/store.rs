@@ -150,6 +150,8 @@ pub struct Store {
     pub anomalies: u32,
     index: &'static mut [Entry],
     count: usize,
+    /// A read failed during recovery, so the index says nothing about the disk.
+    unrecovered: bool,
     /// A record whose commit marker was issued and whose fate is not known.
     pending: Option<Entry>,
     /// The record area and commit sector of the put in hand, kept so that a
@@ -169,6 +171,7 @@ impl Store {
             anomalies: 0,
             index,
             count: 0,
+            unrecovered: false,
             pending: None,
             keep,
         }
@@ -208,12 +211,26 @@ impl Store {
         }
     }
 
+    /// A read failed during recovery. What the disk holds is unknown, which
+    /// is different from a disk with no store or no records: forget the part
+    /// that was read, give the device up for this boot and say so. This also
+    /// bounds recovery to one request that times out.
+    fn abandon_recovery(&mut self) {
+        self.blk.lost = true;
+        self.unrecovered = true;
+        self.count = 0;
+        self.committed = 0;
+        self.anomalies = 0;
+        self.tail = 0;
+    }
+
     /// Rebuild the index and the deduplication state from valid commits.
     ///
     /// Reads only. Damage is counted and makes the store read-only:
     /// an uncommitted slot below a later commit, a commit with the wrong
     /// sequence, a commit whose record does not validate, an id committed
-    /// twice. A commit for another store is treated as blank.
+    /// twice. A commit for another store is treated as blank. A read that
+    /// fails is not damage: see `abandon_recovery`.
     pub fn recover(&mut self) {
         if self.blk.features & F_FLUSH == 0 {
             self.state |= STATE_NO_FLUSH;
@@ -222,8 +239,7 @@ impl Store {
             self.state |= STATE_DEVICE_RO;
         }
         if self.blk.read(0, 1) != Io::Ok {
-            self.state |= STATE_NO_STORE;
-            return;
+            return self.abandon_recovery();
         }
         let block = self.blk.data();
         let slot_count = u32_at(block, 20);
@@ -249,10 +265,7 @@ impl Store {
         let mut tail = 0u32;
         for slot in 0..slot_count {
             if self.blk.read(commit_sector(slot), 1) != Io::Ok {
-                // What cannot be read cannot be ruled out as a commit.
-                self.anomalies += 1;
-                tail = slot + 1;
-                continue;
+                return self.abandon_recovery();
             }
             let commit = match parse_header(self.blk.data(), COMMIT_MAGIC) {
                 Some(commit) if commit.store_id == store_id => commit,
@@ -276,9 +289,13 @@ impl Store {
                 slot,
                 reserved: 0,
             };
-            let valid = commit.len as usize <= MAX_PAYLOAD
-                && self.blk.read(slot_sector(slot), RECORD_SECTORS) == Io::Ok
-                && self.record_matches(&entry, Some(&commit.tail));
+            let mut valid = commit.len as usize <= MAX_PAYLOAD;
+            if valid {
+                if self.blk.read(slot_sector(slot), RECORD_SECTORS) != Io::Ok {
+                    return self.abandon_recovery();
+                }
+                valid = self.record_matches(&entry, Some(&commit.tail));
+            }
             if !valid {
                 self.anomalies += 1;
                 entry.flags = ENTRY_QUARANTINED;
@@ -340,7 +357,8 @@ impl Store {
             return (UNCERTAIN, 0);
         }
         let Some(at) = self.find(id) else {
-            return (NOT_FOUND, 0);
+            // A store that was never read cannot be said to lack anything.
+            return (if self.unrecovered { IO_ERROR } else { NOT_FOUND }, 0);
         };
         let entry = self.index[at];
         if entry.flags & ENTRY_QUARANTINED != 0 {

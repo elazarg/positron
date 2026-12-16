@@ -26,7 +26,7 @@ import tempfile
 import threading
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 REPO = Path(__file__).resolve().parents[2]
 if str(REPO) not in sys.path:
@@ -105,7 +105,8 @@ class RecordsWorld:
     @classmethod
     def launch(cls, workdir: Path, *, cable_port: int, drive_args: list[str], boot_id: int,
                build: str = "record-store", device_options: str = "",
-               io_timeout_ms: int = 0, ready_seconds: float = 30.0) -> "RecordsWorld":
+               io_timeout_ms: int = 0, ready_seconds: float = 30.0,
+               before_start: Callable[[], None] | None = None) -> "RecordsWorld":
         if build not in BUILDS:
             raise ValueError(f"no such record-store build: {build}")
         application = _component(BUILDS[build])
@@ -204,6 +205,10 @@ class RecordsWorld:
                 wanted = current | bit if hart == driver_hart else current & ~bit
                 rig.poke(enable, struct.pack("<I", wanted))
 
+            if before_start is not None:
+                # QEMU has made its own reads of the disk by now. Whatever the
+                # caller arms here counts the application's requests only.
+                before_start()
             rig.run(_component("terminal-stream")["hart"],
                     symbols["terminal-stream"]["_terminal_stream_start"],
                     {"sp": _address("terminal_stack_top")}, Priv.S)

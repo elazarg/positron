@@ -86,6 +86,47 @@ class ServiceTests(LiveCase):
                 self.assertEqual(result["terms"][v.QUARANTINE]["outcome"], v.PASS)
 
 
+class UnreadableTests(LiveCase):
+    def test_a_boot_that_cannot_read_the_disk_says_so_and_the_next_boot_serves(self) -> None:
+        result = self.trial("unreadable-at-boot", "nbd-volatile")
+        self.assertVerdict(result, v.PASS)
+        timeline = self.timeline()
+        self.assertEqual(timeline["unreadable"]["delivered"]["offset"], 0)  # the superblock
+        self.assertEqual(timeline["boots"][1]["stat"]["state_names"], ["device-lost"])
+        self.assertEqual(timeline["boots"][2]["stat"]["state_names"], [])
+        self.assertEqual(timeline["boots"][2]["stat"]["committed"], 3)
+
+
+class LeaseTests(LiveCase):
+    def test_the_port_is_kept_read_while_the_launcher_has_nothing_to_say(self) -> None:
+        """Silence longer than the gate's lease parks every hart. None is parked."""
+        import time
+
+        from harness.devices import record_format
+        from harness.worlds.records import RecordsWorld, file_drive
+
+        folder = tempfile.TemporaryDirectory(prefix="pxr-test-")
+        self.addCleanup(folder.cleanup)
+        root = Path(folder.name)
+        record_format.mkfs(root / "disk.img", 4)
+        client = records.ClientProcess(root / "client.jsonl", seed=7)
+        self.addCleanup(client.close)
+        world = RecordsWorld.launch(root / "boot", cable_port=client.port,
+                                    drive_args=file_drive(root / "disk.img"), boot_id=1)
+        self.addCleanup(world.close)
+        world.begin_service()
+        self.assertIsNotNone(client.ask("attach")["stat"])
+        self.assertEqual(client.put("before", 64)["outcome"], "ok")
+        time.sleep(world.raw.lease_window + 2.0)
+        self.assertEqual(client.put("after", 64)["outcome"], "ok")
+        self.assertEqual(client.get("before")["outcome"], "ok")
+        ending = world.close()
+        self.assertEqual(ending["transcript_records"], 0)
+        self.assertEqual(ending["other_events"], [])
+        self.assertGreaterEqual(ending["keepalive_reads"], 3)
+        self.assertEqual(ending["keepalive_errors"], [])
+
+
 class FailedWriteTests(LiveCase):
     def test_a_failed_record_write_is_reported_failed_and_the_store_carries_on(self) -> None:
         result = self.trial("failed-record-write", "nbd-volatile")

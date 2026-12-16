@@ -306,6 +306,50 @@ class QuarantineTests(Outcomes):
         self.outcome(v.quarantine(log.records, self.timeline()), v.UNKNOWN)  # no put attempted
 
 
+class UnreadableTests(Outcomes):
+    def timeline(self, **changes) -> dict:
+        case = {"boot": 2, "image_before": "h1", "image_after": "h1",
+                "delivered": {"event": "read", "index": 0, "offset": 0, "length": 512,
+                              "result": "error injected, not applied"}}
+        case.update(changes)
+        return {"unreadable": case}
+
+    def log(self, state=("device-lost",), put: str = "io-error", get: str = "io-error") -> Log:
+        log = Log().attach().put("kept").attach(state=state)
+        return log.put("new", status=put).get("kept", status=get)
+
+    def test_control(self) -> None:
+        term = self.outcome(v.unreadable(self.log().records, self.timeline()), v.PASS)
+        self.assertEqual(term["evidence"]["answers"], ["io-error"])
+
+    def test_counterexample_an_unread_store_reported_as_no_store(self) -> None:
+        # What the first guest build did with a failed superblock read.
+        log = self.log(state=("no-store",), put="no-store", get="no-store")
+        self.outcome(v.unreadable(log.records, self.timeline()), v.FAIL)
+        self.outcome(v.unreadable(self.log(state=()).records, self.timeline()), v.FAIL)
+
+    def test_counterexample_an_acknowledged_record_reported_absent(self) -> None:
+        self.outcome(v.unreadable(self.log(get="not-found").records, self.timeline()), v.FAIL)
+
+    def test_counterexample_a_write_over_a_store_that_was_not_read(self) -> None:
+        self.outcome(v.unreadable(self.log(put="ok").records, self.timeline()), v.FAIL)
+
+    def test_counterexample_the_image_changed(self) -> None:
+        self.outcome(v.unreadable(self.log().records, self.timeline(image_after="h2")), v.FAIL)
+
+    def test_missing_evidence(self) -> None:
+        self.outcome(v.unreadable(self.log().records, {}), v.UNKNOWN)
+        self.outcome(v.unreadable(self.log().records, self.timeline(delivered=None)), v.UNKNOWN)
+        ok = {"event": "read", "result": "ok"}
+        self.outcome(v.unreadable(self.log().records, self.timeline(delivered=ok)), v.UNKNOWN)
+        self.outcome(v.unreadable(self.log().records, self.timeline(image_after=None)),
+                     v.UNKNOWN)
+        self.outcome(v.unreadable(self.log().records, self.timeline(boot=3)), v.UNKNOWN)
+        never_asked = Log().attach().put("kept").attach(state=("device-lost",))
+        self.outcome(v.unreadable(never_asked.records, self.timeline()), v.UNKNOWN)
+        self.outcome(v.unreadable(None, self.timeline()), v.UNKNOWN)
+
+
 class FramingTests(Outcomes):
     def log(self, **changes) -> Log:
         log = Log().attach()

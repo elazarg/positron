@@ -131,8 +131,12 @@ class LiveRig(Rig):
         self._put_sent = False
         self._put_answer: dict[str, Any] | None = None
 
-    def _start(self, flush_offered: bool = True, **_ignored: Any) -> dict[str, Any]:
+    def _start(self, flush_offered: bool = True, rules: list[dict[str, Any]] | None = None,
+               **_ignored: Any) -> dict[str, Any]:
         from harness.worlds.records import RecordsWorld, file_drive, file_settings
+
+        if rules and self.disk is None:
+            raise RuntimeError("the file backend cannot inject faults; use an nbd backend")
 
         number = len(self.timeline["boots"]) + 1
         if self.disk is not None:
@@ -145,7 +149,8 @@ class LiveRig(Rig):
         self.world = RecordsWorld.launch(
             self.workdir / f"boot-{number}", cable_port=self.client.port, drive_args=drive,
             boot_id=boot_id, build=self.build, device_options=options,
-            io_timeout_ms=self.io_timeout_ms)
+            io_timeout_ms=self.io_timeout_ms,
+            before_start=(lambda: self.disk.arm(rules)) if rules else None)
         self.world.begin_service()
         attached = self.client.ask("attach")
         return {"backend": settings, "device_options": options or "defaults",
@@ -309,6 +314,7 @@ def suite() -> list[dict[str, Any]]:
     for case in CASES:
         if case.startswith(("failed-", "cut-")):
             add(case, "nbd-volatile")
+    add("unreadable-at-boot", "nbd-volatile")
     add("stalled-record-write", "nbd-volatile", io_timeout_ms=1000)
     add("stalled-second-flush", "nbd-volatile", io_timeout_ms=1000)
     for case in CASES:
