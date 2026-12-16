@@ -658,6 +658,21 @@ assets from installing through the verified reconnect. `last_poll_ms`
 times one signed status check. The controller pauses for 20 ms between
 checks in fast mode and 150 ms otherwise.
 
+The controller publishes after completed polls at least 250 ms apart
+and after each remote answer. The original version waited five seconds
+between idle reports. Use a private runtime directory for this file.
+To [test a separate observer](../../../bench/results/X86-BLE.md#observer-replacement)
+while leaving the shell running, choose a fresh output directory and run
+
+```sh
+python3 -m bench.ble_watch build/watch-1 --status-file "$XDG_RUNTIME_DIR/positron-terminal.json"
+python3 -m bench.ble_watch build/watch-1
+```
+
+Supply the status path you chose at launch. The first command takes
+about 21 seconds and kills only its first observer process. The second
+scores the saved journal offline. Neither command opens Bluetooth.
+
 Type `exit` while connected to wipe the terminal's 8 KiB and stop the
 controller. The wide program also clears the display below the strip.
 The original pad can retain text. **Esc** during input immediately

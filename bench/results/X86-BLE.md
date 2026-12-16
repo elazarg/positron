@@ -1145,6 +1145,61 @@ the Predator radio in isolation and observe the firmware
 while retaining Bluetooth control. Direct frame support, channel setup,
 radio coexistence and throughput remain open.
 
+## Observer replacement
+
+On 17 December 2026 local time, a separate ThinkPad process monitored
+the running Predator shell's aggregate status file. It reused the
+[operator journal](../operator/local_agent.py) and the
+[E0 monitoring, integrity and client checks](../operator/e0_score.py).
+The [runner](../ble_watch.py) has no BLE client and never reads a boot
+key. It recorded only publication times, NEXT, transport retry counts and
+observer lifecycle data. The controller publishes ready status following
+authenticated polling. The file itself is a host observation with no
+independent proof of origin.
+
+Each trial ignored the existing file until a newer ready report arrived.
+After that first sample and its journal head were durable, the parent
+killed the observer, verified its exit and recorded the cut. A newly
+spawned observer opened the same chain in resume mode. It accepted only
+newer reports. The original controller stayed connected and retained
+the keyboard session. No client submitted a command during these tests.
+
+| Saved trial | First sample | Successor start | Further samples | Journal | Seven-second coverage | One-second coverage |
+|---|---:|---:|---:|---|---:|---:|
+| [1](x86-ble/watch/1/score.json) | 0.104 s | 0.198 s | 3 | verified | 3/3 | 4/21 |
+| [2](x86-ble/watch/2/score.json) | 2.825 s | 2.919 s | 3 | verified | 3/3 | 4/21 |
+| [3](x86-ble/watch/3/score.json) | 2.824 s | 2.922 s | 3 | verified | 3/3 | 4/21 |
+
+Times are relative to each baseline. These are three cuts on one idle
+boot. NEXT remained 214 with zero retries. A fixed seven-second bucket
+allows two seconds beyond the original five-second idle publication
+period. All three runs failed the E0 one-second requirement for fresh
+progress reports. Freshness here means a new controller publication,
+even when the accepted action counter stays still. Client outcome was
+**unknown** in every trial. There were no independent client receipts.
+
+To reproduce with a running [shell](../../gate/x86/ble/README.md#live-shell)
+and then check the archived trials without access to either laptop, run
+
+```sh
+python3 -m bench.ble_watch build/watch-1 --status-file "$XDG_RUNTIME_DIR/positron-terminal.json"
+for n in 1 2 3; do
+    d=bench/results/x86-ble/watch/$n
+    python3 -m bench.ble_watch "$d" | diff -u "$d/score.json" -
+done
+python3 -m unittest tests.test_ble_watch
+```
+
+The updated controller publishes a completed idle poll when at least
+250 ms have elapsed since the last report. It adds no radio requests.
+A [timing replay](../../tests/test_ble_watch.py) applied this schedule to
+both packet-counter captures. Each trace had a publication in every
+one-second bucket from second 1 through second 22 (exclusive). This
+replays timestamps only. The new cadence still needs a live test.
+The observer did not replace the writer, supervisor, relay or decision
+worker. No RISC-V heartbeat, model, user-visible result or isolation
+claim follows from this check.
+
 ## Physical evidence and open work
 
 The Predator PH315-52 reported Intel USB host 8086:A36D and Bluetooth

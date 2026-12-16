@@ -52,6 +52,13 @@ Order 3 and the research row have not started.
   policy with the scripted worker on 22 incidents. A resident copy of the scripted
   worker [shadows the external one](bench/results/OPERATOR-E4-RESIDENT.md)
   with no authority. No worker model has run.
+  A [physical observer](bench/results/X86-BLE.md#observer-replacement)
+  now reuses the journal and E0 scorer on the live Predator controller.
+  Replacing the observer leaves the sole writer in place. On a disposable
+  terminal, next journal one intent, interrupt after dispatch and recover
+  from authenticated NEXT, receipt and program readback. Keep the old
+  writer fenced. Score a separate client observation before claiming
+  worker or relay replacement on hardware.
 - **Research: specialization measured once.** A
   [matched benchmark](bench/results/SPECIALIZATION-v1.md) against untuned
   and tuned Linux over 30 interleaved blocks found POSITRON faster per

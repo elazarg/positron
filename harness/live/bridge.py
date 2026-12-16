@@ -109,7 +109,9 @@ class Bridge:
             if phase in ("closed", "paused"):
                 self.progress(phase)
                 return
-            if phase == "answered" or time.monotonic() - last_update > 5:
+            # Publish completed polls for the observer. Never add radio traffic
+            # or refresh a stale file while a request is blocked.
+            if phase == "answered" or time.monotonic() - last_update >= 0.25:
                 self.progress("ready")
                 last_update = time.monotonic()
             await asyncio.sleep(0.02 if self.op.fast else 0.15)

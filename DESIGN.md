@@ -381,6 +381,14 @@ whole write fits before changing RAM. One receipt covers the write and
 one bounded slice, including a possible VM fault. The controller still
 decides whether to grant another slice.
 
+A [separate observer](bench/ble_watch.py) can read aggregate controller
+reports and resume a hash-chained journal after replacement. It opens
+no radio connection and has no key or action interface. The shared E0
+scorer can test whether an observation was available during an interval.
+Readiness alone establishes neither client success nor the disposition
+of an outstanding action. A replacement writer would need fresh,
+authenticated machine evidence and exclusive control of the link.
+
 In the [wide version](harness/live/wide.seed) the operator supplies
 the font and a VM program that draws the entire transcript with spans.
 The VM measures its viewport and wraps text at the right edge. It cycles

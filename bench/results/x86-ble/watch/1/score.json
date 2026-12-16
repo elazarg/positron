@@ -1,0 +1,47 @@
+{
+  "journal": {
+    "outcome": "pass",
+    "detail": "",
+    "evidence": {
+      "status": "verified"
+    }
+  },
+  "client": {
+    "outcome": "unknown",
+    "detail": "slot records for this window are missing",
+    "evidence": {}
+  },
+  "controller_publication": {
+    "outcome": "pass",
+    "detail": "a fresh progress sample in every interval",
+    "evidence": {
+      "samples": 4
+    }
+  },
+  "one_second": {
+    "outcome": "fail",
+    "detail": "17 interval(s) without a fresh progress sample",
+    "evidence": {
+      "empty_intervals": [
+        1,
+        2,
+        3,
+        4,
+        6,
+        7,
+        8,
+        9,
+        11,
+        12,
+        13,
+        14,
+        15,
+        17,
+        18,
+        19,
+        20
+      ],
+      "samples": 4
+    }
+  }
+}

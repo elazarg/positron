@@ -28,32 +28,19 @@ demonstration to its commands, recordings, checks and open questions.
 
 ## Status
 
-**Recovery defects repaired on QEMU.** The [combined review](REVIEW.md)
-found that installed code could reach the watchdog timer, the operator port
-and the emulator's power switch, that a recovered fault could change a
-running hart's privilege, and that several controllers gave the next worker
-a wrong account of an effect. Those are repaired and each has a test that
-fails on the earlier code: see the [gate record](bench/results/GATE-RECOVERY.md)
-and the [status of every finding](REVIEW.md#status-after-the-repair). Nothing
-here has run on a physical RISC-V board, and no real model has been scored
-under the corrected rubrics. The first
-[external-operator experiment](bench/results/OPERATOR-E0-E1.md) runs with a
-scripted worker only, and `./positron bench records` runs a guest
-[record service](bench/results/OPERATOR-E2.md) through lost replies, full
-media, failed writes and power cuts, scored from an independent client's
-receipts. In [E3](bench/results/OPERATOR-E3.md) records survived every
-kill in both arms, and a scripted worker restored service in 31 of 44
-trials against 6 for a fixed policy. A [resident copy of the scripted worker](bench/results/OPERATOR-E4-RESIDENT.md)
-shadows the external one from inside the machine with no authority;
-nothing else has moved inside. A [matched benchmark](bench/results/SPECIALIZATION-v1.md)
-against Linux shows where the system stands today: faster per request
-under emulation, far more idle CPU because its cargo spins, and much
-smaller inside the machine but not once the host operator is counted. The
-[plan](PLAN.md#immediate-work) says what is open.
+The Predator runs the x86 loader on real hardware. The RISC-V gate runs
+in QEMU. A read-only observer now applies the RISC-V experiments' journal
+and monitoring checks to the Predator controller. Its five-second reports
+missed the one-second monitoring target. More frequent reporting has
+passed a timing replay only. The [plan](PLAN.md#immediate-work) tracks the next tests.
 
-The [robustness review](bench/results/ROBUSTNESS.md) covers 400 live
-transitions, ten optimization trials and the limits of command timeouts,
-replay and recovery. It includes repeatable examples of failures.
+| Area | Evidence and limits |
+|---|---|
+| Physical x86 | [Bluetooth control](bench/results/X86-BLE.md) supports program replacement, rollback and a local shell. [Three observer replacements](bench/results/X86-BLE.md#observer-replacement) kept the journal intact on one boot. The controller stayed in place. |
+| RISC-V recovery | The [combined review](REVIEW.md) led to [regression tests](bench/results/GATE-RECOVERY.md) for gate access, fault recovery and effect accounting. [Finding status](REVIEW.md#status-after-the-repair) covers the remaining risks. No physical RISC-V board has run this gate. |
+| Operator | [E0 and E1](bench/results/OPERATOR-E0-E1.md) use a scripted worker. In [E4](bench/results/OPERATOR-E4-RESIDENT.md) a resident copy observes without authority. No model has been scored under the corrected rubrics. |
+| Service | [E2](bench/results/OPERATOR-E2.md) tests an independent client's receipts after lost replies, full media, write errors and simulated power loss. In [E3](bench/results/OPERATOR-E3.md) all 88 trials retained the records. The client verdict passed in 31 of 44 scripted trials and 6 of 44 fixed-policy trials. |
+| Cost and robustness | A [Linux comparison](bench/results/SPECIALIZATION-v1.md) found lower per-request times under emulation and higher idle CPU use. The size advantage disappears when counting the host operator. The [robustness review](bench/results/ROBUSTNESS.md) covers 400 transitions, ten optimization trials and reproducible failures. |
 
 | Milestone | State |
 |---|---|

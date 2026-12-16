@@ -31,7 +31,8 @@ async def main(args):
         if phase != last:
             print(phase, flush=True)
             last = phase
-        publish(args.status_file, dict(phase=phase, updated=int(time.time()),
+        stamp = time.time_ns()
+        publish(args.status_file, dict(phase=phase, updated=stamp // 1_000_000_000, updated_ns=stamp,
                 next=op.state.next if op.state else None, remote=bridge.commands,
                 local_meter=bridge.local_meter, rules=len(bridge.workspace.rules) if bridge.workspace else 0,
                 fast=op.fast, streaming=link.can_stream and link.stream,
