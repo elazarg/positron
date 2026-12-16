@@ -81,7 +81,9 @@ def request(before, text):
     return dict(session=before["session"], next=before["next"], command=text)
 
 
-OUTCOMES = ("committed", "diverged", "unknown")
+# `rejected` and `withdrawn` are commands known not to have been applied: the gate refused the
+# code, or it never received all of it. `unknown` alone means the effect is not established.
+OUTCOMES = ("committed", "diverged", "unknown", "rejected", "withdrawn")
 DELIVERY = ("not sent", "sent", "confirmed")
 
 
@@ -116,7 +118,8 @@ def check_receipt(reply, session, sequence):
             or receipt["outcome"] not in OUTCOMES or receipt["acknowledgement"] not in DELIVERY
             or not isinstance(receipt["missing"], list)
             or not all(isinstance(item, str) for item in receipt["missing"])
-            or (receipt["reply"] is None) != (receipt["outcome"] == "unknown")):
+            or (receipt["outcome"] == "unknown" and receipt["reply"] is not None)
+            or (receipt["outcome"] in ("committed", "diverged") and receipt["reply"] is None)):
         raise ValueError("Invalid receipt")
     action(receipt["command"])
     if receipt["reply"] is not None:

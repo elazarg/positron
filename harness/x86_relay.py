@@ -31,6 +31,52 @@ def parse(data):
 
 
 LINGER = 30  # seconds a parked relay keeps answering when nobody confirmed the final result
+RECEIPT = ("session", "sequence", "command", "outcome", "reply", "acknowledgement", "missing")
+
+
+class Journal:
+    """Receipts on disk, so a later relay process can read what an earlier one did.
+
+    One JSON object per line. Each call returns only after the line is
+    flushed and synced: the relay writes its intent here before the first
+    byte of a command reaches the gate, so a relay killed at any later point
+    leaves a record that the command may have been sent.
+    """
+
+    def __init__(self, path):
+        self.path = Path(path)
+        self.path.touch()
+
+    def __call__(self, record):
+        with self.path.open("ab") as stream:
+            stream.write(json.dumps(record, separators=(",", ":")).encode() + b"\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+
+    def close(self):
+        """Nothing is held open between lines."""
+
+    @staticmethod
+    def load(path):
+        """Return the complete lines and whether a damaged or unfinished line was skipped."""
+        records, damaged = [], False
+        try:
+            raw = Path(path).read_bytes()
+        except FileNotFoundError:
+            return records, damaged
+        for line in raw.split(b"\n"):
+            if not line:
+                continue
+            try:
+                record = json.loads(line)
+            except ValueError:
+                damaged = True   # a relay killed while writing leaves at most its last line unfinished
+                continue
+            if isinstance(record, dict):
+                records.append(record)
+            else:
+                damaged = True
+        return records, damaged
 
 
 class Ledger:
@@ -38,26 +84,56 @@ class Ledger:
 
     A receipt separates what was asked, what the gate answered and how far the
     acknowledgement to the controller got. `missing` names each piece of
-    evidence that could not be obtained or recorded. Receipts live in this
-    process. The relay owns the virtual machine, so both end together.
+    evidence that could not be obtained or recorded.
+
+    Without `durable` the receipts live in this process and end with it. With
+    it, the intent is on disk before dispatch and the finished receipt after,
+    and `restore` plus `reconcile` let a successor process continue: see
+    `reconcile` for what a successor can and cannot establish.
     """
 
-    def __init__(self, session, journal=None):
+    def __init__(self, session, journal=None, *, durable=None, name=None):
         self.session = session
         self.records = {}
         self.journal = journal
+        self.durable = durable
+        self.name = name
+        self.attempts = []      # commands that were dispatched and are known not to have been applied
+        self.predicted = {}     # sequence -> the state the relay expected, for a successor to compare
+        self.extra = {}         # sequence -> whatever else the dispatching relay journaled with its intent
+        self.damaged = False    # the durable journal had a line that could not be read
 
-    def dispatch(self, sequence, command):
+    def _write(self, kind, record, **extra):
+        self.durable(dict(type=kind, relay=self.name, t=time.monotonic(), **record, **extra))
+
+    def dispatch(self, sequence, command, predicted=None, **extra):
+        """Open a receipt. With a durable journal, a failed write refuses the command before dispatch."""
         if self.open():
             raise RuntimeError("An earlier command is unresolved. Not sending more work")
         record = dict(session=self.session, sequence=sequence, command=command, outcome="unknown",
                       reply=None, acknowledgement="not sent", missing=[])
+        if self.durable:
+            self._write("intent", record, predicted=predicted, **extra)
         self.records[sequence] = record
+        self.predicted[sequence] = predicted
+        self.extra[sequence] = extra
         return record
 
     @staticmethod
     def note(record, what, exc):
         record["missing"].append(f"{what}: {type(exc).__name__}: {exc}"[:200])
+
+    def finish(self, record, **extra):
+        """Put the receipt as it now stands on disk. Failure is a gap named in the receipt."""
+        if self.durable:
+            try:
+                self._write("receipt", record, **extra)
+            except Exception as exc:
+                self.note(record, "durable journal", exc)
+        if record["outcome"] in ("rejected", "withdrawn") and self.records.get(record["sequence"]) is record:
+            # Known not applied. The gate still expects this sequence number.
+            del self.records[record["sequence"]]
+            self.attempts.append(record)
 
     def publish(self, record):
         """Hand a finished receipt to the local journal. Its failure is a gap, not a disconnect."""
@@ -66,6 +142,75 @@ class Ledger:
                 self.journal(json.loads(json.dumps(record)))
             except Exception as exc:
                 self.note(record, "journal", exc)
+        if self.durable:
+            self.finish(record)
+
+    @classmethod
+    def restore(cls, session, lines, *, damaged=False, **options):
+        """Rebuild the receipts of this boot from journal lines. Other boots are not this ledger's."""
+        ledger = cls(session, **options)
+        ledger.damaged = damaged
+        for line in lines:
+            if line.get("type") not in ("intent", "receipt") or line.get("session") != session:
+                continue
+            record = {name: line.get(name) for name in RECEIPT}
+            sequence = record["sequence"]
+            if line["type"] == "intent":
+                ledger.predicted[sequence] = line.get("predicted")
+                ledger.extra[sequence] = {k: v for k, v in line.items()
+                                          if k not in (*RECEIPT, "type", "relay", "t", "predicted")}
+                ledger.records[sequence] = record
+            elif record["outcome"] in ("rejected", "withdrawn"):
+                ledger.records.pop(sequence, None)
+                ledger.attempts.append(record)
+            else:
+                ledger.records[sequence] = record
+        return ledger
+
+    def reconcile(self, state, fields=None):
+        """Settle receipts a dead relay left open, against a state just read from the gate.
+
+        Call this only with a reading taken after everything the earlier
+        relay sent has been consumed by the gate. NEXT then decides:
+
+        * NEXT is still the receipt's sequence. The gate accepted nothing
+          for it, so the command was not applied: `withdrawn`.
+        * NEXT is one more and the state equals the journaled prediction.
+          The command was applied: `committed`, with the successor's own
+          reading as the reply and a note that the original reply was lost.
+        * NEXT is one more and the state differs: `diverged`.
+        * Anything else, or no journaled prediction: the receipt stays
+          `unknown` and blocks further commands, with the reason added.
+
+        Returns one line per receipt it looked at.
+        """
+        resolved = []
+        for record in self.open():
+            sequence, predicted = record["sequence"], self.predicted.get(record["sequence"])
+            how = None
+            if record["outcome"] != "unknown":
+                continue   # an earlier relay already recorded a divergence
+            if state["next"] == sequence:
+                record["outcome"] = "withdrawn"
+                how = "NEXT did not advance"
+            elif state["next"] == sequence + 1 and predicted:
+                same = all(state.get(name) == predicted.get(name) for name in fields or set(state) | set(predicted))
+                record["outcome"] = "committed" if same else "diverged"
+                record["reply"] = dict(state)
+                record["missing"].append("gate reply: lost with the earlier relay. This state was read back by its successor")
+                how = "NEXT advanced by one and the state " + ("matches" if same else "differs from") + " the prediction"
+            else:
+                why = f"NEXT is {state['next']}" + ("" if predicted else " and no prediction was journaled")
+                record["missing"].append(f"successor: cannot settle sequence {sequence}. {why}")
+                how = why
+            resolved.append(dict(sequence=sequence, command=record["command"], outcome=record["outcome"], how=how))
+            if record["outcome"] != "unknown":
+                self.finish(record, settled_by=self.name)
+        return resolved
+
+    def gaps_before(self, upto):
+        """Sequences below `upto` that this ledger holds no committed receipt for."""
+        return [n for n in range(1, upto) if self.records.get(n, {}).get("outcome") != "committed"]
 
     def open(self):
         """Commands whose effect on the gate is not established."""
@@ -91,33 +236,76 @@ class Ledger:
     def answer(self, message, state):
         """Reply to "what happened to sequence N". Absence is stated, with the reason."""
         session, sequence, record = self._query(message, "receipt")
+        if record is None and session == self.session:
+            # The newest attempt that is known not to have been applied.
+            record = next((r for r in reversed(self.attempts) if r["sequence"] == sequence), None)
         if record:
             return dict(record="found", receipt=record)
         if session != self.session:
-            reason = "This relay serves a different session. Receipts end with the relay that made them"
+            reason = "This relay serves a different session. Receipts end with the boot that made them"
         elif sequence >= state["next"]:
             reason = f"No command has been sent with this sequence. NEXT is {state['next']}"
         else:
-            reason = "This sequence was used before this relay started keeping receipts"
+            reason = "This sequence was used and no receipt for it reached this relay's records"
         return dict(record="none", session=session, sequence=sequence, reason=reason)
 
     def confirm(self, message):
         _, _, record = self._query(message, "confirm")
         if record and record["outcome"] == "committed":
             record["acknowledgement"] = "confirmed"
+            if self.durable:
+                self.finish(record)
 
 
 class Gate:
     timeout = 5  # seconds to wait for one UART record
 
-    def __init__(self, port):
+    def __init__(self, port, *, durable=None, name=None):
         self.port = port
         self.buffer = b""
         self.state = self.read(20, boot=True)
         initial = dict(session=self.state["session"], next=1, state="ready", last="boot", value=43)
         if self.state != initial:
             raise ValueError("Missing initial state")
-        self.ledger = Ledger(self.state["session"])
+        self.ledger = Ledger(self.state["session"], durable=durable, name=name)
+        self.resolved = []
+
+    @classmethod
+    def attach(cls, port, lines=(), *, damaged=False, durable=None, name=None, patience=20):
+        """Take over a gate that is already running, from its UART and an earlier relay's journal.
+
+        The gate consumes its UART in order. `?` makes it drop any unfinished
+        code and report, so the reply to a `?` sent now comes after the
+        result of anything an earlier relay sent. A result the earlier relay
+        never read may arrive first, so ask again after the first answer and
+        keep the last one: every answer describes the state after everything
+        earlier was consumed. A gate that is still booting discards input,
+        so the question is repeated each second.
+
+        A parked or stopped gate answers nothing. After `patience` seconds
+        this raises, and every receipt the journal left open stays unknown.
+        """
+        gate = cls.__new__(cls)
+        gate.port, gate.buffer = port, b""
+        deadline = time.monotonic() + patience
+        while True:
+            port.sendall(b"?")
+            try:
+                gate.read(min(1, patience), boot=True)
+                break
+            except TimeoutError:
+                if time.monotonic() >= deadline:
+                    raise
+        port.sendall(b"?")
+        gate.state = gate.read(boot=True)
+        try:
+            while True:       # answers to questions asked while it booted, or after a stale result
+                gate.state = gate.read(.3, boot=True)
+        except TimeoutError:
+            pass
+        gate.ledger = Ledger.restore(gate.state["session"], lines, damaged=damaged, durable=durable, name=name)
+        gate.resolved = gate.ledger.reconcile(gate.state)
+        return gate
 
     def read(self, seconds=None, boot=False):
         deadline = time.monotonic()+(seconds or self.timeout)
@@ -142,7 +330,7 @@ class Gate:
         """Send one command once. Whatever happens next is in its receipt."""
         after = expected(self.state, text)
         digits = code(self.state["session"], self.state["next"], text)
-        record = self.ledger.dispatch(self.state["next"], text)
+        record = self.ledger.dispatch(self.state["next"], text, after)
         try:
             self.port.sendall(b"!" + digits.encode() + b"\n")
             observed = self.read()
@@ -153,8 +341,10 @@ class Gate:
         record["reply"] = observed
         if observed != after:
             record["outcome"] = "diverged"
+            self.ledger.finish(record)
             raise RuntimeError("Gate diverged from prediction")
         record["outcome"] = "committed"
+        self.ledger.finish(record)
         self.state = observed
         return record
 
@@ -341,10 +531,16 @@ def main(argv=None):
     parser.add_argument("--port", type=int, default=PORT)
     parser.add_argument("--accel", choices=("tcg", "kvm"), default="tcg")
     parser.add_argument("--bundle", type=Path, help="trusted local copy of the USB runtime")
+    parser.add_argument("--attach", type=Path, metavar="DIRECTORY",
+                        help="serve a machine started with `python3 -m harness.x86_host start DIRECTORY --uart`. "
+                             "It keeps running when this relay stops")
+    parser.add_argument("--journal", type=Path, help="receipts on disk for the next relay. Required with --attach")
     keys = parser.add_mutually_exclusive_group(required=True)
     keys.add_argument("--key", type=Path)
     keys.add_argument("--pair", action="store_true", help="display a fresh secret only on the local terminal")
     args = parser.parse_args(argv)
+    if bool(args.attach) != bool(args.journal) or (args.attach and args.bundle):
+        parser.error("--attach needs --journal and no --bundle")
     try:
         if args.key:
             key = lan.load_key(args.key)
@@ -353,7 +549,9 @@ def main(argv=None):
                 parser.error("Pairing needs a private terminal")
             secret = secrets.token_hex(16)
             key = pairing_key(secret)
-        if args.bundle:
+        if args.attach:
+            bundle = image = None
+        elif args.bundle:
             from hashlib import sha256
             bundle = args.bundle.resolve()
             image = x86_media.build((bundle/"operator.efi").read_bytes())
@@ -374,19 +572,45 @@ def main(argv=None):
             if record["outcome"] != "committed" or record["missing"] or record["acknowledgement"] == "not sent":
                 print(json.dumps(dict(receipt=record)), flush=True)
 
+        @contextmanager
+        def attached():
+            """A running machine and the journal of whoever served it before."""
+            from harness import x86_host
+            lines, damaged = Journal.load(args.journal)
+            with x86_host.serial(args.attach) as port:
+                try:
+                    gate = Gate.attach(port, lines, damaged=damaged, durable=Journal(args.journal),
+                                       name=f"relay-{os.getpid()}")
+                except TimeoutError:
+                    # Parked or stopped. Nothing here can say what the open commands did.
+                    for line in lines:
+                        if line.get("type") == "intent" and not any(
+                                other.get("type") == "receipt" and other.get("sequence") == line["sequence"]
+                                and other.get("session") == line["session"] for other in lines):
+                            print(f"Receipt. NEXT {line['sequence']} {line['command']}: gate outcome unknown; "
+                                  "the gate does not answer", file=sys.stderr)
+                    raise RuntimeError("The gate does not answer. It is parked or stopped") from None
+                for item in gate.resolved:
+                    print(f"Receipt. NEXT {item['sequence']} {item['command']}: {item['outcome']} "
+                          f"({item['how']}), settled from the earlier relay's journal", file=sys.stderr)
+                yield gate
+
         ledger = None
         try:
-            with machine(image, args.accel, bundle=bundle) as gate, lan.listen(args.bind, args.port) as listener:
+            with (attached() if args.attach else machine(image, args.accel, bundle=bundle)) as gate, \
+                    lan.listen(args.bind, args.port) as listener:
                 ledger = gate.ledger
                 ledger.journal = journal
                 observe(gate.state)
                 address, port = listener.getsockname()
-                print(f"Operator ready on {address} port {port}. Ctrl-C stops this virtual machine.", flush=True)
+                print(f"Operator ready on {address} port {port}. "
+                      + ("The virtual machine keeps running when this relay stops." if args.attach
+                         else "Ctrl-C stops this virtual machine."), flush=True)
                 if args.pair:
                     print("Private pairing code", "-".join(secret[i:i+4] for i in range(0,32,4)), file=sys.stderr)
                 serve(listener, key, gate, observe)
         finally:
-            # Receipts end with this process. Say what they could not establish.
+            # Without --attach receipts end with this process. Say what they could not establish.
             problems = report(ledger) if ledger else []
             for line in problems:
                 print("Receipt.", line, file=sys.stderr)

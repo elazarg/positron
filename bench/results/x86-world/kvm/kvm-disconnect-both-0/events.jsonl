@@ -1,0 +1,11 @@
+{"type": "spawn", "t": 6695.392670125, "role": "vm", "name": "vm", "pid": 101156, "accel": "kvm"}
+{"type": "spawn", "t": 6695.449675333, "role": "client", "name": "client", "pid": 101162}
+{"type": "spawn", "t": 6695.450634005, "role": "relay", "name": "r1", "pid": 101164}
+{"type": "ready", "t": 6696.547323764, "role": "relay", "name": "r1", "found": {"session": "b9037051", "next": 1, "value": 43, "last": "boot", "state": "ready", "entry": ""}, "resolved": []}
+{"type": "spawn", "t": 6696.54812373, "role": "worker", "name": "w1", "pid": 101173, "generation": 1}
+{"type": "signal", "t": 6697.426990746, "role": "worker", "name": "w1", "signal": "KILL", "pid": 101173}
+{"type": "signal", "t": 6697.429374255, "role": "relay", "name": "r1", "signal": "KILL", "pid": 101164}
+{"type": "spawn", "t": 6701.550098995, "role": "relay", "name": "r2", "pid": 101210}
+{"type": "ready", "t": 6701.642933718, "role": "relay", "name": "r2", "found": {"session": "b9037051", "next": 3, "value": 56, "last": "xor", "state": "returned", "entry": "25"}, "resolved": [{"sequence": 2, "command": "xor 3", "outcome": "committed", "how": "NEXT advanced by one and the state matches the prediction"}]}
+{"type": "spawn", "t": 6702.6444838, "role": "worker", "name": "w2", "pid": 101212, "generation": 2}
+{"type": "teardown", "t": 6703.657061307}

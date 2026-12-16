@@ -242,7 +242,8 @@ experimental. Silent connections no longer block the controller. A connection fl
 The relay keeps a receipt for every command in the current boot.
 `connect ADDRESS --receipt N` returns it or states that none exists.
 After Park the relay answers for up to 30 seconds unless a controller
-confirms the final result. Receipts live in memory and end with the relay.
+confirms the final result. Receipts live in memory and end with the relay,
+unless it [attached with a journal](#replace-the-relay-or-the-worker-under-a-running-world).
 
 Use `connect ADDRESS --json` for a decision process. It gets one line of
 JSON at connect and one after each accepted action. It must return one
@@ -269,6 +270,91 @@ on both ends in place of pairing. Use a private location outside the
 repository and USB. On POSIX it must be owned by the current user with
 mode 0600. Use a user-only ACL on Windows. To generate a new key locally
 use `harness.x86_lan.make_key(pathlib.Path(...))`.
+
+## Replace the relay or the worker under a running world
+
+The hosted relay above owns its virtual machine, so stopping the relay
+ends the VM. A second hosting mode keeps the VM running by itself. Relays,
+a worker and an observer attach to it and can each be killed and replaced.
+The [rehearsal report](../../bench/results/X86-WORLD.md) measures this on
+one Linux host. It used no physical machine, no Windows operator and no
+network beyond loopback.
+
+```sh
+./positron bench x86-world --out run/x86-world               # every scenario under TCG
+./positron bench x86-world --accel kvm --out run/x86-world-kvm
+```
+
+To drive it by hand, start the VM, then each process in its own terminal.
+Use new paths. Keep the key file private and outside the repository.
+
+```sh
+python3 -m harness.x86_host start run/vm --accel kvm
+python3 -c 'from pathlib import Path; from harness import x86_lan; x86_lan.make_key(Path.home()/".positron-world.key")'
+python3 -m harness.x86_console run/vm --journal run/relay.jsonl --key ~/.positron-world.key --port 42861 --name r1
+python3 -m harness.x86_worker --port 42861 --key ~/.positron-world.key --journal run/worker.jsonl --name w1
+python3 -m bench.x86_world_client run/vm --log run/client.jsonl
+python3 -m harness.x86_host stop run/vm
+```
+
+The client reads `press 2`, `settle 5`, `screen` and `quit` on standard
+input. It presses keys on the VM's keyboard and samples the VM's display
+through its own monitor socket. Kill the relay with `kill -9` and start
+another with a new `--name` and the same journal. Kill the worker and start
+another with a higher `--generation`. The keeper ends the VM after
+`--lifetime` seconds, 900 by default, whatever else happens.
+
+**The world.** The VM boots the same operator image in its keyboard
+profile. VALUE is `4 × distance + gear`. A person presses one key. That key
+is the first digit of an operator code, so the gate itself holds it and
+draws it under OPERATOR CODE. The worker decides the command that completes
+it, which depends on the current VALUE. The relay types that command's
+remaining digits and Enter.
+
+| Key | Move | The worker decides |
+|---|---|---|
+| 1 | Reset | `set gear`. Distance becomes 0. |
+| 2 | Drive | `add 4 × (gear + 1)` |
+| 3 | Shift | `xor` the bits that change to the next gear, wrapping after 3 |
+| 4, 5 | Bump, wait | `fault`, `spin`. VALUE stays. |
+| 6 | Park | `park` |
+| 7 | Tune | `load x x 3 and 1 add 40 mul add` |
+| 8 | Boost | `run`. Void until a program is loaded. |
+| 0, 9 | None | The worker voids the entry. The gate shows CODE REJECTED. |
+
+**What a second relay needs.** A successor reads NEXT, VALUE, the last
+operation, its status and the held key from the display. It reads the rest
+from the journal on disk. The first relay writes its intent there before it
+types the first digit, and the receipt after it reads the result.
+
+| The successor finds | It reports |
+|---|---|
+| NEXT unchanged, digits of the unfinished code in the entry | It erases them with Backspace, keeps the held key and reports `withdrawn`. Seeing the Backspaces take effect shows that no earlier Enter is still on its way. |
+| NEXT one higher and the display equal to the journaled prediction | `committed`, with a note that the state was read back and the original reply was lost |
+| NEXT one higher and a different display | `diverged`. It sends nothing more. |
+| Any other NEXT, an unreadable display, or no journaled intent | `unknown`. It sends nothing more. |
+
+The display never shows the text of a loaded program. Without the journal
+a successor reports the program as unknown and refuses `run` until a new
+`load`. The UART relay has the same mode for a VM started with `--uart`:
+`./positron link serve --attach run/vm --journal run/relay.jsonl --key FILE`.
+A parked gate does not answer its UART. Receipts left open then stay unknown.
+
+**Offline policy.** These rules hold with no relay, no worker or neither.
+
+| Question | Answer |
+|---|---|
+| What does the VM show? | The last world: NEXT, VALUE, operation and status. Nothing on the display depends on an attached process. This image cannot show that nobody is attached. |
+| What is queued? | One key, held in the gate's entry field and drawn there. No relay or worker holds it. |
+| What is dropped? | A further key pressed while one is held. The relay erases it with Backspace before completing the first and journals it by value. If a code is rejected, every key in that entry is gone and the display says CODE REJECTED. |
+| How is the gap reported? | A relay journals each period without a worker. A successor relay journals the period since its predecessor's last line, written once a second. The next worker receives both in its first frame. |
+
+A worker states its name and generation when it connects. The relay serves
+the newest connection and closes the older one unread. It refuses a lower
+generation than one it has served, and a decision that does not repeat the
+session, NEXT and held key on the display now. A relay that is stopped but
+not dead still holds the VM's monitor socket. Kill it before starting
+another.
 
 ## What native Wi-Fi needs
 

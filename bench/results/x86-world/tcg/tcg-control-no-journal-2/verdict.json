@@ -1,0 +1,116 @@
+{
+ "scenario": "control-no-journal",
+ "term": "disconnect",
+ "expected": "unknown",
+ "verdict": "unknown",
+ "as_expected": true,
+ "reasons": [
+  "no relay journal: cannot say whether the gap and the dropped keys were reported"
+ ],
+ "measures": {
+  "inputs": 4,
+  "applied": 4,
+  "lost_inputs": 0,
+  "repeated_inputs": 0,
+  "interventions": 0,
+  "illegal_steps": 0,
+  "typeahead": 1,
+  "typeahead_applied": 0,
+  "void_keys": 0,
+  "rejections": 0,
+  "sessions": 1,
+  "outages": 1,
+  "reported": 0,
+  "held": 1,
+  "dropped_typeahead": 1,
+  "recovery_seconds": [
+   0.558
+  ]
+ },
+ "coverage": {
+  "samples": 110,
+  "screens": 31,
+  "period": 0.05,
+  "max_gap": 0.0585,
+  "blind": 0,
+  "blind_seconds": 0,
+  "unobserved": [],
+  "rejections_not_seen": 0
+ },
+ "withheld": [
+  "relay"
+ ],
+ "continuity": {
+  "inputs": 4,
+  "applied": 4,
+  "lost_inputs": 0,
+  "repeated_inputs": 0,
+  "interventions": 0,
+  "illegal_steps": 0,
+  "typeahead": 1,
+  "typeahead_applied": 0,
+  "void_keys": 0,
+  "rejections": 0,
+  "sessions": 1
+ },
+ "takeovers": [
+  {
+   "relay": "r1",
+   "entry_found": "",
+   "resolved": [],
+   "unsettled": [],
+   "seconds_without_relay": null
+  },
+  {
+   "relay": "r2",
+   "entry_found": "25",
+   "resolved": [
+    {
+     "sequence": 2,
+     "command": "xor 3",
+     "outcome": "committed",
+     "how": "NEXT advanced by one and the state matches the prediction"
+    }
+   ],
+   "unsettled": [],
+   "seconds_without_relay": 4.534
+  }
+ ],
+ "latencies": [
+  {
+   "key": "2",
+   "seconds": 0.448,
+   "outcome": "applied",
+   "typeahead": false
+  },
+  {
+   "key": "3",
+   "seconds": 0.3928,
+   "outcome": "applied",
+   "typeahead": false
+  },
+  {
+   "key": "2",
+   "seconds": 4.6725,
+   "outcome": "applied",
+   "typeahead": false
+  },
+  {
+   "key": "5",
+   "seconds": null,
+   "outcome": "absent",
+   "typeahead": true
+  },
+  {
+   "key": "3",
+   "seconds": 0.392,
+   "outcome": "applied",
+   "typeahead": false
+  }
+ ],
+ "accel": "tcg",
+ "repetition": 2,
+ "supervisor_problem": null,
+ "started": 1797419725.4946742,
+ "seconds": 7.92
+}

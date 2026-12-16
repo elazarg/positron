@@ -345,6 +345,7 @@ def cmd_bench(args) -> int:
         "metal-preflight": "bench.m6_preflight",
         "x86-boot": "harness.x86_boot",
         "x86-link": "bench.x86_link",
+        "x86-world": "bench.x86_world",
         "metal-iopmp": "bench.m6_iopmp_roundtrip",
     }.get(args.which)
     if module is None:
@@ -1050,6 +1051,7 @@ def build_parser() -> argparse.ArgumentParser:
             "metal-preflight",
             "x86-boot",
             "x86-link",
+            "x86-world",
             "metal-iopmp",
             "operator-e0",
         ],

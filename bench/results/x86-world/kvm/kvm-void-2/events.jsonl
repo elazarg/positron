@@ -1,0 +1,6 @@
+{"type": "spawn", "t": 6838.720362006, "role": "vm", "name": "vm", "pid": 102640, "accel": "kvm"}
+{"type": "spawn", "t": 6838.794249263, "role": "client", "name": "client", "pid": 102651}
+{"type": "spawn", "t": 6838.795070785, "role": "relay", "name": "r1", "pid": 102654}
+{"type": "ready", "t": 6839.772027186, "role": "relay", "name": "r1", "found": {"session": "a4fd2406", "next": 1, "value": 43, "last": "boot", "state": "ready", "entry": ""}, "resolved": []}
+{"type": "spawn", "t": 6839.773124194, "role": "worker", "name": "w1", "pid": 102659, "generation": 1}
+{"type": "teardown", "t": 6842.535155377}

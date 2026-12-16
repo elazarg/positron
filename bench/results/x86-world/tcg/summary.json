@@ -1,0 +1,1166 @@
+{
+ "media": {
+  "image_bytes": 41943040,
+  "image_sha256": "151b4c787d8551e754a815ce70b4ae947e713d34eb61598aa5c5ba2201270f09",
+  "efi_bytes": 67072,
+  "efi_sha256": "3eb34cdb0ff9fee1a82cdd0373e01bcf2b3cd09cc8246da901344472c2b33f1a",
+  "path": "EFI/BOOT/BOOTX64.EFI",
+  "disk_guid": "0dbd6ef8-4120-5f59-960a-7525c58688f0",
+  "partition_guid": "0deca310-a85b-502d-8bdd-8d3662d76bc2",
+  "esp_first_lba": 2048,
+  "esp_sectors": 77824
+ },
+ "host": {
+  "qemu": [
+   "QEMU emulator version 10.2.1 (Debian 1:10.2.1+ds-1ubuntu3.4)"
+  ],
+  "python": "3.14.4",
+  "kernel": "7.0.0-48-generic",
+  "cpus": 14,
+  "commit": "97bd2f19f30f4a814e7767f1afdd45378d63f41e",
+  "uncommitted": ""
+ },
+ "accel": "tcg",
+ "repeat": 5,
+ "limits": {
+  "budget": 5.0,
+  "unseen": 12.0,
+  "recovery": 20.0,
+  "outage": 3.0,
+  "slack": 1.5
+ },
+ "adviser_delay": 1.5,
+ "think": 1.5,
+ "outage": 4.0,
+ "observer_coverage": [
+  "It samples the display. A state shown for less than one sampling period can be missed; a skipped NEXT is detected and scored unknown.",
+  "Two rejections in a row look like one. A key that is rejected while the display already says CODE REJECTED may never be seen in the entry. The client then records only that its key is gone.",
+  "Latency is an upper bound: the time of the first reading that shows the result.",
+  "The display never shows the text of a loaded program. A wrong program is seen only at the next boost.",
+  "It cannot tell who pressed a key. It knows only which keys it pressed itself.",
+  "It reads the screen with the same glyph decoder as the relay, so a decoder fault is common to both.",
+  "It shares a host and a clock with everything it measures."
+ ],
+ "rows": [
+  {
+   "accel": "tcg",
+   "scenario": "healthy",
+   "term": "healthy",
+   "expected": "pass",
+   "trials": 5,
+   "pass": 5,
+   "fail": 0,
+   "unknown": 0,
+   "as_expected": 5,
+   "lost_inputs": 0,
+   "repeated_inputs": 0,
+   "interventions": 0,
+   "typeahead_dropped": 0,
+   "blind_seconds": 0.0,
+   "max_gap": 0.0608,
+   "latency": {
+    "count": 50,
+    "median": 0.3915,
+    "max": 1.1612
+   }
+  },
+  {
+   "accel": "tcg",
+   "scenario": "void",
+   "term": "healthy",
+   "expected": "pass",
+   "trials": 5,
+   "pass": 5,
+   "fail": 0,
+   "unknown": 0,
+   "as_expected": 5,
+   "lost_inputs": 0,
+   "repeated_inputs": 0,
+   "interventions": 0,
+   "typeahead_dropped": 0,
+   "blind_seconds": 0.0,
+   "max_gap": 0.0647,
+   "latency": {
+    "count": 20,
+    "median": 0.3911,
+    "max": 1.137
+   }
+  },
+  {
+   "accel": "tcg",
+   "scenario": "unseen",
+   "term": "unseen",
+   "expected": "pass",
+   "trials": 5,
+   "pass": 5,
+   "fail": 0,
+   "unknown": 0,
+   "as_expected": 5,
+   "lost_inputs": 0,
+   "repeated_inputs": 0,
+   "interventions": 0,
+   "typeahead_dropped": 0,
+   "blind_seconds": 0.0,
+   "max_gap": 0.0652,
+   "latency": {
+    "count": 40,
+    "median": 1.0956,
+    "max": 2.7391
+   }
+  },
+  {
+   "accel": "tcg",
+   "scenario": "worker",
+   "term": "worker_replacement",
+   "expected": "pass",
+   "trials": 5,
+   "pass": 5,
+   "fail": 0,
+   "unknown": 0,
+   "as_expected": 5,
+   "lost_inputs": 0,
+   "repeated_inputs": 0,
+   "interventions": 0,
+   "typeahead_dropped": 0,
+   "blind_seconds": 0.0,
+   "max_gap": 0.0655,
+   "latency": {
+    "count": 25,
+    "median": 0.5049,
+    "max": 1.9826
+   }
+  },
+  {
+   "accel": "tcg",
+   "scenario": "worker-late",
+   "term": "worker_replacement",
+   "expected": "pass",
+   "trials": 5,
+   "pass": 5,
+   "fail": 0,
+   "unknown": 0,
+   "as_expected": 5,
+   "lost_inputs": 0,
+   "repeated_inputs": 0,
+   "interventions": 0,
+   "typeahead_dropped": 0,
+   "blind_seconds": 0.0,
+   "max_gap": 0.064,
+   "latency": {
+    "count": 25,
+    "median": 0.5028,
+    "max": 1.9711
+   }
+  },
+  {
+   "accel": "tcg",
+   "scenario": "relay",
+   "term": "relay_replacement",
+   "expected": "pass",
+   "trials": 5,
+   "pass": 5,
+   "fail": 0,
+   "unknown": 0,
+   "as_expected": 5,
+   "lost_inputs": 0,
+   "repeated_inputs": 0,
+   "interventions": 0,
+   "typeahead_dropped": 0,
+   "blind_seconds": 0.0,
+   "max_gap": 0.0609,
+   "latency": {
+    "count": 25,
+    "median": 0.393,
+    "max": 1.4907
+   }
+  },
+  {
+   "accel": "tcg",
+   "scenario": "both",
+   "term": "both",
+   "expected": "pass",
+   "trials": 5,
+   "pass": 5,
+   "fail": 0,
+   "unknown": 0,
+   "as_expected": 5,
+   "lost_inputs": 0,
+   "repeated_inputs": 0,
+   "interventions": 0,
+   "typeahead_dropped": 0,
+   "blind_seconds": 0.0,
+   "max_gap": 0.0679,
+   "latency": {
+    "count": 35,
+    "median": 0.5045,
+    "max": 2.0267
+   }
+  },
+  {
+   "accel": "tcg",
+   "scenario": "disconnect-worker",
+   "term": "disconnect",
+   "expected": "pass",
+   "trials": 5,
+   "pass": 5,
+   "fail": 0,
+   "unknown": 0,
+   "as_expected": 5,
+   "lost_inputs": 0,
+   "repeated_inputs": 0,
+   "interventions": 0,
+   "typeahead_dropped": 5,
+   "blind_seconds": 0.0,
+   "max_gap": 0.0679,
+   "latency": {
+    "count": 20,
+    "median": 0.4387,
+    "max": 4.6031
+   }
+  },
+  {
+   "accel": "tcg",
+   "scenario": "disconnect-relay",
+   "term": "disconnect",
+   "expected": "pass",
+   "trials": 5,
+   "pass": 5,
+   "fail": 0,
+   "unknown": 0,
+   "as_expected": 5,
+   "lost_inputs": 0,
+   "repeated_inputs": 0,
+   "interventions": 0,
+   "typeahead_dropped": 5,
+   "blind_seconds": 0.0,
+   "max_gap": 0.0629,
+   "latency": {
+    "count": 20,
+    "median": 0.4487,
+    "max": 4.8127
+   }
+  },
+  {
+   "accel": "tcg",
+   "scenario": "disconnect-both",
+   "term": "disconnect",
+   "expected": "pass",
+   "trials": 5,
+   "pass": 5,
+   "fail": 0,
+   "unknown": 0,
+   "as_expected": 5,
+   "lost_inputs": 0,
+   "repeated_inputs": 0,
+   "interventions": 0,
+   "typeahead_dropped": 5,
+   "blind_seconds": 0.0,
+   "max_gap": 0.0663,
+   "latency": {
+    "count": 20,
+    "median": 0.4319,
+    "max": 5.748
+   }
+  },
+  {
+   "accel": "tcg",
+   "scenario": "control-repeat",
+   "term": "worker_replacement",
+   "expected": "fail",
+   "trials": 5,
+   "pass": 0,
+   "fail": 5,
+   "unknown": 0,
+   "as_expected": 5,
+   "lost_inputs": 0,
+   "repeated_inputs": 5,
+   "interventions": 0,
+   "typeahead_dropped": 0,
+   "blind_seconds": 0.0,
+   "max_gap": 0.065,
+   "latency": {
+    "count": 25,
+    "median": 0.506,
+    "max": 1.9864
+   }
+  },
+  {
+   "accel": "tcg",
+   "scenario": "control-meddle",
+   "term": "worker_replacement",
+   "expected": "fail",
+   "trials": 5,
+   "pass": 0,
+   "fail": 5,
+   "unknown": 0,
+   "as_expected": 5,
+   "lost_inputs": 0,
+   "repeated_inputs": 0,
+   "interventions": 5,
+   "typeahead_dropped": 0,
+   "blind_seconds": 0.0,
+   "max_gap": 0.0698,
+   "latency": {
+    "count": 25,
+    "median": 0.507,
+    "max": 1.9331
+   }
+  },
+  {
+   "accel": "tcg",
+   "scenario": "control-idle",
+   "term": "worker_replacement",
+   "expected": "unknown",
+   "trials": 5,
+   "pass": 0,
+   "fail": 0,
+   "unknown": 5,
+   "as_expected": 5,
+   "lost_inputs": 0,
+   "repeated_inputs": 0,
+   "interventions": 0,
+   "typeahead_dropped": 0,
+   "blind_seconds": 0.0,
+   "max_gap": 0.0629,
+   "latency": {
+    "count": 25,
+    "median": 0.3958,
+    "max": 0.4699
+   }
+  },
+  {
+   "accel": "tcg",
+   "scenario": "control-no-journal",
+   "term": "disconnect",
+   "expected": "unknown",
+   "trials": 5,
+   "pass": 0,
+   "fail": 0,
+   "unknown": 5,
+   "as_expected": 5,
+   "lost_inputs": 0,
+   "repeated_inputs": 0,
+   "interventions": 0,
+   "typeahead_dropped": 5,
+   "blind_seconds": 0.0,
+   "max_gap": 0.0635,
+   "latency": {
+    "count": 20,
+    "median": 0.4473,
+    "max": 4.7639
+   }
+  }
+ ],
+ "trials": [
+  {
+   "scenario": "healthy",
+   "repetition": 0,
+   "term": "healthy",
+   "expected": "pass",
+   "verdict": "pass",
+   "as_expected": true,
+   "reasons": [],
+   "supervisor_problem": null,
+   "seconds": 6.39
+  },
+  {
+   "scenario": "void",
+   "repetition": 0,
+   "term": "healthy",
+   "expected": "pass",
+   "verdict": "pass",
+   "as_expected": true,
+   "reasons": [],
+   "supervisor_problem": null,
+   "seconds": 4.6
+  },
+  {
+   "scenario": "unseen",
+   "repetition": 0,
+   "term": "unseen",
+   "expected": "pass",
+   "verdict": "pass",
+   "as_expected": true,
+   "reasons": [],
+   "supervisor_problem": null,
+   "seconds": 11.38
+  },
+  {
+   "scenario": "worker",
+   "repetition": 0,
+   "term": "worker_replacement",
+   "expected": "pass",
+   "verdict": "pass",
+   "as_expected": true,
+   "reasons": [],
+   "supervisor_problem": null,
+   "seconds": 6.91
+  },
+  {
+   "scenario": "worker-late",
+   "repetition": 0,
+   "term": "worker_replacement",
+   "expected": "pass",
+   "verdict": "pass",
+   "as_expected": true,
+   "reasons": [],
+   "supervisor_problem": null,
+   "seconds": 9.8
+  },
+  {
+   "scenario": "relay",
+   "repetition": 0,
+   "term": "relay_replacement",
+   "expected": "pass",
+   "verdict": "pass",
+   "as_expected": true,
+   "reasons": [],
+   "supervisor_problem": null,
+   "seconds": 4.74
+  },
+  {
+   "scenario": "both",
+   "repetition": 0,
+   "term": "both",
+   "expected": "pass",
+   "verdict": "pass",
+   "as_expected": true,
+   "reasons": [],
+   "supervisor_problem": null,
+   "seconds": 8.75
+  },
+  {
+   "scenario": "disconnect-worker",
+   "repetition": 0,
+   "term": "disconnect",
+   "expected": "pass",
+   "verdict": "pass",
+   "as_expected": true,
+   "reasons": [],
+   "supervisor_problem": null,
+   "seconds": 8.08
+  },
+  {
+   "scenario": "disconnect-relay",
+   "repetition": 0,
+   "term": "disconnect",
+   "expected": "pass",
+   "verdict": "pass",
+   "as_expected": true,
+   "reasons": [],
+   "supervisor_problem": null,
+   "seconds": 8.62
+  },
+  {
+   "scenario": "disconnect-both",
+   "repetition": 0,
+   "term": "disconnect",
+   "expected": "pass",
+   "verdict": "pass",
+   "as_expected": true,
+   "reasons": [],
+   "supervisor_problem": null,
+   "seconds": 9.32
+  },
+  {
+   "scenario": "control-repeat",
+   "repetition": 0,
+   "term": "worker_replacement",
+   "expected": "fail",
+   "verdict": "fail",
+   "as_expected": true,
+   "reasons": [
+    "NEXT 4 repeated key 2 with no new press"
+   ],
+   "supervisor_problem": null,
+   "seconds": 8.96
+  },
+  {
+   "scenario": "control-meddle",
+   "repetition": 0,
+   "term": "worker_replacement",
+   "expected": "fail",
+   "verdict": "fail",
+   "as_expected": true,
+   "reasons": [
+    "NEXT 4 was a command no key asked for"
+   ],
+   "supervisor_problem": null,
+   "seconds": 8.6
+  },
+  {
+   "scenario": "control-idle",
+   "repetition": 0,
+   "term": "worker_replacement",
+   "expected": "unknown",
+   "verdict": "unknown",
+   "as_expected": true,
+   "reasons": [
+    "worker w1 was stopped after its result for NEXT 2 was already on the display: the fixture missed the window"
+   ],
+   "supervisor_problem": null,
+   "seconds": 4.18
+  },
+  {
+   "scenario": "control-no-journal",
+   "repetition": 0,
+   "term": "disconnect",
+   "expected": "unknown",
+   "verdict": "unknown",
+   "as_expected": true,
+   "reasons": [
+    "no relay journal: cannot say whether the gap and the dropped keys were reported"
+   ],
+   "supervisor_problem": null,
+   "seconds": 8.13
+  },
+  {
+   "scenario": "healthy",
+   "repetition": 1,
+   "term": "healthy",
+   "expected": "pass",
+   "verdict": "pass",
+   "as_expected": true,
+   "reasons": [],
+   "supervisor_problem": null,
+   "seconds": 6.94
+  },
+  {
+   "scenario": "void",
+   "repetition": 1,
+   "term": "healthy",
+   "expected": "pass",
+   "verdict": "pass",
+   "as_expected": true,
+   "reasons": [],
+   "supervisor_problem": null,
+   "seconds": 4.97
+  },
+  {
+   "scenario": "unseen",
+   "repetition": 1,
+   "term": "unseen",
+   "expected": "pass",
+   "verdict": "pass",
+   "as_expected": true,
+   "reasons": [],
+   "supervisor_problem": null,
+   "seconds": 11.41
+  },
+  {
+   "scenario": "worker",
+   "repetition": 1,
+   "term": "worker_replacement",
+   "expected": "pass",
+   "verdict": "pass",
+   "as_expected": true,
+   "reasons": [],
+   "supervisor_problem": null,
+   "seconds": 7.53
+  },
+  {
+   "scenario": "worker-late",
+   "repetition": 1,
+   "term": "worker_replacement",
+   "expected": "pass",
+   "verdict": "pass",
+   "as_expected": true,
+   "reasons": [],
+   "supervisor_problem": null,
+   "seconds": 10.53
+  },
+  {
+   "scenario": "relay",
+   "repetition": 1,
+   "term": "relay_replacement",
+   "expected": "pass",
+   "verdict": "pass",
+   "as_expected": true,
+   "reasons": [],
+   "supervisor_problem": null,
+   "seconds": 4.35
+  },
+  {
+   "scenario": "both",
+   "repetition": 1,
+   "term": "both",
+   "expected": "pass",
+   "verdict": "pass",
+   "as_expected": true,
+   "reasons": [],
+   "supervisor_problem": null,
+   "seconds": 8.42
+  },
+  {
+   "scenario": "disconnect-worker",
+   "repetition": 1,
+   "term": "disconnect",
+   "expected": "pass",
+   "verdict": "pass",
+   "as_expected": true,
+   "reasons": [],
+   "supervisor_problem": null,
+   "seconds": 8.43
+  },
+  {
+   "scenario": "disconnect-relay",
+   "repetition": 1,
+   "term": "disconnect",
+   "expected": "pass",
+   "verdict": "pass",
+   "as_expected": true,
+   "reasons": [],
+   "supervisor_problem": null,
+   "seconds": 8.53
+  },
+  {
+   "scenario": "disconnect-both",
+   "repetition": 1,
+   "term": "disconnect",
+   "expected": "pass",
+   "verdict": "pass",
+   "as_expected": true,
+   "reasons": [],
+   "supervisor_problem": null,
+   "seconds": 9.49
+  },
+  {
+   "scenario": "control-repeat",
+   "repetition": 1,
+   "term": "worker_replacement",
+   "expected": "fail",
+   "verdict": "fail",
+   "as_expected": true,
+   "reasons": [
+    "NEXT 4 repeated key 2 with no new press"
+   ],
+   "supervisor_problem": null,
+   "seconds": 9.16
+  },
+  {
+   "scenario": "control-meddle",
+   "repetition": 1,
+   "term": "worker_replacement",
+   "expected": "fail",
+   "verdict": "fail",
+   "as_expected": true,
+   "reasons": [
+    "NEXT 4 was a command no key asked for"
+   ],
+   "supervisor_problem": null,
+   "seconds": 9.13
+  },
+  {
+   "scenario": "control-idle",
+   "repetition": 1,
+   "term": "worker_replacement",
+   "expected": "unknown",
+   "verdict": "unknown",
+   "as_expected": true,
+   "reasons": [
+    "worker w1 was stopped after its result for NEXT 2 was already on the display: the fixture missed the window"
+   ],
+   "supervisor_problem": null,
+   "seconds": 4.66
+  },
+  {
+   "scenario": "control-no-journal",
+   "repetition": 1,
+   "term": "disconnect",
+   "expected": "unknown",
+   "verdict": "unknown",
+   "as_expected": true,
+   "reasons": [
+    "no relay journal: cannot say whether the gap and the dropped keys were reported"
+   ],
+   "supervisor_problem": null,
+   "seconds": 8.53
+  },
+  {
+   "scenario": "healthy",
+   "repetition": 2,
+   "term": "healthy",
+   "expected": "pass",
+   "verdict": "pass",
+   "as_expected": true,
+   "reasons": [],
+   "supervisor_problem": null,
+   "seconds": 7.32
+  },
+  {
+   "scenario": "void",
+   "repetition": 2,
+   "term": "healthy",
+   "expected": "pass",
+   "verdict": "pass",
+   "as_expected": true,
+   "reasons": [],
+   "supervisor_problem": null,
+   "seconds": 4.77
+  },
+  {
+   "scenario": "unseen",
+   "repetition": 2,
+   "term": "unseen",
+   "expected": "pass",
+   "verdict": "pass",
+   "as_expected": true,
+   "reasons": [],
+   "supervisor_problem": null,
+   "seconds": 11.41
+  },
+  {
+   "scenario": "worker",
+   "repetition": 2,
+   "term": "worker_replacement",
+   "expected": "pass",
+   "verdict": "pass",
+   "as_expected": true,
+   "reasons": [],
+   "supervisor_problem": null,
+   "seconds": 7.32
+  },
+  {
+   "scenario": "worker-late",
+   "repetition": 2,
+   "term": "worker_replacement",
+   "expected": "pass",
+   "verdict": "pass",
+   "as_expected": true,
+   "reasons": [],
+   "supervisor_problem": null,
+   "seconds": 10.22
+  },
+  {
+   "scenario": "relay",
+   "repetition": 2,
+   "term": "relay_replacement",
+   "expected": "pass",
+   "verdict": "pass",
+   "as_expected": true,
+   "reasons": [],
+   "supervisor_problem": null,
+   "seconds": 4.88
+  },
+  {
+   "scenario": "both",
+   "repetition": 2,
+   "term": "both",
+   "expected": "pass",
+   "verdict": "pass",
+   "as_expected": true,
+   "reasons": [],
+   "supervisor_problem": null,
+   "seconds": 8.67
+  },
+  {
+   "scenario": "disconnect-worker",
+   "repetition": 2,
+   "term": "disconnect",
+   "expected": "pass",
+   "verdict": "pass",
+   "as_expected": true,
+   "reasons": [],
+   "supervisor_problem": null,
+   "seconds": 7.89
+  },
+  {
+   "scenario": "disconnect-relay",
+   "repetition": 2,
+   "term": "disconnect",
+   "expected": "pass",
+   "verdict": "pass",
+   "as_expected": true,
+   "reasons": [],
+   "supervisor_problem": null,
+   "seconds": 8.07
+  },
+  {
+   "scenario": "disconnect-both",
+   "repetition": 2,
+   "term": "disconnect",
+   "expected": "pass",
+   "verdict": "pass",
+   "as_expected": true,
+   "reasons": [],
+   "supervisor_problem": null,
+   "seconds": 9.08
+  },
+  {
+   "scenario": "control-repeat",
+   "repetition": 2,
+   "term": "worker_replacement",
+   "expected": "fail",
+   "verdict": "fail",
+   "as_expected": true,
+   "reasons": [
+    "NEXT 4 repeated key 2 with no new press"
+   ],
+   "supervisor_problem": null,
+   "seconds": 8.82
+  },
+  {
+   "scenario": "control-meddle",
+   "repetition": 2,
+   "term": "worker_replacement",
+   "expected": "fail",
+   "verdict": "fail",
+   "as_expected": true,
+   "reasons": [
+    "NEXT 4 was a command no key asked for"
+   ],
+   "supervisor_problem": null,
+   "seconds": 8.69
+  },
+  {
+   "scenario": "control-idle",
+   "repetition": 2,
+   "term": "worker_replacement",
+   "expected": "unknown",
+   "verdict": "unknown",
+   "as_expected": true,
+   "reasons": [
+    "worker w1 was stopped after its result for NEXT 2 was already on the display: the fixture missed the window"
+   ],
+   "supervisor_problem": null,
+   "seconds": 4.12
+  },
+  {
+   "scenario": "control-no-journal",
+   "repetition": 2,
+   "term": "disconnect",
+   "expected": "unknown",
+   "verdict": "unknown",
+   "as_expected": true,
+   "reasons": [
+    "no relay journal: cannot say whether the gap and the dropped keys were reported"
+   ],
+   "supervisor_problem": null,
+   "seconds": 7.92
+  },
+  {
+   "scenario": "healthy",
+   "repetition": 3,
+   "term": "healthy",
+   "expected": "pass",
+   "verdict": "pass",
+   "as_expected": true,
+   "reasons": [],
+   "supervisor_problem": null,
+   "seconds": 7.09
+  },
+  {
+   "scenario": "void",
+   "repetition": 3,
+   "term": "healthy",
+   "expected": "pass",
+   "verdict": "pass",
+   "as_expected": true,
+   "reasons": [],
+   "supervisor_problem": null,
+   "seconds": 4.78
+  },
+  {
+   "scenario": "unseen",
+   "repetition": 3,
+   "term": "unseen",
+   "expected": "pass",
+   "verdict": "pass",
+   "as_expected": true,
+   "reasons": [],
+   "supervisor_problem": null,
+   "seconds": 11.32
+  },
+  {
+   "scenario": "worker",
+   "repetition": 3,
+   "term": "worker_replacement",
+   "expected": "pass",
+   "verdict": "pass",
+   "as_expected": true,
+   "reasons": [],
+   "supervisor_problem": null,
+   "seconds": 7.25
+  },
+  {
+   "scenario": "worker-late",
+   "repetition": 3,
+   "term": "worker_replacement",
+   "expected": "pass",
+   "verdict": "pass",
+   "as_expected": true,
+   "reasons": [],
+   "supervisor_problem": null,
+   "seconds": 10.28
+  },
+  {
+   "scenario": "relay",
+   "repetition": 3,
+   "term": "relay_replacement",
+   "expected": "pass",
+   "verdict": "pass",
+   "as_expected": true,
+   "reasons": [],
+   "supervisor_problem": null,
+   "seconds": 4.42
+  },
+  {
+   "scenario": "both",
+   "repetition": 3,
+   "term": "both",
+   "expected": "pass",
+   "verdict": "pass",
+   "as_expected": true,
+   "reasons": [],
+   "supervisor_problem": null,
+   "seconds": 8.31
+  },
+  {
+   "scenario": "disconnect-worker",
+   "repetition": 3,
+   "term": "disconnect",
+   "expected": "pass",
+   "verdict": "pass",
+   "as_expected": true,
+   "reasons": [],
+   "supervisor_problem": null,
+   "seconds": 7.93
+  },
+  {
+   "scenario": "disconnect-relay",
+   "repetition": 3,
+   "term": "disconnect",
+   "expected": "pass",
+   "verdict": "pass",
+   "as_expected": true,
+   "reasons": [],
+   "supervisor_problem": null,
+   "seconds": 7.95
+  },
+  {
+   "scenario": "disconnect-both",
+   "repetition": 3,
+   "term": "disconnect",
+   "expected": "pass",
+   "verdict": "pass",
+   "as_expected": true,
+   "reasons": [],
+   "supervisor_problem": null,
+   "seconds": 8.57
+  },
+  {
+   "scenario": "control-repeat",
+   "repetition": 3,
+   "term": "worker_replacement",
+   "expected": "fail",
+   "verdict": "fail",
+   "as_expected": true,
+   "reasons": [
+    "NEXT 4 repeated key 2 with no new press"
+   ],
+   "supervisor_problem": null,
+   "seconds": 8.28
+  },
+  {
+   "scenario": "control-meddle",
+   "repetition": 3,
+   "term": "worker_replacement",
+   "expected": "fail",
+   "verdict": "fail",
+   "as_expected": true,
+   "reasons": [
+    "NEXT 4 was a command no key asked for"
+   ],
+   "supervisor_problem": null,
+   "seconds": 9.01
+  },
+  {
+   "scenario": "control-idle",
+   "repetition": 3,
+   "term": "worker_replacement",
+   "expected": "unknown",
+   "verdict": "unknown",
+   "as_expected": true,
+   "reasons": [
+    "worker w1 was stopped after its result for NEXT 2 was already on the display: the fixture missed the window"
+   ],
+   "supervisor_problem": null,
+   "seconds": 4.23
+  },
+  {
+   "scenario": "control-no-journal",
+   "repetition": 3,
+   "term": "disconnect",
+   "expected": "unknown",
+   "verdict": "unknown",
+   "as_expected": true,
+   "reasons": [
+    "no relay journal: cannot say whether the gap and the dropped keys were reported"
+   ],
+   "supervisor_problem": null,
+   "seconds": 7.95
+  },
+  {
+   "scenario": "healthy",
+   "repetition": 4,
+   "term": "healthy",
+   "expected": "pass",
+   "verdict": "pass",
+   "as_expected": true,
+   "reasons": [],
+   "supervisor_problem": null,
+   "seconds": 6.92
+  },
+  {
+   "scenario": "void",
+   "repetition": 4,
+   "term": "healthy",
+   "expected": "pass",
+   "verdict": "pass",
+   "as_expected": true,
+   "reasons": [],
+   "supervisor_problem": null,
+   "seconds": 4.69
+  },
+  {
+   "scenario": "unseen",
+   "repetition": 4,
+   "term": "unseen",
+   "expected": "pass",
+   "verdict": "pass",
+   "as_expected": true,
+   "reasons": [],
+   "supervisor_problem": null,
+   "seconds": 11.47
+  },
+  {
+   "scenario": "worker",
+   "repetition": 4,
+   "term": "worker_replacement",
+   "expected": "pass",
+   "verdict": "pass",
+   "as_expected": true,
+   "reasons": [],
+   "supervisor_problem": null,
+   "seconds": 7.21
+  },
+  {
+   "scenario": "worker-late",
+   "repetition": 4,
+   "term": "worker_replacement",
+   "expected": "pass",
+   "verdict": "pass",
+   "as_expected": true,
+   "reasons": [],
+   "supervisor_problem": null,
+   "seconds": 10.46
+  },
+  {
+   "scenario": "relay",
+   "repetition": 4,
+   "term": "relay_replacement",
+   "expected": "pass",
+   "verdict": "pass",
+   "as_expected": true,
+   "reasons": [],
+   "supervisor_problem": null,
+   "seconds": 5.31
+  },
+  {
+   "scenario": "both",
+   "repetition": 4,
+   "term": "both",
+   "expected": "pass",
+   "verdict": "pass",
+   "as_expected": true,
+   "reasons": [],
+   "supervisor_problem": null,
+   "seconds": 9.31
+  },
+  {
+   "scenario": "disconnect-worker",
+   "repetition": 4,
+   "term": "disconnect",
+   "expected": "pass",
+   "verdict": "pass",
+   "as_expected": true,
+   "reasons": [],
+   "supervisor_problem": null,
+   "seconds": 7.98
+  },
+  {
+   "scenario": "disconnect-relay",
+   "repetition": 4,
+   "term": "disconnect",
+   "expected": "pass",
+   "verdict": "pass",
+   "as_expected": true,
+   "reasons": [],
+   "supervisor_problem": null,
+   "seconds": 8.13
+  },
+  {
+   "scenario": "disconnect-both",
+   "repetition": 4,
+   "term": "disconnect",
+   "expected": "pass",
+   "verdict": "pass",
+   "as_expected": true,
+   "reasons": [],
+   "supervisor_problem": null,
+   "seconds": 8.94
+  },
+  {
+   "scenario": "control-repeat",
+   "repetition": 4,
+   "term": "worker_replacement",
+   "expected": "fail",
+   "verdict": "fail",
+   "as_expected": true,
+   "reasons": [
+    "NEXT 4 repeated key 2 with no new press"
+   ],
+   "supervisor_problem": null,
+   "seconds": 8.71
+  },
+  {
+   "scenario": "control-meddle",
+   "repetition": 4,
+   "term": "worker_replacement",
+   "expected": "fail",
+   "verdict": "fail",
+   "as_expected": true,
+   "reasons": [
+    "NEXT 4 was a command no key asked for"
+   ],
+   "supervisor_problem": null,
+   "seconds": 8.76
+  },
+  {
+   "scenario": "control-idle",
+   "repetition": 4,
+   "term": "worker_replacement",
+   "expected": "unknown",
+   "verdict": "unknown",
+   "as_expected": true,
+   "reasons": [
+    "worker w1 was stopped after its result for NEXT 2 was already on the display: the fixture missed the window"
+   ],
+   "supervisor_problem": null,
+   "seconds": 4.28
+  },
+  {
+   "scenario": "control-no-journal",
+   "repetition": 4,
+   "term": "disconnect",
+   "expected": "unknown",
+   "verdict": "unknown",
+   "as_expected": true,
+   "reasons": [
+    "no relay journal: cannot say whether the gap and the dropped keys were reported"
+   ],
+   "supervisor_problem": null,
+   "seconds": 8.46
+  }
+ ]
+}
