@@ -30,7 +30,86 @@ def parse(data):
     return check(state)
 
 
+LINGER = 30  # seconds a parked relay keeps answering when nobody confirmed the final result
+
+
+class Ledger:
+    """One receipt for every command sent to the gate in this boot, by sequence.
+
+    A receipt separates what was asked, what the gate answered and how far the
+    acknowledgement to the controller got. `missing` names each piece of
+    evidence that could not be obtained or recorded. Receipts live in this
+    process. The relay owns the virtual machine, so both end together.
+    """
+
+    def __init__(self, session, journal=None):
+        self.session = session
+        self.records = {}
+        self.journal = journal
+
+    def dispatch(self, sequence, command):
+        if self.open():
+            raise RuntimeError("An earlier command is unresolved. Not sending more work")
+        record = dict(session=self.session, sequence=sequence, command=command, outcome="unknown",
+                      reply=None, acknowledgement="not sent", missing=[])
+        self.records[sequence] = record
+        return record
+
+    @staticmethod
+    def note(record, what, exc):
+        record["missing"].append(f"{what}: {type(exc).__name__}: {exc}"[:200])
+
+    def publish(self, record):
+        """Hand a finished receipt to the local journal. Its failure is a gap, not a disconnect."""
+        if self.journal:
+            try:
+                self.journal(json.loads(json.dumps(record)))
+            except Exception as exc:
+                self.note(record, "journal", exc)
+
+    def open(self):
+        """Commands whose effect on the gate is not established."""
+        return [record for record in self.records.values() if record["outcome"] != "committed"]
+
+    def gaps(self):
+        """Receipts with any missing evidence, including an unsent acknowledgement."""
+        return [record for record in self.records.values()
+                if record["outcome"] != "committed" or record["missing"] or record["acknowledgement"] == "not sent"]
+
+    def settled(self):
+        """True when a controller confirmed the newest command, or there is none."""
+        newest = self.records.get(max(self.records, default=0))
+        return newest is None or newest["acknowledgement"] == "confirmed"
+
+    def _query(self, message, kind):
+        session, sequence = message.get("session"), message.get(kind)
+        if (set(message) != {"session", kind} or not isinstance(session, str)
+                or type(sequence) is not int or not 1 <= sequence <= 9999):
+            raise ValueError("Invalid receipt request")
+        return session, sequence, self.records.get(sequence) if session == self.session else None
+
+    def answer(self, message, state):
+        """Reply to "what happened to sequence N". Absence is stated, with the reason."""
+        session, sequence, record = self._query(message, "receipt")
+        if record:
+            return dict(record="found", receipt=record)
+        if session != self.session:
+            reason = "This relay serves a different session. Receipts end with the relay that made them"
+        elif sequence >= state["next"]:
+            reason = f"No command has been sent with this sequence. NEXT is {state['next']}"
+        else:
+            reason = "This sequence was used before this relay started keeping receipts"
+        return dict(record="none", session=session, sequence=sequence, reason=reason)
+
+    def confirm(self, message):
+        _, _, record = self._query(message, "confirm")
+        if record and record["outcome"] == "committed":
+            record["acknowledgement"] = "confirmed"
+
+
 class Gate:
+    timeout = 5  # seconds to wait for one UART record
+
     def __init__(self, port):
         self.port = port
         self.buffer = b""
@@ -38,9 +117,10 @@ class Gate:
         initial = dict(session=self.state["session"], next=1, state="ready", last="boot", value=43)
         if self.state != initial:
             raise ValueError("Missing initial state")
+        self.ledger = Ledger(self.state["session"])
 
-    def read(self, seconds=5, boot=False):
-        deadline = time.monotonic()+seconds
+    def read(self, seconds=None, boot=False):
+        deadline = time.monotonic()+(seconds or self.timeout)
         budget = 65536 if boot else 33 + 2*program.LIMIT
         while True:
             if b"\n" in self.buffer:
@@ -59,13 +139,24 @@ class Gate:
             self.buffer += part
 
     def submit(self, text):
+        """Send one command once. Whatever happens next is in its receipt."""
         after = expected(self.state, text)
         digits = code(self.state["session"], self.state["next"], text)
-        self.port.sendall(b"!" + digits.encode() + b"\n")
-        observed = self.read()
+        record = self.ledger.dispatch(self.state["next"], text)
+        try:
+            self.port.sendall(b"!" + digits.encode() + b"\n")
+            observed = self.read()
+        except (OSError, ValueError) as exc:
+            # The gate may have run it. Only a fresh observation can tell.
+            self.ledger.note(record, "gate reply", exc)
+            raise
+        record["reply"] = observed
         if observed != after:
+            record["outcome"] = "diverged"
             raise RuntimeError("Gate diverged from prediction")
+        record["outcome"] = "committed"
         self.state = observed
+        return record
 
     def confirm(self):
         self.port.sendall(b"?")
@@ -129,32 +220,119 @@ def machine(image, accel="tcg", *, keyboard=False, bundle=None, radio=None):
                     proc.wait()
 
 
-def serve(listener, key, gate, observe=None, stop=None):
-    """A lost controller cannot roll back guest state or implicitly retry work."""
-    while gate.state["state"] != "parked" and not (stop and stop.is_set()):
+def _converse(channel, gate, observe, deadline):
+    """Serve one authenticated controller until it leaves or the relay is done."""
+    ledger = gate.ledger
+    if gate.state["state"] != "parked":
+        # A parked gate has halted and answers nothing. Its last record is final.
         try:
-            with lan.accept(listener, key, 3) as channel:
-                try:
-                    gate.confirm()
-                except (OSError, ValueError) as exc:
-                    raise RuntimeError("Gate state unavailable") from exc
-                channel.send(gate.state)
-                channel.set_timeout(120)
-                while gate.state["state"] != "parked":
-                    decision = channel.recv()
-                    text = decision.get("command")
-                    if type(decision.get("next")) is not int or decision != request(gate.state, text):
-                        raise ValueError("Stale or invalid decision")
-                    try:
-                        gate.submit(text)
-                    except (OSError, ValueError) as exc:
-                        raise RuntimeError("Lost gate response. Stopping without retry") from exc
-                    if observe:
-                        observe(gate.state)
-                    channel.send(gate.state)
-        except (OSError, ValueError):
-            # Only transport and proposal errors are recoverable here.
+            gate.confirm()
+        except (OSError, ValueError) as exc:
+            raise RuntimeError("Gate state unavailable") from exc
+    channel.send(gate.state)
+    while True:
+        patience = 120
+        if gate.state["state"] == "parked":
+            if ledger.settled():
+                return
+            patience = min(patience, deadline() - time.monotonic())
+            if patience <= 0:
+                return
+        channel.set_timeout(patience)
+        message = channel.recv()
+        if "receipt" in message:
+            channel.send(ledger.answer(message, gate.state))
             continue
+        if "confirm" in message:
+            ledger.confirm(message)
+            continue
+        text = message.get("command")
+        if type(message.get("next")) is not int or message != request(gate.state, text):
+            raise ValueError("Stale or invalid decision")
+        sequence = gate.state["next"]
+        try:
+            record = gate.submit(text)
+        except (OSError, ValueError, RuntimeError) as exc:
+            record = ledger.records.get(sequence)
+            if record and record["outcome"] != "committed":
+                ledger.publish(record)
+                try:
+                    channel.send(dict(record="found", receipt=record))
+                except (OSError, ValueError):
+                    pass
+            if isinstance(exc, RuntimeError):
+                raise
+            raise RuntimeError("Lost gate response. Stopping without retry") from exc
+        # The command is committed. Nothing below may hide that or undo it.
+        if observe:
+            try:
+                observe(gate.state)
+            except Exception as exc:
+                ledger.note(record, "observer", exc)
+        try:
+            channel.send(gate.state)
+        except (OSError, ValueError) as exc:
+            ledger.note(record, "acknowledgement", exc)
+            raise
+        else:
+            record["acknowledgement"] = "sent"
+        finally:
+            ledger.publish(record)
+
+
+def serve(listener, key, gate, observe=None, stop=None, *, linger=LINGER):
+    """A lost controller cannot roll back guest state or implicitly retry work.
+
+    Peers authenticate in the background, each against its own three-second
+    deadline, so a silent connection never holds up the controller.
+
+    Every command gets a receipt in `gate.ledger` before it is sent, and a
+    controller can ask for it by sequence at any time. After a command is
+    committed the relay continues as follows.
+
+    * The local observer fails. The gap goes in the receipt, the result is
+      still sent and service continues.
+    * The result cannot be sent. The receipt says so and the next connection
+      can read it. The command is never sent again.
+    * The gate does not answer, or answers something else. The receipt is
+      published and offered to the controller, then the relay stops.
+    * The gate parks. The relay answers receipt queries until a controller
+      confirms the final result or `linger` seconds pass.
+
+    Returns the ledger. Check `gaps()` before calling the run complete.
+    """
+    parked_until = []
+
+    def deadline():
+        if not parked_until:
+            parked_until.append(time.monotonic() + linger)
+        return parked_until[0]
+
+    with lan.Acceptor(listener, key, 3) as door:
+        while not (stop and stop.is_set()):
+            if gate.state["state"] == "parked" and (gate.ledger.settled() or time.monotonic() >= deadline()):
+                break
+            try:
+                with door.get(.25) as channel:
+                    _converse(channel, gate, observe, deadline)
+            except (OSError, ValueError):
+                # Only transport and proposal errors are recoverable here.
+                continue
+    return gate.ledger
+
+
+def report(ledger):
+    """Lines for the local operator about every receipt that is not complete."""
+    lines = []
+    for record in ledger.gaps():
+        what = [f"gate outcome {record['outcome']}"] if record["outcome"] != "committed" else []
+        if record["acknowledgement"] == "not sent":
+            what.append("result not sent to the controller")
+        lines.append(f"NEXT {record['sequence']} {record['command']}: " + "; ".join(what + record["missing"]))
+    newest = ledger.records.get(max(ledger.records, default=0))
+    if newest and newest["reply"] and newest["reply"]["state"] == "parked" and newest["acknowledgement"] == "sent":
+        lines.append(f"NEXT {newest['sequence']} {newest['command']}: final result sent, not confirmed by a controller")
+    return lines
 
 
 def main(argv=None):
@@ -187,14 +365,33 @@ def main(argv=None):
 
         def observe(state):
             print(json.dumps(state), flush=True)
+            if state["state"] == "parked":
+                print(f"Parked. Answering receipt queries until a controller confirms, at most {LINGER} s.",
+                      file=sys.stderr)
 
-        with machine(image, args.accel, bundle=bundle) as gate, lan.listen(args.bind, args.port) as listener:
-            observe(gate.state)
-            address, port = listener.getsockname()
-            print(f"Operator ready on {address} port {port}. Ctrl-C stops this virtual machine.", flush=True)
-            if args.pair:
-                print("Private pairing code", "-".join(secret[i:i+4] for i in range(0,32,4)), file=sys.stderr)
-            serve(listener, key, gate, observe)
+        def journal(record):
+            # The state line above already shows a complete command.
+            if record["outcome"] != "committed" or record["missing"] or record["acknowledgement"] == "not sent":
+                print(json.dumps(dict(receipt=record)), flush=True)
+
+        ledger = None
+        try:
+            with machine(image, args.accel, bundle=bundle) as gate, lan.listen(args.bind, args.port) as listener:
+                ledger = gate.ledger
+                ledger.journal = journal
+                observe(gate.state)
+                address, port = listener.getsockname()
+                print(f"Operator ready on {address} port {port}. Ctrl-C stops this virtual machine.", flush=True)
+                if args.pair:
+                    print("Private pairing code", "-".join(secret[i:i+4] for i in range(0,32,4)), file=sys.stderr)
+                serve(listener, key, gate, observe)
+        finally:
+            # Receipts end with this process. Say what they could not establish.
+            problems = report(ledger) if ledger else []
+            for line in problems:
+                print("Receipt.", line, file=sys.stderr)
+        if ledger.gaps():
+            parser.exit(1, "Relay stopped with incomplete receipts.\n")
     except KeyboardInterrupt:
         pass
     except (OSError, ValueError, RuntimeError) as exc:

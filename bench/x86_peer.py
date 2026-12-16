@@ -98,6 +98,17 @@ def exercise(address, port, key):
         if observed != op.expected(state, "add 7"):
             raise RuntimeError("Missing or duplicate work after reconnect")
         history.append(observed)
+        # The result was never read. Ask the relay what it did with that sequence.
+        try:
+            receipt = op.inquire(ch, state["session"], state["next"])
+            unused = op.inquire(ch, state["session"], observed["next"])
+        except ConnectionError:
+            raise RuntimeError("The relay closed a receipt query. Use a relay from this revision") from None
+        found = receipt.get("receipt", {})
+        if (found.get("outcome"), found.get("command"), found.get("reply")) != ("committed", "add 7", observed):
+            raise RuntimeError("The relay holds no matching receipt for the interrupted command")
+        if unused["record"] != "none":
+            raise RuntimeError("The relay reported a receipt for a sequence that was never used")
         ch.send(pending)
         try:
             ch.recv()
@@ -113,7 +124,9 @@ def exercise(address, port, key):
             raise RuntimeError("Failed to converge")
         history.append(final)
         history.append(op.transact(ch, final, "park"))
-    return dict(connections=3, interrupted="add 7", stale_rejected=True, target=900, history=history)
+    return dict(connections=3, interrupted="add 7", stale_rejected=True, target=900, history=history,
+                receipt=dict(sequence=found["sequence"], outcome=found["outcome"],
+                             acknowledgement=found["acknowledgement"], missing=found["missing"]))
 
 
 def card(session):

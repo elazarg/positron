@@ -186,6 +186,14 @@ TCG run without the radio files also passed. As a negative control,
 injecting a write count of one into the internal disk statistics caused
 the bench to fail.
 
+**Correction, 16 December 2026.** For these two records the bench compared
+only session, NEXT and VALUE after each action. It did not read the
+operation or status text. Fault, Spin and Park leave VALUE unchanged, so
+the records show the predicted numbers. They do not show which operation
+the gate reported. A test double that ran `add 0` in place of all three
+passed every step of the bench as it was then. The disk counters are
+unaffected. See [Keyboard qualification](#keyboard-qualification).
+
 These observations cover the recorded execution paths in QEMU. They
 provide no guarantee about firmware behavior on a physical laptop,
 device firmware on a removable drive or unrelated boot paths.
@@ -342,3 +350,160 @@ interrupt the hosted relay and remote control. Test real reset, assignment
 and reattachment locally with independent recovery available. Even with
 the device assigned, the current gate only checks identity and parses
 files. It cannot start the radio or associate with a network yet.
+
+## Review follow-up
+
+These notes were added on 16 December 2026 after the [combined review](../../REVIEW.md).
+The records and numbers above are unchanged.
+
+### Connections that never authenticate
+
+The relay used to run one handshake at a time with a three-second limit.
+A peer without the key could open a socket, say nothing and repeat every
+three seconds. The controller then waited behind it for as long as that
+continued. The [operator guide](../../gate/x86/OPERATOR.md#connect-through-the-lan)
+already said the protocol gave no protection from denial of service.
+This case needed no flood, only one idle socket at a time.
+
+The relay now hands its listener to `Acceptor` in [the channel module](../../harness/x86_lan.py).
+One background thread advances every handshake without blocking on any.
+Each connection has its own three-second deadline. At most eight
+unauthenticated connections are held. A ninth closes the oldest. A peer
+that proves the key waits in a queue of two for the relay loop.
+
+```sh
+python3 -m unittest -v tests.test_x86_lan.LanAcceptor tests.test_x86_relay.Admission
+```
+
+Against the earlier relay, a controller behind three silent connections
+and one half-finished handshake timed out after five seconds. It now
+connects and completes a command in under 1.5 seconds with those four
+still open, and with twelve open. The tests also cover expiry at each
+connection's own deadline, eviction order, a wrong proof and shutdown.
+They use loopback and a [model of the gate's UART](../../tests/test_x86_relay.py).
+
+This bounds the cost of silent and slow peers. A peer that opens eight
+connections faster than an honest handshake completes can still evict
+it, so a flood remains possible. An authenticated controller can still
+hold the relay for 120 seconds between frames. No two-computer or
+physical run has exercised the new path.
+
+### Receipts for committed commands
+
+The relay ran its local observer and sent the result inside one error
+handler that treated every failure as a lost controller. If the observer
+raised after the gate had executed a command, the relay dropped the
+connection and kept nothing. A probe at the earlier revision, with the
+same [model of the gate's UART](../../tests/test_x86_relay.py), showed
+both cases. After `add 8` the controller saw only a disconnect while the
+gate had moved on. After `park` the relay returned normally, the result
+was never sent and a reconnect timed out.
+
+The relay now writes a receipt before it sends a command to the gate.
+
+| Field | Meaning |
+|---|---|
+| `session`, `sequence`, `command` | The boot label, the NEXT the command was sent with and its text. |
+| `outcome` | `committed` when the gate's reply matched the prediction. `diverged` when the gate answered something else. `unknown` when no reply arrived. |
+| `reply` | The gate's record after the command. Absent for `unknown`. |
+| `acknowledgement` | `not sent`, `sent` when the relay wrote the result to the connection, or `confirmed` when a controller said it holds it. |
+| `missing` | Each piece of evidence the relay failed to get or record, such as the observer, the journal, the acknowledgement or the gate reply. |
+
+A controller can ask about any sequence on any connection. The answer is
+the receipt, or `"record":"none"` with the reason. Asking never changes
+the gate.
+
+```sh
+python3 operator.pyz connect ADDRESS --receipt 6
+```
+
+| After a commit | What the relay does |
+|---|---|
+| The observer fails | Records the gap, still sends the result and keeps serving. |
+| The result cannot be sent | Keeps the receipt for the next connection. The command is not sent again. |
+| The gate gives no reply or an unexpected one | Publishes the receipt, offers it to the controller and stops. A later command is refused. |
+| The gate parks | Answers receipt queries until a controller confirms the final result, for at most 30 seconds. |
+
+`sent` is a local fact. It does not show that the controller read the
+result. That is why the query exists and why only `confirmed` ends the
+wait after Park. The current controller confirms a parked result itself.
+An earlier controller does not, so a relay from this revision waits out
+the 30 seconds and then reports the final result as unconfirmed. At exit
+the relay prints every incomplete receipt and returns status 1 if any
+evidence is missing.
+
+```sh
+python3 -m unittest -v tests.test_x86_relay
+python3 -m bench.x86_link --accel tcg
+python3 -m bench.x86_link --accel kvm
+```
+
+The 21 tests use loopback and a model of the gate's UART. They fail the
+observer with three exception types on an update and once on the final
+Park, fail the write of a result, drop a connection before reading a result,
+withhold a gate reply and return an unexpected one. In each case the
+model gate counted exactly one submitted code. On 16 December 2026 the
+loopback bench passed on TCG and KVM with the real image. Its controller
+now asks for the receipt of the interrupted `add 7` and got `committed`
+and `sent` for sequence 6 on both, and `none` for the unused sequence 7.
+
+Receipts live in the relay process and end with it and its VM. There is
+still no journal across boots. The relay still stops when the gate reply
+is missing instead of observing the gate again. No two-computer run has
+used receipts. The Windows kit and USB prepared earlier hold the earlier
+controller and relay.
+
+### Keyboard qualification
+
+[The standalone bench](../x86_writes.py) types codes on the emulated
+keyboard and reads the result from the screen. It used to compare
+session, NEXT and VALUE. A double that substituted value-preserving
+arithmetic for Fault, Spin and Park gave the same three numbers and
+passed all 13 steps, ending without ever parking.
+
+The bench now decodes the whole operator screen with `read_screen` in
+[the link bench](../x86_link.py). That adds the operation name, the
+status line, the entry prompt and the POWER OFF TO EXIT line. Each step
+must match the controller's model in every field. The Python glyph table
+is tested against the font in [the display source](../../gate/x86/display.c).
+
+| Check | What must be on screen |
+|---|---|
+| Boot | READY, BOOT, NEXT 1, VALUE 2B |
+| 13 commands | The predicted NEXT and VALUE, the requested operation and its outcome. Fault needs FAULT RECOVERED and FAULT. Spin needs TIMER PREEMPTED and SPIN. Park needs PARKED, PARK and POWER OFF TO EXIT. |
+| Two invalid codes | Run with no program loaded, then a repeat of an accepted code. Each needs CODE REJECTED in red, RETRY CODE and no change to NEXT, VALUE or the operation shown. |
+| After Park | A correct code for the next sequence is typed. The frame must be identical afterwards. |
+
+The report holds two results. `behaviour` lists every step with what was
+expected and observed. `storage` holds the disk counters, the variable
+file hash and the image hashes. Each has its own `passed` and `failure`.
+A behaviour failure no longer prevents the disk measurement, and a clean
+disk no longer implies the commands ran. A screen that cannot be read
+and a counter that cannot be read fail their own result. The command
+exits with status 1 unless both pass.
+
+```sh
+python3 -m unittest -v tests.test_x86_writes
+python3 -m bench.x86_writes --accel tcg
+python3 -m bench.x86_writes --accel kvm
+```
+
+On 16 December 2026 [TCG](x86-link/qualify-tcg.json) and
+[KVM](x86-link/qualify-kvm.json) each passed 17 screen checks on the
+image from the [earlier build](x86-live/manifest.json): boot, 13
+commands, two rejections and the check after Park. Both read 271,360
+bytes from the virtual USB and 55,808 from the NVMe disk by READY and
+reported zero writes and discards. Against a keyboard and screen double,
+the arithmetic substitution now fails at Fault with the numbers still
+matching. Substituting any one of the three fails at that step. A gate
+that accepts a repeated code, changes VALUE on rejection, keeps running
+after Park or omits the exit line also fails. A nonzero write counter
+fails storage while behaviour passes. The [port-free keyboard run](../x86_link.py)
+in the link bench checks operation and outcome in the same way.
+
+The screen is the gate's own statement of what it did. This check shows
+the gate reported a recovered fault and a timer preemption. The
+[self-test trace](X86-BOOT.md) and the live UART tests remain the
+evidence that those paths execute. The run with radio files was not
+repeated because mtools is not installed on the test host. The image was
+not rebuilt for this check. No physical keyboard run used the new bench.

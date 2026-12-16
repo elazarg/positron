@@ -180,6 +180,27 @@ def iwad_address() -> int:
         return int(json.load(handle)["memory"]["doom_iwad"], 0)
 
 
+def c_string(text: str) -> str:
+    """A C string literal holding exactly the bytes of an operating system name.
+
+    The IWAD name is operator input and a file name may contain a quote, a
+    backslash or a newline. Written raw, any of those ends the literal and the
+    rest of the name is compiled as C. Printable ASCII is kept readable. Every
+    other byte becomes a three-digit octal escape, which cannot run into the
+    character after it. `?` is escaped so no trigraph can form.
+    """
+    out = []
+    for byte in os.fsencode(text):
+        ch = chr(byte)
+        if ch in '"\\?':
+            out.append("\\" + ch)
+        elif 0x20 <= byte < 0x7f:
+            out.append(ch)
+        else:
+            out.append(f"\\{byte:03o}")
+    return '"' + "".join(out) + '"'
+
+
 def write_iwad_reference(iwad: Path, address: int) -> None:
     """Generate the header and translation unit that name the IWAD."""
     size = iwad.stat().st_size
@@ -200,7 +221,7 @@ def write_iwad_reference(iwad: Path, address: int) -> None:
         "#include <stdint.h>\n"
         "\n"
         f"#define DOOM_SIZE {size}\n"
-        f'#define DOOM_FILENAME "{name}"\n'
+        f"#define DOOM_FILENAME {c_string(name)}\n"
         "\n"
         "extern const uint8_t* doom;\n"
         "\n"
