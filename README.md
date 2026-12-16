@@ -112,6 +112,7 @@ The guest leaves boot services. No host Bluetooth adapter is needed for this tes
 ```sh
 ./positron build gate --platform x86-ble
 ./positron bench x86-ble --accel tcg
+python3 -m bench.ble_rollback --accel tcg
 ```
 
 Use the **UEFI SanDisk** entry for the prepared stick labeled `POSITRON`.
@@ -133,7 +134,10 @@ leaves the results under **LOCAL PAD** even when the header returns to
 on the left shows which hardware and program functions the operator can
 use. The [Predator trial](bench/results/X86-BLE.md#control-map-and-diagnostics)
 confirmed both panels together. Live status works on the current stick.
-The additional USB and fault counters have run in QEMU only.
+The additional USB and fault counters and [recoverable RAM replacement](gate/x86/ble/README.md#try-a-program-in-ram)
+have run in QEMU only. On [six virtual boots](bench/results/X86-BLE.md#recoverable-ram-replacement),
+the previous program survived 11 failure cases per boot, then the
+operator confirmed two successive replacements.
 [Loader replacement](PLAN.md#remote-experiments-on-the-predator) still
 requires a USB update.
 

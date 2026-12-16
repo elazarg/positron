@@ -33,8 +33,11 @@ a total for each of three EFI binaries and applies the same limit to each.
 The Bluetooth image includes its interpreter, display, HMAC implementation,
 Intel startup and USB driver. It also trusts the controller, its external
 firmware and firmware page tables left in place at handoff. The USB model
-and host operator sit outside the [1,946 counted lines](x86-ble/monitor-manifest.json).
-This total includes the read-only diagnostic record. The map runs as a
+and host operator sit outside the [1,999 counted lines](x86-ble/rollback-manifest.json).
+The [two-instance VM](X86-BLE.md#recoverable-ram-replacement) adds 53 lines
+over the diagnostic build. The same privileged loader retains the timer,
+keyboard, Bluetooth link and all xHCI DMA buffers across a trial.
+The map runs as a
 replaceable VM program on the existing interpreter.
 The three builds now share [drawing primitives](../../gate/x86/draw.h).
 The Bluetooth build no longer includes the unrelated self-test screen.

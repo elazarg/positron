@@ -564,10 +564,17 @@ The user confirmed the map beside the report on the running Predator.
 Three read-only samples left NEXT unchanged. The additional diagnostic
 record has run on eight virtual boots. It still needs a hardware trial.
 
-**Next experiment.** Establish how much trusted code and which devices a
-supervisor would need to keep the keyboard and Bluetooth available while
-trying candidate code in RAM. Start with the recovery cases below in QEMU.
-Leave the running Predator on the existing loader.
+**Step 3 passed for VM programs in QEMU.** The [RAM trial](bench/results/X86-BLE.md#recoverable-ram-replacement)
+kept the old program and data intact across 11 failure cases on each of
+six boots. Two consecutive replacements succeeded on each boot. A fresh
+operator identified the active version. The loader retains the keyboard,
+timekeeping, screen, radio and all USB DMA. Replacing native drivers or
+recovering a failed loader remains open.
+
+**Next experiment.** Use one backed-up USB update for the diagnostics
+and guarded replacement build. Verify the running source ID against
+the build, then repeat the [RAM trial](gate/x86/ble/README.md#try-a-program-in-ram)
+over physical Bluetooth. Keep the earlier boot image available.
 
 **Proposed order for the x86 experiment**
 
@@ -575,13 +582,13 @@ Leave the running Predator on the existing loader.
 |---|---|---|
 | 1. Remote program replacement, demonstrated | [Probe, reject, replace, reconnect and display](bench/results/X86-BLE.md#remote-program-replacement) | Two trials, no automatic retries or local recovery. The user confirmed the first report on the local pad. |
 | 2. Observe failures, modeled | [Read-only monitor and hardware map](gate/x86/ble/README.md#monitor-the-target) | KVM and TCG distinguished a program fault, a dropped reply and recovered radio errors. A fresh operator verified the last receipt. A failed radio still needs local diagnosis. |
-| 3. Try replaceable code in RAM | Keep a known-good keyboard, timer and operator connection in a small supervisor. Reuse the separate [x86 recovery tests](bench/results/X86-BOOT.md) to test isolation. Validate a candidate before activation and keep the previous version available until a new operator query succeeds. | In QEMU, interrupt an upload, corrupt it, hang a candidate and drop the link during activation. Each case must leave a working command path and a known active version. Demonstrate normal typing, F2 revocation and rollback. Account for the full trusted code and DMA ownership. |
+| 3. Try replaceable code in RAM, modeled | [Two VM instances and a confirmed startup slice](bench/results/X86-BLE.md#recoverable-ram-replacement) | Both accelerators recovered from interrupted, corrupt and looping candidates, link loss and timeout. Local typing and F2 worked. The separate [ring 3 tests](bench/results/X86-BOOT.md) passed on both accelerators. |
 | 4. Test the supervisor on hardware | Bundle the proven diagnostics and recovery changes into one planned USB update. Preserve the known-good boot option. Repeat the RAM trials on the Predator, then test the ThinkPad as target. | Two successive replacements and one failed replacement recover without moving the stick. Separately record cold and warm starts, including whether [00200504 recovery](bench/results/X86-BLE.md#bulk-receive-recovery) actually ran. |
 | 5. Decide what needs to persist | If experiments can be resent after boot, leave the boot medium unchanged. For persistent updates, first design a separately authorized, verified inactive image on removable media with a known-good boot choice and automatic fallback. | Before a physical write, show on a disposable disk that interruption at every commit boundary, a bad image and a failed reconnect all boot a working version. Verify the selected disk and exclude internal drives. |
 
-The [current build](bench/results/x86-ble/monitor-manifest.json)
-uses 1,946 of the 2,000 Stage I lines. Measure the new boundary before
-committing to a supervisor design. A RAM
+The [current build](bench/results/x86-ble/rollback-manifest.json)
+uses 1,999 of the 2,000 Stage I lines. Further growth needs a smaller
+trusted implementation or a change in where functionality lives. A RAM
 replacement does not change the next boot. A driver that owns the only
 control link needs independent recovery before it can be exchanged safely.
 Keep that question separate from the application loop. Prioritize

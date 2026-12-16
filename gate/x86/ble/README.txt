@@ -54,6 +54,20 @@ memory. Esc pauses input and returns to LOCAL PAD. F2 replaces the key
 and disconnects the operator. It also enables F3 through F5 again on a paired boot.
 Use Fn with the function keys if needed. F2 leaves the USB pairing secret intact.
 
+For recoverable replacement on a version 2 loader, finish PROGRAM INPUT
+first. In a disposable session try
+
+  version
+  replace ready.seed 42
+  replace sum.seed 1021
+  version
+  run
+
+The first trial confirms the startup result 42. The second deliberately
+expects the wrong value and rolls back. The hash stays the same and the
+latest outcome becomes aborted. Type one key to finish the confirmed
+program. The older load command replaces a program immediately.
+
 If the installed program is disposable, load map.seed and issue run six
 times. Each run returns one PCI word in r0. The first three are the USB
 host identity, class/revision and subsystem. The next three are for 00:14.3.

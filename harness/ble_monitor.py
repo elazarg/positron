@@ -11,15 +11,20 @@ from harness import ble_monitor_screen as ui
 from harness import x86_ble as ble
 
 PROBE = Path(__file__).resolve().parents[1] / "gate/x86/ble/map.seed"
-DIAGNOSTICS = struct.Struct("<I16s16s13I")
-VERSION = struct.pack("<I", 1)
+VERSION_1 = struct.pack("<I", 1)
+VERSION = ble.TRIAL_VERSION
 FIRMWARE = ("already running", "BT0", "BT16", "BTAX")
 
 
 def unpack_health(data):
-    if len(data) != DIAGNOSTICS.size or data[:4] != VERSION:
+    program = {}
+    if data[:4] == VERSION:
+        info = ble.program_info(data)
+        program = dict(trial_pending=info.pending, last_trial=info.last_trial,
+                       program_sha256=info.digest.hex())
+    elif len(data) != ble.DIAGNOSTICS.size or data[:4] != VERSION_1:
         raise ValueError("Unrecognized diagnostic report")
-    _, source, phase, *words = DIAGNOSTICS.unpack(data)
+    _, source, phase, *words = ble.DIAGNOSTICS.unpack_from(data)
     product, buffers, firmware, retries, connections, faults, fault_pc = words[6:]
     if firmware >= len(FIRMWARE):
         raise ValueError("Unknown firmware selection")
@@ -34,13 +39,17 @@ def unpack_health(data):
         "connections": connections,
         "vm_faults": faults,
         "last_fault_pc": fault_pc if faults else None,
+        **program,
     }
 
 
 async def sample(op):
     state = await op.request()
-    if state.data == VERSION:
+    if state.data in (VERSION_1, VERSION):
+        version = state.data
         state = await op.request(offset=1)
+        if state.data[:4] != version:
+            raise ValueError("Diagnostic version changed")
         return state, unpack_health(state.data)
     if state.data:
         raise ValueError("Unsupported status extension")
@@ -89,6 +98,8 @@ async def scratch(op, length, clear=False):
 
 
 async def draw(op, state, health, replace_at=None):
+    if health and health.get("trial_pending"):
+        raise ValueError("Finish the current program trial first")
     if state.staged:
         raise ValueError("A pending upload occupies the staging area")
     if replace_at is None:

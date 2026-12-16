@@ -89,6 +89,7 @@ const u8 *hci(u32 op, const u8 *p, u32 n, u32 minimum) {
 }
 
 static void advertise(void) {
+    trial_check(TRIAL_LINK);
     disconnected();
     const u8 enable = 1;
     hci(0x200a, &enable, 1, 1);
@@ -136,6 +137,7 @@ void radio_loop(void) {
         int revoke = 0;
         if (ticks() - keyboard > ticks_per_ms / 2) {
             keyboard = ticks();
+            trial_check(0);
             if (keyboard_step()) {
                 att_reset();
                 rekey();

@@ -256,6 +256,8 @@ class MachineTests(unittest.IsolatedAsyncioTestCase):
             #include <stdlib.h>
             void stop(unsigned int code) { abort(); }
             #include "keyboard.c"
+            u64 ticks_per_ms = 3000000;
+            void phase(const char *label, u32 detail) {}
             int scan(int mode, int byte) {
                 translated = mode;
                 return decode(byte);
@@ -301,6 +303,96 @@ class MachineTests(unittest.IsolatedAsyncioTestCase):
     async def transfer(self, packet):
         return self.call(packet)
 
+    async def test_trial_needs_proof_from_the_latest_extended_status(self):
+        await self.op.request()
+        previous = ble.assemble("set r0 7\nhalt")
+        await self.op.install(previous)
+        code = ble.assemble("set r0 5\nyield\nhalt")
+        await self.op.stage(code)
+        trial = await self.op.request(ble.TRY, data=sha256(code).digest())
+        for op, data in ((ble.CONFIRM, bytes(16)), (ble.RUN, b""), (ble.WRITE, b"x"),
+                         (ble.READ, b"\1"), (ble.INSTALL, bytes(32)), (ble.RESTART, b""),
+                         (ble.TRY, bytes(32)), (ble.BEGIN, code), (ble.ABORT, b"x")):
+            with self.assertRaisesRegex(ValueError, "rejected"):
+                await self.op.request(op, data=data)
+            self.assertEqual(self.op.state.next, trial.next)
+        self.assertTrue((await self.op.program()).pending)
+        first = self.op._proof
+        state, health = await monitor.sample(self.op)
+        self.assertTrue(health["trial_pending"])
+        self.assertEqual(health["program_sha256"], sha256(code).hexdigest())
+        with self.assertRaisesRegex(ValueError, "trial"):
+            await monitor.draw(self.op, state, health, state.next)
+        with self.assertRaisesRegex(ValueError, "rejected"):
+            await self.op.request(ble.CONFIRM, data=first)
+        await self.op.request(ble.ABORT)
+        self.assertEqual(await self.op.program(), ble.Program(False, "aborted", sha256(previous).digest()))
+        await self.op.stage(code)
+        await self.op.request(ble.TRY, data=sha256(code).digest())
+        with self.assertRaisesRegex(ValueError, "rejected"):
+            await self.op.request(ble.CONFIRM, data=first)
+        await self.op.program()
+        proof = self.op._proof
+        packet = ble.encode(self.key, self.op.state.next, ble.CONFIRM, 0, proof)
+        ack = self.call(packet)
+        self.assertFalse(ble.decode(self.key, packet, ack).rejected)
+        self.assertEqual(self.call(packet), ack)
+        self.assertEqual(await self.op.program(), ble.Program(False, "confirmed", sha256(code).digest()))
+        self.assertEqual((await self.op.request(ble.RUN)).state, "halted")
+
+    async def test_trial_preserves_prior_ram_and_rejects_early_io(self):
+        await self.op.request()
+        await self.op.install(ble.assemble("set r0 27\nset r15 15\nyield\nadd r0 r15\nhalt"))
+        ram = bytes(range(256)) * 256
+        await self.op.write(0, ram)
+        await self.op.request(ble.RUN)
+        earlier = self.lib.last_output()
+        prefix = "set r0 222\nstore r0 r1 0\nstore r0 r1 65535\n"
+        for action in ("putc r0", "key r0", "plot r0 r1", "pci r0 r1 0"):
+            with self.assertRaisesRegex(ValueError, "early I/O"):
+                await self.op.replace(ble.assemble(prefix + action + "\nhalt"), 222)
+            self.assertEqual((self.op.state.pc, self.op.state.value), (3, 27))
+        self.assertEqual(self.lib.last_output(), earlier)
+        self.assertEqual(await self.op.read(0, len(ram)), ram)
+        self.assertEqual((await self.op.request(ble.RUN)).value, 42)
+        await self.op.replace(ble.assemble(prefix + "halt"), 222)
+        self.assertEqual(await self.op.read(0, len(ram)), b"\xde" + ram[1:-1] + b"\xde")
+        await self.op.write(0, bytes(len(ram)))
+
+    async def test_trial_will_not_displace_program_input(self):
+        await self.op.request()
+        await self.op.install(ble.assemble("key r0\nhalt"))
+        waiting = await self.op.request(ble.RUN)
+        code = ble.assemble("halt")
+        with self.assertRaisesRegex(ValueError, "local input"):
+            await self.op.replace(code, 0)
+        self.assertEqual(self.op.state.next, waiting.next)
+        await self.op.stage(code)
+        with self.assertRaisesRegex(ValueError, "rejected"):
+            await self.op.request(ble.TRY, data=sha256(code).digest())
+        self.assertEqual(self.op.state.state, "waiting")
+        self.lib.local_key(65)
+        self.assertEqual((await self.op.request()).value, 65)
+
+    async def test_expired_proof_cannot_commit_after_timeout(self):
+        await self.op.request()
+        initial = ble.assemble("set r0 41\nhalt")
+        await self.op.install(initial)
+        code = ble.assemble("halt")
+        await self.op.stage(code)
+        await self.op.request(ble.TRY, data=sha256(code).digest())
+        self.assertTrue((await self.op.program()).pending)
+        clock = ctypes.c_uint64.in_dll(self.lib, "ticks_per_ms")
+        previous = clock.value
+        try:
+            clock.value = 1
+            with self.assertRaisesRegex(ValueError, "rejected"):
+                await self.op.request(ble.CONFIRM, data=self.op._proof)
+        finally:
+            clock.value = previous
+        self.assertEqual(await self.op.program(), ble.Program(False, "timeout", sha256(initial).digest()))
+        self.assertEqual((await self.op.request(ble.RUN)).value, 41)
+
     async def test_monitor_is_read_only_even_with_program_input_and_a_pending_upload(self):
         await self.op.request()
         await self.op.install(ble.assemble("set r0 43210\nkey r1\nhalt"))
@@ -309,7 +401,7 @@ class MachineTests(unittest.IsolatedAsyncioTestCase):
         current, health = await monitor.sample(self.op)
         self.assertEqual((current.next, current.receipt), (pending.next, pending.receipt))
         self.assertEqual((current.state, current.staged), ("waiting", 4))
-        self.assertEqual(len(current.data), 88)
+        self.assertEqual(len(current.data), 128)
         self.assertNotIn(self.key, current.data)
         public = monitor.summary(current, health)
         self.assertFalse({"value", "receipt", "data"}.intersection(public))
@@ -339,6 +431,11 @@ class MachineTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.call(query[:-1] + bytes([query[-1] ^ 1])), b"")
         reply = self.call(query)
         data = ble.decode(self.key, query, reply).data
+        old = monitor.VERSION_1 + data[4:88]
+        self.assertNotIn("program_sha256", monitor.unpack_health(old))
+        for position in (88, 92):
+            with self.assertRaises(ValueError):
+                monitor.unpack_health(data[:position] + b"\xff" + data[position + 1:])
         with self.assertRaisesRegex(ValueError, "Unauthenticated"):
             ble.decode(self.key, query, reply[:-1] + bytes([reply[-1] ^ 1]))
         for bad in (data[:-1], data + b"0", bytes(len(data)), data[:68] + bytes([255]) + data[69:]):

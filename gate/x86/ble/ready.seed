@@ -1,0 +1,7 @@
+# Report startup result 42 without touching the pad. After confirmation
+# and one RUN, echo one local key and return its character code in r0.
+set r0 42
+yield
+key r0
+putc r0
+halt

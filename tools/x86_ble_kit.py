@@ -60,7 +60,7 @@ def stage(directory, firmware):
     files.update({"EFI/POSITRON/" + name: data for name, data in inputs(firmware).items()})
     # Keep operator files separate from the EFI payload.
     files["ble_control.py"] = (build_x86.ROOT / "harness/x86_ble.py").read_bytes()
-    for name in ("sum.seed", "bars.seed", "probe.seed", "map.seed", "type.seed", "README.txt"):
+    for name in ("sum.seed", "bars.seed", "probe.seed", "map.seed", "type.seed", "ready.seed", "README.txt"):
         files[name] = (build_x86.SOURCE / "ble" / name).read_bytes()
     directory.mkdir(parents=True, exist_ok=False)
     for name, data in files.items():

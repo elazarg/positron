@@ -65,6 +65,7 @@ Use the [x86 build tools](../README.md#build), QEMU with the
 ./positron bench x86-ble --accel tcg
 ./positron bench x86-ble --accel tcg --revision unsupported
 python3 -m bench.ble_monitor --accel tcg
+python3 -m bench.ble_rollback --accel tcg
 python3 -m bench.ble_timing --accel tcg --idle
 python3 -m unittest tests.test_x86_ble tests.test_ble_monitor_screen tests.test_x86_gate
 ```
@@ -92,7 +93,7 @@ python3 -m tools.x86_ble_kit build/predator-ble
 ./positron bench x86-ble --revision ax211
 ```
 
-Copy `ble_control.py`, the four example programs and [README.txt](README.txt)
+Copy `ble_control.py`, the six example programs and [README.txt](README.txt)
 to the operator computer. On the prepared stick these are in `POSITRON/BLE`.
 In that folder on the operator with Python 3.11 or newer, run
 `uv run --no-project --with bleak==3.1.0 python ble_control.py`. Use
@@ -368,6 +369,8 @@ installed and staged sizes. It omits r0, receipts and private input. The
 existing SanDisk reports extended diagnostics as unavailable. New builds
 also report a source ID, current phase, PCI words, radio product, firmware
 selection, USB buffer and retry counts, connections and program faults.
+Version 2 adds the selected program's SHA-256, whether it is on trial and
+the outcome of the last completed trial.
 The phase is normally OPERATOR during a query. Failures before advertising
 still require the local LINK DOWN display.
 
@@ -423,7 +426,9 @@ addresses, firmware, screen photos showing secrets and private sessions.
 
 ## What can be replaced live
 
-Use `load` and `run` for a new version of a program. The target stages up
+Use `replace FILE EXPECTED_R0` for [guarded replacement](#try-a-program-in-ram)
+on version 2. The existing SanDisk supports `load` and `run` for immediate
+replacement. The target stages up
 to 4 KiB and checks the full digest, instructions and branch targets
 before replacing the current program. Rejection leaves the old program
 installed. A successful load resets the registers and program counter.
@@ -435,6 +440,46 @@ The EFI loader, interpreter, USB driver, Bluetooth transport and boot
 display are part of this image. Updating them requires a new USB boot.
 The radio link depends on those components, and this version has no
 independent supervisor to restore them if a replacement fails.
+
+## Try a program in RAM
+
+Tested on [six virtual boots](../../../bench/results/X86-BLE.md#recoverable-ram-replacement).
+The original Predator loader cannot perform a trial. The new operator
+checks support before uploading. Use the operator prompt in a disposable
+session with the examples in the current directory. Finish PROGRAM INPUT
+or press Esc before starting. A new upload replaces any staged bytes.
+
+```text
+version
+replace ready.seed 42
+replace sum.seed 1021
+version
+run
+```
+
+[ready.seed](ready.seed) returns 42 at its first yield. The operator
+confirms that version. The second replacement deliberately asks for a
+sum of 1,021 from four bytes whose maximum sum is 1,020. Expect a failed
+startup check. The second `version` shows the ready program's hash and the outcome
+`aborted`. After `run`, type one local character. The program echoes it
+and halts. The failed trial's write to byte 36 was discarded.
+
+A startup slice has its own registers and a copy of all 64 KiB of current
+data. Return an agreed value in r0 and explicitly `yield` or `halt` within
+65,536 instructions. Place `key`, `putc`, `plot` and `pci` after that first
+yield. Early I/O, a fault or an exhausted slice automatically restores
+the old program. During **RAM TRIAL**, local typing stays on the pad.
+The operator checks the candidate digest, receipt, execution state and
+startup value and confirms automatically. A mismatch, disconnect, F2
+or five seconds without confirmation cancels the trial. F2 also changes
+the key. The time limit starts after validation and the RAM copy.
+
+If the reply is lost, reconnect and use `version`. Compare the SHA-256
+of the assembled bytes and the last trial outcome. A disconnect before
+confirmation leaves the old program selected. Once confirmation takes
+effect the new program survives disconnect. Rollback ends at that point.
+Startup checks only exercise the first slice. Later program faults can
+leave writes behind. All versions are lost on power-off.
 
 ## Programming model
 
@@ -502,9 +547,9 @@ with pairing and cannot establish physical proximity.
 
 The status query uses sequence zero and a random 16-byte challenge.
 An offset of zero returns the standard header with no data on the
-original loader, or four little-endian bytes giving version 1 on the
-diagnostic build. Only after seeing version 1 does the monitor request
-offset 1 with a new challenge. Its 88-byte payload has layout
+original loader, or four little-endian bytes giving version 1 or 2.
+Only after recognizing the version does the monitor request offset 1
+with a new challenge. The first 88 bytes have layout
 `<I16s16s13I` in [Python struct notation](../../../harness/ble_monitor.py).
 It starts with the version, 16 ASCII hex digits of the source fingerprint
 and the zero-padded phase. The next six words are identity, class/revision
@@ -516,6 +561,19 @@ ID is the first 16 hex digits of SHA-256 over the build manifest's
 `sources` object encoded as compact, sorted JSON. Toolchain and EFI
 hashes remain separate. Status uses the same authentication as commands
 and preserves the last action receipt.
+
+Version 2 appends `<II32s` for a total of 128 data bytes. The fields
+are a pending bit, the last completed trial outcome and the SHA-256 of
+the selected program (the candidate while pending, empty input for an
+empty slot). Outcomes 0 through 8 are none, confirmed, aborted, link
+down, timeout, fuel, fault, early I/O and rekey. The outcome describes
+the last trial even across ordinary loads. TRY (8) uses the same staged
+digest and offset zero as INSTALL. While pending, only status, CONFIRM
+(9) and ABORT (10) are accepted as new requests. CONFIRM carries the
+16-byte authentication tag of the latest extended status reply from
+that trial. ABORT has no data. Both use offset zero. A duplicate TRY
+can return its original reply after automatic rollback. Always query
+the current state before acting on a retry.
 
 Each accepted action
 advances the number once. An exact retry of the latest action gets the

@@ -1,0 +1,202 @@
+{
+  "date": "2026-12-16",
+  "physical": false,
+  "source_id": "e37bb5e5da1e2624",
+  "runs": [
+    {
+      "attempt": 1,
+      "accel": "kvm",
+      "idle_expiry_seconds": 5.057
+    },
+    {
+      "attempt": 1,
+      "accel": "tcg",
+      "idle_expiry_seconds": 5.088
+    },
+    {
+      "attempt": 2,
+      "accel": "kvm",
+      "idle_expiry_seconds": 5.043
+    },
+    {
+      "attempt": 2,
+      "accel": "tcg",
+      "idle_expiry_seconds": 5.084
+    },
+    {
+      "attempt": 3,
+      "accel": "kvm",
+      "idle_expiry_seconds": 5.075
+    },
+    {
+      "attempt": 3,
+      "accel": "tcg",
+      "idle_expiry_seconds": 5.096
+    }
+  ],
+  "identical_results_on_each_boot": {
+    "physical": false,
+    "connections": 7,
+    "efi_sha256": "40544c486a3e29ff1f3d54944cd4c6b3dcbb2618b4005bf2cd36a58b49749c7e",
+    "original_sha256": "da923e9de45221374343538dbe987d48b133e0e994ab526a0f903516891f9430",
+    "cases": [
+      {
+        "case": "interrupted append",
+        "last_trial": "none",
+        "next": 7,
+        "previous_hash_verified": true,
+        "pc": 3,
+        "r0": 41,
+        "ram_edges_preserved": true
+      },
+      {
+        "case": "wrong digest",
+        "last_trial": "none",
+        "next": 9,
+        "previous_hash_verified": true,
+        "pc": 3,
+        "r0": 41,
+        "ram_edges_preserved": true
+      },
+      {
+        "case": "invalid branch",
+        "last_trial": "none",
+        "next": 12,
+        "previous_hash_verified": true,
+        "pc": 3,
+        "r0": 41,
+        "ram_edges_preserved": true
+      },
+      {
+        "case": "spin: jnz r0 spin",
+        "last_trial": "fuel",
+        "next": 16,
+        "previous_hash_verified": true,
+        "pc": 3,
+        "r0": 41,
+        "ram_edges_preserved": true
+      },
+      {
+        "case": "set r0 0",
+        "last_trial": "fault",
+        "next": 20,
+        "previous_hash_verified": true,
+        "pc": 3,
+        "r0": 41,
+        "ram_edges_preserved": true
+      },
+      {
+        "case": "putc r0",
+        "last_trial": "early I/O",
+        "next": 24,
+        "previous_hash_verified": true,
+        "pc": 3,
+        "r0": 41,
+        "ram_edges_preserved": true
+      },
+      {
+        "case": "wrong startup result",
+        "last_trial": "aborted",
+        "next": 29,
+        "previous_hash_verified": true,
+        "pc": 3,
+        "r0": 41,
+        "ram_edges_preserved": true
+      },
+      {
+        "case": "disconnect after TRY",
+        "last_trial": "link down",
+        "next": 33,
+        "previous_hash_verified": true,
+        "pc": 3,
+        "r0": 41,
+        "ram_edges_preserved": true
+      },
+      {
+        "case": "disconnect before CONFIRM",
+        "last_trial": "link down",
+        "next": 37,
+        "previous_hash_verified": true,
+        "pc": 3,
+        "r0": 41,
+        "ram_edges_preserved": true
+      },
+      {
+        "case": "idle without confirmation",
+        "last_trial": "timeout",
+        "next": 41,
+        "previous_hash_verified": true,
+        "pc": 3,
+        "r0": 41,
+        "ram_edges_preserved": true
+      },
+      {
+        "case": "F2 during trial",
+        "last_trial": "rekey",
+        "next": 1,
+        "previous_hash_verified": true,
+        "pc": 3,
+        "r0": 41,
+        "ram_edges_preserved": true
+      }
+    ],
+    "prior_resumed_r0": 42,
+    "old_key_rejected": true,
+    "local_pad_during_trial": true,
+    "lost_confirm_recovered": true,
+    "next_across_first_replacement": [
+      5,
+      8
+    ],
+    "confirmed_sha256": [
+      "a8940281a1d066ffa87581a6cf0a0f535aa3467176304d2ca55fbcd75cffc14a",
+      "4d36c90922f4474bd8cc0bdf80bb7392da340ce627ca1a41d52eacb90c6692f3"
+    ],
+    "fresh_operator_verified": true,
+    "ram_after_both": 91,
+    "program_echo": true,
+    "final_next": 14
+  },
+  "independent_att": {
+    "bumble": "0.0.236",
+    "diagnostic_bytes": 128,
+    "mtu": 23,
+    "services": 3,
+    "characteristics": 3,
+    "verified": 128,
+    "radio": "usb-redir model",
+    "physical": false
+  },
+  "legacy_check": {
+    "physical": false,
+    "accel": "kvm",
+    "efi_sha256": "5df84073655ed3d0bb53bc785d88137cae73c4e64feadeddea4130a03932aaf0",
+    "legacy_replace_refused": true,
+    "unchanged_next": 1,
+    "staged": 0
+  },
+  "separate_x86_uefi_control": [
+    {
+      "accel": "kvm",
+      "efi_sha256": "2efebc32e1ab330346ea0c1f7210fc0be117fafe33dcfbe4c59b3ceb216a6a76",
+      "results": [
+        "USER 000000000000002a",
+        "FAULT 0000000000000005 000000000e330000",
+        "TIMER 000000000000001b",
+        "RESUME 000000000000002b",
+        "HALT PASS"
+      ]
+    },
+    {
+      "accel": "tcg",
+      "efi_sha256": "2efebc32e1ab330346ea0c1f7210fc0be117fafe33dcfbe4c59b3ceb216a6a76",
+      "results": [
+        "USER 000000000000002a",
+        "FAULT 0000000000000005 000000000e330000",
+        "TIMER 000000000000001b",
+        "RESUME 000000000000002b",
+        "HALT PASS"
+      ]
+    }
+  ]
+}

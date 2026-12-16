@@ -117,7 +117,7 @@ void disconnected(void) {
 }
 
 void show_auth(u32 next) {
-    phase("OPERATOR", next);
+    phase(health.trial ? "RAM TRIAL" : "OPERATOR", next);
     if (!verified) {
         audio_stop();
         box(&panel, 0, 94, 496, 66, BG);
@@ -128,6 +128,7 @@ void show_auth(u32 next) {
 }
 
 _Noreturn void stop(u32 code) {
+    trial_check(TRIAL_LINK);
     visible = 0;
     audio_stop();
     box(&panel, 0, 94, 496, 66, BG);

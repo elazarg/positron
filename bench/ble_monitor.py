@@ -65,7 +65,8 @@ async def exercise(peer, key, capture, press, expected):
     check(current.state == "fault" and current.next == fault.next and current.receipt == fault.receipt,
           "Status changed the failed program's receipt")
     check(after_fault["vm_faults"] == 1 and after_fault["last_fault_pc"] == 1, "Lost fault")
-    before = await op.install(ble.assemble("halt"))
+    recovery = ble.assemble("halt")
+    before = await op.install(recovery)
     peer.drop = True
     result = await op.request(ble.RUN)
     check(op.retries == 1 and result.state == "halted" and result.next == before.next + 1,
@@ -74,7 +75,8 @@ async def exercise(peer, key, capture, press, expected):
     fresh = ble.Operator(peer, key)
     final, last = await monitor.sample(fresh)
     check(final.receipt == result.receipt and final.next == result.next, "Could not confirm last action")
-    check(last == dict(after_fault, connections=4), "Fault history or radio retries changed")
+    check(last == dict(after_fault, connections=4, program_sha256=sha256(recovery).hexdigest()),
+          "Program, fault history or radio retries changed")
     check_map(capture, health["pci"])
     return dict(start=monitor.summary(state, health), map=drawn, checked_labels=True, local_typing=True,
                 pci_probe_matched=True, fault_reported=True, dropped_replies=1, operator_retries=op.retries,

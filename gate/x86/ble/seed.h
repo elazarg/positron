@@ -40,6 +40,9 @@ static inline void wait_ticks(u64 duration) {
 }
 
 _Noreturn void stop(u32 code);
+enum trial_result { TRIAL_NONE, TRIAL_CONFIRMED, TRIAL_ABORTED, TRIAL_LINK, TRIAL_TIMEOUT,
+                    TRIAL_FUEL, TRIAL_FAULT, TRIAL_IO, TRIAL_REKEY };
+void trial_check(enum trial_result reason);
 int waiting(void);
 void local_pause(void);
 void local_key(u8 c);
@@ -65,8 +68,10 @@ extern struct diagnostics {
     u32 version;
     u8 source[16], phase[16];
     u32 pci[2][3], product, buffers, firmware, retries, connections, faults, fault_pc;
+    u32 trial, last_trial;
+    u8 program[32];
 } health;
-_Static_assert(sizeof(struct diagnostics) == 88, "Diagnostic wire layout changed");
+_Static_assert(sizeof(struct diagnostics) == 128, "Diagnostic wire layout changed");
 /* Cached public capability registers. Never read the controller from stop(). */
 extern struct usb_caps {
     u32 hcs1, hcs2, pages, count;

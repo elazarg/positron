@@ -612,6 +612,89 @@ helps match reports to source inputs and provides no running image
 attestation. Neither the historical USB retry count on the physical boot
 nor cold radio recovery can be inferred from this experiment.
 
+## Recoverable RAM replacement
+
+On 16 December 2026 the [version 2 build](x86-ble/rollback-manifest.json)
+passed three KVM and three TCG boots with a simulated operational radio.
+Every boot ran the same [11 failure cases](../ble_rollback.py), resumed
+the previous program, confirmed two replacements and exercised local
+typing. The [record](x86-ble/rollback.json) stores the identical checks
+once alongside the six individual timings. There has been no physical
+boot of this build. The source ID is `e37bb5e5da1e2624`.
+
+| Failure during the experiment | Evidence on every boot |
+|---|---|
+| Disconnect mid-APPEND | Only the authenticated prefix remained staged. Continuation on the next connection failed. |
+| Wrong digest or invalid branch | Both candidates were rejected before starting. |
+| Infinite loop, instruction fall-through or early console output | The gate reported fuel, fault or early I/O respectively. The old RAM contents survived. |
+| Wrong startup result | The operator sent ABORT and verified the prior digest. |
+| Lose the TRY reply | The exact retry returned a cached reply. A fresh query found the restored program. |
+| Disconnect after the extended query | The previous reply tag could no longer confirm the trial. |
+| No confirmation | The RAM TRIAL heading returned to OPERATOR without further protocol traffic. The pad accepted A1 during the wait. |
+| F2 during the trial | The old key failed. A fresh operator using the new key found the original program. |
+
+After each failure the operator checked the previous program's SHA-256,
+its yielded state at PC 3, r0 of 41 and sentinel bytes at RAM offsets 0
+and 65,535. The runnable candidates first wrote to both offsets in their
+own RAM. Resuming the original program added a saved register to r0 and
+returned 42. The [host tests](../../tests/test_x86_ble.py) separately
+compare all 65,536 bytes after rejecting each of the four I/O instructions
+and check missing, expired and superseded confirmation tags.
+
+| Five-second timeout, elapsed seconds | Boot 1 | Boot 2 | Boot 3 |
+|---|---:|---:|---:|
+| KVM | 5.057 | 5.043 | 5.075 |
+| TCG | 5.088 | 5.084 | 5.096 |
+
+Host timings include staging, the initial run, screen sampling every
+50 ms and capture overhead. They measure observed recovery, with no
+hard real-time claim. The loader checks its calibrated clock from the
+keyboard loop and on new commands. The interpreter limits each startup
+slice to 65,536 instructions independently of that clock.
+
+The first successful replacement ran [sum.seed](../../gate/x86/ble/sum.seed)
+and wrote 91 at offset 36. Losing the CONFIRM reply caused one transport
+retry. NEXT advanced exactly three steps, from 5 to 8, for BEGIN, TRY
+and CONFIRM. The second replacement ran the startup slice of
+[ready.seed](../../gate/x86/ble/ready.seed). A new operator verified the
+second hash and the preserved sum, resumed the program and saw it echo
+B after the local A1. The independent Bumble client read all 128
+diagnostic bytes. On a virtual boot of the [original Predator image](x86-ble/continuous-manifest.json)
+the new operator declined replacement at NEXT 1 with no bytes staged.
+
+**Trust and limits.** The loader adds 53 counted lines to the previous
+1,946. A second VM bank costs 69,708 bytes for 64 KiB of data, 4 KiB of
+code, 16 registers, PC, state and size. The same privileged image owns
+USB queues and DMA buffers, the radio, keyboard, clock and display. The
+candidate has no DMA capability or native instructions. This isolation
+depends on the interpreter, loader and trusted device. The gate cannot
+recover from a wedged controller or a fault in its own privileged code.
+The guarantee ends at confirmation. Application state is volatile.
+
+The [separate ring 3 probes](X86-BOOT.md) also ran on KVM and TCG.
+Both trapped a user access to the supervisor root, interrupted a loop
+with the APIC timer and resumed replacement code returning 43. This is
+an independent control. The BLE image uses interpreter bounds and
+retains the firmware page tables.
+
+Run the [operator example](../../gate/x86/ble/README.md#try-a-program-in-ram)
+on a disposable version 2 session. To reproduce the virtual trials run
+
+```sh
+./positron build gate --platform x86-ble
+./positron build gate --platform x86-uefi
+for accel in kvm tcg
+do
+  ./positron bench x86-boot --accel "$accel" --timeout 45
+  for i in 1 2 3
+  do
+    python3 -m bench.ble_rollback --accel "$accel"
+  done
+done
+python3 -m unittest tests.test_x86_ble
+uv run --no-project --with bumble==0.0.236 python -m bench.ble_interop
+```
+
 ## Physical evidence and open work
 
 The Predator PH315-52 reported Intel USB host 8086:A36D and Bluetooth

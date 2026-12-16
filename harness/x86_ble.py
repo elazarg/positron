@@ -21,7 +21,11 @@ SERVICE = "50520971-a03a-4323-b25a-df4384126201"
 CHARACTERISTIC = SERVICE[:-1] + "2"
 HEADER = struct.Struct("<IBBHHHI16s")
 STATES = ("empty", "ready", "yielded", "halted", "fault", "waiting")
-SYNC, BEGIN, APPEND, INSTALL, WRITE, READ, RUN, RESTART = range(8)
+SYNC, BEGIN, APPEND, INSTALL, WRITE, READ, RUN, RESTART, TRY, CONFIRM, ABORT = range(11)
+DIAGNOSTICS = struct.Struct("<I16s16s13I")
+TRIAL_VERSION = struct.pack("<I", 2)
+PROGRAM = struct.Struct("<II32s")
+OUTCOMES = ("none", "confirmed", "aborted", "link down", "timeout", "fuel", "fault", "early I/O", "rekey")
 OPS = (
     "halt",
     "set",
@@ -143,12 +147,33 @@ def decode(key, request, reply):
     return State(seq, rejected, STATES[state], pc, size, staged, value, receipt, reply[32:-16])
 
 
+@dataclass(frozen=True)
+class Program:
+    pending: bool
+    last_trial: str
+    digest: bytes
+
+    def __str__(self):
+        status = "trial" if self.pending else "active"
+        return f"{status} sha256={self.digest.hex()} last_trial={self.last_trial}"
+
+
+def program_info(data):
+    if len(data) != DIAGNOSTICS.size + PROGRAM.size or data[:4] != TRIAL_VERSION:
+        raise ValueError("Expected a version 2 program report")
+    pending, outcome, digest = PROGRAM.unpack_from(data, DIAGNOSTICS.size)
+    if pending > 1 or outcome >= len(OUTCOMES):
+        raise ValueError("Invalid program status")
+    return Program(bool(pending), OUTCOMES[outcome], digest)
+
+
 class Operator:
     def __init__(self, transport, key):
         self.transport = transport
         self.key = key
         self.state = None
         self.retries = 0
+        self._proof = None
 
     async def request(self, op=SYNC, offset=0, data=b""):
         if op == SYNC:
@@ -162,6 +187,7 @@ class Operator:
         # Keep retrying precisely this packet, including its authentication tag.
         # From dispatch until authentication we cannot trust the old NEXT.
         self.state = None
+        self._proof = None
         for attempt in range(3):
             try:
                 if attempt:
@@ -180,14 +206,56 @@ class Operator:
         if op != SYNC and (state.next != seq + 1 or state.receipt != packet[-16:]):
             raise ValueError("Receipt does not identify the request")
         self.state = state
+        if op == SYNC and offset == 1:
+            self._proof = raw[-16:]
         return state
 
-    async def install(self, code):
+    async def stage(self, code):
         if not 0 < len(code) <= 4096 or len(code) % 4:
             raise ValueError("Invalid program size")
         for pos in range(0, len(code), 128):
             await self.request(APPEND if pos else BEGIN, pos, code[pos : pos + 128])
+
+    async def install(self, code):
+        await self.stage(code)
         return await self.request(INSTALL, data=sha256(code).digest())
+
+    async def program(self):
+        if (await self.request()).data != TRIAL_VERSION:
+            raise ValueError("This loader lacks recoverable RAM replacement")
+        return program_info((await self.request(offset=1)).data)
+
+    async def replace(self, code, expected):
+        """Run a private startup slice and commit only a verified result."""
+        if not 0 <= expected <= 0xFFFFFFFF:
+            raise ValueError("Expected a 32-bit startup result")
+        previous = await self.program()
+        if previous.pending or self.state.state == "waiting":
+            raise ValueError("Finish the current trial or local input first")
+        digest = sha256(code).digest()
+        await self.stage(code)
+        start = await self.request(TRY, data=digest)
+        # A retried TRY can return a cached snapshot after disconnect.
+        # Only the fresh reply can authorize committing the candidate.
+        status = await self.request(offset=1)
+        trial = program_info(status.data)
+        if not trial.pending:
+            if trial.digest != previous.digest:
+                raise ValueError("Active version changed during recovery")
+            raise ValueError(f"No pending candidate. {trial}")
+        if (trial.digest != digest or status.receipt != start.receipt or status.next != start.next
+                or status.state not in ("yielded", "halted") or status.value != expected):
+            await self.request(ABORT)
+            restored = await self.program()
+            if restored.pending or restored.digest != previous.digest:
+                raise ValueError("Could not verify rollback")
+            raise ValueError(f"Startup check failed. Restored {restored.digest.hex()}")
+        committed = await self.request(CONFIRM, data=self._proof)
+        active = await self.program()
+        if (active != Program(False, "confirmed", digest) or self.state.receipt != committed.receipt
+                or self.state.next != committed.next):
+            raise ValueError("Could not verify committed program")
+        return active
 
     async def write(self, offset, data):
         if not data or offset < 0 or offset + len(data) > 65536:
@@ -261,6 +329,10 @@ async def command(op, line):
             return await op.request()
         case ["load", path]:
             return await op.install(assemble(Path(path).read_text()))
+        case ["version"]:
+            return await op.program()
+        case ["replace", path, expected]:
+            return await op.replace(assemble(Path(path).read_text()), int(expected, 0))
         case ["write", addr, data]:
             return await op.write(int(addr, 0), bytes.fromhex(data))
         case ["read", addr, n]:
@@ -271,7 +343,8 @@ async def command(op, line):
             return await op.request(RESTART)
         case _:
             raise ValueError(
-                "Use status, load FILE, write ADDR HEX, read ADDR SIZE, run, restart or quit"
+                "Use status, version, replace FILE EXPECTED_R0, load FILE, write ADDR HEX, "
+                "read ADDR SIZE, run, restart or quit"
             )
 
 

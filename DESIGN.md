@@ -295,6 +295,26 @@ precede publication. Replacement preserves data and resets registers.
 The program can draw in a rectangle, write a scrolling text area and read
 three PCI identity words for each of two fixed functions.
 
+The [guarded replacement protocol](gate/x86/ble/README.md#try-a-program-in-ram)
+keeps two VM instances in loader memory. Immediate INSTALL still replaces
+the active program. TRY instead validates the upload, copies current data
+to the other instance and starts it with clear registers. Its first slice
+must yield or halt before I/O. Validation, the instruction limit and the
+absence of startup I/O keep a failed candidate from changing the prior
+application, taking a keystroke, drawing or touching a device. A program
+waiting for a local key must finish or pause before a trial.
+
+The prior instance remains intact until CONFIRM echoes the authentication
+tag of the latest extended status reply for that trial. The operator
+verifies which code ran and checks its startup result. The loader switches
+the active pointer on confirmation. ABORT, timeout, disconnect, F2, a
+startup fault, early I/O or reaching the instruction limit selects the
+original instance. The five-second deadline uses the calibrated clock
+in the polling loop and is checked again before a new command. Recovery
+never rewinds protocol counters or receipts. A new query distinguishes
+a cached acknowledgment from the currently selected program. This is a
+one-slice startup check. The guarantee ends at confirmation.
+
 A keyboard instruction suspends that program. The next local character
 resumes it for one bounded slice while the operator can still query or
 replace it between slices. The program can see characters only while the
