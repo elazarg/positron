@@ -438,15 +438,15 @@ checks into a control loop. [Virtual keyboard, hosted relay and radio
 input trials](bench/results/X86-LINK.md) passed. UEFI selects the interactive
 image directly. The legacy boot path retains GRUB. The [writable disk
 trial](bench/results/X86-LINK.md#writable-disk-check) observed zero disk
-writes under KVM and TCG. Physical boot remains unverified.
+writes under KVM and TCG. [ThinkPad USB run](bench/results/X86-LINK.md#thinkpad-usb-run) passed the keyboard and recovery sequence.
 
 | Work | Next evidence |
 |---|---|
-| Physical boot | Cold boot the read-back image. Capture SESSION, initial value, PCI match, UEFI Wi-Fi and both file statuses. Enter a fresh command after a fault. Record the firmware, image hash and any stalled stage. |
+| Physical boot | Repeat the keyboard run with the system firmware revision and boot image hash recorded. |
 | Operator | [Two-host reconnect and stale-command checks passed](bench/results/X86-LINK.md#two-computer-rehearsal) through a direct Tailscale connection to the hosted relay. Repeat with a native transport when ready. |
-| Operator continuity | [Windows launcher checks](bench/results/X86-LINK.md#windows-continuation) passed. Confirm a local Codex chat can guide a physical run from reported observations while the ThinkPad is offline. Chat transfer remains untested. |
+| Operator continuity | [Windows launcher checks](bench/results/X86-LINK.md#windows-continuation) passed. A Windows Codex chat guided the physical run from screen photos. Chat transfer remains untested. |
 | Hardware in QEMU | The Intel function has its own IOMMU group and advertises a function reset. Prepare a local recovery path or independent network connection before testing exclusive device assignment. Validate reset, Linux recovery and guest access on hardware. |
-| Native Wi-Fi | Verify the physical PCI function after handoff. Bring up the Intel device in a separate driver with bounded memory and DMA ownership. Require a firmware ALIVE notification, then independent receive, association and operator round-trip tests. Keep the keyboard usable through driver failure. |
+| Native Wi-Fi | The operator screen reported PCI 8086:7E40. Bring up the Intel device in a separate driver with bounded memory and DMA ownership. Require a firmware ALIVE notification, then independent receive, association and operator round-trip tests. Keep the keyboard usable through driver failure. |
 | Containment | Exercise multiple cores, independent timer recovery and device ownership. Account for firmware and DMA before admitting untrusted workloads. |
 | User environment | Add an x86-64 relay and syscall path before attempting native BusyBox. The existing Unix supervisor still assumes RV64. |
 

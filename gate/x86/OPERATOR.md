@@ -14,7 +14,7 @@ Both use the same EFI executable. The [measurements](../../bench/results/X86-LIN
 cover virtual boots, host networking and physical USB file readback.
 The [two-computer rehearsal](../../bench/results/X86-LINK.md#two-computer-rehearsal)
 used a Windows operator on the same wireless network through Tailscale.
-The first physical boot and native radio connection remain unverified.
+The [ThinkPad USB run](../../bench/results/X86-LINK.md#thinkpad-usb-run) passed. Native Wi-Fi remains unverified.
 
 ## Windows companion
 

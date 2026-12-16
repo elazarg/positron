@@ -11,14 +11,14 @@ machine, and adapt to what it actually does.
   keyboard and recovery checks in QEMU. A Windows operator also exercised
   reconnect and replay handling against a hosted VM. See the
   [measurements](../../../bench/results/X86-LINK.md).
-* The first physical boot is still open. The native image can inspect the
+* The [first physical run](../../../bench/results/X86-LINK.md#thinkpad-usb-run) reached PARKED. The native image can inspect the
   Intel device and parse firmware inputs. It cannot join Wi-Fi. The
   ThinkPad's Linux relay, SSH and Tailscale stop at reboot.
 * The only live feedback for this boot is the screen as reported by the
   person at the ThinkPad. The only command path is its built-in keyboard.
   A prediction or a VM result never counts as an observation.
 
-## Next turn
+## Repeating the experiment
 
 1. Run `hostname` and `git rev-parse --short HEAD` in this project.
    Confirm Codex is executing on the Windows operator before the ThinkPad

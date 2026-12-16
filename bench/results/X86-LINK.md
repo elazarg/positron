@@ -111,8 +111,32 @@ page matched 18 generated command codes and rejected three malformed
 inputs in headless Chrome.
 
 Those trials used one computer. The two-host results follow below.
-Firmware recognition of the physical disk, handoff and keyboard, PCI
-device presence after handoff and native Wi-Fi remain unverified.
+The hosted tests did not exercise the physical boot path.
+
+## ThinkPad USB run
+
+On 2026-12-16 the operator photographed seven screens from one ThinkPad
+boot. The same session label appeared throughout. Codex on Windows used
+each photo to guide the next keyboard entry. To repeat the run, follow
+the [USB instructions](../../gate/x86/OPERATOR.md#try-the-prepared-usb)
+and use Add 8 for both fresh additions.
+
+| Input | Display | NEXT | VALUE (hex) |
+|---|---|---:|---:|
+| Boot | READY | 1 | 2B |
+| Add 8 | RETURNED ADD | 2 | 33 |
+| Repeat previous code | CODE REJECTED | 2 | 33 |
+| Fault | FAULT RECOVERED | 3 | 33 |
+| Spin | TIMER PREEMPTED | 4 | 33 |
+| Add 8 | RETURNED ADD | 5 | 3B |
+| Park | PARKED, POWER OFF TO EXIT | 6 | 3B |
+
+The repeated entry left both fields unchanged. The fresh addition after
+both recoveries increased the value from 51 to 59. The display reported
+PCI 8086:7E40, UEFI WIFI NONE, FW 89 PARSED and PNVM PARSED throughout.
+Parsing alone does not establish radio startup or network connectivity.
+The photos do not establish the system firmware revision, exact boot
+image hash or physical disk write activity.
 
 ## Writable disk check
 
@@ -259,8 +283,7 @@ checkout. With the handoff note in place, the same check found Codex
 CLI 0.178.0-alpha.5 and confirmed ChatGPT sign-in. On that machine
 `Start.cmd` choice 1 with synthetic SESSION `12345678` displayed
 `2008 8383` twice and ended with `2001 7143`. These checks launched
-no model task. Chat transfer, an interactive Codex response and a
-physical boot remain unverified.
+no model task. These launcher checks did not test chat transfer or physical boot.
 
 ### Offline keyboard and PCI address
 
