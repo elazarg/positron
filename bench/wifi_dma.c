@@ -1,56 +1,28 @@
-/* Disposable Q35 guest ONLY. EDU stands in for the 00:14.3 requester.
- * Only the test USB controller keeps its previous unrestricted DMA.
- * Translation stays on across trial exit until the VM is destroyed. */
-#include "touch/pad.h"
+/* The driver under trial. Only the test USB controller keeps its
+ * previous unrestricted DMA. Translation stays on across trial exit.
+ * No exit hook runs at rollback, so the record is all a successor gets. */
+#include "wifi_edu.h"
 
-enum { XHCI=0xa0, EDU=0xa3, TE=1u<<31, ROOT=1u<<30, WAIT=1200 };
-static volatile u32 *const vtd=(void *)0xfed90000ull;
 static volatile u64 *device;
 static u64 destination;
 static struct {
     u32 stage, allowed, guard, fault, source, reason, write, page, enabled;
 } report;
 
-static int wait(volatile u32 *reg,u32 mask,u32 expected,u64 timeout) {
-    u64 then=ticks();
-    do {
-        if ((*reg&mask)==expected) return 0;
-        __asm__ volatile("pause");
-    } while (ticks()-then<timeout);
-    return -1;
-}
-static int dma(volatile u64 *ctl,u64 src,u64 dst,u32 cmd,u64 timeout) {
-    if (ctl[3]&1) return -1;
-    ctl[0]=src;
-    ctl[1]=dst;
-    ctl[2]=8;
-    ctl[3]=cmd;
-    return wait((volatile u32 *)&ctl[3],1,0,timeout);
-}
-
 static void experiment(struct service *api) {
     report.stage=1;
-    u64 base=(u64)api->hardware-0x2dc9b8;
-    if ((u64)api->config!=base+0xd190 || (u64)api->point!=base+0x6220 ||
-        api->config(0)!=0x000d1b36 || api->config(0x300)!=0x11e81234) return;
-    const struct boot_info *s=(const void *)(base+0x120f0);
-    if (s->image_base!=base || s->image_size<0x2f9000+64*4096 ||
-        *(volatile u32 *)(base+0x2e7064)>48 || !api->clock || api->clock>10000000) return;
-    report.stage=2;
-    u32 bar=api->config(0x310), cmd=api->config(0x304)&65535;
-    if (!(cmd&2) || (bar&0xfffff) || bar<0x10000000 || bar>=0xfec00000) return;
-    volatile u64 *ctl=(void *)((u64)bar+0x80);
-    if (*(volatile u32 *)(u64)bar!=0x010000edu || (ctl[3]&1)) return;
+    volatile u64 *ctl;
+    u64 start=locate(api,&ctl);
+    if (!start || (ctl[3]&1)) return;
+    u32 cmd=api->config(0x304)&65535;
     report.stage=3;
     if (!(vtd[2]&1024) || !(vtd[4]&64) || (vtd[7]&(TE|0x06000000)) ||
         vtd[0x34/4] || (vtd[2]>>24)!=0x22) return;
 
     /* Root, contexts, four page-table levels, data and a sentinel.
      * Use identity IOVAs so the sentinel WOULD change without isolation. */
-    u64 start=base+0x2f9000+48*4096;
-    if ((start&4095) || start+8*4096>0x10000000) return;
     volatile u64 (*p)[512]=(void *)start;
-    for (u32 i=0; i<8; i++)
+    for (u32 i=0; i<=TABLES; i++)
         for (u32 j=0; j<512; j++) p[i][j]=0;
     p[0][0]=(u64)p[1]|1;
     p[1][XHCI*2]=9;
@@ -60,9 +32,9 @@ static void experiment(struct service *api) {
     u64 data=(u64)p[6], guard=(u64)p[7];
     for (u32 i=0; i<4; i++)
         p[2+i][(data>>(39-9*i))&511]=(u64)p[3+i]|3;
-    u64 value=0xa37012345a5a1234ull;
     p[6][0]=value;
     p[7][0]=~value;
+    *(volatile struct owner *)p[TABLES]=(struct owner){MAGIC,start,data,(u64)ctl,EDU,HELD};
     __asm__ volatile("mfence" ::: "memory");
     u64 timeout=WAIT*api->clock;
     report.stage=4;

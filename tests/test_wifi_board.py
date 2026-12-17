@@ -37,7 +37,7 @@ class Wifi(unittest.TestCase):
     )
     def test_native_checks(self):
         with tempfile.TemporaryDirectory() as d:
-            for source in ("wifi_board.c", "wifi_cache.c"):
+            for source in ("wifi_board.c", "wifi_cache.c", "wifi_retire.c"):
                 exe = Path(d) / "test"
                 subprocess.run(
                     [
@@ -158,6 +158,16 @@ class Wifi(unittest.TestCase):
                     self.assertEqual(row["edu"]["reason"], 5)
                     self.assertEqual(row["edu"]["source"], 0xA3)
                     self.assertEqual(row["edu"]["guard"], 1)
+                    after = row["retire"]
+                    self.assertEqual(after["build"]["header_sha256"], dma.RETIRE_SHA)
+                    self.assertLessEqual(after["build"]["handoff_lines"], 4000)
+                    self.assertEqual(after["steps"], dma.KEPT)
+                    self.assertTrue(
+                        after["write_into_reserved_page"]
+                        and after["new_owner_data_kept"]
+                        and after["usb_reconnected"]
+                        and after["translation_after_reconnect"]
+                    )
                 elif kind == "cache":
                     self.assertEqual(row["whole_verified"], accel == "kvm")
 
@@ -180,3 +190,82 @@ class Trial(unittest.IsolatedAsyncioTestCase):
             [c.args[:2] for c in op.request.await_args_list if c.args],
             [(13, 0), (13, 512), (13, 65535), (13, 65533)],
         )
+
+
+class Retirement(unittest.IsolatedAsyncioTestCase):
+    PAGE = 0x1000
+
+    async def run_guest(self, reports=None, effects=None):
+        """A guest that behaves as recorded unless a step is overridden."""
+        page = self.PAGE
+        memory = {page + 8 * i: dma.VALUE for i in range(3)}
+        reports = {25: dma.RESERVED, 26: dma.REUSED, 27: dma.KEPT} | (reports or {})
+        effects = {
+            25: {page + 24: dma.VALUE},
+            26: {page + 8 * i: dma.owner(i) for i in range(512)},
+            27: {0xFED90220: page, 0xFED90228: 2 << 62 | 5 << 32 | 0xA3},
+        } | (effects or {})
+
+        async def request(offset):
+            memory.update(effects[offset])
+            return SimpleNamespace(data=struct.pack("<14I", *reports[offset].values()))
+
+        op = SimpleNamespace(request=request)
+        with patch.object(dma.asyncio, "sleep", AsyncMock()):
+            return await dma.retire(op, lambda a: memory.get(a, 0), page)
+
+    async def test_recorded_sequence_passes(self):
+        self.assertEqual(await self.run_guest(), dma.KEPT)
+
+    async def test_rejected_sequences(self):
+        page = self.PAGE
+        taken = {page + 8 * i: dma.owner(i) for i in range(512)}
+        fault = {0xFED90220: page, 0xFED90228: 2 << 62 | 5 << 32 | 0xA3}
+        for message, change in (
+            ("step 25", {"reports": {25: dma.RESERVED | {"refused": 0}}}),
+            ("step 25", {"reports": {25: dma.RESERVED | {"timeout": 0}}}),
+            ("No write into the reserved", {"effects": {25: {}}}),
+            (
+                "Reserved page was reused",
+                {"effects": {25: taken | {page + 24: dma.VALUE}}},
+            ),
+            ("step 26", {"reports": {26: dma.REUSED | {"revoked": 1}}}),
+            ("step 26", {"reports": {26: dma.REUSED | {"stale": 2}}}),
+            ("New owner's data missing", {"effects": {26: {}}}),
+            ("step 27", {"reports": {27: dma.KEPT | {"late": 1}}}),
+            ("Late write reached", {"effects": {27: fault | {page: dma.VALUE}}}),
+            ("No fault recorded", {"effects": {27: {}}}),
+            ("No fault recorded", {"effects": {27: fault | {0xFED90220: page + 4096}}}),
+            (
+                "No fault recorded",
+                {"effects": {27: fault | {0xFED90228: 2 << 62 | 0xA0}}},
+            ),
+        ):
+            with (
+                self.subTest(message=message, change=change),
+                self.assertRaisesRegex(ValueError, message),
+            ):
+                await self.run_guest(**change)
+
+    async def test_trial_reads_its_own_pages_before_cancelling(self):
+        seen = []
+
+        async def request(*args, **kwargs):
+            seen.append(args[:2] or kwargs.get("offset"))
+            if kwargs.get("offset") == 13:
+                live = (13, 65535) in seen and (13, 65533) not in seen
+                row = (15, 1, 0, 1) if live else (12, 0, 0, 1)
+                return SimpleNamespace(data=struct.pack("<4I32s", *row, bytes(32)))
+
+        async def collect(op):
+            await op.request(offset=25)
+            return "steps"
+
+        op = SimpleNamespace(request=AsyncMock(side_effect=request), state=object())
+        release = bytes(8) + (15).to_bytes(4, "little") + bytes(508)
+        with patch.object(board.render, "keyboard", return_value="dashboard"):
+            report, _ = await board.trial(
+                op, release, {"digest": bytes(32).hex()}, collect=collect
+            )
+        self.assertEqual(report, "steps")
+        self.assertLess(seen.index(25), seen.index((13, 65533)))

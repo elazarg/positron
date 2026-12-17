@@ -8,7 +8,8 @@ Ordering rule (from DESIGN.md §14): **research risk first, engineering risk las
 
 For the laptops follow the [Predator driver roadmap](gate/x86/ROADMAP.md).
 The [radio probe and resumable staging](bench/WIFI.md#predator-bring-up)
-worked on one boot. [Prove safe buffer reuse after driver replacement](bench/WIFI.md#current-status-and-immediate-goal)
+worked on one boot. [Buffer reuse after driver replacement](bench/WIFI.md#retiring-a-page-in-qemu)
+passed in QEMU. [Account for every device behind the Predator's remapping unit](bench/WIFI.md#current-status-and-immediate-goal)
 and find a stable Wi-Fi peer.
 Work on AC and battery readout and a disconnected
 local workspace in parallel. Map HDMI ownership before committing
@@ -656,7 +657,7 @@ writes under KVM and TCG. [ThinkPad USB run](bench/results/X86-LINK.md#thinkpad-
 | Operator continuity | [Windows launcher checks](bench/results/X86-LINK.md#windows-continuation) passed. A Windows Codex chat guided the physical run from screen photos. Chat transfer remains untested. |
 | Hardware in QEMU | The Intel function has its own IOMMU group and advertises a function reset. Prepare a local recovery path or independent network connection before testing exclusive device assignment. Validate reset, Linux recovery and guest access on hardware. |
 | Direct Bluetooth | [Physical program replacement](bench/results/X86-BLE.md#predator-over-bluetooth), [QR](bench/results/X86-BLE.md#physical-qr-scan), [audible](bench/results/X86-BLE.md#audio-pairing) and [ultrasonic pairing](bench/results/X86-BLE.md#physical-reception) worked on the Predator. Follow the [remote experiment plan](#remote-experiments-on-the-predator). The ThinkPad target and physical cold-start recovery remain open. |
-| Native Wi-Fi | [Predator 8086:A370](bench/WIFI.md#predator-bring-up) answered register reads. The ThinkPad reported 8086:7E40. Prove DMA containment, stop and reuse, then collect INIT ALIVE, passive receive, protected association and an operator round trip. Keep the keyboard and Bluetooth usable through failure. |
+| Native Wi-Fi | [Predator 8086:A370](bench/WIFI.md#predator-bring-up) answered register reads. The ThinkPad reported 8086:7E40. [Page retirement and reuse](bench/WIFI.md#retiring-a-page-in-qemu) passed in QEMU only. Repeat it on the Predator's remapper, then collect INIT ALIVE, passive receive, protected association and an operator round trip. Keep the keyboard and Bluetooth usable through failure. |
 | Containment | Exercise multiple cores, independent timer recovery and device ownership. Account for firmware and DMA before admitting untrusted workloads. |
 | User environment | Add an x86-64 relay and syscall path before attempting native BusyBox. The existing Unix supervisor still assumes RV64. |
 
@@ -788,9 +789,11 @@ ALIVE messages. [On the Predator](bench/WIFI.md#predator-bring-up) the
 signed cache recovered two blocks after a reconnect and verified all 47.
 The ThinkPad lost the temporary 2.4 GHz group before a client could join.
 Both QEMU runs trapped a write past the mapped page and observed a legal
-write after rollback. Keep the old page reserved. Next prove ownership,
-quiescence, translation invalidation and safe buffer reuse with Bluetooth
-alive before attempting physical INIT and collecting the actual ALIVE event.
+write after rollback. A successor then waited for the device, cleared
+and flushed the mapping, probed and reused the page in both guests.
+Next map every requester behind the Predator's unit and repeat the
+retirement there with Bluetooth alive before attempting physical INIT
+and collecting the actual ALIVE event.
 Then test passive reception, protected association and one authenticated datagram.
 Use a ThinkPad-hosted group if [concurrency permits](bench/results/X86-BLE.md#thinkpad-peer-constraints).
 Share one receipt across both paths. Defer general networking.

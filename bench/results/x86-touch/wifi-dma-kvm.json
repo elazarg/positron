@@ -4,8 +4,8 @@
     "receiver": "972b8c7e5cd34114",
     "dashboard_sha256": "b0b272688f0306fd7f803c47059e95a06e2b97e1646f7f27a96c4e26ce3081bb",
     "trial": 16,
-    "header_sha256": "92bbc2b13d1ef7c59b44bf61ba51fe00ec531b3eb41cca924278d814a9590c2a",
-    "handoff_lines": 3912
+    "header_sha256": "61d62f49b435cbb1e8e487c815aacebff2e5f4c10543d117736087b1d375382c",
+    "handoff_lines": 3921
   },
   "edu": {
     "stage": 7,
@@ -18,12 +18,44 @@
     "page": 1,
     "enabled": 1
   },
-  "bytes": 1812,
-  "upload_s": 0.115,
+  "bytes": 1940,
+  "upload_s": 0.122,
   "trial_s": 0.329,
   "restored": true,
   "usb_reconnected": true,
   "write_after_rollback": true,
+  "retire": {
+    "build": {
+      "receiver": "972b8c7e5cd34114",
+      "dashboard_sha256": "b0b272688f0306fd7f803c47059e95a06e2b97e1646f7f27a96c4e26ce3081bb",
+      "trial": 18,
+      "header_sha256": "371784afc3cae759c3b39d7deef7927e4df70174ae64789359a13a18c853b284",
+      "handoff_lines": 3954
+    },
+    "steps": {
+      "stage": 4,
+      "timeout": 1,
+      "busy": 1,
+      "refused": 1,
+      "landed": 1,
+      "drained": 1,
+      "stale": 1,
+      "revoked": 2,
+      "source": 163,
+      "reason": 5,
+      "claimed": 1,
+      "late": 2,
+      "kept": 1,
+      "enabled": 1
+    },
+    "bytes": 2288,
+    "upload_s": 0.145,
+    "trial_s": 0.547,
+    "write_into_reserved_page": true,
+    "new_owner_data_kept": true,
+    "usb_reconnected": true,
+    "translation_after_reconnect": true
+  },
   "retries": 0,
   "screen_checked": true
 }

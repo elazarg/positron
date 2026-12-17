@@ -284,6 +284,13 @@ If those steps cannot be verified, quarantine the pages for the boot.
 Changing the shared remapper also requires preserving the USB controller
 and every other affected requester. The QEMU test covers two devices.
 
+The receiver does not call a program it rolls back, so retirement
+belongs to the successor. In [QEMU](bench/WIFI.md#retiring-a-page-in-qemu)
+a second program adopted the record, waited for the device, cleared
+the mapping, flushed and probed before it reused the page. A write
+issued before the flush still landed. The probe is therefore part of
+the procedure. An expired deadline leaves the page quarantined.
+
 **Direct Bluetooth experiment.** The [shared x86 image](gate/x86/ble/README.md)
 tests how little machinery can support repeated program changes over one
 physical link. The loader reads optional local radio inputs and measures

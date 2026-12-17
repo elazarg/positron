@@ -68,10 +68,14 @@ packet has been observed.
 3. **Prove recovery before letting the radio move data.** Wi-Fi shares
    a remapper with USB on this boot. Translation was off. The
    [QEMU isolation test](../../bench/WIFI.md#dma-isolation-in-qemu)
-   caught a permitted write after driver rollback. Prove that DMA
-   can reach only the agreed buffers and that the Bluetooth USB
-   controller remains functional. Test stuck completion, late writes,
-   driver timeout, quiescence and reuse after reset. A
+   caught a permitted write after driver rollback. A
+   [successor](../../bench/WIFI.md#retiring-a-page-in-qemu) then waited,
+   cleared and flushed the mapping and probed before reusing the page.
+   A short deadline left the page reserved. That covers late writes,
+   driver timeout and quiescence in QEMU only. On the Predator prove
+   that DMA can reach only the agreed buffers and that the Bluetooth
+   USB controller remains functional. Still test a completion that
+   never arrives and reuse after reset. A
    [DMAR table](https://docs.kernel.org/arch/x86/iommu.html) and an
    enabled PCI bus-master bit establish neither ownership nor
    [DMA isolation](https://docs.kernel.org/core-api/dma-api-howto.html).

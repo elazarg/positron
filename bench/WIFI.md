@@ -10,29 +10,45 @@ physical radio has yet to run that firmware. Rebooting loses the RAM
 copy. Use the [verification command](#repeat-the-trials) with
 `--limit 0` to check an existing boot.
 
-**Next task — prove that the machine can safely retire a driver.**
-The [QEMU experiment](#dma-isolation-in-qemu) showed that a device
-can still write to its buffer after the dashboard takes over again.
-On the Predator, Wi-Fi and the USB controller carrying Bluetooth share
-a DMA remapping unit. Translation was off at the last observation.
+**Done in QEMU — a replacement can take over a retired driver's page.**
+The receiver gives a rolled-back driver no exit call. The
+[next program](#retiring-a-page-in-qemu) therefore does the work from
+a record the driver left in RAM. All three criteria held under both
+KVM and TCG.
 
-Start in QEMU. Extend `bench/wifi_dma.py` and `bench/wifi_dma.c` so
-a replacement waits for outstanding work, removes the old mapping and
-verifies that the device has lost access before reusing the page.
-If the wait times out, keep that page reserved.
+1. The new owner's data survived a late write attempt by the old device.
+2. A deadline that expired during a transfer left the page reserved.
+3. Bluetooth reconnected with translation still enabled.
 
-The task is done when all three hold under both KVM and TCG.
+This ran only in guests. QEMU has no writes in transit when a flush
+completes and its test device always finishes within 100 ms. Hardware
+can differ on both. The Predator's remapping unit is unchanged.
 
-1. The new owner’s data survives a late write attempt by the old device.
-2. The timeout path never reuses a busy page.
-3. Bluetooth reconnects with translation still enabled.
+**Next task — account for every device behind the Predator's remapping unit.**
+Wi-Fi and the USB controller carrying Bluetooth share that unit and
+translation is off there. Turning it on changes memory access for
+every device it covers. The [first survey](#device-and-memory-boundaries)
+resolved only those two functions.
 
-This task stays in QEMU and leaves the Predator’s remapping unit
-unchanged. Then account for the other devices sharing the physical
-unit before trying the first real firmware startup. The first radio
-milestone is an INIT ALIVE reply or a precise failure stage with
-local control and Bluetooth intact. Separately, the [ThinkPad group](#thinkpad-peer)
-lasted about 1 ms. A stable peer is needed for a later connection test.
+Extend the read-only probe in `bench/wifi_board.c` to place each
+function from the [live inventory](results/X86-BLE.md#predator-driver-inventory)
+under its unit, together with the reserved regions it needs. Run it
+in KVM and TCG first, then once on the Predator.
+
+The task is done when all four hold.
+
+1. Each inventoried function resolves to one unit, or the report
+   names the ones it cannot place.
+2. Each firmware-reserved region lists the functions that require it.
+3. The report gives each unit's invalidation and draining capabilities.
+4. The probe writes no remapper or radio register, and the dashboard
+   and Bluetooth return as before.
+
+The first radio milestone is still an INIT ALIVE reply or a precise
+failure stage with local control and Bluetooth intact. It waits for
+this survey and for the retirement to be repeated on the Predator's
+remapper. Separately, the [ThinkPad group](#thinkpad-peer) lasted
+about 1 ms. A stable peer is needed for a later connection test.
 
 See the [driver roadmap](../gate/x86/ROADMAP.md#the-first-fast-link)
 for the direct peer test, firmware delivery, recovery and bandwidth
@@ -224,14 +240,63 @@ Finally the driver started a permitted write and returned immediately.
 After the receiver reported the original dashboard again, the [monitor](wifi_dma.py)
 saw the destination go from zero to the test value. Even a successful
 rollback can leave DMA in flight. Both guests reconnected over virtual
-USB Bluetooth with translation still enabled. The VM retained the pages
-until destruction. No remapper writes ran on the Predator.
+USB Bluetooth with translation still enabled. This first program
+never reuses the page. No remapper writes ran on the Predator.
+
+### Retiring a page in QEMU
+
+The pinned receiver swaps a rolled-back program out without calling
+it. The [driver trial](wifi_dma.c) therefore writes an ownership
+record beside its tables before it enables translation. The record
+names the root table, the page, the device and its requester. Later
+in the same boot a [second signed program](wifi_retire.c) adopts that
+record. It follows the tables to the single entry that lets EDU reach
+the page. It refuses a record or a table outside the area the driver
+cleared. A [native test](../tests/native/wifi_retire.c) changes each
+field and each entry on that path.
+
+EDU moves data 100 ms after a command and never starts on its own.
+The old driver is gone by then. The second program therefore issues
+every later device command, including the ones that stand in for a
+device that is still working. Only the late write in the previous
+section came from the old driver itself.
+
+| Step | Result in both guests |
+|---|---|
+| Deadline of 10 ms with a transfer in flight | Timed out with EDU still busy. The page was marked quarantined and the claim was refused. The mapping stayed. |
+| The same transfer, about 100 ms later | The write landed in the reserved page. The other sampled words kept their old contents. |
+| Deadline of 1,200 ms with another transfer in flight | The transfer finished first. The program then cleared the entry. |
+| Write before the flush | Landed. QEMU still held the old translation. |
+| Global flush, then a probe write | Fault reason 5 for requester 0xA3 at that page. The word was unchanged. |
+| Claim | Succeeded. The new owner filled all 512 words. |
+| Late write attempt | Faulted the same way. All 512 words were intact. |
+| Rollback and reconnect | The dashboard returned and Bluetooth reconnected. Translation was still on. |
+
+The page is released only after the program has seen the device go
+idle, cleared the entry, completed the flush and had a probe write
+refused. Any other outcome leaves it quarantined. The write before
+the flush is a control. It shows that the probe can fail and that
+clearing the entry alone was insufficient here. [The host](wifi_dma.py)
+compares each step's whole report and reads the page and the fault
+record through the QEMU monitor. Seven runs of this code per accelerator
+passed with zero retries. One [KVM](results/x86-touch/wifi-dma-kvm.json)
+and one [TCG](results/x86-touch/wifi-dma-tcg.json) run are recorded.
+Two one-off builds, one without the flush and one that kept the entry,
+each failed the run with the page still quarantined. They are not
+archived.
+
+These results have limits. Every device command after the first
+rollback came from the test. QEMU completes the flush at once and has
+no writes in transit. EDU always finishes, so a short deadline stood
+in for a device that never goes idle. The timeout path keeps the
+mapping. It neither resets the device nor clears its bus-master bit.
+Queued invalidation, device reset and a driver that hangs are untested.
+Translation covered two devices. None of this ran on the Predator.
 
 Before physical INIT, account for the other requesters and firmware
-reservations, then demonstrate draining the device and invalidating
-translations before reusing a page. Keep Bluetooth and local takeover
-available through timeout and reset. Driver rollback alone cannot
-guarantee this.
+reservations, then repeat the retirement on the Predator's remapper.
+Keep Bluetooth and local takeover available through timeout and reset.
+Driver rollback alone cannot guarantee this.
 
 ### Repeat the trials
 

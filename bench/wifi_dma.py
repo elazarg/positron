@@ -1,4 +1,4 @@
-"""Use QEMU EDU to test one-page DMA and a protected neighbour with live xHCI."""
+"""Use QEMU EDU to confine DMA to one page, then retire and reuse that page."""
 
 import argparse
 import asyncio
@@ -11,7 +11,8 @@ from bench import wifi_board as board
 from bench.x86_ble import check
 from harness import x86_boot
 
-HEADER_SHA = "92bbc2b13d1ef7c59b44bf61ba51fe00ec531b3eb41cca924278d814a9590c2a"
+HEADER_SHA = "61d62f49b435cbb1e8e487c815aacebff2e5f4c10543d117736087b1d375382c"
+RETIRE_SHA = "371784afc3cae759c3b39d7deef7927e4df70174ae64789359a13a18c853b284"
 FIELDS = [
     "stage",
     "allowed",
@@ -25,9 +26,94 @@ FIELDS = [
 ]
 
 
+STEPS = [
+    "stage",
+    "timeout",
+    "busy",
+    "refused",
+    "landed",
+    "drained",
+    "stale",
+    "revoked",
+    "source",
+    "reason",
+    "claimed",
+    "late",
+    "kept",
+    "enabled",
+]
+VALUE = 0xA37012345A5A1234
+MASK = 0xFFFFFFFFFFFFFFFF
+# Each step's complete report. Anything else fails the run.
+RESERVED = dict.fromkeys(STEPS, 0) | {
+    "stage": 2,
+    "timeout": 1,
+    "busy": 1,
+    "refused": 1,
+    "enabled": 1,
+}
+REUSED = RESERVED | {
+    "stage": 3,
+    "landed": 1,
+    "drained": 1,
+    "stale": 1,
+    "revoked": 2,
+    "source": 0xA3,
+    "reason": 5,
+    "claimed": 1,
+}
+KEPT = REUSED | {"stage": 4, "late": 2, "kept": 1}
+
+
+def owner(i):
+    return (VALUE ^ MASK) ^ i
+
+
+async def until(read, address, expected, message):
+    for _ in range(100):
+        if read(address) == expected:
+            return
+        await asyncio.sleep(0.01)
+    raise ValueError(message)
+
+
+async def retire(op, read, page):
+    """Drive the replacement and witness each step through QMP."""
+
+    async def step(n, expected):
+        raw = (await op.request(offset=n)).data
+        seen = dict(zip(STEPS, struct.unpack("<14I", raw), strict=True))
+        check(seen == expected, f"Unexpected retirement step {n}: {seen}")
+
+    def words(expected):
+        return all(read(page + 8 * i) == v for i, v in expected.items())
+
+    old = {0: VALUE, 1: VALUE, 2: VALUE}
+    check(words(old | {3: 0, 5: 0, 6: 0, 7: 0}), "Unexpected page before retirement")
+    await step(25, RESERVED)
+    await until(read, page + 24, VALUE, "No write into the reserved page")
+    check(words(old | {5: 0, 6: 0, 7: 0}), "Reserved page was reused")
+    await step(26, REUSED)
+    check(
+        words({i: owner(i) for i in (0, 3, 5, 6, 7, 511)}), "New owner's data missing"
+    )
+    await step(27, KEPT)
+    check(words({i: owner(i) for i in (0, 1, 511)}), "Late write reached the new owner")
+    record = read(0xFED90228)
+    check(
+        read(0xFED90220) == page and record >> 62 == 2 and record & 0xFFFF == 0xA3,
+        "No fault recorded for the late write",
+    )
+    return KEPT
+
+
 async def observe(tmp, op, key, platform):
     check(platform in ("kvm", "tcg") and key == tmp / "test.pem", "QEMU only")
-    raw, meta = board.template(tmp, Path(__file__).with_suffix(".c"), 16, HEADER_SHA)
+    source = Path(__file__)
+    shared = (source.with_name("wifi_edu.h"),)
+    raw, meta = board.template(
+        tmp, source.with_suffix(".c"), 16, HEADER_SHA, includes=shared
+    )
     prior = await board.ready(op)
     before = await board.state(op)
     report, times = await board.trial(op, board.signed(key, raw), prior)
@@ -40,28 +126,38 @@ async def observe(tmp, op, key, platform):
     # through QMP, using the failed write's address in the VT-d register.
     monitor = op.transport.radio.monitor
 
-    def read(address):
+    def read(address, unit="g"):
         line = monitor.execute(
-            "human-monitor-command", **{"command-line": f"xp /1gx {address:#x}"}
+            "human-monitor-command", **{"command-line": f"xp /1{unit}x {address:#x}"}
         )
         return int(line.split()[-1], 16)
 
     guard = read(0xFED90220)
     check(4096 <= guard < 0x10000000 and guard % 4096 == 0, "Unexpected fault page")
-    value = 0xA37012345A5A1234
-    late = guard - 4096 + 16
-    check(read(late) == 0, "Missed late-write window")
-    check(read(guard) == value ^ 0xFFFFFFFFFFFFFFFF, "Guard changed")
-    for _ in range(100):
-        await asyncio.sleep(0.01)
-        if read(late) == value:
-            break
-    else:
-        raise ValueError("No late write observed")
-    check(read(guard) == value ^ 0xFFFFFFFFFFFFFFFF, "Guard changed after rollback")
+    page = guard - 4096
+    check(read(page + 16) == 0, "Missed late-write window")
+    check(read(guard) == VALUE ^ MASK, "Guard changed")
+    await until(read, page + 16, VALUE, "No late write observed")
+    check(read(guard) == VALUE ^ MASK, "Guard changed after rollback")
     await op.transport.reconnect()
     check(await board.ready(op) == prior, "Lost dashboard after reconnect")
     check(await board.state(op) == before, "Changed foreground state")
+
+    # A second bank now takes over the page the first one left mapped.
+    raw, successor = board.template(
+        tmp, source.with_name("wifi_retire.c"), 18, RETIRE_SHA, includes=shared
+    )
+    steps, retire_times = await board.trial(
+        op, board.signed(key, raw), prior, collect=lambda op: retire(op, read, page)
+    )
+    check(
+        read(page) == owner(0) and read(guard) == VALUE ^ MASK,
+        "Page changed after rollback",
+    )
+    await op.transport.reconnect()
+    check(await board.ready(op) == prior, "Lost dashboard after retirement")
+    check(await board.state(op) == before, "Changed foreground state")
+    check(read(0xFED9001C, "w") >> 31 == 1, "Translation off after reconnect")
     return {
         "platform": platform,
         "build": meta,
@@ -70,6 +166,15 @@ async def observe(tmp, op, key, platform):
         "restored": True,
         "usb_reconnected": True,
         "write_after_rollback": True,
+        "retire": {
+            "build": successor,
+            "steps": steps,
+            **retire_times,
+            "write_into_reserved_page": True,
+            "new_owner_data_kept": True,
+            "usb_reconnected": True,
+            "translation_after_reconnect": True,
+        },
         "retries": op.retries,
     }
 

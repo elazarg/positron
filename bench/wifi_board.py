@@ -87,7 +87,7 @@ async def ready(op):
     return prior
 
 
-async def trial(op, release, prior, page=24):
+async def trial(op, release, prior, page=24, collect=None):
     check(await render.keyboard(op) == "dashboard", "Dashboard not in focus")
     start = time.monotonic()
     try:
@@ -107,7 +107,11 @@ async def trial(op, release, prior, page=24):
             and digest == release[24:56],
             "Unexpected trial",
         )
-        report = (await op.request(offset=page)).data
+        # A trial with several steps reads its own pages while it is live.
+        if collect:
+            report = await collect(op)
+        else:
+            report = (await op.request(offset=page)).data
     finally:
         if op.state is None:
             await op.request()
