@@ -45,8 +45,8 @@ Both PNGs had SHA-256
 A single VGA device also passed with one framebuffer.
 
 This establishes CPU drawing after the firmware handoff on two emulated
-adapters. Predator firmware exposure, HDMI power-up, physical unplug and
-independent NVIDIA mode setting remain unverified.
+adapters. The [physical test](#predator-boot) checks what the Predator
+shows at boot. Hot-plug and native NVIDIA mode setting remain untested.
 
 ## SanDisk readback
 
@@ -67,8 +67,8 @@ the build and one TCG boot of the bytes read from the stick. QEMU used
 copies of the firmware variables and a read-only virtual USB disk. Both
 outputs on each boot produced [this same screen](x86-boot/display-usb.png).
 The two virtual outputs show **FIRMWARE**, **1280 × 800**, **FRAMEBUFFERS 2**
-and **PASS 43**. The physical Predator and its Philips monitor have yet to
-supply a result for this image.
+and **PASS 43**. The [Predator boot](#predator-boot) produced a different
+framebuffer count.
 
 To repeat the readback on the verified read-only USB mount, set `USB`
 to its mount point and run the following after building the display variant.
@@ -95,3 +95,25 @@ and `-accel tcg`. For the build rehearsal use `positron.img` with
 `-accel kvm -cpu host,hypervisor=off` in place of the existing CPU option.
 See the [physical procedure](../../gate/x86/README.md#display-build) for
 the monitor labels and how to restore the receiver.
+
+## Predator boot
+
+On 17 December 2026 the operator booted the display test directly on
+the Predator with the HDMI screen connected. The operator reported
+**PASS 43**, **DISPLAY FIRMWARE** and **FRAMEBUFFERS 1** on the laptop.
+The external screen did not show POSITRON. This was one human observation.
+There was no remote session, disk log or photograph. Resolution, boot
+menu visibility on HDMI and firmware version were not recorded.
+
+The self-test finished. The loader selected one usable surface and
+did not associate it with the Philips identifier. This cannot tell us
+whether firmware exposed a separate monitor identification record, an
+inactive graphics output, an alias of the first framebuffer or an
+unsupported mode. The tested loader only looked for monitor data on
+graphics handles with usable active modes. It did not attempt a mode
+change. The Windows result used the installed graphics driver.
+
+The display test stops after drawing the result. It includes no Bluetooth
+receiver. A future HDMI trial should keep the control link available,
+report the firmware's monitor records independently of the usable
+surfaces and preserve the internal panel if external output fails.

@@ -27,7 +27,9 @@ On Windows use `cargo xtask display` to show verified guest results on the
 Philips monitor. Space runs the next sum and Esc closes the window. The
 [dual-display x86 experiment](gate/x86/README.md#display-build) uses the
 same Rust renderer after UEFI handoff. The [prepared SanDisk](bench/results/DISPLAYS.md#sandisk-readback)
-boots this test. The Predator HDMI result is still pending.
+boots this test. The [Predator boot](bench/results/DISPLAYS.md#predator-boot)
+passed the gate checks on the internal screen with one framebuffer.
+The external HDMI screen showed no POSITRON output.
 
 ## Start with a note
 
@@ -149,7 +151,7 @@ regression tests. The scored pilots used the earlier supervisor.
 | Area | Evidence and limits |
 |---|---|
 | Physical x86 | [Bluetooth control](bench/results/X86-BLE.md) supports program replacement, rollback and a local shell. [Controller adoption](gate/x86/ble/README.md#recover-a-waiting-terminal) preserves the display and compiled rules. The [boot captions](bench/results/X86-BLE.md#boot-caption-repair) were corrected in RAM on the Predator. The stick still holds the old artwork. |
-| Predator display | [Generation 13](bench/results/X86-BLE.md#wi-fi-card-and-pin) was last confirmed in RAM. Press **6** for the latest Wi-Fi report. Tab switches views and Esc toggles local typing. [One generation 12 round trip](bench/results/X86-BLE.md#dashboard-and-local-typing) returned to the map in 9.8 ms of local drawing. The Predator reported both pointing devices. QEMU checked key handling and rendered pixels. |
+| Predator display | The [UEFI display test](bench/results/DISPLAYS.md#predator-boot) drove only the laptop panel. On the earlier [generation 13 dashboard](bench/results/X86-BLE.md#wi-fi-card-and-pin), **6** showed the latest Wi-Fi report, Tab switched views and Esc toggled local typing. [One generation 12 round trip](bench/results/X86-BLE.md#dashboard-and-local-typing) returned to the map in 9.8 ms of local drawing. The Predator reported both pointing devices. QEMU checked key handling and rendered pixels. |
 | Hardware | A [24-byte native GPU command](bench/results/GPU-ONCE.md) wrote a pixel from the Predator into a private ThinkPad buffer after VM rollback. A fresh process verified the effect after the submitter faulted. Linux still owns the GPU. |
 | Freehand | A [QEMU rehearsal](bench/results/X86-BLE.md#freehand-task-rehearsal) used synthetic events. Local work continued offline and a repeated task retrieved the saved result. [Running the actual agent through the ThinkPad](PLAN.md#freehand-over-bluetooth) is a future milestone. |
 | RISC-V recovery | The [combined review](REVIEW.md) led to [regression tests](bench/results/GATE-RECOVERY.md) for gate access, fault recovery and effect accounting. [Finding status](REVIEW.md#status-after-the-repair) covers the remaining risks. No physical RISC-V board has run this gate. |
