@@ -40,7 +40,9 @@ struct boot_services {
     u64 (*get_memory_map)(u64 *, void *, u64 *, u64 *, u32 *);
     void *pools_events_protocols[11];
     u64 (*handle_protocol)(void *, const struct guid *, void **);
-    void *protocols_and_images[9];
+    void *reserved_protocols[2];
+    u64 (*locate_handle)(u32,const struct guid *,void *,u64 *,void **);
+    void *protocols_and_images[6];
     u64 (*exit_boot_services)(void *, u64);
     void *counter;
     u64 (*stall)(u64);
@@ -101,6 +103,7 @@ OFFSET(system_table, output, 64);
 OFFSET(system_table, services, 96);
 OFFSET(boot_services, get_memory_map, 56);
 OFFSET(boot_services, handle_protocol, 152);
+OFFSET(boot_services, locate_handle, 176);
 OFFSET(boot_services, exit_boot_services, 232);
 OFFSET(boot_services, stall, 248);
 OFFSET(boot_services, set_watchdog_timer, 256);
@@ -183,30 +186,36 @@ static u64 reject(struct system_table *system, const u16 *message) {
     return EFI_UNSUPPORTED;
 }
 
-static int framebuffer(const struct graphics *gop) {
+static int framebuffer(const struct graphics *gop, struct boot_info *out) {
     const struct graphics_mode *mode = gop ? gop->mode : 0;
     if (!mode || mode->current >= mode->count || !mode->info ||
-        mode->info_size < sizeof(struct mode_info) || !mode->base ||
-        mode->base >= IDENTITY_LIMIT || (mode->base & 3))
-        return 0;
+        mode->info_size < sizeof(struct mode_info)) return 0;
     const struct mode_info *info = mode->info;
-    if (info->width < 640 || info->height < 480 || info->stride < info->width ||
-        info->format > 1)
-        return 0;
     u64 pixels = (u64)info->stride * info->height;
-    if (pixels > 0xffffffff || pixels > mode->size / 4 ||
-        mode->base + pixels * 4 > IDENTITY_LIMIT)
-        return 0;
-    if (mode->base < boot.image_base + boot.image_size &&
-        boot.image_base < mode->base + pixels * 4)
-        return 0;
-    boot.framebuffer = mode->base;
-    boot.width = info->width;
-    boot.height = info->height;
-    boot.stride = info->stride;
-    boot.format = info->format;
+    if (!mode->base || mode->base >= IDENTITY_LIMIT || (mode->base & 3) ||
+        info->width < 640 || info->height < 480 || info->stride < info->width ||
+        info->format > 1 || pixels > 0xffffffff || pixels > mode->size / 4) return 0;
+    u64 end = mode->base + pixels * 4;
+    if (end > IDENTITY_LIMIT || (mode->base < boot.image_base + boot.image_size &&
+                                 boot.image_base < end)) return 0;
+    out->framebuffer = mode->base;
+    out->width = info->width;
+    out->height = info->height;
+    out->stride = info->stride;
+    out->format = info->format;
     return 1;
 }
+
+#ifdef DISPLAY_BOOT
+#include "outputs.h"
+#else
+/* The active console may be a text splitter without its own GOP. */
+static int discover(struct boot_services *bs, void *console) {
+    void *p = 0;
+    return (console && !bs->handle_protocol(console, &graphics_id, &p) && framebuffer(p, &boot))
+        || (!bs->locate_protocol(&graphics_id, 0, &p) && framebuffer(p, &boot));
+}
+#endif
 
 static int read_map(struct boot_services *bs, u64 *key) {
     u64 size = sizeof(memory_map), step = 0;
@@ -239,8 +248,7 @@ static _Noreturn void failed_exit(void) {
     for (u32 y = 0; y < 32; ++y)
         for (u32 x = 0; x < boot.width; ++x)
             screen[y * boot.stride + x] = boot.format ? 0xff0000 : 0xff;
-    for (;;)
-        __asm__ volatile("hlt");
+    for (;;) __asm__ volatile("hlt");
 }
 
 u64 efi_main(void *image, struct system_table *system) {
@@ -268,16 +276,8 @@ u64 efi_main(void *image, struct system_table *system) {
         boot.image_size > IDENTITY_LIMIT - boot.image_base)
         return reject(system, u"POSITRON: invalid image bounds\r\n");
 
-    /* Prefer the active console. Some platforms expose only a text
-     * splitter on that handle and publish graphics separately. */
-    protocol = 0;
-    if (!system->output_handle ||
-        bs->handle_protocol(system->output_handle, &graphics_id, &protocol) ||
-        !framebuffer(protocol)) {
-        protocol = 0;
-        if (bs->locate_protocol(&graphics_id, 0, &protocol) || !framebuffer(protocol))
-            return reject(system, u"POSITRON: need a 640x480 or larger RGB/BGR framebuffer\r\n");
-    }
+    if (!discover(bs, system->output_handle))
+        return reject(system, u"POSITRON: need a 640x480 or larger RGB/BGR framebuffer\r\n");
     if (bs->set_watchdog_timer(0, 0x10000, 0, 0))
         return reject(system, u"POSITRON: could not disable EFI watchdog\r\n");
 

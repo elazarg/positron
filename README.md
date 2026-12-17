@@ -23,6 +23,11 @@ the freestanding RV64 gate. Hosted programs run in a bounded RV64I
 interpreter. `cargo xtask check` repeats the exercise with the RV64 gate
 in QEMU. The Python CLI, editor and x86 USB receiver are separate programs.
 
+On Windows use `cargo xtask display` to show verified guest results on the
+Philips monitor. Space runs the next sum and Esc closes the window. The
+[dual-display x86 experiment](gate/x86/README.md#display-build) uses the
+same Rust renderer after UEFI handoff.
+
 ## Start with a note
 
 Run `./positron world native` on Linux for an editable workspace in an

@@ -3,6 +3,8 @@ import json
 import os
 from pathlib import Path
 import shutil
+import subprocess
+import platform
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -16,7 +18,7 @@ class GateTests(unittest.TestCase):
     def test_port_budget_includes_loader_display_and_machine_code(self):
         counts = kloc.count_tree(str(build_x86.SOURCE))
         relative = {Path(f).relative_to("gate/x86").as_posix(): n for f, n in counts.items()}
-        images = [build_x86.sources(), build_x86.sources(link=True), build_x86.sources(ble=True),
+        images = [build_x86.sources(display=True), build_x86.sources(), build_x86.sources(link=True), build_x86.sources(ble=True),
                   build_x86.sources(touch=True)]
         observer = set(touch_observer.observer_sources())
         self.assertEqual(set(relative), set().union(*images, observer))
@@ -31,6 +33,16 @@ class GateTests(unittest.TestCase):
         self.assertTrue(all(counts.values()))
         rv = kloc.count_tree(str(build_x86.SOURCE.parent))
         self.assertFalse(set(counts).intersection(rv))
+
+    @unittest.skipUnless(platform.machine().lower() in ("amd64", "x86_64") and
+                         shutil.which(build_x86.compiler()), "requires x86-64 Clang")
+    def test_display_discovery(self):
+        with tempfile.TemporaryDirectory() as directory:
+            exe = Path(directory) / "displays.exe"
+            source = build_x86.ROOT / "tests/native/displays.c"
+            subprocess.run([build_x86.compiler(), "-Wall", "-Werror", str(source),
+                            "-o", str(exe)], check=True)
+            subprocess.run([str(exe)], check=True)
 
     def test_standalone_vm_has_no_witness_devices(self):
         for mode in ("kvm", "tcg"):

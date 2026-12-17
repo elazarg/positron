@@ -177,6 +177,16 @@ it launches the gate on the same machine. The operator owns workload
 selection, verification and the decision to replace a program. The
 freestanding gate retains its privilege, protection and transition code.
 
+### Display surfaces
+
+The [shared Rust renderer](gate/x86/panel.rs) receives a writable surface,
+dimensions, pixel stride and RGBx or BGRx ordering. The Windows operator
+owns a process buffer and presents it through GDI. The optional x86
+display image retains up to two disjoint firmware framebuffers. It maps
+them writable and non-executable in the supervisor and draws the same
+gate stage independently at each resolution. Guest code has no surface
+mapping. Neither path needs a GPU command queue.
+
 ### RV64 reference profile
 
 The complete Stage-I verb set (mind → gate):

@@ -75,9 +75,15 @@ fn main() -> Result<()> {
         "build" => {
             build(root, None)?;
         }
+        "display-efi" => {
+            let python = if cfg!(windows) { "python" } else { "python3" };
+            run(Command::new(python).args(["-m", "tools.build_x86", "--display"]))?;
+        }
         "linux" => {
             build(root, Some(LINUX))?;
         }
+        #[cfg(windows)]
+        mode @ ("display" | "display-test") => run(Command::new(build(root, None)?).arg(mode))?,
         "run" => run(Command::new(build(root, None)?).arg("shell"))?,
         mode @ ("rv64" | "rv64-shell") => rv64(root, &build(root, None)?,mode)?,
         task @ ("test" | "check") => {
@@ -89,7 +95,7 @@ fn main() -> Result<()> {
             }
         }
         "help" | "--help" | "-h" => println!(
-            "cargo xtask build | run | test | rv64 | rv64-shell | check (test + rv64) | linux (x86_64 musl)"
+            "cargo xtask build | run | display (Windows) | display-efi | test | rv64 | rv64-shell | check (test + rv64) | linux (x86_64 musl)"
         ),
         _ => return Err("unknown task, try cargo xtask help".into()),
     }

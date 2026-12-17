@@ -1,6 +1,11 @@
 //! One executable can serve PXPT on pipes or operate a gate in another process.
 mod operator;
+#[cfg(windows)]
+#[path = "../../gate/x86/panel.rs"]
+mod panel;
 mod platform;
+#[cfg(windows)]
+mod windows;
 use platform::Host;
 use positron::{dispatch, wire::*};
 use std::{
@@ -82,6 +87,10 @@ fn main() -> Result<()> {
     }
     let mut target = Command::new(env::current_exe()?);
     target.arg("gate");
+    #[cfg(windows)]
+    if args == ["display"] || args == ["display-test"] {
+        return operator::display(target, args[0] == "display-test");
+    }
     let mut listener = None;
     let interactive = match args.first().map(String::as_str) {
         None => io::stdin().is_terminal(),
@@ -104,7 +113,7 @@ fn main() -> Result<()> {
         }
         _ => {
             return Err(
-                "usage: positron [shell | verify | gate | rv64 GATE_ELF | rv64-shell GATE_ELF]"
+                "usage: positron [shell | verify | display (Windows) | gate | rv64 GATE_ELF | rv64-shell GATE_ELF]"
                     .into(),
             )
         }

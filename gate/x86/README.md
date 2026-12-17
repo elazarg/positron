@@ -55,6 +55,34 @@ publishing. It has no device destination. The harness checks that the sources,
 boot file, media and manifest still agree. This detects stale local artifacts.
 The manifest carries no signature. Only run a build you trust.
 
+## Display build
+
+With the same Python, Clang and LLD prerequisites, run these from the
+repository root. The additional Rust target supplies the shared renderer.
+
+```sh
+rustup target add x86_64-unknown-uefi
+cargo xtask display-efi
+```
+
+The build uses `python -m tools.build_x86 --display` on Windows and
+`python3` on Linux. It writes a separate `build/x86/display/` tree
+with `EFI/BOOT/BOOTX64.EFI`, `positron.img` and `manifest.json`.
+Other variants keep their existing display paths. No USB media is written.
+
+[Discovery](outputs.h) first tries the console, then checks up to 64 GOP
+handles. It keeps two independent active RGBx or BGRx surfaces of at
+least 640 × 480 and at most 48 MiB each including page rounding. The
+Philips gets priority for the second slot. Matching requires a valid
+128-byte EDID base block on the graphics handle. Missing EDID leaves
+the generic FIRMWARE label. There is no mode switch or hot-plug handling.
+
+For a physical test follow the precautions below, using the display
+variant on separate test media. Connect HDMI before power-on. Record
+each screen's label, resolution, framebuffer count and last result.
+A count of one can also mean firmware mirroring. The six tests should
+finish with PASS and 43. See the [virtual results](../../bench/results/DISPLAYS.md).
+
 ## Test without restarting Linux
 
 Install QEMU for x86-64 and the OVMF 4 MiB firmware pair. The runner expects

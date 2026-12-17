@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "gate/x86"
 OUTPUT = ROOT / "build/x86"
 UNITS = ("efi.c", "platform.c", "display.c", "probe.c", "traps.S")
+DISPLAY_UNITS = ("efi.c", "platform.c", "panel.c", "probe.c", "traps.S")
 LINK_UNITS = ("efi.c", "platform.c", "link_display.c", "probe.c", "traps.S", "keyboard.c", "link.c", "radio.c", "program.c")
 BLE_UNITS = ("efi.c", "keyboard.c", "ble/start.S", "ble/console.c", "ble/auth.c", "ble/machine.c",
              "ble/usb.c", "ble/intel.c", "ble/hci.c", "ble/att.c", "ble/qr.c", "ble/tones.c")
@@ -44,14 +45,17 @@ def linker():
     return [str(path), "-flavor", "link"] if path.is_file() else ["lld-link"]
 
 
-def sources(link=False, *, ble=False, touch=False):
-    if sum((ble, link, touch)) > 1:
+def sources(link=False, *, ble=False, touch=False, display=False):
+    if sum((ble, link, touch, display)) > 1:
         raise ValueError("Select one x86 image")
     units = LINK_UNITS + ("display.c", "program.h", "link_efi.h", "link_keys.h") if link else UNITS
     files = (*BLE_UNITS, "ble/seed.h", "ble/surface.h", "boot.h") if ble else (*units, "boot.h", "platform.h")
     if touch:
         files = (*TOUCH_UNITS, "ble/usb.c", "ble/seed.h", "boot.h", "touch/pad.h", "touch/transition.h", "touch/release.h", "touch/verify.h")
-    files += ("draw.h",)
+    if display:
+        files = (*DISPLAY_UNITS, "boot.h", "platform.h", "outputs.h", "panel.rs", "panel_efi.rs")
+    else:
+        files += ("draw.h",)
     return {name: sha256((SOURCE / name).read_bytes()).hexdigest()
             for name in files}
 
@@ -62,17 +66,21 @@ def source_id(inputs):
     return sha256(canonical).hexdigest()[:16]
 
 
-def build(link=False, *, ble=False, touch=False, generation=1):
+def build(link=False, *, ble=False, touch=False, display=False, generation=1):
     output = OUTPUT / "touch" if touch else OUTPUT / "ble" if ble else OUTPUT / "link" if link else OUTPUT
     units = TOUCH_UNITS if touch else BLE_UNITS if ble else LINK_UNITS if link else UNITS
+    if display:
+        output, units = OUTPUT / "display", DISPLAY_UNITS
     flags = FLAGS + (("-DOPERATOR_LINK",) if link else ())
-    inputs = sources(link, ble=ble, touch=touch)
+    inputs = sources(link, ble=ble, touch=touch, display=display)
     if touch:
         if not 0 < generation <= 0xffffffff:
             raise ValueError("Bad release number")
         flags += ("-DTOUCH_BOOT", f"-DPOS_VERSION={generation}")
     if ble or touch:
         flags += ("-DBLE_BOOT", f'-DBLE_SOURCE_ID="{source_id(inputs)}"')
+    if display:
+        flags += ("-DDISPLAY_BOOT",)
     counts = kloc.count_tree(str(SOURCE))
     lines = sum(n for path, n in counts.items() if (ROOT / path).relative_to(SOURCE).as_posix() in inputs)
     transition = sum(n for path, n in counts.items() if touch and
@@ -87,6 +95,12 @@ def build(link=False, *, ble=False, touch=False, generation=1):
     with tempfile.TemporaryDirectory(dir=output) as path:
         tmp = Path(path)
         objects = []
+        if display:
+            record["rustc"] = subprocess.check_output(["rustc", "--version"], text=True).strip()
+            objects.append("renderer.obj")
+            subprocess.run(["rustc", str(SOURCE / "panel_efi.rs"), "--edition=2021",
+                            "--target=x86_64-unknown-uefi", "--crate-type=lib", "--emit=obj",
+                            "-Cpanic=abort", "-Copt-level=2", "-o", str(tmp / objects[-1])], check=True)
         for name in units:
             objects.append(Path(name).name + ".obj")
             optimize = ["-Oz"] if name == "touch/control.c" else []
@@ -98,7 +112,7 @@ def build(link=False, *, ble=False, touch=False, generation=1):
         loader = (tmp / "loader.efi").read_bytes()
         image = x86_media.build(loader)
         record["media"] = x86_media.verify(image)
-        if record["media"]["efi_sha256"] != sha256(loader).hexdigest() or sources(link, ble=ble, touch=touch) != record["sources"]:
+        if record["media"]["efi_sha256"] != sha256(loader).hexdigest() or sources(link, ble=ble, touch=touch, display=display) != record["sources"]:
             raise ValueError("Build inputs changed or loader readback failed")
         # Replace only regular build artifacts. Publish the manifest last.
         if touch:
@@ -121,11 +135,13 @@ def build(link=False, *, ble=False, touch=False, generation=1):
     return record
 
 
-def verified_image(link=False, *, ble=False, touch=False):
+def verified_image(link=False, *, ble=False, touch=False, display=False):
     """Do not boot stale media by accident. This is a local build, not a signature."""
     output = OUTPUT / "touch" if touch else OUTPUT / "ble" if ble else OUTPUT / "link" if link else OUTPUT
+    if display:
+        output = OUTPUT / "display"
     record = json.loads((output / "manifest.json").read_text())
-    if record["sources"] != sources(link, ble=ble, touch=touch):
+    if record["sources"] != sources(link, ble=ble, touch=touch, display=display):
         raise ValueError("Gate sources changed. Rebuild the x86 image")
     image = (output / "positron.img").read_bytes()
     loader = (output / x86_media.PATH).read_bytes()
@@ -140,12 +156,13 @@ if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--display", action="store_true")
     mode.add_argument("--link", action="store_true")
     mode.add_argument("--ble", action="store_true")
     mode.add_argument("--touch", action="store_true")
     parser.add_argument("--generation", type=int, default=1)
     args = parser.parse_args()
     try:
-        print(json.dumps(build(args.link, ble=args.ble, touch=args.touch, generation=args.generation), indent=2))
+        print(json.dumps(build(args.link, ble=args.ble, touch=args.touch, display=args.display, generation=args.generation), indent=2))
     except (OSError, ValueError, subprocess.CalledProcessError) as exc:
         sys.exit(f"Cannot build the x86 gate. {exc}")

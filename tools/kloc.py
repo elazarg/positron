@@ -267,17 +267,18 @@ def main(argv: list[str] | None = None) -> int:
             sys.path.insert(0, REPO)
         from tools import build_x86
         for name, files in (("x86-uefi", build_x86.sources()),
+                            ("x86-display", build_x86.sources(display=True)),
                             ("x86-link", build_x86.sources(link=True)),
                             ("x86-ble", build_x86.sources(ble=True)),
                             ("x86-touch", build_x86.sources(touch=True))):
-            images[name] = sum(counts[os.path.join("gate", "x86", f)] for f in files
+            images[name] = sum(counts[os.path.normpath(os.path.join("gate", "x86", f))] for f in files
                                if f not in TRANSITION)
-        combined = images["x86-touch"] + sum(counts[f"gate/x86/{f}"] for f in TRANSITION)
+        combined = images["x86-touch"] + sum(counts[os.path.normpath(f"gate/x86/{f}")] for f in TRANSITION)
         images["x86-touch base"] = images.pop("x86-touch")
         if args.stage == "stage2":
             images["x86-touch + transition"] = combined
             images["x86-touch + observer"] = combined + sum(
-                counts[f"gate/x86/touch/{f}"] for f in ("observer.c", "workspace.c", "fields.h", "performance.h", "panels.h", "precision.h", "focus.h", "backlight.h"))
+                counts[os.path.normpath(f"gate/x86/touch/{f}")] for f in ("observer.c", "workspace.c", "fields.h", "performance.h", "panels.h", "precision.h", "focus.h", "backlight.h"))
             # Charge the complete hand-encoded mouse source, including its
             # comments and relative-branch writer, to this separate release.
             with open(os.path.join(REPO, "tools", "mouse_bytes.py"), encoding="utf-8") as mouse:

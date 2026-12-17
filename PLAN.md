@@ -53,8 +53,11 @@ a cold boot, then check the settings, calibration records and DMA stop
 on hardware. Runtime firmware and passive reception remain open.
 A later connection test needs a stable Wi-Fi peer.
 Work on AC and battery readout and a disconnected
-local workspace in parallel. Map HDMI ownership before committing
-to a GPU driver.
+local workspace in parallel. Windows associates the Philips HDMI monitor
+with the GTX 1660 Ti. The [display experiment](bench/results/DISPLAYS.md)
+passed on Windows and two virtual UEFI outputs. Cold boot the Predator
+with HDMI connected and record which screens survive handoff before
+deciding whether native NVIDIA mode setting is needed.
 
 For controller research start with the [resident controller experiment](#resident-controller).
 The [17 December review](REVIEW.md#project-review-17-december-2026) recommends

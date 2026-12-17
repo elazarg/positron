@@ -184,6 +184,14 @@ _Noreturn void activate(const struct boot_info *boot) {
     u64 last = boot->framebuffer + (u64)boot->stride * boot->height * 4;
     for (u64 page = boot->framebuffer & ADDRESS; page < last; page += PAGE)
         map(page, page, UC | NX | RW);
+#ifdef DISPLAY_BOOT
+    extern struct boot_info second;
+    if (second.framebuffer) {
+        last = second.framebuffer + (u64)second.stride * second.height * 4;
+        for (u64 page = second.framebuffer & ADDRESS; page < last; page += PAGE)
+            map(page, page, UC | NX | RW);
+    }
+#endif
     /* The gate writes through private NX aliases. CPL3 sees only RX and RW/NX. */
     map(USER_CODE, (u64)user_text, USER);
     map(USER_TOP-PAGE, (u64)user_stack, USER | RW | NX);

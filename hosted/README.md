@@ -3,7 +3,7 @@
 From the repository root, run `cargo xtask run`. Rustup reads the pinned
 [toolchain](../rust-toolchain.toml). You need a working native Rust linker.
 The [Cargo alias](../.cargo/config.toml) builds [xtask](xtask/src/main.rs)
-from this workspace. Both packages use only the Rust distribution.
+from this workspace. The Windows build uses the windows-sys bindings to User32 and GDI.
 
 The console first verifies the connection and runs two programs with a
 loop recovery between them. At the prompt, try these commands in order.
@@ -26,6 +26,9 @@ program, `poke 80201000 ab cd` to write two bytes, and `help` for syntax.
 | --- | --- |
 | `cargo xtask build` | Produce `build/Positron.exe` on Windows or `build/positron` on Linux |
 | `cargo xtask run` | Build and open the local console |
+| `cargo xtask display` | Open a fullscreen Windows surface on the Philips or primary display |
+| `cargo xtask display-test` | Present two verified frames on Windows and close automatically |
+| `cargo xtask display-efi` | Build the [x86 display experiment](../gate/x86/README.md#display-build) |
 | `cargo xtask test` | Run Rust tests and exercise the local release executable |
 | `cargo xtask rv64` | Build the freestanding gate and exercise it in QEMU |
 | `cargo xtask rv64-shell` | Open the same console on the QEMU gate |
@@ -37,6 +40,17 @@ to its executable path. For the static Linux build, install
 `rustup target add x86_64-unknown-linux-musl`. When cross-compiling,
 set `CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER` to the toolchain's
 `rust-lld` executable if the default linker cannot target Linux.
+
+## Windows display
+
+Run `.\build\Positron.exe display` directly or use the task above.
+The [Windows backend](src/windows.rs) looks up PHLC0D2 on the current
+desktop. It opens a borderless window without changing the monitor mode.
+Space increments the input and runs the summation program again. Each
+result has passed the operator's register, trap and memory checks. Esc
+closes the window. A display configuration change also closes it.
+The [renderer](../gate/x86/panel.rs) writes the same pixel formats on
+Windows and UEFI. The Windows program uses the installed graphics driver.
 
 ## Where execution happens
 

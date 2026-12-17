@@ -157,7 +157,7 @@ impl Operator {
     fn snapshot(&mut self, op: u16) -> Result<Vec<u8>> {
         self.call(op, &self.hart.to_le_bytes(), SNAPSHOT_LEN)
     }
-    fn sum(&mut self, n: u64) -> Result<()> {
+    fn sum(&mut self, n: u64) -> Result<u64> {
         self.install(&SUM)?;
         self.call(POKE, &memory(OUTPUT, 8, &[0xff; 8]), 0)?;
         self.run(n)?;
@@ -190,7 +190,7 @@ impl Operator {
             return Err("trap, registers or RAM did not match the expected sum".into());
         }
         println!("sum 1..{n} = {expected}  /  breakpoint, registers and RAM verified");
-        Ok(())
+        Ok(expected)
     }
     fn reclaim(&mut self) -> Result<()> {
         self.install(&[0x6f])?; // jal zero,0
@@ -210,6 +210,12 @@ fn memory(addr: u64, len: usize, data: &[u8]) -> Vec<u8> {
     put32(&mut b, 8, len as u32);
     b.extend_from_slice(data);
     b
+}
+
+#[cfg(windows)]
+pub fn display(target: Command, once: bool) -> Result<()> {
+    let mut op = Operator::connect(target, None)?;
+    crate::windows::show(|n| op.sum(n), once)
 }
 
 pub fn operate(
