@@ -66,3 +66,33 @@ The simulated results leave the real adapter's reply lengths, RF state,
 refill timing, calibration group count, radio behavior across a dashboard
 handoff and subsequent shutdown unverified. No runtime image, beacon,
 association or application traffic was tested.
+
+## Receiver compatibility
+
+On 18 December the ThinkPad ran [four guest checks](x86-touch/wifi-init-guests.json)
+using the original receiver and generation 13. Both modes in KVM and
+TCG restored the dashboard and turned translation off. Each published
+two Wi-Fi card edits with zero retries. The guests had no Intel radio.
+Each recorded zero INIT steps and `passed=false`. Only the shutdown and
+display paths ran to completion. No trial ran on the Predator.
+
+The [current Predator boot](DISPLAYS.md#dashboard-on-the-predator)
+and these guests share a dashboard digest. Their receivers differ.
+The [original](x86-touch/physical13.json) costs 3,740 resident lines.
+The [USB build](x86-touch/dashboard-boot.json) costs 3,994 with the
+additional driver and startup code. Adding the same 260 lines for the
+loader and version read would raise the latter to 4,254. The 4,000-line
+limit counts source code across the handoff. These figures say nothing
+about free memory. The [trial runner](../wifi_board.py) checks the
+receiver identity before accepting a dashboard for native Wi-Fi work.
+
+Repeat with the pinned receiver toolchain, KVM, TCG and OVMF.
+
+```sh
+python3 -m tools.kloc --root gate/x86 --stage stage2
+python3 -m unittest tests.test_wifi_board tests.test_wifi_alive tests.test_touch_startup
+for accel in kvm tcg; do
+  python3 -m bench.wifi_load --accel "$accel" --settings --progress
+  python3 -m bench.wifi_load --accel "$accel" --calibrate --progress
+done
+```

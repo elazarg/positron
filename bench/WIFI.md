@@ -2,6 +2,13 @@
 
 ## Current status and immediate goal
 
+**18 December 2026. Check the receiver before a physical trial.**
+Two receivers can report generation 13. The installed [dashboard boot](results/DISPLAYS.md#dashboard-on-the-predator)
+is `5a7f0298b0a05c99`. The Wi-Fi trials use `972b8c7e5cd34114` with the
+same dashboard uploaded over Bluetooth. The [handoff count](results/WIFI-INIT.md#receiver-compatibility)
+for the loader would reach 4,254 lines on the installed boot. Preserve
+the working dashboard while preparing a compatible build.
+
 **17 December 2026. The radio's firmware answered its first command.
 Wi-Fi is still offline.** The first command ran on the [generation 13 dashboard](results/X86-BLE.md#wi-fi-card-and-pin).
 Press **6** for the most recent controller report. The UTC time dates
@@ -125,7 +132,8 @@ and the runtime image are untouched.
 
 **Next radio task — check the [INIT continuation](#continuing-init) on
 hardware.** The ThinkPad can now request the settings and calibration
-trials separately. Only the CPU replay has run for these steps.
+trials separately. A CPU replay covered synthetic responses. KVM and
+TCG checked recovery with no radio present.
 Repeat ALIVE after a cold boot, which means resending the
 firmware (about five minutes). Retiring the pages of a radio whose
 firmware is running is still untested. A restart of the Predator
@@ -920,7 +928,10 @@ The ThinkPad still controls the Predator over Bluetooth. Neither new
 mode joins a network or sends an application packet.
 
 Run the [existing setup and controls](#repeat-the-trials) on the Linux
-ThinkPad with the Predator booted into the pinned generation 13 dashboard.
+ThinkPad. Use `touch_control version` from the [pairing guide](../gate/x86/touch/README.md#boot-once)
+to check for receiver `972b8c7e5cd34114` and confirmed generation 13.
+The [original upload sequence](../gate/x86/touch/README.md#dedicated-screen)
+reaches that combination from the recovery receiver.
 Restore the firmware cache after a cold boot. Check the no-kick control,
 then the command trial for version `00001135`, a confirmed stop and
 translation off. Using the same session, run the first command below.

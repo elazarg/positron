@@ -121,7 +121,9 @@ The remapper [blocked a write](bench/WIFI.md#a-refused-write-to-the-command-page
 by running firmware in an earlier build. The two clean replies each
 took 69 µs inside the Predator. Bluetooth still carries communication
 between the laptops. The [settings and calibration trial](bench/WIFI.md#continuing-init)
-passed a simulated queue replay. Testing it on the Predator is next.
+passed a simulated queue replay. The [guest checks](bench/results/WIFI-INIT.md#receiver-compatibility)
+covered a missing radio. Physical trials still require the original
+receiver with generation 13 uploaded over Bluetooth.
 
 The Predator runs the x86 loader on real hardware. The RISC-V gate runs
 in QEMU. A read-only observer now applies the RISC-V experiments' journal

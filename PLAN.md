@@ -54,7 +54,10 @@ passed twice on the Predator. After the remapper [blocked a write](bench/WIFI.md
 to the command page, giving the radio write access to that page yielded
 [two clean replies](bench/WIFI.md#the-first-command) to the same four-byte
 read. Keep the eight descriptor pages read-only. The [INIT continuation](bench/WIFI.md#continuing-init) fits in 3,968
-lines and passed a CPU replay. Repeat the control and first command after
+lines and passed a CPU replay. The [receiver comparison](bench/results/WIFI-INIT.md#receiver-compatibility)
+puts the largest handoff 254 lines over budget on the new USB boot.
+Keep generation 13 usable while making room for Wi-Fi. The original
+receiver with the uploaded dashboard fits. Repeat the control and first command after
 a cold boot, then check the settings, calibration records and DMA stop
 on hardware. Runtime firmware and passive reception remain open.
 A later connection test needs a stable Wi-Fi peer.
