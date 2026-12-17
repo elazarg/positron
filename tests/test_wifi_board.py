@@ -130,6 +130,61 @@ class Wifi(unittest.TestCase):
             self.assertEqual(row["sha256"], cache.wifi_probe.PREDATOR[1])
             self.assertTrue(row["restored"] and not row["nic_access"])
 
+    def test_physical_unit_survey(self):
+        def read(name):
+            return json.loads(
+                (touch_observer.MANIFEST.parent / f"{name}.json").read_bytes()
+            )
+
+        report = read("wifi-units-physical")
+        self.assertEqual(report["platform"], "physical")
+        self.assertEqual(report["build"]["header_sha256"], units.HEADER_SHA)
+        self.assertEqual(report["build"], read("wifi-units-kvm")["build"])
+        self.assertTrue(report["matches_inventory"] and report["all_placed"])
+        survey = report["survey"]
+        inventory = read("inventory-physical")["inventory"]
+        self.assertEqual(survey["buses"], inventory["buses"])
+        self.assertEqual(survey["functions"].keys(), inventory["functions"].keys())
+        graphics, shared = survey["units"]
+        self.assertEqual(graphics["functions"], ["00:02.0"])
+        self.assertTrue(shared["include_all"])
+        self.assertCountEqual(
+            shared["functions"], inventory["functions"].keys() - {"00:02.0"}
+        )
+        for address, prior in inventory["functions"].items():
+            row = survey["functions"][address]
+            self.assertEqual((row["id"], row["class"]), (prior["id"], prior["class"]))
+            self.assertEqual(row["unit"], 1 if address == "00:02.0" else 2)
+        self.assertFalse(survey["unplaced"] or survey["conflicting"])
+        self.assertFalse(survey["unknown_scopes"] or survey["unresolved_unit_scopes"])
+        self.assertEqual(
+            [
+                (r["pages"], r["functions"], r["unresolved"])
+                for r in survey["reserved_regions"]
+            ],
+            [(32, ["00:14.0"], 0), (18432, ["00:02.0"], 0)],
+        )
+        for unit in (graphics, shared):
+            self.assertTrue(unit["registers_read"] and unit["queued_invalidation"])
+            self.assertTrue(unit["drain_reads"] and unit["drain_writes"])
+            self.assertFalse(unit["translation"] or unit["queued_invalidation_enabled"])
+            self.assertEqual(unit["register_invalidation_offset"], 0x500)
+        self.assertFalse(graphics["page_selective"])
+        self.assertTrue(shared["page_selective"])
+
+        self.assertTrue(
+            report["restored"] and report["view_selection_and_mouse_preserved"]
+        )
+        self.assertEqual(report["retries"], 0)
+        self.assertEqual(
+            read("wifi-units-reconnect"),
+            dict(
+                read("physical12")["revision"],
+                source=report["build"]["receiver"],
+                retries=0,
+            ),
+        )
+
     def test_startup_trace(self):
         base = touch_observer.MANIFEST.parent
         actual = json.loads((base / "wifi-plan-physical.json").read_bytes())

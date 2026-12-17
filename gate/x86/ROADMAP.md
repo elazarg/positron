@@ -65,8 +65,11 @@ packet has been observed.
    not import the operator image's Wi-Fi file. Keep the code update path
    separate from bulk data. The most expensive current handoff already
    costs 4,000 of 4,000 lines.
-3. **Prove recovery before letting the radio move data.** Wi-Fi shares
-   a remapper with USB on this boot. Translation was off. The
+3. **Prove recovery before letting the radio move data.** The
+   [Predator survey](../../bench/WIFI.md#placing-every-function) placed
+   Wi-Fi and 21 other PCI functions on one remapper. Translation was off.
+   Preserve the 128 KiB firmware reservation for the USB controller
+   carrying Bluetooth as well as its live buffers. The
    [QEMU isolation test](../../bench/WIFI.md#dma-isolation-in-qemu)
    caught a permitted write after driver rollback. A
    [successor](../../bench/WIFI.md#retiring-a-page-in-qemu) then waited,

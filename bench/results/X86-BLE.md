@@ -2034,7 +2034,13 @@ The radio received no firmware or commands. The
 In [two disposable guests](../WIFI.md#dma-isolation-in-qemu) a simulated
 device could only reach its assigned page. A permitted write landed after
 rollback. A [second program](../WIFI.md#retiring-a-page-in-qemu) then
-retired the page and reused it once a probe write was refused. A
-[function survey](../WIFI.md#placing-every-function) for the remapping
-units passes in guests and has not run on the Predator. See the [trial guide](../WIFI.md#predator-bring-up) for commands,
-limits, guest evidence and the remaining work before physical DMA.
+retired the page and reused it once a probe write was refused.
+
+The [read-only Predator survey](x86-touch/wifi-units-physical.json)
+placed integrated graphics alone on unit 1 and the other 22 PCI
+functions on unit 2. The two reservations covered integrated graphics
+(72 MiB) and the USB controller carrying Bluetooth (128 KiB). Both units
+reported translation off. A [fresh Bluetooth connection](x86-touch/wifi-units-reconnect.json)
+verified generation 12 after rollback. See the [survey and limits](../WIFI.md#placing-every-function)
+and [reproduction commands](../WIFI.md#repeat-the-trials). Physical
+page retirement remains untested.

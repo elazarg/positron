@@ -24,33 +24,29 @@ This ran only in guests. QEMU has no writes in transit when a flush
 completes and its test device always finishes within 100 ms. Hardware
 can differ on both. The Predator's remapping unit is unchanged.
 
-**Next task — account for every device behind the Predator's remapping unit.**
-Wi-Fi and the USB controller carrying Bluetooth share that unit and
-translation is off there. Turning it on changes memory access for
-every device it covers. The [first survey](#device-and-memory-boundaries)
-resolved only those two functions.
+**Done on the Predator — all four [read-only survey](#placing-every-function)
+checks passed on one boot.**
 
-A [read-only survey](#placing-every-function) now places each PCI
-function under its unit, together with the reserved regions it needs.
-It passes in KVM and TCG guests. It has not run on the Predator. That
-one run is what remains. It executes signed native code there, so it
-waits for the owner. Use the [command](#repeat-the-trials) for
-`bench.wifi_units` with the private session.
+1. All 23 functions in the [live inventory](results/X86-BLE.md#predator-driver-inventory)
+   resolved to exactly one unit each. Integrated graphics has its own
+   unit. Wi-Fi shares the other with 21 functions, including USB.
+2. The two firmware reservations cover the USB controller carrying
+   Bluetooth (128 KiB) and integrated graphics (72 MiB). Neither names Wi-Fi.
+3. Both units support queued invalidation and can drain reads and
+   writes. Translation and queued invalidation were off on both.
+4. The trial wrote no remapper or radio registers. The dashboard state
+   matched after rollback. Bluetooth reconnected to generation 12.
 
-The task is done when all four hold on the Predator.
+**Next task — prove page retirement on the Predator.** Preserve the
+other 21 functions on the shared unit, including the USB reservation
+and the live Bluetooth buffers. Test the deadline and late write cases
+with local control and Bluetooth available. The existing DMA trial
+runs only in QEMU.
 
-1. Each function in the [live inventory](results/X86-BLE.md#predator-driver-inventory)
-   resolves to one unit, or the report names the ones it cannot place.
-2. Each firmware-reserved region lists the functions that require it.
-3. The report gives each unit's invalidation and draining capabilities.
-4. The probe writes no remapper or radio register, and the dashboard
-   and Bluetooth return as before.
-
-The first radio milestone is still an INIT ALIVE reply or a precise
-failure stage with local control and Bluetooth intact. It waits for
-this survey and for the retirement to be repeated on the Predator's
-remapper. Separately, the [ThinkPad group](#thinkpad-peer) lasted
-about 1 ms. A stable peer is needed for a later connection test.
+After that, the first radio milestone is an INIT ALIVE reply or a
+precise failure stage with local control and Bluetooth intact.
+Separately, the [ThinkPad group](#thinkpad-peer) lasted about 1 ms.
+A stable peer is needed for a later connection test.
 
 See the [driver roadmap](../gate/x86/ROADMAP.md#the-first-fast-link)
 for the direct peer test, firmware delivery, recovery and bandwidth
@@ -212,9 +208,32 @@ machine. The trial has no configuration or MMIO writes.
 
 For each unit at one of the two fixed chipset addresses, the trial
 reads the version, capability and status registers. [The host](wifi_units.py)
-decodes what a driver needs to choose a flush: queued or register
-invalidation, page-selective flushes, write and read draining, caching
-mode and pass-through.
+decodes the invalidation and drain capabilities, caching mode and
+pass-through support.
+
+**Predator, 17 December 2026.** The [physical report](results/x86-touch/wifi-units-physical.json)
+matched every PCI address, device ID and class in the [earlier inventory](results/x86-touch/inventory-physical.json)
+across buses 00, 01 and 06. No PCI scope was unresolved. Unit numbers
+follow the order in the firmware table.
+
+| Physical unit | PCI functions | Firmware reservation | Page-selective invalidation |
+|---|---|---|---|
+| 1 | Integrated graphics `00:02.0` alone | 18,432 pages (72 MiB) for `00:02.0` | No |
+| 2 | The remaining 22, including Wi-Fi `00:14.3`, both USB controllers, the discrete GPU, RAID and Ethernet | 32 pages (128 KiB) for `00:14.0` only | Yes |
+
+Both units advertised pass-through, queued invalidation and both
+drains. Both reported an invalidation register offset of `0x500`.
+Translation, queued invalidation and interrupt remapping were off.
+The trial issued no flush or DMA commands. These readings establish
+neither ownership nor the behavior of a drain under load.
+
+Staging 2,812 signed bytes took 0.960 s. Activation through the abort
+reply took 1.994 s. The receiver restored generation 12 with the same
+frame and edit counts, view, pin, hold and mouse phase. A separate
+[Bluetooth reconnect](results/x86-touch/wifi-units-reconnect.json)
+returned the [original dashboard digest](results/x86-touch/physical12.json)
+with no staged or active trial. Both commands recorded zero retries.
+Only the guests had a screen check.
 
 | Guest check | [KVM](results/x86-touch/wifi-units-kvm.json) and [TCG](results/x86-touch/wifi-units-tcg.json) |
 |---|---|
@@ -228,17 +247,16 @@ A [native test](../tests/native/wifi_units.c) uses invented tables
 over part of the Predator's recorded layout. It covers a unit for the
 remainder, reserved regions, a path through a bridge, a conflict, an
 absent function, every truncated length and several malformed entries.
-The [host tests](../tests/test_wifi_board.py) decode a report for all
-23 recorded functions and reject inconsistent ones.
+The [host tests](../tests/test_wifi_board.py) reject inconsistent
+reports and compare the physical survey and reconnect with the earlier
+inventory and generation 12 records.
 
-These results have limits. Nothing ran on the Predator. No guest
-table had a reserved region or a unit for the remainder, so only the
-invented tables exercise those paths. Segment zero only. More than
-four units or eight regions fails the run. Scopes for interrupt
-controllers and timers are counted, not placed. On the Predator the
-trial may read the first unit's registers at a fixed address this
-project has not read before. The earlier survey read only the second
-unit.
+Only the physical run and the invented tables exercised reserved
+regions and a unit for the remainder. The survey covers segment zero
+and fails above four units or eight regions. It counts non-PCI scopes
+without placing them. There were two on unit 2. The results describe
+one boot. The earlier inventory and this trial both follow configured
+bridges, so agreement cannot rule out devices invisible to both.
 
 ### Resuming a firmware transfer
 
@@ -338,10 +356,11 @@ mapping. It neither resets the device nor clears its bus-master bit.
 Queued invalidation, device reset and a driver that hangs are untested.
 Translation covered two devices. None of this ran on the Predator.
 
-Before physical INIT, account for the other requesters and firmware
-reservations, then repeat the retirement on the Predator's remapper.
-Keep Bluetooth and local takeover available through timeout and reset.
-Driver rollback alone cannot guarantee this.
+Before physical INIT, repeat retirement on the Predator's shared
+remapper. The [survey](#placing-every-function) identifies the other
+functions and firmware reservations to preserve. Keep Bluetooth and
+local takeover available through timeout and reset. Driver rollback
+alone cannot guarantee this.
 
 ### Repeat the trials
 
@@ -353,6 +372,7 @@ uses system `liblz4.so.1`. The offline unit tests need no firmware.
 python3 -m unittest tests.test_wifi_board tests.test_wifi_alive
 for mode in kvm tcg; do
   python3 -m bench.wifi_board --accel "$mode"
+  python3 -m bench.wifi_units --accel "$mode"
   python3 -m bench.wifi_dma --accel "$mode"
 done
 python3 -m bench.wifi_cache --accel tcg --limit 2
@@ -360,8 +380,7 @@ python3 -m bench.wifi_cache --accel kvm
 python3 -m bench.wifi_plan --accel kvm
 ```
 
-The loop's DMA command also retires and reuses the page. Run the
-function survey the same way with `python3 -m bench.wifi_units --accel "$mode"`.
+The loop's DMA command also retires and reuses the page.
 
 [TCG](results/x86-touch/wifi-cache-tcg.json) stopped after two blocks.
 [KVM](results/x86-touch/wifi-cache-kvm.json) checked all 47. The plan
@@ -377,6 +396,23 @@ resident receiver handles keys. The host always requests cancellation
 and never confirms a Wi-Fi trial. A hung native trial could still need
 a power cycle.
 
+To repeat just the function survey and check the restored dashboard
+over a fresh connection, run these two commands. Check that
+`matches_inventory`, `all_placed`, `restored` and
+`view_selection_and_mouse_preserved` are true. Compare the unit and
+reservation lists with the [physical report](results/x86-touch/wifi-units-physical.json).
+The version command should return the generation 12 digest with
+`trial` and `staged` both zero.
+
+```sh
+session="$XDG_RUNTIME_DIR/positron-touch.key"
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_units --session "$session"
+uv run --offline --no-project --with bleak==3.1.0 python -m harness.x86_touch "$session" version
+```
+
+To repeat the earlier board, cache and startup trials separately, use
+the following commands.
+
 ```sh
 session="$XDG_RUNTIME_DIR/positron-touch.key"
 uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_board --session "$session"
@@ -385,10 +421,6 @@ uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_cache --s
 uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_cache --session "$session" --limit 0
 uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_plan --session "$session"
 ```
-
-The function survey has not run there yet. Its command is the same
-with `bench.wifi_units`. The output states whether the functions match
-the recorded inventory and whether all were placed.
 
 ### ThinkPad peer
 

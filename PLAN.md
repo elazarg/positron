@@ -9,9 +9,11 @@ Ordering rule (from DESIGN.md §14): **research risk first, engineering risk las
 For the laptops follow the [Predator driver roadmap](gate/x86/ROADMAP.md).
 The [radio probe and resumable staging](bench/WIFI.md#predator-bring-up)
 worked on one boot. [Buffer reuse after driver replacement](bench/WIFI.md#retiring-a-page-in-qemu)
-passed in QEMU. [Account for every device behind the Predator's remapping unit](bench/WIFI.md#current-status-and-immediate-goal)
-and find a stable Wi-Fi peer. The [survey](bench/WIFI.md#placing-every-function)
-passes in guests and awaits its Predator run.
+passed in QEMU. The [physical survey](bench/WIFI.md#placing-every-function)
+placed all 23 PCI functions and resolved both firmware reservations.
+Next prove page retirement on the Predator while preserving the other
+21 functions on Wi-Fi's unit. A later connection test needs a stable
+Wi-Fi peer.
 Work on AC and battery readout and a disconnected
 local workspace in parallel. Map HDMI ownership before committing
 to a GPU driver.
@@ -792,9 +794,11 @@ The ThinkPad lost the temporary 2.4 GHz group before a client could join.
 Both QEMU runs trapped a write past the mapped page and observed a legal
 write after rollback. A successor then waited for the device, cleared
 and flushed the mapping, probed and reused the page in both guests.
-Next map every requester behind the Predator's unit and repeat the
-retirement there with Bluetooth alive before attempting physical INIT
-and collecting the actual ALIVE event.
+The [Predator's shared unit](bench/WIFI.md#placing-every-function) covers
+22 functions, including the USB controller with a 128 KiB firmware
+reservation. Bluetooth reconnected after the survey with generation 12
+intact. Translation was off. Repeat retirement there with Bluetooth
+alive before attempting physical INIT and collecting the actual ALIVE event.
 Then test passive reception, protected association and one authenticated datagram.
 Use a ThinkPad-hosted group if [concurrency permits](bench/results/X86-BLE.md#thinkpad-peer-constraints).
 Share one receipt across both paths. Defer general networking.
