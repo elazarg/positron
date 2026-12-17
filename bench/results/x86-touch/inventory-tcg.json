@@ -1,0 +1,81 @@
+{
+  "platform": "tcg",
+  "build": {
+    "receiver": "972b8c7e5cd34114",
+    "dashboard_sha256": "b0b272688f0306fd7f803c47059e95a06e2b97e1646f7f27a96c4e26ce3081bb",
+    "trial": 13,
+    "header_sha256": "bc76e4791a8e3a7596f87ee38cb179b06a1d74590053b9a0788ebd838c82b00d",
+    "body_sha256": "72e5f97f640b19698cb8c3c71174014b67bf2d1e19390db4c2522da287d94649",
+    "signed_bytes": 2034,
+    "handoff_lines": 3924
+  },
+  "inventory": {
+    "buses": 1,
+    "clipped": 0,
+    "functions": {
+      "00:00.0": {
+        "id": "8086:29C0",
+        "class": "060000",
+        "revision": "00",
+        "command_low3": 7,
+        "subsystem": "1AF4:1100"
+      },
+      "00:01.0": {
+        "id": "1234:1111",
+        "class": "030000",
+        "revision": "02",
+        "command_low3": 7,
+        "subsystem": "1AF4:1100"
+      },
+      "00:14.0": {
+        "id": "1B36:000D",
+        "class": "0C0330",
+        "revision": "01",
+        "command_low3": 7,
+        "subsystem": "1AF4:1100"
+      },
+      "00:1f.0": {
+        "id": "8086:2918",
+        "class": "060100",
+        "revision": "02",
+        "command_low3": 7,
+        "subsystem": "1AF4:1100"
+      },
+      "00:1f.2": {
+        "id": "8086:2922",
+        "class": "010601",
+        "revision": "02",
+        "command_low3": 7,
+        "subsystem": "1AF4:1100"
+      },
+      "00:1f.3": {
+        "id": "8086:2930",
+        "class": "0C0500",
+        "revision": "02",
+        "command_low3": 7,
+        "subsystem": "1AF4:1100"
+      }
+    },
+    "acpi": {
+      "reclaim_bytes": 73728,
+      "dsdt": 1,
+      "ssdt": 0,
+      "tables": [
+        "DSDT",
+        "FACP",
+        "MCFG",
+        "APIC",
+        "HPET",
+        "BGRT"
+      ],
+      "literal_hints": [
+        "_S3_"
+      ]
+    }
+  },
+  "trial_s": 0.069,
+  "restored": true,
+  "view_selection_and_mouse_preserved": true,
+  "retries": 0,
+  "screen_checked": true
+}

@@ -252,6 +252,16 @@ The current host test substitutes a local datagram pair for the second
 radio. A hardware driver must also honor local takeover, trial rollback
 and the existing boot key lifetime.
 
+The [x86 driver roadmap](gate/x86/ROADMAP.md) separates recoverable
+control traffic from bulk objects. The proposed bulk path stages
+bounded chunks into a separate data area. Only a verified whole
+object can be committed, with one effect receipt across transports.
+Code authorization stays with the release verifier. Driver handoff
+must preserve device memory ownership until DMA has stopped. These
+are design requirements for the next experiment. The current
+[read-only inventory](bench/results/X86-BLE.md#predator-driver-inventory)
+can identify devices without claiming them or changing the dashboard.
+
 The [9560 prototype](bench/WIFI.md) stays outside the gate. A freestanding
 sequencer describes one initialization transfer at a time. Its caller
 must supply a verified, immutable image and a single isolated 4 KiB page.

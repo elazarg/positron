@@ -1,0 +1,158 @@
+# Making the Predator usable
+
+**First goal — work on the Predator while the ThinkPad comes and goes.**
+Boot into a local workspace, open a file, type and save it, see power and
+link status, and recover the same work after a disconnect. Send large
+objects over Wi-Fi. Keep Bluetooth available to repair Wi-Fi. A display
+experiment must leave a way back to the internal panel.
+
+This is the proposed order for the dedicated lab laptop. Targets below
+are acceptance tests. [Physical inventory and limits](../../bench/results/X86-BLE.md#predator-driver-inventory)
+describe what actually ran on 17 December 2026.
+
+## What to build in parallel
+
+| Order | User-visible result | Test that closes the step |
+|---|---|---|
+| 1A · Wi-Fi | Send a complete signed update without moving the stick. | Meet the [transfer and recovery targets](#the-first-fast-link) on both laptops. |
+| 1B · Power | Show AC, battery percentage, charge state, temperature and age of each reading. | Watch unplug, load, reconnect and a failed read. Compare with an independent reference. Unknown readings never turn into zero. |
+| 1C · Local work | Keep typing, running a small program and inspecting hardware while the operator reconnects. | Edit during a minute offline. Reattach a replacement controller with the same text, cursor and selected device. Store a checkpoint and restore it on a fresh boot. |
+| 1D · End a session | Save, shut down or restart from the keyboard. | Show unsaved changes, let the user cancel, verify a checkpoint and stop device traffic before power-off. Recover the document after restart. |
+| 2 · Everyday peripherals | Use an external display, USB keyboard, sound and removable files. | Hot-plug and remove each during a transfer. Keep the internal panel, local takeover, current document and control link usable. |
+| 3 · Efficiency | Run quietly, accelerate graphics where it helps, then suspend and resume. | Compare identical workloads for frame time, input latency and energy. Resume ten times with the document intact and the radio and input devices usable. |
+| Later · Optional hardware | Add camera, microphone, richer USB-C support and internal storage as workloads need them. | Require a real use case, explicit capture indicators and a recovery test for each device. |
+
+The important shared work is small. Keep a measured boot and recovery
+path, then let replaceable code own individual devices. Track the owner,
+resources, last verified observation, next action and recovery action per
+device. On screen distinguish **identified**, **responding**, **working**
+and **stale**. A successful PCI read establishes only the first state.
+
+Use each driver to test the [resident controller](../../bench/operator/RESIDENT.md).
+Start with a decision the machine can make offline. When Wi-Fi stalls,
+keep local editing responsive, label the transfer paused, retain its
+verified offset and send an alert over Bluetooth. Cut the ThinkPad
+controller mid-transfer. Score recovery by the file digest, one commit,
+the visible status and the user's surviving edit. Compare with a fixed
+retry policy before delegating a more complex decision.
+
+## The first fast link
+
+[This Predator](../../bench/results/x86-touch/inventory-physical.json) has
+Intel 8086:A370 with subsystem 1A56:1552. Linux maps it to the
+[9560 family, Killer 1550i](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/pcie/drv.c#L538).
+The [initialization model](../../bench/WIFI.md) reconstructed 548,520
+bytes and handled 149 timeouts. No physical firmware startup or Wi-Fi
+packet has been observed.
+
+1. **Prove the peer first.** Try a temporary 2.4 GHz
+   [autonomous Wi-Fi Direct group](https://android.googlesource.com/platform/external/wpa_supplicant_8/+/refs/heads/main/wpa_supplicant/README-P2P)
+   on the ThinkPad. Test joining as an ordinary protected Wi-Fi station
+   with a known-working client. Check that the ThinkPad's existing uplink,
+   Bluetooth and local takeover survive joining and leaving. The
+   [operator survey](../../bench/results/X86-BLE.md#thinkpad-peer-constraints)
+   rules out assuming a simultaneous ordinary hotspot on the current
+   channel. If group mode fails, use a separate Linux-supported AP radio
+   on the ThinkPad or schedule a standalone AP test. No router is required.
+2. **Give the driver somewhere to live.** Each live code bank is 32 KiB.
+   The [firmware input](../../bench/results/x86-ble/wifi-probe.json) is
+   1,519,568 bytes. Reserve a distinct, measured data area with bounded
+   resumable chunks, a signed manifest and a verified digest before use.
+   Prefer a one-time preload on the next prepared USB boot if the current
+   receiver cannot reserve this safely. The ordinary touch loader does
+   not import the operator image's Wi-Fi file. Keep the code update path
+   separate from bulk data. The most expensive current handoff already
+   costs 4,000 of 4,000 lines.
+3. **Prove recovery before letting the radio move data.** Identify the
+   Wi-Fi function's remapping unit and reserved regions. Prove that DMA
+   can reach only the agreed buffers and that the Bluetooth USB
+   controller remains functional. Test stuck completion, late writes,
+   driver timeout, quiescence and reuse after reset. A
+   [DMAR table](https://docs.kernel.org/arch/x86/iommu.html) and an
+   enabled PCI bus-master bit establish neither ownership nor
+   [DMA isolation](https://docs.kernel.org/core-api/dma-api-howto.html).
+   The current signed native trial is cooperative. A hung driver or a
+   device still writing memory can outlive its rollback deadline.
+4. **Get one hardware result.** Bring up the INIT firmware and capture
+   the actual [ALIVE notification](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/mvm/fw.c#L698)
+   or a specific failure stage. Stop cleanly. Repeat across warm and cold
+   boots. Follow with calibration, runtime firmware, radio controls and
+   passive reception of a known lab beacon. Respect radio disable state
+   and the permitted channels before transmission.
+5. **Send one useful message.** Associate with the protected lab group.
+   Use a private application datagram over the local link, starting with
+   one authenticated challenge and reply. No dependency on DHCP, TCP,
+   Internet access or general network services. Establish separate
+   confidential session keys before sending user files or secrets.
+   Keep signing native releases separate from authorizing traffic.
+6. **Make it fast and recoverable.** Use a window of numbered data
+   chunks, range acknowledgements and a final hash. Keep control
+   requests serialized across both links with a single receipt. Lose
+   the Wi-Fi reply after a commit, recover its receipt over Bluetooth,
+   then resume the transfer without reapplying the effect. Ctrl+Alt+Del
+   must revoke both links. The [existing cross-link test](../../bench/results/X86-BLE.md#direct-wireless-datagrams)
+   used a different runtime and a simulated second transport.
+
+**Proposed performance target.** Transfer a 1 MiB incompressible object
+ten times in each direction. Aim for at least 1 MiB/s median verified
+payload rate and below 50 ms p95 for small authenticated requests under
+load. Log pauses, retries, corruptions, CPU time and lost input. Require
+byte-exact delivery and zero duplicate commits. Repeat with Wi-Fi cut
+at the start, middle and final acknowledgement. Keep control usable
+over Bluetooth throughout. Report setup time separately.
+
+The [current scene](../../bench/results/x86-touch/physical12.json) took
+12.63 s for 4,386 bytes including draw and verification, about 347 B/s.
+At that effective rate a full firmware file would take about 73 minutes.
+That estimate includes application overhead. Measure sustained radio
+throughput separately. The dashboard already draws locally. Keep sending
+field edits and assets.
+
+## Power and local work
+
+**Power.** Resolve the active ACPI namespace, audit dependencies on the
+embedded controller and serialize access. The firmware contains
+[`_PSR`, `_BST` and `_BIF`](https://uefi.org/specs/ACPI/6.5/10_Power_Source_and_Power_Meter_Devices.html)
+as literal names. Start with adapter online state, charging or discharging,
+remaining capacity and last full capacity in consistent units. Check
+`_BIX` where available. Mark stale or invalid readings, and estimate
+runtime only after measuring a stable rate. Show charge state separately
+from being plugged in. Leave charger, fan and thermal protection with
+platform firmware. Consider an optional charge ceiling only if a documented
+board interface supports it and the previous setting can be restored.
+
+**Local work.** The [dashboard and pad](touch/README.md#dashboard-and-local-typing)
+and [programmable terminal](ble/README.md#live-shell) currently run on
+different images. Bring a local editor and program runner into the same
+workspace. Preserve Tab, Esc and local takeover. Keep a journal of user
+documents and program state independent of driver lifetimes. Explicitly
+save to a ThinkPad proxy first, with clear pending and durable states.
+Then add interchangeable removable storage with verified reads, followed
+by interrupted-write tests on disposable media. Verify that saved work
+survives loss of either machine. The current USB reader handles
+release files only. Leave the Windows drive untouched.
+
+**Applications.** Expose a small set of named operations through the
+ThinkPad proxy, starting with opening and saving a document. Show
+which operations require the ThinkPad. Keep the editor, undo history
+and input response on the Predator. Replace one proxy operation at a
+time with local code as hardware support arrives. Test the same document
+before and after each move.
+
+## Display and other drivers
+
+| Hardware seen on this Predator | First useful experiment | Defer until the first result |
+|---|---|---|
+| Intel UHD 630 and NVIDIA GTX 1660 Ti Mobile | Determine which GPU owns each external connector. Correlate hot-plug with a known monitor's [EDID](https://docs.kernel.org/gpu/drm-kms-helpers.html). Mirror a supported mode and unplug it with automatic internal fallback. | Extended desktop, HDMI audio and 3D. [Hybrid graphics wiring](https://docs.kernel.org/gpu/vga-switcheroo.html) varies. Neither a GPU ID nor an audio function proves HDMI routing. |
+| Internal panel | Measure brightness, wake and idle behavior. Keep local input working under display failure. | Use GPU copies or compositing only after comparing CPU redraw, power and frame times. If HDMI is wired to NVIDIA, advance its display engine independently of rendering. |
+| Intel xHCI and NVIDIA USB/UCSI functions | Map actual ports. Isolate the working Intel radio, then support multiple device slots, USB keyboards, hubs and removal during a held key. | USB-C power roles and alternate modes need separate evidence. Mouse and hot-insert update media currently compete for slot 2. |
+| Killer E2500 Gigabit Ethernet | Alternate bulk path or test fixture if a cable is convenient. Reuse the same object transfer and receipt tests. | No dependency on Ethernet for direct Wi-Fi. |
+| Intel cAVS and NVIDIA HD Audio | Identify codecs and routes. Start with muted output, controlled speaker playback and jack detection. | Microphone capture, HDMI sound and audio power management. Pairing tones do not establish PCM playback. |
+| Intel thermal functions, timers, lid and sleep hints | Read validated temperatures and lid events. Establish monotonic time, wall clock, interrupt delivery and idle energy. Measure the cost of polling. | Suspend only after every active driver can stop DMA, save state and restart independently. |
+| Intel storage controller in RAID mode | Identify actual media paths without writing or changing firmware mode. No separate NVMe function appeared in this scan. | Native internal writes, partitions and boot persistence. Use a spare drive for fault testing. |
+
+PCI labels come from the [PCI ID database](https://pci-ids.ucw.cz/).
+The scan cannot establish which ports are wired, what sits behind USB
+or I²C, which storage devices a controller hides or which firmware
+methods can run. Recheck on a second target before generalizing any
+board-specific driver.

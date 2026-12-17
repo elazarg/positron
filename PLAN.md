@@ -6,7 +6,13 @@ Ordering rule (from DESIGN.md §14): **research risk first, engineering risk las
 
 ## Immediate work
 
-Start with the [resident controller experiment](#resident-controller).
+For the laptops follow the [Predator driver roadmap](gate/x86/ROADMAP.md).
+Prove the Wi-Fi peer while preparing isolated firmware storage and
+a recovery test. Work on AC and battery readout and a disconnected
+local workspace in parallel. Map HDMI ownership before committing
+to a GPU driver.
+
+For controller research start with the [resident controller experiment](#resident-controller).
 It brings the physical dashboard into order 3 below and tests the revised
 supervisor against the external reference before moving decisions on board.
 
@@ -137,8 +143,8 @@ the recent graph and let the user finish with the pad.
   exact event count and retention of the user's last view.
 - [ ] Use the same task to test a live rule, disconnected diagnosis,
   mouse removal, touchpad fallback and resident replacement. Compare a
-  tuned fixed policy and record every manual intervention. Keep new
-  peripheral families behind these tests.
+  tuned fixed policy and record every manual intervention. Run the Wi-Fi peer and power
+  discovery work in parallel. Keep recovery checks ahead of new device writes.
 
 ## Later experiment in isolation
 
@@ -767,14 +773,20 @@ one run. Check whether the central accepts this on each reconnect. Compare
 the same 3,156 code bytes and 2,216 asset bytes on hardware. Record retries,
 negotiated mode, install rate and Enter to display separately from service time.
 
+**Predator drivers.** The [read-only inventory](bench/results/X86-BLE.md#predator-driver-inventory)
+returned to generation 12 on the Predator and in both emulators.
+It found 23 PCI functions on the laptop, including discrete graphics,
+a second USB controller, two audio functions and wired Ethernet.
+Battery method names and a DMAR table are discovery evidence only.
+
 **Direct Wi-Fi.** Both [firmware inputs](bench/results/X86-BLE.md#direct-wireless-datagrams)
 passed offline checks. The [isolated sequencer](bench/WIFI.md) reconstructed
 548,520 bytes, stopped on all 149 simulated timeouts and parsed synthetic
 ALIVE messages. Next test Predator device ownership, bounded DMA and
 an actual ALIVE event with a timeout and Bluetooth recovery. Then test
-one signed challenge and reply on a direct link. A custom datagram can reuse
-the same receipt across both paths. Association and framing choices depend
-on what the two radios expose. Defer general networking.
+passive reception, protected association and one authenticated datagram.
+Use a ThinkPad-hosted group if [concurrency permits](bench/results/X86-BLE.md#thinkpad-peer-constraints).
+Share one receipt across both paths. Defer general networking.
 
 **Next hardware checks.** Keep the working session for RAM experiments.
 On the next cold boot record the firmware selection and USB retries.

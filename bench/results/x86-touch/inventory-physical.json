@@ -1,0 +1,218 @@
+{
+  "platform": "physical",
+  "build": {
+    "receiver": "972b8c7e5cd34114",
+    "dashboard_sha256": "b0b272688f0306fd7f803c47059e95a06e2b97e1646f7f27a96c4e26ce3081bb",
+    "trial": 13,
+    "header_sha256": "bc76e4791a8e3a7596f87ee38cb179b06a1d74590053b9a0788ebd838c82b00d",
+    "body_sha256": "72e5f97f640b19698cb8c3c71174014b67bf2d1e19390db4c2522da287d94649",
+    "signed_bytes": 2034,
+    "handoff_lines": 3924
+  },
+  "inventory": {
+    "buses": 3,
+    "clipped": 0,
+    "functions": {
+      "00:00.0": {
+        "id": "8086:3EC4",
+        "class": "060000",
+        "revision": "07",
+        "command_low3": 6,
+        "subsystem": "1025:1343"
+      },
+      "00:01.0": {
+        "id": "8086:1901",
+        "class": "060400",
+        "revision": "07",
+        "command_low3": 7,
+        "secondary": "01"
+      },
+      "00:02.0": {
+        "id": "8086:3E9B",
+        "class": "030000",
+        "revision": "00",
+        "command_low3": 7,
+        "subsystem": "1025:1343"
+      },
+      "00:04.0": {
+        "id": "8086:1903",
+        "class": "118000",
+        "revision": "07",
+        "command_low3": 6,
+        "subsystem": "1025:1343"
+      },
+      "00:08.0": {
+        "id": "8086:1911",
+        "class": "088000",
+        "revision": "00",
+        "command_low3": 6,
+        "subsystem": "1025:1343"
+      },
+      "00:12.0": {
+        "id": "8086:A379",
+        "class": "118000",
+        "revision": "10",
+        "command_low3": 6,
+        "subsystem": "1025:1343"
+      },
+      "00:14.0": {
+        "id": "8086:A36D",
+        "class": "0C0330",
+        "revision": "10",
+        "command_low3": 6,
+        "subsystem": "1025:1343"
+      },
+      "00:14.2": {
+        "id": "8086:A36F",
+        "class": "050000",
+        "revision": "10",
+        "command_low3": 6,
+        "subsystem": "1025:1343"
+      },
+      "00:14.3": {
+        "id": "8086:A370",
+        "class": "028000",
+        "revision": "10",
+        "command_low3": 6,
+        "subsystem": "1A56:1552"
+      },
+      "00:15.0": {
+        "id": "8086:A368",
+        "class": "0C8000",
+        "revision": "10",
+        "command_low3": 0,
+        "subsystem": "1025:1343"
+      },
+      "00:15.1": {
+        "id": "8086:A369",
+        "class": "0C8000",
+        "revision": "10",
+        "command_low3": 2,
+        "subsystem": "1025:1343"
+      },
+      "00:16.0": {
+        "id": "8086:A360",
+        "class": "078000",
+        "revision": "10",
+        "command_low3": 0,
+        "subsystem": "1025:1343"
+      },
+      "00:17.0": {
+        "id": "8086:282A",
+        "class": "010400",
+        "revision": "10",
+        "command_low3": 7,
+        "subsystem": "1025:1343"
+      },
+      "00:1d.0": {
+        "id": "8086:A334",
+        "class": "060400",
+        "revision": "F0",
+        "command_low3": 7,
+        "secondary": "06"
+      },
+      "00:1f.0": {
+        "id": "8086:A30D",
+        "class": "060100",
+        "revision": "10",
+        "command_low3": 7,
+        "subsystem": "1025:1343"
+      },
+      "00:1f.3": {
+        "id": "8086:A348",
+        "class": "040300",
+        "revision": "10",
+        "command_low3": 0,
+        "subsystem": "1025:1343"
+      },
+      "00:1f.4": {
+        "id": "8086:A323",
+        "class": "0C0500",
+        "revision": "10",
+        "command_low3": 3,
+        "subsystem": "1025:1343"
+      },
+      "00:1f.5": {
+        "id": "8086:A324",
+        "class": "0C8000",
+        "revision": "10",
+        "command_low3": 6,
+        "subsystem": "1025:1343"
+      },
+      "01:00.0": {
+        "id": "10DE:2191",
+        "class": "030000",
+        "revision": "A1",
+        "command_low3": 6,
+        "subsystem": "1025:1343"
+      },
+      "01:00.1": {
+        "id": "10DE:1AEB",
+        "class": "040300",
+        "revision": "A1",
+        "command_low3": 2,
+        "subsystem": "1025:1343"
+      },
+      "01:00.2": {
+        "id": "10DE:1AEC",
+        "class": "0C0330",
+        "revision": "A1",
+        "command_low3": 6,
+        "subsystem": "1025:1342"
+      },
+      "01:00.3": {
+        "id": "10DE:1AED",
+        "class": "0C8000",
+        "revision": "A1",
+        "command_low3": 2,
+        "subsystem": "1025:1342"
+      },
+      "06:00.0": {
+        "id": "1969:E0B1",
+        "class": "020000",
+        "revision": "10",
+        "command_low3": 3,
+        "subsystem": "1025:1343"
+      }
+    },
+    "acpi": {
+      "reclaim_bytes": 524288,
+      "dsdt": 1,
+      "ssdt": 14,
+      "tables": [
+        "DSDT",
+        "SSDT",
+        "FACP",
+        "MCFG",
+        "DMAR",
+        "APIC",
+        "HPET",
+        "LPIT",
+        "TPM2",
+        "BGRT"
+      ],
+      "literal_hints": [
+        "_BIF",
+        "_BST",
+        "_PSR",
+        "_BCL",
+        "_BCM",
+        "_BQC",
+        "_DOD",
+        "_LID",
+        "_TMP",
+        "_CRT",
+        "_PSV",
+        "_AC0",
+        "_PTS",
+        "_WAK",
+        "_S3_"
+      ]
+    }
+  },
+  "trial_s": 2.189,
+  "restored": true,
+  "view_selection_and_mouse_preserved": true,
+  "retries": 0,
+  "screen_checked": false
+}

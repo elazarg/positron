@@ -1,5 +1,10 @@
 # Predator Wi-Fi initialization
 
+See the [driver roadmap](../gate/x86/ROADMAP.md#the-first-fast-link)
+for the direct peer test, firmware delivery, recovery and bandwidth
+targets. The [live inventory](results/X86-BLE.md#predator-driver-inventory)
+rechecked the PCI identity and found the DMAR table on the Predator.
+
 The [earlier probe](wifi_probe.py) matched recorded laptop identities
 to local Wi-Fi firmware. This experiment takes the Predator file one step
 further. A [freestanding C sequencer](wifi_9560.c) prepares the Intel

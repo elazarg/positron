@@ -1939,3 +1939,81 @@ python3 -m bench.dashboard_handoff build/check12-kvm --generation 12 --accel kvm
 python3 -m bench.dashboard_handoff build/check12-tcg --generation 12 --accel tcg
 python3 -m unittest tests.test_dashboard_handoff tests.test_cockpit_focus
 ```
+
+### Predator driver inventory
+
+**17 December 2026 · one running Predator.** A [signed read-only
+probe](../predator_inventory.c) briefly occupied the spare bank as
+an unconfirmed generation 13 trial. The [original generation 12
+dashboard](x86-touch/physical12.json) resumed after an explicit abort.
+The [physical record](x86-touch/inventory-physical.json) reports 2.189 s
+from the request to activate through the abort reply, excluding staging.
+The receiver digest and generation, frame and edit counts, view, pin,
+hold and mouse phase matched after rollback. Zero transport retries.
+The [KVM](x86-touch/inventory-kvm.json) and [TCG](x86-touch/inventory-tcg.json)
+runs used the same body and independently checked the guest's retained
+panel and selection on screen. Hardware verification used reports only.
+
+The Predator exposed 23 PCI functions across buses 00, 01 and 06.
+The probe found one DSDT and 14 SSDTs within 524,288 bytes of
+[ACPI reclaim memory](https://uefi.org/specs/UEFI/2.10/07_Services_Boot_Services.html).
+No scan limit fired. The [driver roadmap](../../gate/x86/ROADMAP.md)
+interprets the results. Key observations follow.
+
+| Location | PCI ID | Interpretation |
+|---|---|---|
+| 00:14.3 | 8086:A370, subsystem 1A56:1552 | [Killer 1550i](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/pcie/drv.c#L538). Memory decoding and bus mastering were already enabled. No Wi-Fi firmware loaded by this probe. |
+| 00:02.0 and 01:00.0 | 8086:3E9B and 10DE:2191 | [Intel UHD 630](https://pci-ids.ucw.cz/read/PC/8086/3e9b) and [GTX 1660 Ti Mobile](https://pci-ids.ucw.cz/read/PC/10de/2191). Connector routing unknown. |
+| 01:00.1–3 | 10DE:1AEB, 1AEC, 1AED | HD audio, USB host and UCSI functions next to the discrete GPU. |
+| 06:00.0 | 1969:E0B1 | [Killer E2500](https://pci-ids.ucw.cz/read/PC/1969/e0b1) wired alternative. |
+| 00:17.0 | 8086:282A, class 010400 | RAID controller. The inventory did not enumerate media. |
+
+The probe uses the installed PCI configuration reader. It writes the
+address selector alone, never configuration data. It reads standard
+identity and class words, the low three command bits, header type,
+endpoint subsystem IDs and bridge bus numbers. It follows configured
+bridges from bus zero through at most 32 buses and 96 functions. The
+other scan accepts a fixed list of checksummed tables entirely within
+individual type 9 EFI ranges, up to 8 MiB in total. It looks for literal
+names in DSDT and SSDT payloads without following table pointers,
+evaluating AML, querying the embedded controller or exporting raw
+tables. Unused copies can match and active tables elsewhere can be
+missed. The DMAR signature does not establish active remapping.
+
+Reproduce with the [receiver toolchain](../../gate/x86/touch/README.md#dedicated-screen)
+and the original receiver, starting with a confirmed generation 12
+dashboard. The [operator](../predator_inventory.py) pins the trial's
+header digest and never confirms it. Use a single writer. Run the
+physical command only on an idle dashboard. Input polling and drawing
+pause briefly. The receiver still handles its own keyboard and radio.
+The trial leaves USB ownership, DMA buffers and driver state in place.
+It does not replace the mouse driver. Avoid typing or changing devices
+during the measurement.
+
+```sh
+python3 -m unittest tests.test_predator_inventory
+python3 -m bench.predator_inventory --accel kvm
+python3 -m bench.predator_inventory --accel tcg
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.predator_inventory \
+  --session "$XDG_RUNTIME_DIR/positron-touch.key"
+```
+
+### ThinkPad peer constraints
+
+**17 December 2026 · local readback only.** This ThinkPad's Intel
+8086:7E40 driver advertised one managed station plus an ordinary AP
+on one channel. A separate combination allowed a managed station plus
+a P2P client or group owner on up to two channels. The managed link
+used channel 36. The radio marked 5180 MHz as
+[no initiating radiation](https://docs.kernel.org/driver-api/80211/cfg80211.html),
+which includes beaconing. 2412 MHz had no such flag in this sample.
+[Linux iwlwifi](https://wireless.docs.kernel.org/en/latest/en/users/drivers/iwlwifi.html)
+documents AP limitations. These readings motivate testing a separate
+2.4 GHz group. They establish no working combination. No hotspot was
+started and no network settings were changed. Check again at test time.
+
+```sh
+iw phy phy0 info | grep -A5 'valid interface combinations:'
+iw phy phy0 info | grep -E '2412|5180'
+iw dev | grep -E '^[[:space:]]*(type|channel) '
+```

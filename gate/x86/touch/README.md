@@ -158,6 +158,10 @@ bits. Bit 31 records an exhausted polling budget.
 
 ## Dedicated screen
 
+The [driver roadmap](../ROADMAP.md) connects the hardware map to the
+next device experiments. Run the [temporary inventory](../../../bench/results/X86-BLE.md#predator-driver-inventory)
+to check PCI identities and ACPI hints without committing a new driver.
+
 This experiment uses the prepared Predator's original receiver
 `972b8c7e5cd34114` and 1920 by 1080 display. Keep its EFI file.
 The signed observer uses that binary's layout. To reproduce that receiver

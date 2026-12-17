@@ -28,6 +28,12 @@ demonstration to its commands, recordings, checks and open questions.
 
 ## Status
 
+The [Predator driver roadmap](gate/x86/ROADMAP.md) prioritizes direct Wi-Fi,
+power readings and a local workspace that survives disconnects. A
+[temporary inventory](bench/results/X86-BLE.md#predator-driver-inventory)
+identified 23 PCI functions including two GPUs and wired Ethernet.
+Bluetooth remains the working native link.
+
 The Predator runs the x86 loader on real hardware. The RISC-V gate runs
 in QEMU. A read-only observer now applies the RISC-V experiments' journal
 and monitoring checks to the Predator controller. A
