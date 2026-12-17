@@ -56,8 +56,10 @@ Order 3 and the research row are in progress.
   policy with the scripted worker on 22 incidents. A resident copy of the scripted
   worker [shadows the external one](bench/results/OPERATOR-E4-RESIDENT.md)
   with no authority. Five [live agent pilots](bench/operator/MEDIATED.md) now cover
-  two exposed cases in each workload and one repeat. Keep the held-out
-  comparison separate.
+  two exposed cases in each workload and one repeat. The separate
+  [165-trial comparison](bench/results/OPERATOR-E3.md#result-on-the-revised-supervisor)
+  found no model-initiated repairs. Only the healthy controls were
+  valid across all three arms.
   A [physical observer](bench/results/X86-BLE.md#observer-replacement)
   now reuses the journal and E0 scorer on the live Predator controller.
   The [first writer replacement](bench/results/X86-BLE.md#writer-replacement)
@@ -107,8 +109,12 @@ the recent graph and let the user finish with the pad.
   acceptance of a superseded release after reboot with the same key.
 - [x] [Freeze 165 trials](bench/results/OPERATOR-E3.md#frozen-comparison-on-the-revised-supervisor)
   for fixed, scripted and blind model arms on the repaired supervisor.
-- [ ] Score all five blocks, report unusable fixtures and audit every
-  model call. Keep the exposed pilots separate.
+- [x] [Score five blocks](bench/results/OPERATOR-E3.md#result-on-the-revised-supervisor)
+  and audit all 275 calls. The model always waited. Its 45 degraded
+  trials never reached the intended interruption.
+- [ ] Measure repair initiation by a deadline. Separate timed disturbances
+  from faults triggered by a specific repair. Seal fresh cases before
+  scoring and preserve the common valid comparison.
 - [x] [Interrupt the dashboard supervisor](bench/results/X86-BLE.md#dashboard-supervisor-replacement).
   One physical boot passed 12 trials of one log entry. The separate
   display verdict passed in eight emulator trials.
@@ -941,15 +947,17 @@ the mission even if a small program meets it more cheaply.
    38 incident trials. The scripted worker restored it in 25, never after a
    cut of the client's network path or a slowed disk, and in all 12 trials
    with a second cause it reverted its own correct change and escalated.
-   The held-out model arm remains open. Two new
+   Two separate
    [development trials](bench/operator/MEDIATED.md) passed all checks
    with model-directed decisions. Both conditions were known to the agent.
    The latency budget came from one calibration. The
    [updated supervisor](bench/operator/OVERSIGHT.md#bridge-loss-local-takeover-and-escalation)
    now waits for exact trial readback before automatic rollback and
-   blocks worker changes on escalation. Recheck the earlier bridge-loss
-   cases in QEMU. Owner review has no automatic resolver and the test
-   runner still owns machine restart.
+   blocks worker changes on escalation. In the [17 December run](bench/results/OPERATOR-E3.md#result-on-the-revised-supervisor)
+   the script recovered all ten held-out bridge cases. It still reverted
+   a correct change in 15 network and disk cases. The model initiated
+   no repairs. The three-arm recovery comparison remains open. Owner
+   review has no automatic resolver and the test runner owns restart.
 - [ ] **E4 — Start moving inward.** Once the external worker distinguishes
    self-induced and service failures, revises a disproved diagnosis and
    resumes an interrupted repair, replay those cases with a resident decision

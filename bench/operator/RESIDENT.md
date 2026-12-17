@@ -59,7 +59,7 @@ Enforce separation from the checkout, filenames, incident labels, answers,
 previous trials and developer conversation. Test that boundary. Anyone
 who has seen the cases is excluded from the blind worker role.
 
-Run the [11 held-out E3 cases](e3_incidents.json) in shuffled matched blocks
+The [11 held-out E3 cases](e3_incidents.json) ran in shuffled matched blocks
 with five fresh trials each for fixed policy, script and model (165 trials).
 Keep the original 12 ms client p95 threshold. Include bridge loss, a second
 cause after a correct repair and healthy controls. Report records, service,
@@ -67,6 +67,15 @@ continuity and judgment separately, including invalid trials and cost.
 The cases are public. Validate any claimed gain on a newly sealed series
 with unseen timings and fault combinations. Prefer the smaller controller
 on a tie. Report the result even if the model loses.
+
+**[Measured on 17 December](../results/OPERATOR-E3.md#result-on-the-revised-supervisor).**
+Keep the script as the reference. It passed 40 of 55 client checks,
+including all ten bridge interruptions. The model chose to wait on every
+call. Its 45 degraded trials never triggered the intended disturbance.
+Only the ten healthy controls matched across all arms. In the next
+series measure the decision to start a repair separately and schedule
+some disturbances independently of the worker. Keep the exact interruption
+points for workers that start. Give both kinds of test a fresh sealed set.
 
 ### 3. Interrupt the real supervisor on the current dashboard
 

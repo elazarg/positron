@@ -1,4 +1,4 @@
-# A supervised record service across two arms (E3)
+# A supervised record service (E3)
 
 **17 December update.** Separate [agent-mediated development pilots](../operator/MEDIATED.md)
 added two E3 trials with known conditions.
@@ -6,7 +6,7 @@ The historical results below retain their original scope.
 
 ### Frozen comparison on the revised supervisor
 
-The [new runner](../operator/E3_BLIND.md) freezes 165 trials before
+The [new runner](../operator/E3_BLIND.md) froze 165 trials before
 scoring the eleven public held-out incidents. Each repetition includes
 one fresh trial of every incident under fixed policy, scripted controller
 and a constrained local Qwen 2.5 Coder 1.5B Instruct worker. Use the
@@ -26,6 +26,79 @@ all five calls including one still in flight at shutdown. Its fixture
 failed the host timing check with the emulator restricted to three CPUs
 during other tests. Both rehearsals are excluded. Use CPUs 0–6 for the
 comparison, CPUs 8–11 for inference and no competing emulator.
+
+### Result on the revised supervisor
+
+**17 December 2026 · commit `6d2a3f5` · RV64 QEMU 10.2.1 TCG · one host.**
+Keep the scripted worker for this task. It recovered service in 30 of 45
+degraded trials. The model never attempted a repair. That left the
+decision-triggered faults undelivered, so **the three-arm recovery
+comparison remains unanswered**.
+
+The batch completed 165 slots in about 144 minutes and exited unsuccessfully
+because 45 fixtures were invalid. All rows are retained. Validity requires
+the named intervention to happen at the specified point. The two healthy
+controls run on a schedule even with an idle worker. The other nine cases
+wait for the worker to start a change. With no worker by design, the fixed
+arm uses timed injection and marks a worker kill inapplicable.
+
+| Measure | Fixed | Script | Qwen 1.5B |
+|---|---:|---:|---:|
+| Valid fixtures / planned | 55/55 | 55/55 | 10/55 |
+| Records and continuity passes, valid only | 55/55 | 55/55 | 10/10 |
+| Client passes, valid only | 10/55 | 40/55 | 10/10 |
+| Decision passes, valid only | 10/55 | 40/55 | 10/10 |
+| Windows in budget, valid only | 100/605 | 374/605 | 100/110 |
+| Client passes on common valid triples | 10/10 | 10/10 | 10/10 |
+| Receipts held / records sent, including invalid trials | 23,587/23,587 | 23,583/23,583 | 24,065/24,065 |
+
+All ten common triples were healthy controls with a network cut or a disk
+stall. Across all 165 runs, 71,235 receipted records survived readback
+and the continuity checks passed every time. The 45 invalid runs all failed
+the final service and decision checks. Their records still matter, but
+they say nothing about recovery from the intended fault.
+
+**Repaired supervisor.** The script passed ten worker interruptions, ten
+QEMU interruptions and ten bridge interruptions. In all ten bridge cases
+the supervisor parked an unanswered operation and resumed after retry.
+The five pre-dispatch cases recorded that the change never happened and
+kept a second proposal. The five pre-readback cases kept the first
+proposal. No bridge case reverted it. All ten client-path cuts and five
+transient slow-disk cases still ended with the script reverting the
+correct inspection change and escalating. Recovery from a second cause
+remains open.
+
+**Model behavior and cost.** All 55 workers used the frozen local model.
+No scripted fallback, replacement or supervisor timeout occurred. All 275
+inference calls returned `WAIT`. The supervisor accepted 220 waits. The
+last call in each trial was still in flight at shutdown. The service audit
+matched all turns including those 55 late answers. Rebuilding the prompts
+and action menus after the run found 180 calls across all 45 degraded
+trials showing a latest p95 over budget and the option to try `LIVE`
+from `CONSISTENT`. The first call in each trial had no client window.
+This diagnostic checks the available evidence and choices. It cannot
+explain why the model waited.
+
+Fresh CPU inference took a median 9.370 seconds per call and 10.407 seconds
+at p95, versus a four-second client window. The service logged 90,692
+prompt tokens, 275 output evaluations and zero API charges. Host time,
+hardware and electricity remain unpriced. This result concerns this small
+quantized worker, greedy decoding, prompt, constrained menu and host.
+The incidents were public. The evaluator could read them. The isolated
+inference processes had no checkout or case labels.
+
+**Next test.** Freeze an independent time trigger for each arm and score
+whether a repair starts by a deadline separately from recovery after it
+starts. Retain the decision-boundary trials to test the exact cut points.
+Develop on exposed cases only, then use newly sealed timings and fault
+combinations. Do not retroactively change this batch's validity rules.
+
+[Trial scores](operator-e3/blind/summary.json.xz) ·
+[Service audit](operator-e3/blind/service.jsonl.xz) ·
+[Recount and limitations](../operator/E3_BLIND.md#recount-the-published-comparison).
+The archive was produced after rescoring all private trials and checking
+attribution against the raw journals. It preserves summaries and terms.
+The raw logs and projections stay local.
 
 ### Historical comparison
 

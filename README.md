@@ -39,8 +39,10 @@ found the same program paused.
 In [12 dashboard trials](bench/results/X86-BLE.md#dashboard-supervisor-replacement)
 on one Predator boot, replacement supervisors recovered six lost replies
 without duplicate edits. Only QEMU independently checked the screen.
-The [resident controller plan](bench/operator/RESIDENT.md) now has a
-[frozen three-arm comparison](bench/operator/E3_BLIND.md) in QEMU.
+The [resident controller plan](bench/operator/RESIDENT.md) now has
+[165 scored trials](bench/results/OPERATOR-E3.md#result-on-the-revised-supervisor)
+in QEMU. Keep the scripted controller for now. The isolated model
+always waited and never started a repair.
 
 The [external supervisor](bench/operator/OVERSIGHT.md#bridge-loss-local-takeover-and-escalation)
 checks the active trial before automatic rollback, honors declared owner holds
@@ -53,8 +55,8 @@ regression tests. The scored pilots used the earlier supervisor.
 | Hardware | A [24-byte native GPU command](bench/results/GPU-ONCE.md) wrote a pixel from the Predator into a private ThinkPad buffer after VM rollback. A fresh process verified the effect after the submitter faulted. Linux still owns the GPU. |
 | Freehand | A [QEMU rehearsal](bench/results/X86-BLE.md#freehand-task-rehearsal) used synthetic events. Local work continued offline and a repeated task retrieved the saved result. [Running the actual agent through the ThinkPad](PLAN.md#freehand-over-bluetooth) is a future milestone. |
 | RISC-V recovery | The [combined review](REVIEW.md) led to [regression tests](bench/results/GATE-RECOVERY.md) for gate access, fault recovery and effect accounting. [Finding status](REVIEW.md#status-after-the-repair) covers the remaining risks. No physical RISC-V board has run this gate. |
-| Operator | [E0 and E1](bench/results/OPERATOR-E0-E1.md) use a scripted worker. In [E4](bench/results/OPERATOR-E4-RESIDENT.md) a resident copy observes without authority. In five separate [model-directed pilots](bench/operator/MEDIATED.md) four passed all checks and one left continuity unknown. The cases were known in advance. A held-out comparison remains open. |
-| Service | [E2](bench/results/OPERATOR-E2.md) tests an independent client's receipts after lost replies, full media, write errors and simulated power loss. In [E3](bench/results/OPERATOR-E3.md) all 88 trials retained the records. The client verdict passed in 31 of 44 scripted trials and 6 of 44 fixed-policy trials. |
+| Operator | [E0 and E1](bench/results/OPERATOR-E0-E1.md) use a scripted worker. In [E4](bench/results/OPERATOR-E4-RESIDENT.md) a resident copy observes without authority. The [five exposed pilots](bench/operator/MEDIATED.md) are separate from the [isolated model](bench/operator/E3_BLIND.md), which chose `WAIT` on all 275 calls. |
+| Service | [E2](bench/results/OPERATOR-E2.md) tests receipts after lost replies and storage faults. In the new [E3 run](bench/results/OPERATOR-E3.md#result-on-the-revised-supervisor) all 71,235 receipts survived readback. Service passed in 40/55 scripted and 10/55 fixed trials. Only ten healthy controls were valid across all three arms. |
 | Cost and robustness | A [Linux comparison](bench/results/SPECIALIZATION-v1.md) found lower per-request times under emulation and higher idle CPU use. Loaded bytes rose from 0.2% to 70% of Linux's total when counting the host operator. [Five lease renewals](workloads/http/README.md#keep-a-long-client-run-alive) sustained 1,500 requests without reducing spin costs. The [robustness review](bench/results/ROBUSTNESS.md) covers 400 transitions, ten optimization trials and reproducible failures. |
 
 | Milestone | State |

@@ -73,6 +73,51 @@ their audit. Start any repetition of the full comparison in a new
 directory with its own audit. Keep raw trial folders private until
 reviewed for publication.
 
+## Recount the published comparison
+
+The [frozen run](../results/OPERATOR-E3.md#frozen-comparison-on-the-revised-supervisor)
+used commit `6d2a3f5`. Recreate its checkout and build to repeat the
+batch. The plan hashes the operator modules, including modules the
+workload does not call. Use the current checkout to recount the archive.
+
+```sh
+evidence=bench/results/operator-e3/blind
+python3 -m bench.e3_comparison "$evidence/summary.json.xz" \
+    --audit "$evidence/service.jsonl.xz"
+python3 -m unittest tests.test_e3_comparison
+```
+
+The recount checks slot order against the frozen plan hash, compares the
+stored scores with their summaries, and checks the service log header,
+digest, turn uniqueness, call count and usage. `valid` uses each arm's
+own usable trials. `matched` drops the entire incident and repetition
+when any arm has an invalid fixture. `all` includes unusable trials for
+diagnosing coverage. Never use that group to claim recovery from an
+undelivered fault. A successful recount checks the archive's consistency.
+Read the fixture, service match and attribution fields for experimental
+outcomes.
+
+Use the full set of local trial logs to prepare a new archive from this
+protocol. Run the frozen scorer and model adapter with a fresh output
+directory. Review both decompressed outputs before publishing.
+
+```sh
+python3 -m bench.e3_comparison build/e3-blind/matrix/summary.json \
+    --audit build/isolated/matrix-audit.jsonl --archive build/e3-reviewed
+```
+
+Before writing the archive the tool repeats the score from each raw
+trial, repeats model attribution and checks the full service reconciliation.
+It also reconstructs prompts, available actions and returned decisions
+from private projections and compares their hashes to the service log.
+`prompt_check` counts the last client window visible on each linked call,
+including replies still in flight at shutdown. This diagnostic was added
+after freezing. It has no role in scoring. The archive contains per-trial
+terms and measurement summaries, the diagnostic counts and the service
+audit. It omits raw projections, machine logs and disk images. Readers
+can recount outcomes but cannot repeat the raw checks from those
+aggregates alone.
+
 ## Evidence boundary
 
 The supervisor and Python adapter are trusted. A new adapter process
