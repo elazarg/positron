@@ -15,10 +15,13 @@ import time
 from urllib.parse import parse_qs, urlsplit
 import webbrowser
 
+from harness.monitor import web_assets
+
 from .data import ROOT, active_socket, description, discover, profile, read_batch
 
 STATIC = Path(__file__).with_name("static")
 ASSETS = {"index.html": "text/html", "app.js": "text/javascript", "style.css": "text/css"}
+MONITOR = web_assets()
 ACTIONS = ("plan", "watch", "auto", "replace", "tune", "reclaim")
 
 
@@ -177,6 +180,9 @@ class Handler(BaseHTTPRequestHandler):
                 query = parse_qs(url.query)
                 return self.reply(app.trace(query["id"][0], int(query.get("offset", ["0"])[0])))
             asset = "index.html" if url.path == "/" else url.path[1:]
+            if asset in MONITOR:
+                mime, data = MONITOR[asset]
+                return self.reply(data, mime=mime)
             if asset in ASSETS:
                 return self.reply((STATIC / asset).read_bytes(), mime=ASSETS[asset])
             return self.reply({"error": "Not found"}, HTTPStatus.NOT_FOUND)

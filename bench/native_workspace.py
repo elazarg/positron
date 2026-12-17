@@ -1,5 +1,6 @@
 """Run under Xvfb. Exercise a real editor and two boots of a disposable store."""
 
+import argparse
 import hashlib
 import json
 import sys
@@ -18,7 +19,7 @@ def check(condition, message):
         raise ValueError(message)
 
 
-def exercise(tmp):
+def exercise(tmp, screenshot=None):
     root = tk.Tk()
     w = core.Workspace()
     editor = Editor(root, w, {})
@@ -52,6 +53,11 @@ def exercise(tmp):
         expected = editor.draft()
         finish()
         check("vm" in w.offers and w.offers["vm"].max_bytes == 1024, "No VM offer")
+        check(
+            editor.state["text"] == "In memory"
+            and editor.route["text"] == "RV64 guest",
+            "Old revision marked current after typing",
+        )
         first = w.stores["vm"].boot_id
         check(
             str(editor.text.index("insert")) == "2.4"
@@ -76,6 +82,11 @@ def exercise(tmp):
             (tmp / "Projects/positron-00000002.txt").read_bytes() == editor.draft(),
             "Bad fallback",
         )
+        check(
+            editor.state["text"] == "Verified · Projects · r2"
+            and editor.route["text"] == "Linux folder",
+            "Folder fallback not visible",
+        )
         editor.toggle("vm")
         finish()
         editor.connect("vm", disk)
@@ -84,6 +95,18 @@ def exercise(tmp):
         editor.load("vm")
         finish()
         check(editor.draft() == expected and not editor.dirty(), "Guest lost the draft")
+        check(
+            editor.state["text"] == "Verified · Notebook.img · r1",
+            "Guest readback missing",
+        )
+        if screenshot:
+            from PIL import ImageGrab
+
+            root.update()
+            x, y = root.winfo_rootx(), root.winfo_rooty()
+            ImageGrab.grab(
+                (x, y, x + root.winfo_width(), y + root.winfo_height())
+            ).save(screenshot)
         return {
             "operator_sha256": hashlib.sha256(
                 Path(core.__file__).read_bytes()
@@ -107,5 +130,10 @@ def exercise(tmp):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--screenshot", type=Path, help="Capture the window on Xvfb with Pillow"
+    )
+    args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
-        print(json.dumps(exercise(Path(tmp)), indent=2))
+        print(json.dumps(exercise(Path(tmp), args.screenshot), indent=2))

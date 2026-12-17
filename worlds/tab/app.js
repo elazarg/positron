@@ -5,7 +5,7 @@ const draft = byId("draft");
 const save = byId("save");
 const resources = [byId("browser"), byId("session")];
 const browser = "Browser storage";
-let operator, status, last, busy = false;
+let operator, status, last, busy = "";
 
 function feedback(message, error = false) {
   byId("feedback").textContent = message;
@@ -17,20 +17,23 @@ function updateDraft() {
   const words = text.match(/\S+/gu)?.length ?? 0;
   byId("count").textContent = words + (words === 1 ? " word" : " words");
   const bytes = new TextEncoder().encode(text).length;
-  byId("ram").textContent = bytes + (bytes === 1 ? " byte" : " bytes") + " · Editing locally";
-  const verified = last && last.text === text;
-  byId("state").textContent = verified
-    ? "Verified · " + (last.source === browser ? "Browser" : "Tab only") + " · r" + last.revision
-    : "In memory";
-  byId("state").classList.toggle("verified", Boolean(verified));
   return bytes;
 }
 
 function render() {
   const bytes = updateDraft();
-  if (!operator || busy) return;
-  status = JSON.parse(operator.preview(bytes));
-  const {plan, stores, pending} = status;
+  if (!operator) return;
+  const verified = last && last.text === draft.value
+    ? (last.source === browser ? "Browser" : "Tab only") + " · r" + last.revision : "";
+  status = JSON.parse(operator.preview(bytes, verified, busy));
+  const {plan, stores, pending, report} = status;
+  document.querySelector(".px-monitor").dataset.tone = report.tone;
+  byId("state").textContent = report.now;
+  byId("ram").textContent = report.evidence;
+  document.querySelector(".px-next .px-label").textContent = report.target ? "Next save" : "Next";
+  byId("route").textContent = report.next;
+  byId("reason").textContent = report.detail;
+  if (busy) return;
   for (const section of resources) {
     const name = section.querySelector("h3").textContent;
     const offer = stores[name];
@@ -46,10 +49,6 @@ function render() {
       section.querySelector(".load").disabled = !offer.head;
     }
   }
-  byId("route").textContent = pending ? "Save unverified" : plan.target || "Memory only";
-  byId("reason").textContent = plan.target
-    ? "Read and write checked. Space depends on the browser’s quota."
-    : plan.reason;
   byId("refresh").disabled = save.disabled = false;
   save.textContent = pending ? "Check save" : plan.target ? "Save revision" :
     !stores[browser] ? "Attach browser storage" : "Check storage";
@@ -63,7 +62,11 @@ function render() {
 async function run(action, name = "") {
   if (busy || !operator) return;
   const frozen = action === "save" ? draft.value : "";
-  busy = true;
+  busy = {
+    save: "Saving revision…", check: "Checking save…", open: "Reading revision…",
+    refresh: "Checking storage…", attach: "Attaching storage…", detach: "Detaching storage…",
+  }[action];
+  render();
   for (const control of document.querySelectorAll("button")) control.disabled = true;
   try {
     // Each tab has its own operator. Keep the browser origin's writers in order.
@@ -99,7 +102,7 @@ async function run(action, name = "") {
   } catch (error) {
     feedback(String(error), true);
   } finally {
-    busy = false;
+    busy = "";
     render();
   }
 }
@@ -141,12 +144,14 @@ async function start() {
     if (!response.ok) throw new Error("Could not load " + name);
     return response.text();
   };
-  const [runtime, core, bindings] = await Promise.all([
+  const [runtime, core, view, bindings] = await Promise.all([
     loadPyodide({indexURL: new URL("./", location.href).href}),
-    source("workspace.py"), source("storage.py"),
+    source("workspace.py"), source("report.py"), source("storage.py"),
   ]);
   runtime.FS.mkdir("harness");
   runtime.FS.writeFile("harness/workspace.py", core);
+  runtime.FS.mkdir("harness/monitor");
+  runtime.FS.writeFile("harness/monitor/workspace.py", view);
   runtime.runPython(bindings);
   operator = runtime.globals.get("BrowserWorkspace")(window);
   byId("runtime").textContent = "Browser tab · Python in WebAssembly";
@@ -156,5 +161,7 @@ async function start() {
 
 start().catch(error => {
   byId("runtime").textContent = "Operator unavailable · Draft in memory";
+  byId("route").textContent = "Reload to retry";
+  byId("reason").textContent = "Copy your draft before reloading.";
   feedback(String(error), true);
 });

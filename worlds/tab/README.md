@@ -12,6 +12,12 @@ Start the command again before opening a new tab or reloading. Use the
 same browser profile and address, including the port, to reach the same
 browser storage. A different `--port` gets a separate history.
 
+![Workspace showing a browser revision read back in Chrome](workspace.png)
+
+The [monitor](../../harness/monitor/README.md) shows the last verified
+copy of the current draft under **Now**. **Next save** can name a
+different destination. An uncertain save changes **Next** to **Check save**.
+
 ## Try it
 
 1. Write a note. It starts in memory. **Attach browser storage** checks

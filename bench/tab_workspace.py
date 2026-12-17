@@ -76,7 +76,7 @@ def exercise(browser, screenshot=None):
     key = "positron.note.v1.00000001"
     draft = page.locator("#draft")
     draft.fill(note)
-    expect(page.locator("#route")).to_have_text("Memory only")
+    expect(page.locator("#route")).to_have_text("Attach storage")
     check(
         not storage(page, "local") and not storage(page, "session"), "Unrequested write"
     )
@@ -90,10 +90,20 @@ def exercise(browser, screenshot=None):
     page.keyboard.press("Control+s")
     expect(page.locator("#state")).to_have_text("Verified · Browser · r1")
     check(storage(page, "local") == {key: note}, "Incorrect local revision")
+    expect(page.locator(".px-monitor")).to_have_attribute("data-tone", "confirmed")
     if screenshot:
         page.screenshot(path=screenshot)
     page.locator("#session .toggle").click()
     expect(page.locator("#route")).to_have_text("Tab storage")
+    expect(page.locator("#state")).to_have_text("Verified · Browser · r1")
+    for width in (320, 390, 940):
+        page.set_viewport_size({"width": width, "height": 830})
+        check(
+            page.evaluate("document.documentElement.scrollWidth <= innerWidth"),
+            "Workspace overflow",
+        )
+        expect(page.locator(".px-monitor")).to_be_in_viewport()
+    page.set_viewport_size({"width": 1152, "height": 760})
     other = note + "This line belongs to just this tab."
     draft.fill(other)
     page.locator("#save").click()
@@ -138,6 +148,9 @@ def exercise(browser, screenshot=None):
     fresh.locator("#draft").fill(longer)
     fresh.locator("#save").click()
     expect(fresh.locator("#save")).to_have_text("Check save")
+    expect(fresh.locator("#state")).to_have_text("Save unverified")
+    expect(fresh.locator("#route")).to_have_text("Check save")
+    expect(fresh.locator(".px-monitor")).to_have_attribute("data-tone", "attention")
     expect(fresh.locator("#feedback")).to_contain_text("Storage full")
     fresh.locator("#save").click()
     expect(fresh.locator("#feedback")).to_contain_text("No matching revision")
@@ -170,6 +183,7 @@ def exercise(browser, screenshot=None):
             arg=count,
             timeout=5000,
         )
+    expect(fresh.locator("#state")).to_have_text("Saving revision…")
     fresh.locator("#draft").fill("Newer edit")
     fresh.evaluate("window.release()")
     expect(peer.locator("#state")).to_have_text("Verified · Browser · r3")

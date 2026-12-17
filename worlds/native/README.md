@@ -6,6 +6,12 @@ to type commands. There is no build step for the editor or Linux storage.
 The process runs the operator in CPython. Linux provides execution, memory,
 the display or terminal and any folder you offer.
 
+![Workspace showing a revision opened from the RV64 guest](workspace.png)
+
+The [monitor](../../harness/monitor/README.md) shows the last verified
+copy of the current draft under **Now**. **Next save** can name a
+different destination. An uncertain save changes **Next** to **Check save**.
+
 ## Try a handoff
 
 1. Start a note. Its first line is the heading. With no storage attached,

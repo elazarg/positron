@@ -1,0 +1,45 @@
+/* For the monitor on a dark surface. Leave the application's own canvas alone. */
+:root {
+  --px-sans: Lato, system-ui, sans-serif;
+  --px-mono: 'DejaVu Sans Mono', Consolas, monospace;
+}
+.px-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--px-text);
+  font: 700 16px var(--px-sans);
+  letter-spacing: .22em;
+}
+.px-brand::before {
+  content: "";
+  width: 3em;
+  height: 2em;
+  background: url("positron.svg") center/contain no-repeat;
+}
+.px-monitor {
+  --tone: var(--px-info);
+  background: var(--px-panel);
+  color: var(--px-text);
+  border-left: 3px solid var(--tone);
+  font: 15px/1.4 var(--px-sans);
+  padding: 18px 22px;
+  overflow-wrap: anywhere;
+}
+.px-monitor[data-tone=confirmed] { --tone: var(--px-confirmed); }
+.px-monitor[data-tone=attention] { --tone: var(--px-attention); }
+.px-monitor[data-tone=fault] { --tone: var(--px-fault); }
+.px-label {
+  color: var(--tone);
+  font: bold 12px/1.2 var(--px-mono);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.px-next {
+  margin-top: 15px;
+  padding-top: 14px;
+  border-top: 1px solid var(--px-line);
+}
+.px-next .px-label { color: var(--px-info); }
+.px-title { margin: 6px 0 0; font: 700 19px/1.25 var(--px-sans); }
+.px-detail { margin: 5px 0 0; color: var(--px-sub); font-size: 14px; line-height: 1.4; }

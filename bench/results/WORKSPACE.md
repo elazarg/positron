@@ -72,3 +72,38 @@ The result covers one Chrome build, one profile lifetime and cooperating
 tabs. The measurements come from the test harness and its browser APIs.
 They do not establish power-loss durability, offline page startup,
 browser restart recovery or operation of the gate inside WebAssembly.
+
+## Monitoring
+
+On 17 December 2026 the [shared monitor](../../harness/monitor/README.md)
+was exercised with the same Linux and Chrome tasks above. The original
+JSON measurements reproduced unchanged. The Tk check also read the
+labels after typing during attachment, falling back to the folder and
+opening the guest revision. Chrome kept the verified browser revision
+visible when the proposed destination changed to the tab. After the
+quota refusal, the monitor showed **Save unverified** and **Check save**.
+
+The [inspector run](workspace/inspector.json) used the published Exchange
+recording. From record 314 it followed **Inspect last fault** to 170
+and stepped to 172. The controller showed the trap and then the handoff,
+each with the recorded scope. The test checked that live operator buttons
+were absent. Both web views fit without horizontal page overflow at
+320, 390 and 940 CSS pixels in that Chrome build.
+
+To repeat, use the prerequisites above. The optional Tk screenshot needs
+Pillow and a private Xvfb screen. These examples write into a temporary
+directory.
+
+```sh
+out=$(mktemp -d)
+xvfb-run -a python3 -m bench.native_workspace --screenshot "$out/linux.png"
+uv run --isolated --no-project --with playwright==1.55.0 python -m bench.tab_workspace --screenshot "$out/tab.png"
+uv run --isolated --no-project --with playwright==1.55.0 python -m bench.monitor_inspector --screenshot "$out/inspector.png"
+python3 -m unittest tests.test_monitor tests.test_cockpit_scene
+```
+
+The [unit tests](../../tests/test_monitor.py) also check the shared
+assets and a minimum 4.5 to 1 contrast ratio for the monitor text on
+the two dark surfaces. These checks cover the examples and their
+labels. They do not measure how readily people understand them. The
+Predator supplied the reference design. No code ran on it in this test.

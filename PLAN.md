@@ -12,6 +12,10 @@ Ordering rule (from DESIGN.md §14): **research risk first, engineering risk las
 - [x] Run the same operator in a [browser tab](worlds/tab/README.md).
   [Chrome](bench/results/WORKSPACE.md#chrome) kept working after the server
   stopped. The run covered storage lifetimes, a quota refusal and two queued saves.
+- [x] Share the Predator's [monitoring language](harness/monitor/README.md)
+  across the editors and inspector. [Check](bench/results/WORKSPACE.md#monitoring)
+  the distinction between a saved copy and a proposed destination, and
+  between a recorded fault and the later recovery.
 - [ ] Recover pending intent across process loss. Test a physical provider
   separately before claiming bare-metal portability.
 

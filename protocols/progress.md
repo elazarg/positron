@@ -14,6 +14,11 @@ handles the session. The receiver stays in place. The generation 13 dashboard ad
 retained Wi-Fi report. The writer still needs an explicit producer
 and a live connection to publish to the Predator.
 
+The [monitoring guide](../harness/monitor/README.md) shows how the
+same reading order works in the Linux window, the tab and the inspector.
+Those local displays require no writer or connection. The public wire
+format and field limits below remain unchanged.
+
 ## Try a stream
 
 From the repository root, run the example in monitor mode. Each output

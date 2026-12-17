@@ -5,25 +5,29 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>POSITRON · Workspace</title>
   <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="monitor.css">
   <link rel="stylesheet" href="app.css">
   <script src="pyodide.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
   <header>
-    <svg viewBox="0 0 40 40" aria-hidden="true">
-      <g fill="none" stroke="currentColor" stroke-width="2.4">
-        <circle cx="20" cy="20" r="16"/>
-        <path d="M11 20h18M20 11v18"/>
-      </g>
-      <circle cx="32" cy="8" r="5" fill="currentColor" stroke="#142d32" stroke-width="1.8"/>
-    </svg>
-    <h1>POSITRON</h1>
+    <h1 class="px-brand">POSITRON</h1>
     <span class="section">Workspace</span>
-    <span id="state">In memory</span>
+    <span id="runtime">Browser tab · Starting WebAssembly</span>
     <button id="save" disabled>Starting…</button>
   </header>
   <main>
+    <div class="px-monitor" aria-label="Workspace status" role="group">
+      <div class="px-label">Now</div>
+      <h2 class="px-title" id="state">In memory</h2>
+      <p class="px-detail" id="ram">Editing locally</p>
+      <div class="px-next">
+        <div class="px-label">Next</div>
+        <h2 class="px-title" id="route">Starting the operator</h2>
+        <p class="px-detail" id="reason">You can start writing.</p>
+      </div>
+    </div>
     <article>
       <div class="toolbar">
         <span class="small">Plain text</span>
@@ -38,11 +42,6 @@
         <h2>Resources</h2>
         <button id="refresh" disabled>Refresh</button>
       </div>
-      <p id="runtime">Browser tab · Starting WebAssembly</p>
-      <section>
-        <h3>Working memory</h3>
-        <p id="ram">0 bytes · Editing locally</p>
-      </section>
       <section id="browser">
         <div class="row">
           <h3>Browser storage</h3>
@@ -64,11 +63,6 @@
           <span></span>
           <button class="load">Open latest</button>
         </div>
-      </section>
-      <section class="next">
-        <div class="small">Next save</div>
-        <h3 id="route">Memory only</h3>
-        <p id="reason">Attach storage to keep a copy.</p>
       </section>
     </aside>
   </main>

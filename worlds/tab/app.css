@@ -1,20 +1,20 @@
 :root {
-  --navy: #142d32;
+  --navy: var(--px-navy);
   --paper: #fffdf8;
-  --mint: #8ae4bc;
+  --mint: var(--px-confirmed);
   --teal: #006958;
   --dim: #516666;
   --edge: #d6ded7;
   color: #193438;
   background: var(--paper);
-  font: 16px Lato, system-ui, sans-serif;
+  font: 16px var(--px-sans);
 }
 * { box-sizing: border-box; }
 body, h1, h2, h3, p { margin: 0; }
 body { min-height: 100dvh; display: flex; flex-direction: column; }
 button {
   cursor: pointer;
-  font: 700 15px Lato, system-ui, sans-serif;
+  font: 700 15px var(--px-sans);
   color: var(--teal);
   padding: 7px 0 7px 8px;
   background: none;
@@ -31,12 +31,9 @@ header {
   padding: 16px 28px;
   gap: 14px;
 }
-header svg { width: 40px; color: var(--mint); }
-h1 { font-size: 16px; letter-spacing: .23em; }
-.section { font-size: 17px; color: #abc6bf; }
+.section { font-size: 17px; color: var(--px-sub); }
 .section::before { content: "/"; margin-right: 16px; }
-#state { margin-left: auto; font-weight: 700; color: #ffd58c; font-size: 15px; }
-#state.verified { color: var(--mint); }
+#runtime { margin-left: auto; color: var(--px-sub); font: 12px var(--px-mono); }
 #save {
   background: var(--mint);
   margin-left: 8px;
@@ -47,8 +44,8 @@ h1 { font-size: 16px; letter-spacing: .23em; }
 #save:hover:enabled { background: #bce9d3; text-decoration: none; }
 #save:focus-visible { outline-color: var(--paper); }
 kbd { margin-left: 16px; color: #215747; font: 12px monospace; }
-main { display: grid; grid-template-columns: 1fr clamp(335px, 30%, 415px); flex: 1; }
-article { min-width: 0; display: flex; flex-direction: column; }
+main { display: grid; grid-template-columns: 1fr clamp(335px, 30%, 415px); grid-template-rows: auto 1fr; flex: 1; }
+article { grid-area: 1 / 1 / 3 / 2; min-width: 0; display: flex; flex-direction: column; }
 .toolbar, .row, .details:not([hidden]) {
   display: flex;
   align-items: center;
@@ -84,29 +81,33 @@ aside {
   min-width: 0;
   background: #eff2ed;
   border-left: 1px solid var(--edge);
-  padding: 28px;
+  padding: 24px;
 }
 h2 { font-size: 24px; }
 p { font-size: 15px; color: var(--dim); line-height: 1.5; margin-top: 6px; }
-#runtime { margin-bottom: 22px; }
+.px-monitor { grid-column: 2; padding: 22px 24px; }
+aside > .row { margin-bottom: 14px; }
+section:last-child { padding-bottom: 0; }
 section { border-top: 1px solid var(--edge); padding: 21px 0; }
 h3 { font-size: 18px; }
 .details { margin-top: 10px; font-size: 14px; color: var(--dim); }
 .details button { flex-shrink: 0; }
-.next .small { color: var(--teal); }
-.next h3 { font-size: 22px; margin-top: 10px; }
 @media (max-width: 800px) {
   .section, kbd { display: none; }
-  main { grid-template-columns: 1fr; }
+  main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr auto; }
+  article { grid-area: auto; }
+  .px-monitor { grid-column: 1; display: grid; grid-template-columns: 1fr 1fr; padding: 14px 4%; gap: 0 12px; }
+  .px-monitor > :not(.px-next) { grid-column: 1; }
+  .px-next { grid-area: 1 / 2 / 4 / 3; border: 0; border-left: 1px solid var(--px-line); padding: 0 0 0 12px; margin: 0; }
+  .px-title { font-size: 16px; }
+  .px-detail { font-size: 13px; }
   aside { border: none; border-top: 1px solid var(--edge); }
   header { padding: 12px 4%; gap: 6px; flex-wrap: wrap; }
-  header svg { width: 30px; }
-  h1, #state { font-size: 13px; }
+  .px-brand { font-size: 13px; gap: 7px; }
   #save { padding: 10px; margin-left: 4px; font-size: 14px; }
-  textarea { min-height: 42dvh; padding-top: 20px; }
-  textarea { font-size: 19px; }
+  textarea { min-height: 36dvh; padding-top: 20px; font-size: 19px; }
 }
-@media (max-width: 490px) {
-  #state { order: 1; flex-basis: 100%; }
+@media (max-width: 650px) {
+  #runtime { order: 1; flex-basis: 100%; }
   #save { margin-left: auto; }
 }

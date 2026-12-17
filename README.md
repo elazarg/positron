@@ -24,6 +24,11 @@ browser storage to reopen a note in a fresh tab, or tab storage for
 the current session. [Browser walkthrough](worlds/tab/README.md) ·
 [Linux, RV64 and Chrome measurements](bench/results/WORKSPACE.md)
 
+The workspaces and the machine inspector share the Predator dashboard’s
+[monitoring language](harness/monitor/README.md). **Now** shows the
+current observation and its evidence. **Next** shows an available action
+or the destination of the next save. Applications choose their own graphics.
+
 ## Watch a machine
 
 Run `./positron dashboard --open` to [open the local inspector](http://127.0.0.1:8787/).

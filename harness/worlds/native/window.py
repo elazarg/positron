@@ -5,11 +5,15 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tkinter import filedialog, messagebox
 
+from harness.cockpit import scene
+from harness.monitor import COLORS
+from harness.monitor.workspace import report
+
 from .linux import attach, host
 
-PAPER, SIDE, NAVY = "#fffdf8", "#eff2ed", "#142d32"
+PAPER, SIDE, NAVY = "#fffdf8", "#eff2ed", COLORS["navy"]
 INK, DIM, EDGE, TEAL = "#193438", "#516666", "#d6ded7", "#006958"
-MINT, GOLD = "#8ae4bc", "#ffd58c"
+MINT = COLORS["confirmed"]
 SANS, MONO, SERIF = "Lato", "DejaVu Sans Mono", "Liberation Serif"
 NAMES = {"folder": "Linux folder", "vm": "RV64 guest"}
 
@@ -61,11 +65,29 @@ def amount(n, unit):
     return f"{n} {unit}" + ("" if n == 1 else "s")
 
 
+class Mark(tk.Canvas):
+    """Use the cockpit's tilted orbit, central minus and orbiting plus."""
+
+    def __init__(self, bar):
+        super().__init__(bar, width=48, height=32, bg=NAVY, highlightthickness=0)
+        scene.orbit(self, 21, 17, 19, 8, 32, scene.CYAN)
+        self.create_line(17, 17, 26, 17, fill=COLORS["text"], width=2)
+        self.create_oval(33, 4, 45, 16, fill=NAVY, outline=NAVY)
+        self.create_line(34, 10, 44, 10, fill=MINT, width=3)
+        self.create_line(39, 5, 39, 15, fill=MINT, width=3)
+
+    def line(self, x1, y1, x2, y2, color):
+        self.create_line(
+            x1, y1, x2, y2, fill=f"#{color:06x}", width=2, capstyle="round"
+        )
+
+
 class Editor:
     def __init__(self, root, workspace, starts):
         self.root, self.workspace = root, workspace
         self.worker = ThreadPoolExecutor(max_workers=1)
         self.busy = False
+        self.activity = ""
         self.last = None
         self.paths = {}
         self.starts = list(starts.items())
@@ -77,34 +99,48 @@ class Editor:
 
         bar = tk.Frame(root, bg=NAVY, padx=26, pady=14)
         bar.pack(fill="x")
-        mark = tk.Canvas(bar, width=36, height=36, bg=NAVY, highlightthickness=0)
-        mark.pack(side="left", padx=(0, 12))
-        mark.create_oval(3, 3, 33, 33, outline=MINT, width=2)
-        mark.create_line(9, 18, 27, 18, fill=MINT, width=2)
-        mark.create_line(18, 9, 18, 27, fill=MINT, width=2)
-        mark.create_oval(25, 2, 34, 11, fill=MINT, outline=NAVY)
-        label(bar, "P O S I T R O N", 15, PAPER, weight="bold").pack(side="left")
-        label(bar, "  /   Workspace", 16, "#abc6bf").pack(side="left")
+        Mark(bar).pack(side="left", padx=(0, 12))
+        label(bar, "P O S I T R O N", 15, COLORS["text"], weight="bold").pack(
+            side="left"
+        )
+        label(bar, "  /   Workspace", 16, COLORS["sub"]).pack(side="left")
         self.publish = button(bar, "Save revision", self.save, primary=True)
         self.publish.pack(side="right")
-        self.state = label(bar, "", 14, GOLD, weight="bold")
-        self.state.pack(side="right", padx=22)
+        label(bar, host(), 12, COLORS["sub"], face=MONO).pack(side="right", padx=20)
 
-        side = tk.Frame(root, bg=SIDE, width=329)
+        side = tk.Frame(root, bg=SIDE, width=337)
         side.pack(side="right", fill="y")
         side.pack_propagate(False)
-        rail = tk.Frame(side, bg=SIDE, padx=24, pady=25)
+        self.stripe = tk.Frame(side, padx=0)
+        self.stripe.pack(fill="x")
+        monitor = tk.Frame(self.stripe, bg=COLORS["panel"], padx=24, pady=20)
+        monitor.pack(fill="x", padx=(3, 0))
+        self.now = label(monitor, "NOW", 12, weight="bold", face=MONO)
+        self.now.pack(anchor="w")
+
+        def reading():
+            title = label(
+                monitor, "", 19, COLORS["text"], weight="bold", wraplength=284
+            )
+            title.pack(anchor="w", pady=(5, 0))
+            detail = label(monitor, "", 14, COLORS["sub"], wraplength=284)
+            detail.pack(anchor="w", pady=(5, 0))
+            return title, detail
+
+        self.state, self.ram = reading()
+        tk.Frame(monitor, bg=COLORS["line"], height=1).pack(fill="x", pady=14)
+        self.next_label = label(
+            monitor, "NEXT", 12, COLORS["info"], weight="bold", face=MONO
+        )
+        self.next_label.pack(anchor="w")
+        self.route, self.reason = reading()
+        rail = tk.Frame(side, bg=SIDE, padx=24, pady=19)
         rail.pack(fill="both", expand=True)
         header = tk.Frame(rail, bg=SIDE)
-        header.pack(fill="x")
+        header.pack(fill="x", pady=(0, 12))
         label(header, "Resources", 22, weight="bold").pack(side="left")
         self.refresh = button(header, "Refresh", self.probe)
         self.refresh.pack(side="right")
-        label(rail, host(), 13, DIM).pack(anchor="w", pady=(6, 20))
-        rule(rail)
-        label(rail, "Working memory", 16, weight="bold").pack(anchor="w", pady=(16, 5))
-        self.ram = label(rail, "", 14, DIM)
-        self.ram.pack(anchor="w", pady=(0, 16))
         self.rows = {}
         for name, title in NAMES.items():
             rule(rail)
@@ -118,15 +154,6 @@ class Editor:
             load = button(rail, "Open latest", lambda n=name: self.load(n))
             load.pack(anchor="w", pady=(0, 13))
             self.rows[name] = (toggle, detail, load)
-        rule(rail)
-        label(rail, "NEXT SAVE", 12, TEAL, weight="bold", face=MONO).pack(
-            anchor="w", pady=(19, 6)
-        )
-        self.route = label(rail, "", 19, weight="bold")
-        self.route.pack(anchor="w")
-        self.reason = label(rail, "", 14, DIM, wraplength=274)
-        self.reason.pack(anchor="w", pady=6)
-
         left = tk.Frame(root, bg=PAPER)
         left.pack(fill="both", expand=True)
         foot = tk.Frame(left, bg=PAPER, padx=32, pady=16)
@@ -200,17 +227,30 @@ class Editor:
         self.count.configure(
             text=f"{amount(len(data.decode().split()), 'word')}    /    {amount(len(data), 'byte')}"
         )
-        self.ram.configure(text=f"{amount(len(data), 'byte')}   ·   Editing locally")
-        saved = self.last and self.last.data == data
-        self.state.configure(
-            text=f"Verified   /   {self.last_path.name[:22]}   ·   r{self.last.revision}"
-            if saved
-            else "In memory",
-            fg=MINT if saved else GOLD,
+        verified = ""
+        if self.last and self.last.data == data:
+            verified = f"{self.last_path.name[:22] or self.last.source} · r{self.last.revision}"
+        w = self.workspace
+        summary = report(
+            len(data),
+            workspace=w,
+            names=NAMES,
+            verified=verified,
+            activity=self.activity,
+        )
+        self.now.configure(fg=COLORS[summary.tone])
+        self.stripe.configure(bg=COLORS[summary.tone])
+        self.state.configure(text=summary.now)
+        self.ram.configure(text=summary.evidence)
+        self.next_label.configure(text="NEXT SAVE" if summary.target else "NEXT")
+        self.route.configure(text=summary.next)
+        self.reason.configure(
+            text=summary.detail.replace("vm ", "RV64 guest ").replace(
+                "folder ", "Linux folder "
+            )
         )
         if self.busy:
             return
-        w = self.workspace
         for name, (toggle, detail, load) in self.rows.items():
             present = name in w.stores
             toggle.configure(text="Detach" if present else "+ Attach")
@@ -231,22 +271,11 @@ class Editor:
                     else "Start an optional VM with a record disk."
                 )
             detail.configure(text=info)
-        plan = w.plan(len(data))
-        self.route.configure(
-            text="Save unverified"
-            if w.pending
-            else NAMES.get(plan.target, "Memory only")
-        )
-        self.reason.configure(
-            text=plan.reason.replace("vm ", "RV64 guest ").replace(
-                "folder ", "Linux folder "
-            )
-        )
         self.publish.configure(
             text="Check save"
             if w.pending
             else "Save revision    Ctrl+S"
-            if plan.target
+            if summary.target
             else "Attach folder"
             if "folder" not in w.stores
             else "Check storage"
@@ -257,8 +286,8 @@ class Editor:
             return
         self.busy = True
         self.feedback.configure(text=activity, fg=TEAL)
-        self.route.configure(text="Checking…")
-        self.reason.configure(text="You can keep typing.")
+        self.activity = activity
+        self.render()
         controls = [self.publish, self.refresh]
         for toggle, _, load in self.rows.values():
             controls.extend((toggle, load))
@@ -271,6 +300,7 @@ class Editor:
                 self.root.after(30, finish)
                 return
             self.busy = False
+            self.activity = ""
             for control in controls:
                 control.configure(state="normal")
             try:

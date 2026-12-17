@@ -1,0 +1,25 @@
+{
+  "chrome": "159.0.8154.58",
+  "readings": [
+    {
+      "record": 314,
+      "tone": "confirmed",
+      "now": "Buffer reassigned"
+    },
+    {
+      "record": 170,
+      "tone": "fault",
+      "now": "Trap on hart 2"
+    },
+    {
+      "record": 172,
+      "tone": "confirmed",
+      "now": "Buffer reassigned"
+    }
+  ],
+  "additional_widths": [
+    940,
+    390,
+    320
+  ]
+}

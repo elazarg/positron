@@ -1034,6 +1034,19 @@ its user asked to save. Ordering those snapshots provides no rule for
 merging them. The editor displays both the last verified copy and the
 destination proposed for the next operation.
 
+The [monitoring language](harness/monitor/README.md) belongs to the
+operator's own views. Keep the source, the current observation with its
+evidence, and the next available action recognizable across displays.
+For example, a trace cursor determines what “now” means in a replay.
+An earlier successful write cannot settle a later uncertain one. A
+monitor may report either case without authority to change it.
+
+Presentation is optional. The gate specifies no window system, display
+list or application style. A workload can choose its own visual language
+or use the whole display. The observer can map a report to a framebuffer,
+a text console, a native window or a browser. Sharing this vocabulary
+implies no shared session and publishes no local information.
+
 The shared contract today covers one note and its revisions. It neither
 emulates the full gate nor moves arbitrary workloads between machines.
 The recovery boundary remains the one the enclosing environment supplies.

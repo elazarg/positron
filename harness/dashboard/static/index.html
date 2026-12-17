@@ -5,17 +5,14 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="dark">
   <title>Positron · Machine inspector</title>
+  <link href="/monitor.css" rel="stylesheet">
   <link href="/style.css" rel="stylesheet">
   <link rel="icon" href="data:,">
   <script src="/app.js" defer></script>
 </head>
 <body>
 <header><div class="bar">
-  <div class="brand"><svg viewBox="0 0 42 42" fill="none" stroke="currentColor" stroke-width="2.2">
-    <ellipse cx="21" cy="21" rx="19" ry="8" transform="rotate(-34 21 21)"/>
-    <ellipse cx="21" cy="21" rx="19" ry="8" transform="rotate(34 21 21)"/>
-    <circle cx="21" cy="21" r="3" fill="currentColor"/><circle cx="33" cy="10" r="2" fill="currentColor"/>
-  </svg>POSITRON</div>
+  <div class="px-brand">POSITRON</div>
   <nav aria-label="Inspector">
     <button data-tab="overview" class="selected"><i data-icon="map"></i>Machine</button>
     <button data-tab="devices"><i data-icon="cpu"></i>Drivers &amp; I/O</button>

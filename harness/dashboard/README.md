@@ -9,6 +9,11 @@ running, open the printed address in another tab.
 
 ![Replay of an Exchange handoff showing three active harts, physical grants and 106,569 verified frames](inspector.png)
 
+The [monitor](../monitor/README.md) in **Controller** shows the source
+and record number, the observation at the cursor and a next action.
+At a trap or refusal the selected event takes precedence over an earlier
+successful stage. **Paused** refers to the view of a live session.
+
 ## A short demonstration
 
 1. Under **Sessions**, choose `bench/results/exchange-v0/adapt`. The first

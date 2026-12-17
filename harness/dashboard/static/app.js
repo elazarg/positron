@@ -32,7 +32,8 @@ const empty = msg=>`<div class="empty">${esc(msg)}</div>`;
 const kv = (key,val)=>`<div class="kv"><span>${esc(key)}</span><code>${esc(val)}</code></div>`;
 const table = (columns,rows)=>`<div class="tablewrap"><table><thead><tr>${columns.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
 const frame=0x80804000,reserve=0x80900000,stream=0x80800000,mail=0x80414000;
-const colors = {green:'#5ee3bc',blue:'#82b8ff',violet:'#baa0ff',amber:'#f7bc71',red:'#ff8b82',muted:'#8495a9'};
+const tone = name => getComputedStyle(document.documentElement).getPropertyValue('--px-'+name).trim();
+const colors = {green:tone('confirmed'),blue:'#82b8ff',violet:'#baa0ff',amber:tone('attention'),red:tone('fault'),muted:'#8495a9'};
 let library=[], owned=null, token, readonly=true, session, rows=[], cursor=0, offset=0, hardware, model;
 let tab='overview', following=false, playing=false, generation=0, busy='', lastLoad=0, playTimer, restart=false;
 const clock = i=>rows[i]?rows[i].t:0;
@@ -339,7 +340,7 @@ function controller(m) {
   const s=m.stages, can=session.control && !readonly, here=can&&following;
   const latest=rows[m.latest]?.args;
   const done=s.give!=null, all=m.sample&&m.planned===m.sample.count;
-  let title='Monitoring the machine',detail='Select a hart or a resource to inspect its last recorded state.';
+  let title='Monitoring the machine',detail=num(m.commands)+' gate commands · '+num(m.ticks)+' heartbeat events.';
   if(exchange()){
     if(!m.sample){
       title='Starting the stream';detail='Waiting for the first counter reading.';
@@ -394,6 +395,19 @@ function controller(m) {
   }else if(m.notes.length){
     title='Operator note';detail=describe(rows[m.notes.at(-1)]);
   }
+  // Report the selected observation, even when an earlier stage succeeded.
+  const current=rows[cursor];
+  let state=done?'confirmed':'info';
+  if(fault(current)){
+    state='fault';
+    title=current.name==='trap'?'Trap on hart '+current.args.hart:'Fault or refusal';
+    detail=describe(current);
+  }else if(m.aborted || m.mission?.status==='failed'){
+    state='fault';
+    if(m.aborted)title='Session aborted';
+  }else if(['unknown','paused','blocked'].includes(m.mission?.status)){
+    state='attention';
+  }
   const steps=exchange()?[['Start the stream',s.start],['Plan writes',s.plan],['Test replacement',s.test],
                     ['Reassign buffer',s.give],['Verify protection',s.block]].filter(([,i])=>i!=null||!done)
                     .sort((a,b)=>(a[1]??Infinity)-(b[1]??Infinity)):
@@ -410,8 +424,12 @@ function controller(m) {
     if(!here)actions='<button data-follow>Follow live to control</button>';
   }else if(m.faults.length)actions=`<button data-record="${m.faults.at(-1)}">${icon('lock')} Inspect last fault ${icon('arrow')}</button>`;
   else actions='<button data-tab="trace">Inspect trace '+icon('arrow')+'</button>';
-  return `<div><div class="ctrl-title">${icon(done?'check':'pulse',done?'green':'blue')}${esc(title)}</div><p>${esc(detail)}</p></div>
-          <div class="steps">${progress}</div>${info}<div class="actionrow">${actions}</div>`;
+  return `<div class="px-monitor" data-tone="${state}">
+            <div class="px-label">Now</div>
+            <h3 class="px-title">${esc(title)}</h3>
+            <p class="px-detail">${esc(detail)}</p>
+            <div class="px-next"><div class="px-label">Next</div><div class="actionrow">${actions}</div></div>
+          </div><div class="steps">${progress}</div>${info}`;
 }
 
 function telemetry(m){
@@ -752,7 +770,8 @@ function render(locate=false){
     $('diagram').classList.toggle('flowing',edge||playing);
     $('legend').innerHTML=`<span><i class="dot green"></i>Running</span><span><i class="dot muted"></i>Parked</span><span><i class="dot red"></i>Trapped</span><span class="end">Select a component to inspect</span>`;
     $('machine-spec').textContent=(m.hello?'RV64   /   ':'')+m.running+' of '+m.cpu.length+' running';
-    $('authority').textContent=busy?busy+'…':connected?(session.control&&!readonly?'Local console':'Observing'):'Recorded';
+    const scope=busy?busy+'…':edge?(session.control&&!readonly?'Local console':'Observing'):connected?'Paused':'Recorded';
+    $('authority').textContent=scope+' · #'+rows[cursor].seq;
     $('controller').innerHTML=controller(m);
     telemetry(m);activity(m);
   }else if(tab==='devices')$('devices').innerHTML=devices(m);

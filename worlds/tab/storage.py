@@ -5,6 +5,7 @@ import sys
 from dataclasses import asdict
 from uuid import uuid4
 
+from harness.monitor.workspace import report
 from harness.workspace import Offer, Workspace
 
 if sys.platform == "emscripten":
@@ -13,6 +14,7 @@ else:
     JsException = OSError  # The offline adapter tests supply a Python store.
 
 AREAS = {"Browser storage": "localStorage", "Tab storage": "sessionStorage"}
+NAMES = {name: name for name in AREAS}
 PREFIX = "positron.note.v1."
 
 
@@ -73,11 +75,21 @@ class BrowserWorkspace:
         self.window = window
         self.workspace = Workspace()
 
-    def preview(self, size):
+    def preview(self, size, verified="", activity=""):
         """Typing supplies only the UTF-8 byte count. Never probe on a keystroke."""
         w = self.workspace
         return json.dumps(
             {
+                "report": asdict(
+                    report(
+                        size,
+                        workspace=w,
+                        names=NAMES,
+                        verified=verified,
+                        activity=activity,
+                        hint="Space depends on the browser’s quota.",
+                    )
+                ),
                 "plan": asdict(w.plan(size)),
                 "pending": w.pending is not None,
                 "stores": {

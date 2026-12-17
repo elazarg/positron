@@ -12,6 +12,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.request import urlopen
 
+from harness.monitor import web_assets
+
 ROOT = Path(__file__).resolve().parents[2]
 SITE = ROOT / "worlds/tab"
 ARCHIVE = "pyodide-0.27.7.tgz"
@@ -25,6 +27,7 @@ RUNTIME = (
     "pyodide-lock.json",
 )
 TYPES = {
+    ".svg": "image/svg+xml",
     ".html": "text/html",
     ".css": "text/css",
     ".js": "text/javascript",
@@ -61,6 +64,8 @@ def assets():
     for name in ("index.html", "app.css", "app.js", "storage.py"):
         files[name] = (SITE / name).read_bytes()
     files["workspace.py"] = (ROOT / "harness/workspace.py").read_bytes()
+    files["report.py"] = (ROOT / "harness/monitor/workspace.py").read_bytes()
+    files.update({name: data for name, (_, data) in web_assets().items()})
     return files
 
 
