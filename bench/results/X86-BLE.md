@@ -1708,3 +1708,57 @@ This measures the key and generation rules in emulation. It establishes
 neither persistent downgrade protection nor a physical device identity.
 The lab key, Predator and physical stick were untouched. See the
 [reproduction guide](../../gate/x86/touch/README.md#test-the-signing-scope).
+
+### Dashboard supervisor replacement
+
+On 17 December the ThinkPad interrupted the writer and relay for the
+running generation 10 dashboard. In **12 trials on one Predator boot**,
+nine requests reached the receiver. Each advanced NEXT and the edit
+counter by one and returned the exact expected receipt on readback.
+The three cuts before transmission changed neither counter. All 12
+proposals from retired workers were rejected. No recovery sent an edit.
+The ThinkPad did not change the runtime, rekey or reboot either laptop.
+
+| Case | Interruption | Edits per trial | Physical time in seconds, three runs |
+|---|---|---:|---|
+| healthy | None | 1 | 3.91, 3.84, 3.75 |
+| before | Kill the writer after durable intent and before transmission | 0 | 6.48, 7.25, 6.81 |
+| lost | Kill the relay after the transport got the reply and before forwarding it | 1 | 6.87, 7.09, 7.25 |
+| twice | As above, then kill the successor after its durable readback | 1 | 11.99, 11.88, 11.78 |
+
+Times include process starts, journal flushes, authenticated snapshots,
+cuts and reconnects. They exclude the initial connection. Each trial
+recorded 154–842 more precision reports between samples. A quiet pad
+also sends reports. **Physical display and interaction are unknown**.
+No one watched these runs. The four summary messages sent afterwards
+are outside the measurements.
+
+The [runner](../dashboard_handoff.py) owns the Bluetooth transport.
+It uses a separate writer and relay process per generation and verifies
+the intended SIGKILL exit. It reaps both and reconnects before recovery.
+The original proposal is injected once per replacement. The E0 supervisor
+and the [dashboard writer](../operator/dashboard.py) share durable intent,
+disposition, fencing and generation records. The E0 scorer checks
+reconstruction and stale refusal. The dashboard adds its own effect
+test. This is a controlled interruption at a known boundary. It leaves
+the test harness, Linux Bluetooth service, session key and journal disk
+alive. It does not test a radio failure or a machine losing power.
+
+In [KVM](x86-touch/dashboard-kvm.json) and [TCG](x86-touch/dashboard-tcg.json),
+a [pixel reader](../cockpit_witness.py) independently counted complete
+markers in four event rows. It found one for each delivered edit and
+none for the unsent edit. The six interrupted trials also kept a local
+Tab change across recovery. Both guests refused further writes after
+Ctrl+Alt+Del. In a first KVM rehearsal the relay waited on an open pipe
+after the writer died. The runner now closes the device end before
+joining the children. That aborted rehearsal is excluded from the table.
+
+[Round 1](x86-touch/dashboard-physical1.json) ·
+[Round 2](x86-touch/dashboard-physical2.json) ·
+[Round 3](x86-touch/dashboard-physical3.json) ·
+[Reproduce and rescore](../../gate/x86/touch/README.md#replace-the-dashboard-writer).
+The published chains retain SHA-256 hashes of the request tags and
+receipt values. An offline reader can check consistency, not authenticate
+the original radio traffic. The boot field is a fresh trial correlation
+identifier. The runtime digest, receiver identity and authenticated
+session bind the live checks.

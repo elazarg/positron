@@ -36,9 +36,11 @@ a lost reply on the running machine. The new controller recovered all
 four installed rules and met the one-second reporting target on two
 21-second samples. After the owner disconnected, [fresh pairing](bench/results/x86-ble/handoff-d1bf4fb/followup.json)
 found the same program paused.
-The [resident controller plan](bench/operator/RESIDENT.md) starts with
-interrupting the dashboard supervisor on the Predator and running a
-blind model comparison in QEMU. Both tests are pending.
+In [12 dashboard trials](bench/results/X86-BLE.md#dashboard-supervisor-replacement)
+on one Predator boot, replacement supervisors recovered six lost replies
+without duplicate edits. Only QEMU independently checked the screen.
+The [resident controller plan](bench/operator/RESIDENT.md) also calls for
+a blind model comparison in QEMU.
 
 The [external supervisor](bench/operator/OVERSIGHT.md#bridge-loss-local-takeover-and-escalation)
 checks the active trial before automatic rollback, honors declared owner holds

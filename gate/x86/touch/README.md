@@ -337,3 +337,36 @@ fresh boot under the same key. The tests check the recorded decisions,
 package reuse and agreement with the published physical runtime digests.
 Key fingerprints and signed file hashes change on each run. No paired
 laptop, lab key or removable drive is needed.
+
+### Replace the dashboard writer
+
+Use a new output directory for each run. The [test](../../../bench/dashboard_handoff.py)
+expects the confirmed generation 10 digest and a loaded dashboard. The
+two guest commands also test local Tab during replacement and finish
+with local takeover. The unit tests replay the published journals and
+check negative controls including the wrong receipt with both counters
+correct and a missing visible marker with a valid receipt.
+
+```sh
+python3 -m unittest tests.test_dashboard_handoff tests.test_cockpit_witness
+python3 -m bench.dashboard_handoff build/dashboard-kvm --accel kvm
+python3 -m bench.dashboard_handoff build/dashboard-tcg --accel tcg
+```
+
+For a dedicated Predator with a saved authenticated session, close other
+writers and leave the local dashboard running. This appends three short
+HANDOFF markers, replacing older event rows as they scroll. It leaves the
+input mode and current view alone. No physical takeover is injected.
+
+```sh
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.dashboard_handoff \
+  build/dashboard-predator --session "$XDG_RUNTIME_DIR/positron-touch.key"
+```
+
+Use `--case twice` for just the lost reply and second interruption.
+The session remains private. Keep the output directory if a run is
+interrupted. An outstanding intent needs fresh authenticated readback
+before another writer can act. The test never reissues one. A conflicting
+receipt stops the experiment. A local takeover ends the session. Any
+physical display claim needs separate observation of the event log and
+selected panel. See the [measured limits](../../../bench/results/X86-BLE.md#dashboard-supervisor-replacement).

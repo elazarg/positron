@@ -5,6 +5,7 @@ import asyncio
 import json
 import subprocess
 import tempfile
+from contextlib import asynccontextmanager
 from hashlib import sha256
 from pathlib import Path
 from unittest.mock import patch
@@ -105,7 +106,8 @@ def rebuild(tmp):
     return loader
 
 
-async def exercise(tmp, accel, screenshot):
+@asynccontextmanager
+async def dashboard(tmp, accel):
     loader = rebuild(tmp)
     key = tmp / "test.pem"
     live_x86.generate(key)
@@ -138,6 +140,11 @@ async def exercise(tmp, accel, screenshot):
         snapshot["beliefs"][0]["title"] = f"Runtime {meta['generation']} replied"
         full = await render.render(op, snapshot)
         await asyncio.sleep(0.08)
+        yield radio, op, capture, press, meta, full, snapshot
+
+
+async def exercise(tmp, accel, screenshot):
+    async with dashboard(tmp, accel) as (radio, op, capture, press, meta, full, snapshot):
         shot = capture()
         check(shot.startswith(b"P6\n1920 1080\n255\n"), "Unexpected resolution")
         pixels = shot.split(b"\n", 3)[3]

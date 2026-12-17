@@ -70,7 +70,12 @@ on a tie. Report the result even if the model loses.
 
 ### 3. Interrupt the real supervisor on the current dashboard
 
-Start here on the Predator. [Generation 10](../results/X86-BLE.md#cached-views-and-precision-input)
+[Twelve trials](../results/X86-BLE.md#dashboard-supervisor-replacement)
+on one Predator boot passed effect and decision checks. KVM and TCG also
+passed the independent pixel and takeover checks. A witnessed physical
+trial with concurrent user input remains open.
+
+[Generation 10](../results/X86-BLE.md#cached-views-and-precision-input)
 already has the display, input counters and authenticated receipt. The
 [previous writer test](../ble_handoff.py) used a different VM image.
 Use the current runtime, with no new release or reboot.

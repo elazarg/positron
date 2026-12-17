@@ -609,6 +609,17 @@ It can delegate fast responses to installed reflexes. The first response
 to a novel request keeps its existing name, [Instinct](#510-improvisation).
 The controller is optional and adds no gate role.
 
+The first [dashboard experiment](bench/results/X86-BLE.md#dashboard-supervisor-replacement)
+shares the external supervisor's intent, generation, refusal, fencing and
+disposition logic. The supervisor journals a hash of the expected request
+tag before sending one event. A successor can read but cannot write.
+It verifies the session against the intent, then checks the receiver,
+runtime hash, frame count, authenticated sequence, last receipt and edit
+count. Conflicting observations fence the writer. Local view changes
+remain independent. A separate screen reader judges the visible result.
+These checks cover one outstanding edit under an exclusive writer. The
+RISC-V service and heartbeat checks still require their own evidence.
+
 ### 5.2 Recipes: cargo, not kernel
 
 The operator carries a corpus of known-good components — drivers, ring buffers, TCP, a wasm sandbox, a page-table builder, a work-stealing scheduler for when one is warranted — as source plus prebuilt blobs. This library is the operator's *education*, versioned with the mind, not shipped in the machine. Nothing in it is privileged; nothing in it is mandatory; every installation is a logged choice. Formal tools — certificate checkers, verifiers, proof-carrying components — live here too, reached for per obligation (§5.3), never required by the platform.

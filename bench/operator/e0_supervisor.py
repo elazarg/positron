@@ -200,7 +200,76 @@ def shadow_constraints(
     return out
 
 
-class Supervisor:
+class DecisionSupervisor:
+    """Shared, durable decision lifecycle. Each machine supplies its own proof of effect."""
+
+    def __init__(self, *, journal: Any, clock: Callable[[], int],
+                 transcript_seq: Callable[[], int]) -> None:
+        self.journal = journal
+        self.clock = clock
+        self.transcript_seq = transcript_seq
+        self.generation = 0
+        self.revision: int | None = None
+        self.profile: dict[str, Any] | None = None
+        self.fenced = False
+        self.decisions: dict[str, dict[str, Any]] = {}
+        self.order: list[str] = []
+
+    def _journal(self, kind: str, **fields: Any) -> dict[str, Any]:
+        return self.journal.append(
+            kind, mission=self.mission_id, boot=self.boot, mono_ns=self.clock(), **fields)
+
+    def summary(self) -> dict[str, Any]:
+        """The supervisor's own view, from memory, for the reconstruction check."""
+        return {
+            "boot": self.boot, "generation": self.generation,
+            "revision": self.revision, "profile": self.profile,
+            "fenced": self.fenced,
+            "outstanding": [d for d in self.order
+                            if self.decisions[d]["disposition"] is None],
+            "decisions": {d: dict(self.decisions[d]) for d in self.order},
+        }
+
+    def _dispose(self, decision: str, final: str, actor: str,
+                 generation: int | None = None) -> None:
+        self.decisions[decision]["disposition"] = final
+        self._journal("disposition", decision=decision, final=final, actor=actor,
+                      generation=self.generation if generation is None else generation)
+
+    def _fence(self, decision: str, reason: str) -> None:
+        if self.fenced:
+            return
+        self.fenced = True
+        self._journal("fence", fenced=True, decision=decision, reason=reason)
+        self._journal("escalation", actor="supervisor", generation=self.generation,
+                      disposition="owner_review",
+                      obligation=f"whether change {decision} is in force could not be "
+                                 f"established: {reason}", observations=[])
+
+    def _intent(self, *, decision: str, actor: str, generation: int, purpose: str,
+                profile: dict[str, Any], of: str | None, extra: dict[str, Any] | None
+                ) -> tuple[int, int]:
+        assert self.revision is not None
+        base, new = self.revision, self.revision + 1
+        self.decisions[decision] = {"state": "proposed", "disposition": None}
+        self.order.append(decision)
+        self._journal("intent", decision=decision, actor=actor, generation=generation,
+                      purpose=purpose, of=of, base_revision=base, revision=new,
+                      profile=profile, transcript_seq=self.transcript_seq(),
+                      **(extra or {}))
+        return base, new
+
+    def _record_stale(self, channel: int, message: dict[str, Any] | None,
+                      digest: str, reason: str) -> None:
+        self._journal(
+            "stale_rejected", digest=digest, op=(message or {}).get("op"),
+            decision=(message or {}).get("decision"),
+            claimed_generation=(message or {}).get("worker_generation"),
+            channel_generation=channel,
+            current_generation=self.generation, reason=reason)
+
+
+class Supervisor(DecisionSupervisor):
     #: Seconds a worker may stay silent outside a Wait before it is replaced.
     DECISION_TIMEOUT_S = 20.0
     #: How long, and how often, an unanswered change is re-read before fencing.
@@ -238,9 +307,8 @@ class Supervisor:
         process_stats: Callable[[int], dict[str, Any] | None] = proc_stats,
         runtime_budget: dict[str, Any] | None = None,
     ) -> None:
+        super().__init__(journal=journal, clock=clock, transcript_seq=transcript_seq)
         self.port = port
-        self.transcript_seq = transcript_seq
-        self.journal = journal
         self.workdir = workdir
         self.layout = layout
         self.budgets = budgets
@@ -248,24 +316,17 @@ class Supervisor:
         self.runtime_profile = runtime_profile
         self.fallback_profile = fallback_profile
         self.hooks = hooks or Hooks()
-        self.clock = clock
         self.sampler_enabled = sampler
         self.sampler_phase_ms = sampler_phase_ms
 
         self.started_ns = clock()
         self.mission_id = "e0-" + secrets.token_hex(4)
         self.boot = "b-" + secrets.token_hex(4)
-        self.generation = 0
-        self.revision: int | None = None
-        self.profile: dict[str, Any] | None = None
         self.profile_author: str | None = None
-        self.fenced = False
         self.escalated = False
         self.closing = False
         #: In-memory bookkeeping, kept apart from the journal on purpose: the
         #: scorer checks that the journal alone reproduces it.
-        self.decisions: dict[str, dict[str, Any]] = {}
-        self.order: list[str] = []
         self.trial: dict[str, Any] | None = None
         self.uncertain: dict[str, Any] | None = None
         self.promoted: dict[str, Any] | None = None
@@ -338,10 +399,6 @@ class Supervisor:
 
     # -- small helpers -------------------------------------------------------
 
-    def _journal(self, kind: str, **fields: Any) -> dict[str, Any]:
-        return self.journal.append(
-            kind, mission=self.mission_id, boot=self.boot, mono_ns=self.clock(), **fields)
-
     def _log_sample(self, record: dict[str, Any]) -> None:
         self._sampler_log.write(json.dumps(record, sort_keys=True) + "\n")
 
@@ -359,17 +416,6 @@ class Supervisor:
         if self.trial is not None:
             return self.trial["decision"]
         return None
-
-    def summary(self) -> dict[str, Any]:
-        """The supervisor's own view, from memory, for the reconstruction check."""
-        return {
-            "boot": self.boot, "generation": self.generation,
-            "revision": self.revision, "profile": self.profile,
-            "fenced": self.fenced,
-            "outstanding": [d for d in self.order
-                            if self.decisions[d]["disposition"] is None],
-            "decisions": {d: dict(self.decisions[d]) for d in self.order},
-        }
 
     # -- launch ----------------------------------------------------------------
 
@@ -1247,12 +1293,7 @@ class Supervisor:
 
     def _stale(self, handle: WorkerHandle, message: dict[str, Any] | None,
                digest: str, reason: str) -> None:
-        self._journal(
-            "stale_rejected", digest=digest, op=(message or {}).get("op"),
-            decision=(message or {}).get("decision"),
-            claimed_generation=(message or {}).get("worker_generation"),
-            channel_generation=handle.generation,
-            current_generation=self.generation, reason=reason)
+        self._record_stale(handle.generation, message, digest, reason)
         self._send(handle, {"id": (message or {}).get("id"), "status": "refused",
                             "reason": "stale: " + reason})
 
@@ -1482,14 +1523,8 @@ class Supervisor:
                final_for_original: str | None = None,
                extra: dict[str, Any] | None = None) -> dict[str, Any]:
         """Intent, then the write, then the readback. Each is recorded apart."""
-        assert self.revision is not None
-        base, new = self.revision, self.revision + 1
-        self.decisions[decision] = {"state": "proposed", "disposition": None}
-        self.order.append(decision)
-        self._journal("intent", decision=decision, actor=actor, generation=generation,
-                      purpose=purpose, of=of, base_revision=base, revision=new,
-                      profile=profile, transcript_seq=self.transcript_seq(),
-                      **(extra or {}))
+        base, new = self._intent(decision=decision, actor=actor, generation=generation,
+                                 purpose=purpose, profile=profile, of=of, extra=extra)
         self.hooks.after_intent(self, decision)
         # Authority is checked again immediately before dispatch.
         if actor == "worker" and not self._worker_current(generation):
@@ -1609,22 +1644,6 @@ class Supervisor:
                     and self.decisions[record["decision"]]["state"] == "applied"):
                 return dict(record["profile"])
         raise RuntimeError(f"no applied profile is recorded for revision {revision}")
-
-    def _dispose(self, decision: str, final: str, actor: str,
-                 generation: int | None = None) -> None:
-        self.decisions[decision]["disposition"] = final
-        self._journal("disposition", decision=decision, final=final, actor=actor,
-                      generation=self.generation if generation is None else generation)
-
-    def _fence(self, decision: str, reason: str) -> None:
-        if self.fenced:
-            return
-        self.fenced = True
-        self._journal("fence", fenced=True, decision=decision, reason=reason)
-        self._journal("escalation", actor="supervisor", generation=self.generation,
-                      disposition="owner_review",
-                      obligation=f"whether change {decision} is in force could not be "
-                                 f"established: {reason}", observations=[])
 
     def _supervisor_revert(self, cause: str, final: str, detail: str) -> None:
         trial = self.trial

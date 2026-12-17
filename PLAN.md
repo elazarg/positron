@@ -107,13 +107,33 @@ the recent graph and let the user finish with the pad.
   acceptance of a superseded release after reboot with the same key.
 - [ ] Run fixed, scripted and blind model arms of E3 on the repaired supervisor.
   Keep the exposed pilots separate.
-- [ ] Connect that supervisor to the running generation 10 dashboard.
-  Start with one activity log entry, one lost reply and a fresh reader.
-  Prove that the scorer distinguishes a receipt from a visible result.
+- [x] [Interrupt the dashboard supervisor](bench/results/X86-BLE.md#dashboard-supervisor-replacement).
+  One physical boot passed 12 trials of one log entry. The separate
+  display verdict passed in eight emulator trials.
+- [ ] Witness a physical handoff with concurrent local input. Confirm the
+  exact event count and retention of the user's last view.
 - [ ] Use the same task to test a live rule, disconnected diagnosis,
   mouse removal, touchpad fallback and resident replacement. Compare a
   tuned fixed policy and record every manual intervention. Keep new
   peripheral families behind these tests.
+
+## Later experiment in isolation
+
+Run two mutually untrusted pieces of code with only one explicit message
+channel. Compare separate protected executions with a single instruction
+stream interleaved ahead of time. Measure true simultaneous execution on
+separate cores separately. Hold inputs and the public event order fixed.
+Change private inputs and check the other program's memory, outputs and
+progress against a reference. State what timing and cache effects remain
+outside the claim.
+
+Minimize the trusted footprint per pair. Count verifier and scheduler
+bytes, certificates, generated code, runtime guards and peak working
+memory, plus build and switch costs. Remove a guard only when checked
+proof covers the exact generated operations and their preconditions,
+including overflow and address bounds. Try invalid proofs, changed code,
+an infinite loop, faults and late messages after replacement. Require
+rejection or containment with continued service by the other program.
 
 ## One-shot hardware experiment
 
