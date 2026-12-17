@@ -1837,3 +1837,38 @@ See the [local map commands](../../gate/x86/touch/README.md#pin-a-device-on-the-
 and [panel commands](../../gate/x86/touch/README.md#sleep-the-predator-display).
 Wake the panel before replacing this runtime. The saved duty is local to
 its RAM bank.
+
+### Boot caption repair
+
+**17 December 2026 · one more Predator boot.** The old START.PIX
+painted CANVAS at row 164. The touch loader painted TOUCHPAD / ESC
+PAUSES at row 168. The new theme reserves the entire left caption band
+for the receiver and labels the right typing area LOCAL PAD. Updated
+loaders skip any old art in the reserved band.
+
+The ThinkPad used its delegated Predator lab key for a single
+[caption trial](../boot_caption.c) against the installed `db35776`
+receiver. The source starts at `8032ed7` with the changes published
+here. The [physical record](x86-touch/caption-physical.json) includes
+the signed header hash and body digest. The trial checked the original
+artwork's size and SHA-256, replaced the 384 conflicting dots with 120
+dots on the right and returned the resulting hash. It touched only
+the artwork data and the two heading rectangles. The operator ended
+the trial after verification. The original runtime resumed at generation
+1 with no staged data. As intended, the graphics survived rollback.
+The repair used 2,152 signed bytes and zero retries.
+
+Two private framebuffer captures on the Predator showed exactly 1,808
+changed pixels in the two headings. All other pixels matched outside
+the command counter. No images or session data are published. The
+[replay](../boot_caption.py) checks every logical pixel in the heading
+band. On both [KVM](x86-touch/caption-kvm.json) and
+[TCG](x86-touch/caption-tcg.json), the first receiver kept the correction
+across F2 and rejected a repeat. Both current EFI variants passed with old
+and new artwork on both accelerators. Two preliminary checks sampled the
+margin of a glyph and a guest before advertising. The final runs sampled
+a lit stroke after startup.
+
+This is a RAM repair. The SanDisk was unavailable on the operator.
+Physical re-pairing after the repair and a boot from a refreshed stick
+remain unverified. See [reproduction steps](../../gate/x86/touch/README.md#boot-captions).

@@ -69,11 +69,8 @@ int keyboard_step(void) {
         int change = audio_step(key >= 257 && key <= 259 ? key - 256 : 0);
         if (change) sound_label(change);
     }
-    if (key >= 257) return 0;
-    if (key == 27)
-        local_pause();
-    else if (key >= 0)
-        local_key(key);
+    if (key == 27) local_pause();
+    else if (key >= 0 && key < 256) local_key(key);
     return 0;
 }
 
@@ -182,10 +179,12 @@ void rekey(void) {
         phase("LOCAL ONLY", 0);
         return;
     }
+    /* Old START.PIX files put CANVAS over the device-specific caption. */
     if (drawing_size % 8 == 0)
         for (u32 i = 0; i < drawing_size / 4; i += 2) {
             u32 x = drawing[i] & 65535, y = drawing[i] >> 16;
-            if (x < 496 && y < 352) box(&panel, x, y, 1, 1, drawing[i + 1] & 0xffffff);
+            if (x < 496 && y < 352 && (x >= 256 || y < 160 || y >= 186))
+                box(&panel, x, y, 1, 1, drawing[i + 1] & 0xffffff);
         }
     box(&panel, 0, 94, 496, 66, BG);
     box(&panel, 268, 330, 100, 22, BG);
@@ -199,6 +198,7 @@ void rekey(void) {
 #ifdef TOUCH_BOOT
     text(&panel, 0, 168, 1, CYAN, "TOUCHPAD / ESC PAUSES");
 #else
+    text(&panel, 0, 168, 1, CYAN, "CANVAS");
     show_qr((const u8 *)secret);
 #endif
 }

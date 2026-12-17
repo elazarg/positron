@@ -122,6 +122,9 @@ the recent graph and let the user finish with the pad.
 - [x] [Install the interactive map](bench/results/X86-BLE.md#interactive-map-and-panel-sleep).
   The Predator reported zero backlight duty across reconnect. Two guests
   retained a local pin and graphed samples offline for a minute each.
+- [x] [Repair the overlapping boot captions](bench/results/X86-BLE.md#boot-caption-repair)
+  in the running Predator's artwork. The shared theme works with the
+  original touch receiver. Refresh only START.PIX on the next USB service.
 - [ ] Confirm wake, five-minute idle sleep, selection and pointer fallback
   on the physical panel. Measure input-to-draw time independently.
 - [ ] Witness a physical handoff with concurrent local input. Confirm the
@@ -782,7 +785,7 @@ Test the ThinkPad as a target with a second operator when available.
 
 The [automatic pairing build](bench/results/x86-ble/automatic/manifest.json)
 used 1,982 of the 2,000 Stage I lines. The current ordinary BLE image
-uses 1,985. The
+uses 1,984. The
 [automatic pairing checks](bench/results/X86-BLE.md#automatic-ultrasonic-pairing)
 cover acquisition, local typing and silence after authentication or takeover.
 The Predator paired on the second listening window and reconnected with

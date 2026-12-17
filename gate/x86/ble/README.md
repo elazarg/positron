@@ -575,6 +575,12 @@ loader ignores out-of-range points. Pairing and keyboard recovery work
 without the artwork. The standard kit readback checks the default theme
 if present. Keep custom art apart from the verification kit.
 
+Reserve the left heading (`0 ≤ x < 256`, `160 ≤ y < 186`) for the
+loader. The ordinary loader labels the canvas and the touch loader
+labels the touchpad. The same artwork supplies **LOCAL PAD** above
+the right typing area. Older touch receivers need only the new
+[`START.PIX`](../touch/README.md#boot-captions) to avoid overlapping text.
+
 After authentication, a program can use **every logical row below the
 top 16**. The strip shows the link, detail word, keyboard owner and
 shortcuts. Text sent with `putc` still uses the scrolling pad. Programs

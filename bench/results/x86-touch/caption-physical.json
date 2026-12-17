@@ -1,0 +1,32 @@
+{
+  "platform": "physical",
+  "build": {
+    "receiver": "972b8c7e5cd34114",
+    "generation": 2,
+    "header_sha256": "f3252c34f1423fd173c4223dcc106a8b93f2acb4df30afa7fe5bf0ac8b745551",
+    "body_sha256": "3b8649e08a0a0616c2b110e28547c85a9fd7aa98a8cbd3219b0162fbe1b3b583",
+    "signed_bytes": 2152,
+    "lines": 2398,
+    "source_art": "0944cd130724d50cb0983678c3521cc0b3aa84b13d5afd56ce3ea40514a18750",
+    "target_art": "b439737152e9d87114e4702185fe711aedf9cb475a9305b2787c5595a2d8474c"
+  },
+  "retries": 0,
+  "restored": {
+    "media": 0,
+    "generation": 1,
+    "trial": 0,
+    "staged": 0,
+    "enabled": 1,
+    "digest": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "retained_art_verified": true,
+  "heading_check": {
+    "pixels_changed": 1808,
+    "exact_glyphs": true,
+    "other_body_changes": 0,
+    "framebuffer": [
+      1920,
+      1080
+    ]
+  }
+}

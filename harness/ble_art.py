@@ -31,14 +31,14 @@ def theme():
             for col in range(x, x + width):
                 pixels[col, row] = color
 
-    def text(x, y, line, color):
+    def text(x, y, line, color, scale=2):
         for letter in line:
             if letter != " ":
                 for row, bits in enumerate(FONT[letter]):
                     for col in range(5):
                         if bits & (16 >> col):
-                            box(x + 2*col, y + 2*row, 2, 2, color)
-            x += 12
+                            box(x + scale*col, y + scale*row, scale, scale, color)
+            x += 6 * scale
         return x
 
     box(0, 0, 5, 22, CYAN)
@@ -54,7 +54,9 @@ def theme():
     box(0, 92, 496, 1, LINE)
     box(0, 324, 496, 1, LINE)
     text(0, 54, "CTRL ALT DEL / LOCAL ONLY", CYAN)
-    text(0, 164, "CANVAS", DIM)
+    # The left caption belongs to the active loader, even on the first
+    # touch receiver. The right side is always the local typing area.
+    text(268, 168, "LOCAL PAD", CYAN, 1)
 
     # Antihydrogen with a negative center and one positive particle.
     for y in range(-64, 64):

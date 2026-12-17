@@ -78,6 +78,45 @@ Esc pauses the pointer. Ctrl+Alt+Del revokes the session and brings back
 the local pad. F2 creates a fresh pairing. The upper status strip can
 return to ADVERTISING between commands.
 
+### Boot captions
+
+The two headings share a baseline. The touch loader supplies the left
+one. Shared artwork labels the local typing area on the right. The first
+Predator receiver can keep its original EFI binary and signing key. To
+generate only the replacement artwork locally, run from the repository root.
+
+```sh
+mkdir -p build/ui
+python3 -c 'from harness.ble_art import encode, theme; from pathlib import Path; Path("build/ui/START.PIX").write_bytes(encode(theme()))'
+sha256sum build/ui/START.PIX
+```
+
+Expect `b439737152e9d87114e4702185fe711aedf9cb475a9305b2787c5595a2d8474c`.
+To persist the change when servicing the verified SanDisk, back up
+and replace only `EFI/POSITRON/START.PIX`. Verify the copied file's hash.
+Keep the original loader for the dedicated dashboard.
+
+For an already running first receiver with the original artwork and
+no active pointer, the signed repair changes the RAM copy until reboot.
+It restores generation 1 immediately. F2 reuses the repaired art. A
+repeat on the corrected art is rejected. Use a private paired session.
+
+```sh
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.boot_caption --session "$session"
+```
+
+To [rehearse](../../../bench/results/X86-BLE.md#boot-caption-repair)
+with disposable keys, use the compiler and history in the dedicated
+screen section. The current loader builds below are for emulation.
+
+```sh
+python3 -m tools.build_x86 --ble
+python3 -m tools.build_x86 --touch
+python3 -m bench.boot_caption --accel kvm
+python3 -m bench.boot_caption --accel tcg
+python3 -m unittest tests.test_boot_caption
+```
+
 ## Inspect and operate hardware
 
 The firmware inventory lists up to six matching ACPI name literals, the

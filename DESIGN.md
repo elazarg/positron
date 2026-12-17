@@ -469,15 +469,20 @@ then checks the runtime's own version locally. No USB file or disk state
 is updated by the receiver.
 
 The installed receiver has 1,998 base lines and 352 transition lines.
-The updated driver takes the source tree to 2,000 base lines and 2,352
+The current source tree has 1,999 base lines and 2,351
 with transition. Including the text dashboard brings the current tree
-to 3,309 lines. Charging the complete hand-encoded mouse generator,
-including comments, brings it to 3,614 of 4,000. The packager separately
+to 3,308 lines. Charging the complete hand-encoded mouse generator,
+including comments, brings it to 3,613 of 4,000. The packager separately
 checks the installed receiver plus both runtime banks. Counting all
 headers again in the driver handoff costs 3,961 lines. Counting distinct
 file versions across the receiver and generations 10 and 11 costs 3,940.
 The handoff is cooperative. Both the receiver and the new code run at
 the same privilege level.
+
+The [startup drawing](gate/x86/touch/README.md#boot-captions) leaves
+the left heading to the loader. The loader ignores older artwork in that
+rectangle. The right label belongs to the artwork. Changing the drawing
+alone keeps the installed receiver's binary layout intact.
 
 The [dashboard](gate/x86/touch/README.md#dedicated-screen) is a live
 runtime. The boot ABI exposes only a small plotting area. The dashboard
