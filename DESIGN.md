@@ -161,6 +161,24 @@ only the resulting code and data.
 
 ## 4. The gate
 
+### Hosted and physical authority
+
+The [hosted profile](hosted/README.md) gives the operator authority over
+one user execution context and a process-local address space. An address
+on its port denotes a guest byte. The host OS owns scheduling, physical
+memory and external devices. A program that loops yields to the port
+after a bounded number of interpreted instructions. Host failure can
+stop the entire instance. This profile makes no physical recovery claim.
+
+The hosted and RV64 gates compile the [same command dispatcher](gate/src/shared.rs)
+and [wire codec](gate/src/wire.rs). A Rust platform implementation supplies
+resource access and context control. The operator uses the wire even when
+it launches the gate on the same machine. The operator owns workload
+selection, verification and the decision to replace a program. The
+freestanding gate retains its privilege, protection and transition code.
+
+### RV64 reference profile
+
 The complete Stage-I verb set (mind → gate):
 
 | verb | effect |

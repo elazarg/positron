@@ -13,46 +13,10 @@
 use core::sync::atomic::Ordering;
 
 use crate::platform::gate_range;
-use crate::port::{get16, get32, get64, put32, put64, Frame, MAX_PAYLOAD};
+use crate::port::{get16, get32, get64, put32, put64, Frame};
 use crate::{clint, csr, harts, port, route, transition};
 
-// Verb opcodes, from harness/protocol/schema.py.
-const PEEK: u16 = 0x01;
-const POKE: u16 = 0x02;
-const REGS: u16 = 0x03;
-const RUN: u16 = 0x04;
-const PARK: u16 = 0x05;
-const ROUTE: u16 = 0x06;
-const TICK: u16 = 0x07;
-const SYSREG: u16 = 0x08;
-const PREPARE: u16 = 0x09;
-const ACTIVATE: u16 = 0x0a;
-const ACK: u16 = 0x0b;
-const FINALIZE: u16 = 0x0c;
-
-// Nak reasons, likewise.
-pub const NAK_BAD_LENGTH: u16 = 2;
-pub const NAK_UNKNOWN_VERB: u16 = 3;
-pub const NAK_BAD_ARGS: u16 = 4;
-pub const NAK_GATE_RANGE: u16 = 5;
-pub const NAK_BAD_HART: u16 = 6;
-pub const NAK_HART_RUNNING: u16 = 7;
-pub const NAK_OUT_OF_RANGE: u16 = 9;
-pub const NAK_SOVEREIGNTY: u16 = 10;
-pub const NAK_BUSY: u16 = 11;
-/// The address does not exist.  An *answer*, not a failure: probing an address
-/// you are not sure about is the first thing an operator does (DESIGN.md §8).
-pub const NAK_ACCESS_FAULT: u16 = 12;
-pub const NAK_BAD_STATE: u16 = 13;
-pub const NAK_HASH_MISMATCH: u16 = 14;
-pub const NAK_STALE: u16 = 15;
-/// Never sent as a reply: the reason a refused local `become` freezes with.
-pub const NAK_UNAUTHORIZED: u16 = 16;
-
-/// The number of registers `run` will accept in one frame.  Bounded because the
-/// gate parses into no storage it did not reserve at link time.
-const MAX_SETS: usize = 34;
-
+pub use crate::shared::*;
 pub enum AfterDispatch {
     Continue,
     ParkSelf,
@@ -60,11 +24,6 @@ pub enum AfterDispatch {
 
 pub fn dispatch(f: &Frame, body: &[u8]) -> AfterDispatch {
     match f.op {
-        PEEK => peek(f, body),
-        POKE => poke(f, body),
-        REGS => regs(f, body),
-        RUN => run(f, body),
-        PARK => return park(f, body),
         ROUTE => route_verb(f, body),
         TICK => tick(f, body),
         SYSREG => sysreg(f, body),
@@ -72,7 +31,21 @@ pub fn dispatch(f: &Frame, body: &[u8]) -> AfterDispatch {
         ACTIVATE => activate(f, body),
         ACK => ack(f, body),
         FINALIZE => finalize(f, body),
-        _ => port::nak(f.tag, NAK_UNKNOWN_VERB, f.op as u64),
+        _ => {
+            // The RX lease and TX scratch are disjoint. No port operation
+            // runs inside the shared dispatcher, including on refusal.
+            let response =
+                unsafe { port::with_tx(|tx| crate::shared::dispatch(&mut Board, f, body, tx)) };
+            match response {
+                Ok(r) => {
+                    port::reply(f.op, f.tag, r.len);
+                    if r.park_self {
+                        return AfterDispatch::ParkSelf;
+                    }
+                }
+                Err((reason, detail)) => port::nak(f.tag, reason, detail),
+            }
+        }
     }
     AfterDispatch::Continue
 }
@@ -157,165 +130,76 @@ fn finalize(f: &Frame, body: &[u8]) {
     }
 }
 
-// -- peek / poke --------------------------------------------------------------
-
-fn peek(f: &Frame, body: &[u8]) {
-    if body.len() != 12 {
-        return port::nak(f.tag, NAK_BAD_LENGTH, body.len() as u64);
+struct Board;
+impl Machine for Board {
+    fn gate_range(&self) -> (u64, u64) {
+        gate_range()
     }
-    let addr = get64(body, 0);
-    let len = get32(body, 8) as usize;
-    if len > MAX_PAYLOAD {
-        return port::nak(f.tag, NAK_BAD_LENGTH, len as u64);
+    fn read(&mut self, addr: u64, dst: &mut [u8]) -> Result<(), Refusal> {
+        let w = crate::trap::access_width(addr, dst.len());
+        let got = unsafe { crate::trap::__gate_copy(dst.as_mut_ptr() as u64, addr, dst.len(), w) };
+        if got != dst.len() {
+            return Err((NAK_ACCESS_FAULT, addr.wrapping_add(got as u64)));
+        }
+        Ok(())
     }
-    // A mind that cannot read its own trusted base cannot audit it, so `peek` of
-    // the gate's range is allowed.  DESIGN.md §4 refuses only `poke`.
-    //
-    // The copy goes through the fault-tolerant helper: the operator is allowed to
-    // ask about an address that does not exist, and the answer to that question
-    // must be a NAK rather than a frozen hart and a permanently held port lock.
-    let w = crate::trap::access_width(addr, len);
-    let got = unsafe {
-        port::with_tx(|tx| crate::trap::__gate_copy(tx.as_mut_ptr() as u64, addr, len, w))
-    };
-    if got != len {
-        return port::nak(f.tag, NAK_ACCESS_FAULT, addr + got as u64);
+    fn write(&mut self, addr: u64, data: &[u8], scratch: &mut [u8]) -> Result<(), Refusal> {
+        if let Some(base) = crate::pmp::device(addr, addr.saturating_add(data.len() as u64)) {
+            return Err((NAK_SOVEREIGNTY, base));
+        }
+        let _mutation = transition::ordinary_mutation().map_err(refusal)?;
+        let w = crate::trap::access_width(addr, data.len());
+        scratch[..data.len()].copy_from_slice(data);
+        let got = unsafe { crate::trap::__gate_copy(addr, scratch.as_ptr() as u64, data.len(), w) };
+        if got != data.len() {
+            return Err((NAK_ACCESS_FAULT, addr.wrapping_add(got as u64)));
+        }
+        Ok(())
     }
-    port::reply(f.op, f.tag, len);
-}
-
-fn poke(f: &Frame, body: &[u8]) {
-    if body.len() < 12 {
-        return port::nak(f.tag, NAK_BAD_LENGTH, body.len() as u64);
-    }
-    let addr = get64(body, 0);
-    let len = get32(body, 8) as usize;
-    let data = &body[12..];
-    if data.len() != len || len > MAX_PAYLOAD {
-        return port::nak(f.tag, NAK_BAD_LENGTH, len as u64);
-    }
-    let (gs, ge) = gate_range();
-    let lo = addr;
-    let hi = addr.saturating_add(len as u64);
-    if lo < ge && hi > gs {
-        // The gate's one refusal about memory, and the reason the trust floor
-        // exists: nothing installable may rewrite the thing that guarantees the
-        // operator can come back.
-        return port::nak(f.tag, NAK_GATE_RANGE, gs);
-    }
-    if let Some(base) = crate::pmp::device(lo, hi) {
-        // The same refusal as `sysreg(mtvec)`: one stored word in `mtimecmp` or
-        // the UART is the end of the operator's way back.  Reads stay allowed.
-        return port::nak(f.tag, NAK_SOVEREIGNTY, base);
-    }
-    let Some(_mutation) = mutation_guard(f) else {
-        return;
-    };
-    // Staged through the tx buffer so the copy-out helper has a stable source: the
-    // rx buffer it arrived in is the same one the decoder is still holding.
-    let w = crate::trap::access_width(addr, len);
-    let got = unsafe {
-        port::with_tx(|tx| {
-            tx[..len].copy_from_slice(data);
-            crate::trap::__gate_copy(addr, tx.as_ptr() as u64, len, w)
+    fn run(&mut self, hart: usize, privl: u64, sets: &[(u16, u64)]) -> Result<(), Refusal> {
+        let pc = sets
+            .iter()
+            .find(|&&(r, _)| r == 32)
+            .map(|&(_, v)| v)
+            .unwrap_or(0);
+        let mutation = transition::ordinary_mutation().map_err(refusal)?;
+        let staged = harts::stage_run(hart, pc, privl, sets);
+        drop(mutation);
+        staged.and_then(harts::commit_run).map_err(|why| match why {
+            harts::Refusal::BadHart => (NAK_BAD_HART, hart as u64),
+            harts::Refusal::Running => (NAK_HART_RUNNING, hart as u64),
+            harts::Refusal::Busy => (NAK_BUSY, hart as u64),
+            harts::Refusal::Sovereignty => (NAK_SOVEREIGNTY, privl),
+            harts::Refusal::BadArgs => (NAK_BAD_ARGS, hart as u64),
         })
-    };
-    if got != len {
-        return port::nak(f.tag, NAK_ACCESS_FAULT, addr + got as u64);
     }
-    port::reply(f.op, f.tag, 0);
-}
-
-// -- regs / run / park --------------------------------------------------------
-
-fn regs(f: &Frame, body: &[u8]) {
-    if body.len() != 4 {
-        return port::nak(f.tag, NAK_BAD_LENGTH, body.len() as u64);
-    }
-    let hart = get32(body, 0) as usize;
-    if !harts::present(hart) {
-        return port::nak(f.tag, NAK_BAD_HART, hart as u64);
-    }
-    if harts::ctl(hart).state.load(Ordering::Acquire) == harts::ST_RUNNING {
-        // A register file read out from under a running hart is not a snapshot of
-        // anything.  Saying so beats handing the mind a plausible fiction.
-        return port::nak(f.tag, NAK_HART_RUNNING, hart as u64);
-    }
-    let n = unsafe { port::write_snapshot(harts::ctl(hart), 0) };
-    port::reply(f.op, f.tag, n);
-}
-
-fn run(f: &Frame, body: &[u8]) {
-    if body.len() < 8 {
-        return port::nak(f.tag, NAK_BAD_LENGTH, body.len() as u64);
-    }
-    let hart = get32(body, 0) as usize;
-    let privl = body[4] as u64;
-    let nsets = get16(body, 6) as usize;
-    if nsets > MAX_SETS || body.len() < 8 + 16 * nsets {
-        return port::nak(f.tag, NAK_BAD_LENGTH, nsets as u64);
-    }
-    let mut sets = [(0u16, 0u64); MAX_SETS];
-    for (i, slot) in sets.iter_mut().enumerate().take(nsets) {
-        let off = 8 + 16 * i;
-        *slot = (get16(body, off), get64(body, off + 8));
-    }
-    let pc = sets[..nsets]
-        .iter()
-        .find(|&&(r, _)| r == 32)
-        .map(|&(_, v)| v)
-        .unwrap_or(0);
-    let Some(mutation) = mutation_guard(f) else {
-        return;
-    };
-    let staged = harts::stage_run(hart, pc, privl, &sets[..nsets]);
-    drop(mutation);
-    let outcome = staged.and_then(harts::commit_run);
-    match outcome {
-        Ok(()) => port::reply(f.op, f.tag, 0),
-        Err(harts::Refusal::BadHart) => port::nak(f.tag, NAK_BAD_HART, hart as u64),
-        Err(harts::Refusal::Running) => port::nak(f.tag, NAK_HART_RUNNING, hart as u64),
-        Err(harts::Refusal::Busy) => port::nak(f.tag, NAK_BUSY, hart as u64),
-        Err(harts::Refusal::Sovereignty) => port::nak(f.tag, NAK_SOVEREIGNTY, privl),
-        Err(harts::Refusal::BadArgs) => port::nak(f.tag, NAK_BAD_ARGS, hart as u64),
-    }
-}
-
-fn park(f: &Frame, body: &[u8]) -> AfterDispatch {
-    if body.len() != 4 {
-        port::nak(f.tag, NAK_BAD_LENGTH, body.len() as u64);
-        return AfterDispatch::Continue;
-    }
-    let hart = get32(body, 0) as usize;
-    let Some(mutation) = mutation_guard(f) else {
-        return AfterDispatch::Continue;
-    };
-    match harts::park(hart) {
-        Ok(harts::Parked::Done) => {
-            let n = unsafe { port::write_snapshot(harts::ctl(hart), 0) };
-            port::reply(f.op, f.tag, n);
-            AfterDispatch::Continue
+    fn snapshot(
+        &mut self,
+        hart: usize,
+        park: bool,
+        tx: &mut [u8; port::MAX_BODY],
+    ) -> Result<bool, Refusal> {
+        let _mutation = if park {
+            Some(transition::ordinary_mutation().map_err(refusal)?)
+        } else {
+            None
+        };
+        let mut park_self = false;
+        if park {
+            match harts::park(hart) {
+                Ok(harts::Parked::Done) => {}
+                Ok(harts::Parked::SelfAfterReply) => park_self = true,
+                Err(harts::Refusal::BadHart) => return Err((NAK_BAD_HART, hart as u64)),
+                Err(harts::Refusal::Busy) => return Err((NAK_BUSY, hart as u64)),
+                Err(_) => return Err((NAK_BAD_ARGS, hart as u64)),
+            }
+        } else if !harts::present(hart) {
+            return Err((NAK_BAD_HART, hart as u64));
+        } else if harts::ctl(hart).state.load(Ordering::Acquire) == harts::ST_RUNNING {
+            return Err((NAK_HART_RUNNING, hart as u64));
         }
-        Ok(harts::Parked::SelfAfterReply) => {
-            // Answer now, but let `port::service` end its decoder borrow and
-            // release the wire before stopping this hart.
-            let n = unsafe { port::write_snapshot(harts::ctl(hart), 0) };
-            port::reply(f.op, f.tag, n);
-            drop(mutation);
-            AfterDispatch::ParkSelf
-        }
-        Err(harts::Refusal::BadHart) => {
-            port::nak(f.tag, NAK_BAD_HART, hart as u64);
-            AfterDispatch::Continue
-        }
-        Err(harts::Refusal::Busy) => {
-            port::nak(f.tag, NAK_BUSY, hart as u64);
-            AfterDispatch::Continue
-        }
-        Err(_) => {
-            port::nak(f.tag, NAK_BAD_ARGS, hart as u64);
-            AfterDispatch::Continue
-        }
+        port::write_snapshot_into(tx, harts::ctl(hart), 0);
+        Ok(park_self)
     }
 }
 

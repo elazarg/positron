@@ -1,9 +1,10 @@
 # gate — the machine-resident stub
 
 The [x86-64 EFI probe](x86/README.md) is built and counted separately.
-The gate and protocol described below run on RV64.
+The gate and protocol described below run on RV64. The
+[hosted profile](../hosted/README.md) also compiles `shared.rs` and `wire.rs`.
 
-*Current Stage-II gate: **3387/4000** lines of Rust, assembly and linker script. Everything
+*Current Stage-II gate: **3414/4000** lines of Rust, assembly and linker script. Everything
 else on this machine, the operator put there.*
 
 **What installed code cannot reach.** Every PMP layout denies S- and U-mode
@@ -27,20 +28,22 @@ It never chooses among alternatives. If you find a policy in here, that is a bug
 src/
   transition.rs transactional world handoff, grants and exact rollback    819
   harts.rs      the hart table, parking, run/park, CSR mailboxes          581
-  port.rs       framing, CRC32, the resynchronising decoder, every event  362
-  verbs.rs      dispatch of the twelve verbs                              323
   trap.rs       the M-mode vector, fault fixup, target-hart snapshots     300
+  verbs.rs      RV64 adapter and seven additional commands               240
   route.rs      transactional routes, mideleg/medeleg, the PLIC           239
   platform.rs   the RV64 runtime hardware boundary and reserved devices   192
-  main.rs       entry, the boot handshake, hello, the actuator loop       143
+  port.rs       port ownership, UART service and events                   191
+  wire.rs       shared PXPT framing, CRC32 and streaming decoder          169
+  main.rs       entry, the boot handshake, hello, the actuator loop       144
   csr.rs        the curated and sovereignty-safe CSR table                119
-  pmp.rs        reserved-device layout + checked per-hart PMP cells       113
+  pmp.rs        reserved-device layout + checked per-hart PMP cells       117
   sha256.rs     collision-resistant successor-cell sealing                108
+  shared.rs     shared command dispatch and platform contract             107
   clint.rs      watchdog timing policy over the platform clock             36
   uart.rs       byte transport semantics over the platform port            12
   ../link.ld    image layout and the gate-range symbols                    40
                                                                          ----
-                                                                         3387
+                                                                         3414
 ```
 
 The per-file numbers are `python3 tools/kloc.py --stage stage2`, in its order.
@@ -333,13 +336,12 @@ Recorded because a small trusted base earns trust by saying what went wrong in i
 ```sh
 python3 tools/build.py gate      # -> build/gate/gate.elf, .bin, sidecar
 python3 tools/kloc.py --stage stage2       # current budget, red/green
-python3 -m unittest tests.test_gate_boot   # 74 tests, all against a booted gate
+python3 -m unittest tests.test_gate_boot   # exchanges with a booted gate
 ./positron demo m1                         # the M1 exit demonstration
 ```
 
-There is deliberately **no host-target Rust unit test of the codec**. The evidence that matters is
-that the gate's own decoder, compiled for RISC-V and running under QEMU, agrees byte-for-byte with
-`harness/protocol/codec.py` — which `tests/test_gate_boot.py::TestGateProtocol` establishes on a real
-wire, including resynchronisation past garbage, a truncated frame, and a corrupted CRC. A gate that
-passed a host recompilation of its codec and then wedged on the second frame would have passed
-nothing.
+From the repository root, `cargo xtask test` exercises the shared decoder
+and the [hosted gate](../hosted/README.md). The independent Python operator
+also replays every golden command on the RV64 gate under QEMU in
+`tests/test_gate_boot.py::TestGateProtocol`. The latter covers the UART,
+trap handling and port ownership in the actual freestanding build.

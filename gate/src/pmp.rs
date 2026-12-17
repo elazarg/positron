@@ -94,6 +94,9 @@ pub fn cell_range(setting: u64) -> Option<(u64, u64)> {
         return None;
     }
     let end = start.checked_add(size)?;
+    if end > PMP_TOP << 2 {
+        return None;
+    }
     let (gate_start, gate_end) = gate_range();
     if (start < gate_end && end > gate_start) || device(start, end).is_some() {
         return None;
@@ -130,6 +133,10 @@ pub fn partitions(parent: u64, left: u64, right: u64) -> bool {
     (left_start == parent_start && left_end == right_start && right_end == parent_end)
         || (right_start == parent_start && right_end == left_start && left_end == parent_end)
 }
+
+// RV64 pmpaddr encodes physical bits 55:2 (Privileged ISA §3.7).
+// Reserved high bits can read as zero. Keep exact WARL readback.
+const PMP_TOP: u64 = (1u64 << 54) - 1;
 
 /// Program TOR entries `0..addrs.len()` and switch every later entry off.
 ///
@@ -168,7 +175,7 @@ pub fn lock() -> bool {
     }
     // All ones rather than a computed top: there is no "top of RAM" the gate
     // is entitled to know.
-    (addrs[n], cfgs[n]) = (u64::MAX >> 2, TOR | R | W | X);
+    (addrs[n], cfgs[n]) = (PMP_TOP, TOR | R | W | X);
     write_layout(&addrs[..=n], &cfgs[..=n])
 }
 
@@ -203,7 +210,7 @@ pub fn install(setting: u64, io_setting: u64, shared_setting: u64) -> bool {
     if ranges.windows(2).any(|pair| pair[0].1 > pair[1].0) {
         return false;
     }
-    let mut addrs = [u64::MAX >> 2; 7];
+    let mut addrs = [PMP_TOP; 7];
     let mut cfgs = [TOR; 7];
     for (i, &(start, end, perm)) in ranges.iter().enumerate() {
         addrs[2 * i] = start >> 2;

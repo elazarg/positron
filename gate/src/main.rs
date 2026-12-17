@@ -32,6 +32,7 @@ mod pmp;
 mod port;
 mod route;
 mod sha256;
+mod shared;
 mod transition;
 mod trap;
 mod uart;

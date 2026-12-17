@@ -1,0 +1,66 @@
+# Positron on Windows and Linux
+
+From the repository root, run `cargo xtask run`. Rustup reads the pinned
+[toolchain](../rust-toolchain.toml). You need a working native Rust linker.
+The [Cargo alias](../.cargo/config.toml) builds [xtask](xtask/src/main.rs)
+from this workspace. Both packages use only the Rust distribution.
+
+The console first verifies the connection and runs two programs with a
+loop recovery between them. At the prompt, try these commands in order.
+
+```text
+sum 42
+peek 80201000 8
+run 02a00513 00100073
+regs
+park-loop
+quit
+```
+
+The sum is 903. Memory holds `87 03 00 00 00 00 00 00` in little-endian
+order. The two hexadecimal instruction words put 42 into x10 and break.
+Check x10 and the stopped PC at 0x80200004. Use `park` to stop a running
+program, `poke 80201000 ab cd` to write two bytes, and `help` for syntax.
+
+| Command | Result |
+| --- | --- |
+| `cargo xtask build` | Produce `build/Positron.exe` on Windows or `build/positron` on Linux |
+| `cargo xtask run` | Build and open the local console |
+| `cargo xtask test` | Run Rust tests and exercise the local release executable |
+| `cargo xtask rv64` | Build the freestanding gate and exercise it in QEMU |
+| `cargo xtask rv64-shell` | Open the same console on the QEMU gate |
+| `cargo xtask check` | Run both `test` and `rv64` |
+| `cargo xtask linux` | Cross-build a static x86-64 `build/positron-linux` |
+
+For QEMU tasks, put `qemu-system-riscv64` on PATH or set `QEMU_RISCV64`
+to its executable path. For the static Linux build, install
+`rustup target add x86_64-unknown-linux-musl`. When cross-compiling,
+set `CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER` to the toolchain's
+`rust-lld` executable if the default linker cannot target Linux.
+
+## Where execution happens
+
+* [main.rs](src/main.rs) runs the [operator](src/operator.rs) and starts
+  the same executable with `gate` as a child. The child exchanges binary
+  PXPT v2 frames on stdin and stdout. A separate client can launch it
+  directly. Use `shell` for scripted console input or `verify` for a
+  noninteractive check. The RV64 modes connect to QEMU's serial port
+  over loopback.
+* Both builds compile [the wire codec](../gate/src/wire.rs) and
+  [the command dispatcher](../gate/src/shared.rs) from the same Rust
+  source. PEEK, POKE, RUN, PARK and REGS use a platform implementation
+  of the Machine trait.
+* [The hosted platform](src/platform.rs) provides one user context and
+  4 MiB of guest memory. The first 4 KiB at 0x80000000 describe the gate
+  and are read-only. Guest RAM extends from 0x80001000 through 0x803fffff.
+  The [RV64I subset interpreter](src/arch/rv64.rs) checks for commands
+  after at most 256 instructions. This lets both host systems run the
+  same guest bytes without granting access to host pointers or devices.
+* [The board implementation](../gate/src/verbs.rs) uses hardware traps,
+  per-hart control and physical memory protection. Privileged operations
+  and Stage II remain specific to the freestanding gate. Use
+  `rv64-shell GATE_ELF` with the executable to operate a prebuilt gate.
+  The [Python editor](../worlds/native/README.md) and research harness
+  are independent of this build.
+
+See the [verification record](../bench/results/HOSTED-GATE.md).

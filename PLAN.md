@@ -4,6 +4,16 @@ Execution plan for `DESIGN.md`. The design is the authority; where this plan and
 
 Ordering rule (from DESIGN.md §14): **research risk first, engineering risk last.** The mind is in the loop from day one; hypervisor-grade work comes at the end. Each milestone ends with a go/no-go review against the falsification criteria (DESIGN.md §13) it feeds.
 
+## Shared Rust gate
+
+- [x] Use one allocation-free PXPT decoder and dispatcher for memory,
+  register, run and park commands on the hosted and RV64 gates. Run the
+  [same Rust operator exercise](hosted/README.md) on Windows, Linux and
+  QEMU RV64. The two hosts interpret a subset of RV64I in private memory.
+- [ ] Port more of the operator, including discovery of target capabilities.
+  Keep privileged operations explicit. The hosted profile lacks Stage II
+  replacement, device routing, hardware isolation and watchdog recovery.
+
 ## Hosted workspace
 
 - [x] [Start in Linux](worlds/native/README.md) without a VM. Keep a
@@ -375,7 +385,7 @@ Exit (DESIGN.md §14 M0): agent pokes+runs `hello` purely through verbs; transcr
 Work items:
 1. `gate/`: boot asm (park harts in `wfi`, PMP-lock gate range, M-mode trap vector), 16550 port driver, frame codec, verb dispatch (all eight verbs — DESIGN.md §4), watchdog via CLINT `mtimecmp`, park/IPI via CLINT MSIP, `route` via `mideleg`/`medeleg` + PLIC claim/enable.
 2. `harness/rig/gateport.py` backend: same verb API, now over the serial port frames; `hello` event carries memory map + hart count + raw DTB pointer.
-3. Protocol golden tests: byte-exact frames checked on both sides — the Python side by unit test, **the Rust side by replaying every golden command case across the wire to the booted gate** (`tests/test_gate_boot.py::TestGateProtocol`). There is **no host-target Rust test**: `cargo test` does not compile in `gate/` and never has (`no_std` has no `test` crate, and `service` calls `send`/`poll`, which are `#[cfg(not(test))]`). See `gate/src/port.rs`. Fuzz the gate's decoder — malformed frames must not wedge it.
+3. Protocol golden tests cover the Python codec, a shared Rust frame and every golden command across the wire to the booted gate (`tests/test_gate_boot.py::TestGateProtocol`). Run `cargo xtask test` for hosted checks.
 4. ~~`recipes/uart-echo`~~ → **`recipes/ecall-reflex`**: QEMU `virt` has one 16550 and the gate's *port* is that UART, so a reflex owning its receive FIFO would eat the operator's own frames. An exception vector is bound instead, which isolates the property better (an echo's rate is bounded by the serial line). Measured at 3.36 M events/s with ~3.7e-06 gate frames per event. `recipes/README.md` names the two proper fixes (goldfish RTC on PLIC 11, or moving the port to a PCI serial the mind enumerates itself).
 5. Sovereignty demo: `workloads/hostile-spin` (S-mode, traps masked as far as S-mode can) — watchdog tick still parks it; operator regains the machine; transcript shows the comeback.
 6. CI: `tools/kloc` gate budget (< 2 kloc) red/green; the golden frames replayed against the booted gate (not `cargo test` — see item 3); replay smoke test.
@@ -645,7 +655,7 @@ Work items:
 
 Exit (DESIGN.md §14 M5): successor entered and finalized with capsule intact; bad successor rolls back; no duplicated authority; budgets green.
 
-Current gate: **3387/4000**, now counting the 40-line linker script. M5 exit is met on the QEMU `virt` reference
+Current gate: **3414/4000**, now counting the 40-line linker script. M5 exit is met on the QEMU `virt` reference
 platform: the local constructor builds and enters one fixed-layout successor
 with exact CPU-memory ownership, the virtio-net owner crosses a tested
 reset-safe continuation boundary, bad successors roll back, and provisional

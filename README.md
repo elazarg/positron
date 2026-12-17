@@ -10,6 +10,19 @@
 `DESIGN.md` is the design and the authority. `PLAN.md` is the execution plan. This file is the
 map of what exists in the tree today, and how to run it.
 
+## Run the Rust gate
+
+Run `cargo xtask run` from this checkout on Windows or Linux. The Rust
+operator starts a separate gate process, loads a program, checks its
+result, interrupts a loop and gives you the console. Try `sum 42` or
+`help`. Use `cargo xtask build` for a standalone `build/Positron.exe`
+on Windows or `build/positron` on Linux. Neither requires Python.
+
+The [hosted gate](hosted/README.md) shares PXPT and five commands with
+the freestanding RV64 gate. Hosted programs run in a bounded RV64I
+interpreter. `cargo xtask check` repeats the exercise with the RV64 gate
+in QEMU. The Python CLI, editor and x86 USB receiver are separate programs.
+
 ## Start with a note
 
 Run `./positron world native` on Linux for an editable workspace in an
@@ -18,7 +31,7 @@ An optional RV64 guest can join while you type. The operator checks
 which provider can hold the next revision and reads the bytes back.
 [Linux walkthrough](worlds/native/README.md)
 
-On Windows, [build and open Positron.exe](worlds/native/README.md#windows)
+On Windows, [build and open Positron-editor.exe](worlds/native/README.md#windows)
 for the same editor with local folder storage. The RV64 guest requires Linux.
 
 Run `./positron world tab --open` for the same operator in a browser tab.
@@ -161,7 +174,7 @@ regression tests. The scored pilots used the earlier supervisor.
 of the gate from the parts tested on smaller processors, MPI ranks,
 independent nodes and a simulated quantum experiment.
 
-Current gate: **3387/4000** lines of Rust, assembly and linker script.
+Current gate: **3414/4000** lines of Rust, assembly and linker script.
 
 The separate x86-64 boot experiment has its own size check. To build
 the removable loader and see its standalone screen under QEMU, run

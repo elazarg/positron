@@ -14,6 +14,9 @@ different destination. An uncertain save changes **Next** to **Check save**.
 
 ## Windows
 
+This builds the Python note editor. For the Rust operator and gate use
+[the hosted build](../../hosted/README.md).
+
 From the project root in PowerShell, use 64-bit Python with Tk. To run
 directly from source, enter `python positron world native --gui`.
 To build a standalone window that includes Python and Tk, run
@@ -21,9 +24,9 @@ To build a standalone window that includes Python and Tk, run
 ```powershell
 python -m venv build/winenv
 build/winenv/Scripts/python.exe -m pip install pyinstaller==6.22.3
-build/winenv/Scripts/python.exe -m PyInstaller --noconfirm --onefile --windowed --name Positron `
+build/winenv/Scripts/python.exe -m PyInstaller --noconfirm --onefile --windowed --name Positron-editor `
   --distpath build --workpath build/pyinstaller --specpath build --paths . tools/positron_windows.pyw
-.\build\Positron.exe
+.\build\Positron-editor.exe
 ```
 
 Double-click the resulting executable or pass `--folder "my notes"`.

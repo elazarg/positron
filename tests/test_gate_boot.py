@@ -300,7 +300,7 @@ class TestGateRecovery(unittest.TestCase):
             (0x1000_1000, deny),   # the port
             (hello.gate_start, open_),
             (hello.gate_start + hello.gate_len, deny),
-            ((2**64 - 1) >> 2 << 2, open_),
+            (2**56 - 4, open_),  # RV64 pmpaddr has 54 bits, in four-byte units
         ]
 
     def test_default_reservations_and_cell_validation(self):
@@ -1106,6 +1106,7 @@ class TestGatePmpCell(GateCase):
 
     def test_invalid_or_gate_overlapping_cells_are_refused(self):
         bad = (
+            (1 << 56) | 12,  # above the RV64 PMP address width
             CELL_BASE | 11,  # smaller than the representation's 4 KiB floor
             (CELL_BASE + 0x1000) | 16,  # not aligned to its encoded 64 KiB size
             0x8000_0000 | 20,  # contains the gate
