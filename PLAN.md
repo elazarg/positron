@@ -9,6 +9,8 @@ Ordering rule (from DESIGN.md §14): **research risk first, engineering risk las
 - [x] [Start in Linux](worlds/native/README.md) without a VM. Keep a
   draft live while attaching and detaching storage. Verify the same
   [save decision](bench/results/WORKSPACE.md) on a folder and RV64 guest.
+- [x] Package the [Windows workspace](worlds/native/README.md#windows)
+  as a standalone executable. Save and reopen numbered local revisions.
 - [x] Run the same operator in a [browser tab](worlds/tab/README.md).
   [Chrome](bench/results/WORKSPACE.md#chrome) kept working after the server
   stopped. The run covered storage lifetimes, a quota refusal and two queued saves.

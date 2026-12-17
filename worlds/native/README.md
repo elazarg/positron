@@ -12,6 +12,39 @@ The [monitor](../../harness/monitor/README.md) shows the last verified
 copy of the current draft under **Now**. **Next save** can name a
 different destination. An uncertain save changes **Next** to **Check save**.
 
+## Windows
+
+From the project root in PowerShell, use 64-bit Python with Tk. To run
+directly from source, enter `python positron world native --gui`.
+To build a standalone window that includes Python and Tk, run
+
+```powershell
+python -m venv build/winenv
+build/winenv/Scripts/python.exe -m pip install pyinstaller==6.22.3
+build/winenv/Scripts/python.exe -m PyInstaller --noconfirm --onefile --windowed --name Positron `
+  --distpath build --workpath build/pyinstaller --specpath build --paths . tools/positron_windows.pyw
+.\build\Positron.exe
+```
+
+Double-click the resulting executable or pass `--folder "my notes"`.
+Use **Attach** to choose a dedicated local folder, type a note and press
+Ctrl+S. Wait for **Verified**. Reopen the app, attach the same folder
+and choose **Open latest**. For terminal commands use
+`python positron world native --terminal`. The RV64 option requires Linux.
+
+The [Windows adapter](../../harness/worlds/native/windows.py) checks
+the folder identity before use. It flushes a temporary file in that folder
+and renames it without replacing an existing revision. A moved or replaced
+folder can require reattachment. Use a trusted folder. These path checks
+cannot prevent another process changing the path during an operation.
+
+On Windows 11 x64 with Python 3.13.6 the packaged window launched from
+outside the checkout. The source editor saved and reopened multilingual
+text. Run `python -m unittest tests.test_native_world tests.test_monitor`
+to check the operator, including a separate process reopening a note,
+revision collisions and folder replacement. Other Windows versions,
+network drives and the optional guest were untested on this host.
+
 ## Try a handoff
 
 1. Start a note. Its first line is the heading. With no storage attached,

@@ -68,22 +68,6 @@ class Folder:
         )
 
 
-def connect(name: str, path: Path):
-    if name == "folder":
-        return Folder(path)
-    if name == "vm":
-        from .guest import Records
-
-        return Records(path)
-    raise ValueError("Use folder or vm")
-
-
 def host():
     """Describe execution available to this process, including CPU affinity."""
     return f"Linux {os.uname().machine}  /  {len(os.sched_getaffinity(0))} logical CPUs"
-
-
-def attach(workspace, name, path):
-    if name in workspace.stores:
-        raise ValueError(f"Detach {name} before replacing it")
-    return workspace.attach(name, connect(name, path.expanduser()))

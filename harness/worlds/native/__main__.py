@@ -1,4 +1,4 @@
-"""Edit a note in this Linux process. Add storage without restarting."""
+"""Edit a note in this process. Add storage without restarting."""
 
 import argparse
 import sys
@@ -6,7 +6,7 @@ from pathlib import Path
 
 from harness.workspace import Workspace
 
-from .linux import attach, host
+from . import WINDOWS, attach, host
 
 HELP = """set TEXT              replace the draft
 append TEXT           add a line
@@ -122,12 +122,14 @@ def main(argv=None):
         "--command", action="append", help="Run one line command (repeatable)"
     )
     args = parser.parse_args(argv)
+    if WINDOWS and args.vm:
+        parser.error("The RV64 guest requires Linux")
     workspace = Workspace()
     try:
         starts = {
             k: path for k, path in (("folder", args.folder), ("vm", args.vm)) if path
         }
-        interactive = sys.stdin.isatty() and not args.command
+        interactive = sys.stdin is not None and sys.stdin.isatty() and not args.command
         if args.gui or (interactive and not args.terminal):
             try:
                 import tkinter as tk

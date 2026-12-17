@@ -9,13 +9,17 @@ from harness.cockpit import scene
 from harness.monitor import COLORS
 from harness.monitor.workspace import report
 
-from .linux import attach, host
+from . import WINDOWS, attach, host
 
 PAPER, SIDE, NAVY = "#fffdf8", "#eff2ed", COLORS["navy"]
 INK, DIM, EDGE, TEAL = "#193438", "#516666", "#d6ded7", "#006958"
 MINT = COLORS["confirmed"]
 SANS, MONO, SERIF = "Lato", "DejaVu Sans Mono", "Liberation Serif"
-NAMES = {"folder": "Linux folder", "vm": "RV64 guest"}
+if WINDOWS:
+    SANS, MONO, SERIF = "Segoe UI", "Consolas", "Georgia"
+    NAMES = {"folder": "Windows folder"}
+else:
+    NAMES = {"folder": "Linux folder", "vm": "RV64 guest"}
 
 
 def label(parent, text, size=14, color=INK, *, weight="normal", face=SANS, **opts):
@@ -246,7 +250,7 @@ class Editor:
         self.route.configure(text=summary.next)
         self.reason.configure(
             text=summary.detail.replace("vm ", "RV64 guest ").replace(
-                "folder ", "Linux folder "
+                "folder ", NAMES["folder"] + " "
             )
         )
         if self.busy:

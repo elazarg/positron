@@ -3,13 +3,14 @@
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 from harness.workspace import Offer, Workspace
-from harness.worlds.native.linux import Folder, attach
+from harness.worlds.native import Folder, attach
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -104,6 +105,23 @@ class Native(unittest.TestCase):
         ):
             self.world.save(b"hello")
 
+    @unittest.skipUnless(os.name == "nt", "Windows rename semantics")
+    def test_windows_folder_rejects_replacement_and_revision_collision(self):
+        path = self.root / "note"
+        store = Folder(path)
+        self.addCleanup(store.close)
+        store.put(1, b"one")
+        with self.assertRaises(FileExistsError):
+            store.put(1, b"two")
+        self.assertEqual(store.read(1), b"one")
+        self.assertEqual(len(list(path.iterdir())), 1)
+        path.rename(self.root / "moved")
+        path.mkdir()
+        with self.assertRaises(OSError):
+            store.put(2, b"two")
+        self.assertFalse(list(path.iterdir()))
+
+    @unittest.skipIf(os.name == "nt", "Linux directory descriptors")
     def test_folder_is_anchored_and_never_replaces_an_existing_revision(self):
         path = self.root / "note"
         store = Folder(path)
@@ -125,6 +143,7 @@ class Native(unittest.TestCase):
         def run(*commands):
             return subprocess.run(
                 [
+                    sys.executable,
                     str(ROOT / "positron"),
                     "world",
                     "native",
@@ -135,10 +154,10 @@ class Native(unittest.TestCase):
                 cwd=self.root,
                 input="\n".join(commands),
                 capture_output=True,
-                text=True,
+                encoding="utf-8",
                 check=True,
                 timeout=10,
-                env={**os.environ, "PATH": "/usr/bin:/bin"},
+                env={**os.environ, "PATH": "/usr/bin:/bin", "PYTHONUTF8": "1"},
             )
 
         run("set Hello", "append κόσμος", "save")

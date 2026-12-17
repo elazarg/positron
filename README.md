@@ -18,6 +18,9 @@ An optional RV64 guest can join while you type. The operator checks
 which provider can hold the next revision and reads the bytes back.
 [Linux walkthrough](worlds/native/README.md)
 
+On Windows, [build and open Positron.exe](worlds/native/README.md#windows)
+for the same editor with local folder storage. The RV64 guest requires Linux.
+
 Run `./positron world tab --open` for the same operator in a browser tab.
 After the page loads, you can stop the server and keep working. Attach
 browser storage to reopen a note in a fresh tab, or tab storage for
