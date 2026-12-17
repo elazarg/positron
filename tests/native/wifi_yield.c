@@ -69,6 +69,16 @@ int main(void) {
         assert(check(good)==slot);
     }
 
+    /* Transfer completion without a stop acknowledgement. */
+    static u32 regs[16];
+    csr=regs;
+    tick=1000;
+    regs[FH]=1;
+    leaf=slot;
+    own=&good;
+    u64 entry=*leaf;
+    assert(retire(1000) && !report.stopped);
+    assert(good.state==QUARANTINED && *leaf==entry && claim());
     /* Only a page the unit has refused the radio may be taken. */
     own=&good;
     for (u32 state=0; state<8; state++) {

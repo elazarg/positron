@@ -1,6 +1,6 @@
 /* Load the cached INIT firmware into the Predator's radio and watch
  * for its ALIVE message. An earlier program left the radio awake with
- * a receive ring and eight reachable pages. Each piece is copied to
+ * a receive ring and seven reachable pages. Each piece is copied to
  * the one page the loader may read. Sections and their order follow
  * Linux v6.12 iwlwifi for this file, which was verified in RAM. */
 #include "wifi_live.h"
@@ -37,7 +37,9 @@ static void start(struct service *api) {
     csr=(void *)(u64)(bar&~15u);
     tick=api->clock;
     (void)flush, (void)sync, (void)command;
-    if (own->magic!=MAGIC || own->state!=QUARANTINED || own->device!=(u64)p[8] ||
+    if (own->root!=(u64)p || *(volatile u64 *)(vtd+8)!=(u64)p ||
+        own->page!=(u64)p[7] || own->requester!=WIFI ||
+        own->magic!=MAGIC || own->state!=QUARANTINED || own->device!=(u64)p[8] ||
         csr[0x28/4]!=0x312 || (csr[GP]&0x19)!=9) return;
     report.stage=1;
     u8 digest[32];
@@ -104,10 +106,13 @@ static void why(u32 *out) {
 /* Stop its DMA and reset it, as wifi_radio.h does. */
 static void quiet(void) {
     csr[RESET]|=0x200;
-    wait(csr+RESET,0x100,0x100,tick);
+    int timeout=wait(csr+RESET,0x100,0x100,tick) || csr[RESET]==~0u;
     csr[RESET]|=0x80;
     wait_ticks(6*tick);
     csr[GP]&=~12u;
+    /* The off switch accepts only a positive stop acknowledgement. */
+    if (timeout) { report.stage=6; return; }
+    ((struct owner *)p[TABLES])->state=STOPPED;
     report.stage=5;
 }
 
@@ -115,7 +120,7 @@ int positron(struct service *api,u32 op,u32 n,u8 *dst,u32 size) {
     if (op==START) { start(api); return 0; }
     if (op==ACTION) return -1;
     if (op!=REPORT) return 0;
-    if (n==14 && size>=4) { put(dst,24); put(dst+2,0); return 4; }
+    if (n==14 && size>=4) { put(dst,27); put(dst+2,0); return 4; }
     if (n==28 && size>=128 && report.stage>=3 && report.stage<5) { why((u32 *)dst); return 128; }
     /* The second receive buffer, for a second message. */
     if (n==29 && size>=128 && report.stage>=3) { copy(dst,(const u8 *)p[12],128); return 128; }

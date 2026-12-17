@@ -70,7 +70,7 @@ static void begin(u64 bus) {
 /* Stop its DMA and reset it. Zero when the device confirmed the stop. */
 static int quiet(void) {
     csr[RESET]|=0x200;
-    int r=wait(csr+RESET,0x100,0x100,tick);
+    int r=wait(csr+RESET,0x100,0x100,tick) || csr[RESET]==~0u;
     csr[RESET]|=0x80;
     wait_ticks(6*tick);
     csr[GP]&=~12u;

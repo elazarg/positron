@@ -9,7 +9,7 @@ from bench import wifi_board as board
 from bench import wifi_wake as wake
 from bench.x86_ble import check
 
-HEADER_SHA = "08e82c7f99d1333ff3a2266441920af7c2ebfe0bbcbd238a062a562b35598f73"
+HEADER_SHA = "1a5aa20d975aa9ef12c5ab909e69e1b6575e100425637e77a92ca3989cfe1783"
 STEPS = [
     "stage",
     "step",
@@ -29,9 +29,10 @@ ADOPTED = dict.fromkeys(STEPS, 0) | {"stage": 1, "enabled": 1}
 # A deadline of zero found the read still running. Nothing else happened.
 RESERVED = ADOPTED | {"stage": 2, "timeout": 1, "busy": 1}
 # Hardware decides these. The host records them without requiring a value.
-OBSERVED = ("busy", "stopped", "stale")
+OBSERVED = ("busy", "stale")
 REUSED = ADOPTED | {
     "stage": 3,
+    "stopped": 1,
     "revoked": 2,
     "fault": READ_REFUSED,
     "claimed": 1,
@@ -72,7 +73,7 @@ async def observe(tmp, op, key, platform):
     raw, meta = board.template(
         tmp,
         source.with_suffix(".c"),
-        22,
+        26,
         HEADER_SHA,
         includes=(source.with_name("wifi_live.h"), source.with_name("wifi_radio.h")),
     )

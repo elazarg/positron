@@ -1,8 +1,7 @@
 /* The Predator's radio makes its first transfers, behind translation
  * an earlier program left on. It may read its one page. A read of the
  * next page must be refused. No firmware runs. The radio is reset
- * after each read and before this program returns its report. The
- * host may instead ask for translation to be turned off again. */
+ * after each read and before this program returns its report. Translation stays on. */
 #include "wifi_live.h"
 #include "wifi_radio.h"
 
@@ -43,7 +42,7 @@ static void start(struct service *api) {
     report.status=vtd[7];
     report.gp=vtd[0x34/4];
     if (report.status>>30!=3 || report.gp || !adopt((void *)p[TABLES],p)) return;
-    (void)flush, (void)sync; /* this program changes no table */
+    (void)flush, (void)sync, (void)command; /* this program changes no table */
     report.stage=2;
     if (board==1 && !radio(api)) report.stage=3;
 }
@@ -73,18 +72,10 @@ int positron(struct service *api,u32 op,u32 n,u8 *dst,u32 size) {
     if (op==START) { start(api); return 0; }
     if (op==ACTION) return -1;
     if (op!=REPORT) return 0;
-    if (n==14 && size>=4) { put(dst,21); put(dst+2,0); return 4; }
-    if (n<24 || n>26 || size<sizeof(report)) return -1;
+    if (n==14 && size>=4) { put(dst,25); put(dst+2,0); return 4; }
+    if (n<24 || n>25 || size<sizeof(report)) return -1;
     /* One probe for each activation. A repeated read repeats nothing. */
     if (n==25 && report.stage==3) probe();
-    /* Leave the unit as the first program found it. No record, no fault. */
-    if (n==26 && report.stage && !report.off) {
-        if (csr) quiet();
-        ((struct owner *)p[TABLES])->magic=0;
-        report.off=1+!command(TE,0,WAIT*tick);
-        faults()[3]=1u<<31;
-        vtd[0x34/4]=1;
-    }
     if (report.stage) report.flags=(report.flags&7)|vtd[7]>>31<<3;
     copy(dst,(const u8 *)&report,sizeof(report));
     return sizeof(report);

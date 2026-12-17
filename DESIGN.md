@@ -309,6 +309,13 @@ was empty and the cause came from the radio's own error tables. A
 bring-up program should be able to read those before it resets the
 device.
 
+A reset request alone gives the next program no evidence that the
+radio acknowledged a DMA stop. The [revised shutdown](bench/WIFI.md#checking-the-dma-stop)
+leaves the firmware record quarantined until that acknowledgement and
+the reset sequence. A separate program checks the record and drains
+the unit before it switches off translation. This still relies on
+cooperative signed programs. It does not prove a late write was denied.
+
 **Direct Bluetooth experiment.** The [shared x86 image](gate/x86/ble/README.md)
 tests how little machinery can support repeated program changes over one
 physical link. The loader reads optional local radio inputs and measures

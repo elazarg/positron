@@ -16,7 +16,7 @@ from bench import wifi_wake as wake
 from bench.x86_ble import check
 
 RING_SHA = "e3deeef4cb64010f8eaf58b5444a3dc9ead14370bb16a28a7bdbe3e7c49b9ff1"
-LOAD_SHA = "5bf1d92e9c5562657dabc77dd6c9c53451dbe88b923f72b11b3ca0f664a7f170"
+LOAD_SHA = "e6a62ef6702ca26850b9cbd8c781f32e0a695bf7cc6d25a48cbe4029982e3ccf"
 RING = ["stage", "step", "hw", "gp", "dma", "active", "general", "faults", "enabled"]
 LOAD = [
     "stage",
@@ -187,7 +187,11 @@ async def feed(op, physical):
     finally:
         # Whatever happened, stop the radio and reset it.
         last = load((await op.request(offset=27)).data)
-        check(last["stage"] in (0, 5), f"Radio not reset {last}")
+        check(last["stage"] != 6, "DMA stop timed out, pages quarantined")
+        check(
+            last["stage"] == 5 or not (last["stage"] or idle["stage"]),
+            f"Radio not reset {last}",
+        )
 
 
 async def observe(tmp, op, key, platform, bare=False):
@@ -214,15 +218,17 @@ async def observe(tmp, op, key, platform, bare=False):
         )
         result["ring"] = {"build": meta, "radio": seen, **times}
         raw, meta = board.template(
-            tmp, source.with_suffix(".c"), 24, LOAD_SHA, includes=(live,)
+            tmp, source.with_suffix(".c"), 27, LOAD_SHA, includes=(live,)
         )
         seen, times = await board.trial(
             op, board.signed(key, raw), prior, collect=lambda op: feed(op, physical)
         )
         result["load"] = {"build": meta, **seen, **times}
+        if physical:
+            result["stop_confirmed"] = True
     finally:
-        # Leave the unit as it was found, whatever the radio did.
-        raw, _ = wake.program(tmp)
+        # The switch itself refuses an unconfirmed or interrupted shutdown.
+        raw, _ = wake.program(tmp, off=True)
         await board.trial(
             op,
             board.signed(key, raw),

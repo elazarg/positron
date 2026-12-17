@@ -25,6 +25,11 @@ from bench import wifi_yield as retire
 from harness import x86_ble as ble
 from tools import build_x86, touch_observer, x86_radio
 
+# Physical evidence and its paired guest runs were taken at b21f36b.
+WAKE_21 = "a5c397c98ab2ce89588a72a548c4acffd56582176b491918777f6b4d5461e323"
+YIELD_22 = "08e82c7f99d1333ff3a2266441920af7c2ebfe0bbcbd238a062a562b35598f73"
+LOAD_24 = "5bf1d92e9c5562657dabc77dd6c9c53451dbe88b923f72b11b3ca0f664a7f170"
+
 
 class Wifi(unittest.TestCase):
     def test_update_size_is_not_an_action_size(self):
@@ -49,6 +54,8 @@ class Wifi(unittest.TestCase):
                 "wifi_retire.c",
                 "wifi_units.c",
                 "wifi_yield.c",
+                "wifi_load.c",
+                "wifi_off.c",
             ):
                 exe = Path(d) / "test"
                 subprocess.run(
@@ -252,7 +259,7 @@ class Wifi(unittest.TestCase):
 
         for name in ("wifi-wake-physical", "wifi-wake-repeat"):
             report = read(name)
-            common(report, wake.HEADER_SHA, "wifi-wake-kvm")
+            common(report, WAKE_21, "wifi-wake-kvm")
             radio = report["radio"]
             self.assertTrue(report["confined"] and wake.confined(radio))
             self.assertTrue(radio["translation"])
@@ -265,14 +272,14 @@ class Wifi(unittest.TestCase):
         expected = retire.KEPT | {"busy": 1, "stopped": 1, "stale": 1}
         for name in ("wifi-yield-physical", "wifi-yield-repeat"):
             report = read(name)
-            common(report, retire.HEADER_SHA, "wifi-yield-kvm")
+            common(report, YIELD_22, "wifi-yield-kvm")
             steps = report["steps"]
             self.assertEqual(steps["reserved"], retire.RESERVED)
             self.assertEqual(steps["kept"], expected)
             self.assertEqual(steps["reused"], expected | {"stage": 3, "late": 0})
         for name in ("wifi-wake-off", "wifi-wake-off-repeat"):
             report = read(name)
-            common(report, wake.HEADER_SHA, "wifi-wake-kvm")
+            common(report, WAKE_21, "wifi-wake-kvm")
             radio = report["radio"]
             # The retired record is no longer the radio's. Only the switch ran.
             self.assertEqual((radio["stage"], radio["off"]), (1, "yes"))
@@ -303,7 +310,7 @@ class Wifi(unittest.TestCase):
 
         def common(report, guest):
             self.assertEqual(report["platform"], "physical")
-            for part, header in (("ring", load.RING_SHA), ("load", load.LOAD_SHA)):
+            for part, header in (("ring", load.RING_SHA), ("load", LOAD_24)):
                 build = report[part]["build"]
                 self.assertEqual(build["header_sha256"], header)
                 self.assertEqual(build, read(guest)[part]["build"])
@@ -438,6 +445,33 @@ class Wifi(unittest.TestCase):
             (138, 548520, 11),
         )
 
+    def test_shutdown_guests(self):
+        path = touch_observer.MANIFEST.parent / "wifi-stop-guests.json"
+        rows = json.loads(path.read_bytes())
+        headers = {
+            "wake": wake.HEADER_SHA,
+            "wake-off": wake.OFF_SHA,
+            "yield": retire.HEADER_SHA,
+            "load": load.LOAD_SHA,
+            "load-bare": load.LOAD_SHA,
+        }
+        self.assertCountEqual(
+            [(r["accel"], r["trial"]) for r in rows],
+            [(a, t) for a in ("kvm", "tcg") for t in headers],
+        )
+        for row in rows:
+            trial = row["trial"]
+            self.assertEqual(row["header_sha256"], headers[trial])
+            self.assertLessEqual(row["handoff_lines"], 4000)
+            self.assertTrue(row["restored"] and row["screen_checked"])
+            if trial.startswith("load"):
+                self.assertTrue(row["translation_off"])
+                self.assertFalse(row["alive"] or row["stage"])
+            elif trial == "yield":
+                self.assertIsNone(row["steps"])
+            else:
+                self.assertEqual(row["translation"], trial == "wake")
+
     def test_guest_evidence(self):
         for accel in ("kvm", "tcg"):
             for kind, header in (
@@ -446,9 +480,9 @@ class Wifi(unittest.TestCase):
                 ("cache", cache.HEADER_SHA),
                 ("units", units.HEADER_SHA),
                 ("guard", guard.HEADER_SHA),
-                ("wake", wake.HEADER_SHA),
-                ("wake-off", wake.HEADER_SHA),
-                ("yield", retire.HEADER_SHA),
+                ("wake", WAKE_21),
+                ("wake-off", WAKE_21),
+                ("yield", YIELD_22),
             ):
                 path = touch_observer.MANIFEST.parent / f"wifi-{kind}-{accel}.json"
                 row = json.loads(path.read_bytes())
@@ -647,6 +681,14 @@ class Load(unittest.IsolatedAsyncioTestCase):
 
     async def test_feed_always_resets(self):
         for message, pages in (
+            (
+                "stop timed out",
+                {24: [self.report(2)], 25: [self.report(3)], 27: [self.report(6)]},
+            ),
+            (
+                "not reset",
+                {24: [self.report(2)], 25: [self.report(3)], 27: [self.report(0)]},
+            ),
             ("not ready", {24: [self.report(1)], 27: [self.report(5)]}),
             ("not ready", {24: [self.report(0)], 27: [self.report(0)]}),
             (
@@ -703,6 +745,30 @@ class Load(unittest.IsolatedAsyncioTestCase):
         ):
             with self.assertRaisesRegex(ValueError, message):
                 await run(pages, physical, False)
+
+
+class Shutdown(unittest.IsolatedAsyncioTestCase):
+    async def test_switch_requires_a_known_record(self):
+        def response(stage, off=0, step=0):
+            flags = 8 if off != 2 else 0
+            return SimpleNamespace(
+                data=struct.pack("<8I", stage, step, off, 0, 0, 0, 0, flags) + bytes(96)
+            )
+
+        for stage in (0, 1, 2, 5):
+            op = SimpleNamespace(request=AsyncMock(return_value=response(stage)))
+            with self.assertRaisesRegex(ValueError, "Unverified shutdown"):
+                await wake.probe(op, True, True)
+            op.request.assert_awaited_once_with(offset=24)
+        for end in (response(4, 1), response(3, 2), response(4, 2, 1)):
+            op = SimpleNamespace(request=AsyncMock(side_effect=[response(4), end]))
+            with self.assertRaisesRegex(ValueError, "Shutdown unverified"):
+                await wake.probe(op, True, True)
+        for stage in (3, 4):
+            op = SimpleNamespace(
+                request=AsyncMock(side_effect=[response(stage), response(stage, 2)])
+            )
+            self.assertFalse((await wake.probe(op, True, True))["translation"])
 
 
 class Wake(unittest.TestCase):
@@ -775,7 +841,6 @@ class Retire(unittest.IsolatedAsyncioTestCase):
         # What the hardware decides is recorded either way.
         for changes in (
             {"p26_stale": 2, "p27_stale": 2},
-            {"p26_stopped": 0, "p27_stopped": 0},
             {"p26_busy": 0, "p27_busy": 0},
         ):
             await self.run_steps(self.pages(**changes))
@@ -790,6 +855,7 @@ class Retire(unittest.IsolatedAsyncioTestCase):
             {"p25_claimed": 1},
             {"p25_revoked": 2},
             {"p26_timeout": 1},
+            {"p26_stopped": 0, "p27_stopped": 0},
             {"p26_revoked": 1},
             {"p26_revoked": 0},
             {"p26_fault": 0xA3 | 5 << 16},

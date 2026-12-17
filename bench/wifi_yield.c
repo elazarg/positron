@@ -36,11 +36,12 @@ static int retire(u64 deadline) {
     own->state=QUARANTINED;
     if (wait(csr+FH,1,1,deadline)) return -1;
     report.stopped=!quiet();
+    if (!report.stopped) return -1;
     *leaf=0;
     sync(leaf,8);
     p[7][0]+=16;
     report.stale=attempt();
-    if (flush(WAIT*tick)) return -1;
+    if (!report.stale || flush(WAIT*tick)) return -1;
     p[7][0]+=16;
     report.revoked=attempt();
     if (report.revoked!=2) return -1;
@@ -79,7 +80,7 @@ int positron(struct service *api,u32 op,u32 n,u8 *dst,u32 size) {
     if (op==START) { start(api); return 0; }
     if (op==ACTION) return -1;
     if (op!=REPORT) return 0;
-    if (n==14 && size>=4) { put(dst,22); put(dst+2,0); return 4; }
+    if (n==14 && size>=4) { put(dst,26); put(dst+2,0); return 4; }
     if (n<24 || n>27 || size<sizeof(report)) return -1;
     /* A repeated read must not repeat a step. */
     if (n==25 && report.stage==1) yield(0);

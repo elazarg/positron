@@ -79,8 +79,8 @@ recorded, with zero retries.
    into host memory. The first is ALIVE: 76 bytes, status 0xCAFE,
    firmware 46.7e3e4b69. It names the same error tables as the
    firmware file.
-4. The unit recorded no fault. Every access the running firmware made
-   went to its seven pages.
+4. The unit recorded no fault with seven pages mapped. No refused
+   write by running firmware was observed.
 5. Without one register write the firmware stops instead. A
    [third run](#the-firmwares-alive-message) left that write out and
    read error 0x1044 from the radio's own error table.
@@ -91,7 +91,12 @@ This is the firmware's first message and nothing more. The host sent
 no command, ran no calibration and loaded no runtime image. All of it
 ran on one boot.
 
-**Next task — the first command.** Set up the send side, give the
+**Next check — confirm the DMA stop on hardware.** The recorded
+firmware trials requested a stop and then reset the radio. They did
+not report whether it acknowledged the stop. The [revised shutdown](#checking-the-dma-stop)
+has run in tests and guests only.
+
+**Next radio task — the first command.** Set up the send side, give the
 running INIT firmware one command and collect its reply. Repeat ALIVE
 after a cold boot, which means resending the firmware (about five
 minutes). Retiring the pages of a radio whose firmware is running is
@@ -476,8 +481,8 @@ These results have limits. This program leaves the radio alone. The
 controller is the only other requester known to have used the unit
 while it translated. The other 20 functions were not exercised. Only
 the guests had a screen check. The program refuses to run while
-translation is on. The next program carries the switch that turns it
-off. The root pointer and the tables stay in RAM until the Predator
+translation is on. The [shutdown program](#checking-the-dma-stop) now carries the off
+switch. The root pointer and the tables stay in RAM until the Predator
 restarts. A restart also clears the cached firmware.
 
 ### The radio's first transfers
@@ -528,10 +533,10 @@ differs from the other page.
 
 A [fifth program](wifi_yield.c) is the Predator's counterpart of the
 [guest replacement](#retiring-a-page-in-qemu). It adopts the same
-record. The host triggers each step by reading a report page and
-[checks every field](wifi_yield.py) except three it leaves to the
-hardware: whether the radio confirmed the stop, the outcome of the
-read before the flush, and one leftover status bit.
+record. The host triggers each step by reading a report page. In the recorded
+version, it allowed either stop result, either outcome of the read
+before the flush and one variable status bit. The [current host](wifi_yield.py)
+requires a confirmed stop.
 
 | Step | Result in the [first](results/x86-touch/wifi-yield-physical.json) and [second](results/x86-touch/wifi-yield-repeat.json) runs |
 |---|---|
@@ -550,9 +555,9 @@ before the flush is a control. On this hardware, as in QEMU, clearing
 the entry alone was insufficient. Each trial lasted about 1.4 s with
 zero retries.
 
-The fourth program carries the switch that ends a cycle. With `--off`
-it resets the radio, voids the record, turns translation off and
-clears the recorded fault. [Both](results/x86-touch/wifi-wake-off.json)
+In these recorded runs the fourth program carried the switch that ended
+a cycle. With `--off` it voided the retired record, turned translation off and
+cleared the recorded fault. [Both](results/x86-touch/wifi-wake-off.json)
 [runs](results/x86-touch/wifi-wake-off-repeat.json) reported
 translation off. The [second cycle](results/x86-touch/wifi-guard-repeat.json)
 began from a unit with only its root pointer set and no fault. A
@@ -658,8 +663,8 @@ These results have limits. ALIVE is only the firmware's first
 message. The host sent no command. The send side is not set up, and
 the calibration, the radio's stored settings and the runtime image
 are untouched. The firmware ran for under two seconds, or eighteen in
-the failing case, before the reset. No access was refused because the
-firmware attempted none outside its pages. A refused write by running
+the failing case, before the reset. There was no recorded
+access fault. A refused write by running
 firmware is still unseen. The cycle ends by resetting the radio and
 turning translation off. It does not retire the seven pages. Each
 buffer is listed twice, which only suits a first message. The meaning
@@ -669,6 +674,52 @@ of that write were not separated. The messages and
 error tables are the program's reading of host RAM and of the radio.
 Nothing outside the Predator witnessed them. Every run was on one
 boot, with firmware sent hours earlier and verified again each time.
+
+### Checking the DMA stop
+
+The physical wake, retirement and ALIVE measurements above used the
+programs at `b21f36b`. They remain evidence for those builds. The
+two recorded retirements did report a stop before clearing the
+mapping. The code allowed retirement even if that check failed.
+The later firmware trial discarded the result of the stop request.
+Its cleanup could turn off translation even if the loader had never
+run. The ring had already changed the ownership record, so the old
+switch could skip the radio entirely.
+
+The [stop request and acknowledgement](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/iwl-csr.h#L207-L213)
+are separate bits. The revised programs distinguish them.
+
+- Generation 25 probes the loader. Only a separate program can switch
+  off translation after the probe.
+- Generation 26 requires the initial transfer to finish and the radio
+  to acknowledge its stop before removing the entry. A timeout leaves
+  the page quarantined and a claim fails. A missing control read also
+  prevents the claim.
+- Generation 27 requests the stop and issues the reset even on a
+  timeout. Only an acknowledged stop marks the record `STOPPED`.
+  Stage 6 means the stop was unconfirmed. The pages remain quarantined.
+- [Generation 28](wifi_off.c) checks the root and ownership record.
+  It requires `STOPPED` for a firmware ring and requests a fresh stop
+  for a single loader page, even after retirement. It drains the unit
+  before asking to disable translation and retains the record on failure.
+  Its guest path requires the original mapping and has no radio.
+
+[Ten guest runs](results/x86-touch/wifi-stop-guests.json) used the
+wake, wake-off, yield, load and bare load commands below on both
+accelerators. The record extracts the changed program's build and
+timing, the state and dashboard checks. Both guests refused radio work
+and exercised the switch. The native tests for [loading](../tests/native/wifi_load.c),
+[shutdown](../tests/native/wifi_off.c) and [retirement](../tests/native/wifi_yield.c)
+cover a missing acknowledgement, an all-ones read, an interrupted
+ring, a failed drain and refusal to reuse a page. Run
+`python3 -m unittest tests.test_wifi_board` to repeat them.
+
+No revised program has run on the Predator. A fresh stop after an
+already reset radio may time out. A stop acknowledgement and drain
+still leave the late-write and seven-page retirement tests open.
+If shutdown is unverified, leave the pages reserved. Do not force
+translation off or start another cycle. Inspect the failure before
+recovery. A restart loses the firmware cache.
 
 ### Repeat the trials
 
@@ -754,10 +805,11 @@ uv run --offline --no-project --with bleak==3.1.0 python -m harness.x86_touch "$
 
 The ALIVE command is a whole cycle by itself. It needs translation
 off and the firmware cached, which the `--limit 0` command below
-checks. It must report `alive` and `translation_off` true and
-`load.seen.fault_status` zero. With `--bare` it must instead report
-`stopped` true. If a run ends early with translation still on, the
-`wifi_wake --off` command above resets the radio and turns it off.
+checks. Require `stop_confirmed` and `translation_off` true and
+`load.seen.fault_status` zero. Expect `alive` true on a normal run.
+With `--bare` expect `stopped` true for the firmware error. That field
+is independent of the DMA stop acknowledgement. An interrupted ring
+can leave translation on. Follow the [shutdown guidance](#checking-the-dma-stop).
 
 ```sh
 uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_load --session "$session"

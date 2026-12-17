@@ -14,7 +14,8 @@ from bench import wifi_guard as guard
 from bench.x86_ble import check
 from harness import x86_boot
 
-HEADER_SHA = "a5c397c98ab2ce89588a72a548c4acffd56582176b491918777f6b4d5461e323"
+HEADER_SHA = "c8550bda6569008da46eab03b3f2bd76676afd5274a460b4535ba6640a40ff71"
+OFF_SHA = "d9d17eb9abe147b78984a974d4501d573c4be5077d834fa3c3ddca494de96614"
 HEAD = ["stage", "step", "off", "hw", "gp", "status", "reset", "flags"]
 TRY = ["ended", "cause", "dma", "channel", "micros", "ram", "fault_status", "fault"]
 
@@ -88,9 +89,20 @@ def confined(seen):
 async def probe(op, physical, off):
     idle = decode((await op.request(offset=24)).data)
     if off:
-        check(idle["stage"] and idle["off"] == "no", f"No unit to turn off {idle}")
+        check(
+            idle["stage"] in ((3, 4) if physical else (2,))
+            and idle["translation"]
+            and idle["off"] == "no",
+            "Unverified shutdown. Keep translation on and pages reserved.",
+        )
         seen = decode((await op.request(offset=26)).data)
-        check(seen["off"] == "yes" and not seen["translation"], f"Still on {seen}")
+        check(
+            seen["stage"] == idle["stage"]
+            and not seen["step"]
+            and seen["off"] == "yes"
+            and not seen["translation"],
+            f"Shutdown unverified {seen}",
+        )
         return seen
     if not physical:
         check(idle["stage"] == 2 and idle["translation"], f"Not adopted {idle}")
@@ -101,13 +113,13 @@ async def probe(op, physical, off):
     return decode((await op.request(offset=25)).data)
 
 
-def program(tmp):
+def program(tmp, off=False):
     source = Path(__file__)
     return board.template(
         tmp,
-        source.with_suffix(".c"),
-        21,
-        HEADER_SHA,
+        source.with_name("wifi_off.c") if off else source.with_suffix(".c"),
+        28 if off else 25,
+        OFF_SHA if off else HEADER_SHA,
         includes=(source.with_name("wifi_live.h"), source.with_name("wifi_radio.h")),
     )
 
@@ -140,7 +152,7 @@ async def observe(tmp, op, key, platform, off=False):
     before = await board.state(op)
     if not physical:
         await prepare(tmp, op, key, prior)
-    raw, meta = program(tmp)
+    raw, meta = program(tmp, off)
     seen, times = await board.trial(
         op, board.signed(key, raw), prior, collect=lambda op: probe(op, physical, off)
     )

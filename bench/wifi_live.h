@@ -3,7 +3,7 @@
 #include "touch/pad.h"
 
 enum { WIFI=0xa3, TE=1u<<31, ROOT=1u<<30, KEEP=0x96ffffff, WAIT=1200, TABLES=9,
-       HELD=1, QUARANTINED, FREE, MAGIC=0x324e574f }; /* OWN2 */
+       HELD=1, QUARANTINED, FREE, STOPPED, MAGIC=0x324e574f }; /* OWN2 */
 static volatile u32 *vtd;
 
 /* Written beside the tables. It outlives the bank that wrote it.
