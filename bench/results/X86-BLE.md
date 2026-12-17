@@ -2080,6 +2080,17 @@ translation off, and a [fresh connection](x86-touch/wifi-load-reconnect.json)
 returned generation 12. The host sent the radio no command. See the
 [limits](../WIFI.md#the-firmwares-alive-message).
 
+On generation 13 the firmware then [answered one command](../WIFI.md#the-first-command).
+[Four cycles](x86-touch/wifi-command-physical.json) are recorded.
+Two left the send queue's write pointer at zero and got no reply in
+200 ms. Two sent a four-byte read of the firmware's cached settings
+and got the matching reply, 0x00001135, after 69 µs. An earlier
+build mapped the command page read-only. The remapper refused the
+radio's write to it and the off switch would not clear that fault.
+The same file holds the read-only inspection, the acknowledgement
+and the shutdown that followed. [Both guests](x86-touch/wifi-command-guests.json)
+ran all four commands without a radio.
+
 ### Ganglion progress
 
 The [progress protocol](../../protocols/progress.md) publishes an

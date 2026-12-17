@@ -1,0 +1,1054 @@
+{
+  "refused": {
+    "inspection": {
+      "platform": "physical",
+      "build": {
+        "receiver": "972b8c7e5cd34114",
+        "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+        "trial": 32,
+        "header_sha256": "0b516fd71969571f3b857ee5535362e168e9d4608d53bb86a8556501773eec1b",
+        "handoff_lines": 3873
+      },
+      "inspection": {
+        "board": 1,
+        "status": "c0000000",
+        "faults": 2,
+        "root": 1,
+        "state": 4,
+        "mappings": 14,
+        "page": "140215000",
+        "record": "80000005000000a3",
+        "cmd": "140215000",
+        "tfd": "140216000",
+        "kw": "140214000",
+        "closed": 3,
+        "id": 3,
+        "response": [
+          "38000010",
+          "00000188",
+          "00040000",
+          "00000001",
+          "00001135"
+        ],
+        "writable": "00000000011111",
+        "cleared": 0,
+        "changed": 0,
+        "first": 0
+      },
+      "fault": {
+        "pending": true,
+        "access": "write",
+        "reason": 5,
+        "requester": "00a3",
+        "at_command_page": true
+      },
+      "command_page": {
+        "request_intact": true,
+        "hex": "88010000080000000000010000000400000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "retries": 0,
+      "bytes": 1832,
+      "upload_s": 0.585,
+      "trial_s": 1.02
+    },
+    "acknowledge": {
+      "platform": "physical",
+      "build": {
+        "receiver": "972b8c7e5cd34114",
+        "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+        "trial": 32,
+        "header_sha256": "0b516fd71969571f3b857ee5535362e168e9d4608d53bb86a8556501773eec1b",
+        "handoff_lines": 3873
+      },
+      "inspection": {
+        "board": 1,
+        "status": "c0000000",
+        "faults": 2,
+        "root": 1,
+        "state": 4,
+        "mappings": 14,
+        "page": "140215000",
+        "record": "80000005000000a3",
+        "cmd": "140215000",
+        "tfd": "140216000",
+        "kw": "140214000",
+        "closed": 3,
+        "id": 3,
+        "response": [
+          "38000010",
+          "00000188",
+          "00040000",
+          "00000001",
+          "00001135"
+        ],
+        "writable": "00000000011111",
+        "cleared": 0,
+        "changed": 0,
+        "first": 0
+      },
+      "fault": {
+        "pending": true,
+        "access": "write",
+        "reason": 5,
+        "requester": "00a3",
+        "at_command_page": true
+      },
+      "command_page": {
+        "request_intact": true,
+        "hex": "88010000080000000000010000000400000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "acknowledged": {
+        "cleared": 1,
+        "faults": 0
+      },
+      "retries": 0,
+      "bytes": 1832,
+      "upload_s": 0.676,
+      "trial_s": 1.305
+    },
+    "shutdown": {
+      "platform": "physical",
+      "build": {
+        "receiver": "972b8c7e5cd34114",
+        "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+        "trial": 28,
+        "header_sha256": "d9d17eb9abe147b78984a974d4501d573c4be5077d834fa3c3ddca494de96614",
+        "handoff_lines": 3904
+      },
+      "radio": {
+        "stage": 4,
+        "step": 0,
+        "off": "yes",
+        "hw": "00000000",
+        "gp": "00000000",
+        "status": "c0000000",
+        "reset": "00000000",
+        "stop_confirmed": [
+          false,
+          false,
+          false
+        ],
+        "translation": false
+      },
+      "turned_off": true,
+      "bytes": 2152,
+      "upload_s": 0.796,
+      "trial_s": 1.11,
+      "restored": true,
+      "view_selection_and_mouse_preserved": true,
+      "retries": 0
+    },
+    "reconnect": {
+      "source": "972b8c7e5cd34114",
+      "retries": 0,
+      "media": 0,
+      "generation": 13,
+      "trial": 0,
+      "staged": 0,
+      "enabled": 1,
+      "digest": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468"
+    }
+  },
+  "controls": [
+    {
+      "platform": "physical",
+      "mode": "no-kick",
+      "ring": {
+        "build": {
+          "receiver": "972b8c7e5cd34114",
+          "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+          "trial": 30,
+          "header_sha256": "a5332149559c2231c44a5d05c5b89cd94f6cc59d7916c5da77c61a495d810e39",
+          "handoff_lines": 3953
+        },
+        "radio": {
+          "stage": 4,
+          "step": 0,
+          "hw": "00c89002",
+          "gp": "0804000d",
+          "dma": "87940000",
+          "active": "00010001",
+          "general": "f0000000",
+          "faults": 0,
+          "enabled": 1
+        },
+        "bytes": 2904,
+        "upload_s": 1.035,
+        "trial_s": 0.735
+      },
+      "load": {
+        "build": {
+          "receiver": "972b8c7e5cd34114",
+          "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+          "trial": 31,
+          "header_sha256": "bc551a14cc928c34bf85755ec4528b852c02e40896aa7234d3e181cd8f0e465c",
+          "handoff_lines": 4000
+        },
+        "loaded": {
+          "stage": 4,
+          "section": 9,
+          "offset": 57344,
+          "closed": 0,
+          "cause": "00000000",
+          "dma": "00000000",
+          "fault_status": 0,
+          "boot1": "00000000",
+          "boot2": "00000000",
+          "gp": "00000000"
+        },
+        "polls": 1,
+        "trail": [
+          [
+            1,
+            "88000001"
+          ]
+        ],
+        "seen": {
+          "stage": 4,
+          "section": 9,
+          "offset": 57344,
+          "closed": 2,
+          "cause": "88000001",
+          "dma": "40010001",
+          "fault_status": 0,
+          "boot1": "00000003",
+          "boot2": "00002328",
+          "gp": "0804000d",
+          "message": {
+            "bytes": 76,
+            "command": 1,
+            "group": 0,
+            "sequence": "c000",
+            "status": "cafe",
+            "flags": "0000",
+            "firmware": "46.7e3e4b69",
+            "lmac_error_table": "0046f3e0",
+            "scheduler_base": "00817080",
+            "umac_error_table": "008800c4",
+            "kind": "alive",
+            "hex": "48000020010000c0feca00002e000000694b3e7e0009000034110228e0f3460068c64500e8fe4600a8148000243980008070810000000000000000000000000019000000c4008800b88744c000000000"
+          }
+        },
+        "second": {
+          "bytes": 28,
+          "command": 177,
+          "group": 0,
+          "sequence": "c001"
+        },
+        "command": {
+          "stage": 3,
+          "before": 2,
+          "baseline": 2,
+          "after": 2,
+          "id": 0,
+          "sent": 0,
+          "elapsed_us": 200000,
+          "faults": 0,
+          "sched": "00817080",
+          "read": "00000000",
+          "write": "00000000",
+          "status": "0000009f",
+          "gp": "0804000d",
+          "cause": "88000001",
+          "dma": "40010001",
+          "error": "00000000",
+          "passed": true
+        },
+        "bytes": 4164,
+        "upload_s": 1.5,
+        "trial_s": 2.58
+      },
+      "stop_confirmed": true,
+      "shutdown": {
+        "build": {
+          "receiver": "972b8c7e5cd34114",
+          "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+          "trial": 28,
+          "header_sha256": "d9d17eb9abe147b78984a974d4501d573c4be5077d834fa3c3ddca494de96614",
+          "handoff_lines": 3904
+        },
+        "radio": {
+          "stage": 4,
+          "step": 0,
+          "off": "yes",
+          "hw": "00000000",
+          "gp": "00000000",
+          "status": "c0000000",
+          "reset": "00000000",
+          "stop_confirmed": [
+            false,
+            false,
+            false
+          ],
+          "translation": false
+        },
+        "bytes": 2152,
+        "upload_s": 0.795,
+        "trial_s": 1.02
+      },
+      "alive": true,
+      "translation_off": true,
+      "restored": true,
+      "view_selection_and_mouse_preserved": false,
+      "retries": 0,
+      "progress": [
+        {
+          "event": {
+            "v": 1,
+            "seq": 1,
+            "source": "Wi-Fi",
+            "state": "running",
+            "now": "Queue control",
+            "evidence": "Predator",
+            "next": "Check DMA stop"
+          },
+          "utc": "2026-12-17T13:14:31Z",
+          "bytes": 96,
+          "effect": "applied",
+          "generation": 13,
+          "wifi_card": {
+            "now": "QUEUE CONTROL",
+            "state": "RUNNING",
+            "evidence": "PREDATOR",
+            "utc": "13:14:31"
+          },
+          "frames": 1,
+          "edits": 14,
+          "retries": 0,
+          "ack_ms": 299.55
+        },
+        {
+          "event": {
+            "v": 1,
+            "seq": 2,
+            "source": "Wi-Fi",
+            "state": "passed",
+            "now": "Queue control",
+            "evidence": "No send. No reply in 200 ms.",
+            "next": "Send cache read"
+          },
+          "utc": "2026-12-17T13:14:54Z",
+          "bytes": 116,
+          "effect": "applied",
+          "generation": 13,
+          "wifi_card": {
+            "now": "QUEUE CONTROL",
+            "state": "PASSED",
+            "evidence": "NO SEND. NO REPLY IN 200 MS.",
+            "utc": "13:14:54"
+          },
+          "frames": 1,
+          "edits": 15,
+          "retries": 0,
+          "ack_ms": 135.26
+        }
+      ]
+    },
+    {
+      "platform": "physical",
+      "mode": "no-kick",
+      "ring": {
+        "build": {
+          "receiver": "972b8c7e5cd34114",
+          "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+          "trial": 30,
+          "header_sha256": "a5332149559c2231c44a5d05c5b89cd94f6cc59d7916c5da77c61a495d810e39",
+          "handoff_lines": 3953
+        },
+        "radio": {
+          "stage": 4,
+          "step": 0,
+          "hw": "00c89002",
+          "gp": "0804000d",
+          "dma": "87940000",
+          "active": "00010001",
+          "general": "f0000000",
+          "faults": 0,
+          "enabled": 1
+        },
+        "bytes": 2904,
+        "upload_s": 0.975,
+        "trial_s": 0.737
+      },
+      "load": {
+        "build": {
+          "receiver": "972b8c7e5cd34114",
+          "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+          "trial": 31,
+          "header_sha256": "bc551a14cc928c34bf85755ec4528b852c02e40896aa7234d3e181cd8f0e465c",
+          "handoff_lines": 4000
+        },
+        "loaded": {
+          "stage": 4,
+          "section": 9,
+          "offset": 57344,
+          "closed": 0,
+          "cause": "00000000",
+          "dma": "00000000",
+          "fault_status": 0,
+          "boot1": "00000000",
+          "boot2": "00000000",
+          "gp": "00000000"
+        },
+        "polls": 1,
+        "trail": [
+          [
+            1,
+            "88000001"
+          ]
+        ],
+        "seen": {
+          "stage": 4,
+          "section": 9,
+          "offset": 57344,
+          "closed": 2,
+          "cause": "88000001",
+          "dma": "40010001",
+          "fault_status": 0,
+          "boot1": "00000003",
+          "boot2": "00002327",
+          "gp": "0804000d",
+          "message": {
+            "bytes": 76,
+            "command": 1,
+            "group": 0,
+            "sequence": "c000",
+            "status": "cafe",
+            "flags": "0000",
+            "firmware": "46.7e3e4b69",
+            "lmac_error_table": "0046f3e0",
+            "scheduler_base": "00817080",
+            "umac_error_table": "008800c4",
+            "kind": "alive",
+            "hex": "48000020010000c0feca00002e000000694b3e7e0009000034110228e0f3460068c64500e8fe4600a8148000243980008070810000000000000000000000000019000000c4008800b88744c000000000"
+          }
+        },
+        "second": {
+          "bytes": 28,
+          "command": 177,
+          "group": 0,
+          "sequence": "c001"
+        },
+        "command": {
+          "stage": 3,
+          "before": 2,
+          "baseline": 2,
+          "after": 2,
+          "id": 0,
+          "sent": 0,
+          "elapsed_us": 200000,
+          "faults": 0,
+          "sched": "00817080",
+          "read": "00000000",
+          "write": "00000000",
+          "status": "0000009f",
+          "gp": "0804000d",
+          "cause": "88000001",
+          "dma": "40010001",
+          "error": "00000000",
+          "passed": true
+        },
+        "bytes": 4164,
+        "upload_s": 1.485,
+        "trial_s": 2.49
+      },
+      "stop_confirmed": true,
+      "shutdown": {
+        "build": {
+          "receiver": "972b8c7e5cd34114",
+          "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+          "trial": 28,
+          "header_sha256": "d9d17eb9abe147b78984a974d4501d573c4be5077d834fa3c3ddca494de96614",
+          "handoff_lines": 3904
+        },
+        "radio": {
+          "stage": 4,
+          "step": 0,
+          "off": "yes",
+          "hw": "00000000",
+          "gp": "00000000",
+          "status": "c0000000",
+          "reset": "00000000",
+          "stop_confirmed": [
+            false,
+            false,
+            false
+          ],
+          "translation": false
+        },
+        "bytes": 2152,
+        "upload_s": 0.854,
+        "trial_s": 1.035
+      },
+      "alive": true,
+      "translation_off": true,
+      "restored": true,
+      "view_selection_and_mouse_preserved": true,
+      "retries": 0,
+      "progress": [
+        {
+          "event": {
+            "v": 1,
+            "seq": 1,
+            "source": "Wi-Fi",
+            "state": "running",
+            "now": "Queue control",
+            "evidence": "Predator",
+            "next": "Check DMA stop"
+          },
+          "utc": "2026-12-17T13:16:28Z",
+          "bytes": 96,
+          "effect": "applied",
+          "generation": 13,
+          "wifi_card": {
+            "now": "QUEUE CONTROL",
+            "state": "RUNNING",
+            "evidence": "PREDATOR",
+            "utc": "13:16:28"
+          },
+          "frames": 1,
+          "edits": 18,
+          "retries": 0,
+          "ack_ms": 299.97
+        },
+        {
+          "event": {
+            "v": 1,
+            "seq": 2,
+            "source": "Wi-Fi",
+            "state": "passed",
+            "now": "Queue control",
+            "evidence": "No send. No reply in 200 ms.",
+            "next": "Send cache read"
+          },
+          "utc": "2026-12-17T13:16:50Z",
+          "bytes": 116,
+          "effect": "applied",
+          "generation": 13,
+          "wifi_card": {
+            "now": "QUEUE CONTROL",
+            "state": "PASSED",
+            "evidence": "NO SEND. NO REPLY IN 200 MS.",
+            "utc": "13:16:50"
+          },
+          "frames": 1,
+          "edits": 19,
+          "retries": 0,
+          "ack_ms": 120.18
+        }
+      ]
+    }
+  ],
+  "commands": [
+    {
+      "platform": "physical",
+      "mode": "command",
+      "ring": {
+        "build": {
+          "receiver": "972b8c7e5cd34114",
+          "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+          "trial": 30,
+          "header_sha256": "a5332149559c2231c44a5d05c5b89cd94f6cc59d7916c5da77c61a495d810e39",
+          "handoff_lines": 3953
+        },
+        "radio": {
+          "stage": 4,
+          "step": 0,
+          "hw": "00c89002",
+          "gp": "0804000d",
+          "dma": "87940000",
+          "active": "00010001",
+          "general": "f0000000",
+          "faults": 0,
+          "enabled": 1
+        },
+        "bytes": 2904,
+        "upload_s": 0.99,
+        "trial_s": 0.72
+      },
+      "load": {
+        "build": {
+          "receiver": "972b8c7e5cd34114",
+          "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+          "trial": 31,
+          "header_sha256": "bc551a14cc928c34bf85755ec4528b852c02e40896aa7234d3e181cd8f0e465c",
+          "handoff_lines": 4000
+        },
+        "loaded": {
+          "stage": 4,
+          "section": 9,
+          "offset": 57344,
+          "closed": 0,
+          "cause": "00000000",
+          "dma": "00000000",
+          "fault_status": 0,
+          "boot1": "00000000",
+          "boot2": "00000000",
+          "gp": "00000000"
+        },
+        "polls": 1,
+        "trail": [
+          [
+            1,
+            "88000001"
+          ]
+        ],
+        "seen": {
+          "stage": 4,
+          "section": 9,
+          "offset": 57344,
+          "closed": 2,
+          "cause": "88000001",
+          "dma": "40010001",
+          "fault_status": 0,
+          "boot1": "00000003",
+          "boot2": "00002328",
+          "gp": "0804000d",
+          "message": {
+            "bytes": 76,
+            "command": 1,
+            "group": 0,
+            "sequence": "c000",
+            "status": "cafe",
+            "flags": "0000",
+            "firmware": "46.7e3e4b69",
+            "lmac_error_table": "0046f3e0",
+            "scheduler_base": "00817080",
+            "umac_error_table": "008800c4",
+            "kind": "alive",
+            "hex": "48000020010000c0feca00002e000000694b3e7e0009000034110228e0f3460068c64500e8fe4600a8148000243980008070810000000000000000000000000019000000c4008800b88744c000000000"
+          }
+        },
+        "second": {
+          "bytes": 28,
+          "command": 177,
+          "group": 0,
+          "sequence": "c001"
+        },
+        "command": {
+          "stage": 4,
+          "before": 2,
+          "baseline": 2,
+          "after": 3,
+          "id": 3,
+          "sent": 1,
+          "elapsed_us": 69,
+          "faults": 0,
+          "sched": "00817080",
+          "read": "00000001",
+          "write": "00000001",
+          "status": "0000009f",
+          "gp": "0804000d",
+          "cause": "88000001",
+          "dma": "40010001",
+          "error": "00000000",
+          "reply": {
+            "bytes": 20,
+            "command": 136,
+            "group": 1,
+            "sequence": "0000",
+            "offset": 0,
+            "size": 4,
+            "section": 1,
+            "status": 0
+          },
+          "passed": true,
+          "nvm_version": "00001135"
+        },
+        "bytes": 4164,
+        "upload_s": 1.5,
+        "trial_s": 2.325
+      },
+      "stop_confirmed": true,
+      "shutdown": {
+        "build": {
+          "receiver": "972b8c7e5cd34114",
+          "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+          "trial": 28,
+          "header_sha256": "d9d17eb9abe147b78984a974d4501d573c4be5077d834fa3c3ddca494de96614",
+          "handoff_lines": 3904
+        },
+        "radio": {
+          "stage": 4,
+          "step": 0,
+          "off": "yes",
+          "hw": "00000000",
+          "gp": "00000000",
+          "status": "c0000000",
+          "reset": "00000000",
+          "stop_confirmed": [
+            false,
+            false,
+            false
+          ],
+          "translation": false
+        },
+        "bytes": 2152,
+        "upload_s": 0.78,
+        "trial_s": 1.155
+      },
+      "alive": true,
+      "translation_off": true,
+      "restored": true,
+      "view_selection_and_mouse_preserved": true,
+      "retries": 0,
+      "progress": [
+        {
+          "event": {
+            "v": 1,
+            "seq": 1,
+            "source": "Wi-Fi",
+            "state": "running",
+            "now": "Read NVM version",
+            "evidence": "Predator",
+            "next": "Check DMA stop"
+          },
+          "utc": "2026-12-17T13:15:05Z",
+          "bytes": 102,
+          "effect": "applied",
+          "generation": 13,
+          "wifi_card": {
+            "now": "READ NVM VERSION",
+            "state": "RUNNING",
+            "evidence": "PREDATOR",
+            "utc": "13:15:05"
+          },
+          "frames": 1,
+          "edits": 16,
+          "retries": 0,
+          "ack_ms": 299.94
+        },
+        {
+          "event": {
+            "v": 1,
+            "seq": 2,
+            "source": "Wi-Fi",
+            "state": "passed",
+            "now": "Firmware replied",
+            "evidence": "NVM 00001135. Offline.",
+            "next": "Check calibration"
+          },
+          "utc": "2026-12-17T13:15:27Z",
+          "bytes": 118,
+          "effect": "applied",
+          "generation": 13,
+          "wifi_card": {
+            "now": "FIRMWARE REPLIED",
+            "state": "PASSED",
+            "evidence": "NVM 00001135. OFFLINE.",
+            "utc": "13:15:27"
+          },
+          "frames": 1,
+          "edits": 17,
+          "retries": 0,
+          "ack_ms": 135.7
+        }
+      ]
+    },
+    {
+      "platform": "physical",
+      "mode": "command",
+      "ring": {
+        "build": {
+          "receiver": "972b8c7e5cd34114",
+          "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+          "trial": 30,
+          "header_sha256": "a5332149559c2231c44a5d05c5b89cd94f6cc59d7916c5da77c61a495d810e39",
+          "handoff_lines": 3953
+        },
+        "radio": {
+          "stage": 4,
+          "step": 0,
+          "hw": "00c89002",
+          "gp": "0804000d",
+          "dma": "87940000",
+          "active": "00010001",
+          "general": "f0000000",
+          "faults": 0,
+          "enabled": 1
+        },
+        "bytes": 2904,
+        "upload_s": 1.035,
+        "trial_s": 0.72
+      },
+      "load": {
+        "build": {
+          "receiver": "972b8c7e5cd34114",
+          "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+          "trial": 31,
+          "header_sha256": "bc551a14cc928c34bf85755ec4528b852c02e40896aa7234d3e181cd8f0e465c",
+          "handoff_lines": 4000
+        },
+        "loaded": {
+          "stage": 4,
+          "section": 9,
+          "offset": 57344,
+          "closed": 0,
+          "cause": "00000000",
+          "dma": "00000000",
+          "fault_status": 0,
+          "boot1": "00000000",
+          "boot2": "00000000",
+          "gp": "00000000"
+        },
+        "polls": 1,
+        "trail": [
+          [
+            1,
+            "88000001"
+          ]
+        ],
+        "seen": {
+          "stage": 4,
+          "section": 9,
+          "offset": 57344,
+          "closed": 2,
+          "cause": "88000001",
+          "dma": "40010001",
+          "fault_status": 0,
+          "boot1": "00000003",
+          "boot2": "00002327",
+          "gp": "0804000d",
+          "message": {
+            "bytes": 76,
+            "command": 1,
+            "group": 0,
+            "sequence": "c000",
+            "status": "cafe",
+            "flags": "0000",
+            "firmware": "46.7e3e4b69",
+            "lmac_error_table": "0046f3e0",
+            "scheduler_base": "00817080",
+            "umac_error_table": "008800c4",
+            "kind": "alive",
+            "hex": "48000020010000c0feca00002e000000694b3e7e0009000034110228e0f3460068c64500e8fe4600a8148000243980008070810000000000000000000000000019000000c4008800b88744c000000000"
+          }
+        },
+        "second": {
+          "bytes": 28,
+          "command": 177,
+          "group": 0,
+          "sequence": "c001"
+        },
+        "command": {
+          "stage": 4,
+          "before": 2,
+          "baseline": 2,
+          "after": 3,
+          "id": 3,
+          "sent": 1,
+          "elapsed_us": 69,
+          "faults": 0,
+          "sched": "00817080",
+          "read": "00000001",
+          "write": "00000001",
+          "status": "0000009f",
+          "gp": "0804000d",
+          "cause": "88000001",
+          "dma": "40010001",
+          "error": "00000000",
+          "reply": {
+            "bytes": 20,
+            "command": 136,
+            "group": 1,
+            "sequence": "0000",
+            "offset": 0,
+            "size": 4,
+            "section": 1,
+            "status": 0
+          },
+          "passed": true,
+          "nvm_version": "00001135"
+        },
+        "bytes": 4164,
+        "upload_s": 1.44,
+        "trial_s": 2.34
+      },
+      "stop_confirmed": true,
+      "shutdown": {
+        "build": {
+          "receiver": "972b8c7e5cd34114",
+          "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+          "trial": 28,
+          "header_sha256": "d9d17eb9abe147b78984a974d4501d573c4be5077d834fa3c3ddca494de96614",
+          "handoff_lines": 3904
+        },
+        "radio": {
+          "stage": 4,
+          "step": 0,
+          "off": "yes",
+          "hw": "00000000",
+          "gp": "00000000",
+          "status": "c0000000",
+          "reset": "00000000",
+          "stop_confirmed": [
+            false,
+            false,
+            false
+          ],
+          "translation": false
+        },
+        "bytes": 2152,
+        "upload_s": 0.87,
+        "trial_s": 1.081
+      },
+      "alive": true,
+      "translation_off": true,
+      "restored": true,
+      "view_selection_and_mouse_preserved": true,
+      "retries": 0,
+      "progress": [
+        {
+          "event": {
+            "v": 1,
+            "seq": 1,
+            "source": "Wi-Fi",
+            "state": "running",
+            "now": "Read NVM version",
+            "evidence": "Predator",
+            "next": "Check DMA stop"
+          },
+          "utc": "2026-12-17T13:17:01Z",
+          "bytes": 102,
+          "effect": "applied",
+          "generation": 13,
+          "wifi_card": {
+            "now": "READ NVM VERSION",
+            "state": "RUNNING",
+            "evidence": "PREDATOR",
+            "utc": "13:17:01"
+          },
+          "frames": 1,
+          "edits": 20,
+          "retries": 0,
+          "ack_ms": 314.89
+        },
+        {
+          "event": {
+            "v": 1,
+            "seq": 2,
+            "source": "Wi-Fi",
+            "state": "passed",
+            "now": "Firmware replied",
+            "evidence": "NVM 00001135. Offline.",
+            "next": "Check calibration"
+          },
+          "utc": "2026-12-17T13:17:23Z",
+          "bytes": 118,
+          "effect": "applied",
+          "generation": 13,
+          "wifi_card": {
+            "now": "FIRMWARE REPLIED",
+            "state": "PASSED",
+            "evidence": "NVM 00001135. OFFLINE.",
+            "utc": "13:17:23"
+          },
+          "frames": 1,
+          "edits": 21,
+          "retries": 0,
+          "ack_ms": 119.85
+        }
+      ]
+    }
+  ],
+  "command_page": [
+    {
+      "platform": "physical",
+      "build": {
+        "receiver": "972b8c7e5cd34114",
+        "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+        "trial": 32,
+        "header_sha256": "0b516fd71969571f3b857ee5535362e168e9d4608d53bb86a8556501773eec1b",
+        "handoff_lines": 3873
+      },
+      "inspection": {
+        "board": 1,
+        "status": "40000000",
+        "faults": 0,
+        "root": 0,
+        "state": 0,
+        "mappings": 0,
+        "page": "140215000",
+        "record": "5000000a3",
+        "cmd": "0",
+        "tfd": "0",
+        "kw": "0",
+        "closed": 0,
+        "id": 0,
+        "response": [
+          "00000000",
+          "00000000",
+          "00000000",
+          "00000000",
+          "00000000"
+        ],
+        "writable": "00000000000000",
+        "cleared": 0,
+        "changed": 1,
+        "first": 12
+      },
+      "command_page": {
+        "request_intact": false,
+        "hex": "88010000080000000000010001000400000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "retries": 0,
+      "bytes": 1832,
+      "upload_s": 0.75,
+      "trial_s": 1.095
+    },
+    {
+      "platform": "physical",
+      "build": {
+        "receiver": "972b8c7e5cd34114",
+        "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+        "trial": 32,
+        "header_sha256": "0b516fd71969571f3b857ee5535362e168e9d4608d53bb86a8556501773eec1b",
+        "handoff_lines": 3873
+      },
+      "inspection": {
+        "board": 1,
+        "status": "40000000",
+        "faults": 0,
+        "root": 0,
+        "state": 0,
+        "mappings": 0,
+        "page": "140215000",
+        "record": "5000000a3",
+        "cmd": "0",
+        "tfd": "0",
+        "kw": "0",
+        "closed": 0,
+        "id": 0,
+        "response": [
+          "00000000",
+          "00000000",
+          "00000000",
+          "00000000",
+          "00000000"
+        ],
+        "writable": "00000000000000",
+        "cleared": 0,
+        "changed": 1,
+        "first": 12
+      },
+      "command_page": {
+        "request_intact": false,
+        "hex": "88010000080000000000010001000400000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "retries": 0,
+      "bytes": 1832,
+      "upload_s": 0.661,
+      "trial_s": 1.021
+    }
+  ],
+  "reconnect": {
+    "source": "972b8c7e5cd34114",
+    "retries": 0,
+    "media": 0,
+    "generation": 13,
+    "trial": 0,
+    "staged": 0,
+    "enabled": 1,
+    "digest": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468"
+  }
+}

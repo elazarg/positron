@@ -24,12 +24,21 @@ static u64 tick;
 
 static u32 prph(u32 at) { csr[0x448/4]=(at&0xfffff)|3u<<24; return csr[0x450/4]; }
 
+#if POS_VERSION == 31
+#include "wifi_queues.h"
+#include "wifi_send.h"
+#else
+#include "wifi_error.h"
+#endif
 /* The register window as wifi_radio.h finds it. The radio must be
  * awake with bus access, and the record must name the ring. */
 static void start(struct service *api) {
     u32 board=0;
     p=(void *)locate(api,&board);
     if (!p || board!=1 || vtd[7]>>30!=3) return;
+#if POS_VERSION == 31
+    if (!space(api)) return;
+#endif
     u32 bar=api->config(0x310);
     if ((bar&0x3fff)!=4 || api->config(0x314) || bar<0x80000000 || bar>=0xfec00000 ||
         (api->config(0x304)&6)!=6) return;
@@ -91,18 +100,6 @@ static void look(void) {
     report.gp=csr[GP];
     for (u32 i=0; i<20; i++) report.packet[i]=((volatile u32 *)p[11])[i];
 }
-/* Why the firmware stopped. The file names both error tables for its
- * INIT image. Then the receive ring's indexes, two program counters,
- * a power word and the scheduler's mode. */
-static void why(u32 *out) {
-    static const u32 table[2]={0x0046f3e0,0x008800c4}, more[8]={
-        0xa080c0,0xa08180,0xa09808,0xa08080,0xa05c18,0xa05c1c,0xa03440,0xa02da8};
-    for (u32 k=0; k<2; k++) {
-        csr[0x40c/4]=table[k];
-        for (u32 i=0; i<12; i++) out[k*12+i]=csr[0x41c/4];
-    }
-    for (u32 i=0; i<8; i++) out[24+i]=prph(more[i]);
-}
 /* Stop its DMA and reset it, as wifi_radio.h does. */
 static void quiet(void) {
     csr[RESET]|=0x200;
@@ -120,8 +117,17 @@ int positron(struct service *api,u32 op,u32 n,u8 *dst,u32 size) {
     if (op==START) { start(api); return 0; }
     if (op==ACTION) return -1;
     if (op!=REPORT) return 0;
-    if (n==14 && size>=4) { put(dst,27); put(dst+2,0); return 4; }
+    if (n==14 && size>=4) { put(dst,POS_VERSION); put(dst+2,0); return 4; }
+#if POS_VERSION == 31
+    if ((n==30 || n==31) && size>=sizeof(tx)) {
+        if (!tx.stage && report.stage==4) send(n==30);
+        if (tx.stage) tx.faults=vtd[0x34/4];
+        copy(dst,(const u8 *)&tx,sizeof(tx));
+        return sizeof(tx);
+    }
+#else
     if (n==28 && size>=128 && report.stage>=3 && report.stage<5) { why((u32 *)dst); return 128; }
+#endif
     /* The second receive buffer, for a second message. */
     if (n==29 && size>=128 && report.stage>=3) { copy(dst,(const u8 *)p[12],128); return 128; }
     if (n<24 || n>27 || size<sizeof(report)) return -1;

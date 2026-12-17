@@ -12,10 +12,16 @@ static struct owner *own;
 static u32 prph(u32 at) { csr[0x448/4]=(at&0xfffff)|3u<<24; return csr[0x450/4]; }
 static void poke(u32 at,u32 v) { csr[0x444/4]=(at&0xfffff)|3u<<24; csr[0x44c/4]=v; }
 
+#if POS_VERSION == 30
+#include "wifi_queues.h"
+#endif
 static void start(struct service *api) {
     u32 board=0;
     p=(void *)locate(api,&board);
     if (!p || board!=1 || vtd[7]>>30!=3 || vtd[0x34/4]) return;
+#if POS_VERSION == 30
+    if (!space(api)) return;
+#endif
     own=(void *)p[TABLES];
     tick=api->clock;
     (void)flush, (void)command, (void)begin, (void)quiet, (void)faults;
@@ -36,9 +42,21 @@ static void ring(u32 bare) {
         p[6][((u64)p[k]>>12)&511]=(u64)p[k]|(k==8 ? 1 : 3);
     }
     for (u32 i=0; i<8; i++) p[8][i]=(u64)p[11+i%4]|(i+1);
+#if POS_VERSION == 30
+    for (u32 k=0;k<COUNT;k++) {
+        for (u32 j=0;j<512;j++) p[EXTRA+k][j]=0;
+        p[6][(bus(k)>>12)&511]=mapping(k);
+        if (k<4) p[8][4+k]=bus(k)|(5+k);
+    }
+#endif
     sync(p[6],4096);
     report.stage=3;
     if ((report.step=wake())) return;
+#if POS_VERSION == 30
+    poke(0xa02c10,0);
+    csr[0x197c/4]=bus(KW)>>4;
+    csr[0x19d0/4]=bus(TFD)>>8;
+#endif
     /* Radio type from the firmware file, then the handshake bits. */
     csr[HW]=(csr[HW]&~0xff0fu)|0x9002;
     csr[0x5c/4]=6;
@@ -72,7 +90,7 @@ int positron(struct service *api,u32 op,u32 n,u8 *dst,u32 size) {
     if (op==START) { start(api); return 0; }
     if (op==ACTION) return -1;
     if (op!=REPORT) return 0;
-    if (n==14 && size>=4) { put(dst,23); put(dst+2,0); return 4; }
+    if (n==14 && size>=4) { put(dst,POS_VERSION); put(dst+2,0); return 4; }
     if (n<24 || n>26 || size<sizeof(report)) return -1;
     if (n>24 && report.stage==1) ring(n-25);
     if (report.stage) {

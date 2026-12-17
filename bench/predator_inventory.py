@@ -76,7 +76,28 @@ def compile_trial(tmp, code, generation, *, includes=(), dashboard_generation=12
         previous = json.loads((manifest.parent / "physical12.json").read_bytes())[
             "build"
         ]
-        base = receiver["lines"] + previous["lines_with_headers"]
+        # Use the same distinct-source accounting as the 12-to-13 handoff.
+        shared = {
+            name
+            for name, digest in previous["sources"].items()
+            if receiver["sources"].get(name) == digest
+        }
+        check(
+            shared == {"touch/ports.S", "touch/pad.h", "boot.h", "ble/seed.h"},
+            "Unexpected overlap",
+        )
+        counts = kloc.count_tree(str(build.SOURCE))
+        for name in shared:
+            check(
+                sha256((build.SOURCE / name).read_bytes()).hexdigest()
+                == receiver["sources"][name],
+                "Unexpected shared source",
+            )
+        base = (
+            receiver["lines"]
+            + previous["lines_with_headers"]
+            - sum(counts["gate/x86/" + name] for name in shared)
+        )
     elif dashboard_generation == 13:
         previous = json.loads((manifest.parent / "physical13.json").read_bytes())[
             "build"

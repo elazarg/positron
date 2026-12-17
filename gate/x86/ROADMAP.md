@@ -43,7 +43,8 @@ Intel 8086:A370 with subsystem 1A56:1552. Linux maps it to the
 [9560 family, Killer 1550i](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/pcie/drv.c#L538).
 The [initialization model](../../bench/WIFI.md) reconstructed 548,520
 bytes and handled 149 timeouts. The Predator later
-[answered ALIVE twice](../../bench/WIFI.md#the-firmwares-alive-message).
+[answered ALIVE twice](../../bench/WIFI.md#the-firmwares-alive-message)
+and then [one read-only command](../../bench/WIFI.md#the-first-command).
 The [Wi-Fi card](../../bench/results/X86-BLE.md#wi-fi-card-and-pin)
 shows the last controller report. No Wi-Fi traffic has been observed.
 
@@ -76,8 +77,10 @@ shows the last controller report. No Wi-Fi traffic has been observed.
    next one. A replacement then [retired the page](../../bench/WIFI.md#retiring-the-radios-page-on-the-predator)
    and reused it after a refused probe read. Running firmware later
    [wrote only to its seven pages](../../bench/WIFI.md#the-firmwares-alive-message).
-   A refused late write and retirement under running firmware are
-   untested there.
+   During the [first command](../../bench/WIFI.md#the-first-command)
+   the unit refused a write by running firmware to a read-only page.
+   A refused write after a stop and retirement under running firmware
+   are untested there.
    Preserve the 128 KiB firmware reservation for the USB controller
    carrying Bluetooth as well as its live buffers. The
    [QEMU isolation test](../../bench/WIFI.md#dma-isolation-in-qemu)
@@ -100,7 +103,8 @@ shows the last controller report. No Wi-Fi traffic has been observed.
    boots. On 17 December the Predator's radio [answered ALIVE](../../bench/WIFI.md#the-firmwares-alive-message)
    twice on one warm boot and was reset each time. A third run omitted
    one register write and read a specific firmware error. The cold
-   boot repeat is still owed. Follow with calibration, runtime firmware, radio controls and
+   boot repeat is still owed. The firmware then [answered one command](../../bench/WIFI.md#the-first-command)
+   that reads four bytes of its stored settings. Follow with calibration, runtime firmware, radio controls and
    passive reception of a known lab beacon. Respect radio disable state
    and the permitted channels before transmission.
 5. **Send one useful message.** Associate with the protected lab group.

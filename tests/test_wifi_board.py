@@ -17,6 +17,7 @@ from bench import wifi_cache as cache
 from bench import wifi_dma as dma
 from bench import wifi_group as group
 from bench import wifi_guard as guard
+from bench import wifi_inspect as inspect
 from bench import wifi_load as load
 from bench import wifi_plan as plan
 from bench import wifi_units as units
@@ -55,6 +56,8 @@ class Wifi(unittest.TestCase):
                 "wifi_units.c",
                 "wifi_yield.c",
                 "wifi_load.c",
+                "wifi_command.c",
+                "wifi_inspect.c",
                 "wifi_off.c",
             ):
                 exe = Path(d) / "test"
@@ -463,6 +466,142 @@ class Wifi(unittest.TestCase):
         self.assertEqual(after["digest"], touch_observer.GEN13_SHA)
         self.assertFalse(after["trial"] or after["staged"])
 
+    def test_first_command(self):
+        path = touch_observer.MANIFEST.parent / "wifi-command-physical.json"
+        result = json.loads(path.read_bytes())
+
+        def cycle(run, mode):
+            self.assertEqual((run["platform"], run["mode"]), ("physical", mode))
+            for part, header in (
+                ("ring", load.QUEUE_SHA),
+                ("load", load.COMMAND_SHA),
+                ("shutdown", wake.OFF_SHA),
+            ):
+                self.assertEqual(run[part]["build"]["header_sha256"], header)
+                self.assertLessEqual(run[part]["build"]["handoff_lines"], 4000)
+            self.assertTrue(run["stop_confirmed"] and run["alive"])
+            self.assertTrue(run["translation_off"] and run["restored"])
+            self.assertEqual((run["retries"], run["load"]["polls"]), (0, 1))
+            self.assertEqual(run["load"]["seen"]["fault_status"], 0)
+            self.assertEqual(run["shutdown"]["radio"]["stage"], 4)
+            self.assertEqual(run["progress"][-1]["wifi_card"]["state"], "PASSED")
+            sent = run["load"]["command"]
+            self.assertTrue(sent["passed"] and not sent["faults"])
+            self.assertNotIn("fault", sent)
+            return sent
+
+        # The first control ran while the dashboard's own state changed.
+        kept = [r["view_selection_and_mouse_preserved"] for r in result["controls"]]
+        self.assertEqual(kept, [False, True])
+        for run in result["controls"]:
+            sent = cycle(run, "no-kick")
+            self.assertEqual((sent["sent"], sent["after"], sent["stage"]), (0, 2, 3))
+            self.assertGreaterEqual(sent["elapsed_us"], 200000)
+            self.assertEqual((sent["read"], sent["write"]), ("00000000",) * 2)
+            self.assertNotIn("reply", sent)
+        for run in result["commands"]:
+            self.assertTrue(run["view_selection_and_mouse_preserved"])
+            sent = cycle(run, "command")
+            self.assertEqual((sent["sent"], sent["after"], sent["id"]), (1, 3, 3))
+            self.assertLess(sent["elapsed_us"], 1000)
+            self.assertEqual((sent["read"], sent["write"]), ("00000001",) * 2)
+            self.assertEqual(sent["nvm_version"], "00001135")
+            self.assertEqual(
+                sent["reply"],
+                {
+                    "bytes": 20,
+                    "command": 0x88,
+                    "group": 1,
+                    "sequence": "0000",
+                    "offset": 0,
+                    "size": 4,
+                    "section": 1,
+                    "status": 0,
+                },
+            )
+        # Each command left one changed word in the page the radio may write.
+        for look in result["command_page"]:
+            seen = look["inspection"]
+            self.assertEqual(look["build"]["header_sha256"], inspect.HEADER_SHA)
+            self.assertEqual(
+                (seen["changed"], seen["first"], seen["faults"]), (1, 12, 0)
+            )
+            page = bytes.fromhex(look["command_page"]["hex"])
+            self.assertEqual(page[:12], inspect.REQUEST[:12])
+            self.assertEqual(page[12:16], b"\x01\x00\x04\x00")
+            self.assertFalse(any(page[16:]))
+        for name in ("reconnect",):
+            after = result[name]
+            self.assertEqual(after["digest"], touch_observer.GEN13_SHA)
+            self.assertFalse(after["trial"] or after["staged"] or after["retries"])
+
+    def test_refused_write_back(self):
+        path = touch_observer.MANIFEST.parent / "wifi-command-physical.json"
+        refused = json.loads(path.read_bytes())["refused"]
+        look, cleared = refused["inspection"], refused["acknowledge"]
+        seen = look["inspection"]
+        for step in (look, cleared):
+            self.assertEqual(step["build"]["header_sha256"], inspect.HEADER_SHA)
+            self.assertLessEqual(step["build"]["handoff_lines"], 4000)
+            self.assertEqual(step["retries"], 0)
+            self.assertEqual(step["inspection"], seen)
+        # The earlier build mapped the command page read-only.
+        self.assertTrue(inspect.refused_write(seen))
+        self.assertEqual(seen["writable"], "00000000011111")
+        self.assertEqual((seen["page"], seen["state"]), (seen["cmd"], 4))
+        self.assertEqual(
+            look["fault"],
+            {
+                "pending": True,
+                "access": "write",
+                "reason": 5,
+                "requester": "00a3",
+                "at_command_page": True,
+            },
+        )
+        # The reply had arrived and the refused write changed nothing.
+        self.assertEqual((seen["closed"], seen["id"]), (3, 3))
+        self.assertEqual(seen["response"][4], "00001135")
+        self.assertEqual(
+            (seen["changed"], look["command_page"]["request_intact"]), (0, True)
+        )
+        self.assertNotIn("acknowledged", look)
+        self.assertEqual(cleared["acknowledged"], {"cleared": 1, "faults": 0})
+        off = refused["shutdown"]
+        self.assertEqual(off["build"]["header_sha256"], wake.OFF_SHA)
+        self.assertTrue(off["turned_off"] and not off["radio"]["translation"])
+        self.assertEqual((off["radio"]["stage"], off["retries"]), (4, 0))
+        self.assertEqual(refused["reconnect"]["digest"], touch_observer.GEN13_SHA)
+
+    def test_command_guests(self):
+        path = touch_observer.MANIFEST.parent / "wifi-command-guests.json"
+        rows = json.loads(path.read_bytes())
+        trials = ("no-kick", "command", "inspect", "acknowledge")
+        self.assertCountEqual(
+            [(r["accel"], r["trial"]) for r in rows],
+            [(a, t) for a in ("kvm", "tcg") for t in trials],
+        )
+        for row in rows:
+            self.assertTrue(row["screen_checked"] and not row["retries"])
+            if row["trial"] in ("inspect", "acknowledge"):
+                self.assertEqual(row["build"]["header_sha256"], inspect.HEADER_SHA)
+                seen = row["inspection"]
+                # A guest is another board. Nothing is read or cleared.
+                self.assertEqual((seen.pop("board"), seen.pop("status")), (2, "0"))
+                self.assertFalse(any(int(w, 16) for w in seen.pop("response")))
+                self.assertFalse(any(int(str(v), 16) for v in seen.values()))
+                self.assertFalse(row["acknowledged"])
+                continue
+            for part, header in (
+                ("ring", load.QUEUE_SHA),
+                ("load", load.COMMAND_SHA),
+                ("shutdown", wake.OFF_SHA),
+            ):
+                self.assertEqual(row[part]["header_sha256"], header)
+                self.assertLessEqual(row[part]["handoff_lines"], 4000)
+            self.assertTrue(row["translation_off"] and row["restored"])
+            self.assertFalse(row["alive"] or row["stage"])
+
     def test_shutdown_guests(self):
         path = touch_observer.MANIFEST.parent / "wifi-stop-guests.json"
         rows = json.loads(path.read_bytes())
@@ -763,6 +902,256 @@ class Load(unittest.IsolatedAsyncioTestCase):
         ):
             with self.assertRaisesRegex(ValueError, message):
                 await run(pages, physical, False)
+
+
+class Command(unittest.IsolatedAsyncioTestCase):
+    REPLY = struct.pack("<IBBH4HI", 0x38000010, 0x88, 1, 0, 0, 4, 1, 0, 0x1135)
+
+    def sent(self, reply=REPLY, **changes):
+        fields = {"stage": 4, "before": 2, "baseline": 2, "after": 3, "id": 3}
+        fields |= {"sent": 1, "elapsed_us": 69, "faults": 0, "sched": 0x817080}
+        fields |= dict.fromkeys(("read", "write", "status", "gp", "cause", "dma"), 0)
+        fields |= {"error": 0} | changes
+        return struct.pack("<16I", *fields.values()) + reply
+
+    def test_reply_must_match_the_request(self):
+        row = load.command_report(self.sent(), "command")
+        self.assertTrue(row["passed"])
+        self.assertEqual((row["nvm_version"], row["reply"]["size"]), ("00001135", 4))
+        self.assertFalse(load.command_report(self.sent(), "no-kick")["passed"])
+        reply = bytearray(self.REPLY)
+        for changes in (
+            {"stage": 3},
+            {"sent": 0},
+            {"faults": 2},
+            {"before": 3},
+            {"baseline": 3},
+            {"sched": 0x817084},
+            {"id": 2},
+            {"after": 4},
+        ):
+            row = load.command_report(self.sent(**changes), "command")
+            self.assertFalse(row["passed"], changes)
+            self.assertNotIn("nvm_version", row)
+        for at, value in (
+            (0, 0x14),
+            (4, 0x89),
+            (6, 1),
+            (8, 2),
+            (10, 8),
+            (12, 2),
+            (14, 1),
+        ):
+            wrong = bytearray(reply)
+            wrong[at] = value
+            row = load.command_report(self.sent(bytes(wrong)), "command")
+            self.assertFalse(row["passed"], at)
+        for version in (0, 0xFFFFFFFF):
+            wrong = self.REPLY[:16] + struct.pack("<I", version)
+            self.assertFalse(load.command_report(self.sent(wrong), "command")["passed"])
+
+    def test_control_expects_silence(self):
+        quiet = {"stage": 3, "sent": 0, "after": 2, "id": 0, "elapsed_us": 200000}
+        row = load.command_report(self.sent(bytes(20), **quiet), "no-kick")
+        self.assertTrue(row["passed"])
+        self.assertNotIn("reply", row)
+        for changes in (
+            {"elapsed_us": 199999},
+            {"sent": 1},
+            {"after": 3},
+            {"faults": 1},
+        ):
+            row = load.command_report(
+                self.sent(bytes(20), **quiet | changes), "no-kick"
+            )
+            self.assertFalse(row["passed"], changes)
+
+    async def test_fault_record_is_kept_with_the_reply(self):
+        helper = Load()
+        alive = helper.report(closed=2, packet=helper.packet())
+        refused = helper.report(
+            closed=3,
+            packet=helper.packet(),
+            fault_status=2,
+            fault=0x020500A3,
+            page=0x140215,
+        )
+        partial, asked = {}, []
+        pages = {
+            24: [helper.report(2)],
+            25: [helper.report(4)],
+            26: [alive, refused],
+            29: [helper.packet(command=177, body=24, sequence=0xC001)],
+            30: [self.sent(faults=2)],
+            27: [helper.report(5)],
+        }
+
+        async def request(offset):
+            asked.append(offset)
+            return SimpleNamespace(data=pages[offset].pop(0))
+
+        with patch.object(load.asyncio, "sleep", AsyncMock()):
+            result = await load.feed(
+                SimpleNamespace(request=request), True, "command", partial
+            )
+        self.assertIs(result, partial)
+        self.assertEqual(asked, [24, 25, 26, 29, 30, 26, 27])
+        sent = result["command"]
+        self.assertFalse(sent["passed"])
+        self.assertEqual(
+            sent["fault"],
+            {"requester": "00a3", "reason": 5, "access": "write", "page": "140215"},
+        )
+
+    async def test_partial_result_survives_a_failed_stop(self):
+        helper = Load()
+        partial = {}
+        pages = {
+            24: [helper.report(2)],
+            25: [helper.report(4)],
+            26: [helper.report(closed=2, packet=helper.packet())],
+            29: [helper.packet(command=177, body=24, sequence=0xC001)],
+            30: [self.sent()],
+            27: [helper.report(6)],
+        }
+
+        async def request(offset):
+            return SimpleNamespace(data=pages[offset].pop(0))
+
+        with (
+            patch.object(load.asyncio, "sleep", AsyncMock()),
+            self.assertRaisesRegex(ValueError, "quarantined"),
+        ):
+            await load.feed(SimpleNamespace(request=request), True, "command", partial)
+        self.assertEqual(partial["command"]["nvm_version"], "00001135")
+        error = load.Unfinished("stopped", partial)
+        self.assertIs(error.partial, partial)
+        self.assertIsInstance(error, ValueError)
+
+
+class Inspect(unittest.IsolatedAsyncioTestCase):
+    def report(self, **changes):
+        fields = dict.fromkeys(inspect.FIELDS, 0) | {
+            "board": 1,
+            "status": 0xC0000000,
+            "faults": 2,
+            "root": 1,
+            "state": 4,
+            "mappings": 14,
+            "page": 0x140215000,
+            "record": 0x80000005000000A3,
+            "cmd": 0x140215000,
+            "tfd": 0x140216000,
+            "kw": 0x140214000,
+            "closed": 3,
+            "id": 3,
+        }
+        more = {"writable": 0x1F, "cleared": 0, "changed": 0, "first": 0}
+        fields, more = fields | changes, more | changes
+        return inspect.REPORT.pack(
+            *(fields[name] for name in inspect.FIELDS),
+            0x38000010,
+            0x188,
+            0x40000,
+            1,
+            0x1135,
+            *(more[name] for name in inspect.MORE),
+        )
+
+    def test_decode(self):
+        seen = inspect.decode(self.report())
+        self.assertTrue(inspect.refused_write(seen))
+        self.assertEqual(seen["writable"], "00000000011111")
+        self.assertEqual(seen["response"][4], "00001135")
+        self.assertEqual(
+            inspect.fault(seen),
+            {
+                "pending": True,
+                "access": "write",
+                "reason": 5,
+                "requester": "00a3",
+                "at_command_page": True,
+            },
+        )
+        for changes in (
+            {"faults": 3},
+            {"faults": 0},
+            {"state": 2},
+            {"root": 0},
+            {"mappings": 13},
+            {"record": 0x80000005000000A0},
+            {"record": 0xC0000005000000A3},
+            {"record": 0x80000006000000A3},
+            {"record": 0x00000005000000A3},
+        ):
+            self.assertFalse(
+                inspect.refused_write(inspect.decode(self.report(**changes))), changes
+            )
+
+    async def run_collect(self, pages, physical=True, acknowledge=False):
+        asked = []
+
+        async def request(offset):
+            asked.append(offset)
+            return SimpleNamespace(data=pages[offset].pop(0))
+
+        op = SimpleNamespace(request=request)
+        return await inspect.collect(op, physical, acknowledge), asked
+
+    async def test_collect(self):
+        page = inspect.REQUEST + bytes(112)
+        result, asked = await self.run_collect({24: [self.report()], 26: [page]})
+        self.assertEqual(asked, [24, 26])
+        self.assertTrue(result["command_page"]["request_intact"])
+        self.assertNotIn("acknowledged", result)
+        cleared = self.report(cleared=1, faults=0)
+        result, asked = await self.run_collect(
+            {24: [self.report()], 26: [page], 25: [cleared]}, acknowledge=True
+        )
+        self.assertEqual(asked, [24, 26, 25])
+        self.assertEqual(result["acknowledged"], {"cleared": 1, "faults": 0})
+        written = inspect.REQUEST[:12] + b"\x01\x00\x04\x00" + bytes(112)
+        quiet = self.report(faults=0, record=0x5000000A3, changed=1, first=12)
+        result, _ = await self.run_collect({24: [quiet], 26: [written]})
+        self.assertFalse(result["command_page"]["request_intact"])
+        self.assertNotIn("fault", result)
+
+    async def test_collect_rejects(self):
+        page = inspect.REQUEST + bytes(112)
+        for message, pages, physical in (
+            ("Wrong board", {24: [self.report(board=2)]}, True),
+            ("Wrong board", {24: [self.report()]}, False),
+            # Nothing is requested of the program unless the host agrees.
+            ("may clear", {24: [self.report(faults=3)], 26: [page]}, True),
+            ("may clear", {24: [self.report(state=2)], 26: [page]}, True),
+            (
+                "not cleared",
+                {24: [self.report()], 26: [page], 25: [self.report()]},
+                True,
+            ),
+            (
+                "not cleared",
+                {24: [self.report()], 26: [page], 25: [self.report(cleared=1)]},
+                True,
+            ),
+            (
+                "not cleared",
+                {
+                    24: [self.report()],
+                    26: [page],
+                    25: [self.report(cleared=1, faults=0, state=3)],
+                },
+                True,
+            ),
+        ):
+            with self.assertRaisesRegex(ValueError, message):
+                await self.run_collect(pages, physical, True)
+        idle = inspect.REPORT.pack(2, *([0] * 21))
+        result, asked = await self.run_collect({24: [idle], 25: [idle]}, False, True)
+        self.assertEqual((asked, "acknowledged" in result), ([24, 25], False))
+        changed = inspect.REPORT.pack(2, *([0] * 18), 1, 0, 0)
+        with self.assertRaisesRegex(ValueError, "without a radio"):
+            await self.run_collect({24: [idle], 25: [changed]}, False, True)
 
 
 class Shutdown(unittest.IsolatedAsyncioTestCase):

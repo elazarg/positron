@@ -2,15 +2,15 @@
 
 ## Current status and immediate goal
 
-**17 December 2026. The radio's firmware answered ALIVE. Wi-Fi is
-still offline.** The Predator is running the [generation 13 dashboard](results/X86-BLE.md#wi-fi-card-and-pin).
+**17 December 2026. The radio's firmware answered its first command.
+Wi-Fi is still offline.** The Predator is running the [generation 13 dashboard](results/X86-BLE.md#wi-fi-card-and-pin).
 Press **6** for the most recent controller report. The UTC time dates
 the report. The earlier radio trials ran on generation 12.
 Bluetooth is the working control link. The Predator verified the full
 firmware file in RAM, loaded its INIT image into the radio and
 [read the ALIVE message](#the-firmwares-alive-message) the firmware
-wrote back. The host has sent the radio no command yet. The radio is
-left in reset. Rebooting loses the RAM copy of the firmware. Use the
+wrote back. It then [sent one read-only command](#the-first-command)
+and read the reply. The radio is left in reset. Rebooting loses the RAM copy of the firmware. Use the
 [verification command](#repeat-the-trials) with `--limit 0` to check
 an existing boot.
 
@@ -98,11 +98,37 @@ firmware trials requested a stop and then reset the radio. They did
 not report whether it acknowledged the stop. The [revised shutdown](#checking-the-dma-stop)
 confirmed the stop twice on the same warm boot.
 
-**Next radio task — the first command.** Set up the send side, give the
-running INIT firmware one command and collect its reply. Repeat ALIVE
-after a cold boot, which means resending the firmware (about five
-minutes). Retiring the pages of a radio whose firmware is running is
-still untested. A restart of the Predator clears the cached firmware.
+**Done on the Predator — the firmware answered one command.** The
+[command trial](#the-first-command) gives the radio 14 more pages for
+a send queue and separate receive buffers. It ran four cycles as
+recorded with zero retries.
+
+1. With the queue set up and its write pointer left at zero, twice,
+   no reply came in 200 ms.
+2. With the write pointer advanced, twice, the reply closed a third
+   receive buffer after 69 µs. It matched the request and carried
+   0x00001135, the first word of the cached software section.
+3. An earlier build mapped the command page read-only. The reply
+   still arrived, and the unit refused one write by the radio to that
+   page. The page was unchanged. This is the first refused write by
+   running firmware.
+4. The off switch would not clear that fault, so translation stayed
+   on with every page reserved. A read-only inspection named the
+   fault. A deliberate acknowledgement cleared it and the off switch
+   then ran.
+5. With the page writable the unit recorded no fault. The radio left
+   one changed word in the page, at offset 12.
+
+The command only reads. The INIT image is still the one running, and
+calibration and the runtime image are untouched.
+
+**Next radio task — finish INIT.** Read the rest of the stored
+settings, send the radio's configuration and collect the calibration
+results. The command program is at the line limit, so that needs a
+new split. Repeat ALIVE after a cold boot, which means resending the
+firmware (about five minutes). Retiring the pages of a radio whose
+firmware is running is still untested. A restart of the Predator
+clears the cached firmware.
 
 Separately, the [ThinkPad group](#thinkpad-peer) lasted about 1 ms.
 A stable peer is needed for a later connection test.
@@ -733,6 +759,109 @@ If shutdown is unverified, leave the pages reserved. Do not force
 translation off or start another cycle. Inspect the failure before
 recovery. A restart loses the firmware cache.
 
+### The first command
+
+The command trial runs only on the generation 13 dashboard. Its
+[ring program](wifi_ring.c) is built as generation 30 and takes the
+14 scratch pages after the dashboard's last retained byte. A
+[shared header](wifi_queues.h) checks that boundary at build time.
+The pages appear to the radio in the unused half of its last-level
+table. Four become receive buffers, so each of the eight buffers is
+now its own page. One is the keep-warm page. One holds the command
+and the scheduler's byte counts. Eight hold the 256 descriptors of
+send queue zero and are read-only for the radio. The radio can reach
+21 pages.
+
+The [load program](wifi_load.c), built as generation 31, first gets
+ALIVE as before. [Its send step](wifi_send.h) runs only when exactly
+the two startup messages have arrived, the unit shows no fault and
+all 14 entries are as built. It sets up queue zero on the command
+FIFO as Linux 6.12 `iwlwifi` does, using the scheduler address from
+the ALIVE message. The request is 16 fixed bytes: `NVM_ACCESS_CMD`,
+read, from the firmware's cache, software section, offset 0, length
+4. One descriptor points at it. Advancing the queue's write pointer
+to 1 sends it. The program then watches the ring's status for up to
+200 ms. The host accepts a reply only as the third buffer, with the
+request's command, sequence, section, offset and length and status
+zero. `--no-kick` does everything except advance the write pointer.
+
+| Predator run, 17 December 2026, [recorded together](results/x86-touch/wifi-command-physical.json) | Result |
+|---|---|
+| Control, twice | No third buffer closed in 200 ms. The scheduler's read and write pointers stayed at 0. No fault. |
+| Command, twice | The third buffer closed after 69 µs. The 20-byte reply matched the request with status 0 and data 0x00001135. Linux reads the stored settings' version from that word. Both pointers read 1. No fault. |
+| Every cycle | ALIVE on the first poll. The radio acknowledged the stop. The off switch drained the unit and turned translation off. Zero retries. |
+| Fresh connection | Generation 13 with its original digest, no staged or active trial. |
+
+The first control reported that the dashboard's view, pin or mouse
+state changed during the cycle. The cause is not established. The
+other three cycles preserved it.
+
+#### A refused write to the command page
+
+The first build mapped the command page read-only. Its control passed.
+Its command got the reply, and the unit also recorded a fault. The
+load program stopped the radio, which acknowledged. The
+[off switch](#checking-the-dma-stop) then refused, because it clears
+only the fault it knows. The host raised an error and lost the
+command's own report. Translation stayed on with all 21 pages
+reserved, and the dashboard showed the interruption.
+
+A [passive program](wifi_inspect.c) then read the state back. It
+wakes nothing and writes nothing.
+
+| [Inspection](results/x86-touch/wifi-command-physical.json) | Reading |
+|---|---|
+| Unit | Translating with the trial's root. One fault pending, no overflow. |
+| Fault record | A write by requester 0xA3, reason 5, at the command page's bus address. |
+| Ownership record | The firmware ring, marked stopped after the radio's acknowledgement. |
+| Mappings | All 14 as built. Five writable: four buffers and the keep-warm page. |
+| Command page | Unchanged. The request's 16 bytes and zeros. |
+| Third receive buffer | The reply, with 0x00001135. |
+
+Linux notes that this hardware [writes back to the first buffer](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/iwl-trans.h#L721-L730)
+of a send, and keeps that buffer in memory the device may write. The
+refused write is that write-back. It arrived while the firmware was
+running, and the unit kept it out of the page.
+
+The same program, asked with `--acknowledge`, clears a fault only
+when all of this holds: one pending record, no overflow, the stopped
+ring's record, all 14 entries, a write by 0xA3 with reason 5, at one
+of the 14 pages that the radio could read and not write. [The host](wifi_inspect.py)
+checks the same before it asks. It cleared the record and the unit's
+fault status read zero. The unchanged off switch then turned
+translation off, and a fresh connection returned generation 13.
+
+The command page is now writable for the radio. The recorded runs
+above used that build. Afterwards the inspection found one changed
+word in the page. The word at offset 12, the request's offset and
+length, read 0x00040001 where the program wrote 0x00040000. The
+reply still reported offset 0.
+
+The load command now prints what it collected when a later step
+fails, with an `unfinished` field, and keeps the fault record beside
+a reply that came with a fault. The [native tests](../tests/native/wifi_inspect.c)
+rebuild the incident and show that every other record, state or page
+is left alone. [Another](../tests/native/wifi_command.c) refuses to
+send unless the command page is writable and the descriptor pages are
+not. The [host tests](../tests/test_wifi_board.py) change each field
+of the reply and compare the recorded runs. In
+[both guests](results/x86-touch/wifi-command-guests.json) the
+control, the command, the inspection and the acknowledgement did
+nothing, because a guest has no radio.
+
+These results have limits. One command was sent, and it only reads
+four bytes from the firmware's cache. The earlier build's two runs
+are unarchived, and the refused write is known from the inspection
+that followed it. One changed word was seen. A write that stores the
+same value elsewhere would not show, and the width of the write is
+unknown. The command page also holds the byte counts, so the radio
+may write those too. No write to the descriptor pages was attempted.
+The refused write happened while the firmware ran. A write after a
+stop is still unseen, and the 21 pages are reset and released, not
+retired. The acknowledgement clears a record on the program's own
+reading of it. Generation 31 uses all 4,000 lines of the budget.
+Everything ran on one warm boot.
+
 ### Repeat the trials
 
 Add `--progress` to `bench.wifi_load` to publish the start and outcome
@@ -758,6 +887,10 @@ for mode in kvm tcg; do
   python3 -m bench.wifi_wake --accel "$mode"
   python3 -m bench.wifi_wake --accel "$mode" --off
   python3 -m bench.wifi_yield --accel "$mode"
+  python3 -m bench.wifi_load --accel "$mode" --no-kick
+  python3 -m bench.wifi_load --accel "$mode" --command
+  python3 -m bench.wifi_inspect --accel "$mode"
+  python3 -m bench.wifi_inspect --accel "$mode" --acknowledge
   python3 -m bench.wifi_load --accel "$mode"
   python3 -m bench.wifi_load --accel "$mode" --bare
 done
@@ -837,6 +970,21 @@ can leave translation on. Follow the [shutdown guidance](#checking-the-dma-stop)
 ```sh
 uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_load --session "$session"
 uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_load --session "$session" --bare
+uv run --offline --no-project --with bleak==3.1.0 python -m harness.x86_touch "$session" version
+```
+
+The command trial needs generation 13. Run the control first. Require
+`load.command.passed`, `stop_confirmed` and `translation_off` in
+both, and `load.command.nvm_version` in the second. A cycle that
+stops early prints what it has with an `unfinished` field. Then run
+the inspection, which changes nothing. Add `--acknowledge` only for
+the refused write it describes, and follow with `wifi_wake --off`.
+For anything else keep the pages reserved.
+
+```sh
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_load --session "$session" --no-kick --progress
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_load --session "$session" --command --progress
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_inspect --session "$session"
 uv run --offline --no-project --with bleak==3.1.0 python -m harness.x86_touch "$session" version
 ```
 

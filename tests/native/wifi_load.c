@@ -1,3 +1,4 @@
+#define POS_VERSION 27
 #include "../../bench/wifi_load.c"
 #include <assert.h>
 #include <string.h>

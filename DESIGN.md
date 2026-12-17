@@ -316,6 +316,16 @@ the reset sequence. A separate program checks the record and drains
 the unit before it switches off translation. This still relies on
 cooperative signed programs. It does not prove a late write was denied.
 
+The switch clears only the fault it expects. When the [first command](bench/WIFI.md#the-first-command)
+left a different one, the switch refused and every page stayed
+reserved. A passive program read the record back, and a separate
+request cleared that one kind of fault before the unchanged switch
+ran. Keep inspection, acknowledgement and shutdown as separate steps.
+A host command that fails during cleanup must still print what the
+device had already answered. This hardware writes back into the
+first buffer of a send, so that buffer is mapped writable and holds
+nothing the host needs afterwards.
+
 **Direct Bluetooth experiment.** The [shared x86 image](gate/x86/ble/README.md)
 tests how little machinery can support repeated program changes over one
 physical link. The loader reads optional local radio inputs and measures
