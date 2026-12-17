@@ -464,11 +464,10 @@ is updated by the receiver.
 The installed receiver has 1,998 base lines and 352 transition lines.
 The updated driver takes the source tree to 2,000 base lines and 2,352
 with transition. Including the text dashboard brings the current tree
-to 2,887 lines. Charging the complete hand-encoded mouse generator,
-including comments, brings it to 3,192 of 4,000. The previous and new
-display releases share the same dashboard source. The packager also
-charges for the earlier pointing-device driver during handoff. This cooperative handoff provides
-neither RV64 memory isolation nor a full world swap.
+to 3,046 lines. Charging the complete hand-encoded mouse generator,
+including comments, brings it to 3,351 of 4,000. The packager also charges
+for the earlier pointing-device driver during handoff. This cooperative
+handoff provides neither RV64 memory isolation nor a full world swap.
 
 The [dashboard](gate/x86/touch/README.md#dedicated-screen) is a live
 runtime. The boot ABI exposes only a small plotting area. The dashboard
@@ -489,14 +488,33 @@ The runtime paints the framebuffer in place, so a full redraw is still
 visible. Ordinary messages change named fields in a single authenticated
 request. The runtime validates all lines before editing, wraps text and
 retains the event log. Tab draws a second view from local measurements
-or replays the cached layout with current fields. Performance sampling
-uses the calibrated timestamp counter. CPUID describes available
-hardware counters without changing the processor's monitoring controls.
+or restores the hardware map. Generation 10 stores three 616 by 314
+pixel arrays for the map, the graphs and the last displayed panel.
+They use the unassigned tail of the installed receiver's xHCI scratch
+allocation. The receiver exposes only a prefix to the controller. Startup
+checks image bounds, alignment and that the prefix ends before page 440
+or exactly at that boundary. The display compares pixels in RAM, then
+writes changed pairs directly to video memory. It never reads scanout
+memory. Keyboard, pointer, text fields and event log stay in place.
+
+The Synaptics driver selects precision reports after confirmation.
+A physical button transition is independent of contact count. A short
+stationary single touch generates one click on lift. A switch press,
+palm, extra finger or sufficient motion cancels the tap. The operator
+can select compatibility mode again over the authenticated connection.
+
+Performance sampling uses the calibrated timestamp counter. CPUID
+describes available hardware counters without changing the processor's
+monitoring controls.
 
 The [USB mouse extension](gate/x86/touch/README.md#one-shot-wired-mouse)
 is part of the signed generation 9 body. Its 1,797 bytes occupy a gap
 after read-only data in one specific dashboard binary. The packager
-requires the exact generation 8 digest. Discovery starts only on a
+requires the exact generation 8 digest. Generation 10 links the same
+bytes as a named entry point, checking the original digest and the
+linked copy. During the upgrade from generation 9 the operator stages
+the image before stopping the mouse, checks slot release, then restarts
+the device after confirmation and dashboard setup. Discovery starts only on a
 separate authenticated action after release confirmation. The mouse
 borrows the receiver's second xHCI slot and transfer buffers while
 Bluetooth keeps slot 1. USB release discovery pauses during that loan.

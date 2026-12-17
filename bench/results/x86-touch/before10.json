@@ -1,0 +1,31 @@
+{
+  "mouse": {
+    "phase": 2,
+    "description": "USB mouse active",
+    "port": 5,
+    "device": "046D:C077",
+    "reports": 870
+  },
+  "metrics": {
+    "magic": 944982358,
+    "frames": 1,
+    "edits": 4,
+    "received": 0,
+    "pmu_version": 4,
+    "general": 4,
+    "general_bits": 48,
+    "fixed": 3,
+    "fixed_bits": 48,
+    "tsc_khz": 2593040,
+    "window_ms": 1000,
+    "dispatches_s": 1805,
+    "polls_s": 82,
+    "changes_s": 0,
+    "mean_us": 1498,
+    "peak_us": 1511,
+    "windows": 530,
+    "performance": 0,
+    "graphics_us": 588228
+  },
+  "retries": 0
+}

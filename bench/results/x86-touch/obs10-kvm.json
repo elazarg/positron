@@ -1,0 +1,29 @@
+{
+  "full": {
+    "blocks": 33,
+    "bytes": 4122,
+    "commands": 291,
+    "graphics_us": 2518
+  },
+  "partial": {
+    "bytes": 81,
+    "blocks": 1
+  },
+  "interrupted_frame_preserved": true,
+  "performance_and_map": true,
+  "switches": {
+    "flips": 2,
+    "changed": 28615,
+    "flip_us": 226,
+    "map_us": 226,
+    "stats_us": 548,
+    "requested_mode": 0,
+    "mode_error": 0,
+    "precision_reports": 0,
+    "taps": 0,
+    "button_presses": 0
+  },
+  "takeover": true,
+  "accel": "kvm",
+  "runtime": "e781ec3d909dcd9773afe59281b2050ddce3d76592561e37cc923f42903dc9b1"
+}

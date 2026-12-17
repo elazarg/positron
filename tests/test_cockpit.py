@@ -66,12 +66,14 @@ class DisplayTests(unittest.TestCase):
                 ],
                 check=True,
                 input=b"""
-#define POS_VERSION 8
+#define POS_VERSION 10
 #include "touch/observer.c"
 #include <assert.h>
 static u32 fb[1920*1080];
+static u32 image[(USB_SCRATCH+PAGES*4096)/4];
 static struct boot_info mock;
 static u8 buttons;
+u32 wired(u64 base,u32 op,u32 *state) { assert(0); }
 u32 dw_transfer(volatile u32 *unused,u32 *cmd,u32 n,u8 *out) {
     assert(n==64 && cmd[0]==44 && cmd[64]==0x300);
     copy(out,(const u8[]){6,0,2,buttons,6,0},6);
@@ -80,6 +82,18 @@ u32 dw_transfer(volatile u32 *unused,u32 *cmd,u32 n,u8 *out) {
 int main(void) {
     mock.framebuffer=(u64)fb; mock.stride=1920;mock.format=1;
     screen=&mock;shown=1;pad[4]=80;pad[5]=46;
+    mock.image_size=sizeof(image)-1;
+    assert(panels((u64)image)<0);
+    mock.image_size=sizeof(image);
+    image[0x2e7064/4]=FIRST_PAGE+1;
+    assert(panels((u64)image)<0);
+    image[0x2e7064/4]=FIRST_PAGE;
+    assert(!panels((u64)image));
+    assert(map_pixels==image+(USB_SCRATCH+FIRST_PAGE*4096)/4);
+    assert(front+PIXELS<=image+sizeof(image)/4);
+    mock.stride++;
+    assert(panels((u64)image)<0);
+    mock.stride--;
     for(int i=0;i<100;i++)sample();
     assert(pad[3]==1 && pad[4]==86);
     buttons=1;
@@ -175,3 +189,79 @@ class BootTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaisesRegex(ValueError, "128 bytes"):
             await render.text(op, render.update(now="1" * 80, next_step="2" * 80))
         op.request.assert_awaited_once()
+
+    async def test_usb_can_quiesce_after_staging_and_veto_activation(self):
+        op = SimpleNamespace(request=AsyncMock())
+        # No hardware access. Ensure an uncertain slot release leaves
+        # the old runtime running, even after a complete transfer.
+        data = struct.pack("<8s4I32s", b"POSLIVE1", 10, 100, 0, 0, bytes(32)) + bytes(
+            100
+        )
+
+        async def stop():
+            self.assertEqual(op.request.await_count, 2)
+            raise ValueError("Slot uncertain")
+
+        with (
+            patch.object(
+                cockpit.touch,
+                "revision",
+                return_value={"trial": False, "generation": 9, "enabled": True},
+            ),
+            self.assertRaisesRegex(ValueError, "Slot uncertain"),
+        ):
+            await cockpit.touch.connect(op, data, before_activate=stop)
+        self.assertEqual(
+            op.request.await_args_list,
+            [call(13, 0, data[:128]), call(13, 128, data[128:])],
+        )
+
+    async def test_uncertain_mouse_slot_prevents_upgrade_before_staging(self):
+        version = {
+            "generation": 9,
+            "trial": False,
+            "staged": 0,
+            "digest": "63f2e4c6c009c181c0732aff03f89a4b838d76e06ac55b3fb4b29f97c07f654d",
+        }
+        descriptor = bytearray(30)
+        descriptor[10] = 64
+        descriptor[20:24] = bytes.fromhex("cb0641cd")
+        op = SimpleNamespace(
+            request=AsyncMock(return_value=SimpleNamespace(data=descriptor))
+        )
+        with (
+            patch.object(
+                cockpit.touch, "identify", return_value=cockpit.touch_observer.SOURCE
+            ),
+            patch.object(cockpit.touch, "revision", return_value=version),
+            patch.object(
+                cockpit.touch,
+                "sample",
+                return_value={"bus": 1, "device": 44, "ready": 1},
+            ),
+            patch.object(cockpit, "inspect", return_value={"phase": 13}),
+            patch.object(cockpit.touch, "connect") as connect,
+        ):
+            with self.assertRaisesRegex(ValueError, "USB slot state uncertain"):
+                await cockpit.display(op, None, release=(b"", {"generation": 10}))
+            connect.assert_not_awaited()
+
+    async def test_view_and_input_report_are_aggregates(self):
+        op = SimpleNamespace(
+            request=AsyncMock(
+                return_value=SimpleNamespace(
+                    data=struct.pack("<10I", 2, 123, 3, 4, 5, 3, 0, 8, 9, 10)
+                )
+            )
+        )
+        result = await render.details(op)
+        self.assertEqual(
+            (
+                result["flips"],
+                result["changed"],
+                result["taps"],
+                result["button_presses"],
+            ),
+            (2, 123, 9, 10),
+        )
+        op.request.assert_awaited_once_with(offset=19)

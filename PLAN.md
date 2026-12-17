@@ -671,8 +671,11 @@ stop on lift in generation 7. [Generation 8](bench/results/X86-BLE.md#resident-t
 retains text and a performance view locally. The Predator acknowledged
 a next-step update in 179 ms. [Generation 9](bench/results/X86-BLE.md#one-shot-wired-mouse)
 drove a wired USB mouse on its first execution. Motion and press were
-visible. Next check detach and slot release, then a signed release on
-physical SanDisk reinsertion. Repeat the combined startup on a cold boot.
+visible. [Generation 10](bench/results/X86-BLE.md#cached-views-and-precision-input)
+released and restarted the wired mouse across a live update. The first
+timed return to the map took 6.2 ms. The pad registered 15 taps and
+22 physical presses. Next check physical mouse detach and a signed
+release on SanDisk reinsertion. Repeat the combined startup on a cold boot.
 The CPU advertises performance counters. Reading event counts and
 recovering from a failed counter access remain open. Keep the radio,
 verifier and local takeover fixed for these trials.

@@ -1635,3 +1635,45 @@ from a fault. The trial succeeded, so no fault was observed. See the
 [operating guide](../../gate/x86/touch/README.md#one-shot-wired-mouse)
 for the hardware limits, reproduction commands and how to relinquish
 the second slot.
+
+### Cached views and precision input
+
+The [generation 9 readback](x86-touch/before10.json) showed 588,228 µs
+for the most recent full map draw. Returning from performance used that
+same full redraw. The [generation 10 handoff](x86-touch/physical10.json)
+sent a 14,815-byte signed release on the same boot. The controller
+staged it with the mouse running, checked that the old driver released
+the USB slot and reconnected 046D:C077 on port 5 after confirmation.
+The mouse code has the same digest as the first experiment. The new
+layout took 12.0 s to transfer, paint and verify. The local draw alone
+took 295,656 µs.
+
+The controller then requested [one pair of switches](x86-touch/flips10.json)
+using the same local routine as Tab. Drawing the performance panel took
+6,591 µs and restoring the map took 6,195 µs. Each direction changed
+30,196 of 193,424 logical pixels in the panel. The map returned in about
+1.1% of the previous full draw time. The measurements exclude
+keyboard handling, Bluetooth latency and display scanout. The receiver
+still draws a complete layout in place when the controller replaces it.
+
+The Synaptics 06CB:CD41 accepted the
+[precision mode request](https://learn.microsoft.com/en-us/windows-hardware/design/component-guidelines/touchpad-configuration-collection).
+The decoder reads the [integrated button](https://learn.microsoft.com/en-us/windows-hardware/design/component-guidelines/touchpad-buttons-report-level-usages)
+separately from finger contact. The [first check](x86-touch/verify10.json)
+showed seven taps and zero button presses. A [later check](x86-touch/press10.json)
+on the same runtime showed 15 taps and 22 button presses. The owner
+confirmed clicks near the bottom and in the middle. Only the owner
+reported the locations. No coordinates were logged. Both checks had
+79 wired mouse reports and zero retries. The precision report count
+includes repeated polls of unchanged data. These observations do not
+measure missed clicks or establish why the first check showed only taps.
+
+[KVM](x86-touch/obs10-kvm.json) and [TCG](x86-touch/obs10-tcg.json)
+verified the same runtime digest, the original receiver layout, rejection
+of an incomplete frame and malformed text, pixel-identical restoration
+after two Tab keystrokes, and local takeover. Neither emulates this
+Synaptics pad. Run `python3 -m unittest tests.test_precision tests.test_cockpit`
+for synthetic contact, button, display memory and USB release checks.
+The [operating guide](../../gate/x86/touch/README.md#cached-views-and-precision-input)
+covers physical reproduction. Cold startup and physical USB detach
+remain unverified.

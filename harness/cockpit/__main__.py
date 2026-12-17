@@ -9,6 +9,7 @@ from pathlib import Path
 from harness import x86_ble as ble
 from harness import x86_touch as touch
 from harness.cockpit import render, state
+from harness.cockpit.mouse import inspect
 from tools import touch_observer
 
 
@@ -69,13 +70,33 @@ async def display(
     ):
         raise ValueError("Unexpected HID device or report size")
     events.insert(0, event("Synaptics 06CB:CD41 on I2C 1"))
+
+    prior_mouse = None
+
+    async def release_mouse():
+        if prior_mouse and prior_mouse["phase"] in (1, 2):
+            await op.request(12, 13)
+            if (await inspect(op))["phase"] != 0:
+                raise ValueError("USB slot did not release. Keep the current runtime.")
+
     if first["generation"] < build["generation"]:
-        await touch.connect(op, signed)
+        if first["generation"] == 9:
+            if (
+                first["digest"]
+                != "63f2e4c6c009c181c0732aff03f89a4b838d76e06ac55b3fb4b29f97c07f654d"
+            ):
+                raise ValueError("Unknown previous USB extension")
+            prior_mouse = await inspect(op)
+            if prior_mouse["phase"] >= 13:
+                raise ValueError("USB slot state uncertain. Keep the current runtime.")
+        await touch.connect(op, signed, before_activate=release_mouse)
     version = await touch.revision(op)
     if version["trial"] or version["digest"] != build["sha256"]:
         raise ValueError("No confirmed matching display runtime")
     events.insert(0, event(f"Runtime {version['generation']} verified in RAM"))
     await op.request(12, 8, descriptor)
+    if version["generation"] >= 10:
+        await op.request(12, 15, b"\x03")
     measured = await state.snapshot(op)
     events.insert(0, event("Hardware inventory refreshed"))
     if note:
@@ -91,6 +112,25 @@ async def display(
     start = time.monotonic()
     result = await render.render(op, measured)
     result["draw_and_verify_s"] = round(time.monotonic() - start, 3)
+    if prior_mouse and prior_mouse["phase"] in (1, 2):
+        await op.request(12, 12)
+        await asyncio.sleep(0.6)
+    if version["generation"] >= 10:
+        result["input"] = await render.details(op)
+        result["mouse"] = await inspect(op)
+        if result["mouse"]["phase"] == 2:
+            label = "Pad 06CB:CD41 / Mouse " + result["mouse"]["device"]
+            await render.text(
+                op,
+                render.belief(
+                    2,
+                    {
+                        "state": "confirmed",
+                        "title": "Two pointing devices",
+                        "detail": label,
+                    },
+                ),
+            )
     after = await touch.sample(op)
     if after["mode"] != 4 or after["error"]:
         raise ValueError(f"Pointer error {after['error']}")
@@ -110,11 +150,35 @@ async def run(args):
         try:
             await link.reconnect()
             op = ble.Operator(link, key)
-            if args.partial or args.metrics or args.stream:
+            if (
+                args.partial
+                or args.metrics
+                or args.stream
+                or args.details
+                or args.view
+                or args.input_mode
+            ):
                 current = await render.status(op)
                 if not current["frames"]:
                     raise ValueError("Load the dashboard first")
+                if args.details or args.view or args.input_mode:
+                    if (
+                        await touch.identify(op) != touch_observer.SOURCE
+                        or (await touch.revision(op))["generation"] != 10
+                    ):
+                        raise ValueError("These controls require generation 10")
+                    if args.view and bool(current["performance"]) != (
+                        args.view == "performance"
+                    ):
+                        await op.request(12, 14)
+                    if args.input_mode:
+                        await op.request(
+                            12, 15, bytes([3 if args.input_mode == "precision" else 0])
+                        )
+                    print(json.dumps(await render.details(op), indent=2))
                 if args.metrics:
+                    if args.view:
+                        current = await render.status(op)
                     print(json.dumps(current, indent=2))
                 if args.partial:
                     data = render.update(
@@ -169,6 +233,11 @@ if __name__ == "__main__":
     parser.add_argument(
         "--metrics", action="store_true", help="Read local dashboard counters"
     )
+    parser.add_argument(
+        "--details", action="store_true", help="Read switch timing and touch counters"
+    )
+    parser.add_argument("--view", choices=("map", "performance"))
+    parser.add_argument("--input-mode", choices=("precision", "mouse"))
     args = parser.parse_args()
     if args.now or args.next or args.note:
         args.partial = True

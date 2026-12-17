@@ -1,0 +1,43 @@
+{
+  "screen": {
+    "magic": 944982358,
+    "frames": 1,
+    "edits": 1,
+    "received": 0,
+    "pmu_version": 4,
+    "general": 4,
+    "general_bits": 48,
+    "fixed": 3,
+    "fixed_bits": 48,
+    "tsc_khz": 2593040,
+    "window_ms": 1000,
+    "dispatches_s": 1819,
+    "polls_s": 82,
+    "changes_s": 0,
+    "mean_us": 1502,
+    "peak_us": 1517,
+    "windows": 106,
+    "performance": 0,
+    "graphics_us": 295656
+  },
+  "details": {
+    "flips": 2,
+    "changed": 30196,
+    "flip_us": 6195,
+    "map_us": 6195,
+    "stats_us": 6591,
+    "requested_mode": 3,
+    "mode_error": 0,
+    "precision_reports": 8131,
+    "taps": 7,
+    "button_presses": 0
+  },
+  "mouse": {
+    "phase": 2,
+    "description": "USB mouse active",
+    "port": 5,
+    "device": "046D:C077",
+    "reports": 79
+  },
+  "retries": 0
+}

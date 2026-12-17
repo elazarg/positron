@@ -136,13 +136,16 @@ static void meter(u64 now,u64 clock) {
     history[0][at]=perf.calls_s;
     history[1][at]=perf.polls_s;
     history[2][at]=polls ? perf.mean_us : GAP;
-    if (perf.page) performance(0);
 }
 static void live_counts(void) {
     u32 values[]={pad[3],pad[7],presses};
     for (int i=0;i<3;i++) if (seen[i]!=values[i]) {
         seen[i]=values[i];
-        if (i==2) number_at(555,496,1,7,presses ? GREEN : SUB,presses);
+        if (i==2) {
+            number_at(465,496,1,4,BLUE,taps);
+            number_at(527,496,1,4,GREEN,clicks);
+            number_at(577,496,1,4,AMBER,usb_presses);
+        }
         else if (!fields[THIRD][0]) number_at(i ? 799 : 660,470,1,10,SUB,values[i]);
     }
 }

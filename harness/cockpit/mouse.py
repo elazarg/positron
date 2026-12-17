@@ -8,7 +8,6 @@ from pathlib import Path
 
 from harness import x86_ble as ble
 from harness import x86_touch as touch
-from harness.cockpit import __main__ as cockpit
 from harness.cockpit import render
 from tools import touch_mouse, touch_observer
 
@@ -54,6 +53,8 @@ async def run(args):
             version = await touch.revision(op)
             result = {}
             if args.action == "install":
+                from harness.cockpit import __main__ as cockpit
+
                 if version["generation"] != 8 or version["digest"] != touch_mouse.BASE:
                     raise ValueError("Expected the measured generation 8 dashboard")
                 release = touch_mouse.package(touch.key_path(), args.base)
@@ -73,8 +74,11 @@ async def run(args):
                 )
                 await op.request(12, 12)
                 await asyncio.sleep(1)
-            elif version["generation"] != 9 or version["trial"]:
-                raise ValueError("No confirmed generation 9")
+            elif version["generation"] not in (9, 10) or version["trial"]:
+                raise ValueError("Expected a confirmed mouse runtime")
+            elif args.action == "start":
+                await op.request(12, 12)
+                await asyncio.sleep(0.6)
             elif args.action == "stop":
                 await op.request(12, 13)
             mouse = await inspect(op)
@@ -106,7 +110,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("session", type=Path)
     parser.add_argument(
-        "action", choices=["install", "status", "stop"], default="status", nargs="?"
+        "action",
+        choices=["install", "status", "start", "stop"],
+        default="status",
+        nargs="?",
     )
     parser.add_argument("--base", type=Path, default=Path("build/touch/observer8.live"))
     asyncio.run(run(parser.parse_args()))

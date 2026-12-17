@@ -124,7 +124,7 @@ Git, then uses a disposable key and a public snapshot.
 mkdir -p build/touch
 python3 -m bench.touch_observer --accel tcg
 python3 -m bench.touch_observer --accel kvm --screenshot build/touch/panel.ppm
-python3 -m unittest tests.test_cockpit
+python3 -m unittest tests.test_cockpit tests.test_precision
 ```
 
 For the physical experiment use the paired session from above. On a
@@ -149,9 +149,10 @@ The dashboard replaces the general-purpose probing commands.
 The laptop drawing is schematic. The map distinguishes active devices
 from those only identified, such as Wi-Fi. Its timestamp is the last
 controller sample in UTC. Use the graphics command without flags for
-the initial generation 8 install. During later layout transfers the
-previous picture stays up until the new command list validates. The
-local paint still takes about 0.6 s on this Predator.
+the initial generation 10 install. During later layout transfers the
+previous picture stays up until the new command list validates.
+Tab only updates changed pixels in the left panel. The full graphics
+command still sends the entire layout.
 
 ### Send text and see performance
 
@@ -159,7 +160,7 @@ After installation use `--now`, `--next` or `--note` for a single field
 update. The target wraps text and redraws the affected fields. The
 controller can keep the link open and accept one JSON object per line.
 All lines in a text request must fit together in 128 bytes. These
-commands work on both generations 8 and 9.
+commands work on generations 8 through 10.
 
 ```sh
 dashboard() {
@@ -181,17 +182,43 @@ second, touchpad polls per second and mean touchpad service time in
 microseconds. CPUID lists the CPU's counter capacity. The TSC value
 is the calibrated timestamp frequency. Neither number is a load reading.
 
-The pointer is confined to the 160 by 92 logical box. The touchpad draws
-cyan and a press draws green. Identical consecutive movement and button
-reports are suppressed to avoid drift after lift. This can undercount
-genuine repeated equal deltas. The live poll and changed counts refer to
-the pad. The press count includes both devices. Esc stops input polling
-and allows typing. Ctrl+Alt+Del revokes the session and clears the display.
+### Cached views and precision input
+
+On generation 10 use Tab locally, or switch the same panel remotely.
+
+```sh
+dashboard --view performance
+dashboard --view map
+dashboard --details
+```
+
+The output includes local render times in microseconds, changed logical
+pixels and aggregate input counts. It contains no contact coordinates.
+The pointer is confined to the 160 by 92 logical box. Cyan indicates
+pad motion. Green marks a click. The three counters below it distinguish
+a short tap, the pad's physical button and the USB mouse. A single
+finger lifted within 180 ms and 16 sensor counts of touchdown qualifies
+as a tap if it stayed within that radius and no button was pressed.
+One pointer step uses four sensor counts. Multiple fingers cancel tap
+recognition. The driver reads the integrated button even when no
+contact is tracked. Pressing harder on the surface alone may leave the
+button unchanged. To check both on hardware, read `dashboard --details`,
+make a short light tap, then press until the mechanism clicks and
+release. Read the counters again. The [physical run](../../../bench/results/X86-BLE.md#cached-views-and-precision-input)
+registered taps and separate presses with clicks reported near the
+bottom and in the middle.
+
+Use `dashboard --input-mode mouse` for the original relative reports
+or `dashboard --input-mode precision` to restore separate contact and
+button reporting. Lift all fingers during a mode change. Compatibility
+reports do not separate tap and switch activity. Esc stops polling and
+allows typing. Ctrl+Alt+Del revokes the session and clears the display.
 
 ### One-shot wired mouse
 
 The [first run](../../../bench/results/X86-BLE.md#one-shot-wired-mouse)
-used generation 8 as a prebuilt binary. For reproduction, save the
+used generation 8 as a prebuilt binary. To reproduce that historical
+run, use checkout `0c7fc23` for both the dashboard and the mouse. Save the
 matching unsigned dashboard on the controller with
 `python3 -m tools.touch_observer` and install generation 8 using the full
 dashboard command above. Verify the body hash against
@@ -209,6 +236,13 @@ wired_mouse() {
 wired_mouse install
 wired_mouse status
 ```
+
+On generation 10 the mouse code is already included. Use the same
+`wired_mouse` function with `start` and `status` instead of `install`.
+An upgrade from the measured generation 9 with an active mouse
+automatically releases its slot just before activation and starts
+the same mouse driver again. On a fresh boot use `wired_mouse start`
+after the dashboard appears.
 
 The observed mouse was 046D:C077 directly on port 5. The experiment
 requires the installed receiver's Intel controller and Bluetooth on

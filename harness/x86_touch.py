@@ -119,7 +119,7 @@ async def stage(op, image):
         await op.request(13, i, image[i : i + 128])
 
 
-async def connect(op, image):
+async def connect(op, image, *, before_activate=None):
     before = await revision(op)
     _, version, _, _, _, digest = live_x86.HEADER.unpack_from(image)
     if before["trial"]:
@@ -129,6 +129,8 @@ async def connect(op, image):
     if not before["enabled"]:
         raise ValueError("Live release support unavailable on this boot")
     await stage(op, image)
+    if before_activate:
+        await before_activate()
     await op.request(13, 65535)
     candidate = await revision(op)
     check = await sample(op)

@@ -164,3 +164,26 @@ async def render(op, state):
         "commands": struct.unpack("<HHH", header)[1],
         "graphics_us": after["graphics_us"],
     }
+
+
+async def details(op):
+    """Native page timing and aggregate touch results. No contact data."""
+    fields = (
+        "flips",
+        "changed",
+        "flip_us",
+        "map_us",
+        "stats_us",
+        "requested_mode",
+        "mode_error",
+        "precision_reports",
+        "taps",
+        "button_presses",
+    )
+    return dict(
+        zip(
+            fields,
+            struct.unpack("<10I", (await op.request(offset=19)).data),
+            strict=True,
+        )
+    )

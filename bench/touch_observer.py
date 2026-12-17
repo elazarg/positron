@@ -79,11 +79,21 @@ def rebuild(tmp):
     symbols = {}
     for line in (tmp / "layout.map").read_text().splitlines():
         fields = line.split()
-        if len(fields) >= 3 and fields[1] in {"plot", "boot", "info", "font", "health"}:
+        if len(fields) >= 3 and fields[1] in {
+            "plot",
+            "boot",
+            "info",
+            "font",
+            "health",
+            "scratch",
+            "usb_caps",
+        }:
             symbols[fields[1]] = int(fields[2], 16) - 0x140000000
     check(
         symbols
         == {
+            "scratch": 0x2F9000,
+            "usb_caps": 0x2E7058,
             "plot": 0x6220,
             "boot": 0x120F0,
             "info": 0x2DC9B8,
@@ -182,6 +192,11 @@ async def exercise(tmp, accel, screenshot):
             changed == capture().split(b"\n", 3)[3][40 * 1920 * 3 :],
             "Retained map lost text",
         )
+        details = await render.details(op)
+        check(
+            details["flips"] == 2 and 0 < details["changed"] < 616 * 314 // 2,
+            "Tab failed to use the cache",
+        )
         partial = {"bytes": len(packet), "blocks": 1}
         press("ctrl", "alt", "delete")
         radio.wait(lambda: radio.advertising, 5)
@@ -195,6 +210,7 @@ async def exercise(tmp, accel, screenshot):
             "partial": partial,
             "interrupted_frame_preserved": True,
             "performance_and_map": True,
+            "switches": details,
             "takeover": True,
             "accel": accel,
             "runtime": meta["sha256"],
