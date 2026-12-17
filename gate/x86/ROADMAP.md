@@ -72,8 +72,10 @@ packet has been observed.
    turned translation on there with only the radio confined, and
    Bluetooth kept working. The radio read its page and was refused the
    next one. A replacement then [retired the page](../../bench/WIFI.md#retiring-the-radios-page-on-the-predator)
-   and reused it after a refused probe read. Late writes by running
-   firmware are untested there.
+   and reused it after a refused probe read. Running firmware later
+   [wrote only to its seven pages](../../bench/WIFI.md#the-firmwares-alive-message).
+   A refused late write and retirement under running firmware are
+   untested there.
    Preserve the 128 KiB firmware reservation for the USB controller
    carrying Bluetooth as well as its live buffers. The
    [QEMU isolation test](../../bench/WIFI.md#dma-isolation-in-qemu)
@@ -93,7 +95,10 @@ packet has been observed.
 4. **Get one hardware result.** Bring up the INIT firmware and capture
    the actual [ALIVE notification](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/mvm/fw.c#L698)
    or a specific failure stage. Stop cleanly. Repeat across warm and cold
-   boots. Follow with calibration, runtime firmware, radio controls and
+   boots. On 17 December the Predator's radio [answered ALIVE](../../bench/WIFI.md#the-firmwares-alive-message)
+   twice on one warm boot and was reset each time. A third run omitted
+   one register write and read a specific firmware error. The cold
+   boot repeat is still owed. Follow with calibration, runtime firmware, radio controls and
    passive reception of a known lab beacon. Respect radio disable state
    and the permitted channels before transmission.
 5. **Send one useful message.** Associate with the protected lab group.

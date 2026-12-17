@@ -2,13 +2,15 @@
 
 ## Current status and immediate goal
 
-**17 December 2026. Wi-Fi is still offline.** The Predator is running
-the generation 12 dashboard. Bluetooth is the working control link.
-The Predator read the radio registers and verified the full firmware
-file in RAM. It rehearsed startup with simulated completions. The
-physical radio has yet to run that firmware. Rebooting loses the RAM
-copy. Use the [verification command](#repeat-the-trials) with
-`--limit 0` to check an existing boot.
+**17 December 2026. The radio's firmware answered ALIVE. Wi-Fi is
+still offline.** The Predator is running the generation 12 dashboard.
+Bluetooth is the working control link. The Predator verified the full
+firmware file in RAM, loaded its INIT image into the radio and
+[read the ALIVE message](#the-firmwares-alive-message) the firmware
+wrote back. The host has sent the radio no command yet. The radio is
+left in reset. Rebooting loses the RAM copy of the firmware. Use the
+[verification command](#repeat-the-trials) with `--limit 0` to check
+an existing boot.
 
 **Done in QEMU — a replacement can take over a retired driver's page.**
 The receiver gives a rolled-back driver no exit call. The
@@ -59,16 +61,41 @@ zero retries.
 5. Translation was turned off again. A fresh Bluetooth connection
    returned generation 12.
 
-No firmware has run in the radio. Its loader only reads host memory,
-so every probe was a read. A write by running firmware is untested.
-The evidence is the programs' own reports. Nothing outside the
-Predator witnessed them.
+The loader in those steps only reads host memory, so every probe was
+a read. The evidence is the programs' own reports. Nothing outside
+the Predator witnessed them.
 
-**Next task — INIT ALIVE.** Load the cached firmware through the
-loader with the radio confined to the pages it needs. Collect the
-ALIVE reply or a precise failure stage with local control and
-Bluetooth intact. A restart of the Predator clears the cached
-firmware, which takes about five minutes to resend.
+**Done on the Predator — the firmware started and said ALIVE.** Two
+more signed programs ran between the translation program and the off
+switch. One command runs the whole cycle. It ran three times as
+recorded, with zero retries.
+
+1. [The radio was given six more pages](#the-firmwares-alive-message),
+   seven in all, and a receive ring of eight buffers. Everything else
+   on the unit still passes through.
+2. The loader took the nine INIT sections in 138 pieces from the copy
+   in RAM, after the program had checked that copy's SHA-256.
+3. On the first poll, twice, the firmware had written two messages
+   into host memory. The first is ALIVE: 76 bytes, status 0xCAFE,
+   firmware 46.7e3e4b69. It names the same error tables as the
+   firmware file.
+4. The unit recorded no fault. Every access the running firmware made
+   went to its seven pages.
+5. Without one register write the firmware stops instead. A
+   [third run](#the-firmwares-alive-message) left that write out and
+   read error 0x1044 from the radio's own error table.
+6. Each run reset the radio and turned translation off. A fresh
+   Bluetooth connection returned generation 12.
+
+This is the firmware's first message and nothing more. The host sent
+no command, ran no calibration and loaded no runtime image. All of it
+ran on one boot.
+
+**Next task — the first command.** Set up the send side, give the
+running INIT firmware one command and collect its reply. Repeat ALIVE
+after a cold boot, which means resending the firmware (about five
+minutes). Retiring the pages of a radio whose firmware is running is
+still untested. A restart of the Predator clears the cached firmware.
 
 Separately, the [ThinkPad group](#thinkpad-peer) lasted about 1 ms.
 A stable peer is needed for a later connection test.
@@ -176,9 +203,10 @@ radio operation, Wi-Fi bandwidth or connectivity.
 ## Predator bring-up
 
 **17 December 2026, one boot.** The Predator answered Wi-Fi register
-reads and verified the complete Intel image in RAM over Bluetooth. The
-chip has yet to run INIT under POSITRON. There is no measured Wi-Fi
-traffic or throughput. The [ThinkPad peer](#thinkpad-peer) also needs work.
+reads and verified the complete Intel image in RAM over Bluetooth.
+Later on the same boot the chip ran its INIT image and
+[answered ALIVE](#the-firmwares-alive-message). There is no measured
+Wi-Fi traffic or throughput. The [ThinkPad peer](#thinkpad-peer) also needs work.
 
 | Observation | Result |
 |---|---|
@@ -399,7 +427,7 @@ second EDU were seen to use pass-through. These two programs have
 never run on the Predator.
 
 Before physical INIT, repeat retirement on the Predator's shared
-remapper. The [survey](#placing-every-function) identifies the other
+remapper. [That has since run](#retiring-the-radios-page-on-the-predator). The [survey](#placing-every-function) identifies the other
 functions and firmware reservations to preserve. Keep Bluetooth and
 local takeover available through timeout and reset. Driver rollback
 alone cannot guarantee this.
@@ -553,6 +581,95 @@ but nothing shows a transfer was in transit. The flush was global.
 Queued and page-selective invalidation are untested. Nothing outside
 the Predator witnessed these steps. Both cycles ran on one boot.
 
+### The firmware's ALIVE message
+
+A [sixth program](wifi_ring.c) adopts the record as the fourth does
+and marks it so that the earlier programs refuse it. It adds six
+entries to the radio's last-level table: a read-only page listing the
+receive buffers, a page for the list of used buffers and the ring's
+status, and four buffers. This unit does not cache absent entries, so
+adding one needs no flush. The radio can now reach seven 4 KiB pages.
+The program wakes the radio as before and writes the radio type from
+the firmware file. It then describes one receive queue with the
+register sequence of Linux 6.12 `iwlwifi`, offers eight buffers and
+sets the scheduler's mode. Interrupts stay masked. The radio stays
+awake while that program is rolled back and the next is uploaded,
+about one second.
+
+A [seventh program](wifi_load.c) checks that the radio is awake and
+the record is the ring's. It hashes the 1,519,568 bytes cached in RAM
+with the receiver's SHA-256 and compares the pinned digest. Only then
+does it release the radio's processor and feed the loader. Each piece
+of at most 4,096 bytes is copied to the one page the loader may read.
+A piece that does not end within 100 ms stops the load and is
+reported by section and offset. The nine sections, their order and
+the status words written after each follow Linux for this file. The
+file puts no separator between the two processors' INIT sections, so
+Linux loads all nine as one list and so does this program. Its table
+of offsets is [checked against the installed file](../tests/test_wifi_board.py)
+when the tests run.
+
+[The host](wifi_load.py) then polls a report every 100 ms for up to
+four seconds. One command runs translation on, the ring, the load,
+the poll, a radio reset and the off switch.
+
+| Predator run, 17 December 2026 | Result |
+|---|---|
+| [First](results/x86-touch/wifi-load-physical.json) and [second](results/x86-touch/wifi-load-repeat.json) | All 138 pieces ended. On the first poll the ring's status showed two buffers closed. The first holds ALIVE: 76 bytes, command 1, status 0xCAFE, no radio-kill flag, firmware 46.7e3e4b69. The second holds a 28-byte message with command 0xB1. The unit's fault status was zero. The load trial lasted 2.1 s. |
+| [Without the scheduler's mode](results/x86-touch/wifi-load-bare.json) | All 138 pieces ended. No buffer closed in four seconds. The interrupt cause showed a software error. The radio's two error tables held 0x1044 for the lower processor and 0x20000070 for the upper. The radio had fetched all eight buffers and used none. The fault status was zero. |
+| [Fresh connection](results/x86-touch/wifi-load-reconnect.json) | Generation 12 with its original digest, no staged or active trial. |
+
+The ALIVE message carries the addresses of the firmware's two error
+tables. They equal the addresses in the firmware file's own records,
+and the host requires that. The version in the message is the file's.
+Linux names command 0xB1 `MFUART_LOAD_NOTIFICATION`. The messages
+are the first data this radio wrote into host memory, and it wrote
+them through the translation tables.
+
+The first attempt produced no message and no fault. The program then
+learned to read the two error tables, whose addresses the file gives,
+through the register window. They showed both processors running
+firmware 46 and the lower one stopped with 0x1044. Intel publishes no
+meaning for that number. Adding the rest of the Linux preparation
+produced ALIVE. Removing those additions again, in three more runs,
+left one that mattered: the write that sets the scheduler to 31
+queues activated by the firmware. The transmit queue setup, the
+keep-warm buffer, shadow registers, a full list of 504 buffers and a
+debug word made no difference to ALIVE. `--bare` repeats the failing
+case on purpose. Every run with the write produced ALIVE and every
+run without it ended with the same software error and no message.
+
+Eight runs of earlier builds are unarchived: the first two failures,
+the full preparation, the three removals and two of a build without
+the `--bare` switch. Each ended with the radio reset, translation off
+and the dashboard restored.
+
+The [host tests](../tests/test_wifi_board.py) decode synthetic
+reports, classify changed messages, and drive the load and poll logic
+with a scripted link, including that every outcome ends with a reset
+request. They compare the recorded runs. In [KVM](results/x86-touch/wifi-load-kvm.json)
+and [TCG](results/x86-touch/wifi-load-tcg.json) guests, with and
+without [the switch](results/x86-touch/wifi-load-bare-kvm.json)
+([TCG](results/x86-touch/wifi-load-bare-tcg.json)), both programs did
+nothing, because a guest has no radio. The translation program and
+the off switch ran around them.
+
+These results have limits. ALIVE is only the firmware's first
+message. The host sent no command. The send side is not set up, and
+the calibration, the radio's stored settings and the runtime image
+are untouched. The firmware ran for under two seconds, or eighteen in
+the failing case, before the reset. No access was refused because the
+firmware attempted none outside its pages. A refused write by running
+firmware is still unseen. The cycle ends by resetting the radio and
+turning translation off. It does not retire the seven pages. Each
+buffer is listed twice, which only suits a first message. The meaning
+of 0x1044 is inferred from four runs without the write and seven with
+it. The first of the four predates the error-table read. The two bits
+of that write were not separated. The messages and
+error tables are the program's reading of host RAM and of the radio.
+Nothing outside the Predator witnessed them. Every run was on one
+boot, with firmware sent hours earlier and verified again each time.
+
 ### Repeat the trials
 
 Use the original receiver toolchain, repository history, QEMU with
@@ -569,6 +686,8 @@ for mode in kvm tcg; do
   python3 -m bench.wifi_wake --accel "$mode"
   python3 -m bench.wifi_wake --accel "$mode" --off
   python3 -m bench.wifi_yield --accel "$mode"
+  python3 -m bench.wifi_load --accel "$mode"
+  python3 -m bench.wifi_load --accel "$mode" --bare
 done
 python3 -m bench.wifi_cache --accel tcg --limit 2
 python3 -m bench.wifi_cache --accel kvm
@@ -581,7 +700,8 @@ The loop's DMA command also retires and reuses the page.
 [KVM](results/x86-touch/wifi-cache-kvm.json) checked all 47. The plan
 command fills a new guest before rehearsing the trace. The DMA experiment
 only accepts disposable guest keys and provides no physical mode. The
-wake and retirement commands only adopt and refuse in a guest.
+wake and retirement commands only adopt and refuse in a guest. The
+load command's two radio programs do nothing there.
 
 For the dedicated lab Predator use the existing private session,
 [signing scope](results/X86-BLE.md#native-release-signing-scope) and
@@ -629,6 +749,19 @@ uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_guard --s
 uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_wake --session "$session"
 uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_yield --session "$session"
 uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_wake --session "$session" --off
+uv run --offline --no-project --with bleak==3.1.0 python -m harness.x86_touch "$session" version
+```
+
+The ALIVE command is a whole cycle by itself. It needs translation
+off and the firmware cached, which the `--limit 0` command below
+checks. It must report `alive` and `translation_off` true and
+`load.seen.fault_status` zero. With `--bare` it must instead report
+`stopped` true. If a run ends early with translation still on, the
+`wifi_wake --off` command above resets the radio and turns it off.
+
+```sh
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_load --session "$session"
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_load --session "$session" --bare
 uv run --offline --no-project --with bleak==3.1.0 python -m harness.x86_touch "$session" version
 ```
 

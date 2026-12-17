@@ -11,17 +11,19 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
+from bench import wifi_alive, wifi_probe
 from bench import wifi_board as board
 from bench import wifi_cache as cache
 from bench import wifi_dma as dma
 from bench import wifi_group as group
 from bench import wifi_guard as guard
+from bench import wifi_load as load
 from bench import wifi_plan as plan
 from bench import wifi_units as units
 from bench import wifi_wake as wake
 from bench import wifi_yield as retire
 from harness import x86_ble as ble
-from tools import build_x86, touch_observer
+from tools import build_x86, touch_observer, x86_radio
 
 
 class Wifi(unittest.TestCase):
@@ -293,6 +295,134 @@ class Wifi(unittest.TestCase):
             ),
         )
 
+    def test_physical_alive(self):
+        def read(name):
+            return json.loads(
+                (touch_observer.MANIFEST.parent / f"wifi-load-{name}.json").read_bytes()
+            )
+
+        def common(report, guest):
+            self.assertEqual(report["platform"], "physical")
+            for part, header in (("ring", load.RING_SHA), ("load", load.LOAD_SHA)):
+                build = report[part]["build"]
+                self.assertEqual(build["header_sha256"], header)
+                self.assertEqual(build, read(guest)[part]["build"])
+                self.assertLessEqual(build["handoff_lines"], 4000)
+            self.assertTrue(
+                report["restored"]
+                and report["translation_off"]
+                and report["view_selection_and_mouse_preserved"]
+            )
+            self.assertEqual(report["retries"], 0)
+            radio = report["ring"]["radio"]
+            self.assertEqual(
+                (radio["stage"], radio["step"], radio["enabled"], radio["faults"]),
+                (4, 0, 1, 0),
+            )
+            self.assertEqual((radio["dma"], radio["active"]), ("87940000", "00010001"))
+            loaded = report["load"]["loaded"]
+            self.assertEqual((loaded["stage"], loaded["section"]), (4, load.SECTIONS))
+            # The unit refused the radio nothing in either outcome.
+            self.assertEqual(report["load"]["seen"]["fault_status"], 0)
+            return report["load"]
+
+        for name in ("physical", "repeat"):
+            report = read(name)
+            run = common(report, "kvm")
+            self.assertTrue(report["alive"])
+            self.assertNotIn("stopped", report)
+            self.assertNotIn("error", run)
+            seen, said = run["seen"], dict(run["seen"]["message"])
+            self.assertEqual((run["polls"], seen["closed"]), (1, 2))
+            self.assertEqual(load.message(bytes.fromhex(said.pop("hex"))), said)
+            self.assertEqual(
+                (said["kind"], said["status"], said["bytes"], said["firmware"]),
+                ("alive", "cafe", 76, "46.7e3e4b69"),
+            )
+            # The message and the firmware file name the same two tables.
+            self.assertEqual(said, said | load.TABLES)
+            self.assertEqual(
+                run["second"],
+                {"bytes": 28, "command": 177, "group": 0, "sequence": "c001"},
+            )
+        report = read("bare")
+        run = common(report, "bare-kvm")
+        self.assertTrue(report["stopped"] and not report["alive"])
+        self.assertEqual((run["polls"], run["seen"]["closed"]), (load.POLLS, 0))
+        self.assertNotIn("message", run["seen"])
+        error = run["error"]
+        self.assertEqual(
+            {name: error[name]["error_id"] for name in load.STOPPED}, load.STOPPED
+        )
+        # Both processors ran this firmware and took the buffers offered.
+        self.assertEqual(
+            (error["umac"]["umac_major"], error["umac"]["umac_minor"]),
+            ("0000002e", "7e3e4b69"),
+        )
+        self.assertEqual(
+            (error["ring"]["free_read"], error["ring"]["used_write"]),
+            ("00000008", "00000000"),
+        )
+        self.assertEqual(int(error["scheduler"], 16) & (1 << 18 | 1), 0)
+        for accel in ("kvm", "tcg"):
+            for name in (accel, f"bare-{accel}"):
+                row = read(name)
+                # A guest has no radio. Neither program does anything.
+                self.assertEqual(row["ring"]["radio"]["stage"], 0)
+                self.assertEqual(row["load"]["loaded"]["stage"], 0)
+                self.assertEqual(set(row["load"]) & {"seen", "error", "second"}, set())
+                self.assertFalse(row["alive"] or row.get("stopped", False))
+                self.assertTrue(
+                    row["restored"] and row["translation_off"] and row["screen_checked"]
+                )
+                self.assertEqual(row["retries"], 0)
+        self.assertEqual(
+            read("reconnect"),
+            dict(
+                json.loads(
+                    (touch_observer.MANIFEST.parent / "physical12.json").read_bytes()
+                )["revision"],
+                source=report["ring"]["build"]["receiver"],
+                retries=0,
+            ),
+        )
+
+    def test_load_table_matches_firmware(self):
+        text = Path(load.__file__).with_suffix(".c").read_text()
+        body = text.split("section[9][3]={", 1)[1].split("};", 1)[0]
+        rows = [
+            tuple(int(word, 0) for word in row.split(","))
+            for row in body.replace("\n", "").replace(" ", "").strip("{}").split("},{")
+        ]
+        digest = text.split("expected[32]={", 1)[1].split("};", 1)[0]
+        name, pinned = wifi_probe.PREDATOR
+        self.assertEqual(bytes(int(b, 0) for b in digest.split(",")).hex(), pinned)
+        self.assertEqual(len(rows), load.SECTIONS)
+        size = int(text.split("IMAGE=", 1)[1].split(" ", 1)[0])
+        end = 88
+        for offset, _, count in rows:
+            # Records in file order, whole words, inside the verified image.
+            self.assertGreaterEqual(offset, end + 12)
+            self.assertEqual(count % 4, 0)
+            end = offset + count
+        self.assertLessEqual(end, size)
+        try:
+            image = x86_radio.checked_input(Path("/lib/firmware"), name, pinned)
+        except (OSError, subprocess.CalledProcessError):
+            self.skipTest("Pinned firmware not installed")
+        self.assertEqual(len(image), size)
+        actual = [
+            (image.index(data, offset), dst, len(data))
+            for (dst, data), (offset, _, _) in zip(
+                wifi_alive.expected(image), rows, strict=True
+            )
+        ]
+        self.assertEqual(actual, rows)
+        for (_, data), (offset, _, count) in zip(
+            wifi_alive.expected(image), rows, strict=True
+        ):
+            self.assertEqual(image[offset : offset + count], data)
+
     def test_startup_trace(self):
         base = touch_observer.MANIFEST.parent
         actual = json.loads((base / "wifi-plan-physical.json").read_bytes())
@@ -410,6 +540,169 @@ class Guard(unittest.IsolatedAsyncioTestCase):
         ):
             with self.assertRaisesRegex(ValueError, message):
                 await self.run_watch(pages, keep)
+
+
+class Load(unittest.IsolatedAsyncioTestCase):
+    def packet(self, status=0xCAFE, flags=0, command=1, body=72, sequence=0xC000):
+        words = [46, 0x7E3E4B69, 0x900, 0, 0x0046F3E0, 0, 0, 0, 0, 0x00817080]
+        words += [0, 0, 0, 25, 0x008800C4, 0xC04487B8, 0]
+        head = struct.pack(
+            "<IBBH2H", 0x20000000 | body, command, 0, sequence, status, flags
+        )
+        return head + struct.pack("<17I", *words)
+
+    def report(self, stage=4, closed=0, packet=None, **changes):
+        fields = dict.fromkeys(load.LOAD, 0) | {"stage": stage, "closed": closed}
+        fields |= {"section": 9 if stage > 3 else 0} | changes
+        return struct.pack("<12I", *fields.values()) + (packet or bytes(80))
+
+    def test_message(self):
+        said = load.message(self.packet())
+        self.assertEqual(
+            (said["kind"], said["bytes"], said["status"]), ("alive", 76, "cafe")
+        )
+        self.assertEqual(said["firmware"], "46.7e3e4b69")
+        self.assertEqual(said, said | load.TABLES | {"scheduler_base": "00817080"})
+        for kind, changes in (
+            ("rf kill", {"flags": 1}),
+            ("firmware error", {"status": 0xCAFF}),
+            ("malformed", {"body": 68}),
+            ("malformed", {"sequence": 0x4000}),
+            ("other", {"command": 177}),
+        ):
+            said = load.message(self.packet(**changes))
+            self.assertEqual(said["kind"], kind)
+            self.assertEqual("firmware" in said, kind == "rf kill")
+
+    def test_decode(self):
+        quiet = load.load(self.report())
+        self.assertNotIn("message", quiet)
+        self.assertNotIn("fault", quiet)
+        # Only the count's twelve bits are the radio's.
+        seen = load.load(self.report(closed=0xF002, packet=self.packet()))
+        self.assertEqual((seen["closed"], seen["message"]["kind"]), (2, "alive"))
+        self.assertEqual(seen["message"]["hex"], self.packet().hex())
+        refused = load.load(self.report(fault_status=3, fault=0x020500A3, page=0x12345))
+        self.assertEqual(
+            refused["fault"],
+            {"requester": "00a3", "reason": 5, "access": "write", "page": "12345"},
+        )
+        words = list(range(0x100, 0x120))
+        error = load.why(struct.pack("<32I", *words))
+        self.assertEqual(error["lmac"]["error_id"], "00000101")
+        self.assertEqual(error["umac"]["error_id"], "0000010d")
+        self.assertEqual(error["umac"]["umac_major"], "00000115")
+        self.assertEqual(error["ring"]["free_read"], "00000118")
+        self.assertEqual(
+            (error["umac_pc"], error["scheduler"]), ("0000011c", "0000011f")
+        )
+
+    async def feed(self, pages, physical=True):
+        asked = []
+
+        async def request(offset):
+            asked.append(offset)
+            return SimpleNamespace(data=pages[offset].pop(0))
+
+        with patch.object(load.asyncio, "sleep", AsyncMock()):
+            try:
+                return await load.feed(
+                    SimpleNamespace(request=request), physical
+                ), asked
+            except ValueError as error:
+                return error, asked
+
+    async def test_feed(self):
+        ready, loaded, reset = self.report(2), self.report(4), [self.report(5)]
+        alive = self.report(closed=2, packet=self.packet())
+        second = self.packet(command=177, body=24, sequence=0xC001)
+        result, asked = await self.feed(
+            {24: [ready], 25: [loaded], 26: [loaded, alive], 29: [second], 27: reset[:]}
+        )
+        self.assertEqual(asked, [24, 25, 26, 26, 29, 27])
+        self.assertEqual((result["polls"], result["second"]["command"]), (2, 177))
+        self.assertEqual(result["seen"]["message"]["kind"], "alive")
+        self.assertEqual(result["trail"], [[1, "00000000"]])
+        # Silence is followed by the radio's error tables, then the reset.
+        result, asked = await self.feed(
+            {
+                24: [ready],
+                25: [loaded],
+                26: [loaded] * load.POLLS,
+                28: [bytes(128)],
+                27: reset[:],
+            }
+        )
+        self.assertEqual(asked[-2:], [28, 27])
+        self.assertEqual((result["polls"], len(asked)), (load.POLLS, load.POLLS + 4))
+        self.assertEqual(result["error"]["lmac"]["error_id"], "00000000")
+        # A load that stopped part of the way is not polled.
+        result, asked = await self.feed(
+            {24: [ready], 25: [self.report(3, section=4, offset=8192)], 27: reset[:]}
+        )
+        self.assertEqual(asked, [24, 25, 27])
+        self.assertEqual((result["loaded"]["section"], result["polls"]), (4, 0))
+        result, asked = await self.feed({24: [self.report(0)]}, physical=False)
+        self.assertEqual((asked, result["loaded"]["stage"]), ([24], 0))
+
+    async def test_feed_always_resets(self):
+        for message, pages in (
+            ("not ready", {24: [self.report(1)], 27: [self.report(5)]}),
+            ("not ready", {24: [self.report(0)], 27: [self.report(0)]}),
+            (
+                "not reset",
+                {24: [self.report(2)], 25: [self.report(3)], 27: [self.report(3)]},
+            ),
+        ):
+            error, asked = await self.feed(pages)
+            self.assertRegex(str(error), message)
+            self.assertEqual(asked[-1], 27)
+        error, asked = await self.feed({24: [self.report(2)]}, physical=False)
+        self.assertRegex(str(error), "without a radio")
+        self.assertEqual(asked, [24])
+
+    async def test_prepare(self):
+        def ring(**changes):
+            fields = dict.fromkeys(load.RING, 0) | changes
+            return struct.pack("<9I", *fields.values())
+
+        async def run(pages, physical, bare):
+            asked = []
+
+            async def request(offset):
+                asked.append(offset)
+                return SimpleNamespace(data=pages[offset].pop(0))
+
+            op = SimpleNamespace(request=request)
+            return await load.prepare(op, physical, bare), asked
+
+        done = ring(stage=4, enabled=1, dma=0x87940000)
+        for bare in (False, True):
+            seen, asked = await run(
+                {24: [ring(stage=1)], 25 + bare: [done]}, True, bare
+            )
+            self.assertEqual((seen["stage"], seen["dma"]), (4, "87940000"))
+            self.assertEqual(asked, [24, 25 + bare])
+            seen, asked = await run({24: [ring()], 25 + bare: [ring()]}, False, bare)
+            self.assertEqual((seen["stage"], asked), (0, [24, 25 + bare]))
+        for message, pages, physical in (
+            ("not adopted", {24: [ring()]}, True),
+            (
+                "No receive ring",
+                {24: [ring(stage=1)], 25: [ring(stage=3, step=2)]},
+                True,
+            ),
+            ("No receive ring", {24: [ring(stage=1)], 25: [ring(stage=4)]}, True),
+            (
+                "No receive ring",
+                {24: [ring(stage=1)], 25: [ring(stage=4, enabled=1, faults=1)]},
+                True,
+            ),
+            ("without a radio", {24: [ring(stage=1)]}, False),
+            ("without a radio", {24: [ring()], 25: [ring(stage=1)]}, False),
+        ):
+            with self.assertRaisesRegex(ValueError, message):
+                await run(pages, physical, False)
 
 
 class Wake(unittest.TestCase):

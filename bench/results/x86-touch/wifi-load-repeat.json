@@ -1,0 +1,94 @@
+{
+  "platform": "physical",
+  "ring": {
+    "build": {
+      "receiver": "972b8c7e5cd34114",
+      "dashboard_sha256": "b0b272688f0306fd7f803c47059e95a06e2b97e1646f7f27a96c4e26ce3081bb",
+      "trial": 23,
+      "header_sha256": "e3deeef4cb64010f8eaf58b5444a3dc9ead14370bb16a28a7bdbe3e7c49b9ff1",
+      "handoff_lines": 3992
+    },
+    "radio": {
+      "stage": 4,
+      "step": 0,
+      "hw": "00c89002",
+      "gp": "0804000d",
+      "dma": "87940000",
+      "active": "00010001",
+      "general": "f0000000",
+      "faults": 0,
+      "enabled": 1
+    },
+    "bytes": 2632,
+    "upload_s": 0.915,
+    "trial_s": 0.735
+  },
+  "load": {
+    "build": {
+      "receiver": "972b8c7e5cd34114",
+      "dashboard_sha256": "b0b272688f0306fd7f803c47059e95a06e2b97e1646f7f27a96c4e26ce3081bb",
+      "trial": 24,
+      "header_sha256": "5bf1d92e9c5562657dabc77dd6c9c53451dbe88b923f72b11b3ca0f664a7f170",
+      "handoff_lines": 3966
+    },
+    "loaded": {
+      "stage": 4,
+      "section": 9,
+      "offset": 57344,
+      "closed": 0,
+      "cause": "00000000",
+      "dma": "00000000",
+      "fault_status": 0,
+      "boot1": "00000000",
+      "boot2": "00000000",
+      "gp": "00000000"
+    },
+    "polls": 1,
+    "trail": [
+      [
+        1,
+        "88000001"
+      ]
+    ],
+    "seen": {
+      "stage": 4,
+      "section": 9,
+      "offset": 57344,
+      "closed": 2,
+      "cause": "88000001",
+      "dma": "40010001",
+      "fault_status": 0,
+      "boot1": "00000003",
+      "boot2": "00002327",
+      "gp": "0804000d",
+      "message": {
+        "bytes": 76,
+        "command": 1,
+        "group": 0,
+        "sequence": "c000",
+        "status": "cafe",
+        "flags": "0000",
+        "firmware": "46.7e3e4b69",
+        "lmac_error_table": "0046f3e0",
+        "scheduler_base": "00817080",
+        "umac_error_table": "008800c4",
+        "kind": "alive",
+        "hex": "48000020010000c0feca00002e000000694b3e7e0009000034110228e0f3460068c64500e8fe4600a8148000243980008070810000000000000000000000000019000000c4008800b88744c000000000"
+      }
+    },
+    "second": {
+      "bytes": 28,
+      "command": 177,
+      "group": 0,
+      "sequence": "c001"
+    },
+    "bytes": 2500,
+    "upload_s": 0.795,
+    "trial_s": 2.13
+  },
+  "alive": true,
+  "translation_off": true,
+  "restored": true,
+  "view_selection_and_mouse_preserved": true,
+  "retries": 0
+}

@@ -296,6 +296,19 @@ repeated this with its radio's loader, which only reads. A read before
 the flush still succeeded there too. A radio whose read was refused
 did not confirm a stop request, so the replacement resets it.
 
+A device's reach can grow one program at a time. For the
+[first firmware start](bench/WIFI.md#the-firmwares-alive-message) a
+later program added entries beside the first one and marked the
+record so that earlier programs refuse it. Adding an entry needs no
+flush on a unit that does not cache absent ones, and the translation
+program accepts no other kind. The radio stayed awake between two
+programs, held only by the mappings and the record. Firmware bytes
+cached in RAM are hashed by the program that hands them to the
+radio. When the firmware stopped without a message, the fault record
+was empty and the cause came from the radio's own error tables. A
+bring-up program should be able to read those before it resets the
+device.
+
 **Direct Bluetooth experiment.** The [shared x86 image](gate/x86/ble/README.md)
 tests how little machinery can support repeated program changes over one
 physical link. The loader reads optional local radio inputs and measures

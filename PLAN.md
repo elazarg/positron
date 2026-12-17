@@ -14,8 +14,10 @@ placed all 23 PCI functions and resolved both firmware reservations.
 [Translation ran](bench/WIFI.md#translation-on-the-predator) on
 Wi-Fi's unit with the other 21 functions passed through and Bluetooth
 working. The radio's page was [retired and reused](bench/WIFI.md#retiring-the-radios-page-on-the-predator)
-there after a refused read. Next load the firmware and collect INIT
-ALIVE. A later connection test needs a stable Wi-Fi peer.
+there after a refused read. The radio then ran its INIT firmware and
+[answered ALIVE](bench/WIFI.md#the-firmwares-alive-message) with no
+access refused. Next send the firmware its first command and repeat
+after a cold boot. A later connection test needs a stable Wi-Fi peer.
 Work on AC and battery readout and a disconnected
 local workspace in parallel. Map HDMI ownership before committing
 to a GPU driver.
@@ -662,7 +664,7 @@ writes under KVM and TCG. [ThinkPad USB run](bench/results/X86-LINK.md#thinkpad-
 | Operator continuity | [Windows launcher checks](bench/results/X86-LINK.md#windows-continuation) passed. A Windows Codex chat guided the physical run from screen photos. Chat transfer remains untested. |
 | Hardware in QEMU | The Intel function has its own IOMMU group and advertises a function reset. Prepare a local recovery path or independent network connection before testing exclusive device assignment. Validate reset, Linux recovery and guest access on hardware. |
 | Direct Bluetooth | [Physical program replacement](bench/results/X86-BLE.md#predator-over-bluetooth), [QR](bench/results/X86-BLE.md#physical-qr-scan), [audible](bench/results/X86-BLE.md#audio-pairing) and [ultrasonic pairing](bench/results/X86-BLE.md#physical-reception) worked on the Predator. Follow the [remote experiment plan](#remote-experiments-on-the-predator). The ThinkPad target and physical cold-start recovery remain open. |
-| Native Wi-Fi | [Predator 8086:A370](bench/WIFI.md#predator-bring-up) answered register reads. The ThinkPad reported 8086:7E40. [Page retirement and reuse](bench/WIFI.md#retiring-a-page-in-qemu) passed in QEMU only. On the Predator's remapper the radio's page was [retired and reused](bench/WIFI.md#retiring-the-radios-page-on-the-predator) after a refused read. Every probe was a read. Next collect INIT ALIVE, passive receive, protected association and an operator round trip. Keep the keyboard and Bluetooth usable through failure. |
+| Native Wi-Fi | [Predator 8086:A370](bench/WIFI.md#predator-bring-up) answered register reads. The ThinkPad reported 8086:7E40. [Page retirement and reuse](bench/WIFI.md#retiring-a-page-in-qemu) passed in QEMU only. On the Predator's remapper the radio's page was [retired and reused](bench/WIFI.md#retiring-the-radios-page-on-the-predator) after a refused read. Every probe was a read. The radio then ran its INIT firmware inside seven pages and [answered ALIVE](bench/WIFI.md#the-firmwares-alive-message). No command has been sent. Next send the first command, then passive receive, protected association and an operator round trip. Keep the keyboard and Bluetooth usable through failure. |
 | Containment | Exercise multiple cores, independent timer recovery and device ownership. Account for firmware and DMA before admitting untrusted workloads. |
 | User environment | Add an x86-64 relay and syscall path before attempting native BusyBox. The existing Unix supervisor still assumes RV64. |
 
@@ -802,7 +804,11 @@ reservation. Bluetooth reconnected after the survey with generation 12
 intact. A later program [turned translation on](bench/WIFI.md#translation-on-the-predator)
 for that unit and Bluetooth kept working. The radio's page was then
 [retired and reused](bench/WIFI.md#retiring-the-radios-page-on-the-predator)
-there. Next attempt physical INIT and collect the actual ALIVE event.
+there. The physical radio then loaded its INIT image and
+[answered ALIVE](bench/WIFI.md#the-firmwares-alive-message) on two
+recorded runs. A third left out one register write on purpose and
+read the firmware's error instead. Next send the first command and
+repeat after a cold boot.
 Then test passive reception, protected association and one authenticated datagram.
 Use a ThinkPad-hosted group if [concurrency permits](bench/results/X86-BLE.md#thinkpad-peer-constraints).
 Share one receipt across both paths. Defer general networking.

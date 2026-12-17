@@ -34,7 +34,7 @@ power readings and a local workspace that survives disconnects. A
 identified 23 PCI functions including two GPUs and wired Ethernet.
 The [Wi-Fi probe](bench/WIFI.md#predator-bring-up) read the radio and
 verified all 1,519,568 firmware bytes in Predator RAM after a reconnect.
-Bluetooth carried the transfer. The Wi-Fi chip has yet to run the firmware.
+Bluetooth carried the transfer.
 In QEMU a [replacement program](bench/WIFI.md#retiring-a-page-in-qemu)
 safely reused a retired driver's buffer. A [read-only Predator survey](bench/WIFI.md#placing-every-function)
 placed all 23 PCI functions. Wi-Fi shares a DMA remapping unit with
@@ -43,8 +43,10 @@ placed all 23 PCI functions. Wi-Fi shares a DMA remapping unit with
 turned translation on for that unit, confining only the radio, and
 Bluetooth kept working. The radio read its one page and was refused
 the next. A replacement [retired and reused that page](bench/WIFI.md#retiring-the-radios-page-on-the-predator)
-after the unit refused the radio. The [next task](bench/WIFI.md#current-status-and-immediate-goal)
-is to load the firmware and collect its ALIVE reply.
+after the unit refused the radio. The radio then ran its INIT
+firmware inside seven pages and [answered ALIVE](bench/WIFI.md#the-firmwares-alive-message).
+Wi-Fi is still offline. The [next task](bench/WIFI.md#current-status-and-immediate-goal)
+is to send the running firmware its first command.
 
 The Predator runs the x86 loader on real hardware. The RISC-V gate runs
 in QEMU. A read-only observer now applies the RISC-V experiments' journal

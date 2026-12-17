@@ -2066,3 +2066,16 @@ Translation was [turned off](x86-touch/wifi-wake-off-repeat.json)
 and a [fresh connection](x86-touch/wifi-yield-reconnect.json) returned
 generation 12. Every probe was a read and no firmware ran. See the
 [limits](../WIFI.md#retiring-the-radios-page-on-the-predator).
+
+Two more programs then [started the radio's firmware](../WIFI.md#the-firmwares-alive-message).
+The radio was given seven pages and a receive ring. Its loader took
+the INIT image in 138 pieces from the verified copy in RAM. On the
+[first](x86-touch/wifi-load-physical.json) and [second](x86-touch/wifi-load-repeat.json)
+runs the first poll found ALIVE in host memory: 76 bytes, status
+0xCAFE, firmware 46.7e3e4b69. The unit recorded no fault. A
+[third run](x86-touch/wifi-load-bare.json) left out the scheduler's
+mode on purpose. It got no message and read error 0x1044 from the
+radio's own error table. Each run reset the radio and turned
+translation off, and a [fresh connection](x86-touch/wifi-load-reconnect.json)
+returned generation 12. The host sent the radio no command. See the
+[limits](../WIFI.md#the-firmwares-alive-message).

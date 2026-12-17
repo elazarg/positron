@@ -1,0 +1,115 @@
+{
+  "platform": "physical",
+  "ring": {
+    "build": {
+      "receiver": "972b8c7e5cd34114",
+      "dashboard_sha256": "b0b272688f0306fd7f803c47059e95a06e2b97e1646f7f27a96c4e26ce3081bb",
+      "trial": 23,
+      "header_sha256": "e3deeef4cb64010f8eaf58b5444a3dc9ead14370bb16a28a7bdbe3e7c49b9ff1",
+      "handoff_lines": 3992
+    },
+    "radio": {
+      "stage": 4,
+      "step": 0,
+      "hw": "00c89002",
+      "gp": "0804000d",
+      "dma": "87940000",
+      "active": "00010001",
+      "general": "f0000000",
+      "faults": 0,
+      "enabled": 1
+    },
+    "bytes": 2632,
+    "upload_s": 1.035,
+    "trial_s": 0.719
+  },
+  "load": {
+    "build": {
+      "receiver": "972b8c7e5cd34114",
+      "dashboard_sha256": "b0b272688f0306fd7f803c47059e95a06e2b97e1646f7f27a96c4e26ce3081bb",
+      "trial": 24,
+      "header_sha256": "5bf1d92e9c5562657dabc77dd6c9c53451dbe88b923f72b11b3ca0f664a7f170",
+      "handoff_lines": 3966
+    },
+    "loaded": {
+      "stage": 4,
+      "section": 9,
+      "offset": 57344,
+      "closed": 0,
+      "cause": "00000000",
+      "dma": "00000000",
+      "fault_status": 0,
+      "boot1": "00000000",
+      "boot2": "00000000",
+      "gp": "00000000"
+    },
+    "polls": 40,
+    "trail": [
+      [
+        1,
+        "0a000001"
+      ]
+    ],
+    "seen": {
+      "stage": 4,
+      "section": 9,
+      "offset": 57344,
+      "closed": 0,
+      "cause": "0a000001",
+      "dma": "00000001",
+      "fault_status": 0,
+      "boot1": "00000003",
+      "boot2": "00002328",
+      "gp": "0804000d"
+    },
+    "error": {
+      "lmac": {
+        "valid": "00000006",
+        "error_id": "00001044",
+        "trm_hw_status0": "000022f0",
+        "trm_hw_status1": "00000000",
+        "blink2": "00021c90",
+        "ilink1": "00023666",
+        "ilink2": "00000000",
+        "data1": "deadbeef",
+        "data2": "deadbeef",
+        "data3": "deadbeef",
+        "bcon_time": "00000000",
+        "tsf_low": "00000000"
+      },
+      "umac": {
+        "valid": "00000007",
+        "error_id": "20000070",
+        "blink1": "00000000",
+        "blink2": "c0088a3a",
+        "ilink1": "00000000",
+        "ilink2": "c00878de",
+        "data1": "00000800",
+        "data2": "c00878de",
+        "data3": "deadbeef",
+        "umac_major": "0000002e",
+        "umac_minor": "7e3e4b69",
+        "frame_pointer": "00007feb"
+      },
+      "ring": {
+        "free_read": "00000008",
+        "used_write": "00000000",
+        "status": "f0000000",
+        "free_write": "00000008"
+      },
+      "umac_pc": "804533c8",
+      "lmac_pc": "000000e8",
+      "power": "00000000",
+      "scheduler": "00000a00"
+    },
+    "bytes": 2500,
+    "upload_s": 0.825,
+    "trial_s": 18.045
+  },
+  "stopped": true,
+  "alive": false,
+  "translation_off": true,
+  "restored": true,
+  "view_selection_and_mouse_preserved": true,
+  "retries": 0
+}

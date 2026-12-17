@@ -1,0 +1,56 @@
+{
+  "platform": "kvm",
+  "ring": {
+    "build": {
+      "receiver": "972b8c7e5cd34114",
+      "dashboard_sha256": "b0b272688f0306fd7f803c47059e95a06e2b97e1646f7f27a96c4e26ce3081bb",
+      "trial": 23,
+      "header_sha256": "e3deeef4cb64010f8eaf58b5444a3dc9ead14370bb16a28a7bdbe3e7c49b9ff1",
+      "handoff_lines": 3992
+    },
+    "radio": {
+      "stage": 0,
+      "step": 0,
+      "hw": "00000000",
+      "gp": "00000000",
+      "dma": "00000000",
+      "active": "00000000",
+      "general": "00000000",
+      "faults": 0,
+      "enabled": 0
+    },
+    "bytes": 2632,
+    "upload_s": 0.168,
+    "trial_s": 0.033
+  },
+  "load": {
+    "build": {
+      "receiver": "972b8c7e5cd34114",
+      "dashboard_sha256": "b0b272688f0306fd7f803c47059e95a06e2b97e1646f7f27a96c4e26ce3081bb",
+      "trial": 24,
+      "header_sha256": "5bf1d92e9c5562657dabc77dd6c9c53451dbe88b923f72b11b3ca0f664a7f170",
+      "handoff_lines": 3966
+    },
+    "loaded": {
+      "stage": 0,
+      "section": 0,
+      "offset": 0,
+      "closed": 0,
+      "cause": "00000000",
+      "dma": "00000000",
+      "fault_status": 0,
+      "boot1": "00000000",
+      "boot2": "00000000",
+      "gp": "00000000"
+    },
+    "bytes": 2500,
+    "upload_s": 0.158,
+    "trial_s": 0.031
+  },
+  "alive": false,
+  "translation_off": true,
+  "restored": true,
+  "view_selection_and_mouse_preserved": true,
+  "retries": 0,
+  "screen_checked": true
+}
