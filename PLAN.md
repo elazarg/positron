@@ -128,6 +128,11 @@ controller without losing the interaction. Try a mouse disappearing
 mid-drag while the user compares two devices. Keep the selection, preserve
 the recent graph and let the user finish with the pad.
 
+[Capability priorities and evidence](bench/operator/GANGLION.md) ·
+Test the CPU controller's ability to distinguish a partial repair from
+a failed one. Compare retained learning with cleared memory and a tuned
+fixed setting before adding a model.
+
 - [x] [Send progress](protocols/progress.md) from a host writer. The
   [generation 12 dashboard](bench/results/X86-BLE.md#ganglion-progress)
   accepted the messages. KVM and TCG verified both views and local typing.

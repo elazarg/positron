@@ -77,7 +77,9 @@ without duplicate edits. Only QEMU independently checked the screen.
 The [resident controller plan](bench/operator/RESIDENT.md) now has
 [165 scored trials](bench/results/OPERATOR-E3.md#result-on-the-revised-supervisor)
 in QEMU. Keep the scripted controller for now. The isolated model
-always waited and never started a repair.
+always waited and never started a repair. The [Ganglion proposal](bench/operator/GANGLION.md)
+prioritizes keeping the user's work intact and recognizing when a repair
+helped but a second problem remains.
 
 The [external supervisor](bench/operator/OVERSIGHT.md#bridge-loss-local-takeover-and-escalation)
 checks the active trial before automatic rollback, honors declared owner holds
