@@ -365,12 +365,15 @@ async def observe(tmp, op, key, platform, bare=False, mode=None):
             )
             if mode:
                 result["shutdown"] = {"build": off_meta, "radio": state, **times}
+        if not physical:
+            check(wake.status(op) >> 31 == 0, "Unit still translating")
+        result["translation_off"] = True
+        check(await board.touch.revision(op) == prior, "Unexpected live state")
+        result["restored"] = True
+        result["view_selection_and_mouse_preserved"] = before == await board.state(op)
     except (ValueError, OSError, EOFError, struct.error) as error:
         # Whatever stopped the cycle, keep what the radio had already said.
         raise Unfinished(str(error), result) from error
-    check(await board.touch.revision(op) == prior, "Unexpected live state")
-    if not physical:
-        check(wake.status(op) >> 31 == 0, "Unit still translating")
     seen = result["load"].get("seen", {})
     error = result["load"].get("error", {})
     if bare:
@@ -381,9 +384,6 @@ async def observe(tmp, op, key, platform, bare=False, mode=None):
     return result | {
         # ALIVE with no refused access, naming the tables the file names.
         "alive": alive(seen),
-        "translation_off": True,
-        "restored": True,
-        "view_selection_and_mouse_preserved": before == await board.state(op),
         "retries": op.retries,
     }
 

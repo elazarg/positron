@@ -845,9 +845,16 @@ without a fault. Both left one changed word in the page. At byte 12
 the request's offset and length read 0x00040001 where the program
 wrote 0x00040000. The reply still reported offset 0.
 
-The load command now prints what it collected when a later step
-fails, with an `unfinished` field, and keeps the fault record beside
-a reply that came with a fault. The [native tests](../tests/native/wifi_inspect.c)
+The load command now keeps the fault record beside a reply that came
+with a fault. On a handled failure during the trial, shutdown or final
+dashboard checks it prints the available results with an `unfinished`
+field and exits unsuccessfully. Read each field separately. For example,
+`translation_off` can be confirmed even when the dashboard revision
+could not be read. A missing `restored` or `view_selection_and_mouse_preserved`
+means that check did not complete. The report lives in host memory
+until printed. Process loss can still lose the report.
+
+The [native tests](../tests/native/wifi_inspect.c)
 rebuild the incident and show that every other record, state or page
 is left alone. [Another](../tests/native/wifi_command.c) refuses to
 send unless the command page is writable and the descriptor pages are
@@ -873,6 +880,8 @@ Everything ran on one warm boot.
 
 Run `python3 -m unittest tests.test_wifi_board` to compare the two
 inspections, control, interruption receipts and final dashboard record.
+The host tests also simulate a lost revision reply, a different dashboard
+generation and a lost view reply after a successful shutdown.
 To reproduce the control's two program hashes with the original toolchain,
 run this from the repository root. It copies the sources from `19be618`
 into a temporary directory and restores the earlier permission on the

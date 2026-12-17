@@ -1089,6 +1089,53 @@ class Command(unittest.IsolatedAsyncioTestCase):
         self.assertIs(error.partial, partial)
         self.assertIsInstance(error, ValueError)
 
+    async def test_reply_survives_lost_dashboard_readback(self):
+        prior = {"generation": 13}
+        command = load.command_report(self.sent(), "command")
+
+        async def collect_reply(op, physical, mode, partial):
+            partial["command"] = command
+
+        async def trial(op, release, prior, collect):
+            if release == "loader":
+                await collect(op)
+            return {"off": "yes"}, {}
+
+        for revision, view, restored in (
+            (OSError("revision unavailable"), {}, False),
+            ({"generation": 12}, {}, False),
+            (prior, EOFError("view unavailable"), True),
+        ):
+            with self.subTest(revision=revision, view=view):
+                with (
+                    patch.object(board, "ready", return_value=prior),
+                    patch.object(
+                        board, "template", side_effect=[("ring", {}), ("loader", {})]
+                    ),
+                    patch.object(wake, "program", return_value=("switch", {})),
+                    patch.object(board, "signed", side_effect=lambda key, raw: raw),
+                    patch.object(board, "state", side_effect=[{}, view]),
+                    patch.object(wake, "prepare"),
+                    patch.object(board, "trial", trial),
+                    patch.object(load, "feed", collect_reply),
+                    patch.object(board.touch, "revision", side_effect=[revision]),
+                    self.assertRaises(load.Unfinished) as caught,
+                ):
+                    await load.observe(
+                        None,
+                        SimpleNamespace(retries=0),
+                        None,
+                        "physical",
+                        mode="command",
+                    )
+                partial = caught.exception.partial
+                self.assertEqual(partial["load"]["command"], command)
+                self.assertTrue(
+                    partial["stop_confirmed"] and partial["translation_off"]
+                )
+                self.assertEqual("restored" in partial, restored)
+                self.assertNotIn("view_selection_and_mouse_preserved", partial)
+
 
 class Inspect(unittest.IsolatedAsyncioTestCase):
     def report(self, **changes):
