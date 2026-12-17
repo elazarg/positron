@@ -1,0 +1,24 @@
+{
+  "platform": "kvm",
+  "build": {
+    "receiver": "972b8c7e5cd34114",
+    "dashboard_sha256": "b0b272688f0306fd7f803c47059e95a06e2b97e1646f7f27a96c4e26ce3081bb",
+    "trial": 17,
+    "header_sha256": "52d4660ef749342deabbdd5422fafeca9b4ab4324e85b24e9ff1444022aea96c",
+    "handoff_lines": 3994
+  },
+  "bytes": 2564,
+  "upload_s": 0.165,
+  "trial_s": 0.033,
+  "simulated_pci": true,
+  "transfers": 138,
+  "payload_bytes": 548520,
+  "status": 11,
+  "trace_sha256": "266fad57986cd53970972b509bce65c671a76aaaa044f190ff5b1464ecc017db",
+  "synthetic_completions": true,
+  "nic_writes": false,
+  "restored": true,
+  "view_selection_and_mouse_preserved": true,
+  "retries": 0,
+  "screen_checked": true
+}

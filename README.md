@@ -32,7 +32,11 @@ The [Predator driver roadmap](gate/x86/ROADMAP.md) prioritizes direct Wi-Fi,
 power readings and a local workspace that survives disconnects. A
 [temporary inventory](bench/results/X86-BLE.md#predator-driver-inventory)
 identified 23 PCI functions including two GPUs and wired Ethernet.
-Bluetooth remains the working native link.
+The [Wi-Fi probe](bench/WIFI.md#predator-bring-up) read the radio and
+verified all 1,519,568 firmware bytes in Predator RAM after a reconnect.
+Bluetooth carried the transfer. The Wi-Fi chip has yet to run the firmware.
+The [next task](bench/WIFI.md#current-status-and-immediate-goal) is to
+prove in QEMU that a retired driver's buffer can be reused safely.
 
 The Predator runs the x86 loader on real hardware. The RISC-V gate runs
 in QEMU. A read-only observer now applies the RISC-V experiments' journal
@@ -188,7 +192,9 @@ a [15 ms connection interval](bench/results/X86-BLE.md#shorter-connection-interv
 cut the median authenticated poll from 523 to 178 ms on the running
 Predator. The [next loader](bench/results/X86-BLE.md#fewer-bluetooth-round-trips)
 cut installation from 573 to 132 ATT round trips in QEMU. Its physical
-upload rate is still unknown. A [Wi-Fi input check](bench/results/X86-BLE.md#direct-wireless-datagrams)
+upload rate for that VM is still unknown. The separate
+[firmware transfer](bench/WIFI.md#predator-bring-up) exercised signed
+native trials on the touch receiver. A [Wi-Fi input check](bench/results/X86-BLE.md#direct-wireless-datagrams)
 matched both laptops' firmware files offline. A [simulated Predator startup](bench/WIFI.md)
 reassembled all nine initialization sections. Bluetooth remains the live link.
 On the updated stick **Ctrl+Alt+Del** opens **LOCAL ONLY**, revokes the

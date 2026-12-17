@@ -47,7 +47,9 @@ packet has been observed.
 
 1. **Prove the peer first.** Try a temporary 2.4 GHz
    [autonomous Wi-Fi Direct group](https://android.googlesource.com/platform/external/wpa_supplicant_8/+/refs/heads/main/wpa_supplicant/README-P2P)
-   on the ThinkPad. Test joining as an ordinary protected Wi-Fi station
+   on the ThinkPad. [The first group](../../bench/WIFI.md#thinkpad-peer)
+   was disabled about 1 ms after it started. Resolve the group lifetime
+   or use the alternative below. Test joining as an ordinary protected Wi-Fi station
    with a known-working client. Check that the ThinkPad's existing uplink,
    Bluetooth and local takeover survive joining and leaving. The
    [operator survey](../../bench/results/X86-BLE.md#thinkpad-peer-constraints)
@@ -56,15 +58,17 @@ packet has been observed.
    on the ThinkPad or schedule a standalone AP test. No router is required.
 2. **Give the driver somewhere to live.** Each live code bank is 32 KiB.
    The [firmware input](../../bench/results/x86-ble/wifi-probe.json) is
-   1,519,568 bytes. Reserve a distinct, measured data area with bounded
-   resumable chunks, a signed manifest and a verified digest before use.
-   Prefer a one-time preload on the next prepared USB boot if the current
-   receiver cannot reserve this safely. The ordinary touch loader does
+   1,519,568 bytes. [One live transfer](../../bench/WIFI.md#predator-bring-up)
+   used unpublished scratch pages on the pinned receiver. The digest
+   matched across 47 resumable blocks. A new boot needs another transfer
+   or a one-time preload on a prepared USB boot. The ordinary touch loader does
    not import the operator image's Wi-Fi file. Keep the code update path
    separate from bulk data. The most expensive current handoff already
    costs 4,000 of 4,000 lines.
-3. **Prove recovery before letting the radio move data.** Identify the
-   Wi-Fi function's remapping unit and reserved regions. Prove that DMA
+3. **Prove recovery before letting the radio move data.** Wi-Fi shares
+   a remapper with USB on this boot. Translation was off. The
+   [QEMU isolation test](../../bench/WIFI.md#dma-isolation-in-qemu)
+   caught a permitted write after driver rollback. Prove that DMA
    can reach only the agreed buffers and that the Bluetooth USB
    controller remains functional. Test stuck completion, late writes,
    driver timeout, quiescence and reuse after reset. A

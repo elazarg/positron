@@ -1,0 +1,143 @@
+"""Stage pinned 9560 firmware in Predator RAM. No NIC access, no activation."""
+
+import asyncio
+import ctypes
+import json
+import struct
+import sys
+import time
+from hashlib import sha256
+from pathlib import Path
+
+from bench import wifi_board as board
+from bench import wifi_probe
+from bench.x86_ble import check
+from tools import live_x86, x86_radio
+
+HEADER_SHA = "91c7ebb39a3200ed1b70d8a30b71bf0d8105c4ed7c0a22f49dbe7ff82cbd5951"
+CODE, CHUNK, SIZE = 1536, 32768, 1519568
+PARTS = (SIZE + CHUNK - 1) // CHUNK
+ALL = (1 << PARTS) - 1
+
+
+def compress(data):
+    encode = ctypes.CDLL("liblz4.so.1").LZ4_compress_HC
+    encode.argtypes = [
+        ctypes.c_char_p,
+        ctypes.c_void_p,
+        ctypes.c_int,
+        ctypes.c_int,
+        ctypes.c_int,
+    ]
+    encode.restype = ctypes.c_int
+    buf = ctypes.create_string_buffer(live_x86.BANK - CODE - 4)
+    n = encode(data, buf, len(data), len(buf), 12)
+    check(n > 0, "Compressed block exceeds trial capacity")
+    return buf.raw[:n]
+
+
+def releases(tmp, key, image):
+    check(
+        len(image) == SIZE and sha256(image).hexdigest() == wifi_probe.PREDATOR[1],
+        "Unexpected firmware",
+    )
+    raw, meta = board.template(tmp, Path(__file__).with_suffix(".c"), 15, HEADER_SHA)
+    header = live_x86.HEADER
+    magic, generation, _, entry, _, _ = header.unpack_from(raw)
+    code = raw[header.size :]
+    check(entry == 0 and len(code) <= CODE, "Bad fixed trial layout")
+
+    def sign(part, payload):
+        body = (
+            code.ljust(CODE, b"\0") + struct.pack("<HH", part, len(payload)) + payload
+        )
+        check(len(body) <= live_x86.BANK, "Bad trial size")
+        h = header.pack(magic, generation, len(body), entry, 0, sha256(body).digest())
+        return board.signed(key, h + body)
+
+    parts = [image[i : i + CHUNK] for i in range(0, SIZE, CHUNK)]
+    digests = [sha256(p).digest() for p in parts]
+    manifest = sign(PARTS, b"".join(digests))
+    blocks = [sign(i, compress(p)) for i, p in enumerate(parts)]
+    return meta, manifest, digests, blocks
+
+
+async def transfer(
+    tmp, op, key, platform, firmware=Path("/lib/firmware"), limit=PARTS, progress=False
+):
+    check(0 <= limit <= PARTS, "Bad transfer limit")
+    image = x86_radio.checked_input(firmware, *wifi_probe.PREDATOR)
+    meta, manifest, digests, blocks = releases(tmp, key, image)
+    prior = await board.ready(op)
+    before = await board.state(op)
+    baseline = op.retries
+    start = time.monotonic()
+    times = []
+
+    async def send(release):
+        data, t = await board.trial(op, release, prior)
+        times.append(t)
+        return data
+
+    async def survey():
+        digest, present = struct.unpack("<32sQ", await send(manifest))
+        check(
+            present <= ALL
+            and (present == ALL) == (digest.hex() == wifi_probe.PREDATOR[1]),
+            "Manifest and whole-image hashes disagree",
+        )
+        return present
+
+    initial = expected = await survey()
+    sent = []
+    for i, block in enumerate(blocks):
+        if len(sent) == limit:
+            break
+        if (initial >> i) & 1:
+            continue
+        check(await send(block) == digests[i], "Bad part readback")
+        sent.append(i)
+        expected |= 1 << i
+        if progress:
+            print(
+                f"Verified {expected.bit_count()}/{PARTS} blocks, retries {op.retries - baseline}",
+                file=sys.stderr,
+                flush=True,
+            )
+    final = await survey()
+    check(final == expected, "Cache changed during transfer")
+    check(await board.touch.revision(op) == prior, "Revision changed")
+    after = await board.state(op)
+    return {
+        "platform": platform,
+        "build": meta,
+        "bytes": SIZE,
+        "sha256": wifi_probe.PREDATOR[1],
+        "parts": PARTS,
+        "initial_matches": initial.bit_count(),
+        "sent": sent,
+        "matches": final.bit_count(),
+        "whole_verified": final == ALL,
+        "signed_bytes": sum(t["bytes"] for t in times),
+        "elapsed_s": round(time.monotonic() - start, 3),
+        "longest_trial_s": max(t["trial_s"] for t in times),
+        "restored": True,
+        "view_selection_and_mouse_preserved": before == after,
+        "retries": op.retries - baseline,
+        "stream": getattr(op.transport, "stream", False),
+        "nic_access": False,
+    }
+
+
+if __name__ == "__main__":
+    p = board.parser(__doc__)
+    p.add_argument("--firmware", type=Path, default=Path("/lib/firmware"))
+    p.add_argument(
+        "--limit", type=int, default=PARTS, help="Maximum new blocks. Zero checks only."
+    )
+    args = p.parse_args()
+
+    async def exercise(tmp, op, key, platform):
+        return await transfer(tmp, op, key, platform, args.firmware, args.limit, True)
+
+    print(json.dumps(asyncio.run(board.run(args, exercise)), indent=2))

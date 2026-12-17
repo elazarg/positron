@@ -61,8 +61,7 @@ FUNCTION = struct.Struct("<HBBIII")
 HEADER_SHA = "bc76e4791a8e3a7596f87ee38cb179b06a1d74590053b9a0788ebd838c82b00d"
 
 
-def package(tmp, key):
-    code = Path(__file__).with_suffix(".c")
+def compile_trial(tmp, code, generation, *, includes=()):
     manifest = touch_observer.MANIFEST
     receiver = json.loads(manifest.read_bytes())
     previous = json.loads((manifest.parent / "physical12.json").read_bytes())["build"]
@@ -75,9 +74,9 @@ def package(tmp, key):
     lines = (
         receiver["lines"]
         + previous["lines_with_headers"]
-        + len(kloc.strip_c(code.read_text()))
+        + sum(len(kloc.strip_c(unit.read_text())) for unit in (code, *includes))
     )
-    check(lines <= kloc.BUDGETS["stage2"], "Oversize inventory trial")
+    check(lines <= kloc.BUDGETS["stage2"], "Oversize dashboard trial")
     compiler = build.compiler()
     subprocess.run(
         [
@@ -102,7 +101,12 @@ def package(tmp, key):
         cwd=tmp,
         check=True,
     )
-    raw = live_x86.runtime([*build.linker(), "/merge:.rdata=.text"], tmp, 13)
+    raw = live_x86.runtime([*build.linker(), "/merge:.rdata=.text"], tmp, generation)
+    return raw, lines
+
+
+def package(tmp, key):
+    raw, lines = compile_trial(tmp, Path(__file__).with_suffix(".c"), 13)
     h = raw[: live_x86.HEADER.size]
     check(
         sha256(h).hexdigest() == HEADER_SHA,

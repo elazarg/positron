@@ -1,0 +1,29 @@
+{
+  "platform": "kvm",
+  "build": {
+    "receiver": "972b8c7e5cd34114",
+    "dashboard_sha256": "b0b272688f0306fd7f803c47059e95a06e2b97e1646f7f27a96c4e26ce3081bb",
+    "trial": 16,
+    "header_sha256": "92bbc2b13d1ef7c59b44bf61ba51fe00ec531b3eb41cca924278d814a9590c2a",
+    "handoff_lines": 3912
+  },
+  "edu": {
+    "stage": 7,
+    "allowed": 1,
+    "guard": 1,
+    "fault": 2,
+    "source": 163,
+    "reason": 5,
+    "write": 1,
+    "page": 1,
+    "enabled": 1
+  },
+  "bytes": 1812,
+  "upload_s": 0.115,
+  "trial_s": 0.329,
+  "restored": true,
+  "usb_reconnected": true,
+  "write_after_rollback": true,
+  "retries": 0,
+  "screen_checked": true
+}

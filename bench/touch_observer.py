@@ -87,6 +87,7 @@ def rebuild(tmp):
             "font",
             "health",
             "scratch",
+            "sha256",
             "usb_caps",
         }:
             symbols[fields[1]] = int(fields[2], 16) - 0x140000000
@@ -94,6 +95,7 @@ def rebuild(tmp):
         symbols
         == {
             "scratch": 0x2F9000,
+            "sha256": 0x81A0,
             "usb_caps": 0x2E7058,
             "plot": 0x6220,
             "boot": 0x120F0,

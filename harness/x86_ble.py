@@ -23,6 +23,7 @@ CHARACTERISTIC = SERVICE[:-1] + "2"
 HEADER = struct.Struct("<IBBHHHI16s")
 STATES = ("empty", "ready", "yielded", "halted", "fault", "waiting")
 SYNC, BEGIN, APPEND, INSTALL, WRITE, READ, RUN, RESTART, TRY, CONFIRM, ABORT, WRITE_RUN = range(12)
+PAD_UPDATE = 13
 UPLOAD = 512
 DIAGNOSTICS = struct.Struct("<I16s16s13I")
 TRIAL_VERSION = struct.pack("<I", 2)
@@ -111,7 +112,7 @@ def tag(key, data):
 
 
 def encode(key, seq, op, offset=0, data=b""):
-    limit = UPLOAD if op in (BEGIN, APPEND, WRITE, WRITE_RUN) else 128
+    limit = UPLOAD if op in (BEGIN, APPEND, WRITE, WRITE_RUN, PAD_UPDATE) else 128
     if len(key) != 16 or len(data) > limit or not 0 <= offset <= 65535:
         raise ValueError("Bad key, block length or offset")
     body = struct.pack("<IBH", seq, op, offset) + data

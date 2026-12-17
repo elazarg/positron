@@ -2017,3 +2017,21 @@ iw phy phy0 info | grep -A5 'valid interface combinations:'
 iw phy phy0 info | grep -E '2412|5180'
 iw dev | grep -E '^[[:space:]]*(type|channel) '
 ```
+
+### Predator Wi-Fi bring-up
+
+**17 December 2026 · one physical boot.** The
+[radio survey](x86-touch/wifi-board-physical.json) read four Intel
+registers and found Wi-Fi and USB on one remapping unit with translation
+off. A [partial transfer](x86-touch/wifi-cache-first.json) over Bluetooth
+[resumed after reconnect](x86-touch/wifi-cache-physical.json).
+A [later check](x86-touch/wifi-cache-verify.json) verified all 1,519,568
+bytes without resending a block. The [Predator CPU](x86-touch/wifi-plan-physical.json)
+prepared the same startup trace as the host and returned to generation 12.
+The radio received no firmware or commands. The
+[ThinkPad group](x86-ble/wifi-group.json) failed to stay active.
+
+In [two disposable guests](../WIFI.md#dma-isolation-in-qemu) a simulated
+device could only reach its assigned page. A permitted write landed after
+rollback. See the [trial guide](../WIFI.md#predator-bring-up) for commands,
+limits, guest evidence and the remaining work before physical DMA.

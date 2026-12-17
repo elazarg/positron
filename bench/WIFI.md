@@ -1,9 +1,47 @@
 # Predator Wi-Fi initialization
 
+## Current status and immediate goal
+
+**17 December 2026. Wi-Fi is still offline.** The Predator is running
+the generation 12 dashboard. Bluetooth is the working control link.
+The Predator read the radio registers and verified the full firmware
+file in RAM. It rehearsed startup with simulated completions. The
+physical radio has yet to run that firmware. Rebooting loses the RAM
+copy. Use the [verification command](#repeat-the-trials) with
+`--limit 0` to check an existing boot.
+
+**Next task — prove that the machine can safely retire a driver.**
+The [QEMU experiment](#dma-isolation-in-qemu) showed that a device
+can still write to its buffer after the dashboard takes over again.
+On the Predator, Wi-Fi and the USB controller carrying Bluetooth share
+a DMA remapping unit. Translation was off at the last observation.
+
+Start in QEMU. Extend `bench/wifi_dma.py` and `bench/wifi_dma.c` so
+a replacement waits for outstanding work, removes the old mapping and
+verifies that the device has lost access before reusing the page.
+If the wait times out, keep that page reserved.
+
+The task is done when all three hold under both KVM and TCG.
+
+1. The new owner’s data survives a late write attempt by the old device.
+2. The timeout path never reuses a busy page.
+3. Bluetooth reconnects with translation still enabled.
+
+This task stays in QEMU and leaves the Predator’s remapping unit
+unchanged. Then account for the other devices sharing the physical
+unit before trying the first real firmware startup. The first radio
+milestone is an INIT ALIVE reply or a precise failure stage with
+local control and Bluetooth intact. Separately, the [ThinkPad group](#thinkpad-peer)
+lasted about 1 ms. A stable peer is needed for a later connection test.
+
 See the [driver roadmap](../gate/x86/ROADMAP.md#the-first-fast-link)
 for the direct peer test, firmware delivery, recovery and bandwidth
 targets. The [live inventory](results/X86-BLE.md#predator-driver-inventory)
 rechecked the PCI identity and found the DMAR table on the Predator.
+
+## Initial host model
+
+For the physical results, see [Predator bring-up](#predator-bring-up).
 
 The [earlier probe](wifi_probe.py) matched recorded laptop identities
 to local Wi-Fi firmware. This experiment takes the Predator file one step
@@ -80,12 +118,12 @@ It returns one operation at a time.
   The sequencer requires an unsolicited, group-zero command 1, 68 payload
   bytes and success status. RF kill has its own terminal outcome.
   The parser ignores firmware debug pointers.
-* Call `wifi_step` periodically with `TICK` and monotonic milliseconds,
+* Call `wifi_step` periodically with `WIFI_TICK` and monotonic milliseconds,
   even without interrupts. Five seconds per operation and two seconds
   for ALIVE are the deadlines. Unrelated RX packets cannot postpone them.
   An error stops the sequencer. A timeout alone cannot stop hardware DMA.
 
-## Before a physical test
+## Before firmware startup on hardware
 
 The next driver must independently establish device ownership, isolate
 DMA, prepare receive buffers, release the firmware CPU, order register
@@ -95,3 +133,175 @@ recovery while Bluetooth and local takeover remain available. The first
 physical result to collect is a bounded INIT attempt with the actual
 ALIVE status or a recorded failure. The model supplies no evidence of
 radio operation, Wi-Fi bandwidth or connectivity.
+
+## Predator bring-up
+
+**17 December 2026, one boot.** The Predator answered Wi-Fi register
+reads and verified the complete Intel image in RAM over Bluetooth. The
+chip has yet to run INIT under POSITRON. There is no measured Wi-Fi
+traffic or throughput. The [ThinkPad peer](#thinkpad-peer) also needs work.
+
+| Observation | Result |
+|---|---|
+| [Physical survey](results/x86-touch/wifi-board-physical.json) | D0, memory decode and bus mastering already enabled. HW_REV `0x0312`, HW_RF_ID `0x105110`, RESET `0x11`, GP_CNTRL `0x08040000`. |
+| [First two blocks](results/x86-touch/wifi-cache-first.json) | 0 matched initially. 24,825 signed bytes in 13.515 s. Disconnected after returning to the dashboard. |
+| [New connection](results/x86-touch/wifi-cache-physical.json) | 2 matched initially. Sent the other 45 in 320.188 s including checks. 819,573 signed bytes. The whole image matched. |
+| [Later verification](results/x86-touch/wifi-cache-verify.json) | 47 of 47 still matched. No firmware resent. Two signed manifest checks took 5.384 s. |
+| [On-board rehearsal](results/x86-touch/wifi-plan-physical.json) | The Predator used the live PCI identity and cached bytes. All 138 proposed transfers and 11 status operations matched an independent trace. Completions were simulated. |
+
+The two transfer intervals total 333.703 s, excluding signing, initial
+connection and the gap between them. The 844,398 signed bytes include
+code, manifests, signatures and compressed data. The timers also cover
+round trips for receipts, checks and rollback. Each run recorded zero
+retries. The physical check compared the dashboard counters, selection
+and mouse state via Bluetooth. Only the guests had a pixel check.
+
+### Device and memory boundaries
+
+The [probe](wifi_board.c) requires the measured PCI identities, a power
+capability reporting D0 and a decoded, aligned memory BAR. An earlier
+probe restricted the window to the high end of PCI memory and skipped
+the registers. The recorded version checks the aperture against the EFI
+map and rejects overlap with described RAM and reserved allocations.
+It samples four [Intel control registers](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/iwl-csr.h#L10-L63).
+It never writes NIC configuration or resets the device.
+[KVM](results/x86-touch/wifi-board-kvm.json) and
+[TCG](results/x86-touch/wifi-board-tcg.json) exercise the guest path with
+no Intel radio.
+
+The probe found one checksummed [DMAR](https://github.com/torvalds/linux/blob/v6.12/include/acpi/actbl1.h)
+in EFI reclaim memory. It handles direct endpoints on bus zero and
+segment-zero fallback units. Both Wi-Fi and xHCI resolved to the second
+of two units. One reserved-region entry explicitly covered USB and none
+explicitly covered Wi-Fi. The [VT-d registers](https://github.com/torvalds/linux/blob/v6.12/drivers/iommu/intel/iommu.h)
+indicated pass-through support and translation off. In the record,
+power 1 means D0. Translation 0 means unknown, 1 off and 2 on.
+This narrow scan cannot certify the complete requester topology or
+establish ownership. The physical unit was left unchanged.
+
+### Resuming a firmware transfer
+
+The first live receiver exposes only the first 34 scratch pages to
+xHCI on this boot. The [dashboard](../gate/x86/touch/panels.h) uses
+pages 440 through 1022. The [cache trial](wifi_cache.c) requires at
+most 64 published pages and a matching receiver layout. Pages 64
+through 439 provide 1,540,096 CPU-accessible bytes. They remain private
+to this experiment by convention. There is no hardware protection on
+the physical machine yet.
+
+The [sender](wifi_cache.py) pins the firmware digest, trial template,
+receiver and generation 12 dashboard. Each temporary signed bank holds
+the fixed executable followed by either a digest manifest or one
+independent [LZ4 block](https://github.com/lz4/lz4/blob/dev/doc/lz4_Block_format.md).
+The host uses the receiver's existing 512-byte update capacity and
+checks every authenticated receipt. The code expands at most 32 KiB
+into one fixed destination. The operator verifies a digest read back
+from RAM before continuing. A fresh manifest request hashes RAM again
+to find matching blocks. Partial data remains untrusted. A reboot
+loses the cache. The loader on the stick is unchanged.
+
+[Generation 17](wifi_plan.c) rechecks the whole SHA-256, runs the
+[existing sequencer](wifi_9560.c) on the Predator CPU and hashes the
+proposed register words and every padded page. The last four scratch
+pages below the dashboard hold its 4 KiB workspace and trace. No bus
+address is used for DMA. An [independent file walk](wifi_plan.py)
+calculates the expected digest. [KVM](results/x86-touch/wifi-plan-kvm.json)
+used synthetic PCI values and produced the same digest. The code stops
+at the point where a real consumer would await ALIVE.
+
+### DMA isolation in QEMU
+
+In disposable [KVM](results/x86-touch/wifi-dma-kvm.json) and
+[TCG](results/x86-touch/wifi-dma-tcg.json) guests the
+[trial](wifi_dma.c) puts [QEMU EDU](https://www.qemu.org/docs/master/specs/edu.html)
+at 00:14.3. The guest enables [Intel remapping](https://github.com/qemu/qemu/blob/v10.2.0/hw/i386/intel_iommu_internal.h)
+with a single 4 KiB mapping for EDU and pass-through for xHCI.
+The device copied eight bytes within the page. Its next write to the
+adjacent page raised fault reason 5 for requester 0xA3. The sentinel
+survived. The permission error on QEMU stderr is expected.
+
+Finally the driver started a permitted write and returned immediately.
+After the receiver reported the original dashboard again, the [monitor](wifi_dma.py)
+saw the destination go from zero to the test value. Even a successful
+rollback can leave DMA in flight. Both guests reconnected over virtual
+USB Bluetooth with translation still enabled. The VM retained the pages
+until destruction. No remapper writes ran on the Predator.
+
+Before physical INIT, account for the other requesters and firmware
+reservations, then demonstrate draining the device and invalidating
+translations before reusing a page. Keep Bluetooth and local takeover
+available through timeout and reset. Driver rollback alone cannot
+guarantee this.
+
+### Repeat the trials
+
+Use the original receiver toolchain, repository history, QEMU with
+EDU and Intel IOMMU, and the pinned firmware above. The cache sender
+uses system `liblz4.so.1`. The offline unit tests need no firmware.
+
+```sh
+python3 -m unittest tests.test_wifi_board tests.test_wifi_alive
+for mode in kvm tcg; do
+  python3 -m bench.wifi_board --accel "$mode"
+  python3 -m bench.wifi_dma --accel "$mode"
+done
+python3 -m bench.wifi_cache --accel tcg --limit 2
+python3 -m bench.wifi_cache --accel kvm
+python3 -m bench.wifi_plan --accel kvm
+```
+
+[TCG](results/x86-touch/wifi-cache-tcg.json) stopped after two blocks.
+[KVM](results/x86-touch/wifi-cache-kvm.json) checked all 47. The plan
+command fills a new guest before rehearsing the trace. The DMA experiment
+only accepts disposable guest keys and provides no physical mode.
+
+For the dedicated lab Predator use the existing private session,
+[signing scope](results/X86-BLE.md#native-release-signing-scope) and
+confirmed generation 12 with the dashboard in focus. Release any other
+session lock first. These trials execute native code. Avoid typing or
+changing devices while they run. During each short activation the
+resident receiver handles keys. The host always requests cancellation
+and never confirms a Wi-Fi trial. A hung native trial could still need
+a power cycle.
+
+```sh
+session="$XDG_RUNTIME_DIR/positron-touch.key"
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_board --session "$session"
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_cache --session "$session" --limit 2
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_cache --session "$session"
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_cache --session "$session" --limit 0
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_plan --session "$session"
+```
+
+### ThinkPad peer
+
+The [first trial](results/x86-ble/wifi-group.json) asked
+[wpa_supplicant](https://android.googlesource.com/platform/external/wpa_supplicant_8/+/refs/heads/main/wpa_supplicant/README-P2P)
+for a temporary autonomous group at 2412 MHz. Its log recorded
+`P2P-GROUP-STARTED` followed 1,005 microseconds later by
+`AP-DISABLED`. These are log timestamps, not an over-the-air duration.
+NetworkManager reported an unsolicited group. The cause of shutdown
+is unresolved. No client joined. Uplink interface state remained up
+at the samples. No end-to-end continuity test ran.
+
+The original helper's group removal left one down interface without
+a channel. A separate privileged cleanup removed only that test
+interface after checking its type, index and state. Its absence and
+the uplink were verified. The [updated helper](wifi_group.py) narrows
+cleanup to a single new group matching this station and index. Its
+fallback for a down, channel-less orphan has offline tests only.
+The raw journal can include network identifiers and credentials.
+Keep it private.
+
+On this ThinkPad only, with exclusive control of P2P group creation,
+review the helper before running the following privileged test.
+It may interrupt the uplink. Avoid running it during a remote session
+that depends on that network.
+
+```sh
+pkexec --disable-internal-agent /usr/bin/python3 -I -S "$PWD/bench/wifi_group.py"
+```
+
+Next try a group managed through a single network owner, or use a
+separate supported AP radio. Prove a client can stay connected with
+the existing uplink before depending on the group for a transfer.

@@ -1,0 +1,20 @@
+{
+  "platform": "ThinkPad",
+  "requested_mhz": 2412,
+  "sample_interval_ms": 250,
+  "polls_requested": 40,
+  "original_helper": {
+    "group_requested": true,
+    "group_mhz": null,
+    "uplink_up": true,
+    "clean": false,
+    "uplink_after": true
+  },
+  "observed_group_started_mhz": 2412,
+  "journal_us_from_group_start_to_ap_disabled": 1005,
+  "client_tested": false,
+  "orphan_down_no_channel": true,
+  "manual_cleanup": true,
+  "interface_gone": true,
+  "uplink_after_cleanup": true
+}

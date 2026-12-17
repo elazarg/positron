@@ -2,15 +2,17 @@
  * A caller owns the immutable, hash-verified image and one coherent page.
  * Consume each output once, then return its ticket only on completion.
  * On failure quiesce the device before releasing or reusing memory. */
+#ifndef POSITRON_X86_BOOT_H
 #include <stdint.h>
 typedef uint8_t u8;
 typedef uint32_t u32;
 typedef uint64_t u64;
+#endif
 
 enum { TRANSFER = 1, STATUS_OR, STATUS_SET, WAIT_ALIVE, ALIVE, RF_KILL };
 enum { BAD_BOARD = -1, BAD_IMAGE = -2, BAD_PAGE = -3, TIMEOUT = -4,
        IO_ERROR = -5, BAD_EVENT = -6, BAD_FRAME = -7, FW_ERROR = -8 };
-enum { TICK, COMPLETE, FAILURE, RX };
+enum { WIFI_TICK, COMPLETE, FAILURE, RX };
 
 /* Exact destinations and payload lengths of this build's SEC_INIT records.
  * Firmware cannot choose arbitrary DMA addresses or transfer lengths. */
@@ -120,7 +122,7 @@ int wifi_step(struct init *s, u32 event, u32 ticket, u64 ms, const u8 *packet, u
     u32 deadline = s->state == WAIT_ALIVE ? 2000 : 5000;
     if (ms < s->last || ms - s->since >= deadline) return s->state = TIMEOUT;
     s->last = ms;
-    if (event == TICK) return s->state;
+    if (event == WIFI_TICK) return s->state;
     if (event == FAILURE) return s->state = IO_ERROR;
     if (ticket != s->ticket) return s->state = BAD_EVENT;
     if (event == RX && s->state == WAIT_ALIVE)

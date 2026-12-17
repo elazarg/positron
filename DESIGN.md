@@ -269,6 +269,21 @@ Each operation has a completion ticket and deadline. The host model
 checks addresses and reconstructs bytes. Actual device ownership, DMA
 confinement and quiescence after failure remain open.
 
+The [Predator trials](bench/WIFI.md#predator-bring-up) separate firmware
+storage from DMA buffers. On this pinned boot, temporary signed code
+expands each block into unpublished RAM. Rehashing those bytes against
+a signed list reconstructs progress after a disconnect. Firmware stays
+data and every consumer must check its entire digest before use.
+Rolling back the runtime deliberately leaves these bytes in RAM.
+
+Keep device mappings and ownership records alive beyond a driver trial.
+A QEMU device completed a permitted write after the dashboard returned.
+An abandoned page remains reserved until the owner can stop new work,
+drain or reset the device, revoke mappings and finish invalidations.
+If those steps cannot be verified, quarantine the pages for the boot.
+Changing the shared remapper also requires preserving the USB controller
+and every other affected requester. The QEMU test covers two devices.
+
 **Direct Bluetooth experiment.** The [shared x86 image](gate/x86/ble/README.md)
 tests how little machinery can support repeated program changes over one
 physical link. The loader reads optional local radio inputs and measures
