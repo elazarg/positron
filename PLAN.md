@@ -128,8 +128,9 @@ the recent graph and let the user finish with the pad.
 - [x] [Separate dashboard controls from local typing](bench/results/X86-BLE.md#dashboard-and-local-typing).
   Generation 12 accepted both view switches on the Predator. Both guests
   recovered a held selection and the last complete scene after typing offline.
+- [x] [Check both input devices](bench/results/x86-touch/pointers12.json).
+  The Predator reported precision packets and a wired mouse on port 5.
 - [ ] Check Esc, physical typing and pointer resumption on the Predator.
-  Verify a real precision report and mouse discovery on this boot.
 - [ ] Confirm wake, five-minute idle sleep, selection and pointer fallback
   on the physical panel. Measure input-to-draw time independently.
 - [ ] Witness a physical handoff with concurrent local input. Confirm the

@@ -1892,8 +1892,23 @@ radio time and panel scanout. This is one pair of observations. A later
 status request needed one retry. Touchpad polls advanced from 6,077 to
 6,243 during the check with no bus error. The precision mode request
 succeeded but no precision reports had arrived. The USB driver was
-waiting for one port. Physical motion, clicks, Esc and resumption of
-pointing after local typing remain unverified on this boot.
+waiting for one port.
+
+On a [later reconnect](x86-touch/pointers12.json) the same runtime
+reported 046D:C077 active on port 5. Precision reports advanced from
+4,379 to 4,518 without a bus error. The operator sent a 56-byte belief
+update naming both devices. Its acknowledgement took 241 ms. The edit
+count advanced once and the frame count stayed at one. Reproduce with
+`dashboard --details`, `wired_mouse status` and `dashboard --metrics`
+before and after sending this field through `dashboard --stream`.
+
+```json
+{"beliefs":{"2":{"state":"confirmed","title":"Two pointing devices","detail":"Pad 06CB:CD41 / Mouse 046D:C077"}}}
+```
+
+Reports can repeat when the touchpad is idle. Physical motion, clicks,
+Esc and resumption of pointing after local typing remain unverified on
+this boot.
 
 The [KVM](x86-touch/controls12-kvm.json) and [TCG](x86-touch/controls12-tcg.json)
 guests upgraded from generation 11. Each received one full layout and

@@ -18,6 +18,18 @@ from tools import build_x86, touch_observer
 
 
 class Published(unittest.TestCase):
+    def test_pointing_devices_and_one_text_edit_after_reconnect(self):
+        base = touch_observer.MANIFEST.parent
+        record = json.loads((base / "pointers12.json").read_bytes())
+        self.assertEqual(record["digest"], touch_observer.GEN12_SHA)
+        self.assertEqual(record["usb"], {"device": "046D:C077", "port": 5, "phase": 2})
+        start, end = record["before"], record["after"]
+        self.assertGreater(end["precision_reports"], start["precision_reports"])
+        self.assertFalse(start["pad_error"] or end["pad_error"])
+        self.assertEqual(start["frames"], end["frames"])
+        self.assertEqual(end["edits"] - start["edits"], 1)
+        self.assertEqual(record["edit"]["blocks"], 1)
+
     def test_same_controls_on_the_guests_and_predator(self):
         base = touch_observer.MANIFEST.parent
         physical = json.loads((base / "physical12.json").read_bytes())
