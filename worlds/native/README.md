@@ -78,4 +78,5 @@ concurrent independent writers are outside the guarantee.
 
 The folder and guest are explicitly offered by the user. This convention
 does not restrict Linux permissions. No access to the Predator is needed.
-See the [measured run](../../bench/results/WORKSPACE.md).
+The [browser workspace](../tab/README.md) runs the same operator with
+two browser storage providers. See the [measured runs](../../bench/results/WORKSPACE.md).

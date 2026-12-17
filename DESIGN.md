@@ -1018,6 +1018,22 @@ Separate four concerns.
    other resources. A single operation contract leaves these choices
    local. Nothing here makes files or record stores mandatory in the gate.
 
+The [tab workspace](worlds/tab/README.md) separates the means of
+starting the operator from the resources it needs to continue. A server
+delivers the code. The tab then runs the same operator in WebAssembly.
+The browser supplies execution, a document and two stores with different
+lifetimes. The operator can lose the server and still save. Losing the
+document ends that operator, including its unverified intent. A new
+document can recover only the revisions visible to it.
+
+A provider's scope includes the namespace and lifetime of its effects.
+A successful write to tab storage establishes no claim about a future
+tab. Two operators sharing a browser origin serialize publication under
+a common lock and probe again inside it. Each preserves the text that
+its user asked to save. Ordering those snapshots provides no rule for
+merging them. The editor displays both the last verified copy and the
+destination proposed for the next operation.
+
 The shared contract today covers one note and its revisions. It neither
 emulates the full gate nor moves arbitrary workloads between machines.
 The recovery boundary remains the one the enclosing environment supplies.

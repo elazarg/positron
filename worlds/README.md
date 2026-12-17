@@ -8,6 +8,8 @@ those regions.
 The [native workspace](native/README.md) starts with a different grant.
 It runs in an ordinary Linux process and can attach the records world
 as one optional provider while the editor continues running.
+The [browser workspace](tab/README.md) executes the same operator
+in a tab with resources supplied by the browser.
 
 Worlds are deliberately outside the gate. They are useful starting points, not
 privileged distributions or permanent kernel ABIs. An operator or agent may

@@ -16,7 +16,13 @@ Run `./positron world native` on Linux for an editable workspace in an
 ordinary process. It starts in memory. Attach a folder to keep revisions.
 An optional RV64 guest can join while you type. The operator checks
 which provider can hold the next revision and reads the bytes back.
-[Try it](worlds/native/README.md) · [Measured handoff](bench/results/WORKSPACE.md)
+[Linux walkthrough](worlds/native/README.md)
+
+Run `./positron world tab --open` for the same operator in a browser tab.
+After the page loads, you can stop the server and keep working. Attach
+browser storage to reopen a note in a fresh tab, or tab storage for
+the current session. [Browser walkthrough](worlds/tab/README.md) ·
+[Linux, RV64 and Chrome measurements](bench/results/WORKSPACE.md)
 
 ## Watch a machine
 

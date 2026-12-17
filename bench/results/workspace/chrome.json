@@ -1,0 +1,20 @@
+{
+  "operator_sha256": "6ab03ff0f66592b235788ca23b239d91cd611f6e557a2cb2fac248204a20813e",
+  "chrome": "159.0.8154.58",
+  "pyodide": "pyodide-0.27.7.tgz",
+  "document_loads": 4,
+  "server_stopped_during_edits": true,
+  "offline_page_requests": 0,
+  "selection_preserved": true,
+  "browser_revision_bytes": 148,
+  "session_revision_bytes": 183,
+  "session_survived_reload": true,
+  "fresh_tab_recovered_browser_only": true,
+  "quota_refusal_kept_draft_and_other_store": true,
+  "retry_after_freeing_space_bytes": 2048,
+  "queued_writers_revisions": [
+    2,
+    3
+  ],
+  "newer_edit_kept_dirty": true
+}
