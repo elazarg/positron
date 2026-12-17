@@ -445,6 +445,24 @@ class Wifi(unittest.TestCase):
             (138, 548520, 11),
         )
 
+    def test_acknowledged_firmware_stop(self):
+        path = touch_observer.MANIFEST.parent / "wifi-stop-physical.json"
+        result = json.loads(path.read_bytes())
+        self.assertTrue(result["cache"]["whole_verified"])
+        self.assertEqual(len(result["runs"]), 2)
+        for run in result["runs"]:
+            self.assertEqual(run["load"]["build"]["header_sha256"], load.LOAD_SHA)
+            self.assertTrue(run["stop_confirmed"] and run["alive"])
+            self.assertTrue(run["translation_off"] and run["restored"])
+            self.assertTrue(run["view_selection_and_mouse_preserved"])
+            self.assertEqual(run["load"]["seen"]["fault_status"], 0)
+            self.assertEqual(run["load"]["polls"], 1)
+            self.assertEqual(run["retries"], 0)
+            self.assertEqual(run["progress"][-1]["wifi_card"]["state"], "PASSED")
+        after = result["reconnect"]
+        self.assertEqual(after["digest"], touch_observer.GEN13_SHA)
+        self.assertFalse(after["trial"] or after["staged"])
+
     def test_shutdown_guests(self):
         path = touch_observer.MANIFEST.parent / "wifi-stop-guests.json"
         rows = json.loads(path.read_bytes())

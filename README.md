@@ -54,8 +54,8 @@ the next. A replacement [retired and reused that page](bench/WIFI.md#retiring-th
 after the unit refused the radio. The radio then ran its INIT
 firmware inside seven pages and [answered ALIVE](bench/WIFI.md#the-firmwares-alive-message).
 Wi-Fi is still offline. The [revised shutdown](bench/WIFI.md#checking-the-dma-stop)
-requires a confirmed DMA stop. It awaits a Predator run before the
-first firmware command.
+required a confirmed DMA stop on two further Predator runs. The
+first firmware command is next.
 
 The Predator runs the x86 loader on real hardware. The RISC-V gate runs
 in QEMU. A read-only observer now applies the RISC-V experiments' journal

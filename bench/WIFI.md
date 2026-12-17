@@ -93,10 +93,10 @@ This is the firmware's first message and nothing more. The host sent
 no command, ran no calibration and loaded no runtime image. All of it
 ran on one boot.
 
-**Next check — confirm the DMA stop on hardware.** The recorded
+**Done on the Predator — the radio acknowledged the DMA stop.** The original
 firmware trials requested a stop and then reset the radio. They did
 not report whether it acknowledged the stop. The [revised shutdown](#checking-the-dma-stop)
-has run in tests and guests only.
+confirmed the stop twice on the same warm boot.
 
 **Next radio task — the first command.** Set up the send side, give the
 running INIT firmware one command and collect its reply. Repeat ALIVE
@@ -716,8 +716,18 @@ cover a missing acknowledgement, an all-ones read, an interrupted
 ring, a failed drain and refusal to reuse a page. Run
 `python3 -m unittest tests.test_wifi_board` to repeat them.
 
-No revised program has run on the Predator. A fresh stop after an
-already reset radio may time out. A stop acknowledgement and drain
+The [physical repeat](results/x86-touch/wifi-stop-physical.json) used
+generation 13. The cache verification found 47 of 47 matching blocks.
+Two normal cycles with `bench.wifi_load --progress` each got ALIVE on
+the first poll and zero remapping faults. Generation 27 confirmed the
+stop and reset the radio. Generation 28 drained the unit and reported
+translation off. Both cycles preserved the view, pin and mouse state
+and recorded zero retries. A fresh Bluetooth connection returned the
+generation 13 digest with no staged or active trial.
+
+These are the programs' own reports from one warm boot. The single-page
+path in generations 25, 26 and 28 remains untested on hardware. A
+fresh stop after an already reset radio may time out. A stop acknowledgement and drain
 still leave the late-write and seven-page retirement tests open.
 If shutdown is unverified, leave the pages reserved. Do not force
 translation off or start another cycle. Inspect the failure before
