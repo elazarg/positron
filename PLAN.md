@@ -57,7 +57,8 @@ Order 3 and the research row are in progress.
 - **1b, done.** CI requires the gate boot suite, builds four EFI variants
   and boots the self-test, touch dashboard, Bluetooth model and unknown-radio
   fallback in TCG. The [test cleanup check](README.md#test-coverage) covers
-  serial captures and resident observer logs. The servo failure has
+  serial captures, resident observer logs and inventory transcripts.
+  The servo failure has
   [three reproduced causes](bench/results/ADAPTIVE-SERVO-v0.md): a harness
   that slept without reading the port, a learner that faulted on exactly
   one ticket, and a handler that recorded the wrong ticket. With all three

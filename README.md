@@ -303,7 +303,8 @@ root. Expect no resource warnings and an empty temporary directory.
 ```sh
 scratch=$(mktemp -d) &&
 TMPDIR="$scratch" python3 -W always::ResourceWarning -m unittest \
-  tests.test_serial.TestPhysicalGatePort tests.test_operator_e4.ShadowBehaviour &&
+  tests.test_serial.TestPhysicalGatePort tests.test_operator_e4.ShadowBehaviour \
+  tests.test_operator_surface.TestInventory &&
 rmdir "$scratch"
 ```
 

@@ -1215,7 +1215,7 @@ class TestInventory(unittest.TestCase):
     """§14's metric: what a deployment is made of, computed from its history."""
 
     def _transcript(self, records: list[dict]) -> str:
-        d = tempfile.mkdtemp()
+        d = self.enterContext(tempfile.TemporaryDirectory())
         path = os.path.join(d, "t.jsonl")
         with open(path, "w", encoding="utf-8") as f:
             f.write(json.dumps({"seq": 0, "t_wall": 0, "dir": "note", "name": "session",
