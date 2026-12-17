@@ -4,6 +4,15 @@ Execution plan for `DESIGN.md`. The design is the authority; where this plan and
 
 Ordering rule (from DESIGN.md §14): **research risk first, engineering risk last.** The mind is in the loop from day one; hypervisor-grade work comes at the end. Each milestone ends with a go/no-go review against the falsification criteria (DESIGN.md §13) it feeds.
 
+## Hosted workspace
+
+- [x] [Start in Linux](worlds/native/README.md) without a VM. Keep a
+  draft live while attaching and detaching storage. Verify the same
+  [save decision](bench/results/WORKSPACE.md) on a folder and RV64 guest.
+- [ ] Run the same operator in a browser tab with only browser resources.
+- [ ] Recover pending intent across process loss. Test a physical provider
+  separately before claiming bare-metal portability.
+
 ## Immediate work
 
 For the laptops follow the [Predator driver roadmap](gate/x86/ROADMAP.md).

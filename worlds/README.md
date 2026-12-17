@@ -5,6 +5,10 @@ ordinary POSITRON port. It declares which cargo owns each hart and device, the
 memory regions shared between components, and the contracts negotiated across
 those regions.
 
+The [native workspace](native/README.md) starts with a different grant.
+It runs in an ordinary Linux process and can attach the records world
+as one optional provider while the editor continues running.
+
 Worlds are deliberately outside the gate. They are useful starting points, not
 privileged distributions or permanent kernel ABIs. An operator or agent may
 inspect, replace, or discard every component while the gate retains the

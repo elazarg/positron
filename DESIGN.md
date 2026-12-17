@@ -996,6 +996,32 @@ to that world. The generic gate knows none of them.
 
 ### 5.7 How far does the controller's authority reach?
 
+The operator's location and the resources it controls are independent.
+On bare metal the design goal is authority over a machine. Inside another
+OS it can exercise only the authority made available there. The host
+retains its scheduler, memory management and ability to end the process.
+Calling a process a world does not grant control over its host.
+
+The [hosted workspace](worlds/native/README.md) tests this distinction.
+Separate four concerns.
+
+1. The editor owns the user's intent and the live draft. A save freezes
+   a byte sequence. Its result cannot cover subsequent edits.
+2. A platform adapter offers an operation with a scope, observed limits
+   and a way of verifying the effect. Discovery probes the offered
+   resources. A named device alone proves no operation is available.
+3. The [operator](harness/workspace.py) chooses among eligible offers.
+   Before dispatch it can change plans. After dispatch it must reconcile
+   an uncertain result at the original destination before trying again.
+4. A provider owns its implementation and version namespace. It may
+   depend on a Linux directory, a guest device and network service, or
+   other resources. A single operation contract leaves these choices
+   local. Nothing here makes files or record stores mandatory in the gate.
+
+The shared contract today covers one note and its revisions. It neither
+emulates the full gate nor moves arbitrary workloads between machines.
+The recovery boundary remains the one the enclosing environment supplies.
+
 Treat the installed components as an initial state. The durable constraints
 are the mission, effects already committed, live promises to clients and the
 chosen constitution. A client may rely on a particular interface while any

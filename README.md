@@ -10,6 +10,14 @@
 `DESIGN.md` is the design and the authority. `PLAN.md` is the execution plan. This file is the
 map of what exists in the tree today, and how to run it.
 
+## Start with a note
+
+Run `./positron world native` on Linux for an editable workspace in an
+ordinary process. It starts in memory. Attach a folder to keep revisions.
+An optional RV64 guest can join while you type. The operator checks
+which provider can hold the next revision and reads the bytes back.
+[Try it](worlds/native/README.md) · [Measured handoff](bench/results/WORKSPACE.md)
+
 ## Watch a machine
 
 Run `./positron dashboard --open` to [open the local inspector](http://127.0.0.1:8787/).

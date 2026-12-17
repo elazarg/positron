@@ -1,0 +1,156 @@
+"""One editable note. No platform imports or machine-specific save paths."""
+
+from contextlib import ExitStack
+from dataclasses import dataclass
+from typing import Protocol
+
+
+@dataclass(frozen=True)
+class Offer:
+    """Observed limits on adding a single immutable revision."""
+
+    head: int
+    max_bytes: int | None
+    remaining: int | None
+    evidence: str
+
+    def objection(self, size: int) -> str:
+        if self.remaining == 0:
+            return "no writable slots"
+        if self.max_bytes is not None and size > self.max_bytes:
+            return f"{size} bytes exceed the {self.max_bytes} byte limit"
+        return ""
+
+
+class Store(Protocol):
+    def probe(self) -> Offer: ...
+    def read(self, revision: int) -> bytes: ...
+    def put(self, revision: int, data: bytes) -> None: ...
+    def close(self) -> None: ...
+
+
+@dataclass(frozen=True)
+class Plan:
+    target: str | None
+    reason: str
+
+
+@dataclass(frozen=True)
+class Snapshot:
+    source: str
+    revision: int
+    data: bytes
+
+
+class Workspace:
+    """The editor owns the draft. One operator serializes all storage operations."""
+
+    def __init__(self):
+        self.stores: dict[str, Store] = {}
+        self.offers: dict[str, Offer] = {}
+        self.failures: dict[str, str] = {}
+        self.pending: Snapshot | None = None
+
+    def attach(self, name: str, store: Store) -> Offer:
+        """Take ownership even on failure. Never replace a working store implicitly."""
+        try:
+            if name in self.stores:
+                raise ValueError(f"{name} is already attached")
+            offer = store.probe()
+        except BaseException:
+            store.close()
+            raise
+        self.stores[name] = store
+        self.offers[name] = offer
+        return offer
+
+    def detach(self, name: str) -> None:
+        if self.pending and self.pending.source == name:
+            raise ValueError("Save outcome unknown. Reconcile it before detaching.")
+        self.offers.pop(name, None)
+        self.failures.pop(name, None)
+        self.stores.pop(name).close()
+
+    def close(self) -> None:
+        with ExitStack() as stack:
+            while self.stores:
+                _, store = self.stores.popitem()
+                stack.callback(store.close)
+            self.offers.clear()
+            self.failures.clear()
+
+    def refresh(self) -> None:
+        for name, store in self.stores.items():
+            try:
+                self.offers[name] = store.probe()
+                self.failures.pop(name, None)
+            except (OSError, ValueError, RuntimeError) as exc:
+                self.offers.pop(name, None)
+                self.failures[name] = str(exc)
+
+    def plan(self, size: int) -> Plan:
+        if self.pending:
+            return Plan(
+                None,
+                f"Check {self.pending.source} revision {self.pending.revision} first",
+            )
+        reasons = []
+        for name in reversed(self.stores):
+            if name in self.failures:
+                reasons.append(f"{name} did not respond")
+                continue
+            why = self.offers[name].objection(size)
+            if not why:
+                reasons.append(f"{name} can hold {size} bytes")
+                return Plan(name, ". ".join(reasons))
+            reasons.append(f"{name} unavailable ({why})")
+        return Plan(None, ". ".join(reasons) or "Attach storage to keep a copy")
+
+    def load(self, name: str, revision: int | None = None) -> Snapshot:
+        store = self.stores[name]
+        self.offers[name] = offer = store.probe()
+        self.failures.pop(name, None)
+        number = offer.head if revision is None else revision
+        if not 1 <= number <= offer.head:
+            raise ValueError(f"No such revision. {name} has {offer.head}.")
+        return Snapshot(name, number, store.read(number))
+
+    def reconcile(self) -> Snapshot | None:
+        """Read the exact pending slot before allowing any further publication."""
+        item = self.pending
+        if not item:
+            return None
+        current = self.stores[item.source].probe()
+        self.offers[item.source] = current
+        self.failures.pop(item.source, None)
+        if current.head < item.revision:
+            self.pending = None
+            return None
+        if self.stores[item.source].read(item.revision) != item.data:
+            self.pending = None
+            raise ValueError("Another version occupies this slot. Draft retained.")
+        self.pending = None
+        return item
+
+    def save(self, data: bytes, *, expected: str | None = None) -> Snapshot:
+        if self.pending:
+            raise ValueError(self.plan(len(data)).reason)
+        self.refresh()
+        plan = self.plan(len(data))
+        if plan.target is None:
+            raise ValueError(plan.reason)
+        if expected is not None and plan.target != expected:
+            raise ValueError("Destination changed. Review the next save and try again.")
+        name = plan.target
+        store, head = self.stores[name], self.offers[name].head
+        if head and store.read(head) == data:
+            return Snapshot(name, head, data)
+        self.pending = Snapshot(name, head + 1, data)
+        try:
+            store.put(head + 1, data)
+            verified = self.reconcile()
+        except Exception as exc:
+            raise RuntimeError(f"Save unverified on {name}. {exc}") from exc
+        if verified is None:
+            raise RuntimeError(f"Missing revision on {name}. Draft retained.")
+        return verified

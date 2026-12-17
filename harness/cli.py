@@ -319,6 +319,10 @@ def cmd_demo(args) -> int:
 
 
 def cmd_world(args) -> int:
+    if args.which == "native":
+        from harness.worlds.native.__main__ import main as native_main
+
+        return native_main(args.rest)
     mod = {
         "interactive": "harness.worlds.interactive",
         "doom": "harness.worlds.doom",
@@ -1047,7 +1051,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.set_defaults(func=cmd_demo)
 
     sp = sub.add_parser("world", help="install and enter a named starting world")
-    sp.add_argument("which", choices=["interactive", "doom", "servo", "unix", "dos", "records"])
+    sp.add_argument("which", choices=["interactive", "doom", "servo", "unix", "dos", "records", "native"])
     sp.add_argument("rest", nargs=argparse.REMAINDER)
     sp.set_defaults(func=cmd_world)
 

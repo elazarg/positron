@@ -1,0 +1,163 @@
+"""Edit a note in this Linux process. Add storage without restarting."""
+
+import argparse
+import sys
+from pathlib import Path
+
+from harness.workspace import Workspace
+
+from .linux import attach, host
+
+HELP = """set TEXT              replace the draft
+append TEXT           add a line
+show                  print the draft
+attach folder PATH    offer a revision directory
+attach vm IMAGE       offer a dedicated RV64 record image
+detach NAME           remove a provider, keep the draft
+status                show observations and next destination
+probe                 refresh observed capabilities
+save                  publish and verify a revision
+check                 reconcile an unfinished save
+open NAME [NUMBER]    read a revision (open! discards edits)
+quit                  end this process (quit! discards edits)"""
+
+
+def status(workspace, data):
+    print(host())
+    print(f"Draft in RAM  /  {len(data)} bytes")
+    for name in workspace.stores:
+        if name in workspace.failures:
+            print(name, workspace.failures[name])
+            continue
+        offer = workspace.offers[name]
+        print(name, f"revision {offer.head}", offer.evidence, sep="  /  ")
+        if offer.max_bytes is not None:
+            print(
+                f"  {offer.max_bytes} bytes per revision, {offer.remaining} slots left"
+            )
+    plan = workspace.plan(len(data))
+    print("Next save", plan.target or "unavailable", plan.reason, sep="  /  ")
+
+
+def terminal(workspace, commands, interactive):
+    text = saved = ""
+    if interactive:
+        status(workspace, b"")
+        print("Enter help for commands.")
+    errors = False
+    for line in commands:
+        cmd, _, arg = line.rstrip("\n").partition(" ")
+        name, _, value = arg.partition(" ")
+        item = None
+        try:
+            if cmd == "set":
+                text = arg
+            elif cmd == "append":
+                text += ("\n" if text else "") + arg
+            elif cmd == "show":
+                print(text)
+            elif cmd == "attach" and value:
+                attach(workspace, name, Path(value))
+                status(workspace, text.encode())
+            elif cmd == "detach":
+                workspace.detach(name)
+                status(workspace, text.encode())
+            elif cmd in ("status", "probe"):
+                if cmd == "probe":
+                    workspace.refresh()
+                status(workspace, text.encode())
+            elif cmd == "save":
+                item = workspace.save(text.encode())
+            elif cmd == "check":
+                item = workspace.reconcile()
+                if not item:
+                    print("No pending revision found")
+            elif cmd in ("open", "open!"):
+                if text != saved and cmd != "open!":
+                    raise ValueError("Unsaved changes. Use open! to discard them.")
+                item = workspace.load(name, int(value) if value else None)
+                text = item.data.decode()
+            elif cmd in ("quit", "quit!"):
+                if (text != saved or workspace.pending) and cmd != "quit!":
+                    raise ValueError(
+                        "Unsaved changes or an uncertain save. Use quit! to leave."
+                    )
+                return int(errors and not interactive)
+            elif cmd == "help":
+                print(HELP)
+            elif cmd:
+                raise ValueError("Unknown or incomplete command. Enter help.")
+            if item:
+                saved = item.data.decode()
+                print(
+                    f"Verified {item.source} revision {item.revision} ({len(item.data)} bytes)"
+                )
+        except (KeyError, ValueError, OSError, RuntimeError) as exc:
+            print(f"Could not {cmd}. {exc}", file=sys.stderr)
+            errors = True
+    if text != saved or workspace.pending:
+        print("Ending with an unsaved draft or unverified save.", file=sys.stderr)
+        return 1
+    return int(errors and not interactive)
+
+
+def prompt():
+    while True:
+        try:
+            yield input("positron> ")
+        except EOFError:
+            return
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--folder", type=Path, help="Directory for numbered text revisions"
+    )
+    parser.add_argument("--vm", type=Path, help="Attach an optional RV64 record image")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--terminal", action="store_true", help="Use line commands")
+    mode.add_argument("--gui", action="store_true", help="Require a graphical display")
+    mode.add_argument(
+        "--command", action="append", help="Run one line command (repeatable)"
+    )
+    args = parser.parse_args(argv)
+    workspace = Workspace()
+    try:
+        starts = {
+            k: path for k, path in (("folder", args.folder), ("vm", args.vm)) if path
+        }
+        interactive = sys.stdin.isatty() and not args.command
+        if args.gui or (interactive and not args.terminal):
+            try:
+                import tkinter as tk
+
+                from .window import Editor
+
+                root = tk.Tk()
+            except ImportError:
+                if args.gui:
+                    raise RuntimeError("Tk is unavailable") from None
+            except tk.TclError as exc:
+                if args.gui:
+                    raise RuntimeError("Cannot open a window") from exc
+            else:
+                Editor(root, workspace, starts)
+                root.mainloop()
+                return 0
+        for name, path in starts.items():
+            attach(workspace, name, path)
+        return terminal(
+            workspace,
+            args.command or (prompt() if interactive else sys.stdin),
+            interactive,
+        )
+    except (OSError, RuntimeError, ValueError) as exc:
+        print(f"Workspace failed. {exc}", file=sys.stderr)
+        return 1
+    finally:
+        workspace.close()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

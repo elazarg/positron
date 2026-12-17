@@ -1,0 +1,17 @@
+{
+  "operator_sha256": "6ab03ff0f66592b235788ca23b239d91cd611f6e557a2cb2fac248204a20813e",
+  "host": "Linux x86_64  /  14 logical CPUs",
+  "ui": "Tk on Xvfb",
+  "initial_destination": null,
+  "guest_imported_before_attach": false,
+  "selection_preserved": true,
+  "newer_edit_kept_dirty": true,
+  "guest_boots": 2,
+  "folder_bytes": [
+    52,
+    1025
+  ],
+  "vm_bytes": 93,
+  "vm_limit": 1024,
+  "fresh_boot_readback": true
+}
