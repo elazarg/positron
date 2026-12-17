@@ -290,7 +290,11 @@ belongs to the successor. In [QEMU](bench/WIFI.md#retiring-a-page-in-qemu)
 a second program adopted the record, waited for the device, cleared
 the mapping, flushed and probed before it reused the page. A write
 issued before the flush still landed. The probe is therefore part of
-the procedure. An expired deadline leaves the page quarantined.
+the procedure. An expired deadline leaves the page quarantined. The
+[Predator](bench/WIFI.md#retiring-the-radios-page-on-the-predator)
+repeated this with its radio's loader, which only reads. A read before
+the flush still succeeded there too. A radio whose read was refused
+did not confirm a stop request, so the replacement resets it.
 
 **Direct Bluetooth experiment.** The [shared x86 image](gate/x86/ble/README.md)
 tests how little machinery can support repeated program changes over one

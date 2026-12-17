@@ -37,30 +37,39 @@ checks passed on one boot.**
 4. The trial wrote no remapper or radio registers. The dashboard state
    matched after rollback. Bluetooth reconnected to generation 12.
 
-**Done on the Predator — translation is on for the shared unit.** The
-owner approved physical trials that change only volatile state. A
-[signed program](#translation-on-the-predator) made the first writes
-to the unit Wi-Fi shares with 21 other functions.
+**Done on the Predator — the radio's page was retired and reused.**
+The owner approved physical trials that change only volatile state.
+Three signed programs then ran as a four-step cycle, twice, with
+zero retries.
 
-1. Every requester passes through except the radio. Its tables map
-   one 4 KiB page.
-2. Bluetooth kept working through the unit. Fourteen reports crossed
-   it in two runs with no fault recorded and no retry.
-3. The first run turned translation off again. The second left it on.
-   A fresh Bluetooth connection then returned generation 12.
+1. [Translation went on](#translation-on-the-predator) for the unit
+   Wi-Fi shares with 21 other functions. Every requester passes through
+   except the radio, which gets one 4 KiB page. Bluetooth kept working
+   through the unit.
+2. [The radio woke](#the-radios-first-transfers) and read its page
+   through its firmware loader in under 40 µs. A read of the next page
+   was refused with a fault naming requester 0xA3.
+3. [A replacement](#retiring-the-radios-page-on-the-predator) with a
+   deadline of zero found a read still running and left the page
+   reserved. Given time, it stopped the radio, removed the mapping,
+   flushed and probed. The unit refused the radio and the replacement
+   took the page. A later read was refused too.
+4. A read issued before the flush still succeeded. The Predator's unit
+   had kept the old translation, as QEMU did.
+5. Translation was turned off again. A fresh Bluetooth connection
+   returned generation 12.
 
-The radio was left alone and has yet to attempt a transfer. Nothing
-shows its confinement working. The state lasts until the Predator
-restarts.
+No firmware has run in the radio. Its loader only reads host memory,
+so every probe was a read. A write by running firmware is untested.
+The evidence is the programs' own reports. Nothing outside the
+Predator witnessed them.
 
-**Next task — prove page retirement on the Predator.** Wake the radio
-and make it read its one page through the firmware loader. Then
-revoke the page, flush, and show a refused read from requester 0xA3.
-Test the deadline and late access cases with local control and
-Bluetooth available.
+**Next task — INIT ALIVE.** Load the cached firmware through the
+loader with the radio confined to the pages it needs. Collect the
+ALIVE reply or a precise failure stage with local control and
+Bluetooth intact. A restart of the Predator clears the cached
+firmware, which takes about five minutes to resend.
 
-After that, the first radio milestone is an INIT ALIVE reply or a
-precise failure stage with local control and Bluetooth intact.
 Separately, the [ThinkPad group](#thinkpad-peer) lasted about 1 ms.
 A stable peer is needed for a later connection test.
 
@@ -434,15 +443,115 @@ register. The [host tests](../tests/test_wifi_board.py) check the
 recorded reports against the survey's capability values and reject a
 report that changes or shows a fault.
 
-These results have limits. The radio has attempted no transfer, so
-its confinement is untested. The USB controller is the only requester
-known to have used the unit while it translated, for about seven
-seconds and one reconnect. The other 20 functions were not exercised.
-Only the guests had a screen check. The on and off cycle ran once.
-The program refuses to run while translation is on, and no separate
-command turns it off. The root pointer, the tables and the record
-stay in RAM until the Predator restarts. A restart also clears the
-cached firmware.
+These results have limits. This program leaves the radio alone. The
+[next one](#the-radios-first-transfers) tests its confinement. The USB
+controller is the only other requester known to have used the unit
+while it translated. The other 20 functions were not exercised. Only
+the guests had a screen check. The program refuses to run while
+translation is on. The next program carries the switch that turns it
+off. The root pointer and the tables stay in RAM until the Predator
+restarts. A restart also clears the cached firmware.
+
+### The radio's first transfers
+
+A [fourth program](wifi_wake.c) adopts the record. It accepts only the
+fixed path the translation program built, from the root table to the
+one entry that maps the radio's page, and only while the unit still
+uses that root. It then wakes the radio with the [register sequence](wifi_radio.h)
+of Linux 6.12 `iwlwifi`: the ownership handshake, a software reset,
+the clock request and access to the internal bus. Interrupts stay
+masked. The radio's processor stays in reset and no firmware is offered.
+
+The radio's firmware loader copies host memory into device RAM. The
+program asks it for one page three times and resets the radio after
+each. It reads the first word of device RAM back through the register
+window.
+
+| Read | Result in the [first](results/x86-touch/wifi-wake-physical.json) and [second](results/x86-touch/wifi-wake-repeat.json) recorded runs |
+|---|---|
+| The radio's own page | Ended in 38 and 30 µs. Device RAM held the page's first word. No fault. The radio then confirmed a stop request. |
+| The next page | Did not end within 100 ms. The unit recorded fault reason 6, a read by requester 0xA3 at that page, and an overflow. Device RAM held neither page's word. The radio did not confirm a stop request within 1 ms. |
+| Its own page with new contents, after a reset | Ended in 38 µs. Device RAM held the new word. No fault. Stop confirmed. |
+
+Both runs restored the dashboard with zero retries. Each trial lasted
+under 1.2 s. The loader worked without releasing the radio's
+processor. Completion showed in the DMA status register while every
+interrupt cause was masked.
+
+Two earlier builds of this program ran three times in all and are
+unarchived. Each showed the same allowed and refused reads. The first
+build did not reset the radio between reads. Its read after the
+refusal never started and recorded no fault. A refused read leaves
+the loader stuck until a reset.
+
+In [KVM](results/x86-touch/wifi-wake-kvm.json) and [TCG](results/x86-touch/wifi-wake-tcg.json)
+guests the translation program ran first. This program then adopted
+the record and stopped, because a guest has no radio. Nothing models
+the radio's registers, so the wake and transfer code ran only on the
+Predator.
+
+These results have limits. The loader only reads host memory. The
+device RAM word is the radio's own account. The radio had one page and
+ran no firmware. Device RAM does not survive the reset between reads,
+so the refused read is judged by the fault record and by RAM that
+differs from the other page.
+
+### Retiring the radio's page on the Predator
+
+A [fifth program](wifi_yield.c) is the Predator's counterpart of the
+[guest replacement](#retiring-a-page-in-qemu). It adopts the same
+record. The host triggers each step by reading a report page and
+[checks every field](wifi_yield.py) except three it leaves to the
+hardware: whether the radio confirmed the stop, the outcome of the
+read before the flush, and one leftover status bit.
+
+| Step | Result in the [first](results/x86-touch/wifi-yield-physical.json) and [second](results/x86-touch/wifi-yield-repeat.json) runs |
+|---|---|
+| Deadline of zero, sampled as a read starts | The read was still running. The page was marked quarantined and the claim was refused. Nothing else changed. |
+| A new read with a deadline of 1,200 ms | The read ended. The radio confirmed the stop request. The program cleared the entry and flushed it from the CPU cache. |
+| Read before the flush | Succeeded. The unit still held the old translation. |
+| Global flush with drain, then a probe read | Refused. Fault reason 6 for requester 0xA3 at that page. Device RAM did not hold the page's word. |
+| Claim | Succeeded. The new owner filled all 512 words. |
+| Late read | Refused the same way. Device RAM did not hold the new owner's word. |
+| Rollback | The dashboard returned with translation still on. |
+
+The page is released only after the program has seen the read end,
+stopped the radio, cleared the entry, completed the flush and had a
+probe read refused. Any other outcome leaves it quarantined. The read
+before the flush is a control. On this hardware, as in QEMU, clearing
+the entry alone was insufficient. Each trial lasted about 1.4 s with
+zero retries.
+
+The fourth program carries the switch that ends a cycle. With `--off`
+it resets the radio, voids the record, turns translation off and
+clears the recorded fault. [Both](results/x86-touch/wifi-wake-off.json)
+[runs](results/x86-touch/wifi-wake-off-repeat.json) reported
+translation off. The [second cycle](results/x86-touch/wifi-guard-repeat.json)
+began from a unit with only its root pointer set and no fault. A
+[fresh Bluetooth connection](results/x86-touch/wifi-yield-reconnect.json)
+after the second cycle returned generation 12.
+
+A [native test](../tests/native/wifi_yield.c) changes each record
+field and each of the six entries on the path, and checks that only a
+released page can be claimed. The [host tests](../tests/test_wifi_board.py)
+reject each wrong step and compare the recorded runs. In
+[KVM](results/x86-touch/wifi-yield-kvm.json) and [TCG](results/x86-touch/wifi-yield-tcg.json)
+guests the program did nothing, because a guest has no radio. The
+[switch](results/x86-touch/wifi-wake-off-kvm.json) turned
+[both guests'](results/x86-touch/wifi-wake-off-tcg.json) units off.
+The wake, read, flush and probe sequence ran only on the Predator.
+
+These results have limits. Every probe was a read. The danger
+retirement guards against is a late write by running firmware, and
+only [QEMU's test device](#retiring-a-page-in-qemu) has shown that.
+The zero deadline is contrived. It samples about a microsecond into a
+read that takes under 40 µs, so it shows only that an expired
+deadline leaves the page reserved. A radio whose read was refused did
+not confirm a stop request. The program resets it instead, and a
+reset is the only recovery seen. The flush asked the unit to drain,
+but nothing shows a transfer was in transit. The flush was global.
+Queued and page-selective invalidation are untested. Nothing outside
+the Predator witnessed these steps. Both cycles ran on one boot.
 
 ### Repeat the trials
 
@@ -457,6 +566,9 @@ for mode in kvm tcg; do
   python3 -m bench.wifi_units --accel "$mode"
   python3 -m bench.wifi_dma --accel "$mode"
   python3 -m bench.wifi_guard --accel "$mode"
+  python3 -m bench.wifi_wake --accel "$mode"
+  python3 -m bench.wifi_wake --accel "$mode" --off
+  python3 -m bench.wifi_yield --accel "$mode"
 done
 python3 -m bench.wifi_cache --accel tcg --limit 2
 python3 -m bench.wifi_cache --accel kvm
@@ -468,7 +580,8 @@ The loop's DMA command also retires and reuses the page.
 [TCG](results/x86-touch/wifi-cache-tcg.json) stopped after two blocks.
 [KVM](results/x86-touch/wifi-cache-kvm.json) checked all 47. The plan
 command fills a new guest before rehearsing the trace. The DMA experiment
-only accepts disposable guest keys and provides no physical mode.
+only accepts disposable guest keys and provides no physical mode. The
+wake and retirement commands only adopt and refuse in a guest.
 
 For the dedicated lab Predator use the existing private session,
 [signing scope](results/X86-BLE.md#native-release-signing-scope) and
@@ -494,7 +607,8 @@ uv run --offline --no-project --with bleak==3.1.0 python -m harness.x86_touch "$
 ```
 
 The translation trial changes the Predator's remapping unit until the
-next restart. It needs the owner's approval. Without `--keep` it turns
+next restart. The later ones also wake and reset the radio. They need
+the owner's approval. Without `--keep` the translation trial turns
 translation off again. Check that `unit.stage` is 6 and `unit.off` is
 1, or with `--keep` that `unit.stage` is 5 and `unit.enabled` is 1.
 `unit.faults` must be zero. A unit that is already translating stops
@@ -503,7 +617,18 @@ the program at stage 2 unchanged.
 ```sh
 session="$XDG_RUNTIME_DIR/positron-touch.key"
 uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_guard --session "$session"
+```
+
+One retirement cycle is four commands and a reconnect. The wake
+command must report `confined` true. The retirement command fails
+unless every step matches. In `steps.kept`, `revoked` and `late` are
+both 2. The last command must report `turned_off` true.
+
+```sh
 uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_guard --session "$session" --keep
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_wake --session "$session"
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_yield --session "$session"
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_wake --session "$session" --off
 uv run --offline --no-project --with bleak==3.1.0 python -m harness.x86_touch "$session" version
 ```
 

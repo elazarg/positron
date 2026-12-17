@@ -18,6 +18,8 @@ from bench import wifi_group as group
 from bench import wifi_guard as guard
 from bench import wifi_plan as plan
 from bench import wifi_units as units
+from bench import wifi_wake as wake
+from bench import wifi_yield as retire
 from harness import x86_ble as ble
 from tools import build_x86, touch_observer
 
@@ -44,6 +46,7 @@ class Wifi(unittest.TestCase):
                 "wifi_cache.c",
                 "wifi_retire.c",
                 "wifi_units.c",
+                "wifi_yield.c",
             ):
                 exe = Path(d) / "test"
                 subprocess.run(
@@ -229,6 +232,67 @@ class Wifi(unittest.TestCase):
             ),
         )
 
+    def test_physical_retirement(self):
+        def read(name):
+            return json.loads(
+                (touch_observer.MANIFEST.parent / f"{name}.json").read_bytes()
+            )
+
+        def common(report, header, guest):
+            self.assertEqual(report["platform"], "physical")
+            self.assertEqual(report["build"]["header_sha256"], header)
+            self.assertEqual(report["build"], read(guest)["build"])
+            self.assertLessEqual(report["build"]["handoff_lines"], 4000)
+            self.assertTrue(
+                report["restored"] and report["view_selection_and_mouse_preserved"]
+            )
+            self.assertEqual(report["retries"], 0)
+
+        for name in ("wifi-wake-physical", "wifi-wake-repeat"):
+            report = read(name)
+            common(report, wake.HEADER_SHA, "wifi-wake-kvm")
+            radio = report["radio"]
+            self.assertTrue(report["confined"] and wake.confined(radio))
+            self.assertTrue(radio["translation"])
+            # Only the refused read left the radio unable to confirm a stop.
+            self.assertEqual(radio["stop_confirmed"], [True, False, True])
+            for done in (radio["first"], radio["again"]):
+                self.assertLess(done["micros"], 1000)
+                self.assertEqual((done["dma"], done["fault_status"]), ("00000001", 0))
+            self.assertGreaterEqual(radio["refused"]["micros"], 100000)
+        expected = retire.KEPT | {"busy": 1, "stopped": 1, "stale": 1}
+        for name in ("wifi-yield-physical", "wifi-yield-repeat"):
+            report = read(name)
+            common(report, retire.HEADER_SHA, "wifi-yield-kvm")
+            steps = report["steps"]
+            self.assertEqual(steps["reserved"], retire.RESERVED)
+            self.assertEqual(steps["kept"], expected)
+            self.assertEqual(steps["reused"], expected | {"stage": 3, "late": 0})
+        for name in ("wifi-wake-off", "wifi-wake-off-repeat"):
+            report = read(name)
+            common(report, wake.HEADER_SHA, "wifi-wake-kvm")
+            radio = report["radio"]
+            # The retired record is no longer the radio's. Only the switch ran.
+            self.assertEqual((radio["stage"], radio["off"]), (1, "yes"))
+            self.assertTrue(report["turned_off"] and not radio["translation"])
+        # The second cycle began from a unit with no fault left behind.
+        again = read("wifi-guard-repeat")
+        self.assertEqual(again["build"], read("wifi-guard-kvm")["build"])
+        unit = again["unit"]
+        self.assertEqual(
+            (unit["stage"], unit["status"], unit["fault"], unit["faults"]),
+            (5, "40000000", 0, 0),
+        )
+        self.assertTrue(again["left_enabled"] and again["retries"] == 0)
+        self.assertEqual(
+            read("wifi-yield-reconnect"),
+            dict(
+                read("physical12")["revision"],
+                source=again["build"]["receiver"],
+                retries=0,
+            ),
+        )
+
     def test_startup_trace(self):
         base = touch_observer.MANIFEST.parent
         actual = json.loads((base / "wifi-plan-physical.json").read_bytes())
@@ -252,6 +316,9 @@ class Wifi(unittest.TestCase):
                 ("cache", cache.HEADER_SHA),
                 ("units", units.HEADER_SHA),
                 ("guard", guard.HEADER_SHA),
+                ("wake", wake.HEADER_SHA),
+                ("wake-off", wake.HEADER_SHA),
+                ("yield", retire.HEADER_SHA),
             ):
                 path = touch_observer.MANIFEST.parent / f"wifi-{kind}-{accel}.json"
                 row = json.loads(path.read_bytes())
@@ -276,6 +343,17 @@ class Wifi(unittest.TestCase):
                         and after["usb_reconnected"]
                         and after["translation_after_reconnect"]
                     )
+                elif kind in ("wake", "wake-off"):
+                    radio = row["radio"]
+                    off = kind == "wake-off"
+                    # A guest has no radio. The program only adopts the record.
+                    self.assertEqual(radio["stage"], 2)
+                    self.assertEqual(radio["off"], "yes" if off else "no")
+                    self.assertEqual(radio["translation"], not off)
+                    self.assertEqual(row.get("turned_off", False), off)
+                    self.assertFalse(row.get("confined", False))
+                elif kind == "yield":
+                    self.assertIsNone(row["steps"])
                 elif kind == "guard":
                     unit = row["unit"]
                     self.assertTrue(row["usb_reconnected"])
@@ -332,6 +410,108 @@ class Guard(unittest.IsolatedAsyncioTestCase):
         ):
             with self.assertRaisesRegex(ValueError, message):
                 await self.run_watch(pages, keep)
+
+
+class Wake(unittest.TestCase):
+    READ = (1, 0x08000000, 1, 0x07FF0001, 30, 0x11111111, 0, 0)
+    REFUSED = (0, 0, 0, 0x05FF0000, 100000, 0x2E9BD5D9, 3, 0x130600A3)
+
+    def report(self, first=READ, refused=REFUSED, again=None, stage=5):
+        again = again or self.READ[:5] + (0x33333333, 0, 0)
+        head = (stage, 0, 0, 0x00C80000, 0x0804000D, 0xC0000000, 0x11, 0b1101)
+        return wake.decode(struct.pack("<32I", *head, *first, *refused, *again))
+
+    def test_decode(self):
+        seen = self.report()
+        self.assertTrue(wake.confined(seen))
+        self.assertEqual(seen["stop_confirmed"], [True, False, True])
+        self.assertTrue(seen["translation"] and seen["off"] == "no")
+        self.assertEqual(seen["refused"]["fault"], wake.REFUSAL)
+        self.assertNotIn("fault", seen["first"])
+        self.assertNotIn("first", self.report(stage=4))
+
+    def test_not_confined(self):
+        def change(row, index, value):
+            return row[:index] + (value,) + row[index + 1 :]
+
+        read, refused = self.READ, self.REFUSED
+        for seen in (
+            self.report(stage=4),
+            self.report(first=change(read, 0, 0)),
+            self.report(first=change(read, 5, 0x11111110)),
+            self.report(first=change(change(read, 6, 2), 7, 0x130600A3)),
+            # The other page's contents reached the radio.
+            self.report(refused=change(refused, 5, 0x22222222)),
+            self.report(refused=change(refused, 0, 1)),
+            self.report(refused=change(refused, 6, 0)),
+            # Another requester, a write, another reason, another page.
+            self.report(refused=change(refused, 7, 0x130600A0)),
+            self.report(refused=change(refused, 7, 0x120600A3)),
+            self.report(refused=change(refused, 7, 0x130500A3)),
+            self.report(refused=change(refused, 7, 0x030600A3)),
+            self.report(again=change(read, 5, 0x11111111)),
+            self.report(again=change(change(read, 5, 0x33333333), 0, 0)),
+        ):
+            self.assertFalse(wake.confined(seen))
+
+
+class Retire(unittest.IsolatedAsyncioTestCase):
+    def pages(self, **changes):
+        reused = retire.REUSED | {"busy": 1, "stopped": 1, "stale": 1}
+        steps = {
+            24: retire.ADOPTED,
+            25: retire.RESERVED,
+            26: reused,
+            27: reused | {"stage": 4, "late": 2},
+        }
+        for name, value in changes.items():
+            n, field = int(name[1:3]), name[4:]
+            steps[n] = steps[n] | {field: value}
+        return {n: retire.REPORT.pack(*row.values()) for n, row in steps.items()}
+
+    async def run_steps(self, pages):
+        async def request(offset):
+            return SimpleNamespace(data=pages[offset])
+
+        return await retire.retire(SimpleNamespace(request=request))
+
+    async def test_steps(self):
+        steps = await self.run_steps(self.pages())
+        self.assertEqual(steps["reserved"], retire.RESERVED)
+        self.assertEqual(steps["kept"]["late"], 2)
+        # What the hardware decides is recorded either way.
+        for changes in (
+            {"p26_stale": 2, "p27_stale": 2},
+            {"p26_stopped": 0, "p27_stopped": 0},
+            {"p26_busy": 0, "p27_busy": 0},
+        ):
+            await self.run_steps(self.pages(**changes))
+
+    async def test_rejects(self):
+        for changes in (
+            {"p24_stage": 0},
+            {"p24_enabled": 0},
+            # The read had already ended, or the page was taken anyway.
+            {"p25_timeout": 0},
+            {"p25_busy": 0},
+            {"p25_claimed": 1},
+            {"p25_revoked": 2},
+            {"p26_timeout": 1},
+            {"p26_revoked": 1},
+            {"p26_revoked": 0},
+            {"p26_fault": 0xA3 | 5 << 16},
+            {"p26_fault": 0xA0 | 6 << 16},
+            {"p26_claimed": 0},
+            {"p26_stale": 0, "p27_stale": 0},
+            {"p26_step": 3},
+            {"p27_late": 1},
+            {"p27_late": 0},
+            {"p27_stage": 3},
+            {"p27_enabled": 0},
+            {"p27_stale": 2},
+        ):
+            with self.assertRaises(ValueError, msg=changes):
+                await self.run_steps(self.pages(**changes))
 
 
 class Trial(unittest.IsolatedAsyncioTestCase):

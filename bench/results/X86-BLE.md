@@ -2051,5 +2051,18 @@ the first writes to unit 2. One run turned translation
 through except the radio, which gets one page. Fourteen reports
 crossed the unit over Bluetooth with no fault recorded. A
 [fresh connection](x86-touch/wifi-guard-reconnect.json) returned
-generation 12. The radio has attempted no transfer. Physical page
-retirement remains untested.
+generation 12.
+
+The [radio then woke](../WIFI.md#the-radios-first-transfers) behind
+translation. It [read its own page](x86-touch/wifi-wake-physical.json)
+in under 40 µs and was refused the next one with a fault naming
+requester 0xA3. A [replacement](x86-touch/wifi-yield-physical.json)
+left the page reserved at an expired deadline. Given time, it
+stopped the radio, cleared and flushed the mapping, had a probe read
+refused and took the page. A read before the flush had still
+succeeded. Both programs [ran](x86-touch/wifi-wake-repeat.json)
+[twice](x86-touch/wifi-yield-repeat.json) with zero retries.
+Translation was [turned off](x86-touch/wifi-wake-off-repeat.json)
+and a [fresh connection](x86-touch/wifi-yield-reconnect.json) returned
+generation 12. Every probe was a read and no firmware ran. See the
+[limits](../WIFI.md#retiring-the-radios-page-on-the-predator).

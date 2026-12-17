@@ -70,7 +70,10 @@ packet has been observed.
    Wi-Fi and 21 other PCI functions on one remapper. A
    [signed program](../../bench/WIFI.md#translation-on-the-predator)
    turned translation on there with only the radio confined, and
-   Bluetooth kept working. The radio has attempted no transfer.
+   Bluetooth kept working. The radio read its page and was refused the
+   next one. A replacement then [retired the page](../../bench/WIFI.md#retiring-the-radios-page-on-the-predator)
+   and reused it after a refused probe read. Late writes by running
+   firmware are untested there.
    Preserve the 128 KiB firmware reservation for the USB controller
    carrying Bluetooth as well as its live buffers. The
    [QEMU isolation test](../../bench/WIFI.md#dma-isolation-in-qemu)

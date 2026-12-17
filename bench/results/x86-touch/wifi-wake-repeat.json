@@ -1,0 +1,65 @@
+{
+  "platform": "physical",
+  "build": {
+    "receiver": "972b8c7e5cd34114",
+    "dashboard_sha256": "b0b272688f0306fd7f803c47059e95a06e2b97e1646f7f27a96c4e26ce3081bb",
+    "trial": 21,
+    "header_sha256": "a5c397c98ab2ce89588a72a548c4acffd56582176b491918777f6b4d5461e323",
+    "handoff_lines": 3997
+  },
+  "radio": {
+    "stage": 5,
+    "step": 0,
+    "off": "no",
+    "hw": "00c80000",
+    "gp": "0804000d",
+    "status": "c0000000",
+    "reset": "00000011",
+    "stop_confirmed": [
+      true,
+      false,
+      true
+    ],
+    "translation": true,
+    "first": {
+      "ended": true,
+      "cause": "08000000",
+      "dma": "00000001",
+      "channel": "07ff0001",
+      "micros": 30,
+      "ram": "11111111",
+      "fault_status": 0
+    },
+    "refused": {
+      "ended": false,
+      "cause": "00000000",
+      "dma": "00000000",
+      "channel": "05ff0000",
+      "micros": 100000,
+      "ram": "2e9fd1d9",
+      "fault_status": 3,
+      "fault": {
+        "requester": "00a3",
+        "reason": 6,
+        "access": "read",
+        "at_requested_page": true
+      }
+    },
+    "again": {
+      "ended": true,
+      "cause": "08000000",
+      "dma": "00000001",
+      "channel": "07ff0001",
+      "micros": 38,
+      "ram": "33333333",
+      "fault_status": 0
+    }
+  },
+  "confined": true,
+  "bytes": 2824,
+  "upload_s": 0.989,
+  "trial_s": 1.155,
+  "restored": true,
+  "view_selection_and_mouse_preserved": true,
+  "retries": 0
+}

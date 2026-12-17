@@ -1,0 +1,18 @@
+{
+  "platform": "kvm",
+  "build": {
+    "receiver": "972b8c7e5cd34114",
+    "dashboard_sha256": "b0b272688f0306fd7f803c47059e95a06e2b97e1646f7f27a96c4e26ce3081bb",
+    "trial": 22,
+    "header_sha256": "08e82c7f99d1333ff3a2266441920af7c2ebfe0bbcbd238a062a562b35598f73",
+    "handoff_lines": 3997
+  },
+  "steps": null,
+  "bytes": 2968,
+  "upload_s": 0.186,
+  "trial_s": 0.051,
+  "restored": true,
+  "view_selection_and_mouse_preserved": true,
+  "retries": 0,
+  "screen_checked": true
+}

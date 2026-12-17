@@ -1,0 +1,33 @@
+{
+  "platform": "kvm",
+  "build": {
+    "receiver": "972b8c7e5cd34114",
+    "dashboard_sha256": "b0b272688f0306fd7f803c47059e95a06e2b97e1646f7f27a96c4e26ce3081bb",
+    "trial": 21,
+    "header_sha256": "a5c397c98ab2ce89588a72a548c4acffd56582176b491918777f6b4d5461e323",
+    "handoff_lines": 3997
+  },
+  "radio": {
+    "stage": 2,
+    "step": 0,
+    "off": "yes",
+    "hw": "00000000",
+    "gp": "00000000",
+    "status": "c0000000",
+    "reset": "00000000",
+    "stop_confirmed": [
+      false,
+      false,
+      false
+    ],
+    "translation": false
+  },
+  "turned_off": true,
+  "bytes": 2824,
+  "upload_s": 0.179,
+  "trial_s": 0.044,
+  "restored": true,
+  "view_selection_and_mouse_preserved": true,
+  "retries": 0,
+  "screen_checked": true
+}

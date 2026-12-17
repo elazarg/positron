@@ -39,11 +39,12 @@ In QEMU a [replacement program](bench/WIFI.md#retiring-a-page-in-qemu)
 safely reused a retired driver's buffer. A [read-only Predator survey](bench/WIFI.md#placing-every-function)
 placed all 23 PCI functions. Wi-Fi shares a DMA remapping unit with
 21 other functions, including the USB controller carrying Bluetooth.
-A [signed program](bench/WIFI.md#translation-on-the-predator) then
+[Signed programs](bench/WIFI.md#translation-on-the-predator) then
 turned translation on for that unit, confining only the radio, and
-Bluetooth kept working. The [next task](bench/WIFI.md#current-status-and-immediate-goal)
-is to make the radio attempt a transfer and prove buffer retirement
-there.
+Bluetooth kept working. The radio read its one page and was refused
+the next. A replacement [retired and reused that page](bench/WIFI.md#retiring-the-radios-page-on-the-predator)
+after the unit refused the radio. The [next task](bench/WIFI.md#current-status-and-immediate-goal)
+is to load the firmware and collect its ALIVE reply.
 
 The Predator runs the x86 loader on real hardware. The RISC-V gate runs
 in QEMU. A read-only observer now applies the RISC-V experiments' journal
