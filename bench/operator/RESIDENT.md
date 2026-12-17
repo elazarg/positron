@@ -47,10 +47,10 @@ signer and approval path. See [NIST's code signing guidance](https://nvlpubs.nis
 ### 2. Measure what judgment adds on RISC-V
 
 Use the repaired supervisor for **all** arms. The [five pilots](MEDIATED.md)
-were exposed. The [batch runner](../operator_e3.py) still compares two
-arms and the [interactive adapter](live_model.py) accepts development
-cases only. Add a separate scored model path and test that the summary
-attributes timeouts, replacements and scripted fallback to the right actor.
+were exposed. Keep the historical [batch runner](../operator_e3.py) and
+[interactive adapter](live_model.py) separate. The [new runner](E3_BLIND.md)
+freezes a [three-arm comparison](../results/OPERATOR-E3.md#frozen-comparison-on-the-revised-supervisor)
+and attributes timeouts, replacements and scripted fallback by generation.
 
 Freeze the supervisor, workload, scorer, budgets, model/version, effort,
 prompt, tools and costs before scoring. Use a fresh worker context per

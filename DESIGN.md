@@ -609,6 +609,15 @@ It can delegate fast responses to installed reflexes. The first response
 to a novel request keeps its existing name, [Instinct](#510-improvisation).
 The controller is optional and adds no gate role.
 
+For the [blind E3 experiment](bench/operator/E3_BLIND.md), only a
+constrained choice of operation passes to a fresh inference process.
+Trusted host code translates live observations into the prompt and
+binds revision, citations, trial parameters and deadlines to the reply.
+The inference namespace receives the engine, libraries and weights.
+The supervisor retains authority. An audit matches each completed
+response to the request digest and distinguishes fallback decisions
+and unfinished calls from model actions.
+
 The first [dashboard experiment](bench/results/X86-BLE.md#dashboard-supervisor-replacement)
 shares the external supervisor's intent, generation, refusal, fencing and
 disposition logic. The supervisor journals a hash of the expected request

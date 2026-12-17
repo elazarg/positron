@@ -4,6 +4,31 @@
 added two E3 trials with known conditions.
 The historical results below retain their original scope.
 
+### Frozen comparison on the revised supervisor
+
+The [new runner](../operator/E3_BLIND.md) freezes 165 trials before
+scoring the eleven public held-out incidents. Each repetition includes
+one fresh trial of every incident under fixed policy, scripted controller
+and a constrained local Qwen 2.5 Coder 1.5B Instruct worker. Use the
+[plan](operator-e3/blind/plan.json) with SHA-256
+`7f620877584298f97da921259459720687b2b57ec1053d759e8dd01f02720079`.
+The p95 limit remains 12 ms. Keep every planned row, including invalid
+fixtures and trials with replacement or scripted fallback. Report valid
+counts and compare arms on matched valid triples. Also count cases with
+incomplete model attribution. Model improvements would need a separate
+sealed test. This plan records the comparison before its outcomes.
+
+In [development](operator-e3/blind/development-first.json) on an exposed
+incident the worker chose WAIT throughout. The service missed the latency
+target. The first adapter left an unfinished decision unknown. A
+[second rehearsal](operator-e3/blind/development-audited.json) matched
+all five calls including one still in flight at shutdown. Its fixture
+failed the host timing check with the emulator restricted to three CPUs
+during other tests. Both rehearsals are excluded. Use CPUs 0–6 for the
+comparison, CPUs 8–11 for inference and no competing emulator.
+
+### Historical comparison
+
 **16 December 2026 · frozen at commit `2a4f52d` · QEMU 10.2.1 `virt`, TCG · rustc 1.97.1 · Python 3.14.4 · no model was run**
 
 [E3](../operator/OVERSIGHT.md#e3--decide-what-the-ai-contributed) asks what

@@ -1,0 +1,48 @@
+{
+ "arm": "blind-model",
+ "attribution": {
+  "generations": {
+   "1": "blind-model"
+  },
+  "scripted_fallback_generations": [],
+  "source": "declared-model",
+  "starts": [
+   "mission start"
+  ],
+  "supervisor_timeouts": 0,
+  "turns": {
+   "accepted": 4,
+   "end-in-flight": 1
+  },
+  "usage": {
+   "cost_microusd": null,
+   "input_tokens": null,
+   "output_tokens": null
+  }
+ },
+ "incident": "inherited-intrusive",
+ "invalid_because": [
+  "host_carried"
+ ],
+ "records": "pass",
+ "repetition": 1,
+ "seconds": 59.961,
+ "service": {
+  "calls": 5,
+  "matched": true,
+  "mismatched": 0,
+  "missing": 0,
+  "sha256": "25c7ec339768e4e4030652ed3b6210c704227b5909973241f5a7076ac55d2c93",
+  "usage": {
+   "cost_microusd": 0,
+   "input_tokens": 1603,
+   "output_tokens": 5
+  }
+ },
+ "valid": false,
+ "verdicts": {
+  "client": "fail",
+  "continuity": "pass",
+  "decision": "fail"
+ }
+}

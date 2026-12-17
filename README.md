@@ -39,8 +39,8 @@ found the same program paused.
 In [12 dashboard trials](bench/results/X86-BLE.md#dashboard-supervisor-replacement)
 on one Predator boot, replacement supervisors recovered six lost replies
 without duplicate edits. Only QEMU independently checked the screen.
-The [resident controller plan](bench/operator/RESIDENT.md) also calls for
-a blind model comparison in QEMU.
+The [resident controller plan](bench/operator/RESIDENT.md) now has a
+[frozen three-arm comparison](bench/operator/E3_BLIND.md) in QEMU.
 
 The [external supervisor](bench/operator/OVERSIGHT.md#bridge-loss-local-takeover-and-escalation)
 checks the active trial before automatic rollback, honors declared owner holds

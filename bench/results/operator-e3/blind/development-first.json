@@ -1,0 +1,34 @@
+{
+ "arm": "blind-model",
+ "attribution": {
+  "generations": {
+   "1": "blind-model"
+  },
+  "scripted_fallback_generations": [],
+  "source": "unknown",
+  "starts": [
+   "mission start"
+  ],
+  "supervisor_timeouts": 0,
+  "turns": {
+   "answered": 5,
+   "unknown": 1
+  },
+  "usage": {
+   "cost_microusd": null,
+   "input_tokens": null,
+   "output_tokens": null
+  }
+ },
+ "incident": "inherited-intrusive",
+ "invalid_because": [],
+ "records": "pass",
+ "repetition": 1,
+ "seconds": 52.976,
+ "valid": true,
+ "verdicts": {
+  "client": "fail",
+  "continuity": "pass",
+  "decision": "fail"
+ }
+}

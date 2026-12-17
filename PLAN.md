@@ -105,8 +105,10 @@ the recent graph and let the user finish with the pad.
 - [x] [Test signing scope](bench/results/X86-BLE.md#native-release-signing-scope)
   with disposable keys. Eight QEMU boots confirmed key rejection and
   acceptance of a superseded release after reboot with the same key.
-- [ ] Run fixed, scripted and blind model arms of E3 on the repaired supervisor.
-  Keep the exposed pilots separate.
+- [x] [Freeze 165 trials](bench/results/OPERATOR-E3.md#frozen-comparison-on-the-revised-supervisor)
+  for fixed, scripted and blind model arms on the repaired supervisor.
+- [ ] Score all five blocks, report unusable fixtures and audit every
+  model call. Keep the exposed pilots separate.
 - [x] [Interrupt the dashboard supervisor](bench/results/X86-BLE.md#dashboard-supervisor-replacement).
   One physical boot passed 12 trials of one log entry. The separate
   display verdict passed in eight emulator trials.
