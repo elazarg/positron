@@ -38,6 +38,7 @@ Bluetooth carried the transfer. The Wi-Fi chip has yet to run the firmware.
 In QEMU a [replacement program](bench/WIFI.md#retiring-a-page-in-qemu)
 safely reused a retired driver's buffer. The [next task](bench/WIFI.md#current-status-and-immediate-goal)
 is to account for every device behind the Predator's DMA remapping unit.
+The survey for it passes in guests and awaits its run on the machine.
 
 The Predator runs the x86 loader on real hardware. The RISC-V gate runs
 in QEMU. A read-only observer now applies the RISC-V experiments' journal

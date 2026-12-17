@@ -1,0 +1,106 @@
+{
+  "platform": "kvm",
+  "build": {
+    "receiver": "972b8c7e5cd34114",
+    "dashboard_sha256": "b0b272688f0306fd7f803c47059e95a06e2b97e1646f7f27a96c4e26ce3081bb",
+    "trial": 19,
+    "header_sha256": "ce3ecb5b653faa620d6088e699a4d1bacd1de6de0f8fd87137540edef9c7d1f1",
+    "handoff_lines": 3993
+  },
+  "survey": {
+    "buses": 2,
+    "functions": {
+      "00:00.0": {
+        "id": "8086:29C0",
+        "class": "060000",
+        "unit": 1
+      },
+      "00:01.0": {
+        "id": "1234:1111",
+        "class": "030000",
+        "unit": 1
+      },
+      "00:14.0": {
+        "id": "1B36:000D",
+        "class": "0C0330",
+        "unit": 1
+      },
+      "00:1c.0": {
+        "id": "1B36:000C",
+        "class": "060400",
+        "buses": "01-01",
+        "unit": 1
+      },
+      "00:1f.0": {
+        "id": "8086:2918",
+        "class": "060100",
+        "unit": 1
+      },
+      "00:1f.2": {
+        "id": "8086:2922",
+        "class": "010601",
+        "unit": 1
+      },
+      "00:1f.3": {
+        "id": "8086:2930",
+        "class": "0C0500",
+        "unit": 1
+      },
+      "01:00.0": {
+        "id": "1234:11E8",
+        "class": "00FF00",
+        "unit": 1
+      }
+    },
+    "units": [
+      {
+        "include_all": false,
+        "pci_scopes": 7,
+        "other_scopes": 1,
+        "registers_read": true,
+        "functions": [
+          "00:00.0",
+          "00:01.0",
+          "00:14.0",
+          "00:1c.0",
+          "00:1f.0",
+          "00:1f.2",
+          "00:1f.3",
+          "01:00.0"
+        ],
+        "version": 16,
+        "cap": "80d2008c222f0606",
+        "ecap": "0000000000f00f5a",
+        "translation": false,
+        "queued_invalidation": true,
+        "queued_invalidation_enabled": false,
+        "interrupt_remapping_enabled": false,
+        "register_invalidation_offset": 240,
+        "page_selective": true,
+        "drain_writes": true,
+        "drain_reads": true,
+        "caching_mode": false,
+        "write_buffer_flush": false,
+        "pass_through": true,
+        "domains": 65536,
+        "fault_records": 1,
+        "address_widths": 6
+      }
+    ],
+    "reserved_regions": [],
+    "unplaced": [],
+    "conflicting": [],
+    "other_scopes": 1,
+    "unknown_scopes": 0,
+    "unresolved_unit_scopes": 0
+  },
+  "matches_inventory": true,
+  "all_placed": true,
+  "bytes": 2812,
+  "upload_s": 0.178,
+  "trial_s": 0.061,
+  "restored": true,
+  "view_selection_and_mouse_preserved": true,
+  "retries": 0,
+  "screen_checked": true
+}

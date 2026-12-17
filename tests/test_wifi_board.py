@@ -16,6 +16,7 @@ from bench import wifi_cache as cache
 from bench import wifi_dma as dma
 from bench import wifi_group as group
 from bench import wifi_plan as plan
+from bench import wifi_units as units
 from harness import x86_ble as ble
 from tools import build_x86, touch_observer
 
@@ -37,7 +38,12 @@ class Wifi(unittest.TestCase):
     )
     def test_native_checks(self):
         with tempfile.TemporaryDirectory() as d:
-            for source in ("wifi_board.c", "wifi_cache.c", "wifi_retire.c"):
+            for source in (
+                "wifi_board.c",
+                "wifi_cache.c",
+                "wifi_retire.c",
+                "wifi_units.c",
+            ):
                 exe = Path(d) / "test"
                 subprocess.run(
                     [
@@ -145,6 +151,7 @@ class Wifi(unittest.TestCase):
                 ("board", board.HEADER_SHA),
                 ("dma", dma.HEADER_SHA),
                 ("cache", cache.HEADER_SHA),
+                ("units", units.HEADER_SHA),
             ):
                 path = touch_observer.MANIFEST.parent / f"wifi-{kind}-{accel}.json"
                 row = json.loads(path.read_bytes())
@@ -170,6 +177,16 @@ class Wifi(unittest.TestCase):
                     )
                 elif kind == "cache":
                     self.assertEqual(row["whole_verified"], accel == "kvm")
+                elif kind == "units":
+                    survey = row["survey"]
+                    self.assertTrue(row["matches_inventory"] and row["all_placed"])
+                    self.assertEqual(len(survey["units"]), 1)
+                    self.assertEqual(
+                        survey["units"][0]["functions"], sorted(survey["functions"])
+                    )
+                    self.assertIn("buses", survey["functions"]["00:1c.0"])
+                    self.assertEqual(survey["functions"]["01:00.0"]["unit"], 1)
+                    self.assertFalse(survey["units"][0]["translation"])
 
 
 class Trial(unittest.IsolatedAsyncioTestCase):
@@ -269,3 +286,123 @@ class Retirement(unittest.IsolatedAsyncioTestCase):
             )
         self.assertEqual(report, "steps")
         self.assertLess(seen.index(25), seen.index((13, 65533)))
+
+
+class Units(unittest.TestCase):
+    """The Predator's recorded functions under an invented two-unit table."""
+
+    def survey(self, **change):
+        path = touch_observer.MANIFEST.parent / "inventory-physical.json"
+        listed = json.loads(path.read_bytes())["inventory"]["functions"]
+        rows = []
+        for key, f in listed.items():
+            bus, slot, fn = int(key[:2], 16), int(key[3:5], 16), int(key[6])
+            vendor, device = (int(x, 16) for x in f["id"].split(":"))
+            low = int(f.get("secondary", "0"), 16)
+            unit = 1 if key == "00:02.0" else 2
+            mask = {"00:14.0": 1, "00:02.0": 2}.get(key, 0)
+            unit, mask = change.get(key, (unit, mask))
+            rows.append(
+                units.FUNCTION.pack(
+                    bus << 8 | slot << 3 | fn,
+                    unit,
+                    mask,
+                    device << 16 | vendor,
+                    int(f["class"], 16) << 8,
+                    low,
+                    low,
+                )
+            )
+        summary = dict.fromkeys(units.SUMMARY, 0) | {
+            "board": 1,
+            "count": len(rows),
+            "buses": 3,
+            "tables": 1,
+            "units": 2,
+            "regions": 2,
+            "other_scopes": 2,
+        }
+        summary |= change.get("summary", {})
+        cap, ecap = 0x00D2008C40660462, 0x0000000000F050DA
+        table = [
+            units.UNIT.pack(0, 0, 0, 0, 0, 1, 0, 0),
+            units.UNIT.pack(cap, ecap, 16, 0, 1, 0, 2, 1),
+            bytes(32),
+            bytes(32),
+        ]
+        regions = [units.REGION.pack(16, 1, 0), units.REGION.pack(2048, 1, 0)]
+        regions += [bytes(8)] * 6
+        return units.decode(
+            struct.pack("<13I", *summary.values()),
+            b"".join(rows),
+            b"".join(change.get("table", table)),
+            b"".join(change.get("regions", regions)),
+        ), listed
+
+    def test_every_recorded_function_is_placed(self):
+        survey, listed = self.survey()
+        self.assertEqual(set(survey["functions"]), set(listed))
+        self.assertEqual(survey["units"][0]["functions"], ["00:02.0"])
+        self.assertEqual(len(survey["units"][1]["functions"]), len(listed) - 1)
+        self.assertFalse(survey["unplaced"] or survey["conflicting"])
+        self.assertEqual(
+            [r["functions"] for r in survey["reserved_regions"]],
+            [["00:14.0"], ["00:02.0"]],
+        )
+        self.assertEqual(survey["functions"]["00:1d.0"]["buses"], "06-06")
+        first, second = survey["units"]
+        self.assertNotIn("cap", first)
+        self.assertTrue(second["queued_invalidation"] and second["drain_writes"])
+        self.assertEqual(second["register_invalidation_offset"], 0x500)
+        self.assertEqual((second["domains"], second["fault_records"]), (256, 1))
+
+    def test_unplaced_and_conflicting_functions_are_named(self):
+        survey, _ = self.survey(
+            **{
+                "00:14.3": (units.NONE, 0),
+                "06:00.0": (units.MANY, 0),
+                "summary": {"unplaced": 1, "conflicts": 1},
+            }
+        )
+        self.assertEqual(survey["unplaced"], ["00:14.3"])
+        self.assertEqual(survey["conflicting"], ["06:00.0"])
+        self.assertNotIn("unit", survey["functions"]["00:14.3"])
+
+    def test_inconsistent_reports_are_rejected(self):
+        for message, change in (
+            ("Incomplete survey", {"summary": {"clipped": 4}}),
+            ("Incomplete survey", {"summary": {"malformed": 1}}),
+            ("Incomplete survey", {"summary": {"tables": 2}}),
+            ("Invalid survey size", {"summary": {"count": 5}}),
+            ("Invalid survey size", {"summary": {"units": 5}}),
+            ("Invalid function record", {"00:14.3": (3, 0)}),
+            ("Invalid function record", {"00:14.3": (2, 4)}),
+            ("Placement counts disagree", {"00:14.3": (units.NONE, 0)}),
+            ("Placement counts disagree", {"summary": {"conflicts": 1}}),
+            ("Data beyond the last unit", {"summary": {"units": 1}, "00:14.3": (1, 0)}),
+            ("Reserved region scopes disagree", {"00:14.0": (2, 0)}),
+            ("Empty reserved region", {"regions": [bytes(8)] * 8}),
+        ):
+            with (
+                self.subTest(message=message, change=change),
+                self.assertRaisesRegex(ValueError, message),
+            ):
+                self.survey(**change)
+
+    def test_qemu_listing_includes_functions_behind_bridges(self):
+        def device(bus, slot, **more):
+            return {
+                "bus": bus,
+                "slot": slot,
+                "function": 0,
+                "id": {"vendor": 0x1234, "device": 0x11E8},
+                **more,
+            }
+
+        nested = {"bus": {"number": 1}, "devices": [device(1, 0)]}
+        listing = [
+            {"bus": 0, "devices": [device(0, 28, pci_bridge=nested), device(0, 1)]}
+        ]
+        self.assertEqual(
+            set(units.emulated(listing)), {"00:1c.0", "00:01.0", "01:00.0"}
+        )

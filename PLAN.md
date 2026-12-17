@@ -10,7 +10,8 @@ For the laptops follow the [Predator driver roadmap](gate/x86/ROADMAP.md).
 The [radio probe and resumable staging](bench/WIFI.md#predator-bring-up)
 worked on one boot. [Buffer reuse after driver replacement](bench/WIFI.md#retiring-a-page-in-qemu)
 passed in QEMU. [Account for every device behind the Predator's remapping unit](bench/WIFI.md#current-status-and-immediate-goal)
-and find a stable Wi-Fi peer.
+and find a stable Wi-Fi peer. The [survey](bench/WIFI.md#placing-every-function)
+passes in guests and awaits its Predator run.
 Work on AC and battery readout and a disconnected
 local workspace in parallel. Map HDMI ownership before committing
 to a GPU driver.

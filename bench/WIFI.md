@@ -30,15 +30,17 @@ translation is off there. Turning it on changes memory access for
 every device it covers. The [first survey](#device-and-memory-boundaries)
 resolved only those two functions.
 
-Extend the read-only probe in `bench/wifi_board.c` to place each
-function from the [live inventory](results/X86-BLE.md#predator-driver-inventory)
-under its unit, together with the reserved regions it needs. Run it
-in KVM and TCG first, then once on the Predator.
+A [read-only survey](#placing-every-function) now places each PCI
+function under its unit, together with the reserved regions it needs.
+It passes in KVM and TCG guests. It has not run on the Predator. That
+one run is what remains. It executes signed native code there, so it
+waits for the owner. Use the [command](#repeat-the-trials) for
+`bench.wifi_units` with the private session.
 
-The task is done when all four hold.
+The task is done when all four hold on the Predator.
 
-1. Each inventoried function resolves to one unit, or the report
-   names the ones it cannot place.
+1. Each function in the [live inventory](results/X86-BLE.md#predator-driver-inventory)
+   resolves to one unit, or the report names the ones it cannot place.
 2. Each firmware-reserved region lists the functions that require it.
 3. The report gives each unit's invalidation and draining capabilities.
 4. The probe writes no remapper or radio register, and the dashboard
@@ -195,6 +197,49 @@ power 1 means D0. Translation 0 means unknown, 1 off and 2 on.
 This narrow scan cannot certify the complete requester topology or
 establish ownership. The physical unit was left unchanged.
 
+### Placing every function
+
+The first survey resolved only Wi-Fi and USB. A [second trial](wifi_units.c)
+enumerates every PCI function through bridges, as the
+[inventory](results/X86-BLE.md#predator-driver-inventory) did, and
+resolves each table scope along its path of slots. An endpoint scope
+places one function. A bridge scope places the bridge and its buses.
+The unit that takes all remaining functions applies last. A function
+named by two units is reported as conflicting. A function no unit
+covers is reported as unplaced. Each reserved region lists its size in
+pages and the functions that need it. Table addresses stay on the
+machine. The trial has no configuration or MMIO writes.
+
+For each unit at one of the two fixed chipset addresses, the trial
+reads the version, capability and status registers. [The host](wifi_units.py)
+decodes what a driver needs to choose a flush: queued or register
+invalidation, page-selective flushes, write and read draining, caching
+mode and pass-through.
+
+| Guest check | [KVM](results/x86-touch/wifi-units-kvm.json) and [TCG](results/x86-touch/wifi-units-tcg.json) |
+|---|---|
+| Functions | 8 on 2 buses, the same list as QEMU's own `query-pci`. One sits behind a root port. |
+| Placement | All 8 under the single unit. None unplaced or conflicting. |
+| Scopes | 7 PCI scopes and 1 other. QEMU 10.2.1 names each function or its bridge and declares no unit for the remainder. |
+| Registers | Translation off. Queued invalidation and both drains advertised. Register invalidation at offset 0xF0. |
+| Reserved regions | None in these guests. |
+
+A [native test](../tests/native/wifi_units.c) uses invented tables
+over part of the Predator's recorded layout. It covers a unit for the
+remainder, reserved regions, a path through a bridge, a conflict, an
+absent function, every truncated length and several malformed entries.
+The [host tests](../tests/test_wifi_board.py) decode a report for all
+23 recorded functions and reject inconsistent ones.
+
+These results have limits. Nothing ran on the Predator. No guest
+table had a reserved region or a unit for the remainder, so only the
+invented tables exercise those paths. Segment zero only. More than
+four units or eight regions fails the run. Scopes for interrupt
+controllers and timers are counted, not placed. On the Predator the
+trial may read the first unit's registers at a fixed address this
+project has not read before. The earlier survey read only the second
+unit.
+
 ### Resuming a firmware transfer
 
 The first live receiver exposes only the first 34 scratch pages to
@@ -315,6 +360,9 @@ python3 -m bench.wifi_cache --accel kvm
 python3 -m bench.wifi_plan --accel kvm
 ```
 
+The loop's DMA command also retires and reuses the page. Run the
+function survey the same way with `python3 -m bench.wifi_units --accel "$mode"`.
+
 [TCG](results/x86-touch/wifi-cache-tcg.json) stopped after two blocks.
 [KVM](results/x86-touch/wifi-cache-kvm.json) checked all 47. The plan
 command fills a new guest before rehearsing the trace. The DMA experiment
@@ -337,6 +385,10 @@ uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_cache --s
 uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_cache --session "$session" --limit 0
 uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_plan --session "$session"
 ```
+
+The function survey has not run there yet. Its command is the same
+with `bench.wifi_units`. The output states whether the functions match
+the recorded inventory and whether all were placed.
 
 ### ThinkPad peer
 

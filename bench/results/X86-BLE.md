@@ -2034,5 +2034,7 @@ The radio received no firmware or commands. The
 In [two disposable guests](../WIFI.md#dma-isolation-in-qemu) a simulated
 device could only reach its assigned page. A permitted write landed after
 rollback. A [second program](../WIFI.md#retiring-a-page-in-qemu) then
-retired the page and reused it once a probe write was refused. See the [trial guide](../WIFI.md#predator-bring-up) for commands,
+retired the page and reused it once a probe write was refused. A
+[function survey](../WIFI.md#placing-every-function) for the remapping
+units passes in guests and has not run on the Predator. See the [trial guide](../WIFI.md#predator-bring-up) for commands,
 limits, guest evidence and the remaining work before physical DMA.
