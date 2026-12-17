@@ -28,8 +28,11 @@ local workspace in parallel. Map HDMI ownership before committing
 to a GPU driver.
 
 For controller research start with the [resident controller experiment](#resident-controller).
-It brings the physical dashboard into order 3 below and tests the revised
-supervisor against the external reference before moving decisions on board.
+The [17 December review](REVIEW.md#project-review-17-december-2026) recommends
+interrupting the host during an update while a local edit is open. Record
+which dashboard fields changed and what a replacement can verify.
+Use that experiment for order 3 below. Compare the revised supervisor
+with the external reference before moving decisions on board.
 
 The [combined review of `e2e675a`](REVIEW.md) reopened the implementation
 claim that the operator can always recover: the default RV64 layout could

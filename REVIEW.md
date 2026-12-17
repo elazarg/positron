@@ -1,5 +1,111 @@
 # Combined implementation review
 
+## Project review, 17 December 2026
+
+**Recommendation.** Make the next demonstration an ordinary task that
+survives the loss of the ThinkPad. Keep an edit open on the Predator,
+interrupt the host during an update, and have a fresh controller show
+what completed and what remains unknown. The user should keep their text,
+cursor and selection. This exercises the [laptop goal](gate/x86/ROADMAP.md)
+and the [operator model](DESIGN.md#6-effects-ownership-and-irreversibility)
+without requiring another device driver.
+
+### Findings in priority order
+
+1. **A replacement can lose the last device result.** The
+   [host trial](bench/wifi_load.py) keeps observations in memory until
+   the command returns. An interrupted send [already lost its report](bench/WIFI.md#a-refused-write-to-the-command-page).
+   At `b55fb41` even a failed dashboard read after successful shutdown
+   could discard the reply. The fix in `8fc3376` keeps completed fields
+   through those final checks. Process loss remains open. The existing
+   [dashboard supervisor](bench/operator/dashboard.py) has a journal for
+   a single edit. Reuse that approach for the operation's identity and
+   last confirmed step. Test with a fake device first. Stop the host
+   between an effect and its receipt, restart it and read back the result.
+   If the effect remains unknown, keep the operation paused. A successful
+   reconnect alone cannot decide that outcome.
+
+2. **The screen cannot yet explain a change during a trial.** In the
+   [first control with a writable command page](bench/results/x86-touch/wifi-command-physical.json),
+   the queue test passed and `view_selection_and_mouse_preserved` was
+   false. [The comparison](bench/predator_inventory.py) combines frame
+   and edit counts, view, pin, hold and mouse phase. A counter change
+   alone can cause the result. The record cannot establish whether
+   anything visible moved. Report the names of changed fields separately
+   from the device verdict. Exercise a counter-only edit, an intentional
+   local selection and an unexpected lost pin. The [progress protocol](protocols/progress.md)
+   also leaves the last report visible after the writer disappears.
+   Test whether someone at the screen can tell when it was last verified.
+
+3. **The model comparison misses the decision to start a repair.**
+   In [E3](bench/results/OPERATOR-E3.md#result-on-the-revised-supervisor)
+   all 275 model calls returned WAIT. The 45 degraded model trials never
+   triggered their intended faults. All ten comparable triples were
+   healthy. Keep the scripted worker as the reference. Time the initial
+   disturbance independently of the decision, score whether a repair
+   starts by a deadline, then score recovery after an attempted change
+   separately. This preserves the value of waiting on healthy controls.
+
+4. **Local speed and code size have different boundaries from service
+   performance.** Both 69 µs replies were local four-byte reads. The
+   [physical link](bench/WIFI.md#the-first-command) still uses Bluetooth.
+   The [service comparison](bench/results/SPECIALIZATION-v1.md) found
+   lower latency but 12.79 times the host CPU per request at 100 requests
+   per second against untuned Linux in emulation. Report waiting cost
+   alongside throughput and count the operator when it must remain
+   connected. The command trial reaches 4,000 lines including its resident
+   predecessors. Keep driver policy replaceable and split the next
+   experiment at a handoff with a measurable result. The demonstrated
+   reasons for retaining the DMA and shutdown checks are the blocked write
+   and the need to keep Bluetooth available through recovery.
+
+### Checks and scope
+
+I reviewed the recovery and reporting paths, the experiment records,
+the build checks and test cleanup. The hardware conclusions use existing
+measurements on one warm boot. No new physical trial, cold boot, model
+run or throughput benchmark was part of this review.
+
+- A fresh build from `b55fb41` produced 31 RV64 images with both
+  flatteners available. The tracked JSON files under the gate, recipes
+  and workloads matched the checkout. All 95 gate boot tests passed
+  on QEMU. The Lean model agreed with ten projected recordings and
+  left two older recordings undetermined as expected. The handwritten
+  corpus had eleven agreements and fourteen expected rejections.
+  Trace agreement covers the compared events only.
+- The RV64 gate measured 3,387 of 4,000 lines. The largest Stage I x86
+  image measured 1,999 of 2,000. These counts exclude the host. The
+  [earlier size inventory](bench/results/TRUSTED-BASE.md) is dated.
+- The [test cleanup check](README.md#test-coverage) now leaves its
+  temporary directory empty. Previously one serial capture and eleven
+  inventory transcripts remained, and 14 observer logs were left open.
+  The offline suite with the changes in `8fc3376` discovered 2,538
+  tests. Of these, 2,238 passed and 300 skipped. It left an isolated `TMPDIR`
+  empty and produced no resource warnings. The
+  [host reporting tests](tests/test_wifi_board.py) use doubles for
+  failed readbacks. The KVM and TCG guests exercised shutdown without
+  a radio.
+
+To repeat, use a clean checkout with the [prerequisites](README.md#prerequisites)
+and the pinned Lean model built as in the [formal guide](formal/README.md).
+
+```sh
+./positron doctor
+./positron build
+git diff --exit-code -- gate recipes workloads
+python3 -m tools.ci_tests tests.test_gate_boot
+python3 -m tools.conformance corpus
+python3 -m tools.kloc --stage stage2
+python3 -m tools.kloc --root gate/x86
+python3 -m tools.evidence_index
+POSITRON_NO_QEMU=1 python3 -m unittest discover -s tests -t .
+for accelerator in kvm tcg; do
+  python3 -m bench.wifi_load --command --progress --accel "$accelerator"
+done
+```
+
+## Earlier implementation review
+
 **16 December 2026 · baseline `e2e675a` · [status after the repair](#status-after-the-repair)**
 
 Two reviews asked complementary questions. Can the operator get control

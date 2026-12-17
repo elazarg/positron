@@ -36,6 +36,8 @@ runs also checked the pixels.
 
 ## Status
 
+The [17 December review](REVIEW.md#project-review-17-december-2026) covers
+controller loss, dashboard evidence and the limits of the model comparison.
 The [Predator driver roadmap](gate/x86/ROADMAP.md) prioritizes direct Wi-Fi,
 power readings and a local workspace that survives disconnects. A
 [temporary inventory](bench/results/X86-BLE.md#predator-driver-inventory)
@@ -85,7 +87,7 @@ regression tests. The scored pilots used the earlier supervisor.
 | Area | Evidence and limits |
 |---|---|
 | Physical x86 | [Bluetooth control](bench/results/X86-BLE.md) supports program replacement, rollback and a local shell. [Controller adoption](gate/x86/ble/README.md#recover-a-waiting-terminal) preserves the display and compiled rules. The [boot captions](bench/results/X86-BLE.md#boot-caption-repair) were corrected in RAM on the Predator. The stick still holds the old artwork. |
-| Predator display | [Generation 12](gate/x86/touch/README.md#dashboard-and-local-typing) is installed in RAM. Tab switches views and Esc toggles local typing. [One remote round trip](bench/results/X86-BLE.md#dashboard-and-local-typing) returned to the map in 9.8 ms of local drawing. The Predator reported both pointing devices. QEMU checked key handling and rendered pixels. |
+| Predator display | [Generation 13](bench/results/X86-BLE.md#wi-fi-card-and-pin) was last confirmed in RAM. Press **6** for the latest Wi-Fi report. Tab switches views and Esc toggles local typing. [One generation 12 round trip](bench/results/X86-BLE.md#dashboard-and-local-typing) returned to the map in 9.8 ms of local drawing. The Predator reported both pointing devices. QEMU checked key handling and rendered pixels. |
 | Hardware | A [24-byte native GPU command](bench/results/GPU-ONCE.md) wrote a pixel from the Predator into a private ThinkPad buffer after VM rollback. A fresh process verified the effect after the submitter faulted. Linux still owns the GPU. |
 | Freehand | A [QEMU rehearsal](bench/results/X86-BLE.md#freehand-task-rehearsal) used synthetic events. Local work continued offline and a repeated task retrieved the saved result. [Running the actual agent through the ThinkPad](PLAN.md#freehand-over-bluetooth) is a future milestone. |
 | RISC-V recovery | The [combined review](REVIEW.md) led to [regression tests](bench/results/GATE-RECOVERY.md) for gate access, fault recovery and effect accounting. [Finding status](REVIEW.md#status-after-the-repair) covers the remaining risks. No physical RISC-V board has run this gate. |
