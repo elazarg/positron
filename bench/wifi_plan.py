@@ -51,10 +51,15 @@ async def observe(tmp, op, key, platform, firmware=Path("/lib/firmware")):
         fill = await cache.transfer(tmp, op, key, platform, firmware)
         check(fill["whole_verified"], "Guest cache incomplete")
     code = Path(__file__).with_suffix(".c")
-    raw, meta = board.template(
-        tmp, code, 17, HEADER_SHA, includes=(code.with_name("wifi_9560.c"),)
-    )
     prior = await board.ready(op)
+    raw, meta = board.template(
+        tmp,
+        code,
+        17,
+        HEADER_SHA,
+        prior=prior,
+        includes=(code.with_name("wifi_9560.c"),),
+    )
     before = await board.state(op)
     report, times = await board.trial(op, board.signed(key, raw), prior)
     fake, pages, size, status, digest = struct.unpack("<4I32s", report)

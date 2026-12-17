@@ -2,6 +2,11 @@
 static u32 device[16], usb_buttons, precise_reports, mode_error, requested_mode;
 static u64 tap_until, stamp[9], age_drawn;
 static u32 trace[9][5], previous_reports, previous_flips, pointer_source;
+/* A controller report, independent of the local sampling windows. */
+struct wifi_report {
+    char now[21], evidence[45], utc[9], state[8];
+};
+static struct wifi_report *wifi;
 static struct {
     u32 pin, held, commits, cancellations, samples, last_us, peak_us, slow;
     u32 armed, owner;
@@ -69,11 +74,31 @@ static void trace_panel(int reset) {
         } else {
             number_at(454,406,1,1,GREEN,id);
             label(467,406,WHITE,names[id]);
-            label(454,477,SUB,"LOCAL   0 CLEAR");
+            label(454,477,SUB,id==6 ? "REPORT   0 CLEAR" : "LOCAL   0 CLEAR");
         }
     }
     if (!id) return;
-    if (id==4 || id==6) { label(454,434,SUB,"INVENTORY ONLY"); return; }
+    if (id==4) { label(454,434,SUB,"INVENTORY ONLY"); return; }
+    if (id==6) {
+        if (!wifi->now[0]) { label(454,434,SUB,"AWAITING WI-FI REPORT"); return; }
+        cells(454,420,1,WHITE,wifi->now,20);
+        int n=0;
+        while (wifi->evidence[n]) n++;
+        int cut=n;
+        if (n>24) {
+            for (cut=24;cut>0 && cut>=n-25 && wifi->evidence[cut]!=' ';cut--) {}
+            if (!cut || cut<n-25) cut=24;
+        }
+        char saved=wifi->evidence[cut];
+        wifi->evidence[cut]=0;
+        cells(454,433,1,SUB,wifi->evidence,24);
+        wifi->evidence[cut]=saved;
+        cells(454,444,1,SUB,wifi->evidence+cut+(saved==' '),24);
+        cells(454,460,1,BLUE,wifi->utc,8);
+        label(508,460,SUB,"UTC");
+        cells(536,460,1,WHITE,wifi->state,7);
+        return;
+    }
     label(555,477,focus.held ? AMBER : BLUE,focus.held ? "P LIVE" : "P HOLD");
     u32 peak=0;
     for (int i=0;i<5;i++) if (trace[id][i]!=GAP && trace[id][i]>peak) peak=trace[id][i];

@@ -42,7 +42,7 @@ async def control(op, command):
         or version["trial"]
         or version["staged"]
     ):
-        raise ValueError("Use the verified generation 11 or 12 dashboard")
+        raise ValueError("Use the verified generation 11, 12 or 13 dashboard")
     before = await reading(op)
     if command == "status":
         return before

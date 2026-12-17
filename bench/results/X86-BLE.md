@@ -2105,10 +2105,69 @@ with translation off. No disconnected resident produced these messages.
 python3 -m unittest tests.test_ganglion_progress
 for mode in kvm tcg; do
   python3 -m bench.ganglion_progress --accel "$mode"
-  python3 -m bench.wifi_load --accel "$mode" --progress
+  python3 -m bench.wifi_load --accel "$mode" --progress --dashboard 12
 done
 ```
 
 To repeat the physical text updates, follow the protocol's session
 instructions with fresh observations. The last two belief rows use
 `render.update(beliefs=...)` with the recorded `summary.beliefs`.
+
+### Wi-Fi card and pin
+
+The operator saw INVENTORY ONLY after the first progress updates.
+Generation 12 drew that line locally whenever card 6 was pinned. The
+map also had a static PCI description. Editing the main text could
+never update either label.
+
+The [physical upgrade](x86-touch/physical13.json) started with 6 pinned
+on generation 12. Installing the signed generation 13 dashboard and
+drawing its first layout took 82.271 s. The upgrade cleared the pin and
+restarted both pointing devices. The pad reported mode 4 without an
+error and the wired mouse returned to phase 2. The boot image stayed
+in place. No radio trial ran as part of the upgrade.
+
+One 127-byte [Wi-Fi report](../../protocols/progress.md#wi-fi-card-and-pin)
+then set the card to OFFLINE / INIT OK. Press **6** to see ALIVE 0XCAFE
+TWICE and RADIO RESET. The paused state applies to the work. The time
+is when the controller posted the earlier observations. The edit took
+329.95 ms to acknowledge. A separate edit restored the two belief rows
+from the [earlier session](x86-touch/ganglion-physical.json). After
+reconnecting, the controller read the exact same Wi-Fi title, evidence,
+state and time, one frame, three edits including the automatic mouse
+update and zero retries. Physical readback covers the retained record.
+Only the guests independently checked the pixels.
+
+[KVM](x86-touch/card13-kvm.json) and [TCG](x86-touch/card13-tcg.json)
+first reproduced the old label, lost the link during a trial, verified
+rollback and installed the same dashboard digest as the Predator. Each
+checked the empty state and a running report, then posted the physical
+observation as a display fixture while viewing the graphs. Both views
+kept the report through unrelated progress, six rejected malformed
+messages, a full layout and a disconnected return from the local pad.
+The pad refused a valid edit while typing. Each file also includes
+two records from a separate loader rehearsal with no radio.
+
+The 32 KiB bank took a 21,854-byte body. The 83-byte public report
+follows the saved layout in the checked panel storage. The handoff
+counts 3,948 lines across receiver, previous dashboard and replacement,
+counting both versions of each changed file. With the previous runtime
+retired, 3,740 lines remain before adding a temporary trial. The shared
+receiver headers and assembly are counted once by digest. Generation
+12 remains reproducible from the pinned source revision. A temporary
+PCI inventory now uses version 29 on 13 and version 13 on 12. Both
+routes check the previous dashboard digest after cancellation.
+
+```sh
+python3 -m tools.touch_observer
+python3 -m unittest tests.test_cockpit_focus tests.test_ganglion_progress
+for mode in kvm tcg; do
+  python3 -m bench.cockpit_wifi --accel "$mode"
+  python3 -m bench.wifi_load --accel "$mode" --progress --dashboard 13
+  python3 -m bench.predator_inventory --accel "$mode" --dashboard 13
+done
+```
+
+Use the [dashboard instructions](../../gate/x86/touch/README.md#dedicated-screen)
+on the paired machine. Post a fresh observation with the protocol writer
+and compare `wifi_card` with `dashboard --metrics` after reconnecting.

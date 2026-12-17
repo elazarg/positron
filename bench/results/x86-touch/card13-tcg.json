@@ -1,0 +1,123 @@
+{
+  "platform": "tcg",
+  "build": {
+    "dashboard_handoff_lines": 3948,
+    "resident_lines": 3740,
+    "mouse_sha256": "b5bd6a9398f5e4cf4ae32f495f08941bf8623044b623c5df6a0b86537c4f69bf",
+    "generation": 13,
+    "source": "972b8c7e5cd34114",
+    "header_sha256": "d3b881c2139651622427293c3562e5a15ccb487648a0994d6dd72c96c59d4264",
+    "entry_offset": 11251,
+    "body_bytes": 21854,
+    "bank_bytes": 32768,
+    "sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+    "signed_bytes": 22166,
+    "sources": {
+      "touch/observer.c": "8f3b47d4346ec37a79dbca91bc21f16e62a8f2e234ea19a3dcec940f130cd426",
+      "touch/ports.S": "fbb3c31d64011a66cc233be92d477a1cfdaa90206dee43720da145fc7459acf0",
+      "touch/pad.h": "3a5730b67f71b6e276c0aa23ea629023600c5fa6ef6b977701171e6751fe99fb",
+      "boot.h": "611b69171033feeeac01d441735e44d21f44272c9559fbf2010fbfbcc1a6b486",
+      "ble/seed.h": "88544313b89dc832e0cb13f9a95e3bf0d00284fe49d0b19045554672c53cf79b",
+      "touch/fields.h": "a67907dc55cb2418131ecddfebbbd42c0542f74849d157b7c3893fa4ad328422",
+      "touch/performance.h": "449a08a60b283319b73c3c0b5407ae0ee46259e0a782e31dd1bbb5ffd67cb71c",
+      "touch/panels.h": "cf08a1ba743e84505ab708f4d877c3dccac28e237f90feebaee43c0fe05a0b13",
+      "touch/precision.h": "499b67ad3bb1ffb0bb49122f45ec9380ddffd2d58047d6b5343cbd4bfd0b9409",
+      "touch/focus.h": "30ae34b296db08d953e1129259cff2128a739b7c75972dfd84998fbe2c75d170",
+      "touch/backlight.h": "e2ae82be20fe89693fe48fde7d0c492f3a8f63f72f131ec6fa65c81055e82e4c",
+      "touch/workspace.c": "8ffd0385539dc5941f8ecc9fadeb6a8161dc4af7df08dfafd98fafa9e4798fd4"
+    },
+    "lines_with_headers": 1551
+  },
+  "prior_pin": "INVENTORY ONLY",
+  "rollback": true,
+  "fixture": {
+    "event": {
+      "v": 1,
+      "seq": 2,
+      "source": "Wi-Fi",
+      "state": "paused",
+      "now": "Offline / INIT OK",
+      "evidence": "ALIVE 0xCAFE twice. Radio reset.",
+      "next": "Check DMA stop"
+    },
+    "utc": "2026-12-17T12:41:10Z",
+    "bytes": 127,
+    "effect": "applied",
+    "generation": 13,
+    "wifi_card": {
+      "now": "OFFLINE / INIT OK",
+      "state": "PAUSED",
+      "evidence": "ALIVE 0XCAFE TWICE. RADIO RESET.",
+      "utc": "12:41:10"
+    },
+    "frames": 1,
+    "edits": 2,
+    "retries": 0,
+    "ack_ms": 10.99
+  },
+  "malformed_rejected": 6,
+  "local_pad_refused": true,
+  "pixels_checked": [
+    "running",
+    "performance",
+    "map",
+    "unrelated edit",
+    "malformed edits",
+    "new layout",
+    "after disconnected typing"
+  ],
+  "reconnected": true,
+  "retries": 0,
+  "wifi_load_reports": [
+    {
+      "event": {
+        "v": 1,
+        "seq": 1,
+        "source": "Wi-Fi",
+        "state": "running",
+        "now": "INIT trial",
+        "evidence": "Guest without radio",
+        "next": "Check DMA stop"
+      },
+      "utc": "2026-12-17T12:42:04Z",
+      "bytes": 101,
+      "effect": "applied",
+      "generation": 13,
+      "wifi_card": {
+        "now": "INIT TRIAL",
+        "state": "RUNNING",
+        "evidence": "GUEST WITHOUT RADIO",
+        "utc": "12:42:04"
+      },
+      "frames": 1,
+      "edits": 1,
+      "retries": 0,
+      "ack_ms": 9.98
+    },
+    {
+      "event": {
+        "v": 1,
+        "seq": 2,
+        "source": "Wi-Fi",
+        "state": "passed",
+        "now": "Guest shutdown",
+        "evidence": "No radio. Translation off.",
+        "next": "Test on hardware"
+      },
+      "utc": "2026-12-17T12:42:08Z",
+      "bytes": 117,
+      "effect": "applied",
+      "generation": 13,
+      "wifi_card": {
+        "now": "GUEST SHUTDOWN",
+        "state": "PASSED",
+        "evidence": "NO RADIO. TRANSLATION OFF.",
+        "utc": "12:42:08"
+      },
+      "frames": 1,
+      "edits": 2,
+      "retries": 0,
+      "ack_ms": 12.92
+    }
+  ]
+}

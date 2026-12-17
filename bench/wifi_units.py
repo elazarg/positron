@@ -175,8 +175,10 @@ def emulated(listing):
 
 
 async def observe(tmp, op, key, platform):
-    raw, meta = board.template(tmp, Path(__file__).with_suffix(".c"), 19, HEADER_SHA)
     prior = await board.ready(op)
+    raw, meta = board.template(
+        tmp, Path(__file__).with_suffix(".c"), 19, HEADER_SHA, prior=prior
+    )
     before = await board.state(op)
 
     async def collect(op):

@@ -61,20 +61,41 @@ FUNCTION = struct.Struct("<HBBIII")
 HEADER_SHA = "bc76e4791a8e3a7596f87ee38cb179b06a1d74590053b9a0788ebd838c82b00d"
 
 
-def compile_trial(tmp, code, generation, *, includes=()):
+# Generation 13 now also identifies the confirmed Wi-Fi dashboard. A
+# temporary release must have a higher version than its predecessor.
+INVENTORY = {
+    12: (13, HEADER_SHA),
+    13: (29, "c1b467f45aefd261facc6c63541c009d288c000901c79c667976009aa1d91207"),
+}
+
+
+def compile_trial(tmp, code, generation, *, includes=(), dashboard_generation=12):
     manifest = touch_observer.MANIFEST
     receiver = json.loads(manifest.read_bytes())
-    previous = json.loads((manifest.parent / "physical12.json").read_bytes())["build"]
+    if dashboard_generation == 12:
+        previous = json.loads((manifest.parent / "physical12.json").read_bytes())[
+            "build"
+        ]
+        base = receiver["lines"] + previous["lines_with_headers"]
+    elif dashboard_generation == 13:
+        previous = json.loads((manifest.parent / "physical13.json").read_bytes())[
+            "build"
+        ]
+        base = previous["resident_lines"]
+    else:
+        raise ValueError("Unknown dashboard")
+    check(
+        previous["sha256"] == touch_observer.BACKLIGHT_BUILDS[dashboard_generation],
+        "Unknown dashboard digest",
+    )
     for name in ("touch/pad.h", "ble/seed.h", "boot.h"):
         check(
             sha256((build.SOURCE / name).read_bytes()).hexdigest()
             == receiver["sources"][name],
             "ABI mismatch",
         )
-    lines = (
-        receiver["lines"]
-        + previous["lines_with_headers"]
-        + sum(len(kloc.strip_c(unit.read_text())) for unit in (code, *includes))
+    lines = base + sum(
+        len(kloc.strip_c(unit.read_text())) for unit in (code, *includes)
     )
     check(lines <= kloc.BUDGETS["stage2"], "Oversize dashboard trial")
     compiler = build.compiler()
@@ -85,6 +106,7 @@ def compile_trial(tmp, code, generation, *, includes=()):
             "-Oz",
             "-DBLE_BOOT",
             "-DTOUCH_BOOT",
+            f"-DPOS_VERSION={generation}",
             "-I",
             str(build.SOURCE),
             "-c",
@@ -105,18 +127,21 @@ def compile_trial(tmp, code, generation, *, includes=()):
     return raw, lines
 
 
-def package(tmp, key):
-    raw, lines = compile_trial(tmp, Path(__file__).with_suffix(".c"), 13)
+def package(tmp, key, generation=12):
+    trial, expected = INVENTORY[generation]
+    raw, lines = compile_trial(
+        tmp, Path(__file__).with_suffix(".c"), trial, dashboard_generation=generation
+    )
     h = raw[: live_x86.HEADER.size]
     check(
-        sha256(h).hexdigest() == HEADER_SHA,
+        sha256(h).hexdigest() == expected,
         "Unexpected inventory build " + sha256(h).hexdigest(),
     )
     return h + live_x86.sign(key, h) + raw[len(h) :], {
         "receiver": touch_observer.SOURCE,
-        "dashboard_sha256": touch_observer.GEN12_SHA,
-        "trial": 13,
-        "header_sha256": HEADER_SHA,
+        "dashboard_sha256": touch_observer.BACKLIGHT_BUILDS[generation],
+        "trial": trial,
+        "header_sha256": expected,
         "body_sha256": h[-32:].hex(),
         "signed_bytes": len(raw) + live_x86.SIGNATURE,
         "handoff_lines": lines,
@@ -191,11 +216,11 @@ async def observe(op, release):
     check(await touch.identify(op) == touch_observer.SOURCE, "Wrong receiver")
     prior = await touch.revision(op)
     check(
-        prior["generation"] == 12
-        and prior["digest"] == touch_observer.GEN12_SHA
+        prior["generation"] in INVENTORY
+        and prior["digest"] == touch_observer.BACKLIGHT_BUILDS[prior["generation"]]
         and prior["enabled"]
         and not (prior["trial"] or prior["staged"]),
-        "Need confirmed generation 12",
+        "Need confirmed generation 12 or 13",
     )
     before = await state(op)
     check(
@@ -209,7 +234,7 @@ async def observe(op, release):
         await op.request(13, 65535)
         candidate = await touch.revision(op)
         check(
-            candidate["generation"] == 13
+            candidate["generation"] == INVENTORY[prior["generation"]][0]
             and candidate["trial"]
             and candidate["digest"] == release[24:56].hex(),
             "Unexpected trial",
@@ -237,11 +262,11 @@ async def observe(op, release):
     }
 
 
-async def guest(tmp, accel):
-    async with dashboard(tmp, accel, 12) as (_, op, capture, press, _, _, _):
+async def guest(tmp, accel, generation=12):
+    async with dashboard(tmp, accel, generation) as (_, op, capture, press, _, _, _):
         press("2")
         press("tab")
-        release, meta = package(tmp, tmp / "test.pem")
+        release, meta = package(tmp, tmp / "test.pem", generation)
         result = await observe(op, release)
         view = inspect(capture())
         check(
@@ -259,11 +284,14 @@ async def guest(tmp, accel):
 
 async def physical(tmp, session):
     with ble.key_session(session) as key:
-        release, meta = package(tmp, touch.key_path())
         link = ble.Bluetooth(None)
         try:
             await link.reconnect()
-            result = await observe(ble.Operator(link, key), release)
+            op = ble.Operator(link, key)
+            generation = (await touch.revision(op))["generation"]
+            check(generation in INVENTORY, "Unknown dashboard generation")
+            release, meta = package(tmp, touch.key_path(), generation)
+            result = await observe(op, release)
             return {
                 "platform": "physical",
                 "build": meta,
@@ -279,6 +307,13 @@ if __name__ == "__main__":
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--accel", choices=("kvm", "tcg"), default="kvm")
     group.add_argument("--session", type=Path)
+    parser.add_argument(
+        "--dashboard",
+        type=int,
+        choices=(12, 13),
+        default=13,
+        help="guest dashboard generation",
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as d:
         work = Path(d)
@@ -287,7 +322,7 @@ if __name__ == "__main__":
                 asyncio.run(
                     physical(work, args.session)
                     if args.session
-                    else guest(work, args.accel)
+                    else guest(work, args.accel, args.dashboard)
                 ),
                 indent=2,
             )

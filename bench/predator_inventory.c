@@ -109,7 +109,7 @@ int positron(struct service *api,u32 op,u32 page,u8 *dst,u32 n) {
     if (op==START) return inventory(api);
     if (op==ACTION) return -1;
     if (op!=REPORT) return 0;
-    if (page==14 && n>=4) { put(dst,13); put(dst+2,0); return 4; }
+    if (page==14 && n>=4) { put(dst,POS_VERSION); put(dst+2,0); return 4; }
     if (page==24 && n>=sizeof(summary)) {
         copy(dst,(const u8 *)&summary,sizeof(summary));
         return sizeof(summary);

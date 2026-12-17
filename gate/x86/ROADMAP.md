@@ -42,8 +42,10 @@ retry policy before delegating a more complex decision.
 Intel 8086:A370 with subsystem 1A56:1552. Linux maps it to the
 [9560 family, Killer 1550i](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/pcie/drv.c#L538).
 The [initialization model](../../bench/WIFI.md) reconstructed 548,520
-bytes and handled 149 timeouts. No physical firmware startup or Wi-Fi
-packet has been observed.
+bytes and handled 149 timeouts. The Predator later
+[answered ALIVE twice](../../bench/WIFI.md#the-firmwares-alive-message).
+The [Wi-Fi card](../../bench/results/X86-BLE.md#wi-fi-card-and-pin)
+shows the last controller report. No Wi-Fi traffic has been observed.
 
 1. **Prove the peer first.** Try a temporary 2.4 GHz
    [autonomous Wi-Fi Direct group](https://android.googlesource.com/platform/external/wpa_supplicant_8/+/refs/heads/main/wpa_supplicant/README-P2P)
@@ -123,7 +125,7 @@ byte-exact delivery and zero duplicate commits. Repeat with Wi-Fi cut
 at the start, middle and final acknowledgement. Keep control usable
 over Bluetooth throughout. Report setup time separately.
 
-The [current scene](../../bench/results/x86-touch/physical12.json) took
+The [generation 12 scene](../../bench/results/x86-touch/physical12.json) took
 12.63 s for 4,386 bytes including draw and verification, about 347 B/s.
 At that effective rate a full firmware file would take about 73 minutes.
 That estimate includes application overhead. Measure sustained radio

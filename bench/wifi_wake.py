@@ -113,13 +113,14 @@ async def probe(op, physical, off):
     return decode((await op.request(offset=25)).data)
 
 
-def program(tmp, off=False):
+def program(tmp, off=False, *, prior=None):
     source = Path(__file__)
     return board.template(
         tmp,
         source.with_name("wifi_off.c") if off else source.with_suffix(".c"),
         28 if off else 25,
         OFF_SHA if off else HEADER_SHA,
+        prior=prior,
         includes=(source.with_name("wifi_live.h"), source.with_name("wifi_radio.h")),
     )
 
@@ -132,6 +133,7 @@ async def prepare(tmp, op, key, prior):
         source.with_name("wifi_guard.c"),
         20,
         guard.HEADER_SHA,
+        prior=prior,
         includes=(source.with_name("wifi_live.h"),),
     )
     await board.trial(
@@ -152,7 +154,7 @@ async def observe(tmp, op, key, platform, off=False):
     before = await board.state(op)
     if not physical:
         await prepare(tmp, op, key, prior)
-    raw, meta = program(tmp, off)
+    raw, meta = program(tmp, off, prior=prior)
     seen, times = await board.trial(
         op, board.signed(key, raw), prior, collect=lambda op: probe(op, physical, off)
     )

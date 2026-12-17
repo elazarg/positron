@@ -36,12 +36,14 @@ def compress(data):
     return buf.raw[:n]
 
 
-def releases(tmp, key, image):
+def releases(tmp, key, image, prior=None):
     check(
         len(image) == SIZE and sha256(image).hexdigest() == wifi_probe.PREDATOR[1],
         "Unexpected firmware",
     )
-    raw, meta = board.template(tmp, Path(__file__).with_suffix(".c"), 15, HEADER_SHA)
+    raw, meta = board.template(
+        tmp, Path(__file__).with_suffix(".c"), 15, HEADER_SHA, prior=prior
+    )
     header = live_x86.HEADER
     magic, generation, _, entry, _, _ = header.unpack_from(raw)
     code = raw[header.size :]
@@ -67,8 +69,8 @@ async def transfer(
 ):
     check(0 <= limit <= PARTS, "Bad transfer limit")
     image = x86_radio.checked_input(firmware, *wifi_probe.PREDATOR)
-    meta, manifest, digests, blocks = releases(tmp, key, image)
     prior = await board.ready(op)
+    meta, manifest, digests, blocks = releases(tmp, key, image, prior)
     before = await board.state(op)
     baseline = op.retries
     start = time.monotonic()

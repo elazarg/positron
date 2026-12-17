@@ -1,4 +1,5 @@
 /* Use the actual trial with fake config space. No machine I/O. */
+#define POS_VERSION 13
 #include "../../bench/predator_inventory.c"
 #include <assert.h>
 #include <string.h>

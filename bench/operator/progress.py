@@ -42,6 +42,8 @@ def encode(event, at):
             or not value.isprintable()
         ):
             raise ValueError(f"Expected one printable ASCII line for {key}")
+    if event["source"].upper() == "WI-FI" and len(event["now"]) > 20:
+        raise ValueError("Wi-Fi card allows 20 characters for now")
     body = render.update(
         now=event["now"], detail=event["evidence"], next_step=event["next"]
     )
@@ -52,25 +54,32 @@ def encode(event, at):
     return packet
 
 
-async def deliver(op, data):
+async def deliver(op, data, *, wifi=None):
     """Use the current writer. A receipt alone cannot establish screen visibility."""
     retries = op.retries
-    before = await dashboard.sample(op, 12)
+    before = await dashboard.sample(op, None)
+    generation = before["generation"]
+    card = generation == 13 and wifi is not None
     seq = before["next"]
     if max(seq, before["edits"]) >= 0xFFFFFFFF:
         raise ValueError("Counter exhausted")
     intent = {
         "baseline": before,
         "revision": seq + 1,
-        "expected_hash": dashboard.digest(ble.encode(op.key, seq, 12, 9, data)[-16:]),
+        "expected_hash": dashboard.digest(
+            ble.encode(op.key, seq, 12, 17 if card else 9, data)[-16:]
+        ),
     }
-    ack = await render.text(op, data)
-    after = await dashboard.sample(op, 12)
+    ack = await render.text(op, data, wifi=card)
+    if card and await render.wifi_report(op) != wifi:
+        raise ValueError("Wi-Fi card readback disagrees with the observation")
+    after = await dashboard.sample(op, generation)
     if dashboard.classify(intent, after) != "applied":
         raise ValueError("Dashboard edit unverified. Stop and inspect before resuming.")
     return {
         "effect": "applied",
-        "generation": 12,
+        "generation": generation,
+        **({"wifi_card": wifi} if card else {}),
         "frames": after["frames"],
         "edits": after["edits"],
         "retries": op.retries - retries,
@@ -101,15 +110,21 @@ class Progress:
             "bytes": len(data),
             "effect": "monitor_only",
         }
+        wifi = None
+        if event["source"].upper() == "WI-FI":
+            wifi = {name: event[name].upper() for name in ("now", "state", "evidence")}
+            wifi["utc"] = record["utc"][11:19]
         if self.op is not None:
-            record.update(await deliver(self.op, data))
+            record.update(await deliver(self.op, data, wifi=wifi))
         elif self.session is not None:
             # No lab lock or Bluetooth connection while awaiting another activity.
             with ble.key_session(self.session) as key:
                 link = ble.Bluetooth(None)
                 try:
                     await link.reconnect()
-                    record.update(await deliver(ble.Operator(link, key), data))
+                    record.update(
+                        await deliver(ble.Operator(link, key), data, wifi=wifi)
+                    )
                 finally:
                     await link.close()
         self.expected = record["event"]["seq"] + 1
@@ -142,7 +157,7 @@ async def stream(session):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--session", type=Path, help="also update the generation 12 dashboard"
+        "--session", type=Path, help="also update the generation 12 or 13 dashboard"
     )
     try:
         asyncio.run(stream(parser.parse_args().session))

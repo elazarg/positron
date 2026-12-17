@@ -49,8 +49,18 @@ FIELDS = [
 ]
 
 
-def template(tmp, source, version, expected, *, includes=()):
-    raw, lines = compile_trial(tmp, source, version, includes=includes)
+def template(tmp, source, version, expected, *, prior=None, includes=()):
+    # Offline callers can still reproduce the original generation 12 builds.
+    # Every live trial passes the authenticated predecessor from ready().
+    if prior is None:
+        prior = {"generation": 12, "digest": touch_observer.GEN12_SHA}
+    raw, lines = compile_trial(
+        tmp,
+        source,
+        version,
+        includes=includes,
+        dashboard_generation=prior["generation"],
+    )
     h = raw[: live_x86.HEADER.size]
     check(
         sha256(h).hexdigest() == expected,
@@ -58,7 +68,7 @@ def template(tmp, source, version, expected, *, includes=()):
     )
     return raw, {
         "receiver": touch_observer.SOURCE,
-        "dashboard_sha256": touch_observer.GEN12_SHA,
+        "dashboard_sha256": prior["digest"],
         "trial": version,
         "header_sha256": expected,
         "handoff_lines": lines,
@@ -74,11 +84,11 @@ async def ready(op):
     check(await touch.identify(op) == touch_observer.SOURCE, "Wrong receiver")
     prior = await touch.revision(op)
     check(
-        prior["generation"] == 12
-        and prior["digest"] == touch_observer.GEN12_SHA
+        prior["generation"] in (12, 13)
+        and prior["digest"] == touch_observer.BACKLIGHT_BUILDS[prior["generation"]]
         and prior["enabled"]
         and not (prior["trial"] or prior["staged"]),
-        "Need confirmed generation 12",
+        "Need confirmed generation 12 or 13",
     )
     # db35776 has a 512-byte update buffer and accepts ATT commands for
     # non-final fragments. Never infer this from a cached characteristic.
@@ -119,7 +129,9 @@ async def trial(op, release, prior, page=24, collect=None):
     elapsed = time.monotonic() - activated
     check(
         (await op.request(offset=13)).data
-        == struct.pack("<4I32s", 12, 0, 0, 1, bytes.fromhex(prior["digest"])),
+        == struct.pack(
+            "<4I32s", prior["generation"], 0, 0, 1, bytes.fromhex(prior["digest"])
+        ),
         "Dashboard did not return",
     )
     return report, {
@@ -130,8 +142,10 @@ async def trial(op, release, prior, page=24, collect=None):
 
 
 async def observe(tmp, op, key, platform):
-    raw, meta = template(tmp, Path(__file__).with_suffix(".c"), 14, HEADER_SHA)
     prior = await ready(op)
+    raw, meta = template(
+        tmp, Path(__file__).with_suffix(".c"), 14, HEADER_SHA, prior=prior
+    )
     before = await state(op)
     data, times = await trial(op, signed(key, raw), prior)
     survey = dict(zip(FIELDS, struct.unpack("<26I", data), strict=True))
@@ -164,7 +178,15 @@ async def run(args, experiment=observe):
                     )
                 finally:
                     await link.close()
-        async with dashboard(tmp, args.accel, 12) as (_, op, capture, press, _, _, _):
+        async with dashboard(tmp, args.accel, getattr(args, "dashboard", 12)) as (
+            _,
+            op,
+            capture,
+            press,
+            _,
+            _,
+            _,
+        ):
             press("2")
             press("tab")
             result = await experiment(tmp, op, tmp / "test.pem", args.accel)
@@ -183,6 +205,13 @@ def parser(description):
     group = p.add_mutually_exclusive_group()
     group.add_argument("--accel", choices=("kvm", "tcg"), default="kvm")
     group.add_argument("--session", type=Path)
+    p.add_argument(
+        "--dashboard",
+        type=int,
+        choices=(12, 13),
+        default=13,
+        help="guest dashboard generation",
+    )
     return p
 
 

@@ -118,7 +118,7 @@ def fixture():
     )["state"]
     glyphs = bytes(32 * 7) + b"".join(FONT[i : i + 7] for i in range(0, 96 * 8, 8))
     assert len(glyphs) == 128 * 7
-    return glyphs + b"".join(render.template(state | {"generation": 12}))
+    return glyphs + b"".join(render.template(state | {"generation": 13}))
 
 
 class Focus(unittest.IsolatedAsyncioTestCase):

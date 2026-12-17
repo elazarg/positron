@@ -187,6 +187,13 @@ On one already running Predator boot the combined command took the
 receiver from generation 1 through driver 6 to dashboard 12. An
 unattended cold start remains untested.
 
+A full command from generation 12 installs [generation 13](../../../bench/results/X86-BLE.md#wi-fi-card-and-pin).
+From a fresh boot run the full command twice, checking for generation 12
+before the second run. Wake the panel first if asleep and leave the
+dashboard visible. An upgrade briefly releases the mouse and clears
+the local pin, held trace, text edits and history. A full command from
+13 redraws the layout. Use the text channel for routine updates.
+
 ```sh
 uv run --no-project --with bleak==3.1.0 python -m harness.cockpit "$session"
 uv run --no-project --with bleak==3.1.0 python -m harness.cockpit "$session" --partial --note "Inventory verified" --next "Check click feedback"
@@ -200,7 +207,7 @@ Check for 06CB:CD41. Use `touch_control wake`, `touch_control reset`,
 The dashboard replaces the general-purpose probing commands.
 
 The laptop drawing is schematic. The map distinguishes active devices
-from those only identified, such as Wi-Fi. Its timestamp is the last
+from those only identified. Its timestamp is the last
 controller sample in UTC. Use the graphics command without flags for
 the initial generation 12 install. During later layout transfers the
 previous picture stays up until the new command list validates.
@@ -252,14 +259,14 @@ python3 -m unittest tests.test_cockpit_focus tests.test_cockpit_scene tests.test
 
 For ongoing activity, use [Ganglion progress](../../../protocols/progress.md).
 One message updates NOW, the evidence line, NEXT and the UTC log entry
-together on generation 12. It checks the receipt and edit counter and
+together on generations 12 and 13. It checks the receipt and edit counter and
 leaves the selected view and local input alone.
 
 After installation use `--now`, `--next` or `--note` for a single field
 update. The target wraps text and redraws the affected fields. The
 controller can keep the link open and accept one JSON object per line.
 All lines in a text request must fit together in 128 bytes. These
-commands work on generations 8 through 12.
+commands work on generations 8 through 13.
 
 ```sh
 dashboard() {
@@ -295,17 +302,25 @@ not change the input owner.
   It says STALE after two seconds. Press **P** again to start a fresh
   history. Other devices keep sampling. **0** clears the pin.
 - On generation 11, **Esc** pauses the dashboard until a new scene
-  arrives. On generation 12, press **Esc** again to return locally.
+  arrives. On generations 12 and 13, press **Esc** again to return locally.
 
 | Card | Local reading |
 |---|---|
 | 1 Bluetooth | Link state at the end of the window, 1 connected or 0 idle |
 | 2 Processor | Runtime dispatches per second |
 | 3 USB | Wired mouse reports per second while the endpoint is active |
-| 4 Keyboard, 6 Wi-Fi | Inventory only |
+| 4 Keyboard | Inventory only |
 | 5 Display | Panel switches per second |
+| 6 Wi-Fi | Last Ganglion report with evidence and UTC publication time on generation 13. Inventory only on 11 and 12. |
 | 7 I²C | Mean touchpad service time in microseconds |
 | 8 Touchpad | Polls per second |
+
+Press **6** to read the last Wi-Fi report in either view. The map
+shows its title, time and state. The pin adds the evidence. It waits
+for a report on each new runtime. Check `dashboard --metrics` for
+`wifi`, which is null until the first report. Card 6 has no sampled
+trace or hold. The controller supplies this text. The dashboard makes
+no device access to verify it.
 
 The trace shows five windows, newest on the right. Green marks a fresh
 last value, including zero. A dim baseline means missing. Windows longer
@@ -335,7 +350,7 @@ taking 50 ms or more. The interface exposes no key or motion stream.
 
 ### Sleep the Predator display
 
-Use the confirmed generation 11 or 12 dashboard on the paired Predator.
+Use the confirmed generation 11, 12 or 13 dashboard on the paired Predator.
 `status` reads the current report without changing the display. The
 first report has stage zero until a probe. `sleep` checks the hardware,
 saves the active brightness and sets the backlight duty to zero.
@@ -369,7 +384,7 @@ been exercised against simulated registers. Run
 
 ### Cached views and precision input
 
-On generations 10 through 12 use Tab locally, or switch the same panel remotely.
+On generations 10 through 13 use Tab locally, or switch the same panel remotely.
 
 ```sh
 dashboard --view performance
@@ -422,7 +437,7 @@ wired_mouse install
 wired_mouse status
 ```
 
-Generations 10 through 12 already include the mouse code. Use the same
+Generations 10 through 13 already include the mouse code. Use the same
 `wired_mouse` function with `start` and `status` instead of `install`.
 An upgrade from measured generation 9, 10 or 11 with an active mouse
 automatically releases its slot just before activation and starts
@@ -441,7 +456,7 @@ port, device ID and packet count.
 
 **Release the USB slot before another live update.** Use
 `wired_mouse stop` and check the result. Esc also requests release
-and pauses the pad. Returning with Esc on generation 12 restarts
+and pauses the pad. Returning with Esc on generation 12 or 13 restarts
 discovery only if the mouse driver was waiting or active and the slot
 was released. The radio occupies slot 1. While the mouse has
 slot 2, the receiver cannot accept a hot-inserted USB release. Stage
@@ -520,8 +535,8 @@ laptop, lab key or removable drive is needed.
 ### Replace the dashboard writer
 
 Use a new output directory for each run. The [test](../../../bench/dashboard_handoff.py)
-defaults to the confirmed generation 10 digest. Use `--generation 11`
-or `--generation 12` to match the installed interactive map. Leave
+defaults to the confirmed generation 10 digest. Use `--generation 11`,
+`--generation 12` or `--generation 13` to match the installed map. Leave
 the dashboard visible during this test. The
 two guest commands also test local Tab during replacement and finish
 with local takeover. The unit tests replay the published journals and

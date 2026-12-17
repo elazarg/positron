@@ -170,11 +170,29 @@ async def focus(op):
     return data
 
 
-async def text(op, data):
+async def wifi_report(op):
+    """Last public Wi-Fi report held by both device views on generation 13."""
+    raw = (await op.request(offset=23)).data
+    if len(raw) != 83:
+        raise ValueError("Unexpected Wi-Fi report size")
+    result = {}
+    for key, value in zip(
+        ("now", "evidence", "utc", "state"),
+        struct.unpack("<21s45s9s8s", raw),
+        strict=True,
+    ):
+        text, end, padding = value.partition(b"\0")
+        if not end or any(padding) or any(b < 32 or b > 126 for b in text):
+            raise ValueError("Invalid Wi-Fi report")
+        result[key] = text.decode("ascii")
+    return result if any(result.values()) else None
+
+
+async def text(op, data, *, wifi=False):
     if not 0 < len(data) <= 128:
         raise ValueError("An atomic text update must fit in 128 bytes")
     start = time.monotonic()
-    await op.request(12, 9, data)
+    await op.request(12, 17 if wifi else 9, data)
     return {
         "bytes": len(data),
         "blocks": 1,

@@ -716,6 +716,13 @@ edit. The monitor reports acceptance separately from the task's
 outcome. The current writer runs on the ThinkPad. A resident producer
 could hand the same observation to a local display owner.
 
+Generation 13 keeps one additional public observation in the
+dashboard's private display storage. A Wi-Fi edit updates both the
+current task and this observation. The map and the pinned detail read
+from the same record even when another task takes over the main fields.
+The timestamp is the controller's publication time. The dashboard
+does no radio polling. A runtime restart clears this observation.
+
 For the [blind E3 experiment](bench/operator/E3_BLIND.md), only a
 constrained choice of operation passes to a fresh inference process.
 Trusted host code translates live observations into the prompt and

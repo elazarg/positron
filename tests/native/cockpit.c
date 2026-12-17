@@ -1,6 +1,6 @@
 /* Exercise the production input, painting and scoring hooks in host memory.
- * No real I/O. The font and the packed generation 12 scene arrive on stdin. */
-#define POS_VERSION 12
+ * No real I/O. The font and the packed generation 13 scene arrive on stdin. */
+#define POS_VERSION 13
 #include "touch/workspace.c"
 #include <assert.h>
 #include <stdio.h>
@@ -115,6 +115,7 @@ static void setup(void) {
     mock.image_size=sizeof(image);
     screen=&mock;
     assert(!panels((u64)image));
+    wifi=(void *)((u8 *)(front+PIXELS)+CAPACITY);
     link=&status;
     status.phase[0]='O';
     detect(api.clock);
@@ -280,5 +281,24 @@ int main(int argc,char **argv) {
     check_pixels();
     reset_focus();
     assert(!focus.pin && !focus.commits && !stamp[2] && trace[2][4]==GAP);
+    key('6');
+    locate(503,181);
+    u8 packet[]="NOW OFFLINE\nNEXT CHECK DMA\nDETAIL 01234567890123456789012345678901234567890123"
+        "\nLOG 23:59:59 WI-FI PAUSED / OFFLINE";
+    assert(!positron(&api,ACTION,17,packet,sizeof(packet)-1));
+    assert(!strcmp(wifi->now,"OFFLINE") && strlen(wifi->evidence)==44);
+    assert(!strcmp(wifi->utc,"23:59:59") && !strcmp(wifi->state,"PAUSED"));
+    check_pixels();
+    u32 previous_edits=edits;
+    for (int n=0;n<(int)sizeof(packet)-1;n++)
+        assert(positron(&api,ACTION,17,packet,n)<0);
+    assert(edits==previous_edits);
+    u8 report[128];
+    assert(positron(&api,REPORT,23,report,sizeof(*wifi)-1)<0);
+    assert(positron(&api,REPORT,23,report,sizeof(report))==83);
+    assert(!memcmp(report,wifi,83));
+    key(9);
+    key(9);
+    check_pixels();
     return 0;
 }

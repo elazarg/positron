@@ -58,14 +58,30 @@ async def display(
     events = [] if events is None else events
     if await touch.identify(op) != touch_observer.SOURCE:
         raise ValueError("Display requires the original live receiver layout")
-    signed, build = release or touch_observer.package(key)
+    if release is None:
+        current = await touch.revision(op)
+        # The measured handoff to 13 starts from a confirmed 12.
+        release = touch_observer.package(key, 13 if current["generation"] >= 12 else 12)
+    signed, build = release
     if sleep and (
         build["sha256"] != touch_observer.BACKLIGHT_BUILDS.get(build["generation"])
     ):
-        raise ValueError("Panel sleep requires the measured generation 11 or 12 build")
+        raise ValueError(
+            "Panel sleep requires the measured generation 11, 12 or 13 build"
+        )
     first = await touch.revision(op)
     if first["trial"] or first["staged"] or first["generation"] > build["generation"]:
         raise ValueError("Existing update or newer runtime. Inspect before drawing.")
+    if build["generation"] == 13 and (
+        build["sha256"] != touch_observer.GEN13_SHA
+        or first["generation"] not in (12, 13)
+        or first["digest"] != touch_observer.BACKLIGHT_BUILDS[first["generation"]]
+        or await render.keyboard(op) != "dashboard"
+        or (await render.status(op))["received"]
+    ):
+        raise ValueError(
+            "Need the measured dashboard without local typing or a pending layout"
+        )
     device = await touch.sample(op)
     if first["generation"] < 6 or (
         first["generation"] == 6 and (not device["ready"] or device["mode"] != 4)
@@ -85,6 +101,8 @@ async def display(
     prior_mouse = None
 
     async def release_mouse():
+        if first["generation"] >= 12 and await render.keyboard(op) != "dashboard":
+            raise ValueError("Local typing during upload. Keep the current runtime.")
         if prior_mouse and prior_mouse["phase"] in (1, 2):
             await op.request(12, 13)
             if (await inspect(op))["phase"] != 0:
@@ -96,10 +114,11 @@ async def display(
                 9: "63f2e4c6c009c181c0732aff03f89a4b838d76e06ac55b3fb4b29f97c07f654d",
                 10: touch_observer.GEN10_SHA,
                 11: touch_observer.GEN11_SHA,
+                12: touch_observer.GEN12_SHA,
             }
             if first["digest"] != known.get(first["generation"]):
                 raise ValueError("Unknown previous USB extension")
-            if first["generation"] == 11:
+            if first["generation"] >= 11:
                 from harness.cockpit.screen import reading
 
                 panel = await reading(op)
@@ -194,10 +213,10 @@ async def run(args):
                     if (
                         await touch.identify(op) != touch_observer.SOURCE
                         or version["trial"]
-                        or version["generation"] not in (10, 11, 12)
+                        or version["generation"] not in (10, 11, 12, 13)
                     ):
                         raise ValueError(
-                            "These controls require confirmed generation 10, 11 or 12"
+                            "These controls require confirmed generation 10, 11, 12 or 13"
                         )
                     if args.focus and version["generation"] < 11:
                         raise ValueError("Local traces require generation 11 or later")
@@ -216,7 +235,10 @@ async def run(args):
                 if args.metrics:
                     if args.view:
                         current = await render.status(op)
-                    if (await touch.revision(op))["generation"] == 12:
+                    generation = (await touch.revision(op))["generation"]
+                    if generation == 13:
+                        current["wifi"] = await render.wifi_report(op)
+                    if generation in (12, 13):
                         current["keyboard"] = await render.keyboard(op)
                     print(json.dumps(current, indent=2))
                 if args.partial:

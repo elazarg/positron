@@ -121,6 +121,9 @@ the recent graph and let the user finish with the pad.
 - [x] [Send progress](protocols/progress.md) from a host writer. The
   [generation 12 dashboard](bench/results/X86-BLE.md#ganglion-progress)
   accepted the messages. KVM and TCG verified both views and local typing.
+- [x] [Retain the Wi-Fi report on card 6](bench/results/X86-BLE.md#wi-fi-card-and-pin).
+  The Predator returned the title, evidence, UTC time and state after a
+  reconnect on generation 13. Other work can take over the main fields.
 - [ ] Have a resident producer update the same fields while disconnected.
   Test how the user can distinguish a stale report from live work.
 - [x] Record the owner's delegation for native experiments on this

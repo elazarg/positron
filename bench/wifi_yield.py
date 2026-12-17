@@ -75,6 +75,7 @@ async def observe(tmp, op, key, platform):
         source.with_suffix(".c"),
         26,
         HEADER_SHA,
+        prior=prior,
         includes=(source.with_name("wifi_live.h"), source.with_name("wifi_radio.h")),
     )
 

@@ -139,6 +139,9 @@ async def dashboard(tmp, accel, generation=10):
             (touch_observer.MANIFEST.parent / "panel.json").read_text()
         )["state"]
         snapshot["generation"] = meta["generation"]
+        if generation >= 13:
+            wifi = next(d for d in snapshot["hardware"] if d["id"] == "wifi")
+            wifi["detail"] = "Awaiting report"
         snapshot["beliefs"][0]["title"] = f"Runtime {meta['generation']} replied"
         full = await render.render(op, snapshot)
         await asyncio.sleep(0.08)
@@ -146,7 +149,15 @@ async def dashboard(tmp, accel, generation=10):
 
 
 async def exercise(tmp, accel, screenshot):
-    async with dashboard(tmp, accel) as (radio, op, capture, press, meta, full, snapshot):
+    async with dashboard(tmp, accel) as (
+        radio,
+        op,
+        capture,
+        press,
+        meta,
+        full,
+        snapshot,
+    ):
         shot = capture()
         check(shot.startswith(b"P6\n1920 1080\n255\n"), "Unexpected resolution")
         pixels = shot.split(b"\n", 3)[3]

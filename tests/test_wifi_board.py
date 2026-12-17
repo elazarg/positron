@@ -966,7 +966,10 @@ class Retirement(unittest.IsolatedAsyncioTestCase):
         release = bytes(8) + (15).to_bytes(4, "little") + bytes(508)
         with patch.object(board.render, "keyboard", return_value="dashboard"):
             report, _ = await board.trial(
-                op, release, {"digest": bytes(32).hex()}, collect=collect
+                op,
+                release,
+                {"generation": 12, "digest": bytes(32).hex()},
+                collect=collect,
             )
         self.assertEqual(report, "steps")
         self.assertLess(seen.index(25), seen.index((13, 65533)))

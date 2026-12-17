@@ -112,10 +112,10 @@ async def observe(tmp, op, key, platform):
     check(platform in ("kvm", "tcg") and key == tmp / "test.pem", "QEMU only")
     source = Path(__file__)
     shared = (source.with_name("wifi_edu.h"),)
-    raw, meta = board.template(
-        tmp, source.with_suffix(".c"), 16, HEADER_SHA, includes=shared
-    )
     prior = await board.ready(op)
+    raw, meta = board.template(
+        tmp, source.with_suffix(".c"), 16, HEADER_SHA, prior=prior, includes=shared
+    )
     before = await board.state(op)
     report, times = await board.trial(op, board.signed(key, raw), prior)
     data = dict(zip(FIELDS, struct.unpack("<10I", report), strict=True))
@@ -147,7 +147,12 @@ async def observe(tmp, op, key, platform):
 
     # A second bank now takes over the page the first one left mapped.
     raw, successor = board.template(
-        tmp, source.with_name("wifi_retire.c"), 18, RETIRE_SHA, includes=shared
+        tmp,
+        source.with_name("wifi_retire.c"),
+        18,
+        RETIRE_SHA,
+        prior=prior,
+        includes=shared,
     )
     steps, retire_times = await board.trial(
         op, board.signed(key, raw), prior, collect=lambda op: retire(op, read, page)

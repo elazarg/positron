@@ -210,6 +210,7 @@ async def observe(tmp, op, key, platform, bare=False):
             source.with_name("wifi_ring.c"),
             23,
             RING_SHA,
+            prior=prior,
             includes=(live, source.with_name("wifi_radio.h")),
         )
         seen, times = await board.trial(
@@ -220,7 +221,7 @@ async def observe(tmp, op, key, platform, bare=False):
         )
         result["ring"] = {"build": meta, "radio": seen, **times}
         raw, meta = board.template(
-            tmp, source.with_suffix(".c"), 27, LOAD_SHA, includes=(live,)
+            tmp, source.with_suffix(".c"), 27, LOAD_SHA, prior=prior, includes=(live,)
         )
         seen, times = await board.trial(
             op, board.signed(key, raw), prior, collect=lambda op: feed(op, physical)
@@ -230,7 +231,7 @@ async def observe(tmp, op, key, platform, bare=False):
             result["stop_confirmed"] = True
     finally:
         # The switch itself refuses an unconfirmed or interrupted shutdown.
-        raw, _ = wake.program(tmp, off=True)
+        raw, _ = wake.program(tmp, off=True, prior=prior)
         await board.trial(
             op,
             board.signed(key, raw),

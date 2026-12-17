@@ -27,7 +27,10 @@ demonstration to its commands, recordings, checks and open questions.
 Use [Ganglion progress](protocols/progress.md) to publish the current
 task, evidence and next action to a JSON-lines monitor or the running
 Predator dashboard. The [physical readback](bench/results/X86-BLE.md#ganglion-progress)
-verified the updates over Bluetooth. Both guest runs also checked the pixels.
+verified the updates over Bluetooth. On the Predator, press **6** for
+the [last Wi-Fi report](bench/results/X86-BLE.md#wi-fi-card-and-pin).
+Generation 13 shows the same title and time on the map. Both guest
+runs also checked the pixels.
 
 ---
 

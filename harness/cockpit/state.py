@@ -61,7 +61,8 @@ def view(header, revision, pad, descriptor=None):
         item(
             "wifi",
             "Wi-Fi",
-            wifi + " · PCI only",
+            wifi
+            + (" · Awaiting report" if revision["generation"] >= 13 else " · PCI only"),
             "detected" if wifi != "Unknown" else "unknown",
         ),
         item("keys", "Keyboard", "i8042 · local takeover", "detected"),

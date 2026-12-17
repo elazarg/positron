@@ -10,8 +10,9 @@ four-row history with polls.
 The [writer](../bench/operator/progress.py) runs on the ThinkPad today.
 It accepts the same public records for radio work, input, tests or
 other jobs. A producer needs no Bluetooth credentials. Only the writer
-handles the session. There is no resident inference process or new
-receiver code in this experiment.
+handles the session. The receiver stays in place. The generation 13 dashboard adds a
+retained Wi-Fi report. The writer still needs an explicit producer
+and a live connection to publish to the Predator.
 
 ## Try a stream
 
@@ -26,7 +27,7 @@ python3 -m bench.operator.progress <<'EOF_PROGRESS'
 EOF_PROGRESS
 ```
 
-To post **actual** observations to the confirmed generation 12
+To post **actual** observations to the confirmed generation 12 or 13
 dashboard, pipe the same format to the writer below. Use a dedicated
 stream of displayable messages. Keep private data, raw command output,
 session information and local input out of the stream.
@@ -78,8 +79,8 @@ must be nonempty printable ASCII with no outer whitespace. The
 writer rejects unsupported fields, duplicate keys, missing sequence
 numbers, old messages and overflow. It never truncates the evidence.
 
-The writer sends one authenticated text action, operation 12 at
-offset 9. For the second example, the payload with a sample UTC time
+The writer sends one authenticated text action using operation 12.
+The default offset is 9. Wi-Fi on generation 13 uses offset 17. For the second example, the payload with a sample UTC time
 is the following four uppercase lines, separated by LF with no final LF.
 
 ```text
@@ -95,6 +96,32 @@ characters, DETAIL allows 44, and the log after its timestamp allows
 validates all fields before applying any. A future resident can
 produce these same four lines through its local display owner.
 The protocol grants no control over input, views, layout or releases.
+
+## Wi-Fi card and pin
+
+Use `Wi-Fi` as the source, ignoring case. Its `now` must fit the
+20-character card. For example, this historical event fits in 127 bytes.
+Use monitor mode for replaying examples.
+
+```json
+{"v":1,"seq":1,"source":"Wi-Fi","state":"paused","now":"Offline / INIT OK","evidence":"ALIVE 0xCAFE twice. Radio reset.","next":"Check DMA stop"}
+```
+
+On generation 13 the [dashboard](../gate/x86/touch/workspace.c)
+accepts only the four lines in the order above on offset 17. The log
+must identify WI-FI and repeat NOW after the state and slash. A valid
+edit also replaces the Wi-Fi record. The map shows the title, UTC
+time and state. Press **6** for the evidence in either view. Another
+source updates the main fields and leaves this report intact. Redrawing
+the map and returning from local typing retain it. A new runtime starts
+empty. This is the last published observation and can go stale.
+
+Report page 23 returns 83 bytes. The four NUL-terminated, zero-padded
+ASCII fields are NOW (21), DETAIL (45), UTC time (9) and state (8).
+All zeros means no report. The writer compares every field with the
+event before acknowledging delivery and includes `wifi_card` in the
+output. A generation 12 writer updates the narrative and log only.
+See the [upgrade and screen measurements](../bench/results/X86-BLE.md#wi-fi-card-and-pin).
 
 ## What an acknowledgement means
 

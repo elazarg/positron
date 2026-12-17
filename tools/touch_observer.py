@@ -15,8 +15,10 @@ GEN10_REV = "780f17f1217c3a57f43a11db6628c0c12e99d5a2"
 GEN10_SHA = "e781ec3d909dcd9773afe59281b2050ddce3d76592561e37cc923f42903dc9b1"
 GEN11_SHA = "0388a84361cd598aac0775fdbc6f748db6a541bc1f7f50d154a12cb327f50d2d"
 GEN12_SHA = "b0b272688f0306fd7f803c47059e95a06e2b97e1646f7f27a96c4e26ce3081bb"
-BACKLIGHT_BUILDS = {11: GEN11_SHA, 12: GEN12_SHA}
-CURRENT = 12
+GEN13_SHA = "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468"
+BACKLIGHT_BUILDS = {11: GEN11_SHA, 12: GEN12_SHA, 13: GEN13_SHA}
+GEN12_REV = "e05c8709f6ecee4b6f71286eb4b802fe4c82b95d"
+CURRENT = 13
 
 
 def observer_sources(generation=CURRENT):
@@ -39,11 +41,11 @@ def observer_sources(generation=CURRENT):
 
 
 def unsigned(generation=CURRENT):
-    if generation not in (6, 10, 11, CURRENT):
+    if generation not in (6, 10, 11, 12, CURRENT):
         raise ValueError("Unsupported dashboard generation")
     unit = "touch/observer.c" if generation >= 10 else "touch/control.c"
 
-    if generation == 12:
+    if generation >= 12:
         unit = "touch/workspace.c"
     files = (
         observer_sources(generation)
@@ -51,18 +53,29 @@ def unsigned(generation=CURRENT):
         else (unit, "touch/ports.S", "touch/pad.h", "boot.h", "ble/seed.h")
     )
     old = json.loads((MANIFEST.parent / "physical10.json").read_text())["build"]
+    prior = json.loads((MANIFEST.parent / "physical12.json").read_text())["build"]
+    if prior["sha256"] != GEN12_SHA:
+        raise ValueError("Unexpected generation 12 baseline")
+    archive = old if generation == 10 else prior
+    revision = GEN10_REV if generation == 10 else GEN12_REV
     inputs = {}
     for name in files:
         data = (build.SOURCE / name).read_bytes()
-        if generation == 10 and sha256(data).hexdigest() != old["sources"][name]:
+        if (
+            10 <= generation <= 12
+            and sha256(data).hexdigest() != archive["sources"][name]
+        ):
             data = subprocess.check_output(
-                ["git", "show", f"{GEN10_REV}:gate/x86/{name}"], cwd=build.ROOT
+                ["git", "show", f"{revision}:gate/x86/{name}"], cwd=build.ROOT
             )
-            if sha256(data).hexdigest() != old["sources"][name]:
-                raise ValueError("Archived generation 10 inputs changed")
+            if sha256(data).hexdigest() != archive["sources"][name]:
+                raise ValueError("Archived dashboard inputs changed")
         inputs[name] = data
     sources = {name: sha256(data).hexdigest() for name, data in inputs.items()}
     counts = kloc.count_tree(str(build.SOURCE))
+    for name, data in inputs.items():
+        if name.endswith((".h", ".c")):
+            counts["gate/x86/" + name] = len(kloc.strip_c(data.decode()))
     record = json.loads(MANIFEST.read_text())
     # Both the installed driver and an earlier live runtime can still be
     # resident during a trial. Count both, even when headers are shared.
@@ -85,7 +98,30 @@ def unsigned(generation=CURRENT):
         live += len(Path(mouse_bytes.__file__).read_text().splitlines())
     charge = record["lines"] + live + previous
     overlap = {}
-    if generation >= 11:
+    if generation == 13:
+        # Only a confirmed 12 may upgrade to 13. Count both versions of
+        # each changed file and the shared mouse generator exactly once.
+        if (
+            prior["mouse_sha256"] != sha256(mouse).hexdigest()
+            or sources.keys() != prior["sources"].keys()
+        ):
+            raise ValueError("Recount the generation 12 handoff")
+        shared = sum(
+            counts["gate/x86/" + name]
+            for name, digest in sources.items()
+            if record["sources"].get(name) == digest == prior["sources"][name]
+        )
+        base = record["lines"] + prior["lines_with_headers"] - shared
+        charge = base + sum(
+            counts["gate/x86/" + name]
+            for name, digest in sources.items()
+            if prior["sources"][name] != digest
+        )
+        overlap = {
+            "dashboard_handoff_lines": charge,
+            "resident_lines": record["lines"] + live - shared,
+        }
+    elif generation >= 11:
         # Count distinct file versions across the receiver and both banks.
         # Only the same measured mouse generator is shared by both dashboards.
         if (
@@ -186,7 +222,7 @@ def package(key, generation=CURRENT):
 
 
 if __name__ == "__main__":
-    output = build.ROOT / "build/touch/observer12.live"
+    output = build.ROOT / f"build/touch/observer{CURRENT}.live"
     output.parent.mkdir(parents=True, exist_ok=True)
     raw, metadata = unsigned()
     output.write_bytes(raw)

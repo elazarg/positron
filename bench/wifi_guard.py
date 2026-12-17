@@ -61,14 +61,15 @@ async def watch(op, keep):
 
 async def observe(tmp, op, key, platform, keep=False):
     source = Path(__file__)
+    prior = await board.ready(op)
     raw, meta = board.template(
         tmp,
         source.with_suffix(".c"),
         20,
         HEADER_SHA,
+        prior=prior,
         includes=(source.with_name("wifi_live.h"),),
     )
-    prior = await board.ready(op)
     before = await board.state(op)
     seen, times = await board.trial(
         op, board.signed(key, raw), prior, collect=lambda op: watch(op, keep)

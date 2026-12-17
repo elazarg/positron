@@ -17,6 +17,7 @@ RELEASES = {
     10: touch_observer.GEN10_SHA,
     11: touch_observer.GEN11_SHA,
     12: touch_observer.GEN12_SHA,
+    13: touch_observer.GEN13_SHA,
 }
 MARKER = re.compile(r"HANDOFF [0-9A-F]{6}")
 
@@ -42,6 +43,11 @@ async def sample(op, release):
         raise ValueError("Unexpected boot image")
     initial = op.state
     runtime = await touch.revision(op)
+    automatic = release is None
+    if automatic:
+        release = runtime["generation"]
+        if release not in (12, 13):
+            raise ValueError("Expected generation 12 or 13")
     if (
         runtime["generation"] != release
         or runtime["digest"] != RELEASES[release]
@@ -49,7 +55,7 @@ async def sample(op, release):
         or runtime["staged"]
     ):
         raise ValueError(f"Expected the confirmed generation {release} dashboard")
-    if release == 12 and await render.keyboard(op) != "dashboard":
+    if release >= 12 and await render.keyboard(op) != "dashboard":
         raise ValueError("Dashboard paused for local typing")
     details = await render.details(op)
     status = await render.status(op)
@@ -60,6 +66,7 @@ async def sample(op, release):
     ):
         raise ValueError("Dashboard changing or not loaded")
     return {
+        **({"generation": release} if automatic else {}),
         "next": op.state.next,
         "receipt_hash": digest(op.state.receipt),
         "frames": status["frames"],

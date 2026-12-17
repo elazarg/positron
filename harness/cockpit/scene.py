@@ -281,6 +281,8 @@ def draw(c, state):
     c.line(426, 395, 426, 492, BORDER)
     frame(c, 445, 398, 162, 94, TEAL, PANEL if interactive else BG)
     title = "LOCAL TRACE" if interactive else "POINTER"
+    if (state.get("generation") or 0) >= 13:
+        title = "DEVICE DETAIL"
     x = 526 - 3 * len(title)
     c.text(x, 387, title, SUB)
     c.line(445, 390, x - 9, 390, BORDER)

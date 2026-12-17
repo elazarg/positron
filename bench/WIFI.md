@@ -3,7 +3,9 @@
 ## Current status and immediate goal
 
 **17 December 2026. The radio's firmware answered ALIVE. Wi-Fi is
-still offline.** The Predator is running the generation 12 dashboard.
+still offline.** The Predator is running the [generation 13 dashboard](results/X86-BLE.md#wi-fi-card-and-pin).
+Press **6** for the most recent controller report. The UTC time dates
+the report. The earlier radio trials ran on generation 12.
 Bluetooth is the working control link. The Predator verified the full
 firmware file in RAM, loaded its INIT image into the radio and
 [read the ALIVE message](#the-firmwares-alive-message) the firmware
@@ -727,7 +729,10 @@ Add `--progress` to `bench.wifi_load` to publish the start and outcome
 to the [dashboard and monitor](../protocols/progress.md). The messages
 use the existing connection before and after the experiment. There
 are no display writes during radio work or shutdown. The ordinary
-result remains on standard output.
+result remains on standard output. On generation 13 each report also
+updates card 6. Other jobs leave that report intact. A new dashboard
+starts with no Wi-Fi report. The card cannot detect changes made by
+a tool that omits progress.
 
 Use the original receiver toolchain, repository history, QEMU with
 EDU and Intel IOMMU, and the pinned firmware above. The cache sender
@@ -751,7 +756,9 @@ python3 -m bench.wifi_cache --accel kvm
 python3 -m bench.wifi_plan --accel kvm
 ```
 
-The loop's DMA command also retires and reuses the page.
+The loop's DMA command also retires and reuses the page. It uses
+generation 12. The other guest commands now default to generation 13.
+Add `--dashboard 12` to those commands for the earlier baseline.
 
 [TCG](results/x86-touch/wifi-cache-tcg.json) stopped after two blocks.
 [KVM](results/x86-touch/wifi-cache-kvm.json) checked all 47. The plan
@@ -762,7 +769,7 @@ load command's two radio programs do nothing there.
 
 For the dedicated lab Predator use the existing private session,
 [signing scope](results/X86-BLE.md#native-release-signing-scope) and
-confirmed generation 12 with the dashboard in focus. Release any other
+confirmed generation 12 or 13 with the dashboard in focus. Release any other
 session lock first. These trials execute native code. Avoid typing or
 changing devices while they run. During each short activation the
 resident receiver handles keys. The host always requests cancellation
@@ -774,7 +781,7 @@ over a fresh connection, run these two commands. Check that
 `matches_inventory`, `all_placed`, `restored` and
 `view_selection_and_mouse_preserved` are true. Compare the unit and
 reservation lists with the [physical report](results/x86-touch/wifi-units-physical.json).
-The version command should return the generation 12 digest with
+The version command should return the original dashboard digest with
 `trial` and `staged` both zero.
 
 ```sh

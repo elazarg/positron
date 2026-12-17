@@ -136,7 +136,7 @@ async def generation(link, key, path, marker, cut, events, release=10):
                 continue
             if packet[4] == ble.SYNC:
                 pages = (0, 1, 13, 14, 15, 17, 19)
-                if release == 12:
+                if release >= 12:
                     pages += (22,)
                 require(
                     len(packet) == 39
