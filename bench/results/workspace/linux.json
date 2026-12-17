@@ -1,5 +1,5 @@
 {
-  "operator_sha256": "6ab03ff0f66592b235788ca23b239d91cd611f6e557a2cb2fac248204a20813e",
+  "operator_sha256": "e88824865b90dea30a5dbf806889b33d914b93cc451b612a2b0b7df96cfe48e8",
   "host": "Linux x86_64  /  14 logical CPUs",
   "ui": "Tk on Xvfb",
   "initial_destination": null,
@@ -13,5 +13,35 @@
   ],
   "vm_bytes": 93,
   "vm_limit": 1024,
-  "fresh_boot_readback": true
+  "fresh_boot_readback": true,
+  "counts": [
+    {
+      "provider": "local",
+      "result": "Local   \u00b7   93 characters   \u00b7   3 lines"
+    },
+    {
+      "provider": "service",
+      "result": "Service   \u00b7   93 characters   \u00b7   3 lines",
+      "evidence": "Python example",
+      "max_bytes": 4096
+    },
+    {
+      "provider": "hosted",
+      "result": "Hosted   \u00b7   93 characters   \u00b7   3 lines",
+      "evidence": "Hosted gate 1 / 1 hart(s)",
+      "max_bytes": 65536
+    },
+    {
+      "provider": "rv64",
+      "result": "RV64   \u00b7   93 characters   \u00b7   3 lines",
+      "evidence": "RV64 gate 4 / 2 hart(s)",
+      "max_bytes": 65536
+    },
+    {
+      "provider": "local",
+      "result": "Local   \u00b7   93 characters   \u00b7   3 lines"
+    }
+  ],
+  "late_count_discarded": true,
+  "save_and_selection_preserved": true
 }

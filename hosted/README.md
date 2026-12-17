@@ -74,7 +74,26 @@ Windows and UEFI. The Windows program uses the installed graphics driver.
   per-hart control and physical memory protection. Privileged operations
   and Stage II remain specific to the freestanding gate. Use
   `rv64-shell GATE_ELF` with the executable to operate a prebuilt gate.
-  The [Python editor](../worlds/native/README.md) and research harness
-  are independent of this build.
+  The Python editor can optionally start this operator as a service.
+
+## Text statistics
+
+The [workspace](../worlds/native/README.md#count-text) can use this
+operator through the [text-stats/1 contract](../worlds/native/README.md#implement-a-provider).
+Launch `build/positron stats` for a hosted child or
+`build/positron rv64-stats build/cargo/riscv64imac-unknown-none-elf/release/gate`
+for QEMU. Substitute `build/Positron.exe` on Windows. These modes expect
+binary requests. Use the editor or its terminal for interactive input.
+
+The [service](src/operator/stats.rs) installs one RV64I program per
+session. It checks the UTF-8 input and writes up to 65,536 bytes into
+guest memory in chunks of up to 4,080 bytes. It reads each chunk back
+before running. The program counts non-continuation bytes and line
+feeds, including a final unterminated line. It places the line count
+in the upper half of a 64-bit result and the character count in the
+lower half. The operator checks the breakpoint address, compares x10
+in the trap, register and parked snapshots with guest RAM, then compares
+both counts with Rust's string operations. The child lives until the
+session closes. These modes use existing PXPT commands throughout.
 
 See the [verification record](../bench/results/HOSTED-GATE.md).

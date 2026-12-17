@@ -69,11 +69,15 @@ class WebStorage:
 
 
 class BrowserWorkspace:
-    """Small JSON boundary. Only storage operations cross into the operator."""
+    """Small JSON boundary between the document and its local operator."""
 
     def __init__(self, window):
         self.window = window
         self.workspace = Workspace()
+
+    def count(self, text):
+        plan, counts = self.workspace.statistics.measure(text.encode())
+        return json.dumps({"source": plan.target, **asdict(counts)})
 
     def preview(self, size, verified="", activity=""):
         """Typing supplies only the UTF-8 byte count. Never probe on a keystroke."""

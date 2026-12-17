@@ -18,6 +18,11 @@ The [monitor](../../harness/monitor/README.md) shows the last verified
 copy of the current draft under **Now**. **Next save** can name a
 different destination. An uncertain save changes **Next** to **Check save**.
 
+Select **Count text** to count characters and lines in the current
+draft. The count runs locally in WebAssembly, even with the server
+stopped. The next edit clears the result. The tab has no binding to
+the [native process providers](../native/README.md#count-text).
+
 ## Try it
 
 1. Write a note. It starts in memory. **Attach browser storage** checks
@@ -41,7 +46,8 @@ The [launcher](../../harness/worlds/tab.py) serves a fixed set of files
 on loopback. The [page](app.js) loads CPython via Pyodide in WebAssembly
 and imports the [same operator file](../../harness/workspace.py) as the
 [Linux workspace](../native/README.md). On edits the operator receives
-the byte count. On save it receives a snapshot. The [browser adapter](storage.py)
+the byte count. On save or an explicit count it receives a snapshot.
+The [browser adapter](storage.py)
 uses `localStorage` for the browser and `sessionStorage` for the tab.
 The server has no endpoint for drafts or storage operations.
 

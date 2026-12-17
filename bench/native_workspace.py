@@ -19,17 +19,67 @@ def check(condition, message):
         raise ValueError(message)
 
 
-def exercise(tmp, screenshot=None):
+def exercise_counts(editor, finish):
+    """Keep the verified guest revision selected while changing the count service."""
+    editor.text.tag_add("sel", "2.0", "2.4")
+    before = editor.draft()
+    expected = editor.last
+    w = editor.workspace
+    menu = editor.provider.nametowidget(str(editor.provider["menu"]))
+    checks = []
+    for name in ("local", "service", "hosted", "rv64", "local"):
+        menu.invoke(editor.providers[name])
+        finish()
+        stats = w.statistics
+        check(stats.name == name, editor.feedback["text"])
+        editor.measure.invoke()
+        finish()
+        reading = editor.result["text"]
+        check(reading.startswith(editor.providers[name]), "Wrong source")
+        check("93 characters" in reading and "3 lines" in reading, "Bad result")
+        check(
+            editor.draft() == before
+            and editor.last is expected
+            and editor.state["text"] == "Verified · Notebook.img · r1"
+            and w.plan(len(before)).target == "vm"
+            and tuple(map(str, editor.text.tag_ranges("sel"))) == ("2.0", "2.4"),
+            "Switch changed the draft, selection or save status",
+        )
+        info = {"provider": name, "result": reading}
+        if stats.offer:
+            info.update(evidence=stats.offer.evidence, max_bytes=stats.offer.max_bytes)
+        checks.append(info)
+        if name == "hosted":
+            editor.measure.invoke()
+            editor.text.insert("end", "!")
+            finish()
+            check(
+                not editor.measured
+                and "Draft changed" in editor.feedback["text"]
+                and editor.dirty(),
+                "Late count covered a new edit",
+            )
+            editor.text.delete("end-2c", "end-1c")
+            finish()
+    return {
+        "counts": checks,
+        "late_count_discarded": True,
+        "save_and_selection_preserved": True,
+    }
+
+
+def exercise(tmp, screenshot=None, services=False):
     root = tk.Tk()
     w = core.Workspace()
-    editor = Editor(root, w, {})
+    example = Path(__file__).resolve().parents[1] / "worlds/native/counter.py"
+    editor = Editor(root, w, {}, service=example if services else None)
 
     def finish():
         deadline = time.monotonic() + 45
         while editor.busy:
             root.update()
             time.sleep(0.01)
-            check(time.monotonic() < deadline, "Storage operation did not end")
+            check(time.monotonic() < deadline, "Operation did not end")
         root.update()
 
     try:
@@ -99,6 +149,7 @@ def exercise(tmp, screenshot=None):
             editor.state["text"] == "Verified · Notebook.img · r1",
             "Guest readback missing",
         )
+        results = exercise_counts(editor, finish) if services else {}
         if screenshot:
             from PIL import ImageGrab
 
@@ -122,6 +173,7 @@ def exercise(tmp, screenshot=None):
             "vm_bytes": len(expected),
             "vm_limit": w.offers["vm"].max_bytes,
             "fresh_boot_readback": True,
+            **results,
         }
     finally:
         editor.worker.shutdown()
@@ -132,8 +184,13 @@ def exercise(tmp, screenshot=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
+        "--services",
+        action="store_true",
+        help="Exercise both gates and the Python example",
+    )
+    parser.add_argument(
         "--screenshot", type=Path, help="Capture the window on Xvfb with Pillow"
     )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
-        print(json.dumps(exercise(Path(tmp), args.screenshot), indent=2))
+        print(json.dumps(exercise(Path(tmp), args.screenshot, args.services), indent=2))

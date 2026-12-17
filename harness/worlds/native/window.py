@@ -10,6 +10,7 @@ from harness.monitor import COLORS
 from harness.monitor.workspace import report
 
 from . import WINDOWS, attach, host
+from .service import select
 
 PAPER, SIDE, NAVY = "#fffdf8", "#eff2ed", COLORS["navy"]
 INK, DIM, EDGE, TEAL = "#193438", "#516666", "#d6ded7", "#006958"
@@ -87,7 +88,7 @@ class Mark(tk.Canvas):
 
 
 class Editor:
-    def __init__(self, root, workspace, starts):
+    def __init__(self, root, workspace, starts, provider="local", service=None):
         self.root, self.workspace = root, workspace
         self.worker = ThreadPoolExecutor(max_workers=1)
         self.busy = False
@@ -95,6 +96,8 @@ class Editor:
         self.last = None
         self.paths = {}
         self.starts = list(starts.items())
+        self.initial_provider, self.service = provider, service
+        self.measured = None
         root.title("POSITRON   /   Workspace")
         root.geometry("1080x710")
         root.minsize(850, 650)
@@ -172,12 +175,36 @@ class Editor:
         label(toolbar, "PLAIN TEXT", 12, DIM, face=MONO, weight="bold").pack(
             side="left"
         )
+        self.measure = button(toolbar, "Count text", self.stats)
+        self.measure.pack(side="left", padx=(20, 0))
+        self.providers = {"local": "Local", "hosted": "Hosted", "rv64": "RV64"}
+        if service:
+            self.providers["service"] = "Service"
+        self.provider = tk.Menubutton(
+            toolbar,
+            bg=SIDE,
+            fg=TEAL,
+            activebackground="#bce9d3",
+            font=(SANS, -14, "bold"),
+            indicatoron=False,
+            padx=8,
+            cursor="hand2",
+            takefocus=True,
+            relief="flat",
+        )
+        menu = tk.Menu(self.provider, tearoff=False)
+        for name, title in self.providers.items():
+            menu.add_command(label=title, command=lambda n=name: self.compute(n))
+        self.provider.configure(menu=menu)
+        self.provider.pack(side="left", padx=8)
         for title, direction in (("Redo", "Redo"), ("Undo", "Undo")):
             button(
                 toolbar, title, lambda d=direction: self.text.event_generate(f"<<{d}>>")
             ).pack(side="right", padx=6)
+        self.result = label(left, "", 13, DIM, wraplength=425)
+        self.result.pack(anchor="w", padx=34, pady=(4, 0))
         book = tk.Frame(left, bg=PAPER)
-        book.pack(fill="both", expand=True, padx=40, pady=(34, 20))
+        book.pack(fill="both", expand=True, padx=40, pady=(18, 20))
         self.text = tk.Text(
             book,
             wrap="word",
@@ -211,6 +238,45 @@ class Editor:
     def start_next(self):
         if self.starts:
             self.connect(*self.starts.pop(0))
+        elif self.initial_provider != "local":
+            name, self.initial_provider = self.initial_provider, "local"
+            self.compute(name)
+
+    def compute(self, name):
+        def ready(_):
+            self.measured = None
+            self.feedback.configure(text=f"{self.providers[name]} ready to count.")
+
+        self.background(
+            f"Checking {self.providers[name]}…",
+            lambda: select(self.workspace.statistics, name, self.service),
+            ready,
+        )
+
+    def stats(self):
+        data = self.draft()
+        self.measured = None
+
+        def ready(measurement):
+            if data != self.draft():
+                self.feedback.configure(
+                    text="Draft changed. Count again for the latest text."
+                )
+                return
+            plan, counts = measurement
+            self.measured = (
+                data,
+                (
+                    f"{self.providers[plan.target]}   ·   "
+                    f"{amount(counts.characters, 'character')}   ·   "
+                    f"{amount(counts.lines, 'line')}"
+                ),
+            )
+            self.feedback.configure(text=plan.reason)
+
+        self.background(
+            "Counting text…", lambda: self.workspace.statistics.measure(data), ready
+        )
 
     def draft(self):
         return self.text.get("1.0", "end-1c").encode()
@@ -254,7 +320,19 @@ class Editor:
             )
         )
         if self.busy:
+            self.result.configure(text="")
             return
+        stats = w.statistics
+        self.provider.configure(text=f"{self.providers[stats.name]}  ▾")
+        if self.measured and self.measured[0] == data:
+            self.result.configure(text=self.measured[1])
+        else:
+            self.measured = None
+            plan = stats.plan(len(data))
+            hint = "Characters and lines" if stats.name == "local" else plan.reason
+            if plan.target != stats.name:
+                hint = "Counting locally. " + hint
+            self.result.configure(text=hint)
         for name, (toggle, detail, load) in self.rows.items():
             present = name in w.stores
             toggle.configure(text="Detach" if present else "+ Attach")
@@ -292,7 +370,7 @@ class Editor:
         self.feedback.configure(text=activity, fg=TEAL)
         self.activity = activity
         self.render()
-        controls = [self.publish, self.refresh]
+        controls = [self.publish, self.refresh, self.provider, self.measure]
         for toggle, _, load in self.rows.values():
             controls.extend((toggle, load))
         for control in controls:
@@ -422,9 +500,7 @@ class Editor:
 
     def close(self):
         if self.busy:
-            self.feedback.configure(
-                text="Wait for the storage operation before closing."
-            )
+            self.feedback.configure(text="Wait for the operation before closing.")
             return
         if (self.dirty() or self.workspace.pending) and not messagebox.askyesno(
             "Leave workspace",

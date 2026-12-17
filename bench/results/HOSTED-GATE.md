@@ -23,3 +23,7 @@ The Windows release executable was 440,832 bytes and the static Linux
 build was 599,984 bytes with Rust 1.97.1. These checks exercise the five
 shared commands. They give no evidence of physical board execution or
 hardware isolation on the hosted platform.
+
+The later [workspace exercise](WORKSPACE.md#switching-count-providers)
+reused both gate targets for successive text statistics requests from
+Linux. The Windows observations above cover the original console exercise.

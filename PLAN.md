@@ -28,6 +28,12 @@ Ordering rule (from DESIGN.md §14): **research risk first, engineering risk las
   across the editors and inspector. [Check](bench/results/WORKSPACE.md#monitoring)
   the distinction between a saved copy and a proposed destination, and
   between a recorded fault and the later recovery.
+- [x] Expose [text statistics](worlds/native/README.md#count-text) as a
+  service. [Switch](bench/results/WORKSPACE.md#switching-count-providers)
+  among local execution, an independent process and the two gate targets
+  on Linux. Use the same local operation in Chrome with the server down.
+- [ ] Repeat provider replacement in the packaged Windows workspace.
+  Test both an unavailable service and a count that finishes after an edit.
 - [ ] Recover pending intent across process loss. Test a physical provider
   separately before claiming bare-metal portability.
 

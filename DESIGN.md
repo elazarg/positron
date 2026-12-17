@@ -1046,6 +1046,27 @@ Separate four concerns.
    other resources. A single operation contract leaves these choices
    local. Nothing here makes files or record stores mandatory in the gate.
 
+The operator is a service. A client asks for an operation on a snapshot
+and receives a result with its source. An implementation may perform
+the work in the caller's process or become a client of another operator.
+The [text statistics example](worlds/native/README.md#count-text) has
+three boundaries. The editor supplies UTF-8 bytes, the workspace selects
+an eligible counter, and one optional counter operates a machine through
+PXPT. Only that last implementation needs to know how to start a gate,
+install a program or verify a trap. A different implementation can
+satisfy the same request without a gate. Neither the language of an
+operator nor its process boundary determines the authority it needs.
+
+The consequence of failure depends on the operation. Counting has no
+publication effect. The workspace can choose local execution for an
+oversize input before dispatch. After an invalid reply it discards the
+result and releases the provider. Another count is independent. The
+same rule would be unsafe for a save with an uncertain outcome. The two
+operations have separate offers and a change of counter cannot clear a
+pending save. In this prototype the client repeats the count locally
+to check correctness. A declaration of capacity and successful probes
+give no evidence of acceleration or of how a provider handles private data.
+
 The [tab workspace](worlds/tab/README.md) separates the means of
 starting the operator from the resources it needs to continue. A server
 delivers the code. The tab then runs the same operator in WebAssembly.

@@ -1,5 +1,5 @@
 {
-  "operator_sha256": "6ab03ff0f66592b235788ca23b239d91cd611f6e557a2cb2fac248204a20813e",
+  "operator_sha256": "e88824865b90dea30a5dbf806889b33d914b93cc451b612a2b0b7df96cfe48e8",
   "chrome": "159.0.8154.58",
   "pyodide": "pyodide-0.27.7.tgz",
   "document_loads": 4,
@@ -7,6 +7,10 @@
   "offline_page_requests": 0,
   "selection_preserved": true,
   "browser_revision_bytes": 148,
+  "offline_local_count": {
+    "characters": 139,
+    "lines": 5
+  },
   "session_revision_bytes": 183,
   "session_survived_reload": true,
   "fresh_tab_recovered_browser_only": true,

@@ -33,7 +33,12 @@ Double-click the resulting executable or pass `--folder "my notes"`.
 Use **Attach** to choose a dedicated local folder, type a note and press
 Ctrl+S. Wait for **Verified**. Reopen the app, attach the same folder
 and choose **Open latest**. For terminal commands use
-`python positron world native --terminal`. The RV64 option requires Linux.
+`python positron world native --terminal`. The `--vm` storage option
+requires Linux. To try a separate count service, run `cargo xtask build`
+and place `Positron.exe` beside `Positron-editor.exe` in `build`. Launch
+`.\build\Positron-editor.exe --compute hosted`, type a note and press
+**Count text**. Select **Local** to release that process. This new
+combination still needs a Windows run.
 
 The [Windows adapter](../../harness/worlds/native/windows.py) checks
 the folder identity before use. It flushes a temporary file in that folder
@@ -74,6 +79,85 @@ run/my-notes` and **Open latest** when you return. The status names the
 last verified copy. A later edit needs another save. Ctrl+Z undoes text
 edits. The text field remains editable during storage operations.
 
+## Count text
+
+Use the menu beside **Count text** to choose a provider. Press the
+button to send one snapshot. The result names the provider that counted
+it. You can keep typing. A new edit clears the count and the window
+discards a late result for different text. The word and byte totals in
+the footer always run locally. Selecting a counter leaves **Next save**
+and the last verified revision alone.
+
+| Choice | How to make it available | Where the count runs |
+| --- | --- | --- |
+| Local | Default, no build | In the workspace |
+| Service | Start with `--service PATH` | A trusted executable of your choice |
+| Hosted | `cargo xtask build` | An RV64I program on the [hosted gate](../../hosted/README.md#text-statistics) |
+| RV64 | `cargo xtask check` with QEMU installed | The same program on a fresh freestanding gate in QEMU |
+
+Try this in Linux without building anything. The [example](counter.py)
+has its own implementation and a 4,096-byte limit. The window also
+accepts `--service worlds/native/counter.py`.
+
+```sh
+./positron world native --terminal <<'END'
+set Olive tree 🌿
+append Second line
+stats
+compute service worlds/native/counter.py
+stats
+compute local
+quit!
+END
+```
+
+After `cargo xtask check`, run `./positron world native --compute hosted`
+or enter `compute hosted` and then `compute rv64` during a terminal
+session. Use `stats` after each switch. `status` previews the route and
+limit. The two gate providers accept 65,536 bytes. A longer draft stays
+local for that request. A smaller one can use the same service again.
+The RV64 count service runs its own VM independently of any record disk.
+
+Each selection starts a process and checks two public samples before
+replacing the previous service. Only an explicit count sends draft
+bytes. A bad reply ends that session and reports an error. The next
+count runs locally. The workspace checks each answer locally, so this
+demonstrates substitution and correctness. It offers no speed advantage.
+
+Use a trusted executable and host. A service runs with ordinary user
+permissions. The protocol gives it the selected bytes and no storage
+handle. The service can retain the text, and previous bytes can remain
+in the guest's RAM until that process ends. The RV64 operator also
+transports the data over a local QEMU socket.
+
+### Implement a provider
+
+The [native adapter](../../harness/worlds/native/service.py) starts
+`--service PATH` directly, with no arguments. Use binary standard input
+and output. Reserve stdout for the protocol and flush after each line.
+One session handles successive requests, one at a time.
+
+1. Send an ASCII line such as `text-stats/1 4096 Python example` followed
+   by LF. The positive decimal maximum is in bytes, from 5 through
+   4,294,967,295. Follow it with a space and 1–80 printable ASCII
+   characters describing the service.
+2. Read two little-endian unsigned 32-bit integers, the sequence number
+   starting at 1 and the byte length, followed by exactly that many
+   UTF-8 bytes. The first two requests contain the empty string and
+   `A\n€` with a literal line feed. Sequence numbers increase by one.
+3. Send four decimal integers separated by single spaces and terminated
+   by LF. Echo the sequence and byte length, then give the Unicode
+   scalar count and line count. Count each LF and one more line if the
+   last byte exists and differs from LF. Count CR, NUL and combining
+   marks as characters. The second probe's reply is `2 5 3 2`.
+4. Exit cleanly on EOF between requests. End the session on a malformed
+   request. The client allows 15 seconds for the greeting and for each
+   exchange. It rejects mismatched tags, lengths and counts.
+
+Run `python3 -m unittest tests.test_text_stats`. See the
+[recording and controls](../../bench/results/WORKSPACE.md#switching-count-providers)
+for the live editor and both gates.
+
 ## Terminal
 
 Run these commands from the project root. Relative paths use the caller's
@@ -96,8 +180,8 @@ changes exits unsuccessfully. Prefer standard input for private drafts.
 
 ## What is shared
 
-The [operator](../../harness/workspace.py) receives objects with four
-operations. A probe returns the latest revision, a size limit, remaining
+The [operator](../../harness/workspace.py) receives storage objects with
+four operations. A probe returns the latest revision, a size limit, remaining
 slots and evidence of service. A read returns the bytes of a revision.
 A put publishes a new numbered revision without replacing an earlier one.
 Closing releases the resource. The editor passes an immutable copy to

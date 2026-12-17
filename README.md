@@ -37,7 +37,15 @@ which provider can hold the next revision and reads the bytes back.
 [Linux walkthrough](worlds/native/README.md)
 
 On Windows, [build and open Positron-editor.exe](worlds/native/README.md#windows)
-for the same editor with local folder storage. The RV64 guest requires Linux.
+for the same editor with local folder storage. RV64 record storage requires Linux.
+
+**Count text** uses a local service by default. In the native editor you
+can [switch providers](worlds/native/README.md#count-text) while keeping
+the same note open. Try `./positron world native --service worlds/native/counter.py`
+on Linux, or run `cargo xtask build` and select **Hosted** to have the Rust
+operator run the count on the hosted gate. **RV64** uses the gate in QEMU.
+The [integration run](bench/results/WORKSPACE.md#switching-count-providers)
+covers Linux. The new Windows path still needs a live run.
 
 Run `./positron world tab --open` for the same operator in a browser tab.
 After the page loads, you can stop the server and keep working. Attach

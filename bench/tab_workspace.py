@@ -76,6 +76,10 @@ def exercise(browser, screenshot=None):
     key = "positron.note.v1.00000001"
     draft = page.locator("#draft")
     draft.fill(note)
+    page.locator("#stats").click()
+    expect(page.locator("#result")).to_have_text(
+        f"Local · {len(note)} characters · {len(note.splitlines())} lines"
+    )
     expect(page.locator("#route")).to_have_text("Attach storage")
     check(
         not storage(page, "local") and not storage(page, "session"), "Unrequested write"
@@ -106,6 +110,7 @@ def exercise(browser, screenshot=None):
     page.set_viewport_size({"width": 1152, "height": 760})
     other = note + "This line belongs to just this tab."
     draft.fill(other)
+    expect(page.locator("#result")).to_be_empty()
     page.locator("#save").click()
     expect(page.locator("#state")).to_have_text("Verified · Tab only · r1")
     check(storage(page, "session") == {key: other}, "Incorrect tab revision")
@@ -210,6 +215,10 @@ def exercise(browser, screenshot=None):
         "offline_page_requests": len(requests),
         "selection_preserved": True,
         "browser_revision_bytes": len(note.encode()),
+        "offline_local_count": {
+            "characters": len(note),
+            "lines": len(note.splitlines()),
+        },
         "session_revision_bytes": len(other.encode()),
         "session_survived_reload": True,
         "fresh_tab_recovered_browser_only": True,

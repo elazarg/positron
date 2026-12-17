@@ -7,10 +7,13 @@ from pathlib import Path
 from harness.workspace import Workspace
 
 from . import WINDOWS, attach, host
+from .service import select
 
 HELP = """set TEXT              replace the draft
 append TEXT           add a line
 show                  print the draft
+compute PROVIDER      choose local, hosted, rv64 or service PATH
+stats                 count characters and lines in this draft
 attach folder PATH    offer a revision directory
 attach vm IMAGE       offer a dedicated RV64 record image
 detach NAME           remove a provider, keep the draft
@@ -25,6 +28,8 @@ quit                  end this process (quit! discards edits)"""
 def status(workspace, data):
     print(host())
     print(f"Draft in RAM  /  {len(data)} bytes")
+    plan = workspace.statistics.plan(len(data))
+    print("Next count", plan.target, plan.reason, sep="  /  ")
     for name in workspace.stores:
         if name in workspace.failures:
             print(name, workspace.failures[name])
@@ -56,6 +61,15 @@ def terminal(workspace, commands, interactive):
                 text += ("\n" if text else "") + arg
             elif cmd == "show":
                 print(text)
+            elif cmd == "compute" and (not value or name == "service"):
+                select(workspace.statistics, name, value)
+                status(workspace, text.encode())
+            elif cmd == "stats":
+                plan, counts = workspace.statistics.measure(text.encode())
+                print(
+                    f"Counted by {plan.target}  /  {counts.characters} characters"
+                    f"  /  {counts.lines} lines  /  {plan.reason}"
+                )
             elif cmd == "attach" and value:
                 attach(workspace, name, Path(value))
                 status(workspace, text.encode())
@@ -115,6 +129,16 @@ def main(argv=None):
         "--folder", type=Path, help="Directory for numbered text revisions"
     )
     parser.add_argument("--vm", type=Path, help="Attach an optional RV64 record image")
+    compute = parser.add_mutually_exclusive_group()
+    compute.add_argument(
+        "--compute",
+        choices=("local", "hosted", "rv64"),
+        default="local",
+        help="Choose the text statistics provider (default local)",
+    )
+    compute.add_argument(
+        "--service", type=Path, help="Run a trusted text-stats/1 executable"
+    )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--terminal", action="store_true", help="Use line commands")
     mode.add_argument("--gui", action="store_true", help="Require a graphical display")
@@ -122,6 +146,7 @@ def main(argv=None):
         "--command", action="append", help="Run one line command (repeatable)"
     )
     args = parser.parse_args(argv)
+    provider = "service" if args.service else args.compute
     if WINDOWS and args.vm:
         parser.error("The RV64 guest requires Linux")
     workspace = Workspace()
@@ -144,11 +169,12 @@ def main(argv=None):
                 if args.gui:
                     raise RuntimeError("Cannot open a window") from exc
             else:
-                Editor(root, workspace, starts)
+                Editor(root, workspace, starts, provider, args.service)
                 root.mainloop()
                 return 0
         for name, path in starts.items():
             attach(workspace, name, path)
+        select(workspace.statistics, provider, args.service)
         return terminal(
             workspace,
             args.command or (prompt() if interactive else sys.stdin),

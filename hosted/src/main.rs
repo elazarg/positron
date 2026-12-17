@@ -96,7 +96,8 @@ fn main() -> Result<()> {
         None => io::stdin().is_terminal(),
         Some("shell") if args.len() == 1 => true,
         Some("verify") if args.len() == 1 => false,
-        Some("rv64" | "rv64-shell") if args.len() == 2 => {
+        Some("stats") if args.len() == 1 => return operator::stats(target, None),
+        Some("rv64" | "rv64-shell" | "rv64-stats") if args.len() == 2 => {
             target = Command::new(
                 env::var_os("QEMU_RISCV64").unwrap_or_else(|| "qemu-system-riscv64".into()),
             );
@@ -109,11 +110,16 @@ fn main() -> Result<()> {
                 "-machine", "virt", "-m", "128M", "-smp", "2", "-display", "none", "-monitor",
                 "none", "-serial", &uart, "-bios", "none", "-kernel", &args[1],
             ]);
+            if args[0] == "rv64-stats" {
+                // The operator owns stdio. The guest sees only the PXPT socket.
+                target.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null());
+                return operator::stats(target, listener);
+            }
             args[0] == "rv64-shell"
         }
         _ => {
             return Err(
-                "usage: positron [shell | verify | display (Windows) | gate | rv64 GATE_ELF | rv64-shell GATE_ELF]"
+                "usage: positron [shell | verify | stats | rv64-stats GATE_ELF | display (Windows) | gate | rv64 GATE_ELF | rv64-shell GATE_ELF]"
                     .into(),
             )
         }

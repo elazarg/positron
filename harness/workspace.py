@@ -36,6 +36,90 @@ class Plan:
 
 
 @dataclass(frozen=True)
+class Counts:
+    characters: int
+    lines: int
+
+
+def local_counts(data: bytes) -> Counts:
+    """Count Unicode scalar values and LF-terminated or final nonempty lines."""
+    return Counts(
+        len(data.decode()),
+        data.count(b"\n") + int(bool(data) and not data.endswith(b"\n")),
+    )
+
+
+@dataclass(frozen=True)
+class StatsOffer:
+    max_bytes: int
+    evidence: str
+
+
+class Counter(Protocol):
+    def probe(self) -> StatsOffer: ...
+    def count(self, data: bytes) -> Counts: ...
+    def close(self) -> None: ...
+
+
+class Statistics:
+    """One optional service, independent of storage and the live editor."""
+
+    def __init__(self):
+        self.name = "local"
+        self.provider: Counter | None = None
+        self.offer: StatsOffer | None = None
+
+    def attach(self, name: str, provider: Counter) -> None:
+        """Test the replacement with public samples before sending it a note."""
+        try:
+            offer = provider.probe()
+            sample = "A\n€".encode()
+            if not name or name == "local" or offer.max_bytes < len(sample):
+                raise ValueError("Invalid statistics offer")
+            for data in (b"", sample):
+                if provider.count(data) != local_counts(data):
+                    raise ValueError("Statistics probe disagreed with local counts")
+        except BaseException:
+            provider.close()
+            raise
+        previous = self.provider
+        self.provider, self.name, self.offer = provider, name, offer
+        if previous:
+            previous.close()
+
+    def close(self) -> None:
+        previous = self.provider
+        self.provider, self.name, self.offer = None, "local", None
+        if previous:
+            previous.close()
+
+    def plan(self, size: int) -> Plan:
+        if not self.offer:
+            return Plan("local", "In this process")
+        limit = self.offer.max_bytes
+        if size > limit:
+            return Plan(
+                "local", f"{size} bytes exceed the {self.name} limit of {limit}"
+            )
+        return Plan(self.name, f"{self.offer.evidence} · {limit} byte limit")
+
+    def measure(self, data: bytes) -> tuple[Plan, Counts]:
+        plan = self.plan(len(data))
+        expected = local_counts(data)
+        if plan.target == "local":
+            return plan, expected
+        assert self.provider is not None
+        try:
+            result = self.provider.count(data)
+            if result != expected:
+                raise ValueError("Statistics disagreed with local counts")
+        except Exception:
+            self.close()
+            raise
+        return plan, result
+
+
+@dataclass(frozen=True)
 class Snapshot:
     source: str
     revision: int
@@ -43,9 +127,10 @@ class Snapshot:
 
 
 class Workspace:
-    """The editor owns the draft. One operator serializes all storage operations."""
+    """The editor owns the draft. One operator serializes service calls."""
 
     def __init__(self):
+        self.statistics = Statistics()
         self.stores: dict[str, Store] = {}
         self.offers: dict[str, Offer] = {}
         self.failures: dict[str, str] = {}
@@ -73,6 +158,7 @@ class Workspace:
 
     def close(self) -> None:
         with ExitStack() as stack:
+            stack.callback(self.statistics.close)
             while self.stores:
                 _, store = self.stores.popitem()
                 stack.callback(store.close)

@@ -30,9 +30,11 @@
     </div>
     <article>
       <div class="toolbar">
-        <span class="small">Plain text</span>
+        <span><span class="small">Plain text</span>
+          <button id="stats" disabled>Count text</button></span>
         <span id="count">0 words</span>
       </div>
+      <output id="result" for="draft"></output>
       <textarea id="draft" spellcheck="false" autocomplete="off" aria-label="Note" autofocus
         placeholder="Untitled note"></textarea>
       <footer role="status"><span id="feedback">Loading the operator in this tab…</span></footer>

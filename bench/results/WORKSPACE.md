@@ -32,6 +32,59 @@ readback. Failure cases use a test store. The live exercise used one
 host and a temporary disk. It did not remove host power, transfer a
 process or run a physical machine as the provider.
 
+## Switching count providers
+
+On 17 December 2026 the [Tk exercise](../native_workspace.py) continued
+with the 93-byte guest revision still open. The [recording](workspace/linux.json)
+shows the menu choice, the count displayed and the external providers'
+advertised byte limits. Two runs produced identical JSON. The service
+tests and the editor used synthetic text.
+
+| Provider in order | Advertised limit | Characters | Lines |
+| --- | ---: | ---: | ---: |
+| Local workspace | — | 93 | 3 |
+| [Independent Python process](../../worlds/native/counter.py) | 4,096 | 93 | 3 |
+| [Hosted gate](../../hosted/README.md#text-statistics) | 65,536 | 93 | 3 |
+| RV64 gate in QEMU | 65,536 | 93 | 3 |
+| Local workspace | — | 93 | 3 |
+
+Each switch preserved the selected text, the verified revision and the
+next save destination. During a second hosted count the test inserted
+another character before Tk handled the reply. The editor discarded the
+old count and kept the edit dirty. The test removed that character
+before continuing. The guest holding the revision and the guest doing
+the count were separate processes.
+
+The [service tests](../../tests/test_text_stats.py) sent a four-byte
+character across a PXPT chunk boundary and counted 65,536 line feeds
+on both gates. At 65,537 bytes the workspace chose local execution
+without advancing the external request number. A later short request
+used the same service. Synthetic controls cover a failed replacement,
+wrong counts, bad framing, stale replies and a process that never greeted
+the client. The [Rust tests](../../hosted/tests/gate.rs) also sent invalid
+UTF-8, a sequence gap, a short header, a short body and an oversize length.
+
+Repeat with the Linux prerequisites above, the [gate build](../../hosted/README.md)
+and QEMU. The earlier native command runs the storage exercise alone.
+
+```sh
+cargo xtask check
+python3 -m tools.ci_tests tests.test_text_stats
+xvfb-run -a python3 -m bench.native_workspace --services
+```
+
+The [Chrome recording](workspace/chrome.json) now includes a local count
+of the 148-byte multilingual note, 139 characters and five lines with
+the server down. The operator source hashes match across both rerun
+exercises. The browser has only the in-process provider. All external
+results were checked locally. This measures agreement and continuity.
+It gives no throughput, isolation or physical-board result.
+
+On Linux, `cargo check --locked --manifest-path hosted/Cargo.toml --target
+x86_64-pc-windows-gnu --all-targets` passed with the corresponding Rust
+target installed. The new Windows service and packaged editor combination
+has yet to run on Windows.
+
 ## Chrome
 
 On 17 December 2026 the [browser exercise](../tab_workspace.py) ran

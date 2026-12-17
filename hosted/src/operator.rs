@@ -8,6 +8,9 @@ use std::{
     time::{Duration, Instant},
 };
 
+mod stats;
+pub use stats::stats;
+
 const CODE: u64 = 0x8020_0000;
 const OUTPUT: u64 = CODE + 4096;
 // addi a0,zero,0; beq a1,zero,done; add a0,a0,a1; addi a1,a1,-1;
@@ -22,6 +25,9 @@ struct Operator {
     out: Box<dyn Write>,
     tag: u32,
     hart: u32,
+    version: u16,
+    harts: u32,
+    console: bool,
 }
 impl Drop for Operator {
     fn drop(&mut self) {
@@ -73,6 +79,9 @@ impl Operator {
             out,
             tag: 0,
             hart: 0,
+            version: 0,
+            harts: 0,
+            console: false,
         };
         let (frame, hello) = op.packet()?;
         if frame.kind != EVENT
@@ -84,16 +93,22 @@ impl Operator {
             return Err("expected a PXPT v2 HELLO".into());
         }
         op.hart = get32(&hello, 8);
-        println!(
-            "POSITRON  /  PXPT v2  /  gate {}  /  {} hart(s)",
-            get16(&hello, 2),
-            get32(&hello, 4)
-        );
+        op.version = get16(&hello, 2);
+        op.harts = get32(&hello, 4);
+        if op.hart >= op.harts {
+            return Err("invalid boot hart".into());
+        }
         let (reply, detail) = op.request(POKE, &memory(get64(&hello, 16), 1, &[0]))?;
         if reply.kind != NAK || reply.op != NAK_GATE_RANGE || detail != hello[16..24] {
             return Err("gate protection check failed".into());
         }
         Ok(op)
+    }
+    fn describe(&self) {
+        println!(
+            "POSITRON  /  PXPT v2  /  gate {}  /  {} hart(s)",
+            self.version, self.harts
+        );
     }
     fn packet(&self) -> Result<Packet> {
         Ok(self.input.recv_timeout(Duration::from_secs(8))?)
@@ -105,7 +120,7 @@ impl Operator {
         // is waiting for input. Its event precedes the next reply.
         let (f, b) = loop {
             let (f, b) = self.packet()?;
-            if f.kind == EVENT && f.op == EV_TRAP && b.len() == 32 + SNAPSHOT_LEN {
+            if self.console && f.kind == EVENT && f.op == EV_TRAP && b.len() == 32 + SNAPSHOT_LEN {
                 println!(
                     "Trap {} at {:#x}, value {:#x}",
                     get64(&b, 8),
@@ -157,8 +172,8 @@ impl Operator {
     fn snapshot(&mut self, op: u16) -> Result<Vec<u8>> {
         self.call(op, &self.hart.to_le_bytes(), SNAPSHOT_LEN)
     }
-    fn sum(&mut self, n: u64) -> Result<u64> {
-        self.install(&SUM)?;
+    // Both workloads leave their answer in a0 and the output word, then break.
+    fn execute(&mut self, n: u64, breakpoint: u64) -> Result<u64> {
         self.call(POKE, &memory(OUTPUT, 8, &[0xff; 8]), 0)?;
         self.run(n)?;
         let (f, trap) = self.packet()?;
@@ -167,7 +182,7 @@ impl Operator {
             || trap.len() != 32 + SNAPSHOT_LEN
             || get32(&trap, 0) != self.hart
             || get64(&trap, 8) != 3
-            || get64(&trap, 24) != CODE + 24
+            || get64(&trap, 24) != breakpoint
         {
             return Err(format!(
                 "expected breakpoint, got op {} with {:02x?}",
@@ -179,15 +194,17 @@ impl Operator {
         let regs = self.snapshot(REGS)?;
         let parked = self.snapshot(PARK)?;
         let ram = self.call(PEEK, &memory(OUTPUT, 8, &[]), 8)?;
+        let answer = get64(&ram, 0);
+        if [get64(&trap, 32 + 80), get64(&regs, 80), get64(&parked, 80)] != [answer; 3] {
+            return Err("trap, registers and RAM disagree".into());
+        }
+        Ok(answer)
+    }
+    fn sum(&mut self, n: u64) -> Result<u64> {
+        self.install(&SUM)?;
         let expected = n * (n + 1) / 2;
-        if [
-            get64(&trap, 32 + 80),
-            get64(&regs, 80),
-            get64(&parked, 80),
-            get64(&ram, 0),
-        ] != [expected; 4]
-        {
-            return Err("trap, registers or RAM did not match the expected sum".into());
+        if self.execute(n, CODE + 24)? != expected {
+            return Err("unexpected sum".into());
         }
         println!("sum 1..{n} = {expected}  /  breakpoint, registers and RAM verified");
         Ok(expected)
@@ -215,6 +232,7 @@ fn memory(addr: u64, len: usize, data: &[u8]) -> Vec<u8> {
 #[cfg(windows)]
 pub fn display(target: Command, once: bool) -> Result<()> {
     let mut op = Operator::connect(target, None)?;
+    op.describe();
     crate::windows::show(|n| op.sum(n), once)
 }
 
@@ -224,6 +242,8 @@ pub fn operate(
     interactive: bool,
 ) -> Result<()> {
     let mut op = Operator::connect(target, listener)?;
+    op.console = interactive;
+    op.describe();
     op.sum(100)?;
     op.reclaim()?;
     op.sum(10)?;

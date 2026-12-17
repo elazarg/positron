@@ -49,7 +49,7 @@ function render() {
       section.querySelector(".load").disabled = !offer.head;
     }
   }
-  byId("refresh").disabled = save.disabled = false;
+  byId("refresh").disabled = byId("stats").disabled = save.disabled = false;
   save.textContent = pending ? "Check save" : plan.target ? "Save revision" :
     !stores[browser] ? "Attach browser storage" : "Check storage";
   if (plan.target) {
@@ -86,6 +86,7 @@ async function run(action, name = "") {
           return;
         }
         draft.value = item.text;
+        byId("result").textContent = "";
       }
       last = item;
       const message = item.text === draft.value ? "Verified" : "Verified an earlier draft on";
@@ -115,7 +116,17 @@ function publish() {
   return run("refresh");
 }
 
-draft.addEventListener("input", render);
+draft.addEventListener("input", () => {
+  byId("result").textContent = "";
+  render();
+});
+byId("stats").onclick = () => {
+  const {source, characters, lines} = JSON.parse(operator.count(draft.value));
+  const amount = (n, unit) => n + " " + unit + (n === 1 ? "" : "s");
+  byId("result").textContent = [
+    source === "local" ? "Local" : source, amount(characters, "character"), amount(lines, "line"),
+  ].join(" · ");
+};
 byId("refresh").onclick = () => run("refresh");
 save.onclick = publish;
 for (const section of resources) {
