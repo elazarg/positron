@@ -3,6 +3,10 @@
 This directory contains process/runtime glue above the POSITRON operator shell.
 It does not add machine verbs or authority.
 
+The [resident controller experiment](RESIDENT.md) proposes a blind E3
+comparison and a physical test of supervisor replacement on the Predator.
+The first physical test can use the existing generation 10 dashboard.
+
 ## Persistent machine bridge
 
 `opctl.py serve` owns one shell session and one QEMU machine behind a Unix

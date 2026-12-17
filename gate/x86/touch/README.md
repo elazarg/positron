@@ -52,6 +52,14 @@ grant signing authority. The initial EFI image and its medium must be
 trusted. An attacker able to replace the boot files can replace that trust
 anchor on the next boot.
 
+**Predator lab policy.** The owner allows the controller to sign arbitrary
+native experiments on this dedicated laptop. The ThinkPad account that
+runs the controller can use the private key directly. A signature proves
+use of the key and carries no per-build human approval or machine identity.
+Provision a separate key for any other target. The
+[resident controller plan](../../../bench/operator/RESIDENT.md)
+describes how to test this boundary using disposable keys.
+
 Use the ThinkPad's microphone only during a requested pairing window.
 Start this command while the target is advertising. Audio stays in memory.
 Choose an unused session file for each boot.

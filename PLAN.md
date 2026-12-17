@@ -6,6 +6,10 @@ Ordering rule (from DESIGN.md §14): **research risk first, engineering risk las
 
 ## Immediate work
 
+Start with the [resident controller experiment](#resident-controller).
+It brings the physical dashboard into order 3 below and tests the revised
+supervisor against the external reference before moving decisions on board.
+
 The [combined review of `e2e675a`](REVIEW.md) reopened the implementation
 claim that the operator can always recover: the default RV64 layout could
 lose the port or timer, and several controllers could give the next worker
@@ -85,6 +89,29 @@ Track each repair with its reproducer, positive and negative controls,
 and remaining assumptions. Keep the original evidence available when
 superseding a result. The milestone sections below retain the historical
 sequence and longer-term experiments.
+
+## Resident controller
+
+[Experiment plan and acceptance tests](bench/operator/RESIDENT.md) ·
+**Ganglion** is the working name. The goal is to teach one useful behavior
+while the user works, keep it through a disconnect, then replace the
+controller without losing the interaction. Try a mouse disappearing
+mid-drag while the user compares two devices. Keep the selection, preserve
+the recent graph and let the user finish with the pad.
+
+- [x] Record the owner's delegation for native experiments on this
+  dedicated Predator. The existing ThinkPad lab key remains available
+  to the controller. Restriction to this machine is operational.
+- [ ] Test the signing scope with disposable keys. In parallel, run
+  fixed, scripted and blind model arms of E3 on the repaired supervisor.
+  Keep the exposed pilots separate.
+- [ ] Connect that supervisor to the running generation 10 dashboard.
+  Start with one activity log entry, one lost reply and a fresh reader.
+  Prove that the scorer distinguishes a receipt from a visible result.
+- [ ] Use the same task to test a live rule, disconnected diagnosis,
+  mouse removal, touchpad fallback and resident replacement. Compare a
+  tuned fixed policy and record every manual intervention. Keep new
+  peripheral families behind these tests.
 
 ## One-shot hardware experiment
 
@@ -674,8 +701,10 @@ drove a wired USB mouse on its first execution. Motion and press were
 visible. [Generation 10](bench/results/X86-BLE.md#cached-views-and-precision-input)
 released and restarted the wired mouse across a live update. The first
 timed return to the map took 6.2 ms. The pad registered 15 taps and
-22 physical presses. Next check physical mouse detach and a signed
-release on SanDisk reinsertion. Repeat the combined startup on a cold boot.
+22 physical presses. Start the [supervisor test](#resident-controller)
+on this runtime. Test physical mouse detach before using the second
+USB slot for a signed release on SanDisk reinsertion. Repeat the
+combined startup on a cold boot.
 The CPU advertises performance counters. Reading event counts and
 recovering from a failed counter access remain open. Keep the radio,
 verifier and local takeover fixed for these trials.

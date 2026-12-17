@@ -435,7 +435,7 @@ for the ThinkPad. Notes and the full parser stay there. The protocol,
 EFI image and trusted code budget stay unchanged.
 
 **Live x86 runtime.** The [touchpad image](gate/x86/touch/README.md)
-separates a resident receiver from an owner-signed native runtime. The
+separates a resident receiver from a signed native runtime. The
 receiver owns the radio, update slots, keyboard decoding, local takeover
 and the public key read at boot. It schedules calls to the active runtime
 for ticks, keys, auxiliary bytes, actions and reports. The runtime supplies
@@ -451,6 +451,13 @@ The signature uses SHA-256 and the complete [RFC 8017 §9.2 encoding](https://ww
 with exponent 65537. The operator's ordinary packet MAC cannot authorize
 a new binary. Signed code can be copied and replayed on another boot
 with the same release authority. The minimum generation resets on reboot.
+
+For the dedicated Predator the owner delegates signing of arbitrary
+native experiments to the ThinkPad controller. Its account holds the
+private lab key. The signature establishes use of the delegated key.
+Individual builds need no further owner approval. The signed fields
+do not identify a target laptop. Keep this authority confined to the
+lab by controlling where the public key is provisioned.
 
 The receiver checks the complete release before calling its startup
 function in the inactive 32 KiB RAM bank. The old code and private runtime
@@ -594,6 +601,13 @@ by role. The gate neither knows nor cares how it was produced. The operator may
 also synthesize new reflexes while running; candidate construction and learning
 remain operator work until a bounded artifact passes its workshop and assurance
 checks and is installed into the world.
+
+The proposed [resident controller experiment](bench/operator/RESIDENT.md)
+uses **Ganglion** as a working name for replaceable operator code that
+maintains local evidence, chooses probes and checks their effects.
+It can delegate fast responses to installed reflexes. The first response
+to a novel request keeps its existing name, [Instinct](#510-improvisation).
+The controller is optional and adds no gate role.
 
 ### 5.2 Recipes: cargo, not kernel
 
