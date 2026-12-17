@@ -54,8 +54,10 @@ Order 3 and the research row are in progress.
   locally. Recorded transitions replay through the Lean model with
   `python3 -m tools.conformance corpus`. Not done: any run on the
   BeagleV-Fire, a storm test of the PLIC drain loop, and DMA confinement.
-- **1b, done.** CI requires the gate boot suite, builds three EFI variants
-  and boots the self-test, Bluetooth model and unknown-radio fallback in TCG. The servo failure has
+- **1b, done.** CI requires the gate boot suite, builds four EFI variants
+  and boots the self-test, touch dashboard, Bluetooth model and unknown-radio
+  fallback in TCG. The [test cleanup check](README.md#test-coverage) covers
+  serial captures and resident observer logs. The servo failure has
   [three reproduced causes](bench/results/ADAPTIVE-SERVO-v0.md): a harness
   that slept without reading the port, a learner that faulted on exactly
   one ticket, and a handler that recorded the wrong ticket. With all three

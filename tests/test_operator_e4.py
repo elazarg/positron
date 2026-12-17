@@ -569,6 +569,9 @@ class ShadowBehaviour(unittest.TestCase):
         self.shadow = resident.Shadow(
             link, {"hart": 4}, self.tmp / "resident.jsonl", variant="scripted",
             generation=lambda: self.generation[0], deadline_s=0.05)
+        # Shadow.close() drains pending work and is itself under test.
+        # Only close the stream here, before removing its directory.
+        self.addCleanup(self.shadow._log.close)
         self.shadow.HOLD_S = 0  # the hold has a test of its own
         self.observations = repertoire()["wait window (healthy)"][0]["observations"]
 

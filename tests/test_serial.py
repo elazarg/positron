@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import select
 import socket
+import tempfile
 import termios
 import threading
 import time
@@ -153,6 +154,7 @@ class TestSerialWire(unittest.TestCase):
 
 class TestPhysicalGatePort(unittest.TestCase):
     def test_a_physical_hello_uses_the_existing_framed_protocol(self):
+        workdir = self.enterContext(tempfile.TemporaryDirectory())
         master, slave, path = _pty()
         body = codec.encode_event(
             schema.Event.HELLO,
@@ -172,7 +174,7 @@ class TestPhysicalGatePort(unittest.TestCase):
         thread = threading.Thread(target=boot_board)
         thread.start()
         rig = GatePortRig(GatePortConfig(
-            serial_path=path, timeout=1.0, keepalive_s=0.0,
+            serial_path=path, workdir=workdir, timeout=1.0, keepalive_s=0.0,
         ))
         try:
             got = rig.hello()

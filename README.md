@@ -291,11 +291,21 @@ away — it is the permanent workshop (DESIGN §5.3).
 
 The [workflow](.github/workflows/ci.yml) reports current host test totals
 and skips, runs the RV64 gate boot suite with skips treated as failures,
-and builds all three EFI images. It boots the x86 self-test and the
-Bluetooth experiment with a simulated controller under TCG.
+and builds four EFI images. It boots the x86 self-test, Bluetooth and
+touch dashboard experiments under TCG.
 Run `python3 -m tools.ci_tests tests.test_gate_boot` after building.
 The [historical host result](bench/results/suite-765301f.json) is tied
 to its own revision. Its skips count toward the discovered total.
+
+To check test cleanup in isolation, run the following from the repository
+root. Expect no resource warnings and an empty temporary directory.
+
+```sh
+scratch=$(mktemp -d) &&
+TMPDIR="$scratch" python3 -W always::ResourceWarning -m unittest \
+  tests.test_serial.TestPhysicalGatePort tests.test_operator_e4.ShadowBehaviour &&
+rmdir "$scratch"
+```
 
 ## Prerequisites
 
