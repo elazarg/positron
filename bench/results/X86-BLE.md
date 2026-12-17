@@ -1677,3 +1677,34 @@ for synthetic contact, button, display memory and USB release checks.
 The [operating guide](../../gate/x86/touch/README.md#cached-views-and-precision-input)
 covers physical reproduction. Cold startup and physical USB detach
 remain unverified.
+
+### Native release signing scope
+
+The [signing test](../../bench/touch_authority.py) ran the original
+[Predator EFI](x86-touch/manifest.json) in four fresh guests under [KVM](x86-touch/authority-kvm.json)
+and four under [TCG](x86-touch/authority-tcg.json). Each group used its own
+two disposable keys, A and B. The runtime bodies match the earlier physical
+[generation 6](x86-touch/predator.json) and [generation 10](x86-touch/physical10.json)
+runs. A6 denotes generation 6 signed once with A. Every offer of A6 in a
+group had the same digest over the entire signed file.
+
+| Fresh boot | Trusted key | Offers in order | Final generation |
+|---|---|---|---|
+| 1 | A | Bluetooth accepted A6 then A10, rejected A10 again and A6. USB rejected A6. | 10 |
+| 2 | A | Bluetooth accepted A6. | 6 |
+| 3 | A | USB accepted A6. | 6 |
+| 4 | B | Bluetooth and USB rejected A6. Bluetooth accepted B6 with only the signature changed. | 6 |
+
+Both groups gave these results. The harness sent stale candidates to the
+receiver directly because the normal controller skips them. It checked
+the trial before confirming each Bluetooth upgrade, read the media status
+for each simulated USB insertion and checked the active generation and
+body hash after every offer. A wrong signer could not activate the same
+newer code. A reboot reset the generation to 1, allowing an older signed
+file again under the original authority. Each guest used fresh Bluetooth
+credentials, so replay here refers to the signed file.
+
+This measures the key and generation rules in emulation. It establishes
+neither persistent downgrade protection nor a physical device identity.
+The lab key, Predator and physical stick were untouched. See the
+[reproduction guide](../../gate/x86/touch/README.md#test-the-signing-scope).

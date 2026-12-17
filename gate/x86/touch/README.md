@@ -315,3 +315,25 @@ volatile. Reboot returns to the boot image. The signer is trusted with
 native privileges. A bad release can hang the CPU or change a device
 before rollback. A power cycle may be needed. The signed format provides
 authenticity, not isolation, and has had no independent security review.
+
+## Test the signing scope
+
+Use the [original receiver build prerequisites](#dedicated-screen) with
+OpenSSL, OVMF, QEMU and a checkout containing commit `db35776`. Run from
+the repository root. The KVM command requires an available KVM device.
+
+```sh
+python3 -m bench.touch_authority --accel tcg
+python3 -m bench.touch_authority --accel kvm
+python3 -m unittest tests.test_touch_authority tests.test_x86_touch
+```
+
+Each run creates two disposable signing keys and four fresh guests.
+It sends the same signed release over modeled Bluetooth and read-only
+USB media, changes the trusted key on the last boot and checks the running
+generation and digest. The [recorded runs](../../../bench/results/X86-BLE.md#native-release-signing-scope)
+show an older release rejected within a boot and accepted again on a
+fresh boot under the same key. The tests check the recorded decisions,
+package reuse and agreement with the published physical runtime digests.
+Key fingerprints and signed file hashes change on each run. No paired
+laptop, lab key or removable drive is needed.

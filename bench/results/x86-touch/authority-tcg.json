@@ -1,0 +1,198 @@
+{
+  "accel": "tcg",
+  "receiver": "db35776351f267945e61929603cb639f5584fa1b",
+  "efi_sha256": "acca36de28110c0c75bc3bfd775c9824063c3681b75e2c44992a4c2709ce81c1",
+  "modulus_sha256": {
+    "A": "d3015994f58be71a1c2b71cf07c99879fe28dea9cd9866443727849152052ad6",
+    "B": "5c5f7364a71f4d182d0963a5789948b88c2c7fe7585ff1da53ec7158d0ae9982"
+  },
+  "headers": {
+    "A6": "504f534c49564531060000001c10000000000000000000004f253b0303dc4710706c92fc796af4162c02a6bc9afd8ff967297ddaae9ad801",
+    "A10": "504f534c495645310a000000a73800000000000000000000e781ec3d909dcd9773afe59281b2050ddce3d76592561e37cc923f42903dc9b1",
+    "B6": "504f534c49564531060000001c10000000000000000000004f253b0303dc4710706c92fc796af4162c02a6bc9afd8ff967297ddaae9ad801"
+  },
+  "boots": [
+    {
+      "trusted": "A",
+      "initial": {
+        "media": 0,
+        "generation": 1,
+        "trial": 0,
+        "staged": 0,
+        "enabled": 1,
+        "digest": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "attempts": [
+        {
+          "operation": "ble:A6",
+          "signed_sha256": "aabc888cb7c45e27c42ebaddbcb9cb8aa76a4150ece80a8deb5fb60ee314fc15",
+          "accepted": true,
+          "after": {
+            "media": 0,
+            "generation": 6,
+            "trial": 0,
+            "staged": 0,
+            "enabled": 1,
+            "digest": "4f253b0303dc4710706c92fc796af4162c02a6bc9afd8ff967297ddaae9ad801"
+          }
+        },
+        {
+          "operation": "ble:A10",
+          "signed_sha256": "1b3ef382e36120f2d4541b871de0b9a04ab71d69fcebc66a11bf6dffb030582a",
+          "accepted": true,
+          "after": {
+            "media": 0,
+            "generation": 10,
+            "trial": 0,
+            "staged": 0,
+            "enabled": 1,
+            "digest": "e781ec3d909dcd9773afe59281b2050ddce3d76592561e37cc923f42903dc9b1"
+          }
+        },
+        {
+          "operation": "ble:A10",
+          "signed_sha256": "1b3ef382e36120f2d4541b871de0b9a04ab71d69fcebc66a11bf6dffb030582a",
+          "accepted": false,
+          "after": {
+            "media": 0,
+            "generation": 10,
+            "trial": 0,
+            "staged": 0,
+            "enabled": 1,
+            "digest": "e781ec3d909dcd9773afe59281b2050ddce3d76592561e37cc923f42903dc9b1"
+          }
+        },
+        {
+          "operation": "ble:A6",
+          "signed_sha256": "aabc888cb7c45e27c42ebaddbcb9cb8aa76a4150ece80a8deb5fb60ee314fc15",
+          "accepted": false,
+          "after": {
+            "media": 0,
+            "generation": 10,
+            "trial": 0,
+            "staged": 0,
+            "enabled": 1,
+            "digest": "e781ec3d909dcd9773afe59281b2050ddce3d76592561e37cc923f42903dc9b1"
+          }
+        },
+        {
+          "operation": "usb:A6",
+          "signed_sha256": "aabc888cb7c45e27c42ebaddbcb9cb8aa76a4150ece80a8deb5fb60ee314fc15",
+          "accepted": false,
+          "after": {
+            "media": 11,
+            "generation": 10,
+            "trial": 0,
+            "staged": 0,
+            "enabled": 1,
+            "digest": "e781ec3d909dcd9773afe59281b2050ddce3d76592561e37cc923f42903dc9b1"
+          }
+        }
+      ]
+    },
+    {
+      "trusted": "A",
+      "initial": {
+        "media": 0,
+        "generation": 1,
+        "trial": 0,
+        "staged": 0,
+        "enabled": 1,
+        "digest": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "attempts": [
+        {
+          "operation": "ble:A6",
+          "signed_sha256": "aabc888cb7c45e27c42ebaddbcb9cb8aa76a4150ece80a8deb5fb60ee314fc15",
+          "accepted": true,
+          "after": {
+            "media": 0,
+            "generation": 6,
+            "trial": 0,
+            "staged": 0,
+            "enabled": 1,
+            "digest": "4f253b0303dc4710706c92fc796af4162c02a6bc9afd8ff967297ddaae9ad801"
+          }
+        }
+      ]
+    },
+    {
+      "trusted": "A",
+      "initial": {
+        "media": 0,
+        "generation": 1,
+        "trial": 0,
+        "staged": 0,
+        "enabled": 1,
+        "digest": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "attempts": [
+        {
+          "operation": "usb:A6",
+          "signed_sha256": "aabc888cb7c45e27c42ebaddbcb9cb8aa76a4150ece80a8deb5fb60ee314fc15",
+          "accepted": true,
+          "after": {
+            "media": 12,
+            "generation": 6,
+            "trial": 0,
+            "staged": 0,
+            "enabled": 1,
+            "digest": "4f253b0303dc4710706c92fc796af4162c02a6bc9afd8ff967297ddaae9ad801"
+          }
+        }
+      ]
+    },
+    {
+      "trusted": "B",
+      "initial": {
+        "media": 0,
+        "generation": 1,
+        "trial": 0,
+        "staged": 0,
+        "enabled": 1,
+        "digest": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "attempts": [
+        {
+          "operation": "ble:A6",
+          "signed_sha256": "aabc888cb7c45e27c42ebaddbcb9cb8aa76a4150ece80a8deb5fb60ee314fc15",
+          "accepted": false,
+          "after": {
+            "media": 0,
+            "generation": 1,
+            "trial": 0,
+            "staged": 0,
+            "enabled": 1,
+            "digest": "0000000000000000000000000000000000000000000000000000000000000000"
+          }
+        },
+        {
+          "operation": "usb:A6",
+          "signed_sha256": "aabc888cb7c45e27c42ebaddbcb9cb8aa76a4150ece80a8deb5fb60ee314fc15",
+          "accepted": false,
+          "after": {
+            "media": 11,
+            "generation": 1,
+            "trial": 0,
+            "staged": 0,
+            "enabled": 1,
+            "digest": "0000000000000000000000000000000000000000000000000000000000000000"
+          }
+        },
+        {
+          "operation": "ble:B6",
+          "signed_sha256": "dd10490a92b78a7a7c05723b33b4b3d68bc16f41a101e64bd60a858acb1db89f",
+          "accepted": true,
+          "after": {
+            "media": 11,
+            "generation": 6,
+            "trial": 0,
+            "staged": 0,
+            "enabled": 1,
+            "digest": "4f253b0303dc4710706c92fc796af4162c02a6bc9afd8ff967297ddaae9ad801"
+          }
+        }
+      ]
+    }
+  ]
+}

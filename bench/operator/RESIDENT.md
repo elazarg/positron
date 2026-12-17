@@ -38,8 +38,9 @@ recovery path. Keep secrets and raw user input out of published evidence.
 This scope is an operating agreement. The [signed header](../../tools/live_x86.py)
 has no target identity. Anyone able to use that account can authorize
 native code, and any receiver trusting the same public key can accept it.
-Generation checks reset on reboot. Test different-key rejection and
-same-key cross-boot replay with disposable keys. Keep this key off any
+[Eight QEMU boots](../results/X86-BLE.md#native-release-signing-scope)
+with disposable keys verified different-key rejection and same-key
+replay after reboot over Bluetooth and USB. Keep the lab key off any
 other trust list. An owner-only deployment would need an independent
 signer and approval path. See [NIST's code signing guidance](https://nvlpubs.nist.gov/nistpubs/CSWP/NIST.CSWP.01262018.pdf#page=10).
 

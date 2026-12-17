@@ -102,8 +102,10 @@ the recent graph and let the user finish with the pad.
 - [x] Record the owner's delegation for native experiments on this
   dedicated Predator. The existing ThinkPad lab key remains available
   to the controller. Restriction to this machine is operational.
-- [ ] Test the signing scope with disposable keys. In parallel, run
-  fixed, scripted and blind model arms of E3 on the repaired supervisor.
+- [x] [Test signing scope](bench/results/X86-BLE.md#native-release-signing-scope)
+  with disposable keys. Eight QEMU boots confirmed key rejection and
+  acceptance of a superseded release after reboot with the same key.
+- [ ] Run fixed, scripted and blind model arms of E3 on the repaired supervisor.
   Keep the exposed pilots separate.
 - [ ] Connect that supervisor to the running generation 10 dashboard.
   Start with one activity log entry, one lost reply and a fresh reader.
