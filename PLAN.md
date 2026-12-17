@@ -64,9 +64,12 @@ with the GTX 1660 Ti. The [display experiment](bench/results/DISPLAYS.md)
 passed on Windows and two virtual UEFI outputs. The [SanDisk readback](bench/results/DISPLAYS.md#sandisk-readback)
 also passed in QEMU. The [Predator boot](bench/results/DISPLAYS.md#predator-boot)
 showed one framebuffer on the internal panel and no POSITRON output
-over HDMI. The [original receiver is back on the SanDisk](bench/results/DISPLAYS.md#receiver-restored).
-After the reboot the Predator confirmed the generation 13 dashboard
-and reported touchpad input over Bluetooth.
+over HDMI. After [restoring the receiver](bench/results/DISPLAYS.md#receiver-restored),
+the Predator ran generation 13 from a Bluetooth upload. The SanDisk now
+includes a [bootable dashboard](bench/results/DISPLAYS.md#dashboard-boot).
+KVM and TCG reached generation 13 without a peer. Repeat on the Predator
+with the usual wired mouse. Check local typing, both pointers and the
+Wi-Fi card before and after a fresh operator connection.
 Treat HDMI as optional. Keep the internal desktop, local input and Bluetooth
 control usable with no external monitor or a failed display probe. Check
 firmware monitor identification independently of active graphics modes

@@ -167,3 +167,45 @@ python3 -m bench.dashboard_handoff "$out/tcg" --generation 13 --accel tcg
 python3 -m unittest tests.test_cockpit tests.test_cockpit_focus tests.test_precision tests.test_cockpit_screen
 python3 -m unittest tests.test_dashboard_handoff tests.test_cockpit_witness
 ```
+
+## Dashboard boot
+
+On 18 December 2026 the ThinkPad installed the [dashboard boot image](../../gate/x86/touch/README.md#dashboard-boot)
+on the POSITRON SanDisk. The [readback record](x86-touch/dashboard-boot.json)
+binds the two guest runs to the installed 105,472-byte EFI. After a
+read-only remount its SHA-256 matched the build. The 67,584-byte
+`EFI/POSITRON/TOUCH1.EFI` still matched the old receiver. Only
+`EFI/BOOT/BOOTX64.EFI` changed. The volume retained its public key,
+pairing material, artwork and firmware.
+
+The new receiver identifies itself as `5a7f0298b0a05c99`. Its build
+reproduces the original receiver from Git, checks the dashboard and
+USB symbol offsets against that layout, and packages the measured
+driver 6 and generation 13 bodies. Only the controller signs them.
+The initial frame uses the same layout protocol as a live upload.
+The receiver, distinct sources of both releases, mouse and startup
+code total 3,994 lines under the Stage II count.
+
+![Generation 13 before pairing in QEMU TCG](x86-touch/dashboard-boot.png)
+
+Both KVM and TCG booted the readback on a 1920 × 1080 virtual panel.
+Before a peer connected, Tab changed the map to the performance view
+and back. The restored map pixels matched the original panel in each
+guest and agreed between accelerators. After F2 and authentication, the
+receiver reported the measured generation 13 digest, one complete frame,
+zero staged bytes and no trial. Key 6 selected Wi-Fi. Esc switched to
+local typing and back. The [progress writer](../../protocols/progress.md)
+posted a synthetic Wi-Fi observation and read it back after a reconnect.
+A second boot with a different public key retained generation 1 with no
+trial or staged bytes. The recovery file was never loaded in those tests.
+
+In an additional KVM boot of the readback, F2 opened the private
+pairing screen. With no peer, the map matched its initial pixels 31 seconds
+later. Ctrl+Alt+Del then left the map and showed no readable pairing key.
+
+Repeat the [guest and readback checks](../../gate/x86/touch/README.md#dashboard-boot)
+with the same toolchain. Disposable keys change the EFI digest. Neither
+guest had the Predator's I2C pad or wired mouse. A native test modeled a
+matching pad, a different product, a wake error and a refused frame.
+The new physical boot, automatic audio pairing and both pointing devices
+still need checking on the Predator. The earlier HDMI result stands.

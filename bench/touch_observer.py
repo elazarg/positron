@@ -3,10 +3,8 @@
 import argparse
 import asyncio
 import json
-import subprocess
 import tempfile
 from contextlib import asynccontextmanager
-from hashlib import sha256
 from pathlib import Path
 from unittest.mock import patch
 
@@ -15,97 +13,10 @@ from harness import x86_ble as ble
 from harness import x86_boot
 from harness import x86_touch as touch
 from harness.cockpit import render
-from tools import build_x86 as build
 from tools import live_x86, touch_observer, x86_media
+from tools.touch_receiver import RECEIVER, rebuild
 
-RECEIVER = "db35776351f267945e61929603cb639f5584fa1b"
-
-
-def rebuild(tmp):
-    """Rebuild the pinned first receiver without changing the current checkout."""
-    record = json.loads(touch_observer.MANIFEST.read_text())
-    source = tmp / "source"
-    for name, digest in record["sources"].items():
-        data = subprocess.check_output(
-            ["git", "show", f"{RECEIVER}:gate/x86/{name}"], cwd=build.ROOT
-        )
-        check(sha256(data).hexdigest() == digest, "Source archive mismatch")
-        target = source / name
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(data)
-    flags = (
-        *build.FLAGS,
-        "-DTOUCH_BOOT",
-        "-DPOS_VERSION=1",
-        "-DBLE_BOOT",
-        f'-DBLE_SOURCE_ID="{build.source_id(record["sources"])}"',
-    )
-    objects = []
-    for unit in build.TOUCH_UNITS:
-        objects.append(Path(unit).name + ".obj")
-        extra = ["-Oz"] if unit == "touch/control.c" else []
-        subprocess.run(
-            [
-                build.compiler(),
-                *flags,
-                *extra,
-                "-c",
-                str(source / unit),
-                "-o",
-                objects[-1],
-            ],
-            cwd=tmp,
-            check=True,
-        )
-    subprocess.run(
-        [
-            *build.linker(),
-            "/map:layout.map",
-            "/subsystem:efi_application",
-            "/entry:efi_main",
-            "/nodefaultlib",
-            "/machine:x64",
-            "/timestamp:0",
-            "/out:loader.efi",
-            *objects,
-        ],
-        cwd=tmp,
-        check=True,
-    )
-    loader = (tmp / "loader.efi").read_bytes()
-    check(
-        sha256(loader).hexdigest() == record["media"]["efi_sha256"],
-        "Use the original compiler and linker",
-    )
-    symbols = {}
-    for line in (tmp / "layout.map").read_text().splitlines():
-        fields = line.split()
-        if len(fields) >= 3 and fields[1] in {
-            "plot",
-            "boot",
-            "info",
-            "font",
-            "health",
-            "scratch",
-            "sha256",
-            "usb_caps",
-        }:
-            symbols[fields[1]] = int(fields[2], 16) - 0x140000000
-    check(
-        symbols
-        == {
-            "scratch": 0x2F9000,
-            "sha256": 0x81A0,
-            "usb_caps": 0x2E7058,
-            "plot": 0x6220,
-            "boot": 0x120F0,
-            "info": 0x2DC9B8,
-            "font": 0x110F0,
-            "health": 0x12068,
-        },
-        "Layout mismatch",
-    )
-    return loader
+__all__ = ["RECEIVER", "dashboard", "exercise", "rebuild"]
 
 
 @asynccontextmanager

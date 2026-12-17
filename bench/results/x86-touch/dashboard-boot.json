@@ -1,0 +1,71 @@
+{
+  "build": {
+    "receiver": "5a7f0298b0a05c99",
+    "inputs": {
+      "receiver": "acca36de28110c0c75bc3bfd775c9824063c3681b75e2c44992a4c2709ce81c1",
+      "touch/startup.c": "2a45a0211216331e2093ddb89cb9570fa2ec0d8371cc945d838a91e23553be3c",
+      "touch/pairing.c": "8a92062799099edd155f8c6cb2640f2ab9c850ecb9b82025a3f85c49471d4f91",
+      "touch/bundle.S": "22af5046f877820fcc2e836aca67b1847eb1380c80c17107ea25c84045c95039",
+      "driver": "7dabbdc65c1bf5f0c36d1e2e780be58a05d7ad0a449f071aa6bf796298478a25",
+      "workspace": "fd1024ceead64003881cf406cbc4299b5c9d1577bb50f767a05b622ee2b89521",
+      "layout": "d917e9f032b050853f2aa7615573f247a3d6297a3663102d1bcdc072e5da02df",
+      "with_pad": "7c418ecc440e8042baa45eaa781879334fe7372ab3c936be7e069932a3c582a1"
+    },
+    "lines": 3994,
+    "generation": 13,
+    "runtime_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+    "driver_sha256": "4f253b0303dc4710706c92fc796af4162c02a6bc9afd8ff967297ddaae9ad801",
+    "efi_bytes": 105472,
+    "efi_sha256": "d3d2a3159aaaf489b93c6a87dac452e9f211f8c772bdf79e9793f3972b203d2f"
+  },
+  "stick": {
+    "path": "EFI/boot/bootx64.efi",
+    "efi_sha256": "d3d2a3159aaaf489b93c6a87dac452e9f211f8c772bdf79e9793f3972b203d2f",
+    "backup": "EFI/POSITRON/TOUCH1.EFI",
+    "backup_sha256": "acca36de28110c0c75bc3bfd775c9824063c3681b75e2c44992a4c2709ce81c1",
+    "owner_public_key_matched": true,
+    "read_only_remount": true
+  },
+  "guests": [
+    {
+      "accelerator": "kvm",
+      "efi_sha256": "d3d2a3159aaaf489b93c6a87dac452e9f211f8c772bdf79e9793f3972b203d2f",
+      "offline_panel_sha256": "5f307da465d2b51065f22794973be1bd7fd51b3e2861e86783138ec5d0b3b090",
+      "offline_tab_round_trip": true,
+      "generation": 13,
+      "digest": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+      "trial": 0,
+      "staged": 0,
+      "frames": 1,
+      "f2_pairing": true,
+      "wifi_pin": true,
+      "local_pad_round_trip": true,
+      "wifi_edit_survived_reconnect": true,
+      "other_public_key_generation": 1
+    },
+    {
+      "accelerator": "tcg",
+      "efi_sha256": "d3d2a3159aaaf489b93c6a87dac452e9f211f8c772bdf79e9793f3972b203d2f",
+      "offline_panel_sha256": "5f307da465d2b51065f22794973be1bd7fd51b3e2861e86783138ec5d0b3b090",
+      "offline_tab_round_trip": true,
+      "generation": 13,
+      "digest": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+      "trial": 0,
+      "staged": 0,
+      "frames": 1,
+      "f2_pairing": true,
+      "wifi_pin": true,
+      "local_pad_round_trip": true,
+      "wifi_edit_survived_reconnect": true,
+      "other_public_key_generation": 1
+    }
+  ],
+  "unattended_pairing": {
+    "accelerator": "kvm",
+    "efi_sha256": "d3d2a3159aaaf489b93c6a87dac452e9f211f8c772bdf79e9793f3972b203d2f",
+    "f2_panel": true,
+    "wait_seconds": 31,
+    "map_pixels_restored": true,
+    "takeover_hid_key": true
+  }
+}

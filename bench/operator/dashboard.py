@@ -37,9 +37,9 @@ def packet(key, intent):
     return ble.encode(key, intent["base_revision"], 12, 9, body)
 
 
-async def sample(op, release):
+async def sample(op, release, *, receivers=(touch_observer.SOURCE,)):
     """Only SYNC reads. Reject a snapshot spanning a second writer's action."""
-    if await touch.identify(op) != touch_observer.SOURCE:
+    if await touch.identify(op) not in receivers:
         raise ValueError("Unexpected boot image")
     initial = op.state
     runtime = await touch.revision(op)

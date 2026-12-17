@@ -28,9 +28,11 @@ Philips monitor. Space runs the next sum and Esc closes the window. The
 [dual-display x86 experiment](gate/x86/README.md#display-build) uses the
 same Rust renderer after UEFI handoff. The [Predator boot](bench/results/DISPLAYS.md#predator-boot)
 passed the gate checks on the internal screen with one framebuffer.
-The external HDMI screen showed no POSITRON output. The SanDisk now
-boots the [original receiver](bench/results/DISPLAYS.md#receiver-restored) again.
-The Predator confirmed the generation 13 dashboard over Bluetooth after reboot.
+The external HDMI screen showed no POSITRON output. The prepared SanDisk
+now carries the [generation 13 dashboard](gate/x86/touch/README.md#dashboard-boot).
+KVM and TCG booted the [USB readback](bench/results/DISPLAYS.md#dashboard-boot)
+without an operator. The Predator previously ran that dashboard after a
+Bluetooth upload. The new startup sequence still needs a physical boot.
 
 ## Start with a note
 
@@ -226,9 +228,12 @@ python3 -m bench.ble_surface --accel tcg
 ```
 
 Use the **UEFI SanDisk** entry for the prepared stick labeled `POSITRON`.
-It boots the [touchpad and Bluetooth receiver](gate/x86/touch/README.md).
-The backup is `EFI/POSITRON/TOUCH1.EFI`. After a restart, pair again
-and [reload the dashboard](gate/x86/touch/README.md#dedicated-screen).
+Expect [RUNTIME V13](gate/x86/touch/README.md#dashboard-boot) on the internal
+screen. Leave only the stick and the usual wired mouse attached during
+discovery. Tab changes views and Esc toggles local typing. Press F2 to
+[pair again](gate/x86/touch/README.md#boot-once) after the initial 30 seconds.
+Keep the private pairing screen off camera. The original receiver remains
+at `EFI/POSITRON/TOUCH1.EFI`.
 The instructions below for the VM, QR and shell apply to the ordinary
 Bluetooth image backed up as `EFI/POSITRON/BLE4.EFI`.
 Both Bluetooth loaders repeat the [automatic pairing challenge](bench/results/X86-BLE.md#automatic-ultrasonic-pairing)

@@ -34,7 +34,7 @@ async def reading(op):
 
 
 async def control(op, command):
-    if await touch.identify(op) != touch_observer.SOURCE:
+    if await touch.identify(op) not in touch_observer.DASHBOARD_RECEIVERS:
         raise ValueError("Unexpected receiver")
     version = await touch.revision(op)
     if (

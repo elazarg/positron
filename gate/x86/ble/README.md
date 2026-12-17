@@ -1,6 +1,6 @@
 # Local keyboard and direct Bluetooth control
 
-The prepared SanDisk boots the separate [touchpad receiver](../touch/README.md).
+The prepared SanDisk carries the [generation 13 dashboard](../touch/README.md#dashboard-boot).
 For the following program and QR instructions, restore the saved ordinary
 loader `EFI/POSITRON/BLE4.EFI` as `EFI/BOOT/BOOTX64.EFI` first.
 

@@ -1,6 +1,6 @@
 # Boot the x86-64 gate self-test
 
-**Using the prepared SanDisk?** It boots the [touchpad and live update receiver](touch/README.md).
+**Using the prepared SanDisk?** It carries the [generation 13 dashboard](touch/README.md#dashboard-boot).
 The [verified backup](../../bench/results/DISPLAYS.md#receiver-restored) is
 `EFI/POSITRON/TOUCH1.EFI`. The previous [Bluetooth and keyboard
 image](ble/README.md) is backed up as `EFI/POSITRON/BLE4.EFI`. Keep the private key
@@ -78,7 +78,7 @@ Philips gets priority for the second slot. Matching requires a valid
 128-byte EDID base block on the graphics handle. Missing EDID leaves
 the generic FIRMWARE label. There is no mode switch or hot-plug handling.
 
-Keep the prepared SanDisk on the normal receiver. For a standalone
+Keep the prepared SanDisk on the dashboard boot image. For a standalone
 display test use separate media. Save work and shut down the Predator.
 Turn on the Philips, select HDMI and connect it before power-on.
 Insert the test drive, press F12 at startup and select its UEFI entry.

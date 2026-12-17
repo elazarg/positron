@@ -56,8 +56,8 @@ async def display(
     sleep=False,
 ):
     events = [] if events is None else events
-    if await touch.identify(op) != touch_observer.SOURCE:
-        raise ValueError("Display requires the original live receiver layout")
+    if await touch.identify(op) not in touch_observer.DASHBOARD_RECEIVERS:
+        raise ValueError("Display requires a verified Predator receiver layout")
     if release is None:
         current = await touch.revision(op)
         # The measured handoff to 13 starts from a confirmed 12.
@@ -211,7 +211,7 @@ async def run(args):
                 if args.details or args.view or args.input_mode or args.focus:
                     version = await touch.revision(op)
                     if (
-                        await touch.identify(op) != touch_observer.SOURCE
+                        await touch.identify(op) not in touch_observer.DASHBOARD_RECEIVERS
                         or version["trial"]
                         or version["generation"] not in (10, 11, 12, 13)
                     ):

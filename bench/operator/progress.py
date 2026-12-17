@@ -10,6 +10,7 @@ from pathlib import Path
 from bench.operator import dashboard
 from harness import x86_ble as ble
 from harness.cockpit import render
+from tools.touch_observer import DASHBOARD_RECEIVERS
 
 STATES = ("running", "passed", "blocked", "failed", "unknown", "paused")
 FIELDS = {"v", "seq", "source", "state", "now", "evidence", "next"}
@@ -57,7 +58,7 @@ def encode(event, at):
 async def deliver(op, data, *, wifi=None):
     """Use the current writer. A receipt alone cannot establish screen visibility."""
     retries = op.retries
-    before = await dashboard.sample(op, None)
+    before = await dashboard.sample(op, None, receivers=DASHBOARD_RECEIVERS)
     generation = before["generation"]
     card = generation == 13 and wifi is not None
     seq = before["next"]
@@ -73,7 +74,7 @@ async def deliver(op, data, *, wifi=None):
     ack = await render.text(op, data, wifi=card)
     if card and await render.wifi_report(op) != wifi:
         raise ValueError("Wi-Fi card readback disagrees with the observation")
-    after = await dashboard.sample(op, generation)
+    after = await dashboard.sample(op, generation, receivers=DASHBOARD_RECEIVERS)
     if dashboard.classify(intent, after) != "applied":
         raise ValueError("Dashboard edit unverified. Stop and inspect before resuming.")
     return {

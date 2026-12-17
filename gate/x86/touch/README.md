@@ -1,9 +1,9 @@
 # Touchpad and live native updates on the Predator
 
-The prepared SanDisk [boots the original receiver again](../../../bench/results/DISPLAYS.md#receiver-restored).
-Its backup is `EFI/POSITRON/TOUCH1.EFI`. The internal panel and Bluetooth
-work independently of the [standalone display test](../README.md#display-build).
-On a fresh boot [pair](#boot-once) and [reload the dashboard](#dedicated-screen).
+The prepared SanDisk carries a [bootable generation 13 dashboard](#dashboard-boot).
+Use F12 and choose **UEFI SanDisk**. Expect **RUNTIME V13** on the laptop
+panel without a Bluetooth upload. The [standalone display test](../README.md#display-build)
+is a separate image. HDMI is optional.
 
 Use this experiment to change the pointing-device driver without restarting
 the laptop. The controller chooses the driver, reads the result and can
@@ -19,6 +19,57 @@ Ctrl+Alt+Del. It trades the [ordinary BLE image](../ble/README.md)'s
 VM, shell and QR code for this experiment. The previous loader on the
 prepared SanDisk is `EFI/POSITRON/BLE4.EFI`. Restoring that file as
 `EFI/BOOT/BOOTX64.EFI` restores the ordinary image on the next boot.
+
+## Dashboard boot
+
+Leave the stick and the usual directly connected Logitech mouse attached.
+Remove other USB accessories before starting. The [mouse driver](#one-shot-wired-mouse)
+can reset another low or full speed device during discovery. With the
+Synaptics pad identified, this boot starts mouse discovery automatically.
+If a connected mouse stays idle, unplug and reinsert the mouse once.
+
+Use **1–8** to pin a device, **0** to clear, **Tab** for performance
+and **Esc** to enter or leave local typing. The initial map has no
+previous timestamps, typed text or Wi-Fi results. The provisioned radio
+offers automatic pairing for the first 30 seconds. **F2** creates a fresh
+session and opens the private panel. Keep it off camera. Authentication
+or a 30-second timeout brings back the initial map. **Ctrl+Alt+Del**
+keeps the receiver local until F2. The [pairing commands](#boot-once)
+and [progress writer](../../../protocols/progress.md) can then use this
+receiver. Hardware trials pinned to the earlier EFI still require that build.
+
+The [USB readback and checks](../../../bench/results/DISPLAYS.md#dashboard-boot)
+cover this exact build. Reproduce from a checkout containing `db35776`
+with the [pinned toolchain](#dedicated-screen). The guest checks use
+disposable signing keys. The last command builds the installation file
+using the existing controller signing key and leaves the USB untouched.
+
+```sh
+python3 -m unittest tests.test_touch_startup
+python3 -m tools.kloc --root gate/x86 --stage stage2
+python3 -m bench.touch_startup --accel kvm
+python3 -m bench.touch_startup --accel tcg
+python3 -m tools.touch_startup
+```
+
+On a provisioned Predator stick check that `UPDATE.PUB` matches the
+controller's public modulus and that `EFI/POSITRON/TOUCH1.EFI` matches the
+[original receiver](../../../bench/results/x86-touch/manifest.json). Follow
+the [replacement procedure](../README.md#reusing-an-installer-drive) using
+`build/x86/dashboard/EFI/BOOT/BOOTX64.EFI` as the source. Compare the
+readback with `build/x86/dashboard/manifest.json`. Use these checks on the
+read-only remount in place of the standalone self-test, then eject.
+
+```sh
+python3 -m bench.touch_startup --accel kvm --readback "$USB"
+python3 -m bench.touch_startup --accel tcg --readback "$USB"
+```
+
+If the receiver stays on the pairing screen, inspect the version, public
+key and 1920 × 1080 mode. To recover the previous boot path, repeat the
+replacement procedure with the verified `TOUCH1.EFI` as the source and
+follow the [original upload sequence](#dedicated-screen). The firmware,
+artwork, public key and audio provisioning stay in place in both cases.
 
 ## Run the checks
 
@@ -48,8 +99,10 @@ Run `python3 -m tools.x86_release --provision "$volume"` on the controller
 to install a public key. This creates a private RSA-2048 key at
 `$XDG_CONFIG_HOME/positron/release.pem` (default `~/.config/positron`)
 if needed. Never put that private key on the stick or in Git.
-Use the verified `build/x86/touch/EFI/BOOT/BOOTX64.EFI` as the new boot
-file. Check its digest against the manifest, unmount and boot the target.
+For a basic driver experiment use the verified
+`build/x86/touch/EFI/BOOT/BOOTX64.EFI`. For the Predator dashboard use
+the [dashboard build](#dashboard-boot). Check the digest against the
+corresponding manifest, unmount and boot the target.
 
 The loader reads `EFI/POSITRON/UPDATE.PUB` once. A missing key or failed
 code-page reservation disables both update paths. The Bluetooth session
@@ -167,7 +220,7 @@ The [driver roadmap](../ROADMAP.md) connects the hardware map to the
 next device experiments. Run the [temporary inventory](../../../bench/results/X86-BLE.md#predator-driver-inventory)
 to check PCI identities and ACPI hints without committing a new driver.
 
-This experiment uses the prepared Predator's original receiver
+The original upload experiment uses the Predator's recovery receiver
 `972b8c7e5cd34114` and 1920 by 1080 display. Keep its EFI file.
 The signed observer uses that binary's layout. To reproduce that receiver
 build `python3 -m tools.build_x86 --touch --generation 1` in a separate
@@ -195,7 +248,7 @@ repeated this sequence after a reboot, then reached generation 13.
 Boot selection and pairing still require an operator.
 
 A full command from generation 12 installs [generation 13](../../../bench/results/X86-BLE.md#wi-fi-card-and-pin).
-From a fresh boot run the full command twice, checking for generation 12
+From a fresh **recovery** boot run the full command twice, checking for generation 12
 before the second run. Wake the panel first if asleep and leave the
 dashboard visible. An upgrade briefly releases the mouse and clears
 the local pin, held trace, text edits and history. A full command from
@@ -448,8 +501,9 @@ Generations 10 through 13 already include the mouse code. Use the same
 `wired_mouse` function with `start` and `status` instead of `install`.
 An upgrade from measured generation 9, 10 or 11 with an active mouse
 automatically releases its slot just before activation and starts
-the same mouse driver again. On a fresh boot use `wired_mouse start`
-after the dashboard appears.
+the same mouse driver again. After a manual upload use `wired_mouse start`
+once the dashboard appears. The [boot build](#dashboard-boot) starts it
+when the pad is available.
 
 The observed mouse was 046D:C077 directly on port 5. The experiment
 requires the installed receiver's Intel controller and Bluetooth on
@@ -468,15 +522,15 @@ discovery only if the mouse driver was waiting or active and the slot
 was released. The radio occupies slot 1. While the mouse has
 slot 2, the receiver cannot accept a hot-inserted USB release. Stage
 13 means uncertain slot cleanup and leaves USB updates disabled.
-A hang can require a power cycle. Reboot returns to the original
-receiver and loses the RAM releases.
+A hang can require a power cycle. Reboot returns to the version
+installed on the boot medium and loses subsequent RAM releases.
 
 ## Connect a newer release
 
 Review the source and build on the trusted ThinkPad. Choose a generation
-larger than the value reported by `version`. The default boot build
-uses generation 1. Rehearse the successor with the same tests before
-connecting. The example uses generation 2.
+larger than the value reported by `version`. The example upgrades
+the basic generation 1 build to 2. The SanDisk dashboard starts at 13.
+Rehearse the successor with the same tests before connecting.
 
 ```sh
 python3 -m tools.build_x86 --touch --generation 2

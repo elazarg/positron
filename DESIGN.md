@@ -592,6 +592,16 @@ target polls the physical pad and paints the pointer and link locally.
 Only the device descriptor establishes which of the firmware names is
 active. Decoding a packet does not establish that someone moved a finger.
 
+The [Predator dashboard boot](gate/x86/touch/README.md#dashboard-boot)
+packages two signed inputs and two initial scenes in the EFI file. The
+receiver checks each release using its usual verifier. On the measured
+hardware, driver 6 identifies and wakes the pad. The receiver then starts
+13 directly, supplies a verified device descriptor if available and commits
+a complete scene before confirming the runtime. Keyboard navigation works
+without a pad. The original receiver remains a separate recovery file.
+Pairing and subsequent edits stay in RAM. Booting again starts the packaged
+version. The screen reports fresh local state until an operator sends updates.
+
 The signed dashboard runs cooperatively in the runtime slot. Since
 generation 11 it stages one 5,504-byte command list. The displayed scene
 survives in the pixel cache and field table. The operator fills the buffer

@@ -1,17 +1,17 @@
 """Check both x64 acceptance paths and their separation from RV64 builds."""
 import json
 import os
-from pathlib import Path
+import platform
 import shutil
 import subprocess
-import platform
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from harness import x86_boot
-from tools import build_x86, kloc, touch_observer, x86_media
 from tests.test_x86_media import loader
+from tools import build_x86, kloc, touch_observer, touch_startup, x86_media
 
 
 class GateTests(unittest.TestCase):
@@ -21,7 +21,7 @@ class GateTests(unittest.TestCase):
         images = [build_x86.sources(display=True), build_x86.sources(), build_x86.sources(link=True), build_x86.sources(ble=True),
                   build_x86.sources(touch=True)]
         observer = set(touch_observer.observer_sources())
-        self.assertEqual(set(relative), set().union(*images, observer))
+        self.assertEqual(set(relative), set().union(*images, observer, touch_startup.STARTUP))
         self.assertLessEqual(sum(relative[f] for f in set(images[-1]) | observer), kloc.BUDGETS["stage2"])
         for image in images[:-1]:
             self.assertLessEqual(sum(relative[f] for f in image), kloc.BUDGETS["stage1"])
@@ -60,7 +60,7 @@ class GateTests(unittest.TestCase):
             app.write_bytes(loader())
             image = x86_media.build(loader())
             (out / "positron.img").write_bytes(image)
-            record = dict(sources=build_x86.sources(), media=x86_media.verify(image))
+            record = {"sources": build_x86.sources(), "media": x86_media.verify(image)}
             manifest = out / "manifest.json"
             manifest.write_text(json.dumps(record))
             self.assertEqual(build_x86.verified_image(), image)

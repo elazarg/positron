@@ -48,7 +48,7 @@ async def run(args):
         try:
             await link.reconnect()
             op = ble.Operator(link, key)
-            if await touch.identify(op) != touch_observer.SOURCE:
+            if await touch.identify(op) not in touch_observer.DASHBOARD_RECEIVERS:
                 raise ValueError("Wrong receiver")
             version = await touch.revision(op)
             result = {}

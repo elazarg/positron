@@ -273,7 +273,9 @@ def draw(c, state):
     c.text(
         299,
         401,
-        time.strftime("MAP / %H:%M:%S UTC", time.gmtime(state["sampled_at"])),
+        "MAP / LOCAL BOOT"
+        if state.get("sampled_at") is None
+        else time.strftime("MAP / %H:%M:%S UTC", time.gmtime(state["sampled_at"])),
         SUB,
     )
     if not interactive:
