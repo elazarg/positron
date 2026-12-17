@@ -24,6 +24,7 @@ from bench import wifi_units as units
 from bench import wifi_wake as wake
 from bench import wifi_yield as retire
 from harness import x86_ble as ble
+from harness.cockpit import render
 from tools import build_x86, touch_observer, x86_radio
 
 # Physical evidence and its paired guest runs were taken at b21f36b.
@@ -534,6 +535,66 @@ class Wifi(unittest.TestCase):
             after = result[name]
             self.assertEqual(after["digest"], touch_observer.GEN13_SHA)
             self.assertFalse(after["trial"] or after["staged"] or after["retries"])
+
+    def test_command_dashboard_after_reconnect(self):
+        path = touch_observer.MANIFEST.parent / "wifi-command-physical.json"
+        runs = json.loads(path.read_bytes())
+        last = runs["commands"][-1]["progress"][-1]
+        summary = runs["summary"]
+        self.assertEqual(summary["dashboard_sha256"], touch_observer.GEN13_SHA)
+        self.assertEqual(summary["effect"], "applied")
+        self.assertEqual(summary["frames"], last["frames"])
+        self.assertEqual(summary["edits"], last["edits"] + 1)
+        self.assertTrue(summary["reconnected"])
+        self.assertEqual(summary["total_retries"], 0)
+        self.assertEqual(summary["wifi_card"], last["wifi_card"])
+        packet = render.update(beliefs=summary["beliefs"])
+        self.assertEqual(len(packet), summary["bytes"])
+        self.assertLessEqual(len(packet), 128)
+        self.assertIn(b"WI-FI OFFLINE", packet)
+        self.assertIn(b"DMA STOP CONFIRMED", packet)
+
+    def test_readonly_command_interruption(self):
+        base = touch_observer.MANIFEST.parent
+        early = json.loads((base / "wifi-command-readonly.json").read_bytes())
+        control = early["control"]
+        self.assertEqual(control["mode"], "no-kick")
+        self.assertTrue(control["alive"] and control["stop_confirmed"])
+        self.assertTrue(control["translation_off"] and control["restored"])
+        self.assertEqual(control["retries"], 0)
+        sent = control["load"]["command"]
+        self.assertTrue(sent["passed"])
+        self.assertEqual((sent["sent"], sent["after"], sent["faults"]), (0, 2, 0))
+        self.assertGreaterEqual(sent["elapsed_us"], 200000)
+        for part, digest in (
+            (
+                "ring",
+                "4525c038eb2a588090c1550dccc6ed4f3463f6dfc6136ed660132343a9f9990c",
+            ),
+            (
+                "load",
+                "db68ea1f5bd614db13ec4d7d678f2a9292bccb90c7662c6e52d1631af6512ac7",
+            ),
+            ("shutdown", wake.OFF_SHA),
+        ):
+            self.assertEqual(control[part]["build"]["header_sha256"], digest)
+        failed = early["interrupted"]
+        self.assertEqual(failed["stdout_bytes"], 0)
+        self.assertIn("Unverified shutdown", failed["error"])
+        events = control["progress"] + failed["progress"]
+        self.assertEqual(
+            [r["wifi_card"]["state"] for r in events],
+            ["RUNNING", "PASSED", "RUNNING", "UNKNOWN"],
+        )
+        self.assertEqual([r["edits"] for r in events], [9, 10, 11, 12])
+        # Two builds read the retained record before the acknowledgement.
+        later = json.loads((base / "wifi-command-physical.json").read_bytes())
+        first = early["initial_inspection"]
+        second = later["refused"]["inspection"]
+        self.assertNotEqual(first["build"]["header_sha256"], inspect.HEADER_SHA)
+        seen = first["inspection"]
+        self.assertEqual(set(seen), set(inspect.FIELDS) | {"response"})
+        self.assertEqual(seen, {k: second["inspection"][k] for k in seen})
 
     def test_refused_write_back(self):
         path = touch_observer.MANIFEST.parent / "wifi-command-physical.json"

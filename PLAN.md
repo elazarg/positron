@@ -17,9 +17,12 @@ working. The radio's page was [retired and reused](bench/WIFI.md#retiring-the-ra
 there after a refused read. The radio then ran its INIT firmware and
 [answered ALIVE](bench/WIFI.md#the-firmwares-alive-message) with no
 access refused. The [revised DMA stop](bench/WIFI.md#checking-the-dma-stop)
-passed twice on the Predator. The firmware [answered its first command](bench/WIFI.md#the-first-command),
-a four-byte read, after the remapper had refused the radio a write
-to a read-only page. Finish INIT and repeat after a cold boot. A later connection test needs a stable Wi-Fi peer.
+passed twice on the Predator. After the remapper [blocked a write](bench/WIFI.md#a-refused-write-to-the-command-page)
+to the command page, giving the radio write access to that page yielded
+[two clean replies](bench/WIFI.md#the-first-command) to the same four-byte
+read. Keep the eight descriptor pages read-only. Split the program to
+finish INIT within the line budget and repeat after a cold boot.
+A later connection test needs a stable Wi-Fi peer.
 Work on AC and battery readout and a disconnected
 local workspace in parallel. Map HDMI ownership before committing
 to a GPU driver.

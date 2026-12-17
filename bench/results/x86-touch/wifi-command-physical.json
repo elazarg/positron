@@ -1050,5 +1050,36 @@
     "staged": 0,
     "enabled": 1,
     "digest": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468"
+  },
+  "summary": {
+    "receiver": "972b8c7e5cd34114",
+    "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+    "beliefs": {
+      "1": {
+        "state": "confirmed",
+        "title": "Firmware replied twice",
+        "detail": "NVM 0x1135 in 69 us. Wi-Fi offline."
+      },
+      "2": {
+        "state": "confirmed",
+        "title": "DMA stop confirmed",
+        "detail": "Radio reset. Translation off."
+      }
+    },
+    "bytes": 115,
+    "effect": "applied",
+    "generation": 13,
+    "frames": 1,
+    "edits": 22,
+    "retries": 0,
+    "ack_ms": 330.92,
+    "reconnected": true,
+    "wifi_card": {
+      "now": "FIRMWARE REPLIED",
+      "evidence": "NVM 00001135. OFFLINE.",
+      "utc": "13:17:23",
+      "state": "PASSED"
+    },
+    "total_retries": 0
   }
 }

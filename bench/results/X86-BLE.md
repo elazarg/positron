@@ -2081,14 +2081,16 @@ returned generation 12. The host sent the radio no command. See the
 [limits](../WIFI.md#the-firmwares-alive-message).
 
 On generation 13 the firmware then [answered one command](../WIFI.md#the-first-command).
-[Four cycles](x86-touch/wifi-command-physical.json) are recorded.
+The final build completed [four cycles](x86-touch/wifi-command-physical.json).
 Two left the send queue's write pointer at zero and got no reply in
 200 ms. Two sent a four-byte read of the firmware's cached settings
 and got the matching reply, 0x00001135, after 69 µs. An earlier
 build mapped the command page read-only. The remapper refused the
 radio's write to it and the off switch would not clear that fault.
-The same file holds the read-only inspection, the acknowledgement
-and the shutdown that followed. [Both guests](x86-touch/wifi-command-guests.json)
+The [original record](x86-touch/wifi-command-readonly.json) includes
+the control, the interrupted send's progress and error, and the first
+inspection. The final build's file includes the second inspection,
+acknowledgement and shutdown. [Both guests](x86-touch/wifi-command-guests.json)
 ran all four commands without a radio.
 
 ### Ganglion progress
@@ -2139,15 +2141,26 @@ error and the wired mouse returned to phase 2. The boot image stayed
 in place. No radio trial ran as part of the upgrade.
 
 One 127-byte [Wi-Fi report](../../protocols/progress.md#wi-fi-card-and-pin)
-then set the card to OFFLINE / INIT OK. Press **6** to see ALIVE 0XCAFE
-TWICE and RADIO RESET. The paused state applies to the work. The time
-is when the controller posted the earlier observations. The edit took
+then set the card to OFFLINE / INIT OK with ALIVE 0XCAFE TWICE and
+RADIO RESET as evidence. The paused state applied to the work. The
+time records when the controller posted the observations. The edit took
 329.95 ms to acknowledge. A separate edit restored the two belief rows
 from the [earlier session](x86-touch/ganglion-physical.json). After
 reconnecting, the controller read the exact same Wi-Fi title, evidence,
 state and time, one frame, three edits including the automatic mouse
 update and zero retries. Physical readback covers the retained record.
 Only the guests independently checked the pixels.
+
+After the [two clean command replies](x86-touch/wifi-command-physical.json),
+the controller updated both belief rows in a single 115-byte edit.
+It reported the four-byte version read and confirmed DMA stop, radio
+reset and translation off. To repeat with fresh observations, pass
+the two rows to `render.update(beliefs=...)` and send the result with
+`bench.operator.progress.deliver`. Reconnecting confirmed one frame,
+22 edits and the same FIRMWARE REPLIED card with `NVM 00001135. OFFLINE.`
+The card retained the command's timestamp, 13:17:23 UTC. The edit and
+reconnect had zero retries. The receipt covers the edit and the card
+has a separate readback. The belief rows have no pixel readback.
 
 [KVM](x86-touch/card13-kvm.json) and [TCG](x86-touch/card13-tcg.json)
 first reproduced the old label, lost the link during a trial, verified

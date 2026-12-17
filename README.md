@@ -56,8 +56,10 @@ firmware inside seven pages and [answered ALIVE](bench/WIFI.md#the-firmwares-ali
 Wi-Fi is still offline. The [revised shutdown](bench/WIFI.md#checking-the-dma-stop)
 required a confirmed DMA stop on two further Predator runs. The
 firmware then [answered one read-only command](bench/WIFI.md#the-first-command).
-An earlier build of that trial had the remapper refuse a write by
-the running firmware. Finishing INIT is next.
+The remapper [blocked a write](bench/WIFI.md#a-refused-write-to-the-command-page)
+by running firmware in an earlier build. The two clean replies each
+took 69 µs inside the Predator. Bluetooth still carries communication
+between the laptops. Finishing INIT is next.
 
 The Predator runs the x86 loader on real hardware. The RISC-V gate runs
 in QEMU. A read-only observer now applies the RISC-V experiments' journal
