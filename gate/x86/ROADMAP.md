@@ -67,7 +67,10 @@ packet has been observed.
    costs 4,000 of 4,000 lines.
 3. **Prove recovery before letting the radio move data.** The
    [Predator survey](../../bench/WIFI.md#placing-every-function) placed
-   Wi-Fi and 21 other PCI functions on one remapper. Translation was off.
+   Wi-Fi and 21 other PCI functions on one remapper. A
+   [signed program](../../bench/WIFI.md#translation-on-the-predator)
+   turned translation on there with only the radio confined, and
+   Bluetooth kept working. The radio has attempted no transfer.
    Preserve the 128 KiB firmware reservation for the USB controller
    carrying Bluetooth as well as its live buffers. The
    [QEMU isolation test](../../bench/WIFI.md#dma-isolation-in-qemu)

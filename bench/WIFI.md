@@ -22,7 +22,7 @@ KVM and TCG.
 
 This ran only in guests. QEMU has no writes in transit when a flush
 completes and its test device always finishes within 100 ms. Hardware
-can differ on both. The Predator's remapping unit is unchanged.
+can differ on both.
 
 **Done on the Predator — all four [read-only survey](#placing-every-function)
 checks passed on one boot.**
@@ -37,20 +37,27 @@ checks passed on one boot.**
 4. The trial wrote no remapper or radio registers. The dashboard state
    matched after rollback. Bluetooth reconnected to generation 12.
 
-**Next task — prove page retirement on the Predator.** Preserve the
-other 21 functions on the shared unit, including the USB reservation
-and the live Bluetooth buffers. Test the deadline and late write cases
-with local control and Bluetooth available. The existing DMA trial
-runs only in QEMU.
+**Done on the Predator — translation is on for the shared unit.** The
+owner approved physical trials that change only volatile state. A
+[signed program](#translation-on-the-predator) made the first writes
+to the unit Wi-Fi shares with 21 other functions.
 
-That [guest trial](#dma-isolation-in-qemu) now follows what the
-Predator's unit requires and passes every other requester through
-without listing it. Three things remain before a physical run. The
-trial needs the shared unit's address and the radio in place of the
-test device. The radio must be made to attempt a transfer. Its
-firmware loader does that by reading host memory, so the physical
-probe would be a refused read. Enabling translation would be the first
-write to the Predator's remapper and waits for the owner.
+1. Every requester passes through except the radio. Its tables map
+   one 4 KiB page.
+2. Bluetooth kept working through the unit. Fourteen reports crossed
+   it in two runs with no fault recorded and no retry.
+3. The first run turned translation off again. The second left it on.
+   A fresh Bluetooth connection then returned generation 12.
+
+The radio was left alone and has yet to attempt a transfer. Nothing
+shows its confinement working. The state lasts until the Predator
+restarts.
+
+**Next task — prove page retirement on the Predator.** Wake the radio
+and make it read its one page through the firmware loader. Then
+revoke the page, flush, and show a refused read from requester 0xA3.
+Test the deadline and late access cases with local control and
+Bluetooth available.
 
 After that, the first radio milestone is an INIT ALIVE reply or a
 precise failure stage with local control and Bluetooth intact.
@@ -326,7 +333,8 @@ After the receiver reported the original dashboard again, the [monitor](wifi_dma
 saw the destination go from zero to the test value. Even a successful
 rollback can leave DMA in flight. Both guests reconnected over virtual
 USB Bluetooth with translation still enabled. This first program
-never reuses the page. No remapper writes ran on the Predator.
+never reuses the page. It needs the test device and runs only in
+guests.
 
 ### Retiring a page in QEMU
 
@@ -378,14 +386,63 @@ in for a device that never goes idle. The timeout path keeps the
 mapping. It neither resets the device nor clears its bus-master bit.
 Queued invalidation, device reset and a driver that hangs are untested.
 QEMU advertises draining but has nothing to drain. Only xHCI and the
-second EDU were seen to use pass-through. None of this ran on the
-Predator.
+second EDU were seen to use pass-through. These two programs have
+never run on the Predator.
 
 Before physical INIT, repeat retirement on the Predator's shared
 remapper. The [survey](#placing-every-function) identifies the other
 functions and firmware reservations to preserve. Keep Bluetooth and
 local takeover available through timeout and reset. Driver rollback
 alone cannot guarantee this.
+
+### Translation on the Predator
+
+A [third program](wifi_guard.c) made the first writes to the
+Predator's shared unit. It builds the guest trial's tables from a
+[shared header](wifi_live.h). Every requester on every bus passes
+through one shared context table. Bus zero has its own table, and
+there only the radio at 00:14.3 is translated, to a single 4 KiB
+page. The program writes the ownership record and flushes the tables
+from the CPU cache, because this unit reports that it does not snoop
+them. It then sets the root table, flushes the context and translation
+caches and enables translation. It never touches the radio.
+
+On the Predator the program accepts only the version and capability
+values the [survey](#placing-every-function) recorded. It refuses a
+unit with translation, queued invalidation or interrupt remapping
+already on, a recorded fault or an enabled protected region. It masks
+the fault interrupt. While the trial is active [the host](wifi_guard.py)
+reads its report seven times, half a second apart. Each reply travels
+through the USB controller on the same unit.
+
+| Predator run, 17 December 2026 | Result |
+|---|---|
+| [On, then off](results/x86-touch/wifi-guard-physical.json) | Everything was off at entry. Translation stayed on across seven identical reports with no fault recorded. The program then turned it off. The trial lasted 4.933 s. |
+| [Left on](results/x86-touch/wifi-guard-keep.json) | The only status bit at entry was the first run's root pointer. Seven identical reports, no fault. Translation stayed on through rollback. The trial lasted 4.725 s. |
+| [Fresh connection](results/x86-touch/wifi-guard-reconnect.json) | Generation 12 with its original digest, no staged or active trial. |
+
+Both runs restored the dashboard with the same view, selection and
+mouse state. All three commands recorded zero retries. Staging the
+2,064 signed bytes took under one second.
+
+[KVM](results/x86-touch/wifi-guard-kvm.json) and [TCG](results/x86-touch/wifi-guard-tcg.json)
+guests ran the same binary through the on and off cycle first. A
+[KVM run](results/x86-touch/wifi-guard-kvm-keep.json) left translation
+on. A TCG run did the same and is unrecorded. After each, virtual USB
+Bluetooth reconnected and the QEMU monitor read the unit's status
+register. The [host tests](../tests/test_wifi_board.py) check the
+recorded reports against the survey's capability values and reject a
+report that changes or shows a fault.
+
+These results have limits. The radio has attempted no transfer, so
+its confinement is untested. The USB controller is the only requester
+known to have used the unit while it translated, for about seven
+seconds and one reconnect. The other 20 functions were not exercised.
+Only the guests had a screen check. The on and off cycle ran once.
+The program refuses to run while translation is on, and no separate
+command turns it off. The root pointer, the tables and the record
+stay in RAM until the Predator restarts. A restart also clears the
+cached firmware.
 
 ### Repeat the trials
 
@@ -399,6 +456,7 @@ for mode in kvm tcg; do
   python3 -m bench.wifi_board --accel "$mode"
   python3 -m bench.wifi_units --accel "$mode"
   python3 -m bench.wifi_dma --accel "$mode"
+  python3 -m bench.wifi_guard --accel "$mode"
 done
 python3 -m bench.wifi_cache --accel tcg --limit 2
 python3 -m bench.wifi_cache --accel kvm
@@ -432,6 +490,20 @@ The version command should return the generation 12 digest with
 ```sh
 session="$XDG_RUNTIME_DIR/positron-touch.key"
 uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_units --session "$session"
+uv run --offline --no-project --with bleak==3.1.0 python -m harness.x86_touch "$session" version
+```
+
+The translation trial changes the Predator's remapping unit until the
+next restart. It needs the owner's approval. Without `--keep` it turns
+translation off again. Check that `unit.stage` is 6 and `unit.off` is
+1, or with `--keep` that `unit.stage` is 5 and `unit.enabled` is 1.
+`unit.faults` must be zero. A unit that is already translating stops
+the program at stage 2 unchanged.
+
+```sh
+session="$XDG_RUNTIME_DIR/positron-touch.key"
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_guard --session "$session"
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_guard --session "$session" --keep
 uv run --offline --no-project --with bleak==3.1.0 python -m harness.x86_touch "$session" version
 ```
 

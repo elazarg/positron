@@ -1,0 +1,34 @@
+{
+  "platform": "kvm",
+  "build": {
+    "receiver": "972b8c7e5cd34114",
+    "dashboard_sha256": "b0b272688f0306fd7f803c47059e95a06e2b97e1646f7f27a96c4e26ce3081bb",
+    "trial": 20,
+    "header_sha256": "c3647c85cf8fd7623131ad2317410c7ccfadcd0201a9df3a40cc28e4160e3c48",
+    "handoff_lines": 3926
+  },
+  "unit": {
+    "stage": 6,
+    "board": 2,
+    "version": 16,
+    "status": "00000000",
+    "fault": 0,
+    "control": "80000000",
+    "protect": "00000000",
+    "enabled": 0,
+    "faults": 0,
+    "off": 1,
+    "cap": "80d2008c222f0606",
+    "ecap": "0000000000f00f5a"
+  },
+  "reads_while_translating": 7,
+  "left_enabled": false,
+  "bytes": 2064,
+  "upload_s": 0.134,
+  "trial_s": 3.078,
+  "restored": true,
+  "view_selection_and_mouse_preserved": true,
+  "retries": 0,
+  "usb_reconnected": true,
+  "screen_checked": true
+}

@@ -1,0 +1,32 @@
+{
+  "platform": "physical",
+  "build": {
+    "receiver": "972b8c7e5cd34114",
+    "dashboard_sha256": "b0b272688f0306fd7f803c47059e95a06e2b97e1646f7f27a96c4e26ce3081bb",
+    "trial": 20,
+    "header_sha256": "c3647c85cf8fd7623131ad2317410c7ccfadcd0201a9df3a40cc28e4160e3c48",
+    "handoff_lines": 3926
+  },
+  "unit": {
+    "stage": 5,
+    "board": 1,
+    "version": 16,
+    "status": "40000000",
+    "fault": 0,
+    "control": "80000000",
+    "protect": "00000000",
+    "enabled": 1,
+    "faults": 0,
+    "off": 0,
+    "cap": "00d2008c40660462",
+    "ecap": "0000000000f050da"
+  },
+  "reads_while_translating": 7,
+  "left_enabled": true,
+  "bytes": 2064,
+  "upload_s": 0.825,
+  "trial_s": 4.725,
+  "restored": true,
+  "view_selection_and_mouse_preserved": true,
+  "retries": 0
+}

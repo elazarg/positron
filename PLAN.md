@@ -11,9 +11,10 @@ The [radio probe and resumable staging](bench/WIFI.md#predator-bring-up)
 worked on one boot. [Buffer reuse after driver replacement](bench/WIFI.md#retiring-a-page-in-qemu)
 passed in QEMU. The [physical survey](bench/WIFI.md#placing-every-function)
 placed all 23 PCI functions and resolved both firmware reservations.
-Next prove page retirement on the Predator while preserving the other
-21 functions on Wi-Fi's unit. A later connection test needs a stable
-Wi-Fi peer.
+[Translation is on](bench/WIFI.md#translation-on-the-predator) for
+Wi-Fi's unit with the other 21 functions passed through and Bluetooth
+working. Next make the radio attempt a transfer and prove page
+retirement there. A later connection test needs a stable Wi-Fi peer.
 Work on AC and battery readout and a disconnected
 local workspace in parallel. Map HDMI ownership before committing
 to a GPU driver.
@@ -660,7 +661,7 @@ writes under KVM and TCG. [ThinkPad USB run](bench/results/X86-LINK.md#thinkpad-
 | Operator continuity | [Windows launcher checks](bench/results/X86-LINK.md#windows-continuation) passed. A Windows Codex chat guided the physical run from screen photos. Chat transfer remains untested. |
 | Hardware in QEMU | The Intel function has its own IOMMU group and advertises a function reset. Prepare a local recovery path or independent network connection before testing exclusive device assignment. Validate reset, Linux recovery and guest access on hardware. |
 | Direct Bluetooth | [Physical program replacement](bench/results/X86-BLE.md#predator-over-bluetooth), [QR](bench/results/X86-BLE.md#physical-qr-scan), [audible](bench/results/X86-BLE.md#audio-pairing) and [ultrasonic pairing](bench/results/X86-BLE.md#physical-reception) worked on the Predator. Follow the [remote experiment plan](#remote-experiments-on-the-predator). The ThinkPad target and physical cold-start recovery remain open. |
-| Native Wi-Fi | [Predator 8086:A370](bench/WIFI.md#predator-bring-up) answered register reads. The ThinkPad reported 8086:7E40. [Page retirement and reuse](bench/WIFI.md#retiring-a-page-in-qemu) passed in QEMU only. Repeat it on the Predator's remapper, then collect INIT ALIVE, passive receive, protected association and an operator round trip. Keep the keyboard and Bluetooth usable through failure. |
+| Native Wi-Fi | [Predator 8086:A370](bench/WIFI.md#predator-bring-up) answered register reads. The ThinkPad reported 8086:7E40. [Page retirement and reuse](bench/WIFI.md#retiring-a-page-in-qemu) passed in QEMU only. The Predator's remapper [translates with only the radio confined](bench/WIFI.md#translation-on-the-predator). Repeat retirement there with the radio, then collect INIT ALIVE, passive receive, protected association and an operator round trip. Keep the keyboard and Bluetooth usable through failure. |
 | Containment | Exercise multiple cores, independent timer recovery and device ownership. Account for firmware and DMA before admitting untrusted workloads. |
 | User environment | Add an x86-64 relay and syscall path before attempting native BusyBox. The existing Unix supervisor still assumes RV64. |
 
@@ -797,8 +798,9 @@ and flushed the mapping, probed and reused the page in both guests.
 The [Predator's shared unit](bench/WIFI.md#placing-every-function) covers
 22 functions, including the USB controller with a 128 KiB firmware
 reservation. Bluetooth reconnected after the survey with generation 12
-intact. Translation was off. Repeat retirement there with Bluetooth
-alive before attempting physical INIT and collecting the actual ALIVE event.
+intact. A later program [turned translation on](bench/WIFI.md#translation-on-the-predator)
+for that unit and Bluetooth kept working. Repeat retirement there with
+the radio before attempting physical INIT and collecting the actual ALIVE event.
 Then test passive reception, protected association and one authenticated datagram.
 Use a ThinkPad-hosted group if [concurrency permits](bench/results/X86-BLE.md#thinkpad-peer-constraints).
 Share one receipt across both paths. Defer general networking.

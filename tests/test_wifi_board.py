@@ -15,6 +15,7 @@ from bench import wifi_board as board
 from bench import wifi_cache as cache
 from bench import wifi_dma as dma
 from bench import wifi_group as group
+from bench import wifi_guard as guard
 from bench import wifi_plan as plan
 from bench import wifi_units as units
 from harness import x86_ble as ble
@@ -185,6 +186,49 @@ class Wifi(unittest.TestCase):
             ),
         )
 
+    def test_physical_translation(self):
+        def read(name):
+            return json.loads(
+                (touch_observer.MANIFEST.parent / f"{name}.json").read_bytes()
+            )
+
+        shared = read("wifi-units-physical")["survey"]["units"][1]
+        cycle, kept = read("wifi-guard-physical"), read("wifi-guard-keep")
+        for report in (cycle, kept):
+            self.assertEqual(report["platform"], "physical")
+            self.assertEqual(report["build"]["header_sha256"], guard.HEADER_SHA)
+            self.assertEqual(report["build"], read("wifi-guard-kvm")["build"])
+            unit = report["unit"]
+            self.assertEqual((unit["board"], unit["version"]), (1, 16))
+            self.assertEqual(
+                (unit["cap"], unit["ecap"]), (shared["cap"], shared["ecap"])
+            )
+            self.assertEqual((unit["fault"], unit["faults"]), (0, 0))
+            self.assertEqual((unit["control"], unit["protect"]), ("80000000", "0" * 8))
+            self.assertEqual(report["reads_while_translating"], guard.WATCH + 1)
+            self.assertTrue(
+                report["restored"] and report["view_selection_and_mouse_preserved"]
+            )
+            self.assertEqual(report["retries"], 0)
+        # The first run found everything off and put translation back.
+        unit = cycle["unit"]
+        self.assertEqual((unit["stage"], unit["enabled"], unit["off"]), (6, 0, 1))
+        self.assertEqual(unit["status"], "0" * 8)
+        self.assertFalse(cycle["left_enabled"])
+        # The second found only the first run's root pointer and left it on.
+        unit = kept["unit"]
+        self.assertEqual((unit["stage"], unit["enabled"], unit["off"]), (5, 1, 0))
+        self.assertEqual(unit["status"], "40000000")
+        self.assertTrue(kept["left_enabled"])
+        self.assertEqual(
+            read("wifi-guard-reconnect"),
+            dict(
+                read("physical12")["revision"],
+                source=kept["build"]["receiver"],
+                retries=0,
+            ),
+        )
+
     def test_startup_trace(self):
         base = touch_observer.MANIFEST.parent
         actual = json.loads((base / "wifi-plan-physical.json").read_bytes())
@@ -207,6 +251,7 @@ class Wifi(unittest.TestCase):
                 ("dma", dma.HEADER_SHA),
                 ("cache", cache.HEADER_SHA),
                 ("units", units.HEADER_SHA),
+                ("guard", guard.HEADER_SHA),
             ):
                 path = touch_observer.MANIFEST.parent / f"wifi-{kind}-{accel}.json"
                 row = json.loads(path.read_bytes())
@@ -231,6 +276,14 @@ class Wifi(unittest.TestCase):
                         and after["usb_reconnected"]
                         and after["translation_after_reconnect"]
                     )
+                elif kind == "guard":
+                    unit = row["unit"]
+                    self.assertTrue(row["usb_reconnected"])
+                    self.assertEqual(
+                        (unit["board"], unit["stage"], unit["enabled"], unit["off"]),
+                        (2, 6, 0, 1),
+                    )
+                    self.assertEqual((unit["fault"], unit["faults"]), (0, 0))
                 elif kind == "cache":
                     self.assertEqual(row["whole_verified"], accel == "kvm")
                 elif kind == "units":
@@ -243,6 +296,42 @@ class Wifi(unittest.TestCase):
                     self.assertIn("buses", survey["functions"]["00:1c.0"])
                     self.assertEqual(survey["functions"]["01:00.0"]["unit"], 1)
                     self.assertFalse(survey["units"][0]["translation"])
+
+
+class Guard(unittest.IsolatedAsyncioTestCase):
+    def report(self, **changes):
+        fields = dict.fromkeys(guard.FIELDS, 0) | {"stage": 5, "enabled": 1} | changes
+        return guard.REPORT.pack(*fields.values())
+
+    async def run_watch(self, pages, keep):
+        async def request(offset):
+            return SimpleNamespace(data=pages[offset].pop(0))
+
+        with patch.object(guard.asyncio, "sleep", AsyncMock()):
+            return await guard.watch(SimpleNamespace(request=request), keep)
+
+    async def test_watch(self):
+        live = [self.report() for _ in range(guard.WATCH + 1)]
+        self.assertEqual((await self.run_watch({24: list(live)}, True))["stage"], 5)
+        off = self.report(stage=6, enabled=0, off=1)
+        seen = await self.run_watch({24: list(live), 25: [off]}, False)
+        self.assertEqual((seen["stage"], seen["off"]), (6, 1))
+
+    async def test_watch_rejects(self):
+        good = self.report()
+        for message, pages, keep in (
+            ("did not start", {24: [self.report(stage=4, enabled=0)]}, True),
+            ("did not start", {24: [self.report(faults=1)]}, True),
+            ("changed while", {24: [good, good, self.report(faults=2)]}, True),
+            ("changed while", {24: [good, self.report(enabled=0)]}, True),
+            (
+                "did not stop",
+                {24: [good] * (guard.WATCH + 1), 25: [self.report(stage=6)]},
+                False,
+            ),
+        ):
+            with self.assertRaisesRegex(ValueError, message):
+                await self.run_watch(pages, keep)
 
 
 class Trial(unittest.IsolatedAsyncioTestCase):

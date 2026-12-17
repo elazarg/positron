@@ -2042,5 +2042,14 @@ functions on unit 2. The two reservations covered integrated graphics
 (72 MiB) and the USB controller carrying Bluetooth (128 KiB). Both units
 reported translation off. A [fresh Bluetooth connection](x86-touch/wifi-units-reconnect.json)
 verified generation 12 after rollback. See the [survey and limits](../WIFI.md#placing-every-function)
-and [reproduction commands](../WIFI.md#repeat-the-trials). Physical
-page retirement remains untested.
+and [reproduction commands](../WIFI.md#repeat-the-trials).
+
+A [signed program](../WIFI.md#translation-on-the-predator) then made
+the first writes to unit 2. One run turned translation
+[on and off again](x86-touch/wifi-guard-physical.json). A second
+[left it on](x86-touch/wifi-guard-keep.json). Every requester passes
+through except the radio, which gets one page. Fourteen reports
+crossed the unit over Bluetooth with no fault recorded. A
+[fresh connection](x86-touch/wifi-guard-reconnect.json) returned
+generation 12. The radio has attempted no transfer. Physical page
+retirement remains untested.
