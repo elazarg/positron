@@ -471,11 +471,13 @@ is updated by the receiver.
 The installed receiver has 1,998 base lines and 352 transition lines.
 The current source tree has 1,999 base lines and 2,351
 with transition. Including the text dashboard brings the current tree
-to 3,308 lines. Charging the complete hand-encoded mouse generator,
-including comments, brings it to 3,613 of 4,000. The packager separately
+to 3,347 lines. Charging the complete hand-encoded mouse generator,
+including comments, brings it to 3,652 of 4,000. The packager separately
 checks the installed receiver plus both runtime banks. Counting all
-headers again in the driver handoff costs 3,961 lines. Counting distinct
-file versions across the receiver and generations 10 and 11 costs 3,940.
+headers again in the driver 6 to dashboard 12 handoff costs exactly
+4,000 lines. Counting distinct file versions across the receiver and
+generations 10 and 12 costs 3,979. Generation 12 includes the measured
+generation 11 dashboard intact, so that predecessor adds no file version.
 The handoff is cooperative. Both the receiver and the new code run at
 the same privilege level.
 
@@ -504,7 +506,7 @@ The runtime paints the framebuffer in place, so a full redraw is still
 visible. Ordinary messages change named fields in a single authenticated
 request. The runtime validates all lines before editing, wraps text and
 retains the event log. Tab draws a second view from local measurements
-or restores the hardware map. Generations 10 and 11 store three 616 by 314
+or restores the hardware map. Generations 10 through 12 store three 616 by 314
 pixel arrays for the map, the graphs and the last displayed panel.
 They use the unassigned tail of the installed receiver's xHCI scratch
 allocation. The receiver exposes only a prefix to the controller. Startup
@@ -521,6 +523,19 @@ Selection reuses the graphs buffer for the highlighted map. The next Tab
 rebuilds the graphs. Five local windows per device distinguish a measured
 zero from missing data. A held value ages even during disconnection.
 The operator can read the selection and counters without a motion stream.
+
+Generation 12 gives the keyboard to one surface at a time. Esc pauses
+pointer polling, discards any partial scene and opens the receiver's
+local text buffer. Report 22 exposes a two-byte flag for local typing.
+Dashboard actions are rejected while typing. The link, signed release
+path and local takeover remain under receiver control. Esc returns to
+the same panel with the live field table and the previous selection.
+The runtime saves the validated graphics after each commit in up to
+5,504 bytes following the three pixel arrays, within the same checked
+allocation. It can therefore restore the whole surface even after
+staging damaged the command buffer. Ordinary Tab switches still use
+the pixel cache. A hardware failure during USB release or rediscovery
+can leave the mouse unavailable.
 
 On the [measured Predator](bench/results/X86-BLE.md#interactive-map-and-panel-sleep),
 the dashboard can save and zero the panel backlight duty after an explicit
@@ -544,7 +559,7 @@ monitoring controls.
 The [USB mouse extension](gate/x86/touch/README.md#one-shot-wired-mouse)
 is part of the signed generation 9 body. Its 1,797 bytes occupy a gap
 after read-only data in one specific dashboard binary. The packager
-requires the exact generation 8 digest. Generations 10 and 11 link the same
+requires the exact generation 8 digest. Generations 10 through 12 link the same
 bytes as a named entry point, checking the original digest and the
 linked copy. During upgrades from generation 9 or 10 the operator stages
 the image before stopping the mouse, checks slot release, then restarts

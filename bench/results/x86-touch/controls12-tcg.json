@@ -1,0 +1,49 @@
+{
+  "platform": "tcg",
+  "build": {
+    "driver_handoff_lines": 4000,
+    "dashboard_handoff_lines": 3979,
+    "mouse_sha256": "b5bd6a9398f5e4cf4ae32f495f08941bf8623044b623c5df6a0b86537c4f69bf",
+    "generation": 12,
+    "source": "972b8c7e5cd34114",
+    "header_sha256": "6d6d2e43c80cc51ef4d4e1a3a5d9e72f3b0fa1bffa0fa1134fa8f748406f8ee5",
+    "entry_offset": 10894,
+    "body_bytes": 20186,
+    "bank_bytes": 32768,
+    "sha256": "b0b272688f0306fd7f803c47059e95a06e2b97e1646f7f27a96c4e26ce3081bb",
+    "signed_bytes": 20498,
+    "sources": {
+      "touch/observer.c": "8f3b47d4346ec37a79dbca91bc21f16e62a8f2e234ea19a3dcec940f130cd426",
+      "touch/ports.S": "fbb3c31d64011a66cc233be92d477a1cfdaa90206dee43720da145fc7459acf0",
+      "touch/pad.h": "3a5730b67f71b6e276c0aa23ea629023600c5fa6ef6b977701171e6751fe99fb",
+      "boot.h": "611b69171033feeeac01d441735e44d21f44272c9559fbf2010fbfbcc1a6b486",
+      "ble/seed.h": "88544313b89dc832e0cb13f9a95e3bf0d00284fe49d0b19045554672c53cf79b",
+      "touch/fields.h": "a67907dc55cb2418131ecddfebbbd42c0542f74849d157b7c3893fa4ad328422",
+      "touch/performance.h": "449a08a60b283319b73c3c0b5407ae0ee46259e0a782e31dd1bbb5ffd67cb71c",
+      "touch/panels.h": "cf08a1ba743e84505ab708f4d877c3dccac28e237f90feebaee43c0fe05a0b13",
+      "touch/precision.h": "499b67ad3bb1ffb0bb49122f45ec9380ddffd2d58047d6b5343cbd4bfd0b9409",
+      "touch/focus.h": "793b11313d5d53ebf8d3a54a04de1946259949cb8c0ebd83cb1b9f4d4b62a5b3",
+      "touch/backlight.h": "e2ae82be20fe89693fe48fde7d0c492f3a8f63f72f131ec6fa65c81055e82e4c",
+      "touch/workspace.c": "b968825bd092106952a509836eaea600873b5407ffd079e4dce0ed6154e5b043"
+    },
+    "lines_with_headers": 1462
+  },
+  "transfer": {
+    "blocks": 35,
+    "bytes": 4375,
+    "commands": 312,
+    "graphics_us": 24049
+  },
+  "pad_round_trips": 2,
+  "detached_requests": 0,
+  "rejected_actions": 3,
+  "partial_bytes_discarded": 128,
+  "pin": 2,
+  "held": 1,
+  "commits": 1,
+  "flips": 2,
+  "frames": 1,
+  "return_draw_us": 25191,
+  "edits_resumed": true,
+  "takeover": true
+}

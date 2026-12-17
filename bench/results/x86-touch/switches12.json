@@ -1,0 +1,33 @@
+{
+  "before": {
+    "keyboard": "dashboard",
+    "frames": 1,
+    "edits": 0,
+    "view": 0,
+    "windows": 72,
+    "flips": 0,
+    "map_us": 0,
+    "stats_us": 0,
+    "polls": 6077,
+    "pad_error": 0,
+    "precision_reports": 0,
+    "mouse_phase": 1,
+    "retries": 0
+  },
+  "intermediate_view": 1,
+  "after": {
+    "keyboard": "dashboard",
+    "frames": 1,
+    "edits": 0,
+    "view": 0,
+    "windows": 74,
+    "flips": 2,
+    "map_us": 9789,
+    "stats_us": 10244,
+    "polls": 6243,
+    "pad_error": 0,
+    "precision_reports": 0,
+    "mouse_phase": 1,
+    "retries": 0
+  }
+}

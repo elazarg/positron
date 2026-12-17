@@ -135,6 +135,14 @@ async def status(op):
     return dict(zip(METRICS, struct.unpack("<19I", raw), strict=True))
 
 
+async def keyboard(op):
+    """Generation 12 exports the input destination, never its contents."""
+    data = (await op.request(offset=22)).data
+    if data not in (b"\0\0", b"\1\0"):
+        raise ValueError("Invalid keyboard destination")
+    return "local pad" if data[0] else "dashboard"
+
+
 async def focus(op):
     """Only aggregate results of local input. No key or pointer stream."""
     fields = (

@@ -135,10 +135,12 @@ async def generation(link, key, path, marker, cut, events, release=10):
                 device.send_bytes(b"finish")
                 continue
             if packet[4] == ble.SYNC:
+                pages = (0, 1, 13, 14, 15, 17, 19)
+                if release == 12:
+                    pages += (22,)
                 require(
                     len(packet) == 39
-                    and int.from_bytes(packet[5:7], "little")
-                    in (0, 1, 13, 14, 15, 17, 19),
+                    and int.from_bytes(packet[5:7], "little") in pages,
                     "Unexpected report page",
                 )
             else:

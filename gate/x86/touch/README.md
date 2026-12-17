@@ -5,7 +5,8 @@ the laptop. The controller chooses the driver, reads the result and can
 ship a newer runtime over Bluetooth. The basic driver moves a pointer
 locally in a 256 by 128 panel. The [dedicated screen](#dedicated-screen)
 uses the rest of the display for a hardware map, beliefs, actions and events.
-Tab opens the performance graphs. [Wired mouse input](#one-shot-wired-mouse)
+Tab switches views. Esc switches between the [dashboard and local
+typing](#dashboard-and-local-typing). [Wired mouse input](#one-shot-wired-mouse)
 shares the pointer with the touchpad.
 
 The dedicated `x86-touch` image keeps the keyboard, pairing tones and
@@ -178,8 +179,9 @@ For the physical experiment use the paired session from above. On a
 fresh boot the command checks both controller IDs and the SYNA7DB5
 hint before loading driver 6. It probes bus 1 profile 1, checks the
 Synaptics product, wakes and resets it, then switches to the dashboard.
-The physical run used these steps separately. Repeating them together
-from a cold boot remains untested.
+On one already running Predator boot the combined command took the
+receiver from generation 1 through driver 6 to dashboard 12. An
+unattended cold start remains untested.
 
 ```sh
 uv run --no-project --with bleak==3.1.0 python -m harness.cockpit "$session"
@@ -196,10 +198,51 @@ The dashboard replaces the general-purpose probing commands.
 The laptop drawing is schematic. The map distinguishes active devices
 from those only identified, such as Wi-Fi. Its timestamp is the last
 controller sample in UTC. Use the graphics command without flags for
-the initial generation 11 install. During later layout transfers the
+the initial generation 12 install. During later layout transfers the
 previous picture stays up until the new command list validates.
 Tab only updates changed pixels in the left panel. The full graphics
 command still sends the entire layout.
+
+### Dashboard and local typing
+
+Read the large surface below the thin receiver strip. The installed
+receiver always says LOCAL PAD in the center of that strip. The main
+screen tells you where your keys go.
+
+| Action | DASHBOARD | LOCAL PAD |
+|---|---|---|
+| **Esc** | Open the local pad | Return to the same view, pin and hold |
+| **Tab** | Switch between the map and the graphs | Advance to the next tab stop |
+| **1–8** or **0** | Pin a device or clear the pin | Type the digit |
+| **P** | Hold or resume the selected trace | Type the letter |
+| Tap or primary click | Pin a card on the map | Pointing devices paused |
+| **Ctrl+Alt+Del** | End the session and clear the screen | Same, including clearing the pad |
+| **F2** | Start fresh pairing | Start fresh pairing |
+
+Try **2**, **P**, **Tab**, **Esc**. Type a few digits, then press
+**Esc** again. The performance view should still show the held processor
+trace. Press **Tab** to see its card, then **P** to resume sampling.
+These switches work with the ThinkPad disconnected. A dropped connection
+leaves the view alone. Use Ctrl+Alt+Del for LOCAL ONLY and F2 to pair again.
+
+The pad is a seven-line scratch area. Its text survives switching views in
+RAM. Dashboard commands cannot fetch the text. Esc retains the connection
+and the receiver still accepts signed native updates, so use local takeover
+to revoke the operator. The first Esc when sleeping just wakes the panel.
+Entering the pad while awake disables the idle timer and cancels an
+incomplete layout transfer. Wait for the dashboard to return before
+resending a layout or issuing a text edit.
+
+Check `dashboard --metrics` for `keyboard`, `frames` and `performance`.
+The [guest exercise](../../../bench/results/X86-BLE.md#dashboard-and-local-typing)
+checks the actual screen with a damaged upload in progress. Use the
+original receiver toolchain described above.
+
+```sh
+python3 -m bench.cockpit_controls --accel kvm
+python3 -m bench.cockpit_controls --accel tcg
+python3 -m unittest tests.test_cockpit_focus tests.test_cockpit_scene tests.test_cockpit_screen
+```
 
 ### Send text and see performance
 
@@ -207,7 +250,7 @@ After installation use `--now`, `--next` or `--note` for a single field
 update. The target wraps text and redraws the affected fields. The
 controller can keep the link open and accept one JSON object per line.
 All lines in a text request must fit together in 128 bytes. These
-commands work on generations 8 through 11.
+commands work on generations 8 through 12.
 
 ```sh
 dashboard() {
@@ -215,7 +258,7 @@ dashboard() {
 }
 dashboard --next "Try the USB mouse"
 dashboard --stream <<'EOF'
-{"now":"Tracking local input","next_step":"Tab for performance"}
+{"now":"Tracking local input","next_step":"Click or press 1-8"}
 {"note":"Controller reconnected"}
 {"beliefs":{"2":{"state":"confirmed","title":"HID device identified","detail":"Synaptics 06CB:CD41"}}}
 EOF
@@ -242,8 +285,8 @@ not change the input owner.
 - **P** holds a measured trace so you can watch the last reading age.
   It says STALE after two seconds. Press **P** again to start a fresh
   history. Other devices keep sampling. **0** clears the pin.
-- **Esc** pauses the dashboard and routes typing to the loader. A new
-  complete scene resumes painting. **Ctrl+Alt+Del** ends the session.
+- On generation 11, **Esc** pauses the dashboard until a new scene
+  arrives. On generation 12, press **Esc** again to return locally.
 
 | Card | Local reading |
 |---|---|
@@ -283,7 +326,7 @@ taking 50 ms or more. The interface exposes no key or motion stream.
 
 ### Sleep the Predator display
 
-Use the confirmed generation 11 dashboard on the paired Predator.
+Use the confirmed generation 11 or 12 dashboard on the paired Predator.
 `status` reads the current report without changing the display. The
 first report has stage zero until a probe. `sleep` checks the hardware,
 saves the active brightness and sets the backlight duty to zero.
@@ -317,7 +360,7 @@ been exercised against simulated registers. Run
 
 ### Cached views and precision input
 
-On generations 10 and 11 use Tab locally, or switch the same panel remotely.
+On generations 10 through 12 use Tab locally, or switch the same panel remotely.
 
 ```sh
 dashboard --view performance
@@ -370,9 +413,9 @@ wired_mouse install
 wired_mouse status
 ```
 
-Generations 10 and 11 already include the mouse code. Use the same
+Generations 10 through 12 already include the mouse code. Use the same
 `wired_mouse` function with `start` and `status` instead of `install`.
-An upgrade from the measured generation 9 or 10 with an active mouse
+An upgrade from measured generation 9, 10 or 11 with an active mouse
 automatically releases its slot just before activation and starts
 the same mouse driver again. On a fresh boot use `wired_mouse start`
 after the dashboard appears.
@@ -389,7 +432,9 @@ port, device ID and packet count.
 
 **Release the USB slot before another live update.** Use
 `wired_mouse stop` and check the result. Esc also requests release
-and pauses the pad. The radio occupies slot 1. While the mouse has
+and pauses the pad. Returning with Esc on generation 12 restarts
+discovery only if the mouse driver was waiting or active and the slot
+was released. The radio occupies slot 1. While the mouse has
 slot 2, the receiver cannot accept a hot-inserted USB release. Stage
 13 means uncertain slot cleanup and leaves USB updates disabled.
 A hang can require a power cycle. Reboot returns to the original
@@ -466,8 +511,9 @@ laptop, lab key or removable drive is needed.
 ### Replace the dashboard writer
 
 Use a new output directory for each run. The [test](../../../bench/dashboard_handoff.py)
-defaults to the confirmed generation 10 digest. Add `--generation 11`
-for the interactive map. Both require a loaded dashboard. The
+defaults to the confirmed generation 10 digest. Use `--generation 11`
+or `--generation 12` to match the installed interactive map. Leave
+the dashboard visible during this test. The
 two guest commands also test local Tab during replacement and finish
 with local takeover. The unit tests replay the published journals and
 check negative controls including the wrong receipt with both counters

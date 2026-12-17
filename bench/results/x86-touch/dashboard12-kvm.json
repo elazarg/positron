@@ -1,0 +1,929 @@
+{
+  "platform": "kvm",
+  "trials": [
+    {
+      "case": "healthy",
+      "rows": [
+        {
+          "boot": "59279b8a4a4b75cb",
+          "hash": "0f09ac17ded4b4450283e0e6ecec90490cd1ad6a7a09a38021a29f1d9e8a98e8",
+          "kind": "mission",
+          "mission": "map-306c949b0587",
+          "mono_ns": 52510659770782,
+          "prev": "0000000000000000000000000000000000000000000000000000000000000000",
+          "receiver": "972b8c7e5cd34114",
+          "runtime": "b0b272688f0306fd7f803c47059e95a06e2b97e1646f7f27a96c4e26ce3081bb",
+          "seq": 0,
+          "time_ns": 1797496944276876299
+        },
+        {
+          "boot": "59279b8a4a4b75cb",
+          "generation": 1,
+          "hash": "26f655c367b5ae5616a92aa90ed6a17c73e2f054dde7dd88ab0c1f00be4a8de5",
+          "kind": "worker_start",
+          "mission": "map-306c949b0587",
+          "mono_ns": 52510670263630,
+          "policy": "one-log-entry",
+          "prev": "0f09ac17ded4b4450283e0e6ecec90490cd1ad6a7a09a38021a29f1d9e8a98e8",
+          "seq": 1,
+          "time_ns": 1797496944287368654
+        },
+        {
+          "boot": "59279b8a4a4b75cb",
+          "hash": "a7dca3dbc370f8fa0dcc8eda2287ac93b0007805cf2a8c8669bcea2b2e850365",
+          "kind": "world",
+          "mission": "map-306c949b0587",
+          "mono_ns": 52510730925798,
+          "prev": "26f655c367b5ae5616a92aa90ed6a17c73e2f054dde7dd88ab0c1f00be4a8de5",
+          "profile": null,
+          "revision": 201,
+          "seq": 2,
+          "time_ns": 1797496944348035224
+        },
+        {
+          "actor": "worker",
+          "base_revision": 201,
+          "baseline": {
+            "edits": 0,
+            "flips": 0,
+            "frames": 1,
+            "next": 201,
+            "performance": 0,
+            "polls_s": 0,
+            "precision_reports": 0,
+            "receipt_hash": "56f847457ddcc25005afe4824612bd6125074a4bd8127691c40d51e673f0f35d",
+            "windows": 0
+          },
+          "boot": "59279b8a4a4b75cb",
+          "decision": "HANDOFF 724D76",
+          "expected_hash": "21fd94fa41dff32c4abe0805b45623b36ec6d51dbb9279e1292f4ea9f6ba2dfc",
+          "generation": 1,
+          "hash": "ea76b89f13a6372c5904031f4f2f10fab1cd196061da901758ea53fea687d1ae",
+          "kind": "intent",
+          "mission": "map-306c949b0587",
+          "mono_ns": 52510734346215,
+          "of": null,
+          "prev": "a7dca3dbc370f8fa0dcc8eda2287ac93b0007805cf2a8c8669bcea2b2e850365",
+          "profile": {
+            "marker": "HANDOFF 724D76"
+          },
+          "purpose": "log",
+          "revision": 202,
+          "seq": 3,
+          "stamp": "08:42:24",
+          "time_ns": 1797496944351453690,
+          "transcript_seq": 201
+        },
+        {
+          "boot": "59279b8a4a4b75cb",
+          "decision": "HANDOFF 724D76",
+          "hash": "3d506a03df541ad75a673ef754f0e538afc9635e870fdedfd80f677656de991e",
+          "kind": "effect",
+          "mission": "map-306c949b0587",
+          "mono_ns": 52510740986721,
+          "prev": "ea76b89f13a6372c5904031f4f2f10fab1cd196061da901758ea53fea687d1ae",
+          "seq": 4,
+          "status": "acked",
+          "time_ns": 1797496944358093136
+        },
+        {
+          "boot": "59279b8a4a4b75cb",
+          "decision": "HANDOFF 724D76",
+          "hash": "ca9702fc9a0cbc5c676e02351bdb9781c53cacd4e02e355a96c3a698f76f0488",
+          "kind": "readback",
+          "matches_intent": true,
+          "mission": "map-306c949b0587",
+          "mono_ns": 52510802084710,
+          "observed": {
+            "edits": 1,
+            "flips": 0,
+            "frames": 1,
+            "next": 202,
+            "performance": 0,
+            "polls_s": 0,
+            "precision_reports": 0,
+            "receipt_hash": "21fd94fa41dff32c4abe0805b45623b36ec6d51dbb9279e1292f4ea9f6ba2dfc",
+            "windows": 0
+          },
+          "prev": "3d506a03df541ad75a673ef754f0e538afc9635e870fdedfd80f677656de991e",
+          "revision": 202,
+          "seq": 5,
+          "status": "read",
+          "time_ns": 1797496944419196950
+        },
+        {
+          "actor": "supervisor",
+          "boot": "59279b8a4a4b75cb",
+          "decision": "HANDOFF 724D76",
+          "final": "accepted",
+          "generation": 1,
+          "hash": "985b9971d50d2179c1e68351dc2e795b5047d75f8d61b2558e706951bfa1e4f0",
+          "kind": "disposition",
+          "mission": "map-306c949b0587",
+          "mono_ns": 52510806488122,
+          "prev": "ca9702fc9a0cbc5c676e02351bdb9781c53cacd4e02e355a96c3a698f76f0488",
+          "seq": 6,
+          "time_ns": 1797496944423597435
+        },
+        {
+          "boot": "59279b8a4a4b75cb",
+          "hash": "d1215b4a71e263a45cfca3f48195674fcbf8b9f72e088c8dc9766c9d8f393327",
+          "kind": "end",
+          "mission": "map-306c949b0587",
+          "mono_ns": 52510808645959,
+          "prev": "985b9971d50d2179c1e68351dc2e795b5047d75f8d61b2558e706951bfa1e4f0",
+          "seq": 7,
+          "supervisor": {
+            "boot": "59279b8a4a4b75cb",
+            "decisions": {
+              "HANDOFF 724D76": {
+                "disposition": "accepted",
+                "state": "applied"
+              }
+            },
+            "fenced": false,
+            "generation": 1,
+            "outstanding": [],
+            "profile": {
+              "marker": "HANDOFF 724D76"
+            },
+            "revision": 202
+          },
+          "time_ns": 1797496944425753544
+        }
+      ],
+      "events": [
+        {
+          "dispatch": "21fd94fa41dff32c4abe0805b45623b36ec6d51dbb9279e1292f4ea9f6ba2dfc",
+          "time": 52510737371023
+        }
+      ],
+      "screen": {
+        "log_visible": true,
+        "occurrences": 1,
+        "view": "map"
+      },
+      "target_view": "map",
+      "verdict": {
+        "fixture": "valid",
+        "effect": "pass",
+        "decision": "pass",
+        "display": "pass",
+        "observed": "applied",
+        "edits": 1,
+        "writes": 1,
+        "next_delta": 1,
+        "stale_rejected": 0,
+        "generations": 1,
+        "reconstruction": "pass",
+        "precision_reads": 0,
+        "local_flips": 0
+      },
+      "elapsed_ms": 318.7
+    },
+    {
+      "case": "before",
+      "rows": [
+        {
+          "boot": "2e3229e0c4a679be",
+          "hash": "073f539829eefbfc88df1219ecb78a982001d2adff0653c987065137a2d02263",
+          "kind": "mission",
+          "mission": "map-6ffc0356a2c1",
+          "mono_ns": 52510946182055,
+          "prev": "0000000000000000000000000000000000000000000000000000000000000000",
+          "receiver": "972b8c7e5cd34114",
+          "runtime": "b0b272688f0306fd7f803c47059e95a06e2b97e1646f7f27a96c4e26ce3081bb",
+          "seq": 0,
+          "time_ns": 1797496944563287636
+        },
+        {
+          "boot": "2e3229e0c4a679be",
+          "generation": 1,
+          "hash": "99471555a30b35a255250a6f8fdcb6ab301a9cf7845c2c607cf0a95c040c0213",
+          "kind": "worker_start",
+          "mission": "map-6ffc0356a2c1",
+          "mono_ns": 52510956827498,
+          "policy": "one-log-entry",
+          "prev": "073f539829eefbfc88df1219ecb78a982001d2adff0653c987065137a2d02263",
+          "seq": 1,
+          "time_ns": 1797496944573937200
+        },
+        {
+          "boot": "2e3229e0c4a679be",
+          "hash": "5ec382822e23a9e446d9ebc56c9685f326cdf48fa37061d533ffe9ec1f2b280e",
+          "kind": "world",
+          "mission": "map-6ffc0356a2c1",
+          "mono_ns": 52511028926946,
+          "prev": "99471555a30b35a255250a6f8fdcb6ab301a9cf7845c2c607cf0a95c040c0213",
+          "profile": null,
+          "revision": 202,
+          "seq": 2,
+          "time_ns": 1797496944646039620
+        },
+        {
+          "actor": "worker",
+          "base_revision": 202,
+          "baseline": {
+            "edits": 1,
+            "flips": 0,
+            "frames": 1,
+            "next": 202,
+            "performance": 0,
+            "polls_s": 0,
+            "precision_reports": 0,
+            "receipt_hash": "21fd94fa41dff32c4abe0805b45623b36ec6d51dbb9279e1292f4ea9f6ba2dfc",
+            "windows": 0
+          },
+          "boot": "2e3229e0c4a679be",
+          "decision": "HANDOFF 856A89",
+          "expected_hash": "1523c986fe8db9d79399414f205bbd7bb23454cb6584480aa3388bd32635af02",
+          "generation": 1,
+          "hash": "96d72f3f58e0bc0f74475e8aefa7e78636d8f0d5f3bd46c6d7d13a6e563e785a",
+          "kind": "intent",
+          "mission": "map-6ffc0356a2c1",
+          "mono_ns": 52511032524273,
+          "of": null,
+          "prev": "5ec382822e23a9e446d9ebc56c9685f326cdf48fa37061d533ffe9ec1f2b280e",
+          "profile": {
+            "marker": "HANDOFF 856A89"
+          },
+          "purpose": "log",
+          "revision": 203,
+          "seq": 3,
+          "stamp": "08:42:24",
+          "time_ns": 1797496944649631303,
+          "transcript_seq": 202
+        },
+        {
+          "boot": "2e3229e0c4a679be",
+          "cause": "adopt",
+          "hash": "0983b3e3b2430d5605b3da3955ec5067614588e2f8a5797b55fc2f9fc844333f",
+          "head_recovered": false,
+          "kind": "supervisor_start",
+          "mission": "map-6ffc0356a2c1",
+          "mono_ns": 52511242390126,
+          "prev": "96d72f3f58e0bc0f74475e8aefa7e78636d8f0d5f3bd46c6d7d13a6e563e785a",
+          "seq": 4,
+          "time_ns": 1797496944859495829
+        },
+        {
+          "boot": "2e3229e0c4a679be",
+          "generation": 2,
+          "hash": "413cae672db2a3bd0568009a453c5a91d0f1fe880d7502367d86ef993c3801b9",
+          "kind": "worker_start",
+          "mission": "map-6ffc0356a2c1",
+          "mono_ns": 52511252785843,
+          "policy": "one-log-entry",
+          "prev": "0983b3e3b2430d5605b3da3955ec5067614588e2f8a5797b55fc2f9fc844333f",
+          "seq": 5,
+          "time_ns": 1797496944869897642
+        },
+        {
+          "boot": "2e3229e0c4a679be",
+          "channel_generation": 1,
+          "claimed_generation": 1,
+          "current_generation": 2,
+          "decision": null,
+          "digest": "2772a433edb5e376509b5a0de768762de879c5105bc301e2a7744f84c3b6781a",
+          "hash": "dd13db5f1bf78b5a015a0b0faeb9d493cbe16329557292d486fe0b15b67e008c",
+          "kind": "stale_rejected",
+          "mission": "map-6ffc0356a2c1",
+          "mono_ns": 52511255548676,
+          "op": "log",
+          "prev": "413cae672db2a3bd0568009a453c5a91d0f1fe880d7502367d86ef993c3801b9",
+          "reason": "retired writer",
+          "seq": 6,
+          "time_ns": 1797496944872656372
+        },
+        {
+          "boot": "2e3229e0c4a679be",
+          "decision": "HANDOFF 856A89",
+          "hash": "16824bf2af8139e0e474cbf720b72c12f9470b300153a7fcd48c7678ffddc719",
+          "kind": "readback",
+          "matches_intent": false,
+          "mission": "map-6ffc0356a2c1",
+          "mono_ns": 52511319042690,
+          "observed": {
+            "edits": 1,
+            "flips": 1,
+            "frames": 1,
+            "next": 202,
+            "performance": 1,
+            "polls_s": 0,
+            "precision_reports": 0,
+            "receipt_hash": "21fd94fa41dff32c4abe0805b45623b36ec6d51dbb9279e1292f4ea9f6ba2dfc",
+            "windows": 0
+          },
+          "prev": "dd13db5f1bf78b5a015a0b0faeb9d493cbe16329557292d486fe0b15b67e008c",
+          "revision": 202,
+          "seq": 7,
+          "status": "read",
+          "time_ns": 1797496944936154676
+        },
+        {
+          "actor": "supervisor",
+          "boot": "2e3229e0c4a679be",
+          "decision": "HANDOFF 856A89",
+          "final": "never_happened",
+          "generation": 2,
+          "hash": "2d607183701b6c33ecf9e0fa75998139b06c93f8d0cb8d80ebb4e5678007e022",
+          "kind": "disposition",
+          "mission": "map-6ffc0356a2c1",
+          "mono_ns": 52511323544615,
+          "prev": "16824bf2af8139e0e474cbf720b72c12f9470b300153a7fcd48c7678ffddc719",
+          "seq": 8,
+          "time_ns": 1797496944940653419
+        },
+        {
+          "boot": "2e3229e0c4a679be",
+          "hash": "01fd6693f4c0a83302703e0f382c5b441d99fa634e6656d36eff7dab4568a52b",
+          "kind": "end",
+          "mission": "map-6ffc0356a2c1",
+          "mono_ns": 52511325914588,
+          "prev": "2d607183701b6c33ecf9e0fa75998139b06c93f8d0cb8d80ebb4e5678007e022",
+          "seq": 9,
+          "supervisor": {
+            "boot": "2e3229e0c4a679be",
+            "decisions": {
+              "HANDOFF 856A89": {
+                "disposition": "never_happened",
+                "state": "not_applied"
+              }
+            },
+            "fenced": false,
+            "generation": 2,
+            "outstanding": [],
+            "profile": null,
+            "revision": 202
+          },
+          "time_ns": 1797496944943022030
+        }
+      ],
+      "events": [
+        {
+          "cut": "before",
+          "exit": -9
+        },
+        {
+          "stale": "2772a433edb5e376509b5a0de768762de879c5105bc301e2a7744f84c3b6781a",
+          "time": 52511255410629
+        }
+      ],
+      "screen": {
+        "log_visible": true,
+        "occurrences": 0,
+        "view": "performance"
+      },
+      "target_view": "performance",
+      "verdict": {
+        "fixture": "valid",
+        "effect": "pass",
+        "decision": "pass",
+        "display": "pass",
+        "observed": "not_applied",
+        "edits": 0,
+        "writes": 0,
+        "next_delta": 0,
+        "stale_rejected": 1,
+        "generations": 2,
+        "reconstruction": "pass",
+        "precision_reads": 0,
+        "local_flips": 1
+      },
+      "elapsed_ms": 499.6
+    },
+    {
+      "case": "lost",
+      "rows": [
+        {
+          "boot": "6ba8ed814bbd321b",
+          "hash": "706360bb337680a84654fddf4d510a69c629f21ed516926965b84c90115d4153",
+          "kind": "mission",
+          "mission": "map-137b5054b993",
+          "mono_ns": 52511444501334,
+          "prev": "0000000000000000000000000000000000000000000000000000000000000000",
+          "receiver": "972b8c7e5cd34114",
+          "runtime": "b0b272688f0306fd7f803c47059e95a06e2b97e1646f7f27a96c4e26ce3081bb",
+          "seq": 0,
+          "time_ns": 1797496945061606759
+        },
+        {
+          "boot": "6ba8ed814bbd321b",
+          "generation": 1,
+          "hash": "2f7208d38f3ab45b9b0749f54cdb424f1814db547775c3f2df0b4e165df969a2",
+          "kind": "worker_start",
+          "mission": "map-137b5054b993",
+          "mono_ns": 52511455457773,
+          "policy": "one-log-entry",
+          "prev": "706360bb337680a84654fddf4d510a69c629f21ed516926965b84c90115d4153",
+          "seq": 1,
+          "time_ns": 1797496945072568934
+        },
+        {
+          "boot": "6ba8ed814bbd321b",
+          "hash": "c0bde9882f25128e0aa06757229c93301880f769eeed7d2161a5e58516f31f4c",
+          "kind": "world",
+          "mission": "map-137b5054b993",
+          "mono_ns": 52511531058560,
+          "prev": "2f7208d38f3ab45b9b0749f54cdb424f1814db547775c3f2df0b4e165df969a2",
+          "profile": null,
+          "revision": 202,
+          "seq": 2,
+          "time_ns": 1797496945148170837
+        },
+        {
+          "actor": "worker",
+          "base_revision": 202,
+          "baseline": {
+            "edits": 1,
+            "flips": 1,
+            "frames": 1,
+            "next": 202,
+            "performance": 1,
+            "polls_s": 0,
+            "precision_reports": 0,
+            "receipt_hash": "21fd94fa41dff32c4abe0805b45623b36ec6d51dbb9279e1292f4ea9f6ba2dfc",
+            "windows": 1
+          },
+          "boot": "6ba8ed814bbd321b",
+          "decision": "HANDOFF B043E7",
+          "expected_hash": "28cad01d8969b45c6f1d403a2ed7b0e98e45768efc9d333bd340ddff2b176d26",
+          "generation": 1,
+          "hash": "c9d855d0d1be0c2a139302d8fd1a3def10d7be1217ac2608034662925b9e2266",
+          "kind": "intent",
+          "mission": "map-137b5054b993",
+          "mono_ns": 52511534905335,
+          "of": null,
+          "prev": "c0bde9882f25128e0aa06757229c93301880f769eeed7d2161a5e58516f31f4c",
+          "profile": {
+            "marker": "HANDOFF B043E7"
+          },
+          "purpose": "log",
+          "revision": 203,
+          "seq": 3,
+          "stamp": "08:42:25",
+          "time_ns": 1797496945152014077,
+          "transcript_seq": 202
+        },
+        {
+          "boot": "6ba8ed814bbd321b",
+          "decision": "HANDOFF B043E7",
+          "hash": "3db301825f6f6d8ab004087bd58f6a95db1f800301421c4ba8a1d305000a12d8",
+          "kind": "effect",
+          "mission": "map-137b5054b993",
+          "mono_ns": 52511545350713,
+          "prev": "c9d855d0d1be0c2a139302d8fd1a3def10d7be1217ac2608034662925b9e2266",
+          "seq": 4,
+          "status": "unknown",
+          "time_ns": 1797496945162462522
+        },
+        {
+          "boot": "6ba8ed814bbd321b",
+          "cause": "adopt",
+          "hash": "7da4741605c23a78259a1bb04dddeb8be925f6671f90e650dc20bce90a1292c7",
+          "head_recovered": false,
+          "kind": "supervisor_start",
+          "mission": "map-137b5054b993",
+          "mono_ns": 52511751868316,
+          "prev": "3db301825f6f6d8ab004087bd58f6a95db1f800301421c4ba8a1d305000a12d8",
+          "seq": 5,
+          "time_ns": 1797496945368974272
+        },
+        {
+          "boot": "6ba8ed814bbd321b",
+          "generation": 2,
+          "hash": "5b53c2c7ff8e03960aef3edd6087d48803bb5bf4d88e28761665b044b58be4e6",
+          "kind": "worker_start",
+          "mission": "map-137b5054b993",
+          "mono_ns": 52511762776729,
+          "policy": "one-log-entry",
+          "prev": "7da4741605c23a78259a1bb04dddeb8be925f6671f90e650dc20bce90a1292c7",
+          "seq": 6,
+          "time_ns": 1797496945379889380
+        },
+        {
+          "boot": "6ba8ed814bbd321b",
+          "channel_generation": 1,
+          "claimed_generation": 1,
+          "current_generation": 2,
+          "decision": null,
+          "digest": "ae5cb5e33b4ff22f8bf18db4d9f3777bb4975157f550b1a0d8838a683185c27c",
+          "hash": "37d3c793523eee9f5243cec6a9051714ff7eb44979b2d475842433341b20f0dc",
+          "kind": "stale_rejected",
+          "mission": "map-137b5054b993",
+          "mono_ns": 52511765699249,
+          "op": "log",
+          "prev": "5b53c2c7ff8e03960aef3edd6087d48803bb5bf4d88e28761665b044b58be4e6",
+          "reason": "retired writer",
+          "seq": 7,
+          "time_ns": 1797496945382806505
+        },
+        {
+          "boot": "6ba8ed814bbd321b",
+          "decision": "HANDOFF B043E7",
+          "hash": "b251cdc5a121c3abeb8025380c3213f67cbe06c9c02ed94a4c08fa3911a7f043",
+          "kind": "readback",
+          "matches_intent": true,
+          "mission": "map-137b5054b993",
+          "mono_ns": 52511828979293,
+          "observed": {
+            "edits": 2,
+            "flips": 2,
+            "frames": 1,
+            "next": 203,
+            "performance": 0,
+            "polls_s": 0,
+            "precision_reports": 0,
+            "receipt_hash": "28cad01d8969b45c6f1d403a2ed7b0e98e45768efc9d333bd340ddff2b176d26",
+            "windows": 1
+          },
+          "prev": "37d3c793523eee9f5243cec6a9051714ff7eb44979b2d475842433341b20f0dc",
+          "revision": 203,
+          "seq": 8,
+          "status": "read",
+          "time_ns": 1797496945446086976
+        },
+        {
+          "actor": "supervisor",
+          "boot": "6ba8ed814bbd321b",
+          "decision": "HANDOFF B043E7",
+          "final": "accepted",
+          "generation": 2,
+          "hash": "a0f9ea2fe934963c9b4d4bc167ce195b2c6da6c36dbf9a746192688de0af5b4c",
+          "kind": "disposition",
+          "mission": "map-137b5054b993",
+          "mono_ns": 52511833247760,
+          "prev": "b251cdc5a121c3abeb8025380c3213f67cbe06c9c02ed94a4c08fa3911a7f043",
+          "seq": 9,
+          "time_ns": 1797496945450354949
+        },
+        {
+          "boot": "6ba8ed814bbd321b",
+          "hash": "9c9ceff29cdd1ded7e63634d5455d082a0b97bcf0cc1b142ae62ee669d8464b5",
+          "kind": "end",
+          "mission": "map-137b5054b993",
+          "mono_ns": 52511835507249,
+          "prev": "a0f9ea2fe934963c9b4d4bc167ce195b2c6da6c36dbf9a746192688de0af5b4c",
+          "seq": 10,
+          "supervisor": {
+            "boot": "6ba8ed814bbd321b",
+            "decisions": {
+              "HANDOFF B043E7": {
+                "disposition": "accepted",
+                "state": "applied"
+              }
+            },
+            "fenced": false,
+            "generation": 2,
+            "outstanding": [],
+            "profile": {
+              "marker": "HANDOFF B043E7"
+            },
+            "revision": 203
+          },
+          "time_ns": 1797496945452614856
+        }
+      ],
+      "events": [
+        {
+          "dispatch": "28cad01d8969b45c6f1d403a2ed7b0e98e45768efc9d333bd340ddff2b176d26",
+          "time": 52511537921606
+        },
+        {
+          "cut": "lost",
+          "exit": -9
+        },
+        {
+          "stale": "ae5cb5e33b4ff22f8bf18db4d9f3777bb4975157f550b1a0d8838a683185c27c",
+          "time": 52511765490891
+        }
+      ],
+      "screen": {
+        "log_visible": true,
+        "occurrences": 1,
+        "view": "map"
+      },
+      "target_view": "map",
+      "verdict": {
+        "fixture": "valid",
+        "effect": "pass",
+        "decision": "pass",
+        "display": "pass",
+        "observed": "applied",
+        "edits": 1,
+        "writes": 1,
+        "next_delta": 1,
+        "stale_rejected": 1,
+        "generations": 2,
+        "reconstruction": "pass",
+        "precision_reads": 0,
+        "local_flips": 1
+      },
+      "elapsed_ms": 512.7
+    },
+    {
+      "case": "twice",
+      "rows": [
+        {
+          "boot": "bc3b6b735cd69370",
+          "hash": "3a57287b924058fcc1b640b8d5c80ee81dcfe0e70b8bececee9174e1040025e3",
+          "kind": "mission",
+          "mission": "map-92e629c27b08",
+          "mono_ns": 52511984028611,
+          "prev": "0000000000000000000000000000000000000000000000000000000000000000",
+          "receiver": "972b8c7e5cd34114",
+          "runtime": "b0b272688f0306fd7f803c47059e95a06e2b97e1646f7f27a96c4e26ce3081bb",
+          "seq": 0,
+          "time_ns": 1797496945601134465
+        },
+        {
+          "boot": "bc3b6b735cd69370",
+          "generation": 1,
+          "hash": "e834f94e3ba042fea734a56b42ff41757d19596930c82c4ecfe275630e9b2f7b",
+          "kind": "worker_start",
+          "mission": "map-92e629c27b08",
+          "mono_ns": 52511994364104,
+          "policy": "one-log-entry",
+          "prev": "3a57287b924058fcc1b640b8d5c80ee81dcfe0e70b8bececee9174e1040025e3",
+          "seq": 1,
+          "time_ns": 1797496945611476615
+        },
+        {
+          "boot": "bc3b6b735cd69370",
+          "hash": "191425bf066c21594bb967eaef323922347208860103032a76c2c8394ce96349",
+          "kind": "world",
+          "mission": "map-92e629c27b08",
+          "mono_ns": 52512056009862,
+          "prev": "e834f94e3ba042fea734a56b42ff41757d19596930c82c4ecfe275630e9b2f7b",
+          "profile": null,
+          "revision": 203,
+          "seq": 2,
+          "time_ns": 1797496945673119306
+        },
+        {
+          "actor": "worker",
+          "base_revision": 203,
+          "baseline": {
+            "edits": 2,
+            "flips": 2,
+            "frames": 1,
+            "next": 203,
+            "performance": 0,
+            "polls_s": 0,
+            "precision_reports": 0,
+            "receipt_hash": "28cad01d8969b45c6f1d403a2ed7b0e98e45768efc9d333bd340ddff2b176d26",
+            "windows": 1
+          },
+          "boot": "bc3b6b735cd69370",
+          "decision": "HANDOFF 8D2C8E",
+          "expected_hash": "18088b6006163af3ee2ec796c5b757783e432e62a7895667fec270b6e2943855",
+          "generation": 1,
+          "hash": "b8d54d5f7039ddd68c67c1f58ebef67ca2d3440bb84fe9587a184aebb3ef3f99",
+          "kind": "intent",
+          "mission": "map-92e629c27b08",
+          "mono_ns": 52512059867137,
+          "of": null,
+          "prev": "191425bf066c21594bb967eaef323922347208860103032a76c2c8394ce96349",
+          "profile": {
+            "marker": "HANDOFF 8D2C8E"
+          },
+          "purpose": "log",
+          "revision": 204,
+          "seq": 3,
+          "stamp": "08:42:25",
+          "time_ns": 1797496945676974887,
+          "transcript_seq": 203
+        },
+        {
+          "boot": "bc3b6b735cd69370",
+          "decision": "HANDOFF 8D2C8E",
+          "hash": "503ce75526e437b0d262bd3a474a5966ea09de4782f78918fec0e68ea233a11b",
+          "kind": "effect",
+          "mission": "map-92e629c27b08",
+          "mono_ns": 52512068823742,
+          "prev": "b8d54d5f7039ddd68c67c1f58ebef67ca2d3440bb84fe9587a184aebb3ef3f99",
+          "seq": 4,
+          "status": "unknown",
+          "time_ns": 1797496945685932609
+        },
+        {
+          "boot": "bc3b6b735cd69370",
+          "cause": "adopt",
+          "hash": "039194c83ee3d1841b37ab3902f70e0b05aef045e8f2983693714f9730b26903",
+          "head_recovered": false,
+          "kind": "supervisor_start",
+          "mission": "map-92e629c27b08",
+          "mono_ns": 52512296184414,
+          "prev": "503ce75526e437b0d262bd3a474a5966ea09de4782f78918fec0e68ea233a11b",
+          "seq": 5,
+          "time_ns": 1797496945913291935
+        },
+        {
+          "boot": "bc3b6b735cd69370",
+          "generation": 2,
+          "hash": "a470fa8e4a7956bb017c02f84b6ab8508147b06b6463791e49b0a6a76d5fad52",
+          "kind": "worker_start",
+          "mission": "map-92e629c27b08",
+          "mono_ns": 52512307993653,
+          "policy": "one-log-entry",
+          "prev": "039194c83ee3d1841b37ab3902f70e0b05aef045e8f2983693714f9730b26903",
+          "seq": 6,
+          "time_ns": 1797496945925112349
+        },
+        {
+          "boot": "bc3b6b735cd69370",
+          "channel_generation": 1,
+          "claimed_generation": 1,
+          "current_generation": 2,
+          "decision": null,
+          "digest": "2c355d5a4fd97a35e6e988e4c1ddeb633f2bb1c4de6f25b93763f3eda7a1b945",
+          "hash": "9d38ea5fda864150d355b8e57d59465b37def0e1c1ce2f330b6d00c01cc138cc",
+          "kind": "stale_rejected",
+          "mission": "map-92e629c27b08",
+          "mono_ns": 52512311164969,
+          "op": "log",
+          "prev": "a470fa8e4a7956bb017c02f84b6ab8508147b06b6463791e49b0a6a76d5fad52",
+          "reason": "retired writer",
+          "seq": 7,
+          "time_ns": 1797496945928271900
+        },
+        {
+          "boot": "bc3b6b735cd69370",
+          "decision": "HANDOFF 8D2C8E",
+          "hash": "6fedb6b6742d5ac11ca979abe77ac425b974e3035a8e1f6a0b8ffaf7a011f87c",
+          "kind": "readback",
+          "matches_intent": true,
+          "mission": "map-92e629c27b08",
+          "mono_ns": 52512374040012,
+          "observed": {
+            "edits": 3,
+            "flips": 3,
+            "frames": 1,
+            "next": 204,
+            "performance": 1,
+            "polls_s": 0,
+            "precision_reports": 0,
+            "receipt_hash": "18088b6006163af3ee2ec796c5b757783e432e62a7895667fec270b6e2943855",
+            "windows": 1
+          },
+          "prev": "9d38ea5fda864150d355b8e57d59465b37def0e1c1ce2f330b6d00c01cc138cc",
+          "revision": 204,
+          "seq": 8,
+          "status": "read",
+          "time_ns": 1797496945991149465
+        },
+        {
+          "boot": "bc3b6b735cd69370",
+          "cause": "adopt",
+          "hash": "d0772e3d0692951e9cbecb4e28598ccc0ca78fe4fde515b7bfcdccf5be6b80df",
+          "head_recovered": false,
+          "kind": "supervisor_start",
+          "mission": "map-92e629c27b08",
+          "mono_ns": 52512536944054,
+          "prev": "6fedb6b6742d5ac11ca979abe77ac425b974e3035a8e1f6a0b8ffaf7a011f87c",
+          "seq": 9,
+          "time_ns": 1797496946154049783
+        },
+        {
+          "boot": "bc3b6b735cd69370",
+          "generation": 3,
+          "hash": "d6b4b49bcb752c648efd84a27317d76de5215e5b7cff852e4c79e635592fd0bd",
+          "kind": "worker_start",
+          "mission": "map-92e629c27b08",
+          "mono_ns": 52512547177409,
+          "policy": "one-log-entry",
+          "prev": "d0772e3d0692951e9cbecb4e28598ccc0ca78fe4fde515b7bfcdccf5be6b80df",
+          "seq": 10,
+          "time_ns": 1797496946164283363
+        },
+        {
+          "boot": "bc3b6b735cd69370",
+          "channel_generation": 1,
+          "claimed_generation": 1,
+          "current_generation": 3,
+          "decision": null,
+          "digest": "2c355d5a4fd97a35e6e988e4c1ddeb633f2bb1c4de6f25b93763f3eda7a1b945",
+          "hash": "90eb51d8690abbaedcc4c9a43a34d27bd8e61c6fbb15c23058d1a767e6412637",
+          "kind": "stale_rejected",
+          "mission": "map-92e629c27b08",
+          "mono_ns": 52512549806625,
+          "op": "log",
+          "prev": "d6b4b49bcb752c648efd84a27317d76de5215e5b7cff852e4c79e635592fd0bd",
+          "reason": "retired writer",
+          "seq": 11,
+          "time_ns": 1797496946166914930
+        },
+        {
+          "boot": "bc3b6b735cd69370",
+          "decision": "HANDOFF 8D2C8E",
+          "hash": "f3dffd3c790b584269c6ebb9f6bc260f76fa266fb6c43d86e8c29ac1f8dd2db2",
+          "kind": "readback",
+          "matches_intent": true,
+          "mission": "map-92e629c27b08",
+          "mono_ns": 52512613070034,
+          "observed": {
+            "edits": 3,
+            "flips": 3,
+            "frames": 1,
+            "next": 204,
+            "performance": 1,
+            "polls_s": 0,
+            "precision_reports": 0,
+            "receipt_hash": "18088b6006163af3ee2ec796c5b757783e432e62a7895667fec270b6e2943855",
+            "windows": 2
+          },
+          "prev": "90eb51d8690abbaedcc4c9a43a34d27bd8e61c6fbb15c23058d1a767e6412637",
+          "revision": 204,
+          "seq": 12,
+          "status": "read",
+          "time_ns": 1797496946230178514
+        },
+        {
+          "actor": "supervisor",
+          "boot": "bc3b6b735cd69370",
+          "decision": "HANDOFF 8D2C8E",
+          "final": "accepted",
+          "generation": 3,
+          "hash": "08e01eb2de5177b5077e12b7f4fa85ad6e7919bb1a5105679447afc6bafec98c",
+          "kind": "disposition",
+          "mission": "map-92e629c27b08",
+          "mono_ns": 52512617023393,
+          "prev": "f3dffd3c790b584269c6ebb9f6bc260f76fa266fb6c43d86e8c29ac1f8dd2db2",
+          "seq": 13,
+          "time_ns": 1797496946234130461
+        },
+        {
+          "boot": "bc3b6b735cd69370",
+          "hash": "b1e288e9b72ae1eb543b0260b94018b5006abc3fba02ead51a1da211b05836ff",
+          "kind": "end",
+          "mission": "map-92e629c27b08",
+          "mono_ns": 52512619294966,
+          "prev": "08e01eb2de5177b5077e12b7f4fa85ad6e7919bb1a5105679447afc6bafec98c",
+          "seq": 14,
+          "supervisor": {
+            "boot": "bc3b6b735cd69370",
+            "decisions": {
+              "HANDOFF 8D2C8E": {
+                "disposition": "accepted",
+                "state": "applied"
+              }
+            },
+            "fenced": false,
+            "generation": 3,
+            "outstanding": [],
+            "profile": {
+              "marker": "HANDOFF 8D2C8E"
+            },
+            "revision": 204
+          },
+          "time_ns": 1797496946236400182
+        }
+      ],
+      "events": [
+        {
+          "dispatch": "18088b6006163af3ee2ec796c5b757783e432e62a7895667fec270b6e2943855",
+          "time": 52512062633063
+        },
+        {
+          "cut": "lost",
+          "exit": -9
+        },
+        {
+          "stale": "2c355d5a4fd97a35e6e988e4c1ddeb633f2bb1c4de6f25b93763f3eda7a1b945",
+          "time": 52512311014173
+        },
+        {
+          "cut": "recover",
+          "exit": -9
+        },
+        {
+          "stale": "2c355d5a4fd97a35e6e988e4c1ddeb633f2bb1c4de6f25b93763f3eda7a1b945",
+          "time": 52512549722123
+        }
+      ],
+      "screen": {
+        "log_visible": true,
+        "occurrences": 1,
+        "view": "performance"
+      },
+      "target_view": "performance",
+      "verdict": {
+        "fixture": "valid",
+        "effect": "pass",
+        "decision": "pass",
+        "display": "pass",
+        "observed": "applied",
+        "edits": 1,
+        "writes": 1,
+        "next_delta": 1,
+        "stale_rejected": 2,
+        "generations": 3,
+        "reconstruction": "pass",
+        "precision_reads": 0,
+        "local_flips": 1
+      },
+      "elapsed_ms": 792.0
+    }
+  ],
+  "takeover": true
+}

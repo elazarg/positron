@@ -49,7 +49,7 @@ async def display(
     op,
     key,
     *,
-    next_step="Tab for performance",
+    next_step="Click or press 1-8",
     events=None,
     note=None,
     release=None,
@@ -60,9 +60,9 @@ async def display(
         raise ValueError("Display requires the original live receiver layout")
     signed, build = release or touch_observer.package(key)
     if sleep and (
-        build["generation"] != 11 or build["sha256"] != touch_observer.GEN11_SHA
+        build["sha256"] != touch_observer.BACKLIGHT_BUILDS.get(build["generation"])
     ):
-        raise ValueError("Panel sleep requires the measured generation 11 build")
+        raise ValueError("Panel sleep requires the measured generation 11 or 12 build")
     first = await touch.revision(op)
     if first["trial"] or first["staged"] or first["generation"] > build["generation"]:
         raise ValueError("Existing update or newer runtime. Inspect before drawing.")
@@ -95,9 +95,16 @@ async def display(
             known = {
                 9: "63f2e4c6c009c181c0732aff03f89a4b838d76e06ac55b3fb4b29f97c07f654d",
                 10: touch_observer.GEN10_SHA,
+                11: touch_observer.GEN11_SHA,
             }
             if first["digest"] != known.get(first["generation"]):
                 raise ValueError("Unknown previous USB extension")
+            if first["generation"] == 11:
+                from harness.cockpit.screen import reading
+
+                panel = await reading(op)
+                if panel["asleep"] or panel["idle"]:
+                    raise ValueError("Wake the dashboard before upgrading")
             prior_mouse = await inspect(op)
             if prior_mouse["phase"] >= 13:
                 raise ValueError("USB slot state uncertain. Keep the current runtime.")
@@ -134,7 +141,7 @@ async def display(
     if version["generation"] >= 10:
         result["input"] = await render.details(op)
         result["mouse"] = await inspect(op)
-        if version["generation"] == 11:
+        if version["generation"] >= 11:
             result["focus"] = await render.focus(op)
         if result["mouse"]["phase"] == 2:
             label = "Pad 06CB:CD41 / Mouse " + result["mouse"]["device"]
@@ -187,13 +194,13 @@ async def run(args):
                     if (
                         await touch.identify(op) != touch_observer.SOURCE
                         or version["trial"]
-                        or version["generation"] not in (10, 11)
+                        or version["generation"] not in (10, 11, 12)
                     ):
                         raise ValueError(
-                            "These controls require confirmed generation 10 or 11"
+                            "These controls require confirmed generation 10, 11 or 12"
                         )
-                    if args.focus and version["generation"] != 11:
-                        raise ValueError("Local traces require generation 11")
+                    if args.focus and version["generation"] < 11:
+                        raise ValueError("Local traces require generation 11 or later")
                     if args.view and bool(current["performance"]) != (
                         args.view == "performance"
                     ):
@@ -209,6 +216,8 @@ async def run(args):
                 if args.metrics:
                     if args.view:
                         current = await render.status(op)
+                    if (await touch.revision(op))["generation"] == 12:
+                        current["keyboard"] = await render.keyboard(op)
                     print(json.dumps(current, indent=2))
                 if args.partial:
                     data = render.update(
@@ -234,7 +243,7 @@ async def run(args):
                 data = await display(
                     op,
                     touch.key_path(),
-                    next_step=args.next or "Tab for performance",
+                    next_step=args.next or "Click or press 1-8",
                     note=args.note,
                     sleep=args.sleep,
                 )

@@ -266,6 +266,16 @@ class BootTests(unittest.IsolatedAsyncioTestCase):
             version["digest"] = cockpit.touch_observer.GEN10_SHA
             with self.assertRaisesRegex(ValueError, "USB slot state uncertain"):
                 await cockpit.display(op, None, release=(b"", {"generation": 11}))
+            version.update(generation=11, digest=cockpit.touch_observer.GEN11_SHA)
+            for asleep in (0, 1):
+                with (
+                    patch(
+                        "harness.cockpit.screen.reading",
+                        return_value={"asleep": asleep, "idle": 1},
+                    ),
+                    self.assertRaisesRegex(ValueError, "Wake the dashboard"),
+                ):
+                    await cockpit.display(op, None, release=(b"", {"generation": 12}))
             connect.assert_not_awaited()
 
     async def test_generation_ten_slot_release_checked_before_activation(self):

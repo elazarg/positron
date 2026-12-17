@@ -277,7 +277,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.stage == "stage2":
             images["x86-touch + transition"] = combined
             images["x86-touch + observer"] = combined + sum(
-                counts[f"gate/x86/touch/{f}"] for f in ("observer.c", "fields.h", "performance.h", "panels.h", "precision.h", "focus.h", "backlight.h"))
+                counts[f"gate/x86/touch/{f}"] for f in ("observer.c", "workspace.c", "fields.h", "performance.h", "panels.h", "precision.h", "focus.h", "backlight.h"))
             # Charge the complete hand-encoded mouse source, including its
             # comments and relative-branch writer, to this separate release.
             with open(os.path.join(REPO, "tools", "mouse_bytes.py"), encoding="utf-8") as mouse:

@@ -48,7 +48,7 @@ def rehash(rows):
 
 
 class Published(unittest.TestCase):
-    def test_replay_all_28(self):
+    def test_replay_published_trials(self):
         for platform, suffix in (
             ("kvm", ""),
             ("tcg", ""),
@@ -57,6 +57,8 @@ class Published(unittest.TestCase):
             ("physical3", ""),
             ("kvm", "11"),
             ("tcg", "11"),
+            ("kvm", "12"),
+            ("tcg", "12"),
         ):
             record = load(platform, suffix)
             simulated = platform in ("kvm", "tcg")

@@ -38,12 +38,11 @@ async def control(op, command):
         raise ValueError("Unexpected receiver")
     version = await touch.revision(op)
     if (
-        version["generation"] != 11
-        or version["digest"] != touch_observer.GEN11_SHA
+        version["digest"] != touch_observer.BACKLIGHT_BUILDS.get(version["generation"])
         or version["trial"]
         or version["staged"]
     ):
-        raise ValueError("Use the verified generation 11 dashboard")
+        raise ValueError("Use the verified generation 11 or 12 dashboard")
     before = await reading(op)
     if command == "status":
         return before

@@ -18,6 +18,47 @@ from tools import build_x86, touch_observer
 
 
 class Published(unittest.TestCase):
+    def test_same_controls_on_the_guests_and_predator(self):
+        base = touch_observer.MANIFEST.parent
+        physical = json.loads((base / "physical12.json").read_bytes())
+        build = physical["build"]
+        self.assertEqual(build["generation"], 12)
+        self.assertEqual(build["sha256"], touch_observer.GEN12_SHA)
+        self.assertEqual(build["source"], touch_observer.SOURCE)
+        self.assertEqual(physical["revision"]["digest"], build["sha256"])
+        self.assertFalse(
+            physical["revision"]["trial"] or physical["revision"]["staged"]
+        )
+        self.assertEqual(physical["keyboard"], "dashboard")
+        self.assertEqual(physical["frames"], 1)
+        switches = json.loads((base / "switches12.json").read_bytes())
+        start, end = switches["before"], switches["after"]
+        self.assertEqual(
+            (start["view"], switches["intermediate_view"], end["view"]), (0, 1, 0)
+        )
+        self.assertEqual(end["flips"] - start["flips"], 2)
+        self.assertEqual(start["frames"], end["frames"])
+        self.assertGreater(end["polls"], start["polls"])
+        self.assertGreater(min(end["map_us"], end["stats_us"]), 0)
+        self.assertGreater(physical["pad"]["polls"], 0)
+        self.assertFalse(
+            physical["pad"]["error"] or physical["precision"]["mode_error"]
+        )
+        for field in ("driver_handoff_lines", "dashboard_handoff_lines"):
+            self.assertLessEqual(build[field], 4000)
+        for engine in ("kvm", "tcg"):
+            guest = json.loads((base / f"controls12-{engine}.json").read_bytes())
+            self.assertEqual(guest["platform"], engine)
+            self.assertEqual(guest["build"], build)
+            self.assertEqual(guest["detached_requests"], 0)
+            self.assertEqual(guest["frames"], 1)
+            self.assertEqual(guest["partial_bytes_discarded"], 128)
+            self.assertEqual(guest["rejected_actions"], 3)
+            self.assertEqual(guest["pad_round_trips"], 2)
+            self.assertEqual((guest["pin"], guest["held"], guest["commits"]), (2, 1, 1))
+            self.assertEqual(guest["flips"], 2)
+            self.assertTrue(guest["takeover"] and guest["edits_resumed"])
+
     def test_graphics_and_backlight_on_the_same_generation(self):
         base = touch_observer.MANIFEST.parent
         physical = json.loads((base / "physical11.json").read_bytes())
@@ -65,7 +106,7 @@ def fixture():
     )["state"]
     glyphs = bytes(32 * 7) + b"".join(FONT[i : i + 7] for i in range(0, 96 * 8, 8))
     assert len(glyphs) == 128 * 7
-    return glyphs + b"".join(render.template(state | {"generation": 11}))
+    return glyphs + b"".join(render.template(state | {"generation": 12}))
 
 
 class Focus(unittest.IsolatedAsyncioTestCase):
@@ -97,6 +138,17 @@ class Focus(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(observed["title"], "CPU / DISPATCHES/S")
             self.assertEqual(int(observed["chart"]), 118000)
             self.assertFalse(observed["empty"] or observed["stale"])
+
+    async def test_keyboard_destination_has_no_text(self):
+        op = SimpleNamespace(request=AsyncMock())
+        for byte, name in enumerate(("dashboard", "local pad")):
+            op.request.return_value = SimpleNamespace(data=bytes([byte, 0]))
+            self.assertEqual(await render.keyboard(op), name)
+            op.request.assert_called_with(offset=22)
+        for malformed in (b"", b"\2\0", b"\1\0text"):
+            op.request.return_value = SimpleNamespace(data=malformed)
+            with self.assertRaises(ValueError):
+                await render.keyboard(op)
 
     async def test_focus_page_has_no_coordinates(self):
         ask = AsyncMock(

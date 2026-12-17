@@ -93,7 +93,10 @@ class MapTests(unittest.TestCase):
         canvas = render.Canvas()
         recorder = Mock(wraps=canvas)
         scene.draw(recorder, maximum)
-        recorder.text.assert_any_call(374, 21, "1-8 PIN  0 CLEAR  TAB VIEW", scene.CYAN)
+        recorder.text.assert_any_call(281, 21, "DASHBOARD", scene.TEXT)
+        recorder.text.assert_any_call(
+            351, 21, "1-8 PIN  0 CLEAR  TAB VIEW  ESC PAD", scene.CYAN
+        )
         # The shortcuts must fit even with a full-length operator label.
         spans = sorted(
             (x, x + len(s) * 6 * (scale[0] if scale else 1))

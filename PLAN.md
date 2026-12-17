@@ -118,13 +118,18 @@ the recent graph and let the user finish with the pad.
 - [x] [Interrupt the dashboard supervisor](bench/results/X86-BLE.md#dashboard-supervisor-replacement).
   One physical boot passed 12 trials of one log entry. The separate
   display verdict passed in eight emulator trials on generation 10 and
-  eight more on generation 11.
+  eight more on each of generations 11 and 12.
 - [x] [Install the interactive map](bench/results/X86-BLE.md#interactive-map-and-panel-sleep).
   The Predator reported zero backlight duty across reconnect. Two guests
   retained a local pin and graphed samples offline for a minute each.
 - [x] [Repair the overlapping boot captions](bench/results/X86-BLE.md#boot-caption-repair)
   in the running Predator's artwork. The shared theme works with the
   original touch receiver. Refresh only START.PIX on the next USB service.
+- [x] [Separate dashboard controls from local typing](bench/results/X86-BLE.md#dashboard-and-local-typing).
+  Generation 12 accepted both view switches on the Predator. Both guests
+  recovered a held selection and the last complete scene after typing offline.
+- [ ] Check Esc, physical typing and pointer resumption on the Predator.
+  Verify a real precision report and mouse discovery on this boot.
 - [ ] Confirm wake, five-minute idle sleep, selection and pointer fallback
   on the physical panel. Measure input-to-draw time independently.
 - [ ] Witness a physical handoff with concurrent local input. Confirm the
@@ -742,8 +747,9 @@ released and restarted the wired mouse across a live update. The first
 timed return to the map took 6.2 ms. The pad registered 15 taps and
 22 physical presses. This runtime passed the [supervisor test](#resident-controller).
 [Generation 11](bench/results/X86-BLE.md#interactive-map-and-panel-sleep)
-added local traces and backlight control. Wake the panel before replacing
-this runtime. Test physical mouse detach before using the second
+added local traces and backlight control. [Generation 12](bench/results/X86-BLE.md#dashboard-and-local-typing)
+added a local return from typing. Wake the panel before replacing
+either runtime. Test physical mouse detach before using the second
 USB slot for a signed release on SanDisk reinsertion. Repeat the
 combined startup on a cold boot.
 The CPU advertises performance counters. Reading event counts and

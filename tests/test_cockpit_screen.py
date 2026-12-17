@@ -60,6 +60,15 @@ class Screen(unittest.IsolatedAsyncioTestCase):
                 await screen.control(self.op, "sleep")
         self.op.request.assert_not_awaited()
 
+    async def test_new_workspace_requires_its_own_digest(self):
+        self.version["generation"] = 12
+        with self.assertRaises(ValueError):
+            await screen.control(self.op, "status")
+        self.op.request.assert_not_awaited()
+        self.version["digest"] = screen.touch_observer.GEN12_SHA
+        self.op.request.return_value = packet()
+        self.assertEqual((await screen.control(self.op, "status"))["stage"], 5)
+
     async def test_probe_must_report_supported_and_illuminated(self):
         for bad in (packet(stage=4), packet(duty=0), packet(duty=101)):
             self.op.request.reset_mock()

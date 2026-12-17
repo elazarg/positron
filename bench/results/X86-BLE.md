@@ -1872,3 +1872,55 @@ a lit stroke after startup.
 This is a RAM repair. The SanDisk was unavailable on the operator.
 Physical re-pairing after the repair and a boot from a refreshed stick
 remain unverified. See [reproduction steps](../../gate/x86/touch/README.md#boot-captions).
+
+### Dashboard and local typing
+
+**17 December 2026 · same Predator boot as the caption repair.** The
+ThinkPad signed driver 6 and then generation 12 for the original
+receiver. The [Predator](x86-touch/physical12.json) confirmed the
+same generation 12 digest as both guests. From the start of the install
+to the final input checks took 94.53 s, including 12.63 s for the
+4,386-byte scene and verification. The initial draw took 316 ms on
+the target. The release and first scene required no retries. The
+dashboard and driver live in RAM. The boot media did not change.
+
+After reconnect, the operator [switched views](x86-touch/switches12.json)
+twice using action 14, which calls the same local routine as Tab.
+Performance took 10,244 µs, the map 9,789 µs. The frame count stayed at
+one. The times cover the local drawing routine, excluding key delivery,
+radio time and panel scanout. This is one pair of observations. A later
+status request needed one retry. Touchpad polls advanced from 6,077 to
+6,243 during the check with no bus error. The precision mode request
+succeeded but no precision reports had arrived. The USB driver was
+waiting for one port. Physical motion, clicks, Esc and resumption of
+pointing after local typing remain unverified on this boot.
+
+The [KVM](x86-touch/controls12-kvm.json) and [TCG](x86-touch/controls12-tcg.json)
+guests upgraded from generation 11. Each received one full layout and
+a text edit. The test selected the CPU, held its trace, switched to
+performance and sent 128 bytes of a corrupt replacement.
+Esc opened the local pad and discarded the partial upload. The guest
+refused an operator text edit, a new layout and a page switch there.
+With the radio disconnected, a screen reader saw typed digits on both
+visits to the pad. Two returns preserved the selected card, held
+trace and earlier text edit. Only the two dashboard Tab presses
+switched views. After reconnect an edit succeeded. Ctrl+Alt+Del
+from the pad restored the receiver's local screen.
+
+The first supervisor rehearsal refused the new keyboard destination
+report. The relay now permits that read only for generation 12. The
+four supervisor cases then passed decision, effect and independent
+screen checks under [KVM](x86-touch/dashboard12-kvm.json) and
+[TCG](x86-touch/dashboard12-tcg.json). The guest work uses disposable
+keys. The host input test simulates mouse release and restart.
+
+Reproduce with the [interaction guide](../../gate/x86/touch/README.md#dashboard-and-local-typing).
+Use fresh output directories for the supervisor. On hardware, install
+the full dashboard, start the wired mouse driver on the measured setup,
+then reconnect and read metrics before and after each view change.
+
+```sh
+python3 -m bench.dashboard_handoff build/check12-kvm --generation 12 --accel kvm
+python3 -m bench.dashboard_handoff build/check12-tcg --generation 12 --accel tcg
+python3 -m unittest tests.test_dashboard_handoff tests.test_cockpit_focus
+```

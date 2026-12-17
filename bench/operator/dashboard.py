@@ -16,6 +16,7 @@ from tools import touch_observer
 RELEASES = {
     10: touch_observer.GEN10_SHA,
     11: touch_observer.GEN11_SHA,
+    12: touch_observer.GEN12_SHA,
 }
 MARKER = re.compile(r"HANDOFF [0-9A-F]{6}")
 
@@ -48,6 +49,8 @@ async def sample(op, release):
         or runtime["staged"]
     ):
         raise ValueError(f"Expected the confirmed generation {release} dashboard")
+    if release == 12 and await render.keyboard(op) != "dashboard":
+        raise ValueError("Dashboard paused for local typing")
     details = await render.details(op)
     status = await render.status(op)
     if (

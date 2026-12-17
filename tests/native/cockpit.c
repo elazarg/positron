@@ -1,7 +1,7 @@
 /* Exercise the production input, painting and scoring hooks in host memory.
- * No real I/O. The font and the packed generation 11 scene arrive on stdin. */
-#define POS_VERSION 11
-#include "touch/observer.c"
+ * No real I/O. The font and the packed generation 12 scene arrive on stdin. */
+#define POS_VERSION 12
+#include "touch/workspace.c"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -17,6 +17,7 @@ static struct service api={.clock=2500000,.type=console};
 
 u32 wired(u64 base,u32 op,u32 *state) {
     if (!op) { state[0]=0; return 0; }
+    if (op==1) { state[0]=1; return 0; }
     assert(op==2);
     if (detach) { state[0]=11; return 0; }
     state[3]++;
@@ -131,7 +132,7 @@ static void setup(void) {
         assert(fread(body,1,n,stdin)==n);
         assert(!update_screen(256+i,body,n));
     }
-    assert(!update_screen(11,0,0));
+    assert(!positron(&api,ACTION,11,0,0));
     for (int i=0;i<5;i++) tick_window();
 }
 int main(int argc,char **argv) {
@@ -258,9 +259,25 @@ int main(int argc,char **argv) {
     assert(focus.pin==6 && !focus.held && trace[6][4]==GAP);
     pad_move(0,0,1,0);
     assert(!positron(&api,PAUSE,0,0,0));
-    assert(!focus.armed && !shown);
+    assert(!focus.armed && !shown && typing && !received && !total);
     key('2');
     assert(typed=='2' && focus.pin==6);
+    assert(!positron(&api,PAUSE,0,0,0));
+    assert(!typing && shown && !pad[0] && device[0]==11);
+    check_pixels();
+    device[0]=2;
+    pad[0]=4;
+    key('2'); key('p'); key(9);
+    assert(!positron(&api,PAUSE,0,0,0));
+    assert(!device[0] && !pad[0] && typing);
+    assert(positron(&api,ACTION,14,0,0)<0);
+    key('0'); key('p'); key(9);
+    assert(typed==9 && perf.page && focus.pin==2 && focus.held);
+    assert(!positron(&api,PAUSE,0,0,0));
+    assert(device[0]==1 && pad[0]==4 && !typing && perf.page);
+    check_pixels();
+    key(9);
+    check_pixels();
     reset_focus();
     assert(!focus.pin && !focus.commits && !stamp[2] && trace[2][4]==GAP);
     return 0;

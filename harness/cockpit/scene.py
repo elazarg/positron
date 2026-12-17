@@ -250,13 +250,19 @@ def draw(c, state):
     cross(c, 50, 17, 4, GREEN)
     c.text(68, 17, "P O S I T R O N", TEXT, 2)
     c.line(268, 16, 268, 31, BORDER)
-    if interactive:
+    workspace = (state.get("generation") or 0) >= 12
+    if workspace:
+        c.text(281, 21, "DASHBOARD", TEXT)
+        c.text(351, 21, "1-8 PIN  0 CLEAR  TAB VIEW  ESC PAD", CYAN)
+    elif interactive:
         c.text(288, 21, "HARDWARE MAP", SUB)
         c.text(374, 21, "1-8 PIN  0 CLEAR  TAB VIEW", CYAN)
     else:
         c.text(288, 21, "HARDWARE OBSERVER", SUB)
-    c.text(548, 21, fit(state.get("operator") or "Operator", 14), TEXT)
-    c.line(640, 24, 675, 24, TEAL)
+    operator = fit(state.get("operator") or "Operator", 14)
+    x = 580 if workspace else 548
+    c.text(x, 21, operator, TEXT)
+    c.line(max(640, x + 6 * len(operator) + 6) if workspace else 640, 24, 675, 24, TEAL)
     c.text(690, 21, fit(state.get("transport", "Bluetooth LE"), 17), CYAN)
     _link(c, state)
     diagram(c, state)

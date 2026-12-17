@@ -14,11 +14,13 @@ MANIFEST = build.ROOT / "bench/results/x86-touch/manifest.json"
 GEN10_REV = "780f17f1217c3a57f43a11db6628c0c12e99d5a2"
 GEN10_SHA = "e781ec3d909dcd9773afe59281b2050ddce3d76592561e37cc923f42903dc9b1"
 GEN11_SHA = "0388a84361cd598aac0775fdbc6f748db6a541bc1f7f50d154a12cb327f50d2d"
-CURRENT = 11
+GEN12_SHA = "b0b272688f0306fd7f803c47059e95a06e2b97e1646f7f27a96c4e26ce3081bb"
+BACKLIGHT_BUILDS = {11: GEN11_SHA, 12: GEN12_SHA}
+CURRENT = 12
 
 
 def observer_sources(generation=CURRENT):
-    return (
+    files = (
         "touch/observer.c",
         "touch/ports.S",
         "touch/pad.h",
@@ -28,14 +30,21 @@ def observer_sources(generation=CURRENT):
         "touch/performance.h",
         "touch/panels.h",
         "touch/precision.h",
-    ) + (("touch/focus.h", "touch/backlight.h") if generation >= 11 else ())
+    )
+    if generation >= 11:
+        files += ("touch/focus.h", "touch/backlight.h")
+    if generation >= 12:
+        files += ("touch/workspace.c",)
+    return files
 
 
 def unsigned(generation=CURRENT):
-    if generation not in (6, 10, CURRENT):
+    if generation not in (6, 10, 11, CURRENT):
         raise ValueError("Unsupported dashboard generation")
     unit = "touch/observer.c" if generation >= 10 else "touch/control.c"
 
+    if generation == 12:
+        unit = "touch/workspace.c"
     files = (
         observer_sources(generation)
         if generation >= 10
@@ -76,7 +85,7 @@ def unsigned(generation=CURRENT):
         live += len(Path(mouse_bytes.__file__).read_text().splitlines())
     charge = record["lines"] + live + previous
     overlap = {}
-    if generation == CURRENT:
+    if generation >= 11:
         # Count distinct file versions across the receiver and both banks.
         # Only the same measured mouse generator is shared by both dashboards.
         if (
@@ -96,6 +105,18 @@ def unsigned(generation=CURRENT):
             if digest not in (record["sources"].get(name), old["sources"].get(name))
         )
         overlap = {"driver_handoff_lines": charge, "dashboard_handoff_lines": union}
+        if generation == 12:
+            # Generation 11 is a strict subset of the new sources. No
+            # additional version of any file is resident on that route.
+            prior = json.loads((MANIFEST.parent / "physical11.json").read_text())[
+                "build"
+            ]
+            if (
+                prior["sha256"] != GEN11_SHA
+                or prior["mouse_sha256"] != sha256(mouse).hexdigest()
+                or not prior["sources"].items() <= sources.items()
+            ):
+                raise ValueError("Recount the generation 11 handoff")
         charge = max(charge, union)
     if charge > kloc.BUDGETS["stage2"]:
         raise ValueError(f"Transition and live runtime exceed 4,000 lines ({charge})")
@@ -165,7 +186,7 @@ def package(key, generation=CURRENT):
 
 
 if __name__ == "__main__":
-    output = build.ROOT / "build/touch/observer11.live"
+    output = build.ROOT / "build/touch/observer12.live"
     output.parent.mkdir(parents=True, exist_ok=True)
     raw, metadata = unsigned()
     output.write_bytes(raw)
