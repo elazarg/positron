@@ -123,10 +123,10 @@ recorded cycles with zero retries.
 The request reads cached data. Only the INIT image ran. Calibration
 and the runtime image are untouched.
 
-**Next radio task — finish INIT.** Read the rest of the stored
-settings, send the radio's configuration and collect the calibration
-results. The command program is at the line limit, so that needs a
-new split. Repeat ALIVE after a cold boot, which means resending the
+**Next radio task — check the [INIT continuation](#continuing-init) on
+hardware.** The ThinkPad can now request the settings and calibration
+trials separately. Only the CPU replay has run for these steps.
+Repeat ALIVE after a cold boot, which means resending the
 firmware (about five minutes). Retiring the pages of a radio whose
 firmware is running is still untested. A restart of the Predator
 clears the cached firmware.
@@ -913,6 +913,73 @@ with tempfile.TemporaryDirectory() as tmp:
 PY
 ```
 
+### Continuing INIT
+
+Generation 34 [continues queue zero](wifi_init.c) after generation 31.
+The ThinkPad still controls the Predator over Bluetooth. Neither new
+mode joins a network or sends an application packet.
+
+Run the [existing setup and controls](#repeat-the-trials) on the Linux
+ThinkPad with the Predator booted into the pinned generation 13 dashboard.
+Restore the firmware cache after a cold boot. Check the no-kick control,
+then the command trial for version `00001135`, a confirmed stop and
+translation off. Using the same session, run the first command below.
+Check its result before proceeding to the second.
+
+```sh
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_load --session "$session" --settings --progress
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_load --session "$session" --calibrate --progress
+```
+
+Each run starts over at the ring. Require `init.passed`, `stop_confirmed`,
+`translation_off` and `restored`. On interruption keep pages reserved
+until shutdown is confirmed. The existing fault acknowledgement applies
+only to the specific earlier refused write. Do not use it for new faults.
+
+| Report page | Action | Expected stage |
+|---|---|---|
+| 24 | Check board, owner, DMA mappings, ALIVE, version and ring | 2 |
+| 25 | Read PHY SKU section 12, intersect TX and RX masks with firmware | 3 |
+| 26 | Read up to 512 bytes from regulatory section 3 | 4 |
+| 27 | Set TX antennas using command 0x98 | 5 |
+| 28 | Send PHY configuration 0x6a and collect calibration | 6 |
+| 29 | Stop DMA and reset the radio | `stopped=1` |
+
+Settings skips pages 27 and 28. In the last `init.steps` entry, bit zero
+of `valid24` and `active24` describes channel 1 (2412 MHz), the frequency
+of the earlier ThinkPad trial. These are stored flags. Current regulatory
+policy and a stable peer still need verification before transmitting.
+
+The controller builds and signs the continuation before enabling
+translation. Only a matching first reply defers the loader's stop.
+The radio remains active behind the same remapper during the Bluetooth
+upload. The new program checks the handoff again. A repeated report
+cannot resubmit a completed or timed-out command. After a failed handoff
+the controller attempts a stop-only trial if the stop report is missing.
+A lost link may prevent even that. The off switch still checks ownership.
+
+The Linux 6.12 [INIT sequence](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/mvm/fw.c#L673-L767)
+and [PHY record layout](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/iwl-phy-db.c#L143-L214)
+guide this trial. The pinned image supplies the PHY mask and INIT triggers.
+Eight distinct buffers are reposted together after consumption, for at most
+128 messages. Reports distinguish the command acknowledgement, calibration
+records (0x6b) and completion (0x04). Success requires record types 1, 2,
+4 and 5. The four CPU scratch pages at 436–439 retain up to 16 KiB of
+typed records until reuse, including group IDs. Group coverage and replay
+into runtime firmware remain unverified. Rerunning the plan can overwrite
+this scratch area.
+
+Inspect the first nonzero `error` alongside `last` (packet header),
+`consumed`, `gp` and `faults`. Values 1–5 indicate a radio or DMA
+precondition, ring mismatch, invalid packet or firmware error, unexpected
+reply, or invalid settings respectively. Values 6–9 indicate a bad or
+oversize calibration record, unexpected completion, timeout or missing
+antenna mask.
+
+[Offline evidence and reproduction](results/WIFI-INIT.md) cover the
+build, synthetic replies and failure handling. The eight-buffer refill,
+firmware reply shapes and time limits need a physical run.
+
 ### Repeat the trials
 
 Add `--progress` to `bench.wifi_load` to publish the start and outcome
@@ -940,6 +1007,8 @@ for mode in kvm tcg; do
   python3 -m bench.wifi_yield --accel "$mode"
   python3 -m bench.wifi_load --accel "$mode" --no-kick
   python3 -m bench.wifi_load --accel "$mode" --command
+  python3 -m bench.wifi_load --accel "$mode" --settings
+  python3 -m bench.wifi_load --accel "$mode" --calibrate
   python3 -m bench.wifi_inspect --accel "$mode"
   python3 -m bench.wifi_inspect --accel "$mode" --acknowledge
   python3 -m bench.wifi_load --accel "$mode"

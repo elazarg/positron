@@ -37,8 +37,10 @@ access refused. The [revised DMA stop](bench/WIFI.md#checking-the-dma-stop)
 passed twice on the Predator. After the remapper [blocked a write](bench/WIFI.md#a-refused-write-to-the-command-page)
 to the command page, giving the radio write access to that page yielded
 [two clean replies](bench/WIFI.md#the-first-command) to the same four-byte
-read. Keep the eight descriptor pages read-only. Split the program to
-finish INIT within the line budget and repeat after a cold boot.
+read. Keep the eight descriptor pages read-only. The [INIT continuation](bench/WIFI.md#continuing-init) fits in 3,968
+lines and passed a CPU replay. Repeat the control and first command after
+a cold boot, then check the settings, calibration records and DMA stop
+on hardware. Runtime firmware and passive reception remain open.
 A later connection test needs a stable Wi-Fi peer.
 Work on AC and battery readout and a disconnected
 local workspace in parallel. Map HDMI ownership before committing

@@ -87,7 +87,8 @@ firmware then [answered one read-only command](bench/WIFI.md#the-first-command).
 The remapper [blocked a write](bench/WIFI.md#a-refused-write-to-the-command-page)
 by running firmware in an earlier build. The two clean replies each
 took 69 µs inside the Predator. Bluetooth still carries communication
-between the laptops. Finishing INIT is next.
+between the laptops. The [settings and calibration trial](bench/WIFI.md#continuing-init)
+passed a simulated queue replay. Testing it on the Predator is next.
 
 The Predator runs the x86 loader on real hardware. The RISC-V gate runs
 in QEMU. A read-only observer now applies the RISC-V experiments' journal

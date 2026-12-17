@@ -1,6 +1,7 @@
 """Offline regression checks for the Wi-Fi bring-up trials."""
 
 import json
+import os
 import platform
 import shutil
 import struct
@@ -58,6 +59,7 @@ class Wifi(unittest.TestCase):
                 "wifi_yield.c",
                 "wifi_load.c",
                 "wifi_command.c",
+                "wifi_init.c",
                 "wifi_inspect.c",
                 "wifi_off.c",
             ):
@@ -418,10 +420,19 @@ class Wifi(unittest.TestCase):
             end = offset + count
         self.assertLessEqual(end, size)
         try:
-            image = x86_radio.checked_input(Path("/lib/firmware"), name, pinned)
+            image = x86_radio.checked_input(
+                Path(os.environ.get("POSITRON_WIFI_FIRMWARE", "/lib/firmware")),
+                name,
+                pinned,
+            )
         except (OSError, subprocess.CalledProcessError):
             self.skipTest("Pinned firmware not installed")
         self.assertEqual(len(image), size)
+        # wifi_init.c uses the chain mask and INIT triggers of this image.
+        self.assertEqual(struct.unpack_from("<3I", image, 652), (23, 4, 0x330018))
+        self.assertEqual(
+            struct.unpack_from("<5I", image, 559804), (22, 12, 1, 0x1F8E51DB, 1)
+        )
         actual = [
             (image.index(data, offset), dst, len(data))
             for (dst, data), (offset, _, _) in zip(
@@ -1026,6 +1037,128 @@ class Command(unittest.IsolatedAsyncioTestCase):
                 self.sent(bytes(20), **quiet | changes), "no-kick"
             )
             self.assertFalse(row["passed"], changes)
+
+    async def test_handoff_only_for_the_recorded_version(self):
+        helper = Load()
+        for version in (0x1135, 0x1136):
+            pages = {
+                24: helper.report(2),
+                25: helper.report(4),
+                26: helper.report(closed=2, packet=helper.packet()),
+                29: helper.packet(command=177, body=24, sequence=0xC001),
+                30: self.sent(self.REPLY[:-4] + struct.pack("<I", version)),
+                27: helper.report(5),
+            }
+
+            async def request(offset, pages=pages):
+                return SimpleNamespace(data=pages.pop(offset))
+
+            with patch.object(load.asyncio, "sleep", AsyncMock()):
+                trial = await load.feed(
+                    SimpleNamespace(request=request), True, "settings"
+                )
+            self.assertEqual(trial.get("handoff", False), version == 0x1135)
+            self.assertEqual(27 in pages, version == 0x1135)
+
+    async def test_init_protocol(self):
+        for mode, failure, passed, last in (
+            ("settings", "", True, 26),
+            ("calibrate", "", True, 28),
+            ("calibrate", "timeout", False, 25),
+            ("calibrate", "missing", False, 28),
+            ("calibrate", "stop", False, 28),
+            ("calibrate", "lost_stop", False, 28),
+            ("settings", "lost", False, 25),
+        ):
+            asked, trial = [], {}
+
+            async def request(offset, asked=asked, failure=failure):
+                asked.append(offset)
+                fields = dict.fromkeys(load.INIT_FIELDS, 0)
+                fields.update(
+                    stage=offset - 22, next=offset - 24, chains=0x33, regulatory=100
+                )
+                if (offset, failure) in ((25, "lost"), (29, "lost_stop")):
+                    raise EOFError("link lost")
+                if offset == 25 and failure == "timeout":
+                    fields.update(error=8)
+                if offset == 28:
+                    fields.update(
+                        complete=1,
+                        stored=100,
+                        records=4,
+                        sections=2 if failure == "missing" else 0x36,
+                    )
+                if offset == 29:
+                    fields.update(stopped=2 if failure == "stop" else 1)
+                return SimpleNamespace(data=struct.pack("<18I", *fields.values()))
+
+            action = load.finish_init(
+                SimpleNamespace(request=request), True, mode, trial
+            )
+            if failure in ("stop", "lost", "lost_stop"):
+                with self.assertRaises(ValueError if failure == "stop" else EOFError):
+                    await action
+            else:
+                await action
+            self.assertEqual(trial["passed"], passed)
+            self.assertEqual(asked, [*range(24, last + 1), 29])
+
+    async def test_failed_handoff_retries_only_the_stop(self):
+        calls = []
+        prior = {"generation": 13}
+        op = SimpleNamespace(
+            request=AsyncMock(
+                return_value=SimpleNamespace(
+                    data=struct.pack("<18I", *([0] * 14 + [1, 0, 0, 0]))
+                )
+            )
+        )
+
+        async def run_trial(op, release, prior, collect):
+            calls.append(release)
+            if release == "loader":
+                await collect(op)
+            if release == "init":
+                if calls.count("init") == 1:
+                    raise EOFError("staging interrupted")
+                return await collect(op), {}
+            return {}, {}
+
+        async def handoff(op, physical, mode, partial):
+            partial["handoff"] = True
+
+        with (
+            patch.object(board, "ready", return_value=prior),
+            patch.object(
+                board,
+                "template",
+                side_effect=[
+                    ("ring", {}),
+                    ("loader", {}),
+                    ("init", {}),
+                ],
+            ),
+            patch.object(wake, "program", return_value=("off", {})),
+            patch.object(board, "signed", side_effect=lambda key, raw: raw),
+            patch.object(board, "state", return_value={}),
+            patch.object(wake, "prepare"),
+            patch.object(board, "trial", run_trial),
+            patch.object(load, "feed", handoff),
+            self.assertRaisesRegex(load.Unfinished, "staging interrupted"),
+        ):
+            await load.observe(None, op, None, "physical", mode="calibrate")
+        self.assertEqual(calls, ["ring", "loader", "init", "init", "off"])
+        op.request.assert_awaited_once_with(offset=29)
+
+    async def test_guest_continuation_never_reports_calibration(self):
+        op = SimpleNamespace(
+            request=AsyncMock(return_value=SimpleNamespace(data=bytes(72)))
+        )
+        trial = {}
+        await load.finish_init(op, False, "calibrate", trial)
+        self.assertFalse(trial["passed"])
+        self.assertEqual(op.request.await_count, 6)
 
     async def test_fault_record_is_kept_with_the_reply(self):
         helper = Load()

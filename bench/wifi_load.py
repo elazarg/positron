@@ -5,7 +5,8 @@ firmware cached in RAM, polls for the message, resets the radio and
 turns translation off again. With --bare it leaves out the scheduler's
 mode and collects the radio's error tables instead. --command requests
 the cached NVM version. --no-kick configures the same queue but leaves
-the write pointer at zero.
+the write pointer at zero. --settings continues through the PHY and
+regulatory cache reads. --calibrate also requests INIT calibration.
 """
 
 import asyncio
@@ -19,6 +20,8 @@ from bench import wifi_wake as wake
 from bench.operator.progress import Progress
 from bench.x86_ble import check
 
+INIT_SHA = "59753bddf259d806ef3fd44f9fd5370a88cd82891a09c8abf5482c734c1a0fb2"
+CONTINUE = ("settings", "calibrate")
 RING_SHA = "e3deeef4cb64010f8eaf58b5444a3dc9ead14370bb16a28a7bdbe3e7c49b9ff1"
 LOAD_SHA = "e6a62ef6702ca26850b9cbd8c781f32e0a695bf7cc6d25a48cbe4029982e3ccf"
 QUEUE_SHA = "a5332149559c2231c44a5d05c5b89cd94f6cc59d7916c5da77c61a495d810e39"
@@ -250,9 +253,84 @@ def alive(seen):
     )
 
 
+INIT_FIELDS = [
+    "stage",
+    "error",
+    "next",
+    "consumed",
+    "last",
+    "bytes",
+    "faults",
+    "gp",
+    "chains",
+    "regulatory",
+    "sections",
+    "records",
+    "stored",
+    "complete",
+    "stopped",
+    "ignored",
+    "valid24",
+    "active24",
+]
+
+
+async def init_report(op, page):
+    data = (await op.request(offset=page)).data
+    return dict(zip(INIT_FIELDS, struct.unpack("<18I", data), strict=True))
+
+
+async def finish_init(op, physical, mode, trial):
+    steps = trial["steps"] = []
+    trial["passed"] = False
+    if not physical:
+        for page in range(24, 30):
+            check(
+                not any((await init_report(op, page)).values()), "Acted without a radio"
+            )
+        return
+    try:
+        for page in range(24, 29 if mode == "calibrate" else 27):
+            row = await init_report(op, page)
+            steps.append(row)
+            if (
+                row["stage"] != page - 22
+                or row["error"]
+                or row["faults"]
+                or row["stopped"]
+                or row["next"] != page - 24
+            ):
+                return
+        masks = row["chains"]
+        passed = bool(
+            masks & 3
+            and masks & 0x30
+            and 28 <= row["regulatory"] <= 512
+            and (
+                mode == "settings"
+                or (
+                    row["complete"] == 1
+                    and row["sections"] == 0x36
+                    and row["records"] >= 4
+                    and 0 < row["stored"] <= 16384
+                )
+            )
+        )
+    finally:
+        trial["stop"] = await init_report(op, 29)
+        check(
+            trial["stop"]["stopped"] == 1, "INIT stop unconfirmed, keep pages reserved"
+        )
+    trial["passed"] = passed and not trial["stop"]["faults"]
+
+
 async def feed(op, physical, mode=None, partial=None):
     # A caller's dictionary keeps what was collected if the cycle stops.
     result = {} if partial is None else partial
+    handoff = False
+    continuing = mode in CONTINUE
+    if continuing:
+        mode = "command"
     idle = load((await op.request(offset=24)).data)
     if not physical:
         check(idle["stage"] == 0, f"Acted without a radio {idle}")
@@ -290,15 +368,25 @@ async def feed(op, physical, mode=None, partial=None):
                 # Keep the record. The off switch will refuse to clear it.
                 again = load((await op.request(offset=26)).data)
                 result["command"]["fault"] = again.get("fault")
+            elif (
+                continuing
+                and result["command"]["passed"]
+                and result["command"]["nvm_version"] == "00001135"
+            ):
+                handoff = result["handoff"] = True
         return result
     finally:
-        # Whatever happened, stop the radio and reset it.
-        last = load((await op.request(offset=27)).data)
-        check(last["stage"] != 6, "DMA stop timed out, pages quarantined")
-        check(
-            last["stage"] == 5 or not (last["stage"] or idle["stage"]),
-            f"Radio not reset {last}",
-        )
+        if not handoff:
+            await stop_loader(op, idle)
+
+
+async def stop_loader(op, idle):
+    last = load((await op.request(offset=27)).data)
+    check(last["stage"] != 6, "DMA stop timed out, pages quarantined")
+    check(
+        last["stage"] == 5 or not (last["stage"] or idle["stage"]),
+        f"Radio not reset {last}",
+    )
 
 
 async def observe(tmp, op, key, platform, bare=False, mode=None):
@@ -308,7 +396,9 @@ async def observe(tmp, op, key, platform, bare=False, mode=None):
     prior = await board.ready(op)
     if mode:
         check(
-            prior["generation"] == 13 and not bare and mode in ("command", "no-kick"),
+            prior["generation"] == 13
+            and not bare
+            and mode in ("command", "no-kick", *CONTINUE),
             "Need generation 13 and a normal INIT load",
         )
     queues = (source.with_name("wifi_queues.h"),) if mode else ()
@@ -333,6 +423,16 @@ async def observe(tmp, op, key, platform, bare=False, mode=None):
             source.with_name("wifi_send.h" if mode else "wifi_error.h"),
         ),
     )
+    if mode in CONTINUE:
+        raw, init_meta = board.template(
+            tmp,
+            source.with_name("wifi_init.c"),
+            34,
+            INIT_SHA,
+            prior=prior,
+            includes=(live, *queues),
+        )
+        continuation = board.signed(key, raw)
     off, off_meta = wake.program(tmp, off=True, prior=prior)
     ring_release, loader, switch = (
         board.signed(key, raw) for raw in (ring_raw, firmware, off)
@@ -356,9 +456,27 @@ async def observe(tmp, op, key, platform, bare=False, mode=None):
                 collect=lambda op: feed(op, physical, mode, result["load"]),
             )
             result["load"] |= times
+            if mode in CONTINUE and (not physical or result["load"].get("handoff")):
+                trial = result["init"] = {"build": init_meta}
+                _, times = await board.trial(
+                    op,
+                    continuation,
+                    prior,
+                    collect=lambda op: finish_init(op, physical, mode, trial),
+                )
+                trial.update(times)
             if physical:
                 result["stop_confirmed"] = True
         finally:
+            # If returning to the dashboard or staging the continuation failed,
+            # try a stop-only trial. Never issue a second calibration or override
+            # a negative stop acknowledgement.
+            if result.get("load", {}).get("handoff") and "stop" not in result.get(
+                "init", {}
+            ):
+                result["recovery"], _ = await board.trial(
+                    op, continuation, prior, collect=lambda op: init_report(op, 29)
+                )
             # The switch itself refuses an unconfirmed or interrupted shutdown.
             state, times = await board.trial(
                 op, switch, prior, collect=lambda op: wake.probe(op, physical, True)
@@ -403,6 +521,13 @@ def outcome(result, bare):
         cmd = result["load"].get("command", {})
         if not cmd.get("passed"):
             return ("failed", "Command trial", "No verified result", "Inspect queue")
+        if result["mode"] in CONTINUE:
+            trial = result.get("init", {})
+            if not trial.get("passed"):
+                return ("failed", "INIT incomplete", "Inspect steps", "Check radio")
+            if result["mode"] == "settings":
+                return ("passed", "Settings read", "Offline", "Try calibration")
+            return ("passed", "INIT complete", "Offline", "Check PHY records")
         if result["mode"] == "no-kick":
             return (
                 "passed",
@@ -454,9 +579,12 @@ async def run(args):
         # Never delay a live trial, a radio reset or the off switch to paint.
         await publish(
             "running",
-            {"command": "Read NVM version", "no-kick": "Queue control"}.get(
-                mode, "Bare control" if args.bare else "INIT trial"
-            ),
+            {
+                "command": "Read NVM version",
+                "no-kick": "Queue control",
+                "settings": "Read settings",
+                "calibrate": "Calibrate radio",
+            }.get(mode, "Bare control" if args.bare else "INIT trial"),
             "Predator" if platform == "physical" else "Guest without radio",
             "Check DMA stop",
         )
@@ -488,6 +616,20 @@ if __name__ == "__main__":
         "--progress", action="store_true", help="report to the dashboard and stderr"
     )
     options = p.add_mutually_exclusive_group()
+    options.add_argument(
+        "--settings",
+        dest="mode",
+        action="store_const",
+        const="settings",
+        help="read PHY masks and regulatory settings after the version check",
+    )
+    options.add_argument(
+        "--calibrate",
+        dest="mode",
+        action="store_const",
+        const="calibrate",
+        help="also configure antennas and collect INIT calibration results",
+    )
     options.add_argument(
         "--command",
         dest="mode",

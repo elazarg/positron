@@ -104,7 +104,9 @@ shows the last controller report. No Wi-Fi traffic has been observed.
    twice on one warm boot and was reset each time. A third run omitted
    one register write and read a specific firmware error. The cold
    boot repeat is still owed. The firmware then [answered one command](../../bench/WIFI.md#the-first-command)
-   that reads four bytes of its stored settings. Follow with calibration, runtime firmware, radio controls and
+   that reads four bytes of its stored settings. Run the
+   [settings and calibration trial](../../bench/WIFI.md#continuing-init)
+   on hardware. Follow with runtime firmware, radio controls and
    passive reception of a known lab beacon. Respect radio disable state
    and the permitted channels before transmission.
 5. **Send one useful message.** Associate with the protected lab group.
