@@ -13,7 +13,10 @@ from harness import x86_touch as touch
 from harness.cockpit import render
 from tools import touch_observer
 
-GEN10 = "e781ec3d909dcd9773afe59281b2050ddce3d76592561e37cc923f42903dc9b1"
+RELEASES = {
+    10: touch_observer.GEN10_SHA,
+    11: touch_observer.GEN11_SHA,
+}
 MARKER = re.compile(r"HANDOFF [0-9A-F]{6}")
 
 
@@ -32,19 +35,19 @@ def packet(key, intent):
     return ble.encode(key, intent["base_revision"], 12, 9, body)
 
 
-async def sample(op):
+async def sample(op, release):
     """Only SYNC reads. Reject a snapshot spanning a second writer's action."""
     if await touch.identify(op) != touch_observer.SOURCE:
         raise ValueError("Unexpected boot image")
     initial = op.state
     runtime = await touch.revision(op)
     if (
-        runtime["generation"] != 10
-        or runtime["digest"] != GEN10
+        runtime["generation"] != release
+        or runtime["digest"] != RELEASES[release]
         or runtime["trial"]
         or runtime["staged"]
     ):
-        raise ValueError("Expected the confirmed generation 10 dashboard")
+        raise ValueError(f"Expected the confirmed generation {release} dashboard")
     details = await render.details(op)
     status = await render.status(op)
     if (
@@ -85,7 +88,8 @@ def classify(intent, current):
 class DashboardSupervisor(DecisionSupervisor):
     """A fresh process owns each generation. Its successor can only inspect."""
 
-    def __init__(self, journal, op):
+    def __init__(self, journal, op, release=10):
+        self.release = release
         self.op = op
         super().__init__(
             journal=journal,
@@ -94,6 +98,11 @@ class DashboardSupervisor(DecisionSupervisor):
         )
         self.hold = False
         if journal.records:
+            if (
+                journal.records[0].get("runtime") != RELEASES[release]
+                or journal.records[0].get("receiver") != touch_observer.SOURCE
+            ):
+                raise ValueError("Journal is for another receiver or runtime")
             state = reconstruct(journal.records)
             if (
                 len(state["order"]) != 1
@@ -115,7 +124,9 @@ class DashboardSupervisor(DecisionSupervisor):
         else:
             self.mission_id = "map-" + secrets.token_hex(6)
             self.boot = secrets.token_hex(8)
-            self._journal("mission", runtime=GEN10, receiver=touch_observer.SOURCE)
+            self._journal(
+                "mission", runtime=RELEASES[release], receiver=touch_observer.SOURCE
+            )
         self.generation += 1
         self._journal(
             "worker_start", generation=self.generation, policy="one-log-entry"
@@ -145,7 +156,7 @@ class DashboardSupervisor(DecisionSupervisor):
     async def submit(self, marker):
         if not self.admit(marker, self.generation):
             raise ValueError("No authority for a new edit")
-        before = await sample(self.op)
+        before = await sample(self.op, self.release)
         if not self.admit(marker, self.generation):
             raise ValueError("Edit withdrawn during sample")
         self.revision = before["next"]
@@ -197,7 +208,7 @@ class DashboardSupervisor(DecisionSupervisor):
             digest(packet(self.op.key, intent)[-16:]), intent["expected_hash"]
         ):
             raise ValueError("Session does not match the intent")
-        current = await sample(self.op)
+        current = await sample(self.op, self.release)
         result = classify(intent, current)
         changed = any(
             classify(intent, r["observed"]) != result for r in entry["readbacks"]

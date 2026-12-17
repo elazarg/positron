@@ -46,12 +46,23 @@ async def prepare(op, key, version, device):
 
 
 async def display(
-    op, key, *, next_step="Tab for performance", events=None, note=None, release=None
+    op,
+    key,
+    *,
+    next_step="Tab for performance",
+    events=None,
+    note=None,
+    release=None,
+    sleep=False,
 ):
     events = [] if events is None else events
     if await touch.identify(op) != touch_observer.SOURCE:
         raise ValueError("Display requires the original live receiver layout")
     signed, build = release or touch_observer.package(key)
+    if sleep and (
+        build["generation"] != 11 or build["sha256"] != touch_observer.GEN11_SHA
+    ):
+        raise ValueError("Panel sleep requires the measured generation 11 build")
     first = await touch.revision(op)
     if first["trial"] or first["staged"] or first["generation"] > build["generation"]:
         raise ValueError("Existing update or newer runtime. Inspect before drawing.")
@@ -80,11 +91,12 @@ async def display(
                 raise ValueError("USB slot did not release. Keep the current runtime.")
 
     if first["generation"] < build["generation"]:
-        if first["generation"] == 9:
-            if (
-                first["digest"]
-                != "63f2e4c6c009c181c0732aff03f89a4b838d76e06ac55b3fb4b29f97c07f654d"
-            ):
+        if first["generation"] >= 9:
+            known = {
+                9: "63f2e4c6c009c181c0732aff03f89a4b838d76e06ac55b3fb4b29f97c07f654d",
+                10: touch_observer.GEN10_SHA,
+            }
+            if first["digest"] != known.get(first["generation"]):
                 raise ValueError("Unknown previous USB extension")
             prior_mouse = await inspect(op)
             if prior_mouse["phase"] >= 13:
@@ -97,6 +109,10 @@ async def display(
     await op.request(12, 8, descriptor)
     if version["generation"] >= 10:
         await op.request(12, 15, b"\x03")
+    if sleep:
+        from harness.cockpit.screen import control
+
+        await control(op, "sleep")
     measured = await state.snapshot(op)
     events.insert(0, event("Hardware inventory refreshed"))
     if note:
@@ -118,6 +134,8 @@ async def display(
     if version["generation"] >= 10:
         result["input"] = await render.details(op)
         result["mouse"] = await inspect(op)
+        if version["generation"] == 11:
+            result["focus"] = await render.focus(op)
         if result["mouse"]["phase"] == 2:
             label = "Pad 06CB:CD41 / Mouse " + result["mouse"]["device"]
             await render.text(
@@ -132,6 +150,8 @@ async def display(
                 ),
             )
     after = await touch.sample(op)
+    if sleep:
+        result["backlight"] = await control(op, "status")
     if after["mode"] != 4 or after["error"]:
         raise ValueError(f"Pointer error {after['error']}")
     return {
@@ -155,18 +175,25 @@ async def run(args):
                 or args.metrics
                 or args.stream
                 or args.details
+                or args.focus
                 or args.view
                 or args.input_mode
             ):
                 current = await render.status(op)
                 if not current["frames"]:
                     raise ValueError("Load the dashboard first")
-                if args.details or args.view or args.input_mode:
+                if args.details or args.view or args.input_mode or args.focus:
+                    version = await touch.revision(op)
                     if (
                         await touch.identify(op) != touch_observer.SOURCE
-                        or (await touch.revision(op))["generation"] != 10
+                        or version["trial"]
+                        or version["generation"] not in (10, 11)
                     ):
-                        raise ValueError("These controls require generation 10")
+                        raise ValueError(
+                            "These controls require confirmed generation 10 or 11"
+                        )
+                    if args.focus and version["generation"] != 11:
+                        raise ValueError("Local traces require generation 11")
                     if args.view and bool(current["performance"]) != (
                         args.view == "performance"
                     ):
@@ -175,7 +202,10 @@ async def run(args):
                         await op.request(
                             12, 15, bytes([3 if args.input_mode == "precision" else 0])
                         )
-                    print(json.dumps(await render.details(op), indent=2))
+                    if args.details or args.view or args.input_mode:
+                        print(json.dumps(await render.details(op), indent=2))
+                    if args.focus:
+                        print(json.dumps(await render.focus(op), indent=2))
                 if args.metrics:
                     if args.view:
                         current = await render.status(op)
@@ -206,6 +236,7 @@ async def run(args):
                     touch.key_path(),
                     next_step=args.next or "Tab for performance",
                     note=args.note,
+                    sleep=args.sleep,
                 )
                 print(json.dumps(data, indent=2), flush=True)
             while args.watch:
@@ -219,6 +250,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("session", type=Path)
     parser.add_argument("--partial", action="store_true")
+    parser.add_argument(
+        "--sleep", action="store_true", help="Darken the panel before the full draw"
+    )
     parser.add_argument("--note", help="Public operator event for the screen")
     parser.add_argument(
         "--watch",
@@ -237,8 +271,23 @@ if __name__ == "__main__":
         "--details", action="store_true", help="Read switch timing and touch counters"
     )
     parser.add_argument("--view", choices=("map", "performance"))
+    parser.add_argument(
+        "--focus", action="store_true", help="Read local selection and trace counters"
+    )
     parser.add_argument("--input-mode", choices=("precision", "mouse"))
     args = parser.parse_args()
     if args.now or args.next or args.note:
         args.partial = True
+    if args.sleep and (
+        args.partial
+        or args.metrics
+        or args.stream
+        or args.details
+        or args.focus
+        or args.view
+        or args.input_mode
+    ):
+        parser.error(
+            "--sleep is for full installs. Use harness.cockpit.screen for later changes."
+        )
     asyncio.run(run(args))

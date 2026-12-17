@@ -107,11 +107,11 @@ def rebuild(tmp):
 
 
 @asynccontextmanager
-async def dashboard(tmp, accel):
+async def dashboard(tmp, accel, generation=10):
     loader = rebuild(tmp)
     key = tmp / "test.pem"
     live_x86.generate(key)
-    signed, meta = touch_observer.package(key)
+    signed, meta = touch_observer.package(key, generation)
     image = x86_media.build(loader)
     base = x86_boot._argv
 

@@ -471,10 +471,13 @@ is updated by the receiver.
 The installed receiver has 1,998 base lines and 352 transition lines.
 The updated driver takes the source tree to 2,000 base lines and 2,352
 with transition. Including the text dashboard brings the current tree
-to 3,046 lines. Charging the complete hand-encoded mouse generator,
-including comments, brings it to 3,351 of 4,000. The packager also charges
-for the earlier pointing-device driver during handoff. This cooperative
-handoff provides neither RV64 memory isolation nor a full world swap.
+to 3,309 lines. Charging the complete hand-encoded mouse generator,
+including comments, brings it to 3,614 of 4,000. The packager separately
+checks the installed receiver plus both runtime banks. Counting all
+headers again in the driver handoff costs 3,961 lines. Counting distinct
+file versions across the receiver and generations 10 and 11 costs 3,940.
+The handoff is cooperative. Both the receiver and the new code run at
+the same privilege level.
 
 The [dashboard](gate/x86/touch/README.md#dedicated-screen) is a live
 runtime. The boot ABI exposes only a small plotting area. The dashboard
@@ -487,15 +490,16 @@ target polls the physical pad and paints the pointer and link locally.
 Only the device descriptor establishes which of the firmware names is
 active. Decoding a packet does not establish that someone moved a finger.
 
-The signed dashboard runs cooperatively in the runtime slot. It keeps
-two 5,504-byte command buffers. The operator fills the inactive one
+The signed dashboard runs cooperatively in the runtime slot. Since
+generation 11 it stages one 5,504-byte command list. The displayed scene
+survives in the pixel cache and field table. The operator fills the buffer
 in order. A commit validates its length, drawing operations, work
 bound, command count and text before replacing the displayed scene.
 The runtime paints the framebuffer in place, so a full redraw is still
 visible. Ordinary messages change named fields in a single authenticated
 request. The runtime validates all lines before editing, wraps text and
 retains the event log. Tab draws a second view from local measurements
-or restores the hardware map. Generation 10 stores three 616 by 314
+or restores the hardware map. Generations 10 and 11 store three 616 by 314
 pixel arrays for the map, the graphs and the last displayed panel.
 They use the unassigned tail of the installed receiver's xHCI scratch
 allocation. The receiver exposes only a prefix to the controller. Startup
@@ -503,6 +507,24 @@ checks image bounds, alignment and that the prefix ends before page 440
 or exactly at that boundary. The display compares pixels in RAM, then
 writes changed pairs directly to video memory. It never reads scanout
 memory. Keyboard, pointer, text fields and event log stay in place.
+
+Generation 11 fixes eight card locations in the target and the scene
+generator. A press belongs to one pointer until release inside its card.
+Leaving, switching sources, losing input or changing views cancels the
+gesture. The crosshair restores clean pixels from the last presented panel.
+Selection reuses the graphs buffer for the highlighted map. The next Tab
+rebuilds the graphs. Five local windows per device distinguish a measured
+zero from missing data. A held value ages even during disconnection.
+The operator can read the selection and counters without a motion stream.
+
+On the [measured Predator](bench/results/X86-BLE.md#interactive-map-and-panel-sleep),
+the dashboard can save and zero the panel backlight duty after an explicit
+probe. The hardware check binds the GPU, chipset family, memory mapping,
+framebuffer aperture and active PWM state. The operator supplies no address
+or brightness value. A local input event restores the saved duty and restarts
+a five-minute timer. Local takeover or an explicit wake disables the timer.
+Sleep leaves the framebuffer, processor and Bluetooth running. The saved
+value belongs to this runtime. Restore it before a runtime handoff.
 
 The Synaptics driver selects precision reports after confirmation.
 A physical button transition is independent of contact count. A short
@@ -517,9 +539,9 @@ monitoring controls.
 The [USB mouse extension](gate/x86/touch/README.md#one-shot-wired-mouse)
 is part of the signed generation 9 body. Its 1,797 bytes occupy a gap
 after read-only data in one specific dashboard binary. The packager
-requires the exact generation 8 digest. Generation 10 links the same
+requires the exact generation 8 digest. Generations 10 and 11 link the same
 bytes as a named entry point, checking the original digest and the
-linked copy. During the upgrade from generation 9 the operator stages
+linked copy. During upgrades from generation 9 or 10 the operator stages
 the image before stopping the mouse, checks slot release, then restarts
 the device after confirmation and dashboard setup. Discovery starts only on a
 separate authenticated action after release confirmation. The mouse

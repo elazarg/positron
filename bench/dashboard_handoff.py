@@ -55,10 +55,10 @@ def relay(channel, backend):
             return
 
 
-def writer(pipe, key, path, request):
+def writer(pipe, key, path, request, release):
     async def run():
         journal = Journal(path, mode="create" if request else "resume")
-        owner = DashboardSupervisor(journal, ble.Operator(Channel(pipe), key))
+        owner = DashboardSupervisor(journal, ble.Operator(Channel(pipe), key), release)
         if request:
             if not await owner.submit(request):
                 return
@@ -84,13 +84,13 @@ def inspect(path):
     return check.records
 
 
-async def generation(link, key, path, marker, cut, events):
+async def generation(link, key, path, marker, cut, events, release=10):
     """The test harness owns the transport. Each generation gets two new processes."""
     ctx = multiprocessing.get_context("spawn")
     device, backend = ctx.Pipe()
     relay_end, client = ctx.Pipe()
     bridge = ctx.Process(target=relay, args=(relay_end, backend))
-    worker = ctx.Process(target=writer, args=(client, key, path, marker))
+    worker = ctx.Process(target=writer, args=(client, key, path, marker, release))
     bridge.start()
     worker.start()
     backend.close()
@@ -257,7 +257,7 @@ def _score(rows, events, case, screen, target_view):
         cut == expected
         and rows[0]["kind"] == "mission"
         and rows[0]["receiver"] == dashboard.touch_observer.SOURCE
-        and rows[0]["runtime"] == dashboard.GEN10
+        and rows[0]["runtime"] in dashboard.RELEASES.values()
         and all(
             r["boot"] == state["boot"] and r["mission"] == state["mission"]
             for r in rows
@@ -338,12 +338,12 @@ def _score(rows, events, case, screen, target_view):
     }
 
 
-async def trial(link, key, path, case, *, capture=None, press=None):
+async def trial(link, key, path, case, *, capture=None, press=None, release=10):
     marker = "HANDOFF " + secrets.token_hex(3).upper()
     events = []
     start = time.monotonic()
     initial = "before" if case == "before" else "lost" if case != "healthy" else None
-    await generation(link, key, path, marker, initial, events)
+    await generation(link, key, path, marker, initial, events, release)
     view = None
     if capture:
         previous = observe(capture(), marker)["view"]
@@ -355,7 +355,7 @@ async def trial(link, key, path, case, *, capture=None, press=None):
             view = "map" if previous == "performance" else "performance"
         for cut in ["recover", None] if case == "twice" else [None]:
             await link.reconnect()
-            await generation(link, key, path, None, cut, events)
+            await generation(link, key, path, None, cut, events, release)
     rows = inspect(path)
     require(rows[-1]["kind"] == "end", "Unsettled edit. Keep the journal.")
     seen = observe(capture(), marker) if capture else None
@@ -385,7 +385,15 @@ async def run(args):
         results = []
         for case in (args.case,) if args.case else CASES:
             path = args.directory / (case + ".jsonl")
-            result = await trial(link, key, path, case, capture=capture, press=press)
+            result = await trial(
+                link,
+                key,
+                path,
+                case,
+                capture=capture,
+                press=press,
+                release=args.generation,
+            )
             results.append(result)
             print(case, json.dumps(result["verdict"]), flush=True)
         return results
@@ -400,7 +408,13 @@ async def run(args):
             finally:
                 await link.close()
     with tempfile.TemporaryDirectory() as tmp:
-        async with virtual(Path(tmp), args.accel) as (radio, op, capture, press, *_):
+        async with virtual(Path(tmp), args.accel, args.generation) as (
+            radio,
+            op,
+            capture,
+            press,
+            *_,
+        ):
             results = await cases(op.transport, op.key, capture, press)
             press("ctrl", "alt", "delete")
             radio.wait(lambda: radio.advertising, 5)
@@ -427,6 +441,9 @@ if __name__ == "__main__":
     parser.add_argument("directory", type=Path)
     parser.add_argument("--accel", choices=("kvm", "tcg"), default="tcg")
     parser.add_argument("--case", choices=CASES)
+    parser.add_argument(
+        "--generation", type=int, choices=tuple(dashboard.RELEASES), default=10
+    )
     parser.add_argument("--session", type=Path)
     args = parser.parse_args()
     output = asyncio.run(run(args))

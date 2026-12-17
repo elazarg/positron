@@ -150,7 +150,7 @@ def view(header, revision, pad, descriptor=None):
         if tracking
         else "Wait for controller action",
         "detail": f"{len(buses)} I²C functions · {pad['tables']} ACPI tables",
-        "focus": "pad",
+        "focus": None if revision["generation"] >= 11 else "pad",
     }
 
 

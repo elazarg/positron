@@ -74,7 +74,7 @@ async def run(args):
                 )
                 await op.request(12, 12)
                 await asyncio.sleep(1)
-            elif version["generation"] not in (9, 10) or version["trial"]:
+            elif version["generation"] not in (9, 10, 11) or version["trial"]:
                 raise ValueError("Expected a confirmed mouse runtime")
             elif args.action == "start":
                 await op.request(12, 12)

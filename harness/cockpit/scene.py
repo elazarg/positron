@@ -139,7 +139,7 @@ def machine(c, pad):
     cross(c, 416, 140, 6, GREEN)
 
 
-# Left and right annotations. Avoid claiming an unknown device is present.
+# Order and positions match the resident's 1–8 shortcuts and 133×44 hit areas.
 NODES = (
     ("ble", "Bluetooth", 0, 125, 196, 251, 106),
     ("cpu", "Processor", 0, 176, 213, 252, 221),
@@ -152,12 +152,15 @@ NODES = (
 )
 
 
-def _annotation(c, annotation, node, active):
+def _annotation(c, annotation, node, active, digit):
     _, fallback, right, y, elbow, tx, ty = annotation
     color = COLORS.get(node.get("state"), MUTED)
     x = 493 if right else 29
     anchor = 484 if right else 158
-    if active:
+    if digit:
+        # Only the resident knows which card is pinned.
+        frame(c, x - 6, y - 17, 133, 44)
+    elif active:
         frame(c, x - 6, y - 17, 133, 44, color, INK)
     path(
         c,
@@ -170,7 +173,11 @@ def _annotation(c, annotation, node, active):
     c.rect(tx - 2, ty - 2, 5, 5, color)
     if active:
         c.circle(tx, ty, 6, color)
-    c.rect(x, y - 8, 5, 5, color)
+    if digit:
+        c.rect(x - 3, y - 11, 11, 11, color)
+        c.text(x, y - 9, str(digit), BG)
+    else:
+        c.rect(x, y - 8, 5, 5, color)
     c.text(x + 11, y - 9, fit(node.get("name", fallback), 18), color)
     lines = textwrap.wrap(clean(node.get("detail", "No report")), 20)
     for i, line in enumerate(lines[:2]):
@@ -188,16 +195,22 @@ def _version(c, state):
     c.text(610 - len(version) * 6, 72, version, CYAN)
 
 
+def _interactive(state):
+    return (state.get("generation") or 0) >= 11
+
+
 def diagram(c, state):
+    interactive = _interactive(state)
     hw = {node.get("id"): node for node in state.get("hardware", [])}
     frame(c, 12, 52, 618, 316)
     c.text(29, 68, fit(state.get("target") or "Target", 19), TEXT, 2)
     c.text(29, 90, fit(state.get("model"), 30), SUB)
     _version(c, state)
     machine(c, COLORS.get(hw.get("pad", {}).get("state"), MUTED))
-    for annotation in NODES:
+    for digit, annotation in enumerate(NODES, 1):
         key = annotation[0]
-        _annotation(c, annotation, hw.get(key, {}), key == state.get("focus"))
+        active = not interactive and key == state.get("focus")
+        _annotation(c, annotation, hw.get(key, {}), active, digit if interactive else 0)
     c.line(28, 333, 612, 333, BORDER)
     for x, tone, label in (
         (29, GREEN, "ACTIVE"),
@@ -229,14 +242,19 @@ def narrative(c):
 
 
 def draw(c, state):
-    """Draw one snapshot. The 160 by 92 area at (446,399) belongs to the pointer."""
+    """Reserve the 160 by 92 area at (446,399) for native input or telemetry."""
+    interactive = _interactive(state)
     c.rect(0, 0, 960, 520, BG)
     orbit(c, 32, 24, 19, 8, 16, CYAN)
     c.rect(28, 23, 9, 2, TEXT)
     cross(c, 50, 17, 4, GREEN)
     c.text(68, 17, "P O S I T R O N", TEXT, 2)
     c.line(268, 16, 268, 31, BORDER)
-    c.text(288, 21, "HARDWARE OBSERVER", SUB)
+    if interactive:
+        c.text(288, 21, "HARDWARE MAP", SUB)
+        c.text(374, 21, "1-8 PIN  0 CLEAR  TAB VIEW", CYAN)
+    else:
+        c.text(288, 21, "HARDWARE OBSERVER", SUB)
     c.text(548, 21, fit(state.get("operator") or "Operator", 14), TEXT)
     c.line(640, 24, 675, 24, TEAL)
     c.text(690, 21, fit(state.get("transport", "Bluetooth LE"), 17), CYAN)
@@ -252,12 +270,15 @@ def draw(c, state):
         time.strftime("MAP / %H:%M:%S UTC", time.gmtime(state["sampled_at"])),
         SUB,
     )
-    c.text(404, 21, "TAB / METRICS", CYAN)
+    if not interactive:
+        c.text(404, 21, "TAB / METRICS", CYAN)
     c.line(426, 395, 426, 492, BORDER)
-    frame(c, 445, 398, 162, 94, TEAL, BG)
-    c.text(505, 387, "POINTER", SUB)
-    c.line(445, 390, 496, 390, BORDER)
-    c.line(553, 390, 606, 390, BORDER)
+    frame(c, 445, 398, 162, 94, TEAL, PANEL if interactive else BG)
+    title = "LOCAL TRACE" if interactive else "POINTER"
+    x = 526 - 3 * len(title)
+    c.text(x, 387, title, SUB)
+    c.line(445, 390, x - 9, 390, BORDER)
+    c.line(x + 6 * len(title) + 6, 390, 606, 390, BORDER)
 
 
 def _link(c, state):

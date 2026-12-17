@@ -28,13 +28,8 @@ def _alphabet(size, ink):
     return cells
 
 
-def observe(ppm: bytes, marker: str) -> dict:
-    """Count exact, complete event messages. Only trust counts with log_visible.
-
-    No log contents, keyboard data or screen header leave this reader.
-    """
-    if not re.fullmatch(r"HANDOFF [0-9A-F]{6}", marker):
-        raise ValueError("Expected HANDOFF followed by six uppercase hex digits")
+def reader(ppm: bytes):
+    """Read glyphs from known fields in the test screenshot."""
     if not ppm.startswith(HEADER) or len(ppm) != len(HEADER) + 1080 * PITCH:
         raise ValueError("Expected a complete 1920 by 1080 QMP screendump")
 
@@ -56,6 +51,17 @@ def observe(ppm: bytes, marker: str) -> dict:
             start += width
         return "".join(chars).rstrip(" ")
 
+    return read
+
+
+def observe(ppm: bytes, marker: str) -> dict:
+    """Count exact, complete event messages. Only trust counts with log_visible.
+
+    No log contents, keyboard data or screen header leave this reader.
+    """
+    if not re.fullmatch(r"HANDOFF [0-9A-F]{6}", marker):
+        raise ValueError("Expected HANDOFF followed by six uppercase hex digits")
+    read = reader(ppm)
     # A mixed frame during a switch can have a new title and old content.
     title = read(29, 68, 11, WHITE, 2)
     legend = read(39, 346, 6, DIM) == "ACTIVE"

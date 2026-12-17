@@ -1762,3 +1762,78 @@ receipt values. An offline reader can check consistency, not authenticate
 the original radio traffic. The boot field is a fresh trial correlation
 identifier. The runtime digest, receiver identity and authenticated
 session bind the live checks.
+
+### Interactive map and panel sleep
+
+**17 December 2026 · one Predator boot · one generation 10 to 11 update.**
+The owner wanted the display asleep while the machine stayed available.
+The ThinkPad signed the interactive map and a backlight control for receiver
+`972b8c7e5cd34114` under the [delegated lab authority](../operator/RESIDENT.md#1-record-who-may-change-the-machine).
+The build started at `6d2a3f5` with the runtime changes published alongside
+this report. The [installation record](x86-touch/physical11.json) pins all
+source hashes, the signed header digest and the body
+`0388a84361cd598aac0775fdbc6f748db6a541bc1f7f50d154a12cb327f50d2d`.
+The body grew from 14,503 to 19,309 bytes in a 32 KiB bank. The complete
+release took 19,621 bytes. Distinct files across both dashboards and the
+receiver cost 3,940 lines. The separate driver handoff charge was 3,961.
+
+The operator staged the update, released the USB mouse slot, checked the
+new digest and confirmed the trial. It then requested sleep before sending
+the new layout. The intended result was a dark panel that could wake locally
+and retain Bluetooth. The full scene took 4,381 bytes in 35 blocks and
+12.78 seconds including checks. Retries were zero. The pad produced 99
+precision reports and the mouse returned to active on port 5. No selection
+was observed. The hardware test followed the host and simulated register
+checks and preceded the QEMU replay. The 20-second trial can restore a
+responsive predecessor before confirmation. It cannot undo hardware writes.
+
+The first temporary dark scene on generation 10 still left the loader
+strip visible in principle. Generation 11 checked Intel GPU `8086:3E9B`
+and chipset `8086:A30D`, existing memory decoding and registers.
+The [Intel display definitions](https://github.com/torvalds/linux/blob/master/drivers/gpu/drm/i915/display/intel_backlight_regs.h#L81-L94)
+and [Linux brightness setter](https://github.com/torvalds/linux/blob/master/drivers/gpu/drm/i915/display/intel_backlight.c#L251-L258)
+identify the PWM duty register. POSITRON changed only duty at offset
+`0xC8258`, from 120,000 to zero. The period stayed 120,000 and control
+stayed `80000000`. Three [authenticated reconnects](x86-touch/sleep11.json)
+still showed zero duty, 120,000 saved, idle sleep armed and zero wakes.
+The last check was 34 minutes after installation. Timestamps are the
+ThinkPad's output file modification times in UTC. This measures register
+state. No one independently observed light output, panel power, physical
+wake or the new selection behavior. The processor and radio stayed up.
+
+The [native test](../../tests/native/cockpit.c) drives the same rendering
+and input functions with simulated registers, touchpad packets and mouse
+reports. A first rehearsal counted a successful selection as a cancellation.
+The fixed version passed the fixture under AddressSanitizer and
+UndefinedBehaviorSanitizer. It checks every hit region, a vanished mouse
+with a button down, pointer changes, a touchpad error, wake on input and
+idle sleep with a held-button veto. The five-minute check advances the
+fixture's clock. It does not wait on a physical display.
+
+**Disconnected replay.** Both guests rebuilt the same generation 11 body
+as the Predator. Each first lost a link during the trial and recovered the
+generation 10 digest and pixels. After a confirmed upgrade the guest
+rejected a partial scene and received no operator requests for one minute.
+An independent framebuffer reader checked keyboard selection, the ageing
+of a held CPU reading, retention across two Tab presses, a missing pad
+sample, clearing the pin and fresh data after resuming. Both kept the pin
+through the next full layout and cleared the map on local takeover.
+Inventory and event data in the guests came from a historical fixture.
+
+| Guest | Detached seconds | Selections | Peak selection draw | Return to map |
+|---|---:|---:|---:|---:|
+| [KVM](x86-touch/focus11-kvm.json) | 60.019 | 4 | 480 µs | 698 µs |
+| [TCG](x86-touch/focus11-tcg.json) | 60.063 | 4 | 5,101 µs | 5,391 µs |
+
+Each guest reported 59 performance windows and 55 updates to the selection
+history counter. The counter pauses during a hold. These times use the
+guest clock and exclude input polling and panel scanout. The results
+exercise a fixed local policy. They do not demonstrate learning or predict
+physical input latency. The four dashboard supervisor cases on
+[KVM](x86-touch/dashboard11-kvm.json) and [TCG](x86-touch/dashboard11-tcg.json)
+also passed the effect, decision and pixel checks on generation 11.
+
+See the [local map commands](../../gate/x86/touch/README.md#pin-a-device-on-the-map)
+and [panel commands](../../gate/x86/touch/README.md#sleep-the-predator-display).
+Wake the panel before replacing this runtime. The saved duty is local to
+its RAM bank.

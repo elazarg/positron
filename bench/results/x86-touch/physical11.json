@@ -1,0 +1,182 @@
+{
+  "build": {
+    "driver_handoff_lines": 3961,
+    "dashboard_handoff_lines": 3940,
+    "mouse_sha256": "b5bd6a9398f5e4cf4ae32f495f08941bf8623044b623c5df6a0b86537c4f69bf",
+    "generation": 11,
+    "source": "972b8c7e5cd34114",
+    "header_sha256": "24dfb951689a0086e20310cba2ddcb92597c990a5f0036be68505a6181d248f0",
+    "entry_offset": 0,
+    "body_bytes": 19309,
+    "bank_bytes": 32768,
+    "sha256": "0388a84361cd598aac0775fdbc6f748db6a541bc1f7f50d154a12cb327f50d2d",
+    "signed_bytes": 19621,
+    "sources": {
+      "touch/observer.c": "8f3b47d4346ec37a79dbca91bc21f16e62a8f2e234ea19a3dcec940f130cd426",
+      "touch/ports.S": "fbb3c31d64011a66cc233be92d477a1cfdaa90206dee43720da145fc7459acf0",
+      "touch/pad.h": "3a5730b67f71b6e276c0aa23ea629023600c5fa6ef6b977701171e6751fe99fb",
+      "boot.h": "611b69171033feeeac01d441735e44d21f44272c9559fbf2010fbfbcc1a6b486",
+      "ble/seed.h": "88544313b89dc832e0cb13f9a95e3bf0d00284fe49d0b19045554672c53cf79b",
+      "touch/fields.h": "a67907dc55cb2418131ecddfebbbd42c0542f74849d157b7c3893fa4ad328422",
+      "touch/performance.h": "449a08a60b283319b73c3c0b5407ae0ee46259e0a782e31dd1bbb5ffd67cb71c",
+      "touch/panels.h": "cf08a1ba743e84505ab708f4d877c3dccac28e237f90feebaee43c0fe05a0b13",
+      "touch/precision.h": "499b67ad3bb1ffb0bb49122f45ec9380ddffd2d58047d6b5343cbd4bfd0b9409",
+      "touch/focus.h": "793b11313d5d53ebf8d3a54a04de1946259949cb8c0ebd83cb1b9f4d4b62a5b3",
+      "touch/backlight.h": "e2ae82be20fe89693fe48fde7d0c492f3a8f63f72f131ec6fa65c81055e82e4c"
+    },
+    "lines_with_headers": 1423
+  },
+  "display": {
+    "blocks": 35,
+    "bytes": 4381,
+    "commands": 312,
+    "graphics_us": 315372,
+    "draw_and_verify_s": 12.78,
+    "input": {
+      "flips": 0,
+      "changed": 0,
+      "flip_us": 0,
+      "map_us": 0,
+      "stats_us": 0,
+      "requested_mode": 3,
+      "mode_error": 0,
+      "precision_reports": 99,
+      "taps": 0,
+      "button_presses": 0
+    },
+    "mouse": {
+      "phase": 2,
+      "description": "USB mouse active",
+      "port": 5,
+      "device": "046D:C077",
+      "reports": 0
+    },
+    "focus": {
+      "pin": 0,
+      "held": 0,
+      "commits": 0,
+      "cancellations": 0,
+      "windows": 1,
+      "last_us": 0,
+      "peak_us": 0,
+      "over_budget": 0,
+      "age_ms": null,
+      "sample": null,
+      "usb_presses": 0
+    },
+    "backlight": {
+      "gpu": "3E9B8086",
+      "pch": "A30D8086",
+      "stage": 5,
+      "control": "80000000",
+      "period": 120000,
+      "saved": 120000,
+      "duty": 0,
+      "asleep": 1,
+      "idle": 1,
+      "wakes": 0
+    }
+  },
+  "state": {
+    "sampled_at": 1797475831.3994782,
+    "generation": 11,
+    "trial": false,
+    "hardware": [
+      {
+        "id": "cpu",
+        "name": "Processor",
+        "detail": "x86-64 \u00b7 native runtime",
+        "state": "active"
+      },
+      {
+        "id": "usb",
+        "name": "USB host",
+        "detail": "8086:A36D \u00b7 xHCI",
+        "state": "active"
+      },
+      {
+        "id": "ble",
+        "name": "Bluetooth",
+        "detail": "8087:0AAA \u00b7 verified",
+        "state": "active"
+      },
+      {
+        "id": "wifi",
+        "name": "Wi-Fi",
+        "detail": "8086:A370 \u00b7 PCI only",
+        "state": "detected"
+      },
+      {
+        "id": "keys",
+        "name": "Keyboard",
+        "detail": "i8042 \u00b7 local takeover",
+        "state": "detected"
+      },
+      {
+        "id": "display",
+        "name": "Display",
+        "detail": "GOP \u00b7 boot framebuffer",
+        "state": "detected"
+      },
+      {
+        "id": "i2c",
+        "name": "I\u00b2C host",
+        "detail": "8086:A368 / 8086:A369",
+        "state": "active"
+      },
+      {
+        "id": "pad",
+        "name": "Touchpad",
+        "detail": "Synaptics 06CB:CD41",
+        "state": "active"
+      }
+    ],
+    "beliefs": [
+      {
+        "title": "Runtime 11 replied",
+        "detail": "Resident and running versions agree",
+        "state": "confirmed"
+      },
+      {
+        "title": "HID device identified",
+        "detail": "06CB:CD41 on I\u00b2C 1",
+        "state": "confirmed"
+      },
+      {
+        "title": "Motion unverified",
+        "detail": "0 decoded \u00b7 0 I\u00b2C polls",
+        "state": "uncertain"
+      }
+    ],
+    "source": "972b8c7e5cd34114",
+    "tables": 15,
+    "now": "Tracking local input",
+    "next": "Tab for performance",
+    "detail": "2 I\u00b2C functions \u00b7 15 ACPI tables",
+    "focus": null,
+    "target": "Predator",
+    "model": "Acer PH315-52",
+    "operator": "ThinkPad",
+    "link": "online",
+    "events": [
+      {
+        "at": 1797475831.3994968,
+        "text": "Hardware inventory refreshed",
+        "state": "active"
+      },
+      {
+        "at": 1797475827.169775,
+        "text": "Runtime 11 verified in RAM",
+        "state": "active"
+      },
+      {
+        "at": 1797475772.043742,
+        "text": "Synaptics 06CB:CD41 on I2C 1",
+        "state": "active"
+      }
+    ]
+  },
+  "retries": 0,
+  "pointer_active": true,
+  "changed_reports": 0
+}

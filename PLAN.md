@@ -117,7 +117,13 @@ the recent graph and let the user finish with the pad.
   scoring and preserve the common valid comparison.
 - [x] [Interrupt the dashboard supervisor](bench/results/X86-BLE.md#dashboard-supervisor-replacement).
   One physical boot passed 12 trials of one log entry. The separate
-  display verdict passed in eight emulator trials.
+  display verdict passed in eight emulator trials on generation 10 and
+  eight more on generation 11.
+- [x] [Install the interactive map](bench/results/X86-BLE.md#interactive-map-and-panel-sleep).
+  The Predator reported zero backlight duty across reconnect. Two guests
+  retained a local pin and graphed samples offline for a minute each.
+- [ ] Confirm wake, five-minute idle sleep, selection and pointer fallback
+  on the physical panel. Measure input-to-draw time independently.
 - [ ] Witness a physical handoff with concurrent local input. Confirm the
   exact event count and retention of the user's last view.
 - [ ] Use the same task to test a live rule, disconnected diagnosis,
@@ -731,8 +737,10 @@ drove a wired USB mouse on its first execution. Motion and press were
 visible. [Generation 10](bench/results/X86-BLE.md#cached-views-and-precision-input)
 released and restarted the wired mouse across a live update. The first
 timed return to the map took 6.2 ms. The pad registered 15 taps and
-22 physical presses. Start the [supervisor test](#resident-controller)
-on this runtime. Test physical mouse detach before using the second
+22 physical presses. This runtime passed the [supervisor test](#resident-controller).
+[Generation 11](bench/results/X86-BLE.md#interactive-map-and-panel-sleep)
+added local traces and backlight control. Wake the panel before replacing
+this runtime. Test physical mouse detach before using the second
 USB slot for a signed release on SanDisk reinsertion. Repeat the
 combined startup on a cold boot.
 The CPU advertises performance counters. Reading event counts and

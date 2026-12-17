@@ -66,7 +66,7 @@ class DisplayTests(unittest.TestCase):
                 ],
                 check=True,
                 input=b"""
-#define POS_VERSION 10
+#define POS_VERSION 11
 #include "touch/observer.c"
 #include <assert.h>
 static u32 fb[1920*1080];
@@ -81,7 +81,7 @@ u32 dw_transfer(volatile u32 *unused,u32 *cmd,u32 n,u8 *out) {
 }
 int main(void) {
     mock.framebuffer=(u64)fb; mock.stride=1920;mock.format=1;
-    screen=&mock;shown=1;pad[4]=80;pad[5]=46;
+    screen=&mock;shown=1;pad[4]=80;pad[5]=80;
     mock.image_size=sizeof(image)-1;
     assert(panels((u64)image)<0);
     mock.image_size=sizeof(image);
@@ -98,7 +98,7 @@ int main(void) {
     assert(pad[3]==1 && pad[4]==86);
     buttons=1;
     for(int i=0;i<100;i++)sample();
-    assert(pad[3]==2 && pad[4]==92 && pad[6]==1 && ink==0x60e6ad);
+    assert(pad[3]==2 && pad[4]==92 && pad[6]==1 && ink==GREEN);
 }
 """,
             )
@@ -106,6 +106,22 @@ int main(void) {
 
 
 class BootTests(unittest.IsolatedAsyncioTestCase):
+    async def test_sleep_requires_the_measured_build_before_any_upgrade(self):
+        with (
+            patch.object(
+                cockpit.touch, "identify", return_value=cockpit.touch_observer.SOURCE
+            ),
+            patch.object(cockpit.touch, "revision") as revision,
+            self.assertRaisesRegex(ValueError, "measured generation 11"),
+        ):
+            await cockpit.display(
+                AsyncMock(),
+                None,
+                sleep=True,
+                release=(b"other", {"generation": 11, "sha256": "unmeasured"}),
+            )
+        revision.assert_not_awaited()
+
     async def test_prepare_only_wakes_the_identified_synaptics_device(self):
         initial = json.loads(
             Path("bench/results/x86-touch/live-initial.json").read_text()
@@ -244,7 +260,48 @@ class BootTests(unittest.IsolatedAsyncioTestCase):
         ):
             with self.assertRaisesRegex(ValueError, "USB slot state uncertain"):
                 await cockpit.display(op, None, release=(b"", {"generation": 10}))
+            version["generation"] = 10
+            with self.assertRaisesRegex(ValueError, "Unknown previous USB extension"):
+                await cockpit.display(op, None, release=(b"", {"generation": 11}))
+            version["digest"] = cockpit.touch_observer.GEN10_SHA
+            with self.assertRaisesRegex(ValueError, "USB slot state uncertain"):
+                await cockpit.display(op, None, release=(b"", {"generation": 11}))
             connect.assert_not_awaited()
+
+    async def test_generation_ten_slot_release_checked_before_activation(self):
+        version = {
+            "generation": 10,
+            "trial": False,
+            "staged": 0,
+            "digest": cockpit.touch_observer.GEN10_SHA,
+        }
+        descriptor = bytearray(30)
+        descriptor[10] = 64
+        descriptor[20:24] = bytes.fromhex("cb0641cd")
+        op = SimpleNamespace(
+            request=AsyncMock(return_value=SimpleNamespace(data=descriptor))
+        )
+
+        async def staged(op, signed, *, before_activate):
+            await before_activate()
+            raise AssertionError("Activated with an outstanding slot")
+
+        with (
+            patch.object(
+                cockpit.touch, "identify", return_value=cockpit.touch_observer.SOURCE
+            ),
+            patch.object(cockpit.touch, "revision", return_value=version),
+            patch.object(
+                cockpit.touch,
+                "sample",
+                return_value={"bus": 1, "device": 44, "ready": 1},
+            ),
+            patch.object(cockpit, "inspect", side_effect=[{"phase": 2}, {"phase": 13}]),
+            patch.object(cockpit.touch, "connect", side_effect=staged),
+            self.assertRaisesRegex(ValueError, "USB slot did not release"),
+        ):
+            await cockpit.display(op, None, release=(b"", {"generation": 11}))
+        self.assertEqual(op.request.await_args_list, [call(offset=3), call(12, 13)])
 
     async def test_view_and_input_report_are_aggregates(self):
         op = SimpleNamespace(

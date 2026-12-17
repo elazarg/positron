@@ -1,0 +1,173 @@
+{
+  "platform": "kvm",
+  "build": {
+    "driver_handoff_lines": 3961,
+    "dashboard_handoff_lines": 3940,
+    "mouse_sha256": "b5bd6a9398f5e4cf4ae32f495f08941bf8623044b623c5df6a0b86537c4f69bf",
+    "generation": 11,
+    "source": "972b8c7e5cd34114",
+    "header_sha256": "24dfb951689a0086e20310cba2ddcb92597c990a5f0036be68505a6181d248f0",
+    "entry_offset": 0,
+    "body_bytes": 19309,
+    "bank_bytes": 32768,
+    "sha256": "0388a84361cd598aac0775fdbc6f748db6a541bc1f7f50d154a12cb327f50d2d",
+    "signed_bytes": 19621,
+    "sources": {
+      "touch/observer.c": "8f3b47d4346ec37a79dbca91bc21f16e62a8f2e234ea19a3dcec940f130cd426",
+      "touch/ports.S": "fbb3c31d64011a66cc233be92d477a1cfdaa90206dee43720da145fc7459acf0",
+      "touch/pad.h": "3a5730b67f71b6e276c0aa23ea629023600c5fa6ef6b977701171e6751fe99fb",
+      "boot.h": "611b69171033feeeac01d441735e44d21f44272c9559fbf2010fbfbcc1a6b486",
+      "ble/seed.h": "88544313b89dc832e0cb13f9a95e3bf0d00284fe49d0b19045554672c53cf79b",
+      "touch/fields.h": "a67907dc55cb2418131ecddfebbbd42c0542f74849d157b7c3893fa4ad328422",
+      "touch/performance.h": "449a08a60b283319b73c3c0b5407ae0ee46259e0a782e31dd1bbb5ffd67cb71c",
+      "touch/panels.h": "cf08a1ba743e84505ab708f4d877c3dccac28e237f90feebaee43c0fe05a0b13",
+      "touch/precision.h": "499b67ad3bb1ffb0bb49122f45ec9380ddffd2d58047d6b5343cbd4bfd0b9409",
+      "touch/focus.h": "793b11313d5d53ebf8d3a54a04de1946259949cb8c0ebd83cb1b9f4d4b62a5b3",
+      "touch/backlight.h": "e2ae82be20fe89693fe48fde7d0c492f3a8f63f72f131ec6fa65c81055e82e4c"
+    },
+    "lines_with_headers": 1423
+  },
+  "transfer": {
+    "blocks": 35,
+    "bytes": 4374,
+    "commands": 312,
+    "graphics_us": 3445
+  },
+  "rollback": true,
+  "truncated_scene_rejected": true,
+  "detached_s": 60.019,
+  "detached_requests": 0,
+  "observations": {
+    "start": {
+      "view": "map",
+      "outlines": [],
+      "pin": null,
+      "title": null,
+      "stale": false,
+      "empty": false,
+      "chart": null,
+      "cleared": true
+    },
+    "cpu": {
+      "view": "map",
+      "outlines": [
+        2
+      ],
+      "pin": "2",
+      "title": "CPU / DISPATCHES/S",
+      "stale": false,
+      "empty": false,
+      "chart": "      1986",
+      "cleared": false
+    },
+    "hold": {
+      "view": "map",
+      "outlines": [
+        2
+      ],
+      "pin": "2",
+      "title": "CPU / DISPATCHES/S",
+      "stale": true,
+      "empty": false,
+      "chart": "      1986",
+      "cleared": false
+    },
+    "stats": {
+      "view": "performance",
+      "outlines": [],
+      "pin": "2",
+      "title": "CPU / DISPATCHES/S",
+      "stale": true,
+      "empty": false,
+      "chart": "      1986",
+      "cleared": false
+    },
+    "return": {
+      "view": "map",
+      "outlines": [
+        2
+      ],
+      "pin": "2",
+      "title": "CPU / DISPATCHES/S",
+      "stale": true,
+      "empty": false,
+      "chart": "      1986",
+      "cleared": false
+    },
+    "absent": {
+      "view": "map",
+      "outlines": [
+        8
+      ],
+      "pin": "8",
+      "title": "PAD / POLLS/S",
+      "stale": false,
+      "empty": true,
+      "chart": null,
+      "cleared": false
+    },
+    "clear": {
+      "view": "map",
+      "outlines": [],
+      "pin": null,
+      "title": null,
+      "stale": false,
+      "empty": false,
+      "chart": null,
+      "cleared": true
+    },
+    "fresh": {
+      "view": "map",
+      "outlines": [
+        2
+      ],
+      "pin": "2",
+      "title": "CPU / DISPATCHES/S",
+      "stale": false,
+      "empty": false,
+      "chart": "      2000",
+      "cleared": false
+    }
+  },
+  "before": {
+    "pin": 0,
+    "held": 0,
+    "commits": 0,
+    "cancellations": 0,
+    "windows": 0,
+    "last_us": 0,
+    "peak_us": 0,
+    "over_budget": 0,
+    "age_ms": null,
+    "sample": null,
+    "usb_presses": 0
+  },
+  "after": {
+    "pin": 2,
+    "held": 0,
+    "commits": 4,
+    "cancellations": 0,
+    "windows": 55,
+    "last_us": 392,
+    "peak_us": 480,
+    "over_budget": 0,
+    "age_ms": 931,
+    "sample": 2000,
+    "usb_presses": 0
+  },
+  "switches": {
+    "flips": 2,
+    "changed": 27335,
+    "flip_us": 698,
+    "map_us": 698,
+    "stats_us": 533,
+    "requested_mode": 0,
+    "mode_error": 0,
+    "precision_reports": 0,
+    "taps": 0,
+    "button_presses": 0
+  },
+  "windows": 59,
+  "new_scene_retained_pin": true,
+  "takeover": true
+}

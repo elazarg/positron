@@ -83,29 +83,8 @@ static int draw(u8 *p,u32 n,int paint) {
     return commands;
 }
 
-static void cursor(u32 c) {
-    if (!shown) return;
-    color(c);
-    rect(446+pad[4]-3,399+pad[5],7,1);
-    rect(446+pad[4],399+pad[5]-3,1,7);
-}
-static u32 usb_buttons, precise_reports, mode_error, requested_mode;
-static u64 tap_until;
-static void pad_move(int dx,int dy,u32 button,int tap) {
-    pad[3]++;
-    cursor(0x071521);
-    int x=pad[4]+dx,y=pad[5]+dy;
-    pad[4]=x<4 ? 4 : x>155 ? 155 : x;
-    pad[5]=y<4 ? 4 : y>87 ? 87 : y;
-    if (!pad[6] && button) presses++;
-    pad[6]=button;
-    if (tap) {
-        presses++;
-        taps++;
-        tap_until=ticks()+180ull*perf.tsc_khz;
-    } else tap_until=0;
-    cursor(button || tap || usb_buttons ? 0x60e6ad : 0x61ddeb);
-}
+#include "backlight.h"
+#include "focus.h"
 #include "precision.h"
 
 static void sample(void) {
@@ -114,7 +93,7 @@ static void sample(void) {
     commands[0]=0x2c;
     for (u32 i=1;i<=64;i++) commands[i]=i==64 ? 0x300 : 0x100;
     pad[7]++;
-    if ((pad[1]=dw_transfer(bar,commands,64,input))) { pad[0]=0; return; }
+    if ((pad[1]=dw_transfer(bar,commands,64,input))) { cancel(); reset_contact(); pad[6]=pad[0]=0; cursor(0); return; }
     if (word(input)==32 && input[2]==3) {
         precise_reports++;
         if (!contact.button && (input[31]&1)) clicks++;
@@ -143,11 +122,11 @@ static void connection(void) {
     rect(820,22,6,6);
 }
 
-/* Stage a complete replacement without touching the visible scene.
- * Retain the active list so Tab can restore the map without the radio. */
+/* The displayed scene lives in the pixel cache and the field table.
+ * No reader depends on the command buffer after a completed repaint. */
 enum { CAPACITY=5504 };
-static u8 scenes[2][CAPACITY];
-static u32 active, bytes, expected, graphics, received, total, frames;
+static u8 scene[CAPACITY];
+static u32 bytes, expected, graphics, received, total, frames;
 static void stats(int first) {
     target=stats_pixels;
     performance(first);
@@ -155,9 +134,13 @@ static void stats(int first) {
 }
 static void flip(void) {
     u64 t=ticks();
+    cancel();
+    contact.candidate=0;
+    cursor(1);
     perf.page^=1;
     if (perf.page) stats(1);
-    changed=present(perf.page ? stats_pixels : map_pixels);
+    changed=present(perf.page ? stats_pixels : selected_map());
+    cursor(0);
     flips++;
     flip_us=(ticks()-t)*1000/perf.tsc_khz;
     if (perf.page) stats_us=flip_us; else map_us=flip_us;
@@ -166,15 +149,17 @@ static void repaint(void) {
     u64 start=ticks();
     target=map_pixels;
     for (int j=0;j<PIXELS;j++) map_pixels[j]=0;
-    draw(scenes[active],bytes,1);
+    draw(scene,bytes,1);
     target=0;
-    draw(scenes[active],bytes,1);
+    draw(scene,bytes,1);
     copy((u8 *)front,(u8 *)map_pixels,4*PIXELS);
     for (int j=0;j<ROWS;j++) if (fields[j][0]) paint_field(j);
     online=0;
     connection();
-    if (pad[0]) {
-        cursor(pad[6] ? GREEN : BLUE);
+    cancel();
+    contact.candidate=0;
+    trace_panel(1);
+    if (pad[0] || device[0]==2) {
         label(446,496,SUB,"TAP");
         label(495,496,SUB,"PRESS");
         label(557,496,SUB,"USB");
@@ -185,11 +170,13 @@ static void repaint(void) {
         for (int j=0;j<3;j++) seen[j]=~0u;
         live_counts();
     }
-    perf.graphics_us=(ticks()-start)*1000/perf.tsc_khz;
     if (perf.page) { stats(1); present(stats_pixels); }
+    else if (focus.pin) present(selected_map());
+    cursor(0);
+    perf.graphics_us=(ticks()-start)*1000/perf.tsc_khz;
 }
 static int update_screen(u32 i,u8 *p,u32 n) {
-    u8 *next=scenes[active^1];
+    u8 *next=scene;
     if (i==9 && shown && n && n<=128 && !text_batch(p,n,0)) {
         text_batch(p,n,1);
         edits++;
@@ -209,7 +196,6 @@ static int update_screen(u32 i,u8 *p,u32 n) {
     }
     if (i!=11 || n || !total || received!=total ||
         draw(next,graphics,0)!=(int)expected || text_batch(next+graphics,total-graphics,0)) return -1;
-    active^=1;
     bytes=graphics;
     count+=expected;
     frames++;
@@ -223,26 +209,34 @@ static int update_screen(u32 i,u8 *p,u32 n) {
 
 /* The identical generation 9 mouse body linked as executable data. */
 extern u32 wired(u64,u32,u32 *);
-static u32 device[16];
 static u64 base_address, next_input;
 static u32 extension(u32 command) {
     return wired(base_address,command,device);
 }
+static void release_mouse(void) {
+    if (focus.owner==2) cancel();
+    usb_buttons=0;
+    if (pointer_source==2) {
+        cursor(1);
+        pointer_source=0;
+    } else cursor(0);
+}
 static void stop_input(void) {
     if (device[0]==1 || device[0]==2) extension(0);
+    release_mouse();
 }
 static void input_tick(u64 now,u64 clock) {
     if ((device[0]!=1 && device[0]!=2) || now-next_input<clock*3) return;
     next_input=now;
     u32 data=extension(2);
+    if (device[0]!=2) { release_mouse(); return; }
     if (!(data>>31)) return;
-    cursor(0x071521);
-    int x=pad[4]+(signed char)(data>>8), y=pad[5]+(signed char)(data>>16);
-    pad[4]=x<4 ? 4 : x>155 ? 155 : x;
-    pad[5]=y<4 ? 4 : y>87 ? 87 : y;
-    if (!usb_buttons && (data&7)) { presses++; usb_presses++; }
-    usb_buttons=data&7;
-    cursor(usb_buttons || pad[6] ? GREEN : AMBER);
+    /* A quiet report does not take a pending click away from the pad. */
+    if (!(data&0xffff00) && (data&7)==usb_buttons) return;
+    contact.candidate=0;
+    if (!usb_buttons && (data&7)) usb_presses++;
+    move(2,(signed char)(data>>8),(signed char)(data>>16),data&7,0);
+    live_counts();
 }
 
 int positron(struct service *api,u32 op,u32 i,u8 *data,u32 n) {
@@ -259,23 +253,34 @@ int positron(struct service *api,u32 op,u32 i,u8 *data,u32 n) {
         font=(const u8 *)(base+0x110f0);
         pad[0]=pad[1]=pad[3]=pad[6]=pad[7]=pad[12]=count=0;
         if (!api->clock || panels(base)) return -1;
+        wake();
+        if (light.asleep) return -1;
+        light=(__typeof__(light)){0};
+        pwm=0;
         base_address=base;
+        shown=0;
         stop_input();
         usb_buttons=usb_presses=taps=clicks=precise_reports=mode_error=requested_mode=tap_until=0;
         reset_contact();
         detect(api->clock);
         epoch=ticks();
-        pad[4]=80;
-        pad[5]=46;
+        reset_focus();
+        pad[4]=320;
+        pad[5]=252;
         shown=received=total=presses=frames=edits=perf.page=0;
     } else if (op==TICK && shown) {
         u64 now=ticks();
+        if (light.idle && !light.asleep && now-activity>=api->clock*300000 &&
+            !usb_buttons && !pad[6] && !contact.finger && sleep_panel()) light.idle=0;
         u32 windows=perf.windows;
         meter(now,api->clock);
-        if (perf.page && windows!=perf.windows) { stats(0); present(stats_pixels); }
+        if (windows!=perf.windows) {
+            if (perf.page) { stats(0); present(stats_pixels); }
+            trace_sample(now);
+        } else if (focus.pin && now-age_drawn>=api->clock*250) trace_age(now);
         if (tap_until && now>=tap_until) {
             tap_until=0;
-            if (!pad[6] && !usb_buttons) cursor(BLUE);
+            cursor(0);
         }
         input_tick(now,api->clock);
         if (now-last>api->clock*12) {
@@ -290,15 +295,43 @@ int positron(struct service *api,u32 op,u32 i,u8 *data,u32 n) {
             }
             connection();
         }
-    } else if (op==PAUSE) { stop_input(); pad[0]=0; }
+    } else if (op==KEY && wake()) return 0;
+    else if (op==PAUSE) {
+        light.idle=0;
+        wake();
+        cancel();
+        reset_contact();
+        cursor(1);
+        shown=pad[0]=pad[6]=tap_until=pointer_source=0;
+        stop_input();
+    }
     else if (op==KEY && shown && i==9) {
         flip();
+    } else if (op==KEY && shown) {
+        if (i>='0' && i<='8') { contact.candidate=0; pick(i-'0'); }
+        if ((i=='p' || i=='P') && focus.pin && focus.pin!=4 && focus.pin!=6) {
+            cancel();
+            contact.candidate=0;
+            if (focus.held) resume_trace();
+            else focus.held=1;
+            trace_panel(1);
+        }
     } else if (op==KEY && !pad[0]) api->type(i);
     else if (op==ACTION) {
+        if (i==16 && n==1) {
+            if (*data==0) { light.idle=0; wake(); return light.asleep ? -1 : 0; }
+            if (*data==1) { panel_probe(api); return 0; }
+            if (*data!=2 || usb_buttons || pad[6] || contact.finger || sleep_panel()) return -1;
+            cancel();
+            contact.candidate=0;
+            light.idle=1;
+            return 0;
+        }
         if (i==12 && !n && shown && !device[0]) { extension(1); return 0; }
         if (i==13 && !n) { stop_input(); return 0; }
         if (i==14 && !n && shown) { flip(); return 0; }
         if (i==15 && n==1 && pad[12] && (*data==0 || *data==3)) {
+            cancel();
             reset_contact();
             if (pad[6] || tap_until) pad_move(0,0,0,0);
             previous[0]=previous[1]=previous[2]=0;
@@ -308,7 +341,7 @@ int positron(struct service *api,u32 op,u32 i,u8 *data,u32 n) {
             return 0;
         }
         if (i>=9) return update_screen(i,data,n);
-        if (i==0 && !n) { pad[0]=0; return 0; }
+        if (i==0 && !n) { cancel(); reset_contact(); pad[6]=pad[0]=0; cursor(0); return 0; }
         if (i!=8 || n!=30 || word(data)!=30 || word(data+20)!=0x06cb || word(data+22)!=0xcd41 ||
             word(data+10)!=64 || word(data+16)!=0x22 || word(data+18)!=0x23 || api->config(0x900)!=0xa3698086 || !(api->config(0x904)&2) ||
             api->config(0x910)!=0xfe022004 || api->config(0x914)) return -1;
@@ -318,11 +351,23 @@ int positron(struct service *api,u32 op,u32 i,u8 *data,u32 n) {
         pad[8]=pad[12]=1;
         pad[9]=0x2c;
         pad[0]=4;
-        cursor(0x61ddeb);
+        cursor(0);
     } else if (op==REPORT) {
         if (i==14) { copy(data,(const u8 *)&generation,4); return 4; }
         if (i==16) { copy(data,(u8 *)&count,4); return 4; }
         if (i==18) { copy(data,(u8 *)device,16); return 16; }
+        if (i==21) {
+            if (pwm) light.duty=pwm[2];
+            copy(data,(u8 *)&light,sizeof(light));
+            return sizeof(light);
+        }
+        if (i==20) {
+            u32 results[]={focus.pin,focus.held,focus.commits,focus.cancellations,
+                focus.samples,focus.last_us,focus.peak_us,focus.slow,age_ms(ticks()),
+                trace[focus.pin][4],usb_presses};
+            copy(data,(u8 *)results,sizeof(results));
+            return sizeof(results);
+        }
         if (i==19) {
             u32 details[]={flips,changed,flip_us,map_us,stats_us,requested_mode,mode_error,precise_reports,taps,clicks};
             copy(data,(u8 *)details,sizeof(details));

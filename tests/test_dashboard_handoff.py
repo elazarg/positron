@@ -28,9 +28,9 @@ class DisplayVerdict(unittest.TestCase):
             self.assertEqual(display_verdict(case, missing), "unknown")
 
 
-def load(platform="kvm"):
+def load(platform="kvm", suffix=""):
     path = Path(__file__).resolve().parents[1] / "bench/results/x86-touch"
-    return json.loads((path / f"dashboard-{platform}.json").read_bytes())
+    return json.loads((path / f"dashboard{suffix}-{platform}.json").read_bytes())
 
 
 def score(trial):
@@ -48,14 +48,22 @@ def rehash(rows):
 
 
 class Published(unittest.TestCase):
-    def test_replay_all_20(self):
-        for platform in ("kvm", "tcg", "physical1", "physical2", "physical3"):
-            record = load(platform)
+    def test_replay_all_28(self):
+        for platform, suffix in (
+            ("kvm", ""),
+            ("tcg", ""),
+            ("physical1", ""),
+            ("physical2", ""),
+            ("physical3", ""),
+            ("kvm", "11"),
+            ("tcg", "11"),
+        ):
+            record = load(platform, suffix)
             simulated = platform in ("kvm", "tcg")
             self.assertEqual(record.get("takeover"), True if simulated else None)
             self.assertEqual(tuple(t["case"] for t in record["trials"]), CASES)
             for row in record["trials"]:
-                with self.subTest(platform=platform, case=row["case"]):
+                with self.subTest(platform=platform, suffix=suffix, case=row["case"]):
                     v = score(row)
                     self.assertEqual(v, row["verdict"])
                     self.assertEqual(v["fixture"], "valid")
@@ -124,7 +132,8 @@ class Guard(unittest.IsolatedAsyncioTestCase):
         self.base = {"next": 2, "edits": 0, "frames": 1, "receipt_hash": "0" * 64}
 
     async def test_hold_arrives_while_sampling(self):
-        async def intervene(op):
+        async def intervene(op, release):
+            self.assertEqual(release, 10)
             self.owner.owner_hold()
             return self.base
 
@@ -140,6 +149,10 @@ class Guard(unittest.IsolatedAsyncioTestCase):
     async def test_conflict_fences_pending_write(self):
         with patch.object(dashboard, "sample", return_value=self.base):
             self.assertFalse(await self.owner.submit(self.marker))
+        with self.assertRaisesRegex(ValueError, "another receiver or runtime"):
+            dashboard.DashboardSupervisor(
+                Journal(self.path, "resume"), self.op, release=11
+            )
         successor = dashboard.DashboardSupervisor(Journal(self.path, "resume"), self.op)
         self.assertFalse(successor.admit(self.marker, 1))
         self.assertFalse(successor.admit(self.marker, 2))

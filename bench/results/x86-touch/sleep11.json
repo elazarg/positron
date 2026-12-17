@@ -1,0 +1,47 @@
+[
+  {
+    "saved_utc": "2026-12-17T02:51:11+00:00",
+    "report": {
+      "gpu": "3E9B8086",
+      "pch": "A30D8086",
+      "stage": 5,
+      "control": "80000000",
+      "period": 120000,
+      "saved": 120000,
+      "duty": 0,
+      "asleep": 1,
+      "idle": 1,
+      "wakes": 0
+    }
+  },
+  {
+    "saved_utc": "2026-12-17T02:57:16+00:00",
+    "report": {
+      "gpu": "3E9B8086",
+      "pch": "A30D8086",
+      "stage": 5,
+      "control": "80000000",
+      "period": 120000,
+      "saved": 120000,
+      "duty": 0,
+      "asleep": 1,
+      "idle": 1,
+      "wakes": 0
+    }
+  },
+  {
+    "saved_utc": "2026-12-17T03:24:52+00:00",
+    "report": {
+      "gpu": "3E9B8086",
+      "pch": "A30D8086",
+      "stage": 5,
+      "control": "80000000",
+      "period": 120000,
+      "saved": 120000,
+      "duty": 0,
+      "asleep": 1,
+      "idle": 1,
+      "wakes": 0
+    }
+  }
+]

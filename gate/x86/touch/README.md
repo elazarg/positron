@@ -157,7 +157,7 @@ The dashboard replaces the general-purpose probing commands.
 The laptop drawing is schematic. The map distinguishes active devices
 from those only identified, such as Wi-Fi. Its timestamp is the last
 controller sample in UTC. Use the graphics command without flags for
-the initial generation 10 install. During later layout transfers the
+the initial generation 11 install. During later layout transfers the
 previous picture stays up until the new command list validates.
 Tab only updates changed pixels in the left panel. The full graphics
 command still sends the entire layout.
@@ -168,7 +168,7 @@ After installation use `--now`, `--next` or `--note` for a single field
 update. The target wraps text and redraws the affected fields. The
 controller can keep the link open and accept one JSON object per line.
 All lines in a text request must fit together in 128 bytes. These
-commands work on generations 8 through 10.
+commands work on generations 8 through 11.
 
 ```sh
 dashboard() {
@@ -190,9 +190,95 @@ second, touchpad polls per second and mean touchpad service time in
 microseconds. CPUID lists the CPU's counter capacity. The TSC value
 is the calibrated timestamp frequency. Neither number is a load reading.
 
+### Pin a device on the map
+
+Generation 11 moves the crosshair onto the diagram. Select a numbered
+card with **1–8**, a tap, or a primary button press and release inside
+the same card. The amber crosshair is the wired mouse. Cyan is the pad
+and green indicates a press or tap. Moving off a card, changing pointers
+or switching views cancels a pending click. A repeated idle report does
+not change the input owner.
+
+- **Tab** switches panels locally. The pin and the small trace stay put.
+- **P** holds a measured trace so you can watch the last reading age.
+  It says STALE after two seconds. Press **P** again to start a fresh
+  history. Other devices keep sampling. **0** clears the pin.
+- **Esc** pauses the dashboard and routes typing to the loader. A new
+  complete scene resumes painting. **Ctrl+Alt+Del** ends the session.
+
+| Card | Local reading |
+|---|---|
+| 1 Bluetooth | Link state at the end of the window, 1 connected or 0 idle |
+| 2 Processor | Runtime dispatches per second |
+| 3 USB | Wired mouse reports per second while the endpoint is active |
+| 4 Keyboard, 6 Wi-Fi | Inventory only |
+| 5 Display | Panel switches per second |
+| 7 I²C | Mean touchpad service time in microseconds |
+| 8 Touchpad | Polls per second |
+
+The trace shows five windows, newest on the right. Green marks a fresh
+last value, including zero. A dim baseline means missing. Windows longer
+than 1.5 seconds leave a gap. The age is measured from the last valid
+sample. A quiet mouse can report zero. A missing mouse leaves a gap.
+The link indicator and trace are local. The names and descriptions on
+the map date from the operator's last inventory.
+
+Run these commands from the repository root with the same compiler and
+linker used for the original receiver. The guest starts on generation 10,
+tests loss of the link during the upgrade, installs generation 11, then
+exercises the map for at least a minute without an operator connection.
+
+```sh
+python3 -m unittest tests.test_cockpit_scene tests.test_cockpit_focus
+python3 -m tools.touch_observer
+python3 -m bench.cockpit_focus --accel kvm --screenshot build/touch/focus.ppm
+python3 -m bench.cockpit_focus --accel tcg
+```
+
+On the paired machine run the full dashboard command above, then
+`dashboard --focus`. This reads the pin, sample, age and aggregate counts.
+It reports missing readings as null. The peak and last times cover local
+selection drawing through a store fence. They exclude device polling,
+display scanout and transport. The over-budget count covers selections
+taking 50 ms or more. The interface exposes no key or motion stream.
+
+### Sleep the Predator display
+
+Use the confirmed generation 11 dashboard on the paired Predator.
+`status` reads the current report without changing the display. The
+first report has stage zero until a probe. `sleep` checks the hardware,
+saves the active brightness and sets the backlight duty to zero.
+The screen still receives frames and the machine keeps running.
+
+```sh
+predator_screen() {
+    uv run --no-project --with bleak==3.1.0 python -m harness.cockpit.screen "$session" "$@"
+}
+predator_screen status
+predator_screen probe
+predator_screen sleep
+predator_screen status
+```
+
+Look for stage 5, a positive saved value, zero duty, and both `asleep`
+and `idle` set to 1. A regular key, pointer motion, tap or button wakes
+the display. The first event goes to wake. After five minutes without
+local activity the panel sleeps again. A held button or active finger
+prevents idle sleep. Remote status checks leave the timer alone.
+Use `predator_screen wake` to restore illumination and disable the timer.
+**Do this before replacing the runtime**, including by USB. A new bank
+does not inherit the saved brightness. A hung runtime cannot restore it.
+
+For a full installation, `dashboard --sleep` turns the light off after
+confirming the release and before drawing the scene. For later changes
+use the screen commands above. [Physical readback](../../../bench/results/X86-BLE.md#interactive-map-and-panel-sleep)
+covers the duty change and reconnect. Wake and idle timing have only
+been exercised against simulated registers. Run
+`python3 -m unittest tests.test_cockpit_screen tests.test_cockpit_focus`.
+
 ### Cached views and precision input
 
-On generation 10 use Tab locally, or switch the same panel remotely.
+On generations 10 and 11 use Tab locally, or switch the same panel remotely.
 
 ```sh
 dashboard --view performance
@@ -202,7 +288,7 @@ dashboard --details
 
 The output includes local render times in microseconds, changed logical
 pixels and aggregate input counts. It contains no contact coordinates.
-The pointer is confined to the 160 by 92 logical box. Cyan indicates
+Generation 10 confines the pointer to a 160 by 92 logical box. Cyan indicates
 pad motion. Green marks a click. The three counters below it distinguish
 a short tap, the pad's physical button and the USB mouse. A single
 finger lifted within 180 ms and 16 sensor counts of touchdown qualifies
@@ -245,9 +331,9 @@ wired_mouse install
 wired_mouse status
 ```
 
-On generation 10 the mouse code is already included. Use the same
+Generations 10 and 11 already include the mouse code. Use the same
 `wired_mouse` function with `start` and `status` instead of `install`.
-An upgrade from the measured generation 9 with an active mouse
+An upgrade from the measured generation 9 or 10 with an active mouse
 automatically releases its slot just before activation and starts
 the same mouse driver again. On a fresh boot use `wired_mouse start`
 after the dashboard appears.
@@ -341,7 +427,8 @@ laptop, lab key or removable drive is needed.
 ### Replace the dashboard writer
 
 Use a new output directory for each run. The [test](../../../bench/dashboard_handoff.py)
-expects the confirmed generation 10 digest and a loaded dashboard. The
+defaults to the confirmed generation 10 digest. Add `--generation 11`
+for the interactive map. Both require a loaded dashboard. The
 two guest commands also test local Tab during replacement and finish
 with local takeover. The unit tests replay the published journals and
 check negative controls including the wrong receipt with both counters

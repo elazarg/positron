@@ -135,6 +135,33 @@ async def status(op):
     return dict(zip(METRICS, struct.unpack("<19I", raw), strict=True))
 
 
+async def focus(op):
+    """Only aggregate results of local input. No key or pointer stream."""
+    fields = (
+        "pin",
+        "held",
+        "commits",
+        "cancellations",
+        "windows",
+        "last_us",
+        "peak_us",
+        "over_budget",
+        "age_ms",
+        "sample",
+        "usb_presses",
+    )
+    raw = (await op.request(offset=20)).data
+    if len(raw) != 44:
+        raise ValueError("Expected a generation 11 selection report")
+    data = dict(zip(fields, struct.unpack("<11I", raw), strict=True))
+    if data["pin"] > 8 or data["held"] > 1:
+        raise ValueError("Invalid local selection")
+    for key in ("age_ms", "sample"):
+        if data[key] == 0xFFFFFFFF:
+            data[key] = None
+    return data
+
+
 async def text(op, data):
     if not 0 < len(data) <= 128:
         raise ValueError("An atomic text update must fit in 128 bytes")
