@@ -90,7 +90,7 @@ class TestWire(unittest.TestCase):
 
     def test_the_refusal_reason_has_a_number_the_gate_and_harness_share(self):
         self.assertEqual(int(Nak.UNAUTHORIZED), 16)
-        with open(os.path.join(os.path.dirname(__file__), "..", "gate", "src", "verbs.rs"),
+        with open(os.path.join(os.path.dirname(__file__), "..", "gate", "src", "shared.rs"),
                   encoding="utf-8") as source:
             self.assertIn("pub const NAK_UNAUTHORIZED: u16 = 16;", source.read())
 
