@@ -1,0 +1,54 @@
+{
+  "date": "2026-12-18",
+  "machine": "Predator PH315-52",
+  "build_commit": "a65c35049fe68d2f3208974bdcb56df5bbf12739",
+  "pairing": "F2 and audio",
+  "receiver": "5a7f0298b0a05c99",
+  "version": {
+    "media": 0,
+    "generation": 13,
+    "trial": 0,
+    "staged": 0,
+    "enabled": 1,
+    "digest": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468"
+  },
+  "frames": 1,
+  "pending": 0,
+  "input": "dashboard",
+  "panel_probe": {
+    "gpu": "3E9B8086",
+    "pch": "A30D8086",
+    "stage": 5,
+    "control": "80000000",
+    "period": 120000,
+    "saved": 0,
+    "duty": 120000,
+    "asleep": 0,
+    "idle": 0,
+    "wakes": 0
+  },
+  "hdmi_monitor_identification": null,
+  "firmware_output_count": null,
+  "readings": [
+    {
+      "pad": {
+        "ready": 1,
+        "mode": 4,
+        "error": 0,
+        "polls": 1486
+      },
+      "mouse_phase": 1,
+      "retries": 0
+    },
+    {
+      "pad": {
+        "ready": 1,
+        "mode": 4,
+        "error": 0,
+        "polls": 3041
+      },
+      "mouse_phase": 1,
+      "retries": 0
+    }
+  ]
+}

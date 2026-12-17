@@ -31,8 +31,9 @@ passed the gate checks on the internal screen with one framebuffer.
 The external HDMI screen showed no POSITRON output. The prepared SanDisk
 now carries the [generation 13 dashboard](gate/x86/touch/README.md#dashboard-boot).
 KVM and TCG booted the [USB readback](bench/results/DISPLAYS.md#dashboard-boot)
-without an operator. The Predator previously ran that dashboard after a
-Bluetooth upload. The new startup sequence still needs a physical boot.
+without an operator. After booting the stick, the [physical Predator](bench/results/DISPLAYS.md#dashboard-on-the-predator)
+reported generation 13 and a 1920 × 1080 Intel framebuffer. The dashboard
+uses that one surface. It has no driver for the NVIDIA HDMI output.
 
 ## Start with a note
 

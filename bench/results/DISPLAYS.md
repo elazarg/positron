@@ -207,5 +207,36 @@ Repeat the [guest and readback checks](../../gate/x86/touch/README.md#dashboard-
 with the same toolchain. Disposable keys change the EFI digest. Neither
 guest had the Predator's I2C pad or wired mouse. A native test modeled a
 matching pad, a different product, a wake error and a refused frame.
-The new physical boot, automatic audio pairing and both pointing devices
-still need checking on the Predator. The earlier HDMI result stands.
+
+## Dashboard on the Predator
+
+On 18 December 2026 the owner booted the SanDisk on the Predator and
+pressed F2 to open pairing. The ThinkPad paired by audio, reconnected
+over Bluetooth and read the [physical reports](x86-touch/dashboard-physical.json).
+The new receiver and generation 13 digest matched the [USB build](x86-touch/dashboard-boot.json).
+No operator uploaded a runtime or scene during this check. The dashboard
+reported one complete frame after pairing. The touchpad reported mode 4
+and no error. Polls advanced from 1,486 to 3,041. USB mouse discovery was
+waiting for a port. These readings cannot establish pointer motion or
+what was displayed before F2.
+
+The [panel probe](../../gate/x86/touch/backlight.h) reached stage 5.
+The framebuffer was in the Intel GPU's graphics aperture and the panel
+backlight was active. The confirmed [dashboard](../../gate/x86/touch/observer.c)
+requires 1920 × 1080. Its loader uses the first usable UEFI console
+framebuffer or a single fallback. It retains no second surface. Windows
+[associated the Philips with the NVIDIA GPU](#windows). This dashboard
+cannot enable that output or mirror the Intel surface to it.
+
+The [earlier firmware test](#predator-boot) found one usable framebuffer.
+The current receiver reports neither an output count nor the HDMI
+monitor identification data. This leaves open whether the firmware can
+see the monitor or offer a second mode. Check those records separately
+before UEFI handoff, preserving the working internal display and Bluetooth.
+
+To repeat after [pairing](../../gate/x86/touch/README.md#boot-once), use
+`touch_control version`, `dashboard --metrics` and the
+[panel probe](../../gate/x86/touch/README.md#sleep-the-predator-display)
+with `predator_screen probe`. Compare two `touch_control status` readings
+and `wired_mouse status`. The probe reads display registers and leaves
+brightness unchanged.

@@ -67,9 +67,10 @@ showed one framebuffer on the internal panel and no POSITRON output
 over HDMI. After [restoring the receiver](bench/results/DISPLAYS.md#receiver-restored),
 the Predator ran generation 13 from a Bluetooth upload. The SanDisk now
 includes a [bootable dashboard](bench/results/DISPLAYS.md#dashboard-boot).
-KVM and TCG reached generation 13 without a peer. Repeat on the Predator
-with the usual wired mouse. Check local typing, both pointers and the
-Wi-Fi card before and after a fresh operator connection.
+KVM and TCG reached generation 13 without a peer. The [physical boot](bench/results/DISPLAYS.md#dashboard-on-the-predator)
+confirmed generation 13 after F2 pairing. The Intel panel was active,
+touchpad polling advanced and mouse discovery was waiting. Check local
+typing, pointer motion, the Wi-Fi card and pairing without a keypress.
 Treat HDMI as optional. Keep the internal desktop, local input and Bluetooth
 control usable with no external monitor or a failed display probe. Check
 firmware monitor identification independently of active graphics modes
