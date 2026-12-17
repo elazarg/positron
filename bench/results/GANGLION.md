@@ -1,0 +1,153 @@
+# Ganglion in the disconnected x86 dashboard
+
+**17 December 2026. QEMU only.** The [CPU worker](../operator/ganglion.h)
+runs in the guest. It changes optional redraw work while a separate input
+and display owner keeps the current edit. The [fixture](../operator/ganglion_demo.c)
+adds synthetic delays. The [host](../ganglion.py) watches pixels and
+collects the timing trace afterwards.
+
+## Reproduce
+
+From the repository root with the x86 dashboard build prerequisites,
+QEMU, OVMF and the pinned receiver history available, run one fresh
+guest per condition. Each takes about 80 seconds. Keys and boot media
+are temporary. This runner has no physical mode.
+
+Add `--monitor` to either command to see the dashboard messages on
+standard error. The monitor prints the edit number, activity, evidence
+and next check decoded from the screen. A fresh run writes the recording
+to standard output. Verification prints a summary per file.
+
+```sh
+for accel in kvm tcg; do
+  for arm in retained cleared fixed; do
+    python3 -m bench.ganglion --accel "$accel" --arm "$arm" > "$accel-$arm.json"
+  done
+done
+```
+
+Recheck the [six recordings](ganglion/) offline. The native test also
+replays the actual C policy from the recorded timings and sample ages
+and compares every setting and decision.
+
+```sh
+python3 -m bench.ganglion --verify bench/results/ganglion/*.json
+python3 -m unittest tests.test_ganglion
+tmp=$(mktemp -d)
+cc -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined \
+  tests/native/ganglion.c -o "$tmp/test"
+"$tmp/test" </dev/null
+rm "$tmp/test"
+rmdir "$tmp"
+```
+
+## What runs inside
+
+The QEMU-only generation 14 uses the generation 13 dashboard sources.
+A keyboard shortcut starts a local edit stream after the simulated Bluetooth
+operator disconnects. The map has card 2 pinned. A three-character edit on
+the local pad remains there across the exercise. The recorder reads the
+pad from pixels before and after and stores only the final comparison.
+The worker never sees the text.
+
+Each 250 ms the fixture issues a numbered edit in the dashboard. The
+display owner refreshes the sample age four, two or one times before
+writing the number. The fixture charges each refresh a synthetic delay
+using the guest clock. Required graph sampling stays with the existing
+one-second meter. The decision function sees observation times, user
+delay, draw cost, freshness, context and the result of any requested
+timing. It receives no fault schedule or arm label beyond whether to
+hold the setting fixed.
+
+- The first 32 events train every arm at 28 ms per refresh. Two late
+  draws trigger a reduction. The worker verifies a draw cost drop greater
+  than 20% and checks graph freshness. It restores an ineffective setting
+  or a trial that has gone a second without confirmation. A deadline is
+  checked on the next observation. Native tests exercise missing evidence
+  and reversal. A frozen processor cannot run this check.
+- The scored minute starts a fresh task. The retained arm carries only
+  its table of counts, smoothed costs and misses. The cleared arm starts
+  empty. Both start at four refreshes. The fixed arm uses one refresh
+  throughout, the fastest setting observed in training. The first 24
+  scored edits cost 1 ms per refresh. The remaining edits cost 26 ms
+  per refresh. The worker does nothing during healthy operation.
+- On scored edits 27 through 34 a second, independent delay adds 55 ms
+  to the fixture's input stage. A local improvement can coexist with
+  late input. Ganglion requests a separate timing and displays the result
+  through the dashboard's existing text fields. It rechecks the diagnosis
+  after one second. The fixture removes the input delay on schedule.
+- Immediately after committing edit 59 (scored edit 27), the test copies
+  the pending worker state to another slot and changes its generation.
+  The owner refuses the repeated edit. The new worker rejects the old
+  observation and handles the current one. This is a cooperative state
+  handoff within one binary. Process death, live code replacement and
+  reboot remain open.
+
+## Results
+
+**Use one refresh for this workload.** Remembering the previous task saved
+two missed deadlines and 500 ms of recovery over starting empty. The fixed
+setting avoided another two misses and used the least draw time on both
+accelerators. Extra refreshes had no scored benefit. Keep the diagnosis
+test and look for a real tradeoff before using adaptation by default.
+
+| Guest | Setting | Late / 240 | p95 ms | Worst ms | Recovery ms | Draw time s | Changes | Probes |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| KVM | Fixed | 8 | 26.028 | 81.043 | 2526 | 5.642 | 0 | 0 |
+| KVM | Retained | 10 | 26.044 | 104.038 | 2526 | 5.871 | 1 | 2 |
+| KVM | Cleared | 12 | 26.073 | 107.072 | 3026 | 6.131 | 2 | 2 |
+| TCG | Fixed | 8 | 30.451 | 81.122 | 2526 | 5.720 | 0 | 0 |
+| TCG | Retained | 10 | 30.881 | 104.221 | 2526 | 5.925 | 1 | 2 |
+| TCG | Cleared | 12 | 30.572 | 109.759 | 3026 | 6.180 | 2 | 2 |
+
+Latency is guest time from accepting a synthetic edit to completing its
+framebuffer writes. It excludes waiting for dispatch and physical scanout.
+Late means at least 50 ms. Use the nearest rank for p95. Recovery runs
+from the first expensive release to the first completion after the last
+miss. Draw time includes the injected cost. The independent screen reader
+samples the displayed sequence and messages. It cannot time each write
+or rule out changes between captures.
+
+In the [KVM retained run](ganglion/kvm-retained.json), drawing took
+104.033 ms on edit 58 and 26.011 ms on edit 59. The latter still took
+81.020 ms end to end. The next probe measured 55.001 ms in the input
+stage. The screen independently showed “REUSING SETTING”, “INPUT STILL
+LATE” and “INPUT DELAY”. The worker kept the gain and checked the
+input stage again. It diagnosed the second delay. The fixture ended it.
+The fixed control made no diagnosis.
+
+All six runs had 60 fresh CPU samples covering the 60 scored seconds.
+The scorer places the first timestamp observed for each distinct sample
+into one-second buckets using elapsed time minus age. The largest age
+observed at an edit was 989 ms. QEMU screen captures showed every number
+from 1 through 272 in order, the final pin and retained pad text. The
+unchanged operator write counter and disconnected radio cover the
+keyboard-initiated workload. The host still ran QEMU, supplied the initial
+keystrokes and observed the screen through QMP. No model was invoked.
+
+## Cost and limits
+
+- One host ran KVM and TCG alongside each other. Each ran retained,
+  cleared and fixed in order, once each. A preliminary KVM pilot used
+  an earlier build. The schedule and scoring criteria were developed
+  together. This is a reproducible demonstration on known cases. No
+  conclusion about generalization follows from these six traces.
+- The base was `c8c8341` with the prototype changes in the working tree.
+  Recordings identify the signed body and its two additional source
+  files. The charged handoff is 3,740 + 88 + 120 = 3,948 lines, including
+  the workload and previous dashboard. The body uses 23,638 bytes of
+  the 32 KiB bank before alignment and zero-initialized data. The two
+  worker slots, counters and 272 records use 9,144 bytes of existing
+  private panel storage. The learned table alone is 144 bytes per slot.
+- The highest recorded decision times were 3 µs with KVM and 240 µs
+  with TCG, rounded down to whole microseconds. These include guest
+  timing overhead. The witness used 2.08–2.11 host CPU seconds. All
+  children including the build and emulator used 81.06–81.19 CPU
+  seconds per 79.6–81.0 second run. The fixture deliberately busy-waits.
+  These numbers cannot establish power savings or standalone policy cost.
+- The complete dashboard plus fixture and physical mouse extension exceeded
+  the bank limit. Only this QEMU build substitutes a disconnected mouse.
+  The loader and released dashboards are unchanged. The Predator, a
+  physical keyboard or pointer under load, cold boot, GPU inference and
+  an external decision maker remain untested here. See the
+  [deferral plan](../operator/GANGLION.md#when-to-call-another-decision-maker).

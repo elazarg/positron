@@ -156,6 +156,28 @@ def unsigned(generation=CURRENT):
         charge = max(charge, union)
     if charge > kloc.BUDGETS["stage2"]:
         raise ValueError(f"Transition and live runtime exceed 4,000 lines ({charge})")
+    raw = link_dashboard(inputs, unit, generation, mouse)
+    body = raw[live_x86.HEADER.size :]
+    if generation == 10 and sha256(body).hexdigest() != GEN10_SHA:
+        raise ValueError("Use the original compiler and linker for generation 10")
+    return raw, {
+        **overlap,
+        **({"mouse_sha256": sha256(mouse).hexdigest()} if mouse else {}),
+        "generation": generation,
+        "source": SOURCE,
+        "header_sha256": sha256(raw[: live_x86.HEADER.size]).hexdigest(),
+        "entry_offset": live_x86.HEADER.unpack_from(raw)[3],
+        "body_bytes": len(body),
+        "bank_bytes": live_x86.BANK,
+        "sha256": sha256(body).hexdigest(),
+        "signed_bytes": len(raw) + live_x86.SIGNATURE,
+        "sources": sources,
+        "lines_with_headers": live,
+    }
+
+
+def link_dashboard(inputs, unit, generation, mouse, *, entry="positron"):
+    """Link one complete dashboard source set, including its mouse extension."""
     with tempfile.TemporaryDirectory() as d:
         for name, data in inputs.items():
             src = Path(d) / name
@@ -191,28 +213,12 @@ def unsigned(generation=CURRENT):
                 cwd=d,
             )
         linker = build.linker()
-        if mouse:
+        if generation >= 10:
             linker = [*linker, "/merge:.rdata=.text"]
-        raw = live_x86.runtime(linker, Path(d), generation)
+        raw = live_x86.runtime(linker, Path(d), generation, entry=entry)
         if mouse and raw.count(mouse) != 1:
             raise ValueError("Linked input extension mismatch")
-    body = raw[live_x86.HEADER.size :]
-    if generation == 10 and sha256(body).hexdigest() != GEN10_SHA:
-        raise ValueError("Use the original compiler and linker for generation 10")
-    return raw, {
-        **overlap,
-        **({"mouse_sha256": sha256(mouse).hexdigest()} if mouse else {}),
-        "generation": generation,
-        "source": SOURCE,
-        "header_sha256": sha256(raw[: live_x86.HEADER.size]).hexdigest(),
-        "entry_offset": live_x86.HEADER.unpack_from(raw)[3],
-        "body_bytes": len(body),
-        "bank_bytes": live_x86.BANK,
-        "sha256": sha256(body).hexdigest(),
-        "signed_bytes": len(raw) + live_x86.SIGNATURE,
-        "sources": sources,
-        "lines_with_headers": live,
-    }
+    return raw
 
 
 def package(key, generation=CURRENT):

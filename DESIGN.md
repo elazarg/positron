@@ -718,6 +718,14 @@ It can delegate fast responses to installed reflexes. The first response
 to a novel request keeps its existing name, [Instinct](#510-improvisation).
 The controller is optional and adds no gate role.
 
+The [first x86 prototype](bench/results/GANGLION.md) keeps the last
+committed edit with the display owner. A replaceable CPU worker uses
+timings and graph freshness to vary optional redraws. It verifies local
+cost and end-to-end delay separately. A second cause can prompt another
+measurement while the cheaper setting remains in force. The experiment
+uses an emulated dashboard and synthetic delays. Deferral to a different
+worker is [proposed](bench/operator/GANGLION.md#when-to-call-another-decision-maker).
+
 The [progress protocol](protocols/progress.md) separates public
 observations from authority to act. A producer supplies a source,
 state, activity, evidence and next step in stream order. One writer

@@ -97,6 +97,13 @@ validates all fields before applying any. A future resident can
 produce these same four lines through its local display owner.
 The protocol grants no control over input, views, layout or releases.
 
+The [QEMU Ganglion prototype](../bench/results/GANGLION.md) writes
+`NOW`, `NEXT` and `DETAIL` directly through the local dashboard's text
+validator when a decision changes. It leaves the UTC log and retained
+Wi-Fi observation alone. It has no verified UTC source while detached.
+This tests local display ownership for one job. Combining a live remote
+writer and a local writer remains open.
+
 ## Wi-Fi card and pin
 
 Use `Wi-Fi` as the source, ignoring case. Its `now` must fit the

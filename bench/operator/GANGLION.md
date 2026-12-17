@@ -5,7 +5,9 @@ that can handle a new combination of familiar problems while disconnected.
 Give it one active goal, a short history and the ability to test one change
 at a time. Let it learn which setting works here. Keep the ThinkPad for
 interpreting new requests, developing new actions and testing candidate rules.
-This is a proposal for the [resident experiment](RESIDENT.md).
+The [first CPU prototype](../results/GANGLION.md) runs inside the x86
+dashboard in QEMU. It makes the redraw decision below. The wider
+[resident experiment](RESIDENT.md) remains open.
 
 ## What we can build on
 
@@ -156,6 +158,36 @@ wrote one word on a Linux-managed ThinkPad GPU. Predator inference remains
 unmeasured. Reconsider GPU work for sustained tasks such as vision or
 speech if CPU measurements miss the goal. Include setup, data movement,
 idle cost and interference with input in that comparison.
+
+### When to call another decision maker
+
+Separate the choice of an expert from where it runs. Moving the same
+predictor from CPU to GPU changes its execution cost. Asking a different
+model or the ThinkPad for help can also change the answer.
+
+Use [learning to defer](https://proceedings.mlr.press/v119/mozannar20b.html)
+to frame the latter decision. [Jitkrittum et al.](https://proceedings.neurips.cc/paper_files/paper/2023/hash/1f09e1ee5035a4c3fe38a5681cae5815-Abstract-Conference.html)
+describe when a confidence threshold misses the strengths and errors of
+the next specialist. [FrugalGPT](https://arxiv.org/abs/2305.05176) gives
+an example of a cost-aware cascade for language models. These papers
+motivate the comparison. Their benchmarks give us no measured benefit
+for a POSITRON repair.
+
+- **Today** the CPU can ask for a timing, identify a delay, or mark the
+  case as needing advice. It continues serving input. No request leaves
+  the guest. The trace records the result for later review.
+- **Next** replay the same unresolved cases through each available
+  specialist without applying its answers. Use the [existing worker
+  profiles](README.md#a-worker-changes-its-own-profile) for eligibility,
+  timing and memory. Include queue, GPU startup and transfer time.
+  Compare how often each expert corrects a local mistake and how often
+  it spoils a good answer. Test proposed effects separately in emulation.
+- **Only after measuring** consider a route when the expected reduction
+  in task failures justifies the extra cost and the answer can arrive
+  before the decision expires. Skip unavailable routes. Recheck the
+  event and revision on return. Keep a local fallback when nobody fits.
+  A missing observation calls for a measurement first. More computation
+  cannot establish whether an unobserved edit landed.
 
 ## First decision to test
 

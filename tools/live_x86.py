@@ -9,14 +9,14 @@ SIGNATURE = 256
 BANK = 32768
 
 
-def runtime(ld, tmp, generation):
+def runtime(ld, tmp, generation, *, entry="positron"):
     # Only the known runtime and its hardware routines participate. Loader,
     # session keys, firmware and Bluetooth device state never cross the link.
     subprocess.run(
         [
             *ld,
             "/subsystem:native",
-            "/entry:positron",
+            f"/entry:{entry}",
             "/nodefaultlib",
             "/machine:x64",
             "/timestamp:0",

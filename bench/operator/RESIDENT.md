@@ -25,6 +25,11 @@ running. Keep policy out of the gate and model inference on the ThinkPad
 for now. The [capability priorities](GANGLION.md) explain which decisions
 to move first and what evidence would justify a learned model.
 
+The [disconnected CPU prototype](../results/GANGLION.md) runs the
+redraw experiment in a QEMU-only dashboard. It uses synthetic edits,
+measured intervals and a local display writer. Physical input under load,
+teaching a new rule and replacing the complete runtime are separate tests.
+
 ## Keep the dashboard informed
 
 Use the [progress protocol](../../protocols/progress.md) for any job.

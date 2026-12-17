@@ -133,14 +133,22 @@ Test the CPU controller's ability to distinguish a partial repair from
 a failed one. Compare retained learning with cleared memory and a tuned
 fixed setting before adding a model.
 
+- [x] [Run the CPU prototype](bench/results/GANGLION.md) in the x86
+  dashboard in QEMU. Measure a partial repair and a second delay, switch
+  worker state and compare retained memory, cleared memory and fixed work.
+- [ ] Find a workload where choosing the setting requires a real tradeoff.
+  Compare a tuned fixed setting again with unseen load and input timings.
+  Measure the benefit of asking another worker before routing live requests.
 - [x] [Send progress](protocols/progress.md) from a host writer. The
   [generation 12 dashboard](bench/results/X86-BLE.md#ganglion-progress)
   accepted the messages. KVM and TCG verified both views and local typing.
 - [x] [Retain the Wi-Fi report on card 6](bench/results/X86-BLE.md#wi-fi-card-and-pin).
   The Predator returned the title, evidence, UTC time and state after a
   reconnect on generation 13. Other work can take over the main fields.
-- [ ] Have a resident producer update the same fields while disconnected.
-  Test how the user can distinguish a stale report from live work.
+- [x] Publish local activity, evidence and next step while disconnected in
+  QEMU. Read the changes from pixels independently of the operator.
+- [ ] On the Predator, distinguish a stale host report from live work and
+  coordinate local and host progress writers.
 - [x] Record the owner's delegation for native experiments on this
   dedicated Predator. The existing ThinkPad lab key remains available
   to the controller. Restriction to this machine is operational.

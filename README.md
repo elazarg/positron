@@ -32,6 +32,10 @@ the [last Wi-Fi report](bench/results/X86-BLE.md#wi-fi-card-and-pin).
 Generation 13 shows the same title and time on the map. Both guest
 runs also checked the pixels.
 
+Watch the [resident Ganglion prototype](bench/results/GANGLION.md)
+diagnose two delays. Replay the messages read from guest pixels offline
+with `python3 -m bench.ganglion --monitor --verify bench/results/ganglion/kvm-retained.json`.
+
 ---
 
 ## Status
@@ -77,9 +81,15 @@ without duplicate edits. Only QEMU independently checked the screen.
 The [resident controller plan](bench/operator/RESIDENT.md) now has
 [165 scored trials](bench/results/OPERATOR-E3.md#result-on-the-revised-supervisor)
 in QEMU. Keep the scripted controller for now. The isolated model
-always waited and never started a repair. The [Ganglion proposal](bench/operator/GANGLION.md)
-prioritizes keeping the user's work intact and recognizing when a repair
-helped but a second problem remains.
+always waited and never started a repair.
+
+The [Ganglion CPU prototype](bench/results/GANGLION.md) now makes
+redraw decisions inside the disconnected x86 dashboard in QEMU. It
+kept a useful change and detected a second injected delay. In both
+KVM and TCG the fixed setting missed 8 of 240 deadlines, retained
+learning missed 10 and starting with empty memory missed 12. Use one
+refresh for this workload. The [next comparison](bench/operator/GANGLION.md#when-to-call-another-decision-maker)
+would measure when another worker can help. No physical trial ran.
 
 The [external supervisor](bench/operator/OVERSIGHT.md#bridge-loss-local-takeover-and-escalation)
 checks the active trial before automatic rollback, honors declared owner holds
