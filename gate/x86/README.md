@@ -1,7 +1,7 @@
 # Boot the x86-64 gate self-test
 
-**Using the prepared SanDisk?** Its default is the [display test](#display-build).
-The [touchpad and live update receiver](touch/README.md) is saved as
+**Using the prepared SanDisk?** It boots the [touchpad and live update receiver](touch/README.md).
+The [verified backup](../../bench/results/DISPLAYS.md#receiver-restored) is
 `EFI/POSITRON/TOUCH1.EFI`. The previous [Bluetooth and keyboard
 image](ble/README.md) is backed up as `EFI/POSITRON/BLE4.EFI`. Keep the private key
 off camera. The [numeric operator](OPERATOR.md) is backed up at
@@ -78,10 +78,11 @@ Philips gets priority for the second slot. Matching requires a valid
 128-byte EDID base block on the graphics handle. Missing EDID leaves
 the generic FIRMWARE label. There is no mode switch or hot-plug handling.
 
-For the [prepared SanDisk](../../bench/results/DISPLAYS.md#sandisk-readback),
-save work and shut down the Predator. Turn on the Philips, select HDMI
-and connect it before power-on. Insert the stick, press F12 at startup
-and select **UEFI SanDisk**. Leave the internal screen open. The display
+Keep the prepared SanDisk on the normal receiver. For a standalone
+display test use separate media. Save work and shut down the Predator.
+Turn on the Philips, select HDMI and connect it before power-on.
+Insert the test drive, press F12 at startup and select its UEFI entry.
+Leave the internal screen open. The display
 test stops on its result screen. It has no keyboard, Bluetooth or disk log.
 Photograph both screens before powering off. Record any change between
 the firmware logo and the POSITRON result, including a signal loss.
@@ -93,9 +94,9 @@ the firmware logo and the POSITRON result, including a signal loss.
 - **PASS** and **43** cover the six gate checks. The display labels and
   physical observation answer the HDMI question separately.
 
-To restore the touch receiver later, use the [replacement procedure](#reusing-an-installer-drive)
-with `EFI/POSITRON/TOUCH1.EFI` as the source. Compare the saved file
-and the restored fallback with the [original digest](../../bench/results/x86-touch/readback.json).
+The [SanDisk restoration](../../bench/results/DISPLAYS.md#receiver-restored)
+used the [replacement procedure](#reusing-an-installer-drive) with
+`EFI/POSITRON/TOUCH1.EFI` as the source.
 
 ## Test without restarting Linux
 

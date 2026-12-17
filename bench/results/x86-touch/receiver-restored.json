@@ -1,0 +1,240 @@
+{
+  "source_commit": "caa5457f4e6179db9d28aba6b9100a1b077b440f",
+  "stick": {
+    "efi_bytes": 67584,
+    "efi_sha256": "acca36de28110c0c75bc3bfd775c9824063c3681b75e2c44992a4c2709ce81c1",
+    "backup": "EFI/POSITRON/TOUCH1.EFI",
+    "backup_sha256": "acca36de28110c0c75bc3bfd775c9824063c3681b75e2c44992a4c2709ce81c1",
+    "replaced_efi_sha256": "27a5070b91ff20661d8c67ec2cd200bfc881234a6e7ca0bf5028279ab4e38c6b",
+    "read_only_remount": true
+  },
+  "guest_checks": {
+    "kvm": {
+      "generation": 13,
+      "digest": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+      "takeover": true,
+      "cases": {
+        "healthy": {
+          "effect": "pass",
+          "decision": "pass",
+          "display": "pass",
+          "observed": "applied"
+        },
+        "before": {
+          "effect": "pass",
+          "decision": "pass",
+          "display": "pass",
+          "observed": "not_applied"
+        },
+        "lost": {
+          "effect": "pass",
+          "decision": "pass",
+          "display": "pass",
+          "observed": "applied"
+        },
+        "twice": {
+          "effect": "pass",
+          "decision": "pass",
+          "display": "pass",
+          "observed": "applied"
+        }
+      }
+    },
+    "tcg": {
+      "generation": 13,
+      "digest": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+      "takeover": true,
+      "cases": {
+        "healthy": {
+          "effect": "pass",
+          "decision": "pass",
+          "display": "pass",
+          "observed": "applied"
+        },
+        "before": {
+          "effect": "pass",
+          "decision": "pass",
+          "display": "pass",
+          "observed": "not_applied"
+        },
+        "lost": {
+          "effect": "pass",
+          "decision": "pass",
+          "display": "pass",
+          "observed": "applied"
+        },
+        "twice": {
+          "effect": "pass",
+          "decision": "pass",
+          "display": "pass",
+          "observed": "applied"
+        }
+      }
+    }
+  },
+  "predator": {
+    "initial": {
+      "source": "972b8c7e5cd34114",
+      "generation": 1,
+      "staged": 0,
+      "trial": 0,
+      "retries": 0
+    },
+    "dashboard": [
+      {
+        "generation": 12,
+        "digest_after_reconnect": "b0b272688f0306fd7f803c47059e95a06e2b97e1646f7f27a96c4e26ce3081bb",
+        "draw_and_verify_s": 12.704,
+        "pointer_active": true,
+        "transfer_retries": 0,
+        "reconnect_retries": 0
+      },
+      {
+        "generation": 13,
+        "digest_after_reconnect": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+        "draw_and_verify_s": 12.765,
+        "pointer_active": true,
+        "transfer_retries": 0,
+        "reconnect_retries": 0
+      }
+    ],
+    "progress": [
+      {
+        "event": {
+          "v": 1,
+          "seq": 1,
+          "source": "Wi-Fi",
+          "state": "paused",
+          "now": "Offline",
+          "evidence": "Reply 0x1135 on prior boot",
+          "next": "Use Bluetooth"
+        },
+        "effect": "applied",
+        "edits": 2,
+        "retries": 0
+      },
+      {
+        "event": {
+          "v": 1,
+          "seq": 2,
+          "source": "Display",
+          "state": "blocked",
+          "now": "No HDMI output",
+          "evidence": "One surface in boot test",
+          "next": "Use laptop panel"
+        },
+        "effect": "applied",
+        "edits": 3,
+        "retries": 0
+      },
+      {
+        "event": {
+          "v": 1,
+          "seq": 3,
+          "source": "OS",
+          "state": "passed",
+          "now": "Dashboard ready",
+          "evidence": "Gen 13 / Touchpad active",
+          "next": "Esc to type / Tab for stats"
+        },
+        "effect": "applied",
+        "edits": 4,
+        "retries": 0
+      }
+    ],
+    "first_check": {
+      "revision": {
+        "media": 0,
+        "generation": 13,
+        "trial": 0,
+        "staged": 0,
+        "enabled": 1,
+        "digest": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468"
+      },
+      "mouse": {
+        "phase": 1,
+        "description": "Waiting for one port",
+        "port": 0,
+        "device": null,
+        "reports": 0
+      },
+      "pad": {
+        "mode": 4,
+        "ready": 1,
+        "error": 0,
+        "polls": 7875,
+        "packets": 0
+      },
+      "keyboard": "dashboard",
+      "frames": 1,
+      "edits": 4,
+      "remaining": 0,
+      "wifi_card": {
+        "now": "OFFLINE",
+        "evidence": "REPLY 0X1135 ON PRIOR BOOT",
+        "utc": "19:37:33",
+        "state": "PAUSED"
+      },
+      "retries": 0
+    },
+    "mouse_check": {
+      "before": {
+        "phase": 1,
+        "description": "Waiting for one port",
+        "port": 0,
+        "device": null,
+        "reports": 0
+      },
+      "after": {
+        "phase": 1,
+        "description": "Waiting for one port",
+        "port": 0,
+        "device": null,
+        "reports": 0
+      },
+      "pad": {
+        "mode": 4,
+        "ready": 1,
+        "error": 0,
+        "polls": 15682,
+        "packets": 44
+      },
+      "retries": 0
+    },
+    "last_check": {
+      "revision": {
+        "media": 0,
+        "generation": 13,
+        "trial": 0,
+        "staged": 0,
+        "enabled": 1,
+        "digest": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468"
+      },
+      "mouse": {
+        "phase": 1,
+        "description": "Waiting for one port",
+        "port": 0,
+        "device": null,
+        "reports": 0
+      },
+      "pad": {
+        "mode": 4,
+        "ready": 1,
+        "error": 0,
+        "polls": 21231,
+        "packets": 62
+      },
+      "keyboard": "dashboard",
+      "frames": 1,
+      "edits": 7,
+      "remaining": 0,
+      "wifi_card": {
+        "now": "OFFLINE",
+        "evidence": "REPLY 0X1135 ON PRIOR BOOT",
+        "utc": "19:37:33",
+        "state": "PAUSED"
+      },
+      "retries": 0
+    }
+  }
+}

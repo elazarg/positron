@@ -62,11 +62,14 @@ Work on AC and battery readout and a disconnected
 local workspace in parallel. Windows associates the Philips HDMI monitor
 with the GTX 1660 Ti. The [display experiment](bench/results/DISPLAYS.md)
 passed on Windows and two virtual UEFI outputs. The [SanDisk readback](bench/results/DISPLAYS.md#sandisk-readback)
-also passed in QEMU. Its previous receiver is saved as
-`EFI/POSITRON/TOUCH1.EFI`. The [Predator boot](bench/results/DISPLAYS.md#predator-boot)
+also passed in QEMU. The [Predator boot](bench/results/DISPLAYS.md#predator-boot)
 showed one framebuffer on the internal panel and no POSITRON output
-over HDMI. Check firmware monitor identification independently of
-active graphics modes and keep the Bluetooth receiver available
+over HDMI. The [original receiver is back on the SanDisk](bench/results/DISPLAYS.md#receiver-restored).
+After the reboot the Predator confirmed the generation 13 dashboard
+and reported touchpad input over Bluetooth.
+Treat HDMI as optional. Keep the internal desktop, local input and Bluetooth
+control usable with no external monitor or a failed display probe. Check
+firmware monitor identification independently of active graphics modes
 before deciding whether native NVIDIA mode setting is needed.
 
 For controller research start with the [resident controller experiment](#resident-controller).

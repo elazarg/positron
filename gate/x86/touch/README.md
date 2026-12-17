@@ -1,7 +1,9 @@
 # Touchpad and live native updates on the Predator
 
-The SanDisk currently boots the [display test](../README.md#display-build).
-Restore `EFI/POSITRON/TOUCH1.EFI` as `EFI/BOOT/BOOTX64.EFI` to use this receiver.
+The prepared SanDisk [boots the original receiver again](../../../bench/results/DISPLAYS.md#receiver-restored).
+Its backup is `EFI/POSITRON/TOUCH1.EFI`. The internal panel and Bluetooth
+work independently of the [standalone display test](../README.md#display-build).
+On a fresh boot [pair](#boot-once) and [reload the dashboard](#dedicated-screen).
 
 Use this experiment to change the pointing-device driver without restarting
 the laptop. The controller chooses the driver, reads the result and can
@@ -187,8 +189,10 @@ fresh boot the command checks both controller IDs and the SYNA7DB5
 hint before loading driver 6. It probes bus 1 profile 1, checks the
 Synaptics product, wakes and resets it, then switches to the dashboard.
 On one already running Predator boot the combined command took the
-receiver from generation 1 through driver 6 to dashboard 12. An
-unattended cold start remains untested.
+receiver from generation 1 through driver 6 to dashboard 12. The
+[recovery after the HDMI test](../../../bench/results/DISPLAYS.md#receiver-restored)
+repeated this sequence after a reboot, then reached generation 13.
+Boot selection and pairing still require an operator.
 
 A full command from generation 12 installs [generation 13](../../../bench/results/X86-BLE.md#wi-fi-card-and-pin).
 From a fresh boot run the full command twice, checking for generation 12

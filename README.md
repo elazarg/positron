@@ -26,10 +26,11 @@ in QEMU. The Python CLI, editor and x86 USB receiver are separate programs.
 On Windows use `cargo xtask display` to show verified guest results on the
 Philips monitor. Space runs the next sum and Esc closes the window. The
 [dual-display x86 experiment](gate/x86/README.md#display-build) uses the
-same Rust renderer after UEFI handoff. The [prepared SanDisk](bench/results/DISPLAYS.md#sandisk-readback)
-boots this test. The [Predator boot](bench/results/DISPLAYS.md#predator-boot)
+same Rust renderer after UEFI handoff. The [Predator boot](bench/results/DISPLAYS.md#predator-boot)
 passed the gate checks on the internal screen with one framebuffer.
-The external HDMI screen showed no POSITRON output.
+The external HDMI screen showed no POSITRON output. The SanDisk now
+boots the [original receiver](bench/results/DISPLAYS.md#receiver-restored) again.
+The Predator confirmed the generation 13 dashboard over Bluetooth after reboot.
 
 ## Start with a note
 
@@ -225,9 +226,9 @@ python3 -m bench.ble_surface --accel tcg
 ```
 
 Use the **UEFI SanDisk** entry for the prepared stick labeled `POSITRON`.
-Its [current default](gate/x86/README.md#display-build) tests displays.
-The [touchpad receiver](gate/x86/touch/README.md) is backed up as
-`EFI/POSITRON/TOUCH1.EFI`.
+It boots the [touchpad and Bluetooth receiver](gate/x86/touch/README.md).
+The backup is `EFI/POSITRON/TOUCH1.EFI`. After a restart, pair again
+and [reload the dashboard](gate/x86/touch/README.md#dedicated-screen).
 The instructions below for the VM, QR and shell apply to the ordinary
 Bluetooth image backed up as `EFI/POSITRON/BLE4.EFI`.
 Both Bluetooth loaders repeat the [automatic pairing challenge](bench/results/X86-BLE.md#automatic-ultrasonic-pairing)

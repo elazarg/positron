@@ -3,14 +3,14 @@
 ## Current status and immediate goal
 
 **17 December 2026. The radio's firmware answered its first command.
-Wi-Fi is still offline.** The Predator is running the [generation 13 dashboard](results/X86-BLE.md#wi-fi-card-and-pin).
+Wi-Fi is still offline.** The first command ran on the [generation 13 dashboard](results/X86-BLE.md#wi-fi-card-and-pin).
 Press **6** for the most recent controller report. The UTC time dates
 the report. The earlier radio trials ran on generation 12.
 Bluetooth is the working control link. The Predator verified the full
 firmware file in RAM, loaded its INIT image into the radio and
 [read the ALIVE message](#the-firmwares-alive-message) the firmware
 wrote back. It then [sent a read-only command](#the-first-command)
-and read the reply. The radio is back in reset with translation off.
+and read the reply. That trial ended with the radio in reset and translation off.
 Rebooting loses the RAM copy of the firmware. Use the
 [verification command](#repeat-the-trials) with `--limit 0` to check
 an existing boot.

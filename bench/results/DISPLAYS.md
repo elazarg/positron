@@ -117,3 +117,53 @@ The display test stops after drawing the result. It includes no Bluetooth
 receiver. A future HDMI trial should keep the control link available,
 report the firmware's monitor records independently of the usable
 surfaces and preserve the internal panel if external output fails.
+
+## Receiver restored
+
+On 17 December 2026 the ThinkPad restored the original 67,584-byte
+touchpad and Bluetooth receiver to the SanDisk. The [restoration record](x86-touch/receiver-restored.json)
+shows the previous display test digest and the two matching receiver
+digests. The boot file, the backup on the stick and the local copy
+matched the [original measurement](x86-touch/readback.json). No display
+test runs before the receiver. An external monitor is optional.
+
+For the same recovery, first check that the removable volume has the
+expected [display test and backup](x86-boot/display-usb.json). Follow
+the [fallback replacement procedure](../../gate/x86/README.md#reusing-an-installer-drive)
+using `EFI/POSITRON/TOUCH1.EFI` as the source. Only the fallback path
+changes. After remounting read-only, compare both files to the original
+digest, unmount and eject. Use the [pairing instructions](../../gate/x86/touch/README.md#boot-once)
+and [dashboard commands](../../gate/x86/touch/README.md#dedicated-screen)
+after the next boot. The original receiver starts at generation 1.
+Dashboard releases and local drafts live in RAM.
+
+The Predator booted that receiver. A fresh Bluetooth pairing returned
+source `972b8c7e5cd34114`, generation 1 and no pending release. The
+ThinkPad ran the full dashboard command twice, first to bring up the
+Synaptics pad through driver 6 and load generation 12, then to load
+generation 13. It disconnected and checked the running version after
+each command. Both digests matched the published builds. Both transfers
+reported zero retries, an active pointer and a complete frame.
+
+The [progress writer](../../protocols/progress.md) posted the prior
+boot's Wi-Fi result, the HDMI test outcome and the ready dashboard.
+After reconnecting, card 6 read **OFFLINE** and dated the command reply
+to the prior boot. No Wi-Fi initialization was repeated. The touchpad
+reported mode 4 and no error. Its packet count rose from 44 to 62.
+The wired mouse driver
+reported **Waiting for one port** on startup and after one rescan.
+These observations come from the running
+receiver. They cannot establish the physical appearance of the panel.
+
+For the separate virtual check, all four writer handoff cases and local
+takeover passed on the generation 13 dashboard in KVM and TCG. Repeat
+using new output directories and the original toolchain in the dashboard
+guide. The guest checks cannot establish the physical display result.
+
+```sh
+out=$(mktemp -d)
+python3 -m bench.dashboard_handoff "$out/kvm" --generation 13 --accel kvm
+python3 -m bench.dashboard_handoff "$out/tcg" --generation 13 --accel tcg
+python3 -m unittest tests.test_cockpit tests.test_cockpit_focus tests.test_precision tests.test_cockpit_screen
+python3 -m unittest tests.test_dashboard_handoff tests.test_cockpit_witness
+```

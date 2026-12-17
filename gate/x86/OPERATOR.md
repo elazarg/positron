@@ -20,7 +20,7 @@ passed with the six original commands. The [updated loader](../../bench/results/
 passed USB readback, virtual execution and [physical function replacement](../../bench/results/X86-LIVE.md#thinkpad-function-replacement).
 Native Wi-Fi and a direct USB data path remain open.
 
-**The prepared SanDisk now starts the [display test](README.md#display-build).**
+**The prepared SanDisk starts the [touchpad and Bluetooth receiver](touch/README.md).**
 The [Bluetooth image](ble/README.md) is saved as `EFI/POSITRON/BLE4.EFI`. Keep its
 private key off camera. This guide covers the earlier numeric operator,
 backed up as `EFI/POSITRON/LINK2.EFI` on that stick. The eight-digit codes

@@ -3,8 +3,11 @@
 **First goal — work on the Predator while the ThinkPad comes and goes.**
 Boot into a local workspace, open a file, type and save it, see power and
 link status, and recover the same work after a disconnect. Send large
-objects over Wi-Fi. Keep Bluetooth available to repair Wi-Fi. A display
-experiment must leave a way back to the internal panel.
+objects over Wi-Fi. Keep Bluetooth available to repair Wi-Fi. Treat the
+external display as an optional output. The [single-framebuffer boot](../../bench/results/DISPLAYS.md#predator-boot)
+showed why the normal receiver must keep the internal panel, input and
+Bluetooth working even if HDMI discovery fails. Use separate media for
+a standalone display test.
 
 This is the proposed order for the dedicated lab laptop. Targets below
 are acceptance tests. [Physical inventory and limits](../../bench/results/X86-BLE.md#predator-driver-inventory)
