@@ -1566,3 +1566,72 @@ the last sample. Only the pointer and link badge ran locally.
 See the [reproduction steps](../../gate/x86/touch/README.md#dedicated-screen).
 USB insertion on the physical Predator and recovery from a native hang
 remain untested.
+
+### Resident text and performance
+
+On the same Predator boot, [generation 8](x86-touch/physical8.json)
+installed a dashboard with two command buffers. It kept the old
+picture visible during transfer. The replacement took 12.719 seconds
+to send, draw and verify, including 33 data blocks. The local draw
+took 587,211 µs. A full repaint still touches the visible framebuffer.
+The [generation 7 baseline](x86-touch/panel-refresh.json) is reproducible
+at commit `7c03cb1`.
+
+| Operation | Application bytes | Drawing or text requests | Time |
+|---|---:|---:|---:|
+| Generation 7, repaint panels with note and next step | 1,082 | 10 | about 4.0 s including sampling overhead and verification |
+| Generation 8, same note and next step | 81 | 1 | 300.65 ms |
+| Generation 8, next step alone | 22 | 1 | 179.04 ms |
+| Generation 8, activity and note | 72 | 1 | 240.18 ms |
+
+The [three timings](x86-touch/edits8.json) measure request through
+authenticated receipt on an established connection. They exclude
+connection setup. The earlier estimate uses a different timing boundary.
+The payload comparison is direct. The combined update used 92.5% fewer
+application bytes. The frame counter stayed at one, edits increased from
+zero to three, and there were no retries. Each row is a single observation.
+
+The Predator reported architectural performance monitoring version 4
+with four programmable and three fixed counters, each 48 bits wide.
+These are capabilities from CPUID leaf 0AH as defined in the
+[Intel architecture manual](https://cdrdv2-public.intel.com/874240/325462-090-sdm-vol-1-2abcd-3abcd-4.pdf).
+No event counters were enabled or read. Two one-second samples recorded
+1,806 and 1,772 runtime dispatches, 82 and 81 pad polls, and 1,500 µs
+mean pad service time in both. The graphs describe this runtime's work.
+They do not measure overall CPU utilization.
+
+![Tab opens the local performance view in QEMU](x86-touch/screen8.perf.png)
+
+This is the [KVM replay](x86-touch/obs8-kvm.json), with simulated timing
+and no physical touchpad or enumerated Intel PMU. [TCG](x86-touch/obs8-tcg.json)
+also preserved the old image after an incomplete transfer and a malformed
+multi-line edit. Both switched to the performance view, returned to a
+pixel-identical edited map and cleared it on Ctrl+Alt+Del. The physical
+counter replies establish sampling. Viewing the graphs on the Predator
+has no separate owner confirmation.
+
+### One-shot wired mouse
+
+For this [physical run](x86-touch/mouse9.json) the controller placed
+1,797 hand-encoded bytes including a four-byte marker into the existing
+generation 8 dashboard, changed its version to 9 and signed the result.
+The [byte writer](../../tools/mouse_bytes.py) fills relative branch
+distances. No assembler or compiler produced the mouse module. Its first
+execution was on the Predator, without a mouse rehearsal. The earlier
+dashboard, resident USB helper routines and input extension interface
+use compiled code. The dashboard tests exercised generation 8 only.
+
+The receiver accepted the 16,189-byte signed release over Bluetooth.
+A separate command started the module. It found 046D:C077 on root port
+5. Its report count went from 0 to 215 and then 756 on later connections.
+The owner saw amber movement and green on press. The controller sent
+two more text updates, including the two device identities, and checked
+that the same frame remained active. The recorded connections had zero
+retries. No raw input data was retained in the published results.
+
+This establishes one physical mouse on one boot. It does not establish
+unplug handling, USB handoff after release, portability or recovery
+from a fault. The trial succeeded, so no fault was observed. See the
+[operating guide](../../gate/x86/touch/README.md#one-shot-wired-mouse)
+for the hardware limits, reproduction commands and how to relinquish
+the second slot.

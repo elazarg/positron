@@ -1,0 +1,62 @@
+{
+  "before": {
+    "magic": 944982358,
+    "frames": 1,
+    "edits": 0,
+    "received": 0,
+    "pmu_version": 4,
+    "general": 4,
+    "general_bits": 48,
+    "fixed": 3,
+    "fixed_bits": 48,
+    "tsc_khz": 2593040,
+    "window_ms": 1000,
+    "dispatches_s": 1806,
+    "polls_s": 82,
+    "changes_s": 0,
+    "mean_us": 1500,
+    "peak_us": 1513,
+    "windows": 2,
+    "performance": 0,
+    "graphics_us": 587211
+  },
+  "edits": [
+    {
+      "bytes": 81,
+      "blocks": 1,
+      "ack_ms": 300.65
+    },
+    {
+      "bytes": 22,
+      "blocks": 1,
+      "ack_ms": 179.04
+    },
+    {
+      "bytes": 72,
+      "blocks": 1,
+      "ack_ms": 240.18
+    }
+  ],
+  "after": {
+    "magic": 944982358,
+    "frames": 1,
+    "edits": 3,
+    "received": 0,
+    "pmu_version": 4,
+    "general": 4,
+    "general_bits": 48,
+    "fixed": 3,
+    "fixed_bits": 48,
+    "tsc_khz": 2593040,
+    "window_ms": 1000,
+    "dispatches_s": 1772,
+    "polls_s": 81,
+    "changes_s": 0,
+    "mean_us": 1500,
+    "peak_us": 1512,
+    "windows": 3,
+    "performance": 0,
+    "graphics_us": 587211
+  },
+  "retries": 0
+}

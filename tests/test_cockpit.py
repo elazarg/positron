@@ -29,14 +29,13 @@ class DisplayTests(unittest.TestCase):
         self.assertTrue(all(0 < len(block) <= 128 for block in c.blocks()))
         self.assertEqual(data, b"".join(c.commands))
         self.assertLess(len(list(c.blocks())), 60)
-        patch = render.Canvas()
-        scene.draw_dynamic(patch, measured)
-        self.assertLess(len(patch.commands), len(c.commands))
-        for command in patch.commands:
-            x, y = struct.unpack_from("<hh", command, 4)
-            if command[0] == 0:
-                w, h = struct.unpack_from("<hh", command, 8)
-                self.assertTrue(x + w <= 446 or x >= 606 or y + h <= 399 or y >= 491)
+        header, raw = render.template({**measured, "private_key": "DO NOT ECHO"})
+        self.assertNotIn(b"DO NOT ECHO", raw)
+        self.assertEqual(
+            struct.unpack("<HHH", header), (len(data), len(c.commands), len(raw))
+        )
+        self.assertIn(b"NEXT TEST LIFT AND CLICK", raw[len(data) :])
+        self.assertLessEqual(len(raw), 5504)
 
     def test_real_names_are_only_hints_until_the_descriptor_matches(self):
         record = json.loads(
@@ -67,7 +66,7 @@ class DisplayTests(unittest.TestCase):
                 ],
                 check=True,
                 input=b"""
-#define POS_VERSION 7
+#define POS_VERSION 8
 #include "touch/observer.c"
 #include <assert.h>
 static u32 fb[1920*1080];
@@ -80,7 +79,7 @@ u32 dw_transfer(volatile u32 *unused,u32 *cmd,u32 n,u8 *out) {
 }
 int main(void) {
     mock.framebuffer=(u64)fb; mock.stride=1920;mock.format=1;
-    screen=&mock;pad[4]=80;pad[5]=46;
+    screen=&mock;shown=1;pad[4]=80;pad[5]=46;
     for(int i=0;i<100;i++)sample();
     assert(pad[3]==1 && pad[4]==86);
     buttons=1;
@@ -145,7 +144,7 @@ class BootTests(unittest.IsolatedAsyncioTestCase):
             patch.object(cockpit.touch, "revision") as revision,
             patch.object(cockpit.touch, "sample") as sample,
         ):
-            for case in ({"trial": 1}, {"staged": 128}, {"generation": 8}):
+            for case in ({"trial": 1}, {"staged": 128}, {"generation": 9}):
                 revision.return_value = {
                     "generation": 6,
                     "trial": 0,
@@ -153,12 +152,26 @@ class BootTests(unittest.IsolatedAsyncioTestCase):
                     **case,
                 }
                 with self.assertRaisesRegex(ValueError, "Inspect"):
-                    await cockpit.display(None, None)
+                    await cockpit.display(None, None, release=(b"", {"generation": 8}))
             sample.assert_not_awaited()
 
-    async def test_incomplete_command_count_is_never_reported_as_drawn(self):
-        op = SimpleNamespace(
-            request=AsyncMock(return_value=SimpleNamespace(data=bytes(4)))
-        )
+    async def test_incomplete_frame_is_never_reported_as_drawn(self):
+        measured = json.loads(Path("bench/results/x86-touch/panel.json").read_text())[
+            "state"
+        ]
+        reply = SimpleNamespace(data=b"VIS8" + bytes(72))
+        op = SimpleNamespace(request=AsyncMock(return_value=reply))
         with self.assertRaisesRegex(ValueError, "Incomplete scene"):
-            await render.render(op, {}, partial=True)
+            await render.render(op, measured)
+
+    async def test_single_text_request_has_no_drawing_commands(self):
+        op = SimpleNamespace(request=AsyncMock())
+        data = render.update(next_step="Try the USB mouse")
+        self.assertEqual(data, b"NEXT TRY THE USB MOUSE")
+        await render.text(op, data)
+        op.request.assert_awaited_once_with(12, 9, data)
+        with self.assertRaisesRegex(ValueError, "printable"):
+            render.update(now="abc\nNEXT injection")
+        with self.assertRaisesRegex(ValueError, "128 bytes"):
+            await render.text(op, render.update(now="1" * 80, next_step="2" * 80))
+        op.request.assert_awaited_once()

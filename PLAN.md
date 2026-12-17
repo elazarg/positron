@@ -667,9 +667,15 @@ replaced the pointing-device runtime without rebooting. The [physical Predator](
 accepted generations 2–7 in RAM on one boot. Waking the controller and
 assigning its registers exposed a Synaptics pad. The owner saw motion
 and a green click indicator in generation 6, then the dashboard and a
-stop on lift in generation 7. Verify the click again, move text layout to
-the target, repeat after a cold boot and test a signed release on SanDisk
-reinsertion. Keep the radio, verifier and local takeover fixed for these trials.
+stop on lift in generation 7. [Generation 8](bench/results/X86-BLE.md#resident-text-and-performance)
+retains text and a performance view locally. The Predator acknowledged
+a next-step update in 179 ms. [Generation 9](bench/results/X86-BLE.md#one-shot-wired-mouse)
+drove a wired USB mouse on its first execution. Motion and press were
+visible. Next check detach and slot release, then a signed release on
+physical SanDisk reinsertion. Repeat the combined startup on a cold boot.
+The CPU advertises performance counters. Reading event counts and
+recovering from a failed counter access remain open. Keep the radio,
+verifier and local takeover fixed for these trials.
 Hardware fault containment and replacement of the receiver itself remain open.
 
 **Link performance.** [The current terminal](bench/results/X86-BLE.md#physical-bluetooth-throughput-and-latency)

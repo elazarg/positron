@@ -124,6 +124,8 @@ async def exercise(tmp, accel, screenshot):
         snapshot = json.loads(
             (touch_observer.MANIFEST.parent / "panel.json").read_text()
         )["state"]
+        snapshot["generation"] = meta["generation"]
+        snapshot["beliefs"][0]["title"] = f"Runtime {meta['generation']} replied"
         full = await render.render(op, snapshot)
         await asyncio.sleep(0.08)
         shot = capture()
@@ -133,7 +135,54 @@ async def exercise(tmp, accel, screenshot):
         check(bytes.fromhex("e1f5ff") in pixels[40 * 1920 * 3 :], "No white text")
         if screenshot:
             screenshot.write_bytes(shot)
-        partial = await render.render(op, snapshot, partial=True)
+
+        async def rejected(offset, data=b""):
+            try:
+                await op.request(12, offset, data)
+            except ValueError as error:
+                check("rejected" in str(error), "Unexpected error")
+            else:
+                raise AssertionError("Malformed action succeeded")
+
+        # A broken replacement may not expose half a frame.
+        old = shot.split(b"\n", 3)[3][40 * 1920 * 3 :]
+        header, raw = render.template(snapshot)
+        await op.request(12, 10, header)
+        await op.request(12, 256, raw[:128])
+        await rejected(11)
+        await rejected(256, raw[:128])
+        await rejected(9, b"NEXT MUST STAY HIDDEN\nNO SUCH COMMAND")
+        check(
+            old == capture().split(b"\n", 3)[3][40 * 1920 * 3 :],
+            "Partial display leaked",
+        )
+        await render.render(op, snapshot)
+        packet = render.update(
+            next_step="Verify click feedback",
+            note="Motion and stop on lift confirmed locally",
+        )
+        await render.text(op, packet)
+        after = await render.status(op)
+        check(
+            after["frames"] == 2 and after["edits"] == 1 and not after["received"],
+            "Missing edit",
+        )
+        changed = capture().split(b"\n", 3)[3][40 * 1920 * 3 :]
+        check(changed != old, "Text did not change")
+        press("tab")
+        await asyncio.sleep(1.15)
+        perf = await render.status(op)
+        check(perf["windows"] and perf["performance"], "No performance view")
+        if screenshot:
+            screenshot.with_suffix(".perf.ppm").write_bytes(capture())
+        press("tab")
+        await asyncio.sleep(0.2)
+        check(not (await render.status(op))["performance"], "Stuck on metrics")
+        check(
+            changed == capture().split(b"\n", 3)[3][40 * 1920 * 3 :],
+            "Retained map lost text",
+        )
+        partial = {"bytes": len(packet), "blocks": 1}
         press("ctrl", "alt", "delete")
         radio.wait(lambda: radio.advertising, 5)
         check(
@@ -144,6 +193,8 @@ async def exercise(tmp, accel, screenshot):
         return {
             "full": full,
             "partial": partial,
+            "interrupted_frame_preserved": True,
+            "performance_and_map": True,
             "takeover": True,
             "accel": accel,
             "runtime": meta["sha256"],

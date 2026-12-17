@@ -5,6 +5,8 @@ the laptop. The controller chooses the driver, reads the result and can
 ship a newer runtime over Bluetooth. The basic driver moves a pointer
 locally in a 256 by 128 panel. The [dedicated screen](#dedicated-screen)
 uses the rest of the display for a hardware map, beliefs, actions and events.
+Tab opens the performance graphs. [Wired mouse input](#one-shot-wired-mouse)
+shares the pointer with the touchpad.
 
 The dedicated `x86-touch` image keeps the keyboard, pairing tones and
 Ctrl+Alt+Del. It trades the [ordinary BLE image](../ble/README.md)'s
@@ -145,14 +147,86 @@ Check for 06CB:CD41. Use `touch_control wake`, `touch_control reset`,
 The dashboard replaces the general-purpose probing commands.
 
 The laptop drawing is schematic. The map distinguishes active devices
-from those only identified, such as Wi-Fi. The event log has a UTC
-sample time. Use `--watch` for repeated controller observations. The
-crosshair and link badge continue locally while the pad is polling.
-The cyan pointer is confined to its 160 by 92 logical box. Hold the
-physical button to test green feedback. Identical successive movement
-and button reports are ignored to prevent drift after lift. This can
-undercount repeated equal movements. Esc stops polling and allows
-typing. Ctrl+Alt+Del revokes the session and clears the display.
+from those only identified, such as Wi-Fi. Its timestamp is the last
+controller sample in UTC. Use the graphics command without flags for
+the initial generation 8 install. During later layout transfers the
+previous picture stays up until the new command list validates. The
+local paint still takes about 0.6 s on this Predator.
+
+### Send text and see performance
+
+After installation use `--now`, `--next` or `--note` for a single field
+update. The target wraps text and redraws the affected fields. The
+controller can keep the link open and accept one JSON object per line.
+All lines in a text request must fit together in 128 bytes. These
+commands work on both generations 8 and 9.
+
+```sh
+dashboard() {
+    uv run --no-project --with bleak==3.1.0 python -m harness.cockpit "$session" "$@"
+}
+dashboard --next "Try the USB mouse"
+dashboard --stream <<'EOF'
+{"now":"Tracking local input","next_step":"Tab for performance"}
+{"note":"Controller reconnected"}
+{"beliefs":{"2":{"state":"confirmed","title":"HID device identified","detail":"Synaptics 06CB:CD41"}}}
+EOF
+dashboard --metrics
+```
+
+Use `--metrics --watch` for readback every 15 seconds. The graphs
+run locally with no controller required. **Tab** toggles the map and
+60 recent intervals. The three series measure runtime dispatches per
+second, touchpad polls per second and mean touchpad service time in
+microseconds. CPUID lists the CPU's counter capacity. The TSC value
+is the calibrated timestamp frequency. Neither number is a load reading.
+
+The pointer is confined to the 160 by 92 logical box. The touchpad draws
+cyan and a press draws green. Identical consecutive movement and button
+reports are suppressed to avoid drift after lift. This can undercount
+genuine repeated equal deltas. The live poll and changed counts refer to
+the pad. The press count includes both devices. Esc stops input polling
+and allows typing. Ctrl+Alt+Del revokes the session and clears the display.
+
+### One-shot wired mouse
+
+The [first run](../../../bench/results/X86-BLE.md#one-shot-wired-mouse)
+used generation 8 as a prebuilt binary. For reproduction, save the
+matching unsigned dashboard on the controller with
+`python3 -m tools.touch_observer` and install generation 8 using the full
+dashboard command above. Verify the body hash against
+[the measured build](../../../bench/results/x86-touch/physical8.json).
+The next command adds a hand-written x86-64 mouse extension to the
+existing binary and signs generation 9. No compilation takes place
+during the extension step. Once generation 9 is active, use text and
+metrics commands or the mouse status command. The generation 8
+installer will refuse a downgrade.
+
+```sh
+wired_mouse() {
+    uv run --no-project --with bleak==3.1.0 python -m harness.cockpit.mouse "$session" "$@"
+}
+wired_mouse install
+wired_mouse status
+```
+
+The observed mouse was 046D:C077 directly on port 5. The experiment
+requires the installed receiver's Intel controller and Bluetooth on
+port 14. It picks one enabled low/full-speed device or waits for one
+new connection. Other low/full-speed peripherals can be mistaken for
+a candidate and reset during discovery. It requires a boot mouse on
+interface zero with a nine-byte HID descriptor and endpoint 0x81.
+Hubs, composite layouts and scrolling are outside this experiment.
+Mouse motion is amber and press is green. The status reports the phase,
+port, device ID and packet count.
+
+**Release the USB slot before another live update.** Use
+`wired_mouse stop` and check the result. Esc also requests release
+and pauses the pad. The radio occupies slot 1. While the mouse has
+slot 2, the receiver cannot accept a hot-inserted USB release. Stage
+13 means uncertain slot cleanup and leaves USB updates disabled.
+A hang can require a power cycle. Reboot returns to the original
+receiver and loses the RAM releases.
 
 ## Connect a newer release
 
@@ -190,8 +264,8 @@ writes a sector. A matching version self-report confirms a signed USB
 release. Check `version` for media status 12 (installed), 11 (rejected),
 1–8 (last device or file step), or 10 (failed slot cleanup).
 
-**Boundaries.** The live runtime contains `control.c` or `observer.c`
-and the shared machine code in `ports.S`.
+**Boundaries.** The live runtime contains `control.c` or `observer.c`,
+the shared machine code in `ports.S` and any signed input extension.
 The update verifier, Bluetooth and USB transports, boot display primitives,
 keyboard decoder and boot-time ACPI reader stay resident. Updating them
 still requires booting a new EFI image. Runtime generation checks are

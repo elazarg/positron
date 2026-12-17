@@ -1,6 +1,7 @@
 """Encode a 960 by 520 vector scene for the dedicated display runtime."""
 
 import struct
+import time
 
 from harness.cockpit import scene
 
@@ -31,28 +32,135 @@ class Canvas:
         self._add(128 + len(chars), x, y, color, bytes([scale]) + chars)
 
     def blocks(self):
-        current = b""
-        for command in self.commands:
-            if len(current) + len(command) > 128:
-                yield current
-                current = b""
-            current += command
-        if current:
-            yield current
+        yield from blocks(b"".join(self.commands))
 
 
-async def render(op, state, *, partial=False):
-    canvas = Canvas()
-    (scene.draw_dynamic if partial else scene.draw)(canvas, state)
-    before = int.from_bytes((await op.request(offset=16)).data, "little")
-    blocks = list(canvas.blocks())
-    for block in blocks:
-        await op.request(12, 7, block)
-    after = int.from_bytes((await op.request(offset=16)).data, "little")
-    if (after - before) & 0xFFFFFFFF != len(canvas.commands):
+def blocks(data):
+    for i in range(0, len(data), 128):
+        yield data[i : i + 128]
+
+
+def field(key, value):
+    value = scene.clean(value)
+    if any(ord(c) < 32 or ord(c) > 126 for c in value) or not value.strip():
+        raise ValueError("Use one printable line per dashboard field")
+    if len(value) > {"NOW": 88, "NEXT": 88, "DETAIL": 44, "LOG": 61}.get(key, 95):
+        raise ValueError("Text too long for " + key)
+    return (key + " " + value).encode("ascii")
+
+
+def log(text, at=None):
+    return field("LOG", time.strftime("%H:%M:%S ", time.gmtime(at)) + text)
+
+
+def belief(i, b):
+    status = {"confirmed": "+", "fault": "!"}.get(b["state"], "?")
+    return field(
+        f"B{i}",
+        status
+        + scene.fit(b["title"], 44).replace("|", "/")
+        + "|"
+        + scene.fit(b["detail"], 44),
+    )
+
+
+def update(*, now=None, next_step=None, note=None, detail=None, beliefs=None):
+    lines = []
+    if now:
+        lines.append(field("NOW", now))
+    if next_step:
+        lines.append(field("NEXT", next_step))
+    if detail:
+        lines.append(field("DETAIL", detail))
+    for code, entry in (beliefs or {}).items():
+        if str(code) not in ("1", "2", "3"):
+            raise ValueError("Expected belief 1, 2 or 3")
+        lines.append(belief(code, entry))
+    if note:
+        lines.append(log(note))
+    if not lines:
+        raise ValueError("Provide a dashboard field")
+    return b"\n".join(lines)
+
+
+def template(state):
+    c = Canvas()
+    scene.draw(c, state)
+    commands = b"".join(c.commands)
+    rows = [
+        field("NOW", state["now"]),
+        field("NEXT", state["next"]),
+        field("DETAIL", state["detail"]),
+    ]
+    for i, b in enumerate(state["beliefs"], 1):
+        if i <= 2 or b["state"] == "fault":
+            rows.append(belief(i, b))
+    rows.extend(
+        log(scene.fit(e["text"], 52), e["at"])
+        for e in reversed(state.get("events", [])[:4])
+    )
+    raw = commands + b"\n".join(rows)
+    if len(raw) > 5504:
+        raise ValueError("Layout exceeds dashboard memory")
+    return struct.pack("<HHH", len(commands), len(c.commands), len(raw)), raw
+
+
+METRICS = (
+    "magic",
+    "frames",
+    "edits",
+    "received",
+    "pmu_version",
+    "general",
+    "general_bits",
+    "fixed",
+    "fixed_bits",
+    "tsc_khz",
+    "window_ms",
+    "dispatches_s",
+    "polls_s",
+    "changes_s",
+    "mean_us",
+    "peak_us",
+    "windows",
+    "performance",
+    "graphics_us",
+)
+
+
+async def status(op):
+    raw = (await op.request(offset=17)).data
+    if len(raw) != 4 * len(METRICS) or raw[:4] != b"VIS8":
+        raise ValueError("Expected a text dashboard")
+    return dict(zip(METRICS, struct.unpack("<19I", raw), strict=True))
+
+
+async def text(op, data):
+    if not 0 < len(data) <= 128:
+        raise ValueError("An atomic text update must fit in 128 bytes")
+    start = time.monotonic()
+    await op.request(12, 9, data)
+    return {
+        "bytes": len(data),
+        "blocks": 1,
+        "ack_ms": round(1000 * (time.monotonic() - start), 2),
+    }
+
+
+async def render(op, state):
+    header, raw = template(state)
+    before = await status(op)
+    await op.request(12, 10, header)
+    parts = list(blocks(raw))
+    for i, block in enumerate(parts):
+        await op.request(12, 256 + i * 128, block)
+    await op.request(12, 11)
+    after = await status(op)
+    if after["frames"] != before["frames"] + 1 or after["received"]:
         raise ValueError("Incomplete scene")
     return {
-        "blocks": len(blocks),
-        "commands": len(canvas.commands),
-        "bytes": sum(map(len, blocks)),
+        "blocks": len(parts),
+        "bytes": len(raw) + len(header),
+        "commands": struct.unpack("<HHH", header)[1],
+        "graphics_us": after["graphics_us"],
     }

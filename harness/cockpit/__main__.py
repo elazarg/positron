@@ -45,13 +45,14 @@ async def prepare(op, key, version, device):
 
 
 async def display(
-    op, key, *, next_step="Test lift and click", partial=False, events=None, note=None
+    op, key, *, next_step="Tab for performance", events=None, note=None, release=None
 ):
     events = [] if events is None else events
     if await touch.identify(op) != touch_observer.SOURCE:
         raise ValueError("Display requires the original live receiver layout")
+    signed, build = release or touch_observer.package(key)
     first = await touch.revision(op)
-    if first["trial"] or first["staged"] or first["generation"] > 7:
+    if first["trial"] or first["staged"] or first["generation"] > build["generation"]:
         raise ValueError("Existing update or newer runtime. Inspect before drawing.")
     device = await touch.sample(op)
     if first["generation"] < 6 or (
@@ -68,16 +69,13 @@ async def display(
     ):
         raise ValueError("Unexpected HID device or report size")
     events.insert(0, event("Synaptics 06CB:CD41 on I2C 1"))
-    signed, build = touch_observer.package(key)
     if first["generation"] < build["generation"]:
         await touch.connect(op, signed)
-        partial = False
     version = await touch.revision(op)
     if version["trial"] or version["digest"] != build["sha256"]:
         raise ValueError("No confirmed matching display runtime")
     events.insert(0, event(f"Runtime {version['generation']} verified in RAM"))
-    if not partial or device["mode"] != 4:
-        await op.request(12, 8, descriptor)
+    await op.request(12, 8, descriptor)
     measured = await state.snapshot(op)
     events.insert(0, event("Hardware inventory refreshed"))
     if note:
@@ -91,10 +89,8 @@ async def display(
         next=next_step,
     )
     start = time.monotonic()
-    result = await render.render(op, measured, partial=partial)
+    result = await render.render(op, measured)
     result["draw_and_verify_s"] = round(time.monotonic() - start, 3)
-    if not partial:
-        await op.request(12, 8, descriptor)
     after = await touch.sample(op)
     if after["mode"] != 4 or after["error"]:
         raise ValueError(f"Pointer error {after['error']}")
@@ -114,25 +110,43 @@ async def run(args):
         try:
             await link.reconnect()
             op = ble.Operator(link, key)
-            data = await display(
-                op,
-                touch.key_path(),
-                next_step=args.next,
-                partial=args.partial,
-                note=args.note,
-            )
-            print(json.dumps(data, indent=2), flush=True)
+            if args.partial or args.metrics or args.stream:
+                current = await render.status(op)
+                if not current["frames"]:
+                    raise ValueError("Load the dashboard first")
+                if args.metrics:
+                    print(json.dumps(current, indent=2))
+                if args.partial:
+                    data = render.update(
+                        now=args.now, next_step=args.next, note=args.note
+                    )
+                    print(json.dumps(await render.text(op, data)))
+                if args.stream:
+                    while True:
+                        try:
+                            line = await asyncio.to_thread(input)
+                        except EOFError:
+                            break
+                        if line:
+                            print(
+                                json.dumps(
+                                    await render.text(
+                                        op, render.update(**json.loads(line))
+                                    )
+                                ),
+                                flush=True,
+                            )
+            else:
+                data = await display(
+                    op,
+                    touch.key_path(),
+                    next_step=args.next or "Tab for performance",
+                    note=args.note,
+                )
+                print(json.dumps(data, indent=2), flush=True)
             while args.watch:
                 await asyncio.sleep(15)
-                current = await state.snapshot(op)
-                if (
-                    current["generation"] != data["build"]["generation"]
-                    or current["trial"]
-                ):
-                    break
-                data["state"].update(current)
-                data["state"]["next"] = args.next
-                await render.render(op, data["state"], partial=True)
+                print(json.dumps(await render.status(op)), flush=True)
         finally:
             await link.close()
 
@@ -147,5 +161,15 @@ if __name__ == "__main__":
         action="store_true",
         help="Keep the link and resample every 15 seconds",
     )
-    parser.add_argument("--next", default="Test lift and click")
-    asyncio.run(run(parser.parse_args()))
+    parser.add_argument("--next")
+    parser.add_argument("--now")
+    parser.add_argument(
+        "--stream", action="store_true", help="Send one JSON text update per line"
+    )
+    parser.add_argument(
+        "--metrics", action="store_true", help="Read local dashboard counters"
+    )
+    args = parser.parse_args()
+    if args.now or args.next or args.note:
+        args.partial = True
+    asyncio.run(run(args))

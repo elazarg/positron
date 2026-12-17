@@ -1,0 +1,141 @@
+{
+  "target": "Acer PH315-52",
+  "date_local": "2026-12-17",
+  "physical": true,
+  "first_execution": "Predator",
+  "prior_mouse_rehearsals": 0,
+  "build": {
+    "generation": 9,
+    "source": "972b8c7e5cd34114",
+    "base_sha256": "ba704bc208e40029de6f8675f71a3c451a59e5580853fb4f4f75a7cd7f50f13e",
+    "sha256": "63f2e4c6c009c181c0732aff03f89a4b838d76e06ac55b3fb4b29f97c07f654d",
+    "signed_bytes": 16189,
+    "mouse_bytes": 1797,
+    "mouse_sha256": "b5bd6a9398f5e4cf4ae32f495f08941bf8623044b623c5df6a0b86537c4f69bf",
+    "mouse_source_sha256": "1b24f4dbafaaae0b2d45699f7fb3f92e793946d5b7d72b8c81c054bf097c0dbc"
+  },
+  "display": {
+    "blocks": 33,
+    "bytes": 4172,
+    "commands": 291,
+    "graphics_us": 588301,
+    "draw_and_verify_s": 12.346
+  },
+  "install_retries": 0,
+  "initial": {
+    "mouse": {
+      "phase": 2,
+      "description": "USB mouse active",
+      "port": 5,
+      "device": "046D:C077",
+      "reports": 0
+    },
+    "metrics": {
+      "magic": 944982358,
+      "frames": 1,
+      "edits": 2,
+      "received": 0,
+      "pmu_version": 4,
+      "general": 4,
+      "general_bits": 48,
+      "fixed": 3,
+      "fixed_bits": 48,
+      "tsc_khz": 2593040,
+      "window_ms": 1001,
+      "dispatches_s": 1803,
+      "polls_s": 82,
+      "changes_s": 0,
+      "mean_us": 1496,
+      "peak_us": 1508,
+      "windows": 2,
+      "performance": 0,
+      "graphics_us": 588301
+    },
+    "retries": 0
+  },
+  "after_motion": {
+    "mouse": {
+      "phase": 2,
+      "description": "USB mouse active",
+      "port": 5,
+      "device": "046D:C077",
+      "reports": 215
+    },
+    "metrics": {
+      "magic": 944982358,
+      "frames": 1,
+      "edits": 2,
+      "received": 0,
+      "pmu_version": 4,
+      "general": 4,
+      "general_bits": 48,
+      "fixed": 3,
+      "fixed_bits": 48,
+      "tsc_khz": 2593040,
+      "window_ms": 1000,
+      "dispatches_s": 1806,
+      "polls_s": 82,
+      "changes_s": 0,
+      "mean_us": 1499,
+      "peak_us": 1518,
+      "windows": 34,
+      "performance": 0,
+      "graphics_us": 588301
+    },
+    "retries": 0
+  },
+  "after_confirmation": {
+    "mouse": {
+      "phase": 2,
+      "description": "USB mouse active",
+      "port": 5,
+      "device": "046D:C077",
+      "reports": 756
+    },
+    "edits": [
+      {
+        "bytes": 97,
+        "blocks": 1,
+        "ack_ms": 299.77
+      },
+      {
+        "bytes": 56,
+        "blocks": 1,
+        "ack_ms": 241.18
+      }
+    ],
+    "after": {
+      "magic": 944982358,
+      "frames": 1,
+      "edits": 4,
+      "received": 0,
+      "pmu_version": 4,
+      "general": 4,
+      "general_bits": 48,
+      "fixed": 3,
+      "fixed_bits": 48,
+      "tsc_khz": 2593040,
+      "window_ms": 1000,
+      "dispatches_s": 1776,
+      "polls_s": 82,
+      "changes_s": 0,
+      "mean_us": 1499,
+      "peak_us": 1509,
+      "windows": 52,
+      "performance": 0,
+      "graphics_us": 588301
+    },
+    "retries": 0
+  },
+  "owner_observed": {
+    "amber_movement": true,
+    "green_on_press": true
+  },
+  "confirmed_text": [
+    "Local input active",
+    "Tab for performance",
+    "USB mouse motion and click confirmed",
+    "Two pointing devices",
+    "Pad 06CB:CD41 / Mouse 046D:C077"
+  ]
+}

@@ -213,33 +213,19 @@ def diagram(c, state):
         c.text(611 - len(label) * 6, 346, label, SUB)
 
 
-def narrative(c, state):
+def narrative(c):
     frame(c, 642, 52, 306, 166)
     c.rect(642, 52, 3, 166, CYAN)
     c.text(660, 68, "NOW", CYAN)
-    title = textwrap.wrap(clean(state.get("now") or "Awaiting report"), 22)
-    for i, line in enumerate(title[:2]):
-        c.text(660, 85 + 17 * i, line, TEXT, 2)
-    c.text(660, 126, fit(state.get("detail"), 44), SUB)
     c.line(660, 148, 929, 148, BORDER)
     c.text(660, 162, "NEXT", CYAN)
-    steps = clean(state.get("next") or "Awaiting controller")
-    scale = 2 if len(steps) <= 39 else 1
-    for i, line in enumerate(textwrap.wrap(steps, 44 // scale)[:2]):
-        c.text(660, 178 + 16 * i, line, TEXT, scale)
     frame(c, 642, 230, 306, 278)
     c.text(660, 246, "BELIEF STATE", TEXT, 2)
-    for i, b in enumerate(state.get("beliefs", [])[:3]):
-        y = 282 + 75 * i
-        label = clean(b.get("state", "unknown"))
-        tone = COLORS.get(b.get("state"), MUTED)
-        c.line(660, y - 9, 928, y - 9, BORDER)
-        c.rect(660, y + 1, 5, 5, tone)
-        c.text(671, y, fit(label, 28), tone)
-        title = clean(b.get("title"))
-        c.text(660, y + 15, fit(title, 44), TEXT, 2 if len(title) <= 22 else 1)
-        for j, line in enumerate(textwrap.wrap(clean(b.get("detail")), 44)[:2]):
-            c.text(660, y + 38 + j * 10, line, SUB)
+    for y in (273, 348, 423):
+        c.line(660, y, 928, y, BORDER)
+    c.rect(660, 433, 5, 5, CYAN)
+    c.text(671, 432, "LOCAL", CYAN)
+    c.text(660, 447, "POINTER REPORTS", TEXT, 2)
 
 
 def draw(c, state):
@@ -256,11 +242,17 @@ def draw(c, state):
     c.text(690, 21, fit(state.get("transport", "Bluetooth LE"), 17), CYAN)
     _link(c, state)
     diagram(c, state)
-    narrative(c, state)
+    narrative(c)
     frame(c, 12, 380, 618, 128)
     c.text(29, 396, "EVENT LOG", TEXT, 2)
     c.line(29, 420, 411, 420, BORDER)
-    _events(c, state)
+    c.text(
+        299,
+        401,
+        time.strftime("MAP / %H:%M:%S UTC", time.gmtime(state["sampled_at"])),
+        SUB,
+    )
+    c.text(404, 21, "TAB / METRICS", CYAN)
     c.line(426, 395, 426, 492, BORDER)
     frame(c, 445, 398, 162, 94, TEAL, BG)
     c.text(505, 387, "POINTER", SUB)
@@ -274,44 +266,3 @@ def _link(c, state):
     frame(c, 807, 11, 141, 27, BORDER, PANEL)
     c.rect(820, 22, 6, 6, tone)
     c.text(836, 21, fit(link, 17), tone)
-
-
-def _events(c, state):
-    at = state.get("sampled_at")
-    label = time.strftime("AS OF %H:%M:%S UTC", time.gmtime(at)) if at else "UTC"
-    c.rect(299, 399, 112, 12, PANEL)
-    c.text(411 - 6 * len(label), 401, label, SUB)
-    c.rect(29, 427, 385, 68, PANEL)
-    events = state.get("events", [])
-    for i, e in enumerate(events[:4]):
-        stamp = (
-            time.strftime("%H:%M:%S", time.gmtime(e["at"]))
-            if e.get("at")
-            else "--:--:--"
-        )
-        y = 431 + i * 18
-        c.text(29, y, stamp, SUB)
-        c.rect(88, y + 1, 5, 5, COLORS.get(e.get("state"), MUTED))
-        c.text(102, y, fit(e.get("text"), 52), TEXT if i == 0 else SUB)
-    if not events:
-        c.text(29, 434, "AWAITING THE FIRST OBSERVATION", SUB)
-
-
-def draw_status(c, state):
-    """Refresh the link, current activity and belief state without the map."""
-    _link(c, state)
-    narrative(c, state)
-
-
-def draw_dynamic(c, state):
-    """Refresh the status, runtime version, pointer label and log. Preserve cursor."""
-    draw_status(c, state)
-    _version(c, state)
-    _events(c, state)
-    node = next(
-        (item for item in state.get("hardware", []) if item.get("id") == "pad"), {}
-    )
-    active = state.get("focus") == "pad"
-    if not active:
-        c.rect(487, 261, 133, 44, PANEL)
-    _annotation(c, NODES[-1], node, active)

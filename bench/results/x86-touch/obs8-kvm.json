@@ -1,0 +1,17 @@
+{
+  "full": {
+    "blocks": 33,
+    "bytes": 4120,
+    "commands": 291,
+    "graphics_us": 2554
+  },
+  "partial": {
+    "bytes": 81,
+    "blocks": 1
+  },
+  "interrupted_frame_preserved": true,
+  "performance_and_map": true,
+  "takeover": true,
+  "accel": "kvm",
+  "runtime": "ba704bc208e40029de6f8675f71a3c451a59e5580853fb4f4f75a7cd7f50f13e"
+}

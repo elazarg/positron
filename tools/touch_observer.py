@@ -14,18 +14,28 @@ MANIFEST = build.ROOT / "bench/results/x86-touch/manifest.json"
 
 
 def observer_sources():
-    return ("touch/observer.c", "touch/ports.S", "touch/pad.h", "boot.h", "ble/seed.h")
+    return (
+        "touch/observer.c",
+        "touch/ports.S",
+        "touch/pad.h",
+        "boot.h",
+        "ble/seed.h",
+        "touch/fields.h",
+        "touch/performance.h",
+    )
 
 
-def package(key, generation=7):
-    if generation not in (6, 7):
-        raise ValueError("The paired display uses driver 6 and observer 7")
-    unit = "touch/observer.c" if generation == 7 else "touch/control.c"
+def unsigned(generation=8):
+    if generation not in (6, 8):
+        raise ValueError("The paired display uses driver 6 and observer 8")
+    unit = "touch/observer.c" if generation == 8 else "touch/control.c"
 
-    sources = {
-        f: sha256((build.SOURCE / f).read_bytes()).hexdigest()
-        for f in (unit, *observer_sources()[1:])
-    }
+    files = (
+        observer_sources()
+        if generation == 8
+        else (unit, "touch/ports.S", "touch/pad.h", "boot.h", "ble/seed.h")
+    )
+    sources = {f: sha256((build.SOURCE / f).read_bytes()).hexdigest() for f in files}
     counts = kloc.count_tree(str(build.SOURCE))
     record = json.loads(MANIFEST.read_text())
     # Both the installed driver and an earlier live runtime can still be
@@ -56,13 +66,26 @@ def package(key, generation=7):
                 cwd=d,
             )
         raw = live_x86.runtime(build.linker(), Path(d), generation)
-    header, body = raw[:56], raw[56:]
-    signed = header + live_x86.sign(key, header) + body
-    return signed, {
+    body = raw[live_x86.HEADER.size :]
+    return raw, {
         "generation": generation,
         "source": SOURCE,
         "sha256": sha256(body).hexdigest(),
-        "signed_bytes": len(signed),
+        "signed_bytes": len(raw) + live_x86.SIGNATURE,
         "sources": sources,
         "lines_with_headers": live,
     }
+
+
+def package(key, generation=8):
+    raw, metadata = unsigned(generation)
+    header = raw[: live_x86.HEADER.size]
+    return header + live_x86.sign(key, header) + raw[len(header) :], metadata
+
+
+if __name__ == "__main__":
+    output = build.ROOT / "build/touch/observer8.live"
+    output.parent.mkdir(parents=True, exist_ok=True)
+    raw, metadata = unsigned()
+    output.write_bytes(raw)
+    print(json.dumps(metadata, indent=2))
