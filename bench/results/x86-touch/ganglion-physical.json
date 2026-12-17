@@ -1,0 +1,122 @@
+{
+  "platform": "physical",
+  "initial_edit": {
+    "text": "NOW CHECKING DMA SHUTDOWN\nNEXT CHECK STOP TIMEOUT\nDETAIL WI-FI OFFLINE. INIT PASSED TWICE.\nLOG 12:20:19 ALIVE 0XCAFE TWICE",
+    "ack": {
+      "bytes": 122,
+      "blocks": 1,
+      "ack_ms": 330.23
+    },
+    "edits": [
+      1,
+      2
+    ],
+    "frames": 1,
+    "effect": "applied",
+    "retries": 0
+  },
+  "timeout_report": {
+    "event": {
+      "v": 1,
+      "seq": 1,
+      "source": "DMA",
+      "state": "passed",
+      "now": "Stop timeout test",
+      "evidence": "Mock radio kept pages held",
+      "next": "Test progress in VM"
+    },
+    "utc": "2026-12-17T12:25:54Z",
+    "bytes": 124,
+    "effect": "applied",
+    "generation": 12,
+    "frames": 1,
+    "edits": 3,
+    "retries": 0,
+    "ack_ms": 329.04
+  },
+  "reports": [
+    {
+      "event": {
+        "v": 1,
+        "seq": 1,
+        "source": "Panel",
+        "state": "passed",
+        "now": "Progress display",
+        "evidence": "Map and graph text match in QEMU",
+        "next": "Check live report"
+      },
+      "utc": "2026-12-17T12:30:18Z",
+      "bytes": 128,
+      "effect": "applied",
+      "generation": 12,
+      "frames": 1,
+      "edits": 4,
+      "retries": 0,
+      "ack_ms": 331.02
+    },
+    {
+      "event": {
+        "v": 1,
+        "seq": 2,
+        "source": "Wi-Fi",
+        "state": "passed",
+        "now": "INIT replied twice",
+        "evidence": "ALIVE 0xCAFE. Wi-Fi offline.",
+        "next": "Check DMA stop"
+      },
+      "utc": "2026-12-17T12:30:31Z",
+      "bytes": 125,
+      "effect": "applied",
+      "generation": 12,
+      "frames": 1,
+      "edits": 5,
+      "retries": 0,
+      "ack_ms": 389.98
+    },
+    {
+      "event": {
+        "v": 1,
+        "seq": 3,
+        "source": "DMA",
+        "state": "paused",
+        "now": "Wi-Fi offline",
+        "evidence": "Two INIT replies. Radio reset.",
+        "next": "Check DMA stop on hardware"
+      },
+      "utc": "2026-12-17T12:30:43Z",
+      "bytes": 127,
+      "effect": "applied",
+      "generation": 12,
+      "frames": 1,
+      "edits": 6,
+      "retries": 0,
+      "ack_ms": 328.98
+    }
+  ],
+  "summary": {
+    "receiver": "972b8c7e5cd34114",
+    "dashboard_sha256": "b0b272688f0306fd7f803c47059e95a06e2b97e1646f7f27a96c4e26ce3081bb",
+    "beliefs": {
+      "1": {
+        "state": "confirmed",
+        "title": "INIT firmware replied",
+        "detail": "ALIVE 0xCAFE twice on one warm boot"
+      },
+      "2": {
+        "state": "uncertain",
+        "title": "DMA shutdown",
+        "detail": "Late read blocked. Late write untested."
+      }
+    },
+    "bytes": 118,
+    "effect": "applied",
+    "generation": 12,
+    "frames": 1,
+    "edits": 7,
+    "retries": 0,
+    "ack_ms": 330.3,
+    "reconnected": true,
+    "total_retries": 0
+  },
+  "screen_checked": false
+}

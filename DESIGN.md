@@ -708,6 +708,14 @@ It can delegate fast responses to installed reflexes. The first response
 to a novel request keeps its existing name, [Instinct](#510-improvisation).
 The controller is optional and adds no gate role.
 
+The [progress protocol](protocols/progress.md) separates public
+observations from authority to act. A producer supplies a source,
+state, activity, evidence and next step in stream order. One writer
+timestamps the observation and can send it as a single retained text
+edit. The monitor reports acceptance separately from the task's
+outcome. The current writer runs on the ThinkPad. A resident producer
+could hand the same observation to a local display owner.
+
 For the [blind E3 experiment](bench/operator/E3_BLIND.md), only a
 constrained choice of operation passes to a fresh inference process.
 Trusted host code translates live observations into the prompt and

@@ -723,6 +723,12 @@ recovery. A restart loses the firmware cache.
 
 ### Repeat the trials
 
+Add `--progress` to `bench.wifi_load` to publish the start and outcome
+to the [dashboard and monitor](../protocols/progress.md). The messages
+use the existing connection before and after the experiment. There
+are no display writes during radio work or shutdown. The ordinary
+result remains on standard output.
+
 Use the original receiver toolchain, repository history, QEMU with
 EDU and Intel IOMMU, and the pinned firmware above. The cache sender
 uses system `liblz4.so.1`. The offline unit tests need no firmware.

@@ -9,10 +9,12 @@ mode and collects the radio's error tables instead.
 import asyncio
 import json
 import struct
+import sys
 from pathlib import Path
 
 from bench import wifi_board as board
 from bench import wifi_wake as wake
+from bench.operator.progress import Progress
 from bench.x86_ble import check
 
 RING_SHA = "e3deeef4cb64010f8eaf58b5444a3dc9ead14370bb16a28a7bdbe3e7c49b9ff1"
@@ -258,12 +260,84 @@ async def observe(tmp, op, key, platform, bare=False):
     }
 
 
+def outcome(result, bare):
+    """Report what this particular trial established, including its limits."""
+    if result["platform"] != "physical":
+        return (
+            "passed",
+            "Guest shutdown",
+            "No radio. Translation off.",
+            "Test on hardware",
+        )
+    if not result.get("stop_confirmed") or not result["translation_off"]:
+        return ("unknown", "DMA shutdown", "Stop unverified", "Keep pages reserved")
+    if bare and result["stopped"]:
+        return (
+            "passed",
+            "Bare control",
+            "Error 0x1044. DMA stopped.",
+            "Review control",
+        )
+    if not bare and result["alive"]:
+        return (
+            "passed",
+            "INIT replied",
+            "ALIVE, DMA stopped. Offline.",
+            "Check first command",
+        )
+    return (
+        "failed",
+        "INIT trial",
+        "Unexpected firmware result",
+        "Inspect trial report",
+    )
+
+
 async def run(args):
     args.off = False
-    return await wake.run(args, lambda *a: observe(*a, bare=args.bare))
+
+    async def experiment(tmp, op, key, platform):
+        if not args.progress:
+            return await observe(tmp, op, key, platform, args.bare)
+        progress = Progress(op)
+
+        async def publish(*fields):
+            record = await progress.report("Wi-Fi", *fields)
+            print(json.dumps(record), file=sys.stderr, flush=True)
+
+        # Never delay a live trial, a radio reset or the off switch to paint.
+        await publish(
+            "running",
+            "Bare control" if args.bare else "INIT trial",
+            "Predator" if platform == "physical" else "Guest without radio",
+            "Check DMA stop",
+        )
+        try:
+            result = await observe(tmp, op, key, platform, args.bare)
+        except Exception:
+            try:
+                await publish(
+                    "unknown",
+                    "Trial interrupted",
+                    "State unverified",
+                    "Check translation",
+                )
+            except (ValueError, OSError, EOFError, struct.error) as error:
+                print(f"Progress unavailable: {error}", file=sys.stderr)
+            raise
+        try:
+            await publish(*outcome(result, args.bare))
+        except (ValueError, OSError, EOFError, struct.error) as error:
+            print(f"Progress unavailable: {error}", file=sys.stderr)
+        return result
+
+    return await wake.run(args, experiment)
 
 
 if __name__ == "__main__":
     p = board.parser(__doc__)
+    p.add_argument(
+        "--progress", action="store_true", help="report to the dashboard and stderr"
+    )
     p.add_argument("--bare", action="store_true", help="omit the scheduler's mode")
     print(json.dumps(asyncio.run(run(p.parse_args())), indent=2))

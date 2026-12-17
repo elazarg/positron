@@ -24,6 +24,17 @@ Test that the operator can remove this controller and leave the reflexes
 running. Keep policy out of the gate and model inference on the ThinkPad
 for now.
 
+## Keep the dashboard informed
+
+Use the [progress protocol](../../protocols/progress.md) for any job.
+Publish a short observation when work starts, when evidence changes
+the plan, when blocked and when done. Say which machine produced the
+evidence. Report a missing observation as unknown. Keep secrets and
+raw input out of every field. If the job owns Bluetooth, use its
+existing operator between trials. The [first measurements](../results/X86-BLE.md#ganglion-progress)
+cover a writer on the ThinkPad. A disconnected resident still needs
+a local display owner.
+
 ## Start three pieces in parallel
 
 ### 1. Record who may change the machine

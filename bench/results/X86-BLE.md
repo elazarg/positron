@@ -2079,3 +2079,36 @@ radio's own error table. Each run reset the radio and turned
 translation off, and a [fresh connection](x86-touch/wifi-load-reconnect.json)
 returned generation 12. The host sent the radio no command. See the
 [limits](../WIFI.md#the-firmwares-alive-message).
+
+### Ganglion progress
+
+The [progress protocol](../../protocols/progress.md) publishes an
+observation, evidence, next action and timestamp together. On the
+[generation 12 Predator](x86-touch/ganglion-physical.json) the edit
+counter went from 1 to 7 with the same single layout and zero retries.
+The six edits were one initial status, one protocol message about a
+mock stop timeout, a stream of three more observations and one edit
+of the two belief rows. A fresh Bluetooth connection confirmed the
+dashboard and counters. The action acknowledgements took 329–390 ms,
+excluding connection and readback. Only display text changed during
+this test. These receipts do not verify physical pixels. In particular
+the local Wi-Fi pin still said INVENTORY ONLY on generation 12.
+
+[KVM](x86-touch/ganglion-kvm.json) and [TCG](x86-touch/ganglion-tcg.json)
+each booted twice. The first boot checked screenshot text in both
+views and after local typing, refusal during typing, and preservation
+of the pin and hold. The second supplied the two Wi-Fi records on
+standard error. The job reported a guest without a radio, then shutdown
+with translation off. No disconnected resident produced these messages.
+
+```sh
+python3 -m unittest tests.test_ganglion_progress
+for mode in kvm tcg; do
+  python3 -m bench.ganglion_progress --accel "$mode"
+  python3 -m bench.wifi_load --accel "$mode" --progress
+done
+```
+
+To repeat the physical text updates, follow the protocol's session
+instructions with fresh observations. The last two belief rows use
+`render.update(beliefs=...)` with the recorded `summary.beliefs`.

@@ -118,6 +118,11 @@ controller without losing the interaction. Try a mouse disappearing
 mid-drag while the user compares two devices. Keep the selection, preserve
 the recent graph and let the user finish with the pad.
 
+- [x] [Send progress](protocols/progress.md) from a host writer. The
+  [generation 12 dashboard](bench/results/X86-BLE.md#ganglion-progress)
+  accepted the messages. KVM and TCG verified both views and local typing.
+- [ ] Have a resident producer update the same fields while disconnected.
+  Test how the user can distinguish a stale report from live work.
 - [x] Record the owner's delegation for native experiments on this
   dedicated Predator. The existing ThinkPad lab key remains available
   to the controller. Restriction to this machine is operational.

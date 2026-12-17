@@ -24,6 +24,11 @@ covers live controls, controller messages and what the display can infer.
 The [experiment index](bench/results/EXPERIMENTS.md) connects each
 demonstration to its commands, recordings, checks and open questions.
 
+Use [Ganglion progress](protocols/progress.md) to publish the current
+task, evidence and next action to a JSON-lines monitor or the running
+Predator dashboard. The [physical readback](bench/results/X86-BLE.md#ganglion-progress)
+verified the updates over Bluetooth. Both guest runs also checked the pixels.
+
 ---
 
 ## Status

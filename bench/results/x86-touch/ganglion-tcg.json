@@ -1,0 +1,90 @@
+{
+  "platform": "tcg",
+  "reports": [
+    {
+      "event": {
+        "v": 1,
+        "seq": 1,
+        "source": "Input",
+        "state": "running",
+        "now": "Checking mouse",
+        "evidence": "No USB reports yet",
+        "next": "Read port state"
+      },
+      "utc": "2026-12-17T12:26:40Z",
+      "bytes": 109,
+      "effect": "applied",
+      "generation": 12,
+      "frames": 1,
+      "edits": 1,
+      "retries": 0,
+      "ack_ms": 10.02
+    },
+    {
+      "event": {
+        "v": 1,
+        "seq": 2,
+        "source": "Input",
+        "state": "blocked",
+        "now": "Mouse absent",
+        "evidence": "No device on port",
+        "next": "Use touchpad"
+      },
+      "utc": "2026-12-17T12:26:40Z",
+      "bytes": 101,
+      "effect": "applied",
+      "generation": 12,
+      "frames": 1,
+      "edits": 2,
+      "retries": 0,
+      "ack_ms": 9.95
+    }
+  ],
+  "pixels_checked": [
+    "performance",
+    "map",
+    "after local typing"
+  ],
+  "local_pad_edit_refused": true,
+  "pin_and_hold_preserved": true,
+  "wifi_load_reports": [
+    {
+      "event": {
+        "v": 1,
+        "seq": 1,
+        "source": "Wi-Fi",
+        "state": "running",
+        "now": "INIT trial",
+        "evidence": "Guest without radio",
+        "next": "Check DMA stop"
+      },
+      "utc": "2026-12-17T12:31:32Z",
+      "bytes": 101,
+      "effect": "applied",
+      "generation": 12,
+      "frames": 1,
+      "edits": 1,
+      "retries": 0,
+      "ack_ms": 9.88
+    },
+    {
+      "event": {
+        "v": 1,
+        "seq": 2,
+        "source": "Wi-Fi",
+        "state": "passed",
+        "now": "Guest shutdown",
+        "evidence": "No radio. Translation off.",
+        "next": "Test on hardware"
+      },
+      "utc": "2026-12-17T12:31:37Z",
+      "bytes": 117,
+      "effect": "applied",
+      "generation": 12,
+      "frames": 1,
+      "edits": 2,
+      "retries": 0,
+      "ack_ms": 10.99
+    }
+  ]
+}

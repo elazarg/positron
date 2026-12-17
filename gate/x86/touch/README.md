@@ -250,6 +250,11 @@ python3 -m unittest tests.test_cockpit_focus tests.test_cockpit_scene tests.test
 
 ### Send text and see performance
 
+For ongoing activity, use [Ganglion progress](../../../protocols/progress.md).
+One message updates NOW, the evidence line, NEXT and the UTC log entry
+together on generation 12. It checks the receipt and edit counter and
+leaves the selected view and local input alone.
+
 After installation use `--now`, `--next` or `--note` for a single field
 update. The target wraps text and redraws the affected fields. The
 controller can keep the link open and accept one JSON object per line.
