@@ -4,8 +4,8 @@
     "receiver": "972b8c7e5cd34114",
     "dashboard_sha256": "b0b272688f0306fd7f803c47059e95a06e2b97e1646f7f27a96c4e26ce3081bb",
     "trial": 16,
-    "header_sha256": "61d62f49b435cbb1e8e487c815aacebff2e5f4c10543d117736087b1d375382c",
-    "handoff_lines": 3921
+    "header_sha256": "d47a327ad4291324f2f8f92579dd2e2177979d5649d112f8c260501e3752421d",
+    "handoff_lines": 3943
   },
   "edu": {
     "stage": 7,
@@ -16,11 +16,12 @@
     "reason": 5,
     "write": 1,
     "page": 1,
-    "enabled": 1
+    "enabled": 1,
+    "far": 1
   },
-  "bytes": 1940,
-  "upload_s": 0.122,
-  "trial_s": 0.329,
+  "bytes": 2452,
+  "upload_s": 0.154,
+  "trial_s": 0.528,
   "restored": true,
   "usb_reconnected": true,
   "write_after_rollback": true,
@@ -29,8 +30,8 @@
       "receiver": "972b8c7e5cd34114",
       "dashboard_sha256": "b0b272688f0306fd7f803c47059e95a06e2b97e1646f7f27a96c4e26ce3081bb",
       "trial": 18,
-      "header_sha256": "371784afc3cae759c3b39d7deef7927e4df70174ae64789359a13a18c853b284",
-      "handoff_lines": 3954
+      "header_sha256": "433e7bf310204a03997b833765c5edb7da7c857c1e4f8126d6ddc4f2c6d3e7a7",
+      "handoff_lines": 3964
     },
     "steps": {
       "stage": 4,
@@ -48,9 +49,9 @@
       "kept": 1,
       "enabled": 1
     },
-    "bytes": 2288,
-    "upload_s": 0.145,
-    "trial_s": 0.547,
+    "bytes": 2356,
+    "upload_s": 0.149,
+    "trial_s": 0.548,
     "write_into_reserved_page": true,
     "new_owner_data_kept": true,
     "usb_reconnected": true,

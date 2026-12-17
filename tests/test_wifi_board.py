@@ -220,6 +220,7 @@ class Wifi(unittest.TestCase):
                     self.assertEqual(row["edu"]["reason"], 5)
                     self.assertEqual(row["edu"]["source"], 0xA3)
                     self.assertEqual(row["edu"]["guard"], 1)
+                    self.assertEqual(row["edu"]["far"], 1)
                     after = row["retire"]
                     self.assertEqual(after["build"]["header_sha256"], dma.RETIRE_SHA)
                     self.assertLessEqual(after["build"]["handoff_lines"], 4000)

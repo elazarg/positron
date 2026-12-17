@@ -34,15 +34,16 @@ static volatile u64 *adopt(struct owner *o,u64 start,u64 root,u64 device) {
  * 2 when the remapper refused exactly that write and nothing changed. */
 static u32 attempt(u32 word) {
     u64 before=page[word];
-    vtd[0x22c/4]=1u<<31;
+    volatile u32 *fault=faults();
+    fault[3]=1u<<31;
     vtd[0x34/4]=1;
-    if (vtd[0x34/4] || dma(ctl,0x40000,(u64)(page+word),3,WAIT*rate)) return 0;
-    u64 record=*(volatile u64 *)(vtd+0x228/4);
-    if (!vtd[0x34/4]) return page[word]==value;
+    if ((vtd[0x34/4]&3) || dma(ctl,0x40000,(u64)(page+word),3,WAIT*rate)) return 0;
+    u64 record=*(volatile u64 *)(fault+2);
+    if (!(vtd[0x34/4]&3)) return page[word]==value;
     report.source=record&65535;
     report.reason=(record>>32)&255;
     return page[word]==before && record>>62==2 && report.source==EDU &&
-           *(volatile u64 *)(vtd+0x220/4)==(u64)page ? 2 : 0;
+           *(volatile u64 *)fault==(u64)page ? 2 : 0;
 }
 
 /* Wait for outstanding work, remove the mapping, flush and probe. The
@@ -55,8 +56,7 @@ static int retire(u64 deadline) {
     __asm__ volatile("mfence" ::: "memory");
     /* Control. Before the flush the stale translation still works. */
     report.stale=attempt(6);
-    *(volatile u64 *)(vtd+0xf8/4)=1ull<<63|1ull<<60;
-    if (wait(vtd+0xfc/4,1u<<31,0,WAIT*rate) || !(vtd[0xfc/4]&0x0e000000)) return -1;
+    if (flush(WAIT*rate)) return -1;
     report.revoked=attempt(7);
     if (report.revoked!=2) return -1;
     own->requester=0;

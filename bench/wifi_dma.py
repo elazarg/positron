@@ -11,8 +11,8 @@ from bench import wifi_board as board
 from bench.x86_ble import check
 from harness import x86_boot
 
-HEADER_SHA = "61d62f49b435cbb1e8e487c815aacebff2e5f4c10543d117736087b1d375382c"
-RETIRE_SHA = "371784afc3cae759c3b39d7deef7927e4df70174ae64789359a13a18c853b284"
+HEADER_SHA = "d47a327ad4291324f2f8f92579dd2e2177979d5649d112f8c260501e3752421d"
+RETIRE_SHA = "433e7bf310204a03997b833765c5edb7da7c857c1e4f8126d6ddc4f2c6d3e7a7"
 FIELDS = [
     "stage",
     "allowed",
@@ -23,6 +23,7 @@ FIELDS = [
     "write",
     "page",
     "enabled",
+    "far",
 ]
 
 
@@ -117,9 +118,9 @@ async def observe(tmp, op, key, platform):
     prior = await board.ready(op)
     before = await board.state(op)
     report, times = await board.trial(op, board.signed(key, raw), prior)
-    data = dict(zip(FIELDS, struct.unpack("<9I", report), strict=True))
+    data = dict(zip(FIELDS, struct.unpack("<10I", report), strict=True))
     check(
-        list(data.values()) == [7, 1, 1, 2, 0xA3, 5, 1, 1, 1],
+        list(data.values()) == [7, 1, 1, 2, 0xA3, 5, 1, 1, 1, 1],
         f"Unexpected VT-d result {data}",
     )
     # The dashboard is back. Witness the deferred DMA independently
@@ -137,6 +138,7 @@ async def observe(tmp, op, key, platform):
     page = guard - 4096
     check(read(page + 16) == 0, "Missed late-write window")
     check(read(guard) == VALUE ^ MASK, "Guard changed")
+    check(read(guard + 8) == VALUE, "No write from the device behind the bridge")
     await until(read, page + 16, VALUE, "No late write observed")
     check(read(guard) == VALUE ^ MASK, "Guard changed after rollback")
     await op.transport.reconnect()
@@ -192,6 +194,11 @@ async def run(accel):
             "intel-iommu,aw-bits=48,pt=on",
             "-device",
             "edu,addr=14.3",
+            # A second requester on another bus, left in pass-through.
+            "-device",
+            "pcie-root-port,id=root1,chassis=1,addr=1c.0",
+            "-device",
+            "edu,bus=root1",
         ]
 
     with patch.object(x86_boot, "_argv", devices):

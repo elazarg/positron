@@ -43,6 +43,15 @@ and the live Bluetooth buffers. Test the deadline and late write cases
 with local control and Bluetooth available. The existing DMA trial
 runs only in QEMU.
 
+That [guest trial](#dma-isolation-in-qemu) now follows what the
+Predator's unit requires and passes every other requester through
+without listing it. Three things remain before a physical run. The
+trial needs the shared unit's address and the radio in place of the
+test device. The radio must be made to attempt a transfer. Its
+firmware loader does that by reading host memory, so the physical
+probe would be a refused read. Enabling translation would be the first
+write to the Predator's remapper and waits for the owner.
+
 After that, the first radio milestone is an INIT ALIVE reply or a
 precise failure stage with local control and Bluetooth intact.
 Separately, the [ThinkPad group](#thinkpad-peer) lasted about 1 ms.
@@ -293,11 +302,24 @@ at the point where a real consumer would await ALIVE.
 In disposable [KVM](results/x86-touch/wifi-dma-kvm.json) and
 [TCG](results/x86-touch/wifi-dma-tcg.json) guests the
 [trial](wifi_dma.c) puts [QEMU EDU](https://www.qemu.org/docs/master/specs/edu.html)
-at 00:14.3. The guest enables [Intel remapping](https://github.com/qemu/qemu/blob/v10.2.0/hw/i386/intel_iommu_internal.h)
-with a single 4 KiB mapping for EDU and pass-through for xHCI.
-The device copied eight bytes within the page. Its next write to the
-adjacent page raised fault reason 5 for requester 0xA3. The sentinel
-survived. The permission error on QEMU stderr is expected.
+at 00:14.3, the address of the Predator's radio. The guest enables
+[Intel remapping](https://github.com/qemu/qemu/blob/v10.2.0/hw/i386/intel_iommu_internal.h)
+with a single 4 KiB mapping for EDU. Every other requester on every
+bus passes through one shared context table, so no function has to be
+listed. The device copied eight bytes within the page. A second EDU
+behind a root port then wrote to the adjacent page through the shared
+table. The first EDU's write to that page raised fault reason 5 for
+requester 0xA3. The sentinel survived. The permission error on QEMU
+stderr is expected.
+
+The trial follows what the [Predator's unit](#placing-every-function)
+requires. It takes the fault and flush register offsets from the
+capability registers, because the Predator's differ from QEMU's. It
+flushes the context and translation caches after setting the root
+table and before enabling translation. Each flush asks the unit to
+drain reads and writes where it advertises that. The trial refuses a
+unit with caching mode, a write buffer, several fault records or an
+unmasked fault interrupt. Only QEMU's values have been exercised.
 
 Finally the driver started a permitted write and returned immediately.
 After the receiver reported the original dashboard again, the [monitor](wifi_dma.py)
@@ -341,8 +363,9 @@ refused. Any other outcome leaves it quarantined. The write before
 the flush is a control. It shows that the probe can fail and that
 clearing the entry alone was insufficient here. [The host](wifi_dma.py)
 compares each step's whole report and reads the page and the fault
-record through the QEMU monitor. Seven runs of this code per accelerator
-passed with zero retries. One [KVM](results/x86-touch/wifi-dma-kvm.json)
+record through the QEMU monitor. Five KVM and four TCG runs of this
+code passed with zero retries. An earlier version that passed only
+xHCI through had passed seven per accelerator. One [KVM](results/x86-touch/wifi-dma-kvm.json)
 and one [TCG](results/x86-touch/wifi-dma-tcg.json) run are recorded.
 Two one-off builds, one without the flush and one that kept the entry,
 each failed the run with the page still quarantined. They are not
@@ -354,7 +377,9 @@ no writes in transit. EDU always finishes, so a short deadline stood
 in for a device that never goes idle. The timeout path keeps the
 mapping. It neither resets the device nor clears its bus-master bit.
 Queued invalidation, device reset and a driver that hangs are untested.
-Translation covered two devices. None of this ran on the Predator.
+QEMU advertises draining but has nothing to drain. Only xHCI and the
+second EDU were seen to use pass-through. None of this ran on the
+Predator.
 
 Before physical INIT, repeat retirement on the Predator's shared
 remapper. The [survey](#placing-every-function) identifies the other

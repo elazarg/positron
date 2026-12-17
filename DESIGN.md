@@ -282,7 +282,8 @@ An abandoned page remains reserved until the owner can stop new work,
 drain or reset the device, revoke mappings and finish invalidations.
 If those steps cannot be verified, quarantine the pages for the boot.
 Changing the shared remapper also requires preserving the USB controller
-and every other affected requester. The QEMU test covers two devices.
+and every other affected requester. The QEMU test passes every other
+requester through one shared table and exercises two of them.
 
 The receiver does not call a program it rolls back, so retirement
 belongs to the successor. In [QEMU](bench/WIFI.md#retiring-a-page-in-qemu)
