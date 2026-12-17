@@ -1,7 +1,8 @@
 # Boot the x86-64 gate self-test
 
-**Using the prepared SanDisk?** Its default is the [touchpad and live
-update experiment](touch/README.md). The previous [Bluetooth and keyboard
+**Using the prepared SanDisk?** Its default is the [display test](#display-build).
+The [touchpad and live update receiver](touch/README.md) is saved as
+`EFI/POSITRON/TOUCH1.EFI`. The previous [Bluetooth and keyboard
 image](ble/README.md) is backed up as `EFI/POSITRON/BLE4.EFI`. Keep the private key
 off camera. The [numeric operator](OPERATOR.md) is backed up at
 `EFI/POSITRON/LINK2.EFI`. The instructions below cover the original
@@ -77,11 +78,24 @@ Philips gets priority for the second slot. Matching requires a valid
 128-byte EDID base block on the graphics handle. Missing EDID leaves
 the generic FIRMWARE label. There is no mode switch or hot-plug handling.
 
-For a physical test follow the precautions below, using the display
-variant on separate test media. Connect HDMI before power-on. Record
-each screen's label, resolution, framebuffer count and last result.
-A count of one can also mean firmware mirroring. The six tests should
-finish with PASS and 43. See the [virtual results](../../bench/results/DISPLAYS.md).
+For the [prepared SanDisk](../../bench/results/DISPLAYS.md#sandisk-readback),
+save work and shut down the Predator. Turn on the Philips, select HDMI
+and connect it before power-on. Insert the stick, press F12 at startup
+and select **UEFI SanDisk**. Leave the internal screen open. The display
+test stops on its result screen. It has no keyboard, Bluetooth or disk log.
+Photograph both screens before powering off. Record any change between
+the firmware logo and the POSITRON result, including a signal loss.
+
+- **PHL 273V5** means the firmware supplied matching monitor identification
+  on that graphics handle. **FIRMWARE** means no match there.
+- **FRAMEBUFFERS 2** means two distinct surfaces were selected. One
+  framebuffer can drive two mirrored screens. Record which actually lit up.
+- **PASS** and **43** cover the six gate checks. The display labels and
+  physical observation answer the HDMI question separately.
+
+To restore the touch receiver later, use the [replacement procedure](#reusing-an-installer-drive)
+with `EFI/POSITRON/TOUCH1.EFI` as the source. Compare the saved file
+and the restored fallback with the [original digest](../../bench/results/x86-touch/readback.json).
 
 ## Test without restarting Linux
 

@@ -26,7 +26,8 @@ in QEMU. The Python CLI, editor and x86 USB receiver are separate programs.
 On Windows use `cargo xtask display` to show verified guest results on the
 Philips monitor. Space runs the next sum and Esc closes the window. The
 [dual-display x86 experiment](gate/x86/README.md#display-build) uses the
-same Rust renderer after UEFI handoff.
+same Rust renderer after UEFI handoff. The [prepared SanDisk](bench/results/DISPLAYS.md#sandisk-readback)
+boots this test. The Predator HDMI result is still pending.
 
 ## Start with a note
 
@@ -222,10 +223,12 @@ python3 -m bench.ble_surface --accel tcg
 ```
 
 Use the **UEFI SanDisk** entry for the prepared stick labeled `POSITRON`.
-Its [current default](gate/x86/touch/README.md) is the dedicated touchpad receiver.
+Its [current default](gate/x86/README.md#display-build) tests displays.
+The [touchpad receiver](gate/x86/touch/README.md) is backed up as
+`EFI/POSITRON/TOUCH1.EFI`.
 The instructions below for the VM, QR and shell apply to the ordinary
 Bluetooth image backed up as `EFI/POSITRON/BLE4.EFI`.
-Both repeat the [automatic pairing challenge](bench/results/X86-BLE.md#automatic-ultrasonic-pairing)
+Both Bluetooth loaders repeat the [automatic pairing challenge](bench/results/X86-BLE.md#automatic-ultrasonic-pairing)
 while waiting for an operator. On a
 provisioned pair, look for **AUTO 12S**. The [Predator paired without a
 keypress](bench/results/x86-ble/automatic/predator.json) on the second
@@ -247,7 +250,7 @@ leaves the results under **LOCAL PAD** even when the header returns to
 **ADVERTISING**. The [control map](gate/x86/ble/README.md#monitor-the-target)
 on the left shows which hardware and program functions the operator can
 use. The [Predator trial](bench/results/X86-BLE.md#control-map-and-diagnostics)
-confirmed both panels together. Live status works on the current stick.
+confirmed both panels together. Live status requires the Bluetooth loader.
 The [updated Predator](bench/results/X86-BLE.md#predator-ram-trial)
 reported USB diagnostics, restored the sum after a looping candidate
 and again after a deliberate disconnect, and showed both results. Two
@@ -283,7 +286,7 @@ upload rate for that VM is still unknown. The separate
 native trials on the touch receiver. A [Wi-Fi input check](bench/results/X86-BLE.md#direct-wireless-datagrams)
 matched both laptops' firmware files offline. A [simulated Predator startup](bench/WIFI.md)
 reassembled all nine initialization sections. Bluetooth remains the live link.
-On the updated stick **Ctrl+Alt+Del** opens **LOCAL ONLY**, revokes the
+On the ordinary Bluetooth image **Ctrl+Alt+Del** opens **LOCAL ONLY**, revokes the
 session and keeps the VM in memory. **F2** starts fresh pairing.
 
 For the numeric experiment, [select the saved loader](gate/x86/ble/README.md#restore-the-numeric-operator).

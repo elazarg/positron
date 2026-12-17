@@ -1,0 +1,55 @@
+{
+  "source_commit": "2e57dc6b58622448903c47a16bb679df9e18b438",
+  "efi_bytes": 17408,
+  "efi_sha256": "27a5070b91ff20661d8c67ec2cd200bfc881234a6e7ca0bf5028279ab4e38c6b",
+  "read_only_remount": true,
+  "backup": "EFI/POSITRON/TOUCH1.EFI",
+  "backup_sha256": "acca36de28110c0c75bc3bfd775c9824063c3681b75e2c44992a4c2709ce81c1",
+  "qemu": "QEMU emulator version 10.2.1 (Debian 1:10.2.1+ds-1ubuntu3.4)",
+  "firmware_sha256": {
+    "OVMF_CODE_4M.fd": "0d362a7daf354c9b16cf6b257f6853a3e4e10b274de414060652b33d4e8f3730",
+    "OVMF_VARS_4M.fd": "5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e"
+  },
+  "virtual_boots": [
+    {
+      "source": "build",
+      "accel": "kvm",
+      "outputs": [
+        {
+          "size": [
+            1280,
+            800
+          ],
+          "png_sha256": "8309b44e4456338936555f366759e2ef4972e373898d283fe55caf9daa2d4f7a"
+        },
+        {
+          "size": [
+            1280,
+            800
+          ],
+          "png_sha256": "8309b44e4456338936555f366759e2ef4972e373898d283fe55caf9daa2d4f7a"
+        }
+      ]
+    },
+    {
+      "source": "readback",
+      "accel": "tcg",
+      "outputs": [
+        {
+          "size": [
+            1280,
+            800
+          ],
+          "png_sha256": "8309b44e4456338936555f366759e2ef4972e373898d283fe55caf9daa2d4f7a"
+        },
+        {
+          "size": [
+            1280,
+            800
+          ],
+          "png_sha256": "8309b44e4456338936555f366759e2ef4972e373898d283fe55caf9daa2d4f7a"
+        }
+      ]
+    }
+  ]
+}

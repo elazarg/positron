@@ -61,7 +61,9 @@ A later connection test needs a stable Wi-Fi peer.
 Work on AC and battery readout and a disconnected
 local workspace in parallel. Windows associates the Philips HDMI monitor
 with the GTX 1660 Ti. The [display experiment](bench/results/DISPLAYS.md)
-passed on Windows and two virtual UEFI outputs. Cold boot the Predator
+passed on Windows and two virtual UEFI outputs. The [SanDisk readback](bench/results/DISPLAYS.md#sandisk-readback)
+also passed in QEMU. Its previous receiver is saved as
+`EFI/POSITRON/TOUCH1.EFI`. Cold boot the Predator
 with HDMI connected and record which screens survive handoff before
 deciding whether native NVIDIA mode setting is needed.
 

@@ -1,5 +1,8 @@
 # Touchpad and live native updates on the Predator
 
+The SanDisk currently boots the [display test](../README.md#display-build).
+Restore `EFI/POSITRON/TOUCH1.EFI` as `EFI/BOOT/BOOTX64.EFI` to use this receiver.
+
 Use this experiment to change the pointing-device driver without restarting
 the laptop. The controller chooses the driver, reads the result and can
 ship a newer runtime over Bluetooth. The basic driver moves a pointer

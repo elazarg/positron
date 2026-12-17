@@ -1,6 +1,6 @@
 # Local keyboard and direct Bluetooth control
 
-The prepared SanDisk now boots the separate [touchpad experiment](../touch/README.md).
+The prepared SanDisk now boots the separate [display test](../README.md#display-build).
 For the following program and QR instructions, restore the saved ordinary
 loader `EFI/POSITRON/BLE4.EFI` as `EFI/BOOT/BOOTX64.EFI` first.
 

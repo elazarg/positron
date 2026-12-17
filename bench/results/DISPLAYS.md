@@ -47,3 +47,51 @@ A single VGA device also passed with one framebuffer.
 This establishes CPU drawing after the firmware handoff on two emulated
 adapters. Predator firmware exposure, HDMI power-up, physical unplug and
 independent NVIDIA mode setting remain unverified.
+
+## SanDisk readback
+
+On 17 December 2026 the ThinkPad built the display variant at `2e57dc6`
+with `cargo xtask display-efi`. The 17,408-byte EFI executable booted
+as a virtual USB device under KVM. Both virtual outputs matched the PNG
+digest above. The four host checks in `python3 -m unittest tests.test_x86_gate.GateTests`
+passed, including the synthetic Philips identification cases.
+
+The mounted 57.3 GiB POSITRON SanDisk held the [recorded touch receiver](x86-touch/readback.json).
+Its bytes were saved locally and as `EFI/POSITRON/TOUCH1.EFI` on the
+stick. Only the removable fallback `EFI/BOOT/BOOTX64.EFI` was replaced.
+After unmounting and remounting read-only, both files matched their
+respective originals. The stick was unmounted and powered off.
+
+The [readback record](x86-boot/display-usb.json) covers one KVM boot of
+the build and one TCG boot of the bytes read from the stick. QEMU used
+copies of the firmware variables and a read-only virtual USB disk. Both
+outputs on each boot produced [this same screen](x86-boot/display-usb.png).
+The two virtual outputs show **FIRMWARE**, **1280 × 800**, **FRAMEBUFFERS 2**
+and **PASS 43**. The physical Predator and its Philips monitor have yet to
+supply a result for this image.
+
+To repeat the readback on the verified read-only USB mount, set `USB`
+to its mount point and run the following after building the display variant.
+
+```sh
+python3 - "${USB:?Set USB to the SanDisk mount point}" <<'PY'
+import hashlib, json, sys
+from pathlib import Path
+from tools import build_x86, x86_media
+
+root = Path(sys.argv[1])
+record = json.loads(Path("bench/results/x86-boot/display-usb.json").read_text())
+efi = (root / x86_media.PATH).read_bytes()
+assert hashlib.sha256(efi).hexdigest() == record["efi_sha256"]
+assert hashlib.sha256((root / record["backup"]).read_bytes()).hexdigest() == record["backup_sha256"]
+image = x86_media.build(efi)
+assert image == build_x86.verified_image(display=True)
+Path("build/x86/display/readback.img").write_bytes(image)
+PY
+```
+
+Run the QEMU command above with `readback.img` in place of `positron.img`
+and `-accel tcg`. For the build rehearsal use `positron.img` with
+`-accel kvm -cpu host,hypervisor=off` in place of the existing CPU option.
+See the [physical procedure](../../gate/x86/README.md#display-build) for
+the monitor labels and how to restore the receiver.
