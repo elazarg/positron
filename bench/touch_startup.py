@@ -227,10 +227,27 @@ async def exercise(accel, loader, public):
     }
 
 
+def candidate(tmp):
+    """Rebuild with the existing operator key and compare the local install files."""
+    key = touch.key_path()
+    root = touch_startup.OUTPUT
+    loader = (root / x86_media.PATH).read_bytes()
+    manifest = json.loads((root / "manifest.json").read_text())
+    rebuilt, build = touch_startup.assemble(tmp, key)
+    check(loader == rebuilt and manifest == build, "Local dashboard build differs")
+    return loader, build, live_x86.public(key)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--accel", choices=("kvm", "tcg", "both"), required=True)
-    parser.add_argument(
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument(
+        "--candidate",
+        action="store_true",
+        help="Rebuild and test the exact local dashboard EFI before USB installation",
+    )
+    source.add_argument(
         "--readback",
         type=Path,
         help="Read the boot file and UPDATE.PUB from a mounted copy",
@@ -244,6 +261,8 @@ def main():
                 loader == (touch_startup.OUTPUT / x86_media.PATH).read_bytes(),
                 "Readback differs from the local dashboard build",
             )
+        elif args.candidate:
+            loader, build, public = candidate(Path(d))
         else:
             key = Path(d) / "test.pem"
             live_x86.generate(key)
@@ -259,6 +278,8 @@ def main():
             }
             if not args.readback:
                 result["build"] = build
+            if args.candidate:
+                result["candidate_rebuilt"] = True
         else:
             result = asyncio.run(exercise(args.accel, loader, public))
     print(json.dumps(result, indent=2))

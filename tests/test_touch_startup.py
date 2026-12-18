@@ -12,6 +12,7 @@ from hashlib import sha256
 from pathlib import Path
 from unittest.mock import AsyncMock, Mock, patch
 
+from bench import touch_startup as startup
 from harness import x86_ble as ble
 from tools import build_x86, kloc, touch_observer, touch_startup
 
@@ -173,6 +174,39 @@ class DashboardBootTests(unittest.TestCase):
                 "wifi_edit_survived_reconnect",
             ):
                 self.assertTrue(row[field], field)
+
+    def test_local_install_file_and_manifest_must_both_match(self):
+        with (
+            tempfile.TemporaryDirectory() as d,
+            patch.object(touch_startup, "OUTPUT", Path(d)),
+            patch.object(startup.touch, "key_path", return_value=Path(d) / "test.pem"),
+            patch.object(touch_startup, "assemble", return_value=(b"file", {"n": 1})),
+            patch.object(startup.live_x86, "public", return_value=b"public"),
+        ):
+            path = Path(d) / startup.x86_media.PATH
+            path.parent.mkdir(parents=True)
+            manifest = Path(d) / "manifest.json"
+            for image, n in ((b"old", 1), (b"file", 2), (b"file", 1)):
+                path.write_bytes(image)
+                manifest.write_text(json.dumps({"n": n}))
+                if image == b"file" and n == 1:
+                    self.assertEqual(
+                        startup.candidate(Path(d)), (image, {"n": n}, b"public")
+                    )
+                else:
+                    with self.assertRaisesRegex(ValueError, "differs"):
+                        startup.candidate(Path(d))
+
+    def test_signed_candidate_repeats_disposable_key_guests(self):
+        signed = json.loads(PAIRED.with_name("dashboard-candidate.json").read_text())
+        reference = json.loads(PAIRED.read_text())
+        self.assertTrue(signed.pop("candidate_rebuilt"))
+        digest = signed["build"]["efi_sha256"]
+        for row in [signed["build"], *signed["guests"]]:
+            self.assertEqual(row["efi_sha256"], digest)
+            row["efi_sha256"] = reference["build"]["efi_sha256"]
+        self.assertNotEqual(digest, reference["build"]["efi_sha256"])
+        self.assertEqual(signed, reference)
 
     def test_both_guests_exercised_the_readback(self):
         record = json.loads(EVIDENCE.read_text())

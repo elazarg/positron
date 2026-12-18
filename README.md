@@ -258,7 +258,8 @@ The original receiver remains at `EFI/POSITRON/TOUCH1.EFI`.
 The [new dashboard build](gate/x86/touch/README.md#pair-on-the-dashboard)
 uses Bluetooth for routine pairing. A provisioned ThinkPad can connect
 at any time on the map without a keypress or microphone. KVM and TCG
-passed. The SanDisk still carries the earlier receiver.
+passed with the [signed installation file](bench/results/DISPLAYS.md#signed-installation-file).
+The SanDisk still carries the earlier receiver.
 
 The instructions below for the VM, QR and shell apply to the ordinary
 Bluetooth image backed up as `EFI/POSITRON/BLE4.EFI`.

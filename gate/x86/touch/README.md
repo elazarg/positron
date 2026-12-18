@@ -75,15 +75,18 @@ available there. No fallback opens the microphone on its own.
 ### Build and check the receiver
 
 Use a checkout containing `db35776` and the [pinned toolchain](#dedicated-screen).
-The guest tests use disposable signing and provisioning keys. The final
-command builds the installation file using the existing controller
-signing key and leaves the USB untouched.
+The first guest run uses disposable keys. Build the installation file
+with the existing controller signing key, then run both guests again
+with that file. The last command checks that the local EFI and manifest
+match a second build. The guests use disposable pairing data in both
+cases. These commands leave the USB untouched.
 
 ```sh
 python3 -m unittest tests.test_touch_startup
 python3 -m tools.kloc --root gate/x86 --stage stage2
 python3 -m bench.touch_startup --accel both
 python3 -m tools.touch_startup
+python3 -m bench.touch_startup --candidate --accel both
 ```
 
 On a provisioned Predator stick check that `UPDATE.PUB` matches the

@@ -271,3 +271,20 @@ modeled Bluetooth controller and reads the virtual speaker trace.
 
 The tests used no physical radio, microphone, USB readback, pad or mouse.
 The SanDisk and the running Predator still use `5a7f0298b0a05c99`.
+
+## Signed installation file
+
+On 18 December the ThinkPad built the [installation file](x86-touch/dashboard-candidate.json)
+using its existing release key. A separate build matched all 105,984
+bytes and the manifest. The EFI SHA-256 is
+`447d4fa278e556cd040485e8a0c5837d1069805854dffc41d9bfc4bfa1f39223`.
+Only the file digest differed from the disposable signing key run.
+The new dashboard receiver, driver, generation 13 body and offline
+panel pixels all matched. Both accelerators repeated the silent
+pairing and recovery checks above.
+
+Use the [receiver build commands](../../gate/x86/touch/README.md#build-and-check-the-receiver)
+and check `candidate_rebuilt`. The guest sees a public release key and
+test pairing data. It never receives the controller's private key.
+The recorded `readback` is false. The stick was still in the Predator.
+A physical readback and a fresh Predator boot are pending.
