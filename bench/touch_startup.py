@@ -28,18 +28,26 @@ def desktop(capture):
     )
 
 
-async def pair(radio, capture):
+async def connect(radio):
+    peer = Peer(radio)
+    peer.connect()
+    op = await ble.provisioned_operator(peer, bytes(range(16)))
+    check(await touch.identify(op) == touch_observer.PAIRED_SOURCE, "Receiver mismatch")
+    return op
+
+
+async def recover(radio, capture):
     key = panel(capture())[0](0, 134, 32)
     check("?" not in key, "Expected the pairing screen")
     peer = Peer(radio)
     peer.connect()
     op = ble.Operator(peer, bytes.fromhex(key))
-    check(await touch.identify(op) == touch_observer.BOOT_SOURCE, "Receiver mismatch")
+    check(await touch.identify(op) == touch_observer.PAIRED_SOURCE, "Receiver mismatch")
     return op
 
 
 @contextmanager
-def guest(accel, image, files):
+def guest(accel, image, files, *, speaker=False):
     base = x86_boot._argv
 
     def full(*args, **kwargs):
@@ -49,7 +57,7 @@ def guest(accel, image, files):
 
     with (
         patch.object(x86_boot, "_argv", full),
-        boot(accel, image=image, files=files) as vm,
+        boot(accel, image=image, files=files, speaker=speaker) as vm,
     ):
         yield vm
 
@@ -64,16 +72,15 @@ async def dashboard(tmp, accel):
     with guest(accel, x86_media.build(loader), files) as (radio, capture, press):
         radio.wait(lambda: radio.advertising, 50)
         await asyncio.sleep(1)
-        press("f2")
-        await asyncio.sleep(0.3)
-        yield radio, await pair(radio, capture), capture, press
+        yield radio, await connect(radio), capture, press
 
 
 async def exercise(accel, loader, public):
     image = x86_media.build(loader)
     files = {"UPDATE.PUB": public, "AUDIO.KEY": bytes(range(16))}
-    with guest(accel, image, files) as (radio, capture, press):
+    with guest(accel, image, files, speaker=True) as (radio, capture, press):
         radio.wait(lambda: radio.advertising, 50)
+        start = radio.pit.stat().st_size
         await asyncio.sleep(1)
         before = desktop(capture)
         check(
@@ -85,9 +92,24 @@ async def exercise(accel, loader, public):
         press("tab")
         await asyncio.sleep(0.3)
         check(before == desktop(capture), "Offline Tab failed to restore the map")
-        press("f2")
-        await asyncio.sleep(0.3)
-        op = await pair(radio, capture)
+        # Wait past the original pairing window. No keys or microphone
+        # should be needed, and the speaker must have remained idle.
+        await asyncio.sleep(30)
+        check("pcspk_io_write" not in radio.pit.read_text()[start:], "Automatic tones")
+        check(before == desktop(capture), "Unattended boot changed the map")
+        peer = Peer(radio)
+        peer.connect()
+        for packet in (ble.CHALLENGE + b"0", ble.CHALLENGE[:-1], b"POS1\x01"):
+            check(not await peer.transfer(packet), "Unexpected public reply")
+        try:
+            await ble.provisioned_operator(peer, bytes(16))
+        except ValueError as error:
+            check(str(error) == "Provisioning check failed", "Unexpected refusal")
+        else:
+            raise ValueError("Accepted the wrong provisioning key")
+        check(before == desktop(capture), "Public challenge changed the panel")
+        radio.disconnect()
+        op = await connect(radio)
         version = await touch.revision(op)
         check(
             version["generation"] == 13
@@ -122,15 +144,54 @@ async def exercise(accel, loader, public):
             "Lost state across reconnect",
         )
         check(not op.transport.radio.replies, "Pending reply")
+        radio.disconnect()
+        again = await connect(radio)
+        check(
+            again.key == op.key
+            and await render.wifi_report(again) == edit["wifi_card"],
+            "Bluetooth pairing changed the session",
+        )
+        check(
+            "pcspk_io_write" not in radio.pit.read_text()[start:],
+            "Bluetooth played tones",
+        )
+        press("ctrl", "alt", "delete")
+        radio.wait(lambda: radio.advertising, 5)
+        peer.connect()
+        check(
+            radio.att(b"\x12\x09\x00\x80" + ble.CHALLENGE) == b"\x01\x12\x09\x00\x03",
+            "Local takeover allowed pairing",
+        )
+        radio.disconnect()
+        press("f2")
+        await asyncio.sleep(2.7)
+        check(
+            "pcspk_io_write" in radio.pit.read_text()[start:], "No F2 speaker recovery"
+        )
+        recovery = await recover(radio, capture)
+        check(recovery.key != op.key, "F2 did not replace the key")
+        check(await touch.revision(recovery) == version, "Recovery changed generation")
+        check(before == desktop(capture), "Recovery did not restore the map")
+        challenge = await recovery.transport.transfer(ble.CHALLENGE)
+        check(
+            ble.challenge_key(bytes(range(16)), challenge[5:]) == recovery.key,
+            "Recovery and Bluetooth keys disagreed",
+        )
 
     with tempfile.TemporaryDirectory() as d:
         key = Path(d) / "control.pem"
         live_x86.generate(key)
         other = live_x86.public(key)
-    with guest(accel, image, {"UPDATE.PUB": other}) as (radio, capture, _):
+    with guest(accel, image, {"UPDATE.PUB": other}) as (radio, capture, press):
         radio.wait(lambda: radio.advertising, 50)
         await asyncio.sleep(1)
-        op = await pair(radio, capture)
+        peer = Peer(radio)
+        peer.connect()
+        check(not await peer.transfer(ble.CHALLENGE), "Unprovisioned challenge")
+        radio.disconnect()
+        press("f2")
+        await asyncio.sleep(0.3)
+        op = await recover(radio, capture)
         fallback = await touch.revision(op)
         check(
             fallback["generation"] == 1
@@ -149,6 +210,15 @@ async def exercise(accel, loader, public):
         "trial": version["trial"],
         "staged": version["staged"],
         "frames": current["frames"],
+        "receiver": touch_observer.PAIRED_SOURCE,
+        "bluetooth_pairing_on_map": True,
+        "silent_after_30_seconds": True,
+        "speaker_on_f2": True,
+        "recovery_key_matches": True,
+        "wrong_root_refused": True,
+        "unprovisioned_refused": True,
+        "local_takeover_blocked_pairing": True,
+        "repeated_pairing_preserved_card": True,
         "f2_pairing": True,
         "wifi_pin": True,
         "local_pad_round_trip": True,
@@ -159,7 +229,7 @@ async def exercise(accel, loader, public):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--accel", choices=("kvm", "tcg"), required=True)
+    parser.add_argument("--accel", choices=("kvm", "tcg", "both"), required=True)
     parser.add_argument(
         "--readback",
         type=Path,
@@ -177,9 +247,20 @@ def main():
         else:
             key = Path(d) / "test.pem"
             live_x86.generate(key)
-            loader, _ = touch_startup.assemble(Path(d), key)
+            loader, build = touch_startup.assemble(Path(d), key)
             public = live_x86.public(key)
-        result = asyncio.run(exercise(args.accel, loader, public))
+        if args.accel == "both":
+            result = {
+                "readback": bool(args.readback),
+                "guests": [
+                    asyncio.run(exercise(accel, loader, public))
+                    for accel in ("kvm", "tcg")
+                ],
+            }
+            if not args.readback:
+                result["build"] = build
+        else:
+            result = asyncio.run(exercise(args.accel, loader, public))
     print(json.dumps(result, indent=2))
 
 

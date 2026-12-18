@@ -1,0 +1,302 @@
+{
+  "receiver": "4d7a70558da4c8e2",
+  "generation": 13,
+  "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+  "resident_lines": 4000,
+  "accelerators": [
+    {
+      "platform": "kvm",
+      "enrollment_status": 0,
+      "erase_status": 0,
+      "cache_blocks": 2,
+      "runs": [
+        {
+          "mode": "no-kick",
+          "loader": 31,
+          "handoff_lines": 4416,
+          "cycles": 1,
+          "progress_edits": 2
+        },
+        {
+          "mode": "command",
+          "loader": 31,
+          "handoff_lines": 4416,
+          "cycles": 1,
+          "progress_edits": 2
+        },
+        {
+          "mode": "settings",
+          "loader": 31,
+          "handoff_lines": 4416,
+          "cycles": 1,
+          "progress_edits": 2,
+          "init": 39
+        },
+        {
+          "mode": "calibrate",
+          "loader": 31,
+          "handoff_lines": 4416,
+          "cycles": 1,
+          "progress_edits": 2,
+          "init": 63
+        },
+        {
+          "mode": "runtime",
+          "loader": 35,
+          "handoff_lines": 4339,
+          "cycles": 2,
+          "progress_edits": 2,
+          "init": 63
+        },
+        {
+          "mode": "paging",
+          "loader": 38,
+          "handoff_lines": 4448,
+          "cycles": 2,
+          "progress_edits": 2,
+          "init": 63
+        },
+        {
+          "mode": "phy",
+          "loader": 40,
+          "handoff_lines": 4781,
+          "cycles": 2,
+          "progress_edits": 2,
+          "init": 63
+        },
+        {
+          "mode": "profile",
+          "loader": 41,
+          "handoff_lines": 4810,
+          "cycles": 2,
+          "progress_edits": 2,
+          "init": 63
+        },
+        {
+          "mode": "beacon-control",
+          "loader": 45,
+          "handoff_lines": 4892,
+          "cycles": 2,
+          "progress_edits": 2,
+          "init": 63
+        },
+        {
+          "mode": "beacon",
+          "loader": 45,
+          "handoff_lines": 4892,
+          "cycles": 2,
+          "progress_edits": 2,
+          "init": 63
+        },
+        {
+          "mode": "direct-control",
+          "loader": 46,
+          "handoff_lines": 4892,
+          "cycles": 2,
+          "progress_edits": 2,
+          "init": 63
+        },
+        {
+          "mode": "direct",
+          "loader": 46,
+          "handoff_lines": 4892,
+          "cycles": 2,
+          "progress_edits": 2,
+          "init": 63
+        },
+        {
+          "mode": "station",
+          "loader": 47,
+          "handoff_lines": 4860,
+          "cycles": 2,
+          "progress_edits": 2,
+          "init": 63
+        },
+        {
+          "mode": "aux",
+          "loader": 50,
+          "handoff_lines": 4866,
+          "cycles": 2,
+          "progress_edits": 2,
+          "init": 63
+        },
+        {
+          "mode": "associate-control",
+          "loader": 60,
+          "handoff_lines": 5244,
+          "cycles": 2,
+          "progress_edits": 2,
+          "init": 63
+        },
+        {
+          "mode": "associate",
+          "loader": 60,
+          "handoff_lines": 5244,
+          "cycles": 2,
+          "progress_edits": 2,
+          "init": 63
+        },
+        {
+          "mode": "authorize",
+          "loader": 64,
+          "handoff_lines": 5531,
+          "cycles": 2,
+          "progress_edits": 2,
+          "init": 63
+        }
+      ],
+      "all_screens_checked": true,
+      "all_restored": true,
+      "all_radio_cycles_off": true,
+      "alive_count": 0,
+      "retries": 0
+    },
+    {
+      "platform": "tcg",
+      "enrollment_status": 0,
+      "erase_status": 0,
+      "cache_blocks": 2,
+      "runs": [
+        {
+          "mode": "no-kick",
+          "loader": 31,
+          "handoff_lines": 4416,
+          "cycles": 1,
+          "progress_edits": 2
+        },
+        {
+          "mode": "command",
+          "loader": 31,
+          "handoff_lines": 4416,
+          "cycles": 1,
+          "progress_edits": 2
+        },
+        {
+          "mode": "settings",
+          "loader": 31,
+          "handoff_lines": 4416,
+          "cycles": 1,
+          "progress_edits": 2,
+          "init": 39
+        },
+        {
+          "mode": "calibrate",
+          "loader": 31,
+          "handoff_lines": 4416,
+          "cycles": 1,
+          "progress_edits": 2,
+          "init": 63
+        },
+        {
+          "mode": "runtime",
+          "loader": 35,
+          "handoff_lines": 4339,
+          "cycles": 2,
+          "progress_edits": 2,
+          "init": 63
+        },
+        {
+          "mode": "paging",
+          "loader": 38,
+          "handoff_lines": 4448,
+          "cycles": 2,
+          "progress_edits": 2,
+          "init": 63
+        },
+        {
+          "mode": "phy",
+          "loader": 40,
+          "handoff_lines": 4781,
+          "cycles": 2,
+          "progress_edits": 2,
+          "init": 63
+        },
+        {
+          "mode": "profile",
+          "loader": 41,
+          "handoff_lines": 4810,
+          "cycles": 2,
+          "progress_edits": 2,
+          "init": 63
+        },
+        {
+          "mode": "beacon-control",
+          "loader": 45,
+          "handoff_lines": 4892,
+          "cycles": 2,
+          "progress_edits": 2,
+          "init": 63
+        },
+        {
+          "mode": "beacon",
+          "loader": 45,
+          "handoff_lines": 4892,
+          "cycles": 2,
+          "progress_edits": 2,
+          "init": 63
+        },
+        {
+          "mode": "direct-control",
+          "loader": 46,
+          "handoff_lines": 4892,
+          "cycles": 2,
+          "progress_edits": 2,
+          "init": 63
+        },
+        {
+          "mode": "direct",
+          "loader": 46,
+          "handoff_lines": 4892,
+          "cycles": 2,
+          "progress_edits": 2,
+          "init": 63
+        },
+        {
+          "mode": "station",
+          "loader": 47,
+          "handoff_lines": 4860,
+          "cycles": 2,
+          "progress_edits": 2,
+          "init": 63
+        },
+        {
+          "mode": "aux",
+          "loader": 50,
+          "handoff_lines": 4866,
+          "cycles": 2,
+          "progress_edits": 2,
+          "init": 63
+        },
+        {
+          "mode": "associate-control",
+          "loader": 60,
+          "handoff_lines": 5244,
+          "cycles": 2,
+          "progress_edits": 2,
+          "init": 63
+        },
+        {
+          "mode": "associate",
+          "loader": 60,
+          "handoff_lines": 5244,
+          "cycles": 2,
+          "progress_edits": 2,
+          "init": 63
+        },
+        {
+          "mode": "authorize",
+          "loader": 64,
+          "handoff_lines": 5531,
+          "cycles": 2,
+          "progress_edits": 2,
+          "init": 63
+        }
+      ],
+      "all_screens_checked": true,
+      "all_restored": true,
+      "all_radio_cycles_off": true,
+      "alive_count": 0,
+      "retries": 0
+    }
+  ]
+}

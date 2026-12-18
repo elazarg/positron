@@ -30,8 +30,9 @@ If a connected mouse stays idle, unplug and reinsert the mouse once.
 
 Use **1–8** to pin a device, **0** to clear, **Tab** for performance
 and **Esc** to enter or leave local typing. The initial map has no
-previous timestamps, typed text or Wi-Fi results. The provisioned radio
-offers automatic pairing for the first 30 seconds. **F2** creates a fresh
+previous timestamps, typed text or Wi-Fi results. On the installed
+receiver `5a7f0298b0a05c99` the provisioned radio offers automatic
+audio pairing for the first 30 seconds. **F2** creates a fresh
 session and opens the private panel. Keep it off camera. Authentication
 or a 30-second timeout brings back the initial map. **Ctrl+Alt+Del**
 keeps the receiver local until F2. The [pairing commands](#boot-once)
@@ -39,16 +40,49 @@ and [progress writer](../../../protocols/progress.md) can then use this
 receiver. Hardware trials pinned to the earlier EFI still require that build.
 
 The [USB readback and checks](../../../bench/results/DISPLAYS.md#dashboard-boot)
-cover this exact build. Reproduce from a checkout containing `db35776`
-with the [pinned toolchain](#dedicated-screen). The guest checks use
-disposable signing keys. The last command builds the installation file
-using the existing controller signing key and leaves the USB untouched.
+describe that receiver. Use commit `6201ada` to reproduce it. The current
+build below uses the [new pairing method](#pair-on-the-dashboard).
+
+## Pair on the dashboard
+
+**Receiver `4d7a70558da4c8e2`, guest tested.** The provisioned ThinkPad
+can connect while the Predator shows the map. There is no timer, keypress
+or microphone in this path. Both devices must have their matching
+[provisioning file](../ble/README.md#audio-pairing). The existing
+`AUDIO.KEY` on the stick and `audio.key` on the controller serve both
+transports. Keep them private. Protect the USB stick like the operator.
+
+On Linux, create one private session file per boot. This command discovers
+one POSITRON receiver, derives the boot key from its public challenge
+and verifies a fresh status before saving the session.
+
+```sh
+session_dir="$(mktemp -d "$XDG_RUNTIME_DIR/positron.XXXXXXXX")"
+session="$session_dir/boot.key"
+uv run --no-project --with bleak==3.1.0 python -m harness.x86_ble --provisioned --save-key "$session" -c status
+uv run --no-project --with bleak==3.1.0 python -m harness.x86_touch "$session" version
+```
+
+Check for confirmed generation 13 with no trial or staged bytes. Keep
+using that file after a normal disconnect. On reboot or after F2, use
+a new file. The public challenge alone cannot authorize a command.
+Anyone with the provisioning file can pair while in range. Use
+**Ctrl+Alt+Del** to revoke control and remain local. **F2** deliberately
+changes the boot key, exits local takeover and opens the private
+recovery panel. The [audio procedure](#boot-once) and typed key remain
+available there. No fallback opens the microphone on its own.
+
+### Build and check the receiver
+
+Use a checkout containing `db35776` and the [pinned toolchain](#dedicated-screen).
+The guest tests use disposable signing and provisioning keys. The final
+command builds the installation file using the existing controller
+signing key and leaves the USB untouched.
 
 ```sh
 python3 -m unittest tests.test_touch_startup
 python3 -m tools.kloc --root gate/x86 --stage stage2
-python3 -m bench.touch_startup --accel kvm
-python3 -m bench.touch_startup --accel tcg
+python3 -m bench.touch_startup --accel both
 python3 -m tools.touch_startup
 ```
 
@@ -65,8 +99,8 @@ python3 -m bench.touch_startup --accel kvm --readback "$USB"
 python3 -m bench.touch_startup --accel tcg --readback "$USB"
 ```
 
-If the receiver stays on the pairing screen, inspect the version, public
-key and 1920 × 1080 mode. To recover the previous boot path, repeat the
+If the dashboard does not appear, press F2 for recovery and inspect
+the version, public key and 1920 × 1080 mode. To recover the previous boot path, repeat the
 replacement procedure with the verified `TOUCH1.EFI` as the source and
 follow the [original upload sequence](#dedicated-screen). The firmware,
 artwork, public key and audio provisioning stay in place in both cases.

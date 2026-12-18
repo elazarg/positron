@@ -5,7 +5,7 @@
 extern const u8 driver[], workspace[], layout[], with_pad[];
 extern void finish_pairing(void);
 static u8 descriptor[30];
-static u64 pairing, automatic;
+static u64 pairing;
 static runtime *desktop;
 static int launched, ready;
 
@@ -65,18 +65,10 @@ static int draw(void) {
  * newer release. Only confirm the dashboard after a complete frame. */
 int desktop_step(void) {
     if (keyboard_step()) {
-        automatic=0;
         pairing=ticks();
         return 1;
     }
-    if (local_only) return 0;
-    if (automatic) {
-        if (health.phase[0]=='O' || ticks()-automatic>=ms(30000)) {
-            automatic=0;
-            audio_stop();
-        } else audio_step(0);
-    }
-    if (live.trial || live.staged) return 0;
+    if (local_only || live.trial || live.staged) return 0;
     if (!launched) {
         launched=1;
         if (!live.enabled || live.generation!=1) return 0;
@@ -86,7 +78,6 @@ int desktop_step(void) {
         live.trial=0;
         desktop=active;
         pairing=0;
-        if (audio_enabled) automatic=ticks();
     } else if (pairing && active==desktop && live.generation==13 &&
                (health.phase[0]=='O' || ticks()-pairing>=ms(30000))) {
         pairing=0;

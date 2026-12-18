@@ -1,4 +1,4 @@
-"""Read-only radio and VT-d survey on the two measured touch receivers."""
+"""Read-only radio and VT-d survey on the measured touch receivers."""
 
 import argparse
 import asyncio
@@ -213,7 +213,7 @@ def parser(description):
         type=lambda value: value if value == "boot" else int(value),
         choices=(12, 13, "boot"),
         default=13,
-        help="guest dashboard generation or the current USB boot image",
+        help="guest dashboard generation or the current dashboard build",
     )
     return p
 

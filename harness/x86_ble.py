@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-from contextlib import contextmanager
 import getpass
 import hmac
 import os
@@ -14,12 +13,14 @@ import shlex
 import stat
 import struct
 import time
+from contextlib import contextmanager
 from dataclasses import dataclass
 from hashlib import sha256
 from pathlib import Path
 
 SERVICE = "50520971-a03a-4323-b25a-df4384126201"
 CHARACTERISTIC = SERVICE[:-1] + "2"
+CHALLENGE = b"POS1\x02"
 HEADER = struct.Struct("<IBBHHHI16s")
 STATES = ("empty", "ready", "yielded", "halted", "fault", "waiting")
 SYNC, BEGIN, APPEND, INSTALL, WRITE, READ, RUN, RESTART, TRY, CONFIRM, ABORT, WRITE_RUN = range(12)
@@ -351,6 +352,8 @@ class Bluetooth:
                 ack = not stream or bool(part[0] & 128)
                 await self.client.write_gatt_char(CHARACTERISTIC, part, response=ack)
             reply = bytes(await self.client.read_gatt_char(CHARACTERISTIC, use_cached=False))
+            if packet == CHALLENGE and len(reply) == 25:
+                return reply
             if len(reply) < 48 and (reply or stream):
                 raise ConnectionError("Incomplete Bluetooth reply")
             return reply
@@ -413,6 +416,28 @@ def private_key(path):
 def audio_path():
     config = os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config"
     return Path(config) / "positron/audio.key"
+
+
+def challenge_key(root, payload):
+    """The same 16-byte challenge and four-byte check travel by BLE or sound."""
+    if len(root) == 16 and len(payload) == 20:
+        nonce = payload[:16]
+        if hmac.compare_digest(payload[16:], tag(root, CHALLENGE + nonce)[:4]):
+            return tag(root, b"POS1\x01" + nonce)
+    return None
+
+
+async def provisioned_operator(link, root):
+    """Only a fresh signed status can confirm the boot key and the receiver."""
+    reply = await link.transfer(CHALLENGE)
+    if not reply.startswith(CHALLENGE):
+        raise ValueError("No provisioning challenge. Use F2 recovery or check the receiver")
+    key = challenge_key(root, reply[len(CHALLENGE):])
+    if key is None:
+        raise ValueError("Provisioning check failed")
+    op = Operator(link, key)
+    await op.request()
+    return op
 
 
 def ultrasonic_packets(spectrum, bins, sync):
@@ -481,10 +506,7 @@ def decode_tones(pcm, root, *, ultrasonic=False):
 
     def checked(data):
         packet = bytes((data.reshape(20, -1) @ weights).astype("u1"))
-        nonce = packet[:16]
-        if hmac.compare_digest(packet[16:], tag(root, b"POS1\x02" + nonce)[:4]):
-            return tag(root, b"POS1\x01" + nonce)
-        return None
+        return challenge_key(root, packet)
 
     # Try all alignments, allowing small differences in playback rate.
     for step in (8, 7.95, 8.05, 7.9, 8.1, 7.85, 8.15):
@@ -598,7 +620,9 @@ def camera_key(index):
 
 async def main(args):
     link = Bluetooth(args.address)
-    if args.key_file:
+    if args.provisioned:
+        root = private_key(args.provisioned)
+    elif args.key_file:
         key = private_key(args.key_file)
     elif args.audio:
         key = audio_key(args.audio)
@@ -606,18 +630,22 @@ async def main(args):
         key = camera_key(args.camera)
     else:
         key = bytes.fromhex(getpass.getpass("Private boot key on target: "))
-    if len(key) != 16:
+    if not args.provisioned and len(key) != 16:
         raise ValueError("Expected 32 hex digits")
-    op = Operator(link, key)
     try:
         await link.reconnect()
-        print(await op.request())
+        if args.provisioned:
+            op = await provisioned_operator(link, root)
+        else:
+            op = Operator(link, key)
+            await op.request()
+        print(op.state)
         if args.save_key:
             if os.name != "posix":
                 raise ValueError("Saving a key requires POSIX file permissions")
             flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
             with os.fdopen(os.open(args.save_key, flags, 0o600), "wb") as stream:
-                stream.write(key)
+                stream.write(op.key)
         for line in args.command:
             print(await command(op, line))
         while not args.command:
@@ -645,6 +673,10 @@ if __name__ == "__main__":
         "--camera", type=int, nargs="?", const=0, help="scan boot QR with camera N (default 0)"
     )
     parser.add_argument(
+        "--provisioned", type=Path, nargs="?", const=audio_path(),
+        help="use the shared provisioning key over Bluetooth without opening the microphone",
+    )
+    parser.add_argument(
         "--audio", type=Path, nargs="?", const=audio_path(),
         help="listen for F3 or F4 tones with PipeWire and a provisioned pairing key (Linux)",
     )
@@ -653,8 +685,8 @@ if __name__ == "__main__":
         "-c", "--command", action="append", default=[], help="run in order, then disconnect"
     )
     args = parser.parse_args()
-    if sum(x is not None for x in (args.camera, args.key_file, args.audio)) > 1:
-        parser.error("Choose one of --audio, --camera and --key-file")
+    if sum(x is not None for x in (args.camera, args.key_file, args.audio, args.provisioned)) > 1:
+        parser.error("Choose one of --provisioned, --audio, --camera and --key-file")
     try:
         asyncio.run(main(args))
     except (KeyboardInterrupt, EOFError):

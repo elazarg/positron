@@ -11,14 +11,14 @@ from tools import build_x86 as build
 from tools import kloc, live_x86, touch_observer, touch_receiver, x86_media
 
 OUTPUT = build.OUTPUT / "dashboard"
-STARTUP = ("touch/startup.c", "touch/pairing.c", "touch/bundle.S")
+STARTUP = ("touch/startup.c", "touch/pairing.c", "touch/challenge.c", "touch/bundle.S")
 DRIVER_SHA = "4f253b0303dc4710706c92fc796af4162c02a6bc9afd8ff967297ddaae9ad801"
 
 
 def scene(pad):
     """No saved snapshot, connection claim or invented clock on a new boot."""
     hardware = [
-        state.item("ble", "Bluetooth", "F2 to pair again", "active"),
+        state.item("ble", "Bluetooth", "F2 for recovery", "active"),
         state.item("cpu", "Processor", "Native x86-64", "active"),
         state.item("usb", "USB host", "xHCI / Bluetooth", "active"),
         state.item("keys", "Keyboard", "Esc for local pad", "detected"),
@@ -43,7 +43,7 @@ def scene(pad):
                 "operator": "Operator",
                 "now": "Running from USB",
                 "detail": "The dashboard works offline",
-                "next": "F2 to pair / Tab for performance",
+                "next": "Bluetooth ready / Tab for stats",
                 "beliefs": [
                     {
                         "state": "confirmed",
@@ -89,7 +89,7 @@ def layout_symbols(path):
 
 
 def line_count(counts):
-    """The archived receiver, all three startup inputs and distinct runtime sources."""
+    """The archived receiver, the startup inputs and distinct runtime sources."""
     base = json.loads(touch_observer.MANIFEST.read_text())
     current = {*STARTUP, *touch_observer.observer_sources(), "touch/control.c"}
     extra = sum(
@@ -106,6 +106,15 @@ def assemble(tmp, key):
     original = touch_receiver.rebuild(tmp)
     parts = {"layout": scene(False), "with_pad": scene(True)}
     inputs = {"receiver": sha256(original).hexdigest()}
+    # Only replace the initial call. The archived HCI loop still calls
+    # rekey() for local takeover and explicit F2 recovery.
+    console = tmp / "source/ble/console.c"
+    boot = b"    rekey();\n    radio_loop();"
+    source = console.read_bytes()
+    if source.count(boot) != 1:
+        raise ValueError("Unexpected boot key hook")
+    console.write_bytes(source.replace(boot, boot.replace(b"rekey", b"first_key")))
+    inputs["boot_console"] = sha256(console.read_bytes()).hexdigest()
     for unit in STARTUP:
         data = (build.SOURCE / unit).read_bytes()
         (tmp / "source" / unit).write_bytes(data)
@@ -132,7 +141,7 @@ def assemble(tmp, key):
     for name in ("layout", "with_pad"):
         inputs[name] = sha256(parts[name]).hexdigest()
     source_id = build.source_id(inputs)
-    if source_id != touch_observer.BOOT_SOURCE:
+    if source_id != touch_observer.PAIRED_SOURCE:
         raise ValueError(f"Review new dashboard receiver inputs ({source_id})")
     lines = line_count(kloc.count_tree(str(build.SOURCE)))
     if lines > kloc.BUDGETS["stage2"]:
@@ -148,6 +157,8 @@ def assemble(tmp, key):
         overrides={
             "ble/hci.c": ("ble/hci.c", ["-Dkeyboard_step=desktop_step"]),
             "ble/console.c": ("touch/pairing.c", []),
+            "ble/att.c": ("ble/att.c", ["-Dexchange=provisioned"]),
+            "ble/tones.c": ("touch/challenge.c", []),
             "touch/session.c": ("touch/startup.c", sizes),
         },
         additional=("touch/bundle.S",),

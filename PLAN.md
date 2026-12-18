@@ -82,8 +82,11 @@ the Predator ran generation 13 from a Bluetooth upload. The SanDisk now
 includes a [bootable dashboard](bench/results/DISPLAYS.md#dashboard-boot).
 KVM and TCG reached generation 13 without a peer. The [physical boot](bench/results/DISPLAYS.md#dashboard-on-the-predator)
 confirmed generation 13 after F2 pairing. The Intel panel was active,
-touchpad polling advanced and mouse discovery was waiting. Check local
-typing, pointer motion, the Wi-Fi card and pairing without a keypress.
+touchpad polling advanced and mouse discovery was waiting. The
+[Bluetooth pairing build](bench/results/DISPLAYS.md#bluetooth-pairing-on-the-dashboard)
+kept the map visible beyond 30 seconds and authenticated without audio
+in KVM and TCG. Install and verify it on the SanDisk when available.
+Check local typing, pointer motion, the Wi-Fi card and pairing on the Predator.
 Treat HDMI as optional. Keep the internal desktop, local input and Bluetooth
 control usable with no external monitor or a failed display probe. Check
 firmware monitor identification independently of active graphics modes
@@ -780,8 +783,9 @@ the user reported no clicks. After two missed frames we changed only the
 ThinkPad receiver, paired and verified three connections on the same boot.
 The [operator procedure](gate/x86/ble/README.md#audio-pairing) keeps a
 verified session private on the operator. F2 and reboot invalidate it.
-Keep QR, manual entry and audible F4 available. Pause further audio work
-unless pairing blocks a run.
+Use [Bluetooth pairing](gate/x86/touch/README.md#pair-on-the-dashboard)
+by default on a provisioned dashboard built with the new receiver.
+Retain F2 for deliberate recovery. The ordinary BLE image also has QR.
 
 **Where control stops.** The remote [program machine](gate/x86/ble/README.md#programming-model)
 can replace 4 KiB of checked code, retain 64 KiB of data and inspect selected

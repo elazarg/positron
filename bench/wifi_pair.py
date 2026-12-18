@@ -50,7 +50,7 @@ def bind(raw, offer):
 async def exchange(tmp, op, key, platform, *, forget=False):
     prior = await board.ready(op)
     check(
-        prior["receiver"] == touch_observer.BOOT_SOURCE and prior["generation"] == 13,
+        prior["receiver"] in touch_observer.BOOT_RECEIVERS and prior["generation"] == 13,
         "Need generation 13 USB boot",
     )
     src = Path(__file__)

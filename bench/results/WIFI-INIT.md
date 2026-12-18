@@ -143,7 +143,9 @@ give each count at the time of that run. Edits to conditional code
 can change the count without changing a given binary. The two PHY
 runs used version 39 for INIT records and 40 for runtime configuration.
 
-Repeat the [guest tests](x86-touch/wifi-boot-guests.json) with the ThinkPad toolchain and the pinned Intel
+Use commit `6201ada` for the [installed receiver in guests](x86-touch/wifi-boot-guests.json).
+The same commands exercise the [Bluetooth pairing build](x86-touch/wifi-pairing-guests.json)
+with the current checkout. Use the ThinkPad toolchain and the pinned Intel
 file installed. In a guest `screen_checked` includes changing the view
 and checking the selected device after the trial.
 
@@ -561,3 +563,20 @@ rehearsals with version 63, one calibration and thirteen runtime modes
 per accelerator. The guests have no matching radio. They check the
 handoff, shutdown and dashboard. The [controller tests](../../tests/test_wifi_board.py)
 cover a missing last report, a failed stop and a fallback stop request.
+
+
+## Guest trials with Bluetooth pairing
+
+Both accelerators entered the [new dashboard](DISPLAYS.md#bluetooth-pairing-on-the-dashboard)
+without F2. The [40 guest runs](x86-touch/wifi-pairing-guests.json)
+repeated the [USB procedure](#generation-13-from-usb), including the
+two-block cache test, enrollment, erasure and 17 loader modes on each
+accelerator. The guest used a fresh signing key on every boot. Every
+test checked the pixels after returning to the dashboard. All reported
+zero retries. No guest had a matching radio. No key was enrolled and
+no Wi-Fi traffic was sent. Version 64 was the last station build in
+this series.
+
+The new receiver adds six lines to each measured USB handoff. For
+example, version 63 now measures 4,261 lines. The installed receiver
+keeps its recorded source count and dashboard digest.

@@ -1,6 +1,7 @@
 """The Predator boot release, its readback and offline dashboard behavior."""
 
 import json
+import os
 import platform
 import shutil
 import struct
@@ -9,10 +10,95 @@ import tempfile
 import unittest
 from hashlib import sha256
 from pathlib import Path
+from unittest.mock import AsyncMock, Mock, patch
 
+from harness import x86_ble as ble
 from tools import build_x86, kloc, touch_observer, touch_startup
 
 EVIDENCE = touch_observer.MANIFEST.parent / "dashboard-boot.json"
+
+
+PAIRED = touch_observer.MANIFEST.parent / "dashboard-pairing.json"
+
+
+class ProvisionedTests(unittest.IsolatedAsyncioTestCase):
+    root = bytes(range(16))
+    nonce = bytes(reversed(root))
+    payload = nonce + ble.tag(root, ble.CHALLENGE + nonce)[:4]
+    challenge = ble.CHALLENGE + payload
+    key = ble.tag(root, b"POS1\x01" + nonce)
+
+    async def test_only_the_public_request_allows_a_short_reply(self):
+        link = ble.Bluetooth(None)
+        link.client = AsyncMock()
+        link.client.read_gatt_char.return_value = self.challenge
+        self.assertEqual(await link._exchange(ble.CHALLENGE), self.challenge)
+        link.client.write_gatt_char.assert_awaited_once_with(
+            ble.CHARACTERISTIC, b"\x80POS1\x02", response=True
+        )
+        link.client.read_gatt_char.assert_awaited_once_with(
+            ble.CHARACTERISTIC, use_cached=False
+        )
+        with self.assertRaises(ConnectionError):
+            await link._exchange(ble.encode(self.key, 0, ble.SYNC))
+        link.client.read_gatt_char.return_value = self.challenge[:-1]
+        with self.assertRaises(ConnectionError):
+            await link._exchange(ble.CHALLENGE)
+
+    async def test_no_key_or_signed_request_from_a_bad_challenge(self):
+        for reply in (
+            b"",
+            self.challenge[:-1],
+            b"POS1\x01" + self.payload,
+            self.challenge + b"x",
+            ble.CHALLENGE + bytes(20),
+        ):
+            link = AsyncMock()
+            link.transfer.return_value = reply
+            with self.assertRaises(ValueError):
+                await ble.provisioned_operator(link, self.root)
+            link.transfer.assert_awaited_once_with(ble.CHALLENGE)
+        self.assertIsNone(ble.challenge_key(bytes(15), self.payload))
+        self.assertIsNone(ble.challenge_key(bytes(16), self.payload))
+
+    @unittest.skipUnless(os.name == "posix", "private session files")
+    async def test_only_fresh_status_saves_a_session(self):
+        def reply(packet):
+            if packet == ble.CHALLENGE:
+                return self.challenge
+            self.assertEqual(packet[:7], bytes(7))
+            self.assertEqual(packet[-16:], ble.tag(self.key, b"Q" + packet[:-16]))
+            body = ble.HEADER.pack(1, 0, 0, 0, 0, 0, 0, bytes(16))
+            return body + ble.tag(self.key, b"R" + packet[-16:] + body)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root, saved = Path(tmp) / "root", Path(tmp) / "session"
+            root.write_bytes(self.root)
+            root.chmod(0o600)
+            args = Mock(
+                address=None, provisioned=root, save_key=saved, command=["status"]
+            )
+            link = AsyncMock(can_stream=False)
+            with (
+                patch.object(ble, "Bluetooth", return_value=link),
+                patch.object(ble, "audio_key") as mic,
+                patch.object(ble, "camera_key") as camera,
+                patch("builtins.print"),
+            ):
+                stale = reply(ble.encode(self.key, 0, ble.SYNC, data=bytes(16)))
+                link.transfer.side_effect = [self.challenge, stale]
+                with self.assertRaisesRegex(ValueError, "Unauthenticated"):
+                    await ble.main(args)
+                self.assertFalse(saved.exists())
+                link.close.assert_awaited_once()
+                link.transfer.side_effect = reply
+                await ble.main(args)
+                self.assertEqual(ble.private_key(saved), self.key)
+                with self.assertRaises(FileExistsError):
+                    await ble.main(args)
+                self.assertEqual(ble.private_key(root), self.root)
+                mic.assert_not_called()
+                camera.assert_not_called()
 
 
 class DashboardBootTests(unittest.TestCase):
@@ -24,13 +110,15 @@ class DashboardBootTests(unittest.TestCase):
             self.assertEqual(total, len(layout) - 6)
             self.assertLessEqual(total, 5504)
             self.assertIn(b"AWAITING REPORT", layout)
+            self.assertIn(b"F2 FOR RECOVERY", layout)
+            self.assertNotIn(b"F2 TO PAIR", layout)
             self.assertIn(b"MAP / LOCAL BOOT", layout)
             self.assertNotIn(b" UTC", layout)
             self.assertEqual(b"TOUCHPAD IDENTIFIED" in layout, pad)
             self.assertEqual(b"NO TOUCHPAD REPORT" in layout, not pad)
 
     def test_startup_budget_and_identity(self):
-        build = json.loads(EVIDENCE.read_text())["build"]
+        build = json.loads(PAIRED.read_text())["build"]
         counts = kloc.count_tree(str(build_x86.SOURCE))
         self.assertEqual(touch_startup.line_count(counts), build["lines"])
         self.assertLessEqual(build["lines"], kloc.BUDGETS["stage2"])
@@ -44,7 +132,47 @@ class DashboardBootTests(unittest.TestCase):
                 inputs[name],
                 sha256(touch_startup.scene(name == "with_pad")).hexdigest(),
             )
-        self.assertEqual(build_x86.source_id(inputs), touch_observer.BOOT_SOURCE)
+        self.assertEqual(build_x86.source_id(inputs), touch_observer.PAIRED_SOURCE)
+        self.assertEqual(build["receiver"], touch_observer.PAIRED_SOURCE)
+        original = json.loads(EVIDENCE.read_text())["build"]
+        self.assertEqual(original["receiver"], touch_observer.BOOT_SOURCE)
+        self.assertEqual(build_x86.source_id(original["inputs"]), original["receiver"])
+        for field in ("receiver", "driver", "workspace"):
+            self.assertEqual(inputs[field], original["inputs"][field])
+        self.assertIn("boot_console", inputs)
+
+    def test_provisioned_boot_without_a_pairing_window(self):
+        record = json.loads(PAIRED.read_text())
+        self.assertFalse(record["readback"])
+        build = record["build"]
+        guests = record["guests"]
+        self.assertEqual([g["accelerator"] for g in guests], ["kvm", "tcg"])
+        self.assertEqual(len({g["offline_panel_sha256"] for g in guests}), 1)
+        for row in guests:
+            self.assertEqual(row["efi_sha256"], build["efi_sha256"])
+            self.assertEqual(row["receiver"], build["receiver"])
+            self.assertEqual(row["digest"], touch_observer.GEN13_SHA)
+            self.assertEqual(
+                (row["generation"], row["trial"], row["staged"], row["frames"]),
+                (13, 0, 0, 1),
+            )
+            self.assertEqual(row["other_public_key_generation"], 1)
+            for field in (
+                "bluetooth_pairing_on_map",
+                "silent_after_30_seconds",
+                "speaker_on_f2",
+                "recovery_key_matches",
+                "wrong_root_refused",
+                "unprovisioned_refused",
+                "local_takeover_blocked_pairing",
+                "repeated_pairing_preserved_card",
+                "offline_tab_round_trip",
+                "local_pad_round_trip",
+                "f2_pairing",
+                "wifi_pin",
+                "wifi_edit_survived_reconnect",
+            ):
+                self.assertTrue(row[field], field)
 
     def test_both_guests_exercised_the_readback(self):
         record = json.loads(EVIDENCE.read_text())

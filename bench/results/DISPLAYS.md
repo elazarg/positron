@@ -204,7 +204,7 @@ pairing screen. With no peer, the map matched its initial pixels 31 seconds
 later. Ctrl+Alt+Del then left the map and showed no readable pairing key.
 
 Repeat the [guest and readback checks](../../gate/x86/touch/README.md#dashboard-boot)
-with the same toolchain. Disposable keys change the EFI digest. Neither
+at commit `6201ada` with the same toolchain. Disposable keys change the EFI digest. Neither
 guest had the Predator's I2C pad or wired mouse. A native test modeled a
 matching pad, a different product, a wake error and a refused frame.
 
@@ -240,3 +240,34 @@ To repeat after [pairing](../../gate/x86/touch/README.md#boot-once), use
 with `predator_screen probe`. Compare two `touch_control status` readings
 and `wired_mouse status`. The probe reads display registers and leaves
 brightness unchanged.
+
+## Bluetooth pairing on the dashboard
+
+On 18 December 2026 [KVM and TCG](x86-touch/dashboard-pairing.json)
+booted the same 105,984-byte EFI built with a disposable signing key.
+The [builder](../../tools/touch_startup.py) first reproduced the pinned
+receiver, redirected the initial key setup in its temporary copy, then
+checked the service and USB symbol offsets after linking. The signed
+driver and dashboard bodies match the installed generation 13 build.
+The new receiver is `4d7a70558da4c8e2` and uses 4,000 source lines.
+
+Run `python3 -m bench.touch_startup --accel both` with the [receiver
+toolchain](../../gate/x86/touch/README.md#build-and-check-the-receiver).
+A new disposable signing key changes the EFI digest. The test uses a
+modeled Bluetooth controller and reads the virtual speaker trace.
+
+* After the old 30-second deadline there were no speaker gate writes.
+  The authenticated controller connected over Bluetooth. The map pixels
+  matched the offline panel in both guests. The dashboard still reported
+  one frame and zero staged bytes.
+* A malformed request returned no challenge. The controller rejected
+  a different provisioning key. Pairing again on the same boot kept
+  the current Wi-Fi report. Local takeover refused the public request.
+* Explicit F2 recovery changed the boot key and enabled the speaker.
+  The typed and Bluetooth paths agreed on the new key. The map returned.
+* A second boot per accelerator with no provisioning file and a different
+  release public key refused the public challenge. F2 allowed a manual
+  connection to generation 1.
+
+The tests used no physical radio, microphone, USB readback, pad or mouse.
+The SanDisk and the running Predator still use `5a7f0298b0a05c99`.

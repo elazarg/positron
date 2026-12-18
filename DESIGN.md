@@ -675,6 +675,24 @@ without a pad. The original receiver remains a separate recovery file.
 Pairing and subsequent edits stay in RAM. Booting again starts the packaged
 version. The screen reports fresh local state until an operator sends updates.
 
+The [new dashboard receiver](gate/x86/touch/README.md#pair-on-the-dashboard)
+offers the existing public challenge over its Bluetooth characteristic.
+At startup it derives a volatile key without painting it or starting the
+speaker. Only a provisioned receiver outside local takeover answers
+the exact five bytes `POS1` followed by `02` hex. The reply echoes this
+prefix, the 16-byte public challenge and its four-byte check. Its nonzero
+status byte keeps it out of the authenticated activity path. Reading
+this value leaves the idle deadline, current sequence and receipt alone.
+The controller derives the same key locally and requires an authenticated
+answer to a fresh status request before saving a session.
+
+Any Bluetooth peer in range can request that public value while the
+receiver is available. Anyone with a copy of the provisioning key can
+pair. Key possession is the trust decision. No physical presence test
+is implied. Local takeover blocks the public request as well as ordinary
+commands. F2 changes the boot key and opens the manual and audio recovery
+panel. It does not change the provisioning key or the release signing key.
+
 The signed dashboard runs cooperatively in the runtime slot. Since
 generation 11 it stages one 5,504-byte command list. The displayed scene
 survives in the pixel cache and field table. The operator fills the buffer

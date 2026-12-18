@@ -138,7 +138,9 @@ the laptops exchanged public keys over Bluetooth. That link dropped
 during calibration, before the handshake. On a [fresh boot](bench/results/WIFI-INIT.md#calibration-after-restart)
 the Predator collected all 11 records and confirmed a local radio stop
 before returning the result. Wi-Fi cannot yet carry operator traffic.
-Wi-Fi experiments report handoffs above the 4,000-line target. The USB boot stays at 3,994 lines.
+Wi-Fi experiments report handoffs above the 4,000-line target. The installed
+USB boot uses 3,994 lines. The [Bluetooth pairing build](bench/results/DISPLAYS.md#bluetooth-pairing-on-the-dashboard)
+uses 4,000.
 
 The Predator runs the x86 loader on real hardware. The RISC-V gate runs
 in QEMU. A read-only observer now applies the RISC-V experiments' journal
@@ -248,13 +250,19 @@ python3 -m bench.ble_surface --accel tcg
 Use the **UEFI SanDisk** entry for the prepared stick labeled `POSITRON`.
 Expect [RUNTIME V13](gate/x86/touch/README.md#dashboard-boot) on the internal
 screen. Leave only the stick and the usual wired mouse attached during
-discovery. Tab changes views and Esc toggles local typing. Press F2 to
-[pair again](gate/x86/touch/README.md#boot-once) after the initial 30 seconds.
-Keep the private pairing screen off camera. The original receiver remains
-at `EFI/POSITRON/TOUCH1.EFI`.
+discovery. Tab changes views and Esc toggles local typing. The installed
+receiver still needs F2 to [pair again](gate/x86/touch/README.md#boot-once)
+after the first 30 seconds. Keep the private screen off camera.
+The original receiver remains at `EFI/POSITRON/TOUCH1.EFI`.
+
+The [new dashboard build](gate/x86/touch/README.md#pair-on-the-dashboard)
+uses Bluetooth for routine pairing. A provisioned ThinkPad can connect
+at any time on the map without a keypress or microphone. KVM and TCG
+passed. The SanDisk still carries the earlier receiver.
+
 The instructions below for the VM, QR and shell apply to the ordinary
 Bluetooth image backed up as `EFI/POSITRON/BLE4.EFI`.
-Both Bluetooth loaders repeat the [automatic pairing challenge](bench/results/X86-BLE.md#automatic-ultrasonic-pairing)
+The ordinary Bluetooth loader repeats the [automatic pairing challenge](bench/results/X86-BLE.md#automatic-ultrasonic-pairing)
 while waiting for an operator. On a
 provisioned pair, look for **AUTO 12S**. The [Predator paired without a
 keypress](bench/results/x86-ble/automatic/predator.json) on the second

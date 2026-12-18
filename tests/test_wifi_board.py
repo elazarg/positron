@@ -607,6 +607,33 @@ class Wifi(unittest.TestCase):
             if row["mode"] in load.RUNTIME:
                 self.assertTrue(row["first_translation_off"] and row["first_restored"])
 
+    def test_dashboard_pairing_guest_trials(self):
+        path = wifi_probe.RESULTS / "x86-touch/wifi-pairing-guests.json"
+        data = json.loads(path.read_text())
+        self.assertEqual(data["receiver"], touch_observer.PAIRED_SOURCE)
+        self.assertEqual(data["dashboard_sha256"], touch_observer.GEN13_SHA)
+        self.assertEqual([a["platform"] for a in data["accelerators"]], ["kvm", "tcg"])
+        for guest in data["accelerators"]:
+            self.assertTrue(
+                guest["all_restored"]
+                and guest["all_radio_cycles_off"]
+                and guest["all_screens_checked"]
+            )
+            self.assertFalse(
+                guest["enrollment_status"]
+                or guest["erase_status"]
+                or guest["retries"]
+                or guest["alive_count"]
+            )
+            self.assertEqual(guest["cache_blocks"], 2)
+            expected = ("no-kick", "command", *load.CONTINUE, *load.RUNTIME)
+            self.assertCountEqual([r["mode"] for r in guest["runs"]], expected)
+            for row in guest["runs"]:
+                self.assertEqual(row["progress_edits"], 2)
+                self.assertEqual(row["cycles"], 1 + (row["mode"] in load.RUNTIME))
+                if row["mode"] in (*load.RUNTIME, "calibrate"):
+                    self.assertEqual(row["init"], 63)
+
     def test_local_stop_on_restarted_predator(self):
         path = wifi_probe.RESULTS / "x86-touch/wifi-restart-physical.json"
         data = json.loads(path.read_text())
@@ -1191,6 +1218,7 @@ class Receiver(unittest.IsolatedAsyncioTestCase):
             (touch_observer.SOURCE, 12),
             (touch_observer.SOURCE, 13),
             (touch_observer.BOOT_SOURCE, 13),
+            (touch_observer.PAIRED_SOURCE, 13),
         ):
             row = {
                 "generation": generation,
@@ -1209,6 +1237,10 @@ class Receiver(unittest.IsolatedAsyncioTestCase):
             ("unknown", {}),
             (
                 touch_observer.BOOT_SOURCE,
+                {"generation": 12, "digest": touch_observer.GEN12_SHA},
+            ),
+            (
+                touch_observer.PAIRED_SOURCE,
                 {"generation": 12, "digest": touch_observer.GEN12_SHA},
             ),
             (touch_observer.BOOT_SOURCE, {"digest": "0" * 64}),

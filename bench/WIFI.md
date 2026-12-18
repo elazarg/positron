@@ -28,9 +28,10 @@ for the latest report. Bluetooth remains the control path.
 **18 December 2026. Use the installed generation 13 dashboard.**
 The Wi-Fi runner identifies both the receiver and the confirmed
 dashboard. The [USB boot](results/DISPLAYS.md#dashboard-on-the-predator)
-is `5a7f0298b0a05c99`. The original receiver is `972b8c7e5cd34114`.
-They support the same generation 13 dashboard and the same signed
-Wi-Fi trials. During bring-up, the runner [reports the source count](results/WIFI-INIT.md#receiver-compatibility)
+is `5a7f0298b0a05c99`. The [new build](../gate/x86/touch/README.md#pair-on-the-dashboard)
+is `4d7a70558da4c8e2`. The original receiver is `972b8c7e5cd34114`.
+They support the same generation 13 dashboard and signed Wi-Fi trials.
+Group enrollment requires one of the two USB dashboard receivers. During bring-up, the runner [reports the source count](results/WIFI-INIT.md#receiver-compatibility)
 even when it exceeds 4,000. Each program must still fit its 32 KiB bank.
 
 **17 December 2026. The radio's firmware answered its first command.
@@ -951,7 +952,7 @@ Neither mode joins a network or sends an application packet.
 
 Run the [existing setup and controls](#repeat-the-trials) on the Linux
 ThinkPad. Use `touch_control version` from the [pairing guide](../gate/x86/touch/README.md#boot-once)
-to check for confirmed generation 13 on either receiver above.
+to check for confirmed generation 13 on a supported receiver.
 The [original upload sequence](../gate/x86/touch/README.md#dedicated-screen)
 reaches that combination from the recovery receiver.
 Restore the firmware cache after a cold boot. Check the no-kick control,

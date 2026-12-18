@@ -125,11 +125,20 @@ def compile_trial(
     else:
         # Wi-Fi bring-up measures the whole handoff while work on size is deferred.
         check(wifi_receiver in touch_observer.DASHBOARD_RECEIVERS, "Wrong receiver")
-        if wifi_receiver == touch_observer.BOOT_SOURCE:
+        if wifi_receiver in touch_observer.BOOT_RECEIVERS:
             from tools import touch_startup
 
             check(dashboard_generation == 13, "Wrong boot dashboard")
-            lines += touch_startup.line_count(kloc.count_tree(str(build.SOURCE))) - base
+            if wifi_receiver == touch_observer.BOOT_SOURCE:
+                release = json.loads(
+                    (touch_observer.MANIFEST.parent / "dashboard-boot.json").read_text()
+                )["build"]
+                check(release["receiver"] == wifi_receiver, "Wrong boot release")
+                lines += release["lines"] - base
+            else:
+                lines += (
+                    touch_startup.line_count(kloc.count_tree(str(build.SOURCE))) - base
+                )
     compiler = build.compiler()
     subprocess.run(
         [
