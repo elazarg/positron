@@ -5,7 +5,8 @@
  * Linux v6.12 iwlwifi for this file, which was verified in RAM. */
 #include "wifi_live.h"
 
-#define PAGED (POS_VERSION == 38 || POS_VERSION == 40)
+#define APPLY_PHY (POS_VERSION == 40 || POS_VERSION == 41)
+#define PAGED (POS_VERSION == 38 || APPLY_PHY)
 enum { HW=0, INTA=2, FH=4, RESET=8, GP=9, IMAGE=1519568 };
 /* Offset in the file, address in the radio and bytes of each section. */
 #if POS_VERSION == 35 || PAGED
@@ -35,7 +36,10 @@ static u32 prph(u32 at) { csr[0x448/4]=(at&0xfffff)|3u<<24; return csr[0x450/4];
 #if PAGED
 static void poke(u32 at,u32 v) { csr[0x444/4]=(at&0xfffff)|3u<<24; csr[0x44c/4]=v; }
 #include "wifi_paging.h"
-#if POS_VERSION == 40
+#if POS_VERSION == 41
+#include "wifi_profile.h"
+#endif
+#if APPLY_PHY
 #include "wifi_phy.h"
 #endif
 #endif
@@ -139,7 +143,14 @@ int positron(struct service *api,u32 op,u32 n,u8 *dst,u32 size) {
     if (op==ACTION) return -1;
     if (op!=REPORT) return 0;
 #if PAGED
-#if POS_VERSION == 40
+#if POS_VERSION == 41
+    if (n==32 && size>=sizeof(profile)) {
+        if (!profile.stage && report.stage==4 && phy.stage==3) read_profile();
+        copy(dst,(const u8 *)&profile,sizeof(profile));
+        return sizeof(profile);
+    }
+#endif
+#if APPLY_PHY
     if (n==31 && size>=sizeof(phy)) {
         if (!phy.stage && report.stage==4 && paging.stage==4) configure_phy(api);
         copy(dst,(const u8 *)&phy,sizeof(phy));

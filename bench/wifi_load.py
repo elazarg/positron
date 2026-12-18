@@ -9,6 +9,7 @@ the write pointer at zero. --settings continues through the PHY and
 regulatory cache reads. --calibrate also requests INIT calibration.
 --runtime follows calibration with a fresh ring and a runtime ALIVE check.
 --paging sends the paging layout. --phy also applies the calibration records.
+--profile configures Bluetooth coexistence and reads current channel flags.
 """
 
 import asyncio
@@ -25,7 +26,9 @@ from bench.x86_ble import check
 INIT_SHA = "9e5b91d35e640e44c7893dcdcc6dfd43a8720001bd6c80bc96457869d4687c31"
 PAGING_SHA = "fe45cf50598a5f1b09e57786a7a67662b9744bc4258237cd7efb424c3d1618a8"
 PHY_SHA = "c126909fef340010c2037b038ce27fef00497dd79fa2c203e098e0ee1dc811aa"
-PAGED = ("paging", "phy")
+PROFILE_SHA = "7e53fee982d4f60daff32125cd8b43abdfabec8630893127df8a6efa9a749d40"
+APPLY_PHY = ("phy", "profile")
+PAGED = ("paging", *APPLY_PHY)
 RUNTIME = ("runtime", *PAGED)
 RUNTIME_SHA = "88e327ebed6ddaf8e5a20e2c07bfa41367a14a9a01aa897ed3438c502e51aa58"
 CONTINUE = ("settings", "calibrate")
@@ -402,6 +405,36 @@ def phy_ack(row):
     )
 
 
+async def profile_report(op):
+    names = (
+        "stage",
+        "replies",
+        "error",
+        "faults",
+        "last",
+        "length",
+        "status",
+        "country",
+        "source",
+        "count",
+        "valid_24",
+        "channel_36",
+    )
+    data = (await op.request(offset=32)).data
+    return dict(zip(names, struct.unpack("<12I", data), strict=True))
+
+
+def profile_ack(row):
+    return (
+        row["stage"] == 3
+        and row["replies"] == 2
+        and not (row["error"] or row["faults"])
+        and row["count"] in (39, 51)
+        and row["length"] == 16 + 4 * row["count"]
+        and row["status"] in (0, 1)
+    )
+
+
 async def feed(op, physical, mode=None, partial=None):
     # A caller's dictionary keeps what was collected if the cycle stops.
     result = {} if partial is None else partial
@@ -413,7 +446,9 @@ async def feed(op, physical, mode=None, partial=None):
     idle = load((await op.request(offset=24)).data)
     if not physical:
         check(idle["stage"] == 0, f"Acted without a radio {idle}")
-        if mode == "phy":
+        if mode == "profile":
+            check(not any((await profile_report(op)).values()), "Acted without a radio")
+        if mode in APPLY_PHY:
             check(not any((await phy_report(op)).values()), "Acted without a radio")
         if mode in PAGED:
             check(not any((await page_report(op)).values()), "Acted without a radio")
@@ -444,9 +479,12 @@ async def feed(op, physical, mode=None, partial=None):
             result["second"] = header((await op.request(offset=29)).data)
         if mode in PAGED and alive(seen, True) and seen["closed"] == 1:
             result["paging"] = await page_report(op)
-            if mode == "phy" and result["paging"]["stage"] == 4:
+            if mode in APPLY_PHY and result["paging"]["stage"] == 4:
                 reply = await phy_report(op)
                 result["phy"] = reply | {"passed": phy_ack(reply)}
+                if mode == "profile" and result["phy"]["passed"]:
+                    flags = await profile_report(op)
+                    result["profile"] = flags | {"passed": profile_ack(flags)}
         if mode and not runtime and alive(seen) and seen["closed"] == 2:
             page = 30 if mode == "command" else 31
             result["command"] = command_report(
@@ -493,7 +531,7 @@ async def observe(tmp, op, key, platform, bare=False, mode=None):
         and calibration["restored"]
     ):
         return calibration | {"runtime_skipped": True}
-    if platform == "physical" and mode == "phy":
+    if platform == "physical" and mode in APPLY_PHY:
         stop = init["stop"]
         if (
             stop["chains"],
@@ -535,7 +573,11 @@ async def cycle(tmp, op, key, platform, bare, mode):
         includes=(live, source.with_name("wifi_radio.h"), *queues),
     )
     if mode in PAGED:
-        version, expected = (40, PHY_SHA) if mode == "phy" else (38, PAGING_SHA)
+        version, expected = {
+            "profile": (41, PROFILE_SHA),
+            "phy": (40, PHY_SHA),
+            "paging": (38, PAGING_SHA),
+        }[mode]
         headers = (
             "wifi_runtime.h",
             "wifi_error.h",
@@ -543,8 +585,10 @@ async def cycle(tmp, op, key, platform, bare, mode):
             "wifi_scheduler.h",
             "wifi_paging.h",
         )
-        if mode == "phy":
+        if mode in APPLY_PHY:
             headers += ("wifi_phy.h",)
+        if mode == "profile":
+            headers += ("wifi_profile.h",)
     elif runtime:
         version, expected = 35, RUNTIME_SHA
         headers = ("wifi_runtime.h", "wifi_error.h")
@@ -664,12 +708,23 @@ def outcome(result, bare):
         return ("unknown", "DMA shutdown", "Stop unverified", "Keep pages reserved")
     if result.get("runtime_skipped"):
         return ("blocked", "Runtime skipped", "Check calibration", "Inspect records")
-    if result.get("mode") == "phy":
+    if result.get("mode") in APPLY_PHY:
         if (
             result["alive"]
             and result["load"].get("paging", {}).get("passed")
             and result["load"].get("phy", {}).get("passed")
         ):
+            if result["mode"] == "profile":
+                row = result["load"].get("profile", {})
+                if not row.get("passed"):
+                    return ("failed", "Radio profile", "Offline", "Inspect reply")
+                valid = bool(row["channel_36"] & 1)
+                return (
+                    "passed",
+                    "Radio profile",
+                    "Ch 36 valid. Offline" if valid else "Ch 36 off. Offline",
+                    "Check beacon" if valid else "Check channel",
+                )
             return (
                 "passed",
                 "PHY configured",
@@ -755,6 +810,7 @@ async def run(args):
                 "runtime": "INIT then runtime",
                 "paging": "Runtime paging",
                 "phy": "Apply calibration",
+                "profile": "Read radio profile",
             }.get(mode, "Bare control" if args.bare else "INIT trial"),
             "Predator" if platform == "physical" else "Guest without radio",
             "Check DMA stop",
@@ -800,6 +856,13 @@ if __name__ == "__main__":
         action="store_const",
         const="calibrate",
         help="also configure antennas and collect INIT calibration results",
+    )
+    options.add_argument(
+        "--profile",
+        dest="mode",
+        action="store_const",
+        const="profile",
+        help="after PHY setup, configure coexistence and query the current profile",
     )
     options.add_argument(
         "--phy",

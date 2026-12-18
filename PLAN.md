@@ -56,10 +56,12 @@ to the command page, giving the radio write access to that page yielded
 read. Keep the eight descriptor pages read-only. The installed USB
 dashboard ran the [full calibration and runtime test](bench/results/WIFI-INIT.md#generation-13-from-usb)
 twice, with all 13 runtime configuration replies and confirmed shutdown.
-The largest experimental handoff now measures 4,444 lines. Defer size
-work until the link works. Check current radio policy, coexistence with
-Bluetooth and passive reception of a known lab beacon next. A later
-connection test needs a stable Wi-Fi peer.
+Two [profile reads](bench/results/WIFI-INIT.md#current-radio-profile)
+confirmed the coexistence command and the default channel flags.
+The largest experimental handoff now measures 4,503 lines. Defer size
+work until the link works. Test passive reception of a known lab beacon
+with Bluetooth still connected. Channel 36 has active scanning disabled.
+A later connection test needs a stable Wi-Fi peer.
 Work on AC and battery readout and a disconnected
 local workspace in parallel. Windows associates the Philips HDMI monitor
 with the GTX 1660 Ti. The [display experiment](bench/results/DISPLAYS.md)

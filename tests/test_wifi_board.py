@@ -82,6 +82,7 @@ class Wifi(unittest.TestCase):
                 "wifi_runtime.c",
                 "wifi_paging.c",
                 "wifi_phy.c",
+                "wifi_profile.c",
                 "wifi_init.c",
                 "wifi_inspect.c",
                 "wifi_off.c",
@@ -461,6 +462,19 @@ class Wifi(unittest.TestCase):
         self.assertEqual(
             struct.unpack_from("<III", image, 1115988), (19, 241668, 0x1000000)
         )
+        # The profile command uses multi-source MCC, MPLUT and response v3.
+        pos, bits = 88, {}
+        while pos < len(image):
+            kind, size = struct.unpack_from("<II", image, pos)
+            if kind in (29, 30):
+                self.assertEqual(size, 8)
+                index, flags = struct.unpack_from("<II", image, pos + 8)
+                bits[kind] = bits.get(kind, 0) | flags << (32 * index)
+            pos += 8 + ((size + 3) & ~3)
+        self.assertTrue(bits[29] & (1 << 9))
+        self.assertTrue(bits[30] & (1 << 1))
+        self.assertTrue(bits[30] & (1 << 67))
+        self.assertFalse(bits[30] & (1 << 89))
 
     def test_usb_guest_rehearsals(self):
         data = json.loads(
@@ -537,6 +551,46 @@ class Wifi(unittest.TestCase):
             self.assertTrue(load.phy_ack(row["load"]["phy"]))
             self.assertEqual(row["card"]["now"], "PHY CONFIGURED")
             self.assertEqual(row["progress_edits"], 2)
+
+    def test_current_profile_on_usb_boot(self):
+        path = wifi_probe.RESULTS / "x86-touch/wifi-profile-physical.json"
+        data = json.loads(path.read_text())
+        self.assertEqual(data["receiver"], touch_observer.BOOT_SOURCE)
+        self.assertEqual(len(data["runs"]), 2)
+        for row in data["runs"]:
+            self.assertEqual(row["mode"], "profile")
+            self.assertEqual(row["builds"]["load"]["header_sha256"], load.PROFILE_SHA)
+            self.assertTrue(row["calibration"]["init"]["passed"])
+            for cycle in (row["calibration"], row):
+                self.assertTrue(cycle["stop_confirmed"] and cycle["translation_off"])
+                self.assertTrue(
+                    cycle["restored"] and cycle["view_selection_and_mouse_preserved"]
+                )
+                self.assertEqual(cycle["retries"], 0)
+                self.assertTrue(int(cycle["load"]["seen"]["gp"], 16) & (1 << 27))
+            self.assertTrue(load.page_ack(row["load"]["paging"]))
+            self.assertTrue(load.phy_ack(row["load"]["phy"]))
+            flags = row["load"]["profile"]
+            self.assertTrue(load.profile_ack(flags))
+            self.assertEqual((flags["country"], flags["source"]), (0x3030, 7))
+            self.assertEqual((flags["valid_24"], flags["channel_36"]), (0x1FFF, 0xF61))
+            self.assertEqual(row["progress_edits"], 2)
+            state, title, evidence, _ = load.outcome(row, False)
+            self.assertEqual(state, "passed")
+            self.assertEqual(row["card"]["now"], title.upper())
+            self.assertEqual(row["card"]["evidence"], evidence.upper())
+            for key, value in (
+                ("length", 219),
+                ("count", 0),
+                ("faults", 1),
+                ("status", 2),
+                ("replies", 1),
+                ("error", 6),
+            ):
+                self.assertFalse(load.profile_ack(flags | {key: value}))
+        cache = data["final_cache"]
+        self.assertTrue(cache["whole_verified"] and cache["restored"])
+        self.assertEqual((cache["matches"], cache["sent"]), (47, []))
 
     def test_load_table_matches_firmware(self):
         text = Path(load.__file__).with_suffix(".c").read_text()

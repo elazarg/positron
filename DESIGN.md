@@ -366,6 +366,10 @@ DMA mappings across the reset between INIT and runtime. The [runtime trial](benc
 temporarily aligns the cached firmware for read-only paging and restores
 the file only after a confirmed stop. Its hash checks the reversal.
 Runtime configuration uses only the records collected in this cycle.
+The [radio profile](bench/WIFI.md#current-radio-profile) comes from
+the Predator's running firmware. Keep the controller's own connection
+settings separate. Reading a valid channel flag grants no authority to
+initiate radio traffic.
 The dashboard reports command completion separately from network access.
 
 **Direct Bluetooth experiment.** The [shared x86 image](gate/x86/ble/README.md)

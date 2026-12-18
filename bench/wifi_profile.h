@@ -1,0 +1,23 @@
+/* Runtime radio policy. The pinned firmware advertises API bit 9,
+ * capability 67 (BT MPLUT), and no capability 89 (MCC response v4).
+ * GET_CURRENT asks for the firmware's profile without supplying a location.
+ * No command here selects a channel. */
+static struct {
+    u32 stage, replies, error, faults, last, length, status, country, source;
+    u32 count, valid_24, channel_36;
+} profile;
+
+static int profile_reply(const volatile u32 *data,u32 bytes) {
+    profile.length=bytes;
+    if (bytes<16) return 0;
+    profile.status=data[0];
+    profile.country=data[1]&0xffff;
+    profile.source=data[1]>>24;
+    u32 count=profile.count=data[3];
+    /* The two pre-6 GHz NVM lists both start with 1..14, 36. */
+    if ((count!=39 && count!=51) || bytes!=16+4*count) return 0;
+    for (u32 i=0;i<14;i++)
+        if (data[4+i]&1) profile.valid_24|=1u<<i;
+    profile.channel_36=data[4+14];
+    return profile.status<=1;
+}

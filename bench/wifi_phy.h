@@ -43,6 +43,19 @@ static u32 phy_descriptor(u32 n) {
         c[2]=0x330018;
         c[3]=0x0f0615db;
         c[4]=0x0f02958b;
+#if POS_VERSION == 41
+    } else if (n==14) {
+        /* Network coexistence, MPLUT, SYNC2SCO and high band retention. */
+        op=0x9b;
+        size=8;
+        c[2]=1;
+        c[3]=0x15;
+    } else if (n==15) {
+        op=0xc8;
+        size=28;
+        c[2]=0x105a5a; /* GET_CURRENT, ZZ */
+        for (u32 i=3;i<9;i++) c[i]=0;
+#endif
     } else {
         op=0x6c;
         const u8 *src=item[n-2];
@@ -83,6 +96,9 @@ static int phy_receive(u32 expected_reply) {
             if (h>>31) phy.events++;
             else {
                 if (ack || (h&~0x100u)!=expected_reply) return 4;
+#if POS_VERSION == 41
+                if (expected_reply==0xf00c8 && !profile_reply(r+at/4+2,len-4)) return 6;
+#endif
                 ack=1;
             }
             at+=(len+4+63)&~63u;
@@ -121,3 +137,20 @@ static void configure_phy(struct service *api) {
     }
     phy.stage=3;
 }
+
+#if POS_VERSION == 41
+static void read_profile(void) {
+    profile.stage=1;
+    for (u32 i=14;i<=15;i++) {
+        if (!phy_ready()) { profile.error=1; break; }
+        u32 reply=phy_descriptor(i);
+        csr[0x460/4]=i+1;
+        profile.error=phy_receive(reply);
+        if (profile.error) break;
+        profile.replies++;
+        profile.stage++;
+    }
+    profile.last=phy.last;
+    profile.faults=vtd[0x34/4];
+}
+#endif

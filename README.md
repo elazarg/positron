@@ -124,6 +124,9 @@ between the laptops. The [USB dashboard trials](bench/results/WIFI-INIT.md#gener
 completed calibration, started the runtime firmware and verified its
 paging reply. Twice, the radio acknowledged all 13 commands to apply
 the antenna settings, 11 calibration records and PHY configuration.
+Two [profile queries](bench/WIFI.md#current-radio-profile) confirmed that
+the radio accepts Bluetooth coexistence setup and reports channel 36
+as valid with active scanning disabled in its default world profile.
 Each trial reset the radio. No beacon, association or Wi-Fi traffic
 has been demonstrated. Wi-Fi experiments currently report handoffs
 above the 4,000-line target. The USB boot stays at 3,994 lines.

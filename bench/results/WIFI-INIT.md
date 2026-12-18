@@ -122,16 +122,17 @@ digest, signed release check and automatic rollback remain in force.
 | Cache | 15 | 4,065 |
 | Guard | 20 | 4,108 |
 | Ring | 30 | 4,207 |
-| INIT and version read | 31 | 4,301 |
-| Runtime startup | 35 | 4,224 |
-| Runtime with paging | 38 | 4,333 |
+| INIT and version read | 31 | 4,312 |
+| Runtime startup | 35 | 4,235 |
+| Runtime with paging | 38 | 4,344 |
 | Settings and calibration | 39 | 4,247 |
-| Runtime with paging and PHY | 40 | 4,444 |
+| Runtime with paging and PHY | 40 | 4,486 |
+| Runtime with coexistence and profile read | 41 | 4,503 |
 | Shutdown | 28 | 4,158 |
 
 Counts above use the final source tree. The [hardware reports](x86-touch/wifi-boot-physical.json)
 give each count at the time of that run. Edits to conditional code
-can change the count without changing a given binary. The two final
+can change the count without changing a given binary. The two PHY
 runs used version 39 for INIT records and 40 for runtime configuration.
 
 Repeat the [guest tests](x86-touch/wifi-boot-guests.json) with the ThinkPad toolchain and the pinned Intel
@@ -141,7 +142,7 @@ and checking the selected device after the trial.
 ```sh
 for accel in kvm tcg; do
   python3 -m bench.wifi_cache --dashboard boot --accel "$accel" --limit 2 --progress
-  for mode in no-kick command settings calibrate runtime paging phy; do
+  for mode in no-kick command settings calibrate runtime paging phy profile; do
     python3 -m bench.wifi_load --dashboard boot --accel "$accel" --"$mode" --progress
   done
 done
@@ -204,3 +205,29 @@ These are results from one USB boot. They do not establish which paged
 bytes the radio read, current channel permission, successful reception
 of a beacon, association, throughput or recovery from a hung device.
 No raw calibration records, private session data or firmware are included.
+
+## Current radio profile
+
+Two [further runs](x86-touch/wifi-profile-physical.json) on the same
+USB boot used [`--profile`](../WIFI.md#current-radio-profile). Each
+completed a fresh calibration, started the runtime and received the
+paging reply, 13 PHY replies, a Bluetooth coexistence acknowledgement
+and a 220-byte profile response. Both returned the same values.
+
+| Field | Result |
+|---|---|
+| Profile | 0x3030 (world code 00), source 7 (default), status 1 (unchanged) |
+| Channel entries | 51 |
+| Valid 2.4 GHz mask | 0x1fff, channels 1 through 13 |
+| Channel 36 flags | 0x0f61, valid with active scanning disabled |
+| PHY and profile faults | Zero |
+
+All four cycles confirmed stop, translation off, the dashboard digest
+and the same view, selection and mouse state, with zero retries.
+Card 6 showed `CH 36 VALID. OFFLINE`. The fresh Bluetooth connection
+verified all 47 cached blocks and the file digest without sending data
+blocks. KVM and TCG each checked both shutdowns and both dashboard
+updates with no radio. The [native replay](../../tests/native/wifi_profile.c)
+checks the fixed command bytes, a ring refill, a shared buffer and
+malformed replies. The profile describes firmware defaults. These tests
+did not observe a beacon or exercise Bluetooth alongside Wi-Fi traffic.

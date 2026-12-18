@@ -6,9 +6,10 @@
 Wi-Fi is offline.** On 18 December the [USB trials](results/WIFI-INIT.md#generation-13-from-usb)
 read the antenna and channel settings, collected all 11 calibration
 records and started the separate runtime image. The firmware acknowledged
-paging, antenna selection, each record and PHY configuration. The trial
-then reset the device. Press **6** for the latest report. Bluetooth
-remains the control path.
+paging, antenna selection, each record and PHY configuration. Two
+[profile trials](#current-radio-profile) then configured Bluetooth
+coexistence, read the world profile and reset the device. Press **6**
+for the latest report. Bluetooth remains the control path.
 
 **18 December 2026. Use the installed generation 13 dashboard.**
 The Wi-Fi runner identifies both the receiver and the confirmed
@@ -136,10 +137,10 @@ recorded cycles with zero retries.
 5. With the page writable the unit recorded no fault. The radio left
    one changed word in the page, at offset 12.
 
-**Next radio task.** Check the radio disable state, current regulatory
-policy and coexistence with Bluetooth before attempting passive reception
-of a known lab beacon. Retiring the pages of running firmware remains
-untested. The new USB boot repeated ALIVE and the first command with
+**Next radio task.** Verify passive reception of a known lab beacon
+while Bluetooth carries control traffic. Recheck the radio disable
+state and firmware flags in that cycle. Retiring the pages of running
+firmware remains untested. The new USB boot repeated ALIVE and the first command with
 an empty cache at entry. A verified power-off repeat of the full sequence
 remains open.
 
@@ -1071,6 +1072,40 @@ stop, translation off and `restored` in the runtime result. Verify
 `whole_verified` from the fresh connection. No command selects a channel
 or transmits application data. A reply confirms command completion only.
 The radio ends in reset.
+
+### Current radio profile
+
+Run with the [same cache and dashboard](#applying-calibration).
+The controller needs no network name, password or country setting.
+
+```sh
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_load --session "$session" --profile --progress
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_cache --session "$session" --limit 0
+```
+
+Version 41 repeats the full calibration and PHY sequence. After its
+13 replies, report 32 issues two fixed commands once, reusing the same
+transfer page. Slot 14 sends the [Bluetooth coexistence configuration](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/mvm/coex.c#L136-L176)
+with network mode 1 and module mask 0x15. Slot 15 follows the Intel
+driver's [current profile query](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/mvm/mac80211.c#L199-L206)
+with source 0x10 and code ZZ. The existing readiness check requires the
+hardware radio switch bit throughout the exchange.
+
+The [parser](wifi_profile.h) checks the matching reply's [version 3 layout](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/fw/api/nvm-reg.h#L308-L333)
+before the ring reposts the buffer. It accepts only status 0 or 1,
+an exact size and a known pre-6 GHz channel list length. It reports
+a validity mask for channels 1–14 and the flags for channel 36, entry
+14 counting from zero in both [channel lists](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/iwl-nvm-parse.c#L77-L94).
+The [valid and active scan bits](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/iwl-nvm-parse.c#L143-L174)
+are independent. In the [two measurements](results/WIFI-INIT.md#current-radio-profile)
+bit 0 was set and bit 3 clear for channel 36. No command in the
+trial selects a channel, requests a scan or joins a network.
+
+Require `mode=profile`, `calibration.init.passed`, `load.paging.passed`,
+`load.phy.passed`, `load.profile.passed` and both replies. Check
+`stop_confirmed`, `translation_off` and `restored` in **both** cycles,
+then `whole_verified` on the fresh connection. Card 6 reports whether
+the firmware marked channel 36 valid and keeps the link status offline.
 
 ### Repeat the trials
 
