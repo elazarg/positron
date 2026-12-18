@@ -13,6 +13,7 @@ regulatory cache reads. --calibrate also requests INIT calibration.
 --beacon checks for the current lab router's beacon on channel 36.
 --beacon-control uses the same passive request with an impossible match.
 --direct and --direct-control use the ThinkPad's group owner on channel 1.
+--station adds and removes an unassociated station without sending a frame.
 """
 
 import asyncio
@@ -31,7 +32,9 @@ INIT_SHA = "9e5b91d35e640e44c7893dcdcc6dfd43a8720001bd6c80bc96457869d4687c31"
 PAGING_SHA = "fe45cf50598a5f1b09e57786a7a67662b9744bc4258237cd7efb424c3d1618a8"
 PHY_SHA = "c126909fef340010c2037b038ce27fef00497dd79fa2c203e098e0ee1dc811aa"
 PROFILE_SHA = "7e53fee982d4f60daff32125cd8b43abdfabec8630893127df8a6efa9a749d40"
-PROFILE = ("profile", *beacon.MODES)
+STATION_SHA = "83c05cd283245e74216ae81aa521dc6d04c4c0d749cf95c237cfe2bbc9b8698a"
+CHANNEL_ONE = ("station", *beacon.DIRECT)
+PROFILE = ("profile", "station", *beacon.MODES)
 APPLY_PHY = ("phy", *PROFILE)
 PAGED = ("paging", *APPLY_PHY)
 RUNTIME = ("runtime", *PAGED)
@@ -442,6 +445,35 @@ def profile_ack(row):
     )
 
 
+async def station_report(op):
+    names = (
+        "stage",
+        "sent",
+        "replies",
+        "error",
+        "faults",
+        "cause",
+        "elapsed_us",
+        "bound",
+        "unbound",
+        "last",
+        "lmac_error",
+        "umac_error",
+    )
+    data = (await op.request(offset=34)).data
+    return dict(zip(names, struct.unpack("<12I", data), strict=True))
+
+
+def station_ack(row):
+    return (
+        row["stage"] == 3
+        and row["sent"] == row["replies"] == 6
+        and row["bound"] == row["unbound"] == 1
+        and not (row["error"] or row["faults"] or row["cause"] & 0x22000000)
+        and not (row["lmac_error"] or row["umac_error"])
+    )
+
+
 async def feed(op, physical, mode=None, partial=None):
     # A caller's dictionary keeps what was collected if the cycle stops.
     result = {} if partial is None else partial
@@ -453,10 +485,12 @@ async def feed(op, physical, mode=None, partial=None):
     idle = load((await op.request(offset=24)).data)
     if not physical:
         check(idle["stage"] == 0, f"Acted without a radio {idle}")
+        if mode == "station":
+            check(not any((await station_report(op)).values()), "Acted without a radio")
         if mode in beacon.MODES:
             check(not any((await beacon.report(op)).values()), "Acted without a radio")
         if mode in PROFILE:
-            flags = await profile_report(op, mode in beacon.DIRECT)
+            flags = await profile_report(op, mode in CHANNEL_ONE)
             check(not any(flags.values()), "Acted without a radio")
         if mode in APPLY_PHY:
             check(not any((await phy_report(op)).values()), "Acted without a radio")
@@ -493,10 +527,13 @@ async def feed(op, physical, mode=None, partial=None):
                 reply = await phy_report(op)
                 result["phy"] = reply | {"passed": phy_ack(reply)}
                 if mode in PROFILE and result["phy"]["passed"]:
-                    flags = await profile_report(op, mode in beacon.DIRECT)
+                    flags = await profile_report(op, mode in CHANNEL_ONE)
                     result["profile"] = flags | {"passed": profile_ack(flags)}
                     if mode in beacon.MODES and result["profile"]["passed"]:
                         result["beacon"] = await beacon.report(op)
+                    if mode == "station" and result["profile"]["passed"]:
+                        reply = await station_report(op)
+                        result["station"] = reply | {"passed": station_ack(reply)}
         if mode and not runtime and alive(seen) and seen["closed"] == 2:
             page = 30 if mode == "command" else 31
             result["command"] = command_report(
@@ -588,6 +625,7 @@ async def cycle(tmp, op, key, platform, bare, mode):
         version, expected = {
             **dict.fromkeys(beacon.ROUTER, (45, beacon.TEMPLATE)),
             **dict.fromkeys(beacon.DIRECT, (46, beacon.DIRECT_TEMPLATE)),
+            "station": (47, STATION_SHA),
             "profile": (41, PROFILE_SHA),
             "phy": (40, PHY_SHA),
             "paging": (38, PAGING_SHA),
@@ -605,6 +643,8 @@ async def cycle(tmp, op, key, platform, bare, mode):
             headers += ("wifi_profile.h",)
         if mode in beacon.MODES:
             headers += ("wifi_beacon.h",)
+        if mode == "station":
+            headers += ("wifi_station.h",)
     elif runtime:
         version, expected = 35, RUNTIME_SHA
         headers = ("wifi_runtime.h", "wifi_error.h")
@@ -751,6 +791,18 @@ def outcome(result, bare):
                     return beacon.outcome(
                         result["load"].get("beacon", {}), result["mode"]
                     )
+                if result["mode"] == "station":
+                    station = result["load"].get("station", {})
+                    if station.get("passed"):
+                        return (
+                            "passed",
+                            "Station tested",
+                            "6 replies. Offline",
+                            "Check TX queue",
+                        )
+                    if station.get("stage") == 1:
+                        return ("blocked", "Channel 1", "Offline", "Check radio flags")
+                    return ("failed", "Station setup", "Offline", "Inspect replies")
                 valid = bool(row["channel_36"] & 1)
                 return (
                     "passed",
@@ -846,6 +898,7 @@ async def run(args):
                 "profile": "Read radio profile",
                 "beacon": "Listen on ch 36",
                 "beacon-control": "Beacon control",
+                "station": "Test station",
                 "direct": "Hear ThinkPad",
                 "direct-control": "Direct control",
             }.get(mode, "Bare control" if args.bare else "INIT trial"),
@@ -893,6 +946,13 @@ if __name__ == "__main__":
         action="store_const",
         const="calibrate",
         help="also configure antennas and collect INIT calibration results",
+    )
+    options.add_argument(
+        "--station",
+        dest="mode",
+        action="store_const",
+        const="station",
+        help="add, bind and remove an unassociated managed station on channel 1",
     )
     options.add_argument(
         "--direct",

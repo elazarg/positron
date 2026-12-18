@@ -71,7 +71,7 @@ but has yet to send a Wi-Fi frame.
    or a one-time preload on a prepared USB boot. The ordinary touch loader does
    not import the operator image's Wi-Fi file. Keep the code update path
    separate from bulk data. The largest Wi-Fi handoff
-   [measures 4,659 lines](../../bench/results/WIFI-INIT.md#generation-13-from-usb)
+   [measures 4,714 lines](../../bench/results/WIFI-INIT.md#generation-13-from-usb)
    on the USB boot. Keep reporting this cost while developing the link.
 3. **Prove recovery before letting the radio move data.** The
    [Predator survey](../../bench/WIFI.md#placing-every-function) placed
@@ -114,9 +114,9 @@ but has yet to send a Wi-Fi frame.
    returned world defaults after the coexistence command. The Predator
    [received the lab router's beacons](../../bench/WIFI.md#one-router-beacon)
    and then the ThinkPad’s group while Bluetooth carried the test commands
-   and results. Verify a full
-   power-off repeat. Respect radio disable state
-   and the permitted channels before transmission.
+   and results. The firmware then [bound and released a station](../../bench/WIFI.md#unassociated-station)
+   twice. Verify a full power-off repeat. Respect radio disable state
+   and permitted channels before transmission.
 5. **Send one useful message.** Associate with the protected lab group.
    Use a private application datagram over the local link, starting with
    one authenticated challenge and reply. No dependency on DHCP, TCP,

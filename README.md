@@ -129,8 +129,9 @@ the radio accepts Bluetooth coexistence setup and reports channel 36
 as valid with active scanning disabled in its default world profile.
 The Predator then [received beacons from the lab router](bench/WIFI.md#one-router-beacon)
 on channel 36 and [directly from the ThinkPad](bench/WIFI.md#direct-thinkpad-group)
-on channel 1. Each trial reset the radio. The Predator has yet to
-transmit, associate or transfer data over Wi-Fi. Wi-Fi experiments currently report handoffs
+on channel 1. The firmware [created and released an unassociated station](bench/WIFI.md#unassociated-station)
+twice. Each trial reset the radio. Wi-Fi transmission, association
+and data transfer are untested. Wi-Fi experiments report handoffs
 above the 4,000-line target. The USB boot stays at 3,994 lines.
 
 The Predator runs the x86 loader on real hardware. The RISC-V gate runs

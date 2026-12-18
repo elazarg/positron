@@ -56,6 +56,10 @@ static u32 phy_descriptor(u32 n) {
         c[2]=0x105a5a; /* GET_CURRENT, ZZ */
         for (u32 i=3;i<9;i++) c[i]=0;
 #endif
+#if STATION
+    } else if (n>=16 && n<=21) {
+        op=station_command(c+2,n,&size);
+#endif
 #if BEACON
     } else if (n==16 || n==17) {
         op=n==16 ? 0xc : 0xd;
@@ -114,6 +118,10 @@ static int phy_receive(u32 expected_reply) {
                 if (ack || (h&~0x100u)!=expected_reply) return 4;
 #if PROFILE
                 if (expected_reply==0xf00c8 && !profile_reply(r+at/4+2,len-4)) return 6;
+#endif
+#if STATION
+                if ((expected_reply&255)==0x2b &&
+                    !binding_reply(expected_reply,r+at/4+2,len-4)) return 8;
 #endif
 #if BEACON
                 if (expected_reply==0x11000d) beacon.ack=1;
@@ -201,5 +209,37 @@ static void listen_once(struct service *api) {
         csr[0x40c/4]=0x8800c8;
         beacon.umac_error=csr[0x41c/4];
     }
+}
+#endif
+
+#if STATION
+static void station_cycle(void) {
+    station.stage=1;
+    if (profile.stage!=3 || profile.faults || profile.error ||
+        profile.country!=0x3030 || profile.source!=7 || profile.count!=51 ||
+        !(profile.valid_24&1) || profile.channel_1!=0x34b) return;
+    u64 start=ticks();
+    station.stage=2;
+    for (u32 n=16;n<=21;n++) {
+        if (!phy_ready()) { station.error=1; break; }
+        u32 reply=phy_descriptor(n);
+        station.sent++;
+        csr[0x460/4]=n+1;
+        station.error=phy_receive(reply);
+        if (station.error) break;
+        station.replies++;
+    }
+    station.elapsed_us=(ticks()-start)*1000/tick;
+    station.last=phy.last;
+    station.faults=vtd[0x34/4];
+    station.cause=csr[INTA];
+    if ((station.cause&(1u<<25)) && phy_ready()) {
+        csr[0x40c/4]=0x813a34;
+        station.lmac_error=csr[0x41c/4];
+        csr[0x40c/4]=0x8800c8;
+        station.umac_error=csr[0x41c/4];
+    }
+    if (station.replies==6 && station.bound && station.unbound &&
+        !station.faults && !(station.cause&0x22000000)) station.stage=3;
 }
 #endif

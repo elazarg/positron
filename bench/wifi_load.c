@@ -5,9 +5,10 @@
  * Linux v6.12 iwlwifi for this file, which was verified in RAM. */
 #include "wifi_live.h"
 
+#define STATION (POS_VERSION == 47)
 #define DIRECT (POS_VERSION == 46)
 #define BEACON (POS_VERSION == 45 || DIRECT)
-#define PROFILE (POS_VERSION == 41 || BEACON)
+#define PROFILE (POS_VERSION == 41 || BEACON || STATION)
 #define APPLY_PHY (POS_VERSION == 40 || PROFILE)
 #define PAGED (POS_VERSION == 38 || APPLY_PHY)
 enum { HW=0, INTA=2, FH=4, RESET=8, GP=9, IMAGE=1519568 };
@@ -41,6 +42,9 @@ static void poke(u32 at,u32 v) { csr[0x444/4]=(at&0xfffff)|3u<<24; csr[0x44c/4]=
 #include "wifi_paging.h"
 #if PROFILE
 #include "wifi_profile.h"
+#endif
+#if STATION
+#include "wifi_station.h"
 #endif
 #if BEACON
 #include "wifi_beacon.h"
@@ -149,6 +153,14 @@ int positron(struct service *api,u32 op,u32 n,u8 *dst,u32 size) {
     if (op==ACTION) return -1;
     if (op!=REPORT) return 0;
 #if PAGED
+#if STATION
+    if (n==34 && size>=sizeof(station)) {
+        if (!station.stage && report.stage==4 && profile.stage==3) station_cycle();
+        copy(dst,(const u8 *)&station,sizeof(station));
+        return sizeof(station);
+    }
+    if (station.stage && (n==26 || n==28 || n==29)) return -1;
+#endif
 #if BEACON
     if (n==33 && size>=sizeof(beacon)) {
         if (!beacon.stage && report.stage==4 && profile.stage==3) listen_once(api);
@@ -199,6 +211,8 @@ int positron(struct service *api,u32 op,u32 n,u8 *dst,u32 size) {
         quiet();
 #if BEACON
         if (report.stage==5 && beacon.stage) clear_receive();
+#elif STATION
+        if (report.stage==5 && station.stage) clear_receive();
 #endif
 #if PAGED
         if (report.stage==5 && paging.mapped) {

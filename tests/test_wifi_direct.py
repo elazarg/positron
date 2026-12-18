@@ -196,11 +196,36 @@ class Group(unittest.TestCase):
             with self.assertRaises(ValueError):
                 beacon.peer_address("direct-control")
 
+    def check_radio_runs(self, data):
+        self.assertEqual(data["receiver"], touch_observer.BOOT_SOURCE)
+        for row in data["runs"]:
+            self.assertEqual(row["progress_edits"], 2)
+            for cycle in (row["calibration"], row):
+                self.assertTrue(cycle["alive"] and cycle["stop_confirmed"])
+                self.assertTrue(cycle["translation_off"] and cycle["restored"])
+                self.assertTrue(cycle["view_selection_and_mouse_preserved"])
+                self.assertEqual((cycle["retries"], cycle["off"]), (0, "yes"))
+            self.assertTrue(row["calibration"]["init"]["passed"])
+            report = row["load"]
+            self.assertTrue(load.page_ack(report["paging"]))
+            self.assertTrue(load.phy_ack(report["phy"]))
+            self.assertTrue(load.profile_ack(report["profile"]))
+            self.assertEqual(report["profile"]["channel_1"], 0x34B)
+            state, title, evidence, _ = load.outcome(row, False)
+            self.assertEqual(state, "passed")
+            self.assertEqual(row["card"]["now"], title.upper())
+            self.assertEqual(row["card"]["evidence"], evidence.upper())
+        cache = data["final_cache"]
+        self.assertTrue(cache["whole_verified"] and cache["restored"])
+        self.assertEqual(
+            (cache["matches"], cache["sent"], cache["retries"]), (47, [], 0)
+        )
+
     def test_direct_evidence(self):
         data = json.loads(
             (wifi_probe.RESULTS / "x86-touch/wifi-direct-physical.json").read_text()
         )
-        self.assertEqual(data["receiver"], touch_observer.BOOT_SOURCE)
+        self.check_radio_runs(data)
         owner = data["owner"]
         self.assertEqual((owner["ready_mhz"], owner["uplink_mhz"]), (2412, 5180))
         self.assertEqual(owner["first_attempt"]["active_ms"], 0)
@@ -217,17 +242,7 @@ class Group(unittest.TestCase):
         )
         self.assertEqual([r["load"]["beacon"]["matched"] for r in rows], [1, 0, 3])
         for row in rows:
-            for cycle in (row["calibration"], row):
-                self.assertTrue(cycle["alive"] and cycle["stop_confirmed"])
-                self.assertTrue(cycle["translation_off"] and cycle["restored"])
-                self.assertTrue(cycle["view_selection_and_mouse_preserved"])
-                self.assertEqual((cycle["retries"], cycle["off"]), (0, "yes"))
-            self.assertTrue(row["calibration"]["init"]["passed"])
             report = row["load"]
-            self.assertTrue(load.page_ack(report["paging"]))
-            self.assertTrue(load.phy_ack(report["phy"]))
-            self.assertTrue(load.profile_ack(report["profile"]))
-            self.assertEqual(report["profile"]["channel_1"], 0x34B)
             self.assertEqual(
                 report["build"]["template_header_sha256"], beacon.DIRECT_TEMPLATE
             )
@@ -235,13 +250,20 @@ class Group(unittest.TestCase):
             self.assertFalse(
                 beacon.passed(report["beacon"] | {"same_group": False}, row["mode"])
             )
-            self.assertEqual(row["progress_edits"], 2)
-            state, title, evidence, _ = load.outcome(row, False)
-            self.assertEqual(state, "passed")
-            self.assertEqual(row["card"]["now"], title.upper())
-            self.assertEqual(row["card"]["evidence"], evidence.upper())
-        cache = data["final_cache"]
-        self.assertTrue(cache["whole_verified"] and cache["restored"])
-        self.assertEqual(
-            (cache["matches"], cache["sent"], cache["retries"]), (47, [], 0)
+
+    def test_station_evidence(self):
+        data = json.loads(
+            (wifi_probe.RESULTS / "x86-touch/wifi-station-physical.json").read_text()
         )
+        self.check_radio_runs(data)
+        self.assertEqual(len(data["runs"]), 2)
+        for row in data["runs"]:
+            self.assertEqual(row["mode"], "station")
+            report = row["load"]
+            self.assertEqual(report["build"]["header_sha256"], load.STATION_SHA)
+            result = report["station"]
+            self.assertTrue(load.station_ack(result) and result["passed"])
+            for field in ("sent", "replies", "stage", "bound", "unbound"):
+                self.assertFalse(load.station_ack(result | {field: 0}))
+            for field in ("error", "faults", "cause", "lmac_error", "umac_error"):
+                self.assertFalse(load.station_ack(result | {field: 1 << 25}))

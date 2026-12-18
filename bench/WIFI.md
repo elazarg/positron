@@ -2,8 +2,8 @@
 
 ## Current status and immediate goal
 
-**The Predator heard the ThinkPad directly on channel 1. Wi-Fi is
-offline.** The [direct test](#direct-thinkpad-group) matched the
+**The Predator heard the ThinkPad on channel 1 and tested an
+[unassociated station](#unassociated-station). Wi-Fi is offline.** The [direct test](#direct-thinkpad-group) matched the
 ThinkPad twice with a negative control in between. The earlier
 [router test](#one-router-beacon) used channel 36. All ended with
 the Predator radio in reset. On 18 December the [USB trials](results/WIFI-INIT.md#generation-13-from-usb)
@@ -140,8 +140,8 @@ recorded cycles with zero retries.
 5. With the page writable the unit recorded no fault. The radio left
    one changed word in the page, at offset 12.
 
-**Next radio task.** Prepare an unassociated station and a transmit
-queue for the [direct group](#direct-thinkpad-group). Keep Bluetooth
+**Next radio task.** Prepare a transmit queue for the
+[direct group](#direct-thinkpad-group). Keep Bluetooth
 as the control link. Check the radio disable state,
 the local rules, current firmware profile and intended peer before
 any transmission. Retiring the pages of running
@@ -1413,3 +1413,39 @@ The phone may report no IP address or Internet and remember the expired
 network. Forget it on the phone if needed. The owner checks port
 authorization only. It does not identify the phone or prove that a
 Predator station can join.
+
+### Unassociated station
+
+Use the same [Bluetooth session, USB dashboard and verified cache](#repeat-the-trials).
+The ThinkPad group can be off. Run twice and check shutdown after each.
+
+```sh
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_load --session "$session" --station --progress
+```
+
+Version 47 [creates three resources](wifi_station.h) in the running
+firmware and removes them in reverse order. First it sets up a 20 MHz
+channel 1 PHY. Then it adds a managed station with a temporary local
+address and no association. Finally it binds the station to the PHY.
+There is no remote peer, data queue or request to transmit.
+The trial requires the measured world profile and channel 1 flags
+`0x34b`. The [command loop](wifi_phy.h) checks radio enable and DMA
+state while waiting up to 200 ms for each reply. Both binding replies
+must carry a four-byte zero status. The listener and station trials
+suppress raw buffer reports and clear the receive pages after a
+confirmed stop.
+
+For the layouts see Linux v6.12 iwlwifi's [PHY command](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/fw/api/phy-ctxt.h#L106-L136),
+[station context](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/fw/api/mac.h#L321-L351)
+and [binding status check](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/mvm/binding.c#L21-L68).
+The [firmware test](../tests/test_wifi_board.py) checks the pinned
+image for command versions 2, 4 and 1 respectively. Capability 48
+selects eight-byte channel information. Capability 39 is absent,
+so the binding uses the 24-byte layout.
+
+Require `load.station.passed`, six commands and six replies,
+`bound=1`, `unbound=1` and no firmware or remapping errors.
+Both calibration and runtime must report confirmed stop, translation
+off and dashboard restoration. The report on card 6 reads
+`STATION TESTED` and `6 REPLIES. OFFLINE`. See the
+[two hardware results](results/WIFI-INIT.md#unassociated-station).

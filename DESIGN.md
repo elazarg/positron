@@ -381,6 +381,11 @@ checks that interface's role, channel and address at both ends of the
 trial. A matching beacon indicates reception only. The dashboard must
 distinguish reception, association and authenticated data delivery.
 Bluetooth stays available while testing the faster path.
+An [unassociated station](bench/WIFI.md#unassociated-station)
+is a local firmware resource. The radio returns separate status
+for binding its channel and for releasing that binding. Check both
+before reporting that the station test passed. The test has no peer
+or network session.
 
 **Direct Bluetooth experiment.** The [shared x86 image](gate/x86/ble/README.md)
 tests how little machinery can support repeated program changes over one

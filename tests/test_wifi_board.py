@@ -86,6 +86,7 @@ class Wifi(unittest.TestCase):
                 "wifi_profile.c",
                 "wifi_beacon.c",
                 "wifi_direct.c",
+                "wifi_station.c",
                 "wifi_init.c",
                 "wifi_inspect.c",
                 "wifi_off.c",
@@ -756,6 +757,25 @@ class Wifi(unittest.TestCase):
         except (OSError, subprocess.CalledProcessError):
             self.skipTest("Pinned firmware not installed")
         self.assertEqual(len(image), size)
+        # Match the PHY channel field, station command and binding layout.
+        caps = set()
+        versions = {}
+        pos = 88
+        while pos < len(image):
+            kind, size = struct.unpack_from("<II", image, pos)
+            pos += 8
+            if kind == 30:
+                group, mask = struct.unpack_from("<II", image, pos)
+                caps.update(32 * group + i for i in range(32) if mask & (1 << i))
+            if kind == 48:
+                for op, group, version, _ in struct.iter_unpack(
+                    "<4B", image[pos : pos + size]
+                ):
+                    versions[group, op] = version
+            pos += (size + 3) & ~3
+        self.assertIn(48, caps)
+        self.assertNotIn(39, caps)
+        self.assertEqual([versions[1, op] for op in (8, 0x28, 0x2B)], [2, 4, 1])
         # wifi_init.c uses the chain mask and INIT triggers of this image.
         self.assertEqual(struct.unpack_from("<3I", image, 652), (23, 4, 0x330018))
         self.assertEqual(

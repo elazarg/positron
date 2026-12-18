@@ -5,7 +5,7 @@
 static struct {
     u32 stage, replies, error, faults, last, length, status, country, source;
     u32 count, valid_24, channel_36;
-#if DIRECT
+#if DIRECT || STATION
     u32 channel_1;
 #endif
 } profile;
@@ -22,8 +22,16 @@ static int profile_reply(const volatile u32 *data,u32 bytes) {
     for (u32 i=0;i<14;i++)
         if (data[4+i]&1) profile.valid_24|=1u<<i;
     profile.channel_36=data[4+14];
-#if DIRECT
+#if DIRECT || STATION
     profile.channel_1=data[4];
 #endif
     return profile.status<=1;
 }
+
+#if BEACON || STATION
+/* Only after the device acknowledged its stop. */
+static void clear_receive(void) {
+    for (u32 slot=0;slot<8;slot++)
+        for (u32 j=0;j<512;j++) p[slot<4 ? 11+slot : EXTRA+slot-4][j]=0;
+}
+#endif

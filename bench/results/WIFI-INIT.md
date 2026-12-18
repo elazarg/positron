@@ -122,14 +122,15 @@ digest, signed release check and automatic rollback remain in force.
 | Cache | 15 | 4,065 |
 | Guard | 20 | 4,108 |
 | Ring | 30 | 4,207 |
-| INIT and version read | 31 | 4,329 |
-| Runtime startup | 35 | 4,252 |
-| Runtime with paging | 38 | 4,361 |
+| INIT and version read | 31 | 4,343 |
+| Runtime startup | 35 | 4,266 |
+| Runtime with paging | 38 | 4,375 |
 | Settings and calibration | 39 | 4,247 |
-| Runtime with paging and PHY | 40 | 4,550 |
-| Runtime with coexistence and profile read | 41 | 4,573 |
-| Passive router beacon | 45 | 4,659 |
-| Passive ThinkPad beacon | 46 | 4,659 |
+| Runtime with paging and PHY | 40 | 4,603 |
+| Runtime with coexistence and profile read | 41 | 4,632 |
+| Passive router beacon | 45 | 4,714 |
+| Passive ThinkPad beacon | 46 | 4,714 |
+| Unassociated station | 47 | 4,678 |
 | Shutdown | 28 | 4,158 |
 
 Counts above use the final source tree. The [hardware reports](x86-touch/wifi-boot-physical.json)
@@ -144,7 +145,7 @@ and checking the selected device after the trial.
 ```sh
 for accel in kvm tcg; do
   python3 -m bench.wifi_cache --dashboard boot --accel "$accel" --limit 2 --progress
-  for mode in no-kick command settings calibrate runtime paging phy profile beacon-control beacon direct-control direct; do
+  for mode in no-kick command settings calibrate runtime paging phy profile beacon-control beacon direct-control direct station; do
     python3 -m bench.wifi_load --dashboard boot --accel "$accel" --"$mode" --progress
   done
 done
@@ -329,3 +330,24 @@ exercised both modes in KVM and TCG with no radio present.
 Reception alone gives no evidence of Predator transmission, protected
 association, application authentication, throughput, local takeover
 or recovery from Wi-Fi loss. This was the same USB boot.
+
+## Unassociated station
+
+On the same USB boot the [Predator](x86-touch/wifi-station-physical.json)
+completed the [station trial](../WIFI.md#unassociated-station) twice.
+Six firmware commands took 874 and 875 µs from entering the command
+loop to seeing the last reply. Each binding and release returned
+status zero. All four radio cycles reported a confirmed stop,
+translation off, the same dashboard state and zero retries. The
+controller reconnected and verified all 47 firmware blocks and the
+whole file. No blocks needed resending.
+
+KVM and TCG each [rehearsed the new mode](x86-touch/wifi-boot-guests.json)
+with no radio present. The [native test](../../tests/native/wifi_station.c)
+checks all six command layouts, missing or nonzero binding status,
+out-of-order replies, a disabled radio, changed channel policy and
+buffer clearing. Repeat with
+`python3 -m unittest tests.test_wifi_direct tests.test_wifi_board`.
+These timings cover local firmware commands. No access point,
+authentication exchange or transfer was involved. There was no
+independent measurement of radio emissions.

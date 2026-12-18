@@ -98,9 +98,3 @@ static int beacon_event(u32 h,const volatile u32 *data,u32 bytes) {
     beacon.complete=data[1]>>16&255;
     return beacon.complete==1;
 }
-
-/* Only after the device acknowledged its stop. */
-static void clear_receive(void) {
-    for (u32 slot=0;slot<8;slot++)
-        for (u32 j=0;j<512;j++) p[slot<4 ? 11+slot : EXTRA+slot-4][j]=0;
-}
