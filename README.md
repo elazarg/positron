@@ -127,8 +127,9 @@ the antenna settings, 11 calibration records and PHY configuration.
 Two [profile queries](bench/WIFI.md#current-radio-profile) confirmed that
 the radio accepts Bluetooth coexistence setup and reports channel 36
 as valid with active scanning disabled in its default world profile.
-Each trial reset the radio. No beacon, association or Wi-Fi traffic
-has been demonstrated. Wi-Fi experiments currently report handoffs
+The Predator then [received beacons from the lab router](bench/WIFI.md#one-router-beacon)
+on channel 36. Each trial reset the radio. Wi-Fi transmission,
+association and data transfer remain untested. Wi-Fi experiments currently report handoffs
 above the 4,000-line target. The USB boot stays at 3,994 lines.
 
 The Predator runs the x86 loader on real hardware. The RISC-V gate runs

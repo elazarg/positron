@@ -122,12 +122,13 @@ digest, signed release check and automatic rollback remain in force.
 | Cache | 15 | 4,065 |
 | Guard | 20 | 4,108 |
 | Ring | 30 | 4,207 |
-| INIT and version read | 31 | 4,312 |
-| Runtime startup | 35 | 4,235 |
-| Runtime with paging | 38 | 4,344 |
+| INIT and version read | 31 | 4,328 |
+| Runtime startup | 35 | 4,251 |
+| Runtime with paging | 38 | 4,360 |
 | Settings and calibration | 39 | 4,247 |
-| Runtime with paging and PHY | 40 | 4,486 |
-| Runtime with coexistence and profile read | 41 | 4,503 |
+| Runtime with paging and PHY | 40 | 4,549 |
+| Runtime with coexistence and profile read | 41 | 4,566 |
+| Passive router beacon | 45 | 4,642 |
 | Shutdown | 28 | 4,158 |
 
 Counts above use the final source tree. The [hardware reports](x86-touch/wifi-boot-physical.json)
@@ -142,7 +143,7 @@ and checking the selected device after the trial.
 ```sh
 for accel in kvm tcg; do
   python3 -m bench.wifi_cache --dashboard boot --accel "$accel" --limit 2 --progress
-  for mode in no-kick command settings calibrate runtime paging phy profile; do
+  for mode in no-kick command settings calibrate runtime paging phy profile beacon-control beacon; do
     python3 -m bench.wifi_load --dashboard boot --accel "$accel" --"$mode" --progress
   done
 done
@@ -231,3 +232,60 @@ updates with no radio. The [native replay](../../tests/native/wifi_profile.c)
 checks the fixed command bytes, a ring refill, a shared buffer and
 malformed replies. The profile describes firmware defaults. These tests
 did not observe a beacon or exercise Bluetooth alongside Wi-Fi traffic.
+
+## Passive reception
+
+On 18 December 2026 the Predator matched two beacons from the ThinkPad's
+current lab router in each of two listens. The intervening control
+received at least one valid beacon and matched none. Both positive
+results reported a beacon interval of 100 time units (102.4 ms).
+The controller checked its existing link on channel 36 before and after
+each runtime test. [Repeat the two modes](../WIFI.md#one-router-beacon)
+or check the [seven hardware runs](x86-touch/wifi-beacon-physical.json)
+with `python3 -m unittest tests.test_wifi_board.Wifi.test_passive_beacon_evidence`.
+
+| Build | Comparison | Request to return | Result |
+|---|---|---:|---|
+| 42 | Control | 200,005 µs | Configuration reply, firmware error, no completion |
+| 43 | Control | 200,004 µs | Request acknowledged. LMAC 0x278a, UMAC 0x20000070, no completion |
+| 44 | Control | 113,005 µs | Completed, no match |
+| 44 | Router | 113,047 µs | Completed, no match |
+| 45 | Router | 225,630 µs | Two matches |
+| 45 | Control | 225,635 µs | Beacon reached the comparator, no match |
+| 45 | Router | 225,634 µs | Two matches |
+
+The timer runs on the Predator from submitting the passive request
+through draining the replies or timing out. Bluetooth carries the
+commands and results outside that interval. The earlier builds retain
+their original reports. Only version 45 is in the current runner.
+
+* Version 42 used the configuration layout advertised in the firmware.
+  Version 43 followed the driver's single-MAC choice for the 9000
+  family, shortening the fixed part from 44 to 36 bytes. The firmware
+  still reported a software error. The meaning of 0x278a is unknown.
+* Version 44 set both antenna masks and filled in the driver's timing
+  and priority fields. Completion returned twice. Those changes were
+  tested together. The control had no indication of frame delivery.
+* Version 45 doubled the passive interval from 110 to 220 time units
+  and the timeout from 200 to 400 ms. It also accepted receive headers
+  in either legacy group and recorded how far validation progressed.
+  The shorter listen's miss cannot be attributed to a single cause.
+  The controller now requires a usable beacon in both modes. The
+  stricter check passes on all three version 45 reports, including the
+  control, which reached the address comparison. The [native replay](../../tests/native/wifi_beacon.c)
+  checks command bytes, frame rejection, completion, blocked raw reports
+  and receive buffer clearing. KVM and TCG each rehearsed the control
+  and router modes with no radio.
+
+All 14 cycles completed fresh shutdowns, confirmed translation off
+and restored the dashboard with the same view, selection and mouse
+state. No retries or remapping faults were reported. A separate
+Bluetooth connection verified all 47 cached blocks and the full
+firmware digest. The evidence contains the template hashes, counts,
+timings and command results. No personalized release, address, network
+name or frame is included.
+
+This is one USB boot. A matching beacon identifies an advertised
+address without authenticating the sender. No independent receiver
+checked the air during the experiment. No trial requested a probe,
+association or data transfer. Wi-Fi throughput remains unmeasured.

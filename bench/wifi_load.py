@@ -10,6 +10,8 @@ regulatory cache reads. --calibrate also requests INIT calibration.
 --runtime follows calibration with a fresh ring and a runtime ALIVE check.
 --paging sends the paging layout. --phy also applies the calibration records.
 --profile configures Bluetooth coexistence and reads current channel flags.
+--beacon checks for the current lab router's beacon on channel 36.
+--beacon-control uses the same passive request with an impossible match.
 """
 
 import asyncio
@@ -18,6 +20,7 @@ import struct
 import sys
 from pathlib import Path
 
+from bench import wifi_beacon as beacon
 from bench import wifi_board as board
 from bench import wifi_wake as wake
 from bench.operator.progress import Progress
@@ -27,7 +30,8 @@ INIT_SHA = "9e5b91d35e640e44c7893dcdcc6dfd43a8720001bd6c80bc96457869d4687c31"
 PAGING_SHA = "fe45cf50598a5f1b09e57786a7a67662b9744bc4258237cd7efb424c3d1618a8"
 PHY_SHA = "c126909fef340010c2037b038ce27fef00497dd79fa2c203e098e0ee1dc811aa"
 PROFILE_SHA = "7e53fee982d4f60daff32125cd8b43abdfabec8630893127df8a6efa9a749d40"
-APPLY_PHY = ("phy", "profile")
+PROFILE = ("profile", *beacon.MODES)
+APPLY_PHY = ("phy", *PROFILE)
 PAGED = ("paging", *APPLY_PHY)
 RUNTIME = ("runtime", *PAGED)
 RUNTIME_SHA = "88e327ebed6ddaf8e5a20e2c07bfa41367a14a9a01aa897ed3438c502e51aa58"
@@ -446,7 +450,9 @@ async def feed(op, physical, mode=None, partial=None):
     idle = load((await op.request(offset=24)).data)
     if not physical:
         check(idle["stage"] == 0, f"Acted without a radio {idle}")
-        if mode == "profile":
+        if mode in beacon.MODES:
+            check(not any((await beacon.report(op)).values()), "Acted without a radio")
+        if mode in PROFILE:
             check(not any((await profile_report(op)).values()), "Acted without a radio")
         if mode in APPLY_PHY:
             check(not any((await phy_report(op)).values()), "Acted without a radio")
@@ -482,9 +488,11 @@ async def feed(op, physical, mode=None, partial=None):
             if mode in APPLY_PHY and result["paging"]["stage"] == 4:
                 reply = await phy_report(op)
                 result["phy"] = reply | {"passed": phy_ack(reply)}
-                if mode == "profile" and result["phy"]["passed"]:
+                if mode in PROFILE and result["phy"]["passed"]:
                     flags = await profile_report(op)
                     result["profile"] = flags | {"passed": profile_ack(flags)}
+                    if mode in beacon.MODES and result["profile"]["passed"]:
+                        result["beacon"] = await beacon.report(op)
         if mode and not runtime and alive(seen) and seen["closed"] == 2:
             page = 30 if mode == "command" else 31
             result["command"] = command_report(
@@ -574,6 +582,7 @@ async def cycle(tmp, op, key, platform, bare, mode):
     )
     if mode in PAGED:
         version, expected = {
+            **dict.fromkeys(beacon.MODES, (45, beacon.TEMPLATE)),
             "profile": (41, PROFILE_SHA),
             "phy": (40, PHY_SHA),
             "paging": (38, PAGING_SHA),
@@ -587,8 +596,10 @@ async def cycle(tmp, op, key, platform, bare, mode):
         )
         if mode in APPLY_PHY:
             headers += ("wifi_phy.h",)
-        if mode == "profile":
+        if mode in PROFILE:
             headers += ("wifi_profile.h",)
+        if mode in beacon.MODES:
+            headers += ("wifi_beacon.h",)
     elif runtime:
         version, expected = 35, RUNTIME_SHA
         headers = ("wifi_runtime.h", "wifi_error.h")
@@ -606,6 +617,10 @@ async def cycle(tmp, op, key, platform, bare, mode):
         prior=prior,
         includes=(live, *(source.with_name(name) for name in headers)),
     )
+    if mode in beacon.MODES:
+        peer = beacon.current() if physical else bytes(6)
+        firmware = beacon.bind(firmware, peer, mode)
+        meta["template_header_sha256"] = meta.pop("header_sha256")
     if mode in CONTINUE:
         raw, init_meta = board.template(
             tmp,
@@ -671,6 +686,14 @@ async def cycle(tmp, op, key, platform, bare, mode):
         result["translation_off"] = True
         check(await board.ready(op) == prior, "Unexpected live state")
         result["restored"] = True
+        if mode in beacon.MODES and physical and "beacon" in result["load"]:
+            row = result["load"]["beacon"]
+            row["same_router"] = False
+            try:
+                row["same_router"] = peer == beacon.current()
+            except ValueError:
+                pass
+            row["passed"] = beacon.passed(row, mode)
         after = await board.state(op)
         result["view_selection_and_mouse_preserved"] = before == after
         if before != after:
@@ -714,10 +737,14 @@ def outcome(result, bare):
             and result["load"].get("paging", {}).get("passed")
             and result["load"].get("phy", {}).get("passed")
         ):
-            if result["mode"] == "profile":
+            if result["mode"] in PROFILE:
                 row = result["load"].get("profile", {})
                 if not row.get("passed"):
                     return ("failed", "Radio profile", "Offline", "Inspect reply")
+                if result["mode"] in beacon.MODES:
+                    return beacon.outcome(
+                        result["load"].get("beacon", {}), result["mode"]
+                    )
                 valid = bool(row["channel_36"] & 1)
                 return (
                     "passed",
@@ -811,6 +838,8 @@ async def run(args):
                 "paging": "Runtime paging",
                 "phy": "Apply calibration",
                 "profile": "Read radio profile",
+                "beacon": "Listen on ch 36",
+                "beacon-control": "Beacon control",
             }.get(mode, "Bare control" if args.bare else "INIT trial"),
             "Predator" if platform == "physical" else "Guest without radio",
             "Check DMA stop",
@@ -856,6 +885,20 @@ if __name__ == "__main__":
         action="store_const",
         const="calibrate",
         help="also configure antennas and collect INIT calibration results",
+    )
+    options.add_argument(
+        "--beacon",
+        dest="mode",
+        action="store_const",
+        const="beacon",
+        help="listen for the connected lab router on channel 36, once",
+    )
+    options.add_argument(
+        "--beacon-control",
+        dest="mode",
+        action="store_const",
+        const="beacon-control",
+        help="same passive listen with an impossible address",
     )
     options.add_argument(
         "--profile",

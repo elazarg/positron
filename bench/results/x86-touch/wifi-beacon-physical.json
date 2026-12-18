@@ -1,0 +1,790 @@
+{
+  "date": "2026-12-18",
+  "receiver": "5a7f0298b0a05c99",
+  "generation": 13,
+  "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+  "resident_lines": 3994,
+  "runs": [
+    {
+      "mode": "beacon-control",
+      "alive": true,
+      "retries": 0,
+      "stop_confirmed": true,
+      "translation_off": true,
+      "restored": true,
+      "view_selection_and_mouse_preserved": true,
+      "off": "yes",
+      "gp": "0804000d",
+      "load": {
+        "build": {
+          "receiver": "5a7f0298b0a05c99",
+          "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+          "trial": 42,
+          "handoff_lines": 4619,
+          "template_header_sha256": "d55ab5ab4b12a810961bb1be641963ebfad08e7247a65c9a678010733663cf48"
+        },
+        "paging": {
+          "stage": 4,
+          "mapped": 1,
+          "flags": 771,
+          "before": 1,
+          "after": 2,
+          "header": 335,
+          "length": 4,
+          "faults": 0,
+          "elapsed_us": 21848,
+          "restored": 1,
+          "passed": true
+        },
+        "phy": {
+          "stage": 3,
+          "sent": 13,
+          "replies": 13,
+          "consumed": 15,
+          "last": 852330,
+          "error": 0,
+          "faults": 0,
+          "events": 0,
+          "bytes": 24748,
+          "passed": true
+        },
+        "profile": {
+          "stage": 3,
+          "replies": 2,
+          "error": 0,
+          "faults": 0,
+          "last": 983496,
+          "length": 220,
+          "status": 1,
+          "country": 12336,
+          "source": 7,
+          "count": 51,
+          "valid_24": 8191,
+          "channel_36": 3937,
+          "passed": true
+        },
+        "beacon": {
+          "stage": 2,
+          "error": 5,
+          "faults": 0,
+          "cause": 2315255809,
+          "complete": 0,
+          "matched": 0,
+          "interval": 0,
+          "elapsed_us": 200005,
+          "same_router": true,
+          "passed": false
+        }
+      },
+      "platform": "physical",
+      "calibration": {
+        "mode": "calibrate",
+        "alive": true,
+        "retries": 0,
+        "stop_confirmed": true,
+        "translation_off": true,
+        "restored": true,
+        "view_selection_and_mouse_preserved": true,
+        "off": "yes",
+        "gp": "0804000d",
+        "load": {
+          "build": {
+            "receiver": "5a7f0298b0a05c99",
+            "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+            "trial": 31,
+            "header_sha256": "bc551a14cc928c34bf85755ec4528b852c02e40896aa7234d3e181cd8f0e465c",
+            "handoff_lines": 4328
+          }
+        },
+        "init": {
+          "passed": true,
+          "records": 11,
+          "stored": 24748
+        }
+      },
+      "card": {
+        "now": "BEACON TEST",
+        "state": "FAILED",
+        "evidence": "OFFLINE",
+        "utc": "00:30:39"
+      },
+      "progress_edits": 2
+    },
+    {
+      "mode": "beacon-control",
+      "alive": true,
+      "retries": 0,
+      "stop_confirmed": true,
+      "translation_off": true,
+      "restored": true,
+      "view_selection_and_mouse_preserved": true,
+      "off": "yes",
+      "gp": "0804000d",
+      "load": {
+        "build": {
+          "receiver": "5a7f0298b0a05c99",
+          "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+          "trial": 43,
+          "handoff_lines": 4629,
+          "template_header_sha256": "993bd15f5d5a93e2d14827d6b263763ac362cb0b1670a366f17ca362b495740d"
+        },
+        "paging": {
+          "stage": 4,
+          "mapped": 1,
+          "flags": 771,
+          "before": 1,
+          "after": 2,
+          "header": 335,
+          "length": 4,
+          "faults": 0,
+          "elapsed_us": 21846,
+          "restored": 1,
+          "passed": true
+        },
+        "phy": {
+          "stage": 3,
+          "sent": 13,
+          "replies": 13,
+          "consumed": 15,
+          "last": 852330,
+          "error": 0,
+          "faults": 0,
+          "events": 0,
+          "bytes": 24748,
+          "passed": true
+        },
+        "profile": {
+          "stage": 3,
+          "replies": 2,
+          "error": 0,
+          "faults": 0,
+          "last": 983496,
+          "length": 220,
+          "status": 1,
+          "country": 12336,
+          "source": 7,
+          "count": 51,
+          "valid_24": 8191,
+          "channel_36": 3937,
+          "passed": true
+        },
+        "beacon": {
+          "stage": 2,
+          "error": 5,
+          "faults": 0,
+          "cause": 2315255809,
+          "complete": 0,
+          "matched": 0,
+          "interval": 0,
+          "elapsed_us": 200004,
+          "ack": 1,
+          "lmac_error": 10122,
+          "umac_error": 536871024,
+          "same_router": true,
+          "passed": false
+        }
+      },
+      "platform": "physical",
+      "calibration": {
+        "mode": "calibrate",
+        "alive": true,
+        "retries": 0,
+        "stop_confirmed": true,
+        "translation_off": true,
+        "restored": true,
+        "view_selection_and_mouse_preserved": true,
+        "off": "yes",
+        "gp": "0804000d",
+        "load": {
+          "build": {
+            "receiver": "5a7f0298b0a05c99",
+            "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+            "trial": 31,
+            "header_sha256": "bc551a14cc928c34bf85755ec4528b852c02e40896aa7234d3e181cd8f0e465c",
+            "handoff_lines": 4328
+          }
+        },
+        "init": {
+          "passed": true,
+          "records": 11,
+          "stored": 24748
+        }
+      },
+      "card": {
+        "now": "BEACON TEST",
+        "state": "FAILED",
+        "evidence": "OFFLINE",
+        "utc": "00:32:53"
+      },
+      "progress_edits": 2
+    },
+    {
+      "mode": "beacon-control",
+      "alive": true,
+      "retries": 0,
+      "stop_confirmed": true,
+      "translation_off": true,
+      "restored": true,
+      "view_selection_and_mouse_preserved": true,
+      "off": "yes",
+      "gp": "0804000d",
+      "load": {
+        "build": {
+          "receiver": "5a7f0298b0a05c99",
+          "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+          "trial": 44,
+          "handoff_lines": 4632,
+          "template_header_sha256": "57366b6b898e4c995fa2550127a7d7a67715edb8b12db56bceffa12a1516a345"
+        },
+        "paging": {
+          "stage": 4,
+          "mapped": 1,
+          "flags": 771,
+          "before": 1,
+          "after": 2,
+          "header": 335,
+          "length": 4,
+          "faults": 0,
+          "elapsed_us": 21841,
+          "restored": 1,
+          "passed": true
+        },
+        "phy": {
+          "stage": 3,
+          "sent": 13,
+          "replies": 13,
+          "consumed": 15,
+          "last": 852330,
+          "error": 0,
+          "faults": 0,
+          "events": 0,
+          "bytes": 24748,
+          "passed": true
+        },
+        "profile": {
+          "stage": 3,
+          "replies": 2,
+          "error": 0,
+          "faults": 0,
+          "last": 983496,
+          "length": 220,
+          "status": 1,
+          "country": 12336,
+          "source": 7,
+          "count": 51,
+          "valid_24": 8191,
+          "channel_36": 3937,
+          "passed": true
+        },
+        "beacon": {
+          "stage": 3,
+          "error": 0,
+          "faults": 0,
+          "cause": 2281701377,
+          "complete": 1,
+          "matched": 0,
+          "interval": 0,
+          "elapsed_us": 113005,
+          "ack": 1,
+          "lmac_error": 0,
+          "umac_error": 0,
+          "same_router": true,
+          "passed": true
+        }
+      },
+      "platform": "physical",
+      "calibration": {
+        "mode": "calibrate",
+        "alive": true,
+        "retries": 0,
+        "stop_confirmed": true,
+        "translation_off": true,
+        "restored": true,
+        "view_selection_and_mouse_preserved": true,
+        "off": "yes",
+        "gp": "0804000d",
+        "load": {
+          "build": {
+            "receiver": "5a7f0298b0a05c99",
+            "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+            "trial": 31,
+            "header_sha256": "bc551a14cc928c34bf85755ec4528b852c02e40896aa7234d3e181cd8f0e465c",
+            "handoff_lines": 4328
+          }
+        },
+        "init": {
+          "passed": true,
+          "records": 11,
+          "stored": 24748
+        }
+      },
+      "card": {
+        "now": "BEACON CONTROL",
+        "state": "PASSED",
+        "evidence": "NO MATCH. OFFLINE",
+        "utc": "00:34:29"
+      },
+      "progress_edits": 2
+    },
+    {
+      "mode": "beacon",
+      "alive": true,
+      "retries": 0,
+      "stop_confirmed": true,
+      "translation_off": true,
+      "restored": true,
+      "view_selection_and_mouse_preserved": true,
+      "off": "yes",
+      "gp": "0804000d",
+      "load": {
+        "build": {
+          "receiver": "5a7f0298b0a05c99",
+          "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+          "trial": 44,
+          "handoff_lines": 4632,
+          "template_header_sha256": "57366b6b898e4c995fa2550127a7d7a67715edb8b12db56bceffa12a1516a345"
+        },
+        "paging": {
+          "stage": 4,
+          "mapped": 1,
+          "flags": 771,
+          "before": 1,
+          "after": 2,
+          "header": 335,
+          "length": 4,
+          "faults": 0,
+          "elapsed_us": 21850,
+          "restored": 1,
+          "passed": true
+        },
+        "phy": {
+          "stage": 3,
+          "sent": 13,
+          "replies": 13,
+          "consumed": 15,
+          "last": 852330,
+          "error": 0,
+          "faults": 0,
+          "events": 0,
+          "bytes": 24748,
+          "passed": true
+        },
+        "profile": {
+          "stage": 3,
+          "replies": 2,
+          "error": 0,
+          "faults": 0,
+          "last": 983496,
+          "length": 220,
+          "status": 1,
+          "country": 12336,
+          "source": 7,
+          "count": 51,
+          "valid_24": 8191,
+          "channel_36": 3937,
+          "passed": true
+        },
+        "beacon": {
+          "stage": 3,
+          "error": 0,
+          "faults": 0,
+          "cause": 2281701377,
+          "complete": 1,
+          "matched": 0,
+          "interval": 0,
+          "elapsed_us": 113047,
+          "ack": 1,
+          "lmac_error": 0,
+          "umac_error": 0,
+          "same_router": true,
+          "passed": false
+        }
+      },
+      "platform": "physical",
+      "calibration": {
+        "mode": "calibrate",
+        "alive": true,
+        "retries": 0,
+        "stop_confirmed": true,
+        "translation_off": true,
+        "restored": true,
+        "view_selection_and_mouse_preserved": true,
+        "off": "yes",
+        "gp": "0804000d",
+        "load": {
+          "build": {
+            "receiver": "5a7f0298b0a05c99",
+            "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+            "trial": 31,
+            "header_sha256": "bc551a14cc928c34bf85755ec4528b852c02e40896aa7234d3e181cd8f0e465c",
+            "handoff_lines": 4328
+          }
+        },
+        "init": {
+          "passed": true,
+          "records": 11,
+          "stored": 24748
+        }
+      },
+      "card": {
+        "now": "NO ROUTER BEACON",
+        "state": "FAILED",
+        "evidence": "OFFLINE",
+        "utc": "00:35:27"
+      },
+      "progress_edits": 2
+    },
+    {
+      "mode": "beacon",
+      "alive": true,
+      "retries": 0,
+      "stop_confirmed": true,
+      "translation_off": true,
+      "restored": true,
+      "view_selection_and_mouse_preserved": true,
+      "off": "yes",
+      "gp": "0804000d",
+      "load": {
+        "build": {
+          "receiver": "5a7f0298b0a05c99",
+          "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+          "trial": 45,
+          "handoff_lines": 4642,
+          "template_header_sha256": "be0abc8cb833b1d405ce6ba650ff053619478aaa04da825588452c66048c1a41"
+        },
+        "paging": {
+          "stage": 4,
+          "mapped": 1,
+          "flags": 771,
+          "before": 1,
+          "after": 2,
+          "header": 335,
+          "length": 4,
+          "faults": 0,
+          "elapsed_us": 21853,
+          "restored": 1,
+          "passed": true
+        },
+        "phy": {
+          "stage": 3,
+          "sent": 13,
+          "replies": 13,
+          "consumed": 15,
+          "last": 852330,
+          "error": 0,
+          "faults": 0,
+          "events": 0,
+          "bytes": 24748,
+          "passed": true
+        },
+        "profile": {
+          "stage": 3,
+          "replies": 2,
+          "error": 0,
+          "faults": 0,
+          "last": 983496,
+          "length": 220,
+          "status": 1,
+          "country": 12336,
+          "source": 7,
+          "count": 51,
+          "valid_24": 8191,
+          "channel_36": 3937,
+          "passed": true
+        },
+        "beacon": {
+          "stage": 3,
+          "error": 0,
+          "faults": 0,
+          "cause": 2281701377,
+          "complete": 1,
+          "matched": 2,
+          "interval": 100,
+          "elapsed_us": 225630,
+          "ack": 1,
+          "lmac_error": 0,
+          "umac_error": 0,
+          "delivery": 15,
+          "same_router": true,
+          "passed": true
+        }
+      },
+      "platform": "physical",
+      "calibration": {
+        "mode": "calibrate",
+        "alive": true,
+        "retries": 0,
+        "stop_confirmed": true,
+        "translation_off": true,
+        "restored": true,
+        "view_selection_and_mouse_preserved": true,
+        "off": "yes",
+        "gp": "0804000d",
+        "load": {
+          "build": {
+            "receiver": "5a7f0298b0a05c99",
+            "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+            "trial": 31,
+            "header_sha256": "bc551a14cc928c34bf85755ec4528b852c02e40896aa7234d3e181cd8f0e465c",
+            "handoff_lines": 4328
+          }
+        },
+        "init": {
+          "passed": true,
+          "records": 11,
+          "stored": 24748
+        }
+      },
+      "card": {
+        "now": "ROUTER BEACON",
+        "state": "PASSED",
+        "evidence": "CH 36 RX. OFFLINE",
+        "utc": "00:37:11"
+      },
+      "progress_edits": 2
+    },
+    {
+      "mode": "beacon-control",
+      "alive": true,
+      "retries": 0,
+      "stop_confirmed": true,
+      "translation_off": true,
+      "restored": true,
+      "view_selection_and_mouse_preserved": true,
+      "off": "yes",
+      "gp": "0804000d",
+      "load": {
+        "build": {
+          "receiver": "5a7f0298b0a05c99",
+          "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+          "trial": 45,
+          "handoff_lines": 4642,
+          "template_header_sha256": "be0abc8cb833b1d405ce6ba650ff053619478aaa04da825588452c66048c1a41"
+        },
+        "paging": {
+          "stage": 4,
+          "mapped": 1,
+          "flags": 771,
+          "before": 1,
+          "after": 2,
+          "header": 335,
+          "length": 4,
+          "faults": 0,
+          "elapsed_us": 21841,
+          "restored": 1,
+          "passed": true
+        },
+        "phy": {
+          "stage": 3,
+          "sent": 13,
+          "replies": 13,
+          "consumed": 15,
+          "last": 852330,
+          "error": 0,
+          "faults": 0,
+          "events": 0,
+          "bytes": 24748,
+          "passed": true
+        },
+        "profile": {
+          "stage": 3,
+          "replies": 2,
+          "error": 0,
+          "faults": 0,
+          "last": 983496,
+          "length": 220,
+          "status": 1,
+          "country": 12336,
+          "source": 7,
+          "count": 51,
+          "valid_24": 8191,
+          "channel_36": 3937,
+          "passed": true
+        },
+        "beacon": {
+          "stage": 3,
+          "error": 0,
+          "faults": 0,
+          "cause": 2281701377,
+          "complete": 1,
+          "matched": 0,
+          "interval": 0,
+          "elapsed_us": 225635,
+          "ack": 1,
+          "lmac_error": 0,
+          "umac_error": 0,
+          "delivery": 15,
+          "same_router": true,
+          "passed": true
+        }
+      },
+      "platform": "physical",
+      "calibration": {
+        "mode": "calibrate",
+        "alive": true,
+        "retries": 0,
+        "stop_confirmed": true,
+        "translation_off": true,
+        "restored": true,
+        "view_selection_and_mouse_preserved": true,
+        "off": "yes",
+        "gp": "0804000d",
+        "load": {
+          "build": {
+            "receiver": "5a7f0298b0a05c99",
+            "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+            "trial": 31,
+            "header_sha256": "bc551a14cc928c34bf85755ec4528b852c02e40896aa7234d3e181cd8f0e465c",
+            "handoff_lines": 4328
+          }
+        },
+        "init": {
+          "passed": true,
+          "records": 11,
+          "stored": 24748
+        }
+      },
+      "card": {
+        "now": "BEACON CONTROL",
+        "state": "PASSED",
+        "evidence": "NO MATCH. OFFLINE",
+        "utc": "00:38:18"
+      },
+      "progress_edits": 2
+    },
+    {
+      "mode": "beacon",
+      "alive": true,
+      "retries": 0,
+      "stop_confirmed": true,
+      "translation_off": true,
+      "restored": true,
+      "view_selection_and_mouse_preserved": true,
+      "off": "yes",
+      "gp": "0804000d",
+      "load": {
+        "build": {
+          "receiver": "5a7f0298b0a05c99",
+          "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+          "trial": 45,
+          "handoff_lines": 4642,
+          "template_header_sha256": "be0abc8cb833b1d405ce6ba650ff053619478aaa04da825588452c66048c1a41"
+        },
+        "paging": {
+          "stage": 4,
+          "mapped": 1,
+          "flags": 771,
+          "before": 1,
+          "after": 2,
+          "header": 335,
+          "length": 4,
+          "faults": 0,
+          "elapsed_us": 21847,
+          "restored": 1,
+          "passed": true
+        },
+        "phy": {
+          "stage": 3,
+          "sent": 13,
+          "replies": 13,
+          "consumed": 15,
+          "last": 852330,
+          "error": 0,
+          "faults": 0,
+          "events": 0,
+          "bytes": 24748,
+          "passed": true
+        },
+        "profile": {
+          "stage": 3,
+          "replies": 2,
+          "error": 0,
+          "faults": 0,
+          "last": 983496,
+          "length": 220,
+          "status": 1,
+          "country": 12336,
+          "source": 7,
+          "count": 51,
+          "valid_24": 8191,
+          "channel_36": 3937,
+          "passed": true
+        },
+        "beacon": {
+          "stage": 3,
+          "error": 0,
+          "faults": 0,
+          "cause": 2281701377,
+          "complete": 1,
+          "matched": 2,
+          "interval": 100,
+          "elapsed_us": 225634,
+          "ack": 1,
+          "lmac_error": 0,
+          "umac_error": 0,
+          "delivery": 15,
+          "same_router": true,
+          "passed": true
+        }
+      },
+      "platform": "physical",
+      "calibration": {
+        "mode": "calibrate",
+        "alive": true,
+        "retries": 0,
+        "stop_confirmed": true,
+        "translation_off": true,
+        "restored": true,
+        "view_selection_and_mouse_preserved": true,
+        "off": "yes",
+        "gp": "0804000d",
+        "load": {
+          "build": {
+            "receiver": "5a7f0298b0a05c99",
+            "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+            "trial": 31,
+            "header_sha256": "bc551a14cc928c34bf85755ec4528b852c02e40896aa7234d3e181cd8f0e465c",
+            "handoff_lines": 4328
+          }
+        },
+        "init": {
+          "passed": true,
+          "records": 11,
+          "stored": 24748
+        }
+      },
+      "card": {
+        "now": "ROUTER BEACON",
+        "state": "PASSED",
+        "evidence": "CH 36 RX. OFFLINE",
+        "utc": "00:39:17"
+      },
+      "progress_edits": 2
+    }
+  ],
+  "final_cache": {
+    "platform": "physical",
+    "build": {
+      "receiver": "5a7f0298b0a05c99",
+      "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+      "trial": 15,
+      "header_sha256": "91c7ebb39a3200ed1b70d8a30b71bf0d8105c4ed7c0a22f49dbe7ff82cbd5951",
+      "handoff_lines": 4065
+    },
+    "bytes": 1519568,
+    "sha256": "9a0c5d938646942f9798e6212579c25771e4bb44301cd409b82abe361ca2c3e0",
+    "parts": 47,
+    "initial_matches": 47,
+    "sent": [],
+    "matches": 47,
+    "whole_verified": true,
+    "signed_bytes": 6712,
+    "elapsed_s": 5.956,
+    "longest_trial_s": 0.63,
+    "restored": true,
+    "view_selection_and_mouse_preserved": true,
+    "retries": 0,
+    "stream": true,
+    "nic_access": false
+  }
+}

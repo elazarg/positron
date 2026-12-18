@@ -70,7 +70,7 @@ shows the last controller report. No Wi-Fi traffic has been observed.
    or a one-time preload on a prepared USB boot. The ordinary touch loader does
    not import the operator image's Wi-Fi file. Keep the code update path
    separate from bulk data. The largest Wi-Fi handoff
-   [measures 4,503 lines](../../bench/results/WIFI-INIT.md#generation-13-from-usb)
+   [measures 4,642 lines](../../bench/results/WIFI-INIT.md#generation-13-from-usb)
    on the USB boot. Keep reporting this cost while developing the link.
 3. **Prove recovery before letting the radio move data.** The
    [Predator survey](../../bench/WIFI.md#placing-every-function) placed
@@ -110,9 +110,10 @@ shows the last controller report. No Wi-Fi traffic has been observed.
    that reads four bytes of its stored settings. A later USB boot repeated
    the command and [configured the runtime](../../bench/WIFI.md#applying-calibration)
    twice. Two [radio profile queries](../../bench/WIFI.md#current-radio-profile)
-   returned world defaults after the coexistence command. Verify a full
-   power-off repeat. Check passive reception of a known lab beacon while
-   Bluetooth carries control traffic. Respect radio disable state
+   returned world defaults after the coexistence command. The Predator
+   [received the lab router's beacons](../../bench/WIFI.md#one-router-beacon)
+   while Bluetooth carried the test commands and results. Verify a full
+   power-off repeat. Respect radio disable state
    and the permitted channels before transmission.
 5. **Send one useful message.** Associate with the protected lab group.
    Use a private application datagram over the local link, starting with

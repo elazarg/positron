@@ -5,7 +5,9 @@
  * Linux v6.12 iwlwifi for this file, which was verified in RAM. */
 #include "wifi_live.h"
 
-#define APPLY_PHY (POS_VERSION == 40 || POS_VERSION == 41)
+#define BEACON (POS_VERSION == 45)
+#define PROFILE (POS_VERSION == 41 || BEACON)
+#define APPLY_PHY (POS_VERSION == 40 || PROFILE)
 #define PAGED (POS_VERSION == 38 || APPLY_PHY)
 enum { HW=0, INTA=2, FH=4, RESET=8, GP=9, IMAGE=1519568 };
 /* Offset in the file, address in the radio and bytes of each section. */
@@ -36,8 +38,11 @@ static u32 prph(u32 at) { csr[0x448/4]=(at&0xfffff)|3u<<24; return csr[0x450/4];
 #if PAGED
 static void poke(u32 at,u32 v) { csr[0x444/4]=(at&0xfffff)|3u<<24; csr[0x44c/4]=v; }
 #include "wifi_paging.h"
-#if POS_VERSION == 41
+#if PROFILE
 #include "wifi_profile.h"
+#endif
+#if BEACON
+#include "wifi_beacon.h"
 #endif
 #if APPLY_PHY
 #include "wifi_phy.h"
@@ -143,7 +148,16 @@ int positron(struct service *api,u32 op,u32 n,u8 *dst,u32 size) {
     if (op==ACTION) return -1;
     if (op!=REPORT) return 0;
 #if PAGED
-#if POS_VERSION == 41
+#if BEACON
+    if (n==33 && size>=sizeof(beacon)) {
+        if (!beacon.stage && report.stage==4 && profile.stage==3) listen_once(api);
+        copy(dst,(const u8 *)&beacon,sizeof(beacon));
+        return sizeof(beacon);
+    }
+    /* Do not expose the receive buffers or tables after the listen step. */
+    if (beacon.stage && (n==26 || n==28 || n==29)) return -1;
+#endif
+#if PROFILE
     if (n==32 && size>=sizeof(profile)) {
         if (!profile.stage && report.stage==4 && phy.stage==3) read_profile();
         copy(dst,(const u8 *)&profile,sizeof(profile));
@@ -182,6 +196,9 @@ int positron(struct service *api,u32 op,u32 n,u8 *dst,u32 size) {
     if (n==26 && report.stage>=3 && report.stage<5) look();
     if (n==27 && report.stage && report.stage<5) {
         quiet();
+#if BEACON
+        if (report.stage==5 && beacon.stage) clear_receive();
+#endif
 #if PAGED
         if (report.stage==5 && paging.mapped) {
             restore_cache();

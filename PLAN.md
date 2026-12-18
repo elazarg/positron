@@ -58,10 +58,13 @@ dashboard ran the [full calibration and runtime test](bench/results/WIFI-INIT.md
 twice, with all 13 runtime configuration replies and confirmed shutdown.
 Two [profile reads](bench/results/WIFI-INIT.md#current-radio-profile)
 confirmed the coexistence command and the default channel flags.
-The largest experimental handoff now measures 4,503 lines. Defer size
-work until the link works. Test passive reception of a known lab beacon
-with Bluetooth still connected. Channel 36 has active scanning disabled.
-A later connection test needs a stable Wi-Fi peer.
+The Predator [received the lab router's beacons](bench/WIFI.md#one-router-beacon)
+on channel 36 with Bluetooth connected. The largest experimental handoff
+now measures 4,642 lines. Defer size work until the link works.
+Next, prepare a managed station and a transmit queue for the first
+connection test. Check the current radio rules and peer before any
+transmission. The measured world profile has active scanning disabled
+on channel 36.
 Work on AC and battery readout and a disconnected
 local workspace in parallel. Windows associates the Philips HDMI monitor
 with the GTX 1660 Ti. The [display experiment](bench/results/DISPLAYS.md)

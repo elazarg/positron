@@ -2,8 +2,9 @@
 
 ## Current status and immediate goal
 
-**The Predator initialized the radio and applied its calibration.
-Wi-Fi is offline.** On 18 December the [USB trials](results/WIFI-INIT.md#generation-13-from-usb)
+**The Predator received the lab router's beacons on channel 36.
+Wi-Fi is offline.** The [passive test](#one-router-beacon) ended
+with the radio in reset. On 18 December the [USB trials](results/WIFI-INIT.md#generation-13-from-usb)
 read the antenna and channel settings, collected all 11 calibration
 records and started the separate runtime image. The firmware acknowledged
 paging, antenna selection, each record and PHY configuration. Two
@@ -137,9 +138,10 @@ recorded cycles with zero retries.
 5. With the page writable the unit recorded no fault. The radio left
    one changed word in the page, at offset 12.
 
-**Next radio task.** Verify passive reception of a known lab beacon
-while Bluetooth carries control traffic. Recheck the radio disable
-state and firmware flags in that cycle. Retiring the pages of running
+**Next radio task.** Prepare an unassociated station and a transmit
+queue. Keep the existing control link. Check the radio disable state,
+the local rules, current firmware profile and intended peer before
+any transmission. Retiring the pages of running
 firmware remains untested. The new USB boot repeated ALIVE and the first command with
 an empty cache at entry. A verified power-off repeat of the full sequence
 remains open.
@@ -1106,6 +1108,61 @@ Require `mode=profile`, `calibration.init.passed`, `load.paging.passed`,
 `stop_confirmed`, `translation_off` and `restored` in **both** cycles,
 then `whole_verified` on the fresh connection. Card 6 reports whether
 the firmware marked channel 36 valid and keeps the link status offline.
+
+### One router beacon
+
+This is a receive-only trial for the lab router already serving the
+ThinkPad. Use the [generation 13 setup](#applying-calibration) with
+the complete cache, the Linux `iw` tool and that router on 5180 MHz
+(channel 36). Leave Bluetooth connected. No hotspot or password is needed.
+
+```sh
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_load --session "$session" --beacon-control --progress
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_load --session "$session" --beacon --progress
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_cache --session "$session" --limit 0
+```
+
+The [controller](wifi_beacon.py) reads the current link on
+`wlp0s20f3` before building the signed runtime release and after
+shutdown. Both checks must report the same access point on 5180 MHz.
+The controller verifies the pinned
+template header and body. It replaces one 48-byte marker with a random
+16-byte salt and SHA-256 of that salt followed by the six-byte router
+address. It then hashes the body and signs the new header. The control
+uses six zero bytes, which the receiver rejects as a sender. Neither
+the personalized image nor the link output belongs in the evidence.
+The saved digest identifies the shared template.
+
+Both modes repeat [the profile query](#current-radio-profile).
+Report 33 requires the observed world defaults, a valid 20 MHz channel
+36 with radar and active scan flags clear, and the hardware switch on.
+The [receiver](wifi_beacon.h) sets up one channel and requests one
+passive interval of 220 time units. The request has no probe frame,
+network names, channel additions or passive-to-active conversion.
+The configuration follows the [9000 family](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/cfg/9000.c#L120-L150)
+and [Linux's layout selection](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/mvm/mvm.h#L1652-L1660).
+The command uses [request version 8](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/fw/api/scan.h#L859-L943)
+and the [passive flag](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/mvm/scan.c#L2182-L2209).
+
+The 400 ms deadline covers both the matching command reply and the
+successful completion notification for request zero. A beacon must
+have a bounded [receive descriptor](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/fw/api/rx.h#L647-L728),
+good CRC and no overrun, channel 36, broadcast destination, equal
+transmitter and BSSID, the expected digest and a nonzero interval.
+The parser skips information elements. It disables the raw buffer
+reports for this step and clears all eight receive pages after the
+device confirms its stop.
+
+Require all [profile and cleanup checks](#current-radio-profile), both
+`load.beacon.ack` and `complete` equal to 1, `same_router`, and
+`load.beacon.passed`. Check `matched` for zero in the control and at
+least one in the router run. The `delivery` bits mark receipt of a
+frame, a usable length and layout, integrity and channel checks, then a
+well-formed beacon before comparison. The last three bits depend on the
+preceding ones. Both modes require 15 so silence cannot pass the control.
+Only the digest comparison checks which router sent the beacon.
+Card 6 shows `ROUTER BEACON` and `CH 36 RX. OFFLINE` for a match.
+See [the measurements and earlier failures](results/WIFI-INIT.md#passive-reception).
 
 ### Repeat the trials
 

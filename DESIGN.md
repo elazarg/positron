@@ -370,6 +370,11 @@ The [radio profile](bench/WIFI.md#current-radio-profile) comes from
 the Predator's running firmware. Keep the controller's own connection
 settings separate. Reading a valid channel flag grants no authority to
 initiate radio traffic.
+For the [first reception test](bench/WIFI.md#one-router-beacon), the
+controller binds a signed trial to its current access point with a fresh
+salt and digest. The radio trial checks frame integrity and compares
+the transmitter and network addresses locally. The dashboard receives
+the outcome. No frame data or network identifiers belong in the journal.
 The dashboard reports command completion separately from network access.
 
 **Direct Bluetooth experiment.** The [shared x86 image](gate/x86/ble/README.md)

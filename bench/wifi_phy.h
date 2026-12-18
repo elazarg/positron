@@ -43,7 +43,7 @@ static u32 phy_descriptor(u32 n) {
         c[2]=0x330018;
         c[3]=0x0f0615db;
         c[4]=0x0f02958b;
-#if POS_VERSION == 41
+#if PROFILE
     } else if (n==14) {
         /* Network coexistence, MPLUT, SYNC2SCO and high band retention. */
         op=0x9b;
@@ -55,6 +55,11 @@ static u32 phy_descriptor(u32 n) {
         size=28;
         c[2]=0x105a5a; /* GET_CURRENT, ZZ */
         for (u32 i=3;i<9;i++) c[i]=0;
+#endif
+#if BEACON
+    } else if (n==16 || n==17) {
+        op=n==16 ? 0xc : 0xd;
+        size=passive_command(c+2,n);
 #endif
     } else {
         op=0x6c;
@@ -81,7 +86,13 @@ static int phy_ready(void) {
 static int phy_receive(u32 expected_reply) {
     u64 start=ticks();
     int ack=0;
+#if BEACON
+    u64 limit=200*tick;
+    if (expected_reply==0x11000d) limit=400*tick;
+    while (ticks()-start<limit) {
+#else
     while (ticks()-start<200*tick) {
+#endif
         if (!phy_ready()) return 1;
         u32 i=phy.consumed, end=p[10][256]&0xfff, slot=i%8;
         if (i==end) { __asm__ volatile("pause"); continue; }
@@ -93,11 +104,19 @@ static int phy_receive(u32 expected_reply) {
             if (at && (!first || first==0x55550000)) break;
             phy.last=h;
             if (len<4 || len>4092-at || (h&255)==2) return 3;
+#if BEACON
+            if (expected_reply==0x11000d && ((h&0xfeff)==0xc1 || (h&0xfeff)==0xf)) {
+                if (!beacon_event(h,r+at/4+2,len-4)) return 7;
+            } else
+#endif
             if (h>>31) phy.events++;
             else {
                 if (ack || (h&~0x100u)!=expected_reply) return 4;
-#if POS_VERSION == 41
+#if PROFILE
                 if (expected_reply==0xf00c8 && !profile_reply(r+at/4+2,len-4)) return 6;
+#endif
+#if BEACON
+                if (expected_reply==0x11000d) beacon.ack=1;
 #endif
                 ack=1;
             }
@@ -113,6 +132,9 @@ static int phy_receive(u32 expected_reply) {
             sync(p[8]+i+1,64);
             csr[0x1c80/4]=i+9;
         }
+#if BEACON
+        if (expected_reply==0x11000d && !beacon.complete) continue;
+#endif
         if (ack) return phy_ready() ? 0 : 1;
     }
     return 5;
@@ -138,7 +160,7 @@ static void configure_phy(struct service *api) {
     phy.stage=3;
 }
 
-#if POS_VERSION == 41
+#if PROFILE
 static void read_profile(void) {
     profile.stage=1;
     for (u32 i=14;i<=15;i++) {
@@ -152,5 +174,32 @@ static void read_profile(void) {
     }
     profile.last=phy.last;
     profile.faults=vtd[0x34/4];
+}
+#endif
+
+#if BEACON
+static void listen_once(struct service *api) {
+    beacon.stage=1;
+    if (!can_listen()) return;
+    beacon_hash=(void *)((u64)api->hardware-0x2dc9b8+0x81a0);
+    for (u32 n=16;n<=17;n++) {
+        if (!phy_ready()) { beacon.error=1; break; }
+        u32 reply=phy_descriptor(n);
+        u64 start=ticks();
+        csr[0x460/4]=n+1;
+        beacon.error=phy_receive(reply);
+        if (n==17) beacon.elapsed_us=(ticks()-start)*1000/tick;
+        if (beacon.error) break;
+        beacon.stage++;
+    }
+    beacon.faults=vtd[0x34/4];
+    beacon.cause=csr[INTA];
+    if ((beacon.cause&(1u<<25)) && phy_ready()) {
+        /* Only the error IDs from the two runtime error tables. */
+        csr[0x40c/4]=0x813a34;
+        beacon.lmac_error=csr[0x41c/4];
+        csr[0x40c/4]=0x8800c8;
+        beacon.umac_error=csr[0x41c/4];
+    }
 }
 #endif

@@ -8,11 +8,12 @@ import struct
 import subprocess
 import tempfile
 import unittest
+from hashlib import sha256
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
-from bench import wifi_alive, wifi_probe
+from bench import wifi_alive, wifi_beacon, wifi_probe
 from bench import wifi_board as board
 from bench import wifi_cache as cache
 from bench import wifi_dma as dma
@@ -83,6 +84,7 @@ class Wifi(unittest.TestCase):
                 "wifi_paging.c",
                 "wifi_phy.c",
                 "wifi_profile.c",
+                "wifi_beacon.c",
                 "wifi_init.c",
                 "wifi_inspect.c",
                 "wifi_off.c",
@@ -463,18 +465,107 @@ class Wifi(unittest.TestCase):
             struct.unpack_from("<III", image, 1115988), (19, 241668, 0x1000000)
         )
         # The profile command uses multi-source MCC, MPLUT and response v3.
-        pos, bits = 88, {}
+        pos, bits, versions, channels = 88, {}, {}, set()
         while pos < len(image):
             kind, size = struct.unpack_from("<II", image, pos)
             if kind in (29, 30):
                 self.assertEqual(size, 8)
                 index, flags = struct.unpack_from("<II", image, pos + 8)
                 bits[kind] = bits.get(kind, 0) | flags << (32 * index)
+            elif kind == 31:
+                channels.add(struct.unpack_from("<I", image, pos + 8)[0])
+            elif kind == 48:
+                for op, group_id, cmd, reply in struct.iter_unpack(
+                    "<4B", image[pos + 8 : pos + 8 + size]
+                ):
+                    versions[group_id, op] = cmd, reply
             pos += 8 + ((size + 3) & ~3)
         self.assertTrue(bits[29] & (1 << 9))
         self.assertTrue(bits[30] & (1 << 1))
         self.assertTrue(bits[30] & (1 << 67))
         self.assertFalse(bits[30] & (1 << 89))
+        self.assertEqual(channels, {52})
+        self.assertEqual(versions[1, 0xC][0], 2)
+        self.assertEqual(versions[1, 0xD][0], 8)
+        self.assertTrue(bits[29] & (1 << 42))
+        self.assertFalse(bits[29] & (1 << 58))
+
+    def test_beacon_requires_current_link(self):
+        link = b"Connected to 02:ff:00:01:23:45 (on wlp0s20f3)\n\tfreq: 5180.0\n"
+        with patch.object(subprocess, "run") as run:
+            run.return_value.stdout = link
+            self.assertEqual(wifi_beacon.current(), bytes.fromhex("02ff00012345"))
+            self.assertEqual(run.call_args.args[0], ["iw", "dev", "wlp0s20f3", "link"])
+            for invalid in (
+                b"Not connected.\n",
+                link.replace(b"5180", b"5200"),
+                link.replace(b"02:ff", b"03:ff"),
+                link * 2,
+            ):
+                run.return_value.stdout = invalid
+                with self.assertRaises(ValueError) as error:
+                    wifi_beacon.current()
+                self.assertNotIn(":ff:", str(error.exception))
+            run.side_effect = OSError("private link status")
+            with self.assertRaisesRegex(ValueError, "Cannot check"):
+                wifi_beacon.current()
+
+    def test_beacon_needs_completion_and_match(self):
+        row = {
+            "stage": 3,
+            "complete": 1,
+            "matched": 1,
+            "interval": 100,
+            "faults": 0,
+            "error": 0,
+            "cause": 0,
+            "same_router": True,
+            "ack": 1,
+            "delivery": 15,
+        }
+        self.assertTrue(wifi_beacon.passed(row, "beacon"))
+        self.assertFalse(wifi_beacon.passed(row, "beacon-control"))
+        empty = row | {"matched": 0, "interval": 0}
+        self.assertFalse(wifi_beacon.passed(empty, "beacon"))
+        self.assertTrue(wifi_beacon.passed(empty, "beacon-control"))
+        for key, value in (
+            ("stage", 2),
+            ("complete", 2),
+            ("same_router", False),
+            ("ack", 0),
+            ("delivery", 0),
+            ("delivery", 7),
+            ("cause", 1 << 25),
+            ("cause", 1 << 29),
+            ("faults", 1),
+            ("error", 7),
+        ):
+            self.assertFalse(wifi_beacon.passed(row | {key: value}, "beacon"))
+            self.assertFalse(wifi_beacon.passed(empty | {key: value}, "beacon-control"))
+
+    def test_beacon_release_only_embeds_comparison(self):
+        header = wifi_beacon.live_x86.HEADER
+        peer = bytes.fromhex("02ff00012345")
+        salt = bytes(range(16))
+        code = b"before" + wifi_beacon.MARKER + b"after"
+        h = header.pack(b"POSLIVE1", 45, len(code), 0, 0, sha256(code).digest())
+        with (
+            patch.object(wifi_beacon, "TEMPLATE", sha256(h).hexdigest()),
+            patch.object(os, "urandom", return_value=salt),
+        ):
+            for mode, expected in (("beacon", peer), ("beacon-control", bytes(6))):
+                raw = wifi_beacon.bind(h + code, peer, mode)
+                body = raw[header.size :]
+                self.assertNotIn(peer, raw)
+                self.assertEqual(
+                    body, b"before" + salt + sha256(salt + expected).digest() + b"after"
+                )
+                self.assertEqual(header.unpack_from(raw)[-1], sha256(body).digest())
+                self.assertEqual(raw[:24], h[:24])
+            with self.assertRaisesRegex(ValueError, "layout"):
+                wifi_beacon.bind(h + code[:-1], peer, "beacon")
+            with self.assertRaisesRegex(ValueError, "Unknown"):
+                wifi_beacon.bind(bytes(len(h)) + code, peer, "beacon")
 
     def test_usb_guest_rehearsals(self):
         data = json.loads(
@@ -591,6 +682,50 @@ class Wifi(unittest.TestCase):
         cache = data["final_cache"]
         self.assertTrue(cache["whole_verified"] and cache["restored"])
         self.assertEqual((cache["matches"], cache["sent"]), (47, []))
+
+    def test_passive_beacon_evidence(self):
+        path = wifi_probe.RESULTS / "x86-touch/wifi-beacon-physical.json"
+        data = json.loads(path.read_text())
+        runs = data["runs"]
+        self.assertEqual(data["receiver"], touch_observer.BOOT_SOURCE)
+        self.assertEqual(
+            [r["load"]["build"]["trial"] for r in runs], [42, 43, 44, 44, 45, 45, 45]
+        )
+        for row in runs:
+            for cycle in (row["calibration"], row):
+                self.assertTrue(cycle["alive"] and cycle["stop_confirmed"])
+                self.assertTrue(cycle["translation_off"] and cycle["restored"])
+                self.assertTrue(cycle["view_selection_and_mouse_preserved"])
+                self.assertEqual((cycle["retries"], cycle["off"]), (0, "yes"))
+            self.assertTrue(row["calibration"]["init"]["passed"])
+            self.assertTrue(load.page_ack(row["load"]["paging"]))
+            self.assertTrue(load.phy_ack(row["load"]["phy"]))
+            self.assertTrue(load.profile_ack(row["load"]["profile"]))
+            self.assertEqual(row["load"]["profile"]["channel_36"], 0xF61)
+            self.assertEqual(row["progress_edits"], 2)
+        reports = [r["load"]["beacon"] for r in runs]
+        for row in reports[:2]:
+            self.assertTrue(row["cause"] & (1 << 25))
+            self.assertEqual((row["error"], row["complete"]), (5, 0))
+        self.assertEqual(reports[1]["lmac_error"], 0x278A)
+        self.assertEqual([r["matched"] for r in reports[2:]], [0, 0, 2, 0, 2])
+        for row in runs[-3:]:
+            report = row["load"]["beacon"]
+            self.assertEqual(
+                row["load"]["build"]["template_header_sha256"], wifi_beacon.TEMPLATE
+            )
+            self.assertTrue(wifi_beacon.passed(report, row["mode"]))
+            self.assertTrue(report["passed"])
+            self.assertEqual(report["interval"], 100 if row["mode"] == "beacon" else 0)
+            state, title, evidence, _ = load.outcome(row, False)
+            self.assertEqual(state, "passed")
+            self.assertEqual(row["card"]["now"], title.upper())
+            self.assertEqual(row["card"]["evidence"], evidence.upper())
+        cache = data["final_cache"]
+        self.assertTrue(cache["whole_verified"] and cache["restored"])
+        self.assertEqual(
+            (cache["matches"], cache["sent"], cache["retries"]), (47, [], 0)
+        )
 
     def test_load_table_matches_firmware(self):
         text = Path(load.__file__).with_suffix(".c").read_text()
