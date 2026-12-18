@@ -135,9 +135,10 @@ opened and closed twice. A separate client joined the ThinkPad's
 protected group. The Predator then [associated directly with the ThinkPad](bench/WIFI.md#direct-association).
 Both sides confirmed association. In the [WPA2 trial](bench/WIFI.md#wpa2-authorization),
 the laptops exchanged public keys over Bluetooth. That link dropped
-during calibration, before the handshake. Radio shutdown is unconfirmed.
-Wi-Fi cannot yet carry operator traffic. Wi-Fi experiments report handoffs
-above the 4,000-line target. The USB boot stays at 3,994 lines.
+during calibration, before the handshake. On a [fresh boot](bench/results/WIFI-INIT.md#calibration-after-restart)
+the Predator collected all 11 records and confirmed a local radio stop
+before returning the result. Wi-Fi cannot yet carry operator traffic.
+Wi-Fi experiments report handoffs above the 4,000-line target. The USB boot stays at 3,994 lines.
 
 The Predator runs the x86 loader on real hardware. The RISC-V gate runs
 in QEMU. A read-only observer now applies the RISC-V experiments' journal

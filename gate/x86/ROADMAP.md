@@ -54,8 +54,9 @@ shows the last controller report. Both laptops confirmed
 The ThinkPad's protected data port stayed closed. In the
 [authorization attempt](../../bench/results/WIFI-INIT.md#wpa2-authorization)
 the laptops completed enrollment. Bluetooth dropped before the handshake,
-leaving shutdown unverified. Start fresh from power-off and check the
-new local stop before relying on a radio result.
+leaving shutdown on that boot unverified. On the [next boot](../../bench/results/WIFI-INIT.md#calibration-after-restart)
+the Predator reported calibration completion and the radio stop together.
+A verified power-off repeat is still due.
 
 1. **Prove the peer first.** Try a temporary 2.4 GHz
    [autonomous Wi-Fi Direct group](https://android.googlesource.com/platform/external/wpa_supplicant_8/+/refs/heads/main/wpa_supplicant/README-P2P)

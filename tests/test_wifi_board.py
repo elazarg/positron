@@ -591,7 +591,11 @@ class Wifi(unittest.TestCase):
                 for mode in ("no-kick", "command", *load.CONTINUE, *load.RUNTIME)
             },
         )
+        self.assertEqual(data["local_stop"]["header_sha256"], load.LOCAL_STOP_SHA)
+        self.assertEqual(data["local_stop"]["trial"], 63)
         for row in data["runs"]:
+            if row["mode"] in (*load.RUNTIME, "calibrate"):
+                self.assertEqual(row["calibration_trial"], data["local_stop"]["trial"])
             self.assertTrue(
                 row["translation_off"] and row["restored"] and row["screen_checked"]
             )
@@ -602,6 +606,59 @@ class Wifi(unittest.TestCase):
             self.assertFalse(row["alive"] or row.get("init_passed"))
             if row["mode"] in load.RUNTIME:
                 self.assertTrue(row["first_translation_off"] and row["first_restored"])
+
+    def test_local_stop_on_restarted_predator(self):
+        path = wifi_probe.RESULTS / "x86-touch/wifi-restart-physical.json"
+        data = json.loads(path.read_text())
+        self.assertFalse(data["power_off_verified"])
+        self.assertEqual(data["receiver"], touch_observer.BOOT_SOURCE)
+        self.assertEqual(data["dashboard_sha256"], touch_observer.GEN13_SHA)
+        self.assertEqual(data["board"]["survey"]["translation"], 1)
+        self.assertEqual(data["forget"]["status"], 2)
+        for name, sent in (("cache", 47), ("checked-cache", 0)):
+            item = data[name]
+            self.assertEqual(item["sha256"], wifi_probe.PREDATOR[1])
+            self.assertTrue(item["whole_verified"] and item["restored"])
+            self.assertEqual(item["sent_count"], sent)
+            self.assertEqual(item["initial_matches"] + sent, item["matches"])
+            self.assertEqual(item["matches"], 47)
+        runs = data["runs"]
+        self.assertEqual(
+            [r["mode"] for r in runs], ["no-kick", "command", "settings", "calibrate"]
+        )
+        for row in runs:
+            self.assertTrue(
+                row["alive"]
+                and row["stop_confirmed"]
+                and row["translation_off"]
+                and row["restored"]
+                and row["view_selection_and_mouse_preserved"]
+            )
+            self.assertEqual((row["retries"], row["off"]), (0, "yes"))
+            self.assertEqual(
+                [card["state"] for card in row["cards"]], ["RUNNING", "PASSED"]
+            )
+            command = row["load"]["command"]
+            self.assertTrue(command["passed"])
+            if row["mode"] == "no-kick":
+                self.assertEqual(command["sent"], 0)
+                self.assertGreaterEqual(command["elapsed_us"], 200000)
+            else:
+                self.assertEqual(command["nvm_version"], "00001135")
+        settings, calibration = (r["init"] for r in runs[2:])
+        self.assertEqual(settings["build"]["trial"], 39)
+        self.assertEqual(settings["steps"][-1]["stopped"], 0)
+        self.assertEqual(settings["stop"]["stopped"], 1)
+        self.assertEqual(calibration["build"]["header_sha256"], load.LOCAL_STOP_SHA)
+        self.assertEqual(calibration["build"]["trial"], 63)
+        self.assertTrue(calibration["passed"])
+        steps = calibration["steps"]
+        self.assertEqual([r["stage"] for r in steps], [2, 3, 4, 5, 6])
+        self.assertEqual([r["stopped"] for r in steps], [0, 0, 0, 0, 1])
+        self.assertFalse(any(r["error"] or r["faults"] for r in steps))
+        stop = calibration["stop"]
+        self.assertEqual(steps[-1], {k: stop[k] for k in steps[-1]})
+        self.assertEqual((stop["records"], stop["stored"]), (11, 24748))
 
     def test_physical_usb_cycles(self):
         path = wifi_probe.RESULTS / "x86-touch/wifi-boot-physical.json"
@@ -1560,6 +1617,7 @@ class Command(unittest.IsolatedAsyncioTestCase):
             ("calibrate", "missing", False, 28),
             ("calibrate", "stop", False, 28),
             ("calibrate", "lost_stop", False, 28),
+            ("calibrate", "lost_report", False, 28),
             ("settings", "lost", False, 25),
         ):
             asked, trial = [], {}
@@ -1570,16 +1628,21 @@ class Command(unittest.IsolatedAsyncioTestCase):
                 fields.update(
                     stage=offset - 22, next=offset - 24, chains=0x33, regulatory=100
                 )
-                if (offset, failure) in ((25, "lost"), (29, "lost_stop")):
+                if (offset, failure) in (
+                    (25, "lost"),
+                    (28, "lost_report"),
+                    (29, "lost_stop"),
+                ):
                     raise EOFError("link lost")
                 if offset == 25 and failure == "timeout":
-                    fields.update(error=8)
+                    fields.update(error=8, stopped=1)
                 if offset == 28:
                     fields.update(
                         complete=1,
                         stored=100,
                         records=4,
                         sections=2 if failure == "missing" else 0x36,
+                        stopped={"stop": 2, "lost_stop": 0}.get(failure, 1),
                     )
                 if offset == 29:
                     fields.update(stopped=2 if failure == "stop" else 1)
@@ -1588,13 +1651,16 @@ class Command(unittest.IsolatedAsyncioTestCase):
             action = load.finish_init(
                 SimpleNamespace(request=request), True, mode, trial
             )
-            if failure in ("stop", "lost", "lost_stop"):
+            if failure in ("stop", "lost", "lost_stop", "lost_report"):
                 with self.assertRaises(ValueError if failure == "stop" else EOFError):
                     await action
             else:
                 await action
             self.assertEqual(trial["passed"], passed)
-            self.assertEqual(asked, [*range(24, last + 1), 29])
+            fallback = mode == "settings" or failure in ("lost_report", "lost_stop")
+            self.assertEqual(
+                asked, list(range(24, last + 1)) + ([29] if fallback else [])
+            )
 
     async def test_local_calibration_stop(self):
         for status in (0, 1, 2):
@@ -1619,7 +1685,6 @@ class Command(unittest.IsolatedAsyncioTestCase):
                 True,
                 "calibrate",
                 trial,
-                local_stop=True,
             )
             if status == 2:
                 with self.assertRaisesRegex(ValueError, "stop unconfirmed"):

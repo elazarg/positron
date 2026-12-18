@@ -125,7 +125,7 @@ digest, signed release check and automatic rollback remain in force.
 | INIT and version read | 31 | 4,410 |
 | Runtime startup | 35 | 4,333 |
 | Runtime with paging | 38 | 4,442 |
-| Settings and calibration | 39 | 4,255 |
+| Settings and earlier calibration | 39 | 4,255 |
 | Runtime with paging and PHY | 40 | 4,775 |
 | Runtime with coexistence and profile read | 41 | 4,804 |
 | Passive router beacon | 45 | 4,886 |
@@ -506,9 +506,9 @@ The cause of the lost link is unknown.
 
 The revised [procedure](../WIFI.md#wpa2-authorization) requests the
 stop locally before returning the last calibration report and before
-returning the station result. Neither change has run on the Predator.
-A link loss earlier in either trial can still interrupt cleanup.
-Recover from a known power-off and verify the cache before repeating.
+returning the station result. A link loss earlier in either trial can
+still interrupt cleanup. The [next boot](#calibration-after-restart)
+confirmed the local calibration stop.
 
 The [guest runs](x86-touch/wifi-boot-guests.json) exercise enrollment,
 erasure and authorization on KVM and TCG. Both guests lacked the
@@ -525,3 +525,39 @@ tests check successful and missing acknowledgements. Repeat with
 
 The data port, delivery of an authenticated operator message, transfer
 rate and recovery over Bluetooth are unverified on the Predator.
+
+## Calibration after restart
+
+On 18 December the [new boot](x86-touch/wifi-restart-physical.json)
+answered over Bluetooth with the same generation 13 dashboard digest.
+The owner reported a restart. There is no independent power-off record.
+The survey found translation off and 34 USB pages. The signed erase
+trial returned status 2 for the dedicated Wi-Fi slot on this boot.
+These observations cannot establish how the previous boot ended.
+
+To repeat, pause any other Bluetooth operator, run the [board survey](../WIFI.md#repeat-the-trials)
+and use [`wifi_pair --forget`](../WIFI.md#wpa2-authorization)
+before enrolling a new group. Restore the firmware cache and check
+it with `--limit 0` on a
+fresh connection. Then run the queue control, command, settings and
+[calibration](../WIFI.md#continuing-init), checking shutdown each time.
+
+| Check | Measured result |
+|---|---|
+| Firmware | 0 of 47 blocks initially matched. All 47 verified in 329.098 seconds. A new connection verified the file again in 5.821 seconds without resending any block. |
+| Queue control | No reply in 200 ms. |
+| Version read | The radio returned 0x1135 in 72 µs. |
+| Settings | Version 39 completed the settings reads and confirmed its stop on page 29. |
+| Calibration | Version 63 received 11 records totaling 24,748 bytes. Page 28 reported completion, zero faults and an acknowledged stop together. |
+
+All four cycles restored generation 13 with translation off. Eight
+dashboard updates were acknowledged. The view, selected device and
+mouse state matched before and after each cycle. There were no Bluetooth
+retries. The trial did not deliberately interrupt Bluetooth. It does
+not establish how the machine would recover from another link loss.
+
+The [USB guest table](x86-touch/wifi-boot-guests.json) includes 28
+rehearsals with version 63, one calibration and thirteen runtime modes
+per accelerator. The guests have no matching radio. They check the
+handoff, shutdown and dashboard. The [controller tests](../../tests/test_wifi_board.py)
+cover a missing last report, a failed stop and a fallback stop request.

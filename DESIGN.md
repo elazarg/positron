@@ -420,7 +420,10 @@ when the erase request never arrives.
 A lost Bluetooth reply must not leave the final calibration or key
 exchange waiting for the operator to request a stop. In these two steps,
 the signed program requests the radio stop locally before reporting.
-A timeout leaves the pages reserved. Turning off translation still
+Every runtime trial starts with the same [calibration](bench/WIFI.md#continuing-init).
+The last calibration reply includes the stop result. The operator can
+request a separate stop if the reply is missing. A negative acknowledgement
+leaves the pages reserved. Turning off translation still
 requires a subsequent trial and an acknowledged stop. A lost reply
 can leave the dashboard showing the last progress update indefinitely.
 

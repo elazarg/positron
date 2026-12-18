@@ -6,7 +6,8 @@ turns translation off again. With --bare it leaves out the scheduler's
 mode and collects the radio's error tables instead. --command requests
 the cached NVM version. --no-kick configures the same queue but leaves
 the write pointer at zero. --settings continues through the PHY and
-regulatory cache reads. --calibrate also requests INIT calibration.
+regulatory cache reads. --calibrate also requests INIT calibration
+and stops the radio locally before reporting its result.
 --runtime follows calibration with a fresh ring and a runtime ALIVE check.
 --paging sends the paging layout. --phy also applies the calibration records.
 --profile configures Bluetooth coexistence and reads current channel flags.
@@ -320,7 +321,7 @@ async def init_report(op, page):
     )
 
 
-async def finish_init(op, physical, mode, trial, *, local_stop=False):
+async def finish_init(op, physical, mode, trial):
     steps = trial["steps"] = []
     trial["passed"] = False
     if not physical:
@@ -333,14 +334,15 @@ async def finish_init(op, physical, mode, trial, *, local_stop=False):
         for page in range(24, 29 if mode == "calibrate" else 27):
             row = await init_report(op, page)
             steps.append(row)
-            final = local_stop and page == 28
-            if local_stop and row["stopped"]:
+            # Only calibration reaches page 28. It stops on the Predator
+            # before reporting, including when a command failed earlier.
+            if mode == "calibrate" and row["stopped"]:
                 trial["stop"] = row
             if (
                 row["stage"] != page - 22
                 or row["error"]
                 or row["faults"]
-                or row["stopped"] != int(final)
+                or row["stopped"] != int(page == 28)
                 or row["next"] != page - 24
             ):
                 return
@@ -639,9 +641,7 @@ async def observe(tmp, op, key, platform, bare=False, mode=None):
     check(not bare, "Need a normal calibration before runtime")
     if mode == "authorize" and platform == "physical":
         join.group()  # Avoid a calibration cycle when the owner is absent.
-    calibration = await cycle(
-        tmp, op, key, platform, False, "calibrate", local_stop=mode == "authorize"
-    )
+    calibration = await cycle(tmp, op, key, platform, False, "calibrate")
     init = calibration.get("init", {})
     if platform == "physical" and not (
         init.get("passed")
@@ -668,7 +668,7 @@ async def observe(tmp, op, key, platform, bare=False, mode=None):
     return result | {"calibration": calibration}
 
 
-async def cycle(tmp, op, key, platform, bare, mode, *, local_stop=False):
+async def cycle(tmp, op, key, platform, bare, mode):
     source = Path(__file__)
     physical = platform == "physical"
     runtime = mode in RUNTIME
@@ -755,6 +755,7 @@ async def cycle(tmp, op, key, platform, bare, mode, *, local_stop=False):
         firmware = beacon.bind(firmware, peer, mode)
         meta["template_header_sha256"] = meta.pop("header_sha256")
     if mode in CONTINUE:
+        local_stop = mode == "calibrate"
         raw, init_meta = board.template(
             tmp,
             source.with_name("wifi_init.c"),
@@ -793,9 +794,7 @@ async def cycle(tmp, op, key, platform, bare, mode, *, local_stop=False):
                     op,
                     continuation,
                     prior,
-                    collect=lambda op: finish_init(
-                        op, physical, mode, trial, local_stop=local_stop
-                    ),
+                    collect=lambda op: finish_init(op, physical, mode, trial),
                 )
                 trial.update(times)
             if physical:

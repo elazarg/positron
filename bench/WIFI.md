@@ -7,11 +7,11 @@ is still offline.** The [Predator](#direct-association) sent its first
 two Wi-Fi management requests and received successful replies. The
 ThinkPad counted an associated station with its data port closed.
 In the [WPA2 attempt](#wpa2-authorization) the laptops exchanged public
-keys, then Bluetooth dropped during calibration. The radio stop,
-translation state and session key erasure are unconfirmed. Do not
-continue on that boot without verified recovery. The next hardware
-test starts from power-off. WPA2 and an operator round trip remain
-open. A separate client had previously joined the protected group.
+keys, then Bluetooth dropped during calibration. Shutdown on that boot
+remains unknown. After a [restart](results/WIFI-INIT.md#calibration-after-restart)
+the Predator reported translation off, cleared the group slot and
+completed calibration with a local radio stop. WPA2 and an operator
+round trip remain open. A separate client had previously joined the protected group.
 The Predator tested an [unassociated station](#unassociated-station)
 and opened and closed an [empty transmit queue](#empty-transmit-queue).
 The [direct test](#direct-thinkpad-group) matched the ThinkPad twice
@@ -151,8 +151,7 @@ recorded cycles with zero retries.
 5. With the page writable the unit recorded no fault. The radio left
    one changed word in the page, at offset 12.
 
-**Next radio task.** Repeat the [authorization trial](#wpa2-authorization)
-from power-off. Check the local calibration stop and the WPA2 handshake.
+**Next radio task.** Repeat the [authorization trial](#wpa2-authorization).
 Verify authorization on both sides before carrying operator traffic.
 The current Bluetooth delivery of signed programs is visible over
 the air. Keep private Wi-Fi keys out of those programs and reports.
@@ -945,9 +944,10 @@ PY
 
 ### Continuing INIT
 
-Generation 39 [continues queue zero](wifi_init.c) after generation 31.
-The ThinkPad still controls the Predator over Bluetooth. Neither new
-mode joins a network or sends an application packet.
+After generation 31, [queue zero](wifi_init.c) continues in version 39
+for settings and version 63 for all calibration runs, including the
+first cycle of every runtime trial. Both use Bluetooth for control.
+Neither mode joins a network or sends an application packet.
 
 Run the [existing setup and controls](#repeat-the-trials) on the Linux
 ThinkPad. Use `touch_control version` from the [pairing guide](../gate/x86/touch/README.md#boot-once)
@@ -975,9 +975,12 @@ only to the specific earlier refused write. Do not use it for new faults.
 | 25 | Read PHY SKU section 12, intersect TX and RX masks with firmware | 3 |
 | 26 | Read up to 512 bytes from regulatory section 3 | 4 |
 | 27 | Set TX antennas using command 0x98 | 5 |
-| 28 | Send PHY configuration 0x6a and collect calibration | 6 |
-| 29 | Stop DMA and reset the radio | `stopped=1` |
+| 28 | Send PHY configuration 0x6a, collect calibration and stop locally | 6 and `stopped=1` |
+| 29 | Stop DMA and reset the radio after settings or a missing stop report | `stopped=1` |
 
+Version 63 also requests a stop if a command fails. An explicit
+`stopped=2` leaves the pages reserved. A missing page 28 reply still
+fails the trial even if page 29 later confirms shutdown.
 Settings skips pages 27 and 28. In the last `init.steps` entry, bit zero
 of `valid24` and `active24` describes channel 1 (2412 MHz), the frequency
 of the earlier ThinkPad trial. These are stored flags. Current regulatory
@@ -1564,8 +1567,9 @@ and [PCIe descriptors](https://github.com/torvalds/linux/blob/v6.12/drivers/net/
 
 **Hardware result pending.** On the first attempt the Bluetooth link
 failed during the preceding calibration. The [record](results/WIFI-INIT.md#wpa2-authorization)
-ends before the station ran. Treat a stale `RUNNING` card as the last
-known report. It cannot confirm that the operation is still active.
+ends before the station ran. On the next boot the [local stop](results/WIFI-INIT.md#calibration-after-restart)
+passed during a standalone calibration. Treat a stale `RUNNING` card as
+the last known report. It cannot confirm that the operation is still active.
 
 Use the generation 13 USB boot on the measured pair in Israel. Start
 from power-off if the [radio stop](#checking-the-dma-stop) is unknown
@@ -1596,8 +1600,8 @@ Check all of the following before repeating.
 
 1. The calibration report must have `init.passed` true, 11 records,
    `init.stop.stopped` equal to 1 and no faults. The [continuation](wifi_init.c)
-   in this mode uses version 63. It requests a stop before returning
-   page 28 and also on a failed command. Other modes keep version 39.
+   uses version 63 for every calibration. Check for the acknowledged
+   stop in the page 28 result itself.
 2. The [station](wifi_join.py) must match the same local owner before
    and after the trial. Require `load.join.passed`, four transmit
    completions, both queue pointers at 4 and no radio or remapping

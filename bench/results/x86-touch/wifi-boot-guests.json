@@ -123,7 +123,8 @@
       "loader_stage": 0,
       "shutdown": "yes",
       "init_steps": [],
-      "init_passed": false
+      "init_passed": false,
+      "calibration_trial": 63
     },
     {
       "platform": "kvm",
@@ -141,7 +142,8 @@
       "init_steps": [],
       "init_passed": false,
       "first_translation_off": true,
-      "first_restored": true
+      "first_restored": true,
+      "calibration_trial": 63
     },
     {
       "platform": "kvm",
@@ -159,7 +161,8 @@
       "init_steps": [],
       "init_passed": false,
       "first_translation_off": true,
-      "first_restored": true
+      "first_restored": true,
+      "calibration_trial": 63
     },
     {
       "platform": "kvm",
@@ -177,7 +180,8 @@
       "init_steps": [],
       "init_passed": false,
       "first_translation_off": true,
-      "first_restored": true
+      "first_restored": true,
+      "calibration_trial": 63
     },
     {
       "platform": "kvm",
@@ -195,7 +199,8 @@
       "init_steps": [],
       "init_passed": false,
       "first_translation_off": true,
-      "first_restored": true
+      "first_restored": true,
+      "calibration_trial": 63
     },
     {
       "platform": "kvm",
@@ -213,7 +218,8 @@
       "init_steps": [],
       "init_passed": false,
       "first_translation_off": true,
-      "first_restored": true
+      "first_restored": true,
+      "calibration_trial": 63
     },
     {
       "platform": "kvm",
@@ -231,7 +237,8 @@
       "init_steps": [],
       "init_passed": false,
       "first_translation_off": true,
-      "first_restored": true
+      "first_restored": true,
+      "calibration_trial": 63
     },
     {
       "platform": "kvm",
@@ -249,7 +256,8 @@
       "init_steps": [],
       "init_passed": false,
       "first_translation_off": true,
-      "first_restored": true
+      "first_restored": true,
+      "calibration_trial": 63
     },
     {
       "platform": "kvm",
@@ -267,7 +275,8 @@
       "init_steps": [],
       "init_passed": false,
       "first_translation_off": true,
-      "first_restored": true
+      "first_restored": true,
+      "calibration_trial": 63
     },
     {
       "platform": "kvm",
@@ -285,7 +294,8 @@
       "init_steps": [],
       "init_passed": false,
       "first_translation_off": true,
-      "first_restored": true
+      "first_restored": true,
+      "calibration_trial": 63
     },
     {
       "platform": "kvm",
@@ -303,7 +313,8 @@
       "init_steps": [],
       "init_passed": false,
       "first_translation_off": true,
-      "first_restored": true
+      "first_restored": true,
+      "calibration_trial": 63
     },
     {
       "platform": "kvm",
@@ -321,7 +332,8 @@
       "init_steps": [],
       "init_passed": false,
       "first_translation_off": true,
-      "first_restored": true
+      "first_restored": true,
+      "calibration_trial": 63
     },
     {
       "platform": "kvm",
@@ -339,7 +351,8 @@
       "init_steps": [],
       "init_passed": false,
       "first_translation_off": true,
-      "first_restored": true
+      "first_restored": true,
+      "calibration_trial": 63
     },
     {
       "platform": "kvm",
@@ -371,7 +384,8 @@
         "trial": 64,
         "handoff_lines": 5525,
         "template_header_sha256": "2235e8f8b72c703e3fb2f2b3c3689cc8685824bc102dc343d0632042eb8934db"
-      }
+      },
+      "calibration_trial": 63
     },
     {
       "platform": "tcg",
@@ -431,7 +445,8 @@
       "loader_stage": 0,
       "shutdown": "yes",
       "init_steps": [],
-      "init_passed": false
+      "init_passed": false,
+      "calibration_trial": 63
     },
     {
       "platform": "tcg",
@@ -449,7 +464,8 @@
       "init_steps": [],
       "init_passed": false,
       "first_translation_off": true,
-      "first_restored": true
+      "first_restored": true,
+      "calibration_trial": 63
     },
     {
       "platform": "tcg",
@@ -467,7 +483,8 @@
       "init_steps": [],
       "init_passed": false,
       "first_translation_off": true,
-      "first_restored": true
+      "first_restored": true,
+      "calibration_trial": 63
     },
     {
       "platform": "tcg",
@@ -485,7 +502,8 @@
       "init_steps": [],
       "init_passed": false,
       "first_translation_off": true,
-      "first_restored": true
+      "first_restored": true,
+      "calibration_trial": 63
     },
     {
       "platform": "tcg",
@@ -503,7 +521,8 @@
       "init_steps": [],
       "init_passed": false,
       "first_translation_off": true,
-      "first_restored": true
+      "first_restored": true,
+      "calibration_trial": 63
     },
     {
       "platform": "tcg",
@@ -521,7 +540,8 @@
       "init_steps": [],
       "init_passed": false,
       "first_translation_off": true,
-      "first_restored": true
+      "first_restored": true,
+      "calibration_trial": 63
     },
     {
       "platform": "tcg",
@@ -539,7 +559,8 @@
       "init_steps": [],
       "init_passed": false,
       "first_translation_off": true,
-      "first_restored": true
+      "first_restored": true,
+      "calibration_trial": 63
     },
     {
       "platform": "tcg",
@@ -557,7 +578,8 @@
       "init_steps": [],
       "init_passed": false,
       "first_translation_off": true,
-      "first_restored": true
+      "first_restored": true,
+      "calibration_trial": 63
     },
     {
       "platform": "tcg",
@@ -575,7 +597,8 @@
       "init_steps": [],
       "init_passed": false,
       "first_translation_off": true,
-      "first_restored": true
+      "first_restored": true,
+      "calibration_trial": 63
     },
     {
       "platform": "tcg",
@@ -593,7 +616,8 @@
       "init_steps": [],
       "init_passed": false,
       "first_translation_off": true,
-      "first_restored": true
+      "first_restored": true,
+      "calibration_trial": 63
     },
     {
       "platform": "tcg",
@@ -611,7 +635,8 @@
       "init_steps": [],
       "init_passed": false,
       "first_translation_off": true,
-      "first_restored": true
+      "first_restored": true,
+      "calibration_trial": 63
     },
     {
       "platform": "tcg",
@@ -629,7 +654,8 @@
       "init_steps": [],
       "init_passed": false,
       "first_translation_off": true,
-      "first_restored": true
+      "first_restored": true,
+      "calibration_trial": 63
     },
     {
       "platform": "tcg",
@@ -647,7 +673,8 @@
       "init_steps": [],
       "init_passed": false,
       "first_translation_off": true,
-      "first_restored": true
+      "first_restored": true,
+      "calibration_trial": 63
     },
     {
       "platform": "tcg",
@@ -679,7 +706,8 @@
         "trial": 64,
         "handoff_lines": 5525,
         "template_header_sha256": "2235e8f8b72c703e3fb2f2b3c3689cc8685824bc102dc343d0632042eb8934db"
-      }
+      },
+      "calibration_trial": 63
     }
   ],
   "enrollment": [
@@ -753,5 +781,12 @@
       "trial_s": 0.043,
       "screen_checked": true
     }
-  ]
+  ],
+  "local_stop": {
+    "receiver": "5a7f0298b0a05c99",
+    "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+    "trial": 63,
+    "header_sha256": "7efb8698f721daec63d5a2d55860555c83562c6631051ec08f13d748b95f6ad9",
+    "handoff_lines": 4255
+  }
 }

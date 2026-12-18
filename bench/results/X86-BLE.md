@@ -1225,7 +1225,9 @@ an [unassociated station](WIFI-INIT.md#unassociated-station) and an
 [direct association](WIFI-INIT.md#direct-association) succeeded on both
 laptops. The [next trial](WIFI-INIT.md#wpa2-authorization) exchanged
 public keys over Bluetooth but lost the control link during calibration.
-It never reached WPA2. Authorization, authenticated delivery, throughput
+It never reached WPA2. On a [new boot](WIFI-INIT.md#calibration-after-restart)
+the Predator confirmed the stop in the final calibration reply.
+Authorization, authenticated delivery, throughput
 and recovery over Bluetooth after a lost Wi-Fi reply remain open.
 
 On 17 December the [initialization sequencer](../WIFI.md) prepared
