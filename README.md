@@ -140,7 +140,9 @@ and 16 KiB in both directions](bench/results/WIFI-INIT.md#application-delivery).
 All 15 round trips passed. The ThinkPad compared the returned bytes
 and both sides verified the digest. The median transfer took 93 ms.
 Setup still takes most of a minute per trial and the radio resets
-each time. Bluetooth carries the operator commands.
+each time. Bluetooth carries the operator commands. A complete
+[firmware cache](bench/WIFI.md#resuming-a-firmware-transfer) now takes
+one signed check and no block preparation.
 Wi-Fi experiments report handoffs above the 4,000-line target. The installed
 USB boot uses 3,994 lines. The [Bluetooth pairing build](bench/results/DISPLAYS.md#bluetooth-pairing-on-the-dashboard)
 used 4,000. The same EFI now builds from 3,937 lines.

@@ -61,8 +61,12 @@ def releases(tmp, key, image, prior=None):
     parts = [image[i : i + CHUNK] for i in range(0, SIZE, CHUNK)]
     digests = [sha256(p).digest() for p in parts]
     manifest = sign(PARTS, b"".join(digests))
-    blocks = [sign(i, compress(p)) for i, p in enumerate(parts)]
-    return meta, manifest, digests, blocks
+
+    # A complete or check-only cache needs no block compression or signatures.
+    def block(i):
+        return sign(i, compress(parts[i]))
+
+    return meta, manifest, digests, block
 
 
 async def transfer(
@@ -71,7 +75,7 @@ async def transfer(
     check(0 <= limit <= PARTS, "Bad transfer limit")
     image = x86_radio.checked_input(firmware, *wifi_probe.PREDATOR)
     prior = await board.ready(op)
-    meta, manifest, digests, blocks = releases(tmp, key, image, prior)
+    meta, manifest, digests, block = releases(tmp, key, image, prior)
     before = await board.state(op)
     baseline = op.retries
     start = time.monotonic()
@@ -93,12 +97,12 @@ async def transfer(
 
     initial = expected = await survey()
     sent = []
-    for i, block in enumerate(blocks):
+    for i in range(PARTS):
         if len(sent) == limit:
             break
         if (initial >> i) & 1:
             continue
-        check(await send(block) == digests[i], "Bad part readback")
+        check(await send(block(i)) == digests[i], "Bad part readback")
         sent.append(i)
         expected |= 1 << i
         if progress:
@@ -107,7 +111,7 @@ async def transfer(
                 file=sys.stderr,
                 flush=True,
             )
-    final = await survey()
+    final = await survey() if sent else initial
     check(final == expected, "Cache changed during transfer")
     check(await board.ready(op) == prior, "Revision changed")
     after = await board.state(op)
@@ -155,7 +159,7 @@ if __name__ == "__main__":
             "Wi-Fi",
             "running",
             "Load firmware" if args.limit else "Check firmware",
-            f"{PARTS} blocks over BLE",
+            f"Check {PARTS} blocks in RAM",
             "Verify in RAM",
         )
         try:

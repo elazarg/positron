@@ -392,15 +392,26 @@ to this experiment by convention. There is no hardware protection on
 the physical machine yet.
 
 The [sender](wifi_cache.py) pins the firmware digest, trial template,
-receiver and generation 12 dashboard. Each temporary signed bank holds
+receiver and confirmed dashboard. Each temporary signed bank holds
 the fixed executable followed by either a digest manifest or one
 independent [LZ4 block](https://github.com/lz4/lz4/blob/dev/doc/lz4_Block_format.md).
 The host uses the receiver's existing 512-byte update capacity and
 checks every authenticated receipt. The code expands at most 32 KiB
 into one fixed destination. The operator verifies a digest read back
-from RAM before continuing. A fresh manifest request hashes RAM again
-to find matching blocks. Partial data remains untrusted. A reboot
-loses the cache. The loader on the stick is unchanged.
+from RAM before continuing. A manifest reads both the block bitmap and
+the SHA-256 of the full file. A complete cache or a check with
+`--limit 0` now needs only that manifest. The sender compresses and signs
+only missing blocks up to the limit, then requests a second manifest if
+it wrote any blocks. Partial data remains untrusted. The original USB
+receiver lost the cache on reboot.
+
+The [load controller](wifi_load.py) owns the sequence of trials, cleanup
+and partial results. The [program list](wifi_programs.py) selects a
+pinned header and its source files. The [report decoders](wifi_reports.py)
+check radio responses. The [mode table](wifi_modes.py) supplies both the
+CLI and the dashboard. Run `python3 -m bench.wifi_load --help` and
+`python3 -m unittest tests.test_wifi_programs` to check the mode selection
+and simulated cache transfers. These checks use no physical radio.
 
 [Generation 17](wifi_plan.c) rechecks the whole SHA-256, runs the
 [existing sequencer](wifi_9560.c) on the Predator CPU and hashes the

@@ -359,6 +359,11 @@ receiver and the confirmed dashboard separately. Two receivers can host
 the same generation 13. The controller counts the actual resident build
 and each candidate together. For this experiment, 4,000 lines is a
 reported target. Each signed program still has a 32 KiB bank.
+[Program selection](bench/wifi_programs.py) owns the version, header
+digest and source inputs. The [controller](bench/wifi_load.py) binds
+current peer data and signs the actual program before enabling translation.
+[Report decoding](bench/wifi_reports.py) stays separate from the
+[operator messages](bench/wifi_modes.py).
 
 A receive buffer can contain several firmware messages. Drain all frames
 before reposting the buffer. Keep calibration records outside the radio's

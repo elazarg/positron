@@ -75,7 +75,8 @@ the Predator confirmed its local stop.
 [Both laptops confirmed WPA2](bench/results/WIFI-INIT.md#both-laptops-confirm-authorization)
 twice on the new boot. The [application trial](bench/results/WIFI-INIT.md#application-delivery)
 verified a message and 16 KiB each way. Measure a longer session and
-recover a lost Wi-Fi receipt over Bluetooth.
+recover a lost Wi-Fi receipt over Bluetooth. The [cache check](bench/WIFI.md#resuming-a-firmware-transfer)
+now skips preparing known blocks. Measure it on the next boot.
 Work on AC and battery readout and a disconnected
 local workspace in parallel. Windows associates the Philips HDMI monitor
 with the GTX 1660 Ti. The [display experiment](bench/results/DISPLAYS.md)

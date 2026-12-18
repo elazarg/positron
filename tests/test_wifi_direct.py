@@ -12,9 +12,11 @@ from unittest.mock import AsyncMock, Mock, call, patch
 from bench import wifi_beacon as beacon
 from bench import wifi_direct as direct
 from bench import wifi_join as join
-from bench import wifi_load as load
+from bench import wifi_modes as modes
 from bench import wifi_pair as pair
 from bench import wifi_probe, wifi_rates
+from bench import wifi_programs as programs
+from bench import wifi_reports as reports
 from tools import live_x86, touch_observer
 
 INFO = """Interface pos-direct
@@ -780,11 +782,11 @@ class Group(unittest.TestCase):
                 self.assertEqual((cycle["retries"], cycle["off"]), (0, "yes"))
             self.assertTrue(row["calibration"]["init"]["passed"])
             report = row["load"]
-            self.assertTrue(load.page_ack(report["paging"]))
-            self.assertTrue(load.phy_ack(report["phy"]))
-            self.assertTrue(load.profile_ack(report["profile"]))
+            self.assertTrue(reports.page_ack(report["paging"]))
+            self.assertTrue(reports.phy_ack(report["phy"]))
+            self.assertTrue(reports.profile_ack(report["profile"]))
             self.assertEqual(report["profile"]["channel_1"], 0x34B)
-            state, title, evidence, _ = load.outcome(row, False)
+            state, title, evidence, _ = modes.outcome(row, False)
             version = report["build"]["trial"]
             failed = version in failures or (version, row["mode"]) in failures
             self.assertEqual(state, "failed" if failed else "passed")
@@ -843,13 +845,13 @@ class Group(unittest.TestCase):
         for row in data["runs"]:
             self.assertEqual(row["mode"], "station")
             report = row["load"]
-            self.assertEqual(report["build"]["header_sha256"], load.STATION_SHA)
+            self.assertEqual(report["build"]["header_sha256"], programs.STATION_SHA)
             result = report["station"]
-            self.assertTrue(load.station_ack(result) and result["passed"])
+            self.assertTrue(reports.station_ack(result) and result["passed"])
             for field in ("sent", "replies", "stage", "bound", "unbound"):
-                self.assertFalse(load.station_ack(result | {field: 0}))
+                self.assertFalse(reports.station_ack(result | {field: 0}))
             for field in ("error", "faults", "cause", "lmac_error", "umac_error"):
-                self.assertFalse(load.station_ack(result | {field: 1 << 25}))
+                self.assertFalse(reports.station_ack(result | {field: 1 << 25}))
 
     def test_empty_queue_evidence(self):
         data = json.loads(
@@ -870,9 +872,9 @@ class Group(unittest.TestCase):
         for row in runs[2:]:
             self.assertEqual(row["mode"], "aux")
             report = row["load"]
-            self.assertEqual(report["build"]["header_sha256"], load.AUX_SHA)
+            self.assertEqual(report["build"]["header_sha256"], programs.AUX_SHA)
             result = report["aux"]
-            self.assertTrue(load.aux_ack(result) and result["passed"])
+            self.assertTrue(reports.aux_ack(result) and result["passed"])
             for field in (
                 "sent",
                 "replies",
@@ -883,11 +885,11 @@ class Group(unittest.TestCase):
                 "disable_echo",
                 "remove_bytes",
             ):
-                self.assertFalse(load.aux_ack(result | {field: 0}))
+                self.assertFalse(reports.aux_ack(result | {field: 0}))
             for field in ("initial", "disabled", "read", "write"):
-                self.assertFalse(load.aux_ack(result | {field: 8}))
+                self.assertFalse(reports.aux_ack(result | {field: 8}))
             for field in ("error", "faults", "cause", "lmac_error", "umac_error"):
-                self.assertFalse(load.aux_ack(result | {field: 1 << 25}))
+                self.assertFalse(reports.aux_ack(result | {field: 1 << 25}))
 
     def test_enrollment_and_interrupted_calibration(self):
         root = wifi_probe.RESULTS / "x86-touch"
@@ -907,7 +909,7 @@ class Group(unittest.TestCase):
                     "2235e8f8b72c703e3fb2f2b3c3689cc8685824bc102dc343d0632042eb8934db",
                 )
                 self.assertEqual(
-                    row["calibration_build"]["header_sha256"], load.LOCAL_STOP_SHA
+                    row["calibration_build"]["header_sha256"], programs.LOCAL_STOP_SHA
                 )
 
         data = json.loads((root / "wifi-wpa-physical.json").read_text())

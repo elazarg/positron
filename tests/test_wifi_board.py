@@ -21,7 +21,10 @@ from bench import wifi_group as group
 from bench import wifi_guard as guard
 from bench import wifi_inspect as inspect
 from bench import wifi_load as load
+from bench import wifi_modes as modes
 from bench import wifi_plan as plan
+from bench import wifi_programs as programs
+from bench import wifi_reports as reports
 from bench import wifi_units as units
 from bench import wifi_wake as wake
 from bench import wifi_yield as retire
@@ -353,7 +356,7 @@ class Wifi(unittest.TestCase):
 
         def common(report, guest):
             self.assertEqual(report["platform"], "physical")
-            for part, header in (("ring", load.RING_SHA), ("load", LOAD_24)):
+            for part, header in (("ring", programs.RING_SHA), ("load", LOAD_24)):
                 build = report[part]["build"]
                 self.assertEqual(build["header_sha256"], header)
                 self.assertEqual(build, read(guest)[part]["build"])
@@ -384,13 +387,13 @@ class Wifi(unittest.TestCase):
             self.assertNotIn("error", run)
             seen, said = run["seen"], dict(run["seen"]["message"])
             self.assertEqual((run["polls"], seen["closed"]), (1, 2))
-            self.assertEqual(load.message(bytes.fromhex(said.pop("hex"))), said)
+            self.assertEqual(reports.message(bytes.fromhex(said.pop("hex"))), said)
             self.assertEqual(
                 (said["kind"], said["status"], said["bytes"], said["firmware"]),
                 ("alive", "cafe", 76, "46.7e3e4b69"),
             )
             # The message and the firmware file name the same two tables.
-            self.assertEqual(said, said | load.TABLES)
+            self.assertEqual(said, said | reports.TABLES)
             self.assertEqual(
                 run["second"],
                 {"bytes": 28, "command": 177, "group": 0, "sequence": "c001"},
@@ -402,7 +405,7 @@ class Wifi(unittest.TestCase):
         self.assertNotIn("message", run["seen"])
         error = run["error"]
         self.assertEqual(
-            {name: error[name]["error_id"] for name in load.STOPPED}, load.STOPPED
+            {name: error[name]["error_id"] for name in reports.STOPPED}, reports.STOPPED
         )
         # Both processors ran this firmware and took the buffers offered.
         self.assertEqual(
@@ -616,10 +619,10 @@ class Wifi(unittest.TestCase):
                 for mode in self.original_modes
             },
         )
-        self.assertEqual(data["local_stop"]["header_sha256"], load.LOCAL_STOP_SHA)
+        self.assertEqual(data["local_stop"]["header_sha256"], programs.LOCAL_STOP_SHA)
         self.assertEqual(data["local_stop"]["trial"], 63)
         for row in data["runs"]:
-            if row["mode"] in (*load.RUNTIME, "calibrate"):
+            if row["mode"] in (*programs.RUNTIME, "calibrate"):
                 self.assertEqual(row["calibration_trial"], data["local_stop"]["trial"])
             self.assertTrue(
                 row["translation_off"] and row["restored"] and row["screen_checked"]
@@ -629,7 +632,7 @@ class Wifi(unittest.TestCase):
                 (0, 0, 2),
             )
             self.assertFalse(row["alive"] or row.get("init_passed"))
-            if row["mode"] in load.RUNTIME:
+            if row["mode"] in programs.RUNTIME:
                 self.assertTrue(row["first_translation_off"] and row["first_restored"])
 
     def test_dashboard_pairing_guest_trials(self):
@@ -655,8 +658,8 @@ class Wifi(unittest.TestCase):
             self.assertCountEqual([r["mode"] for r in guest["runs"]], expected)
             for row in guest["runs"]:
                 self.assertEqual(row["progress_edits"], 2)
-                self.assertEqual(row["cycles"], 1 + (row["mode"] in load.RUNTIME))
-                if row["mode"] in (*load.RUNTIME, "calibrate"):
+                self.assertEqual(row["cycles"], 1 + (row["mode"] in programs.RUNTIME))
+                if row["mode"] in (*programs.RUNTIME, "calibrate"):
                     self.assertEqual(row["init"], 63)
 
     def test_local_stop_on_restarted_predator(self):
@@ -701,7 +704,7 @@ class Wifi(unittest.TestCase):
         self.assertEqual(settings["build"]["trial"], 39)
         self.assertEqual(settings["steps"][-1]["stopped"], 0)
         self.assertEqual(settings["stop"]["stopped"], 1)
-        self.assertEqual(calibration["build"]["header_sha256"], load.LOCAL_STOP_SHA)
+        self.assertEqual(calibration["build"]["header_sha256"], programs.LOCAL_STOP_SHA)
         self.assertEqual(calibration["build"]["trial"], 63)
         self.assertTrue(calibration["passed"])
         steps = calibration["steps"]
@@ -729,7 +732,7 @@ class Wifi(unittest.TestCase):
             )
             self.assertEqual(row["retries"], 0)
             self.assertTrue(
-                load.alive(row["load"]["seen"], row["mode"] in load.RUNTIME)
+                reports.alive(row["load"]["seen"], row["mode"] in programs.RUNTIME)
             )
             self.assertEqual(row["shutdown"]["off"], "yes")
         self.assertEqual(
@@ -750,12 +753,12 @@ class Wifi(unittest.TestCase):
             )
         for row in runs[-2:]:
             self.assertEqual(row["mode"], "phy")
-            self.assertEqual(row["builds"]["load"]["header_sha256"], load.PHY_SHA)
+            self.assertEqual(row["builds"]["load"]["header_sha256"], programs.PHY_SHA)
             self.assertEqual(
-                row["calibration"]["builds"]["init"]["header_sha256"], load.INIT_SHA
+                row["calibration"]["builds"]["init"]["header_sha256"], programs.INIT_SHA
             )
-            self.assertTrue(load.page_ack(row["load"]["paging"]))
-            self.assertTrue(load.phy_ack(row["load"]["phy"]))
+            self.assertTrue(reports.page_ack(row["load"]["paging"]))
+            self.assertTrue(reports.phy_ack(row["load"]["phy"]))
             self.assertEqual(row["card"]["now"], "PHY CONFIGURED")
             self.assertEqual(row["progress_edits"], 2)
 
@@ -766,7 +769,9 @@ class Wifi(unittest.TestCase):
         self.assertEqual(len(data["runs"]), 2)
         for row in data["runs"]:
             self.assertEqual(row["mode"], "profile")
-            self.assertEqual(row["builds"]["load"]["header_sha256"], load.PROFILE_SHA)
+            self.assertEqual(
+                row["builds"]["load"]["header_sha256"], programs.PROFILE_SHA
+            )
             self.assertTrue(row["calibration"]["init"]["passed"])
             for cycle in (row["calibration"], row):
                 self.assertTrue(cycle["stop_confirmed"] and cycle["translation_off"])
@@ -775,14 +780,14 @@ class Wifi(unittest.TestCase):
                 )
                 self.assertEqual(cycle["retries"], 0)
                 self.assertTrue(int(cycle["load"]["seen"]["gp"], 16) & (1 << 27))
-            self.assertTrue(load.page_ack(row["load"]["paging"]))
-            self.assertTrue(load.phy_ack(row["load"]["phy"]))
+            self.assertTrue(reports.page_ack(row["load"]["paging"]))
+            self.assertTrue(reports.phy_ack(row["load"]["phy"]))
             flags = row["load"]["profile"]
-            self.assertTrue(load.profile_ack(flags))
+            self.assertTrue(reports.profile_ack(flags))
             self.assertEqual((flags["country"], flags["source"]), (0x3030, 7))
             self.assertEqual((flags["valid_24"], flags["channel_36"]), (0x1FFF, 0xF61))
             self.assertEqual(row["progress_edits"], 2)
-            state, title, evidence, _ = load.outcome(row, False)
+            state, title, evidence, _ = modes.outcome(row, False)
             self.assertEqual(state, "passed")
             self.assertEqual(row["card"]["now"], title.upper())
             self.assertEqual(row["card"]["evidence"], evidence.upper())
@@ -794,7 +799,7 @@ class Wifi(unittest.TestCase):
                 ("replies", 1),
                 ("error", 6),
             ):
-                self.assertFalse(load.profile_ack(flags | {key: value}))
+                self.assertFalse(reports.profile_ack(flags | {key: value}))
         cache = data["final_cache"]
         self.assertTrue(cache["whole_verified"] and cache["restored"])
         self.assertEqual((cache["matches"], cache["sent"]), (47, []))
@@ -814,17 +819,17 @@ class Wifi(unittest.TestCase):
                 self.assertTrue(cycle["view_selection_and_mouse_preserved"])
                 self.assertEqual((cycle["retries"], cycle["off"]), (0, "yes"))
             self.assertTrue(row["calibration"]["init"]["passed"])
-            self.assertTrue(load.page_ack(row["load"]["paging"]))
-            self.assertTrue(load.phy_ack(row["load"]["phy"]))
-            self.assertTrue(load.profile_ack(row["load"]["profile"]))
+            self.assertTrue(reports.page_ack(row["load"]["paging"]))
+            self.assertTrue(reports.phy_ack(row["load"]["phy"]))
+            self.assertTrue(reports.profile_ack(row["load"]["profile"]))
             self.assertEqual(row["load"]["profile"]["channel_36"], 0xF61)
             self.assertEqual(row["progress_edits"], 2)
-        reports = [r["load"]["beacon"] for r in runs]
-        for row in reports[:2]:
+        beacons = [r["load"]["beacon"] for r in runs]
+        for row in beacons[:2]:
             self.assertTrue(row["cause"] & (1 << 25))
             self.assertEqual((row["error"], row["complete"]), (5, 0))
-        self.assertEqual(reports[1]["lmac_error"], 0x278A)
-        self.assertEqual([r["matched"] for r in reports[2:]], [0, 0, 2, 0, 2])
+        self.assertEqual(beacons[1]["lmac_error"], 0x278A)
+        self.assertEqual([r["matched"] for r in beacons[2:]], [0, 0, 2, 0, 2])
         for row in runs[-3:]:
             report = row["load"]["beacon"]
             self.assertEqual(
@@ -833,7 +838,7 @@ class Wifi(unittest.TestCase):
             self.assertTrue(wifi_beacon.passed(report, row["mode"]))
             self.assertTrue(report["passed"])
             self.assertEqual(report["interval"], 100 if row["mode"] == "beacon" else 0)
-            state, title, evidence, _ = load.outcome(row, False)
+            state, title, evidence, _ = modes.outcome(row, False)
             self.assertEqual(state, "passed")
             self.assertEqual(row["card"]["now"], title.upper())
             self.assertEqual(row["card"]["evidence"], evidence.upper())
@@ -933,7 +938,7 @@ class Wifi(unittest.TestCase):
         self.assertTrue(result["cache"]["whole_verified"])
         self.assertEqual(len(result["runs"]), 2)
         for run in result["runs"]:
-            self.assertEqual(run["load"]["build"]["header_sha256"], load.LOAD_SHA)
+            self.assertEqual(run["load"]["build"]["header_sha256"], programs.LOAD_SHA)
             self.assertTrue(run["stop_confirmed"] and run["alive"])
             self.assertTrue(run["translation_off"] and run["restored"])
             self.assertTrue(run["view_selection_and_mouse_preserved"])
@@ -952,8 +957,8 @@ class Wifi(unittest.TestCase):
         def cycle(run, mode):
             self.assertEqual((run["platform"], run["mode"]), ("physical", mode))
             for part, header in (
-                ("ring", load.QUEUE_SHA),
-                ("load", load.COMMAND_SHA),
+                ("ring", programs.QUEUE_SHA),
+                ("load", programs.COMMAND_SHA),
                 ("shutdown", wake.OFF_SHA),
             ):
                 self.assertEqual(run[part]["build"]["header_sha256"], header)
@@ -1132,8 +1137,8 @@ class Wifi(unittest.TestCase):
                 self.assertFalse(row["acknowledged"])
                 continue
             for part, header in (
-                ("ring", load.QUEUE_SHA),
-                ("load", load.COMMAND_SHA),
+                ("ring", programs.QUEUE_SHA),
+                ("load", programs.COMMAND_SHA),
                 ("shutdown", wake.OFF_SHA),
             ):
                 self.assertEqual(row[part]["header_sha256"], header)
@@ -1148,8 +1153,8 @@ class Wifi(unittest.TestCase):
             "wake": wake.HEADER_SHA,
             "wake-off": wake.OFF_SHA,
             "yield": retire.HEADER_SHA,
-            "load": load.LOAD_SHA,
-            "load-bare": load.LOAD_SHA,
+            "load": programs.LOAD_SHA,
+            "load-bare": programs.LOAD_SHA,
         }
         self.assertCountEqual(
             [(r["accel"], r["trial"]) for r in rows],
@@ -1327,7 +1332,7 @@ class Load(unittest.IsolatedAsyncioTestCase):
         return head + struct.pack("<17I", *words)
 
     def report(self, stage=4, closed=0, packet=None, **changes):
-        fields = dict.fromkeys(load.LOAD, 0) | {"stage": stage, "closed": closed}
+        fields = dict.fromkeys(reports.LOAD, 0) | {"stage": stage, "closed": closed}
         fields |= {"section": 9 if stage > 3 else 0} | changes
         return struct.pack("<12I", *fields.values()) + (packet or bytes(80))
 
@@ -1343,7 +1348,7 @@ class Load(unittest.IsolatedAsyncioTestCase):
             "faults": 0,
             "restored": 1,
         }
-        self.assertTrue(load.page_ack(row))
+        self.assertTrue(reports.page_ack(row))
         for k, v in {
             "stage": 3,
             "mapped": 0,
@@ -1355,7 +1360,7 @@ class Load(unittest.IsolatedAsyncioTestCase):
             "faults": 1,
             "restored": 0,
         }.items():
-            self.assertFalse(load.page_ack(row | {k: v}), k)
+            self.assertFalse(reports.page_ack(row | {k: v}), k)
 
     async def test_missing_owner_blocks_authorization_before_calibration(self):
         with (
@@ -1403,13 +1408,15 @@ class Load(unittest.IsolatedAsyncioTestCase):
         packet = bytearray(init)
         struct.pack_into("<I", packet, 28, 0x813A30)
         seen = self.report(closed=2, packet=packet, section=8)
-        self.assertFalse(load.alive(load.load(seen)))
+        self.assertFalse(reports.alive(reports.load(seen)))
         self.assertFalse(
-            load.alive(load.load(self.report(closed=2, packet=init, section=8)), True)
+            reports.alive(
+                reports.load(self.report(closed=2, packet=init, section=8)), True
+            )
         )
-        self.assertTrue(load.alive(load.load(seen), True))
+        self.assertTrue(reports.alive(reports.load(seen), True))
         for changes in ({"section": 7}, {"stage": 3}, {"fault_status": 2}):
-            self.assertFalse(load.alive(load.load(seen) | changes, True))
+            self.assertFalse(reports.alive(reports.load(seen) | changes, True))
         pages = {
             24: self.report(2),
             25: self.report(section=8),
@@ -1426,12 +1433,12 @@ class Load(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(pages)
 
     def test_message(self):
-        said = load.message(self.packet())
+        said = reports.message(self.packet())
         self.assertEqual(
             (said["kind"], said["bytes"], said["status"]), ("alive", 76, "cafe")
         )
         self.assertEqual(said["firmware"], "46.7e3e4b69")
-        self.assertEqual(said, said | load.TABLES | {"scheduler_base": "00817080"})
+        self.assertEqual(said, said | reports.TABLES | {"scheduler_base": "00817080"})
         for kind, changes in (
             ("rf kill", {"flags": 1}),
             ("firmware error", {"status": 0xCAFF}),
@@ -1439,25 +1446,27 @@ class Load(unittest.IsolatedAsyncioTestCase):
             ("malformed", {"sequence": 0x4000}),
             ("other", {"command": 177}),
         ):
-            said = load.message(self.packet(**changes))
+            said = reports.message(self.packet(**changes))
             self.assertEqual(said["kind"], kind)
             self.assertEqual("firmware" in said, kind == "rf kill")
 
     def test_decode(self):
-        quiet = load.load(self.report())
+        quiet = reports.load(self.report())
         self.assertNotIn("message", quiet)
         self.assertNotIn("fault", quiet)
         # Only the count's twelve bits are the radio's.
-        seen = load.load(self.report(closed=0xF002, packet=self.packet()))
+        seen = reports.load(self.report(closed=0xF002, packet=self.packet()))
         self.assertEqual((seen["closed"], seen["message"]["kind"]), (2, "alive"))
         self.assertEqual(seen["message"]["hex"], self.packet().hex())
-        refused = load.load(self.report(fault_status=3, fault=0x020500A3, page=0x12345))
+        refused = reports.load(
+            self.report(fault_status=3, fault=0x020500A3, page=0x12345)
+        )
         self.assertEqual(
             refused["fault"],
             {"requester": "00a3", "reason": 5, "access": "write", "page": "12345"},
         )
         words = list(range(0x100, 0x120))
-        error = load.why(struct.pack("<32I", *words))
+        error = reports.why(struct.pack("<32I", *words))
         self.assertEqual(error["lmac"]["error_id"], "00000101")
         self.assertEqual(error["umac"]["error_id"], "0000010d")
         self.assertEqual(error["umac"]["umac_major"], "00000115")
@@ -1540,7 +1549,7 @@ class Load(unittest.IsolatedAsyncioTestCase):
 
     async def test_prepare(self):
         def ring(**changes):
-            fields = dict.fromkeys(load.RING, 0) | changes
+            fields = dict.fromkeys(reports.RING, 0) | changes
             return struct.pack("<9I", *fields.values())
 
         async def run(pages, physical, bare):
@@ -1593,10 +1602,10 @@ class Command(unittest.IsolatedAsyncioTestCase):
         return struct.pack("<16I", *fields.values()) + reply
 
     def test_reply_must_match_the_request(self):
-        row = load.command_report(self.sent(), "command")
+        row = reports.command_report(self.sent(), "command")
         self.assertTrue(row["passed"])
         self.assertEqual((row["nvm_version"], row["reply"]["size"]), ("00001135", 4))
-        self.assertFalse(load.command_report(self.sent(), "no-kick")["passed"])
+        self.assertFalse(reports.command_report(self.sent(), "no-kick")["passed"])
         reply = bytearray(self.REPLY)
         for changes in (
             {"stage": 3},
@@ -1608,7 +1617,7 @@ class Command(unittest.IsolatedAsyncioTestCase):
             {"id": 2},
             {"after": 4},
         ):
-            row = load.command_report(self.sent(**changes), "command")
+            row = reports.command_report(self.sent(**changes), "command")
             self.assertFalse(row["passed"], changes)
             self.assertNotIn("nvm_version", row)
         for at, value in (
@@ -1622,15 +1631,17 @@ class Command(unittest.IsolatedAsyncioTestCase):
         ):
             wrong = bytearray(reply)
             wrong[at] = value
-            row = load.command_report(self.sent(bytes(wrong)), "command")
+            row = reports.command_report(self.sent(bytes(wrong)), "command")
             self.assertFalse(row["passed"], at)
         for version in (0, 0xFFFFFFFF):
             wrong = self.REPLY[:16] + struct.pack("<I", version)
-            self.assertFalse(load.command_report(self.sent(wrong), "command")["passed"])
+            self.assertFalse(
+                reports.command_report(self.sent(wrong), "command")["passed"]
+            )
 
     def test_control_expects_silence(self):
         quiet = {"stage": 3, "sent": 0, "after": 2, "id": 0, "elapsed_us": 200000}
-        row = load.command_report(self.sent(bytes(20), **quiet), "no-kick")
+        row = reports.command_report(self.sent(bytes(20), **quiet), "no-kick")
         self.assertTrue(row["passed"])
         self.assertNotIn("reply", row)
         for changes in (
@@ -1639,7 +1650,7 @@ class Command(unittest.IsolatedAsyncioTestCase):
             {"after": 3},
             {"faults": 1},
         ):
-            row = load.command_report(
+            row = reports.command_report(
                 self.sent(bytes(20), **quiet | changes), "no-kick"
             )
             self.assertFalse(row["passed"], changes)
@@ -1681,7 +1692,7 @@ class Command(unittest.IsolatedAsyncioTestCase):
 
             async def request(offset, asked=asked, failure=failure):
                 asked.append(offset)
-                fields = dict.fromkeys(load.INIT_FIELDS, 0)
+                fields = dict.fromkeys(reports.INIT_FIELDS, 0)
                 fields.update(
                     stage=offset - 22, next=offset - 24, chains=0x33, regulatory=100
                 )
@@ -1725,7 +1736,7 @@ class Command(unittest.IsolatedAsyncioTestCase):
 
             async def request(offset, status=status, asked=asked):
                 asked.append(offset)
-                fields = dict.fromkeys(load.INIT_FIELDS, 0)
+                fields = dict.fromkeys(reports.INIT_FIELDS, 0)
                 fields.update(
                     stage=offset - 22, next=offset - 24, chains=0x33, regulatory=100
                 )
@@ -1871,7 +1882,7 @@ class Command(unittest.IsolatedAsyncioTestCase):
 
     async def test_reply_survives_lost_dashboard_readback(self):
         prior = {"generation": 13}
-        command = load.command_report(self.sent(), "command")
+        command = reports.command_report(self.sent(), "command")
 
         async def collect_reply(op, physical, mode, partial):
             partial["command"] = command
