@@ -249,7 +249,11 @@ The [builder](../../tools/touch_startup.py) first reproduced the pinned
 receiver, redirected the initial key setup in its temporary copy, then
 checked the service and USB symbol offsets after linking. The signed
 driver and dashboard bodies match the installed generation 13 build.
-The new receiver is `4d7a70558da4c8e2` and uses 4,000 source lines.
+The new receiver is `4d7a70558da4c8e2`. The recorded build used 4,000
+source lines. Naming the branch conditions in the [mouse generator](../../tools/mouse_bytes.py)
+reduced it from 305 to 242 lines. The same receiver now totals 3,937
+lines. Run `python3 -m unittest tests.test_touch_startup` to check the
+driver digest. The installation file below rebuilt byte for byte.
 
 Run `python3 -m bench.touch_startup --accel both` with the [receiver
 toolchain](../../gate/x86/touch/README.md#build-and-check-the-receiver).

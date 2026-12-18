@@ -143,7 +143,7 @@ Setup still takes most of a minute per trial and the radio resets
 each time. Bluetooth carries the operator commands.
 Wi-Fi experiments report handoffs above the 4,000-line target. The installed
 USB boot uses 3,994 lines. The [Bluetooth pairing build](bench/results/DISPLAYS.md#bluetooth-pairing-on-the-dashboard)
-uses 4,000.
+used 4,000. The same EFI now builds from 3,937 lines.
 
 The Predator runs the x86 loader on real hardware. The RISC-V gate runs
 in QEMU. A read-only observer now applies the RISC-V experiments' journal

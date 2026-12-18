@@ -665,8 +665,8 @@ is updated by the receiver.
 The installed receiver has 1,998 base lines and 352 transition lines.
 The current source tree has 1,999 base lines and 2,351
 with transition. Including the text dashboard brings the current tree
-to 3,347 lines. Charging the complete hand-encoded mouse generator,
-including comments, brings it to 3,652 of 4,000. The packager separately
+to 3,436 lines. Charging the complete hand-encoded mouse generator,
+including comments, brings it to 3,678 of 4,000. The packager separately
 checks the installed receiver plus both runtime banks. Counting all
 headers again in the driver 6 to dashboard 12 handoff costs exactly
 4,000 lines. Counting distinct file versions across the receiver and

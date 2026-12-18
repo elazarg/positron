@@ -61,7 +61,8 @@ confirmed the coexistence command and the default channel flags.
 The Predator [received the lab router's beacons](bench/WIFI.md#one-router-beacon)
 on channel 36 and [the ThinkPad's temporary group](bench/WIFI.md#direct-thinkpad-group)
 on channel 1 with Bluetooth connected. The largest experimental handoff
-now measures 5,938 lines on the new receiver and 5,932 on the stick.
+now measures 5,875 lines on the Bluetooth pairing build and 5,932 on the
+installed receiver.
 Defer size work until the link works.
 The [unassociated station](bench/WIFI.md#unassociated-station)
 passed two add and remove cycles. A separate client joined the

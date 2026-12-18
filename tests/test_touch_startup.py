@@ -14,7 +14,7 @@ from unittest.mock import AsyncMock, Mock, patch
 
 from bench import touch_startup as startup
 from harness import x86_ble as ble
-from tools import build_x86, kloc, touch_observer, touch_startup
+from tools import build_x86, kloc, mouse_bytes, touch_observer, touch_startup
 
 EVIDENCE = touch_observer.MANIFEST.parent / "dashboard-boot.json"
 
@@ -121,7 +121,18 @@ class DashboardBootTests(unittest.TestCase):
     def test_startup_budget_and_identity(self):
         build = json.loads(PAIRED.read_text())["build"]
         counts = kloc.count_tree(str(build_x86.SOURCE))
-        self.assertEqual(touch_startup.line_count(counts), build["lines"])
+        # The earlier recording charged the previous 305-line emitter. The
+        # current emitter names branch conditions and emits the same driver.
+        self.assertEqual(
+            touch_startup.line_count(counts),
+            build["lines"]
+            - 305
+            + len(Path(mouse_bytes.__file__).read_text().splitlines()),
+        )
+        self.assertEqual(
+            sha256(mouse_bytes.mouse_bytes()).hexdigest(),
+            "b5bd6a9398f5e4cf4ae32f495f08941bf8623044b623c5df6a0b86537c4f69bf",
+        )
         self.assertLessEqual(build["lines"], kloc.BUDGETS["stage2"])
         inputs = build["inputs"]
         for unit in touch_startup.STARTUP:

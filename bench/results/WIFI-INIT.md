@@ -581,7 +581,7 @@ zero retries. No guest had a matching radio. No key was enrolled and
 no Wi-Fi traffic was sent. Version 64 was the last station build in
 this series.
 
-The new receiver adds six lines to each measured USB handoff. For
+At the time of this recording the new receiver added six lines to each measured USB handoff. For
 example, version 63 now measures 4,261 lines. The installed receiver
 keeps its recorded source count and dashboard digest.
 
