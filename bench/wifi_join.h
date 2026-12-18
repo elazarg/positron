@@ -110,6 +110,9 @@ static int group_beacon(const volatile u8 *m,u32 length) {
     if (length<36 || !(m[34]&1) || !(m[34]&16) || m[32]!=100 || m[33]) return 0;
     for (u32 i=4;i<10;i++) if (m[i]!=255) return 0;
     u32 flags=0;
+#if WPA
+    u32 rsn=0, extension=0;
+#endif
     for (u32 i=36;i<length;) {
         if (length-i<2) return 0;
         u32 id=m[i],size=m[i+1];
@@ -124,17 +127,29 @@ static int group_beacon(const volatile u8 *m,u32 length) {
         } else if (id==48) {
             if ((flags&4) || (size!=18 && size!=20) ||
                 !same_bytes(m+i,rsn_ie+2,18) || (size==20 && (m[i+18]&64))) return 0;
-#if WPA
-            if (!link_test.matched) {
-                handshake.ap_len=size+2;
-                for (u32 j=0;j<size+2;j++) handshake.ap_rsn[j]=m[i-2+j];
-            }
-#endif
             flags|=4;
+#if WPA
+            rsn=i-2;
+        } else if (id==244) {
+            /* RSNXE length is also encoded as N-1 in the first nibble. */
+            if (extension || !size || size>16 || (m[i]&15u)!=size-1) return 0;
+            extension=i-2;
+#endif
         } else if (id==37 || id==60) return 0; /* channel switch */
         i+=size;
     }
-    return flags==7;
+    if (flags!=7) return 0;
+#if WPA
+    /* Commit only a complete match. A rejected beacon must not leave
+     * an extension behind for a later attempt without one. */
+    if (!link_test.matched) {
+        handshake.ap_len=m[rsn+1]+2;
+        for (u32 j=0;j<handshake.ap_len;j++) handshake.ap_rsn[j]=m[rsn+j];
+        handshake.ext_len=extension ? m[extension+1]+2 : 0;
+        for (u32 j=0;j<handshake.ext_len;j++) handshake.ext[j]=m[extension+j];
+    }
+#endif
+    return 1;
 }
 
 static void station_receive(const volatile u32 *d,u32 bytes) {

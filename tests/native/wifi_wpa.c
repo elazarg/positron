@@ -1,4 +1,4 @@
-#define POS_VERSION 64
+#define POS_VERSION 66
 #include "../../bench/wifi_load.c"
 #include <assert.h>
 #include <string.h>
@@ -45,8 +45,46 @@ static void stop_before_reply(int ack) {
     assert(positron(0,REPORT,29,out,sizeof(out))==-1);
     csr=0;
 }
+static void extended_security(void) {
+    u8 beacon[100]={0}, data[56]={0};
+    memset(beacon+4,255,6);
+    beacon[32]=100; beacon[34]=17;
+    beacon[37]=24;
+    copy(beacon+38,network,24);
+    beacon[62]=3; beacon[63]=1; beacon[64]=1;
+    copy(beacon+65,rsn_ie,sizeof(rsn_ie));
+    const u8 ext[]={244,1,0x20};
+    const u8 header[]={221,22,0,15,172,1,1,0};
+    copy(beacon+87,ext,sizeof(ext));
+    copy(beacon+90,ext,sizeof(ext));
+    assert(!group_beacon(beacon,93)); /* repeated extension */
+    assert(!group_beacon(beacon,89)); /* truncated */
+    beacon[89]=0x21;
+    assert(!group_beacon(beacon,90)); /* contradicts advertised size */
+    beacon[89]=0x20;
+    assert(group_beacon(beacon,90) && handshake.ext_len==3);
+    copy(data,beacon+65,25);
+    copy(data+25,header,sizeof(header));
+    data[49]=221;
+    assert(!group_key_data(data,56));
+    data[24]^=0x20;
+    assert(group_key_data(data,56)==15);
+    data[24]^=0x20;
+    data[25]=244;
+    assert(group_key_data(data,56)==15);
+    data[25]=221;
+    assert(group_key_data(data,48)==10);
+    data[55]=1;
+    assert(group_key_data(data,56)==14);
+    data[55]=0;
+    assert(group_beacon(beacon,87) && !handshake.ext_len);
+    assert(group_key_data(data,56)==15);
+    assert(!group_beacon(beacon,93) && !handshake.ext_len);
+    erase(&handshake,sizeof(handshake));
+}
 int main(void) {
     p=pages;
+    extended_security();
     stop_before_reply(0);
     stop_before_reply(1);
     struct group_key *slot=(void *)pages[PAIR_SLOT];

@@ -133,11 +133,11 @@ on channel 1. The firmware [created and released an unassociated station](bench/
 twice. An [empty auxiliary transmit queue](bench/WIFI.md#empty-transmit-queue)
 opened and closed twice. A separate client joined the ThinkPad's
 protected group. The Predator then [associated directly with the ThinkPad](bench/WIFI.md#direct-association).
-Both sides confirmed association. In the [WPA2 trial](bench/WIFI.md#wpa2-authorization),
-the laptops exchanged public keys over Bluetooth. That link dropped
-during calibration, before the handshake. On a [fresh boot](bench/results/WIFI-INIT.md#calibration-after-restart)
-the Predator collected all 11 records and confirmed a local radio stop
-before returning the result. Wi-Fi cannot yet carry operator traffic.
+After [restart and calibration](bench/results/WIFI-INIT.md#calibration-after-restart)
+the Predator [completed WPA2 twice](bench/results/WIFI-INIT.md#both-laptops-confirm-authorization).
+The radio accepted both keys and the ThinkPad authorized the matching
+station each time. Both trials ended with a radio reset. Bluetooth
+still carries operator traffic. Wi-Fi application delivery remains open.
 Wi-Fi experiments report handoffs above the 4,000-line target. The installed
 USB boot uses 3,994 lines. The [Bluetooth pairing build](bench/results/DISPLAYS.md#bluetooth-pairing-on-the-dashboard)
 uses 4,000.

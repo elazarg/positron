@@ -489,8 +489,11 @@ class Group(unittest.TestCase):
             self.assertEqual(row["build"]["template_header_sha256"], pair.TEMPLATE)
         for row in guest["runs"]:
             if row["mode"] == "authorize":
+                # The original receiver rehearsal predates RSNXE support.
+                self.assertEqual(row["station_build"]["trial"], 64)
                 self.assertEqual(
-                    row["station_build"]["template_header_sha256"], join.WPA_TEMPLATE
+                    row["station_build"]["template_header_sha256"],
+                    "2235e8f8b72c703e3fb2f2b3c3689cc8685824bc102dc343d0632042eb8934db",
                 )
                 self.assertEqual(
                     row["calibration_build"]["header_sha256"], load.LOCAL_STOP_SHA
@@ -528,10 +531,82 @@ class Group(unittest.TestCase):
         )
         self.assertFalse(cleanup["forget_confirmed"])
 
+    def test_predator_and_owner_authorization(self):
+        data = json.loads(
+            (
+                wifi_probe.RESULTS / "x86-touch/wifi-authorization-physical.json"
+            ).read_text()
+        )
+        self.check_radio_runs(data, failures={64, 65})
+        self.assertEqual(data["enrollment"]["status"], 1)
+        self.assertEqual(data["erasure"]["status"], 2)
+        for result in (data["enrollment"], data["erasure"]):
+            self.assertTrue(result["restored"])
+            self.assertEqual(result["build"]["template_header_sha256"], pair.TEMPLATE)
+        self.assertEqual(
+            data["reconnected"]["version"]["digest"], touch_observer.GEN13_SHA
+        )
+        self.assertEqual(data["reconnected"]["version"]["generation"], 13)
+        owner = data["owner"]
+        self.assertTrue(
+            owner["clean"] and owner["uplink_after"] and owner["uplink_continuous"]
+        )
+        self.assertEqual(owner["ready_mhz"], 2412)
+        self.assertIn("AP-STA-CONNECTED", owner["events"])
+        self.assertEqual(
+            [p["counts"]["authorized"] for p in owner["ports"]], [0, 0, 0, 0, 0, 1, 2]
+        )
+        self.assertTrue(data["cleanup"]["interface_removed"])
+        self.assertTrue(data["cleanup"]["temporary_directory_removed"])
+        runs = data["runs"]
+        self.assertEqual(
+            [r["load"]["build"]["trial"] for r in runs], [60, 64, 65, 66, 66]
+        )
+        for row in runs:
+            init = row["calibration"]["init"]
+            self.assertEqual(
+                (init["version"], init["last_page"], init["stopped"]), (63, 28, 1)
+            )
+            self.assertEqual(
+                (init["records"], init["stored"], init["faults"]), (11, 24748, 0)
+            )
+            item = row["load"]["join"]
+            self.assertEqual(join.passed(item, row["mode"]), item["passed"])
+            if "wpa" in item:
+                self.assertEqual(item["wpa"]["cleared"], 1)
+                self.assertTrue(item["wpa"]["mic"] and item["wpa"]["wrapped"])
+        self.assertEqual(runs[0]["load"]["join"]["tx"], 0)
+        for row, error in zip(runs[1:3], (7, 15), strict=True):
+            item = row["load"]["join"]
+            self.assertEqual((item["error"], item["wpa"]["error"]), (18, error))
+            self.assertFalse(
+                item["authorized"] or item["wpa"]["third"] or item["wpa"]["fourth"]
+            )
+        for row in runs[3:]:
+            item = row["load"]["join"]
+            self.assertTrue(item["passed"] and item["authorized"])
+            self.assertEqual(
+                row["load"]["build"]["template_header_sha256"], join.WPA_TEMPLATE
+            )
+        self.assertEqual(
+            {(g["platform"], g["station_build"]["trial"]) for g in data["guests"]},
+            {(a, v) for a in ("kvm", "tcg") for v in (65, 66)},
+        )
+        for g in data["guests"]:
+            self.assertTrue(
+                g["screen_checked"] and g["restored"] and g["first_restored"]
+            )
+            self.assertTrue(g["translation_off"] and g["first_translation_off"])
+            self.assertFalse(g["alive"] or g["retries"])
+            if g["station_build"]["trial"] == join.WPA_VERSION:
+                self.assertEqual(
+                    g["station_build"]["template_header_sha256"], join.WPA_TEMPLATE
+                )
+
     def test_wpa_requires_both_peers(self):
-        # Synthetic completion of the recorded association, pending real hardware.
-        path = wifi_probe.RESULTS / "x86-touch/wifi-association-physical.json"
-        association = json.loads(path.read_text())["runs"][-1]["load"]["join"]
+        path = wifi_probe.RESULTS / "x86-touch/wifi-authorization-physical.json"
+        station = json.loads(path.read_text())["runs"][-1]["load"]["join"]
+        radio = station["wpa"]
         flags = (
             "ready",
             "data_seen",
@@ -545,17 +620,6 @@ class Group(unittest.TestCase):
             "group_status",
             "cleared",
         )
-        radio = dict.fromkeys(flags, 1) | {"error": 0, "reply_bytes": 4, "wait": 0}
-        station = association | {
-            "stage": 7,
-            "tx": 4,
-            "tx_done": 4,
-            "rd": 4,
-            "wr": 4,
-            "eapol": 1,
-            "authorized": True,
-            "wpa": radio,
-        }
         self.assertTrue(join.passed(station, "authorize"))
         for field in flags + ("reply_bytes", "error", "wait"):
             self.assertFalse(

@@ -51,11 +51,11 @@ and then [one read-only command](../../bench/WIFI.md#the-first-command).
 The [Wi-Fi card](../../bench/results/X86-BLE.md#wi-fi-card-and-pin)
 shows the last controller report. Both laptops confirmed
 [direct association](../../bench/results/WIFI-INIT.md#direct-association).
-The ThinkPad's protected data port stayed closed. In the
-[authorization attempt](../../bench/results/WIFI-INIT.md#wpa2-authorization)
-the laptops completed enrollment. Bluetooth dropped before the handshake,
-leaving shutdown on that boot unverified. On the [next boot](../../bench/results/WIFI-INIT.md#calibration-after-restart)
-the Predator reported calibration completion and the radio stop together.
+Bluetooth dropped before the first WPA2 attempt reached the handshake.
+After a [restart](../../bench/results/WIFI-INIT.md#calibration-after-restart)
+the Predator confirmed its local stop and [both peers confirmed
+authorization](../../bench/results/WIFI-INIT.md#both-laptops-confirm-authorization)
+twice. Both trials ended before application traffic.
 A verified power-off repeat is still due.
 
 1. **Prove the peer first.** Try a temporary 2.4 GHz
@@ -78,8 +78,9 @@ A verified power-off repeat is still due.
    or a one-time preload on a prepared USB boot. The ordinary touch loader does
    not import the operator image's Wi-Fi file. Keep the code update path
    separate from bulk data. The largest Wi-Fi handoff
-   [measures 5,525 lines](../../bench/results/WIFI-INIT.md#generation-13-from-usb)
-   on the USB boot. Keep reporting this cost while developing the link.
+   [measures 5,543 lines](../../bench/results/WIFI-INIT.md#generation-13-from-usb)
+   on the installed USB boot and 5,549 on the Bluetooth pairing build.
+   Keep reporting this cost while developing the link.
 3. **Prove recovery before letting the radio move data.** The
    [Predator survey](../../bench/WIFI.md#placing-every-function) placed
    Wi-Fi and 21 other PCI functions on one remapper. A
@@ -127,8 +128,8 @@ A verified power-off repeat is still due.
    successful replies. Verify a full power-off repeat.
    Respect radio disable state
    and permitted channels before transmission.
-5. **Send one useful message.** Complete the WPA2 handshake
-   with the ThinkPad and check authorization on both sides.
+5. **Send one useful message.** Repeat the verified WPA2 handshake
+   and carry a message before shutting down.
    Use a private application datagram over the local link, starting with
    one authenticated challenge and reply. No dependency on DHCP, TCP,
    Internet access or general network services. Establish separate

@@ -5,7 +5,7 @@
  * Linux v6.12 iwlwifi for this file, which was verified in RAM. */
 #include "wifi_live.h"
 
-#define WPA (POS_VERSION == 64)
+#define WPA (POS_VERSION == 66)
 #define JOIN (POS_VERSION == 60 || WPA)
 #define AUX_QUEUE (POS_VERSION == 50)
 #define STATION (POS_VERSION == 47)

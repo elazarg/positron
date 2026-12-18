@@ -132,10 +132,10 @@ digest, signed release check and automatic rollback remain in force.
 | Passive ThinkPad beacon | 46 | 4,886 |
 | Unassociated station | 47 | 4,854 |
 | Empty auxiliary queue | 50 | 4,860 |
-| Direct association | 60 | 5,238 |
+| Direct association | 60 | 5,250 |
 | Group enrollment and erase | 61 | 4,283 |
 | Calibration with local stop | 63 | 4,255 |
-| WPA2 authorization | 64 | 5,525 |
+| WPA2 authorization | 66 | 5,543 |
 | Shutdown | 28 | 4,158 |
 
 Counts above use the final source tree. The [hardware reports](x86-touch/wifi-boot-physical.json)
@@ -487,7 +487,8 @@ The [first physical attempt](x86-touch/wifi-wpa-physical.json) on
 18 December ended **before the WPA2 handshake**. The generation 13
 Predator accepted the signed version 61 enrollment trial, returned its
 public key and restored the dashboard with zero Bluetooth retries.
-Both sides derived a key. Equality is still unverified on hardware.
+The group keys were never tested on that boot. The [later
+authorization runs](#both-laptops-confirm-authorization) used new keys.
 
 The ThinkPad kept one group on 2412 MHz for 482.757 seconds. All
 1,876 samples found zero associated or authorized stations. Linux
@@ -516,8 +517,8 @@ The [guest runs](x86-touch/wifi-boot-guests.json) exercise enrollment,
 erasure and authorization on KVM and TCG. Both guests lacked the
 radio, returned zero status for both key operations and restored the
 dashboard. The authorization runs confirmed shutdown on each cycle.
-Only the [CPU tests](../../tests/native/wifi_wpa.c) have exercised
-the handshake with synthetic key messages. They check the expected
+The [CPU tests](../../tests/native/wifi_wpa.c) exercise the handshake
+with synthetic key messages. They check the expected
 replies, reject changes to the nonce, counter, integrity tag, wrapped
 key and security element, and check both key commands. A separate
 [known-answer test](../../tests/native/wifi_pair.c) uses RFC 7748
@@ -525,8 +526,9 @@ inputs with the receiver's SHA-256 implementation. The local stop
 tests check successful and missing acknowledgements. Repeat with
 `python3 -m unittest tests.test_wifi_direct tests.test_wifi_board`.
 
-The data port, delivery of an authenticated operator message, transfer
-rate and recovery over Bluetooth are unverified on the Predator.
+The interrupted attempt provides no evidence about the data port,
+delivery of an authenticated operator message, transfer rate or
+recovery over Bluetooth.
 
 ## Calibration after restart
 
@@ -580,3 +582,53 @@ this series.
 The new receiver adds six lines to each measured USB handoff. For
 example, version 63 now measures 4,261 lines. The installed receiver
 keeps its recorded source count and dashboard digest.
+
+## Both laptops confirm authorization
+
+On 18 December the [Predator and ThinkPad](x86-touch/wifi-authorization-physical.json)
+completed two WPA2 handshakes in one group after the [restart](#calibration-after-restart).
+Follow the [paired procedure](../WIFI.md#wpa2-authorization). Keep the
+same owner running through the control and repeats. Confirm the current
+station each time. It gets a different temporary address on each trial.
+
+| Station version | Predator | ThinkPad |
+|---|---|---|
+| 60, control | Matched the beacon. The queue stayed idle for 250,004 µs. | No associated station. |
+| 64 | Verified the integrity and key wrap in message three. Error 7 stopped key installation. | Associated, port closed. |
+| 65, diagnostic | The same checks passed. Error 15 identified element 244 where the trial expected the group key. | Associated, port closed. |
+| 66, first pass | Four sends completed. The firmware acknowledged the pairwise and group keys. The station trial took 139,567 µs. | Current station authorized. |
+| 66, second pass | Same acknowledgements and four completions in 167,013 µs. | New station authorized. |
+
+The station times include configuration and waiting for a beacon. They
+exclude Bluetooth delivery, calibration and runtime startup. Linux
+[names element 244 RSNX](https://github.com/torvalds/linux/blob/v6.12/include/linux/ieee80211.h).
+Version 66 follows the [supplicant comparison](https://github.com/greearb/hostap-ct/blob/master/src/rsn_supp/wpa.c)
+by requiring the optional RSN extension in the authenticated third
+message to match the beacon. The [native checks](../../tests/native/wifi_wpa.c)
+include mismatched, missing, duplicate and truncated extensions.
+Version 65 split the old parse error into separate reasons. Its header
+digest and results are recorded. That intermediate source is not archived.
+
+In 535.339 seconds the owner collected 2,083 samples. A previous
+authorized station remained in the table when the second was added.
+The controller checked each new address separately. The count of two
+does not imply two live radios. Both passes reported no firmware or
+remapping error. No keys, addresses or packet contents are in the
+record.
+
+All ten radio cycles confirmed their stop, turned translation off,
+preserved the view, pin and mouse state, and restored generation 13.
+All five trials completed with zero Bluetooth retries. The owner removed
+its interface and temporary directory. The uplink carrier change count
+remained at 6. The separate erasure trial returned status 2. Its source
+counter reported 4,281 lines while the boot builder changed on disk.
+The header matched the 4,283-line enrollment build. The receiver and
+dashboard on the Predator stayed the same. A new Bluetooth connection
+verified all 47 cache blocks and the dashboard monitor reconnected.
+
+The four extra KVM and TCG runs for versions 65 and 66 used the new
+Bluetooth pairing receiver. With no radio, both cycles confirmed
+shutdown and restored the display. On hardware the radio reset after
+authorization. These trials measured neither application traffic nor
+throughput. They did not test rekeying, a prolonged connection, a
+power-off repeat or recovery from a lost Wi-Fi reply.

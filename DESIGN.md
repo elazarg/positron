@@ -417,6 +417,13 @@ erasing that slot are separate operations on different machines.
 Report each result independently. Enforce a one-hour use limit even
 when the erase request never arrives.
 
+Before installing keys, compare the authenticated security information
+in message three with the matched beacon. Require the same RSN element
+and, when present, the same RSN extension. Accept only the expected
+group key and padding after those elements. Confirm both key commands,
+the final transmit completion and the current station's authorization
+on the ThinkPad. A stale station count cannot establish that last fact.
+
 A lost Bluetooth reply must not leave the final calibration or key
 exchange waiting for the operator to request a stop. In these two steps,
 the signed program requests the radio stop locally before reporting.

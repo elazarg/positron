@@ -2,16 +2,17 @@
 
 ## Current status and immediate goal
 
-**Both laptops confirmed direct association on channel 1. Wi-Fi
-is still offline.** The [Predator](#direct-association) sent its first
-two Wi-Fi management requests and received successful replies. The
-ThinkPad counted an associated station with its data port closed.
-In the [WPA2 attempt](#wpa2-authorization) the laptops exchanged public
-keys, then Bluetooth dropped during calibration. Shutdown on that boot
-remains unknown. After a [restart](results/WIFI-INIT.md#calibration-after-restart)
-the Predator reported translation off, cleared the group slot and
-completed calibration with a local radio stop. WPA2 and an operator
-round trip remain open. A separate client had previously joined the protected group.
+**WPA2 passed twice on the direct link. The trials ended offline.**
+After a [restart](results/WIFI-INIT.md#calibration-after-restart) the
+Predator confirmed a local stop during calibration. It then completed
+the [four-way handshake](#wpa2-authorization) with the ThinkPad on
+channel 1. Linux opened the matching station's port each time. The
+Predator confirmed both firmware key commands, stopped the radio
+and returned to generation 13. The [measurements](results/WIFI-INIT.md#both-laptops-confirm-authorization)
+include the earlier failures. No application packet was sent.
+
+Earlier, [direct association](#direct-association) had left the data
+port closed. A separate client had joined the protected group.
 The Predator tested an [unassociated station](#unassociated-station)
 and opened and closed an [empty transmit queue](#empty-transmit-queue).
 The [direct test](#direct-thinkpad-group) matched the ThinkPad twice
@@ -152,8 +153,8 @@ recorded cycles with zero retries.
 5. With the page writable the unit recorded no fault. The radio left
    one changed word in the page, at offset 12.
 
-**Next radio task.** Repeat the [authorization trial](#wpa2-authorization).
-Verify authorization on both sides before carrying operator traffic.
+**Next radio task.** Exchange one authenticated application challenge
+and reply with the authorized peer before stopping the radio.
 The current Bluetooth delivery of signed programs is visible over
 the air. Keep private Wi-Fi keys out of those programs and reports.
 Keep Bluetooth as the control link. Check the radio disable state,
@@ -1566,11 +1567,14 @@ and [PCIe descriptors](https://github.com/torvalds/linux/blob/v6.12/drivers/net/
 
 ### WPA2 authorization
 
-**Hardware result pending.** On the first attempt the Bluetooth link
-failed during the preceding calibration. The [record](results/WIFI-INIT.md#wpa2-authorization)
-ends before the station ran. On the next boot the [local stop](results/WIFI-INIT.md#calibration-after-restart)
-passed during a standalone calibration. Treat a stale `RUNNING` card as
-the last known report. It cannot confirm that the operation is still active.
+**[Passed twice on hardware](results/WIFI-INIT.md#both-laptops-confirm-authorization).**
+The [first attempt](results/WIFI-INIT.md#wpa2-authorization) lost
+Bluetooth during calibration. On the next boot a control and four
+attempts ran on the same group. The first two attempts rejected the
+third message. Version 66 checked its RSN extension against the beacon
+and completed the exchange twice. Card 6 showed `WPA2 AUTHORIZED`
+and `TRIAL ENDED. OFFLINE`. A stale `RUNNING` card is only the last
+known report.
 
 Use the generation 13 USB boot on the measured pair in Israel. Start
 from power-off if the [radio stop](#checking-the-dma-stop) is unknown
@@ -1582,18 +1586,21 @@ on this setup before testing keys. No router, phone or network password
 is needed.
 
 In the first terminal start one group for the whole test session.
+The command below can populate the dependency cache on first use.
 
 ```sh
-uv run --offline --no-project --with bleak==3.1.0 --with cryptography==46.0.5 python -m bench.wifi_pair --session "$session"
+uv run --no-project --with bleak==3.1.0 --with cryptography==46.0.5 python -m bench.wifi_pair --session "$session"
 ```
 
 The [enrollment program](wifi_pair.c) runs before the Linux approval
 prompt for the extra interface. Enter any administrator credentials
 only in the local system dialog. Wait for enrollment status 1, the
 owner's `ready_mhz` of 2412 and zero stations. Leave this terminal open.
-In the second terminal run one trial.
+In the second terminal run the control, verify that the queue stayed
+idle and both cycles stopped, then run the authorization trial.
 
 ```sh
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_load --session "$session" --associate-control --progress
 uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_load --session "$session" --authorize --progress
 ```
 
@@ -1607,7 +1614,7 @@ Check all of the following before repeating.
    and after the trial. Require `load.join.passed`, four transmit
    completions, both queue pointers at 4 and no radio or remapping
    error. In `load.join.wpa` require all four messages, the integrity
-   checks, both key acknowledgements and cleanup. Version 64 requests
+   checks, both key acknowledgements and cleanup. Version 66 requests
    a stop before returning page 36 even on failure.
 3. Require `load.join.authorized` true. The controller checks the
    Linux port for the current random station only. The owner's
@@ -1651,7 +1658,10 @@ profile with CCMP. It derives a fresh pairwise key for the
 [four-way exchange](https://w1.fi/wpa_supplicant/devel/wpa_8c.html).
 It checks the nonce, increasing replay counter, message integrity,
 [AES key wrap](https://www.rfc-editor.org/rfc/rfc3394#section-2.2.2),
-beacon security element, group key and zero starting receive counter.
+beacon security element and any RSN extension, group key and zero
+starting receive counter. The [beacon check](wifi_join.h) rejects
+duplicate or malformed extensions. The extension in message three
+must match byte for byte, including whether it was present.
 The [key commands](wifi_wpa_run.h) use the firmware's
 [version 1 layout](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/fw/api/sta.h#L355-L401).
 The last reply requires successful pairwise and group acknowledgements.

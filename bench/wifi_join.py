@@ -11,8 +11,8 @@ from bench.x86_ble import check
 from tools import live_x86
 
 MODES = ("associate-control", "associate", "authorize")
-WPA_VERSION = 64
-WPA_TEMPLATE = "2235e8f8b72c703e3fb2f2b3c3689cc8685824bc102dc343d0632042eb8934db"
+WPA_VERSION = 66
+WPA_TEMPLATE = "150f570c87fd31c94ce2673c6da79e60bc9eb5fce4f976b55fe10220073f7390"
 VERSION = 60
 TEMPLATE = "57f65831129ef7c38845592c0428d6c46d8cdffceb1e2f313037ac58a2a8611f"
 MARKER = b"POSITRON-MANAGED-STATION-CH1".ljust(40, b"\0")

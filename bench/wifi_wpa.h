@@ -7,7 +7,7 @@ static struct {
 } wpa;
 static struct {
     u8 anonce[32], snonce[32], replay[8], ptk[48], gtk[16], index;
-    u8 ap_rsn[22], ap_len, version, received[384];
+    u8 ap_rsn[22], ap_len, ext[18], ext_len, version, received[384];
 } handshake;
 static const u8 llc[8]={170,170,3,0,0,0,0x88,0x8e};
 static u32 net16(const u8 *b) { return b[0]*256+b[1]; }
@@ -30,20 +30,24 @@ static int increased(const u8 *current,const u8 *prior) {
     return 0;
 }
 static int group_key_data(u8 *data,u32 n) {
-    /* Match the exact beacon RSN IE followed by the single group key KDE.
-     * No other ciphers, management keys or optional features in this group. */
-    u32 len=handshake.ap_len;
-    if ((len!=20 && len!=22) || n<len+24 || !key_equal(data,handshake.ap_rsn,len)) return 0;
+    /* Require the same RSN and optional RSNXE as the matching beacon.
+     * After those accept only the group key KDE and its padding. */
+    u32 len=handshake.ap_len, extra=handshake.ext_len;
+    if ((len!=20 && len!=22) || extra>sizeof(handshake.ext) || n<len+extra+24) return 10;
+    if (!key_equal(data,handshake.ap_rsn,len)) return 7;
+    if (extra && !key_equal(data+len,handshake.ext,extra)) return 15;
+    len+=extra;
     const u8 *k=data+len;
     static const u8 kde[]={221,22,0,15,172,1};
-    if (!key_equal(k,kde,6) || (k[6]&~7) || !(k[6]&3) || k[7]) return 0;
+    if (!key_equal(k,kde,6)) return k[0]==244 ? 15 : 11;
+    if ((k[6]&~7) || !(k[6]&3) || k[7]) return 12;
     if (n>len+24) {
-        if (k[24]!=221 || n>len+31) return 0;
-        for (u32 i=25;i<n-len;i++) if (k[i]) return 0;
+        if (k[24]!=221 || n>len+31) return 13;
+        for (u32 i=25;i<n-len;i++) if (k[i]) return 14;
     }
     copy(handshake.gtk,k+8,16);
     handshake.index=k[6]&3;
-    return 1;
+    return 0;
 }
 static int key_message(u8 *m,u32 len,const u8 *pmk) {
     static const u8 zero[32]={0};
@@ -73,7 +77,9 @@ static int key_message(u8 *m,u32 len,const u8 *pmk) {
     wpa.mic=1;
     if (!unwrap(m+99,len-99,handshake.ptk+16)) return 6;
     wpa.wrapped=1;
-    if (!key_equal(m+65,zero,8) || !group_key_data(m+107,len-107)) return 7;
+    if (!key_equal(m+65,zero,8)) return 9;
+    int error=group_key_data(m+107,len-107);
+    if (error) return error;
     copy(handshake.replay,m+9,8);
     wpa.third=1;
     return 0;
