@@ -1212,11 +1212,18 @@ resent the same request through ATT. It recovered the identical receipt
 and found the VM still yielded at 42. Only a new run advanced it to 43.
 LOCAL ONLY blocked the original datagram until released.
 
-No Wi-Fi device was accessed. The next hardware milestone is to bring up
-the Predator radio in isolation and observe the firmware
-[ALIVE event](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/mvm/fw.c#L279-L318)
-while retaining Bluetooth control. Direct frame support, channel setup,
-radio coexistence and throughput remain open.
+Repeat the host test with
+`python3 -m unittest tests.test_x86_ble.MachineTests.test_datagram_receipt_recovers_over_att`.
+The rerun on 18 December passed. Both transports were local substitutes.
+The test did not use the Predator or establish physical failover.
+
+On the [USB boot](WIFI-INIT.md#generation-13-from-usb) the Predator
+received ALIVE, applied calibration and configured coexistence.
+It [heard the ThinkPad](WIFI-INIT.md#direct-thinkpad-group), then tested
+an [unassociated station](WIFI-INIT.md#unassociated-station) and an
+[empty auxiliary queue](WIFI-INIT.md#empty-transmit-queue). Still to prove
+on hardware are a protected Predator join, authenticated delivery,
+throughput and recovery over Bluetooth after a lost Wi-Fi reply.
 
 On 17 December the [initialization sequencer](../WIFI.md) prepared
 138 transfers covering the nine INIT sections of the Predator file.
@@ -2029,7 +2036,9 @@ A [later check](x86-touch/wifi-cache-verify.json) verified all 1,519,568
 bytes without resending a block. The [Predator CPU](x86-touch/wifi-plan-physical.json)
 prepared the same startup trace as the host and returned to generation 12.
 The radio received no firmware or commands. The
-[ThinkPad group](x86-ble/wifi-group.json) failed to stay active.
+[first ThinkPad group](x86-ble/wifi-group.json) failed to stay active.
+The [later group](WIFI-INIT.md#direct-thinkpad-group) stayed up for
+over five minutes. A separate protected group accepted a client.
 
 In [two disposable guests](../WIFI.md#dma-isolation-in-qemu) a simulated
 device could only reach its assigned page. A permitted write landed after
