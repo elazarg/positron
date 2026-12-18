@@ -122,20 +122,22 @@ digest, signed release check and automatic rollback remain in force.
 | Cache | 15 | 4,065 |
 | Guard | 20 | 4,108 |
 | Ring | 30 | 4,207 |
-| INIT and version read | 31 | 4,410 |
-| Runtime startup | 35 | 4,333 |
-| Runtime with paging | 38 | 4,442 |
+| INIT and version read | 31 | 4,441 |
+| Runtime startup | 35 | 4,364 |
+| Runtime with paging | 38 | 4,473 |
 | Settings and earlier calibration | 39 | 4,255 |
-| Runtime with paging and PHY | 40 | 4,775 |
-| Runtime with coexistence and profile read | 41 | 4,804 |
-| Passive router beacon | 45 | 4,886 |
-| Passive ThinkPad beacon | 46 | 4,886 |
-| Unassociated station | 47 | 4,854 |
-| Empty auxiliary queue | 50 | 4,860 |
-| Direct association | 60 | 5,250 |
-| Group enrollment and erase | 61 | 4,283 |
+| Runtime with paging and PHY | 40 | 4,815 |
+| Runtime with coexistence and profile read | 41 | 4,844 |
+| Passive router beacon | 45 | 4,926 |
+| Passive ThinkPad beacon | 46 | 4,926 |
+| Unassociated station | 47 | 4,894 |
+| Empty auxiliary queue | 50 | 4,900 |
+| Direct association | 60 | 5,346 |
+| Group enrollment and erase | 61 | 4,284 |
 | Calibration with local stop | 63 | 4,255 |
-| WPA2 authorization | 66 | 5,543 |
+| WPA2 authorization | 66 | 5,639 |
+| Authenticated message | 67 | 5,741 |
+| 16 KiB transfer | 68, 69, 70 | 5,932 |
 | Shutdown | 28 | 4,158 |
 
 Counts above use the final source tree. The [hardware reports](x86-touch/wifi-boot-physical.json)
@@ -154,7 +156,7 @@ for accel in kvm tcg; do
   python3 -m bench.wifi_cache --dashboard boot --accel "$accel" --limit 2 --progress
   python3 -m bench.wifi_pair --dashboard boot --accel "$accel"
   python3 -m bench.wifi_pair --dashboard boot --accel "$accel" --forget
-  for mode in no-kick command settings calibrate runtime paging phy profile beacon-control beacon direct-control direct station aux associate-control associate authorize; do
+  for mode in no-kick command settings calibrate runtime paging phy profile beacon-control beacon direct-control direct station aux associate-control associate authorize message transfer transfer-24 transfer-window; do
     python3 -m bench.wifi_load --dashboard boot --accel "$accel" --"$mode" --progress
   done
 done
@@ -632,3 +634,95 @@ shutdown and restored the display. On hardware the radio reset after
 authorization. These trials measured neither application traffic nor
 throughput. They did not test rekeying, a prolonged connection, a
 power-off repeat or recovery from a lost Wi-Fi reply.
+
+## Application delivery
+
+On 18 December the [Predator and ThinkPad](x86-touch/wifi-application-physical.json)
+verified 15 of 15 round trips. Each carried a fresh 16 KiB random object
+to the Predator and the same bytes back. That is 240 KiB in each
+direction across 15 separate associations. The ThinkPad compared the
+returned bytes and digest. The Predator verified the downloaded digest
+and the ThinkPad's final receipt. The [procedure](../WIFI.md#application-message-and-file-transfer)
+uses one ThinkPad group on channel 1. The test data went directly
+between the laptops.
+
+Version 60 saw the beacon without sending. Version 66 authorized
+without application traffic. Version 67 then completed two 72-byte
+challenges. The replies took 182,966 and 4,191 µs from submission to
+verification and transmit completion. The cause of the difference is
+unknown. Each transfer began with a new challenge. The ThinkPad
+verified and answered all 17.
+
+### Transfer times
+
+Run `python3 -m bench.wifi_rates` to check the archived results and
+recompute the medians. Each row covers five runs. The requested rate
+and batch size apply only to the Predator's return blocks. The ThinkPad
+selects its own transmit rate. Neither laptop measured the rate over
+the air.
+
+| Version and return settings | Download ms | Return ms | Both ms | Download KiB/s | Return KiB/s | Both KiB/s |
+|---|---:|---:|---:|---:|---:|---:|
+| 68, 6 Mbps, one block | 14.50 | 85.63 | 108.02 | 1,103.3 | 186.8 | 296.2 |
+| 69, 24 Mbps, one block | 19.13 | 56.13 | 78.35 | 836.2 | 285.0 | 408.4 |
+| 70, 24 Mbps, up to three | 73.55 | 14.76 | 86.09 | 217.5 | 1,083.7 | 371.7 |
+
+Download time starts before the first request and ends after the
+whole-object hash check. Return time includes verifying the receipt.
+Both times come from the Predator. For each run divide 32 KiB by the
+sum of that run's two times before taking the median. Across the 15
+round trips, the two directions together took 73.44–112.42 ms
+with a median of 92.81 ms, or 345 KiB/s. These short measurements exclude
+radio setup, the initial challenge and Bluetooth.
+
+The first nine runs used versions 68, 69 and 70 in groups of three.
+The final six used 68, 70, 69, 70, 69, 68 in that order. Download time
+moved from about 13–19 ms for the first six runs to about 71–82 ms
+for the next six, including one repeat of each version. The return
+sometimes sped up when the download slowed. The small sample and
+timing changes limit conclusions about which setting to use.
+
+Every transfer took four read requests, 16 return blocks and one
+receipt request. All 26 sends completed, including the five through
+the challenge. Version 70 grouped the 16 return blocks into six
+submissions. One run counted a duplicate block or repeated packet
+number. No transfer timed out or rejected a packet. These are
+application counters. Radio retries below this layer were not measured.
+
+### Setup and shutdown
+
+Each transfer required 43,704 signed bytes over Bluetooth, counting
+both calibration and runtime. Upload time was 14.58–16.09 s.
+The controller's UTC timestamps on the dashboard were 52–55 seconds
+apart for the start and result edits, with one-second resolution.
+This interval includes
+loading the programs, starting the firmware twice and stopping the
+radio. It excludes group enrollment and the initial firmware cache.
+The 25,144-byte unsigned transfer program fits in its 32 KiB bank.
+The [source count](#generation-13-from-usb) exceeds the handoff goal.
+
+All 19 trials used the same generation 13 USB boot. Each calibration
+and station cycle confirmed shutdown, turned translation off, preserved
+the dashboard selection and mouse state and returned to the dashboard.
+The 38 cycles reported zero Bluetooth retries. The station reported
+no remapping fault. The ThinkPad sampled the active group 5,528
+times over 1,424.039 s. It removed the group interface
+and temporary directory. The uplink carrier change count stayed at 6.
+The Predator returned status 2 for erasure of the group slot. The
+controller read back `16 KIB EACH WAY` and `15/15 OK. OFFLINE` on
+the Wi-Fi card. A fresh connection verified all 47 cached blocks in
+5.91 s without sending one. The Bluetooth monitor returned to generation 13.
+
+The eight no-radio guest runs covered versions 67–70 in KVM and TCG
+on the new Bluetooth pairing receiver. Both cycles returned to the
+dashboard and the screen checks passed. The [message](../../tests/native/wifi_message.c)
+and [transfer](../../tests/native/wifi_transfer.c) replays exercise
+altered payloads, stale packets, missing parts, a bad receipt and
+failed transmit completions. The [controller checks](../../tests/test_wifi_direct.py)
+also cover selective repeats and incomplete measurement records.
+
+These runs did not carry user files or install a release. The radio
+resets between trials. Sustained transfers, physical recovery over
+Bluetooth after a lost receipt, typing during transfer and a verified
+power-off repeat remain open. The [1 MiB target](../../gate/x86/ROADMAP.md#the-first-fast-link)
+requires a longer session.

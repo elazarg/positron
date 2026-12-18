@@ -62,6 +62,19 @@ static void try_group(void) {
         link_test.stage=6;
         link_test.error=finish_keys(start);
         if (!link_test.error) link_test.stage=7;
+#if MESSAGE
+        if (!link_test.error) {
+            link_test.error=exchange_message(start);
+            if (!link_test.error) link_test.stage=8;
+#if TRANSFER
+            if (!link_test.error) {
+                transfer.error=round_trip(start);
+                link_test.error=transfer.error;
+                if (!link_test.error) link_test.stage=9;
+            }
+#endif
+        }
+#endif
     }
 #endif
     link_test.elapsed_us=(ticks()-start)*1000/tick;

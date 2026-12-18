@@ -403,10 +403,11 @@ The [association trial](bench/WIFI.md#direct-association) binds a signed
 program to the current group and a fresh station address. Both addresses
 and the group name are public over the air. The program carries no key.
 Check the radio's transmit completions and the peer's replies separately.
-The owner reports only counts of authenticated, associated and authorized
-stations. An 802.11 Open System exchange can succeed before either side
-has proved possession of the WPA2 key. Keep the dashboard offline until
-the operator can verify an authenticated application exchange.
+The owner reports counts of authenticated, associated and authorized
+stations without publishing identifiers. An 802.11 Open System
+exchange can succeed before either side has proved possession of the
+WPA2 key. Keep the dashboard offline until the operator can verify an
+authenticated application exchange.
 
 For the [WPA2 trial](bench/WIFI.md#wpa2-authorization), exchange fresh
 public keys over the authenticated Bluetooth link. Bind the group name
@@ -424,9 +425,27 @@ group key and padding after those elements. Confirm both key commands,
 the final transmit completion and the current station's authorization
 on the ThinkPad. A stale station count cannot establish that last fact.
 
-A lost Bluetooth reply must not leave the final calibration or key
-exchange waiting for the operator to request a stop. In these two steps,
-the signed program requests the radio stop locally before reporting.
+The [application trial](bench/WIFI.md#application-message-and-file-transfer)
+uses a unicast datagram bound to the same pair. Check a fresh challenge
+in both directions before counting application delivery. Record the
+radio's completion, the ThinkPad's receipt and the Predator's reply
+verification separately. A timed trial resets the radio even after a
+valid reply. The dashboard can show that success and the current
+offline state together.
+
+For the first transfer, stage one random 16 KiB object outside DMA.
+Track received chunks with a bitmap and verify the complete digest
+before returning the bytes. The owner compares the entire returned
+object and authenticates a final receipt. This is an in-memory test
+with no application side effect. A durable effect still needs one
+receipt across Wi-Fi and Bluetooth. A new association must start with
+fresh keys and packet numbers. Keep the link test independent of the
+signing key for native releases.
+
+A lost Bluetooth reply must not leave the final calibration, key
+exchange or application trial waiting for the operator to request a
+stop. In these steps the signed program requests the radio stop locally
+before reporting.
 Every runtime trial starts with the same [calibration](bench/WIFI.md#continuing-init).
 The last calibration reply includes the stop result. The operator can
 request a separate stop if the reply is missing. A negative acknowledgement

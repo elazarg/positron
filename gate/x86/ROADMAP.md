@@ -55,7 +55,9 @@ Bluetooth dropped before the first WPA2 attempt reached the handshake.
 After a [restart](../../bench/results/WIFI-INIT.md#calibration-after-restart)
 the Predator confirmed its local stop and [both peers confirmed
 authorization](../../bench/results/WIFI-INIT.md#both-laptops-confirm-authorization)
-twice. Both trials ended before application traffic.
+twice. A later [application exchange](../../bench/results/WIFI-INIT.md#application-delivery)
+carried a verified reply and a checked 16 KiB object in both directions.
+The radio still resets between transfers.
 A verified power-off repeat is still due.
 
 1. **Prove the peer first.** Try a temporary 2.4 GHz
@@ -78,8 +80,8 @@ A verified power-off repeat is still due.
    or a one-time preload on a prepared USB boot. The ordinary touch loader does
    not import the operator image's Wi-Fi file. Keep the code update path
    separate from bulk data. The largest Wi-Fi handoff
-   [measures 5,543 lines](../../bench/results/WIFI-INIT.md#generation-13-from-usb)
-   on the installed USB boot and 5,549 on the Bluetooth pairing build.
+   [measures 5,932 lines](../../bench/results/WIFI-INIT.md#generation-13-from-usb)
+   on the installed USB boot and 5,938 on the Bluetooth pairing build.
    Keep reporting this cost while developing the link.
 3. **Prove recovery before letting the radio move data.** The
    [Predator survey](../../bench/WIFI.md#placing-every-function) placed
@@ -128,15 +130,15 @@ A verified power-off repeat is still due.
    successful replies. Verify a full power-off repeat.
    Respect radio disable state
    and permitted channels before transmission.
-5. **Send one useful message.** Repeat the verified WPA2 handshake
-   and carry a message before shutting down.
-   Use a private application datagram over the local link, starting with
-   one authenticated challenge and reply. No dependency on DHCP, TCP,
-   Internet access or general network services. Establish separate
+5. **Send one useful message.** The [authenticated challenge and reply](../../bench/WIFI.md#application-message-and-file-transfer)
+   passed on the private link without DHCP, TCP, Internet access or
+   general network services. Establish separate
    confidential session keys before sending user files or secrets.
    Keep signing native releases separate from authorizing traffic.
-6. **Make it fast and recoverable.** Use a window of numbered data
-   chunks, range acknowledgements and a final hash. Keep control
+6. **Make it fast and recoverable.** The first 16 KiB test uses numbered
+   chunks, receipt bitmaps and a whole-object hash. Carry more than
+   one object per session. Check throughput, latency and input during
+   a sustained transfer, including when the peer drops out. Keep control
    requests serialized across both links with a single receipt. Lose
    the Wi-Fi reply after a commit, recover its receipt over Bluetooth,
    then resume the transfer without reapplying the effect. Ctrl+Alt+Del

@@ -18,6 +18,9 @@ static int same_bytes(const volatile u8 *a,const u8 *b,u32 n) {
 }
 #if WPA
 #include "wifi_wpa.h"
+#if MESSAGE
+#include "wifi_message.h"
+#endif
 #endif
 static int invited(void) {
     for (u32 i=0;i<6;i++) { owner[i]=invitation[4+i]; local[i]=invitation[10+i]; }
@@ -164,7 +167,18 @@ static void station_receive(const volatile u32 *d,u32 bytes) {
         if (group_beacon(m,len)) link_test.matched=1;
         return;
     }
-    if (!same_bytes(m+4,local,6) || len<30 || (m[1]&0x44)) return;
+    if (!same_bytes(m+4,local,6) || len<30) return;
+#if MESSAGE
+    if (m[1]&0x40) {
+#if TRANSFER
+        if (link_test.tx>5) receive_transfer(m,len,d[3],d[0]);
+        else
+#endif
+        receive_message(m,len,d[3],d[0]);
+        return;
+    }
+#endif
+    if (m[1]&0x44) return;
     if (m[1]&3) {
 #if WPA
         receive_key(m,len);
@@ -197,9 +211,13 @@ static int join_notice(u32 h,const volatile u32 *d,u32 bytes) {
     if ((h&0xfeff)==0x1c) {
         link_test.tx_length=bytes;
         if (!link_test.tx || link_test.tx_done==link_test.tx || bytes!=44 ||
-            (d[0]&255)!=1 || ((h>>16)&0x7fff)!=0x500+link_test.tx-1) return 0;
+            (d[0]&255)!=1 || ((h>>16)&0x7fff)!=0x500+(WINDOW ? link_test.tx_done : link_test.tx-1)) return 0;
         link_test.tx_status=d[9]&255;
         link_test.tx_done++;
+#if WINDOW
+        /* Check each completion even when several were submitted together. */
+        if (link_test.tx_status!=1) return 0;
+#endif
     }
     return 1;
 }
@@ -225,6 +243,16 @@ static void join_descriptor(u32 step) {
     u32 index=step-1;
     u64 addr=bus(CMD)+1024+256*index;
     u32 *c=(void *)((u8 *)p[EXTRA+CMD]+1024+index*256);
+#if TRANSFER
+    if (step>5) {
+        addr=(u64)p[7];
+#if WINDOW
+        /* Three 1,280-byte slots hold complete commands with separate scratch. */
+        if (object.kind==BACK) addr+=1280*(object.index%3);
+#endif
+        c=(void *)addr;
+    }
+#endif
     u8 *m=(u8 *)(c+15);
     u8 *d=(u8 *)p[EXTRA+TFD+1]+128*index;
     for (u32 i=0;i<64;i++) c[i]=0;
@@ -235,14 +263,25 @@ static void join_descriptor(u32 step) {
 #if WPA
     if (step>2) {
         m[0]=8; m[1]=1; /* ordinary unicast data to the distribution system */
+#if MESSAGE
+        if (step>=5) body=message_body(c,m,step);
+        else
+#endif
         body=key_body(m+24,step);
     } else
 #endif
     body=management_body(m+24,step);
     c[0]=0x0500001c|(index<<16);
     c[1]=(12u<<24)|(24+body); /* header size in 16-bit words */
+#if MESSAGE
+    if (step>=5) c[1]+=4u<<24; /* include CCMP IV in header size */
+#endif
     c[2]=(1u<<13)|(3u<<11)|8; /* sequence, management priority, ACK */
     c[4]=0x800d; /* unshared antenna B, legacy OFDM 6 Mbps */
+#if TX24
+    /* Only the sixteen return blocks use the higher of two advertised rates. */
+    if (step>5 && object.kind==BACK) c[4]=0x8009; /* OFDM 24 Mbps */
+#endif
     c[11]=0xffffffff;
     c[12]=addr+12;
     c[13]=(addr>>32)|(60<<8)|(15<<16)|(8u<<24);
@@ -262,10 +301,17 @@ static void join_descriptor(u32 step) {
     /* 320 halfwords per queue. The first 64 counts have a second copy. */
     u8 *bc=(u8 *)p[EXTRA+CMD]+5*640;
     u32 words=(24+body+8+3)/4; /* frame plus CRC and delimiter */
+#if MESSAGE
+    if (step>=5) words+=2; /* eight-byte MIC */
+#endif
     put(bc+2*index,words);
     put(bc+512+2*index,words);
     sync(bc,640);
+#if TRANSFER
+    sync(c,step>5 ? 84+body : 256);
+#else
     sync(c,256);
+#endif
     sync(d,128);
 }
 /* Keep only scheduler and error codes, never receive data. */

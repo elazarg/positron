@@ -5,18 +5,8 @@
 
 static volatile u8 offer[56]="POSITRON-WIFI-PAIR-X25519-V1";
 static u8 response[33];
-static void (*hash256)(const u8 *,u32,u8 *);
+#include "wifi_mac.h"
 
-/* HKDF-SHA256, 32-byte salt, one block of output. */
-static void mac256(u8 *out,const u8 *key,const u8 *data,u32 n) {
-    u8 buffer[64+128];
-    for (u32 i=0;i<64;i++) buffer[i]=0x36^(i<32 ? key[i] : 0);
-    copy(buffer+64,data,n);
-    hash256(buffer,64+n,buffer+64);
-    for (u32 i=0;i<64;i++) buffer[i]^=0x36^0x5c;
-    hash256(buffer,96,out);
-    erase(buffer,sizeof(buffer));
-}
 static int agree(struct group_key *slot,const u8 *secret,const u8 *host,u8 *pub) {
     static const u8 base[32]={9},zero[32]={0};
     static const u8 label[]="POSITRON Wi-Fi group v1";

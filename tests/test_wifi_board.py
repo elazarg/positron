@@ -91,6 +91,10 @@ class Wifi(unittest.TestCase):
                 "wifi_join.c",
                 "wifi_pair.c",
                 "wifi_wpa.c",
+                "wifi_message.c",
+                "wifi_transfer.c",
+                "wifi_transfer_24.c",
+                "wifi_window.c",
                 "wifi_init.c",
                 "wifi_local_stop.c",
                 "wifi_inspect.c",
@@ -574,6 +578,27 @@ class Wifi(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Unknown"):
                 wifi_beacon.bind(bytes(len(h)) + code, peer, "beacon")
 
+    # Both archives precede the application message trial.
+    original_modes = (
+        "no-kick",
+        "command",
+        "settings",
+        "calibrate",
+        "runtime",
+        "paging",
+        "phy",
+        "profile",
+        "station",
+        "aux",
+        "direct-control",
+        "direct",
+        "associate-control",
+        "associate",
+        "authorize",
+        "beacon-control",
+        "beacon",
+    )
+
     def test_usb_guest_rehearsals(self):
         data = json.loads(
             (wifi_probe.RESULTS / "x86-touch/wifi-boot-guests.json").read_text()
@@ -588,7 +613,7 @@ class Wifi(unittest.TestCase):
             {
                 (platform, mode)
                 for platform in ("kvm", "tcg")
-                for mode in ("no-kick", "command", *load.CONTINUE, *load.RUNTIME)
+                for mode in self.original_modes
             },
         )
         self.assertEqual(data["local_stop"]["header_sha256"], load.LOCAL_STOP_SHA)
@@ -626,7 +651,7 @@ class Wifi(unittest.TestCase):
                 or guest["alive_count"]
             )
             self.assertEqual(guest["cache_blocks"], 2)
-            expected = ("no-kick", "command", *load.CONTINUE, *load.RUNTIME)
+            expected = self.original_modes
             self.assertCountEqual([r["mode"] for r in guest["runs"]], expected)
             for row in guest["runs"]:
                 self.assertEqual(row["progress_edits"], 2)

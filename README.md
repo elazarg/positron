@@ -114,13 +114,12 @@ Bluetooth kept working. The radio read its one page and was refused
 the next. A replacement [retired and reused that page](bench/WIFI.md#retiring-the-radios-page-on-the-predator)
 after the unit refused the radio. The radio then ran its INIT
 firmware inside seven pages and [answered ALIVE](bench/WIFI.md#the-firmwares-alive-message).
-Wi-Fi is still offline. The [revised shutdown](bench/WIFI.md#checking-the-dma-stop)
+The [revised shutdown](bench/WIFI.md#checking-the-dma-stop)
 required a confirmed DMA stop on two further Predator runs. The
 firmware then [answered one read-only command](bench/WIFI.md#the-first-command).
 The remapper [blocked a write](bench/WIFI.md#a-refused-write-to-the-command-page)
 by running firmware in an earlier build. The two clean replies each
-took 69 µs inside the Predator. Bluetooth still carries communication
-between the laptops. The [USB dashboard trials](bench/results/WIFI-INIT.md#generation-13-from-usb)
+took 69 µs inside the Predator. The [USB dashboard trials](bench/results/WIFI-INIT.md#generation-13-from-usb)
 completed calibration, started the runtime firmware and verified its
 paging reply. Twice, the radio acknowledged all 13 commands to apply
 the antenna settings, 11 calibration records and PHY configuration.
@@ -136,8 +135,12 @@ protected group. The Predator then [associated directly with the ThinkPad](bench
 After [restart and calibration](bench/results/WIFI-INIT.md#calibration-after-restart)
 the Predator [completed WPA2 twice](bench/results/WIFI-INIT.md#both-laptops-confirm-authorization).
 The radio accepted both keys and the ThinkPad authorized the matching
-station each time. Both trials ended with a radio reset. Bluetooth
-still carries operator traffic. Wi-Fi application delivery remains open.
+station each time. The laptops then exchanged [authenticated messages
+and 16 KiB in both directions](bench/results/WIFI-INIT.md#application-delivery).
+All 15 round trips passed. The ThinkPad compared the returned bytes
+and both sides verified the digest. The median transfer took 93 ms.
+Setup still takes most of a minute per trial and the radio resets
+each time. Bluetooth carries the operator commands.
 Wi-Fi experiments report handoffs above the 4,000-line target. The installed
 USB boot uses 3,994 lines. The [Bluetooth pairing build](bench/results/DISPLAYS.md#bluetooth-pairing-on-the-dashboard)
 uses 4,000.
@@ -320,7 +323,8 @@ upload rate for that VM is still unknown. The separate
 [firmware transfer](bench/WIFI.md#predator-bring-up) exercised signed
 native trials on the touch receiver. A [Wi-Fi input check](bench/results/X86-BLE.md#direct-wireless-datagrams)
 matched both laptops' firmware files offline. A [simulated Predator startup](bench/WIFI.md)
-reassembled all nine initialization sections. Bluetooth remains the live link.
+reassembled all nine initialization sections. Bluetooth remains the
+live control link.
 On the ordinary Bluetooth image **Ctrl+Alt+Del** opens **LOCAL ONLY**, revokes the
 session and keeps the VM in memory. **F2** starts fresh pairing.
 
@@ -334,8 +338,9 @@ also calculate the codes to type on the ThinkPad.
 The [writable disk check](bench/results/X86-LINK.md#writable-disk-check)
 recorded zero writes to either simulated disk. The network
 experiment uses Linux on the ThinkPad to host the same gate under QEMU.
-The native Predator driver can initialize the radio and apply calibration.
-It cannot join Wi-Fi yet. The Unix world still uses RV64.
+The native Predator driver joined the ThinkPad's direct group and
+[exchanged test data](bench/results/WIFI-INIT.md#application-delivery).
+It resets the radio after each trial. The Unix world still uses RV64.
 
 The [control and federation report](bench/results/CONTROL-v0.md) includes the raw timing samples and both nodes’ transcripts.
 

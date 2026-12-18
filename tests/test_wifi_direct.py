@@ -14,7 +14,7 @@ from bench import wifi_direct as direct
 from bench import wifi_join as join
 from bench import wifi_load as load
 from bench import wifi_pair as pair
-from bench import wifi_probe
+from bench import wifi_probe, wifi_rates
 from tools import live_x86, touch_observer
 
 INFO = """Interface pos-direct
@@ -26,6 +26,353 @@ INFO = """Interface pos-direct
 
 
 class Group(unittest.TestCase):
+    def application(self, mode):
+        path = wifi_probe.RESULTS / "x86-touch/wifi-application-physical.json"
+        runs = json.loads(path.read_text())["runs"]
+        return next(
+            r["load"]["join"]
+            for r in runs
+            if r["mode"] == mode and r["load"]["join"]["passed"]
+        )
+
+    def test_application_delivery_hardware(self):
+        path = wifi_probe.RESULTS / "x86-touch/wifi-application-physical.json"
+        data = json.loads(path.read_text())
+        self.check_radio_runs(data)
+        self.assertEqual(
+            (data["enrollment"]["status"], data["erasure"]["status"]), (1, 2)
+        )
+        self.assertEqual(data["reconnected"]["version"]["generation"], 13)
+        self.assertEqual(
+            data["reconnected"]["version"]["digest"], touch_observer.GEN13_SHA
+        )
+        self.assertFalse(
+            data["reconnected"]["pending"] or data["reconnected"]["retries"]
+        )
+        for item in (data["enrollment"], data["erasure"]):
+            self.assertTrue(item["restored"])
+            self.assertEqual(item["build"]["template_header_sha256"], pair.TEMPLATE)
+        owner = data["owner"]
+        self.assertTrue(owner["echo"] and owner["clean"])
+        self.assertTrue(owner["uplink_continuous"] and owner["uplink_after"])
+        self.assertEqual(owner["ready_mhz"], 2412)
+        self.assertFalse(any(owner["ports"][0]["counts"].values()))
+        cleanup = data["cleanup"]
+        self.assertTrue(
+            cleanup["interface_removed"] and cleanup["temporary_directory_removed"]
+        )
+        self.assertEqual(
+            cleanup["carrier_changes_before"], cleanup["carrier_changes_after"]
+        )
+        runs = data["runs"]
+        self.assertEqual(
+            [r["mode"] for r in runs[:4]],
+            ["associate-control", "authorize", "message", "message"],
+        )
+        counts = {m: 0 for m in join.TRANSFERS}
+        for row in runs:
+            mode = row["mode"]
+            init = row["calibration"]["init"]
+            self.assertEqual(
+                (init["stopped"], init["records"], init["stored"]), (1, 11, 24748)
+            )
+            b = row["load"]["build"]
+            self.assertEqual(
+                (b["trial"], b["template_header_sha256"]), join.program(mode)
+            )
+            r = row["load"]["join"]
+            self.assertTrue(r["passed"] and join.passed(r, mode))
+            if mode in join.TRANSFERS:
+                counts[mode] += 1
+                t = r["transfer"]
+                self.assertLess(
+                    t["down_us"] + t["up_us"] + r["message"]["elapsed_us"],
+                    r["elapsed_us"],
+                )
+        self.assertEqual(set(counts.values()), {5})
+        total = sum(counts.values())
+        self.assertEqual(
+            owner["messages"],
+            {"received": total + 2, "verified": total + 2, "sent": total + 2},
+        )
+        self.assertEqual(
+            [u["verified"] for u in owner["message_updates"]], list(range(1, total + 3))
+        )
+        self.assertEqual(len(owner["transfers"]), total)
+        for item in owner["transfers"]:
+            self.assertTrue(item["verified"] and item["receipts"])
+            self.assertEqual(item["blocks_received"], 16)
+            self.assertGreaterEqual(item["blocks_sent"], 16)
+        card = data["summary_card"]
+        self.assertEqual((card["effect"], card["generation"]), ("applied", 13))
+        self.assertEqual(card["wifi_card"]["now"], "16 KIB EACH WAY")
+        self.assertIn(f"{total}/{total}", card["wifi_card"]["evidence"])
+        self.assertIn("OFFLINE", card["wifi_card"]["evidence"])
+        self.assertEqual(
+            {(g["platform"], g["mode"]) for g in data["guests"]},
+            {(a, m) for a in ("kvm", "tcg") for m in join.APPLICATION},
+        )
+        for g in data["guests"]:
+            self.assertTrue(
+                g["screen_checked"] and g["restored"] and g["first_restored"]
+            )
+            self.assertTrue(g["translation_off"] and g["first_translation_off"])
+            self.assertFalse(g["alive"] or g["retries"])
+            b = g["station_build"]
+            self.assertEqual(
+                (b["trial"], b["template_header_sha256"]), join.program(g["mode"])
+            )
+
+    def test_rate_report_requires_matching_results_and_shutdown(self):
+        path = wifi_probe.RESULTS / "x86-touch/wifi-application-physical.json"
+        data = json.loads(path.read_text())
+        medians = wifi_rates.rates(data)
+        self.assertEqual(
+            {m: r["runs"] for m, r in medians.items()}, dict.fromkeys(join.TRANSFERS, 5)
+        )
+        for stats in medians.values():
+            r = stats["median"]
+            self.assertEqual(r["signed_bytes"], 43704)
+            self.assertEqual(r["download_KiB_s"], round(16e6 / r["download_us"], 2))
+            self.assertEqual(r["return_KiB_s"], round(16e6 / r["return_us"], 2))
+            self.assertEqual(r["both_KiB_s"], round(32e6 / r["both_us"], 2))
+        owner = data["owner"]
+        receipts = owner["transfers"]
+        first = next(t for t in data["runs"] if t["mode"] in join.TRANSFERS)
+        report = first["load"]["join"]
+        for obj, key, bad in (
+            (owner, "transfers", receipts[:-1]),
+            (owner, "transfers", receipts + [receipts[-1]]),
+            (receipts[0], "verified", False),
+            (receipts[0], "receipts", 0),
+            (receipts[0], "blocks_sent", 15),
+            (receipts[0], "blocks_received", 15),
+            (first, "mode", "transfer-24"),
+            (report, "elapsed_us", 1),
+            (report["transfer"], "checked", 0),
+            (first["calibration"], "stop_confirmed", False),
+            (first, "translation_off", False),
+            (first, "off", "no"),
+            (data["cleanup"], "interface_removed", False),
+            (owner, "clean", False),
+            (data["erasure"], "status", 1),
+        ):
+            with (
+                self.subTest(key=key),
+                patch.dict(obj, {key: bad}),
+                self.assertRaises(ValueError),
+            ):
+                wifi_rates.rates(data)
+
+    def test_transfer_selective_repeats_and_receipt(self):
+        source = bytes((31 * i + i // 1024) % 256 for i in range(16384))
+        record = {}
+        with patch.object(direct.secrets, "token_bytes", return_value=source):
+            obj = direct.TestObject(bytes(range(32)), bytes(range(32, 64)), record)
+
+        def ask(label, mask):
+            head = label + mask.to_bytes(32, "little")
+            return head + obj.tag(head)
+
+        initial = ask(b"POS1NEXT", 0)
+        self.assertEqual(
+            initial[40:].hex(),
+            "c2a72e790b82cb0b92ae9bc25996784b5131126c1c03e47507a42662bf20d675",
+        )
+        for packet in (
+            initial[:-1],
+            initial + b"!",
+            initial[0:71] + b"@",
+            ask(b"POS1NEXT", 65536),
+        ):
+            self.assertEqual(obj.reply(packet), [])
+        self.assertFalse(obj.counts["requests"])
+        first = obj.reply(initial)
+        self.assertEqual(
+            first[0][44:76].hex(),
+            "55ee2ef004199ab2723601d0d59fc285890ce04a51055f4d39208485c79b959f",
+        )
+        # Leave part 1 out of the first window. Only it should be repeated.
+        pieces = {0: first[0], 2: first[2], 3: first[3]}
+        for expected in [[1, 4, 5, 6], [7, 8, 9, 10], [11, 12, 13, 14], [15]]:
+            mask = sum(1 << i for i in pieces)
+            packets = obj.reply(ask(b"POS1NEXT", mask))
+            self.assertEqual(
+                [int.from_bytes(p[8:12], "little") for p in packets], expected
+            )
+            for i, p in zip(expected, packets, strict=True):
+                self.assertEqual(len(p), 1100)
+                self.assertEqual(p[44:76], obj.tag(p[:44], p[76:]))
+                pieces[i] = p
+        data = b"".join(pieces[i][76:] for i in range(16))
+        self.assertEqual(data, source)
+        self.assertEqual(sha256(data).digest(), first[0][12:44])
+        for i in range(16):
+            p = pieces[i]
+            head = b"POS1BACK" + p[8:44]
+            reply = head + obj.tag(head, p[76:]) + p[76:]
+            if i == 0:
+                self.assertEqual(
+                    reply[44:76].hex(),
+                    "5b4cc97e19e207cfd898098c2380372c263f29703fca3dc0737ac8060a3710fc",
+                )
+                for at in (0, 8, 11, 13, 45, 76, 1099):
+                    self.assertEqual(
+                        obj.reply(
+                            reply[:at] + bytes([reply[at] ^ 1]) + reply[at + 1 :]
+                        ),
+                        [],
+                    )
+                self.assertEqual(obj.mask, 0)
+            if i == 1:
+                lost = reply
+                continue
+            self.assertFalse(obj.reply(reply))
+        poll = ask(b"POS1POLL", 0)
+        self.assertEqual(
+            poll[40:].hex(),
+            "f022efa38b91b45abd0042d8efd3916a904d1762fee96498eaf87367d66ff581",
+        )
+        (partial,) = obj.reply(poll)
+        self.assertEqual(
+            partial[:44], b"POS1DONE" + (65533).to_bytes(4, "little") + bytes(32)
+        )
+        self.assertFalse(obj.counts["verified"])
+        self.assertFalse(obj.reply(lost))
+        self.assertFalse(obj.reply(lost))
+        (done,) = obj.reply(poll)
+        self.assertEqual(
+            done[44:].hex(),
+            "d8fe6aaf5e336cc0a0ddbf2177499bbffb781fd03027401a2c55126c4f7c32f4",
+        )
+        self.assertTrue(obj.counts["verified"])
+        self.assertEqual(obj.counts["blocks_received"], 16)
+        self.assertEqual(obj.counts["blocks_sent"], 17)
+        self.assertEqual(obj.reply(poll), [done])
+        obj.deadline = 0
+        self.assertEqual(obj.reply(initial), [])
+        self.assertEqual(obj.reply(poll), [])
+
+    def test_transfer_requires_both_hashes_and_all_completions(self):
+        report = self.application("transfer")
+        transfer = report["transfer"]
+        message = report["message"]
+        self.assertTrue(join.passed(report, "transfer"))
+        self.assertTrue(join.passed(report, "transfer-24"))
+        for largest, batches in ((3, 6), (1, 16), (3, 5), (4, 6)):
+            t = transfer | {"largest": largest, "batches": batches}
+            self.assertEqual(
+                join.passed(report | {"transfer": t}, "transfer-window"),
+                (largest, batches) == (3, 6),
+            )
+        for name, value in transfer.items():
+            if name in ("timeouts", "duplicates"):
+                continue
+            changed = transfer | {name: 0 if value else 1}
+            self.assertFalse(
+                join.passed(report | {"transfer": changed}, "transfer"), name
+            )
+        self.assertFalse(
+            join.passed(report | {"message": message | {"verified": 0}}, "transfer")
+        )
+        self.assertFalse(
+            join.passed(report | {"tx_done": report["tx"] - 1}, "transfer")
+        )
+        self.assertFalse(join.passed(report, "message"))
+
+    def test_echo_is_only_for_one_checked_peer(self):
+        # Same fixed example as tests/native/wifi_message.c.
+        port, record = Mock(), {}
+        invitation = "12345678 " + bytes(range(32)).hex() + "\n"
+        owner = direct.Echo(invitation, record, port)
+        address = bytes.fromhex("020000445566")
+        peer = (direct.GROUP, direct.LOCAL_TYPE, 0, 1, address)
+        nonce = bytes(range(32, 64))
+        ping = (
+            b"POS1PING"
+            + nonce
+            + bytes.fromhex(
+                "ec99992ac207ea17444869f574dea06cd17478f82f0ceba09086aa95ced188a8"
+            )
+        )
+        pong = (
+            b"POS1PONG"
+            + nonce
+            + bytes.fromhex(
+                "603e01e046bb52dbe012840caadc096a1905997655191a3717552c7169fc5dcb"
+            )
+        )
+        with (
+            patch.object(direct, "read", return_value="02:00:00:11:22:33"),
+            patch.object(direct, "ours", return_value=True) as ours,
+            patch.object(direct.socket, "if_nametoindex", return_value=8),
+            patch.object(
+                direct, "station_authorized", return_value=False
+            ) as authorized,
+            patch("builtins.print") as printed,
+        ):
+            owner.bind("8")
+            port.bind.assert_called_once_with((direct.GROUP, 0x88B5))
+            port.setblocking.assert_called_once_with(False)
+
+            def offer(data, source=peer):
+                port.recvfrom.return_value = data, source
+                owner.answer("8")
+                port.recvfrom.assert_called_with(1101)
+
+            for i, change in (
+                (0, direct.STATION),
+                (1, 1),
+                (2, 1),
+                (4, b""),
+                (4, bytes.fromhex("020000445567")),
+            ):
+                offer(ping, peer[:i] + (change,) + peer[i + 1 :])
+            for n in range(len(ping)):
+                offer(ping[:n])
+                offer(ping[:n] + bytes([ping[n] ^ 1]) + ping[n + 1 :])
+            offer(ping + b"!")
+            offer(pong)
+            authorized.assert_not_called()
+            offer(ping)
+            authorized.assert_called_once_with(address)
+            authorized.return_value = True
+            ours.return_value = False
+            offer(ping)
+            port.sendto.assert_not_called()
+            printed.assert_not_called()
+            ours.return_value = True
+            port.sendto.return_value = 72
+            offer(ping)
+            offer(ping)
+            port.sendto.assert_called_once_with(
+                pong, (direct.GROUP, 0x88B5, 0, 0, address)
+            )
+            self.assertEqual(record["messages"]["sent"], 1)
+            self.assertEqual(record["messages"]["verified"], 1)
+            printed.assert_called_once()
+            self.assertEqual(
+                json.loads(printed.call_args.args[0])["messages"]["sent"], 1
+            )
+            self.assertNotIn(address.hex(), json.dumps(record))
+            self.assertNotIn(nonce.hex(), json.dumps(record))
+            self.assertNotIn(invitation.strip().split()[1], json.dumps(record))
+
+    def test_message_requires_both_authorization_and_a_valid_reply(self):
+        report = self.application("message")
+        message = report["message"]
+        self.assertTrue(join.passed(report, "message"))
+        for name in message:
+            self.assertFalse(
+                join.passed(report | {"message": message | {name: 0}}, "message"), name
+            )
+        for name in ("tx_done", "rd", "wr", "stage", "authorized", "same_group"):
+            self.assertFalse(join.passed(report | {name: 0}, "message"), name)
+        self.assertFalse(join.passed(report, "authorize"))
+        self.assertFalse(
+            join.passed(report | {"wpa": report["wpa"] | {"cleared": 0}}, "message")
+        )
+
     def test_only_channel_one_when_permitted(self):
         line = "  * 2412.0 MHz [1] (20.0 dBm)"
         self.assertTrue(direct.allowed(line))
@@ -126,7 +473,7 @@ class Group(unittest.TestCase):
                 direct.configuration(bad)
 
     def test_end_pairing_even_on_owner_error(self):
-        args = SimpleNamespace(session=True, forget=False)
+        args = SimpleNamespace(session=True, forget=False, echo=False)
         with (
             tempfile.TemporaryDirectory() as tmp,
             patch.object(direct, "NET", Path(tmp)),
@@ -138,11 +485,29 @@ class Group(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "group failed"):
                 pair.main(args)
             self.assertTrue(args.forget)
-            owner.assert_called_once_with("invitation")
+            owner.assert_called_once_with("invitation", echo=False)
             self.assertEqual(run.await_count, 2)
             args.forget = False
             (Path(tmp) / direct.GROUP).mkdir()
             with self.assertRaisesRegex(ValueError, "already running"):
+                pair.main(args)
+            self.assertEqual(run.await_count, 2)
+
+    def test_echo_session_always_erases_the_group_slot(self):
+        args = SimpleNamespace(session=True, forget=False, echo=True)
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.object(direct, "NET", Path(tmp)),
+            patch.object(
+                pair, "run", AsyncMock(side_effect=["invitation", None])
+            ) as run,
+            patch.object(pair, "own") as owner,
+        ):
+            pair.main(args)
+            owner.assert_called_once_with("invitation", echo=True)
+            self.assertTrue(args.forget)
+            self.assertEqual(run.await_count, 2)
+            with self.assertRaisesRegex(ValueError, "erasing"):
                 pair.main(args)
             self.assertEqual(run.await_count, 2)
 
@@ -243,7 +608,15 @@ class Group(unittest.TestCase):
         with self.assertRaises(ValueError):
             join.bind(raw, peer, "associate")
         digest = sha256(raw[: header.size]).hexdigest()
-        with patch.multiple(join, TEMPLATE=digest, WPA_TEMPLATE=digest):
+        with patch.multiple(
+            join,
+            TEMPLATE=digest,
+            WPA_TEMPLATE=digest,
+            MESSAGE_TEMPLATE=digest,
+            TRANSFER_TEMPLATE=digest,
+            TRANSFER_24_TEMPLATE=digest,
+            WINDOW_TEMPLATE=digest,
+        ):
             with self.assertRaises(ValueError):
                 join.bind(raw[:-1], peer, "associate")
             for mode in join.MODES:
@@ -296,10 +669,12 @@ class Group(unittest.TestCase):
             record = {"samples": 0}
             with (
                 patch.object(direct.time, "monotonic", side_effect=[0, 0, 601]),
-                patch.object(
-                    direct.select, "select", side_effect=[([], [], []), ([1], [], [])]
-                ),
                 patch.object(direct.sys, "stdin") as stream,
+                patch.object(
+                    direct.select,
+                    "select",
+                    side_effect=[([], [], []), ([stream], [], [])],
+                ),
             ):
                 stream.readline.return_value = stop
                 direct.serve(
@@ -310,6 +685,40 @@ class Group(unittest.TestCase):
             self.assertEqual(
                 [p["counts"]["associated"] for p in record["ports"]], [0, 1]
             )
+
+    def test_busy_echo_port_yields_to_health_check_and_stop(self):
+        proc, echo = Mock(), Mock()
+        proc.poll.return_value = None
+        record = {"samples": 0}
+        with (
+            patch.object(direct, "ours", return_value=True),
+            patch.object(direct, "uplink", return_value=("1", "6")) as link,
+            patch.object(direct, "run", side_effect=[INFO, "", INFO, ""]),
+            patch.object(direct, "events", return_value=["AP-ENABLED"]),
+            patch.object(direct.time, "monotonic", side_effect=[0, 0, 0.26, 0.27]),
+            patch.object(direct.sys, "stdin") as stream,
+            patch.object(
+                direct.select,
+                "select",
+                side_effect=[([echo.port], [], []), ([echo.port, stream], [], [])],
+            ),
+            patch("builtins.print"),
+        ):
+            stream.readline.return_value = "stop\n"
+            direct.serve(
+                "8",
+                link.return_value,
+                proc,
+                None,
+                record,
+                False,
+                session=True,
+                echo=echo,
+            )
+        echo.bind.assert_called_once_with("8")
+        echo.answer.assert_called_once_with("8")
+        self.assertEqual(link.call_count, 2)
+        self.assertEqual(record["samples"], 2)
 
     @patch.object(direct, "ours", return_value=True)
     @patch.object(direct, "uplink", return_value=("1", "6"))
@@ -325,10 +734,12 @@ class Group(unittest.TestCase):
             record = {"samples": 0}
             with (
                 patch.object(direct.time, "monotonic", side_effect=[0, 0, 12]),
-                patch.object(
-                    direct.select, "select", side_effect=[([], [], []), ([1], [], [])]
-                ),
                 patch.object(direct.sys, "stdin") as stream,
+                patch.object(
+                    direct.select,
+                    "select",
+                    side_effect=[([], [], []), ([stream], [], [])],
+                ),
             ):
                 stream.readline.return_value = ""
                 direct.serve("8", uplink.return_value, proc, None, record, False, True)

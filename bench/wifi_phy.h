@@ -106,6 +106,9 @@ static int phy_receive(u32 expected_reply) {
     int ack=0;
 #if JOIN
     u64 limit=(expected_reply ? 200 : 300)*tick, matched_at=0;
+#if TRANSFER
+    if (!expected_reply && link_test.tx>5) limit=100*tick;
+#endif
     while (ticks()-start<limit) {
         if (!expected_reply) {
             if (csr[INTA]&(1u<<25)) {
@@ -130,8 +133,14 @@ static int phy_receive(u32 expected_reply) {
                 if (scheduling.idle_us>=250000) return 0;
             }
             if (link_test.tx && link_test.tx_done==link_test.tx &&
-                (link_test.tx_status!=1 || (link_test.tx==1 ? link_test.auth : link_test.assoc)))
-                return 0;
+                (link_test.tx_status!=1 || (link_test.tx==1 ? link_test.auth :
+#if MESSAGE
+#if TRANSFER
+                 link_test.tx>5 ? (u32)transfer_ready() :
+#endif
+                 link_test.tx==5 ? message.verified :
+#endif
+                 link_test.assoc))) return 0;
 #if WPA
             }
 #endif

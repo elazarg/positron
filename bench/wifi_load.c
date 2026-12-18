@@ -5,7 +5,11 @@
  * Linux v6.12 iwlwifi for this file, which was verified in RAM. */
 #include "wifi_live.h"
 
-#define WPA (POS_VERSION == 66)
+#define WINDOW (POS_VERSION == 70)
+#define TX24 (POS_VERSION == 69 || WINDOW)
+#define TRANSFER (POS_VERSION == 68 || TX24)
+#define MESSAGE (POS_VERSION == 67 || TRANSFER)
+#define WPA (POS_VERSION == 66 || MESSAGE)
 #define JOIN (POS_VERSION == 60 || WPA)
 #define AUX_QUEUE (POS_VERSION == 50)
 #define STATION (POS_VERSION == 47)
@@ -64,6 +68,12 @@ static void poke(u32 at,u32 v) { csr[0x444/4]=(at&0xfffff)|3u<<24; csr[0x44c/4]=
 #if JOIN
 #if WPA
 #include "wifi_wpa_run.h"
+#if MESSAGE
+#include "wifi_message_run.h"
+#if TRANSFER
+#include "wifi_transfer_run.h"
+#endif
+#endif
 #endif
 #include "wifi_join_run.h"
 #endif
@@ -170,6 +180,18 @@ int positron(struct service *api,u32 op,u32 n,u8 *dst,u32 size) {
 #if PAGED
 #if JOIN
 #if WPA
+#if MESSAGE
+#if TRANSFER
+    if (n==40 && size>=sizeof(transfer)) {
+        copy(dst,(const u8 *)&transfer,sizeof(transfer));
+        return sizeof(transfer);
+    }
+#endif
+    if (n==39 && size>=sizeof(message)) {
+        copy(dst,(const u8 *)&message,sizeof(message));
+        return sizeof(message);
+    }
+#endif
     if (n==38 && size>=sizeof(wpa)) {
         copy(dst,(const u8 *)&wpa,sizeof(wpa));
         return sizeof(wpa);
@@ -181,8 +203,17 @@ int positron(struct service *api,u32 op,u32 n,u8 *dst,u32 size) {
     }
     if (n==36 && size>=sizeof(link_test)) {
         if (!link_test.stage && report.stage==4 && profile.stage==3) {
+#if MESSAGE
+            hash256=(void *)((u64)api->hardware-0x2dc9b8+0x81a0);
+#endif
             try_group();
 #if WPA
+#if MESSAGE
+#if TRANSFER
+            clear_transfer();
+#endif
+            erase(&challenge_data,sizeof(challenge_data));
+#endif
             erase(&handshake,sizeof(handshake));
             /* Do not depend on another Bluetooth request to stop DMA
              * and clear the command buffers containing the installed keys. */

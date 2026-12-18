@@ -4,16 +4,19 @@ Run with system Python in isolated mode. The existing station and its
 supplicant are never reconfigured. The new group has no IP service.
 """
 
+import hmac
 import json
 import os
 import re
 import secrets
 import select
 import signal
+import socket
 import subprocess
 import sys
 import tempfile
 import time
+from hashlib import sha256
 from pathlib import Path
 
 NET = Path("/sys/class/net")
@@ -22,6 +25,7 @@ GROUP = "pos-direct"
 IW = "/usr/sbin/iw"
 NM = "/usr/bin/nmcli"
 SUPPLICANT = "/usr/sbin/wpa_supplicant"
+LOCAL_TYPE = 0x88B5  # IEEE local experimental EtherType
 SIGNALS = tuple(s for s in signal.Signals if s.name in ("SIGINT", "SIGTERM", "SIGHUP"))
 
 
@@ -188,7 +192,170 @@ def port_counts(info):
     }
 
 
-def serve(index, link, proc, log, record, hold, client=False, *, session=False):
+def station_authorized(station):
+    """Check this specific station. Old authorized entries can linger."""
+    dump = run(IW, "dev", GROUP, "station", "dump")
+    for block in re.split(r"(?m)^Station ", dump)[1:]:
+        if block.startswith(station.hex(":") + " "):
+            return authorized(block)
+    return False
+
+
+class TestObject:
+    """A fresh 16 KiB test object. Neither side accepts a file name or user data."""
+
+    def __init__(self, key, nonce, record):
+        self.key = hmac.digest(key, b"POS1FILE" + nonce, "sha256")
+        self.source = secrets.token_bytes(16384)
+        self.digest = sha256(self.source).digest()
+        self.copy = bytearray(len(self.source))
+        self.mask = 0
+        self.deadline = time.monotonic() + 1
+        self.counts = {
+            "requests": 0,
+            "blocks_sent": 0,
+            "blocks_received": 0,
+            "receipts": 0,
+            "verified": False,
+        }
+        record.setdefault("transfers", []).append(self.counts)
+
+    def tag(self, head, block=b""):
+        if block:
+            head += sha256(block).digest()
+        return hmac.digest(self.key, head, "sha256")
+
+    def reply(self, packet):
+        if time.monotonic() > self.deadline or self.counts["requests"] >= 27:
+            return []
+        if len(packet) == 1100 and packet[:8] == b"POS1BACK":
+            part = int.from_bytes(packet[8:12], "little")
+            block = packet[76:]
+            if (
+                part >= 16
+                or packet[12:44] != self.digest
+                or not hmac.compare_digest(packet[44:76], self.tag(packet[:44], block))
+            ):
+                return []
+            self.counts["requests"] += 1
+            start = part * 1024
+            if self.source[start : start + 1024] == block and not self.mask & (
+                1 << part
+            ):
+                self.copy[start : start + 1024] = block
+                self.mask |= 1 << part
+                self.counts["blocks_received"] += 1
+            return []
+        if (
+            len(packet) != 72
+            or packet[:8] not in (b"POS1NEXT", b"POS1POLL")
+            or any(packet[10:40])
+            or not hmac.compare_digest(packet[40:], self.tag(packet[:40]))
+        ):
+            return []
+        self.counts["requests"] += 1
+        if packet[:8] == b"POS1POLL":
+            digest = bytes(32)
+            if self.mask == 65535:
+                digest = sha256(self.copy).digest()
+                self.counts["verified"] = (
+                    digest == self.digest and self.copy == self.source
+                )
+                if not self.counts["verified"]:
+                    return []
+            head = b"POS1DONE" + self.mask.to_bytes(4, "little") + digest
+            self.counts["receipts"] += 1
+            return [head + self.tag(head)]
+        have = int.from_bytes(packet[8:10], "little")
+        packets = []
+        for part in range(16):
+            if have & (1 << part):
+                continue
+            start = part * 1024
+            block = self.source[start : start + 1024]
+            head = b"POS1DATA" + part.to_bytes(4, "little") + self.digest
+            packets.append(head + self.tag(head, block) + block)
+            self.counts["blocks_sent"] += 1
+            if len(packets) == 4:
+                break
+        return packets
+
+
+class Echo:
+    """One authenticated round trip per association on the paired group."""
+
+    def __init__(self, ticket, record, port):
+        suffix, key = ticket.strip().split()
+        self.name = f"DIRECT-{suffix}-POSITRON".encode()
+        self.key = bytes.fromhex(key)
+        self.port = port
+        self.used = set()
+        self.transfer = self.station = None
+        self.record = record
+        self.counts = record["messages"] = {"received": 0, "verified": 0, "sent": 0}
+
+    def bind(self, index):
+        self.owner = bytes.fromhex(read(GROUP, "address").replace(":", ""))
+        if len(self.owner) != 6 or self.owner[0] != 2 or not ours(index):
+            raise ValueError("Unexpected group owner")
+        # Protocol zero until bound. Linux supplies the link header on send.
+        self.port.bind((GROUP, LOCAL_TYPE))
+        if str(socket.if_nametoindex(GROUP)) != index:
+            raise ValueError("Group interface changed")
+        self.port.setblocking(False)
+
+    def send(self, reply, station):
+        if self.port.sendto(reply, (GROUP, LOCAL_TYPE, 0, 0, station)) != len(reply):
+            raise ValueError("Incomplete reply")
+
+    def answer(self, index):
+        try:
+            packet, peer = self.port.recvfrom(1101)
+        except BlockingIOError:
+            return
+        if peer[:3] != (GROUP, LOCAL_TYPE, socket.PACKET_HOST):
+            return
+        station = peer[4]
+        if self.transfer and station == self.station:
+            for reply in self.transfer.reply(packet):
+                self.send(reply, station)
+                if reply.startswith(b"POS1DONE"):
+                    print(json.dumps({"transfer": self.transfer.counts}), flush=True)
+            return
+        self.counts["received"] += 1
+        if (
+            len(packet) != 72
+            or packet[:8] not in (b"POS1PING", b"POS1TEST")
+            or len(station) != 6
+            or station[0] != 2
+            or station == self.owner
+            or station in self.used
+            or len(self.used) >= 64
+        ):
+            return
+        context = b"POSITRON Wi-Fi check v1" + self.name + self.owner + station
+        key = hmac.digest(self.key, context, "sha256")
+        expected = hmac.digest(key, packet[:40], "sha256")
+        if not hmac.compare_digest(expected, packet[40:]):
+            return
+        if not station_authorized(station) or not ours(index):
+            return
+        self.counts["verified"] += 1
+        self.used.add(station)
+        head = b"POS1PONG" + packet[8:40]
+        reply = head + hmac.digest(key, head, "sha256")
+        self.transfer = self.station = None
+        if packet[:8] == b"POS1TEST":
+            self.transfer = TestObject(key, packet[8:40], self.record)
+            self.station = station
+        self.send(reply, station)
+        self.counts["sent"] += 1
+        print(json.dumps({"messages": self.counts}), flush=True)
+
+
+def serve(
+    index, link, proc, log, record, hold, client=False, *, session=False, echo=None
+):
     start = time.monotonic()
     ready = None
     while proc.poll() is None:
@@ -209,7 +376,11 @@ def serve(index, link, proc, log, record, hold, client=False, *, session=False):
             continue
         if ready is None:
             ready = now
-            print(json.dumps({"ready_mhz": mhz}), flush=True)
+            status = {"ready_mhz": mhz}
+            if echo:
+                echo.bind(index)
+                status["echo"] = True
+            print(json.dumps(status), flush=True)
         record["samples"] += 1
         record["active_ms"] = round(1000 * (now - ready))
         if hold or session:
@@ -233,17 +404,28 @@ def serve(index, link, proc, log, record, hold, client=False, *, session=False):
         elif not session and now - ready >= (600 if hold else 10):
             return
         if hold or client or session:
-            readable, _, _ = select.select([sys.stdin], [], [], 0.25)
-            if readable and sys.stdin.readline().strip() in ("stop", ""):
-                if client and not record.get("authorized"):
-                    raise ValueError("Invitation closed without a client")
-                return
+            readers = [sys.stdin, echo.port] if echo else [sys.stdin]
+            # Service one small transfer between the usual health samples.
+            timeout = 0.25
+            while timeout > 0:
+                readable, _, _ = select.select(readers, [], [], timeout)
+                if sys.stdin in readable and sys.stdin.readline().strip() in (
+                    "stop",
+                    "",
+                ):
+                    if client and not record.get("authorized"):
+                        raise ValueError("Invitation closed without a client")
+                    return
+                if not echo or echo.port not in readable:
+                    break
+                echo.answer(index)
+                timeout = 0.25 - (time.monotonic() - now)
         else:
             time.sleep(0.25)
     raise ValueError("Group process exited")
 
 
-def main(hold, client=False, *, session=False, paired=False):
+def main(hold, client=False, *, session=False, paired=False, echo=False):
     if os.geteuid() != 0:
         raise SystemExit(
             "Creating a temporary wireless interface requires administrator access"
@@ -270,7 +452,20 @@ def main(hold, client=False, *, session=False, paired=False):
                     stdout=log,
                     stderr=log,
                 )
-                serve(index, link, proc, log, record, hold, client, session=session)
+                if echo:
+                    with socket.socket(socket.AF_PACKET, socket.SOCK_DGRAM, 0) as port:
+                        serve(
+                            index,
+                            link,
+                            proc,
+                            log,
+                            record,
+                            hold,
+                            session=True,
+                            echo=Echo(ticket, record, port),
+                        )
+                else:
+                    serve(index, link, proc, log, record, hold, client, session=session)
             finally:
                 for sig in SIGNALS:
                     signal.signal(sig, signal.SIG_IGN)
@@ -290,8 +485,17 @@ def main(hold, client=False, *, session=False, paired=False):
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] not in ([], ["--hold"], ["--client"], ["--session"], ["--paired"]):
-        raise SystemExit("Expected an optional --hold, --client, --session or --paired")
+    if sys.argv[1:] not in (
+        [],
+        ["--hold"],
+        ["--client"],
+        ["--session"],
+        ["--paired"],
+        ["--echo"],
+    ):
+        raise SystemExit(
+            "Expected an optional --hold, --client, --session, --paired or --echo"
+        )
 
     def stop(*_):
         raise SystemExit("Interrupted")
@@ -303,7 +507,8 @@ if __name__ == "__main__":
             "--hold" in sys.argv,
             "--client" in sys.argv,
             session="--session" in sys.argv or "--paired" in sys.argv,
-            paired="--paired" in sys.argv,
+            paired="--paired" in sys.argv or "--echo" in sys.argv,
+            echo="--echo" in sys.argv,
         )
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
         raise SystemExit(f"Local command failed: {Path(exc.cmd[0]).name}") from None

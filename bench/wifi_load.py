@@ -18,6 +18,10 @@ and stops the radio locally before reporting its result.
 --aux configures and closes an empty auxiliary transmit queue.
 --associate and --associate-control test the temporary ThinkPad group.
 --authorize uses the paired group for one WPA2 exchange, then resets.
+--message also verifies a reply from the paired ThinkPad before reset.
+--transfer returns a generated 16 KiB test object to that ThinkPad.
+--transfer-24 changes only the requested rate for the return blocks.
+--transfer-window also submits up to three return blocks together.
 """
 
 import asyncio
@@ -543,7 +547,10 @@ async def feed(op, physical, mode=None, partial=None):
         if mode in join.MODES:
             row = await join.report(op, mode)
             check(
-                not any(row.pop("wpa", {}).values()) and not any(row.values()),
+                not any(row.pop("wpa", {}).values())
+                and not any(row.pop("message", {}).values())
+                and not any(row.pop("transfer", {}).values())
+                and not any(row.values()),
                 "Acted without a radio",
             )
         if mode == "aux":
@@ -639,7 +646,7 @@ async def observe(tmp, op, key, platform, bare=False, mode=None):
     if mode not in RUNTIME:
         return await cycle(tmp, op, key, platform, bare, mode)
     check(not bare, "Need a normal calibration before runtime")
-    if mode == "authorize" and platform == "physical":
+    if mode in join.PAIRED and platform == "physical":
         join.group()  # Avoid a calibration cycle when the owner is absent.
     calibration = await cycle(tmp, op, key, platform, False, "calibrate")
     init = calibration.get("init", {})
@@ -695,8 +702,7 @@ async def cycle(tmp, op, key, platform, bare, mode):
         version, expected = {
             **dict.fromkeys(beacon.ROUTER, (45, beacon.TEMPLATE)),
             **dict.fromkeys(beacon.DIRECT, (46, beacon.DIRECT_TEMPLATE)),
-            **dict.fromkeys(join.MODES, (join.VERSION, join.TEMPLATE)),
-            "authorize": (join.WPA_VERSION, join.WPA_TEMPLATE),
+            **{m: join.program(m) for m in join.MODES},
             "aux": (50, AUX_SHA),
             "station": (47, STATION_SHA),
             "profile": (41, PROFILE_SHA),
@@ -727,8 +733,12 @@ async def cycle(tmp, op, key, platform, bare, mode):
                 "wifi_join.h",
                 "wifi_join_run.h",
             )
-            if mode == "authorize":
+            if mode in join.PAIRED:
                 headers += ("wifi_keys.h", "wifi_rsn.h", "wifi_wpa.h", "wifi_wpa_run.h")
+            if mode in join.APPLICATION:
+                headers += ("wifi_mac.h", "wifi_message.h", "wifi_message_run.h")
+            if mode in join.TRANSFERS:
+                headers += ("wifi_transfer.h", "wifi_transfer_run.h")
     elif runtime:
         version, expected = 35, RUNTIME_SHA
         headers = ("wifi_runtime.h", "wifi_error.h")
@@ -827,7 +837,7 @@ async def cycle(tmp, op, key, platform, bare, mode):
                 row["same_group"] = peer == join.group()
             except ValueError:
                 pass
-            if mode == "authorize":
+            if mode in join.PAIRED:
                 row["authorized"] = row["same_group"] and join.authorized(
                     station_address
                 )
@@ -1016,6 +1026,10 @@ async def run(args):
                 "associate-control": "Check direct peer",
                 "associate": "Join ThinkPad",
                 "authorize": "Test WPA2",
+                "message": "Test Wi-Fi reply",
+                "transfer": "Transfer 16 KiB",
+                "transfer-24": "Request 24 Mbps",
+                "transfer-window": "Test 3 at a time",
                 "aux": "Test empty TX queue",
                 "station": "Test station",
                 "direct": "Hear ThinkPad",
@@ -1065,6 +1079,34 @@ if __name__ == "__main__":
         action="store_const",
         const="calibrate",
         help="also configure antennas and collect INIT calibration results",
+    )
+    options.add_argument(
+        "--transfer-window",
+        dest="mode",
+        action="store_const",
+        const="transfer-window",
+        help="request 24 Mbps and submit up to three return blocks per batch",
+    )
+    options.add_argument(
+        "--transfer-24",
+        dest="mode",
+        action="store_const",
+        const="transfer-24",
+        help="request 24 Mbps for the return blocks of the same transfer",
+    )
+    options.add_argument(
+        "--transfer",
+        dest="mode",
+        action="store_const",
+        const="transfer",
+        help="verify a generated 16 KiB object both ways with wifi_pair --echo",
+    )
+    options.add_argument(
+        "--message",
+        dest="mode",
+        action="store_const",
+        const="message",
+        help="check one authenticated Wi-Fi reply from wifi_pair --echo",
     )
     options.add_argument(
         "--authorize",

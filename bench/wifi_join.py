@@ -10,7 +10,20 @@ from bench import wifi_direct as direct
 from bench.x86_ble import check
 from tools import live_x86
 
-MODES = ("associate-control", "associate", "authorize")
+TRANSFERS = ("transfer", "transfer-24", "transfer-window")
+APPLICATION = ("message", *TRANSFERS)
+PAIRED = ("authorize", *APPLICATION)
+WINDOW_VERSION = 70
+WINDOW_TEMPLATE = "33413ee9d83cb34b0598cc9dbef0020fb6cb3fa33e25a8fa39283e8738d5856c"
+TRANSFER_24_VERSION = 69
+TRANSFER_24_TEMPLATE = (
+    "12ae1fa8758cb240464d9b327297d452e06498def54b9ab345c781220b9d7ba3"
+)
+TRANSFER_VERSION = 68
+TRANSFER_TEMPLATE = "e0194f07fe518fdc63f089ad43d491d691b3e3b41e034b3351edf26755719b7e"
+MODES = ("associate-control", "associate", *PAIRED)
+MESSAGE_VERSION = 67
+MESSAGE_TEMPLATE = "98590236d2d914ae90a55118ae70b820d03fffc73e58c542f49aba88444eae93"
 WPA_VERSION = 66
 WPA_TEMPLATE = "150f570c87fd31c94ce2673c6da79e60bc9eb5fce4f976b55fe10220073f7390"
 VERSION = 60
@@ -76,12 +89,21 @@ def group():
     return bytes.fromhex(address[1].replace(":", "")), name[1].encode(), int(index[1])
 
 
+def program(mode):
+    check(mode in MODES, "Unknown station mode")
+    return {
+        "authorize": (WPA_VERSION, WPA_TEMPLATE),
+        "message": (MESSAGE_VERSION, MESSAGE_TEMPLATE),
+        "transfer": (TRANSFER_VERSION, TRANSFER_TEMPLATE),
+        "transfer-24": (TRANSFER_24_VERSION, TRANSFER_24_TEMPLATE),
+        "transfer-window": (WINDOW_VERSION, WINDOW_TEMPLATE),
+    }.get(mode, (VERSION, TEMPLATE))
+
+
 def bind(raw, peer, mode):
     header = live_x86.HEADER
     check(
-        mode in MODES
-        and sha256(raw[: header.size]).hexdigest()
-        == (WPA_TEMPLATE if mode == "authorize" else TEMPLATE),
+        sha256(raw[: header.size]).hexdigest() == program(mode)[1],
         "Unknown station program",
     )
     magic, version, size, entry, reserved, digest = header.unpack_from(raw)
@@ -116,13 +138,9 @@ def bind(raw, peer, mode):
 def authorized(local):
     """Check only the current random station on our own group."""
     try:
-        dump = direct.run(direct.IW, "dev", direct.GROUP, "station", "dump")
+        return direct.station_authorized(local)
     except (OSError, subprocess.SubprocessError, UnicodeError):
         return None
-    for block in re.split(r"(?m)^Station ", dump)[1:]:
-        if block.startswith(local.hex(":") + " "):
-            return direct.authorized(block)
-    return False
 
 
 async def report(op, mode=None):
@@ -148,7 +166,7 @@ async def report(op, mode=None):
     ]
     extra = (await op.request(offset=37)).data
     row |= dict(zip(fields, struct.unpack("<16I", extra), strict=True))
-    if mode == "authorize":
+    if mode in PAIRED:
         names = [
             "ready",
             "data_seen",
@@ -169,6 +187,44 @@ async def report(op, mode=None):
         ]
         reply = (await op.request(offset=38)).data
         row["wpa"] = dict(zip(names, struct.unpack("<16I", reply), strict=True))
+    if mode in APPLICATION:
+        names = [
+            "sent",
+            "protected_rx",
+            "status",
+            "length",
+            "checked",
+            "matched",
+            "verified",
+            "elapsed_us",
+        ]
+        reply = (await op.request(offset=39)).data
+        row["message"] = dict(zip(names, struct.unpack("<8I", reply), strict=True))
+    if mode in TRANSFERS:
+        names = [
+            "down",
+            "up",
+            "checked",
+            "confirmed",
+            "down_us",
+            "up_us",
+            "reads",
+            "writes",
+            "polls",
+            "timeouts",
+            "rejected",
+            "duplicates",
+            "last_size",
+            "status",
+            "clear",
+            "error",
+        ]
+        if mode == "transfer-window":
+            names.extend(("batches", "largest"))
+        reply = (await op.request(offset=40)).data
+        row["transfer"] = dict(
+            zip(names, struct.unpack(f"<{len(names)}I", reply), strict=True)
+        )
     return row
 
 
@@ -195,7 +251,7 @@ def passed(r, mode):
                 for k in ("tx", "tx_done", "rd", "wr", "auth", "assoc", "aid", "eapol")
             )
         )
-    if mode == "authorize":
+    if mode in PAIRED:
         w = r["wpa"]
         if not (
             all(
@@ -222,12 +278,48 @@ def passed(r, mode):
         ):
             return False
         count = 4
+        if mode in APPLICATION:
+            m = r["message"]
+            if not (
+                m["sent"] == m["verified"] == 72
+                and m["protected_rx"] >= 1
+                and m["status"] & 0xFCF == 0xA4F
+                and m["length"] in (112, 116, 120, 124)
+                and m["checked"] == m["matched"] == 1
+                and m["elapsed_us"] > 0
+            ):
+                return False
+            count = 5
     elif mode == "associate":
         count = 2
     else:
         return False
+    stage = count + 3
+    if mode in TRANSFERS:
+        t = r["transfer"]
+        if mode == "transfer-window" and not (
+            t["largest"] == 3 and 6 <= t["batches"] <= t["writes"] <= 3 * t["batches"]
+        ):
+            return False
+        stage = 9
+        count = 5 + t["reads"] + t["writes"] + t["polls"]
+        if not (
+            t["down"] == t["up"] == 65535
+            and t["checked"] == t["confirmed"] == 16384
+            and t["reads"] >= 4
+            and t["writes"] >= 16
+            and t["polls"] >= 1
+            and 26 <= count <= 32
+            and min(t["down_us"], t["up_us"]) > 0
+            and t["status"] & 0xFCF == 0xA4F
+            and t["last_size"] in (116, 120, 124, 128)
+            and t["clear"] == 1
+            and not t["error"]
+            and not t["rejected"]
+        ):
+            return False
     return (
-        r["stage"] == count + 3
+        r["stage"] == stage
         and r["control"] == 0
         and r["tx"] == r["tx_done"] == r["rd"] == r["wr"] == count
         and r["tx_length"] == 44
@@ -240,6 +332,15 @@ def outcome(row, mode):
     if row.get("passed"):
         if mode == "associate-control":
             return "passed", "Group confirmed", "No TX. Offline", "Test association"
+        if mode in TRANSFERS:
+            return "passed", "16 KiB each way", "Verified. Offline", "Test larger file"
+        if mode == "message":
+            return (
+                "passed",
+                "Wi-Fi reply verified",
+                "Trial ended. Offline",
+                "Test transfer",
+            )
         if mode == "authorize":
             return "passed", "WPA2 authorized", "Trial ended. Offline", "Test data"
         return "passed", "Associated", "No keys. Offline", "Test WPA2"
@@ -249,9 +350,20 @@ def outcome(row, mode):
         return "failed", "Radio watchdog", "0x34. Offline", "Check TX timing"
     if row.get("stage") == 3 and not row.get("matched"):
         return "blocked", "Peer unconfirmed", "Offline", "Check group"
-    if mode == "authorize":
+    if mode in PAIRED:
         if row.get("error") == 17:
             return "blocked", "Need paired group", "Offline", "Check enrollment"
+        if mode in TRANSFERS and row.get("message", {}).get("verified"):
+            return "failed", "Transfer incomplete", "Offline", "Check receipt"
+        if mode in APPLICATION and row.get("wpa", {}).get("fourth"):
+            if row.get("message", {}).get("verified"):
+                return (
+                    "unknown",
+                    "Wi-Fi reply seen",
+                    "Check peer. Offline",
+                    "Check ThinkPad",
+                )
+            return "failed", "No verified reply", "Offline", "Check ThinkPad"
         if row.get("wpa", {}).get("fourth"):
             return "unknown", "WPA2 exchange", "Owner unconfirmed", "Check ThinkPad"
         if row.get("assoc") == 1:

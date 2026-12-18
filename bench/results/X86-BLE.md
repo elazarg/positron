@@ -1228,8 +1228,10 @@ public keys over Bluetooth but lost the control link during calibration.
 It never reached WPA2. On a [new boot](WIFI-INIT.md#calibration-after-restart)
 the Predator confirmed the stop in the final calibration reply.
 The Predator then [completed WPA2 twice](WIFI-INIT.md#both-laptops-confirm-authorization).
-The ThinkPad authorized each station. Application delivery, throughput
-and recovery over Bluetooth after a lost Wi-Fi reply remain open.
+The ThinkPad authorized each station. On a later group the laptops
+[exchanged a verified reply and a 16 KiB object](WIFI-INIT.md#application-delivery).
+Bluetooth still loads the trials. Sustained throughput and recovery
+over Bluetooth after a lost Wi-Fi reply remain open.
 
 On 17 December the [initialization sequencer](../WIFI.md) prepared
 138 transfers covering the nine INIT sections of the Predator file.

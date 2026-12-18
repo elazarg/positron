@@ -50,7 +50,8 @@ def bind(raw, offer):
 async def exchange(tmp, op, key, platform, *, forget=False):
     prior = await board.ready(op)
     check(
-        prior["receiver"] in touch_observer.BOOT_RECEIVERS and prior["generation"] == 13,
+        prior["receiver"] in touch_observer.BOOT_RECEIVERS
+        and prior["generation"] == 13,
         "Need generation 13 USB boot",
     )
     src = Path(__file__)
@@ -61,7 +62,7 @@ async def exchange(tmp, op, key, platform, *, forget=False):
         TEMPLATE,
         prior=prior,
         includes=tuple(
-            src.with_name(f"wifi_{i}.h") for i in ("live", "keys", "x25519")
+            src.with_name(f"wifi_{i}.h") for i in ("live", "keys", "x25519", "mac")
         ),
     )
     offer = bytes(56)
@@ -108,7 +109,7 @@ async def run(args):
     return ticket
 
 
-def own(ticket):
+def own(ticket, *, echo=False):
     helper = Path(__file__).resolve().with_name("wifi_direct.py")
     with subprocess.Popen(
         [
@@ -118,7 +119,7 @@ def own(ticket):
             "-I",
             "-S",
             str(helper),
-            "--paired",
+            "--echo" if echo else "--paired",
         ],
         stdin=subprocess.PIPE,
         text=True,
@@ -137,12 +138,13 @@ def own(ticket):
 
 
 def main(args):
+    check(not args.echo or not args.forget, "Cannot serve while erasing")
     if args.forget or not args.session:
         asyncio.run(run(args))
         return
     check(not (direct.NET / direct.GROUP).exists(), "A group is already running")
     try:
-        own(asyncio.run(run(args)))
+        own(asyncio.run(run(args)), echo=args.echo)
     finally:
         args.forget = True
         try:
@@ -157,5 +159,10 @@ if __name__ == "__main__":
     parser = board.parser(__doc__)
     parser.add_argument(
         "--forget", action="store_true", help="clear the dedicated Wi-Fi session slot"
+    )
+    parser.add_argument(
+        "--echo",
+        action="store_true",
+        help="also answer the paired challenge and serve the generated test object",
     )
     main(parser.parse_args())

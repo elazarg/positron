@@ -2,14 +2,19 @@
 
 ## Current status and immediate goal
 
-**WPA2 passed twice on the direct link. The trials ended offline.**
+**The Predator and ThinkPad exchanged a verified message and 16 KiB
+each way.** The [application tests](#application-message-and-file-transfer)
+use a private group with no router. The [hardware record](results/WIFI-INIT.md#application-delivery)
+separates transfer times from setup. The radio resets at the end of
+each trial. Bluetooth remains the control link.
+
 After a [restart](results/WIFI-INIT.md#calibration-after-restart) the
 Predator confirmed a local stop during calibration. It then completed
 the [four-way handshake](#wpa2-authorization) with the ThinkPad on
 channel 1. Linux opened the matching station's port each time. The
 Predator confirmed both firmware key commands, stopped the radio
 and returned to generation 13. The [measurements](results/WIFI-INIT.md#both-laptops-confirm-authorization)
-include the earlier failures. No application packet was sent.
+include the earlier failures.
 
 Earlier, [direct association](#direct-association) had left the data
 port closed. A separate client had joined the protected group.
@@ -36,7 +41,7 @@ Group enrollment requires one of the two USB dashboard receivers. During bring-u
 even when it exceeds 4,000. Each program must still fit its 32 KiB bank.
 
 **17 December 2026. The radio's firmware answered its first command.
-Wi-Fi is still offline.** The first command ran on the [generation 13 dashboard](results/X86-BLE.md#wi-fi-card-and-pin).
+That run ended offline.** The first command ran on the [generation 13 dashboard](results/X86-BLE.md#wi-fi-card-and-pin).
 Press **6** for the most recent controller report. The UTC time dates
 the report. The earlier radio trials ran on generation 12.
 Bluetooth is the working control link. The Predator verified the full
@@ -153,8 +158,8 @@ recorded cycles with zero retries.
 5. With the page writable the unit recorded no fault. The radio left
    one changed word in the page, at offset 12.
 
-**Next radio task.** Exchange one authenticated application challenge
-and reply with the authorized peer before stopping the radio.
+**Next radio task.** Keep the association alive for more than one
+object. Preserve local input and recover a lost receipt over Bluetooth.
 The current Bluetooth delivery of signed programs is visible over
 the air. Keep private Wi-Fi keys out of those programs and reports.
 Keep Bluetooth as the control link. Check the radio disable state,
@@ -1667,3 +1672,110 @@ The [key commands](wifi_wpa_run.h) use the firmware's
 The last reply requires successful pairwise and group acknowledgements.
 No packet contents or keys go in the result. The prototype requires
 RDRAND and AES-NI on the Predator. It has no rekey or roaming support.
+
+### Application message and file transfer
+
+These trials use the direct group on the measured laptops. Keep the
+[WPA2 prerequisites and shutdown checks](#wpa2-authorization). Free the
+Bluetooth connection for the controller. Start one group for the
+whole test series in a separate terminal.
+
+```sh
+uv run --no-project --with bleak==3.1.0 --with cryptography==46.0.5 python -m bench.wifi_pair --session "$session" --echo
+```
+
+Wait for status 1, `ready_mhz` 2412, `echo` true and zero stations.
+Keep this process running. Each command below runs calibration and
+starts a fresh station. From `--authorize` onward the station program
+requests a local stop before reporting. Check shutdown after every
+command. A successful transfer ends offline too.
+
+```sh
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_load --session "$session" --associate-control --progress
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_load --session "$session" --authorize --progress
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_load --session "$session" --message --progress
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_load --session "$session" --transfer --progress
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_load --session "$session" --transfer-24 --progress
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_load --session "$session" --transfer-window --progress
+```
+
+1. The control must see the owner without transmitting. Both ends must
+   then confirm WPA2 with the application counts still zero.
+2. Require `load.join.passed` and five completed sends for the message.
+   The owner's `messages.verified` and `messages.sent` must both increase
+   by one. Require `message.verified` 72 on the Predator. The elapsed
+   microseconds cover the fifth submission through the verified reply
+   and completion. The host checks the current station's open port.
+3. The transfer starts with a new challenge. Require `transfer.down` and
+   `transfer.up` both 65535, `checked` and `confirmed` both 16384 and
+   `clear` 1. The owner must have received all 16 parts and verified
+   that the bytes and hash match. For each direction divide 16,000,000
+   by the corresponding `down_us` or `up_us` for KiB/s. These are brief
+   payload measurements. Measure setup and Bluetooth separately.
+4. The fifth command repeats the same transfer with the
+   [24 Mbps OFDM rate](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/fw/api/rs.h)
+   requested for returning the data blocks. Management, key setup and
+   short requests still use 6 Mbps. The ThinkPad chooses its own rate.
+   Neither command reports a measured physical layer rate.
+5. The last command keeps that rate and queues up to three return blocks
+   together. Require `transfer.largest` 3, a completion for every block
+   and both final digests. Three separate 1,280-byte buffers share the
+   idle loader page. Reuse them after the entire batch completes.
+6. Require acknowledged stop, translation off, preserved dashboard
+   state and zero faults in both cycles of each trial. Type `stop` in
+   the owner terminal while Bluetooth is free. Confirm interface removal,
+   uplink continuity and separate slot erasure. Reconnect over Bluetooth,
+   check all 47 cache blocks with `--limit 0` and resume the monitor.
+
+For a guest without a radio, use `--dashboard boot --accel kvm` or
+`--dashboard boot --accel tcg` in place of `--session "$session"` in the
+station commands. Leave the group off. The guest has no peer invitation.
+All message and transfer fields must stay zero. Run the CPU tests with
+`python3 -m unittest tests.test_wifi_direct tests.test_wifi_board`.
+Recompute the medians from the [published run](results/WIFI-INIT.md#application-delivery)
+with `python3 -m bench.wifi_rates`. It checks both laptops' reports and
+the shutdown confirmations before counting a transfer. The combined
+rate uses 32 KiB divided by the sum of the two times in each trial.
+
+#### What crosses the link
+
+The [owner](wifi_direct.py) opens a Linux [datagram socket](https://man7.org/linux/man-pages/man7/packet.7.html)
+only for the [local experimental EtherType](https://www.iana.org/assignments/ieee-802-numbers)
+`0x88B5` on its own group. Linux supplies the link headers. The endpoint
+has no IP address, DHCP service, router, user file path or command input.
+It answers a single valid challenge per authorized station. The receiver
+and controller continue to use Bluetooth for releases and results.
+
+The [station](wifi_message.h) uses a 32-byte random challenge. Its
+72-byte request and reply each carry an eight-byte label, the challenge
+and a full HMAC-SHA256 tag. The message key is HMAC-SHA256 of
+`POSITRON Wi-Fi check v1`, group name, owner address and station
+address, in order, under the temporary group key. The ordinary request
+uses `POS1PING` and the test object request uses `POS1TEST`. Both
+expect `POS1PONG`. The receiver requires a verified CCMP reply and an
+exact match to the expected authenticated response. It returns only
+lengths, counters, status and timing.
+
+The firmware handles CCMP. The [Linux transmit path](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/mvm/tx.c)
+includes the IV in the header length. The [scheduler](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/pcie/tx.c)
+accounts for the eight-byte authentication tag. See the [receive descriptor](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/fw/api/rx.h)
+and [receive path](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/mvm/rxmq.c)
+for status, trailer and integrity handling.
+
+The [transfer trial](wifi_transfer.h) derives a second HMAC key using
+`POS1FILE` and this challenge. The ThinkPad generates 16 KiB. It sends
+up to four missing 1 KiB chunks for each request. Each chunk tag covers
+its direction, index, the whole digest and the chunk digest. The Predator
+stages verified parts on scratch pages 44–47 outside DMA. The measured
+calibration fits below them. Only a complete SHA-256 match permits the
+[return trip](wifi_transfer_run.h). The owner compares the returned
+bytes, recomputes the digest and signs a receipt with its received bitmap.
+The station can poll again or repeat a missing part with a fresh packet
+number. The trial ends at 32 total sends or the association deadline.
+A missing reply never authorizes reuse of a busy transmit buffer.
+
+These tests exercise a disposable group with one intended peer. They
+cannot install a release or modify a user file. The keys come from the
+same enrollment as the Wi-Fi group. Establish independent confidential
+application sessions before carrying private objects. The experiment
+does not keep the radio running between commands.
