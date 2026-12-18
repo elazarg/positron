@@ -1,7 +1,13 @@
-/* One passive interval on the controller's current channel. Only a
+/* One passive interval on the selected peer's fixed channel. Only a
  * matched beacon and the firmware completion status leave the radio trial.
  * The signed release replaces this marker with a salt and a SHA-256 digest. */
+#if DIRECT
+enum { CHANNEL=1 };
+static volatile u8 target[48]="POSITRON-CH01-RECEIVE-ONLY";
+#else
+enum { CHANNEL=36 };
 static volatile u8 target[48]="POSITRON-CH36-RECEIVE-ONLY";
+#endif
 static void (*beacon_hash)(const u8 *,u32,u8 *);
 static struct {
     u32 stage, error, faults, cause, complete, matched, interval, elapsed_us;
@@ -9,11 +15,15 @@ static struct {
 } beacon;
 
 static int can_listen(void) {
-    /* Require the measured world defaults, 20 MHz, valid, no radar,
-     * no active scanning. The hardware switch is checked for each command. */
+    /* Require world defaults, 20 MHz, valid, no radar. Always passive,
+     * including on channels where active scanning is permitted. */
     return profile.stage==3 && !profile.faults && !profile.error &&
         profile.country==0x3030 && profile.source==7 && profile.count==51 &&
+#if DIRECT
+        (profile.valid_24&1) && (profile.channel_1&0x111)==0x101;
+#else
         (profile.channel_36&0x119)==0x101;
+#endif
 }
 
 /* The 9000 family uses the single-MAC config v1 even though the image
@@ -31,7 +41,7 @@ static u32 passive_command(volatile u32 *body,u32 n) {
         body[1]=body[2]=3;
         body[3]=0x0fff0fff;
         body[6]=10|(DWELL<<8)|(44u<<16)|(90u<<24);
-        body[9]=36;
+        body[9]=CHANNEL;
     } else {
         body[2]=6;              /* out-of-channel priority */
         body[3]=(1u<<3)|(1u<<2); /* PASSIVE and PASS_ALL */
@@ -40,7 +50,7 @@ static u32 passive_command(volatile u32 *body,u32 n) {
         body[10]=6;             /* priority */
         body[11]=DWELL;
         body[12]=1u<<8;         /* one channel */
-        body[14]=36|(1u<<8);    /* channel 36, one iteration */
+        body[14]=CHANNEL|(1u<<8); /* one iteration */
         body[TAIL/4]=1u<<16;    /* run once */
     }
     return size;
@@ -55,7 +65,7 @@ static void match_beacon(const volatile u32 *d,u32 bytes) {
     u32 length=d[0]&65535;
     if (length<36 || length>bytes-48 || (d[0]>>24&0x20)) return;
     beacon.delivery|=2;
-    if ((d[3]&3)!=3 || (d[8]>>16&255)!=36) return;
+    if ((d[3]&3)!=3 || (d[8]>>16&255)!=CHANNEL) return;
     beacon.delivery|=4;
     const volatile u8 *m=(const volatile u8 *)(d+12);
     if (m[0]!=0x80 || (m[1]&0x47) || (m[10]&1)) return;

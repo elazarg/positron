@@ -12,6 +12,7 @@ regulatory cache reads. --calibrate also requests INIT calibration.
 --profile configures Bluetooth coexistence and reads current channel flags.
 --beacon checks for the current lab router's beacon on channel 36.
 --beacon-control uses the same passive request with an impossible match.
+--direct and --direct-control use the ThinkPad's group owner on channel 1.
 """
 
 import asyncio
@@ -409,7 +410,7 @@ def phy_ack(row):
     )
 
 
-async def profile_report(op):
+async def profile_report(op, direct=False):
     names = (
         "stage",
         "replies",
@@ -424,8 +425,10 @@ async def profile_report(op):
         "valid_24",
         "channel_36",
     )
+    if direct:
+        names += ("channel_1",)
     data = (await op.request(offset=32)).data
-    return dict(zip(names, struct.unpack("<12I", data), strict=True))
+    return dict(zip(names, struct.unpack(f"<{len(names)}I", data), strict=True))
 
 
 def profile_ack(row):
@@ -453,7 +456,8 @@ async def feed(op, physical, mode=None, partial=None):
         if mode in beacon.MODES:
             check(not any((await beacon.report(op)).values()), "Acted without a radio")
         if mode in PROFILE:
-            check(not any((await profile_report(op)).values()), "Acted without a radio")
+            flags = await profile_report(op, mode in beacon.DIRECT)
+            check(not any(flags.values()), "Acted without a radio")
         if mode in APPLY_PHY:
             check(not any((await phy_report(op)).values()), "Acted without a radio")
         if mode in PAGED:
@@ -489,7 +493,7 @@ async def feed(op, physical, mode=None, partial=None):
                 reply = await phy_report(op)
                 result["phy"] = reply | {"passed": phy_ack(reply)}
                 if mode in PROFILE and result["phy"]["passed"]:
-                    flags = await profile_report(op)
+                    flags = await profile_report(op, mode in beacon.DIRECT)
                     result["profile"] = flags | {"passed": profile_ack(flags)}
                     if mode in beacon.MODES and result["profile"]["passed"]:
                         result["beacon"] = await beacon.report(op)
@@ -582,7 +586,8 @@ async def cycle(tmp, op, key, platform, bare, mode):
     )
     if mode in PAGED:
         version, expected = {
-            **dict.fromkeys(beacon.MODES, (45, beacon.TEMPLATE)),
+            **dict.fromkeys(beacon.ROUTER, (45, beacon.TEMPLATE)),
+            **dict.fromkeys(beacon.DIRECT, (46, beacon.DIRECT_TEMPLATE)),
             "profile": (41, PROFILE_SHA),
             "phy": (40, PHY_SHA),
             "paging": (38, PAGING_SHA),
@@ -618,7 +623,7 @@ async def cycle(tmp, op, key, platform, bare, mode):
         includes=(live, *(source.with_name(name) for name in headers)),
     )
     if mode in beacon.MODES:
-        peer = beacon.current() if physical else bytes(6)
+        peer = beacon.peer_address(mode) if physical else bytes(6)
         firmware = beacon.bind(firmware, peer, mode)
         meta["template_header_sha256"] = meta.pop("header_sha256")
     if mode in CONTINUE:
@@ -688,9 +693,10 @@ async def cycle(tmp, op, key, platform, bare, mode):
         result["restored"] = True
         if mode in beacon.MODES and physical and "beacon" in result["load"]:
             row = result["load"]["beacon"]
-            row["same_router"] = False
+            name = beacon.peer_field(mode)
+            row[name] = False
             try:
-                row["same_router"] = peer == beacon.current()
+                row[name] = peer == beacon.peer_address(mode)
             except ValueError:
                 pass
             row["passed"] = beacon.passed(row, mode)
@@ -840,6 +846,8 @@ async def run(args):
                 "profile": "Read radio profile",
                 "beacon": "Listen on ch 36",
                 "beacon-control": "Beacon control",
+                "direct": "Hear ThinkPad",
+                "direct-control": "Direct control",
             }.get(mode, "Bare control" if args.bare else "INIT trial"),
             "Predator" if platform == "physical" else "Guest without radio",
             "Check DMA stop",
@@ -885,6 +893,20 @@ if __name__ == "__main__":
         action="store_const",
         const="calibrate",
         help="also configure antennas and collect INIT calibration results",
+    )
+    options.add_argument(
+        "--direct",
+        dest="mode",
+        action="store_const",
+        const="direct",
+        help="listen for the ThinkPad's POSITRON group on channel 1",
+    )
+    options.add_argument(
+        "--direct-control",
+        dest="mode",
+        action="store_const",
+        const="direct-control",
+        help="same passive channel 1 request with an impossible match",
     )
     options.add_argument(
         "--beacon",

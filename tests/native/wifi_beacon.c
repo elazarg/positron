@@ -1,4 +1,6 @@
+#ifndef POS_VERSION
 #define POS_VERSION 45
+#endif
 #include "../../bench/wifi_load.c"
 #include <assert.h>
 #include <string.h>
@@ -24,12 +26,24 @@ int main(void) {
     profile.count=51;
     profile.country=0x3030;
     profile.source=7;
-    profile.channel_36=0xf61;
+#if DIRECT
+    u32 *flags=&profile.channel_1;
+    u32 mask=0x111;
+    *flags=0x109;
+    assert(!can_listen());
+    profile.valid_24=1;
     assert(can_listen());
-    for (u32 bit=1;bit<=256;bit*=2) if (bit&0x119) {
-        profile.channel_36^=bit;
+    *flags=0x101;
+#else
+    u32 *flags=&profile.channel_36;
+    u32 mask=0x119;
+    *flags=0xf61;
+#endif
+    assert(can_listen());
+    for (u32 bit=1;bit<=256;bit*=2) if (bit&mask) {
+        *flags^=bit;
         assert(!can_listen());
-        profile.channel_36^=bit;
+        *flags^=bit;
     }
     profile.source=0;
     assert(!can_listen());
@@ -37,13 +51,13 @@ int main(void) {
     u32 *c=(void *)pages[7];
     memset(c,0xff,4096);
     assert(phy_descriptor(16)==0x10000c && c[0]==0x10010c && c[1]==88);
-    assert(c[2]>>26==1 && c[10]==0 && c[11]==36);
+    assert(c[2]>>26==1 && c[10]==0 && c[11]==(DIRECT ? 1 : 36));
     for (u32 i=12;i<24;i++) assert(!c[i]);
     assert(phy_descriptor(17)==0x11000d && c[0]==0x11010d && c[1]==1688);
     for (u32 i=0;i<1688/4;i++) {
         u32 expected=i==2 ? 6 : i==3 ? 12 : i==4 ? 0x0200000a : i==5 ? 0x012c000a :
             i==10 ? 6 : i==11 ? 220 : i==12 ? 256 :
-            i==14 ? 0x124 : i==117 ? 65536 : 0;
+            i==14 ? (DIRECT ? 0x101 : 0x124) : i==117 ? 65536 : 0;
         assert(c[2+i]==expected);
     }
 
@@ -58,7 +72,7 @@ int main(void) {
     u32 *d=r+18;
     d[0]=36;
     d[3]=3;
-    d[8]=36u<<16;
+    d[8]=(DIRECT ? 1u : 36u)<<16;
     u8 *m=(void *)(d+12);
     m[0]=0x80;
     memset(m+4,255,6);

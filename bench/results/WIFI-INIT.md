@@ -122,13 +122,14 @@ digest, signed release check and automatic rollback remain in force.
 | Cache | 15 | 4,065 |
 | Guard | 20 | 4,108 |
 | Ring | 30 | 4,207 |
-| INIT and version read | 31 | 4,328 |
-| Runtime startup | 35 | 4,251 |
-| Runtime with paging | 38 | 4,360 |
+| INIT and version read | 31 | 4,329 |
+| Runtime startup | 35 | 4,252 |
+| Runtime with paging | 38 | 4,361 |
 | Settings and calibration | 39 | 4,247 |
-| Runtime with paging and PHY | 40 | 4,549 |
-| Runtime with coexistence and profile read | 41 | 4,566 |
-| Passive router beacon | 45 | 4,642 |
+| Runtime with paging and PHY | 40 | 4,550 |
+| Runtime with coexistence and profile read | 41 | 4,573 |
+| Passive router beacon | 45 | 4,659 |
+| Passive ThinkPad beacon | 46 | 4,659 |
 | Shutdown | 28 | 4,158 |
 
 Counts above use the final source tree. The [hardware reports](x86-touch/wifi-boot-physical.json)
@@ -143,7 +144,7 @@ and checking the selected device after the trial.
 ```sh
 for accel in kvm tcg; do
   python3 -m bench.wifi_cache --dashboard boot --accel "$accel" --limit 2 --progress
-  for mode in no-kick command settings calibrate runtime paging phy profile beacon-control beacon; do
+  for mode in no-kick command settings calibrate runtime paging phy profile beacon-control beacon direct-control direct; do
     python3 -m bench.wifi_load --dashboard boot --accel "$accel" --"$mode" --progress
   done
 done
@@ -289,3 +290,42 @@ This is one USB boot. A matching beacon identifies an advertised
 address without authenticating the sender. No independent receiver
 checked the air during the experiment. No trial requested a probe,
 association or data transfer. Wi-Fi throughput remains unmeasured.
+
+## Direct ThinkPad group
+
+On 18 December 2026 the [standalone group](../WIFI.md#direct-thinkpad-group)
+on the ThinkPad stayed active at 2412 MHz across three passive trials.
+[Recorded results](x86-touch/wifi-direct-physical.json) include only
+selected events, timings and checks. Recheck with
+`python3 -m unittest tests.test_wifi_direct tests.test_wifi_board`.
+
+The first standalone attempt failed during driver setup with a busy
+device. The revised helper found the new interface in station mode
+after NetworkManager released it. It restored the AP role before
+starting a private supplicant. The kernel then reported P2P-GO at
+2412 MHz for 1,214 samples over 310.646 seconds. The debug output also
+included busy and unsupported-operation messages. Their cause is
+unknown. They did not prevent group operation. The helper now uses
+normal log verbosity. The uplink stayed up at 5180 MHz with the same
+interface index and carrier change count. Both attempts removed the
+temporary interface.
+
+| Version 46 | Request to completion | Matching beacons | Interval in time units |
+|---|---:|---:|---:|
+| ThinkPad | 235,868 µs | 1 | 100 |
+| Impossible address | 235,939 µs | 0 | 0 |
+| ThinkPad again | 236,195 µs | 3 | 100 |
+
+The Predator reported channel 1 flags `0x34b` and a valid 2.4 GHz mask
+of `0x1fff` in all three runs. Each delivered at least one well-formed
+beacon to the comparison. The same group address was present before
+and after each trial. All six calibration and runtime cycles stopped
+the radio, turned translation off and restored the same dashboard,
+view, selection and mouse state. No remapping fault or Bluetooth retry
+was reported. A new connection verified all 47 firmware blocks and
+the whole file with no resend. The four extra [guest runs](x86-touch/wifi-boot-guests.json)
+exercised both modes in KVM and TCG with no radio present.
+
+Reception alone gives no evidence of Predator transmission, protected
+association, application authentication, throughput, local takeover
+or recovery from Wi-Fi loss. This was the same USB boot.

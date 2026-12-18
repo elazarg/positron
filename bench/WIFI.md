@@ -2,9 +2,11 @@
 
 ## Current status and immediate goal
 
-**The Predator received the lab router's beacons on channel 36.
-Wi-Fi is offline.** The [passive test](#one-router-beacon) ended
-with the radio in reset. On 18 December the [USB trials](results/WIFI-INIT.md#generation-13-from-usb)
+**The Predator heard the ThinkPad directly on channel 1. Wi-Fi is
+offline.** The [direct test](#direct-thinkpad-group) matched the
+ThinkPad twice with a negative control in between. The earlier
+[router test](#one-router-beacon) used channel 36. All ended with
+the Predator radio in reset. On 18 December the [USB trials](results/WIFI-INIT.md#generation-13-from-usb)
 read the antenna and channel settings, collected all 11 calibration
 records and started the separate runtime image. The firmware acknowledged
 paging, antenna selection, each record and PHY configuration. Two
@@ -139,15 +141,13 @@ recorded cycles with zero retries.
    one changed word in the page, at offset 12.
 
 **Next radio task.** Prepare an unassociated station and a transmit
-queue. Keep the existing control link. Check the radio disable state,
+queue for the [direct group](#direct-thinkpad-group). Keep Bluetooth
+as the control link. Check the radio disable state,
 the local rules, current firmware profile and intended peer before
 any transmission. Retiring the pages of running
 firmware remains untested. The new USB boot repeated ALIVE and the first command with
 an empty cache at entry. A verified power-off repeat of the full sequence
 remains open.
-
-Separately, the [ThinkPad group](#thinkpad-peer) lasted about 1 ms.
-A stable peer is needed for a later connection test.
 
 See the [driver roadmap](../gate/x86/ROADMAP.md#the-first-fast-link)
 for the direct peer test, firmware delivery, recovery and bandwidth
@@ -255,7 +255,8 @@ radio operation, Wi-Fi bandwidth or connectivity.
 reads and verified the complete Intel image in RAM over Bluetooth.
 Later on the same boot the chip ran its INIT image and
 [answered ALIVE](#the-firmwares-alive-message). There is no measured
-Wi-Fi traffic or throughput. The [ThinkPad peer](#thinkpad-peer) also needs work.
+Wi-Fi throughput. See the [later direct test](#direct-thinkpad-group)
+for reception on the USB boot.
 
 | Observation | Result |
 |---|---|
@@ -1334,6 +1335,81 @@ that depends on that network.
 pkexec --disable-internal-agent /usr/bin/python3 -I -S "$PWD/bench/wifi_group.py"
 ```
 
-Next try a group managed through a single network owner, or use a
-separate supported AP radio. Prove a client can stay connected with
-the existing uplink before depending on the group for a transfer.
+The [new group](#direct-thinkpad-group) uses a separate supplicant
+on a temporary interface. This works around the shutdown. The first
+group's exact cause remains uncertain.
+
+### Direct ThinkPad group
+
+The ThinkPad hosted an isolated 2.4 GHz group for 310.646 seconds
+while its existing station stayed on channel 36. The Predator matched
+[one and then three beacons](results/WIFI-INIT.md#direct-thinkpad-group)
+with zero matches in between for a deliberately wrong target. Bluetooth
+carried the signed programs and reports. The group needs no routing or
+Internet service. This experiment still requires the measured ThinkPad
+uplink so the controller can check coexistence.
+
+The [first helper](#thinkpad-peer) shared the system supplicant.
+NetworkManager 1.54.3 [handles the new group](https://github.com/NetworkManager/NetworkManager/blob/1.54.3/src/core/supplicant/nm-supplicant-interface.c#L3264-L3319)
+but [ignores an unsolicited start](https://github.com/NetworkManager/NetworkManager/blob/1.54.3/src/core/devices/wifi/nm-device-wifi-p2p.c#L843-L859).
+Disposing of the last reference [can bring the interface down](https://github.com/NetworkManager/NetworkManager/blob/1.54.3/src/core/supplicant/nm-supplicant-interface.c#L3677-L3684)
+and [request its removal](https://github.com/NetworkManager/NetworkManager/blob/1.54.3/src/core/supplicant/nm-supplicant-interface.c#L1109-L1116).
+That could explain the short lifetime. We have no trace of that call.
+
+The [new helper](wifi_direct.py) creates `pos-direct` with a random
+local address, releases just that interface from NetworkManager and
+sets its role again. A separate supplicant uses mode 3 on channel 1
+with RSN, PSK and CCMP. No discovery, WPS invitation, DHCP, forwarding
+or connection profile is needed. The network name and key are fresh.
+The helper keeps configuration and logs in a private directory in
+`/run` and removes it on exit. It checks for the same interface index
+and radio before deletion. Keep system logs private.
+
+On the measured ThinkPad only, with exclusive use of group creation,
+review the script before authorizing it. Use a local terminal in case
+the uplink drops. For a ten-second owner test omit `--hold`. Otherwise
+wait for `ready_mhz` of 2412 and leave this terminal open.
+
+```sh
+pkexec --disable-internal-agent /usr/bin/python3 -I -S "$PWD/bench/wifi_direct.py" --hold
+```
+
+In a second terminal, use the [verified session and cache](#repeat-the-trials)
+with exclusive Bluetooth control. Check each report before continuing.
+Each run takes about a minute. Type `stop` in the first terminal when
+done. The group also stops on EOF or after ten minutes.
+
+```sh
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_load --session "$session" --direct --progress
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_load --session "$session" --direct-control --progress
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_load --session "$session" --direct --progress
+```
+
+Version 46 uses the [same comparison and completion checks](#one-router-beacon)
+with a channel 1 template. The controller checks the local group owner
+on `pos-direct` before signing and after rollback. The firmware must
+report a valid 20 MHz channel 1 without radar restrictions in the world
+profile. The request stays passive even when active scanning is allowed.
+Require `load.beacon.same_group`, `delivery=15`, completion and a match
+except in the control. Check both cycles for confirmed stop, translation
+off and dashboard restoration. Card 6 reads `THINKPAD BEACON` and
+`CH 1 RX. OFFLINE`. The helper must report `clean`, `uplink_continuous`
+and `uplink_after`. Verify that `pos-direct` is gone. The helper checks
+link state and a carrier counter, without measuring Internet reachability.
+
+To test a known-working client separately, close the first group. Run
+the [invitation](wifi_invite.py) as the desktop user with Tk available.
+
+```sh
+uv run --no-project --with qrcode python -m bench.wifi_invite
+```
+
+Authorize group creation locally. Scan the one-time QR from the screen
+and join within two minutes. The invitation passes a random passphrase
+to the helper through a pipe. Do not save or publish the QR. Check
+`authorized` on the owner's temporary interface. The group closes on
+success after at least ten seconds, at timeout or on closing the window.
+The phone may report no IP address or Internet and remember the expired
+network. Forget it on the phone if needed. The owner checks port
+authorization only. It does not identify the phone or prove that a
+Predator station can join.

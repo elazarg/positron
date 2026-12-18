@@ -49,15 +49,16 @@ bytes and handled 149 timeouts. The Predator later
 [answered ALIVE twice](../../bench/WIFI.md#the-firmwares-alive-message)
 and then [one read-only command](../../bench/WIFI.md#the-first-command).
 The [Wi-Fi card](../../bench/results/X86-BLE.md#wi-fi-card-and-pin)
-shows the last controller report. No Wi-Fi traffic has been observed.
+shows the last controller report. The Predator has received beacons
+but has yet to send a Wi-Fi frame.
 
 1. **Prove the peer first.** Try a temporary 2.4 GHz
    [autonomous Wi-Fi Direct group](https://android.googlesource.com/platform/external/wpa_supplicant_8/+/refs/heads/main/wpa_supplicant/README-P2P)
    on the ThinkPad. [The first group](../../bench/WIFI.md#thinkpad-peer)
-   was disabled about 1 ms after it started. Resolve the group lifetime
-   or use the alternative below. Test joining as an ordinary protected Wi-Fi station
-   with a known-working client. Check that the ThinkPad's existing uplink,
-   Bluetooth and local takeover survive joining and leaving. The
+   was disabled about 1 ms after it started. A [separately managed group](../../bench/WIFI.md#direct-thinkpad-group)
+   stayed up for over five minutes. The Predator heard it twice.
+   Check a protected station join with a known-working client. Verify
+   uplink, Bluetooth and local takeover through joining and leaving. The
    [operator survey](../../bench/results/X86-BLE.md#thinkpad-peer-constraints)
    rules out assuming a simultaneous ordinary hotspot on the current
    channel. If group mode fails, use a separate Linux-supported AP radio
@@ -70,7 +71,7 @@ shows the last controller report. No Wi-Fi traffic has been observed.
    or a one-time preload on a prepared USB boot. The ordinary touch loader does
    not import the operator image's Wi-Fi file. Keep the code update path
    separate from bulk data. The largest Wi-Fi handoff
-   [measures 4,642 lines](../../bench/results/WIFI-INIT.md#generation-13-from-usb)
+   [measures 4,659 lines](../../bench/results/WIFI-INIT.md#generation-13-from-usb)
    on the USB boot. Keep reporting this cost while developing the link.
 3. **Prove recovery before letting the radio move data.** The
    [Predator survey](../../bench/WIFI.md#placing-every-function) placed
@@ -112,7 +113,8 @@ shows the last controller report. No Wi-Fi traffic has been observed.
    twice. Two [radio profile queries](../../bench/WIFI.md#current-radio-profile)
    returned world defaults after the coexistence command. The Predator
    [received the lab router's beacons](../../bench/WIFI.md#one-router-beacon)
-   while Bluetooth carried the test commands and results. Verify a full
+   and then the ThinkPad’s group while Bluetooth carried the test commands
+   and results. Verify a full
    power-off repeat. Respect radio disable state
    and the permitted channels before transmission.
 5. **Send one useful message.** Associate with the protected lab group.

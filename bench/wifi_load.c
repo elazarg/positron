@@ -5,7 +5,8 @@
  * Linux v6.12 iwlwifi for this file, which was verified in RAM. */
 #include "wifi_live.h"
 
-#define BEACON (POS_VERSION == 45)
+#define DIRECT (POS_VERSION == 46)
+#define BEACON (POS_VERSION == 45 || DIRECT)
 #define PROFILE (POS_VERSION == 41 || BEACON)
 #define APPLY_PHY (POS_VERSION == 40 || PROFILE)
 #define PAGED (POS_VERSION == 38 || APPLY_PHY)

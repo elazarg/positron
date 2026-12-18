@@ -59,12 +59,12 @@ twice, with all 13 runtime configuration replies and confirmed shutdown.
 Two [profile reads](bench/results/WIFI-INIT.md#current-radio-profile)
 confirmed the coexistence command and the default channel flags.
 The Predator [received the lab router's beacons](bench/WIFI.md#one-router-beacon)
-on channel 36 with Bluetooth connected. The largest experimental handoff
-now measures 4,642 lines. Defer size work until the link works.
+on channel 36 and [the ThinkPad's temporary group](bench/WIFI.md#direct-thinkpad-group)
+on channel 1 with Bluetooth connected. The largest experimental handoff
+now measures 4,659 lines. Defer size work until the link works.
 Next, prepare a managed station and a transmit queue for the first
-connection test. Check the current radio rules and peer before any
-transmission. The measured world profile has active scanning disabled
-on channel 36.
+direct connection to the ThinkPad. Check the current radio rules and
+peer before any transmission. Keep Bluetooth available for recovery.
 Work on AC and battery readout and a disconnected
 local workspace in parallel. Windows associates the Philips HDMI monitor
 with the GTX 1660 Ti. The [display experiment](bench/results/DISPLAYS.md)
@@ -898,9 +898,9 @@ recorded runs. A third left out one register write on purpose and
 read the firmware's error instead. The shutdown was verified and the
 firmware [answered one read-only command](bench/WIFI.md#the-first-command).
 A later USB boot repeated the read, completed INIT and applied
-calibration to the runtime firmware. Repeat from a known power-off and
-test passive reception, protected association and one authenticated datagram.
-Use a ThinkPad-hosted group if [concurrency permits](bench/results/X86-BLE.md#thinkpad-peer-constraints).
+calibration to the runtime firmware. It [heard the ThinkPad directly](bench/WIFI.md#direct-thinkpad-group).
+Repeat from a known power-off and test protected association with the
+ThinkPad followed by one authenticated datagram.
 Share one receipt across both paths. Defer general networking.
 
 **Next hardware checks.** Keep the working session for RAM experiments.

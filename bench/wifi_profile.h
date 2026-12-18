@@ -5,6 +5,9 @@
 static struct {
     u32 stage, replies, error, faults, last, length, status, country, source;
     u32 count, valid_24, channel_36;
+#if DIRECT
+    u32 channel_1;
+#endif
 } profile;
 
 static int profile_reply(const volatile u32 *data,u32 bytes) {
@@ -19,5 +22,8 @@ static int profile_reply(const volatile u32 *data,u32 bytes) {
     for (u32 i=0;i<14;i++)
         if (data[4+i]&1) profile.valid_24|=1u<<i;
     profile.channel_36=data[4+14];
+#if DIRECT
+    profile.channel_1=data[4];
+#endif
     return profile.status<=1;
 }

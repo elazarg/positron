@@ -85,6 +85,7 @@ class Wifi(unittest.TestCase):
                 "wifi_phy.c",
                 "wifi_profile.c",
                 "wifi_beacon.c",
+                "wifi_direct.c",
                 "wifi_init.c",
                 "wifi_inspect.c",
                 "wifi_off.c",

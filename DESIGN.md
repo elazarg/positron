@@ -375,7 +375,12 @@ controller binds a signed trial to its current access point with a fresh
 salt and digest. The radio trial checks frame integrity and compares
 the transmitter and network addresses locally. The dashboard receives
 the outcome. No frame data or network identifiers belong in the journal.
-The dashboard reports command completion separately from network access.
+For the [direct link](bench/WIFI.md#direct-thinkpad-group), the ThinkPad
+hosts a temporary protected group on a second interface. The controller
+checks that interface's role, channel and address at both ends of the
+trial. A matching beacon indicates reception only. The dashboard must
+distinguish reception, association and authenticated data delivery.
+Bluetooth stays available while testing the faster path.
 
 **Direct Bluetooth experiment.** The [shared x86 image](gate/x86/ble/README.md)
 tests how little machinery can support repeated program changes over one
