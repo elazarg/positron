@@ -1223,8 +1223,10 @@ It [heard the ThinkPad](WIFI-INIT.md#direct-thinkpad-group), then tested
 an [unassociated station](WIFI-INIT.md#unassociated-station) and an
 [empty auxiliary queue](WIFI-INIT.md#empty-transmit-queue). The
 [direct association](WIFI-INIT.md#direct-association) succeeded on both
-laptops. Still to prove are WPA2 authorization, authenticated delivery,
-throughput and recovery over Bluetooth after a lost Wi-Fi reply.
+laptops. The [next trial](WIFI-INIT.md#wpa2-authorization) exchanged
+public keys over Bluetooth but lost the control link during calibration.
+It never reached WPA2. Authorization, authenticated delivery, throughput
+and recovery over Bluetooth after a lost Wi-Fi reply remain open.
 
 On 17 December the [initialization sequencer](../WIFI.md) prepared
 138 transfers covering the nine INIT sections of the Predator file.

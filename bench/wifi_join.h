@@ -16,6 +16,9 @@ static int same_bytes(const volatile u8 *a,const u8 *b,u32 n) {
     for (u32 i=0;i<n;i++) if (a[i]!=b[i]) return 0;
     return 1;
 }
+#if WPA
+#include "wifi_wpa.h"
+#endif
 static int invited(void) {
     for (u32 i=0;i<6;i++) { owner[i]=invitation[4+i]; local[i]=invitation[10+i]; }
     for (u32 i=0;i<24;i++) network[i]=invitation[16+i];
@@ -72,6 +75,14 @@ static u32 join_command(volatile u32 *b,u32 n,u32 *size) {
 
 static int join_reply(u32 h,const volatile u32 *d,u32 bytes) {
     switch (h) {
+#if WPA
+    case 0x190017: case 0x1a0017:
+        wpa.reply_bytes=bytes;
+        if (bytes!=4) return 0;
+        if (h==0x190017) wpa.pair_status=d[0];
+        else wpa.group_status=d[0];
+        return d[0]==1;
+#endif
     case 0x100500: return bytes==0;
     case 0x110008: case 0x120028: return 1;
     case 0x13009f: link_test.power=1; return 1;
@@ -113,6 +124,12 @@ static int group_beacon(const volatile u8 *m,u32 length) {
         } else if (id==48) {
             if ((flags&4) || (size!=18 && size!=20) ||
                 !same_bytes(m+i,rsn_ie+2,18) || (size==20 && (m[i+18]&64))) return 0;
+#if WPA
+            if (!link_test.matched) {
+                handshake.ap_len=size+2;
+                for (u32 j=0;j<size+2;j++) handshake.ap_rsn[j]=m[i-2+j];
+            }
+#endif
             flags|=4;
         } else if (id==37 || id==60) return 0; /* channel switch */
         i+=size;
@@ -134,11 +151,15 @@ static void station_receive(const volatile u32 *d,u32 bytes) {
     }
     if (!same_bytes(m+4,local,6) || len<30 || (m[1]&0x44)) return;
     if (m[1]&3) {
+#if WPA
+        receive_key(m,len);
+#else
         /* An initial EAPOL indication is separate from a secure port. */
         static const u8 eap[]={170,170,3,0,0,0,0x88,0x8e};
         u32 hdr=m[0]==0x88 ? 26 : 24;
         if (link_test.assoc==1 && (m[0]==8 || m[0]==0x88) && (m[1]&3)==2 &&
             len>=hdr+12 && same_bytes(m+hdr,eap,8)) link_test.eapol=1;
+#endif
         return;
     }
     if (!same_bytes(m+16,owner,6)) return;
@@ -195,7 +216,14 @@ static void join_descriptor(u32 step) {
     for (u32 i=0;i<128;i++) d[i]=0;
     m[0]=step==1 ? 0xb0 : 0;
     copy(m+4,owner,6); copy(m+10,local,6); copy(m+16,owner,6);
-    u32 body=management_body(m+24,step);
+    u32 body;
+#if WPA
+    if (step>2) {
+        m[0]=8; m[1]=1; /* ordinary unicast data to the distribution system */
+        body=key_body(m+24,step);
+    } else
+#endif
+    body=management_body(m+24,step);
     c[0]=0x0500001c|(index<<16);
     c[1]=(12u<<24)|(24+body); /* header size in 16-bit words */
     c[2]=(1u<<13)|(3u<<11)|8; /* sequence, management priority, ACK */
@@ -204,6 +232,9 @@ static void join_descriptor(u32 step) {
     c[12]=addr+12;
     c[13]=(addr>>32)|(60<<8)|(15<<16)|(8u<<24);
     c[14]=step==1 ? 2 : 3;
+#if WPA
+    if (step>2) { c[13]&=0xffffff; c[14]=2; } /* non-QoS, port control */
+#endif
     d[3]=3;
     u32 offset=0;
     for (u32 i=0;i<3;i++) {

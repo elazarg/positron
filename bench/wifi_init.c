@@ -211,8 +211,18 @@ int positron(struct service *api,u32 op,u32 n,u8 *dst,u32 size) {
     if (n==14 && size>=4) { put(dst,POS_VERSION); put(dst+2,0); return 4; }
     if (n<24 || n>29 || size<sizeof(result)) return -1;
     if (result.stage && !result.stopped) {
+#if POS_VERSION == 63
+        /* Stop locally before replying to the calibration request. The
+         * operator might lose Bluetooth during the radio's calibration. */
+        if (n>=25 && n<=28 && !result.error && result.stage==n-23) {
+            advance(n-24);
+            if (n==28 || result.error) n=29;
+        }
+        if (n==29) { quiet(); result.faults=vtd[0x34/4]; }
+#else
         if (n==29) { quiet(); result.faults=vtd[0x34/4]; }
         else if (!result.error && n>=25 && result.stage==n-23) advance(n-24);
+#endif
     }
     copy(dst,(const u8 *)&result,sizeof(result));
     return sizeof(result);

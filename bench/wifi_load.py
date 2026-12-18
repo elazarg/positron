@@ -16,6 +16,7 @@ regulatory cache reads. --calibrate also requests INIT calibration.
 --station adds and removes an unassociated station without sending a frame.
 --aux configures and closes an empty auxiliary transmit queue.
 --associate and --associate-control test the temporary ThinkPad group.
+--authorize uses the paired group for one WPA2 exchange, then resets.
 """
 
 import asyncio
@@ -32,6 +33,7 @@ from bench.operator.progress import Progress
 from bench.x86_ble import check
 
 INIT_SHA = "9e5b91d35e640e44c7893dcdcc6dfd43a8720001bd6c80bc96457869d4687c31"
+LOCAL_STOP_SHA = "7efb8698f721daec63d5a2d55860555c83562c6631051ec08f13d748b95f6ad9"
 PAGING_SHA = "fe45cf50598a5f1b09e57786a7a67662b9744bc4258237cd7efb424c3d1618a8"
 PHY_SHA = "c126909fef340010c2037b038ce27fef00497dd79fa2c203e098e0ee1dc811aa"
 PROFILE_SHA = "7e53fee982d4f60daff32125cd8b43abdfabec8630893127df8a6efa9a749d40"
@@ -318,7 +320,7 @@ async def init_report(op, page):
     )
 
 
-async def finish_init(op, physical, mode, trial):
+async def finish_init(op, physical, mode, trial, *, local_stop=False):
     steps = trial["steps"] = []
     trial["passed"] = False
     if not physical:
@@ -331,11 +333,14 @@ async def finish_init(op, physical, mode, trial):
         for page in range(24, 29 if mode == "calibrate" else 27):
             row = await init_report(op, page)
             steps.append(row)
+            final = local_stop and page == 28
+            if local_stop and row["stopped"]:
+                trial["stop"] = row
             if (
                 row["stage"] != page - 22
                 or row["error"]
                 or row["faults"]
-                or row["stopped"]
+                or row["stopped"] != int(final)
                 or row["next"] != page - 24
             ):
                 return
@@ -355,7 +360,8 @@ async def finish_init(op, physical, mode, trial):
             )
         )
     finally:
-        trial["stop"] = await init_report(op, 29)
+        if "stop" not in trial:
+            trial["stop"] = await init_report(op, 29)
         check(
             trial["stop"]["stopped"] == 1, "INIT stop unconfirmed, keep pages reserved"
         )
@@ -533,7 +539,11 @@ async def feed(op, physical, mode=None, partial=None):
     if not physical:
         check(idle["stage"] == 0, f"Acted without a radio {idle}")
         if mode in join.MODES:
-            check(not any((await join.report(op)).values()), "Acted without a radio")
+            row = await join.report(op, mode)
+            check(
+                not any(row.pop("wpa", {}).values()) and not any(row.values()),
+                "Acted without a radio",
+            )
         if mode == "aux":
             check(not any((await aux_report(op)).values()), "Acted without a radio")
         if mode == "station":
@@ -583,7 +593,7 @@ async def feed(op, physical, mode=None, partial=None):
                     if mode in beacon.MODES and result["profile"]["passed"]:
                         result["beacon"] = await beacon.report(op)
                     if mode in join.MODES and result["profile"]["passed"]:
-                        result["join"] = await join.report(op)
+                        result["join"] = await join.report(op, mode)
                     if mode == "station" and result["profile"]["passed"]:
                         reply = await station_report(op)
                         result["station"] = reply | {"passed": station_ack(reply)}
@@ -627,7 +637,11 @@ async def observe(tmp, op, key, platform, bare=False, mode=None):
     if mode not in RUNTIME:
         return await cycle(tmp, op, key, platform, bare, mode)
     check(not bare, "Need a normal calibration before runtime")
-    calibration = await cycle(tmp, op, key, platform, False, "calibrate")
+    if mode == "authorize" and platform == "physical":
+        join.group()  # Avoid a calibration cycle when the owner is absent.
+    calibration = await cycle(
+        tmp, op, key, platform, False, "calibrate", local_stop=mode == "authorize"
+    )
     init = calibration.get("init", {})
     if platform == "physical" and not (
         init.get("passed")
@@ -654,7 +668,7 @@ async def observe(tmp, op, key, platform, bare=False, mode=None):
     return result | {"calibration": calibration}
 
 
-async def cycle(tmp, op, key, platform, bare, mode):
+async def cycle(tmp, op, key, platform, bare, mode, *, local_stop=False):
     source = Path(__file__)
     physical = platform == "physical"
     runtime = mode in RUNTIME
@@ -682,6 +696,7 @@ async def cycle(tmp, op, key, platform, bare, mode):
             **dict.fromkeys(beacon.ROUTER, (45, beacon.TEMPLATE)),
             **dict.fromkeys(beacon.DIRECT, (46, beacon.DIRECT_TEMPLATE)),
             **dict.fromkeys(join.MODES, (join.VERSION, join.TEMPLATE)),
+            "authorize": (join.WPA_VERSION, join.WPA_TEMPLATE),
             "aux": (50, AUX_SHA),
             "station": (47, STATION_SHA),
             "profile": (41, PROFILE_SHA),
@@ -712,6 +727,8 @@ async def cycle(tmp, op, key, platform, bare, mode):
                 "wifi_join.h",
                 "wifi_join_run.h",
             )
+            if mode == "authorize":
+                headers += ("wifi_keys.h", "wifi_rsn.h", "wifi_wpa.h", "wifi_wpa_run.h")
     elif runtime:
         version, expected = 35, RUNTIME_SHA
         headers = ("wifi_runtime.h", "wifi_error.h")
@@ -731,7 +748,7 @@ async def cycle(tmp, op, key, platform, bare, mode):
     )
     if mode in join.MODES:
         peer = join.group() if physical else None
-        firmware = join.bind(firmware, peer, mode)
+        firmware, station_address = join.bind(firmware, peer, mode)
         meta["template_header_sha256"] = meta.pop("header_sha256")
     if mode in beacon.MODES:
         peer = beacon.peer_address(mode) if physical else bytes(6)
@@ -741,8 +758,8 @@ async def cycle(tmp, op, key, platform, bare, mode):
         raw, init_meta = board.template(
             tmp,
             source.with_name("wifi_init.c"),
-            39,
-            INIT_SHA,
+            63 if local_stop else 39,
+            LOCAL_STOP_SHA if local_stop else INIT_SHA,
             prior=prior,
             includes=(live, *queues),
         )
@@ -776,7 +793,9 @@ async def cycle(tmp, op, key, platform, bare, mode):
                     op,
                     continuation,
                     prior,
-                    collect=lambda op: finish_init(op, physical, mode, trial),
+                    collect=lambda op: finish_init(
+                        op, physical, mode, trial, local_stop=local_stop
+                    ),
                 )
                 trial.update(times)
             if physical:
@@ -809,6 +828,10 @@ async def cycle(tmp, op, key, platform, bare, mode):
                 row["same_group"] = peer == join.group()
             except ValueError:
                 pass
+            if mode == "authorize":
+                row["authorized"] = row["same_group"] and join.authorized(
+                    station_address
+                )
             row["passed"] = join.passed(row, mode)
         if mode in beacon.MODES and physical and "beacon" in result["load"]:
             row = result["load"]["beacon"]
@@ -993,6 +1016,7 @@ async def run(args):
                 "beacon-control": "Beacon control",
                 "associate-control": "Check direct peer",
                 "associate": "Join ThinkPad",
+                "authorize": "Test WPA2",
                 "aux": "Test empty TX queue",
                 "station": "Test station",
                 "direct": "Hear ThinkPad",
@@ -1042,6 +1066,13 @@ if __name__ == "__main__":
         action="store_const",
         const="calibrate",
         help="also configure antennas and collect INIT calibration results",
+    )
+    options.add_argument(
+        "--authorize",
+        dest="mode",
+        action="store_const",
+        const="authorize",
+        help="test WPA2 with the enrolled ThinkPad group on channel 1",
     )
     options.add_argument(
         "--associate",

@@ -394,9 +394,10 @@ nothing about frame delivery.
 The ThinkPad owns one group for a testing session. Reuse it across
 Predator resets so the operator can observe both sides without asking
 Linux to create an interface for each trial. The experimental helper
-exits on request, EOF or timeout. A future operator service should own
-this lifetime and reconnect a returning peer within the same session.
-Bluetooth remains available when the group ends.
+exits on request, EOF or loss of its local operating conditions.
+A future operator service should own this lifetime and reconnect
+a returning peer within the same session. Bluetooth is the control
+path. Losing it can prevent cleanup on the Predator.
 
 The [association trial](bench/WIFI.md#direct-association) binds a signed
 program to the current group and a fresh station address. Both addresses
@@ -406,6 +407,22 @@ The owner reports only counts of authenticated, associated and authorized
 stations. An 802.11 Open System exchange can succeed before either side
 has proved possession of the WPA2 key. Keep the dashboard offline until
 the operator can verify an authenticated application exchange.
+
+For the [WPA2 trial](bench/WIFI.md#wpa2-authorization), exchange fresh
+public keys over the authenticated Bluetooth link. Bind the group name
+and both keys into the derivation. The private group key stays outside
+the releases, reports and process arguments. It occupies an unmapped
+scratch page between trials on the Predator. Ending the group and
+erasing that slot are separate operations on different machines.
+Report each result independently. Enforce a one-hour use limit even
+when the erase request never arrives.
+
+A lost Bluetooth reply must not leave the final calibration or key
+exchange waiting for the operator to request a stop. In these two steps,
+the signed program requests the radio stop locally before reporting.
+A timeout leaves the pages reserved. Turning off translation still
+requires a subsequent trial and an acknowledged stop. A lost reply
+can leave the dashboard showing the last progress update indefinitely.
 
 **Direct Bluetooth experiment.** The [shared x86 image](gate/x86/ble/README.md)
 tests how little machinery can support repeated program changes over one

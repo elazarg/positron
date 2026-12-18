@@ -6,8 +6,12 @@
 is still offline.** The [Predator](#direct-association) sent its first
 two Wi-Fi management requests and received successful replies. The
 ThinkPad counted an associated station with its data port closed.
-WPA2 authorization and an operator round trip remain open. A separate
-client had previously joined the protected group.
+In the [WPA2 attempt](#wpa2-authorization) the laptops exchanged public
+keys, then Bluetooth dropped during calibration. The radio stop,
+translation state and session key erasure are unconfirmed. Do not
+continue on that boot without verified recovery. The next hardware
+test starts from power-off. WPA2 and an operator round trip remain
+open. A separate client had previously joined the protected group.
 The Predator tested an [unassociated station](#unassociated-station)
 and opened and closed an [empty transmit queue](#empty-transmit-queue).
 The [direct test](#direct-thinkpad-group) matched the ThinkPad twice
@@ -147,7 +151,8 @@ recorded cycles with zero retries.
 5. With the page writable the unit recorded no fault. The radio left
    one changed word in the page, at offset 12.
 
-**Next radio task.** Complete the WPA2 handshake with the ThinkPad.
+**Next radio task.** Repeat the [authorization trial](#wpa2-authorization)
+from power-off. Check the local calibration stop and the WPA2 handshake.
 Verify authorization on both sides before carrying operator traffic.
 The current Bluetooth delivery of signed programs is visible over
 the air. Keep private Wi-Fi keys out of those programs and reports.
@@ -1554,3 +1559,96 @@ The command layouts and sequence follow Linux v6.12 iwlwifi's
 [association interval](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/mvm/time-event.c#L649-L701),
 [transmit command](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/fw/api/tx.h#L224-L252)
 and [PCIe descriptors](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/pcie/tx.c#L2170-L2231).
+
+### WPA2 authorization
+
+**Hardware result pending.** On the first attempt the Bluetooth link
+failed during the preceding calibration. The [record](results/WIFI-INIT.md#wpa2-authorization)
+ends before the station ran. Treat a stale `RUNNING` card as the last
+known report. It cannot confirm that the operation is still active.
+
+Use the generation 13 USB boot on the measured pair in Israel. Start
+from power-off if the [radio stop](#checking-the-dma-stop) is unknown
+and the control link cannot be recovered. Reconnect Bluetooth and
+[restore the firmware cache](#repeat-the-trials). Use the private
+session file in both terminals. Pause the dashboard monitor and let
+one command at a time use Bluetooth. Run the [association control](#direct-association)
+on this setup before testing keys. No router, phone or network password
+is needed.
+
+In the first terminal start one group for the whole test session.
+
+```sh
+uv run --offline --no-project --with bleak==3.1.0 --with cryptography==46.0.5 python -m bench.wifi_pair --session "$session"
+```
+
+The [enrollment program](wifi_pair.c) runs before the Linux approval
+prompt for the extra interface. Enter any administrator credentials
+only in the local system dialog. Wait for enrollment status 1, the
+owner's `ready_mhz` of 2412 and zero stations. Leave this terminal open.
+In the second terminal run one trial.
+
+```sh
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_load --session "$session" --authorize --progress
+```
+
+Check all of the following before repeating.
+
+1. The calibration report must have `init.passed` true, 11 records,
+   `init.stop.stopped` equal to 1 and no faults. The [continuation](wifi_init.c)
+   in this mode uses version 63. It requests a stop before returning
+   page 28 and also on a failed command. Other modes keep version 39.
+2. The [station](wifi_join.py) must match the same local owner before
+   and after the trial. Require `load.join.passed`, four transmit
+   completions, both queue pointers at 4 and no radio or remapping
+   error. In `load.join.wpa` require all four messages, the integrity
+   checks, both key acknowledgements and cleanup. Version 64 requests
+   a stop before returning page 36 even on failure.
+3. Require `load.join.authorized` true. The controller checks the
+   Linux port for the current random station only. The owner's
+   sampled counts are supporting evidence and can miss short changes.
+4. Both cycles must report `stop_confirmed`, `translation_off` and
+   `restored`. Check the saved view, pin and mouse state. A successful
+   trial still ends offline. No application data is exchanged.
+
+With Bluetooth free again, type `stop` in the first terminal. Check
+`clean`, `uplink_continuous`, `uplink_after` and a separate Predator
+status 2 for slot erasure. Check the cache with `--limit 0` and
+resume the monitor after verified shutdown. If the owner exited
+without an erase confirmation, use the following command when the
+same boot is reachable and no other trial is running.
+
+```sh
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_pair --session "$session" --forget
+```
+
+Erasing the slot does not stop DMA. A lost reply can leave the stop
+or translation state unknown. Leave pages reserved, avoid another
+cycle and follow the [shutdown guidance](#checking-the-dma-stop).
+
+#### Session and radio checks
+
+Bluetooth authenticates requests and replies but carries their content
+in clear text. The [host](wifi_pair.py) and [Predator](wifi_x25519.h)
+exchange ephemeral [X25519 public keys](https://www.rfc-editor.org/rfc/rfc7748#section-6.1).
+[HKDF-SHA256](https://www.rfc-editor.org/rfc/rfc5869#section-2) uses the
+shared secret, default salt and the label `POSITRON Wi-Fi group v1`
+followed by the 24-byte group name and the host and Predator public keys
+in that order. The ThinkPad passes the result to the [owner](wifi_direct.py)
+through a private pipe. The temporary configuration and suppressed log
+live in a private directory under `/run` until cleanup. The Predator
+uses scratch page 437 outside the radio mappings. The trial checks
+the name and a one-hour use limit. Expiration blocks use but does not
+erase memory. The experiment cannot guarantee erasure of all copies.
+
+The [station](wifi_wpa.h) supports only this group's WPA2 personal
+profile with CCMP. It derives a fresh pairwise key for the
+[four-way exchange](https://w1.fi/wpa_supplicant/devel/wpa_8c.html).
+It checks the nonce, increasing replay counter, message integrity,
+[AES key wrap](https://www.rfc-editor.org/rfc/rfc3394#section-2.2.2),
+beacon security element, group key and zero starting receive counter.
+The [key commands](wifi_wpa_run.h) use the firmware's
+[version 1 layout](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/fw/api/sta.h#L355-L401).
+The last reply requires successful pairwise and group acknowledgements.
+No packet contents or keys go in the result. The prototype requires
+RDRAND and AES-NI on the Predator. It has no rekey or roaming support.

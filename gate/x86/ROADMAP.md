@@ -51,7 +51,11 @@ and then [one read-only command](../../bench/WIFI.md#the-first-command).
 The [Wi-Fi card](../../bench/results/X86-BLE.md#wi-fi-card-and-pin)
 shows the last controller report. Both laptops confirmed
 [direct association](../../bench/results/WIFI-INIT.md#direct-association).
-The ThinkPad's protected data port stayed closed.
+The ThinkPad's protected data port stayed closed. In the
+[authorization attempt](../../bench/results/WIFI-INIT.md#wpa2-authorization)
+the laptops completed enrollment. Bluetooth dropped before the handshake,
+leaving shutdown unverified. Start fresh from power-off and check the
+new local stop before relying on a radio result.
 
 1. **Prove the peer first.** Try a temporary 2.4 GHz
    [autonomous Wi-Fi Direct group](https://android.googlesource.com/platform/external/wpa_supplicant_8/+/refs/heads/main/wpa_supplicant/README-P2P)
@@ -73,7 +77,7 @@ The ThinkPad's protected data port stayed closed.
    or a one-time preload on a prepared USB boot. The ordinary touch loader does
    not import the operator image's Wi-Fi file. Keep the code update path
    separate from bulk data. The largest Wi-Fi handoff
-   [measures 5,152 lines](../../bench/results/WIFI-INIT.md#generation-13-from-usb)
+   [measures 5,525 lines](../../bench/results/WIFI-INIT.md#generation-13-from-usb)
    on the USB boot. Keep reporting this cost while developing the link.
 3. **Prove recovery before letting the radio move data.** The
    [Predator survey](../../bench/WIFI.md#placing-every-function) placed

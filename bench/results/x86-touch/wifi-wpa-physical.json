@@ -1,0 +1,192 @@
+{
+  "date": "2026-12-18",
+  "receiver": "5a7f0298b0a05c99",
+  "generation": 13,
+  "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+  "resident_lines": 3994,
+  "enrollment": {
+    "platform": "physical",
+    "build": {
+      "receiver": "5a7f0298b0a05c99",
+      "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+      "trial": 61,
+      "handoff_lines": 4283,
+      "template_header_sha256": "bc83c924f8abe0a704dcc6b538c3368ea6672127a676df6a27a0c94f4e54c04a"
+    },
+    "restored": true,
+    "status": 1,
+    "retries": 0,
+    "bytes": 4520,
+    "upload_s": 1.484,
+    "trial_s": 0.569
+  },
+  "owner": {
+    "samples": 1876,
+    "active_ms": 482757,
+    "uplink_continuous": true,
+    "clean": true,
+    "was_station": true,
+    "ports": [
+      {
+        "ms": 0,
+        "counts": {
+          "authenticated": 0,
+          "associated": 0,
+          "authorized": 0
+        }
+      }
+    ],
+    "events": [
+      "AP-ENABLED"
+    ],
+    "uplink_after": true,
+    "ready_mhz": 2412
+  },
+  "attempt": {
+    "requested": "authorize",
+    "mode": "calibrate",
+    "unfinished": "Outcome unknown. Reconnect and inspect status",
+    "card": {
+      "now": "TEST WPA2",
+      "state": "RUNNING",
+      "evidence": "PREDATOR",
+      "utc": "02:16:35"
+    },
+    "progress_edits": 1,
+    "handoff": true,
+    "command_passed": true,
+    "init": {
+      "build": {
+        "receiver": "5a7f0298b0a05c99",
+        "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+        "trial": 39,
+        "header_sha256": "9e5b91d35e640e44c7893dcdcc6dfd43a8720001bd6c80bc96457869d4687c31",
+        "handoff_lines": 4247
+      },
+      "steps": [
+        {
+          "stage": 2,
+          "error": 0,
+          "next": 0,
+          "consumed": 3,
+          "last": 0,
+          "bytes": 0,
+          "faults": 0,
+          "gp": 0,
+          "chains": 0,
+          "regulatory": 0,
+          "sections": 0,
+          "records": 0,
+          "stored": 0,
+          "complete": 0,
+          "stopped": 0,
+          "ignored": 0,
+          "valid24": 0,
+          "active24": 0,
+          "papd": 0,
+          "tx_power": 0,
+          "largest": 0,
+          "packed": 0
+        },
+        {
+          "stage": 3,
+          "error": 0,
+          "next": 1,
+          "consumed": 4,
+          "last": 65928,
+          "bytes": 24,
+          "faults": 0,
+          "gp": 134479885,
+          "chains": 51,
+          "regulatory": 0,
+          "sections": 0,
+          "records": 0,
+          "stored": 0,
+          "complete": 0,
+          "stopped": 0,
+          "ignored": 0,
+          "valid24": 0,
+          "active24": 0,
+          "papd": 0,
+          "tx_power": 0,
+          "largest": 0,
+          "packed": 0
+        },
+        {
+          "stage": 4,
+          "error": 0,
+          "next": 2,
+          "consumed": 5,
+          "last": 131464,
+          "bytes": 528,
+          "faults": 0,
+          "gp": 134479885,
+          "chains": 51,
+          "regulatory": 512,
+          "sections": 0,
+          "records": 0,
+          "stored": 0,
+          "complete": 0,
+          "stopped": 0,
+          "ignored": 0,
+          "valid24": 8191,
+          "active24": 8191,
+          "papd": 0,
+          "tx_power": 0,
+          "largest": 0,
+          "packed": 0
+        },
+        {
+          "stage": 5,
+          "error": 0,
+          "next": 3,
+          "consumed": 6,
+          "last": 197016,
+          "bytes": 12,
+          "faults": 0,
+          "gp": 134479885,
+          "chains": 51,
+          "regulatory": 512,
+          "sections": 0,
+          "records": 0,
+          "stored": 0,
+          "complete": 0,
+          "stopped": 0,
+          "ignored": 0,
+          "valid24": 8191,
+          "active24": 8191,
+          "papd": 0,
+          "tx_power": 0,
+          "largest": 0,
+          "packed": 0
+        }
+      ],
+      "passed": false
+    },
+    "runtime_started": false,
+    "stop_confirmed": false,
+    "translation_off_confirmed": false,
+    "restoration_confirmed": false
+  },
+  "cleanup": {
+    "forget_confirmed": false,
+    "local_interface_removed": true,
+    "owner_directory_removed": true,
+    "carrier_changes_before": 6,
+    "carrier_changes_after": 6,
+    "no_advertisement_seconds_before_cleanup": [
+      5,
+      30,
+      30,
+      60
+    ],
+    "no_advertisement_seconds_after_cleanup": [
+      5,
+      60,
+      120,
+      30,
+      5
+    ],
+    "monitor_reconnected": false
+  }
+}

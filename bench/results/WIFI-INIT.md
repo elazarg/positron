@@ -122,17 +122,20 @@ digest, signed release check and automatic rollback remain in force.
 | Cache | 15 | 4,065 |
 | Guard | 20 | 4,108 |
 | Ring | 30 | 4,207 |
-| INIT and version read | 31 | 4,381 |
-| Runtime startup | 35 | 4,304 |
-| Runtime with paging | 38 | 4,413 |
-| Settings and calibration | 39 | 4,247 |
-| Runtime with paging and PHY | 40 | 4,731 |
-| Runtime with coexistence and profile read | 41 | 4,760 |
-| Passive router beacon | 45 | 4,842 |
-| Passive ThinkPad beacon | 46 | 4,842 |
-| Unassociated station | 47 | 4,810 |
-| Empty auxiliary queue | 50 | 4,816 |
-| Direct association | 60 | 5,152 |
+| INIT and version read | 31 | 4,410 |
+| Runtime startup | 35 | 4,333 |
+| Runtime with paging | 38 | 4,442 |
+| Settings and calibration | 39 | 4,255 |
+| Runtime with paging and PHY | 40 | 4,775 |
+| Runtime with coexistence and profile read | 41 | 4,804 |
+| Passive router beacon | 45 | 4,886 |
+| Passive ThinkPad beacon | 46 | 4,886 |
+| Unassociated station | 47 | 4,854 |
+| Empty auxiliary queue | 50 | 4,860 |
+| Direct association | 60 | 5,238 |
+| Group enrollment and erase | 61 | 4,283 |
+| Calibration with local stop | 63 | 4,255 |
+| WPA2 authorization | 64 | 5,525 |
 | Shutdown | 28 | 4,158 |
 
 Counts above use the final source tree. The [hardware reports](x86-touch/wifi-boot-physical.json)
@@ -147,7 +150,9 @@ and checking the selected device after the trial.
 ```sh
 for accel in kvm tcg; do
   python3 -m bench.wifi_cache --dashboard boot --accel "$accel" --limit 2 --progress
-  for mode in no-kick command settings calibrate runtime paging phy profile beacon-control beacon direct-control direct station aux associate-control associate; do
+  python3 -m bench.wifi_pair --dashboard boot --accel "$accel"
+  python3 -m bench.wifi_pair --dashboard boot --accel "$accel" --forget
+  for mode in no-kick command settings calibrate runtime paging phy profile beacon-control beacon direct-control direct station aux associate-control associate authorize; do
     python3 -m bench.wifi_load --dashboard boot --accel "$accel" --"$mode" --progress
   done
 done
@@ -473,3 +478,50 @@ for authentication and association using the
 [default retry values](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/fw/api/tx.h#L146-L151).
 The controller submits each request once. The radio can retry it.
 A zero Bluetooth retry count says nothing about Wi-Fi retries.
+
+## WPA2 authorization
+
+The [first physical attempt](x86-touch/wifi-wpa-physical.json) on
+18 December ended **before the WPA2 handshake**. The generation 13
+Predator accepted the signed version 61 enrollment trial, returned its
+public key and restored the dashboard with zero Bluetooth retries.
+Both sides derived a key. Equality is still unverified on hardware.
+
+The ThinkPad kept one group on 2412 MHz for 482.757 seconds. All
+1,876 samples found zero associated or authorized stations. Linux
+reported the group enabled. The operator removed the interface and
+temporary directory. The usual uplink stayed up and its carrier change
+count stayed at 6.
+
+The dashboard accepted the start report at 02:16:35 UTC. The radio
+answered the version read and handed over to calibration version 39.
+Pages 24 through 27 returned stages 2 through 5 with zero faults. The
+controller lost Bluetooth while requesting page 28. Whether the
+Predator finished calibration is unknown. The controller could not
+confirm the radio stop, translation off, dashboard restoration or
+erasure of the group key. A second progress update failed. Even
+after the group was removed, the receiver did not advertise during
+the recorded checks. The dashboard monitor could not reconnect.
+The cause of the lost link is unknown.
+
+The revised [procedure](../WIFI.md#wpa2-authorization) requests the
+stop locally before returning the last calibration report and before
+returning the station result. Neither change has run on the Predator.
+A link loss earlier in either trial can still interrupt cleanup.
+Recover from a known power-off and verify the cache before repeating.
+
+The [guest runs](x86-touch/wifi-boot-guests.json) exercise enrollment,
+erasure and authorization on KVM and TCG. Both guests lacked the
+radio, returned zero status for both key operations and restored the
+dashboard. The authorization runs confirmed shutdown on each cycle.
+Only the [CPU tests](../../tests/native/wifi_wpa.c) have exercised
+the handshake with synthetic key messages. They check the expected
+replies, reject changes to the nonce, counter, integrity tag, wrapped
+key and security element, and check both key commands. A separate
+[known-answer test](../../tests/native/wifi_pair.c) uses RFC 7748
+inputs with the receiver's SHA-256 implementation. The local stop
+tests check successful and missing acknowledgements. Repeat with
+`python3 -m unittest tests.test_wifi_direct tests.test_wifi_board`.
+
+The data port, delivery of an authenticated operator message, transfer
+rate and recovery over Bluetooth are unverified on the Predator.

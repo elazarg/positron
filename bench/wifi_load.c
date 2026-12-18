@@ -5,7 +5,8 @@
  * Linux v6.12 iwlwifi for this file, which was verified in RAM. */
 #include "wifi_live.h"
 
-#define JOIN (POS_VERSION == 60)
+#define WPA (POS_VERSION == 64)
+#define JOIN (POS_VERSION == 60 || WPA)
 #define AUX_QUEUE (POS_VERSION == 50)
 #define STATION (POS_VERSION == 47)
 #define DIRECT (POS_VERSION == 46)
@@ -61,6 +62,9 @@ static void poke(u32 at,u32 v) { csr[0x444/4]=(at&0xfffff)|3u<<24; csr[0x44c/4]=
 #include "wifi_phy.h"
 #endif
 #if JOIN
+#if WPA
+#include "wifi_wpa_run.h"
+#endif
 #include "wifi_join_run.h"
 #endif
 #endif
@@ -165,12 +169,26 @@ int positron(struct service *api,u32 op,u32 n,u8 *dst,u32 size) {
     if (op!=REPORT) return 0;
 #if PAGED
 #if JOIN
+#if WPA
+    if (n==38 && size>=sizeof(wpa)) {
+        copy(dst,(const u8 *)&wpa,sizeof(wpa));
+        return sizeof(wpa);
+    }
+#endif
     if (n==37 && size>=sizeof(scheduling)) {
         copy(dst,(const u8 *)&scheduling,sizeof(scheduling));
         return sizeof(scheduling);
     }
     if (n==36 && size>=sizeof(link_test)) {
-        if (!link_test.stage && report.stage==4 && profile.stage==3) try_group();
+        if (!link_test.stage && report.stage==4 && profile.stage==3) {
+            try_group();
+#if WPA
+            erase(&handshake,sizeof(handshake));
+            /* Do not depend on another Bluetooth request to stop DMA
+             * and clear the command buffers containing the installed keys. */
+            goto stop_before_reply;
+#endif
+        }
         copy(dst,(const u8 *)&link_test,sizeof(link_test));
         return sizeof(link_test);
     }
@@ -239,6 +257,9 @@ int positron(struct service *api,u32 op,u32 n,u8 *dst,u32 size) {
     if (n==25 && report.stage==2) load();
     if (n==26 && report.stage>=3 && report.stage<5) look();
     if (n==27 && report.stage && report.stage<5) {
+#if WPA
+stop_before_reply:
+#endif
         quiet();
 #if BEACON
         if (report.stage==5 && beacon.stage) clear_receive();
@@ -250,6 +271,9 @@ int positron(struct service *api,u32 op,u32 n,u8 *dst,u32 size) {
         if (report.stage==5 && link_test.stage) {
             clear_receive();
             for (u32 i=0;i<512;i++) p[EXTRA+CMD][i]=0;
+#if WPA
+            for (u32 i=0;i<512;i++) p[7][i]=0;
+#endif
         }
 #endif
 #if PAGED
@@ -262,6 +286,13 @@ int positron(struct service *api,u32 op,u32 n,u8 *dst,u32 size) {
         }
 #endif
     }
+#if WPA
+    if (n==36) {
+        wpa.cleared=report.stage==5;
+        copy(dst,(const u8 *)&link_test,sizeof(link_test));
+        return sizeof(link_test);
+    }
+#endif
     copy(dst,(const u8 *)&report,sizeof(report));
     return sizeof(report);
 }

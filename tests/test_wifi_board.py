@@ -89,7 +89,10 @@ class Wifi(unittest.TestCase):
                 "wifi_station.c",
                 "wifi_aux.c",
                 "wifi_join.c",
+                "wifi_pair.c",
+                "wifi_wpa.c",
                 "wifi_init.c",
+                "wifi_local_stop.c",
                 "wifi_inspect.c",
                 "wifi_off.c",
             ):
@@ -1240,6 +1243,17 @@ class Load(unittest.IsolatedAsyncioTestCase):
         }.items():
             self.assertFalse(load.page_ack(row | {k: v}), k)
 
+    async def test_missing_owner_blocks_authorization_before_calibration(self):
+        with (
+            patch.object(
+                load.join, "group", side_effect=ValueError("owner unavailable")
+            ),
+            patch.object(load, "cycle") as cycle,
+            self.assertRaisesRegex(ValueError, "owner unavailable"),
+        ):
+            await load.observe(None, None, None, "physical", mode="authorize")
+        cycle.assert_not_awaited()
+
     async def test_runtime_needs_a_fresh_calibration(self):
         good = {
             "init": {"passed": True},
@@ -1581,6 +1595,39 @@ class Command(unittest.IsolatedAsyncioTestCase):
                 await action
             self.assertEqual(trial["passed"], passed)
             self.assertEqual(asked, [*range(24, last + 1), 29])
+
+    async def test_local_calibration_stop(self):
+        for status in (0, 1, 2):
+            asked, trial = [], {}
+
+            async def request(offset, status=status, asked=asked):
+                asked.append(offset)
+                fields = dict.fromkeys(load.INIT_FIELDS, 0)
+                fields.update(
+                    stage=offset - 22, next=offset - 24, chains=0x33, regulatory=100
+                )
+                if offset == 28:
+                    fields.update(
+                        stopped=status, complete=1, stored=100, records=4, sections=0x36
+                    )
+                if offset == 29:
+                    fields.update(stopped=1)
+                return SimpleNamespace(data=struct.pack("<22I", *fields.values()))
+
+            action = load.finish_init(
+                SimpleNamespace(request=request),
+                True,
+                "calibrate",
+                trial,
+                local_stop=True,
+            )
+            if status == 2:
+                with self.assertRaisesRegex(ValueError, "stop unconfirmed"):
+                    await action
+            else:
+                await action
+            self.assertEqual(trial["passed"], status == 1)
+            self.assertEqual(asked, list(range(24, 29 if status else 30)))
 
     async def test_failed_handoff_retries_only_the_stop(self):
         calls = []

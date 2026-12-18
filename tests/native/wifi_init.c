@@ -1,5 +1,7 @@
 /* CPU-only queue replay. No access to device registers or firmware. */
+#ifndef POS_VERSION
 #define POS_VERSION 39
+#endif
 #include "../../bench/wifi_init.c"
 #include <assert.h>
 #include <string.h>
@@ -75,15 +77,31 @@ int main(void) {
     packet(11,10,0x8000006b,0x20004,3,0);
     packet(12,10,0x8000006b,0x20005,7,0);
     packet(13,4,0x80000004,0,0,0);
+    regs[RESET]=0x100;
     step(28);
+#if POS_VERSION == 63
+    assert(result.stopped==1 && ((struct owner *)pages[TABLES])->state==STOPPED);
+    regs[RESET]=0;
+#else
+    assert(!result.stopped);
+#endif
     descriptor(4,0x6a,12,0x330018,0x1f8e51db,1);
     assert(result.complete && result.sections==0x36 && result.records==4);
     assert(result.stored==24 && word(log_space+4)==123);
     assert(result.papd==8 && result.tx_power==128 && result.largest==2);
-    regs[RESET]=0x100;
     step(29);
     assert(result.stopped==1 && ((struct owner *)pages[TABLES])->state==STOPPED);
     reset_trial();
+#if POS_VERSION == 63
+    /* No operator follow-up. A failed request must stop locally too. */
+    result.stage=5;
+    result.chains=0x33;
+    regs[RESET]=0x100;
+    step(28);
+    assert(result.error==8 && result.stopped==1);
+    assert(((struct owner *)pages[TABLES])->state==STOPPED);
+    reset_trial();
+#endif
     regs[GP]&=~0x08000000;
     step(25);
     assert(result.error==1 && !regs[0x460/4]);

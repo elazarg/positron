@@ -6,12 +6,14 @@ import tempfile
 import unittest
 from hashlib import sha256
 from pathlib import Path
-from unittest.mock import Mock, call, patch
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock, call, patch
 
 from bench import wifi_beacon as beacon
 from bench import wifi_direct as direct
 from bench import wifi_join as join
 from bench import wifi_load as load
+from bench import wifi_pair as pair
 from bench import wifi_probe
 from tools import live_x86, touch_observer
 
@@ -123,6 +125,73 @@ class Group(unittest.TestCase):
             with self.assertRaises(ValueError):
                 direct.configuration(bad)
 
+    def test_end_pairing_even_on_owner_error(self):
+        args = SimpleNamespace(session=True, forget=False)
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.object(direct, "NET", Path(tmp)),
+            patch.object(
+                pair, "run", AsyncMock(side_effect=["invitation", None])
+            ) as run,
+            patch.object(pair, "own", side_effect=ValueError("group failed")) as owner,
+        ):
+            with self.assertRaisesRegex(ValueError, "group failed"):
+                pair.main(args)
+            self.assertTrue(args.forget)
+            owner.assert_called_once_with("invitation")
+            self.assertEqual(run.await_count, 2)
+            args.forget = False
+            (Path(tmp) / direct.GROUP).mkdir()
+            with self.assertRaisesRegex(ValueError, "already running"):
+                pair.main(args)
+            self.assertEqual(run.await_count, 2)
+
+    def test_paired_ticket_is_separate_from_client_invitation(self):
+        ticket = "abcdef01 " + "ac" * 32 + "\n"
+        cfg = direct.configuration(ticket, paired=True)
+        self.assertIn("psk=" + "ac" * 32 + "\n", cfg)
+        with self.assertRaises(ValueError):
+            direct.configuration(ticket)
+        for bad in (
+            None,
+            "",
+            ticket[:-1],
+            ticket + "x",
+            ticket.replace("c", "z"),
+            ticket[:41] + "\n",
+        ):
+            with self.assertRaisesRegex(ValueError, "Invalid paired group"):
+                direct.configuration(bad, paired=True)
+
+    def test_pairing_template(self):
+        header = live_x86.HEADER
+        body = b"test" + pair.MARKER
+        raw = header.pack(b"TEST", 61, len(body), 0, 0, sha256(body).digest()) + body
+        with self.assertRaises(ValueError):
+            pair.bind(raw, bytes(56))
+        with patch.object(pair, "TEMPLATE", sha256(raw[: header.size]).hexdigest()):
+            bound = pair.bind(raw, bytes(56))
+            self.assertEqual(bound[-56:], bytes(56))
+            self.assertEqual(
+                header.unpack_from(bound)[-1], sha256(bound[header.size :]).digest()
+            )
+            for invalid, offer in ((raw[:-1], bytes(56)), (raw, bytes(55))):
+                with self.assertRaises(ValueError):
+                    pair.bind(invalid, offer)
+
+    @patch.object(direct, "run")
+    def test_only_authorize_current_station(self, run):
+        run.return_value = (
+            "Station 02:00:00:00:00:01 (on pos-direct)\n  authorized: no\n"
+            "Station 02:00:00:00:00:02 (on pos-direct)\n  authorized: yes\n"
+        )
+        self.assertFalse(join.authorized(bytes(6)))
+        self.assertFalse(join.authorized(bytes.fromhex("020000000001")))
+        self.assertTrue(join.authorized(bytes.fromhex("020000000002")))
+        run.assert_called_with(direct.IW, "dev", direct.GROUP, "station", "dump")
+        run.side_effect = PermissionError()
+        self.assertIsNone(join.authorized(bytes(6)))
+
     def test_only_report_known_events_and_authorization(self):
         with tempfile.TemporaryFile() as log:
             log.write(b"AP-ENABLED\nprivate values\nAP-STA-CONNECTED private\n")
@@ -173,12 +242,16 @@ class Group(unittest.TestCase):
         )
         with self.assertRaises(ValueError):
             join.bind(raw, peer, "associate")
-        with patch.object(join, "TEMPLATE", sha256(raw[: header.size]).hexdigest()):
+        digest = sha256(raw[: header.size]).hexdigest()
+        with patch.multiple(join, TEMPLATE=digest, WPA_TEMPLATE=digest):
             with self.assertRaises(ValueError):
                 join.bind(raw[:-1], peer, "associate")
             for mode in join.MODES:
-                self.assertEqual(join.bind(raw, None, mode)[-40:], bytes(40))
-                bound = join.bind(raw, peer, mode)
+                guest, address = join.bind(raw, None, mode)
+                self.assertIsNone(address)
+                self.assertEqual(guest[-40:], bytes(40))
+                bound, address = join.bind(raw, peer, mode)
+                self.assertEqual(bound[-30:-24], address)
                 self.assertEqual(
                     bound[-40:-30],
                     bytes([1, mode == "associate-control", 0, 0]) + peer[0],
@@ -405,6 +478,112 @@ class Group(unittest.TestCase):
             for field in ("error", "faults", "cause", "lmac_error", "umac_error"):
                 self.assertFalse(load.aux_ack(result | {field: 1 << 25}))
 
+    def test_enrollment_and_interrupted_calibration(self):
+        root = wifi_probe.RESULTS / "x86-touch"
+        guest = json.loads((root / "wifi-boot-guests.json").read_text())
+        self.assertEqual([r["platform"] for r in guest["enrollment"]], ["kvm", "tcg"])
+        self.assertEqual([r["platform"] for r in guest["forget"]], ["kvm", "tcg"])
+        for row in guest["enrollment"] + guest["forget"]:
+            self.assertEqual(row["status"], 0)
+            self.assertTrue(row["restored"] and row["screen_checked"])
+            self.assertEqual(row["build"]["template_header_sha256"], pair.TEMPLATE)
+        for row in guest["runs"]:
+            if row["mode"] == "authorize":
+                self.assertEqual(
+                    row["station_build"]["template_header_sha256"], join.WPA_TEMPLATE
+                )
+                self.assertEqual(
+                    row["calibration_build"]["header_sha256"], load.LOCAL_STOP_SHA
+                )
+
+        data = json.loads((root / "wifi-wpa-physical.json").read_text())
+        self.assertEqual(data["receiver"], touch_observer.BOOT_SOURCE)
+        enrollment = data["enrollment"]
+        self.assertTrue(enrollment["restored"])
+        self.assertEqual((enrollment["status"], enrollment["retries"]), (1, 0))
+        self.assertEqual(enrollment["build"]["template_header_sha256"], pair.TEMPLATE)
+        owner = data["owner"]
+        self.assertTrue(
+            owner["clean"] and owner["uplink_continuous"] and owner["uplink_after"]
+        )
+        self.assertEqual(owner["ports"], [{"ms": 0, "counts": direct.port_counts("")}])
+        trial = data["attempt"]
+        self.assertTrue(
+            trial["unfinished"] and trial["command_passed"] and trial["handoff"]
+        )
+        self.assertEqual(
+            (trial["requested"], trial["mode"]), ("authorize", "calibrate")
+        )
+        self.assertEqual([r["stage"] for r in trial["init"]["steps"]], [2, 3, 4, 5])
+        self.assertNotIn("stop", trial["init"])
+        self.assertFalse(
+            trial["runtime_started"]
+            or trial["stop_confirmed"]
+            or trial["translation_off_confirmed"]
+        )
+        self.assertEqual(trial["card"]["state"], "RUNNING")
+        cleanup = data["cleanup"]
+        self.assertTrue(
+            cleanup["local_interface_removed"] and cleanup["owner_directory_removed"]
+        )
+        self.assertFalse(cleanup["forget_confirmed"])
+
+    def test_wpa_requires_both_peers(self):
+        # Synthetic completion of the recorded association, pending real hardware.
+        path = wifi_probe.RESULTS / "x86-touch/wifi-association-physical.json"
+        association = json.loads(path.read_text())["runs"][-1]["load"]["join"]
+        flags = (
+            "ready",
+            "data_seen",
+            "first",
+            "second",
+            "third",
+            "fourth",
+            "mic",
+            "wrapped",
+            "pair_status",
+            "group_status",
+            "cleared",
+        )
+        radio = dict.fromkeys(flags, 1) | {"error": 0, "reply_bytes": 4, "wait": 0}
+        station = association | {
+            "stage": 7,
+            "tx": 4,
+            "tx_done": 4,
+            "rd": 4,
+            "wr": 4,
+            "eapol": 1,
+            "authorized": True,
+            "wpa": radio,
+        }
+        self.assertTrue(join.passed(station, "authorize"))
+        for field in flags + ("reply_bytes", "error", "wait"):
+            self.assertFalse(
+                join.passed(
+                    station | {"wpa": radio | {field: int(not radio[field])}},
+                    "authorize",
+                ),
+                field,
+            )
+        for field in (
+            "eapol",
+            "authorized",
+            "same_group",
+            "tx_done",
+            "rd",
+            "wr",
+            "aid",
+        ):
+            self.assertFalse(join.passed(station | {field: 0}, "authorize"), field)
+        self.assertFalse(join.passed(station | {"authorized": None}, "authorize"))
+        self.assertEqual(
+            join.outcome(station | {"passed": False}, "authorize")[0], "unknown"
+        )
+        self.assertEqual(
+            join.outcome(station | {"passed": True}, "authorize")[1:3],
+            ("WPA2 authorized", "Trial ended. Offline"),
+        )
+
     def test_association_evidence(self):
         data = json.loads(
             (
@@ -493,7 +672,7 @@ class Group(unittest.TestCase):
         self.assertFalse(
             join.passed(control | {"idle_us": 249999}, "associate-control")
         )
-        # Only synthetic replies exercise the successful path.
+        # Start from the idle control and change one field at a time.
         ok = control | {
             "stage": 5,
             "control": 0,

@@ -10,7 +10,9 @@ from bench import wifi_direct as direct
 from bench.x86_ble import check
 from tools import live_x86
 
-MODES = ("associate-control", "associate")
+MODES = ("associate-control", "associate", "authorize")
+WPA_VERSION = 64
+WPA_TEMPLATE = "2235e8f8b72c703e3fb2f2b3c3689cc8685824bc102dc343d0632042eb8934db"
 VERSION = 60
 TEMPLATE = "57f65831129ef7c38845592c0428d6c46d8cdffceb1e2f313037ac58a2a8611f"
 MARKER = b"POSITRON-MANAGED-STATION-CH1".ljust(40, b"\0")
@@ -77,7 +79,9 @@ def group():
 def bind(raw, peer, mode):
     header = live_x86.HEADER
     check(
-        mode in MODES and sha256(raw[: header.size]).hexdigest() == TEMPLATE,
+        mode in MODES
+        and sha256(raw[: header.size]).hexdigest()
+        == (WPA_TEMPLATE if mode == "authorize" else TEMPLATE),
         "Unknown station program",
     )
     magic, version, size, entry, reserved, digest = header.unpack_from(raw)
@@ -103,12 +107,25 @@ def bind(raw, peer, mode):
         )
         ticket = bytes([1, control, 0, 0]) + owner + local + name
     body = code.replace(MARKER, ticket)
-    return (
+    release = (
         header.pack(magic, version, size, entry, reserved, sha256(body).digest()) + body
     )
+    return release, local if peer else None
 
 
-async def report(op):
+def authorized(local):
+    """Check only the current random station on our own group."""
+    try:
+        dump = direct.run(direct.IW, "dev", direct.GROUP, "station", "dump")
+    except (OSError, subprocess.SubprocessError, UnicodeError):
+        return None
+    for block in re.split(r"(?m)^Station ", dump)[1:]:
+        if block.startswith(local.hex(":") + " "):
+            return direct.authorized(block)
+    return False
+
+
+async def report(op, mode=None):
     data = (await op.request(offset=36)).data
     row = dict(zip(FIELDS, struct.unpack("<32I", data), strict=True))
     fields = [
@@ -130,7 +147,29 @@ async def report(op):
         "posted",
     ]
     extra = (await op.request(offset=37)).data
-    return row | dict(zip(fields, struct.unpack("<16I", extra), strict=True))
+    row |= dict(zip(fields, struct.unpack("<16I", extra), strict=True))
+    if mode == "authorize":
+        names = [
+            "ready",
+            "data_seen",
+            "first",
+            "second",
+            "third",
+            "fourth",
+            "mic",
+            "wrapped",
+            "pair_status",
+            "group_status",
+            "error",
+            "cleared",
+            "reply_bytes",
+            "info",
+            "wait",
+            "duplicates",
+        ]
+        reply = (await op.request(offset=38)).data
+        row["wpa"] = dict(zip(names, struct.unpack("<16I", reply), strict=True))
+    return row
 
 
 def passed(r, mode):
@@ -156,11 +195,41 @@ def passed(r, mode):
                 for k in ("tx", "tx_done", "rd", "wr", "auth", "assoc", "aid", "eapol")
             )
         )
+    if mode == "authorize":
+        w = r["wpa"]
+        if not (
+            all(
+                w[k] == 1
+                for k in (
+                    "ready",
+                    "data_seen",
+                    "first",
+                    "second",
+                    "third",
+                    "fourth",
+                    "mic",
+                    "wrapped",
+                    "pair_status",
+                    "group_status",
+                    "cleared",
+                )
+            )
+            and not w["error"]
+            and not w["wait"]
+            and w["reply_bytes"] == 4
+            and r["eapol"] == 1
+            and r.get("authorized") is True
+        ):
+            return False
+        count = 4
+    elif mode == "associate":
+        count = 2
+    else:
+        return False
     return (
-        mode == "associate"
-        and r["stage"] == 5
+        r["stage"] == count + 3
         and r["control"] == 0
-        and r["tx"] == r["tx_done"] == r["rd"] == r["wr"] == 2
+        and r["tx"] == r["tx_done"] == r["rd"] == r["wr"] == count
         and r["tx_length"] == 44
         and r["tx_status"] == r["auth"] == r["assoc"] == 1
         and 0 < r["aid"] <= 2007
@@ -171,6 +240,8 @@ def outcome(row, mode):
     if row.get("passed"):
         if mode == "associate-control":
             return "passed", "Group confirmed", "No TX. Offline", "Test association"
+        if mode == "authorize":
+            return "passed", "WPA2 authorized", "Trial ended. Offline", "Test data"
         return "passed", "Associated", "No keys. Offline", "Test WPA2"
     if row.get("tx_status") == 0x83:
         return "failed", "No Wi-Fi ACK", "0x83. Offline", "Check peer timing"
@@ -178,4 +249,11 @@ def outcome(row, mode):
         return "failed", "Radio watchdog", "0x34. Offline", "Check TX timing"
     if row.get("stage") == 3 and not row.get("matched"):
         return "blocked", "Peer unconfirmed", "Offline", "Check group"
+    if mode == "authorize":
+        if row.get("error") == 17:
+            return "blocked", "Need paired group", "Offline", "Check enrollment"
+        if row.get("wpa", {}).get("fourth"):
+            return "unknown", "WPA2 exchange", "Owner unconfirmed", "Check ThinkPad"
+        if row.get("assoc") == 1:
+            return "failed", "WPA2 incomplete", "Offline", "Check key replies"
     return "failed", "Association test", "Offline", "Inspect replies"

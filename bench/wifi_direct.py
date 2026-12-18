@@ -74,10 +74,14 @@ def preflight():
     return link
 
 
-def configuration(ticket=None):
+def configuration(ticket=None, *, paired=False):
     # Mode 3 requests the kernel's P2P-GO role. No discovery device,
     # WPS enrolment, shared uplink or persistent network profile.
-    if ticket is None:
+    if paired:
+        if ticket is None or not re.fullmatch(r"[0-9a-f]{8} [0-9a-f]{64}\n", ticket):
+            raise ValueError("Invalid paired group")
+        suffix, psk = ticket.strip().split()
+    elif ticket is None:
         suffix, psk = secrets.token_hex(4), secrets.token_hex(32)
     else:
         if not re.fullmatch(r"[0-9a-f]{8} [A-Za-z0-9_-]{32}\n", ticket):
@@ -239,7 +243,7 @@ def serve(index, link, proc, log, record, hold, client=False, *, session=False):
     raise ValueError("Group process exited")
 
 
-def main(hold, client=False, *, session=False):
+def main(hold, client=False, *, session=False, paired=False):
     if os.geteuid() != 0:
         raise SystemExit(
             "Creating a temporary wireless interface requires administrator access"
@@ -250,7 +254,8 @@ def main(hold, client=False, *, session=False):
     index = proc = None
     with tempfile.TemporaryDirectory(dir="/run", prefix="positron-direct-") as temp:
         config = Path(temp) / "group.conf"
-        config.write_text(configuration(sys.stdin.readline(43) if client else None))
+        ticket = sys.stdin.readline(75 if paired else 43) if paired or client else None
+        config.write_text(configuration(ticket, paired=paired))
         with tempfile.TemporaryFile(dir=temp) as log:
             try:
                 previous = signal.pthread_sigmask(signal.SIG_BLOCK, SIGNALS)
@@ -285,8 +290,8 @@ def main(hold, client=False, *, session=False):
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] not in ([], ["--hold"], ["--client"], ["--session"]):
-        raise SystemExit("Expected an optional --hold, --client or --session")
+    if sys.argv[1:] not in ([], ["--hold"], ["--client"], ["--session"], ["--paired"]):
+        raise SystemExit("Expected an optional --hold, --client, --session or --paired")
 
     def stop(*_):
         raise SystemExit("Interrupted")
@@ -297,7 +302,8 @@ if __name__ == "__main__":
         main(
             "--hold" in sys.argv,
             "--client" in sys.argv,
-            session="--session" in sys.argv,
+            session="--session" in sys.argv or "--paired" in sys.argv,
+            paired="--paired" in sys.argv,
         )
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
         raise SystemExit(f"Local command failed: {Path(exc.cmd[0]).name}") from None

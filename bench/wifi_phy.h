@@ -57,6 +57,12 @@ static u32 phy_descriptor(u32 n) {
         for (u32 i=3;i<9;i++) c[i]=0;
 #endif
 #if JOIN
+#if WPA
+    } else if (n==25 || n==26) {
+        op=0x17;
+        size=64;
+        install_key(c+2,n==26);
+#endif
     } else if (n>=16 && n<=24) {
         op=join_command(c+2,n,&size);
 #endif
@@ -107,6 +113,12 @@ static int phy_receive(u32 expected_reply) {
                 return 16;
             }
             if (link_test.ended) return 14;
+#if WPA
+            if (wpa.error) return 18;
+            if (wpa.wait) {
+                if (wpa.wait==3 ? wpa.first : wpa.third) return 0;
+            } else {
+#endif
             if (!link_test.tx && link_test.started && link_test.matched) {
                 if (!link_test.control) return 0;
                 /* Hold the same queue idle past the observed 200 ms watchdog. */
@@ -120,6 +132,9 @@ static int phy_receive(u32 expected_reply) {
             if (link_test.tx && link_test.tx_done==link_test.tx &&
                 (link_test.tx_status!=1 || (link_test.tx==1 ? link_test.auth : link_test.assoc)))
                 return 0;
+#if WPA
+            }
+#endif
         }
 #elif BEACON
     u64 limit=200*tick;

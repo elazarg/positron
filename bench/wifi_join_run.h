@@ -4,6 +4,10 @@ static void try_group(void) {
         profile.country!=0x3030 || profile.source!=7 || profile.count!=51 ||
         !(profile.valid_24&1) || profile.channel_1!=0x34b ||
         !invited() || !phy_ready() || !aux_space()) return;
+#if WPA
+    if (link_test.control || !paired()) { link_test.error=17; return; }
+    wpa.ready=1;
+#endif
     /* Paging has completed. Keep both active byte-count tables in
      * CMD and the two transmit buffers between them. */
     for (u32 i=0;i<512;i++) p[EXTRA+CMD][i]=0;
@@ -53,6 +57,13 @@ static void try_group(void) {
         link_test.error=phy_receive(0);
         if (!link_test.error && link_test.tx_status!=1) link_test.error=13;
     }
+#if WPA
+    if (!link_test.error && link_test.assoc==1 && link_test.aid && link_test.aid<=2007) {
+        link_test.stage=6;
+        link_test.error=finish_keys(start);
+        if (!link_test.error) link_test.stage=7;
+    }
+#endif
     link_test.elapsed_us=(ticks()-start)*1000/tick;
     link_test.last=phy.last;
     link_test.faults=vtd[0x34/4];

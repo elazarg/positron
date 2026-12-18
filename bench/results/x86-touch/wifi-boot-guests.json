@@ -342,6 +342,38 @@
       "first_restored": true
     },
     {
+      "platform": "kvm",
+      "mode": "authorize",
+      "screen_checked": true,
+      "translation_off": true,
+      "restored": true,
+      "view_selection_and_mouse_preserved": true,
+      "retries": 0,
+      "alive": false,
+      "progress_edits": 2,
+      "probe_stage": 0,
+      "loader_stage": 0,
+      "shutdown": "yes",
+      "init_steps": [],
+      "init_passed": false,
+      "first_translation_off": true,
+      "first_restored": true,
+      "calibration_build": {
+        "receiver": "5a7f0298b0a05c99",
+        "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+        "trial": 63,
+        "header_sha256": "7efb8698f721daec63d5a2d55860555c83562c6631051ec08f13d748b95f6ad9",
+        "handoff_lines": 4255
+      },
+      "station_build": {
+        "receiver": "5a7f0298b0a05c99",
+        "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+        "trial": 64,
+        "handoff_lines": 5525,
+        "template_header_sha256": "2235e8f8b72c703e3fb2f2b3c3689cc8685824bc102dc343d0632042eb8934db"
+      }
+    },
+    {
       "platform": "tcg",
       "mode": "no-kick",
       "screen_checked": true,
@@ -616,6 +648,110 @@
       "init_passed": false,
       "first_translation_off": true,
       "first_restored": true
+    },
+    {
+      "platform": "tcg",
+      "mode": "authorize",
+      "screen_checked": true,
+      "translation_off": true,
+      "restored": true,
+      "view_selection_and_mouse_preserved": true,
+      "retries": 0,
+      "alive": false,
+      "progress_edits": 2,
+      "probe_stage": 0,
+      "loader_stage": 0,
+      "shutdown": "yes",
+      "init_steps": [],
+      "init_passed": false,
+      "first_translation_off": true,
+      "first_restored": true,
+      "calibration_build": {
+        "receiver": "5a7f0298b0a05c99",
+        "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+        "trial": 63,
+        "header_sha256": "7efb8698f721daec63d5a2d55860555c83562c6631051ec08f13d748b95f6ad9",
+        "handoff_lines": 4255
+      },
+      "station_build": {
+        "receiver": "5a7f0298b0a05c99",
+        "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+        "trial": 64,
+        "handoff_lines": 5525,
+        "template_header_sha256": "2235e8f8b72c703e3fb2f2b3c3689cc8685824bc102dc343d0632042eb8934db"
+      }
+    }
+  ],
+  "enrollment": [
+    {
+      "platform": "kvm",
+      "build": {
+        "receiver": "5a7f0298b0a05c99",
+        "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+        "trial": 61,
+        "handoff_lines": 4283,
+        "template_header_sha256": "bc83c924f8abe0a704dcc6b538c3368ea6672127a676df6a27a0c94f4e54c04a"
+      },
+      "restored": true,
+      "status": 0,
+      "retries": 0,
+      "bytes": 4520,
+      "upload_s": 0.283,
+      "trial_s": 0.026,
+      "screen_checked": true
+    },
+    {
+      "platform": "tcg",
+      "build": {
+        "receiver": "5a7f0298b0a05c99",
+        "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+        "trial": 61,
+        "handoff_lines": 4283,
+        "template_header_sha256": "bc83c924f8abe0a704dcc6b538c3368ea6672127a676df6a27a0c94f4e54c04a"
+      },
+      "restored": true,
+      "status": 0,
+      "retries": 0,
+      "bytes": 4520,
+      "upload_s": 0.283,
+      "trial_s": 0.045,
+      "screen_checked": true
+    }
+  ],
+  "forget": [
+    {
+      "platform": "kvm",
+      "build": {
+        "receiver": "5a7f0298b0a05c99",
+        "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+        "trial": 61,
+        "handoff_lines": 4283,
+        "template_header_sha256": "bc83c924f8abe0a704dcc6b538c3368ea6672127a676df6a27a0c94f4e54c04a"
+      },
+      "restored": true,
+      "status": 0,
+      "retries": 0,
+      "bytes": 4520,
+      "upload_s": 0.283,
+      "trial_s": 0.026,
+      "screen_checked": true
+    },
+    {
+      "platform": "tcg",
+      "build": {
+        "receiver": "5a7f0298b0a05c99",
+        "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+        "trial": 61,
+        "handoff_lines": 4283,
+        "template_header_sha256": "bc83c924f8abe0a704dcc6b538c3368ea6672127a676df6a27a0c94f4e54c04a"
+      },
+      "restored": true,
+      "status": 0,
+      "retries": 0,
+      "bytes": 4520,
+      "upload_s": 0.283,
+      "trial_s": 0.043,
+      "screen_checked": true
     }
   ]
 }
