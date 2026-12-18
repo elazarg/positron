@@ -2,11 +2,13 @@
  * Queue zero uses only entries 0..20 of the first descriptor page.
  * Give queue one the next seven zero pages and a read-only alias
  * of the paging pad to complete its 256-entry ring. */
+#if !JOIN
 static struct {
     u32 stage, sent, replies, error, faults, cause, elapsed_us, last;
     u32 initial, enabled, disabled, read, write, enable_echo, disable_echo;
     u32 added, lmac_error, umac_error, remove_bytes, remove_word;
 } aux;
+#endif
 
 static int aux_space(void) {
     u32 last=bus(COUNT)>>12&511;
@@ -46,6 +48,7 @@ static u32 aux_command(volatile u32 *b,u32 n,u32 *size) {
     return 0x1d;
 }
 
+#if !JOIN
 static int aux_reply(u32 h,const volatile u32 *data,u32 bytes) {
     if (h==0x100500) return bytes==0;
     if (h==0x140019) {
@@ -59,3 +62,4 @@ static int aux_reply(u32 h,const volatile u32 *data,u32 bytes) {
     if (h==0x13001d) return (aux.disable_echo=data[0])==0x01080100;
     return h==0x120018 && (aux.added=data[0])==1;
 }
+#endif

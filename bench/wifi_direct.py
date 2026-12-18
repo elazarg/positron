@@ -176,7 +176,15 @@ def authorized(info):
     return bool(re.search(r"(?m)^\s*authorized:\s+yes\s*$", info))
 
 
-def serve(index, link, proc, log, record, hold, client=False):
+def port_counts(info):
+    """Only count ports on our isolated, ephemeral group. No addresses."""
+    return {
+        state: len(re.findall(rf"(?m)^\s*{state}:\s+yes\s*$", info))
+        for state in ("authenticated", "associated", "authorized")
+    }
+
+
+def serve(index, link, proc, log, record, hold, client=False, *, session=False):
     start = time.monotonic()
     ready = None
     while proc.poll() is None:
@@ -200,6 +208,12 @@ def serve(index, link, proc, log, record, hold, client=False):
             print(json.dumps({"ready_mhz": mhz}), flush=True)
         record["samples"] += 1
         record["active_ms"] = round(1000 * (now - ready))
+        if hold or session:
+            ports = port_counts(run(IW, "dev", GROUP, "station", "dump"))
+            changes = record.setdefault("ports", [])
+            if not changes or changes[-1]["counts"] != ports:
+                changes.append({"ms": record["active_ms"], "counts": ports})
+                print(json.dumps(changes[-1]), flush=True)
         if (
             client
             and not record.get("authorized")
@@ -212,9 +226,9 @@ def serve(index, link, proc, log, record, hold, client=False):
                 return
             if now - ready >= 120:
                 raise ValueError("No client confirmed")
-        elif now - ready >= (600 if hold else 10):
+        elif not session and now - ready >= (600 if hold else 10):
             return
-        if hold or client:
+        if hold or client or session:
             readable, _, _ = select.select([sys.stdin], [], [], 0.25)
             if readable and sys.stdin.readline().strip() in ("stop", ""):
                 if client and not record.get("authorized"):
@@ -225,7 +239,7 @@ def serve(index, link, proc, log, record, hold, client=False):
     raise ValueError("Group process exited")
 
 
-def main(hold, client=False):
+def main(hold, client=False, *, session=False):
     if os.geteuid() != 0:
         raise SystemExit(
             "Creating a temporary wireless interface requires administrator access"
@@ -251,7 +265,7 @@ def main(hold, client=False):
                     stdout=log,
                     stderr=log,
                 )
-                serve(index, link, proc, log, record, hold, client)
+                serve(index, link, proc, log, record, hold, client, session=session)
             finally:
                 for sig in SIGNALS:
                     signal.signal(sig, signal.SIG_IGN)
@@ -271,8 +285,8 @@ def main(hold, client=False):
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] not in ([], ["--hold"], ["--client"]):
-        raise SystemExit("Expected an optional --hold or --client")
+    if sys.argv[1:] not in ([], ["--hold"], ["--client"], ["--session"]):
+        raise SystemExit("Expected an optional --hold, --client or --session")
 
     def stop(*_):
         raise SystemExit("Interrupted")
@@ -280,7 +294,11 @@ if __name__ == "__main__":
     for sig in SIGNALS:
         signal.signal(sig, stop)
     try:
-        main("--hold" in sys.argv, "--client" in sys.argv)
+        main(
+            "--hold" in sys.argv,
+            "--client" in sys.argv,
+            session="--session" in sys.argv,
+        )
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
         raise SystemExit(f"Local command failed: {Path(exc.cmd[0]).name}") from None
     except (ValueError, OSError) as exc:

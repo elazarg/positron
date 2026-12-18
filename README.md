@@ -132,8 +132,9 @@ on channel 36 and [directly from the ThinkPad](bench/WIFI.md#direct-thinkpad-gro
 on channel 1. The firmware [created and released an unassociated station](bench/WIFI.md#unassociated-station)
 twice. An [empty auxiliary transmit queue](bench/WIFI.md#empty-transmit-queue)
 opened and closed twice. A separate client joined the ThinkPad's
-protected group. The Predator has yet to send a Wi-Fi frame, join
-the group or transfer data. Wi-Fi experiments report handoffs
+protected group. The Predator then [associated directly with the ThinkPad](bench/WIFI.md#direct-association).
+Both sides confirmed association. The WPA2 data port stayed closed.
+Bluetooth still carries the operator traffic. Wi-Fi experiments report handoffs
 above the 4,000-line target. The USB boot stays at 3,994 lines.
 
 The Predator runs the x86 loader on real hardware. The RISC-V gate runs

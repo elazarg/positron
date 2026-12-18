@@ -1221,8 +1221,9 @@ On the [USB boot](WIFI-INIT.md#generation-13-from-usb) the Predator
 received ALIVE, applied calibration and configured coexistence.
 It [heard the ThinkPad](WIFI-INIT.md#direct-thinkpad-group), then tested
 an [unassociated station](WIFI-INIT.md#unassociated-station) and an
-[empty auxiliary queue](WIFI-INIT.md#empty-transmit-queue). Still to prove
-on hardware are a protected Predator join, authenticated delivery,
+[empty auxiliary queue](WIFI-INIT.md#empty-transmit-queue). The
+[direct association](WIFI-INIT.md#direct-association) succeeded on both
+laptops. Still to prove are WPA2 authorization, authenticated delivery,
 throughput and recovery over Bluetooth after a lost Wi-Fi reply.
 
 On 17 December the [initialization sequencer](../WIFI.md) prepared

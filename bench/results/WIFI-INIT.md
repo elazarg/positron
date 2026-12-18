@@ -122,16 +122,17 @@ digest, signed release check and automatic rollback remain in force.
 | Cache | 15 | 4,065 |
 | Guard | 20 | 4,108 |
 | Ring | 30 | 4,207 |
-| INIT and version read | 31 | 4,357 |
-| Runtime startup | 35 | 4,280 |
-| Runtime with paging | 38 | 4,389 |
+| INIT and version read | 31 | 4,381 |
+| Runtime startup | 35 | 4,304 |
+| Runtime with paging | 38 | 4,413 |
 | Settings and calibration | 39 | 4,247 |
-| Runtime with paging and PHY | 40 | 4,671 |
-| Runtime with coexistence and profile read | 41 | 4,700 |
-| Passive router beacon | 45 | 4,782 |
-| Passive ThinkPad beacon | 46 | 4,782 |
-| Unassociated station | 47 | 4,746 |
-| Empty auxiliary queue | 50 | 4,752 |
+| Runtime with paging and PHY | 40 | 4,731 |
+| Runtime with coexistence and profile read | 41 | 4,760 |
+| Passive router beacon | 45 | 4,842 |
+| Passive ThinkPad beacon | 46 | 4,842 |
+| Unassociated station | 47 | 4,810 |
+| Empty auxiliary queue | 50 | 4,816 |
+| Direct association | 60 | 5,152 |
 | Shutdown | 28 | 4,158 |
 
 Counts above use the final source tree. The [hardware reports](x86-touch/wifi-boot-physical.json)
@@ -146,7 +147,7 @@ and checking the selected device after the trial.
 ```sh
 for accel in kvm tcg; do
   python3 -m bench.wifi_cache --dashboard boot --accel "$accel" --limit 2 --progress
-  for mode in no-kick command settings calibrate runtime paging phy profile beacon-control beacon direct-control direct station aux; do
+  for mode in no-kick command settings calibrate runtime paging phy profile beacon-control beacon direct-control direct station aux associate-control associate; do
     python3 -m bench.wifi_load --dashboard boot --accel "$accel" --"$mode" --progress
   done
 done
@@ -398,3 +399,77 @@ with `python3 -m unittest tests.test_wifi_direct tests.test_wifi_board`.
 The experiment tested an empty auxiliary queue without a peer.
 It did not configure the eventual peer queue, send a frame, measure
 throughput or exercise a transfer during link failure.
+
+## Direct association
+
+The [physical trials](x86-touch/wifi-association-physical.json) on the same
+generation 13 USB boot used [one ThinkPad group per session](../WIFI.md#direct-association).
+Each run repeated INIT and runtime setup. All timings below come from the
+two computers themselves. The ThinkPad samples station counts on its
+own interface. Neither computer records frames in the results.
+
+| Trial version | Observation |
+|---|---|
+| 51 | The control accepted eight setup replies and rejected the ninth. No transmit request. |
+| 52 | The time event receipt contained zero in the status field. A matching start notification confirmed scheduling. The control passed. The first active request timed out with a firmware watchdog error. |
+| 53 | Enabling the scheduler and DMA channel for FIFO 3 allowed the control to pass again. The active request still timed out. |
+| 54 | Enabling all eight transmit channels as in Linux gave the same result. |
+| 55 | A new session stayed open across attempts. The control passed with the header length in words and both copies of the scheduler byte count. The active request still timed out. |
+| 56 | The trial now stops waiting as soon as the radio reports a software error. The first descriptor's scratch field changed to 1. The error arrived 199,557 µs after submission. |
+| 57 | With the nonshared antenna and management priority the watchdog fired 199,587 µs after submission. |
+| 58 | The longer control never submitted a frame. The same watchdog fired 199,562 µs after confirming the beacon. Both queue pointers and the scratch field stayed at zero. The controller stopped the sequence before the active trial. |
+| 59 | Supplying the group's 100 TU beacon interval in the unassociated station configuration let the control stay up for 250,014 µs after confirmation. The radio closed 36 receive buffers. The driver consumed all 36 and had posted 40. The active run received the first transmit completion, with status 0x83, both pointers at 1 and two attempts in the scratch field. |
+| 60 | With the default transmit retry settings the Predator associated twice. Each run received both successful transmit completions, both positive replies and association ID 1. The two queue pointers ended at 2. |
+
+### What each laptop saw
+
+The final two trials took 188,316 and 124,707 µs from peer setup to
+the association reply, including the wait for a beacon. Calibration
+and Bluetooth delivery were outside those intervals. The earlier
+250 ms control ran on version 59. The changes to the transmit retry
+fields in version 60 apply only to requests submitted in the active
+trial. Two successes do not establish which retry settings are necessary.
+
+The ThinkPad's first group ran for 594.586 seconds across versions
+51 through 54. The session group ran for 942.265 seconds across the
+remaining versions. On that group Linux twice reported one station
+authenticated and associated, then none. Its authorized count stayed
+at zero. The sampled association intervals lasted about 3.3 seconds
+each. The test allowed no other clients. The counts alone cannot
+identify a station. The owner removed both groups after use. Its
+uplink checks passed throughout. No end-to-end uplink test ran.
+
+All 15 runs, including failures, confirmed both radio stops, translation
+off and dashboard restoration with no Bluetooth retries or reported
+view, pin or mouse changes. A fresh connection verified all 47 firmware
+blocks and the whole file. The Wi-Fi card read `ASSOCIATED` and
+`NO KEYS. OFFLINE` after the last run. This records a past exchange.
+The radio is in reset. There was no WPA2 handshake, application traffic,
+throughput measurement, independent RF power measurement or cold boot.
+
+KVM and TCG ran both final modes without a radio. Repeat the
+[station and controller checks](../../tests/test_wifi_direct.py) and
+[native layout checks](../../tests/native/wifi_join.c) with
+`python3 -m unittest tests.test_wifi_direct tests.test_wifi_board`.
+
+### Interpreting the radio reports
+
+Linux names `0x34` a [watchdog interrupt](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/fw/img.c#L55-L70).
+The radio reported `0x20000070` on the other core. The
+[time event handler](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/mvm/time-event.c#L560-L584)
+uses the event type and ID to match the start notification.
+The [station layout](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/fw/api/mac.h#L152-L177)
+describes the beacon interval as applicable only when associated.
+The [Linux driver](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/mvm/mac-ctxt.c#L688-L723)
+sets it even with association off. The test now supplies 100 TU
+(102.4 ms) and checks that value on the air before transmitting.
+The receive counters were added at the same time. The firmware's
+internal reason for the watchdog is unknown.
+
+The [transmit status table](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/fw/api/tx.h#L345-L361)
+names `0x83` the long retry limit. The trial switched from two attempts
+to [the Linux settings](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/mvm/tx.c#L407-L427)
+for authentication and association using the
+[default retry values](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/fw/api/tx.h#L146-L151).
+The controller submits each request once. The radio can retry it.
+A zero Bluetooth retry count says nothing about Wi-Fi retries.

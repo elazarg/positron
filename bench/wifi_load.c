@@ -5,11 +5,12 @@
  * Linux v6.12 iwlwifi for this file, which was verified in RAM. */
 #include "wifi_live.h"
 
+#define JOIN (POS_VERSION == 60)
 #define AUX_QUEUE (POS_VERSION == 50)
 #define STATION (POS_VERSION == 47)
 #define DIRECT (POS_VERSION == 46)
 #define BEACON (POS_VERSION == 45 || DIRECT)
-#define PROFILE (POS_VERSION == 41 || BEACON || STATION || AUX_QUEUE)
+#define PROFILE (POS_VERSION == 41 || BEACON || STATION || AUX_QUEUE || JOIN)
 #define APPLY_PHY (POS_VERSION == 40 || PROFILE)
 #define PAGED (POS_VERSION == 38 || APPLY_PHY)
 enum { HW=0, INTA=2, FH=4, RESET=8, GP=9, IMAGE=1519568 };
@@ -44,17 +45,23 @@ static void poke(u32 at,u32 v) { csr[0x444/4]=(at&0xfffff)|3u<<24; csr[0x44c/4]=
 #if PROFILE
 #include "wifi_profile.h"
 #endif
-#if AUX_QUEUE
+#if AUX_QUEUE || JOIN
 #include "wifi_aux.h"
 #endif
-#if STATION
+#if STATION || JOIN
 #include "wifi_station.h"
 #endif
 #if BEACON
 #include "wifi_beacon.h"
 #endif
+#if JOIN
+#include "wifi_join.h"
+#endif
 #if APPLY_PHY
 #include "wifi_phy.h"
+#endif
+#if JOIN
+#include "wifi_join_run.h"
 #endif
 #endif
 #if POS_VERSION == 31
@@ -157,6 +164,18 @@ int positron(struct service *api,u32 op,u32 n,u8 *dst,u32 size) {
     if (op==ACTION) return -1;
     if (op!=REPORT) return 0;
 #if PAGED
+#if JOIN
+    if (n==37 && size>=sizeof(scheduling)) {
+        copy(dst,(const u8 *)&scheduling,sizeof(scheduling));
+        return sizeof(scheduling);
+    }
+    if (n==36 && size>=sizeof(link_test)) {
+        if (!link_test.stage && report.stage==4 && profile.stage==3) try_group();
+        copy(dst,(const u8 *)&link_test,sizeof(link_test));
+        return sizeof(link_test);
+    }
+    if (link_test.stage && (n==26 || n==28 || n==29)) return -1;
+#endif
 #if AUX_QUEUE
     if (n==35 && size>=sizeof(aux)) {
         if (!aux.stage && report.stage==4 && profile.stage==3) aux_cycle();
@@ -227,6 +246,11 @@ int positron(struct service *api,u32 op,u32 n,u8 *dst,u32 size) {
         if (report.stage==5 && station.stage) clear_receive();
 #elif AUX_QUEUE
         if (report.stage==5 && aux.stage) clear_receive();
+#elif JOIN
+        if (report.stage==5 && link_test.stage) {
+            clear_receive();
+            for (u32 i=0;i<512;i++) p[EXTRA+CMD][i]=0;
+        }
 #endif
 #if PAGED
         if (report.stage==5 && paging.mapped) {

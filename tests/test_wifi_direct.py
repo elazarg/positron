@@ -1,17 +1,19 @@
-"""ThinkPad group lifetime, protected client and passive Predator checks."""
+"""ThinkPad group lifetime, protected client and Predator station checks."""
 
 import json
 import subprocess
 import tempfile
 import unittest
+from hashlib import sha256
 from pathlib import Path
 from unittest.mock import Mock, call, patch
 
 from bench import wifi_beacon as beacon
 from bench import wifi_direct as direct
+from bench import wifi_join as join
 from bench import wifi_load as load
 from bench import wifi_probe
-from tools import touch_observer
+from tools import live_x86, touch_observer
 
 INFO = """Interface pos-direct
     addr 02:00:00:11:22:33
@@ -129,6 +131,63 @@ class Group(unittest.TestCase):
         self.assertFalse(direct.authorized("authenticated: yes\n authorized: no"))
         self.assertTrue(direct.authorized("Station\n  authorized:\tyes\n"))
         self.assertFalse(direct.authorized("unauthorized: yes"))
+        sample = (
+            "Station private\n authenticated: yes\n associated: yes\n authorized: no\n"
+        )
+        self.assertEqual(
+            direct.port_counts(sample * 2 + "unauthorized: yes"),
+            {"authenticated": 2, "associated": 2, "authorized": 0},
+        )
+
+    @patch.object(direct, "run")
+    def test_local_group_invitation(self, run):
+        info = INFO + "    ifindex 8\n"
+        allowed = "* 2412 MHz [1] (20 dBm)"
+        region = "country IL: DFS-ETSI"
+        run.side_effect = [info, allowed, region]
+        peer = join.group()
+        self.assertEqual(
+            peer, (bytes.fromhex("020000112233"), b"DIRECT-12345678-POSITRON", 8)
+        )
+        for field, old, new in (
+            (0, "P2P-GO", "managed"),
+            (0, "2412", "5180"),
+            (0, "20 MHz", "40 MHz"),
+            (0, "POSITRON", "other"),
+            (0, "02:", "01:"),
+            (0, "ifindex", "unknown"),
+            (1, "dBm)", "dBm) (no IR)"),
+            (2, "IL", "00"),
+        ):
+            fields = [info, allowed, region]
+            fields[field] = fields[field].replace(old, new)
+            run.side_effect = fields
+            with self.assertRaises(ValueError):
+                join.group()
+
+        header = live_x86.HEADER
+        code = b"test" + join.MARKER
+        raw = (
+            header.pack(b"TEST", join.VERSION, len(code), 0, 0, sha256(code).digest())
+            + code
+        )
+        with self.assertRaises(ValueError):
+            join.bind(raw, peer, "associate")
+        with patch.object(join, "TEMPLATE", sha256(raw[: header.size]).hexdigest()):
+            with self.assertRaises(ValueError):
+                join.bind(raw[:-1], peer, "associate")
+            for mode in join.MODES:
+                self.assertEqual(join.bind(raw, None, mode)[-40:], bytes(40))
+                bound = join.bind(raw, peer, mode)
+                self.assertEqual(
+                    bound[-40:-30],
+                    bytes([1, mode == "associate-control", 0, 0]) + peer[0],
+                )
+                self.assertEqual(bound[-30], 2)
+                self.assertEqual(bound[-24:], peer[1])
+                self.assertEqual(
+                    header.unpack_from(bound)[-1], sha256(bound[header.size :]).digest()
+                )
 
     @patch.object(direct, "ours", return_value=True)
     @patch.object(direct, "uplink")
@@ -148,6 +207,36 @@ class Group(unittest.TestCase):
             self.assertRaisesRegex(ValueError, "channel 1"),
         ):
             direct.serve("8", uplink.return_value, proc, None, {}, False)
+
+    @patch.object(direct, "ours", return_value=True)
+    @patch.object(direct, "uplink", return_value=("1", "6"))
+    @patch.object(direct, "run")
+    @patch.object(direct, "events", return_value=["AP-ENABLED"])
+    @patch("builtins.print")
+    def test_session_spans_ten_minutes_and_ends_with_operator(
+        self, _, events, run, uplink, ours
+    ):
+        proc = Mock()
+        proc.poll.return_value = None
+        for stop in ("stop\n", ""):
+            run.side_effect = [INFO, "associated: no", INFO, "associated: yes"]
+            record = {"samples": 0}
+            with (
+                patch.object(direct.time, "monotonic", side_effect=[0, 0, 601]),
+                patch.object(
+                    direct.select, "select", side_effect=[([], [], []), ([1], [], [])]
+                ),
+                patch.object(direct.sys, "stdin") as stream,
+            ):
+                stream.readline.return_value = stop
+                direct.serve(
+                    "8", uplink.return_value, proc, None, record, False, session=True
+                )
+                stream.readline.assert_called_once()
+            self.assertEqual(record["active_ms"], 601000)
+            self.assertEqual(
+                [p["counts"]["associated"] for p in record["ports"]], [0, 1]
+            )
 
     @patch.object(direct, "ours", return_value=True)
     @patch.object(direct, "uplink", return_value=("1", "6"))
@@ -212,10 +301,13 @@ class Group(unittest.TestCase):
             self.assertTrue(load.profile_ack(report["profile"]))
             self.assertEqual(report["profile"]["channel_1"], 0x34B)
             state, title, evidence, _ = load.outcome(row, False)
-            self.assertEqual(
-                state, "failed" if report["build"]["trial"] in failures else "passed"
-            )
+            version = report["build"]["trial"]
+            failed = version in failures or (version, row["mode"]) in failures
+            self.assertEqual(state, "failed" if failed else "passed")
             self.assertEqual(row["card"]["state"], state.upper())
+            if row["mode"] == "associate" and (version < 58 or version == 59):
+                # Earlier runs used a generic failure card.
+                title, evidence = "Association test", "Offline"
             self.assertEqual(row["card"]["now"], title.upper())
             self.assertEqual(row["card"]["evidence"], evidence.upper())
         cache = data["final_cache"]
@@ -312,3 +404,132 @@ class Group(unittest.TestCase):
                 self.assertFalse(load.aux_ack(result | {field: 8}))
             for field in ("error", "faults", "cause", "lmac_error", "umac_error"):
                 self.assertFalse(load.aux_ack(result | {field: 1 << 25}))
+
+    def test_association_evidence(self):
+        data = json.loads(
+            (
+                wifi_probe.RESULTS / "x86-touch/wifi-association-physical.json"
+            ).read_text()
+        )
+        self.check_radio_runs(
+            data,
+            failures={51, 58, (59, "associate")}
+            | {(n, "associate") for n in range(52, 58)},
+        )
+        self.assertEqual(len(data["owners"]), 2)
+        for owner in data["owners"]:
+            self.assertTrue(
+                owner["clean"] and owner["uplink_continuous"] and owner["uplink_after"]
+            )
+            self.assertEqual(owner["events"], ["AP-ENABLED"])
+            self.assertEqual(
+                owner["ports"][0], {"ms": 0, "counts": direct.port_counts("")}
+            )
+            self.assertEqual(owner["ports"][-1]["counts"], direct.port_counts(""))
+        short, session = data["owners"]
+        self.assertEqual(len(short["ports"]), 1)
+        self.assertGreater(session["active_ms"], 600000)
+        self.assertEqual(
+            [p["counts"] for p in session["ports"][1::2]],
+            [{"authenticated": 1, "associated": 1, "authorized": 0}] * 2,
+        )
+        rows = data["runs"]
+        self.assertEqual(
+            [r["load"]["build"]["trial"] for r in rows],
+            [51, 52, 52, 53, 53, 54, 55, 55, 56, 57, 58, 59, 59, 60, 60],
+        )
+        self.assertEqual(rows[0]["load"]["join"]["replies"], 8)
+        for row in rows[1:]:
+            result = row["load"]["join"]
+            self.assertTrue(result["same_group"])
+            self.assertEqual(
+                (result["replies"], result["matched"], result["started"]), (9, 1, 1)
+            )
+            if row["mode"] == "associate-control":
+                self.assertEqual((result["tx"], result["rd"], result["wr"]), (0, 0, 0))
+                if row["load"]["build"]["trial"] == 58:
+                    self.assertEqual(
+                        (result["idle_us"], result["lmac"], result["scratch"]),
+                        (199562, 0x34, 0),
+                    )
+                    self.assertFalse(result["passed"])
+                else:
+                    self.assertTrue(result["passed"])
+                continue
+            if row["load"]["build"]["trial"] == join.VERSION:
+                self.assertTrue(result["passed"] and join.passed(result, row["mode"]))
+                self.assertEqual(
+                    (result["tx_done"], result["assoc"], result["aid"]), (2, 1, 1)
+                )
+                self.assertEqual(result["eapol"], 0)
+                continue
+            if row["load"]["build"]["trial"] == 59:
+                self.assertFalse(result["passed"])
+                self.assertEqual(
+                    (result["tx_done"], result["tx_status"], result["scratch"]),
+                    (1, 0x83, 2),
+                )
+                self.assertEqual(
+                    (result["rd"], result["wr"], result["lmac"]), (1, 1, 0)
+                )
+                continue
+            self.assertFalse(join.passed(result, row["mode"]) or result["passed"])
+            self.assertEqual((result["tx"], result["rd"], result["wr"]), (1, 0, 1))
+            self.assertEqual(
+                (result["auth"], result["assoc"], result["tx_done"]), (0, 0, 0)
+            )
+            self.assertEqual((result["lmac"], result["umac"]), (0x34, 0x20000070))
+            self.assertTrue(result["cause"] & (1 << 25))
+            self.assertEqual(result["faults"], 0)
+            if "at_us" in result:
+                self.assertEqual((result["scratch"], result["dma_error"]), (1, 0))
+                self.assertLess(abs(200000 - result["at_us"]), 5000)
+        for row in rows[-2:]:
+            self.assertEqual(
+                row["load"]["build"]["template_header_sha256"], join.TEMPLATE
+            )
+        control = rows[11]["load"]["join"]
+        self.assertTrue(join.passed(control, "associate-control"))
+        self.assertFalse(
+            join.passed(control | {"idle_us": 249999}, "associate-control")
+        )
+        # Only synthetic replies exercise the successful path.
+        ok = control | {
+            "stage": 5,
+            "control": 0,
+            "tx": 2,
+            "tx_done": 2,
+            "rd": 2,
+            "wr": 2,
+            "tx_length": 44,
+            "tx_status": 1,
+            "auth": 1,
+            "assoc": 1,
+            "aid": 1,
+            "idle_us": 0,
+        }
+        self.assertTrue(join.passed(ok, "associate"))
+        for field in (
+            "tx_done",
+            "matched",
+            "same_group",
+            "power",
+            "started",
+            "assoc",
+            "auth",
+            "aid",
+            "tx_length",
+            "tx_status",
+        ):
+            self.assertFalse(join.passed(ok | {field: 0}, "associate"))
+        for field in (
+            "faults",
+            "dma_error",
+            "ended",
+            "lmac",
+            "umac",
+            "error",
+            "control",
+        ):
+            self.assertFalse(join.passed(ok | {field: 1}, "associate"))
+        self.assertFalse(join.passed(ok | {"aid": 2008}, "associate"))

@@ -56,6 +56,10 @@ static u32 phy_descriptor(u32 n) {
         c[2]=0x105a5a; /* GET_CURRENT, ZZ */
         for (u32 i=3;i<9;i++) c[i]=0;
 #endif
+#if JOIN
+    } else if (n>=16 && n<=24) {
+        op=join_command(c+2,n,&size);
+#endif
 #if AUX_QUEUE
     } else if (n>=16 && n<=20) {
         op=aux_command(c+2,n,&size);
@@ -94,7 +98,30 @@ static int phy_ready(void) {
 static int phy_receive(u32 expected_reply) {
     u64 start=ticks();
     int ack=0;
-#if BEACON
+#if JOIN
+    u64 limit=(expected_reply ? 200 : 300)*tick, matched_at=0;
+    while (ticks()-start<limit) {
+        if (!expected_reply) {
+            if (csr[INTA]&(1u<<25)) {
+                scheduling.at_us=(ticks()-start)*1000/tick;
+                return 16;
+            }
+            if (link_test.ended) return 14;
+            if (!link_test.tx && link_test.started && link_test.matched) {
+                if (!link_test.control) return 0;
+                /* Hold the same queue idle past the observed 200 ms watchdog. */
+                if (!matched_at) {
+                    matched_at=ticks();
+                    limit=matched_at-start+300*tick;
+                }
+                scheduling.idle_us=(ticks()-matched_at)*1000/tick;
+                if (scheduling.idle_us>=250000) return 0;
+            }
+            if (link_test.tx && link_test.tx_done==link_test.tx &&
+                (link_test.tx_status!=1 || (link_test.tx==1 ? link_test.auth : link_test.assoc)))
+                return 0;
+        }
+#elif BEACON
     u64 limit=200*tick;
     if (expected_reply==0x11000d) limit=400*tick;
     while (ticks()-start<limit) {
@@ -117,9 +144,19 @@ static int phy_receive(u32 expected_reply) {
                 if (!beacon_event(h,r+at/4+2,len-4)) return 7;
             } else
 #endif
+#if JOIN
+            if (h>>31 || (h&0xfeff)==0x1c) {
+                if (!join_notice(h,r+at/4+2,len-4)) return 15;
+                phy.events++;
+            }
+#else
             if (h>>31) phy.events++;
+#endif
             else {
-#if AUX_QUEUE
+#if JOIN
+                if (!expected_reply || ack || (expected_reply==0x100500 ? h : h&~0x100u)!=expected_reply) return 4;
+                if (expected_reply>>16>=16 && !join_reply(expected_reply,r+at/4+2,len-4)) return 9;
+#elif AUX_QUEUE
                 if (ack || (expected_reply==0x100500 ? h : h&~0x100u)!=expected_reply) return 4;
                 if (expected_reply>>16>=16 && !aux_reply(expected_reply,r+at/4+2,len-4)) return 9;
 #else

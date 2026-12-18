@@ -2,10 +2,12 @@
  * Linux v6.12 iwlwifi fw/api/{context,phy-ctxt,mac,binding}.h.
  * The pinned file advertises command versions 2, 4, 1 and capability
  * 48 (eight-byte channel info), without 39 (CDB binding). */
+#if !JOIN
 static struct {
     u32 stage, sent, replies, error, faults, cause, elapsed_us;
     u32 bound, unbound, last, lmac_error, umac_error;
 } station;
+#endif
 
 /* Add PHY 0, MAC 0, binding 0. Release them in reverse order. */
 static u32 station_command(volatile u32 *b,u32 n,u32 *size) {
@@ -46,6 +48,7 @@ static u32 station_command(volatile u32 *b,u32 n,u32 *size) {
 
 /* A binding reply has a separate firmware status. A matching sequence
  * number alone says nothing about whether the binding was installed. */
+#if !JOIN
 static int binding_reply(u32 reply,const volatile u32 *data,u32 bytes) {
     if (bytes!=4 || data[0]) return 0;
     if (reply==0x12002b) station.bound=1;
@@ -53,3 +56,4 @@ static int binding_reply(u32 reply,const volatile u32 *data,u32 bytes) {
     else return 0;
     return 1;
 }
+#endif

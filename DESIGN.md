@@ -391,6 +391,22 @@ traffic identifier on both enable and disable. Read the active bit
 and both pointers directly. A successful empty queue test says
 nothing about frame delivery.
 
+The ThinkPad owns one group for a testing session. Reuse it across
+Predator resets so the operator can observe both sides without asking
+Linux to create an interface for each trial. The experimental helper
+exits on request, EOF or timeout. A future operator service should own
+this lifetime and reconnect a returning peer within the same session.
+Bluetooth remains available when the group ends.
+
+The [association trial](bench/WIFI.md#direct-association) binds a signed
+program to the current group and a fresh station address. Both addresses
+and the group name are public over the air. The program carries no key.
+Check the radio's transmit completions and the peer's replies separately.
+The owner reports only counts of authenticated, associated and authorized
+stations. An 802.11 Open System exchange can succeed before either side
+has proved possession of the WPA2 key. Keep the dashboard offline until
+the operator can verify an authenticated application exchange.
+
 **Direct Bluetooth experiment.** The [shared x86 image](gate/x86/ble/README.md)
 tests how little machinery can support repeated program changes over one
 physical link. The loader reads optional local radio inputs and measures

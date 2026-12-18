@@ -2,9 +2,13 @@
 
 ## Current status and immediate goal
 
-**The Predator heard the ThinkPad directly on channel 1. Its Wi-Fi
-is still offline.** A separate client joined the ThinkPad's protected
-group. The Predator tested an [unassociated station](#unassociated-station)
+**Both laptops confirmed direct association on channel 1. Wi-Fi
+is still offline.** The [Predator](#direct-association) sent its first
+two Wi-Fi management requests and received successful replies. The
+ThinkPad counted an associated station with its data port closed.
+WPA2 authorization and an operator round trip remain open. A separate
+client had previously joined the protected group.
+The Predator tested an [unassociated station](#unassociated-station)
 and opened and closed an [empty transmit queue](#empty-transmit-queue).
 The [direct test](#direct-thinkpad-group) matched the ThinkPad twice
 with a negative control in between. The earlier
@@ -143,10 +147,11 @@ recorded cycles with zero retries.
 5. With the page writable the unit recorded no fault. The radio left
    one changed word in the page, at offset 12.
 
-**Next radio task.** Prepare a peer-specific management queue
-for the [direct group](#direct-thinkpad-group) and verify the first
-exchange from both ends. Keep Bluetooth
-as the control link. Check the radio disable state,
+**Next radio task.** Complete the WPA2 handshake with the ThinkPad.
+Verify authorization on both sides before carrying operator traffic.
+The current Bluetooth delivery of signed programs is visible over
+the air. Keep private Wi-Fi keys out of those programs and reports.
+Keep Bluetooth as the control link. Check the radio disable state,
 the local rules, current firmware profile and intended peer before
 any transmission. Retiring the pages of running
 firmware remains untested. The new USB boot repeated ALIVE and the first command with
@@ -1382,6 +1387,10 @@ In a second terminal, use the [verified session and cache](#repeat-the-trials)
 with exclusive Bluetooth control. Check each report before continuing.
 Each run takes about a minute. Type `stop` in the first terminal when
 done. The group also stops on EOF or after ten minutes.
+For a series of experiments that could take longer, replace `--hold`
+with `--session`. This keeps the same interface, group and key for the
+operator's lifetime. Type `stop` or close standard input to release them.
+The uplink, channel and ownership checks remain active in both modes.
 
 ```sh
 uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_load --session "$session" --direct --progress
@@ -1486,3 +1495,62 @@ status 1, five replies and no firmware or remapping errors. Check
 `load.aux.passed`, inactive then active then inactive status, zero
 read and write pointers at the active sample, confirmed reset,
 translation off and dashboard restoration. See the [hardware record](results/WIFI-INIT.md#empty-transmit-queue).
+
+### Direct association
+
+Use one [ThinkPad group](#direct-thinkpad-group) for the entire test.
+The Predator resets the radio after every attempt. The group stays up
+across those resets so Linux can independently report changes in station
+state. Stop the helper at the end to release the extra interface and
+discard the unused group key.
+
+On the measured pair in Israel, start the owner as follows.
+
+```sh
+pkexec --disable-internal-agent /usr/bin/python3 -I -S "$PWD/bench/wifi_direct.py" --session
+```
+
+Allow no other clients during the test. Wait for 2412 MHz and zero
+stations. Use the [verified cache and Bluetooth session](#repeat-the-trials).
+Check the first result before running the second command.
+
+```sh
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_load --session "$session" --associate-control --progress
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_load --session "$session" --associate --progress
+```
+
+The [controller](wifi_join.py) checks the local owner role, address,
+name, interface index, channel width and regulatory settings before
+signing and again after rollback. The signed trial carries public group
+information and a random local address. Its Bluetooth delivery does
+not provide confidentiality. Guest runs get an invalid invitation.
+The [station](wifi_join.h) checks the firmware profile, radio enable
+state and the owner's beacon on channel 1. It requires matching
+addresses, name, interval, channel and RSN settings for CCMP and PSK.
+These checks select the intended network. A beacon cannot prove identity.
+
+The [trial](wifi_join_run.h) configures one peer and management queue 5.
+It requests a 5 dBm limit and waits for the firmware to start an
+association interval. The control leaves both pointers at zero and
+continues receiving for 250 ms after confirming the beacon.
+Run the active test only after the control passes. It submits one
+Open System authentication request and, only on success, one
+association request. Each needs its own firmware
+completion and a reply addressed to this station. No application data,
+keys or arbitrary frame input are involved. The trial clears receive
+buffers and command scratch space after the device confirms its stop.
+
+Check `load.join.passed`, both shutdowns and the restored dashboard.
+The `auth` and `assoc` fields encode a received status plus one, with
+zero for no reply. Successful association also requires a valid station
+ID. Check the owner's separate counts for association and authorization.
+The helper samples about four times a second and may miss short changes.
+Type `stop` when finished and check cleanup and uplink continuity.
+See the [hardware record](results/WIFI-INIT.md#direct-association).
+
+The command layouts and sequence follow Linux v6.12 iwlwifi's
+[power limit](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/mvm/mac80211.c#L1477-L1529),
+[management queue](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/mvm/sta.c#L1330-L1465),
+[association interval](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/mvm/time-event.c#L649-L701),
+[transmit command](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/fw/api/tx.h#L224-L252)
+and [PCIe descriptors](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/pcie/tx.c#L2170-L2231).

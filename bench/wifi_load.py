@@ -15,6 +15,7 @@ regulatory cache reads. --calibrate also requests INIT calibration.
 --direct and --direct-control use the ThinkPad's group owner on channel 1.
 --station adds and removes an unassociated station without sending a frame.
 --aux configures and closes an empty auxiliary transmit queue.
+--associate and --associate-control test the temporary ThinkPad group.
 """
 
 import asyncio
@@ -25,6 +26,7 @@ from pathlib import Path
 
 from bench import wifi_beacon as beacon
 from bench import wifi_board as board
+from bench import wifi_join as join
 from bench import wifi_wake as wake
 from bench.operator.progress import Progress
 from bench.x86_ble import check
@@ -35,7 +37,7 @@ PHY_SHA = "c126909fef340010c2037b038ce27fef00497dd79fa2c203e098e0ee1dc811aa"
 PROFILE_SHA = "7e53fee982d4f60daff32125cd8b43abdfabec8630893127df8a6efa9a749d40"
 STATION_SHA = "83c05cd283245e74216ae81aa521dc6d04c4c0d749cf95c237cfe2bbc9b8698a"
 AUX_SHA = "2fbcdc0bfe87b7df0962fccef1fef31750839042ef39d535767b84811cce68d2"
-CHANNEL_ONE = ("station", "aux", *beacon.DIRECT)
+CHANNEL_ONE = ("station", "aux", *beacon.DIRECT, *join.MODES)
 PROFILE = ("profile", *CHANNEL_ONE, *beacon.ROUTER)
 APPLY_PHY = ("phy", *PROFILE)
 PAGED = ("paging", *APPLY_PHY)
@@ -530,6 +532,8 @@ async def feed(op, physical, mode=None, partial=None):
     idle = load((await op.request(offset=24)).data)
     if not physical:
         check(idle["stage"] == 0, f"Acted without a radio {idle}")
+        if mode in join.MODES:
+            check(not any((await join.report(op)).values()), "Acted without a radio")
         if mode == "aux":
             check(not any((await aux_report(op)).values()), "Acted without a radio")
         if mode == "station":
@@ -578,6 +582,8 @@ async def feed(op, physical, mode=None, partial=None):
                     result["profile"] = flags | {"passed": profile_ack(flags)}
                     if mode in beacon.MODES and result["profile"]["passed"]:
                         result["beacon"] = await beacon.report(op)
+                    if mode in join.MODES and result["profile"]["passed"]:
+                        result["join"] = await join.report(op)
                     if mode == "station" and result["profile"]["passed"]:
                         reply = await station_report(op)
                         result["station"] = reply | {"passed": station_ack(reply)}
@@ -675,6 +681,7 @@ async def cycle(tmp, op, key, platform, bare, mode):
         version, expected = {
             **dict.fromkeys(beacon.ROUTER, (45, beacon.TEMPLATE)),
             **dict.fromkeys(beacon.DIRECT, (46, beacon.DIRECT_TEMPLATE)),
+            **dict.fromkeys(join.MODES, (join.VERSION, join.TEMPLATE)),
             "aux": (50, AUX_SHA),
             "station": (47, STATION_SHA),
             "profile": (41, PROFILE_SHA),
@@ -698,6 +705,13 @@ async def cycle(tmp, op, key, platform, bare, mode):
             headers += ("wifi_station.h",)
         if mode == "aux":
             headers += ("wifi_aux.h",)
+        if mode in join.MODES:
+            headers += (
+                "wifi_aux.h",
+                "wifi_station.h",
+                "wifi_join.h",
+                "wifi_join_run.h",
+            )
     elif runtime:
         version, expected = 35, RUNTIME_SHA
         headers = ("wifi_runtime.h", "wifi_error.h")
@@ -715,6 +729,10 @@ async def cycle(tmp, op, key, platform, bare, mode):
         prior=prior,
         includes=(live, *(source.with_name(name) for name in headers)),
     )
+    if mode in join.MODES:
+        peer = join.group() if physical else None
+        firmware = join.bind(firmware, peer, mode)
+        meta["template_header_sha256"] = meta.pop("header_sha256")
     if mode in beacon.MODES:
         peer = beacon.peer_address(mode) if physical else bytes(6)
         firmware = beacon.bind(firmware, peer, mode)
@@ -784,6 +802,14 @@ async def cycle(tmp, op, key, platform, bare, mode):
         result["translation_off"] = True
         check(await board.ready(op) == prior, "Unexpected live state")
         result["restored"] = True
+        if mode in join.MODES and physical and "join" in result["load"]:
+            row = result["load"]["join"]
+            row["same_group"] = False
+            try:
+                row["same_group"] = peer == join.group()
+            except ValueError:
+                pass
+            row["passed"] = join.passed(row, mode)
         if mode in beacon.MODES and physical and "beacon" in result["load"]:
             row = result["load"]["beacon"]
             name = beacon.peer_field(mode)
@@ -844,6 +870,8 @@ def outcome(result, bare):
                     return beacon.outcome(
                         result["load"].get("beacon", {}), result["mode"]
                     )
+                if result["mode"] in join.MODES:
+                    return join.outcome(result["load"].get("join", {}), result["mode"])
                 if result["mode"] == "station":
                     station = result["load"].get("station", {})
                     if station.get("passed"):
@@ -963,6 +991,8 @@ async def run(args):
                 "profile": "Read radio profile",
                 "beacon": "Listen on ch 36",
                 "beacon-control": "Beacon control",
+                "associate-control": "Check direct peer",
+                "associate": "Join ThinkPad",
                 "aux": "Test empty TX queue",
                 "station": "Test station",
                 "direct": "Hear ThinkPad",
@@ -1012,6 +1042,20 @@ if __name__ == "__main__":
         action="store_const",
         const="calibrate",
         help="also configure antennas and collect INIT calibration results",
+    )
+    options.add_argument(
+        "--associate",
+        dest="mode",
+        action="store_const",
+        const="associate",
+        help="associate with the private ThinkPad group on channel 1",
+    )
+    options.add_argument(
+        "--associate-control",
+        dest="mode",
+        action="store_const",
+        const="associate-control",
+        help="confirm the local group without sending a connection request",
     )
     options.add_argument(
         "--aux",

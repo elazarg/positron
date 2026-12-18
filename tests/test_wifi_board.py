@@ -88,6 +88,7 @@ class Wifi(unittest.TestCase):
                 "wifi_direct.c",
                 "wifi_station.c",
                 "wifi_aux.c",
+                "wifi_join.c",
                 "wifi_init.c",
                 "wifi_inspect.c",
                 "wifi_off.c",

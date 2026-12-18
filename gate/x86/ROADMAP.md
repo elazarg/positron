@@ -49,8 +49,9 @@ bytes and handled 149 timeouts. The Predator later
 [answered ALIVE twice](../../bench/WIFI.md#the-firmwares-alive-message)
 and then [one read-only command](../../bench/WIFI.md#the-first-command).
 The [Wi-Fi card](../../bench/results/X86-BLE.md#wi-fi-card-and-pin)
-shows the last controller report. The Predator has received beacons
-but has yet to send a Wi-Fi frame.
+shows the last controller report. Both laptops confirmed
+[direct association](../../bench/results/WIFI-INIT.md#direct-association).
+The ThinkPad's protected data port stayed closed.
 
 1. **Prove the peer first.** Try a temporary 2.4 GHz
    [autonomous Wi-Fi Direct group](https://android.googlesource.com/platform/external/wpa_supplicant_8/+/refs/heads/main/wpa_supplicant/README-P2P)
@@ -72,7 +73,7 @@ but has yet to send a Wi-Fi frame.
    or a one-time preload on a prepared USB boot. The ordinary touch loader does
    not import the operator image's Wi-Fi file. Keep the code update path
    separate from bulk data. The largest Wi-Fi handoff
-   [measures 4,782 lines](../../bench/results/WIFI-INIT.md#generation-13-from-usb)
+   [measures 5,152 lines](../../bench/results/WIFI-INIT.md#generation-13-from-usb)
    on the USB boot. Keep reporting this cost while developing the link.
 3. **Prove recovery before letting the radio move data.** The
    [Predator survey](../../bench/WIFI.md#placing-every-function) placed
@@ -117,9 +118,12 @@ but has yet to send a Wi-Fi frame.
    and then the ThinkPad’s group while Bluetooth carried the test commands
    and results. The firmware then [bound and released a station](../../bench/WIFI.md#unassociated-station)
    twice and [tested an empty auxiliary queue](../../bench/WIFI.md#empty-transmit-queue).
-   Verify a full power-off repeat. Respect radio disable state
+   The Predator sent the two management requests and received
+   successful replies. Verify a full power-off repeat.
+   Respect radio disable state
    and permitted channels before transmission.
-5. **Send one useful message.** Associate with the protected lab group.
+5. **Send one useful message.** Complete the WPA2 handshake
+   with the ThinkPad and check authorization on both sides.
    Use a private application datagram over the local link, starting with
    one authenticated challenge and reply. No dependency on DHCP, TCP,
    Internet access or general network services. Establish separate
