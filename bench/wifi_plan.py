@@ -69,7 +69,7 @@ async def observe(tmp, op, key, platform, firmware=Path("/lib/firmware")):
         and digest == expected(image),
         "Unexpected startup trace",
     )
-    check(await board.touch.revision(op) == prior, "Unexpected revision")
+    check(await board.ready(op) == prior, "Unexpected revision")
     return {
         "platform": platform,
         "build": meta,

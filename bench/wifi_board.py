@@ -1,4 +1,4 @@
-"""Fixed, read-only radio and VT-d survey on the first live touch receiver."""
+"""Read-only radio and VT-d survey on the two measured touch receivers."""
 
 import argparse
 import asyncio
@@ -9,6 +9,7 @@ import time
 from hashlib import sha256
 from pathlib import Path
 
+from bench import touch_startup
 from bench.cockpit_focus import inspect
 from bench.predator_inventory import compile_trial, state
 from bench.touch_observer import dashboard
@@ -54,12 +55,14 @@ def template(tmp, source, version, expected, *, prior=None, includes=()):
     # Every live trial passes the authenticated predecessor from ready().
     if prior is None:
         prior = {"generation": 12, "digest": touch_observer.GEN12_SHA}
+    receiver = prior.get("receiver", touch_observer.SOURCE)
     raw, lines = compile_trial(
         tmp,
         source,
         version,
         includes=includes,
         dashboard_generation=prior["generation"],
+        wifi_receiver=receiver,
     )
     h = raw[: live_x86.HEADER.size]
     check(
@@ -67,7 +70,7 @@ def template(tmp, source, version, expected, *, prior=None, includes=()):
         "Unrecognized trial header " + sha256(h).hexdigest(),
     )
     return raw, {
-        "receiver": touch_observer.SOURCE,
+        "receiver": receiver,
         "dashboard_sha256": prior["digest"],
         "trial": version,
         "header_sha256": expected,
@@ -81,10 +84,12 @@ def signed(key, raw):
 
 
 async def ready(op):
-    check(await touch.identify(op) == touch_observer.SOURCE, "Wrong receiver")
+    receiver = await touch.identify(op)
+    check(receiver in touch_observer.DASHBOARD_RECEIVERS, "Wrong receiver")
     prior = await touch.revision(op)
     check(
         prior["generation"] in (12, 13)
+        and (receiver == touch_observer.SOURCE or prior["generation"] == 13)
         and prior["digest"] == touch_observer.BACKLIGHT_BUILDS[prior["generation"]]
         and prior["enabled"]
         and not (prior["trial"] or prior["staged"]),
@@ -94,7 +99,7 @@ async def ready(op):
     # non-final fragments. Never infer this from a cached characteristic.
     if getattr(op.transport, "can_stream", False):
         op.transport.stream = True
-    return prior
+    return {**prior, "receiver": receiver}
 
 
 async def trial(op, release, prior, page=24, collect=None):
@@ -152,7 +157,7 @@ async def observe(tmp, op, key, platform):
     check(
         survey["board"] == (1 if platform == "physical" else 2), "Unexpected platform"
     )
-    check(await touch.revision(op) == prior, "Unexpected live state")
+    check(await ready(op) == prior, "Unexpected live state")
     return {
         "platform": platform,
         "build": meta,
@@ -178,15 +183,13 @@ async def run(args, experiment=observe):
                     )
                 finally:
                     await link.close()
-        async with dashboard(tmp, args.accel, getattr(args, "dashboard", 12)) as (
-            _,
-            op,
-            capture,
-            press,
-            _,
-            _,
-            _,
-        ):
+        generation = getattr(args, "dashboard", 12)
+        guest = (
+            touch_startup.dashboard(tmp, args.accel)
+            if generation == "boot"
+            else dashboard(tmp, args.accel, generation)
+        )
+        async with guest as (_, op, capture, press, *_):
             press("2")
             press("tab")
             result = await experiment(tmp, op, tmp / "test.pem", args.accel)
@@ -207,10 +210,10 @@ def parser(description):
     group.add_argument("--session", type=Path)
     p.add_argument(
         "--dashboard",
-        type=int,
-        choices=(12, 13),
+        type=lambda value: value if value == "boot" else int(value),
+        choices=(12, 13, "boot"),
         default=13,
-        help="guest dashboard generation",
+        help="guest dashboard generation or the current USB boot image",
     )
     return p
 

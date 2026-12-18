@@ -7,6 +7,8 @@ mode and collects the radio's error tables instead. --command requests
 the cached NVM version. --no-kick configures the same queue but leaves
 the write pointer at zero. --settings continues through the PHY and
 regulatory cache reads. --calibrate also requests INIT calibration.
+--runtime follows calibration with a fresh ring and a runtime ALIVE check.
+--paging sends the paging layout. --phy also applies the calibration records.
 """
 
 import asyncio
@@ -20,7 +22,12 @@ from bench import wifi_wake as wake
 from bench.operator.progress import Progress
 from bench.x86_ble import check
 
-INIT_SHA = "59753bddf259d806ef3fd44f9fd5370a88cd82891a09c8abf5482c734c1a0fb2"
+INIT_SHA = "9e5b91d35e640e44c7893dcdcc6dfd43a8720001bd6c80bc96457869d4687c31"
+PAGING_SHA = "fe45cf50598a5f1b09e57786a7a67662b9744bc4258237cd7efb424c3d1618a8"
+PHY_SHA = "c126909fef340010c2037b038ce27fef00497dd79fa2c203e098e0ee1dc811aa"
+PAGED = ("paging", "phy")
+RUNTIME = ("runtime", *PAGED)
+RUNTIME_SHA = "88e327ebed6ddaf8e5a20e2c07bfa41367a14a9a01aa897ed3438c502e51aa58"
 CONTINUE = ("settings", "calibrate")
 RING_SHA = "e3deeef4cb64010f8eaf58b5444a3dc9ead14370bb16a28a7bdbe3e7c49b9ff1"
 LOAD_SHA = "e6a62ef6702ca26850b9cbd8c781f32e0a695bf7cc6d25a48cbe4029982e3ccf"
@@ -74,6 +81,7 @@ RFH = ["free_read", "used_write", "status", "free_write"]
 MORE = ["umac_pc", "lmac_pc", "power", "scheduler"]
 # Where the firmware file says its INIT image keeps the two tables.
 TABLES = {"lmac_error_table": "0046f3e0", "umac_error_table": "008800c4"}
+RUNTIME_TABLES = TABLES | {"lmac_error_table": "00813a30"}
 SECTIONS, POLLS, PAUSE = 9, 40, 0.1
 # What the firmware reports when the scheduler's mode was not set.
 STOPPED = {"lmac": "00001044", "umac": "20000070"}
@@ -244,12 +252,21 @@ def command_report(raw, mode):
     return row
 
 
-def alive(seen):
+def alive(seen, runtime=False):
+    tables = RUNTIME_TABLES if runtime else TABLES
     said = seen.get("message", {})
     return (
         said.get("kind") == "alive"
         and not seen["fault_status"]
-        and all(said[name] == at for name, at in TABLES.items())
+        and all(said[name] == at for name, at in tables.items())
+        and (
+            not runtime
+            or (
+                seen["section"] == 8
+                and seen["stage"] == 4
+                and said["firmware"] == "46.7e3e4b69"
+            )
+        )
     )
 
 
@@ -272,12 +289,18 @@ INIT_FIELDS = [
     "ignored",
     "valid24",
     "active24",
+    "papd",
+    "tx_power",
+    "largest",
+    "packed",
 ]
 
 
 async def init_report(op, page):
     data = (await op.request(offset=page)).data
-    return dict(zip(INIT_FIELDS, struct.unpack("<18I", data), strict=True))
+    return dict(
+        zip(INIT_FIELDS, struct.unpack(f"<{len(INIT_FIELDS)}I", data), strict=True)
+    )
 
 
 async def finish_init(op, physical, mode, trial):
@@ -312,7 +335,7 @@ async def finish_init(op, physical, mode, trial):
                     row["complete"] == 1
                     and row["sections"] == 0x36
                     and row["records"] >= 4
-                    and 0 < row["stored"] <= 16384
+                    and 0 < row["stored"] <= 14 * 4096
                 )
             )
         )
@@ -324,17 +347,77 @@ async def finish_init(op, physical, mode, trial):
     trial["passed"] = passed and not trial["stop"]["faults"]
 
 
+async def page_report(op):
+    names = (
+        "stage",
+        "mapped",
+        "flags",
+        "before",
+        "after",
+        "header",
+        "length",
+        "faults",
+        "elapsed_us",
+        "restored",
+    )
+    raw = (await op.request(offset=30)).data
+    return dict(zip(names, struct.unpack("<10I", raw), strict=True))
+
+
+def page_ack(row):
+    return (
+        row["stage"] == 4
+        and row["mapped"] == row["restored"] == 1
+        and row["flags"] == 0x303
+        and row["before"] == 1
+        and 2 <= row["after"] <= 8
+        and row["header"] in (0x4F, 0x14F)
+        and 4 <= row["length"] <= 4092
+        and not row["faults"]
+    )
+
+
+async def phy_report(op):
+    names = (
+        "stage",
+        "sent",
+        "replies",
+        "consumed",
+        "last",
+        "error",
+        "faults",
+        "events",
+        "bytes",
+    )
+    data = (await op.request(offset=31)).data
+    return dict(zip(names, struct.unpack("<9I", data), strict=True))
+
+
+def phy_ack(row):
+    return (
+        row["stage"] == 3
+        and row["sent"] == row["replies"] == 13
+        and row["bytes"] == 24748
+        and not (row["error"] or row["faults"])
+    )
+
+
 async def feed(op, physical, mode=None, partial=None):
     # A caller's dictionary keeps what was collected if the cycle stops.
     result = {} if partial is None else partial
     handoff = False
+    runtime = mode in RUNTIME
     continuing = mode in CONTINUE
     if continuing:
         mode = "command"
     idle = load((await op.request(offset=24)).data)
     if not physical:
         check(idle["stage"] == 0, f"Acted without a radio {idle}")
-        if mode:
+        if mode == "phy":
+            check(not any((await phy_report(op)).values()), "Acted without a radio")
+        if mode in PAGED:
+            check(not any((await page_report(op)).values()), "Acted without a radio")
+        if mode and not runtime:
             for page in (30, 31):
                 check(
                     (await op.request(offset=page)).data == bytes(84),
@@ -355,11 +438,16 @@ async def feed(op, physical, mode=None, partial=None):
             if seen["closed"]:
                 break
         result |= {"loaded": loaded, "polls": polls, "trail": trail, "seen": seen}
-        if not mode and loaded["stage"] == 4 and not seen["closed"]:
+        if (not mode or runtime) and loaded["stage"] == 4 and not seen["closed"]:
             result["error"] = why((await op.request(offset=28)).data)
         if seen["closed"] > 1:
             result["second"] = header((await op.request(offset=29)).data)
-        if mode and alive(seen) and seen["closed"] == 2:
+        if mode in PAGED and alive(seen, True) and seen["closed"] == 1:
+            result["paging"] = await page_report(op)
+            if mode == "phy" and result["paging"]["stage"] == 4:
+                reply = await phy_report(op)
+                result["phy"] = reply | {"passed": phy_ack(reply)}
+        if mode and not runtime and alive(seen) and seen["closed"] == 2:
             page = 30 if mode == "command" else 31
             result["command"] = command_report(
                 (await op.request(offset=page)).data, mode
@@ -378,6 +466,9 @@ async def feed(op, physical, mode=None, partial=None):
     finally:
         if not handoff:
             await stop_loader(op, idle)
+            if "paging" in result:
+                row = await page_report(op)
+                result["paging"] = row | {"passed": page_ack(row)}
 
 
 async def stop_loader(op, idle):
@@ -390,15 +481,47 @@ async def stop_loader(op, idle):
 
 
 async def observe(tmp, op, key, platform, bare=False, mode=None):
+    if mode not in RUNTIME:
+        return await cycle(tmp, op, key, platform, bare, mode)
+    check(not bare, "Need a normal calibration before runtime")
+    calibration = await cycle(tmp, op, key, platform, False, "calibrate")
+    init = calibration.get("init", {})
+    if platform == "physical" and not (
+        init.get("passed")
+        and calibration["stop_confirmed"]
+        and calibration["translation_off"]
+        and calibration["restored"]
+    ):
+        return calibration | {"runtime_skipped": True}
+    if platform == "physical" and mode == "phy":
+        stop = init["stop"]
+        if (
+            stop["chains"],
+            stop["records"],
+            stop["stored"],
+            stop["papd"],
+            stop["tx_power"],
+        ) != (0x33, 11, 24748, 1, 255):
+            return calibration | {"runtime_skipped": True}
+    try:
+        result = await cycle(tmp, op, key, platform, False, mode)
+    except Unfinished as error:
+        error.partial["calibration"] = calibration
+        raise
+    return result | {"calibration": calibration}
+
+
+async def cycle(tmp, op, key, platform, bare, mode):
     source = Path(__file__)
     physical = platform == "physical"
+    runtime = mode in RUNTIME
     live = source.with_name("wifi_live.h")
     prior = await board.ready(op)
     if mode:
         check(
             prior["generation"] == 13
             and not bare
-            and mode in ("command", "no-kick", *CONTINUE),
+            and mode in ("command", "no-kick", *RUNTIME, *CONTINUE),
             "Need generation 13 and a normal INIT load",
         )
     queues = (source.with_name("wifi_queues.h"),) if mode else ()
@@ -411,23 +534,39 @@ async def observe(tmp, op, key, platform, bare=False, mode=None):
         prior=prior,
         includes=(live, source.with_name("wifi_radio.h"), *queues),
     )
+    if mode in PAGED:
+        version, expected = (40, PHY_SHA) if mode == "phy" else (38, PAGING_SHA)
+        headers = (
+            "wifi_runtime.h",
+            "wifi_error.h",
+            "wifi_queues.h",
+            "wifi_scheduler.h",
+            "wifi_paging.h",
+        )
+        if mode == "phy":
+            headers += ("wifi_phy.h",)
+    elif runtime:
+        version, expected = 35, RUNTIME_SHA
+        headers = ("wifi_runtime.h", "wifi_error.h")
+    elif mode:
+        version, expected = 31, COMMAND_SHA
+        headers = ("wifi_queues.h", "wifi_send.h", "wifi_scheduler.h")
+    else:
+        version, expected = 27, LOAD_SHA
+        headers = ("wifi_error.h",)
     firmware, meta = board.template(
         tmp,
         source.with_suffix(".c"),
-        31 if mode else 27,
-        COMMAND_SHA if mode else LOAD_SHA,
+        version,
+        expected,
         prior=prior,
-        includes=(
-            live,
-            *queues,
-            source.with_name("wifi_send.h" if mode else "wifi_error.h"),
-        ),
+        includes=(live, *(source.with_name(name) for name in headers)),
     )
     if mode in CONTINUE:
         raw, init_meta = board.template(
             tmp,
             source.with_name("wifi_init.c"),
-            34,
+            39,
             INIT_SHA,
             prior=prior,
             includes=(live, *queues),
@@ -486,9 +625,15 @@ async def observe(tmp, op, key, platform, bare=False, mode=None):
         if not physical:
             check(wake.status(op) >> 31 == 0, "Unit still translating")
         result["translation_off"] = True
-        check(await board.touch.revision(op) == prior, "Unexpected live state")
+        check(await board.ready(op) == prior, "Unexpected live state")
         result["restored"] = True
-        result["view_selection_and_mouse_preserved"] = before == await board.state(op)
+        after = await board.state(op)
+        result["view_selection_and_mouse_preserved"] = before == after
+        if before != after:
+            names = ("frames", "edits", "performance", "pin", "held", "mouse_phase")
+            result["dashboard_changes"] = [
+                name for name, a, b in zip(names, before, after, strict=True) if a != b
+            ]
     except (ValueError, OSError, EOFError, struct.error) as error:
         # Whatever stopped the cycle, keep what the radio had already said.
         raise Unfinished(str(error), result) from error
@@ -501,7 +646,7 @@ async def observe(tmp, op, key, platform, bare=False, mode=None):
         }
     return result | {
         # ALIVE with no refused access, naming the tables the file names.
-        "alive": alive(seen),
+        "alive": alive(seen, runtime),
         "retries": op.retries,
     }
 
@@ -517,6 +662,29 @@ def outcome(result, bare):
         )
     if not result.get("stop_confirmed") or not result["translation_off"]:
         return ("unknown", "DMA shutdown", "Stop unverified", "Keep pages reserved")
+    if result.get("runtime_skipped"):
+        return ("blocked", "Runtime skipped", "Check calibration", "Inspect records")
+    if result.get("mode") == "phy":
+        if (
+            result["alive"]
+            and result["load"].get("paging", {}).get("passed")
+            and result["load"].get("phy", {}).get("passed")
+        ):
+            return (
+                "passed",
+                "PHY configured",
+                "13 replies. Offline.",
+                "Check RF policy",
+            )
+        return ("failed", "PHY setup", "Offline", "Inspect replies")
+    if result.get("mode") == "paging":
+        if result["alive"] and result["load"].get("paging", {}).get("passed"):
+            return ("passed", "Paging reply", "Runtime offline", "Check PHY records")
+        return ("failed", "Runtime paging", "Check cache and reply", "Inspect report")
+    if result.get("mode") == "runtime":
+        if result["alive"]:
+            return ("passed", "Runtime ALIVE", "Offline. Radio reset.", "Check paging")
+        return ("failed", "Runtime start", "No verified ALIVE", "Check load report")
     if "mode" in result:
         cmd = result["load"].get("command", {})
         if not cmd.get("passed"):
@@ -584,6 +752,9 @@ async def run(args):
                 "no-kick": "Queue control",
                 "settings": "Read settings",
                 "calibrate": "Calibrate radio",
+                "runtime": "INIT then runtime",
+                "paging": "Runtime paging",
+                "phy": "Apply calibration",
             }.get(mode, "Bare control" if args.bare else "INIT trial"),
             "Predator" if platform == "physical" else "Guest without radio",
             "Check DMA stop",
@@ -629,6 +800,27 @@ if __name__ == "__main__":
         action="store_const",
         const="calibrate",
         help="also configure antennas and collect INIT calibration results",
+    )
+    options.add_argument(
+        "--phy",
+        dest="mode",
+        action="store_const",
+        const="phy",
+        help="apply the complete calibration to the runtime after paging",
+    )
+    options.add_argument(
+        "--paging",
+        dest="mode",
+        action="store_const",
+        const="paging",
+        help="start runtime and send the signed image's paging layout",
+    )
+    options.add_argument(
+        "--runtime",
+        dest="mode",
+        action="store_const",
+        const="runtime",
+        help="calibrate, reset, then check for ALIVE from the runtime image",
     )
     options.add_argument(
         "--command",

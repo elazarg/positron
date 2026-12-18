@@ -1,4 +1,4 @@
-# Predator INIT continuation, 17 December 2026
+# Predator INIT and runtime, 17–18 December 2026
 
 Offline on Windows 11 x64 with Clang and LLD 21.1.8 (LLVM MinGW
 20251216) and CPython 3.13.6. The installed Windows adapter stayed up.
@@ -19,9 +19,11 @@ headers. Bytes below include the header and exclude the signature.
 | Settings and calibration | 34 | 3,544 | 3,968 |
 | Shutdown | 28 | 1,896 | 3,904 |
 
-To check the new header from the repository root with the receiver
+To check the current header from the repository root with the receiver
 toolchain, set `CLANG` and `LLD_LINK` to the compiler and COFF linker
-executables if needed. Run this in Python.
+executables if needed. Run this in Python. The example uses the new
+storage layout in version 39. Use commit `4e2ee71` and version 34 for
+the original replay.
 
 ```python
 from pathlib import Path
@@ -32,7 +34,7 @@ from tools import touch_observer
 prior = dict(generation=13, digest=touch_observer.BACKLIGHT_BUILDS[13])
 with TemporaryDirectory() as tmp:
     raw, meta = wifi_board.template(
-        Path(tmp), Path("bench/wifi_init.c"), 34, wifi_load.INIT_SHA,
+        Path(tmp), Path("bench/wifi_init.c"), 39, wifi_load.INIT_SHA,
         prior=prior, includes=(Path("bench/wifi_live.h"), Path("bench/wifi_queues.h")),
     )
     print(len(raw), meta)
@@ -74,14 +76,14 @@ using the original receiver and generation 13. Both modes in KVM and
 TCG restored the dashboard and turned translation off. Each published
 two Wi-Fi card edits with zero retries. The guests had no Intel radio.
 Each recorded zero INIT steps and `passed=false`. Only the shutdown and
-display paths ran to completion. No trial ran on the Predator.
+display paths ran to completion. Those four runs used only QEMU.
 
 The [current Predator boot](DISPLAYS.md#dashboard-on-the-predator)
 and these guests share a dashboard digest. Their receivers differ.
 The [original](x86-touch/physical13.json) costs 3,740 resident lines.
 The [USB build](x86-touch/dashboard-boot.json) costs 3,994 with the
 additional driver and startup code. Adding the same 260 lines for the
-loader and version read would raise the latter to 4,254. The 4,000-line
+loader and version read raised the latter to 4,254 before adding the runtime branch. The 4,000-line
 limit counts source code across the handoff. These figures say nothing
 about free memory. The [trial runner](../wifi_board.py) checks the
 receiver identity before accepting a dashboard for native Wi-Fi work.
@@ -96,3 +98,109 @@ for accel in kvm tcg; do
   python3 -m bench.wifi_load --accel "$accel" --calibrate --progress
 done
 ```
+
+
+## Generation 13 from USB
+
+The same receiver and dashboard as the [physical display check](DISPLAYS.md#dashboard-on-the-predator)
+ran the signed candidates. The locally rebuilt boot image matched the
+recorded SHA-256. The boot builder compares the receiver layout, including
+the scratch base, PCI accessor and firmware hash routine. The Wi-Fi runner
+checks the receiver ID and confirmed dashboard digest on entry and on
+return. The boot receiver accepts only the measured generation 13 in this
+runner. Generation 12 remains available with the original receiver.
+
+The USB build stays at 3,994 resident lines. For Wi-Fi experiments the
+controller records each source total even when it exceeds 4,000. The
+count includes conditional code in the shared loader source. The INIT
+loader still produces the same signed header. The 32 KiB bank, firmware
+digest, signed release check and automatic rollback remain in force.
+
+| USB trial | Version | Handoff lines |
+|---|---:|---:|
+| Board | 14 | 4,143 |
+| Cache | 15 | 4,065 |
+| Guard | 20 | 4,108 |
+| Ring | 30 | 4,207 |
+| INIT and version read | 31 | 4,301 |
+| Runtime startup | 35 | 4,224 |
+| Runtime with paging | 38 | 4,333 |
+| Settings and calibration | 39 | 4,247 |
+| Runtime with paging and PHY | 40 | 4,444 |
+| Shutdown | 28 | 4,158 |
+
+Counts above use the final source tree. The [hardware reports](x86-touch/wifi-boot-physical.json)
+give each count at the time of that run. Edits to conditional code
+can change the count without changing a given binary. The two final
+runs used version 39 for INIT records and 40 for runtime configuration.
+
+Repeat the [guest tests](x86-touch/wifi-boot-guests.json) with the ThinkPad toolchain and the pinned Intel
+file installed. In a guest `screen_checked` includes changing the view
+and checking the selected device after the trial.
+
+```sh
+for accel in kvm tcg; do
+  python3 -m bench.wifi_cache --dashboard boot --accel "$accel" --limit 2 --progress
+  for mode in no-kick command settings calibrate runtime paging phy; do
+    python3 -m bench.wifi_load --dashboard boot --accel "$accel" --"$mode" --progress
+  done
+done
+```
+
+The Predator started with zero matching blocks. All 47 blocks arrived in
+333.331 seconds with no retries. The Predator checked each digest and
+then the SHA-256 of all 1,519,568 bytes. The board reported 34 USB pages,
+two remapping units, two reserved regions and translation off. The radio
+and USB controller both use unit 2. The control left the command write
+pointer at zero and received no reply in 200 ms. Advancing the pointer
+returned version 0x1135 in 69 µs.
+
+## Physical results on 18 December
+
+The [13 physical runs](x86-touch/wifi-boot-physical.json) include six
+two-cycle tests, for 19 starts and stops. Reproduce the current sequence
+with the [control and command](../WIFI.md#repeat-the-trials), then
+[settings and calibration](../WIFI.md#continuing-init), [runtime](../WIFI.md#runtime-startup),
+[paging](../WIFI.md#runtime-paging) and [PHY setup](../WIFI.md#applying-calibration)
+on the same boot. Each radio run reports two dashboard edits. These
+are signed reports from the Predator and controller. No external
+receiver observed radio activity.
+
+| What changed | What the Predator reported |
+|---|---|
+| Settings | Both antenna masks were 3. The 512-byte regulatory read had bits 0–12 set in both stored 2.4 GHz masks. |
+| Original 16 KiB log, version 34 | The eighth calibration message was 3,092 bytes with only 904 bytes left. Seven records were saved before error 6. |
+| 56 KiB log, version 36 | INIT completed twice with ten records and 24,732 bytes. Type 4 was absent. |
+| Sixteen receive buffers, version 37 | Two runs returned ten records and one returned eleven. More buffers did not ensure a complete result. |
+| Eight buffers and the full frame parser, version 39 | Four out of four returned eleven records and 24,748 bytes, covering types 1, 2, 4 and 5. Three runs had a second frame in one buffer. |
+| Runtime firmware | All six starts reported ALIVE, with LMAC table 0x00813a30. The INIT table had been 0x0046f3e0. |
+| Paging | Five matched replies. The last two took 21,853 µs each. |
+| Applying calibration | Two runs sent and received 13 commands and replies each. Both replayed 24,748 bytes. No channel was selected. |
+
+The ten-record reports carried TX power groups 0–7 but no PAPD group.
+Two exploratory runs proceeded from that specific INIT completion to
+runtime ALIVE or paging. They retained `init.passed=false` and never
+applied incomplete calibration. Versions 36 and 37 are intermediate
+builds. Their reports and header digests are retained. The current
+runner requires a passing INIT before any physical runtime test.
+
+The corrected parser follows [the Intel driver's receive loop](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/pcie/rx.c#L1314-L1412).
+Each of the four complete sets held PAPD group 0 and TX power groups
+0 through 7. Both final runs acknowledged the antenna command, eleven
+records sent in type and group order and the runtime PHY configuration.
+In the first, the records occupied separate frames in separate buffers.
+In the second, two frames shared a buffer. The firmware cache passed its
+full hash check over a fresh Bluetooth connection.
+
+All 19 cycles reported a confirmed stop, translation off, the original
+dashboard digest and zero retries. One version 37 calibration cycle
+reported a changed dashboard state. That comparison did not record
+which field changed. The monitor saw the mouse go from phase 1 before
+the series to phase 4 on port 3 afterward. The cause and timing are
+unknown. The touchpad still reported ready. New runs record the names
+of changed fields.
+
+These are results from one USB boot. They do not establish which paged
+bytes the radio read, current channel permission, successful reception
+of a beacon, association, throughput or recovery from a hung device.
+No raw calibration records, private session data or firmware are included.

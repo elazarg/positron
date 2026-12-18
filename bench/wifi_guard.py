@@ -75,7 +75,7 @@ async def observe(tmp, op, key, platform, keep=False):
         op, board.signed(key, raw), prior, collect=lambda op: watch(op, keep)
     )
     check(seen["board"] == (1 if platform == "physical" else 2), "Unexpected platform")
-    check(await board.touch.revision(op) == prior, "Unexpected live state")
+    check(await board.ready(op) == prior, "Unexpected live state")
     result = {
         "platform": platform,
         "build": meta,

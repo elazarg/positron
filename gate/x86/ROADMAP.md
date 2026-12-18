@@ -69,8 +69,9 @@ shows the last controller report. No Wi-Fi traffic has been observed.
    matched across 47 resumable blocks. A new boot needs another transfer
    or a one-time preload on a prepared USB boot. The ordinary touch loader does
    not import the operator image's Wi-Fi file. Keep the code update path
-   separate from bulk data. The most expensive current handoff already
-   costs 4,000 of 4,000 lines.
+   separate from bulk data. The largest Wi-Fi handoff
+   [measures 4,444 lines](../../bench/results/WIFI-INIT.md#generation-13-from-usb)
+   on the USB boot. Keep reporting this cost while developing the link.
 3. **Prove recovery before letting the radio move data.** The
    [Predator survey](../../bench/WIFI.md#placing-every-function) placed
    Wi-Fi and 21 other PCI functions on one remapper. A
@@ -105,12 +106,11 @@ shows the last controller report. No Wi-Fi traffic has been observed.
    or a specific failure stage. Stop cleanly. Repeat across warm and cold
    boots. On 17 December the Predator's radio [answered ALIVE](../../bench/WIFI.md#the-firmwares-alive-message)
    twice on one warm boot and was reset each time. A third run omitted
-   one register write and read a specific firmware error. The cold
-   boot repeat is still owed. The firmware then [answered one command](../../bench/WIFI.md#the-first-command)
-   that reads four bytes of its stored settings. Run the
-   [settings and calibration trial](../../bench/WIFI.md#continuing-init)
-   on hardware. Follow with runtime firmware, radio controls and
-   passive reception of a known lab beacon. Respect radio disable state
+   one register write and read a specific firmware error. The firmware then [answered one command](../../bench/WIFI.md#the-first-command)
+   that reads four bytes of its stored settings. A later USB boot repeated
+   the command and [configured the runtime](../../bench/WIFI.md#applying-calibration)
+   twice. Verify a full power-off repeat. Check coexistence, radio
+   controls and passive reception of a known lab beacon. Respect radio disable state
    and the permitted channels before transmission.
 5. **Send one useful message.** Associate with the protected lab group.
    Use a private application datagram over the local link, starting with

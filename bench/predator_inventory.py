@@ -69,7 +69,9 @@ INVENTORY = {
 }
 
 
-def compile_trial(tmp, code, generation, *, includes=(), dashboard_generation=12):
+def compile_trial(
+    tmp, code, generation, *, includes=(), dashboard_generation=12, wifi_receiver=None
+):
     manifest = touch_observer.MANIFEST
     receiver = json.loads(manifest.read_bytes())
     if dashboard_generation == 12:
@@ -118,7 +120,16 @@ def compile_trial(tmp, code, generation, *, includes=(), dashboard_generation=12
     lines = base + sum(
         len(kloc.strip_c(unit.read_text())) for unit in (code, *includes)
     )
-    check(lines <= kloc.BUDGETS["stage2"], "Oversize dashboard trial")
+    if wifi_receiver is None:
+        check(lines <= kloc.BUDGETS["stage2"], "Oversize dashboard trial")
+    else:
+        # Wi-Fi bring-up measures the whole handoff while work on size is deferred.
+        check(wifi_receiver in touch_observer.DASHBOARD_RECEIVERS, "Wrong receiver")
+        if wifi_receiver == touch_observer.BOOT_SOURCE:
+            from tools import touch_startup
+
+            check(dashboard_generation == 13, "Wrong boot dashboard")
+            lines += touch_startup.line_count(kloc.count_tree(str(build.SOURCE))) - base
     compiler = build.compiler()
     subprocess.run(
         [

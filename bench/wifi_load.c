@@ -1,16 +1,21 @@
-/* Load the cached INIT firmware into the Predator's radio and watch
+/* Load the cached INIT or runtime firmware into the Predator's radio and watch
  * for its ALIVE message. An earlier program left the radio awake with
- * a receive ring and seven reachable pages. Each piece is copied to
+ * a receive ring and the loader page. Each piece is copied to
  * the one page the loader may read. Sections and their order follow
  * Linux v6.12 iwlwifi for this file, which was verified in RAM. */
 #include "wifi_live.h"
 
+#define PAGED (POS_VERSION == 38 || POS_VERSION == 40)
 enum { HW=0, INTA=2, FH=4, RESET=8, GP=9, IMAGE=1519568 };
 /* Offset in the file, address in the radio and bytes of each section. */
+#if POS_VERSION == 35 || PAGED
+#include "wifi_runtime.h"
+#else
 static const u32 section[9][3]={
     {560020,0x00404000,712}, {560744,0x00800000,96704}, {657460,0,152988},
     {810460,0x00456000,113980}, {924452,0x00410000,28928}, {1364324,0x00405000,696},
     {1365032,0xc0080000,65536}, {1430580,0xc0880000,32768}, {1463360,0x80448000,56208}};
+#endif
 static const u8 expected[32]={
     0x9a,0x0c,0x5d,0x93,0x86,0x46,0x94,0x2f,0x97,0x98,0xe6,0x21,0x25,0x79,0xc2,0x57,
     0x71,0xe4,0xbb,0x44,0x30,0x1c,0xd4,0x09,0xb8,0x2a,0xbe,0x36,0x1c,0xa2,0xc3,0xe0};
@@ -24,8 +29,17 @@ static u64 tick;
 
 static u32 prph(u32 at) { csr[0x448/4]=(at&0xfffff)|3u<<24; return csr[0x450/4]; }
 
-#if POS_VERSION == 31
+#if POS_VERSION == 31 || PAGED
 #include "wifi_queues.h"
+#endif
+#if PAGED
+static void poke(u32 at,u32 v) { csr[0x444/4]=(at&0xfffff)|3u<<24; csr[0x44c/4]=v; }
+#include "wifi_paging.h"
+#if POS_VERSION == 40
+#include "wifi_phy.h"
+#endif
+#endif
+#if POS_VERSION == 31
 #include "wifi_send.h"
 #else
 #include "wifi_error.h"
@@ -36,7 +50,7 @@ static void start(struct service *api) {
     u32 board=0;
     p=(void *)locate(api,&board);
     if (!p || board!=1 || vtd[7]>>30!=3) return;
-#if POS_VERSION == 31
+#if POS_VERSION == 31 || PAGED
     if (!space(api)) return;
 #endif
     u32 bar=api->config(0x310);
@@ -64,7 +78,7 @@ static void load(void) {
     report.stage=3;
     csr[0x444/4]=0x300c|3u<<24;
     csr[0x44c/4]=1u<<24;
-    for (report.at=0; report.at<9; report.at++) {
+    for (report.at=0; report.at<sizeof(section)/sizeof(section[0]); report.at++) {
         const u32 *s=section[report.at];
         for (report.offset=0; report.offset<s[2]; report.offset+=4096) {
             u32 n=s[2]-report.offset<4096 ? s[2]-report.offset : 4096;
@@ -79,9 +93,16 @@ static void load(void) {
             csr[0x1e20/4]=0x80100000;
             if (wait(csr+FH,1,1,100*tick)) return;
         }
+#if POS_VERSION == 35 || PAGED
+        csr[0x1af0/4]|=runtime_status(report.at);
+        if (report.at==3) csr[0x1af0/4]=0xffff;
+#else
         csr[0x1af0/4]|=(2u<<report.at)-1;
+#endif
     }
+#if POS_VERSION != 35 && !PAGED
     csr[0x1af0/4]=0xffff;
+#endif
     csr[0x1af0/4]=0xffffffff;
     report.stage=4;
 }
@@ -117,6 +138,20 @@ int positron(struct service *api,u32 op,u32 n,u8 *dst,u32 size) {
     if (op==START) { start(api); return 0; }
     if (op==ACTION) return -1;
     if (op!=REPORT) return 0;
+#if PAGED
+#if POS_VERSION == 40
+    if (n==31 && size>=sizeof(phy)) {
+        if (!phy.stage && report.stage==4 && paging.stage==4) configure_phy(api);
+        copy(dst,(const u8 *)&phy,sizeof(phy));
+        return sizeof(phy);
+    }
+#endif
+    if (n==30 && size>=sizeof(paging)) {
+        if (!paging.stage && report.stage==4) page_command();
+        copy(dst,(const u8 *)&paging,sizeof(paging));
+        return sizeof(paging);
+    }
+#endif
     if (n==14 && size>=4) { put(dst,POS_VERSION); put(dst+2,0); return 4; }
 #if POS_VERSION == 31
     if ((n==30 || n==31) && size>=sizeof(tx)) {
@@ -134,7 +169,18 @@ int positron(struct service *api,u32 op,u32 n,u8 *dst,u32 size) {
     /* A repeated read loads nothing twice. Page 26 only looks. */
     if (n==25 && report.stage==2) load();
     if (n==26 && report.stage>=3 && report.stage<5) look();
-    if (n==27 && report.stage && report.stage<5) quiet();
+    if (n==27 && report.stage && report.stage<5) {
+        quiet();
+#if PAGED
+        if (report.stage==5 && paging.mapped) {
+            restore_cache();
+            u8 digest[32];
+            ((void (*)(const u8 *,u32,u8 *))((u64)api->hardware-0x2dc9b8+0x81a0))(fw,IMAGE,digest);
+            paging.restored=1;
+            for (u32 i=0;i<32;i++) if (digest[i]!=expected[i]) paging.restored=0;
+        }
+#endif
+    }
     copy(dst,(const u8 *)&report,sizeof(report));
     return sizeof(report);
 }

@@ -120,10 +120,13 @@ firmware then [answered one read-only command](bench/WIFI.md#the-first-command).
 The remapper [blocked a write](bench/WIFI.md#a-refused-write-to-the-command-page)
 by running firmware in an earlier build. The two clean replies each
 took 69 µs inside the Predator. Bluetooth still carries communication
-between the laptops. The [settings and calibration trial](bench/WIFI.md#continuing-init)
-passed a simulated queue replay. The [guest checks](bench/results/WIFI-INIT.md#receiver-compatibility)
-covered a missing radio. Physical trials still require the original
-receiver with generation 13 uploaded over Bluetooth.
+between the laptops. The [USB dashboard trials](bench/results/WIFI-INIT.md#generation-13-from-usb)
+completed calibration, started the runtime firmware and verified its
+paging reply. Twice, the radio acknowledged all 13 commands to apply
+the antenna settings, 11 calibration records and PHY configuration.
+Each trial reset the radio. No beacon, association or Wi-Fi traffic
+has been demonstrated. Wi-Fi experiments currently report handoffs
+above the 4,000-line target. The USB boot stays at 3,994 lines.
 
 The Predator runs the x86 loader on real hardware. The RISC-V gate runs
 in QEMU. A read-only observer now applies the RISC-V experiments' journal
@@ -310,7 +313,7 @@ also calculate the codes to type on the ThinkPad.
 The [writable disk check](bench/results/X86-LINK.md#writable-disk-check)
 recorded zero writes to either simulated disk. The network
 experiment uses Linux on the ThinkPad to host the same gate under QEMU.
-The native image can check for this laptop's radio and parse its firmware.
+The native Predator driver can initialize the radio and apply calibration.
 It cannot join Wi-Fi yet. The Unix world still uses RV64.
 
 The [control and federation report](bench/results/CONTROL-v0.md) includes the raw timing samples and both nodes’ transcripts.

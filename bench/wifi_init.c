@@ -5,14 +5,19 @@
 static volatile u64 (*p)[512];
 #include "wifi_queues.h"
 
-enum { RESET=8, GP=9, LOG=436-48, CAP=4*4096 };
-_Static_assert(LOG*4096>=16*4096+1519568 && LOG+4+48==440,"CPU-only calibration log");
+/* The receiver publishes scratch pages [0,count) once at xHCI setup.
+ * Use only the gap before the remapping tables at page 48. */
+enum { RESET=8, GP=9, FIRST=34, CAP=(48-FIRST)*4096 };
+static u8 *records;
+static u8 *storage(u64 tables,u32 usb_pages) {
+    return usb_pages<=FIRST ? (u8 *)(tables-CAP) : 0;
+}
 static volatile u32 *csr;
 static u64 tick;
 static struct {
     u32 stage, error, next, consumed, last, bytes, faults, gp;
     u32 chains, regulatory, sections, records, stored, complete, stopped, ignored;
-    u32 valid24, active24;
+    u32 valid24, active24, papd, tx_power, largest, packed;
 } result;
 static u32 closed(void) { return p[10][256]&0xfff; }
 static u32 id(u32 i) { return ((volatile u32 *)p[10])[i]&0xfff; }
@@ -34,6 +39,8 @@ static void start(struct service *api) {
     if (csr[0x28/4]!=0x312) return;
     tick=api->clock;
     result.stage=1; /* From here a stop is possible, even on refusal. */
+    records=storage((u64)p,*(volatile u32 *)((u64)api->hardware-0x2dc9b8+0x2e7064));
+    if (!records) return;
     volatile u32 *a=(void *)p[11], *r=(void *)p[13];
     if ((a[0]&0x3fff)!=72 || a[12]!=0x817080 || closed()!=3 || id(0)!=1 || id(1)!=2 || id(2)!=3 ||
         a[1]!=0xc0000001 || a[2]!=0xcafe || a[3]!=46 || a[4]!=0x7e3e4b69 ||
@@ -84,7 +91,14 @@ static int save(volatile u32 *r,u32 len) {
     u32 header=r[2], type=header&65535, size=header>>16;
     if (len<8 || size<2 || size>len-8 || (type!=1 && type!=2 && type!=4 && type!=5) ||
         result.stored+4+size>CAP) return 0;
-    u8 *dst=(u8 *)p[LOG]+result.stored;
+    if (type==4 || type==5) {
+        u32 group=r[3]&65535;
+        if (group>=32) return 0;
+        if (type==4) result.papd|=1u<<group;
+        else result.tx_power|=1u<<group;
+    }
+    if (size>result.largest) result.largest=size;
+    u8 *dst=records+result.stored;
     put(dst,type);
     put(dst+2,size);
     for (u32 i=0;i<size;i++) dst[4+i]=((volatile u8 *)(r+3))[i];
@@ -92,6 +106,40 @@ static int save(volatile u32 *r,u32 len) {
     result.sections|=1u<<type;
     result.records++;
     return 1;
+}
+
+/* A 9560 buffer holds one or more complete frames at 64-byte boundaries. */
+static int consume(volatile u32 *r,u32 offset,u32 n,u32 op,u32 section,u32 limit,int *ack) {
+    u32 len=r[0]&0x3fff, h=r[1], code=h&255;
+    result.last=h;
+    result.bytes=len+4;
+    if (len<4 || len>4092-offset || code==2) return 3;
+    if (!(h>>31)) {
+        if (*ack || (h&~0x100u)!=(n<<16|op)) return 4;
+        if (op==0x88) {
+            if (len<12 || r[3]!=section || (r[2]&65535) ||
+                r[2]>>16>limit || (r[2]>>16)+12!=len || len<16) return 5;
+            if (section==12) result.chains=(r[4]>>24)&0x33;
+            else {
+                /* First fourteen extended NVM channels, including
+                 * the ThinkPad trial's 2412 MHz peer. No transmissions. */
+                if (len<12+28) return 5;
+                result.regulatory=len-12;
+                for (u32 j=0;j<14;j++) {
+                    u32 flags=(r[4+j/2]>>(16*(j%2)))&9;
+                    if (flags&1) result.valid24|=1u<<j;
+                    if (flags==9) result.active24|=1u<<j;
+                }
+            }
+        }
+        *ack=1;
+    } else if ((h&65535)==0x6b) {
+        if (op!=0x6a || !save(r,len)) return 6;
+    } else if ((h&65535)==4) {
+        if (op!=0x6a || result.complete) return 7;
+        result.complete=1;
+    } else result.ignored++;
+    return 0;
 }
 
 /* Queue positions never wrap in this trial. Repost a full group only
@@ -105,35 +153,17 @@ static int receive(u32 n,u32 op,u32 section,u32 limit) {
         if (end==i) { __asm__ volatile("pause"); continue; }
         if (end<i || end>i-slot+8 || i>=128 || id(i)!=slot+1) return 2;
         volatile u32 *r=(void *)p[slot<4 ? 11+slot : EXTRA+slot-4];
-        u32 len=r[0]&0x3fff, h=r[1], code=h&255;
-        result.last=h;
-        result.bytes=len+4;
-        if (len<4 || len>4092 || code==2) return 3;
-        if (!(h>>31)) {
-            if (ack || (h&~0x100u)!=(n<<16|op)) return 4;
-            if (op==0x88) {
-                if (len<12 || r[3]!=section || (r[2]&65535) ||
-                    r[2]>>16>limit || (r[2]>>16)+12!=len || len<16) return 5;
-                if (section==12) result.chains=(r[4]>>24)&0x33;
-                else {
-                    /* First fourteen extended NVM channels, including
-                     * the ThinkPad trial's 2412 MHz peer. No transmissions. */
-                    if (len<12+28) return 5;
-                    result.regulatory=len-12;
-                    for (u32 j=0;j<14;j++) {
-                        u32 flags=(r[4+j/2]>>(16*(j%2)))&9;
-                        if (flags&1) result.valid24|=1u<<j;
-                        if (flags==9) result.active24|=1u<<j;
-                    }
-                }
-            }
-            ack=1;
-        } else if ((h&65535)==0x6b) {
-            if (op!=0x6a || !save(r,len)) return 6;
-        } else if ((h&65535)==4) {
-            if (op!=0x6a || result.complete) return 7;
-            result.complete=1;
-        } else result.ignored++;
+        for (u32 offset=0;offset<4096;) {
+            volatile u32 *frame=r+offset/4;
+            u32 start=frame[0];
+            if (offset && (!start || start==0x55550000)) break;
+            int error=consume(frame,offset,n,op,section,limit,&ack);
+            if (error) return error;
+            if (offset) result.packed++;
+            offset+=(result.bytes+63)&~63u;
+        }
+        /* Do not mistake an old tail for another frame on the next lap. */
+        for (u32 j=0;j<1024;j+=16) r[j]=0;
         result.consumed++;
         if (slot==7 && i<127) {
             for (u32 j=0;j<8;j++) p[8][i+1+j]=entry(j);

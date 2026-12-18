@@ -1,0 +1,123 @@
+/* Apply only the complete local calibration from this INIT cycle.
+ * The caller supplies neither the data nor any radio settings. */
+enum { RECORDS=11, TOTAL=24748 };
+static struct {
+    u32 stage, sent, replies, consumed, last, error, faults, events, bytes;
+} phy;
+static const u8 *item[RECORDS];
+
+/* Order records as the runtime expects. Reject duplicates, gaps and
+ * group IDs outside the measured single PAPD and eight TX power groups. */
+static int index_records(const u8 *log) {
+    u32 at=0, mask=0;
+    while (at+6<=TOTAL) {
+        u32 type=word(log+at), size=word(log+at+2), group=word(log+at+4);
+        if (size<2 || size>3080 || at+4+size>TOTAL) return 0;
+        u32 i;
+        if (type==1 || type==2) i=type-1;
+        else if (type==4 && !group && size==12) i=2;
+        else if (type==5 && group<8 && size==3080) i=3+group;
+        else return 0;
+        if (mask&(1u<<i)) return 0;
+        mask|=1u<<i;
+        item[i]=log+at;
+        at+=4+size;
+    }
+    return at==TOTAL && mask==(1u<<RECORDS)-1;
+}
+
+/* The firmware loader's transfer page is idle after ALIVE. Use it as
+ * one writable command buffer, waiting for the reply before reuse.
+ * The scheduler's byte-count table stays on its own original page. */
+static u32 phy_descriptor(u32 n) {
+    volatile u32 *c=(void *)p[7], *d=(void *)p[EXTRA+TFD];
+    u32 op, size;
+    if (n==1) {
+        op=0x98;
+        size=4;
+        c[2]=3;
+    } else if (n==13) {
+        /* Antenna mask from this board, runtime defaults at file offset 88. */
+        op=0x6a;
+        size=12;
+        c[2]=0x330018;
+        c[3]=0x0f0615db;
+        c[4]=0x0f02958b;
+    } else {
+        op=0x6c;
+        const u8 *src=item[n-2];
+        size=4+word(src+2);
+        for (u32 i=0;i<size;i++) ((volatile u8 *)(c+2))[i]=src[i];
+        phy.bytes+=size;
+    }
+    c[0]=n<<16|0x100|op;
+    c[1]=size;
+    d+=32*n;
+    d[0]=1u<<24;
+    d[1]=(u32)(u64)c;
+    d[2]=((u64)c>>32)|((8+size)<<4);
+    sync(c,8+size);
+    sync(d,128);
+    return n<<16|op;
+}
+
+static int phy_ready(void) {
+    phy.faults=vtd[0x34/4];
+    return !phy.faults && vtd[7]>>30==3 && (csr[GP]&0x08000019)==0x08000009;
+}
+static int phy_receive(u32 expected_reply) {
+    u64 start=ticks();
+    int ack=0;
+    while (ticks()-start<200*tick) {
+        if (!phy_ready()) return 1;
+        u32 i=phy.consumed, end=p[10][256]&0xfff, slot=i%8;
+        if (i==end) { __asm__ volatile("pause"); continue; }
+        if (end<i || end>i-slot+8 || i>=128 ||
+            (((volatile u32 *)p[10])[i]&0xfff)!=slot+1) return 2;
+        volatile u32 *r=(void *)p[slot<4 ? 11+slot : EXTRA+slot-4];
+        for (u32 at=0;at<4096;) {
+            u32 first=r[at/4], h=r[at/4+1], len=first&0x3fff;
+            if (at && (!first || first==0x55550000)) break;
+            phy.last=h;
+            if (len<4 || len>4092-at || (h&255)==2) return 3;
+            if (h>>31) phy.events++;
+            else {
+                if (ack || (h&~0x100u)!=expected_reply) return 4;
+                ack=1;
+            }
+            at+=(len+4+63)&~63u;
+        }
+        phy.consumed++;
+        if (slot==7 && i<127) {
+            for (u32 j=0;j<8;j++) {
+                volatile u32 *buf=(void *)p[j<4 ? 11+j : EXTRA+j-4];
+                for (u32 k=0;k<1024;k+=16) buf[k]=0;
+                p[8][i+1+j]=p[8][j];
+            }
+            sync(p[8]+i+1,64);
+            csr[0x1c80/4]=i+9;
+        }
+        if (ack) return phy_ready() ? 0 : 1;
+    }
+    return 5;
+}
+
+static void configure_phy(struct service *api) {
+    phy.stage=1;
+    if (paging.stage!=4 || paging.after!=2 || (p[10][256]&0xfff)!=2 ||
+        !phy_ready() || p[6][((u64)p[7]>>12)&511]!=((u64)p[7]|3) ||
+        *(volatile u32 *)((u64)api->hardware-0x2dc9b8+0x2e7064)>34 ||
+        !index_records((const u8 *)((u64)p-14*4096))) return;
+    phy.stage=2;
+    phy.consumed=2;
+    for (u32 i=1;i<=13;i++) {
+        if (!phy_ready()) { phy.error=1; return; }
+        u32 reply=phy_descriptor(i);
+        phy.sent=i;
+        csr[0x460/4]=i+1;
+        phy.error=phy_receive(reply);
+        if (phy.error) return;
+        phy.replies++;
+    }
+    phy.stage=3;
+}

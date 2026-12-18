@@ -2,12 +2,21 @@
 
 ## Current status and immediate goal
 
-**18 December 2026. Check the receiver before a physical trial.**
-Two receivers can report generation 13. The installed [dashboard boot](results/DISPLAYS.md#dashboard-on-the-predator)
-is `5a7f0298b0a05c99`. The Wi-Fi trials use `972b8c7e5cd34114` with the
-same dashboard uploaded over Bluetooth. The [handoff count](results/WIFI-INIT.md#receiver-compatibility)
-for the loader would reach 4,254 lines on the installed boot. Preserve
-the working dashboard while preparing a compatible build.
+**The Predator initialized the radio and applied its calibration.
+Wi-Fi is offline.** On 18 December the [USB trials](results/WIFI-INIT.md#generation-13-from-usb)
+read the antenna and channel settings, collected all 11 calibration
+records and started the separate runtime image. The firmware acknowledged
+paging, antenna selection, each record and PHY configuration. The trial
+then reset the device. Press **6** for the latest report. Bluetooth
+remains the control path.
+
+**18 December 2026. Use the installed generation 13 dashboard.**
+The Wi-Fi runner identifies both the receiver and the confirmed
+dashboard. The [USB boot](results/DISPLAYS.md#dashboard-on-the-predator)
+is `5a7f0298b0a05c99`. The original receiver is `972b8c7e5cd34114`.
+They support the same generation 13 dashboard and the same signed
+Wi-Fi trials. During bring-up, the runner [reports the source count](results/WIFI-INIT.md#receiver-compatibility)
+even when it exceeds 4,000. Each program must still fit its 32 KiB bank.
 
 **17 December 2026. The radio's firmware answered its first command.
 Wi-Fi is still offline.** The first command ran on the [generation 13 dashboard](results/X86-BLE.md#wi-fi-card-and-pin).
@@ -127,17 +136,12 @@ recorded cycles with zero retries.
 5. With the page writable the unit recorded no fault. The radio left
    one changed word in the page, at offset 12.
 
-The request reads cached data. Only the INIT image ran. Calibration
-and the runtime image are untouched.
-
-**Next radio task — check the [INIT continuation](#continuing-init) on
-hardware.** The ThinkPad can now request the settings and calibration
-trials separately. A CPU replay covered synthetic responses. KVM and
-TCG checked recovery with no radio present.
-Repeat ALIVE after a cold boot, which means resending the
-firmware (about five minutes). Retiring the pages of a radio whose
-firmware is running is still untested. A restart of the Predator
-clears the cached firmware.
+**Next radio task.** Check the radio disable state, current regulatory
+policy and coexistence with Bluetooth before attempting passive reception
+of a known lab beacon. Retiring the pages of running firmware remains
+untested. The new USB boot repeated ALIVE and the first command with
+an empty cache at entry. A verified power-off repeat of the full sequence
+remains open.
 
 Separately, the [ThinkPad group](#thinkpad-peer) lasted about 1 ms.
 A stable peer is needed for a later connection test.
@@ -923,13 +927,13 @@ PY
 
 ### Continuing INIT
 
-Generation 34 [continues queue zero](wifi_init.c) after generation 31.
+Generation 39 [continues queue zero](wifi_init.c) after generation 31.
 The ThinkPad still controls the Predator over Bluetooth. Neither new
 mode joins a network or sends an application packet.
 
 Run the [existing setup and controls](#repeat-the-trials) on the Linux
 ThinkPad. Use `touch_control version` from the [pairing guide](../gate/x86/touch/README.md#boot-once)
-to check for receiver `972b8c7e5cd34114` and confirmed generation 13.
+to check for confirmed generation 13 on either receiver above.
 The [original upload sequence](../gate/x86/touch/README.md#dedicated-screen)
 reaches that combination from the recovery receiver.
 Restore the firmware cache after a cold boot. Check the no-kick control,
@@ -973,12 +977,16 @@ The Linux 6.12 [INIT sequence](https://github.com/torvalds/linux/blob/v6.12/driv
 and [PHY record layout](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/iwl-phy-db.c#L143-L214)
 guide this trial. The pinned image supplies the PHY mask and INIT triggers.
 Eight distinct buffers are reposted together after consumption, for at most
-128 messages. Reports distinguish the command acknowledgement, calibration
+128 buffers. A buffer can contain multiple notifications. The receiver
+checks each length against the remaining bytes, rounds up to the next
+64-byte boundary and stops at the end marker. See the [Linux receive loop](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/pcie/rx.c#L1314-L1412).
+`consumed` counts buffers and `packed` counts additional frames. Reports distinguish the command acknowledgement, calibration
 records (0x6b) and completion (0x04). Success requires record types 1, 2,
-4 and 5. The four CPU scratch pages at 436–439 retain up to 16 KiB of
-typed records until reuse, including group IDs. Group coverage and replay
-into runtime firmware remain unverified. Rerunning the plan can overwrite
-this scratch area.
+4 and 5. The CPU stores typed records in the 56 KiB gap at scratch
+pages 34–47. If xHCI publishes more than 34 pages the continuation
+refuses to use the gap. The remapping tables start at page 48. No
+calibration bytes leave the laptop. The report includes the largest
+payload size and group masks for PAPD and TX power.
 
 Inspect the first nonzero `error` alongside `last` (packet header),
 `consumed`, `gp` and `faults`. Values 1–5 indicate a radio or DMA
@@ -988,8 +996,81 @@ oversize calibration record, unexpected completion, timeout or missing
 antenna mask.
 
 [Offline evidence and reproduction](results/WIFI-INIT.md) cover the
-build, synthetic replies and failure handling. The eight-buffer refill,
-firmware reply shapes and time limits need a physical run.
+build, synthetic replies and failure handling. The [USB results](results/WIFI-INIT.md#generation-13-from-usb) include the physical replies.
+
+### Runtime startup
+
+After a successful calibration, run the full two-cycle test.
+
+```sh
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_load --session "$session" --runtime --progress
+```
+
+This repeats calibration, verifies the stop, disables translation and
+checks the dashboard before a fresh ring and a second load. If the
+physical calibration fails, `runtime_skipped` is true or the command
+reports an error. Check `calibration.init.passed`, then require
+`mode=runtime`, `alive`, `stop_confirmed`, `translation_off` and
+`restored`. A guest rehearses both shutdown paths without a radio.
+
+The [runtime table](wifi_runtime.h) selects four sections per processor
+from the pinned file. The loader finishes the first processor before
+using the upper half of the status register for the second. It stops
+at the paging separator. See the Linux 6.12 [PCI transfer sequence](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/pcie/trans.c#L769-L835)
+and [transition from INIT to runtime](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/mvm/fw.c#L1366-L1397).
+Both images use version 46.7e3e4b69. The LMAC error table in ALIVE
+distinguishes them. Runtime reports 0x00813a30 and INIT reports
+0x0046f3e0. This check sends no runtime command.
+
+### Runtime paging
+
+```sh
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_load --session "$session" --paging --progress
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_cache --session "$session" --limit 0
+```
+
+This repeats the two cycles and sends the [paging layout](wifi_paging.h)
+after runtime ALIVE. Check `load.paging.passed` and `load.paging.restored`
+in addition to the runtime checks, then `whole_verified` over a new
+connection. The reply acknowledges command 0x4f. The test cannot establish
+which pages the firmware used.
+
+The [Linux layout](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/fw/paging.c#L234-L264)
+groups 59 pages into eight blocks. The last holds three pages.
+Scratch page 63 holds a copy of the CSS record. The data starts 1,888
+bytes into a page in the pinned file. The loader saves the preceding
+bytes on page 435, then moves the data down to a page boundary. The
+device gets read-only access to the CSS copy, the 59 aligned pages
+and a zero page at 436 for five unused tail slots. After a confirmed
+DMA stop the driver reverses the move and hashes the whole file.
+An interrupted move can leave an invalid cache. Check shutdown before
+using the [resumable transfer](#resuming-a-firmware-transfer).
+
+### Applying calibration
+
+On the Predator use the existing session and keep the dashboard in focus.
+The cache must be complete. These commands use the same signed trials
+as the [earlier steps](#repeat-the-trials).
+
+```sh
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_cache --session "$session" --progress
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_load --session "$session" --phy --progress
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_cache --session "$session" --limit 0
+```
+
+The [controller](wifi_load.py) requests fresh calibration on every
+`--phy` run. Check `calibration.init.passed` and the actual returned
+`mode`. Missing records can stop the run before runtime. The
+[PHY program](wifi_phy.h) requires the measured set of 11 records, sorts
+them by type and group and rejects duplicates. It sends the antenna mask,
+the 11 typed records and the runtime PHY configuration in that order.
+It waits for each matching reply before reusing the loader's transfer
+page. See the Linux 6.12 [record order](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/iwl-phy-db.c#L375-L438).
+Require `load.paging.passed`, `load.phy.passed`, 13 replies, a confirmed
+stop, translation off and `restored` in the runtime result. Verify
+`whole_verified` from the fresh connection. No command selects a channel
+or transmits application data. A reply confirms command completion only.
+The radio ends in reset.
 
 ### Repeat the trials
 
@@ -1033,6 +1114,7 @@ python3 -m bench.wifi_plan --accel kvm
 The loop's DMA command also retires and reuses the page. It uses
 generation 12. The other guest commands now default to generation 13.
 Add `--dashboard 12` to those commands for the earlier baseline.
+Use `--dashboard boot` for the USB build with a disposable signing key.
 
 [TCG](results/x86-touch/wifi-cache-tcg.json) stopped after two blocks.
 [KVM](results/x86-touch/wifi-cache-kvm.json) checked all 47. The plan

@@ -1,4 +1,4 @@
-/* Temporary CPU-only firmware cache for db35776 + generation 12.
+/* Temporary CPU-only firmware cache for the two measured receivers.
  * Signed bank layout: fixed executable, part and length, LZ4 block.
  * The survey form carries the expected digest of each part instead.
  * The firmware is data, never called or offered to any device. */

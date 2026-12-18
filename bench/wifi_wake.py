@@ -158,7 +158,7 @@ async def observe(tmp, op, key, platform, off=False):
     seen, times = await board.trial(
         op, board.signed(key, raw), prior, collect=lambda op: probe(op, physical, off)
     )
-    check(await board.touch.revision(op) == prior, "Unexpected live state")
+    check(await board.ready(op) == prior, "Unexpected live state")
     result = {"platform": platform, "build": meta, "radio": seen}
     if off:
         result["turned_off"] = True

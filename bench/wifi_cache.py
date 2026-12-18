@@ -11,6 +11,7 @@ from pathlib import Path
 
 from bench import wifi_board as board
 from bench import wifi_probe
+from bench.operator.progress import Progress
 from bench.x86_ble import check
 from tools import live_x86, x86_radio
 
@@ -108,7 +109,7 @@ async def transfer(
             )
     final = await survey()
     check(final == expected, "Cache changed during transfer")
-    check(await board.touch.revision(op) == prior, "Revision changed")
+    check(await board.ready(op) == prior, "Revision changed")
     after = await board.state(op)
     return {
         "platform": platform,
@@ -133,6 +134,11 @@ async def transfer(
 
 if __name__ == "__main__":
     p = board.parser(__doc__)
+    p.add_argument(
+        "--progress",
+        action="store_true",
+        help="update the Wi-Fi card before and after transfer",
+    )
     p.add_argument("--firmware", type=Path, default=Path("/lib/firmware"))
     p.add_argument(
         "--limit", type=int, default=PARTS, help="Maximum new blocks. Zero checks only."
@@ -140,6 +146,49 @@ if __name__ == "__main__":
     args = p.parse_args()
 
     async def exercise(tmp, op, key, platform):
-        return await transfer(tmp, op, key, platform, args.firmware, args.limit, True)
+        if not args.progress:
+            return await transfer(
+                tmp, op, key, platform, args.firmware, args.limit, True
+            )
+        card = Progress(op)
+        await card.report(
+            "Wi-Fi",
+            "running",
+            "Load firmware" if args.limit else "Check firmware",
+            f"{PARTS} blocks over BLE",
+            "Verify in RAM",
+        )
+        try:
+            result = await transfer(
+                tmp, op, key, platform, args.firmware, args.limit, True
+            )
+        except Exception:
+            try:
+                await card.report(
+                    "Wi-Fi", "unknown", "Cache interrupted", "Offline", "Check firmware"
+                )
+            except (ValueError, OSError, EOFError) as error:
+                print(f"Progress unavailable: {error}", file=sys.stderr)
+            raise
+        try:
+            if result["whole_verified"]:
+                await card.report(
+                    "Wi-Fi",
+                    "passed",
+                    "Firmware cached",
+                    f"{PARTS}/{PARTS} verified. Offline.",
+                    "Test radio",
+                )
+            else:
+                await card.report(
+                    "Wi-Fi",
+                    "paused",
+                    "Partial cache",
+                    f"{result['matches']}/{PARTS} blocks. Offline.",
+                    "Resume transfer",
+                )
+        except (ValueError, OSError, EOFError) as error:
+            print(f"Progress unavailable: {error}", file=sys.stderr)
+        return result
 
     print(json.dumps(asyncio.run(board.run(args, exercise)), indent=2))

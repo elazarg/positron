@@ -88,7 +88,7 @@ async def observe(tmp, op, key, platform):
     steps, times = await board.trial(
         op, board.signed(key, raw), prior, collect=retire if physical else refuse
     )
-    check(await board.touch.revision(op) == prior, "Unexpected live state")
+    check(await board.ready(op) == prior, "Unexpected live state")
     if not physical:
         check(wake.status(op) >> 30 == 3, "Guest unit changed")
     return {

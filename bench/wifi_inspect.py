@@ -128,7 +128,7 @@ async def observe(tmp, op, key, platform, acknowledge=False):
         prior,
         collect=lambda op: collect(op, physical, acknowledge),
     )
-    check(await board.touch.revision(op) == prior, "Unexpected live state")
+    check(await board.ready(op) == prior, "Unexpected live state")
     return {
         "platform": platform,
         "build": meta,

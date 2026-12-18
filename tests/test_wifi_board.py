@@ -42,6 +42,26 @@ class Wifi(unittest.TestCase):
             with self.assertRaises(ValueError):
                 ble.encode(key, 1, op, data=bytes(n))
 
+    def test_size_exception_is_limited_to_wifi(self):
+        with tempfile.TemporaryDirectory() as d:
+            tmp = Path(d)
+            code = tmp / "large.c"
+            code.write_text("int item;\n" * 401)
+            with self.assertRaisesRegex(ValueError, "Oversize dashboard trial"):
+                board.compile_trial(tmp, code, 14, dashboard_generation=13)
+            with self.assertRaisesRegex(ValueError, "Wrong receiver"):
+                board.compile_trial(
+                    tmp, code, 14, dashboard_generation=13, wifi_receiver="unknown"
+                )
+            with self.assertRaisesRegex(ValueError, "Wrong boot dashboard"):
+                board.compile_trial(
+                    tmp,
+                    code,
+                    14,
+                    dashboard_generation=12,
+                    wifi_receiver=touch_observer.BOOT_SOURCE,
+                )
+
     def test_unsigned_input_rejected_before_build(self):
         with self.assertRaisesRegex(ValueError, "Unexpected firmware"):
             cache.releases(None, None, bytes(cache.SIZE))
@@ -59,6 +79,9 @@ class Wifi(unittest.TestCase):
                 "wifi_yield.c",
                 "wifi_load.c",
                 "wifi_command.c",
+                "wifi_runtime.c",
+                "wifi_paging.c",
+                "wifi_phy.c",
                 "wifi_init.c",
                 "wifi_inspect.c",
                 "wifi_off.c",
@@ -399,6 +422,121 @@ class Wifi(unittest.TestCase):
                 retries=0,
             ),
         )
+
+    def test_runtime_table_stops_before_paging(self):
+        text = Path(load.__file__).with_name("wifi_runtime.h").read_text()
+        body = text.split("section[8][3]={", 1)[1].split("};", 1)[0]
+        rows = [
+            tuple(int(word, 0) for word in row.split(","))
+            for row in body.replace("\n", "").replace(" ", "").strip("{}").split("},{")
+        ]
+        try:
+            image = x86_radio.checked_input(
+                Path(os.environ.get("POSITRON_WIFI_FIRMWARE", "/lib/firmware")),
+                *wifi_probe.PREDATOR,
+            )
+        except (OSError, subprocess.CalledProcessError):
+            self.skipTest("Pinned firmware not installed")
+        pos, records, cpus = 88, [], []
+        while pos < len(image):
+            kind, size, address = struct.unpack_from("<III", image, pos)
+            if kind == 19:
+                if address == 0xAAAABBBB:
+                    break
+                if address == 0xFFFFCCCC:
+                    cpus.append(len(records))
+                else:
+                    records.append((pos + 12, address, size - 4))
+            pos += 8 + ((size + 3) & ~3)
+        self.assertEqual(
+            struct.unpack_from("<5I", image, 88), (22, 12, 0, 0x0F0615DB, 0x0F02958B)
+        )
+        self.assertEqual((pos, cpus, len(records)), (1115296, [4], 8))
+        self.assertEqual(rows, records)
+        self.assertEqual(struct.unpack_from("<III", image, 128), (55, 32, 0x813A30))
+        self.assertEqual(struct.unpack_from("<III", image, 953400), (54, 8, 0x8800C4))
+
+        self.assertEqual(struct.unpack_from("<III", image, 1115284), (32, 4, 59 * 4096))
+        self.assertEqual(struct.unpack_from("<III", image, 1115312), (19, 668, 0))
+        self.assertEqual(
+            struct.unpack_from("<III", image, 1115988), (19, 241668, 0x1000000)
+        )
+
+    def test_usb_guest_rehearsals(self):
+        data = json.loads(
+            (wifi_probe.RESULTS / "x86-touch/wifi-boot-guests.json").read_text()
+        )
+        self.assertEqual(data["receiver"], touch_observer.BOOT_SOURCE)
+        for guest in data["cache"]:
+            self.assertEqual(guest["matches"], 2)
+            self.assertTrue(guest["screen_checked"] and guest["restored"])
+            self.assertGreater(guest["build"]["handoff_lines"], 4000)
+        self.assertEqual(
+            {(row["platform"], row["mode"]) for row in data["runs"]},
+            {
+                (platform, mode)
+                for platform in ("kvm", "tcg")
+                for mode in ("no-kick", "command", *load.CONTINUE, *load.RUNTIME)
+            },
+        )
+        for row in data["runs"]:
+            self.assertTrue(
+                row["translation_off"] and row["restored"] and row["screen_checked"]
+            )
+            self.assertEqual(
+                (row["probe_stage"], row["loader_stage"], row["progress_edits"]),
+                (0, 0, 2),
+            )
+            self.assertFalse(row["alive"] or row.get("init_passed"))
+            if row["mode"] in load.RUNTIME:
+                self.assertTrue(row["first_translation_off"] and row["first_restored"])
+
+    def test_physical_usb_cycles(self):
+        path = wifi_probe.RESULTS / "x86-touch/wifi-boot-physical.json"
+        data = json.loads(path.read_text())
+        self.assertEqual(data["receiver"], touch_observer.BOOT_SOURCE)
+        for label in ("cache", "cache_after_ring", "final_cache"):
+            self.assertTrue(data[label]["whole_verified"])
+            self.assertEqual(data[label]["sha256"], wifi_probe.PREDATOR[1])
+        self.assertEqual(data["final_cache"]["sent"], [])
+        runs = data["runs"]
+        cycles = runs + [r["calibration"] for r in runs if "calibration" in r]
+        self.assertEqual((len(runs), len(cycles)), (13, 19))
+        for row in cycles:
+            self.assertTrue(
+                row["stop_confirmed"] and row["translation_off"] and row["restored"]
+            )
+            self.assertEqual(row["retries"], 0)
+            self.assertTrue(
+                load.alive(row["load"]["seen"], row["mode"] in load.RUNTIME)
+            )
+            self.assertEqual(row["shutdown"]["off"], "yes")
+        self.assertEqual(
+            sum(not r["view_selection_and_mouse_preserved"] for r in cycles), 1
+        )
+        self.assertEqual(runs[3]["init"]["stop"]["error"], 6)
+        corrected = [
+            r for r in cycles if r.get("builds", {}).get("init", {}).get("trial") == 39
+        ]
+        self.assertEqual(len(corrected), 4)
+        self.assertEqual({row["init"]["stop"]["packed"] for row in corrected}, {0, 1})
+        for row in corrected:
+            stop = row["init"]["stop"]
+            self.assertTrue(row["init"]["passed"])
+            self.assertEqual(
+                (stop["records"], stop["stored"], stop["tx_power"], stop["papd"]),
+                (11, 24748, 255, 1),
+            )
+        for row in runs[-2:]:
+            self.assertEqual(row["mode"], "phy")
+            self.assertEqual(row["builds"]["load"]["header_sha256"], load.PHY_SHA)
+            self.assertEqual(
+                row["calibration"]["builds"]["init"]["header_sha256"], load.INIT_SHA
+            )
+            self.assertTrue(load.page_ack(row["load"]["paging"]))
+            self.assertTrue(load.phy_ack(row["load"]["phy"]))
+            self.assertEqual(row["card"]["now"], "PHY CONFIGURED")
+            self.assertEqual(row["progress_edits"], 2)
 
     def test_load_table_matches_firmware(self):
         text = Path(load.__file__).with_suffix(".c").read_text()
@@ -769,6 +907,46 @@ class Wifi(unittest.TestCase):
                     self.assertFalse(survey["units"][0]["translation"])
 
 
+class Receiver(unittest.IsolatedAsyncioTestCase):
+    async def test_authenticated_dashboard_profiles(self):
+        op = SimpleNamespace(transport=SimpleNamespace(can_stream=True))
+        for receiver, generation in (
+            (touch_observer.SOURCE, 12),
+            (touch_observer.SOURCE, 13),
+            (touch_observer.BOOT_SOURCE, 13),
+        ):
+            row = {
+                "generation": generation,
+                "enabled": 1,
+                "staged": 0,
+                "trial": 0,
+                "digest": touch_observer.BACKLIGHT_BUILDS[generation],
+            }
+            with (
+                patch.object(board.touch, "identify", return_value=receiver),
+                patch.object(board.touch, "revision", return_value=row),
+            ):
+                self.assertEqual(await board.ready(op), row | {"receiver": receiver})
+                self.assertTrue(op.transport.stream)
+        for receiver, changes in (
+            ("unknown", {}),
+            (
+                touch_observer.BOOT_SOURCE,
+                {"generation": 12, "digest": touch_observer.GEN12_SHA},
+            ),
+            (touch_observer.BOOT_SOURCE, {"digest": "0" * 64}),
+            (touch_observer.BOOT_SOURCE, {"enabled": 0}),
+            (touch_observer.BOOT_SOURCE, {"trial": 1}),
+            (touch_observer.BOOT_SOURCE, {"staged": 1}),
+        ):
+            with (
+                patch.object(board.touch, "identify", return_value=receiver),
+                patch.object(board.touch, "revision", return_value=row | changes),
+                self.assertRaises(ValueError),
+            ):
+                await board.ready(op)
+
+
 class Guard(unittest.IsolatedAsyncioTestCase):
     def report(self, **changes):
         fields = dict.fromkeys(guard.FIELDS, 0) | {"stage": 5, "enabled": 1} | changes
@@ -818,6 +996,89 @@ class Load(unittest.IsolatedAsyncioTestCase):
         fields = dict.fromkeys(load.LOAD, 0) | {"stage": stage, "closed": closed}
         fields |= {"section": 9 if stage > 3 else 0} | changes
         return struct.pack("<12I", *fields.values()) + (packet or bytes(80))
+
+    def test_paging_reply_needs_matching_command_and_cache(self):
+        row = {
+            "stage": 4,
+            "mapped": 1,
+            "flags": 0x303,
+            "before": 1,
+            "after": 2,
+            "length": 4,
+            "header": 0x14F,
+            "faults": 0,
+            "restored": 1,
+        }
+        self.assertTrue(load.page_ack(row))
+        for k, v in {
+            "stage": 3,
+            "mapped": 0,
+            "flags": 0,
+            "before": 2,
+            "after": 1,
+            "header": 0x1004F,
+            "length": 0,
+            "faults": 1,
+            "restored": 0,
+        }.items():
+            self.assertFalse(load.page_ack(row | {k: v}), k)
+
+    async def test_runtime_needs_a_fresh_calibration(self):
+        good = {
+            "init": {"passed": True},
+            "stop_confirmed": True,
+            "translation_off": True,
+            "restored": True,
+        }
+        for changes in (
+            {"init": {"passed": False}},
+            {"stop_confirmed": False},
+            {"translation_off": False},
+            {"restored": False},
+            {},
+        ):
+            with patch.object(
+                load, "cycle", side_effect=[good | changes, {"alive": True}]
+            ) as run:
+                result = await load.observe(
+                    None, None, None, "physical", mode="runtime"
+                )
+                if changes:
+                    self.assertTrue(result["runtime_skipped"])
+                    self.assertEqual(run.await_count, 1)
+                else:
+                    self.assertEqual(result["calibration"], good)
+                    self.assertEqual(
+                        [call.args[-1] for call in run.await_args_list],
+                        ["calibrate", "runtime"],
+                    )
+
+    async def test_runtime_distinguishes_init_and_stops_without_a_command(self):
+        init = self.packet()
+        packet = bytearray(init)
+        struct.pack_into("<I", packet, 28, 0x813A30)
+        seen = self.report(closed=2, packet=packet, section=8)
+        self.assertFalse(load.alive(load.load(seen)))
+        self.assertFalse(
+            load.alive(load.load(self.report(closed=2, packet=init, section=8)), True)
+        )
+        self.assertTrue(load.alive(load.load(seen), True))
+        for changes in ({"section": 7}, {"stage": 3}, {"fault_status": 2}):
+            self.assertFalse(load.alive(load.load(seen) | changes, True))
+        pages = {
+            24: self.report(2),
+            25: self.report(section=8),
+            26: seen,
+            29: bytes(128),
+            27: self.report(5),
+        }
+
+        async def request(offset):
+            return SimpleNamespace(data=pages.pop(offset))
+
+        with patch.object(load.asyncio, "sleep", AsyncMock()):
+            await load.feed(SimpleNamespace(request=request), True, "runtime")
+        self.assertFalse(pages)
 
     def test_message(self):
         said = load.message(self.packet())
@@ -1091,7 +1352,7 @@ class Command(unittest.IsolatedAsyncioTestCase):
                     )
                 if offset == 29:
                     fields.update(stopped=2 if failure == "stop" else 1)
-                return SimpleNamespace(data=struct.pack("<18I", *fields.values()))
+                return SimpleNamespace(data=struct.pack("<22I", *fields.values()))
 
             action = load.finish_init(
                 SimpleNamespace(request=request), True, mode, trial
@@ -1110,7 +1371,7 @@ class Command(unittest.IsolatedAsyncioTestCase):
         op = SimpleNamespace(
             request=AsyncMock(
                 return_value=SimpleNamespace(
-                    data=struct.pack("<18I", *([0] * 14 + [1, 0, 0, 0]))
+                    data=struct.pack("<22I", *([0] * 14 + [1] + [0] * 7))
                 )
             )
         )
@@ -1153,7 +1414,7 @@ class Command(unittest.IsolatedAsyncioTestCase):
 
     async def test_guest_continuation_never_reports_calibration(self):
         op = SimpleNamespace(
-            request=AsyncMock(return_value=SimpleNamespace(data=bytes(72)))
+            request=AsyncMock(return_value=SimpleNamespace(data=bytes(88)))
         )
         trial = {}
         await load.finish_init(op, False, "calibrate", trial)
@@ -1241,7 +1502,7 @@ class Command(unittest.IsolatedAsyncioTestCase):
         ):
             with self.subTest(revision=revision, view=view):
                 with (
-                    patch.object(board, "ready", return_value=prior),
+                    patch.object(board, "ready", side_effect=[prior, revision]),
                     patch.object(
                         board, "template", side_effect=[("ring", {}), ("loader", {})]
                     ),
@@ -1251,7 +1512,6 @@ class Command(unittest.IsolatedAsyncioTestCase):
                     patch.object(wake, "prepare"),
                     patch.object(board, "trial", trial),
                     patch.object(load, "feed", collect_reply),
-                    patch.object(board.touch, "revision", side_effect=[revision]),
                     self.assertRaises(load.Unfinished) as caught,
                 ):
                     await load.observe(

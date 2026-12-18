@@ -53,14 +53,13 @@ access refused. The [revised DMA stop](bench/WIFI.md#checking-the-dma-stop)
 passed twice on the Predator. After the remapper [blocked a write](bench/WIFI.md#a-refused-write-to-the-command-page)
 to the command page, giving the radio write access to that page yielded
 [two clean replies](bench/WIFI.md#the-first-command) to the same four-byte
-read. Keep the eight descriptor pages read-only. The [INIT continuation](bench/WIFI.md#continuing-init) fits in 3,968
-lines and passed a CPU replay. The [receiver comparison](bench/results/WIFI-INIT.md#receiver-compatibility)
-puts the largest handoff 254 lines over budget on the new USB boot.
-Keep generation 13 usable while making room for Wi-Fi. The original
-receiver with the uploaded dashboard fits. Repeat the control and first command after
-a cold boot, then check the settings, calibration records and DMA stop
-on hardware. Runtime firmware and passive reception remain open.
-A later connection test needs a stable Wi-Fi peer.
+read. Keep the eight descriptor pages read-only. The installed USB
+dashboard ran the [full calibration and runtime test](bench/results/WIFI-INIT.md#generation-13-from-usb)
+twice, with all 13 runtime configuration replies and confirmed shutdown.
+The largest experimental handoff now measures 4,444 lines. Defer size
+work until the link works. Check current radio policy, coexistence with
+Bluetooth and passive reception of a known lab beacon next. A later
+connection test needs a stable Wi-Fi peer.
 Work on AC and battery readout and a disconnected
 local workspace in parallel. Windows associates the Philips HDMI monitor
 with the GTX 1660 Ti. The [display experiment](bench/results/DISPLAYS.md)
@@ -748,7 +747,7 @@ writes under KVM and TCG. [ThinkPad USB run](bench/results/X86-LINK.md#thinkpad-
 | Operator continuity | [Windows launcher checks](bench/results/X86-LINK.md#windows-continuation) passed. A Windows Codex chat guided the physical run from screen photos. Chat transfer remains untested. |
 | Hardware in QEMU | The Intel function has its own IOMMU group and advertises a function reset. Prepare a local recovery path or independent network connection before testing exclusive device assignment. Validate reset, Linux recovery and guest access on hardware. |
 | Direct Bluetooth | [Physical program replacement](bench/results/X86-BLE.md#predator-over-bluetooth), [QR](bench/results/X86-BLE.md#physical-qr-scan), [audible](bench/results/X86-BLE.md#audio-pairing) and [ultrasonic pairing](bench/results/X86-BLE.md#physical-reception) worked on the Predator. Follow the [remote experiment plan](#remote-experiments-on-the-predator). The ThinkPad target and physical cold-start recovery remain open. |
-| Native Wi-Fi | [Predator 8086:A370](bench/WIFI.md#predator-bring-up) answered register reads. The ThinkPad reported 8086:7E40. [Page retirement and reuse](bench/WIFI.md#retiring-a-page-in-qemu) passed in QEMU only. On the Predator's remapper the radio's page was [retired and reused](bench/WIFI.md#retiring-the-radios-page-on-the-predator) after a refused read. Every probe was a read. The radio then ran its INIT firmware inside seven pages and [answered ALIVE](bench/WIFI.md#the-firmwares-alive-message). The firmware stop was acknowledged twice. The firmware [answered one read-only command](bench/WIFI.md#the-first-command), and the remapper refused its write to a read-only page in an earlier build. Finish INIT, then test passive receive, protected association and an operator round trip. Keep the keyboard and Bluetooth usable through failure. |
+| Native Wi-Fi | [Predator 8086:A370](bench/WIFI.md#predator-bring-up) answered register reads. The ThinkPad reported 8086:7E40. [Page retirement and reuse](bench/WIFI.md#retiring-a-page-in-qemu) passed in QEMU only. On the Predator's remapper the radio's page was [retired and reused](bench/WIFI.md#retiring-the-radios-page-on-the-predator) after a refused read. Every probe was a read. The radio then ran its INIT firmware inside seven pages and [answered ALIVE](bench/WIFI.md#the-firmwares-alive-message). The firmware stop was acknowledged twice. The firmware [answered one read-only command](bench/WIFI.md#the-first-command), and the remapper refused its write to a read-only page in an earlier build. [Calibration and runtime setup](bench/WIFI.md#applying-calibration) passed on the USB dashboard. Test passive receive, protected association and an operator round trip. Keep the keyboard and Bluetooth usable through failure. |
 | Containment | Exercise multiple cores, independent timer recovery and device ownership. Account for firmware and DMA before admitting untrusted workloads. |
 | User environment | Add an x86-64 relay and syscall path before attempting native BusyBox. The existing Unix supervisor still assumes RV64. |
 
@@ -893,8 +892,9 @@ there. The physical radio then loaded its INIT image and
 recorded runs. A third left out one register write on purpose and
 read the firmware's error instead. The shutdown was verified and the
 firmware [answered one read-only command](bench/WIFI.md#the-first-command).
-Finish INIT and repeat after a cold boot.
-Then test passive reception, protected association and one authenticated datagram.
+A later USB boot repeated the read, completed INIT and applied
+calibration to the runtime firmware. Repeat from a known power-off and
+test passive reception, protected association and one authenticated datagram.
 Use a ThinkPad-hosted group if [concurrency permits](bench/results/X86-BLE.md#thinkpad-peer-constraints).
 Share one receipt across both paths. Defer general networking.
 

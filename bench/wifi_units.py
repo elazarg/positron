@@ -195,7 +195,7 @@ async def observe(tmp, op, key, platform):
     survey, times = await board.trial(
         op, board.signed(key, raw), prior, collect=collect
     )
-    check(await board.touch.revision(op) == prior, "Unexpected live state")
+    check(await board.ready(op) == prior, "Unexpected live state")
     seen = {k: v["id"] for k, v in survey["functions"].items()}
     if platform == "physical":
         path = touch_observer.MANIFEST.parent / "inventory-physical.json"

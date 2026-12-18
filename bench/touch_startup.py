@@ -4,6 +4,7 @@ import argparse
 import asyncio
 import json
 import tempfile
+from contextlib import asynccontextmanager, contextmanager
 from hashlib import sha256
 from pathlib import Path
 from unittest.mock import patch
@@ -37,8 +38,8 @@ async def pair(radio, capture):
     return op
 
 
-async def exercise(accel, loader, public):
-    image = x86_media.build(loader)
+@contextmanager
+def guest(accel, image, files):
     base = x86_boot._argv
 
     def full(*args, **kwargs):
@@ -48,12 +49,30 @@ async def exercise(accel, loader, public):
 
     with (
         patch.object(x86_boot, "_argv", full),
-        boot(
-            accel,
-            image=image,
-            files={"UPDATE.PUB": public, "AUDIO.KEY": bytes(range(16))},
-        ) as (radio, capture, press),
+        boot(accel, image=image, files=files) as vm,
     ):
+        yield vm
+
+
+@asynccontextmanager
+async def dashboard(tmp, accel):
+    """Start the USB receiver with a disposable guest signing key."""
+    key = tmp / "test.pem"
+    live_x86.generate(key)
+    loader, _ = touch_startup.assemble(tmp, key)
+    files = {"UPDATE.PUB": live_x86.public(key), "AUDIO.KEY": bytes(range(16))}
+    with guest(accel, x86_media.build(loader), files) as (radio, capture, press):
+        radio.wait(lambda: radio.advertising, 50)
+        await asyncio.sleep(1)
+        press("f2")
+        await asyncio.sleep(0.3)
+        yield radio, await pair(radio, capture), capture, press
+
+
+async def exercise(accel, loader, public):
+    image = x86_media.build(loader)
+    files = {"UPDATE.PUB": public, "AUDIO.KEY": bytes(range(16))}
+    with guest(accel, image, files) as (radio, capture, press):
         radio.wait(lambda: radio.advertising, 50)
         await asyncio.sleep(1)
         before = desktop(capture)
@@ -108,10 +127,7 @@ async def exercise(accel, loader, public):
         key = Path(d) / "control.pem"
         live_x86.generate(key)
         other = live_x86.public(key)
-    with (
-        patch.object(x86_boot, "_argv", full),
-        boot(accel, image=image, files={"UPDATE.PUB": other}) as (radio, capture, _),
-    ):
+    with guest(accel, image, {"UPDATE.PUB": other}) as (radio, capture, _):
         radio.wait(lambda: radio.advertising, 50)
         await asyncio.sleep(1)
         op = await pair(radio, capture)

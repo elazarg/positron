@@ -1,4 +1,4 @@
-/* db35776, installed generation 12. Read-only candidate for 00:14.3.
+/* Measured touch receivers. Read-only candidate for 00:14.3.
  * No caller-supplied PCI indices, pointers, MMIO writes or DMA. */
 #include "touch/pad.h"
 

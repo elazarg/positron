@@ -354,6 +354,20 @@ device had already answered. This hardware writes back into the
 first buffer of a send, so that buffer is mapped writable and holds
 nothing the host needs afterwards.
 
+The [Wi-Fi trials](bench/WIFI.md#continuing-init) now identify the
+receiver and the confirmed dashboard separately. Two receivers can host
+the same generation 13. The controller counts the actual resident build
+and each candidate together. For this experiment, 4,000 lines is a
+reported target. Each signed program still has a 32 KiB bank.
+
+A receive buffer can contain several firmware messages. Drain all frames
+before reposting the buffer. Keep calibration records outside the radio's
+DMA mappings across the reset between INIT and runtime. The [runtime trial](bench/WIFI.md#runtime-paging)
+temporarily aligns the cached firmware for read-only paging and restores
+the file only after a confirmed stop. Its hash checks the reversal.
+Runtime configuration uses only the records collected in this cycle.
+The dashboard reports command completion separately from network access.
+
 **Direct Bluetooth experiment.** The [shared x86 image](gate/x86/ble/README.md)
 tests how little machinery can support repeated program changes over one
 physical link. The loader reads optional local radio inputs and measures

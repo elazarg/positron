@@ -1,18 +1,20 @@
 /* CPU-only queue replay. No access to device registers or firmware. */
-#define POS_VERSION 34
+#define POS_VERSION 39
 #include "../../bench/wifi_init.c"
 #include <assert.h>
 #include <string.h>
 
 static u64 pages[EXTRA+COUNT][512] __attribute__((aligned(4096)));
 static u32 regs[0x2000/4], unit[32];
-static u8 out[sizeof(result)];
+static u8 out[sizeof(result)], log_space[CAP] __attribute__((aligned(4096)));
 
 static void reset_trial(void) {
     memset(&result,0,sizeof(result));
     memset(regs,0,sizeof(regs));
     memset(unit,0,sizeof(unit));
+    memset(pages,0,sizeof(pages));
     p=pages;
+    records=log_space;
     csr=regs;
     vtd=unit;
     tick=100000;
@@ -47,6 +49,7 @@ static void descriptor(u32 n,u32 op,u32 size,u32 x,u32 y,u32 z) {
 
 int main(void) {
     reset_trial();
+    assert(storage(48*4096,34)==(u8 *)(34*4096) && !storage(48*4096,35));
     step(28); /* cannot skip ahead */
     assert(!regs[0x460/4]);
     packet(3,20,0x10188,8<<16,12,0x33000000);
@@ -75,7 +78,8 @@ int main(void) {
     step(28);
     descriptor(4,0x6a,12,0x330018,0x1f8e51db,1);
     assert(result.complete && result.sections==0x36 && result.records==4);
-    assert(result.stored==24 && word((u8 *)pages[LOG]+4)==123);
+    assert(result.stored==24 && word(log_space+4)==123);
+    assert(result.papd==8 && result.tx_power==128 && result.largest==2);
     regs[RESET]=0x100;
     step(29);
     assert(result.stopped==1 && ((struct owner *)pages[TABLES])->state==STOPPED);
@@ -105,6 +109,25 @@ int main(void) {
     reset_trial();
     packet(3,10,0x8000006b,0x40004,1,0);
     assert(receive(4,0x6a,0,0)==6 && !result.stored);
+    reset_trial();
+    /* Three frames share a receive page. The marker hides stale bytes. */
+    reset_trial();
+    packet(3,4,0x4016a,0,0,0);
+    u32 *r=(void *)pages[14];
+    r[16]=10; r[17]=0x8001006b; r[18]=0x20004; r[19]=3;
+    r[32]=4; r[33]=0x80020004; r[48]=0x55550000; r[64]=4092;
+    assert(!receive(4,0x6a,0,0) && result.complete && result.packed==2);
+    assert(result.papd==8 && result.consumed==4 && !r[16] && !r[64]);
+    reset_trial();
+    packet(3,4,0x4016a,0,0,0);
+    r[16]=4092; r[17]=0x8001006b;
+    assert(receive(4,0x6a,0,0)==3 && !result.stored);
+    reset_trial();
+    /* The eighth real notification exceeded the original four pages. */
+    result.stored=15480;
+    packet(3,3088,0x8008006b,3080u<<16|5,1,0);
+    assert(save((volatile u32 *)pages[14],3088) && result.stored==18564);
+    assert(result.tx_power==2 && result.largest==3080);
     reset_trial();
     result.stored=CAP-5;
     packet(3,10,0x8000006b,0x20004,1,0);
