@@ -2,9 +2,12 @@
 
 ## Current status and immediate goal
 
-**The Predator heard the ThinkPad on channel 1 and tested an
-[unassociated station](#unassociated-station). Wi-Fi is offline.** The [direct test](#direct-thinkpad-group) matched the
-ThinkPad twice with a negative control in between. The earlier
+**The Predator heard the ThinkPad directly on channel 1. Its Wi-Fi
+is still offline.** A separate client joined the ThinkPad's protected
+group. The Predator tested an [unassociated station](#unassociated-station)
+and opened and closed an [empty transmit queue](#empty-transmit-queue).
+The [direct test](#direct-thinkpad-group) matched the ThinkPad twice
+with a negative control in between. The earlier
 [router test](#one-router-beacon) used channel 36. All ended with
 the Predator radio in reset. On 18 December the [USB trials](results/WIFI-INIT.md#generation-13-from-usb)
 read the antenna and channel settings, collected all 11 calibration
@@ -140,8 +143,9 @@ recorded cycles with zero retries.
 5. With the page writable the unit recorded no fault. The radio left
    one changed word in the page, at offset 12.
 
-**Next radio task.** Prepare a transmit queue for the
-[direct group](#direct-thinkpad-group). Keep Bluetooth
+**Next radio task.** Prepare a peer-specific management queue
+for the [direct group](#direct-thinkpad-group) and verify the first
+exchange from both ends. Keep Bluetooth
 as the control link. Check the radio disable state,
 the local rules, current firmware profile and intended peer before
 any transmission. Retiring the pages of running
@@ -1449,3 +1453,36 @@ Both calibration and runtime must report confirmed stop, translation
 off and dashboard restoration. The report on card 6 reads
 `STATION TESTED` and `6 REPLIES. OFFLINE`. See the
 [two hardware results](results/WIFI-INIT.md#unassociated-station).
+
+### Empty transmit queue
+
+Use the [Bluetooth session and verified firmware](#repeat-the-trials).
+The ThinkPad group can be off. Check the complete report after each run.
+
+```sh
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_load --session "$session" --aux --progress
+```
+
+This trial tests the [auxiliary queue](wifi_aux.h) separately from the
+[unassociated station](#unassociated-station). It selects dynamic queue
+allocation with command queue zero, enables queue one on FIFO 5, adds
+the firmware's auxiliary station, disables the queue and removes the
+station. There is no peer and no frame. The command queue uses entries
+0 through 20 on its first page. The empty queue uses the other seven
+zeroed descriptor pages and a read-only alias of the zero paging pad.
+The alias completes the 256 entries without exposing more physical
+memory. This layout is specific to the empty test. A working data path
+will need separate space for live descriptors and frames.
+
+The pinned image supports dynamic queue allocation, station types,
+version 10 of the add command and version 1 of queue configuration.
+Compare Linux v6.12 [initialization](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/mvm/fw.c#L1492-L1512),
+[queue enable](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/mvm/sta.c#L973-L1006),
+[queue disable](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/mvm/sta.c#L387-L438)
+and the [command and reply layouts](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/fw/api/tx.h#L921-L972).
+Both queue commands must name queue 1, station 1 and traffic ID 8.
+The [controller](wifi_load.py) requires matching echoes, station
+status 1, five replies and no firmware or remapping errors. Check
+`load.aux.passed`, inactive then active then inactive status, zero
+read and write pointers at the active sample, confirmed reset,
+translation off and dashboard restoration. See the [hardware record](results/WIFI-INIT.md#empty-transmit-queue).

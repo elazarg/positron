@@ -122,15 +122,16 @@ digest, signed release check and automatic rollback remain in force.
 | Cache | 15 | 4,065 |
 | Guard | 20 | 4,108 |
 | Ring | 30 | 4,207 |
-| INIT and version read | 31 | 4,343 |
-| Runtime startup | 35 | 4,266 |
-| Runtime with paging | 38 | 4,375 |
+| INIT and version read | 31 | 4,357 |
+| Runtime startup | 35 | 4,280 |
+| Runtime with paging | 38 | 4,389 |
 | Settings and calibration | 39 | 4,247 |
-| Runtime with paging and PHY | 40 | 4,603 |
-| Runtime with coexistence and profile read | 41 | 4,632 |
-| Passive router beacon | 45 | 4,714 |
-| Passive ThinkPad beacon | 46 | 4,714 |
-| Unassociated station | 47 | 4,678 |
+| Runtime with paging and PHY | 40 | 4,671 |
+| Runtime with coexistence and profile read | 41 | 4,700 |
+| Passive router beacon | 45 | 4,782 |
+| Passive ThinkPad beacon | 46 | 4,782 |
+| Unassociated station | 47 | 4,746 |
+| Empty auxiliary queue | 50 | 4,752 |
 | Shutdown | 28 | 4,158 |
 
 Counts above use the final source tree. The [hardware reports](x86-touch/wifi-boot-physical.json)
@@ -145,7 +146,7 @@ and checking the selected device after the trial.
 ```sh
 for accel in kvm tcg; do
   python3 -m bench.wifi_cache --dashboard boot --accel "$accel" --limit 2 --progress
-  for mode in no-kick command settings calibrate runtime paging phy profile beacon-control beacon direct-control direct station; do
+  for mode in no-kick command settings calibrate runtime paging phy profile beacon-control beacon direct-control direct station aux; do
     python3 -m bench.wifi_load --dashboard boot --accel "$accel" --"$mode" --progress
   done
 done
@@ -327,6 +328,13 @@ was reported. A new connection verified all 47 firmware blocks and
 the whole file with no resend. The four extra [guest runs](x86-touch/wifi-boot-guests.json)
 exercised both modes in KVM and TCG with no radio present.
 
+In a separate group the ThinkPad displayed the one-time QR on its
+own screen. The kernel reported an authorized station after 8,756 ms
+and the supplicant reported `AP-STA-CONNECTED`. The helper removed the
+group after 10,038 ms. The uplink carrier counter remained unchanged.
+The client trial checked protected access only. It did not record client
+identity, prove sustained traffic or test IP service.
+
 Reception alone gives no evidence of Predator transmission, protected
 association, application authentication, throughput, local takeover
 or recovery from Wi-Fi loss. This was the same USB boot.
@@ -351,3 +359,42 @@ buffer clearing. Repeat with
 These timings cover local firmware commands. No access point,
 authentication exchange or transfer was involved. There was no
 independent measurement of radio emissions.
+
+## Empty transmit queue
+
+The [first run](x86-touch/wifi-aux-physical.json) on the same USB boot
+enabled an empty queue. Its scheduler status went from `0x90` to
+`0x9d`, the active bit set and FIFO 5 selected. Both pointers read zero.
+Version 48 supplied queue 1 but left the station and traffic IDs at
+zero on disable. The fourth command received no reply in 200 ms. The
+radio reported a software error with table codes `0x219f` and
+`0x20000070`. The controller stopped the radio, confirmed translation
+off and restored the dashboard. The initial failure is recorded.
+The broken command is absent from the published runner.
+
+Version 49 kept both IDs from the enable command. Disable echoed
+`0x01080100` and the software error disappeared. The host then
+rejected the fifth reply with local error 9. It had required an
+empty response to station removal and received a nonempty one.
+[Linux checks completion](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/mvm/sta.c#L1963-L1987)
+without decoding that response. The next version samples the scheduler
+after the disable reply and records the station removal word separately.
+
+Version 50 passed the [five-command sequence](../WIFI.md#empty-transmit-queue)
+twice in 755 and 768 µs. Both runs reported initial, enabled and disabled
+queue status of `0x90`, `0x9d` and `0x85`. Both pointers read zero
+while the queue was active. Enable and disable each echoed `0x01080100`.
+Station addition returned 1. Removal returned a four-byte zero, whose
+meaning was not independently verified. All eight calibration and
+runtime cycles including the failed runs confirmed stop, translation
+off and unchanged dashboard state with zero retries. The controller
+verified all 47 cached firmware blocks and the complete digest on a
+fresh Bluetooth connection. The ThinkPad's temporary group is gone.
+
+[Guest runs](x86-touch/wifi-boot-guests.json) cover the no-radio
+case in KVM and TCG. Recheck the physical reports and the
+[native command and mapping tests](../../tests/native/wifi_aux.c)
+with `python3 -m unittest tests.test_wifi_direct tests.test_wifi_board`.
+The experiment tested an empty auxiliary queue without a peer.
+It did not configure the eventual peer queue, send a frame, measure
+throughput or exercise a transfer during link failure.

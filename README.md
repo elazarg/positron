@@ -130,8 +130,10 @@ as valid with active scanning disabled in its default world profile.
 The Predator then [received beacons from the lab router](bench/WIFI.md#one-router-beacon)
 on channel 36 and [directly from the ThinkPad](bench/WIFI.md#direct-thinkpad-group)
 on channel 1. The firmware [created and released an unassociated station](bench/WIFI.md#unassociated-station)
-twice. Each trial reset the radio. Wi-Fi transmission, association
-and data transfer are untested. Wi-Fi experiments report handoffs
+twice. An [empty auxiliary transmit queue](bench/WIFI.md#empty-transmit-queue)
+opened and closed twice. A separate client joined the ThinkPad's
+protected group. The Predator has yet to send a Wi-Fi frame, join
+the group or transfer data. Wi-Fi experiments report handoffs
 above the 4,000-line target. The USB boot stays at 3,994 lines.
 
 The Predator runs the x86 loader on real hardware. The RISC-V gate runs

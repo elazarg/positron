@@ -31,6 +31,20 @@
         "Device or resource busy"
       ],
       "uplink_after": true
+    },
+    "client": {
+      "samples": 40,
+      "active_ms": 10038,
+      "uplink_continuous": true,
+      "clean": true,
+      "was_station": true,
+      "authorized": true,
+      "join_ms": 8756,
+      "events": [
+        "AP-ENABLED",
+        "AP-STA-CONNECTED"
+      ],
+      "uplink_after": true
     }
   },
   "runs": [

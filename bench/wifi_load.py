@@ -14,6 +14,7 @@ regulatory cache reads. --calibrate also requests INIT calibration.
 --beacon-control uses the same passive request with an impossible match.
 --direct and --direct-control use the ThinkPad's group owner on channel 1.
 --station adds and removes an unassociated station without sending a frame.
+--aux configures and closes an empty auxiliary transmit queue.
 """
 
 import asyncio
@@ -33,8 +34,9 @@ PAGING_SHA = "fe45cf50598a5f1b09e57786a7a67662b9744bc4258237cd7efb424c3d1618a8"
 PHY_SHA = "c126909fef340010c2037b038ce27fef00497dd79fa2c203e098e0ee1dc811aa"
 PROFILE_SHA = "7e53fee982d4f60daff32125cd8b43abdfabec8630893127df8a6efa9a749d40"
 STATION_SHA = "83c05cd283245e74216ae81aa521dc6d04c4c0d749cf95c237cfe2bbc9b8698a"
-CHANNEL_ONE = ("station", *beacon.DIRECT)
-PROFILE = ("profile", "station", *beacon.MODES)
+AUX_SHA = "2fbcdc0bfe87b7df0962fccef1fef31750839042ef39d535767b84811cce68d2"
+CHANNEL_ONE = ("station", "aux", *beacon.DIRECT)
+PROFILE = ("profile", *CHANNEL_ONE, *beacon.ROUTER)
 APPLY_PHY = ("phy", *PROFILE)
 PAGED = ("paging", *APPLY_PHY)
 RUNTIME = ("runtime", *PAGED)
@@ -474,6 +476,49 @@ def station_ack(row):
     )
 
 
+async def aux_report(op):
+    names = (
+        "stage",
+        "sent",
+        "replies",
+        "error",
+        "faults",
+        "cause",
+        "elapsed_us",
+        "last",
+        "initial",
+        "enabled",
+        "disabled",
+        "read",
+        "write",
+        "enable_echo",
+        "disable_echo",
+        "added",
+        "lmac_error",
+        "umac_error",
+        "remove_bytes",
+        "remove_word",
+    )
+    data = (await op.request(offset=35)).data
+    return dict(zip(names, struct.unpack("<20I", data), strict=True))
+
+
+def aux_ack(row):
+    return (
+        row["stage"] == 3
+        and row["sent"] == row["replies"] == 5
+        and row["added"] == 1
+        and row["remove_bytes"] == 4
+        and row["enable_echo"] == 0x01080100
+        and row["disable_echo"] == 0x01080100
+        and row["enabled"] & 15 == 13
+        and not ((row["initial"] | row["disabled"]) & 8)
+        and not ((row["read"] | row["write"]) & 255)
+        and not (row["error"] or row["faults"] or row["cause"] & 0x22000000)
+        and not (row["lmac_error"] or row["umac_error"])
+    )
+
+
 async def feed(op, physical, mode=None, partial=None):
     # A caller's dictionary keeps what was collected if the cycle stops.
     result = {} if partial is None else partial
@@ -485,6 +530,8 @@ async def feed(op, physical, mode=None, partial=None):
     idle = load((await op.request(offset=24)).data)
     if not physical:
         check(idle["stage"] == 0, f"Acted without a radio {idle}")
+        if mode == "aux":
+            check(not any((await aux_report(op)).values()), "Acted without a radio")
         if mode == "station":
             check(not any((await station_report(op)).values()), "Acted without a radio")
         if mode in beacon.MODES:
@@ -534,6 +581,9 @@ async def feed(op, physical, mode=None, partial=None):
                     if mode == "station" and result["profile"]["passed"]:
                         reply = await station_report(op)
                         result["station"] = reply | {"passed": station_ack(reply)}
+                    if mode == "aux" and result["profile"]["passed"]:
+                        reply = await aux_report(op)
+                        result["aux"] = reply | {"passed": aux_ack(reply)}
         if mode and not runtime and alive(seen) and seen["closed"] == 2:
             page = 30 if mode == "command" else 31
             result["command"] = command_report(
@@ -625,6 +675,7 @@ async def cycle(tmp, op, key, platform, bare, mode):
         version, expected = {
             **dict.fromkeys(beacon.ROUTER, (45, beacon.TEMPLATE)),
             **dict.fromkeys(beacon.DIRECT, (46, beacon.DIRECT_TEMPLATE)),
+            "aux": (50, AUX_SHA),
             "station": (47, STATION_SHA),
             "profile": (41, PROFILE_SHA),
             "phy": (40, PHY_SHA),
@@ -645,6 +696,8 @@ async def cycle(tmp, op, key, platform, bare, mode):
             headers += ("wifi_beacon.h",)
         if mode == "station":
             headers += ("wifi_station.h",)
+        if mode == "aux":
+            headers += ("wifi_aux.h",)
     elif runtime:
         version, expected = 35, RUNTIME_SHA
         headers = ("wifi_runtime.h", "wifi_error.h")
@@ -803,6 +856,18 @@ def outcome(result, bare):
                     if station.get("stage") == 1:
                         return ("blocked", "Channel 1", "Offline", "Check radio flags")
                     return ("failed", "Station setup", "Offline", "Inspect replies")
+                if result["mode"] == "aux":
+                    queue = result["load"].get("aux", {})
+                    if queue.get("passed"):
+                        return (
+                            "passed",
+                            "TX queue tested",
+                            "Empty. Offline",
+                            "Check peer join",
+                        )
+                    if queue.get("stage") == 1:
+                        return ("blocked", "TX queue", "Offline", "Check setup")
+                    return ("failed", "TX queue", "Offline", "Inspect replies")
                 valid = bool(row["channel_36"] & 1)
                 return (
                     "passed",
@@ -898,6 +963,7 @@ async def run(args):
                 "profile": "Read radio profile",
                 "beacon": "Listen on ch 36",
                 "beacon-control": "Beacon control",
+                "aux": "Test empty TX queue",
                 "station": "Test station",
                 "direct": "Hear ThinkPad",
                 "direct-control": "Direct control",
@@ -946,6 +1012,13 @@ if __name__ == "__main__":
         action="store_const",
         const="calibrate",
         help="also configure antennas and collect INIT calibration results",
+    )
+    options.add_argument(
+        "--aux",
+        dest="mode",
+        action="store_const",
+        const="aux",
+        help="test the lifetime of an empty auxiliary transmit queue",
     )
     options.add_argument(
         "--station",

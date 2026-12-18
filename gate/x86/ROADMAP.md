@@ -57,8 +57,9 @@ but has yet to send a Wi-Fi frame.
    on the ThinkPad. [The first group](../../bench/WIFI.md#thinkpad-peer)
    was disabled about 1 ms after it started. A [separately managed group](../../bench/WIFI.md#direct-thinkpad-group)
    stayed up for over five minutes. The Predator heard it twice.
-   Check a protected station join with a known-working client. Verify
-   uplink, Bluetooth and local takeover through joining and leaving. The
+   A separate [client trial](../../bench/results/WIFI-INIT.md#direct-thinkpad-group)
+   confirmed a protected join with no uplink carrier change. Verify
+   sustained use, Bluetooth and local takeover through joining and leaving. The
    [operator survey](../../bench/results/X86-BLE.md#thinkpad-peer-constraints)
    rules out assuming a simultaneous ordinary hotspot on the current
    channel. If group mode fails, use a separate Linux-supported AP radio
@@ -71,7 +72,7 @@ but has yet to send a Wi-Fi frame.
    or a one-time preload on a prepared USB boot. The ordinary touch loader does
    not import the operator image's Wi-Fi file. Keep the code update path
    separate from bulk data. The largest Wi-Fi handoff
-   [measures 4,714 lines](../../bench/results/WIFI-INIT.md#generation-13-from-usb)
+   [measures 4,782 lines](../../bench/results/WIFI-INIT.md#generation-13-from-usb)
    on the USB boot. Keep reporting this cost while developing the link.
 3. **Prove recovery before letting the radio move data.** The
    [Predator survey](../../bench/WIFI.md#placing-every-function) placed
@@ -115,7 +116,8 @@ but has yet to send a Wi-Fi frame.
    [received the lab router's beacons](../../bench/WIFI.md#one-router-beacon)
    and then the ThinkPad’s group while Bluetooth carried the test commands
    and results. The firmware then [bound and released a station](../../bench/WIFI.md#unassociated-station)
-   twice. Verify a full power-off repeat. Respect radio disable state
+   twice and [tested an empty auxiliary queue](../../bench/WIFI.md#empty-transmit-queue).
+   Verify a full power-off repeat. Respect radio disable state
    and permitted channels before transmission.
 5. **Send one useful message.** Associate with the protected lab group.
    Use a private application datagram over the local link, starting with

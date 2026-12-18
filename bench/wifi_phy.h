@@ -56,6 +56,10 @@ static u32 phy_descriptor(u32 n) {
         c[2]=0x105a5a; /* GET_CURRENT, ZZ */
         for (u32 i=3;i<9;i++) c[i]=0;
 #endif
+#if AUX_QUEUE
+    } else if (n>=16 && n<=20) {
+        op=aux_command(c+2,n,&size);
+#endif
 #if STATION
     } else if (n>=16 && n<=21) {
         op=station_command(c+2,n,&size);
@@ -115,7 +119,12 @@ static int phy_receive(u32 expected_reply) {
 #endif
             if (h>>31) phy.events++;
             else {
+#if AUX_QUEUE
+                if (ack || (expected_reply==0x100500 ? h : h&~0x100u)!=expected_reply) return 4;
+                if (expected_reply>>16>=16 && !aux_reply(expected_reply,r+at/4+2,len-4)) return 9;
+#else
                 if (ack || (h&~0x100u)!=expected_reply) return 4;
+#endif
 #if PROFILE
                 if (expected_reply==0xf00c8 && !profile_reply(r+at/4+2,len-4)) return 6;
 #endif
@@ -241,5 +250,51 @@ static void station_cycle(void) {
     }
     if (station.replies==6 && station.bound && station.unbound &&
         !station.faults && !(station.cause&0x22000000)) station.stage=3;
+}
+#endif
+
+#if AUX_QUEUE
+static void aux_cycle(void) {
+    aux.stage=1;
+    if (profile.stage!=3 || profile.faults || profile.error ||
+        profile.country!=0x3030 || profile.source!=7 || profile.count!=51 ||
+        !(profile.valid_24&1) || profile.channel_1!=0x34b ||
+        !phy_ready() || !aux_space()) return;
+    aux.initial=prph(0xa02d10);
+    if (aux.initial&8) return;
+    u64 start=ticks();
+    aux.stage=2;
+    for (u32 n=16;n<=20;n++) {
+        if (!phy_ready()) { aux.error=1; break; }
+        if (n==17) {
+            csr[0x19d4/4]=bus(TFD+1)>>8;
+            csr[0x460/4]=1u<<8; /* queue one, write pointer zero */
+        }
+        u32 reply=phy_descriptor(n);
+        aux.sent++;
+        csr[0x460/4]=n+1;
+        aux.error=phy_receive(reply);
+        if (aux.error) break;
+        aux.replies++;
+        if (n==18) {
+            aux.enabled=prph(0xa02d10);
+            aux.read=prph(0xa02c6c);
+            aux.write=prph(0xa02c1c);
+        }
+        if (n==19) aux.disabled=prph(0xa02d10);
+    }
+    aux.elapsed_us=(ticks()-start)*1000/tick;
+    aux.last=phy.last;
+    aux.faults=vtd[0x34/4];
+    aux.cause=csr[INTA];
+    if ((aux.cause&(1u<<25)) && phy_ready()) {
+        csr[0x40c/4]=0x813a34;
+        aux.lmac_error=csr[0x41c/4];
+        csr[0x40c/4]=0x8800c8;
+        aux.umac_error=csr[0x41c/4];
+    }
+    if (aux.replies==5 && (aux.enabled&15)==13 && !(aux.disabled&8) &&
+        !((aux.read|aux.write)&255) && !aux.faults && !(aux.cause&0x22000000))
+        aux.stage=3;
 }
 #endif

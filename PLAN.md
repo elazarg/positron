@@ -61,11 +61,14 @@ confirmed the coexistence command and the default channel flags.
 The Predator [received the lab router's beacons](bench/WIFI.md#one-router-beacon)
 on channel 36 and [the ThinkPad's temporary group](bench/WIFI.md#direct-thinkpad-group)
 on channel 1 with Bluetooth connected. The largest experimental handoff
-now measures 4,714 lines. Defer size work until the link works.
+now measures 4,782 lines. Defer size work until the link works.
 The [unassociated station](bench/WIFI.md#unassociated-station)
-passed two add and remove cycles. Next, prepare a transmit queue
-for the first direct connection to the ThinkPad. Check the current radio rules and
-peer before any transmission. Keep Bluetooth available for recovery.
+passed two add and remove cycles. A separate client joined the
+ThinkPad group, and the Predator opened and closed an
+[empty auxiliary queue](bench/WIFI.md#empty-transmit-queue) twice.
+Next, prepare the peer's management queue for the first direct
+exchange with the ThinkPad. Check current radio rules and the
+intended peer before transmission. Keep Bluetooth available for recovery.
 Work on AC and battery readout and a disconnected
 local workspace in parallel. Windows associates the Philips HDMI monitor
 with the GTX 1660 Ti. The [display experiment](bench/results/DISPLAYS.md)

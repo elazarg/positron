@@ -87,6 +87,7 @@ class Wifi(unittest.TestCase):
                 "wifi_beacon.c",
                 "wifi_direct.c",
                 "wifi_station.c",
+                "wifi_aux.c",
                 "wifi_init.c",
                 "wifi_inspect.c",
                 "wifi_off.c",
@@ -759,14 +760,16 @@ class Wifi(unittest.TestCase):
         self.assertEqual(len(image), size)
         # Match the PHY channel field, station command and binding layout.
         caps = set()
+        api = set()
         versions = {}
         pos = 88
         while pos < len(image):
             kind, size = struct.unpack_from("<II", image, pos)
             pos += 8
-            if kind == 30:
+            if kind in (29, 30):
                 group, mask = struct.unpack_from("<II", image, pos)
-                caps.update(32 * group + i for i in range(32) if mask & (1 << i))
+                flags = api if kind == 29 else caps
+                flags.update(32 * group + i for i in range(32) if mask & (1 << i))
             if kind == 48:
                 for op, group, version, _ in struct.iter_unpack(
                     "<4B", image[pos : pos + size]
@@ -776,6 +779,9 @@ class Wifi(unittest.TestCase):
         self.assertIn(48, caps)
         self.assertNotIn(39, caps)
         self.assertEqual([versions[1, op] for op in (8, 0x28, 0x2B)], [2, 4, 1])
+        self.assertIn(12, caps)
+        self.assertIn(30, api)
+        self.assertEqual([versions[1, op] for op in (0x18, 0x19, 0x1D)], [10, 2, 1])
         # wifi_init.c uses the chain mask and INIT triggers of this image.
         self.assertEqual(struct.unpack_from("<3I", image, 652), (23, 4, 0x330018))
         self.assertEqual(

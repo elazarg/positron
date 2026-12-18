@@ -385,7 +385,11 @@ An [unassociated station](bench/WIFI.md#unassociated-station)
 is a local firmware resource. The radio returns separate status
 for binding its channel and for releasing that binding. Check both
 before reporting that the station test passed. The test has no peer
-or network session.
+or network session. The [empty auxiliary queue](bench/WIFI.md#empty-transmit-queue)
+has a separate lifetime. A queue command must match its station and
+traffic identifier on both enable and disable. Read the active bit
+and both pointers directly. A successful empty queue test says
+nothing about frame delivery.
 
 **Direct Bluetooth experiment.** The [shared x86 image](gate/x86/ble/README.md)
 tests how little machinery can support repeated program changes over one

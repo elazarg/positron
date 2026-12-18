@@ -196,7 +196,7 @@ class Group(unittest.TestCase):
             with self.assertRaises(ValueError):
                 beacon.peer_address("direct-control")
 
-    def check_radio_runs(self, data):
+    def check_radio_runs(self, data, *, failures=()):
         self.assertEqual(data["receiver"], touch_observer.BOOT_SOURCE)
         for row in data["runs"]:
             self.assertEqual(row["progress_edits"], 2)
@@ -212,7 +212,10 @@ class Group(unittest.TestCase):
             self.assertTrue(load.profile_ack(report["profile"]))
             self.assertEqual(report["profile"]["channel_1"], 0x34B)
             state, title, evidence, _ = load.outcome(row, False)
-            self.assertEqual(state, "passed")
+            self.assertEqual(
+                state, "failed" if report["build"]["trial"] in failures else "passed"
+            )
+            self.assertEqual(row["card"]["state"], state.upper())
             self.assertEqual(row["card"]["now"], title.upper())
             self.assertEqual(row["card"]["evidence"], evidence.upper())
         cache = data["final_cache"]
@@ -231,7 +234,11 @@ class Group(unittest.TestCase):
         self.assertEqual(owner["first_attempt"]["active_ms"], 0)
         self.assertTrue(owner["predator"]["was_station"])
         self.assertGreater(owner["predator"]["active_ms"], 300000)
-        for tag in ("first_attempt", "predator"):
+        client = owner["client"]
+        self.assertTrue(client["authorized"])
+        self.assertIn("AP-STA-CONNECTED", client["events"])
+        self.assertLess(client["join_ms"], client["active_ms"])
+        for tag in ("first_attempt", "predator", "client"):
             rec = owner[tag]
             self.assertTrue(
                 rec["clean"] and rec["uplink_continuous"] and rec["uplink_after"]
@@ -267,3 +274,41 @@ class Group(unittest.TestCase):
                 self.assertFalse(load.station_ack(result | {field: 0}))
             for field in ("error", "faults", "cause", "lmac_error", "umac_error"):
                 self.assertFalse(load.station_ack(result | {field: 1 << 25}))
+
+    def test_empty_queue_evidence(self):
+        data = json.loads(
+            (wifi_probe.RESULTS / "x86-touch/wifi-aux-physical.json").read_text()
+        )
+        self.check_radio_runs(data, failures=(48, 49))
+        runs = data["runs"]
+        self.assertEqual([r["load"]["build"]["trial"] for r in runs], [48, 49, 50, 50])
+        bad, strict = [r["load"]["aux"] for r in runs[:2]]
+        self.assertEqual((bad["sent"], bad["replies"], bad["error"]), (4, 3, 5))
+        self.assertTrue(bad["cause"] & (1 << 25))
+        self.assertEqual((bad["lmac_error"], bad["umac_error"]), (0x219F, 0x20000070))
+        self.assertEqual(
+            (strict["sent"], strict["replies"], strict["error"]), (5, 4, 9)
+        )
+        self.assertEqual(strict["disable_echo"], 0x01080100)
+        self.assertFalse(strict["cause"] & 0x22000000)
+        for row in runs[2:]:
+            self.assertEqual(row["mode"], "aux")
+            report = row["load"]
+            self.assertEqual(report["build"]["header_sha256"], load.AUX_SHA)
+            result = report["aux"]
+            self.assertTrue(load.aux_ack(result) and result["passed"])
+            for field in (
+                "sent",
+                "replies",
+                "stage",
+                "added",
+                "enabled",
+                "enable_echo",
+                "disable_echo",
+                "remove_bytes",
+            ):
+                self.assertFalse(load.aux_ack(result | {field: 0}))
+            for field in ("initial", "disabled", "read", "write"):
+                self.assertFalse(load.aux_ack(result | {field: 8}))
+            for field in ("error", "faults", "cause", "lmac_error", "umac_error"):
+                self.assertFalse(load.aux_ack(result | {field: 1 << 25}))
