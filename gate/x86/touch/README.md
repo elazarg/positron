@@ -7,8 +7,9 @@ on the built-in display. Bluetooth pairing can start on the map. No microphone
 or keypress is needed for a provisioned controller.
 
 [USB readback](../../../bench/results/DISPLAYS.md#one-stick-for-both-laptops)
-passed on KVM and TCG. The earlier generation 13 receiver booted on the
-Predator. Both laptops still need a physical boot of this revision.
+passed on KVM and TCG. The [physical Predator](../../../bench/results/WIFI-INIT.md#eight-objects-on-one-association)
+confirmed this receiver and all 47 firmware blocks after boot.
+A physical ThinkPad boot is still pending.
 The dashboard does not drive NVIDIA HDMI. Keep the [display probe](../README.md#display-build)
 and older loaders on separate test media.
 

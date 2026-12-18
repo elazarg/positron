@@ -71,7 +71,7 @@ static u32 join_command(volatile u32 *b,u32 n,u32 *size) {
     b[1]=1;
     b[4]=200;
     b[6]=1;
-    b[7]=850;
+    b[7]=LINKED ? 2800 : 850;
     b[8]=0x08030001; /* one immediate association interval with start/end */
     return 0x29;
 }
@@ -171,7 +171,7 @@ static void station_receive(const volatile u32 *d,u32 bytes) {
 #if MESSAGE
     if (m[1]&0x40) {
 #if TRANSFER
-        if (link_test.tx>5) receive_transfer(m,len,d[3],d[0]);
+        if (link_test.tx>CHALLENGE_STEP) receive_transfer(m,len,d[3],d[0]);
         else
 #endif
         receive_message(m,len,d[3],d[0]);
@@ -242,7 +242,7 @@ static u32 management_body(u8 *b,u32 step) {
 static void join_descriptor(u32 step) {
     u32 index=step-1;
     u64 addr=bus(CMD)+1024+256*index;
-    u32 *c=(void *)((u8 *)p[EXTRA+CMD]+1024+index*256);
+    u32 *c=(void *)((u8 *)p[EXTRA+CMD]+1024+(LINKED && step>5 ? 0 : index*256));
 #if TRANSFER
     if (step>5) {
         addr=(u64)p[7];
@@ -254,7 +254,11 @@ static void join_descriptor(u32 step) {
     }
 #endif
     u8 *m=(u8 *)(c+15);
+#if LINKED
+    u8 *d=(u8 *)p[EXTRA+TFD+1+index/32]+128*(index%32);
+#else
     u8 *d=(u8 *)p[EXTRA+TFD+1]+128*index;
+#endif
     for (u32 i=0;i<64;i++) c[i]=0;
     for (u32 i=0;i<128;i++) d[i]=0;
     m[0]=step==1 ? 0xb0 : 0;
@@ -305,7 +309,7 @@ static void join_descriptor(u32 step) {
     if (step>=5) words+=2; /* eight-byte MIC */
 #endif
     put(bc+2*index,words);
-    put(bc+512+2*index,words);
+    if (!LINKED || index<64) put(bc+512+2*index,words);
     sync(bc,640);
 #if TRANSFER
     sync(c,step>5 ? 84+body : 256);

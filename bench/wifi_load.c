@@ -5,7 +5,8 @@
  * Linux v6.12 iwlwifi for this file, which was verified in RAM. */
 #include "wifi_live.h"
 
-#define WINDOW (POS_VERSION == 70)
+#define LINKED (POS_VERSION == 71)
+#define WINDOW (POS_VERSION == 70 || LINKED)
 #define TX24 (POS_VERSION == 69 || WINDOW)
 #define TRANSFER (POS_VERSION == 68 || TX24)
 #define MESSAGE (POS_VERSION == 67 || TRANSFER)
@@ -72,6 +73,9 @@ static void poke(u32 at,u32 v) { csr[0x444/4]=(at&0xfffff)|3u<<24; csr[0x44c/4]=
 #include "wifi_message_run.h"
 #if TRANSFER
 #include "wifi_transfer_run.h"
+#if LINKED
+#include "wifi_linked.h"
+#endif
 #endif
 #endif
 #endif
@@ -182,6 +186,12 @@ int positron(struct service *api,u32 op,u32 n,u8 *dst,u32 size) {
 #if WPA
 #if MESSAGE
 #if TRANSFER
+#if LINKED
+    if (n==41 && size>=sizeof(series)) {
+        copy(dst,(const u8 *)&series,sizeof(series));
+        return sizeof(series);
+    }
+#endif
     if (n==40 && size>=sizeof(transfer)) {
         copy(dst,(const u8 *)&transfer,sizeof(transfer));
         return sizeof(transfer);

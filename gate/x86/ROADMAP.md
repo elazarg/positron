@@ -57,7 +57,8 @@ the Predator confirmed its local stop and [both peers confirmed
 authorization](../../bench/results/WIFI-INIT.md#both-laptops-confirm-authorization)
 twice. A later [application exchange](../../bench/results/WIFI-INIT.md#application-delivery)
 carried a verified reply and a checked 16 KiB object in both directions.
-The radio still resets between transfers.
+The [linked trial](../../bench/results/WIFI-INIT.md#eight-objects-on-one-association)
+keeps that connection for eight objects and stops the radio at the end.
 A verified power-off repeat is still due.
 
 1. **Prove the peer first.** Try a temporary 2.4 GHz
@@ -78,10 +79,10 @@ A verified power-off repeat is still due.
    used unpublished scratch pages on the pinned receiver. The digest
    matched across 47 resumable blocks. The [dual-laptop USB](../../bench/results/DISPLAYS.md#one-stick-for-both-laptops)
    now seeds those blocks for the Predator and stages signed programs
-   from a read-only catalog. On hardware, check the initial whole-file
-   digest before writing any blocks. Measure cold startup separately
+   from a read-only catalog. The hardware check confirmed the initial
+   whole-file digest without sending any blocks. Measure cold startup separately
    from repeated [trial uploads](../../bench/results/WIFI-INIT.md#usb-program-staging).
-   The largest Wi-Fi handoff measures 5,921 lines against 3,983 for boot.
+   The largest Wi-Fi handoff measures 5,996 lines against 3,983 for boot.
    Keep reporting this cost while developing the link.
 3. **Prove recovery before letting the radio move data.** The
    [Predator survey](../../bench/WIFI.md#placing-every-function) placed
@@ -136,8 +137,8 @@ A verified power-off repeat is still due.
    confidential session keys before sending user files or secrets.
    Keep signing native releases separate from authorizing traffic.
 6. **Make it fast and recoverable.** The first 16 KiB test uses numbered
-   chunks, receipt bitmaps and a whole-object hash. Carry more than
-   one object per session. Check throughput, latency and input during
+   chunks, receipt bitmaps and a whole-object hash. Eight objects now
+   share one association. Check throughput, latency and input during
    a sustained transfer, including when the peer drops out. Keep control
    requests serialized across both links with a single receipt. Lose
    the Wi-Fi reply after a commit, recover its receipt over Bluetooth,

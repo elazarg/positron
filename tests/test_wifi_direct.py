@@ -71,7 +71,7 @@ class Group(unittest.TestCase):
             [r["mode"] for r in runs[:4]],
             ["associate-control", "authorize", "message", "message"],
         )
-        counts = {m: 0 for m in join.TRANSFERS}
+        counts = {m: 0 for m in join.SINGLE_TRANSFERS}
         for row in runs:
             mode = row["mode"]
             init = row["calibration"]["init"]
@@ -84,7 +84,7 @@ class Group(unittest.TestCase):
             )
             r = row["load"]["join"]
             self.assertTrue(r["passed"] and join.passed(r, mode))
-            if mode in join.TRANSFERS:
+            if mode in join.SINGLE_TRANSFERS:
                 counts[mode] += 1
                 t = r["transfer"]
                 self.assertLess(
@@ -112,7 +112,11 @@ class Group(unittest.TestCase):
         self.assertIn("OFFLINE", card["wifi_card"]["evidence"])
         self.assertEqual(
             {(g["platform"], g["mode"]) for g in data["guests"]},
-            {(a, m) for a in ("kvm", "tcg") for m in join.APPLICATION},
+            {
+                (a, m)
+                for a in ("kvm", "tcg")
+                for m in ("message", *join.SINGLE_TRANSFERS)
+            },
         )
         for g in data["guests"]:
             self.assertTrue(
@@ -130,7 +134,8 @@ class Group(unittest.TestCase):
         data = json.loads(path.read_text())
         medians = wifi_rates.rates(data)
         self.assertEqual(
-            {m: r["runs"] for m, r in medians.items()}, dict.fromkeys(join.TRANSFERS, 5)
+            {m: r["runs"] for m, r in medians.items()},
+            dict.fromkeys(join.SINGLE_TRANSFERS, 5),
         )
         for stats in medians.values():
             r = stats["median"]
@@ -140,7 +145,7 @@ class Group(unittest.TestCase):
             self.assertEqual(r["both_KiB_s"], round(32e6 / r["both_us"], 2))
         owner = data["owner"]
         receipts = owner["transfers"]
-        first = next(t for t in data["runs"] if t["mode"] in join.TRANSFERS)
+        first = next(t for t in data["runs"] if t["mode"] in join.SINGLE_TRANSFERS)
         report = first["load"]["join"]
         for obj, key, bad in (
             (owner, "transfers", receipts[:-1]),
@@ -618,6 +623,7 @@ class Group(unittest.TestCase):
             TRANSFER_TEMPLATE=digest,
             TRANSFER_24_TEMPLATE=digest,
             WINDOW_TEMPLATE=digest,
+            LINKED_TEMPLATE=digest,
         ):
             with self.assertRaises(ValueError):
                 join.bind(raw[:-1], peer, "associate")

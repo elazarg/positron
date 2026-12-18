@@ -104,6 +104,8 @@ def loader(mode):
                 headers += ("wifi_mac.h", "wifi_message.h", "wifi_message_run.h")
             if mode in join.TRANSFERS:
                 headers += ("wifi_transfer.h", "wifi_transfer_run.h")
+            if mode == "linked":
+                headers += ("wifi_linked.h",)
     elif mode in RUNTIME:
         version, expected = 35, RUNTIME_SHA
         headers = ("wifi_runtime.h", "wifi_error.h")

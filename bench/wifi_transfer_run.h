@@ -1,12 +1,12 @@
 /* Reuse the loader page only after every command in the previous
- * submission completed. The descriptor page has 32 entries. */
+ * submission completed. Each descriptor page has 32 entries. */
 _Static_assert(TOTAL+OBJECT<=14*4096,"keep calibration and transfer separate");
 #if WINDOW
 _Static_assert(3*1280<=4096 && 60+40+76+PART<=1280,"three transmit buffers");
 static u32 prepare_window(u32 step) {
     u32 count=1;
     /* Only consecutive missing parts. Each has its own packet number. */
-    while (count<3 && step<32 && object.index+1<PARTS &&
+    while (count<3 && step<SEND_END && object.index+1<PARTS &&
            !(transfer.up&(1u<<(object.index+1)))) {
         object.index++;
         join_descriptor(++step);
@@ -19,9 +19,9 @@ static u32 prepare_window(u32 step) {
 }
 #endif
 static int transfer_send(u64 start,u32 kind,u32 index) {
-    if (link_test.tx>=32 || link_test.tx!=link_test.tx_done ||
+    if (link_test.tx>=SEND_END || link_test.tx!=link_test.tx_done ||
         link_test.tx_status!=1 || !phy_ready() || link_test.ended ||
-        ticks()-start>750*tick) return 25;
+        ticks()-start>DATA_MS*tick) return 25;
     if (kind==BACK && (!transfer.checked || index>=PARTS)) return 26;
     object.kind=kind;
     object.index=index;
@@ -49,7 +49,7 @@ static int transfer_send(u64 start,u32 kind,u32 index) {
     return 0;
 }
 static int round_trip(u64 start) {
-    if (message.verified!=MESSAGE_BYTES || !object.pn || link_test.tx!=5) return 27;
+    if (message.verified!=MESSAGE_BYTES || !object.pn || link_test.tx!=CHALLENGE_STEP) return 27;
     object.data=(u8 *)((u64)p-OBJECT);
     u64 then=ticks();
     while (transfer.down!=ALL_PARTS) {

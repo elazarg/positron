@@ -15,6 +15,10 @@ MODES = {
         "Calibrate radio",
         "also configure antennas and collect INIT calibration results",
     ),
+    "linked": (
+        "Keep Wi-Fi up",
+        "verify eight objects on one association with wifi_pair --echo",
+    ),
     "transfer-window": (
         "Test 3 at a time",
         "request 24 Mbps and submit up to three return blocks per batch",

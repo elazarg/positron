@@ -107,7 +107,7 @@ static int phy_receive(u32 expected_reply) {
 #if JOIN
     u64 limit=(expected_reply ? 200 : 300)*tick, matched_at=0;
 #if TRANSFER
-    if (!expected_reply && link_test.tx>5) limit=100*tick;
+    if (!expected_reply && link_test.tx>CHALLENGE_STEP) limit=(LINKED ? 250 : 100)*tick;
 #endif
     while (ticks()-start<limit) {
         if (!expected_reply) {
@@ -136,9 +136,9 @@ static int phy_receive(u32 expected_reply) {
                 (link_test.tx_status!=1 || (link_test.tx==1 ? link_test.auth :
 #if MESSAGE
 #if TRANSFER
-                 link_test.tx>5 ? (u32)transfer_ready() :
+                 link_test.tx>CHALLENGE_STEP ? (u32)transfer_ready() :
 #endif
-                 link_test.tx==5 ? message.verified :
+                 link_test.tx==CHALLENGE_STEP ? message.verified :
 #endif
                  link_test.assoc))) return 0;
 #if WPA
@@ -155,7 +155,10 @@ static int phy_receive(u32 expected_reply) {
         if (!phy_ready()) return 1;
         u32 i=phy.consumed, end=p[10][256]&0xfff, slot=i%8;
         if (i==end) { __asm__ volatile("pause"); continue; }
-        if (end<i || end>i-slot+8 || i>=128 ||
+        /* Stop short of wrapping the 512-entry ring. Reuse only a fully
+         * consumed group of eight buffers, as in the shorter trials. */
+        enum { RX_LIMIT=LINKED ? 504 : 128 };
+        if (end<i || end>i-slot+8 || i>=RX_LIMIT ||
             (((volatile u32 *)p[10])[i]&0xfff)!=slot+1) return 2;
         volatile u32 *r=(void *)p[slot<4 ? 11+slot : EXTRA+slot-4];
         for (u32 at=0;at<4096;) {
@@ -201,7 +204,7 @@ static int phy_receive(u32 expected_reply) {
             at+=(len+4+63)&~63u;
         }
         phy.consumed++;
-        if (slot==7 && i<127) {
+        if (slot==7 && i<RX_LIMIT-1) {
             for (u32 j=0;j<8;j++) {
                 volatile u32 *buf=(void *)p[j<4 ? 11+j : EXTRA+j-4];
                 for (u32 k=0;k<1024;k+=16) buf[k]=0;

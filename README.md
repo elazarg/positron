@@ -35,9 +35,9 @@ has no NVIDIA HDMI driver.
 for the Predator and ThinkPad.** Use F12 and select
 the UEFI USB entry. KVM and TCG booted both profiles from the
 [USB readback](bench/results/DISPLAYS.md#one-stick-for-both-laptops).
-The [physical Predator](bench/results/DISPLAYS.md#dashboard-on-the-predator)
-reported generation 13 on an earlier receiver. Both laptops still need
-a physical test of this build.
+The [physical Predator](bench/results/WIFI-INIT.md#eight-objects-on-one-association)
+confirmed generation 13 and all 47 cached firmware blocks on this build.
+The physical ThinkPad boot remains untested.
 
 ## Start with a note
 
@@ -143,16 +143,24 @@ station each time. The laptops then exchanged [authenticated messages
 and 16 KiB in both directions](bench/results/WIFI-INIT.md#application-delivery).
 All 15 round trips passed. The ThinkPad compared the returned bytes
 and both sides verified the digest. The median transfer took 93 ms.
-Setup took most of a minute per trial on that receiver. The radio resets
-each time. Bluetooth carries the operator commands.
+Setup took most of a minute per trial on that receiver.
+
+The [next physical test](bench/results/WIFI-INIT.md#eight-objects-on-one-association)
+kept one association open for eight independent 16 KiB round trips,
+including a 100 ms pause. All 40 objects in five runs of the final build
+matched. Payload averaged 3.24 Mbit/s within the series, including
+the pauses. Each series ended offline. The full trial took 48–51 s.
+Bluetooth carries the operator commands. The [repeat procedure](bench/WIFI.md#eight-objects-on-one-association)
+uses a temporary group on the ThinkPad.
 
 The [dedicated USB build](bench/WIFI.md#starting-from-the-dedicated-usb)
 includes the Predator firmware and 25 unsigned Wi-Fi program templates.
-Both guest accelerators verified the 47 blocks with one 312-byte request.
+The Predator verified the 47 blocks with a 312-byte request in 2.565 s.
 For the nine signed programs in the [transfer rehearsal](bench/results/WIFI-INIT.md#usb-program-staging),
-the controller sent 2,848 of 47,832 bytes. Physical timing is pending.
+the controller sent 2,848 of 47,832 bytes. The eight-object test uses a
+new station program uploaded in full alongside eight preloaded stages.
 The boot path uses 3,983 of 4,000 lines. The largest experimental Wi-Fi
-handoff measures 5,921 lines including its temporary program.
+handoff measures 5,996 lines including its temporary program.
 
 The Predator runs the x86 loader on real hardware. The RISC-V gate runs
 in QEMU. A read-only observer now applies the RISC-V experiments' journal

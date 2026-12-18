@@ -1230,8 +1230,10 @@ the Predator confirmed the stop in the final calibration reply.
 The Predator then [completed WPA2 twice](WIFI-INIT.md#both-laptops-confirm-authorization).
 The ThinkPad authorized each station. On a later group the laptops
 [exchanged a verified reply and a 16 KiB object](WIFI-INIT.md#application-delivery).
-Bluetooth still loads the trials. Sustained throughput and recovery
-over Bluetooth after a lost Wi-Fi reply remain open.
+A subsequent [eight-object trial](WIFI-INIT.md#eight-objects-on-one-association)
+reused one association between objects. Bluetooth still loads the
+trials. Longer connections and recovery over Bluetooth after a lost
+Wi-Fi reply remain open.
 
 On 17 December the [initialization sequencer](../WIFI.md) prepared
 138 transfers covering the nine INIT sections of the Predator file.

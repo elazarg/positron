@@ -2,11 +2,11 @@
 
 ## Current status and immediate goal
 
-**The Predator and ThinkPad exchanged a verified message and 16 KiB
-each way.** The [application tests](#application-message-and-file-transfer)
-use a private group with no router. The [hardware record](results/WIFI-INIT.md#application-delivery)
-separates transfer times from setup. The radio resets at the end of
-each trial. Bluetooth remains the control link.
+**The Predator and ThinkPad exchanged eight 16 KiB objects in both
+directions on one Wi-Fi association.** The [linked test](#eight-objects-on-one-association)
+uses a private group with no router. The [hardware record](results/WIFI-INIT.md#eight-objects-on-one-association)
+separates the active series from setup. The radio resets after the
+series. Bluetooth remains the control link.
 
 After a [restart](results/WIFI-INIT.md#calibration-after-restart) the
 Predator confirmed a local stop during calibration. It then completed
@@ -160,15 +160,16 @@ recorded cycles with zero retries.
 5. With the page writable the unit recorded no fault. The radio left
    one changed word in the page, at offset 12.
 
-**Next radio task.** Keep the association alive for more than one
-object. Preserve local input and recover a lost receipt over Bluetooth.
+**Next radio task.** Preserve local input while an association is active
+and recover a lost receipt over Bluetooth.
 The current Bluetooth delivery of signed programs is visible over
 the air. Keep private Wi-Fi keys out of those programs and reports.
 Keep Bluetooth as the control link. Check the radio disable state,
 the local rules, current firmware profile and intended peer before
 any transmission. Retiring the pages of running
-firmware remains untested. The new USB boot repeated ALIVE and the first command with
-an empty cache at entry. A verified power-off repeat of the full sequence
+firmware remains untested. The earlier USB boot repeated ALIVE and the
+first command with an empty cache. The dedicated USB boot started with
+all 47 blocks. A verified power-off repeat of the full sequence
 remains open.
 
 See the [driver roadmap](../gate/x86/ROADMAP.md#the-first-fast-link)
@@ -1785,8 +1786,9 @@ The [owner](wifi_direct.py) opens a Linux [datagram socket](https://man7.org/lin
 only for the [local experimental EtherType](https://www.iana.org/assignments/ieee-802-numbers)
 `0x88B5` on its own group. Linux supplies the link headers. The endpoint
 has no IP address, DHCP service, router, user file path or command input.
-It answers a single valid challenge per authorized station. The receiver
-and controller continue to use Bluetooth for releases and results.
+It answers one valid challenge per authorized station in the original
+trial and up to eight in the [linked test](#eight-objects-on-one-association).
+The controller still uses Bluetooth for releases and results.
 
 The [station](wifi_message.h) uses a 32-byte random challenge. Its
 72-byte request and reply each carry an eight-byte label, the challenge
@@ -1794,8 +1796,11 @@ and a full HMAC-SHA256 tag. The message key is HMAC-SHA256 of
 `POSITRON Wi-Fi check v1`, group name, owner address and station
 address, in order, under the temporary group key. The ordinary request
 uses `POS1PING` and the test object request uses `POS1TEST`. Both
-expect `POS1PONG`. The receiver requires a verified CCMP reply and an
-exact match to the expected authenticated response. It returns only
+expect `POS1PONG`. The linked test uses `POS1FLOW` for each new object
+and expects the same reply label. The owner requires a fresh challenge
+on the same authorized station after the previous return was verified.
+The receiver requires a verified CCMP reply and an exact match to the
+expected authenticated response. It returns only
 lengths, counters, status and timing.
 
 The firmware handles CCMP. The [Linux transmit path](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/mvm/tx.c)
@@ -1813,7 +1818,8 @@ calibration fits below them. Only a complete SHA-256 match permits the
 [return trip](wifi_transfer_run.h). The owner compares the returned
 bytes, recomputes the digest and signs a receipt with its received bitmap.
 The station can poll again or repeat a missing part with a fresh packet
-number. The trial ends at 32 total sends or the association deadline.
+number. The single-object trial ends at 32 total sends or the
+association deadline.
 A missing reply never authorizes reuse of a busy transmit buffer.
 
 These tests exercise a disposable group with one intended peer. They
@@ -1821,3 +1827,54 @@ cannot install a release or modify a user file. The keys come from the
 same enrollment as the Wi-Fi group. Establish independent confidential
 application sessions before carrying private objects. The experiment
 does not keep the radio running between commands.
+
+### Eight objects on one association
+
+Use the [dedicated USB procedure](#starting-from-the-dedicated-usb)
+to verify the cache first. Open one [paired group with the echo service](#application-message-and-file-transfer)
+on the ThinkPad. On the Predator leave the dashboard in focus.
+Keep the operator terminal open for the whole series. In the second
+terminal run the following commands one at a time, checking the saved
+result before continuing.
+
+```sh
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_load --session "$session" --associate-control --progress
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_load --session "$session" --authorize --progress
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_load --session "$session" --linked --progress
+```
+
+1. Check the same channel, control, authorization, calibration and
+   shutdown results as for the single-object test. Require the control
+   to leave both queue pointers at zero. The second command should open
+   the station port with no application traffic.
+2. The third command uses [version 71](wifi_linked.h). Require stage 10,
+   eight completions and all transmit completions on the same station.
+   The ThinkPad should report one new flow with eight verified objects.
+   Each object needs its own challenge, a full download, a checked
+   return and a matching receipt. The series pauses for 100 ms after
+   the fourth receipt. Time triples on page 41 are challenge, download
+   and return in microseconds. Page 40 describes the final object.
+3. Require the radio stop, translation off and restored dashboard for
+   both cycles. Repeat the third command for another association.
+   Type `stop` in the owner terminal when Bluetooth is free. Confirm
+   interface removal, uplink continuity and Predator erasure status 2.
+   Recheck the cache and dashboard after disconnect.
+
+Version 71 uses the ordinary signed upload on the installed receiver.
+The eight other stages use its existing catalog. The station submits
+at most 224 commands across seven descriptor pages and posts at most
+504 receive entries. It waits up to 250 ms for each data exchange.
+After 2.6 seconds from station setup it stops submitting data and
+allows the outstanding exchange to finish or time out. The log omits
+object contents and network identifiers. The dashboard cannot process
+local typing during the synchronous station call. The trial
+ends offline even after eight successes.
+
+Recompute the [physical measurements](results/WIFI-INIT.md#eight-objects-on-one-association)
+with `python3 -m bench.wifi_rates bench/results/x86-touch/wifi-linked-physical.json`.
+The series rate includes all eight challenges and the pause. The peak
+rates cover one directional 16 KiB transfer at a time.
+
+Rehearse without a radio with `python3 -m bench.wifi_load --linked --dashboard preload --accel kvm --progress`
+and repeat with `--accel tcg`. Run `python3 -m unittest tests.test_wifi_linked tests.test_wifi_board tests.test_wifi_direct`
+to check the peer, report validation and native queue boundaries.

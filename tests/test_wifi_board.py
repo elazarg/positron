@@ -98,6 +98,7 @@ class Wifi(unittest.TestCase):
                 "wifi_transfer.c",
                 "wifi_transfer_24.c",
                 "wifi_window.c",
+                "wifi_linked.c",
                 "wifi_init.c",
                 "wifi_local_stop.c",
                 "wifi_inspect.c",

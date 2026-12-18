@@ -447,6 +447,19 @@ receipt across Wi-Fi and Bluetooth. A new association must start with
 fresh keys and packet numbers. Keep the link test independent of the
 signing key for native releases.
 
+The [eight-object trial](bench/WIFI.md#eight-objects-on-one-association)
+separates the lifetime of an association from that of a transfer.
+The station keeps its queue positions and packet numbers through all
+eight exchanges. Each object gets a fresh challenge, transfer key and
+pair of receipt bitmaps. Neither endpoint advances without checking
+the previous object. The station clears the old staging area before
+starting the next object. The peer accepts at most eight distinct
+challenges on this station. The station limits both time and queue
+space, requests a local radio stop on exit and reports the timing
+of each exchange in a single page. The synchronous call delays local
+input. A resident service will need to yield between bounded operations
+and handle cancellation even if its controller disappears.
+
 A lost Bluetooth reply must not leave the final calibration, key
 exchange or application trial waiting for the operator to request a
 stop. In these steps the signed program requests the radio stop locally
@@ -736,7 +749,7 @@ text slot and compares the service addresses with the archived receiver.
 The boot count includes the staging logic, header replacement and slot
 assembly. The 218,706-byte data catalog has 25 inactive programs.
 Each Wi-Fi handoff adds its trial sources and headers to the 3,983 boot
-lines. The largest measured handoff is 5,921 lines. The limit applies to
+lines. The largest measured handoff is 5,996 lines. The limit applies to
 the boot path. The handoff count covers the code used for that trial.
 
 The [dashboard receiver](gate/x86/touch/README.md#pair-on-the-dashboard)

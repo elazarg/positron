@@ -281,8 +281,11 @@ class TestObject:
         return packets
 
 
+LINKED_OBJECTS = 8
+
+
 class Echo:
-    """One authenticated round trip per association on the paired group."""
+    """One request per station, or a bounded series of checked objects."""
 
     def __init__(self, ticket, record, port):
         suffix, key = ticket.strip().split()
@@ -290,6 +293,9 @@ class Echo:
         self.key = bytes.fromhex(key)
         self.port = port
         self.used = set()
+        self.flow = None
+        self.nonces = set()
+        self.until = 0
         self.transfer = self.station = None
         self.record = record
         self.counts = record["messages"] = {"received": 0, "verified": 0, "sent": 0}
@@ -316,21 +322,36 @@ class Echo:
         if peer[:3] != (GROUP, LOCAL_TYPE, socket.PACKET_HOST):
             return
         station = peer[4]
-        if self.transfer and station == self.station:
+        linked = packet[:8] == b"POS1FLOW"
+        continuing = self.transfer and station == self.station
+        if continuing and not linked:
             for reply in self.transfer.reply(packet):
                 self.send(reply, station)
                 if reply.startswith(b"POS1DONE"):
+                    if self.flow and self.transfer.counts["verified"]:
+                        self.flow["verified"] = len(self.nonces)
                     print(json.dumps({"transfer": self.transfer.counts}), flush=True)
             return
         self.counts["received"] += 1
+        nonce = packet[8:40]
+        if continuing:
+            # Only the same authorized station may advance a completed flow.
+            if (
+                not self.flow
+                or not self.transfer.counts["verified"]
+                or len(self.nonces) >= LINKED_OBJECTS
+                or nonce in self.nonces
+                or time.monotonic() >= self.until
+            ):
+                return
+        elif station in self.used or len(self.used) >= 64:
+            return
         if (
             len(packet) != 72
-            or packet[:8] not in (b"POS1PING", b"POS1TEST")
+            or packet[:8] not in (b"POS1PING", b"POS1TEST", b"POS1FLOW")
             or len(station) != 6
             or station[0] != 2
             or station == self.owner
-            or station in self.used
-            or len(self.used) >= 64
         ):
             return
         context = b"POSITRON Wi-Fi check v1" + self.name + self.owner + station
@@ -345,8 +366,18 @@ class Echo:
         head = b"POS1PONG" + packet[8:40]
         reply = head + hmac.digest(key, head, "sha256")
         self.transfer = self.station = None
-        if packet[:8] == b"POS1TEST":
-            self.transfer = TestObject(key, packet[8:40], self.record)
+        if not continuing:
+            self.flow = None
+            self.nonces.clear()
+            if linked:
+                self.until = time.monotonic() + 3
+                self.flow = {"started": 0, "verified": 0}
+                self.record.setdefault("flows", []).append(self.flow)
+        if linked:
+            self.nonces.add(nonce)
+            self.flow["started"] = len(self.nonces)
+        if linked or packet[:8] == b"POS1TEST":
+            self.transfer = TestObject(key, nonce, self.record)
             self.station = station
         self.send(reply, station)
         self.counts["sent"] += 1

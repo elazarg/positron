@@ -10,8 +10,12 @@ from bench import wifi_direct as direct
 from bench.x86_ble import check
 from tools import live_x86
 
-TRANSFERS = ("transfer", "transfer-24", "transfer-window")
+SINGLE_TRANSFERS = ("transfer", "transfer-24", "transfer-window")
+TRANSFERS = (*SINGLE_TRANSFERS, "linked")
 APPLICATION = ("message", *TRANSFERS)
+LINKED_VERSION = 71
+LINKED_TEMPLATE = "077ca02168ed1a17271f9a8f881cbc814cc583e6eb90435c580574f8e47f6bdb"
+LINKED_OBJECTS = direct.LINKED_OBJECTS
 PAIRED = ("authorize", *APPLICATION)
 WINDOW_VERSION = 70
 WINDOW_TEMPLATE = "33413ee9d83cb34b0598cc9dbef0020fb6cb3fa33e25a8fa39283e8738d5856c"
@@ -92,6 +96,7 @@ def group():
 def program(mode):
     check(mode in MODES, "Unknown station mode")
     return {
+        "linked": (LINKED_VERSION, LINKED_TEMPLATE),
         "authorize": (WPA_VERSION, WPA_TEMPLATE),
         "message": (MESSAGE_VERSION, MESSAGE_TEMPLATE),
         "transfer": (TRANSFER_VERSION, TRANSFER_TEMPLATE),
@@ -219,12 +224,27 @@ async def report(op, mode=None):
             "clear",
             "error",
         ]
-        if mode == "transfer-window":
+        if mode in ("transfer-window", "linked"):
             names.extend(("batches", "largest"))
         reply = (await op.request(offset=40)).data
         row["transfer"] = dict(
             zip(names, struct.unpack(f"<{len(names)}I", reply), strict=True)
         )
+    if mode == "linked":
+        data = struct.unpack("<32I", (await op.request(offset=41)).data)
+        keys = (
+            "completed",
+            "reads",
+            "writes",
+            "polls",
+            "timeouts",
+            "rejected",
+            "duplicates",
+            "elapsed_us",
+        )
+        series = dict(zip(keys, data[:8], strict=True))
+        series["times_us"] = [list(data[i : i + 3]) for i in range(8, 32, 3)]
+        row["series"] = series
     return row
 
 
@@ -297,7 +317,7 @@ def passed(r, mode):
     stage = count + 3
     if mode in TRANSFERS:
         t = r["transfer"]
-        if mode == "transfer-window" and not (
+        if mode in ("transfer-window", "linked") and not (
             t["largest"] == 3 and 6 <= t["batches"] <= t["writes"] <= 3 * t["batches"]
         ):
             return False
@@ -318,6 +338,32 @@ def passed(r, mode):
             and not t["rejected"]
         ):
             return False
+        if mode == "linked":
+            series = r["series"]
+            times = series["times_us"]
+            stage = 10
+            count = (
+                4
+                + LINKED_OBJECTS
+                + sum(series[k] for k in ("reads", "writes", "polls"))
+            )
+            if not (
+                series["completed"] == len(times) == LINKED_OBJECTS
+                and all(len(v) == 3 and min(v) > 0 for v in times)
+                and times[-1] == [m["elapsed_us"], t["down_us"], t["up_us"]]
+                and sum(map(sum, times)) + 100000
+                <= series["elapsed_us"]
+                <= r["elapsed_us"]
+                and not series["rejected"]
+                and series["reads"] >= 4 * (LINKED_OBJECTS - 1) + t["reads"]
+                and series["writes"] >= 16 * (LINKED_OBJECTS - 1) + t["writes"]
+                and series["polls"] >= LINKED_OBJECTS - 1 + t["polls"]
+                and series["timeouts"] >= t["timeouts"]
+                and series["duplicates"] >= t["duplicates"]
+                and count <= 224
+                and r["consumed"] <= r["closed"] <= r["posted"] <= 504
+            ):
+                return False
     return (
         r["stage"] == stage
         and r["control"] == 0
@@ -332,6 +378,13 @@ def outcome(row, mode):
     if row.get("passed"):
         if mode == "associate-control":
             return "passed", "Group confirmed", "No TX. Offline", "Test association"
+        if mode == "linked":
+            return (
+                "passed",
+                "128 KiB each way",
+                "8 on 1 link. Offline",
+                "Test longer link",
+            )
         if mode in TRANSFERS:
             return "passed", "16 KiB each way", "Verified. Offline", "Test larger file"
         if mode == "message":

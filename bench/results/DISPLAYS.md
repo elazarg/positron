@@ -349,3 +349,8 @@ QEMU supplied display modes, controller models and keyboard input. Neither
 laptop booted this revision in these tests. Physical firmware mode selection,
 radio operation, pointing devices and cold-start time remain unverified.
 These tests did not exercise HDMI or a boot with missing Bluetooth hardware.
+
+A [subsequent physical Predator boot](WIFI-INIT.md#eight-objects-on-one-association)
+confirmed receiver `8907c3e8ad5fe200`, the generation 13 digest and all
+47 firmware blocks. The operator paired over Bluetooth and verified
+dashboard updates. The physical ThinkPad boot is still untested.

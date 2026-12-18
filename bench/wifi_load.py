@@ -22,6 +22,7 @@ and stops the radio locally before reporting its result.
 --transfer returns a generated 16 KiB test object to that ThinkPad.
 --transfer-24 changes only the requested rate for the return blocks.
 --transfer-window also submits up to three return blocks together.
+--linked checks eight objects over a single association, with a pause.
 """
 
 import asyncio
@@ -129,8 +130,12 @@ async def feed(op, physical, mode=None, partial=None):
         check(idle["stage"] == 0, f"Acted without a radio {idle}")
         if mode in join.MODES:
             row = await join.report(op, mode)
+            series = row.pop("series", {})
+            times = series.pop("times_us", [])
             check(
-                not any(row.pop("wpa", {}).values())
+                not any(series.values())
+                and not any(any(v) for v in times)
+                and not any(row.pop("wpa", {}).values())
                 and not any(row.pop("message", {}).values())
                 and not any(row.pop("transfer", {}).values())
                 and not any(row.values()),

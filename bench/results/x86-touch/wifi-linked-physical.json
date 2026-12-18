@@ -1,0 +1,3497 @@
+{
+  "date": "2026-12-18",
+  "receiver": "8907c3e8ad5fe200",
+  "generation": 13,
+  "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+  "resident_lines": 3983,
+  "initial_cache": {
+    "platform": "physical",
+    "build": {
+      "receiver": "8907c3e8ad5fe200",
+      "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+      "trial": 15,
+      "header_sha256": "91c7ebb39a3200ed1b70d8a30b71bf0d8105c4ed7c0a22f49dbe7ff82cbd5951",
+      "handoff_lines": 4054
+    },
+    "bytes": 1519568,
+    "sha256": "9a0c5d938646942f9798e6212579c25771e4bb44301cd409b82abe361ca2c3e0",
+    "parts": 47,
+    "initial_matches": 47,
+    "sent": [],
+    "matches": 47,
+    "whole_verified": true,
+    "signed_bytes": 3356,
+    "upload_bytes": 312,
+    "elapsed_s": 2.565,
+    "longest_trial_s": 0.615,
+    "restored": true,
+    "view_selection_and_mouse_preserved": true,
+    "retries": 0,
+    "stream": true,
+    "nic_access": false
+  },
+  "enrollment": {
+    "platform": "physical",
+    "build": {
+      "receiver": "8907c3e8ad5fe200",
+      "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+      "trial": 61,
+      "handoff_lines": 4273,
+      "template_header_sha256": "bc83c924f8abe0a704dcc6b538c3368ea6672127a676df6a27a0c94f4e54c04a"
+    },
+    "restored": true,
+    "status": 1,
+    "retries": 0,
+    "bytes": 4520,
+    "upload_bytes": 368,
+    "staging": "usb",
+    "upload_s": 0.18,
+    "trial_s": 0.63
+  },
+  "owner": {
+    "samples": 2548,
+    "active_ms": 656918,
+    "uplink_continuous": true,
+    "clean": true,
+    "was_station": true,
+    "messages": {
+      "received": 49,
+      "verified": 49,
+      "sent": 49
+    },
+    "ports": [
+      {
+        "ms": 0,
+        "counts": {
+          "authenticated": 0,
+          "associated": 0,
+          "authorized": 0
+        }
+      },
+      {
+        "ms": 108124,
+        "counts": {
+          "authenticated": 1,
+          "associated": 1,
+          "authorized": 1
+        }
+      },
+      {
+        "ms": 166301,
+        "counts": {
+          "authenticated": 2,
+          "associated": 2,
+          "authorized": 1
+        }
+      },
+      {
+        "ms": 169653,
+        "counts": {
+          "authenticated": 1,
+          "associated": 1,
+          "authorized": 1
+        }
+      },
+      {
+        "ms": 250414,
+        "counts": {
+          "authenticated": 2,
+          "associated": 2,
+          "authorized": 2
+        }
+      },
+      {
+        "ms": 310920,
+        "counts": {
+          "authenticated": 3,
+          "associated": 3,
+          "authorized": 3
+        }
+      },
+      {
+        "ms": 398324,
+        "counts": {
+          "authenticated": 4,
+          "associated": 4,
+          "authorized": 4
+        }
+      },
+      {
+        "ms": 424255,
+        "counts": {
+          "authenticated": 4,
+          "associated": 4,
+          "authorized": 3
+        }
+      },
+      {
+        "ms": 425277,
+        "counts": {
+          "authenticated": 3,
+          "associated": 3,
+          "authorized": 3
+        }
+      },
+      {
+        "ms": 458691,
+        "counts": {
+          "authenticated": 4,
+          "associated": 4,
+          "authorized": 4
+        }
+      },
+      {
+        "ms": 520229,
+        "counts": {
+          "authenticated": 5,
+          "associated": 5,
+          "authorized": 5
+        }
+      },
+      {
+        "ms": 568563,
+        "counts": {
+          "authenticated": 5,
+          "associated": 5,
+          "authorized": 4
+        }
+      },
+      {
+        "ms": 569602,
+        "counts": {
+          "authenticated": 4,
+          "associated": 4,
+          "authorized": 4
+        }
+      },
+      {
+        "ms": 582336,
+        "counts": {
+          "authenticated": 5,
+          "associated": 5,
+          "authorized": 5
+        }
+      },
+      {
+        "ms": 618982,
+        "counts": {
+          "authenticated": 5,
+          "associated": 5,
+          "authorized": 4
+        }
+      },
+      {
+        "ms": 620023,
+        "counts": {
+          "authenticated": 4,
+          "associated": 4,
+          "authorized": 4
+        }
+      },
+      {
+        "ms": 645488,
+        "counts": {
+          "authenticated": 5,
+          "associated": 5,
+          "authorized": 5
+        }
+      }
+    ],
+    "flows": [
+      {
+        "started": 8,
+        "verified": 8
+      },
+      {
+        "started": 1,
+        "verified": 0
+      },
+      {
+        "started": 8,
+        "verified": 8
+      },
+      {
+        "started": 8,
+        "verified": 8
+      },
+      {
+        "started": 8,
+        "verified": 8
+      },
+      {
+        "started": 8,
+        "verified": 8
+      },
+      {
+        "started": 8,
+        "verified": 8
+      }
+    ],
+    "transfers": [
+      {
+        "requests": 21,
+        "blocks_sent": 16,
+        "blocks_received": 16,
+        "receipts": 1,
+        "verified": true
+      },
+      {
+        "requests": 21,
+        "blocks_sent": 16,
+        "blocks_received": 16,
+        "receipts": 1,
+        "verified": true
+      },
+      {
+        "requests": 21,
+        "blocks_sent": 16,
+        "blocks_received": 16,
+        "receipts": 1,
+        "verified": true
+      },
+      {
+        "requests": 21,
+        "blocks_sent": 16,
+        "blocks_received": 16,
+        "receipts": 1,
+        "verified": true
+      },
+      {
+        "requests": 21,
+        "blocks_sent": 16,
+        "blocks_received": 16,
+        "receipts": 1,
+        "verified": true
+      },
+      {
+        "requests": 21,
+        "blocks_sent": 16,
+        "blocks_received": 16,
+        "receipts": 1,
+        "verified": true
+      },
+      {
+        "requests": 21,
+        "blocks_sent": 16,
+        "blocks_received": 16,
+        "receipts": 1,
+        "verified": true
+      },
+      {
+        "requests": 21,
+        "blocks_sent": 16,
+        "blocks_received": 16,
+        "receipts": 1,
+        "verified": true
+      },
+      {
+        "requests": 2,
+        "blocks_sent": 8,
+        "blocks_received": 0,
+        "receipts": 0,
+        "verified": false
+      },
+      {
+        "requests": 21,
+        "blocks_sent": 16,
+        "blocks_received": 16,
+        "receipts": 1,
+        "verified": true
+      },
+      {
+        "requests": 21,
+        "blocks_sent": 16,
+        "blocks_received": 16,
+        "receipts": 1,
+        "verified": true
+      },
+      {
+        "requests": 21,
+        "blocks_sent": 16,
+        "blocks_received": 16,
+        "receipts": 1,
+        "verified": true
+      },
+      {
+        "requests": 21,
+        "blocks_sent": 16,
+        "blocks_received": 16,
+        "receipts": 1,
+        "verified": true
+      },
+      {
+        "requests": 21,
+        "blocks_sent": 16,
+        "blocks_received": 16,
+        "receipts": 1,
+        "verified": true
+      },
+      {
+        "requests": 21,
+        "blocks_sent": 16,
+        "blocks_received": 16,
+        "receipts": 1,
+        "verified": true
+      },
+      {
+        "requests": 21,
+        "blocks_sent": 16,
+        "blocks_received": 16,
+        "receipts": 1,
+        "verified": true
+      },
+      {
+        "requests": 21,
+        "blocks_sent": 16,
+        "blocks_received": 16,
+        "receipts": 1,
+        "verified": true
+      },
+      {
+        "requests": 21,
+        "blocks_sent": 16,
+        "blocks_received": 16,
+        "receipts": 1,
+        "verified": true
+      },
+      {
+        "requests": 21,
+        "blocks_sent": 16,
+        "blocks_received": 16,
+        "receipts": 1,
+        "verified": true
+      },
+      {
+        "requests": 21,
+        "blocks_sent": 16,
+        "blocks_received": 16,
+        "receipts": 1,
+        "verified": true
+      },
+      {
+        "requests": 21,
+        "blocks_sent": 16,
+        "blocks_received": 16,
+        "receipts": 1,
+        "verified": true
+      },
+      {
+        "requests": 21,
+        "blocks_sent": 16,
+        "blocks_received": 16,
+        "receipts": 1,
+        "verified": true
+      },
+      {
+        "requests": 21,
+        "blocks_sent": 16,
+        "blocks_received": 16,
+        "receipts": 1,
+        "verified": true
+      },
+      {
+        "requests": 21,
+        "blocks_sent": 16,
+        "blocks_received": 16,
+        "receipts": 1,
+        "verified": true
+      },
+      {
+        "requests": 21,
+        "blocks_sent": 16,
+        "blocks_received": 16,
+        "receipts": 1,
+        "verified": true
+      },
+      {
+        "requests": 21,
+        "blocks_sent": 16,
+        "blocks_received": 16,
+        "receipts": 1,
+        "verified": true
+      },
+      {
+        "requests": 21,
+        "blocks_sent": 16,
+        "blocks_received": 16,
+        "receipts": 1,
+        "verified": true
+      },
+      {
+        "requests": 21,
+        "blocks_sent": 16,
+        "blocks_received": 16,
+        "receipts": 1,
+        "verified": true
+      },
+      {
+        "requests": 21,
+        "blocks_sent": 16,
+        "blocks_received": 16,
+        "receipts": 1,
+        "verified": true
+      },
+      {
+        "requests": 21,
+        "blocks_sent": 16,
+        "blocks_received": 16,
+        "receipts": 1,
+        "verified": true
+      },
+      {
+        "requests": 21,
+        "blocks_sent": 16,
+        "blocks_received": 16,
+        "receipts": 1,
+        "verified": true
+      },
+      {
+        "requests": 21,
+        "blocks_sent": 16,
+        "blocks_received": 16,
+        "receipts": 1,
+        "verified": true
+      },
+      {
+        "requests": 21,
+        "blocks_sent": 16,
+        "blocks_received": 16,
+        "receipts": 1,
+        "verified": true
+      },
+      {
+        "requests": 21,
+        "blocks_sent": 16,
+        "blocks_received": 16,
+        "receipts": 1,
+        "verified": true
+      },
+      {
+        "requests": 21,
+        "blocks_sent": 16,
+        "blocks_received": 16,
+        "receipts": 1,
+        "verified": true
+      },
+      {
+        "requests": 21,
+        "blocks_sent": 16,
+        "blocks_received": 16,
+        "receipts": 1,
+        "verified": true
+      },
+      {
+        "requests": 21,
+        "blocks_sent": 16,
+        "blocks_received": 16,
+        "receipts": 1,
+        "verified": true
+      },
+      {
+        "requests": 21,
+        "blocks_sent": 16,
+        "blocks_received": 16,
+        "receipts": 1,
+        "verified": true
+      },
+      {
+        "requests": 21,
+        "blocks_sent": 16,
+        "blocks_received": 16,
+        "receipts": 1,
+        "verified": true
+      },
+      {
+        "requests": 21,
+        "blocks_sent": 16,
+        "blocks_received": 16,
+        "receipts": 1,
+        "verified": true
+      },
+      {
+        "requests": 21,
+        "blocks_sent": 16,
+        "blocks_received": 16,
+        "receipts": 1,
+        "verified": true
+      },
+      {
+        "requests": 21,
+        "blocks_sent": 16,
+        "blocks_received": 16,
+        "receipts": 1,
+        "verified": true
+      },
+      {
+        "requests": 21,
+        "blocks_sent": 16,
+        "blocks_received": 16,
+        "receipts": 1,
+        "verified": true
+      },
+      {
+        "requests": 21,
+        "blocks_sent": 16,
+        "blocks_received": 16,
+        "receipts": 1,
+        "verified": true
+      },
+      {
+        "requests": 21,
+        "blocks_sent": 16,
+        "blocks_received": 16,
+        "receipts": 1,
+        "verified": true
+      },
+      {
+        "requests": 21,
+        "blocks_sent": 16,
+        "blocks_received": 16,
+        "receipts": 1,
+        "verified": true
+      },
+      {
+        "requests": 21,
+        "blocks_sent": 16,
+        "blocks_received": 16,
+        "receipts": 1,
+        "verified": true
+      },
+      {
+        "requests": 21,
+        "blocks_sent": 16,
+        "blocks_received": 16,
+        "receipts": 1,
+        "verified": true
+      },
+      {
+        "requests": 21,
+        "blocks_sent": 16,
+        "blocks_received": 16,
+        "receipts": 1,
+        "verified": true
+      }
+    ],
+    "events": [
+      "AP-ENABLED",
+      "AP-STA-CONNECTED"
+    ],
+    "uplink_after": true,
+    "ready_mhz": 2412,
+    "echo": true
+  },
+  "prototypes": [
+    {
+      "platform": "physical",
+      "mode": "linked",
+      "alive": true,
+      "stop_confirmed": true,
+      "translation_off": true,
+      "restored": true,
+      "retries": 0,
+      "view_selection_and_mouse_preserved": true,
+      "off": "yes",
+      "load": {
+        "build": {
+          "receiver": "8907c3e8ad5fe200",
+          "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+          "trial": 71,
+          "handoff_lines": 5996,
+          "template_header_sha256": "49afbb1816c518917e382bfef36fa83d753c12a77d6416a56acd68e0ff0924b1"
+        },
+        "paging": {
+          "stage": 4,
+          "mapped": 1,
+          "flags": 771,
+          "before": 1,
+          "after": 2,
+          "header": 335,
+          "length": 4,
+          "faults": 0,
+          "elapsed_us": 21850,
+          "restored": 1,
+          "passed": true
+        },
+        "phy": {
+          "stage": 3,
+          "sent": 13,
+          "replies": 13,
+          "consumed": 15,
+          "last": 852330,
+          "error": 0,
+          "faults": 0,
+          "events": 0,
+          "bytes": 24748,
+          "passed": true
+        },
+        "profile": {
+          "stage": 3,
+          "replies": 2,
+          "error": 0,
+          "faults": 0,
+          "last": 983496,
+          "length": 220,
+          "status": 1,
+          "country": 12336,
+          "source": 7,
+          "count": 51,
+          "valid_24": 8191,
+          "channel_36": 3937,
+          "channel_1": 843,
+          "passed": true
+        },
+        "join": {
+          "stage": 5,
+          "error": 5,
+          "sent": 9,
+          "replies": 9,
+          "last": 2148663489,
+          "cause": 2281701377,
+          "faults": 0,
+          "elapsed_us": 281092,
+          "queue": 84410368,
+          "added": 1,
+          "updated": 1,
+          "event": 1,
+          "started": 1,
+          "ended": 0,
+          "seen": 1,
+          "matched": 1,
+          "tx": 2,
+          "tx_done": 2,
+          "tx_length": 44,
+          "tx_status": 1,
+          "auth": 1,
+          "assoc": 1,
+          "aid": 2,
+          "eapol": 1,
+          "rd": 2,
+          "wr": 2,
+          "lmac": 0,
+          "umac": 0,
+          "power": 1,
+          "rx": 1,
+          "config": 155,
+          "control": 0,
+          "queues": 33,
+          "chained": 32,
+          "active": 1,
+          "fifo": 255,
+          "channel": 2147483656,
+          "dma": 134152195,
+          "dma_error": 0,
+          "before": 181085,
+          "scratch": 2,
+          "last_cmd": 0,
+          "handler": 0,
+          "at_us": 0,
+          "idle_us": 0,
+          "consumed": 45,
+          "closed": 45,
+          "posted": 48,
+          "wpa": {
+            "ready": 1,
+            "data_seen": 1,
+            "first": 1,
+            "second": 0,
+            "third": 0,
+            "fourth": 0,
+            "mic": 0,
+            "wrapped": 0,
+            "pair_status": 0,
+            "group_status": 0,
+            "error": 0,
+            "cleared": 1,
+            "reply_bytes": 0,
+            "info": 138,
+            "wait": 0,
+            "duplicates": 0
+          },
+          "message": {
+            "sent": 0,
+            "protected_rx": 0,
+            "status": 0,
+            "length": 0,
+            "checked": 0,
+            "matched": 0,
+            "verified": 0,
+            "elapsed_us": 0
+          },
+          "transfer": {
+            "down": 0,
+            "up": 0,
+            "checked": 0,
+            "confirmed": 0,
+            "down_us": 0,
+            "up_us": 0,
+            "reads": 0,
+            "writes": 0,
+            "polls": 0,
+            "timeouts": 0,
+            "rejected": 0,
+            "duplicates": 0,
+            "last_size": 0,
+            "status": 0,
+            "clear": 1,
+            "error": 0,
+            "batches": 0,
+            "largest": 0
+          },
+          "series": {
+            "completed": 0,
+            "reads": 0,
+            "writes": 0,
+            "polls": 0,
+            "timeouts": 0,
+            "rejected": 0,
+            "duplicates": 0,
+            "elapsed_us": 0,
+            "times_us": [
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0
+              ]
+            ]
+          },
+          "same_group": true,
+          "authorized": false,
+          "passed": false
+        }
+      },
+      "versions": [
+        20,
+        30,
+        71,
+        28
+      ],
+      "upload_bytes": [
+        312,
+        312,
+        25400,
+        312
+      ],
+      "upload_s": 9.856,
+      "trial_s": 10.978,
+      "calibration": {
+        "platform": "physical",
+        "mode": "calibrate",
+        "alive": true,
+        "stop_confirmed": true,
+        "translation_off": true,
+        "restored": true,
+        "retries": 0,
+        "view_selection_and_mouse_preserved": true,
+        "off": "yes",
+        "load": {
+          "build": {
+            "receiver": "8907c3e8ad5fe200",
+            "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+            "trial": 31,
+            "header_sha256": "bc551a14cc928c34bf85755ec4528b852c02e40896aa7234d3e181cd8f0e465c",
+            "handoff_lines": 4440
+          }
+        },
+        "init": {
+          "passed": true,
+          "stop": {
+            "stage": 6,
+            "error": 0,
+            "next": 4,
+            "consumed": 18,
+            "last": 2148270084,
+            "bytes": 12,
+            "faults": 0,
+            "gp": 134479885,
+            "chains": 51,
+            "regulatory": 512,
+            "sections": 54,
+            "records": 11,
+            "stored": 24748,
+            "complete": 1,
+            "stopped": 1,
+            "ignored": 0,
+            "valid24": 8191,
+            "active24": 8191,
+            "papd": 1,
+            "tx_power": 255,
+            "largest": 3080,
+            "packed": 1
+          }
+        },
+        "versions": [
+          20,
+          30,
+          31,
+          63,
+          28
+        ],
+        "upload_bytes": [
+          312,
+          312,
+          312,
+          312,
+          312
+        ],
+        "upload_s": 0.856,
+        "trial_s": 10.292
+      },
+      "start_utc": "11:13:02",
+      "card": {
+        "now": "WPA2 INCOMPLETE",
+        "state": "FAILED",
+        "evidence": "OFFLINE",
+        "utc": "11:13:50"
+      }
+    },
+    {
+      "platform": "physical",
+      "mode": "linked",
+      "alive": true,
+      "stop_confirmed": true,
+      "translation_off": true,
+      "restored": true,
+      "retries": 0,
+      "view_selection_and_mouse_preserved": true,
+      "off": "yes",
+      "load": {
+        "build": {
+          "receiver": "8907c3e8ad5fe200",
+          "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+          "trial": 71,
+          "handoff_lines": 5996,
+          "template_header_sha256": "d078ee755ea9878536deabfb5b6a49ce14a42a2aa1ce9dc2899e24b2985aa942"
+        },
+        "paging": {
+          "stage": 4,
+          "mapped": 1,
+          "flags": 771,
+          "before": 1,
+          "after": 2,
+          "header": 335,
+          "length": 4,
+          "faults": 0,
+          "elapsed_us": 21850,
+          "restored": 1,
+          "passed": true
+        },
+        "phy": {
+          "stage": 3,
+          "sent": 13,
+          "replies": 13,
+          "consumed": 15,
+          "last": 852330,
+          "error": 0,
+          "faults": 0,
+          "events": 0,
+          "bytes": 24748,
+          "passed": true
+        },
+        "profile": {
+          "stage": 3,
+          "replies": 2,
+          "error": 0,
+          "faults": 0,
+          "last": 983496,
+          "length": 220,
+          "status": 1,
+          "country": 12336,
+          "source": 7,
+          "count": 51,
+          "valid_24": 8191,
+          "channel_36": 3937,
+          "channel_1": 843,
+          "passed": true
+        },
+        "join": {
+          "stage": 10,
+          "error": 0,
+          "sent": 9,
+          "replies": 9,
+          "last": 2159345857,
+          "cause": 2281701377,
+          "faults": 0,
+          "elapsed_us": 822741,
+          "queue": 84410368,
+          "added": 1,
+          "updated": 1,
+          "event": 1,
+          "started": 1,
+          "ended": 0,
+          "seen": 1,
+          "matched": 1,
+          "tx": 180,
+          "tx_done": 180,
+          "tx_length": 44,
+          "tx_status": 1,
+          "auth": 1,
+          "assoc": 1,
+          "aid": 2,
+          "eapol": 1,
+          "rd": 180,
+          "wr": 180,
+          "lmac": 0,
+          "umac": 0,
+          "power": 1,
+          "rx": 1,
+          "config": 155,
+          "control": 0,
+          "queues": 33,
+          "chained": 32,
+          "active": 1,
+          "fifo": 255,
+          "channel": 2147483656,
+          "dma": 134152195,
+          "dma_error": 0,
+          "before": 103394,
+          "scratch": 2,
+          "last_cmd": 0,
+          "handler": 0,
+          "at_us": 0,
+          "idle_us": 0,
+          "consumed": 387,
+          "closed": 387,
+          "posted": 392,
+          "wpa": {
+            "ready": 1,
+            "data_seen": 1,
+            "first": 1,
+            "second": 1,
+            "third": 1,
+            "fourth": 1,
+            "mic": 1,
+            "wrapped": 1,
+            "pair_status": 1,
+            "group_status": 1,
+            "error": 0,
+            "cleared": 1,
+            "reply_bytes": 4,
+            "info": 5066,
+            "wait": 0,
+            "duplicates": 0
+          },
+          "message": {
+            "sent": 72,
+            "protected_rx": 1,
+            "status": 2655,
+            "length": 112,
+            "checked": 1,
+            "matched": 1,
+            "verified": 72,
+            "elapsed_us": 3260
+          },
+          "transfer": {
+            "down": 65535,
+            "up": 65535,
+            "checked": 16384,
+            "confirmed": 16384,
+            "down_us": 62299,
+            "up_us": 11258,
+            "reads": 4,
+            "writes": 16,
+            "polls": 1,
+            "timeouts": 0,
+            "rejected": 0,
+            "duplicates": 0,
+            "last_size": 116,
+            "status": 2655,
+            "clear": 1,
+            "error": 0,
+            "batches": 6,
+            "largest": 3
+          },
+          "series": {
+            "completed": 8,
+            "reads": 32,
+            "writes": 128,
+            "polls": 8,
+            "timeouts": 0,
+            "rejected": 0,
+            "duplicates": 0,
+            "elapsed_us": 714179,
+            "times_us": [
+              [
+                4233,
+                76052,
+                12973
+              ],
+              [
+                3350,
+                12161,
+                78653
+              ],
+              [
+                4150,
+                9878,
+                13275
+              ],
+              [
+                2959,
+                73225,
+                11730
+              ],
+              [
+                4052,
+                10431,
+                80990
+              ],
+              [
+                3812,
+                8363,
+                80056
+              ],
+              [
+                4974,
+                8413,
+                13409
+              ],
+              [
+                3260,
+                62299,
+                11258
+              ]
+            ]
+          },
+          "same_group": true,
+          "authorized": true,
+          "passed": true
+        }
+      },
+      "versions": [
+        20,
+        30,
+        71,
+        28
+      ],
+      "upload_bytes": [
+        312,
+        312,
+        25400,
+        312
+      ],
+      "upload_s": 9.977,
+      "trial_s": 11.131,
+      "calibration": {
+        "platform": "physical",
+        "mode": "calibrate",
+        "alive": true,
+        "stop_confirmed": true,
+        "translation_off": true,
+        "restored": true,
+        "retries": 0,
+        "view_selection_and_mouse_preserved": true,
+        "off": "yes",
+        "load": {
+          "build": {
+            "receiver": "8907c3e8ad5fe200",
+            "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+            "trial": 31,
+            "header_sha256": "bc551a14cc928c34bf85755ec4528b852c02e40896aa7234d3e181cd8f0e465c",
+            "handoff_lines": 4440
+          }
+        },
+        "init": {
+          "passed": true,
+          "stop": {
+            "stage": 6,
+            "error": 0,
+            "next": 4,
+            "consumed": 18,
+            "last": 2148270084,
+            "bytes": 12,
+            "faults": 0,
+            "gp": 134479885,
+            "chains": 51,
+            "regulatory": 512,
+            "sections": 54,
+            "records": 11,
+            "stored": 24748,
+            "complete": 1,
+            "stopped": 1,
+            "ignored": 0,
+            "valid24": 8191,
+            "active24": 8191,
+            "papd": 1,
+            "tx_power": 255,
+            "largest": 3080,
+            "packed": 1
+          }
+        },
+        "versions": [
+          20,
+          30,
+          31,
+          63,
+          28
+        ],
+        "upload_bytes": [
+          312,
+          312,
+          312,
+          312,
+          312
+        ],
+        "upload_s": 0.871,
+        "trial_s": 10.261
+      },
+      "start_utc": "11:14:27",
+      "card": {
+        "now": "128 KIB EACH WAY",
+        "state": "PASSED",
+        "evidence": "8 ON 1 LINK. OFFLINE",
+        "utc": "11:15:15"
+      }
+    },
+    {
+      "platform": "physical",
+      "mode": "linked",
+      "alive": true,
+      "stop_confirmed": true,
+      "translation_off": true,
+      "restored": true,
+      "retries": 0,
+      "view_selection_and_mouse_preserved": true,
+      "off": "yes",
+      "load": {
+        "build": {
+          "receiver": "8907c3e8ad5fe200",
+          "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+          "trial": 71,
+          "handoff_lines": 5996,
+          "template_header_sha256": "d078ee755ea9878536deabfb5b6a49ce14a42a2aa1ce9dc2899e24b2985aa942"
+        },
+        "paging": {
+          "stage": 4,
+          "mapped": 1,
+          "flags": 771,
+          "before": 1,
+          "after": 2,
+          "header": 335,
+          "length": 4,
+          "faults": 0,
+          "elapsed_us": 21849,
+          "restored": 1,
+          "passed": true
+        },
+        "phy": {
+          "stage": 3,
+          "sent": 13,
+          "replies": 13,
+          "consumed": 15,
+          "last": 852330,
+          "error": 0,
+          "faults": 0,
+          "events": 0,
+          "bytes": 24748,
+          "passed": true
+        },
+        "profile": {
+          "stage": 3,
+          "replies": 2,
+          "error": 0,
+          "faults": 0,
+          "last": 983496,
+          "length": 220,
+          "status": 1,
+          "country": 12336,
+          "source": 7,
+          "count": 51,
+          "valid_24": 8191,
+          "channel_36": 3937,
+          "channel_1": 843,
+          "passed": true
+        },
+        "join": {
+          "stage": 8,
+          "error": 5,
+          "sent": 9,
+          "replies": 9,
+          "last": 2149449921,
+          "cause": 2281701377,
+          "faults": 0,
+          "elapsed_us": 310766,
+          "queue": 84410368,
+          "added": 1,
+          "updated": 1,
+          "event": 1,
+          "started": 1,
+          "ended": 0,
+          "seen": 1,
+          "matched": 1,
+          "tx": 8,
+          "tx_done": 7,
+          "tx_length": 44,
+          "tx_status": 0,
+          "auth": 1,
+          "assoc": 1,
+          "aid": 3,
+          "eapol": 1,
+          "rd": 7,
+          "wr": 8,
+          "lmac": 0,
+          "umac": 0,
+          "power": 1,
+          "rx": 1,
+          "config": 155,
+          "control": 0,
+          "queues": 33,
+          "chained": 32,
+          "active": 1,
+          "fifo": 255,
+          "channel": 2147483656,
+          "dma": 134152195,
+          "dma_error": 0,
+          "before": 175596,
+          "scratch": 2,
+          "last_cmd": 0,
+          "handler": 0,
+          "at_us": 0,
+          "idle_us": 0,
+          "consumed": 64,
+          "closed": 64,
+          "posted": 72,
+          "wpa": {
+            "ready": 1,
+            "data_seen": 1,
+            "first": 1,
+            "second": 1,
+            "third": 1,
+            "fourth": 1,
+            "mic": 1,
+            "wrapped": 1,
+            "pair_status": 1,
+            "group_status": 1,
+            "error": 0,
+            "cleared": 1,
+            "reply_bytes": 4,
+            "info": 5066,
+            "wait": 0,
+            "duplicates": 0
+          },
+          "message": {
+            "sent": 72,
+            "protected_rx": 1,
+            "status": 2655,
+            "length": 112,
+            "checked": 1,
+            "matched": 1,
+            "verified": 72,
+            "elapsed_us": 4018
+          },
+          "transfer": {
+            "down": 255,
+            "up": 0,
+            "checked": 0,
+            "confirmed": 0,
+            "down_us": 0,
+            "up_us": 0,
+            "reads": 3,
+            "writes": 0,
+            "polls": 0,
+            "timeouts": 0,
+            "rejected": 0,
+            "duplicates": 0,
+            "last_size": 1140,
+            "status": 2655,
+            "clear": 1,
+            "error": 5,
+            "batches": 0,
+            "largest": 0
+          },
+          "series": {
+            "completed": 0,
+            "reads": 3,
+            "writes": 0,
+            "polls": 0,
+            "timeouts": 0,
+            "rejected": 0,
+            "duplicates": 0,
+            "elapsed_us": 130281,
+            "times_us": [
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                0
+              ]
+            ]
+          },
+          "same_group": true,
+          "authorized": true,
+          "passed": false
+        }
+      },
+      "versions": [
+        20,
+        30,
+        71,
+        28
+      ],
+      "upload_bytes": [
+        312,
+        312,
+        25400,
+        312
+      ],
+      "upload_s": 10.244,
+      "trial_s": 10.832,
+      "calibration": {
+        "platform": "physical",
+        "mode": "calibrate",
+        "alive": true,
+        "stop_confirmed": true,
+        "translation_off": true,
+        "restored": true,
+        "retries": 0,
+        "view_selection_and_mouse_preserved": true,
+        "off": "yes",
+        "load": {
+          "build": {
+            "receiver": "8907c3e8ad5fe200",
+            "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+            "trial": 31,
+            "header_sha256": "bc551a14cc928c34bf85755ec4528b852c02e40896aa7234d3e181cd8f0e465c",
+            "handoff_lines": 4440
+          }
+        },
+        "init": {
+          "passed": true,
+          "stop": {
+            "stage": 6,
+            "error": 0,
+            "next": 4,
+            "consumed": 18,
+            "last": 2148270084,
+            "bytes": 12,
+            "faults": 0,
+            "gp": 134479885,
+            "chains": 51,
+            "regulatory": 512,
+            "sections": 54,
+            "records": 11,
+            "stored": 24748,
+            "complete": 1,
+            "stopped": 1,
+            "ignored": 0,
+            "valid24": 8191,
+            "active24": 8191,
+            "papd": 1,
+            "tx_power": 255,
+            "largest": 3080,
+            "packed": 1
+          }
+        },
+        "versions": [
+          20,
+          30,
+          31,
+          63,
+          28
+        ],
+        "upload_bytes": [
+          312,
+          312,
+          312,
+          312,
+          312
+        ],
+        "upload_s": 0.826,
+        "trial_s": 10.249
+      },
+      "start_utc": "11:15:27",
+      "card": {
+        "now": "TRANSFER INCOMPLETE",
+        "state": "FAILED",
+        "evidence": "OFFLINE",
+        "utc": "11:16:15"
+      }
+    }
+  ],
+  "runs": [
+    {
+      "platform": "physical",
+      "mode": "associate-control",
+      "alive": true,
+      "stop_confirmed": true,
+      "translation_off": true,
+      "restored": true,
+      "retries": 0,
+      "view_selection_and_mouse_preserved": true,
+      "off": "yes",
+      "load": {
+        "build": {
+          "receiver": "8907c3e8ad5fe200",
+          "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+          "trial": 60,
+          "handoff_lines": 5354,
+          "template_header_sha256": "57f65831129ef7c38845592c0428d6c46d8cdffceb1e2f313037ac58a2a8611f"
+        },
+        "paging": {
+          "stage": 4,
+          "mapped": 1,
+          "flags": 771,
+          "before": 1,
+          "after": 2,
+          "header": 335,
+          "length": 4,
+          "faults": 0,
+          "elapsed_us": 21849,
+          "restored": 1,
+          "passed": true
+        },
+        "phy": {
+          "stage": 3,
+          "sent": 13,
+          "replies": 13,
+          "consumed": 15,
+          "last": 852330,
+          "error": 0,
+          "faults": 0,
+          "events": 0,
+          "bytes": 24748,
+          "passed": true
+        },
+        "profile": {
+          "stage": 3,
+          "replies": 2,
+          "error": 0,
+          "faults": 0,
+          "last": 983496,
+          "length": 220,
+          "status": 1,
+          "country": 12336,
+          "source": 7,
+          "count": 51,
+          "valid_24": 8191,
+          "channel_36": 3937,
+          "channel_1": 843,
+          "passed": true
+        },
+        "join": {
+          "stage": 3,
+          "error": 0,
+          "sent": 9,
+          "replies": 9,
+          "last": 2148270273,
+          "cause": 2281701377,
+          "faults": 0,
+          "elapsed_us": 264431,
+          "queue": 84410368,
+          "added": 1,
+          "updated": 1,
+          "event": 1,
+          "started": 1,
+          "ended": 0,
+          "seen": 1,
+          "matched": 1,
+          "tx": 0,
+          "tx_done": 0,
+          "tx_length": 0,
+          "tx_status": 0,
+          "auth": 0,
+          "assoc": 0,
+          "aid": 0,
+          "eapol": 0,
+          "rd": 0,
+          "wr": 0,
+          "lmac": 0,
+          "umac": 0,
+          "power": 1,
+          "rx": 1,
+          "config": 155,
+          "control": 1,
+          "queues": 33,
+          "chained": 32,
+          "active": 1,
+          "fifo": 255,
+          "channel": 2147483656,
+          "dma": 134152195,
+          "dma_error": 0,
+          "before": 0,
+          "scratch": 0,
+          "last_cmd": 0,
+          "handler": 0,
+          "at_us": 0,
+          "idle_us": 250011,
+          "consumed": 38,
+          "closed": 38,
+          "posted": 40,
+          "same_group": true,
+          "passed": true
+        }
+      },
+      "versions": [
+        20,
+        30,
+        60,
+        28
+      ],
+      "upload_bytes": [
+        312,
+        312,
+        352,
+        312
+      ],
+      "upload_s": 0.825,
+      "trial_s": 10.127,
+      "calibration": {
+        "platform": "physical",
+        "mode": "calibrate",
+        "alive": true,
+        "stop_confirmed": true,
+        "translation_off": true,
+        "restored": true,
+        "retries": 0,
+        "view_selection_and_mouse_preserved": true,
+        "off": "yes",
+        "load": {
+          "build": {
+            "receiver": "8907c3e8ad5fe200",
+            "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+            "trial": 31,
+            "header_sha256": "bc551a14cc928c34bf85755ec4528b852c02e40896aa7234d3e181cd8f0e465c",
+            "handoff_lines": 4440
+          }
+        },
+        "init": {
+          "passed": true,
+          "stop": {
+            "stage": 6,
+            "error": 0,
+            "next": 4,
+            "consumed": 18,
+            "last": 2148270084,
+            "bytes": 12,
+            "faults": 0,
+            "gp": 134479885,
+            "chains": 51,
+            "regulatory": 512,
+            "sections": 54,
+            "records": 11,
+            "stored": 24748,
+            "complete": 1,
+            "stopped": 1,
+            "ignored": 0,
+            "valid24": 8191,
+            "active24": 8191,
+            "papd": 1,
+            "tx_power": 255,
+            "largest": 3080,
+            "packed": 1
+          }
+        },
+        "versions": [
+          20,
+          30,
+          31,
+          63,
+          28
+        ],
+        "upload_bytes": [
+          312,
+          312,
+          312,
+          312,
+          312
+        ],
+        "upload_s": 0.899,
+        "trial_s": 10.44
+      },
+      "start_utc": "11:11:23",
+      "card": {
+        "now": "GROUP CONFIRMED",
+        "state": "PASSED",
+        "evidence": "NO TX. OFFLINE",
+        "utc": "11:12:02"
+      }
+    },
+    {
+      "platform": "physical",
+      "mode": "authorize",
+      "alive": true,
+      "stop_confirmed": true,
+      "translation_off": true,
+      "restored": true,
+      "retries": 0,
+      "view_selection_and_mouse_preserved": true,
+      "off": "yes",
+      "load": {
+        "build": {
+          "receiver": "8907c3e8ad5fe200",
+          "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+          "trial": 66,
+          "handoff_lines": 5647,
+          "template_header_sha256": "150f570c87fd31c94ce2673c6da79e60bc9eb5fce4f976b55fe10220073f7390"
+        },
+        "paging": {
+          "stage": 4,
+          "mapped": 1,
+          "flags": 771,
+          "before": 1,
+          "after": 2,
+          "header": 335,
+          "length": 4,
+          "faults": 0,
+          "elapsed_us": 21842,
+          "restored": 1,
+          "passed": true
+        },
+        "phy": {
+          "stage": 3,
+          "sent": 13,
+          "replies": 13,
+          "consumed": 15,
+          "last": 852330,
+          "error": 0,
+          "faults": 0,
+          "events": 0,
+          "bytes": 24748,
+          "passed": true
+        },
+        "profile": {
+          "stage": 3,
+          "replies": 2,
+          "error": 0,
+          "faults": 0,
+          "last": 983496,
+          "length": 220,
+          "status": 1,
+          "country": 12336,
+          "source": 7,
+          "count": 51,
+          "valid_24": 8191,
+          "channel_36": 3937,
+          "channel_1": 843,
+          "passed": true
+        },
+        "join": {
+          "stage": 7,
+          "error": 0,
+          "sent": 9,
+          "replies": 9,
+          "last": 84082716,
+          "cause": 2281701377,
+          "faults": 0,
+          "elapsed_us": 171862,
+          "queue": 84410368,
+          "added": 1,
+          "updated": 1,
+          "event": 1,
+          "started": 1,
+          "ended": 0,
+          "seen": 1,
+          "matched": 1,
+          "tx": 4,
+          "tx_done": 4,
+          "tx_length": 44,
+          "tx_status": 1,
+          "auth": 1,
+          "assoc": 1,
+          "aid": 1,
+          "eapol": 1,
+          "rd": 4,
+          "wr": 4,
+          "lmac": 0,
+          "umac": 0,
+          "power": 1,
+          "rx": 1,
+          "config": 155,
+          "control": 0,
+          "queues": 33,
+          "chained": 32,
+          "active": 1,
+          "fifo": 255,
+          "channel": 2147483656,
+          "dma": 134152195,
+          "dma_error": 0,
+          "before": 150584,
+          "scratch": 2,
+          "last_cmd": 0,
+          "handler": 0,
+          "at_us": 0,
+          "idle_us": 0,
+          "consumed": 45,
+          "closed": 45,
+          "posted": 48,
+          "wpa": {
+            "ready": 1,
+            "data_seen": 1,
+            "first": 1,
+            "second": 1,
+            "third": 1,
+            "fourth": 1,
+            "mic": 1,
+            "wrapped": 1,
+            "pair_status": 1,
+            "group_status": 1,
+            "error": 0,
+            "cleared": 1,
+            "reply_bytes": 4,
+            "info": 5066,
+            "wait": 0,
+            "duplicates": 0
+          },
+          "same_group": true,
+          "authorized": true,
+          "passed": true
+        }
+      },
+      "versions": [
+        20,
+        30,
+        66,
+        28
+      ],
+      "upload_bytes": [
+        312,
+        312,
+        352,
+        312
+      ],
+      "upload_s": 0.675,
+      "trial_s": 10.049,
+      "calibration": {
+        "platform": "physical",
+        "mode": "calibrate",
+        "alive": true,
+        "stop_confirmed": true,
+        "translation_off": true,
+        "restored": true,
+        "retries": 0,
+        "view_selection_and_mouse_preserved": true,
+        "off": "yes",
+        "load": {
+          "build": {
+            "receiver": "8907c3e8ad5fe200",
+            "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+            "trial": 31,
+            "header_sha256": "bc551a14cc928c34bf85755ec4528b852c02e40896aa7234d3e181cd8f0e465c",
+            "handoff_lines": 4440
+          }
+        },
+        "init": {
+          "passed": true,
+          "stop": {
+            "stage": 6,
+            "error": 0,
+            "next": 4,
+            "consumed": 18,
+            "last": 2148270084,
+            "bytes": 12,
+            "faults": 0,
+            "gp": 134479885,
+            "chains": 51,
+            "regulatory": 512,
+            "sections": 54,
+            "records": 11,
+            "stored": 24748,
+            "complete": 1,
+            "stopped": 1,
+            "ignored": 0,
+            "valid24": 8191,
+            "active24": 8191,
+            "papd": 1,
+            "tx_power": 255,
+            "largest": 3080,
+            "packed": 1
+          }
+        },
+        "versions": [
+          20,
+          30,
+          31,
+          63,
+          28
+        ],
+        "upload_bytes": [
+          312,
+          312,
+          312,
+          312,
+          312
+        ],
+        "upload_s": 0.84,
+        "trial_s": 10.439
+      },
+      "start_utc": "11:12:13",
+      "card": {
+        "now": "WPA2 AUTHORIZED",
+        "state": "PASSED",
+        "evidence": "TRIAL ENDED. OFFLINE",
+        "utc": "11:12:52"
+      }
+    },
+    {
+      "platform": "physical",
+      "mode": "linked",
+      "alive": true,
+      "stop_confirmed": true,
+      "translation_off": true,
+      "restored": true,
+      "retries": 0,
+      "view_selection_and_mouse_preserved": true,
+      "off": "yes",
+      "load": {
+        "build": {
+          "receiver": "8907c3e8ad5fe200",
+          "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+          "trial": 71,
+          "handoff_lines": 5996,
+          "template_header_sha256": "077ca02168ed1a17271f9a8f881cbc814cc583e6eb90435c580574f8e47f6bdb"
+        },
+        "paging": {
+          "stage": 4,
+          "mapped": 1,
+          "flags": 771,
+          "before": 1,
+          "after": 2,
+          "header": 335,
+          "length": 4,
+          "faults": 0,
+          "elapsed_us": 21851,
+          "restored": 1,
+          "passed": true
+        },
+        "phy": {
+          "stage": 3,
+          "sent": 13,
+          "replies": 13,
+          "consumed": 15,
+          "last": 852330,
+          "error": 0,
+          "faults": 0,
+          "events": 0,
+          "bytes": 24748,
+          "passed": true
+        },
+        "profile": {
+          "stage": 3,
+          "replies": 2,
+          "error": 0,
+          "faults": 0,
+          "last": 983496,
+          "length": 220,
+          "status": 1,
+          "country": 12336,
+          "source": 7,
+          "count": 51,
+          "valid_24": 8191,
+          "channel_36": 3937,
+          "channel_1": 843,
+          "passed": true
+        },
+        "join": {
+          "stage": 10,
+          "error": 0,
+          "sent": 9,
+          "replies": 9,
+          "last": 2159542465,
+          "cause": 2281701377,
+          "faults": 0,
+          "elapsed_us": 751338,
+          "queue": 84410368,
+          "added": 1,
+          "updated": 1,
+          "event": 1,
+          "started": 1,
+          "ended": 0,
+          "seen": 1,
+          "matched": 1,
+          "tx": 180,
+          "tx_done": 180,
+          "tx_length": 44,
+          "tx_status": 1,
+          "auth": 1,
+          "assoc": 1,
+          "aid": 4,
+          "eapol": 1,
+          "rd": 180,
+          "wr": 180,
+          "lmac": 0,
+          "umac": 0,
+          "power": 1,
+          "rx": 1,
+          "config": 155,
+          "control": 0,
+          "queues": 33,
+          "chained": 32,
+          "active": 1,
+          "fifo": 255,
+          "channel": 2147483656,
+          "dma": 134152195,
+          "dma_error": 0,
+          "before": 147583,
+          "scratch": 2,
+          "last_cmd": 0,
+          "handler": 0,
+          "at_us": 0,
+          "idle_us": 0,
+          "consumed": 391,
+          "closed": 391,
+          "posted": 392,
+          "wpa": {
+            "ready": 1,
+            "data_seen": 1,
+            "first": 1,
+            "second": 1,
+            "third": 1,
+            "fourth": 1,
+            "mic": 1,
+            "wrapped": 1,
+            "pair_status": 1,
+            "group_status": 1,
+            "error": 0,
+            "cleared": 1,
+            "reply_bytes": 4,
+            "info": 5066,
+            "wait": 0,
+            "duplicates": 0
+          },
+          "message": {
+            "sent": 72,
+            "protected_rx": 1,
+            "status": 2655,
+            "length": 112,
+            "checked": 1,
+            "matched": 1,
+            "verified": 72,
+            "elapsed_us": 4066
+          },
+          "transfer": {
+            "down": 65535,
+            "up": 65535,
+            "checked": 16384,
+            "confirmed": 16384,
+            "down_us": 13994,
+            "up_us": 55332,
+            "reads": 4,
+            "writes": 16,
+            "polls": 1,
+            "timeouts": 0,
+            "rejected": 0,
+            "duplicates": 0,
+            "last_size": 116,
+            "status": 2655,
+            "clear": 1,
+            "error": 0,
+            "batches": 6,
+            "largest": 3
+          },
+          "series": {
+            "completed": 8,
+            "reads": 32,
+            "writes": 128,
+            "polls": 8,
+            "timeouts": 0,
+            "rejected": 0,
+            "duplicates": 0,
+            "elapsed_us": 599183,
+            "times_us": [
+              [
+                3820,
+                17568,
+                73026
+              ],
+              [
+                4317,
+                11826,
+                12245
+              ],
+              [
+                55496,
+                10154,
+                14973
+              ],
+              [
+                4175,
+                8581,
+                65997
+              ],
+              [
+                3798,
+                8606,
+                13082
+              ],
+              [
+                3875,
+                10607,
+                55642
+              ],
+              [
+                3718,
+                11134,
+                12926
+              ],
+              [
+                4066,
+                13994,
+                55332
+              ]
+            ]
+          },
+          "same_group": true,
+          "authorized": true,
+          "passed": true
+        }
+      },
+      "versions": [
+        20,
+        30,
+        71,
+        28
+      ],
+      "upload_bytes": [
+        312,
+        312,
+        25400,
+        312
+      ],
+      "upload_s": 9.991,
+      "trial_s": 11.1,
+      "calibration": {
+        "platform": "physical",
+        "mode": "calibrate",
+        "alive": true,
+        "stop_confirmed": true,
+        "translation_off": true,
+        "restored": true,
+        "retries": 0,
+        "view_selection_and_mouse_preserved": true,
+        "off": "yes",
+        "load": {
+          "build": {
+            "receiver": "8907c3e8ad5fe200",
+            "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+            "trial": 31,
+            "header_sha256": "bc551a14cc928c34bf85755ec4528b852c02e40896aa7234d3e181cd8f0e465c",
+            "handoff_lines": 4440
+          }
+        },
+        "init": {
+          "passed": true,
+          "stop": {
+            "stage": 6,
+            "error": 0,
+            "next": 4,
+            "consumed": 18,
+            "last": 2148270084,
+            "bytes": 12,
+            "faults": 0,
+            "gp": 134479885,
+            "chains": 51,
+            "regulatory": 512,
+            "sections": 54,
+            "records": 11,
+            "stored": 24748,
+            "complete": 1,
+            "stopped": 1,
+            "ignored": 0,
+            "valid24": 8191,
+            "active24": 8191,
+            "papd": 1,
+            "tx_power": 255,
+            "largest": 3080,
+            "packed": 1
+          }
+        },
+        "versions": [
+          20,
+          30,
+          31,
+          63,
+          28
+        ],
+        "upload_bytes": [
+          312,
+          312,
+          312,
+          312,
+          312
+        ],
+        "upload_s": 0.856,
+        "trial_s": 10.169
+      },
+      "start_utc": "11:16:54",
+      "card": {
+        "now": "128 KIB EACH WAY",
+        "state": "PASSED",
+        "evidence": "8 ON 1 LINK. OFFLINE",
+        "utc": "11:17:43"
+      }
+    },
+    {
+      "platform": "physical",
+      "mode": "linked",
+      "alive": true,
+      "stop_confirmed": true,
+      "translation_off": true,
+      "restored": true,
+      "retries": 0,
+      "view_selection_and_mouse_preserved": true,
+      "off": "yes",
+      "load": {
+        "build": {
+          "receiver": "8907c3e8ad5fe200",
+          "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+          "trial": 71,
+          "handoff_lines": 5996,
+          "template_header_sha256": "077ca02168ed1a17271f9a8f881cbc814cc583e6eb90435c580574f8e47f6bdb"
+        },
+        "paging": {
+          "stage": 4,
+          "mapped": 1,
+          "flags": 771,
+          "before": 1,
+          "after": 2,
+          "header": 335,
+          "length": 4,
+          "faults": 0,
+          "elapsed_us": 21855,
+          "restored": 1,
+          "passed": true
+        },
+        "phy": {
+          "stage": 3,
+          "sent": 13,
+          "replies": 13,
+          "consumed": 15,
+          "last": 852330,
+          "error": 0,
+          "faults": 0,
+          "events": 0,
+          "bytes": 24748,
+          "passed": true
+        },
+        "profile": {
+          "stage": 3,
+          "replies": 2,
+          "error": 0,
+          "faults": 0,
+          "last": 983496,
+          "length": 220,
+          "status": 1,
+          "country": 12336,
+          "source": 7,
+          "count": 51,
+          "valid_24": 8191,
+          "channel_36": 3937,
+          "channel_1": 843,
+          "passed": true
+        },
+        "join": {
+          "stage": 10,
+          "error": 0,
+          "sent": 9,
+          "replies": 9,
+          "last": 2159149249,
+          "cause": 2281701377,
+          "faults": 0,
+          "elapsed_us": 641007,
+          "queue": 84410368,
+          "added": 1,
+          "updated": 1,
+          "event": 1,
+          "started": 1,
+          "ended": 0,
+          "seen": 1,
+          "matched": 1,
+          "tx": 180,
+          "tx_done": 180,
+          "tx_length": 44,
+          "tx_status": 1,
+          "auth": 1,
+          "assoc": 1,
+          "aid": 1,
+          "eapol": 1,
+          "rd": 180,
+          "wr": 180,
+          "lmac": 0,
+          "umac": 0,
+          "power": 1,
+          "rx": 1,
+          "config": 155,
+          "control": 0,
+          "queues": 33,
+          "chained": 32,
+          "active": 1,
+          "fifo": 255,
+          "channel": 2147483656,
+          "dma": 134152195,
+          "dma_error": 0,
+          "before": 97298,
+          "scratch": 2,
+          "last_cmd": 0,
+          "handler": 0,
+          "at_us": 0,
+          "idle_us": 0,
+          "consumed": 385,
+          "closed": 385,
+          "posted": 392,
+          "wpa": {
+            "ready": 1,
+            "data_seen": 1,
+            "first": 1,
+            "second": 1,
+            "third": 1,
+            "fourth": 1,
+            "mic": 1,
+            "wrapped": 1,
+            "pair_status": 1,
+            "group_status": 1,
+            "error": 0,
+            "cleared": 1,
+            "reply_bytes": 4,
+            "info": 5066,
+            "wait": 0,
+            "duplicates": 0
+          },
+          "message": {
+            "sent": 72,
+            "protected_rx": 1,
+            "status": 2655,
+            "length": 112,
+            "checked": 1,
+            "matched": 1,
+            "verified": 72,
+            "elapsed_us": 5859
+          },
+          "transfer": {
+            "down": 65535,
+            "up": 65535,
+            "checked": 16384,
+            "confirmed": 16384,
+            "down_us": 9160,
+            "up_us": 13089,
+            "reads": 4,
+            "writes": 16,
+            "polls": 1,
+            "timeouts": 0,
+            "rejected": 0,
+            "duplicates": 0,
+            "last_size": 116,
+            "status": 2655,
+            "clear": 1,
+            "error": 0,
+            "batches": 6,
+            "largest": 3
+          },
+          "series": {
+            "completed": 8,
+            "reads": 32,
+            "writes": 128,
+            "polls": 8,
+            "timeouts": 0,
+            "rejected": 0,
+            "duplicates": 1,
+            "elapsed_us": 538971,
+            "times_us": [
+              [
+                4408,
+                13181,
+                63372
+              ],
+              [
+                3343,
+                11866,
+                11640
+              ],
+              [
+                3875,
+                10329,
+                61249
+              ],
+              [
+                4133,
+                9170,
+                11948
+              ],
+              [
+                4190,
+                13677,
+                63271
+              ],
+              [
+                5622,
+                9549,
+                13558
+              ],
+              [
+                3701,
+                8770,
+                59788
+              ],
+              [
+                5859,
+                9160,
+                13089
+              ]
+            ]
+          },
+          "same_group": true,
+          "authorized": true,
+          "passed": true
+        }
+      },
+      "versions": [
+        20,
+        30,
+        71,
+        28
+      ],
+      "upload_bytes": [
+        312,
+        312,
+        25400,
+        312
+      ],
+      "upload_s": 10.185,
+      "trial_s": 11.114,
+      "calibration": {
+        "platform": "physical",
+        "mode": "calibrate",
+        "alive": true,
+        "stop_confirmed": true,
+        "translation_off": true,
+        "restored": true,
+        "retries": 0,
+        "view_selection_and_mouse_preserved": true,
+        "off": "yes",
+        "load": {
+          "build": {
+            "receiver": "8907c3e8ad5fe200",
+            "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+            "trial": 31,
+            "header_sha256": "bc551a14cc928c34bf85755ec4528b852c02e40896aa7234d3e181cd8f0e465c",
+            "handoff_lines": 4440
+          }
+        },
+        "init": {
+          "passed": true,
+          "stop": {
+            "stage": 6,
+            "error": 0,
+            "next": 4,
+            "consumed": 19,
+            "last": 2148270084,
+            "bytes": 12,
+            "faults": 0,
+            "gp": 134479885,
+            "chains": 51,
+            "regulatory": 512,
+            "sections": 54,
+            "records": 11,
+            "stored": 24748,
+            "complete": 1,
+            "stopped": 1,
+            "ignored": 0,
+            "valid24": 8191,
+            "active24": 8191,
+            "papd": 1,
+            "tx_power": 255,
+            "largest": 3080,
+            "packed": 0
+          }
+        },
+        "versions": [
+          20,
+          30,
+          31,
+          63,
+          28
+        ],
+        "upload_bytes": [
+          312,
+          312,
+          312,
+          312,
+          312
+        ],
+        "upload_s": 0.764,
+        "trial_s": 10.169
+      },
+      "start_utc": "11:17:55",
+      "card": {
+        "now": "128 KIB EACH WAY",
+        "state": "PASSED",
+        "evidence": "8 ON 1 LINK. OFFLINE",
+        "utc": "11:18:43"
+      }
+    },
+    {
+      "platform": "physical",
+      "mode": "linked",
+      "alive": true,
+      "stop_confirmed": true,
+      "translation_off": true,
+      "restored": true,
+      "retries": 0,
+      "view_selection_and_mouse_preserved": true,
+      "off": "yes",
+      "load": {
+        "build": {
+          "receiver": "8907c3e8ad5fe200",
+          "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+          "trial": 71,
+          "handoff_lines": 5996,
+          "template_header_sha256": "077ca02168ed1a17271f9a8f881cbc814cc583e6eb90435c580574f8e47f6bdb"
+        },
+        "paging": {
+          "stage": 4,
+          "mapped": 1,
+          "flags": 771,
+          "before": 1,
+          "after": 2,
+          "header": 335,
+          "length": 4,
+          "faults": 0,
+          "elapsed_us": 21851,
+          "restored": 1,
+          "passed": true
+        },
+        "phy": {
+          "stage": 3,
+          "sent": 13,
+          "replies": 13,
+          "consumed": 15,
+          "last": 852330,
+          "error": 0,
+          "faults": 0,
+          "events": 0,
+          "bytes": 24748,
+          "passed": true
+        },
+        "profile": {
+          "stage": 3,
+          "replies": 2,
+          "error": 0,
+          "faults": 0,
+          "last": 983496,
+          "length": 220,
+          "status": 1,
+          "country": 12336,
+          "source": 7,
+          "count": 51,
+          "valid_24": 8191,
+          "channel_36": 3937,
+          "channel_1": 843,
+          "passed": true
+        },
+        "join": {
+          "stage": 10,
+          "error": 0,
+          "sent": 9,
+          "replies": 9,
+          "last": 2160525505,
+          "cause": 2281701377,
+          "faults": 0,
+          "elapsed_us": 1221236,
+          "queue": 84410368,
+          "added": 1,
+          "updated": 1,
+          "event": 1,
+          "started": 1,
+          "ended": 0,
+          "seen": 1,
+          "matched": 1,
+          "tx": 180,
+          "tx_done": 180,
+          "tx_length": 44,
+          "tx_status": 1,
+          "auth": 1,
+          "assoc": 1,
+          "aid": 5,
+          "eapol": 1,
+          "rd": 180,
+          "wr": 180,
+          "lmac": 0,
+          "umac": 0,
+          "power": 1,
+          "rx": 1,
+          "config": 155,
+          "control": 0,
+          "queues": 33,
+          "chained": 32,
+          "active": 1,
+          "fifo": 255,
+          "channel": 2147483656,
+          "dma": 134152195,
+          "dma_error": 0,
+          "before": 262925,
+          "scratch": 2,
+          "last_cmd": 0,
+          "handler": 0,
+          "at_us": 0,
+          "idle_us": 0,
+          "consumed": 405,
+          "closed": 405,
+          "posted": 408,
+          "wpa": {
+            "ready": 1,
+            "data_seen": 1,
+            "first": 1,
+            "second": 1,
+            "third": 1,
+            "fourth": 1,
+            "mic": 1,
+            "wrapped": 1,
+            "pair_status": 1,
+            "group_status": 1,
+            "error": 0,
+            "cleared": 1,
+            "reply_bytes": 4,
+            "info": 5066,
+            "wait": 0,
+            "duplicates": 0
+          },
+          "message": {
+            "sent": 72,
+            "protected_rx": 1,
+            "status": 2655,
+            "length": 112,
+            "checked": 1,
+            "matched": 1,
+            "verified": 72,
+            "elapsed_us": 5462
+          },
+          "transfer": {
+            "down": 65535,
+            "up": 65535,
+            "checked": 16384,
+            "confirmed": 16384,
+            "down_us": 8584,
+            "up_us": 13664,
+            "reads": 4,
+            "writes": 16,
+            "polls": 1,
+            "timeouts": 0,
+            "rejected": 0,
+            "duplicates": 0,
+            "last_size": 116,
+            "status": 2655,
+            "clear": 1,
+            "error": 0,
+            "batches": 6,
+            "largest": 3
+          },
+          "series": {
+            "completed": 8,
+            "reads": 32,
+            "writes": 128,
+            "polls": 8,
+            "timeouts": 0,
+            "rejected": 0,
+            "duplicates": 1,
+            "elapsed_us": 953776,
+            "times_us": [
+              [
+                82838,
+                13578,
+                17167
+              ],
+              [
+                5410,
+                71373,
+                198272
+              ],
+              [
+                6087,
+                11124,
+                14370
+              ],
+              [
+                5140,
+                68604,
+                12135
+              ],
+              [
+                5419,
+                8938,
+                15112
+              ],
+              [
+                157293,
+                9083,
+                12351
+              ],
+              [
+                4762,
+                16603,
+                70182
+              ],
+              [
+                5462,
+                8584,
+                13664
+              ]
+            ]
+          },
+          "same_group": true,
+          "authorized": true,
+          "passed": true
+        }
+      },
+      "versions": [
+        20,
+        30,
+        71,
+        28
+      ],
+      "upload_bytes": [
+        312,
+        312,
+        25400,
+        312
+      ],
+      "upload_s": 9.934,
+      "trial_s": 11.507,
+      "calibration": {
+        "platform": "physical",
+        "mode": "calibrate",
+        "alive": true,
+        "stop_confirmed": true,
+        "translation_off": true,
+        "restored": true,
+        "retries": 0,
+        "view_selection_and_mouse_preserved": true,
+        "off": "yes",
+        "load": {
+          "build": {
+            "receiver": "8907c3e8ad5fe200",
+            "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+            "trial": 31,
+            "header_sha256": "bc551a14cc928c34bf85755ec4528b852c02e40896aa7234d3e181cd8f0e465c",
+            "handoff_lines": 4440
+          }
+        },
+        "init": {
+          "passed": true,
+          "stop": {
+            "stage": 6,
+            "error": 0,
+            "next": 4,
+            "consumed": 19,
+            "last": 2148270084,
+            "bytes": 12,
+            "faults": 0,
+            "gp": 134479885,
+            "chains": 51,
+            "regulatory": 512,
+            "sections": 54,
+            "records": 11,
+            "stored": 24748,
+            "complete": 1,
+            "stopped": 1,
+            "ignored": 0,
+            "valid24": 8191,
+            "active24": 8191,
+            "papd": 1,
+            "tx_power": 255,
+            "largest": 3080,
+            "packed": 0
+          }
+        },
+        "versions": [
+          20,
+          30,
+          31,
+          63,
+          28
+        ],
+        "upload_bytes": [
+          312,
+          312,
+          312,
+          312,
+          312
+        ],
+        "upload_s": 0.854,
+        "trial_s": 10.27
+      },
+      "start_utc": "11:18:55",
+      "card": {
+        "now": "128 KIB EACH WAY",
+        "state": "PASSED",
+        "evidence": "8 ON 1 LINK. OFFLINE",
+        "utc": "11:19:45"
+      }
+    },
+    {
+      "platform": "physical",
+      "mode": "linked",
+      "alive": true,
+      "stop_confirmed": true,
+      "translation_off": true,
+      "restored": true,
+      "retries": 0,
+      "view_selection_and_mouse_preserved": true,
+      "off": "yes",
+      "load": {
+        "build": {
+          "receiver": "8907c3e8ad5fe200",
+          "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+          "trial": 71,
+          "handoff_lines": 5996,
+          "template_header_sha256": "077ca02168ed1a17271f9a8f881cbc814cc583e6eb90435c580574f8e47f6bdb"
+        },
+        "paging": {
+          "stage": 4,
+          "mapped": 1,
+          "flags": 771,
+          "before": 1,
+          "after": 2,
+          "header": 335,
+          "length": 4,
+          "faults": 0,
+          "elapsed_us": 21850,
+          "restored": 1,
+          "passed": true
+        },
+        "phy": {
+          "stage": 3,
+          "sent": 13,
+          "replies": 13,
+          "consumed": 15,
+          "last": 852330,
+          "error": 0,
+          "faults": 0,
+          "events": 0,
+          "bytes": 24748,
+          "passed": true
+        },
+        "profile": {
+          "stage": 3,
+          "replies": 2,
+          "error": 0,
+          "faults": 0,
+          "last": 983496,
+          "length": 220,
+          "status": 1,
+          "country": 12336,
+          "source": 7,
+          "count": 51,
+          "valid_24": 8191,
+          "channel_36": 3937,
+          "channel_1": 843,
+          "passed": true
+        },
+        "join": {
+          "stage": 10,
+          "error": 0,
+          "sent": 9,
+          "replies": 9,
+          "last": 2159149249,
+          "cause": 2281701377,
+          "faults": 0,
+          "elapsed_us": 632621,
+          "queue": 84410368,
+          "added": 1,
+          "updated": 1,
+          "event": 1,
+          "started": 1,
+          "ended": 0,
+          "seen": 1,
+          "matched": 1,
+          "tx": 180,
+          "tx_done": 180,
+          "tx_length": 44,
+          "tx_status": 1,
+          "auth": 1,
+          "assoc": 1,
+          "aid": 2,
+          "eapol": 1,
+          "rd": 180,
+          "wr": 180,
+          "lmac": 0,
+          "umac": 0,
+          "power": 1,
+          "rx": 1,
+          "config": 155,
+          "control": 0,
+          "queues": 33,
+          "chained": 32,
+          "active": 1,
+          "fifo": 255,
+          "channel": 2147483656,
+          "dma": 134152195,
+          "dma_error": 0,
+          "before": 91311,
+          "scratch": 2,
+          "last_cmd": 0,
+          "handler": 0,
+          "at_us": 0,
+          "idle_us": 0,
+          "consumed": 385,
+          "closed": 385,
+          "posted": 392,
+          "wpa": {
+            "ready": 1,
+            "data_seen": 1,
+            "first": 1,
+            "second": 1,
+            "third": 1,
+            "fourth": 1,
+            "mic": 1,
+            "wrapped": 1,
+            "pair_status": 1,
+            "group_status": 1,
+            "error": 0,
+            "cleared": 1,
+            "reply_bytes": 4,
+            "info": 5066,
+            "wait": 0,
+            "duplicates": 0
+          },
+          "message": {
+            "sent": 72,
+            "protected_rx": 1,
+            "status": 2655,
+            "length": 112,
+            "checked": 1,
+            "matched": 1,
+            "verified": 72,
+            "elapsed_us": 5435
+          },
+          "transfer": {
+            "down": 65535,
+            "up": 65535,
+            "checked": 16384,
+            "confirmed": 16384,
+            "down_us": 9968,
+            "up_us": 11677,
+            "reads": 4,
+            "writes": 16,
+            "polls": 1,
+            "timeouts": 0,
+            "rejected": 0,
+            "duplicates": 0,
+            "last_size": 116,
+            "status": 2655,
+            "clear": 1,
+            "error": 0,
+            "batches": 6,
+            "largest": 3
+          },
+          "series": {
+            "completed": 8,
+            "reads": 32,
+            "writes": 128,
+            "polls": 8,
+            "timeouts": 0,
+            "rejected": 0,
+            "duplicates": 0,
+            "elapsed_us": 536884,
+            "times_us": [
+              [
+                4458,
+                20784,
+                59916
+              ],
+              [
+                5446,
+                11463,
+                13297
+              ],
+              [
+                5265,
+                54620,
+                14737
+              ],
+              [
+                4563,
+                9423,
+                11660
+              ],
+              [
+                6406,
+                8733,
+                57859
+              ],
+              [
+                4868,
+                9542,
+                11600
+              ],
+              [
+                4960,
+                9790,
+                60190
+              ],
+              [
+                5435,
+                9968,
+                11677
+              ]
+            ]
+          },
+          "same_group": true,
+          "authorized": true,
+          "passed": true
+        }
+      },
+      "versions": [
+        20,
+        30,
+        71,
+        28
+      ],
+      "upload_bytes": [
+        312,
+        312,
+        25400,
+        312
+      ],
+      "upload_s": 9.678,
+      "trial_s": 10.927,
+      "calibration": {
+        "platform": "physical",
+        "mode": "calibrate",
+        "alive": true,
+        "stop_confirmed": true,
+        "translation_off": true,
+        "restored": true,
+        "retries": 0,
+        "view_selection_and_mouse_preserved": true,
+        "off": "yes",
+        "load": {
+          "build": {
+            "receiver": "8907c3e8ad5fe200",
+            "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+            "trial": 31,
+            "header_sha256": "bc551a14cc928c34bf85755ec4528b852c02e40896aa7234d3e181cd8f0e465c",
+            "handoff_lines": 4440
+          }
+        },
+        "init": {
+          "passed": true,
+          "stop": {
+            "stage": 6,
+            "error": 0,
+            "next": 4,
+            "consumed": 18,
+            "last": 2148270084,
+            "bytes": 12,
+            "faults": 0,
+            "gp": 134479885,
+            "chains": 51,
+            "regulatory": 512,
+            "sections": 54,
+            "records": 11,
+            "stored": 24748,
+            "complete": 1,
+            "stopped": 1,
+            "ignored": 0,
+            "valid24": 8191,
+            "active24": 8191,
+            "papd": 1,
+            "tx_power": 255,
+            "largest": 3080,
+            "packed": 1
+          }
+        },
+        "versions": [
+          20,
+          30,
+          31,
+          63,
+          28
+        ],
+        "upload_bytes": [
+          312,
+          312,
+          312,
+          312,
+          312
+        ],
+        "upload_s": 0.857,
+        "trial_s": 10.188
+      },
+      "start_utc": "11:19:57",
+      "card": {
+        "now": "128 KIB EACH WAY",
+        "state": "PASSED",
+        "evidence": "8 ON 1 LINK. OFFLINE",
+        "utc": "11:20:47"
+      }
+    },
+    {
+      "platform": "physical",
+      "mode": "linked",
+      "alive": true,
+      "stop_confirmed": true,
+      "translation_off": true,
+      "restored": true,
+      "retries": 0,
+      "view_selection_and_mouse_preserved": true,
+      "off": "yes",
+      "load": {
+        "build": {
+          "receiver": "8907c3e8ad5fe200",
+          "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+          "trial": 71,
+          "handoff_lines": 5996,
+          "template_header_sha256": "077ca02168ed1a17271f9a8f881cbc814cc583e6eb90435c580574f8e47f6bdb"
+        },
+        "paging": {
+          "stage": 4,
+          "mapped": 1,
+          "flags": 771,
+          "before": 1,
+          "after": 2,
+          "header": 335,
+          "length": 4,
+          "faults": 0,
+          "elapsed_us": 21853,
+          "restored": 1,
+          "passed": true
+        },
+        "phy": {
+          "stage": 3,
+          "sent": 13,
+          "replies": 13,
+          "consumed": 15,
+          "last": 852330,
+          "error": 0,
+          "faults": 0,
+          "events": 0,
+          "bytes": 24748,
+          "passed": true
+        },
+        "profile": {
+          "stage": 3,
+          "replies": 2,
+          "error": 0,
+          "faults": 0,
+          "last": 983496,
+          "length": 220,
+          "status": 1,
+          "country": 12336,
+          "source": 7,
+          "count": 51,
+          "valid_24": 8191,
+          "channel_36": 3937,
+          "channel_1": 843,
+          "passed": true
+        },
+        "join": {
+          "stage": 10,
+          "error": 0,
+          "sent": 9,
+          "replies": 9,
+          "last": 2159608001,
+          "cause": 2281701377,
+          "faults": 0,
+          "elapsed_us": 782251,
+          "queue": 84410368,
+          "added": 1,
+          "updated": 1,
+          "event": 1,
+          "started": 1,
+          "ended": 0,
+          "seen": 1,
+          "matched": 1,
+          "tx": 180,
+          "tx_done": 180,
+          "tx_length": 44,
+          "tx_status": 1,
+          "auth": 1,
+          "assoc": 1,
+          "aid": 3,
+          "eapol": 1,
+          "rd": 180,
+          "wr": 180,
+          "lmac": 0,
+          "umac": 0,
+          "power": 1,
+          "rx": 1,
+          "config": 155,
+          "control": 0,
+          "queues": 33,
+          "chained": 32,
+          "active": 1,
+          "fifo": 255,
+          "channel": 2147483656,
+          "dma": 134152195,
+          "dma_error": 0,
+          "before": 168099,
+          "scratch": 2,
+          "last_cmd": 0,
+          "handler": 0,
+          "at_us": 0,
+          "idle_us": 0,
+          "consumed": 392,
+          "closed": 392,
+          "posted": 400,
+          "wpa": {
+            "ready": 1,
+            "data_seen": 1,
+            "first": 1,
+            "second": 1,
+            "third": 1,
+            "fourth": 1,
+            "mic": 1,
+            "wrapped": 1,
+            "pair_status": 1,
+            "group_status": 1,
+            "error": 0,
+            "cleared": 1,
+            "reply_bytes": 4,
+            "info": 5066,
+            "wait": 0,
+            "duplicates": 0
+          },
+          "message": {
+            "sent": 72,
+            "protected_rx": 1,
+            "status": 2655,
+            "length": 112,
+            "checked": 1,
+            "matched": 1,
+            "verified": 72,
+            "elapsed_us": 4992
+          },
+          "transfer": {
+            "down": 65535,
+            "up": 65535,
+            "checked": 16384,
+            "confirmed": 16384,
+            "down_us": 9918,
+            "up_us": 58605,
+            "reads": 4,
+            "writes": 16,
+            "polls": 1,
+            "timeouts": 0,
+            "rejected": 0,
+            "duplicates": 0,
+            "last_size": 116,
+            "status": 2655,
+            "clear": 1,
+            "error": 0,
+            "batches": 6,
+            "largest": 3
+          },
+          "series": {
+            "completed": 8,
+            "reads": 32,
+            "writes": 128,
+            "polls": 8,
+            "timeouts": 0,
+            "rejected": 0,
+            "duplicates": 0,
+            "elapsed_us": 609275,
+            "times_us": [
+              [
+                6045,
+                14498,
+                67516
+              ],
+              [
+                3771,
+                12090,
+                13793
+              ],
+              [
+                4839,
+                79820,
+                17621
+              ],
+              [
+                5288,
+                52273,
+                11847
+              ],
+              [
+                5487,
+                8641,
+                13641
+              ],
+              [
+                4761,
+                10009,
+                54992
+              ],
+              [
+                5345,
+                9366,
+                13893
+              ],
+              [
+                4992,
+                9918,
+                58605
+              ]
+            ]
+          },
+          "same_group": true,
+          "authorized": true,
+          "passed": true
+        }
+      },
+      "versions": [
+        20,
+        30,
+        71,
+        28
+      ],
+      "upload_bytes": [
+        312,
+        312,
+        25400,
+        312
+      ],
+      "upload_s": 9.854,
+      "trial_s": 11.253,
+      "calibration": {
+        "platform": "physical",
+        "mode": "calibrate",
+        "alive": true,
+        "stop_confirmed": true,
+        "translation_off": true,
+        "restored": true,
+        "retries": 0,
+        "view_selection_and_mouse_preserved": true,
+        "off": "yes",
+        "load": {
+          "build": {
+            "receiver": "8907c3e8ad5fe200",
+            "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+            "trial": 31,
+            "header_sha256": "bc551a14cc928c34bf85755ec4528b852c02e40896aa7234d3e181cd8f0e465c",
+            "handoff_lines": 4440
+          }
+        },
+        "init": {
+          "passed": true,
+          "stop": {
+            "stage": 6,
+            "error": 0,
+            "next": 4,
+            "consumed": 18,
+            "last": 2148270084,
+            "bytes": 12,
+            "faults": 0,
+            "gp": 134479885,
+            "chains": 51,
+            "regulatory": 512,
+            "sections": 54,
+            "records": 11,
+            "stored": 24748,
+            "complete": 1,
+            "stopped": 1,
+            "ignored": 0,
+            "valid24": 8191,
+            "active24": 8191,
+            "papd": 1,
+            "tx_power": 255,
+            "largest": 3080,
+            "packed": 1
+          }
+        },
+        "versions": [
+          20,
+          30,
+          31,
+          63,
+          28
+        ],
+        "upload_bytes": [
+          312,
+          312,
+          312,
+          312,
+          312
+        ],
+        "upload_s": 1.035,
+        "trial_s": 10.392
+      },
+      "start_utc": "11:20:59",
+      "card": {
+        "now": "128 KIB EACH WAY",
+        "state": "PASSED",
+        "evidence": "8 ON 1 LINK. OFFLINE",
+        "utc": "11:21:50"
+      }
+    }
+  ],
+  "erasure": {
+    "platform": "physical",
+    "build": {
+      "receiver": "8907c3e8ad5fe200",
+      "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+      "trial": 61,
+      "handoff_lines": 4273,
+      "template_header_sha256": "bc83c924f8abe0a704dcc6b538c3368ea6672127a676df6a27a0c94f4e54c04a"
+    },
+    "restored": true,
+    "status": 2,
+    "retries": 0,
+    "bytes": 4520,
+    "upload_bytes": 368,
+    "staging": "usb",
+    "upload_s": 0.194,
+    "trial_s": 0.569
+  },
+  "cleanup": {
+    "interface_removed": true,
+    "temporary_directory_removed": true,
+    "carrier_changes_before": 6,
+    "carrier_changes_after": 6
+  },
+  "guests": [
+    {
+      "platform": "kvm",
+      "mode": "linked",
+      "screen_checked": true,
+      "translation_off": true,
+      "restored": true,
+      "alive": false,
+      "retries": 0,
+      "view_selection_and_mouse_preserved": true,
+      "first_translation_off": true,
+      "first_restored": true,
+      "station_build": {
+        "receiver": "8907c3e8ad5fe200",
+        "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+        "trial": 71,
+        "handoff_lines": 5996,
+        "template_header_sha256": "077ca02168ed1a17271f9a8f881cbc814cc583e6eb90435c580574f8e47f6bdb"
+      },
+      "station_upload_bytes": 25400
+    },
+    {
+      "platform": "tcg",
+      "mode": "linked",
+      "screen_checked": true,
+      "translation_off": true,
+      "restored": true,
+      "alive": false,
+      "retries": 0,
+      "view_selection_and_mouse_preserved": true,
+      "first_translation_off": true,
+      "first_restored": true,
+      "station_build": {
+        "receiver": "8907c3e8ad5fe200",
+        "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+        "trial": 71,
+        "handoff_lines": 5996,
+        "template_header_sha256": "077ca02168ed1a17271f9a8f881cbc814cc583e6eb90435c580574f8e47f6bdb"
+      },
+      "station_upload_bytes": 25400
+    }
+  ],
+  "final_cache": {
+    "platform": "physical",
+    "build": {
+      "receiver": "8907c3e8ad5fe200",
+      "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+      "trial": 15,
+      "header_sha256": "91c7ebb39a3200ed1b70d8a30b71bf0d8105c4ed7c0a22f49dbe7ff82cbd5951",
+      "handoff_lines": 4054
+    },
+    "bytes": 1519568,
+    "sha256": "9a0c5d938646942f9798e6212579c25771e4bb44301cd409b82abe361ca2c3e0",
+    "parts": 47,
+    "initial_matches": 47,
+    "sent": [],
+    "matches": 47,
+    "whole_verified": true,
+    "signed_bytes": 3356,
+    "upload_bytes": 312,
+    "elapsed_s": 2.685,
+    "longest_trial_s": 0.615,
+    "restored": true,
+    "view_selection_and_mouse_preserved": true,
+    "retries": 0,
+    "stream": true,
+    "nic_access": false
+  },
+  "reconnected": {
+    "source": "8907c3e8ad5fe200",
+    "retries": 0,
+    "media": 0,
+    "generation": 13,
+    "trial": 0,
+    "staged": 0,
+    "enabled": 1,
+    "digest": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468"
+  },
+  "summary_card": {
+    "effect": "applied",
+    "wifi_card": {
+      "now": "8 OBJECTS PER LINK",
+      "state": "PASSED",
+      "evidence": "40/40 OK. OFFLINE",
+      "utc": "11:22:31"
+    },
+    "generation": 13,
+    "retries": 0
+  }
+}

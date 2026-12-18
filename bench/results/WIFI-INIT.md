@@ -767,3 +767,110 @@ python3 -m unittest tests.test_usb_programs tests.test_wifi_programs
 python3 -m bench.wifi_load --dashboard preload --transfer-window --accel kvm
 python3 -m bench.wifi_load --dashboard preload --transfer-window --accel tcg
 ```
+
+## Eight objects on one association
+
+On 18 December 2026 the physical Predator ran receiver
+`8907c3e8ad5fe200` from the [dedicated SanDisk](DISPLAYS.md#one-stick-for-both-laptops).
+The ThinkPad verified generation 13 over Bluetooth without a keypress or
+microphone. A [312-byte request](x86-touch/wifi-linked-physical.json)
+confirmed the whole firmware file and 47 of 47 blocks already in RAM
+in 2.565 s. No firmware block crossed Bluetooth. That interval excludes
+discovery, boot and the initial connection.
+
+The [linked trial](../WIFI.md#eight-objects-on-one-association) uses
+one group on the ThinkPad. Each station starts with one calibration,
+association and authorization. It checks eight separate 16 KiB
+objects, returning the exact bytes and verifying a receipt each time.
+It pauses 100 ms after object four. The receiver stops the radio
+locally after object eight or on failure. A subsequent trial starts
+a fresh station. Both endpoints check all eight exchanges.
+
+### Controls and earlier attempts
+
+The control recognized the group, kept the queue idle for 250,011 µs
+and sent nothing. The authorization control completed four sends and
+opened its own station port. Neither exchanged application data.
+The record keeps three earlier attempts in `prototypes`, in time order.
+They used different builds of trial 71. Only the final build is pinned.
+
+1. The first attempt associated but timed out after two sends. Its
+   receive loop used the transfer condition before the first challenge.
+   The [native regression check](../../tests/native/wifi_linked.c) now
+   requires the first challenge at position five.
+2. With the initial position corrected the first eight-object run
+   completed all 180 sends. The series took 714,179 µs.
+3. The repeat timed out on the third download request for the first
+   object. The transmit queue showed seven completions for eight
+   submissions. The driver stopped without reusing the busy buffer.
+   The cause of the delay is unknown. The final build allows 250 ms
+   for a data exchange instead of 100 ms. It keeps the same 2.6 s
+   limit for issuing data and the same check before buffer reuse.
+
+Both KVM and TCG rehearsed the final signed upload and recovery to the
+dashboard with no Wi-Fi hardware. The [native test](../../tests/native/wifi_linked.c)
+covers the seven descriptor pages, the last usable slot and packet
+number continuity. The [ThinkPad endpoint tests](../../tests/test_wifi_linked.py)
+cover premature advances, duplicate challenges, expiry and the limit
+of eight objects per station.
+
+### Final measurements
+
+All five runs of the final build completed. Each station reported one
+association, eight objects, 32 read requests, 128 return blocks, eight
+receipt requests and 180 transmit completions including setup and
+challenges. Both queue pointers reached 180. The owner reported eight
+full byte comparisons and receipts on each of those five stations.
+The five series delivered 640 KiB each way in total. Two series each
+counted one duplicate block or packet number. Neither needed an extra
+request. The application recorded no timeout or rejected packet in
+these five runs. Radio retries below the application were unmeasured.
+
+| Run | Eight objects, ms | Station setup through final receipt, ms | Program uploads, s | Dashboard interval, s |
+|---|---:|---:|---:|---:|
+| 1 | 599.183 | 751.338 | 10.847 | 49 |
+| 2 | 538.971 | 641.007 | 10.949 | 48 |
+| 3 | 953.776 | 1,221.236 | 10.788 | 50 |
+| 4 | 536.884 | 632.621 | 10.535 | 50 |
+| 5 | 609.275 | 782.251 | 10.889 | 51 |
+
+Recompute from the [two endpoints' results](x86-touch/wifi-linked-physical.json)
+with `python3 -m bench.wifi_rates bench/results/x86-touch/wifi-linked-physical.json`.
+The owner served all attempts in one group. Its first nine objects
+belong to the prototypes. The calculator checks the final build,
+remaining receipts and shutdown results before reporting rates.
+
+- Dividing all 1,310,720 payload bytes by the combined series time
+  gives 3.238 Mbit/s, including the challenges and intentional pauses.
+  The fastest 16 KiB transfers reached 15.275 Mbit/s to the Predator and
+  11.299 Mbit/s on the return. These are short application measurements.
+- The 40 challenge round trips took 3.343 ms minimum and 4.914 ms median.
+  The nearest-rank 95th percentile was 55.496 ms and the maximum was
+  157.293 ms. Each measurement starts at submission and ends after
+  both the response check and transmit completion. The challenge
+  precedes its object and never overlaps a bulk transfer.
+- The operator sent eight 312-byte requests for existing USB programs
+  and the full 25,400-byte station program per run. The time between
+  dashboard edits includes calibration, uploads, station work, reports
+  and shutdown. It has one-second resolution and excludes Bluetooth
+  discovery and group enrollment. The boot path uses 3,983 lines and
+  the experimental handoff uses 5,996.
+
+Both cycles of all ten physical trials, including both controls and
+the three prototypes, confirmed radio stop, translation off and
+restoration of the dashboard. The view, pin and mouse state matched
+before and after each cycle. There were no Bluetooth retries.
+The ThinkPad sampled its uplink 2,548 times while the group ran for
+656.918 s. The carrier change count stayed at six. The interface and
+temporary directory were removed and the Predator confirmed erasure
+of the group slot. A new Bluetooth connection rechecked all 47 firmware
+blocks in 2.685 s with no upload of firmware. Another confirmed the
+generation 13 digest with no pending trial or staged bytes. The operator
+published and read back `8 OBJECTS PER LINK` and `40/40 OK. OFFLINE`
+on the dashboard's Wi-Fi card. The count covers the final build.
+
+This is one Predator boot. No trial left the radio associated after
+returning to the dashboard. The synchronous call occupies the processor
+during the exchange. Local input during transfer, longer sessions,
+controller loss, cross-link recovery and independent cold boots remain
+untested.

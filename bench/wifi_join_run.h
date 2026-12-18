@@ -64,6 +64,9 @@ static void try_group(void) {
         if (!link_test.error) link_test.stage=7;
 #if MESSAGE
         if (!link_test.error) {
+#if LINKED
+            link_test.error=linked_transfers(start);
+#else
             link_test.error=exchange_message(start);
             if (!link_test.error) link_test.stage=8;
 #if TRANSFER
@@ -72,6 +75,7 @@ static void try_group(void) {
                 link_test.error=transfer.error;
                 if (!link_test.error) link_test.stage=9;
             }
+#endif
 #endif
         }
 #endif

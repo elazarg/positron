@@ -53,7 +53,9 @@ def templates(tmp, image):
     seen = set()
     for mode in (None, "command", *programs.RUNTIME):
         program = programs.loader(mode)
-        if program not in seen:
+        # The installed receiver predates trial 71. Subsequent trials use
+        # ordinary uploads until a new catalog and receiver are published.
+        if program.version <= 70 and program not in seen:
             yield program.build(tmp, prior)[0], markers.get(mode, b"")
             seen.add(program)
 
