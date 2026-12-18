@@ -1,8 +1,8 @@
 # Local keyboard and direct Bluetooth control
 
 The prepared SanDisk carries the [generation 13 dashboard](../touch/README.md#dashboard-boot).
-For the following program and QR instructions, restore the saved ordinary
-loader `EFI/POSITRON/BLE4.EFI` as `EFI/BOOT/BOOTX64.EFI` first.
+For the following program and QR experiments, [prepare a separate stick](#prepare-a-spare-stick)
+with the ordinary Bluetooth image.
 
 One USB image supports the Predator and a modeled ThinkPad target. A
 user types on the target's built-in keyboard. A second computer can load,
@@ -25,9 +25,9 @@ pairing worked on the Predator. The first ultrasonic test produced clicks.
 On the [next test](../../../bench/results/X86-BLE.md#physical-reception)
 the user reported no clicks. Two timeouts preceded a successful receiver
 update on the ThinkPad. The [updated SanDisk](../../../bench/results/X86-BLE.md#version-2-sandisk)
-now carries the improved client, diagnostics and version 2 trial loader.
+then carried the improved client, diagnostics and version 2 trial loader.
 The [screen update](../../../bench/results/X86-BLE.md#controller-display-and-local-recovery)
-retains both previous loaders as `EFI/POSITRON/BLE2.EFI` and `BLE1.EFI`.
+retained both previous loaders as `EFI/POSITRON/BLE2.EFI` and `BLE1.EFI`.
 The pairing secret was retained. The [physical RAM trial](../../../bench/results/X86-BLE.md#predator-ram-trial)
 used the new operator and an already operational radio on the Predator.
 The ThinkPad has yet to run this image as the target.
@@ -35,8 +35,7 @@ The ThinkPad has yet to run this image as the target.
 On this boot a [15 ms interval request](../../../bench/results/X86-BLE.md#shorter-connection-interval)
 reduced median signed status time to 178 ms. The next build requests
 that timing itself and [batches uploads](../../../bench/results/X86-BLE.md#fewer-bluetooth-round-trips).
-Only the manual timing change has run on the Predator. The SanDisk still
-carries the earlier display build. The current operator supports both.
+The manual timing change ran on the Predator. The current operator supports both.
 
 | Target | PCI 00:14.0 | Internal USB device | Intel firmware family |
 |---|---|---|---|
@@ -155,23 +154,10 @@ use `--readback "$USB"` with the two cold profiles after remounting.
 
 ## Restore the numeric operator
 
-The previous default is backed up at `EFI/POSITRON/LINK2.EFI` on the
-prepared stick. It supports [numeric codes and Load and Run](../OPERATOR.md).
-Use the firmware's boot-from-file option if available. To restore that
-default permanently, save the current Bluetooth EFI elsewhere first.
-Check the backup against the [recorded SHA-256](../../../bench/results/X86-BLE.md#removable-media),
-then copy it over `EFI/BOOT/BOOTX64.EFI` on the **removable volume only**.
-Flush, remount read-only and compare the two files.
-
-For the previous manual-pairing **Bluetooth** loader use `EFI/POSITRON/BLE3.EFI`
-and the [display manifest](../../../bench/results/x86-ble/surface-manifest.json).
-For the preceding version 2 loader use `EFI/POSITRON/BLE2.EFI`
-and the [trial manifest](../../../bench/results/x86-ble/rollback-manifest.json).
-For the earlier build select `EFI/POSITRON/BLE1.EFI`
-with boot-from-file where available. To restore that file as the default,
-follow the same procedure and check it against the
-[continuous F3 manifest](../../../bench/results/x86-ble/continuous-manifest.json).
-The backup is a manual fallback. No firmware boot entries were added.
+[Rebuild the numeric kit](../OPERATOR.md#rebuild-the-kit) on a spare drive
+to reproduce the earlier codes and Load and Run. The dashboard SanDisk
+now has a single EFI loader. Historical [Bluetooth builds](../../../bench/results/X86-BLE.md#removable-media)
+can be reproduced from their recorded revisions and manifests.
 
 ## Audio pairing
 

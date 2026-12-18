@@ -1,12 +1,10 @@
 # Boot the x86-64 gate self-test
 
-**Using the prepared SanDisk?** It carries the [generation 13 dashboard](touch/README.md#dashboard-boot).
-The [verified backup](../../bench/results/DISPLAYS.md#receiver-restored) is
-`EFI/POSITRON/TOUCH1.EFI`. The previous [Bluetooth and keyboard
-image](ble/README.md) is backed up as `EFI/POSITRON/BLE4.EFI`. Keep the private key
-off camera. The [numeric operator](OPERATOR.md) is backed up at
-`EFI/POSITRON/LINK2.EFI`. The instructions below cover the original
-`x86-uefi` build, also saved on the stick as `EFI/POSITRON/SELFTEST.EFI`.
+**Using the prepared SanDisk?** Press F12 and select the UEFI USB entry
+for the [generation 13 dashboard](touch/README.md#dashboard-boot) on the
+ThinkPad or Predator. The stick has a single boot file. Use a spare for
+the [Bluetooth console](ble/README.md), the [numeric operator](OPERATOR.md)
+or the `x86-uefi` self-test described below.
 
 This is an experimental, unsigned EFI application for a single processor.
 It leaves UEFI boot services, installs its own page tables, runs short
@@ -96,7 +94,8 @@ the firmware logo and the POSITRON result, including a signal loss.
 
 The [SanDisk restoration](../../bench/results/DISPLAYS.md#receiver-restored)
 used the [replacement procedure](#reusing-an-installer-drive) with
-`EFI/POSITRON/TOUCH1.EFI` as the source.
+the then-current receiver backup. The [dedicated USB refresh](touch/README.md#refresh-the-dedicated-stick)
+has since removed that backup.
 
 ## Test without restarting Linux
 

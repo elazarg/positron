@@ -355,7 +355,7 @@ first buffer of a send, so that buffer is mapped writable and holds
 nothing the host needs afterwards.
 
 The [Wi-Fi trials](bench/WIFI.md#continuing-init) now identify the
-receiver and the confirmed dashboard separately. Two receivers can host
+receiver and the confirmed dashboard separately. Several receivers can host
 the same generation 13. The controller counts the actual resident build
 and each candidate together. For this experiment, 4,000 lines is a
 reported target. Each signed program still has a 32 KiB bank.
@@ -667,12 +667,12 @@ function pointer. A freshly inserted USB release uses the same validator,
 then checks the runtime's own version locally. No USB file or disk state
 is updated by the receiver.
 
-The installed receiver has 1,998 base lines and 352 transition lines.
-The current source tree has 1,999 base lines and 2,351
+The original receiver had 1,998 base lines and 352 transition lines.
+The current source tree has 1,999 base lines and 2,358
 with transition. Including the text dashboard brings the current tree
-to 3,436 lines. Charging the complete hand-encoded mouse generator,
-including comments, brings it to 3,678 of 4,000. The packager separately
-checks the installed receiver plus both runtime banks. Counting all
+to 3,443 lines. Charging the complete hand-encoded mouse generator,
+including comments, brings it to 3,685 of 4,000. The packager separately
+checks the measured receiver plus both runtime banks. Counting all
 headers again in the driver 6 to dashboard 12 handoff costs exactly
 4,000 lines. Counting distinct file versions across the receiver and
 generations 10 and 12 costs 3,979. Generation 12 includes the measured
@@ -696,17 +696,50 @@ target polls the physical pad and paints the pointer and link locally.
 Only the device descriptor establishes which of the firmware names is
 active. Decoding a packet does not establish that someone moved a finger.
 
-The [Predator dashboard boot](gate/x86/touch/README.md#dashboard-boot)
-packages two signed inputs and two initial scenes in the EFI file. The
-receiver checks each release using its usual verifier. On the measured
-hardware, driver 6 identifies and wakes the pad. The receiver then starts
-13 directly, supplies a verified device descriptor if available and commits
-a complete scene before confirming the runtime. Keyboard navigation works
-without a pad. The original receiver remains a separate recovery file.
-Pairing and subsequent edits stay in RAM. Booting again starts the packaged
-version. The screen reports fresh local state until an operator sends updates.
+The [dual-laptop boot](gate/x86/touch/README.md#dashboard-boot)
+packages two signed inputs and three initial scenes in one EFI. The
+receiver checks each release using its usual verifier. With the recorded
+Predator I2C functions and device name, driver 6 identifies and wakes
+the pad. The receiver starts 13 directly, supplies a verified descriptor
+if available and commits a complete scene before confirming the runtime.
+The pad-free Predator and ThinkPad scenes use keyboard navigation.
+Pairing and subsequent edits stay in RAM. Booting again starts the
+packaged version with a fresh session. The USB holds a single EFI.
 
-The [new dashboard receiver](gate/x86/touch/README.md#pair-on-the-dashboard)
+The [boot profile](gate/x86/touch/startup.c) selects the ThinkPad scene
+for the supported Intel `0033` product. On a 1920 × 1200 framebuffer it
+advances the logical origin by 60 rows at the firmware's stride and
+exposes the middle 1080 rows to the measured dashboard. The receiver's
+recovery console keeps its original surface. No mode change is needed.
+The `0AAA` profile seeds the 9560 cache only if the xHCI buffer count
+is at most 64. The 1,519,568 bytes fit in scratch pages 64 through 434.
+Pages 435 through 439 stay available to the Wi-Fi work. The dashboard
+starts at 440. Copying the bytes starts no radio activity. The signed
+loader checks the file digest before use.
+
+The [read-only catalog](tools/usb_programs.py) holds unsigned, unbound
+program bodies. The controller matches the fixed bytes of a freshly built
+release to this receiver's recorded template. It can send `PAD_UPDATE`
+at offset 65532 with the 312-byte signed header and a template-specific
+public binding of 0, 40, 48 or 56 bytes. The [stage operation](gate/x86/touch/preload.h)
+requires an empty, enabled staging area outside a trial. It checks the
+indexed body and binding bounds and copies into the ordinary stage buffer.
+Only the separate activation at 65535 can start a program. It checks
+the signature and the digest of the full reconstructed body. Abort,
+timeout and rollback use the existing transition path. Unknown releases
+and older receivers use ordinary uploads. The USB stores no group
+session or signing key. A new owner signature is still required for each
+bound release.
+
+The [link step](tools/touch_receiver.py) fills the session's original
+text slot and compares the service addresses with the archived receiver.
+The boot count includes the staging logic, header replacement and slot
+assembly. The 218,706-byte data catalog has 25 inactive programs.
+Each Wi-Fi handoff adds its trial sources and headers to the 3,983 boot
+lines. The largest measured handoff is 5,921 lines. The limit applies to
+the boot path. The handoff count covers the code used for that trial.
+
+The [dashboard receiver](gate/x86/touch/README.md#pair-on-the-dashboard)
 offers the existing public challenge over its Bluetooth characteristic.
 At startup it derives a volatile key without painting it or starting the
 speaker. Only a provisioned receiver outside local takeover answers

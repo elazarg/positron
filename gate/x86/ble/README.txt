@@ -92,5 +92,5 @@ one stripe. The controller can draw below the protected top strip with
 "screen r0" for dimensions and "span r1 r2 64" for up to 64 pixels.
 
 To exit, power off, remove the USB and start normally. All work in
-POSITRON is volatile. The original numeric loader is EFI/POSITRON/LINK2.EFI
-on the prepared stick. Keep that backup intact.
+POSITRON is volatile. For the earlier numeric operator, see the rebuild
+instructions in gate/x86/OPERATOR.md and use a separate drive.

@@ -5,3 +5,7 @@ driver:    .incbin "driver"
 workspace: .incbin "workspace"
 layout:    .incbin "layout"
 with_pad:  .incbin "with_pad"
+.globl thinkpad, firmware, catalog
+thinkpad:  .incbin "thinkpad"
+firmware:  .incbin "firmware"
+catalog:   .incbin "catalog"

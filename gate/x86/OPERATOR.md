@@ -20,11 +20,10 @@ passed with the six original commands. The [updated loader](../../bench/results/
 passed USB readback, virtual execution and [physical function replacement](../../bench/results/X86-LIVE.md#thinkpad-function-replacement).
 Native Wi-Fi and a direct USB data path remain open.
 
-**The prepared SanDisk starts the [touchpad and Bluetooth receiver](touch/README.md).**
-The [Bluetooth image](ble/README.md) is saved as `EFI/POSITRON/BLE4.EFI`. Keep its
-private key off camera. This guide covers the earlier numeric operator,
-backed up as `EFI/POSITRON/LINK2.EFI` on that stick. The eight-digit codes
-and Windows launcher still work with that loader.
+**The prepared SanDisk starts the [generation 13 dashboard](touch/README.md).**
+This guide covers the earlier numeric operator. Use the [rebuild instructions](#rebuild-the-kit)
+and a spare drive for this experiment. The dashboard stick no longer
+contains the numeric loader or Windows launcher.
 
 ## Windows companion
 
@@ -100,16 +99,13 @@ ThinkPad directly while its network is down.
 
 ## Try the prepared USB
 
-For the numeric experiment, select `EFI/POSITRON/LINK2.EFI` using the
-firmware's boot-from-file option if available, or follow the [restore
-instructions](ble/README.md#restore-the-numeric-operator) first.
+For this experiment, prepare a separate [numeric kit](#rebuild-the-kit).
 If the operator is already prepared, go straight to the UEFI boot.
 Otherwise copy `POSITRON/operator.html` and `POSITRON/operator.pyz`
 from the stick to the other computer. The [short instructions](START-HERE.txt)
 are in that folder too. **Select the UEFI USB entry.** The SanDisk volume
 is labeled `POSITRON`. The [Ubuntu installer and legacy GRUB boot code
-were removed](../../bench/results/X86-BLE.md#ubuntu-removal). Its default
-loader starts the Bluetooth console unless you restore the numeric image.
+were removed](../../bench/results/X86-BLE.md#ubuntu-removal). The dedicated dashboard now has its own [USB procedure](touch/README.md#refresh-the-dedicated-stick).
 
 1. Save work and shut down normally. Follow the [physical boot
    precautions](README.md#first-physical-boot) for an unsigned image.
@@ -132,12 +128,10 @@ The built-in keyboard path polls an i8042 controller with translated or
 raw set 2 scan codes. USB keyboards are unsupported. The gate polls one
 CPU while waiting. Avoid leaving it running unattended. For a stall, keep
 the last visible screen and the [fault detail](README.md#diagnose-the-last-visible-state).
-The old stationary self-test remains at `EFI/POSITRON/SELFTEST.EFI`.
-The prepared stick also contains the proven six-command loader at
-`EFI/POSITRON/LINK1.EFI`. To restore that operator, check its SHA-256
-against `backup_sha256` in the [readback](../../bench/results/x86-live/readback.json).
-On the removable FAT volume only, copy it to `EFI/BOOT/BOOTX64.EFI`.
-Sync, remount read-only and compare both files before booting.
+The [historical readback](../../bench/results/x86-live/readback.json)
+records both numeric loaders from that experiment. Build a separate
+[kit](#rebuild-the-kit) to repeat it. Use the [self-test guide](README.md)
+for the stationary build.
 
 The command line is equivalent to the page. This example uses a
 synthetic SESSION. Substitute the two numbers currently on screen.
@@ -188,7 +182,7 @@ typing each code. The separate Bluetooth image has not booted on this machine ye
 | Linear framebuffer of at least 640 × 480 | 1920 × 1080 panel on hybrid Intel and NVIDIA graphics | Unknown until the firmware hands over its mode |
 | Memory map within 256 KiB | 16 GiB | Unknown until boot |
 | Radio row | Intel 9560 at `00:14.3`, a different device from the ThinkPad's | Will read as not matched; the probe only reads that device's identity |
-| Boot media | The prepared stick | At the time of the [numeric test](../../bench/results/x86-live/readback.json) the default was the loader now saved as `LINK2.EFI` |
+| Boot media | The prepared stick | At the time of the [numeric test](../../bench/results/x86-live/readback.json) the numeric loader was the default |
 | Operator's calculator | `python3 -m harness.x86_operator code SESSION NEXT add 8` on the ThinkPad | Gives the documented `2008 8383` for the example |
 
 Before the boot, at the Predator:
@@ -269,7 +263,7 @@ ip -4 -brief address
 ./positron link serve --bind 192.168.1.23 --accel kvm --pair
 ```
 
-Alternatively, from the prepared USB's `POSITRON` directory on this
+Alternatively, from the numeric kit's `POSITRON` directory on this
 ThinkPad, use `python3 relay.py --bind 192.168.1.23 --accel kvm`.
 Choose `--accel tcg` without KVM. Running from the repository needs
 [QEMU and OVMF](README.md#test-without-restarting-linux). The local

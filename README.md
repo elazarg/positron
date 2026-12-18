@@ -28,12 +28,16 @@ Philips monitor. Space runs the next sum and Esc closes the window. The
 [dual-display x86 experiment](gate/x86/README.md#display-build) uses the
 same Rust renderer after UEFI handoff. The [Predator boot](bench/results/DISPLAYS.md#predator-boot)
 passed the gate checks on the internal screen with one framebuffer.
-The external HDMI screen showed no POSITRON output. The prepared SanDisk
-now carries the [generation 13 dashboard](gate/x86/touch/README.md#dashboard-boot).
-KVM and TCG booted the [USB readback](bench/results/DISPLAYS.md#dashboard-boot)
-without an operator. After booting the stick, the [physical Predator](bench/results/DISPLAYS.md#dashboard-on-the-predator)
-reported generation 13 and a 1920 × 1080 Intel framebuffer. The dashboard
-uses that one surface. It has no driver for the NVIDIA HDMI output.
+The external HDMI screen showed no POSITRON output. The dashboard
+has no NVIDIA HDMI driver.
+
+**The SanDisk carries one [generation 13 dashboard](gate/x86/touch/README.md#dashboard-boot)
+for the Predator and ThinkPad.** Use F12 and select
+the UEFI USB entry. KVM and TCG booted both profiles from the
+[USB readback](bench/results/DISPLAYS.md#one-stick-for-both-laptops).
+The [physical Predator](bench/results/DISPLAYS.md#dashboard-on-the-predator)
+reported generation 13 on an earlier receiver. Both laptops still need
+a physical test of this build.
 
 ## Start with a note
 
@@ -139,13 +143,16 @@ station each time. The laptops then exchanged [authenticated messages
 and 16 KiB in both directions](bench/results/WIFI-INIT.md#application-delivery).
 All 15 round trips passed. The ThinkPad compared the returned bytes
 and both sides verified the digest. The median transfer took 93 ms.
-Setup still takes most of a minute per trial and the radio resets
-each time. Bluetooth carries the operator commands. A complete
-[firmware cache](bench/WIFI.md#resuming-a-firmware-transfer) now takes
-one signed check and no block preparation.
-Wi-Fi experiments report handoffs above the 4,000-line target. The installed
-USB boot uses 3,994 lines. The [Bluetooth pairing build](bench/results/DISPLAYS.md#bluetooth-pairing-on-the-dashboard)
-used 4,000. The same EFI now builds from 3,937 lines.
+Setup took most of a minute per trial on that receiver. The radio resets
+each time. Bluetooth carries the operator commands.
+
+The [dedicated USB build](bench/WIFI.md#starting-from-the-dedicated-usb)
+includes the Predator firmware and 25 unsigned Wi-Fi program templates.
+Both guest accelerators verified the 47 blocks with one 312-byte request.
+For the nine signed programs in the [transfer rehearsal](bench/results/WIFI-INIT.md#usb-program-staging),
+the controller sent 2,848 of 47,832 bytes. Physical timing is pending.
+The boot path uses 3,983 of 4,000 lines. The largest experimental Wi-Fi
+handoff measures 5,921 lines including its temporary program.
 
 The Predator runs the x86 loader on real hardware. The RISC-V gate runs
 in QEMU. A read-only observer now applies the RISC-V experiments' journal
@@ -178,7 +185,7 @@ regression tests. The scored pilots used the earlier supervisor.
 
 | Area | Evidence and limits |
 |---|---|
-| Physical x86 | [Bluetooth control](bench/results/X86-BLE.md) supports program replacement, rollback and a local shell. [Controller adoption](gate/x86/ble/README.md#recover-a-waiting-terminal) preserves the display and compiled rules. The [boot captions](bench/results/X86-BLE.md#boot-caption-repair) were corrected in RAM on the Predator. The stick still holds the old artwork. |
+| Physical x86 | [Bluetooth control](bench/results/X86-BLE.md) supports program replacement, rollback and a local shell. [Controller adoption](gate/x86/ble/README.md#recover-a-waiting-terminal) preserves the display and compiled rules. The [boot captions](bench/results/X86-BLE.md#boot-caption-repair) corrected in RAM on the Predator are now on the [SanDisk](bench/results/DISPLAYS.md#one-stick-for-both-laptops). |
 | Predator display | The [UEFI display test](bench/results/DISPLAYS.md#predator-boot) drove only the laptop panel. On the earlier [generation 13 dashboard](bench/results/X86-BLE.md#wi-fi-card-and-pin), **6** showed the latest Wi-Fi report, Tab switched views and Esc toggled local typing. [One generation 12 round trip](bench/results/X86-BLE.md#dashboard-and-local-typing) returned to the map in 9.8 ms of local drawing. The Predator reported both pointing devices. QEMU checked key handling and rendered pixels. |
 | Hardware | A [24-byte native GPU command](bench/results/GPU-ONCE.md) wrote a pixel from the Predator into a private ThinkPad buffer after VM rollback. A fresh process verified the effect after the submitter faulted. Linux still owns the GPU. |
 | Freehand | A [QEMU rehearsal](bench/results/X86-BLE.md#freehand-task-rehearsal) used synthetic events. Local work continued offline and a repeated task retrieved the saved result. [Running the actual agent through the ThinkPad](PLAN.md#freehand-over-bluetooth) is a future milestone. |
@@ -252,28 +259,23 @@ python3 -m bench.ble_typing --accel tcg
 python3 -m bench.ble_surface --accel tcg
 ```
 
-Use the **UEFI SanDisk** entry for the prepared stick labeled `POSITRON`.
-Expect [RUNTIME V13](gate/x86/touch/README.md#dashboard-boot) on the internal
-screen. Leave only the stick and the usual wired mouse attached during
-discovery. Tab changes views and Esc toggles local typing. The installed
-receiver still needs F2 to [pair again](gate/x86/touch/README.md#boot-once)
-after the first 30 seconds. Keep the private screen off camera.
-The original receiver remains at `EFI/POSITRON/TOUCH1.EFI`.
+Use the **UEFI SanDisk** entry for the stick labeled `POSITRON`.
+Expect [RUNTIME V13](gate/x86/touch/README.md#dashboard-boot) on the
+internal screen. On the Predator, leave only the stick and the usual
+wired mouse attached during discovery. The ThinkPad uses the keyboard.
+Tab changes views, Esc toggles local typing and **6** selects Wi-Fi.
+A provisioned controller can [pair on the dashboard](gate/x86/touch/README.md#pair-on-the-dashboard)
+at any time over Bluetooth. F2 opens the private recovery screen.
+Keep it off camera.
 
-The [new dashboard build](gate/x86/touch/README.md#pair-on-the-dashboard)
-uses Bluetooth for routine pairing. A provisioned ThinkPad can connect
-at any time on the map without a keypress or microphone. KVM and TCG
-passed with the [signed installation file](bench/results/DISPLAYS.md#signed-installation-file).
-The SanDisk still carries the earlier receiver.
-
-The instructions below for the VM, QR and shell apply to the ordinary
-Bluetooth image backed up as `EFI/POSITRON/BLE4.EFI`.
+The VM, QR and shell instructions below apply to the [separate Bluetooth
+image](gate/x86/ble/README.md#prepare-a-spare-stick). The dedicated
+dashboard stick has no alternate EFI copies or numeric operator kit.
 The ordinary Bluetooth loader repeats the [automatic pairing challenge](bench/results/X86-BLE.md#automatic-ultrasonic-pairing)
 while waiting for an operator. On a
 provisioned pair, look for **AUTO 12S**. The [Predator paired without a
 keypress](bench/results/x86-ble/automatic/predator.json) on the second
-listening window. The previous manual-pairing
-loader is `EFI/POSITRON/BLE3.EFI`. The
+listening window. The
 [Ubuntu installer and GRUB were removed](bench/results/X86-BLE.md#ubuntu-removal).
 The [local kit](gate/x86/ble/README.md#prepare-a-spare-stick)
 checks three Intel firmware pairs. On the other computer,
@@ -281,7 +283,7 @@ checks three Intel firmware pairs. On the other computer,
 [scan the boot QR or type the key](gate/x86/ble/README.md#first-physical-round-trip), then
 load [type.seed](gate/x86/ble/type.seed) to use the built-in keyboard in a
 program. The [screen](bench/results/x86-ble/console.png) shows who receives
-each keystroke. The old numeric operator remains at `EFI/POSITRON/LINK2.EFI`.
+each keystroke.
 [Two remote trials](bench/results/X86-BLE.md#remote-program-replacement)
 on one Predator boot rejected a wrong digest, ran the original program
 again and preserved the sum across reconnect. The [repeatable

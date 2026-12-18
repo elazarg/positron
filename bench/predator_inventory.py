@@ -7,6 +7,7 @@ import struct
 import subprocess
 import tempfile
 import time
+from functools import cache
 from hashlib import sha256
 from pathlib import Path
 
@@ -69,6 +70,23 @@ INVENTORY = {
 }
 
 
+@cache
+def boot_lines(receiver):
+    """All programs in a build hand off from the same pinned dashboard."""
+    from tools import touch_startup
+
+    if receiver == touch_observer.BOOT_SOURCE:
+        release = json.loads(
+            (touch_observer.MANIFEST.parent / "dashboard-boot.json").read_text()
+        )["build"]
+        check(release["receiver"] == receiver, "Wrong boot release")
+        return release["lines"]
+    return touch_startup.line_count(
+        kloc.count_tree(str(build.SOURCE)),
+        preload=receiver == touch_observer.PRELOAD_SOURCE,
+    )
+
+
 def compile_trial(
     tmp, code, generation, *, includes=(), dashboard_generation=12, wifi_receiver=None
 ):
@@ -126,19 +144,8 @@ def compile_trial(
         # Wi-Fi bring-up measures the whole handoff while work on size is deferred.
         check(wifi_receiver in touch_observer.DASHBOARD_RECEIVERS, "Wrong receiver")
         if wifi_receiver in touch_observer.BOOT_RECEIVERS:
-            from tools import touch_startup
-
             check(dashboard_generation == 13, "Wrong boot dashboard")
-            if wifi_receiver == touch_observer.BOOT_SOURCE:
-                release = json.loads(
-                    (touch_observer.MANIFEST.parent / "dashboard-boot.json").read_text()
-                )["build"]
-                check(release["receiver"] == wifi_receiver, "Wrong boot release")
-                lines += release["lines"] - base
-            else:
-                lines += (
-                    touch_startup.line_count(kloc.count_tree(str(build.SOURCE))) - base
-                )
+            lines += boot_lines(wifi_receiver) - base
     compiler = build.compiler()
     subprocess.run(
         [

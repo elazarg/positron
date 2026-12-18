@@ -274,7 +274,7 @@ modeled Bluetooth controller and reads the virtual speaker trace.
   connection to generation 1.
 
 The tests used no physical radio, microphone, USB readback, pad or mouse.
-The SanDisk and the running Predator still use `5a7f0298b0a05c99`.
+At that point the SanDisk and the running Predator used `5a7f0298b0a05c99`.
 
 ## Signed installation file
 
@@ -287,8 +287,65 @@ The new dashboard receiver, driver, generation 13 body and offline
 panel pixels all matched. Both accelerators repeated the silent
 pairing and recovery checks above.
 
-Use the [receiver build commands](../../gate/x86/touch/README.md#build-and-check-the-receiver)
-and check `candidate_rebuilt`. The guest sees a public release key and
+To reproduce this earlier receiver, run `python3 -m tools.touch_startup`
+and `python3 -m bench.touch_startup --candidate --accel both`. Check `candidate_rebuilt`. The guest sees a public release key and
 test pairing data. It never receives the controller's private key.
 The recorded `readback` is false. The stick was still in the Predator.
-A physical readback and a fresh Predator boot are pending.
+The next installation used the combined build below.
+
+## One stick for both laptops
+
+On 18 December 2026 the [combined build](x86-touch/dashboard-preload.json)
+replaced the SanDisk default. Its receiver is `8907c3e8ad5fe200`. The
+1,849,856-byte EFI has SHA-256
+`6af84c2c89f5f14701de7382b6b94c2552445766108d9b303b19861ec5659748`.
+The generation 13 and driver 6 bodies match their previous digests.
+The [builder](../../tools/touch_startup.py) checked service addresses
+after linking and charged 3,983 lines to the boot path.
+
+The [updater](../../tools/touch_media.py) checked the existing receiver,
+public update key and pairing root, then replaced the default, startup
+art, guide and checksums. It removed the obsolete EFI copies, numeric
+operator kit and its Wi-Fi inputs. A read-only remount matched all 11
+public files and the pairing file in place. There was one EFI. The
+controller unmounted and powered off the stick after testing.
+
+Follow the [build and refresh instructions](../../gate/x86/touch/README.md#build-and-check-the-receiver).
+The [guest runner](../dashboard_preload.py) booted the local candidate
+and public files copied from the read-only mount. Each used a synthetic
+pairing root. The signing key stayed on the controller. The
+[record](x86-touch/dashboard-preload-usb.json) joins the verification
+report and both sets of guest results. Each successful boot had a second
+control boot with a different update public key and no pairing root.
+That control stayed on generation 1 and refused provisioning.
+
+| Profile | Firmware display | Bluetooth firmware fragments | 9560 blocks at entry | Successful boots |
+|---|---|---:|---:|---:|
+| Predator | 1920 × 1080 | 2,729 | 47 of 47 | 4 of 4 |
+| ThinkPad | 1920 × 1200 | 3,333 | 0 of 47 | 4 of 4 |
+
+These [Predator](x86-touch/dashboard-predator.png) and
+[ThinkPad](x86-touch/dashboard-thinkpad.png) screens are lossless KVM
+captures from a repeat with the local candidate. Their map pixels match
+both USB readback hashes. To capture the same offline screens, add
+`--screens build/x86/screens` to `python3 -m bench.dashboard_preload --accel kvm`.
+The runner saves full-size PPM files before any controller connects.
+
+Both profiles passed under KVM and TCG with both sets of files. The
+runner read the machine and offline Wi-Fi labels from pixels before
+pairing, switched views and waited past the old 30-second window. The
+map remained visible and the speaker stayed quiet. Bluetooth pairing
+confirmed generation 13, a Wi-Fi edit survived reconnect and local
+takeover blocked pairing. F2 produced recovery tones and pairing
+restored the map. No retry was needed.
+
+Both guests refused malformed and overlapping stages, a damaged signature
+and an altered binding. An intact 4,520-byte test program staged from a
+368-byte request and returned the same result as a full upload. See
+[USB program staging](WIFI-INIT.md#usb-program-staging).
+
+The physical observation was the removable volume readback on the ThinkPad.
+QEMU supplied display modes, controller models and keyboard input. Neither
+laptop booted this revision in these tests. Physical firmware mode selection,
+radio operation, pointing devices and cold-start time remain unverified.
+These tests did not exercise HDMI or a boot with missing Bluetooth hardware.

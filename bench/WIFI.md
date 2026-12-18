@@ -31,14 +31,16 @@ paging, antenna selection, each record and PHY configuration. Two
 coexistence, read the world profile and reset the device. Press **6**
 for the latest report. Bluetooth remains the control path.
 
-**18 December 2026. Use the installed generation 13 dashboard.**
-The Wi-Fi runner identifies both the receiver and the confirmed
-dashboard. The [USB boot](results/DISPLAYS.md#dashboard-on-the-predator)
-is `5a7f0298b0a05c99`. The [new build](../gate/x86/touch/README.md#pair-on-the-dashboard)
-is `4d7a70558da4c8e2`. The original receiver is `972b8c7e5cd34114`.
-They support the same generation 13 dashboard and signed Wi-Fi trials.
-Group enrollment requires one of the two USB dashboard receivers. During bring-up, the runner [reports the source count](results/WIFI-INIT.md#receiver-compatibility)
-even when it exceeds 4,000. Each program must still fit its 32 KiB bank.
+**18 December 2026. The [dedicated USB build](#starting-from-the-dedicated-usb)
+uses receiver `8907c3e8ad5fe200`.** The Wi-Fi runner identifies the receiver
+and the confirmed dashboard independently. It also supports the
+[earlier Predator boot](results/DISPLAYS.md#dashboard-on-the-predator)
+`5a7f0298b0a05c99`, the [Bluetooth pairing build](results/DISPLAYS.md#bluetooth-pairing-on-the-dashboard)
+`4d7a70558da4c8e2` and the original receiver `972b8c7e5cd34114`.
+All four support the same generation 13 dashboard and signed trials.
+Group enrollment requires a USB dashboard receiver. During bring-up the runner
+[reports the source count](results/WIFI-INIT.md#receiver-compatibility)
+even when it exceeds 4,000. Each program must fit its 32 KiB bank.
 
 **17 December 2026. The radio's firmware answered its first command.
 That run ended offline.** The first command ran on the [generation 13 dashboard](results/X86-BLE.md#wi-fi-card-and-pin).
@@ -49,7 +51,7 @@ firmware file in RAM, loaded its INIT image into the radio and
 [read the ALIVE message](#the-firmwares-alive-message) the firmware
 wrote back. It then [sent a read-only command](#the-first-command)
 and read the reply. That trial ended with the radio in reset and translation off.
-Rebooting loses the RAM copy of the firmware. Use the
+That receiver lost its RAM copy on reboot. Use the
 [verification command](#repeat-the-trials) with `--limit 0` to check
 an existing boot.
 
@@ -380,6 +382,33 @@ and fails above four units or eight regions. It counts non-PCI scopes
 without placing them. There were two on unit 2. The results describe
 one boot. The earlier inventory and this trial both follow configured
 bridges, so agreement cannot rule out devices invisible to both.
+
+### Starting from the dedicated USB
+
+Use the [F12 dashboard and Bluetooth pairing procedure](../gate/x86/touch/README.md#pair-on-the-dashboard)
+with the SanDisk in the Predator. Keep the ThinkPad in Linux to act as
+controller. Use the new session file created there. Before starting a
+radio trial, check what the Predator already has.
+
+```sh
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_cache --session "$session" --limit 0 --progress
+```
+
+Check `build.receiver`, `initial_matches` and `whole_verified`. The
+[USB guest results](results/DISPLAYS.md#one-stick-for-both-laptops) show
+47 initial matches, no sent blocks and the expected whole-file digest.
+The one signed manifest used 312 upload bytes. This operation hashes
+RAM and leaves the NIC alone. A partial result on the Predator can be
+resumed by removing `--limit 0`. Verify the final digest before using
+the radio. The native ThinkPad profile leaves this Predator cache empty.
+
+The [catalog](../tools/usb_programs.py) supplies 25 fixed program bodies.
+`staging` is `usb` for a matching body and `full` for ordinary transfer.
+`bytes` counts the complete signed release. `upload_bytes` counts what
+the controller sent to stage it, before BLE framing. Each load cycle
+also records the initial translation guard. The [nine-program rehearsal](results/WIFI-INIT.md#usb-program-staging)
+checks both cycles of a transfer. The ordinary radio commands are
+unchanged. Physical cache and time measurements are pending.
 
 ### Resuming a firmware transfer
 
@@ -1242,7 +1271,9 @@ python3 -m bench.wifi_plan --accel kvm
 The loop's DMA command also retires and reuses the page. It uses
 generation 12. The other guest commands now default to generation 13.
 Add `--dashboard 12` to those commands for the earlier baseline.
-Use `--dashboard boot` for the USB build with a disposable signing key.
+Use `--dashboard preload` for the dedicated USB profile with a disposable
+signing key and local 9560 firmware. Use `--dashboard boot` for the earlier
+pairing build without that dependency.
 
 [TCG](results/x86-touch/wifi-cache-tcg.json) stopped after two blocks.
 [KVM](results/x86-touch/wifi-cache-kvm.json) checked all 47. The plan
@@ -1738,8 +1769,8 @@ uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_load --se
    uplink continuity and separate slot erasure. Reconnect over Bluetooth,
    check all 47 cache blocks with `--limit 0` and resume the monitor.
 
-For a guest without a radio, use `--dashboard boot --accel kvm` or
-`--dashboard boot --accel tcg` in place of `--session "$session"` in the
+For a guest without a radio, use `--dashboard preload --accel kvm` or
+`--dashboard preload --accel tcg` in place of `--session "$session"` in the
 station commands. Leave the group off. The guest has no peer invitation.
 All message and transfer fields must stay zero. Run the CPU tests with
 `python3 -m unittest tests.test_wifi_direct tests.test_wifi_board`.

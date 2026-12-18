@@ -1,9 +1,16 @@
-# Touchpad and live native updates on the Predator
+# USB dashboard and live updates
 
-The prepared SanDisk carries a [bootable generation 13 dashboard](#dashboard-boot).
-Use F12 and choose **UEFI SanDisk**. Expect **RUNTIME V13** on the laptop
-panel without a Bluetooth upload. The [standalone display test](../README.md#display-build)
-is a separate image. HDMI is optional.
+The dedicated SanDisk carries one [generation 13 dashboard](#dashboard-boot)
+for the Acer Predator PH315-52 and the ThinkPad X1 Carbon Gen 12.
+Press **F12**, select the **UEFI SanDisk** entry and look for **RUNTIME V13**
+on the built-in display. Bluetooth pairing can start on the map. No microphone
+or keypress is needed for a provisioned controller.
+
+[USB readback](../../../bench/results/DISPLAYS.md#one-stick-for-both-laptops)
+passed on KVM and TCG. The earlier generation 13 receiver booted on the
+Predator. Both laptops still need a physical boot of this revision.
+The dashboard does not drive NVIDIA HDMI. Keep the [display probe](../README.md#display-build)
+and older loaders on separate test media.
 
 Use this experiment to change the pointing-device driver without restarting
 the laptop. The controller chooses the driver, reads the result and can
@@ -14,38 +21,33 @@ Tab switches views. Esc switches between the [dashboard and local
 typing](#dashboard-and-local-typing). [Wired mouse input](#one-shot-wired-mouse)
 shares the pointer with the touchpad.
 
-The dedicated `x86-touch` image keeps the keyboard, pairing tones and
-Ctrl+Alt+Del. It trades the [ordinary BLE image](../ble/README.md)'s
-VM, shell and QR code for this experiment. The previous loader on the
-prepared SanDisk is `EFI/POSITRON/BLE4.EFI`. Restoring that file as
-`EFI/BOOT/BOOTX64.EFI` restores the ordinary image on the next boot.
-
 ## Dashboard boot
 
-Leave the stick and the usual directly connected Logitech mouse attached.
-Remove other USB accessories before starting. The [mouse driver](#one-shot-wired-mouse)
-can reset another low or full speed device during discovery. With the
-Synaptics pad identified, this boot starts mouse discovery automatically.
-If a connected mouse stays idle, unplug and reinsert the mouse once.
+| Laptop | Boot profile | Local input |
+|---|---|---|
+| [Predator screen](../../../bench/results/x86-touch/dashboard-predator.png) | Intel Bluetooth `8087:0AAA`, 1920 × 1080 | Keyboard and a matched Synaptics pad. Mouse discovery follows a successful pad setup. |
+| [ThinkPad screen](../../../bench/results/x86-touch/dashboard-thinkpad.png) | Intel Bluetooth `8087:0033`, 1920 × 1200 or 1920 × 1080 | Keyboard. The taller panel has a centered dashboard and 60 extra pixels above and below it. |
+
+The screen links show QEMU before pairing. The guest has no physical pad.
+
+On the Predator, leave just the stick and the usual directly connected
+Logitech mouse attached. The [mouse driver](#one-shot-wired-mouse)
+can reset another low or full speed device during discovery. If a connected
+mouse stays idle, unplug and reinsert the mouse once.
 
 Use **1–8** to pin a device, **0** to clear, **Tab** for performance
-and **Esc** to enter or leave local typing. The initial map has no
-previous timestamps, typed text or Wi-Fi results. On the installed
-receiver `5a7f0298b0a05c99` the provisioned radio offers automatic
-audio pairing for the first 30 seconds. **F2** creates a fresh
-session and opens the private panel. Keep it off camera. Authentication
-or a 30-second timeout brings back the initial map. **Ctrl+Alt+Del**
-keeps the receiver local until F2. The [pairing commands](#boot-once)
-and [progress writer](../../../protocols/progress.md) can then use this
-receiver. Hardware trials pinned to the earlier EFI still require that build.
-
-The [USB readback and checks](../../../bench/results/DISPLAYS.md#dashboard-boot)
-describe that receiver. Use commit `6201ada` to reproduce it. The current
-build below uses the [new pairing method](#pair-on-the-dashboard).
+and **Esc** to enter or leave local typing. **6** selects Wi-Fi.
+The [startup scenes](../../../tools/touch_startup.py) contain no previous
+timestamps, typed text or test results. A controller can publish fresh
+[progress](../../../protocols/progress.md) while the dashboard runs.
+The Predator profile copies its 9560 firmware into RAM. Check the cache
+with the [Wi-Fi procedure](../../../bench/WIFI.md#starting-from-the-dedicated-usb)
+after pairing. The radio stays offline at boot. The ThinkPad runs the
+keyboard dashboard and leaves the Predator cache empty.
 
 ## Pair on the dashboard
 
-**Receiver `4d7a70558da4c8e2`, guest tested.** The provisioned ThinkPad
+**Receiver `8907c3e8ad5fe200` on the SanDisk.** The provisioned ThinkPad
 can connect while the Predator shows the map. There is no timer, keypress
 or microphone in this path. Both devices must have their matching
 [provisioning file](../ble/README.md#audio-pairing). The existing
@@ -74,39 +76,55 @@ available there. No fallback opens the microphone on its own.
 
 ### Build and check the receiver
 
-Use a checkout containing `db35776` and the [pinned toolchain](#dedicated-screen).
-The first guest run uses disposable keys. Build the installation file
-with the existing controller signing key, then run both guests again
-with that file. The last command checks that the local EFI and manifest
-match a second build. The guests use disposable pairing data in both
-cases. These commands leave the USB untouched.
+Use a checkout containing `db35776`, the [pinned toolchain](#dedicated-screen),
+the existing controller signing key and the local Intel firmware under
+`/lib/firmware`. The [builder](../../../tools/touch_startup.py) checks
+the 9560 file and the executable headers, links in a read-only catalog
+and compares the USB and display service addresses. Run these commands
+on the controller from the project root.
 
 ```sh
-python3 -m unittest tests.test_touch_startup
+python3 -m unittest tests.test_touch_startup tests.test_usb_programs tests.test_touch_media
 python3 -m tools.kloc --root gate/x86 --stage stage2
-python3 -m bench.touch_startup --accel both
-python3 -m tools.touch_startup
-python3 -m bench.touch_startup --candidate --accel both
+python3 -m tools.touch_startup --preload
+python3 -m bench.dashboard_preload --accel both
 ```
 
-On a provisioned Predator stick check that `UPDATE.PUB` matches the
-controller's public modulus and that `EFI/POSITRON/TOUCH1.EFI` matches the
-[original receiver](../../../bench/results/x86-touch/manifest.json). Follow
-the [replacement procedure](../README.md#reusing-an-installer-drive) using
-`build/x86/dashboard/EFI/BOOT/BOOTX64.EFI` as the source. Compare the
-readback with `build/x86/dashboard/manifest.json`. Use these checks on the
-read-only remount in place of the standalone self-test, then eject.
+The last command rebuilds and compares the exact installation file
+and its [reviewed record](../../../bench/results/x86-touch/dashboard-preload.json).
+It tests two laptop profiles with a synthetic Bluetooth pairing root.
+The controller keeps its signing key. Running `tools.touch_startup`
+without `--preload` reproduces the earlier Predator pairing build from
+Git for firmware-independent guests.
+
+### Refresh the dedicated stick
+
+Set `USB` to the mounted POSITRON partition after checking the device
+with `lsblk`. This Linux updater targets an already provisioned removable
+FAT volume with a known dashboard build. It replaces the default boot file,
+artwork, guide and checksums. **It deletes the earlier POSITRON operator
+kit, obsolete Wi-Fi inputs and spare EFI copies.** It checks both existing
+provisioning files in place. The pairing root is excluded from the public
+checksums and copied guest inputs.
 
 ```sh
-python3 -m bench.touch_startup --accel kvm --readback "$USB"
-python3 -m bench.touch_startup --accel tcg --readback "$USB"
+lsblk -o NAME,MODEL,SIZE,TRAN,RM,FSTYPE,LABEL,MOUNTPOINTS
+python3 -m tools.touch_media --install "$USB"
 ```
 
-If the dashboard does not appear, press F2 for recovery and inspect
-the version, public key and 1920 × 1080 mode. To recover the previous boot path, repeat the
-replacement procedure with the verified `TOUCH1.EFI` as the source and
-follow the [original upload sequence](#dedicated-screen). The firmware,
-artwork, public key and audio provisioning stay in place in both cases.
+Unmount and remount that same partition read-only, then run the following.
+The tests boot copied files in QEMU. Eject the stick when they finish.
+
+```sh
+python3 -m tools.touch_media --verify "$USB"
+(cd "$USB" && sha256sum --check SHA256SUMS)
+python3 -m bench.dashboard_preload --readback "$USB" --accel both
+```
+
+If the map fails to appear, check the selected UEFI mode, the public key
+and the receiver version. F2 opens recovery if the receiver is running.
+A failed boot can be rebuilt from the matching Git revision on the
+controller. The old experimental loaders are available in Git.
 
 ## Run the checks
 
@@ -188,9 +206,8 @@ sha256sum build/ui/START.PIX
 ```
 
 Expect `b439737152e9d87114e4702185fe711aedf9cb475a9305b2787c5595a2d8474c`.
-To persist the change when servicing the verified SanDisk, back up
-and replace only `EFI/POSITRON/START.PIX`. Verify the copied file's hash.
-Keep the original loader for the dedicated dashboard.
+The [dedicated stick refresh](#refresh-the-dedicated-stick) installs
+this artwork and verifies the file on readback.
 
 For an already running first receiver with the original artwork and
 no active pointer, the signed repair changes the RAM copy until reboot.

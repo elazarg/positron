@@ -2,7 +2,7 @@
  * packages outside the address range used by the dashboard and USB driver. */
 #include "session.c"
 #pragma code_seg(".startup")
-extern const u8 driver[], workspace[], layout[], with_pad[];
+extern const u8 driver[], workspace[], layout[], with_pad[], thinkpad[], firmware[];
 extern void finish_pairing(void);
 static u8 descriptor[30];
 static u64 pairing;
@@ -37,10 +37,25 @@ static int prepare(void) {
         word(descriptor+16)!=0x22 || word(descriptor+18)!=0x23) return 0;
     for (i=3;i<=4;i++) {
         if (action(i,0,0) || active(&services,REPORT,2,result,BLOCK)!=128 || number(result+76)) return 0;
-        u64 start=ticks();
-        while (ticks()-start<ms(250)) __asm__ volatile("pause");
+        wait_ticks(ms(250));
     }
     return 1;
+}
+
+/* Use the measured boot_info and USB scratch offsets checked by the linker
+ * map. Keep the physical stride and center the logical 1080-row viewport.
+ * Only the 9560 profile seeds a cache. Pages 435 onward belong to paging,
+ * calibration, and the dashboard. This never starts the radio. */
+_Static_assert(FIRMWARE_SIZE<=(435-64)*4096,"firmware cache");
+static void profile(u64 base) {
+    struct boot_info *screen=(void *)(base+0x120f0);
+    if (health.product==0x33) {
+        if (screen->width==1920 && screen->height==1200) {
+            screen->framebuffer+=60ull*screen->stride*4;
+            screen->height=1080;
+        }
+    } else if (health.product==0xaaa && usb_caps.count<=64)
+        copy((void *)(base+0x2f9000+64*4096),firmware,FIRMWARE_SIZE);
 }
 
 static int draw(void) {
@@ -49,6 +64,10 @@ static int draw(void) {
     if (pad) action(15,&mode,1);
     const u8 *scene=pad ? with_pad : layout;
     u32 size=(pad ? WITH_PAD_SIZE : LAYOUT_SIZE)-6;
+    if (health.product==0x33) {
+        scene=thinkpad;
+        size=THINKPAD_SIZE-6;
+    }
     if (action(10,scene,6)) return 0;
     for (u32 i=0;i<size;i+=BLOCK) {
         u32 n=size-i;
@@ -72,7 +91,8 @@ int desktop_step(void) {
     if (!launched) {
         launched=1;
         if (!live.enabled || live.generation!=1) return 0;
-        ready=prepare();
+        profile((u64)&info-0x2dc9b8);
+        ready=health.product!=0x33 && prepare();
         if (!load(workspace,WORKSPACE_SIZE,13)) return 0;
         if (!draw()) { revert(); return 0; }
         live.trial=0;

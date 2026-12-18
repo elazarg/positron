@@ -76,12 +76,12 @@ A verified power-off repeat is still due.
    The [firmware input](../../bench/results/x86-ble/wifi-probe.json) is
    1,519,568 bytes. [One live transfer](../../bench/WIFI.md#predator-bring-up)
    used unpublished scratch pages on the pinned receiver. The digest
-   matched across 47 resumable blocks. A new boot needs another transfer
-   or a one-time preload on a prepared USB boot. The ordinary touch loader does
-   not import the operator image's Wi-Fi file. Keep the code update path
-   separate from bulk data. The largest Wi-Fi handoff
-   [measures 5,932 lines](../../bench/results/WIFI-INIT.md#generation-13-from-usb)
-   on the installed USB boot and 5,938 on the Bluetooth pairing build.
+   matched across 47 resumable blocks. The [dual-laptop USB](../../bench/results/DISPLAYS.md#one-stick-for-both-laptops)
+   now seeds those blocks for the Predator and stages signed programs
+   from a read-only catalog. On hardware, check the initial whole-file
+   digest before writing any blocks. Measure cold startup separately
+   from repeated [trial uploads](../../bench/results/WIFI-INIT.md#usb-program-staging).
+   The largest Wi-Fi handoff measures 5,921 lines against 3,983 for boot.
    Keep reporting this cost while developing the link.
 3. **Prove recovery before letting the radio move data.** The
    [Predator survey](../../bench/WIFI.md#placing-every-function) placed

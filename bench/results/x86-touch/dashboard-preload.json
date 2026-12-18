@@ -1,0 +1,181 @@
+{
+  "programs": {
+    "14": {
+      "size": 1920,
+      "position": 0,
+      "width": 0,
+      "fixed_sha256": "3ec0bd89d906498c0dba422ebf3ce1e21f4acb55ff9a882797a45a0b38d15fc5"
+    },
+    "15": {
+      "size": 3044,
+      "position": 0,
+      "width": 0,
+      "fixed_sha256": "d5939de59dc08626e8a53dab3be16d34e624bd5a81429a27f1edd3ddfb940385"
+    },
+    "20": {
+      "size": 1752,
+      "position": 0,
+      "width": 0,
+      "fixed_sha256": "19a0b892e2dffec62c2c8d27459dca4fc3a468f199e687dc1ded9cfef4db0a15"
+    },
+    "28": {
+      "size": 1840,
+      "position": 0,
+      "width": 0,
+      "fixed_sha256": "da1bb5d4d04959935e82dd1b678e7c1a79b5c48cc9183675da0269cc87eb359d"
+    },
+    "61": {
+      "size": 4208,
+      "position": 4096,
+      "width": 56,
+      "fixed_sha256": "2c17a4d8c73c0ac64b9abbf0eb65f004f0eadb95d5bb487acb67a03c3365bf67"
+    },
+    "23": {
+      "size": 2320,
+      "position": 0,
+      "width": 0,
+      "fixed_sha256": "56ef3876736a48ccc2fcbdfc4cc9ad4989bbcc8ce7b211a2e40d5936f399821a"
+    },
+    "30": {
+      "size": 2592,
+      "position": 0,
+      "width": 0,
+      "fixed_sha256": "312d63326713173f0d63939be46cdbcef059b8c2f1b8c44b95ec85a8b2eca817"
+    },
+    "39": {
+      "size": 3700,
+      "position": 0,
+      "width": 0,
+      "fixed_sha256": "9a772537b06746ffb169edf7c24c137ffe8c77af8f74614015b0e593b5997eb6"
+    },
+    "63": {
+      "size": 3716,
+      "position": 0,
+      "width": 0,
+      "fixed_sha256": "ba4f60d377066b61e15a25f4029c1637de8b79a25cc127c351238eb1e060a2fa"
+    },
+    "27": {
+      "size": 2316,
+      "position": 0,
+      "width": 0,
+      "fixed_sha256": "e57b6ee004161fb922874d574902f6c6eaece48741a5dd7bd40fa27f8d8d33ba"
+    },
+    "31": {
+      "size": 3852,
+      "position": 0,
+      "width": 0,
+      "fixed_sha256": "255840c7c8465cffc8ed19dfebc9851a86057044f17cee8604c93e631a21de96"
+    },
+    "35": {
+      "size": 2336,
+      "position": 0,
+      "width": 0,
+      "fixed_sha256": "513fc6be3eec0183aa0710c6eed8e300099bb6a305e7ce88bd43fff354a837ed"
+    },
+    "38": {
+      "size": 4480,
+      "position": 0,
+      "width": 0,
+      "fixed_sha256": "c970cd215a6ece1cee3295ace2aed7d30a3c4f3f2a16752095b40b5ce40880d2"
+    },
+    "40": {
+      "size": 5984,
+      "position": 0,
+      "width": 0,
+      "fixed_sha256": "71a9fd1b93c904a8f111cc06e8de32b6eea0c3cdb808f163ca85d8fe1e433cc4"
+    },
+    "41": {
+      "size": 6512,
+      "position": 0,
+      "width": 0,
+      "fixed_sha256": "d726dd146b3f8d569e6dd5b91bdc61ff68b56cfdb280e655043059509fda31a7"
+    },
+    "47": {
+      "size": 7712,
+      "position": 0,
+      "width": 0,
+      "fixed_sha256": "289a17103036ad635849076547656fefccbfe96ded93d7e0959fe5c0f0195966"
+    },
+    "50": {
+      "size": 8208,
+      "position": 0,
+      "width": 0,
+      "fixed_sha256": "d9c98d5c1bcb450da920848b1f92e3f1eeef81c641737e2c8e9ba85051f7ec0e"
+    },
+    "46": {
+      "size": 8680,
+      "position": 8192,
+      "width": 48,
+      "fixed_sha256": "b1483bb2c517c814d0700b3f10b60e7548b79d8f4fc5b6924338d9bd1e39acee"
+    },
+    "60": {
+      "size": 16896,
+      "position": 16384,
+      "width": 40,
+      "fixed_sha256": "07ba0c886cd6f7e34185291c5b93ce630246c381795eed2d7fc97dee3df1abad"
+    },
+    "66": {
+      "size": 20992,
+      "position": 20480,
+      "width": 40,
+      "fixed_sha256": "fa5ba3fefd9b9a609c168a210656c8fa2d38b72e19135af34f098f66282cfa05"
+    },
+    "67": {
+      "size": 20992,
+      "position": 20480,
+      "width": 40,
+      "fixed_sha256": "4045d784cf776add64158d6a3dd39e0c4a2aaad54599b4620ede4534a5adff21"
+    },
+    "68": {
+      "size": 25088,
+      "position": 24576,
+      "width": 40,
+      "fixed_sha256": "019bb1faa066b434e41567116fbbec47c58eb2552df206d9fd5de859b38fd15d"
+    },
+    "69": {
+      "size": 25088,
+      "position": 24576,
+      "width": 40,
+      "fixed_sha256": "006e6d83ef32b73d29370b5e6a3a16fd2905bba1808247cd28c0900eaba6d185"
+    },
+    "70": {
+      "size": 25088,
+      "position": 24576,
+      "width": 40,
+      "fixed_sha256": "da6c714fd9d95ca306a42e7c04807a74cd23f0307350c030dd3aa43e0399101c"
+    },
+    "45": {
+      "size": 8680,
+      "position": 8192,
+      "width": 48,
+      "fixed_sha256": "66f409a87edeb19e2f60fd7d7f7f86280e736e111a8cdac7163f621f4b0028e6"
+    }
+  },
+  "catalog_bytes": 218706,
+  "firmware_bytes": 1519568,
+  "receiver": "8907c3e8ad5fe200",
+  "inputs": {
+    "receiver": "acca36de28110c0c75bc3bfd775c9824063c3681b75e2c44992a4c2709ce81c1",
+    "boot_console": "e28902d16e2b908a9f456ccde07d3c16de64a3dfeaeeb19eee1c447016f743f1",
+    "touch/startup.c": "f79b6eaafda0c18c43074632d8f65095b7b5afe80260c42ab88f4696000ed839",
+    "touch/pairing.c": "7b2f56dc87fe18d2b1a7a83dc313efcef7594c545a092ae9631e799a8cdbdd5a",
+    "touch/challenge.c": "fee2e07917276f1dda69f2229bb7a6cb412586b3fd47a40531b0f2116107a0b4",
+    "touch/bundle.S": "dcec22c1448e47d1dc72c0858ac979ddd5fa536fc354674721d3c7d21997c3c8",
+    "touch/preload.h": "8d08d8f03d2878cf91a1d6858168c4001c853fe643b378c838f8da029bda7845",
+    "touch/slot.S": "5a27c3a67017f762377f4bf934d9aa6d744f4b370cd05d2ded0c3c2d4f09f905",
+    "touch/transition.h": "587fc94f6350f0dba3c4505615e3ffd8236836d2c053bb22887ffbaf1ba56857",
+    "driver": "7dabbdc65c1bf5f0c36d1e2e780be58a05d7ad0a449f071aa6bf796298478a25",
+    "workspace": "fd1024ceead64003881cf406cbc4299b5c9d1577bb50f767a05b622ee2b89521",
+    "layout": "028ed5362a61f3d78c96c3ce7382808a2f753e4b11c873fd201f469421a65ece",
+    "with_pad": "dc2e2af202a8c65b260087a59731aa859d0302050c414d3685392325b441ec15",
+    "thinkpad": "6ed2cd886309aae14e53a7f12ee2848616175009421f785a4a8fae4a87f94fb2",
+    "firmware": "9a0c5d938646942f9798e6212579c25771e4bb44301cd409b82abe361ca2c3e0",
+    "catalog": "7f09a56d0f44101016d6035e9932eeaee4b1d1cb49789235a6e38b83d48e62a6"
+  },
+  "lines": 3983,
+  "generation": 13,
+  "runtime_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+  "driver_sha256": "4f253b0303dc4710706c92fc796af4162c02a6bc9afd8ff967297ddaae9ad801",
+  "efi_bytes": 1849856,
+  "efi_sha256": "6af84c2c89f5f14701de7382b6b94c2552445766108d9b303b19861ec5659748"
+}

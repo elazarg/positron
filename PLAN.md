@@ -53,7 +53,7 @@ access refused. The [revised DMA stop](bench/WIFI.md#checking-the-dma-stop)
 passed twice on the Predator. After the remapper [blocked a write](bench/WIFI.md#a-refused-write-to-the-command-page)
 to the command page, giving the radio write access to that page yielded
 [two clean replies](bench/WIFI.md#the-first-command) to the same four-byte
-read. Keep the eight descriptor pages read-only. The installed USB
+read. Keep the eight descriptor pages read-only. The earlier USB
 dashboard ran the [full calibration and runtime test](bench/results/WIFI-INIT.md#generation-13-from-usb)
 twice, with all 13 runtime configuration replies and confirmed shutdown.
 Two [profile reads](bench/results/WIFI-INIT.md#current-radio-profile)
@@ -61,8 +61,7 @@ confirmed the coexistence command and the default channel flags.
 The Predator [received the lab router's beacons](bench/WIFI.md#one-router-beacon)
 on channel 36 and [the ThinkPad's temporary group](bench/WIFI.md#direct-thinkpad-group)
 on channel 1 with Bluetooth connected. The largest experimental handoff
-now measures 5,875 lines on the Bluetooth pairing build and 5,932 on the
-installed receiver.
+now measures 5,921 lines on the [dedicated USB build](bench/results/WIFI-INIT.md#usb-program-staging).
 Defer size work until the link works.
 The [unassociated station](bench/WIFI.md#unassociated-station)
 passed two add and remove cycles. A separate client joined the
@@ -75,8 +74,11 @@ the Predator confirmed its local stop.
 [Both laptops confirmed WPA2](bench/results/WIFI-INIT.md#both-laptops-confirm-authorization)
 twice on the new boot. The [application trial](bench/results/WIFI-INIT.md#application-delivery)
 verified a message and 16 KiB each way. Measure a longer session and
-recover a lost Wi-Fi receipt over Bluetooth. The [cache check](bench/WIFI.md#resuming-a-firmware-transfer)
-now skips preparing known blocks. Measure it on the next boot.
+recover a lost Wi-Fi receipt over Bluetooth. On the next cold Predator boot
+[verify all 47 blocks](bench/WIFI.md#starting-from-the-dedicated-usb) before sending
+any firmware. Measure the 312-byte request and the full setup duration.
+The new USB build cut trial upload bytes by 94% in the guest rehearsal.
+The radio startup, verification, calibration and reset still run.
 Work on AC and battery readout and a disconnected
 local workspace in parallel. Windows associates the Philips HDMI monitor
 with the GTX 1660 Ti. The [display experiment](bench/results/DISPLAYS.md)
@@ -92,8 +94,11 @@ touchpad polling advanced and mouse discovery was waiting. The
 [Bluetooth pairing build](bench/results/DISPLAYS.md#bluetooth-pairing-on-the-dashboard)
 kept the map visible beyond 30 seconds and authenticated without audio
 in KVM and TCG. The [signed installation file](bench/results/DISPLAYS.md#signed-installation-file)
-repeated both runs. Install and verify it on the SanDisk when available.
-Check local typing, pointer motion, the Wi-Fi card and pairing on the Predator.
+repeated both runs. The SanDisk now holds the [dual-laptop build](bench/results/DISPLAYS.md#one-stick-for-both-laptops)
+with one EFI, Bluetooth pairing and the Predator firmware. Both models
+passed KVM and TCG from the physical readback. Check the 1920 × 1200
+viewport and local typing on the ThinkPad. Check pointer motion,
+the Wi-Fi card and pairing on the Predator. Both physical boots are pending.
 Treat HDMI as optional. Keep the internal desktop, local input and Bluetooth
 control usable with no external monitor or a failed display probe. Check
 firmware monitor identification independently of active graphics modes
@@ -244,7 +249,8 @@ fixed setting before adding a model.
   retained a local pin and graphed samples offline for a minute each.
 - [x] [Repair the overlapping boot captions](bench/results/X86-BLE.md#boot-caption-repair)
   in the running Predator's artwork. The shared theme works with the
-  original touch receiver. Refresh only START.PIX on the next USB service.
+  original touch receiver. The [USB refresh](bench/results/DISPLAYS.md#one-stick-for-both-laptops)
+  installed the corrected `START.PIX`.
 - [x] [Separate dashboard controls from local typing](bench/results/X86-BLE.md#dashboard-and-local-typing).
   Generation 12 accepted both view switches on the Predator. Both guests
   recovered a held selection and the last complete scene after typing offline.
@@ -822,7 +828,7 @@ timekeeping, screen, radio and all USB DMA. Replacing native drivers or
 recovering a failed loader remains open.
 
 **Step 4 passed on one Predator boot with an operational radio.**
-The [updated SanDisk](bench/results/X86-BLE.md#version-2-sandisk) retains
+The [version 2 SanDisk](bench/results/X86-BLE.md#version-2-sandisk) retained
 the previous Bluetooth and numeric loaders. All 97 files passed readback.
 The [physical trial](bench/results/X86-BLE.md#predator-ram-trial) preserved
 91 after a looping candidate and a disconnected trial. Two more programs

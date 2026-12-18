@@ -304,8 +304,8 @@ async def cycle(tmp, op, key, platform, bare, mode):
         board.signed(key, raw) for raw in (ring_raw, firmware, off)
     )
     before = await board.state(op)
-    await wake.prepare(tmp, op, key, prior)
-    result = {"platform": platform}
+    guard = await wake.prepare(tmp, op, key, prior)
+    result = {"platform": platform, "guard": guard}
     if mode:
         result["mode"] = mode
     try:

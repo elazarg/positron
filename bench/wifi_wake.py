@@ -127,18 +127,11 @@ def program(tmp, off=False, *, prior=None):
 
 async def prepare(tmp, op, key, prior):
     """A guest starts with translation off. Run the first program too."""
-    source = Path(__file__)
-    raw, _ = board.template(
-        tmp,
-        source.with_name("wifi_guard.c"),
-        20,
-        guard.HEADER_SHA,
-        prior=prior,
-        includes=(source.with_name("wifi_live.h"),),
-    )
-    await board.trial(
+    raw, meta = guard.program(tmp, prior)
+    _, timing = await board.trial(
         op, board.signed(key, raw), prior, collect=lambda op: guard.watch(op, True)
     )
+    return {"build": meta, **timing}
 
 
 def status(op):

@@ -131,7 +131,7 @@ class Protocol(unittest.IsolatedAsyncioTestCase):
 
 class WifiProgress(unittest.IsolatedAsyncioTestCase):
     async def test_reports_fit_and_do_not_confuse_guests_with_hardware(self):
-        from bench import wifi_load
+        from bench import wifi_modes
 
         good = {
             "platform": "physical",
@@ -148,7 +148,7 @@ class WifiProgress(unittest.IsolatedAsyncioTestCase):
             (good | {"stopped": True, "alive": False}, True, "passed"),
             ({"platform": "tcg"}, False, "passed"),
         ):
-            result = await messages.report("Wi-Fi", *wifi_load.outcome(row, bare))
+            result = await messages.report("Wi-Fi", *wifi_modes.outcome(row, bare))
             self.assertEqual(result["event"]["state"], state)
         self.assertIn("No radio", result["event"]["evidence"])
 

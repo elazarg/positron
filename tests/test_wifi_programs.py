@@ -59,7 +59,7 @@ class Cache(unittest.IsolatedAsyncioTestCase):
         image = bytes(cache.SIZE)
         digest = sha256(image).digest()
         raw = live_x86.HEADER.pack(b"POSLIVE1", 15, 1, 0, 0, bytes(32)) + b"x"
-        timings = {"bytes": 10, "trial_s": 0.01}
+        timings = {"bytes": 10, "upload_bytes": 10, "trial_s": 0.01}
 
         def manifest(mask):
             return struct.pack(

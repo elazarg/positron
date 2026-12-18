@@ -9,10 +9,14 @@
 #define WORKSPACE_SIZE 1
 #define LAYOUT_SIZE 7
 #define WITH_PAD_SIZE 7
+#define THINKPAD_SIZE 7
+#define FIRMWARE_SIZE 4
 static u8 stage[LIMIT];
 static struct service services;
 struct pad_info info;
 struct diagnostics health;
+struct usb_caps usb_caps;
+const u8 thinkpad[7]={2}, firmware[]={1,2,3,4};
 u32 local_only, audio_enabled;
 u64 ticks_per_ms = 1;
 const u8 driver[] = {6}, workspace[] = {13}, layout[7] = {0}, with_pad[7] = {1};

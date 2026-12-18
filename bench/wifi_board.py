@@ -17,7 +17,7 @@ from bench.x86_ble import check
 from harness import x86_ble as ble
 from harness import x86_touch as touch
 from harness.cockpit import render
-from tools import live_x86, touch_observer
+from tools import live_x86, touch_observer, usb_programs
 
 HEADER_SHA = "491f388e161fbe59142d273a80bea8b4ea66d9e6e6fd230914ad55af2b840508"
 FIELDS = [
@@ -105,9 +105,13 @@ async def ready(op):
 async def trial(op, release, prior, page=24, collect=None):
     check(await render.keyboard(op) == "dashboard", "Dashboard not in focus")
     start = time.monotonic()
+    compact = usb_programs.compact(release, prior.get("receiver"))
     try:
-        for i in range(0, len(release), ble.UPLOAD):
-            await op.request(ble.PAD_UPDATE, i, release[i : i + ble.UPLOAD])
+        if compact:
+            await op.request(ble.PAD_UPDATE, usb_programs.STAGE, compact)
+        else:
+            for i in range(0, len(release), ble.UPLOAD):
+                await op.request(ble.PAD_UPDATE, i, release[i : i + ble.UPLOAD])
         staged = time.monotonic()
         check(await render.keyboard(op) == "dashboard", "Local typing in progress")
         activated = time.monotonic()
@@ -141,16 +145,20 @@ async def trial(op, release, prior, page=24, collect=None):
     )
     return report, {
         "bytes": len(release),
+        "upload_bytes": len(compact or release),
+        "staging": "usb" if compact else "full",
         "upload_s": round(staged - start, 3),
         "trial_s": round(elapsed, 3),
     }
 
 
+def program(tmp, prior):
+    return template(tmp, Path(__file__).with_suffix(".c"), 14, HEADER_SHA, prior=prior)
+
+
 async def observe(tmp, op, key, platform):
     prior = await ready(op)
-    raw, meta = template(
-        tmp, Path(__file__).with_suffix(".c"), 14, HEADER_SHA, prior=prior
-    )
+    raw, meta = program(tmp, prior)
     before = await state(op)
     data, times = await trial(op, signed(key, raw), prior)
     survey = dict(zip(FIELDS, struct.unpack("<26I", data), strict=True))
@@ -185,8 +193,8 @@ async def run(args, experiment=observe):
                     await link.close()
         generation = getattr(args, "dashboard", 12)
         guest = (
-            touch_startup.dashboard(tmp, args.accel)
-            if generation == "boot"
+            touch_startup.dashboard(tmp, args.accel, preload=generation == "preload")
+            if generation in ("boot", "preload")
             else dashboard(tmp, args.accel, generation)
         )
         async with guest as (_, op, capture, press, *_):
@@ -210,10 +218,10 @@ def parser(description):
     group.add_argument("--session", type=Path)
     p.add_argument(
         "--dashboard",
-        type=lambda value: value if value == "boot" else int(value),
-        choices=(12, 13, "boot"),
+        type=lambda value: value if value in ("boot", "preload") else int(value),
+        choices=(12, 13, "boot", "preload"),
         default=13,
-        help="guest dashboard generation or the current dashboard build",
+        help="guest dashboard generation, pairing build or dual-laptop USB build",
     )
     return p
 

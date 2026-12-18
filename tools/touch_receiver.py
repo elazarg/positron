@@ -16,15 +16,20 @@ def check(condition, message):
         raise ValueError(message)
 
 
+def archived(revision, name, digest):
+    data = subprocess.check_output(
+        ["git", "show", f"{revision}:gate/x86/{name}"], cwd=build.ROOT
+    )
+    check(sha256(data).hexdigest() == digest, "Source archive mismatch")
+    return data
+
+
 def rebuild(tmp):
     """Rebuild the pinned first receiver without changing the current checkout."""
     record = json.loads(touch_observer.MANIFEST.read_text())
     source = tmp / "source"
     for name, digest in record["sources"].items():
-        data = subprocess.check_output(
-            ["git", "show", f"{RECEIVER}:gate/x86/{name}"], cwd=build.ROOT
-        )
-        check(sha256(data).hexdigest() == digest, "Source archive mismatch")
+        data = archived(RECEIVER, name, digest)
         target = source / name
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)
@@ -65,7 +70,9 @@ def rebuild(tmp):
     return loader
 
 
-def link(tmp, source_id, *, name="loader", overrides=None, additional=()):
+def link(
+    tmp, source_id, *, name="loader", overrides=None, additional=(), session_slot=False
+):
     overrides = overrides or {}
     source = tmp / "source"
     flags = (
@@ -81,6 +88,22 @@ def link(tmp, source_id, *, name="loader", overrides=None, additional=()):
         extra = ["-Oz"] if unit == "touch/control.c" else []
         if unit in overrides:
             unit, extra = overrides[unit]
+        if session_slot and unit == "touch/startup.c":
+            # Assemble the compiler output in the original session slot.
+            subprocess.run(
+                [
+                    build.compiler(),
+                    *flags,
+                    *extra,
+                    "-S",
+                    str(source / unit),
+                    "-o",
+                    "session.s",
+                ],
+                cwd=tmp,
+                check=True,
+            )
+            unit, extra = "touch/slot.S", []
         subprocess.run(
             [
                 build.compiler(),

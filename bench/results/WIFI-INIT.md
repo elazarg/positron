@@ -28,15 +28,12 @@ the original replay.
 ```python
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from bench import wifi_board, wifi_load
+from bench import wifi_programs
 from tools import touch_observer
 
 prior = dict(generation=13, digest=touch_observer.BACKLIGHT_BUILDS[13])
 with TemporaryDirectory() as tmp:
-    raw, meta = wifi_board.template(
-        Path(tmp), Path("bench/wifi_init.c"), 39, wifi_load.INIT_SHA,
-        prior=prior, includes=(Path("bench/wifi_live.h"), Path("bench/wifi_queues.h")),
-    )
+    raw, meta = wifi_programs.continuation("settings").build(Path(tmp), prior)
     print(len(raw), meta)
 ```
 
@@ -110,7 +107,7 @@ checks the receiver ID and confirmed dashboard digest on entry and on
 return. The boot receiver accepts only the measured generation 13 in this
 runner. Generation 12 remains available with the original receiver.
 
-The USB build stays at 3,994 resident lines. For Wi-Fi experiments the
+That USB build used 3,994 resident lines. For Wi-Fi experiments the
 controller records each source total even when it exceeds 4,000. The
 count includes conditional code in the shared loader source. The INIT
 loader still produces the same signed header. The 32 KiB bank, firmware
@@ -145,7 +142,7 @@ give each count at the time of that run. Edits to conditional code
 can change the count without changing a given binary. The two PHY
 runs used version 39 for INIT records and 40 for runtime configuration.
 
-Use commit `6201ada` for the [installed receiver in guests](x86-touch/wifi-boot-guests.json).
+Use commit `6201ada` for the [earlier receiver in guests](x86-touch/wifi-boot-guests.json).
 The same commands exercise the [Bluetooth pairing build](x86-touch/wifi-pairing-guests.json)
 with the current checkout. Use the ThinkPad toolchain and the pinned Intel
 file installed. In a guest `screen_checked` includes changing the view
@@ -581,9 +578,9 @@ zero retries. No guest had a matching radio. No key was enrolled and
 no Wi-Fi traffic was sent. Version 64 was the last station build in
 this series.
 
-At the time of this recording the new receiver added six lines to each measured USB handoff. For
-example, version 63 now measures 4,261 lines. The installed receiver
-keeps its recorded source count and dashboard digest.
+At the time of this recording the new receiver added six lines to each
+measured USB handoff. Version 63 measured 4,261 lines on that build.
+These counts describe the releases used for those runs.
 
 ## Both laptops confirm authorization
 
@@ -726,3 +723,47 @@ resets between trials. Sustained transfers, physical recovery over
 Bluetooth after a lost receipt, typing during transfer and a verified
 power-off repeat remain open. The [1 MiB target](../../gate/x86/ROADMAP.md#the-first-fast-link)
 requires a longer session.
+
+## USB program staging
+
+On 18 December 2026 KVM and TCG [rehearsed two cycles](x86-touch/wifi-preload-guests.json)
+of `--transfer-window` using the [dual-laptop receiver](DISPLAYS.md#one-stick-for-both-laptops).
+Both guests had a modeled remapper and no Wi-Fi radio. Both finished with
+translation off, a confirmed generation 13 dashboard, preserved screen
+state and zero retries. They issued no over-the-air traffic.
+
+| Cycle | Programs in order | Full signed bytes | Bytes staged over Bluetooth |
+|---|---|---:|---:|
+| Calibration | 20, 30, 31, 63, 28 | 15,312 | 1,560 |
+| Runtime and transfer | 20, 30, 70, 28 | 32,520 | 1,288 |
+| Both | 9 stages | 47,832 | 2,848 |
+
+The total includes both version 20 guards. The earlier application
+comparison omitted those guards. For those seven programs the figures
+are 43,704 and 2,224 bytes. Each compact stage carries the 312-byte
+signed header. Version 70 adds a 40-byte binding. The guest uses the
+disabled binding. The physical group is chosen at run time. The 94%
+reduction counts stage payloads only. Control packets, reports, pairing
+and radio work are separate. Physical timing is pending.
+
+The catalog occupies 218,706 bytes. The [native replay](../../tests/native/usb_catalog.c)
+compared all 25 freshly compiled bodies to the installed build and
+reconstructed each full stage with synthetic bindings and placeholder
+signatures. It never executes the bodies. The guests exercise real
+signature checks, rollback and ordinary uploads. The largest handoff
+measured 5,921 source lines for version 70. The boot path alone used
+3,983 lines. The separate 1,519,568-byte firmware input was already in
+RAM on every Predator-profile guest. One 312-byte request verified
+the whole file and all 47 blocks. No firmware block was sent.
+
+From a checkout with the [USB build prerequisites](../../gate/x86/touch/README.md#build-and-check-the-receiver),
+run the following. The archive contains one result per accelerator in
+the same order. Use the [cache procedure](../WIFI.md#starting-from-the-dedicated-usb)
+on the next physical Predator boot before measuring a transfer.
+
+```sh
+python3 -m tools.touch_startup --preload
+python3 -m unittest tests.test_usb_programs tests.test_wifi_programs
+python3 -m bench.wifi_load --dashboard preload --transfer-window --accel kvm
+python3 -m bench.wifi_load --dashboard preload --transfer-window --accel tcg
+```

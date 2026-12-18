@@ -1,5 +1,6 @@
-"""Build a bootable Predator dashboard locally. Never write to a device."""
+"""Build a bootable dashboard for Predator and ThinkPad. Never write to a device."""
 
+import argparse
 import json
 import tempfile
 from hashlib import sha256
@@ -11,19 +12,29 @@ from tools import build_x86 as build
 from tools import kloc, live_x86, touch_observer, touch_receiver, x86_media
 
 OUTPUT = build.OUTPUT / "dashboard"
-STARTUP = ("touch/startup.c", "touch/pairing.c", "touch/challenge.c", "touch/bundle.S")
+PRELOAD_OUTPUT = build.OUTPUT / "dashboard-preload"
+PAIRED_REV = "a1ec337b2e84bc7cb4589acdd37598b1066c613e"
+PAIRED_MANIFEST = touch_observer.MANIFEST.parent / "dashboard-pairing.json"
+PAIRED = ("touch/startup.c", "touch/pairing.c", "touch/challenge.c", "touch/bundle.S")
+STARTUP = (*PAIRED, "touch/preload.h", "touch/slot.S", "touch/transition.h")
 DRIVER_SHA = "4f253b0303dc4710706c92fc796af4162c02a6bc9afd8ff967297ddaae9ad801"
 
 
-def scene(pad):
+def scene(pad, *, preload=False, thinkpad=False):
     """No saved snapshot, connection claim or invented clock on a new boot."""
+    if thinkpad and pad:
+        raise ValueError("No Predator touchpad on the ThinkPad profile")
+    display = "1080-row viewport" if thinkpad else "1920 x 1080 / UEFI"
+    wifi = "Awaiting report"
+    if preload:
+        wifi = "Intel CNVi / offline" if thinkpad else "9560 FW on USB / offline"
     hardware = [
         state.item("ble", "Bluetooth", "F2 for recovery", "active"),
         state.item("cpu", "Processor", "Native x86-64", "active"),
         state.item("usb", "USB host", "xHCI / Bluetooth", "active"),
         state.item("keys", "Keyboard", "Esc for local pad", "detected"),
-        state.item("display", "Display", "1920 x 1080 / UEFI", "active"),
-        state.item("wifi", "Wi-Fi", "Awaiting report", "unknown"),
+        state.item("display", "Display", display, "active"),
+        state.item("wifi", "Wi-Fi", wifi, "unknown"),
     ]
     if pad:
         hardware.extend(
@@ -35,8 +46,10 @@ def scene(pad):
     return b"".join(
         render.template(
             {
-                "target": "Predator",
-                "model": "Acer PH315-52 / boot profile",
+                "target": "ThinkPad" if thinkpad else "Predator",
+                "model": "X1 Carbon Gen 12 / USB boot"
+                if thinkpad
+                else "Acer PH315-52 / boot profile",
                 "generation": 13,
                 "hardware": hardware,
                 "link": "idle",
@@ -59,7 +72,9 @@ def scene(pad):
                         if pad
                         else {
                             "state": "uncertain",
-                            "title": "No touchpad report",
+                            "title": "No touchpad driver"
+                            if thinkpad
+                            else "No touchpad report",
                             "detail": "Use keys 1-8 to select a device",
                         }
                     ),
@@ -77,7 +92,16 @@ def layout_symbols(path):
         if len(parts) == 4 and (
             parts[-1] == "drive.c.obj"
             or parts[1]
-            in {"plot", "boot", "info", "font", "health", "ticks_per_ms", "sha256"}
+            in {
+                "plot",
+                "boot",
+                "info",
+                "font",
+                "health",
+                "ticks_per_ms",
+                "sha256",
+                "usb_caps",
+            }
         ):
             symbols[parts[1]] = int(parts[2], 16)
     if (
@@ -88,8 +112,11 @@ def layout_symbols(path):
     return symbols
 
 
-def line_count(counts):
+def line_count(counts, *, preload=True):
     """The archived receiver, the startup inputs and distinct runtime sources."""
+    mouse = len((build.ROOT / "tools/mouse_bytes.py").read_text().splitlines())
+    if not preload:
+        return json.loads(PAIRED_MANIFEST.read_text())["build"]["lines"] - 305 + mouse
     base = json.loads(touch_observer.MANIFEST.read_text())
     current = {*STARTUP, *touch_observer.observer_sources(), "touch/control.c"}
     extra = sum(
@@ -98,13 +125,52 @@ def line_count(counts):
         if base["sources"].get(name)
         != sha256((build.SOURCE / name).read_bytes()).hexdigest()
     )
-    mouse = (build.ROOT / "tools/mouse_bytes.py").read_text().splitlines()
-    return base["lines"] + extra + len(mouse)
+    # The new transition header replaces all 90 lines from db35776.
+    return base["lines"] - 90 + extra + mouse
 
 
-def assemble(tmp, key):
+def sources(preload):
+    if preload:
+        for unit in STARTUP:
+            yield unit, (build.SOURCE / unit).read_bytes()
+    else:
+        # Reproduce the original, firmware-independent guest without keeping
+        # a second copy of its sources or EFI in the tree.
+        inputs = json.loads(PAIRED_MANIFEST.read_text())["build"]["inputs"]
+        for unit in PAIRED:
+            yield unit, touch_receiver.archived(PAIRED_REV, unit, inputs[unit])
+
+
+def preload_parts(tmp, firmware):
+    from bench.wifi_probe import PREDATOR
+    from tools import usb_programs, x86_radio
+
+    image = x86_radio.checked_input(firmware, *PREDATOR)
+    work = tmp / "programs"
+    work.mkdir()
+    catalog, programs = usb_programs.pack(usb_programs.templates(work, image))
+    return {
+        "thinkpad": scene(False, preload=True, thinkpad=True),
+        "firmware": image,
+        "catalog": catalog,
+    }, programs
+
+
+def assemble(tmp, key, *, preload=False, firmware=Path("/lib/firmware")):
     original = touch_receiver.rebuild(tmp)
-    parts = {"layout": scene(False), "with_pad": scene(True)}
+    parts = {
+        "layout": scene(False, preload=preload),
+        "with_pad": scene(True, preload=preload),
+    }
+    extra = {}
+    if preload:
+        additions, programs = preload_parts(tmp, firmware)
+        parts.update(additions)
+        extra = {
+            "programs": programs,
+            "catalog_bytes": len(parts["catalog"]),
+            "firmware_bytes": len(parts["firmware"]),
+        }
     inputs = {"receiver": sha256(original).hexdigest()}
     # Only replace the initial call. The archived HCI loop still calls
     # rekey() for local takeover and explicit F2 recovery.
@@ -115,8 +181,7 @@ def assemble(tmp, key):
         raise ValueError("Unexpected boot key hook")
     console.write_bytes(source.replace(boot, boot.replace(b"rekey", b"first_key")))
     inputs["boot_console"] = sha256(console.read_bytes()).hexdigest()
-    for unit in STARTUP:
-        data = (build.SOURCE / unit).read_bytes()
+    for unit, data in sources(preload):
         (tmp / "source" / unit).write_bytes(data)
         inputs[unit] = sha256(data).hexdigest()
     for name, generation, expected in (
@@ -138,15 +203,21 @@ def assemble(tmp, key):
             raise ValueError(f"Unexpected generation {generation} build")
         inputs[name] = sha256(raw).hexdigest()
         parts[name] = header + live_x86.sign(key, header) + body
-    for name in ("layout", "with_pad"):
-        inputs[name] = sha256(parts[name]).hexdigest()
+    for name, data in parts.items():
+        if name not in inputs:
+            inputs[name] = sha256(data).hexdigest()
     source_id = build.source_id(inputs)
-    if source_id != touch_observer.PAIRED_SOURCE:
+    expected = (
+        touch_observer.PRELOAD_SOURCE if preload else touch_observer.PAIRED_SOURCE
+    )
+    if source_id != expected:
         raise ValueError(f"Review new dashboard receiver inputs ({source_id})")
-    lines = line_count(kloc.count_tree(str(build.SOURCE)))
+    lines = line_count(kloc.count_tree(str(build.SOURCE)), preload=preload)
     if lines > kloc.BUDGETS["stage2"]:
         raise ValueError(f"Dashboard boot exceeds 4,000 lines ({lines})")
     sizes = []
+    if preload:
+        sizes.append(f"-DCATALOG_COUNT={max(map(int, programs)) + 1}")
     for name, data in parts.items():
         (tmp / name).write_bytes(data)
         sizes.append(f"-D{name.upper()}_SIZE={len(data)}")
@@ -162,6 +233,7 @@ def assemble(tmp, key):
             "touch/session.c": ("touch/startup.c", sizes),
         },
         additional=("touch/bundle.S",),
+        session_slot=preload,
     )
     if layout_symbols(tmp / "loader.map") != layout_symbols(tmp / "dashboard.map"):
         raise ValueError("Dashboard requires the measured receiver layout")
@@ -170,6 +242,7 @@ def assemble(tmp, key):
         raise ValueError("Missing or duplicated dashboard boot input")
     x86_media.verify(x86_media.build(loader))
     return loader, {
+        **extra,
         "receiver": source_id,
         "inputs": inputs,
         "lines": lines,
@@ -182,12 +255,26 @@ def assemble(tmp, key):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--preload",
+        action="store_true",
+        help="include both laptop profiles, 9560 firmware and unsigned program templates",
+    )
+    parser.add_argument("--firmware", type=Path, default=Path("/lib/firmware"))
+    args = parser.parse_args()
+    output = PRELOAD_OUTPUT if args.preload else OUTPUT
     with tempfile.TemporaryDirectory() as tmp:
-        loader, record = assemble(Path(tmp), x86_touch.key_path())
-    path = OUTPUT / x86_media.PATH
+        loader, record = assemble(
+            Path(tmp),
+            x86_touch.key_path(),
+            preload=args.preload,
+            firmware=args.firmware,
+        )
+    path = output / x86_media.PATH
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(loader)
-    (OUTPUT / "manifest.json").write_text(json.dumps(record, indent=2) + "\n")
+    (output / "manifest.json").write_text(json.dumps(record, indent=2) + "\n")
     print(json.dumps(record, indent=2))
 
 

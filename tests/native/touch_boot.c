@@ -6,7 +6,35 @@ static void run(void) {
     desktop_step();
     assert(!live.staged && !live.trial);
 }
+static void profiles(void) {
+    static _Alignas(4096) u8 image[0x2f9000+65*4096];
+    struct boot_info *s=(void *)(image+0x120f0);
+    u8 *cache=image+0x2f9000+64*4096;
+    s->width=1920;
+    s->height=1200;
+    s->stride=2048;
+    s->framebuffer=0x10000000;
+    health.product=0x33;
+    profile((u64)image);
+    assert(*cache==0 && s->height==1080 && s->stride==2048);
+    assert(s->framebuffer==0x10000000+60*2048*4);
+    profile((u64)image);
+    assert(s->framebuffer==0x10000000+60*2048*4);
+    s->height=1050;
+    profile((u64)image);
+    assert(s->height==1050 && *cache==0);
+    s->height=1200;
+    health.product=0xaaa;
+    usb_caps.count=65;
+    profile((u64)image);
+    assert(*cache==0 && s->height==1200);
+    usb_caps.count=64;
+    profile((u64)image);
+    assert(!memcmp(cache,firmware,FIRMWARE_SIZE) && !cache[-1] && !cache[FIRMWARE_SIZE]);
+    health.product=0;
+}
 int main(void) {
+    profiles();
     info.bus[0]=0xa3688086;
     info.bus[1]=0xa3698086;
     run();

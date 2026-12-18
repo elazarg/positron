@@ -37,7 +37,8 @@ def compress(data):
     return buf.raw[:n]
 
 
-def releases(tmp, key, image, prior=None):
+def templates(tmp, image, prior=None):
+    """Return unsigned bodies. A pinned manifest can also travel in the EFI."""
     check(
         len(image) == SIZE and sha256(image).hexdigest() == wifi_probe.PREDATOR[1],
         "Unexpected firmware",
@@ -50,23 +51,33 @@ def releases(tmp, key, image, prior=None):
     code = raw[header.size :]
     check(entry == 0 and len(code) <= CODE, "Bad fixed trial layout")
 
-    def sign(part, payload):
+    def package(part, payload):
         body = (
             code.ljust(CODE, b"\0") + struct.pack("<HH", part, len(payload)) + payload
         )
         check(len(body) <= live_x86.BANK, "Bad trial size")
         h = header.pack(magic, generation, len(body), entry, 0, sha256(body).digest())
-        return board.signed(key, h + body)
+        return h + body
 
     parts = [image[i : i + CHUNK] for i in range(0, SIZE, CHUNK)]
     digests = [sha256(p).digest() for p in parts]
-    manifest = sign(PARTS, b"".join(digests))
+    manifest = package(PARTS, b"".join(digests))
 
     # A complete or check-only cache needs no block compression or signatures.
     def block(i):
-        return sign(i, compress(parts[i]))
+        return package(i, compress(parts[i]))
 
     return meta, manifest, digests, block
+
+
+def releases(tmp, key, image, prior=None):
+    meta, manifest, digests, block = templates(tmp, image, prior)
+    return (
+        meta,
+        board.signed(key, manifest),
+        digests,
+        lambda i: board.signed(key, block(i)),
+    )
 
 
 async def transfer(
@@ -126,6 +137,7 @@ async def transfer(
         "matches": final.bit_count(),
         "whole_verified": final == ALL,
         "signed_bytes": sum(t["bytes"] for t in times),
+        "upload_bytes": sum(t["upload_bytes"] for t in times),
         "elapsed_s": round(time.monotonic() - start, 3),
         "longest_trial_s": max(t["trial_s"] for t in times),
         "restored": True,

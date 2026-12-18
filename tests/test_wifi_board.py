@@ -1249,6 +1249,7 @@ class Receiver(unittest.IsolatedAsyncioTestCase):
             (touch_observer.SOURCE, 13),
             (touch_observer.BOOT_SOURCE, 13),
             (touch_observer.PAIRED_SOURCE, 13),
+            (touch_observer.PRELOAD_SOURCE, 13),
         ):
             row = {
                 "generation": generation,
@@ -1271,6 +1272,10 @@ class Receiver(unittest.IsolatedAsyncioTestCase):
             ),
             (
                 touch_observer.PAIRED_SOURCE,
+                {"generation": 12, "digest": touch_observer.GEN12_SHA},
+            ),
+            (
+                touch_observer.PRELOAD_SOURCE,
                 {"generation": 12, "digest": touch_observer.GEN12_SHA},
             ),
             (touch_observer.BOOT_SOURCE, {"digest": "0" * 64}),

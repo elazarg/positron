@@ -25,8 +25,8 @@ use "x dup mul 3 add" to square the current value and add three. Type
 all groups on the ThinkPad and press Enter. Expect LOADED with the same
 value. Update NEXT in the page and choose Run program for a fresh code.
 From an initial value of 2B the result should be 73C in hex (1852).
-The backup of the six-action loader on the prepared stick is
-EFI/POSITRON/LINK1.EFI. See gate/x86/OPERATOR.md for restoration.
+See gate/x86/OPERATOR.md to rebuild this numeric operator kit on spare
+media. The dedicated dashboard stick has a separate startup guide.
 
 TRY THE NETWORK OPERATOR WHILE LINUX IS RUNNING
 

@@ -78,8 +78,15 @@ static int activate(void) {
     active = next;
     return 0;
 }
+#ifdef CATALOG_SIZE
+#include "preload.h"
+__attribute__((noinline,section(".startup")))
+#endif
 static int update(u32 offset, const u8 *p, u32 n) {
     if (!live.enabled) return -1;
+#ifdef CATALOG_SIZE
+    if (offset == 65532) return stage_program(p,n);
+#endif
     if (offset == 65535 && !n) return activate();
     if (offset == 65534 && live.trial && n == 32 &&
         equal(p,live.digest) && equal(p+16,live.digest+16)) {

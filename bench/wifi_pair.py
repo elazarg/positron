@@ -47,15 +47,9 @@ def bind(raw, offer):
     return header.pack(*header.unpack_from(raw)[:-1], sha256(body).digest()) + body
 
 
-async def exchange(tmp, op, key, platform, *, forget=False):
-    prior = await board.ready(op)
-    check(
-        prior["receiver"] in touch_observer.BOOT_RECEIVERS
-        and prior["generation"] == 13,
-        "Need generation 13 USB boot",
-    )
+def program(tmp, prior):
     src = Path(__file__)
-    raw, meta = board.template(
+    return board.template(
         tmp,
         src.with_suffix(".c"),
         61,
@@ -65,6 +59,16 @@ async def exchange(tmp, op, key, platform, *, forget=False):
             src.with_name(f"wifi_{i}.h") for i in ("live", "keys", "x25519", "mac")
         ),
     )
+
+
+async def exchange(tmp, op, key, platform, *, forget=False):
+    prior = await board.ready(op)
+    check(
+        prior["receiver"] in touch_observer.BOOT_RECEIVERS
+        and prior["generation"] == 13,
+        "Need generation 13 USB boot",
+    )
+    raw, meta = program(tmp, prior)
     offer = bytes(56)
     if not forget:
         from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
