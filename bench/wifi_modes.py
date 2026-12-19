@@ -112,7 +112,7 @@ def parser(description):
     p.add_argument(
         "--interactive",
         action="store_true",
-        help="with --resident, accept status, send N and stop on stdin",
+        help="with --resident, accept status, send N and stop on stdin. Add --progress for input cues",
     )
     return p
 

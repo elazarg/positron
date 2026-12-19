@@ -8,7 +8,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, call, patch
 
-from bench import wifi_input, wifi_rates, wifi_startup
+from bench import wifi_input, wifi_load, wifi_rates, wifi_startup
 from bench import wifi_service as service
 from bench.operator import progress
 
@@ -105,6 +105,21 @@ class Sampling(unittest.IsolatedAsyncioTestCase):
 
 
 class LocalCheck(unittest.IsolatedAsyncioTestCase):
+    def test_end_state_accounts_only_for_confirmed_cues(self):
+        edit = {"effect": "applied"}
+        before = (1, 3, 0, 6, 0, 1)
+        self.assertEqual(wifi_load.dashboard_changes(before, before, {}), [])
+        station = {
+            "live_edit": edit,
+            "input_checks": [{"start": edit, "end": edit}, {"start": edit}],
+        }
+        self.assertEqual(
+            wifi_load.dashboard_changes(before, (1, 7, 0, 6, 0, 1), station), []
+        )
+        station["input_checks"][-1]["end"] = {"effect": "monitor_only"}
+        changed = wifi_load.dashboard_changes(before, (1, 8, 1, 3, 0, 1), station)
+        self.assertEqual(changed, ["edits", "performance", "pin"])
+
     def setUp(self):
         self.result = {"batches": []}
         self.state = {"phase": 1, "completed": 0, "active_ms": 0}

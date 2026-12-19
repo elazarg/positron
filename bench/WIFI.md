@@ -2070,6 +2070,13 @@ The controller never selects a view. If the person switches to local
 typing, the controller cannot overwrite that screen. A missed end
 edit or a disconnected operator can leave an old time-stamped cue on
 the map. Check the ThinkPad's `input_result` and station status if unsure.
+When comparing the dashboard before and after a run, the controller
+allows one edit for each confirmed cue and each confirmed first reply.
+An unsent closing cue earns no allowance. Extra edits, view switches
+and pin changes still appear in `dashboard_changes` if the final state
+differs. Use `python3 -m unittest tests.test_wifi_startup.LocalCheck`
+to check the comparison with a missing cue and unrelated edits.
+
 The [cue checks](results/DISPLAYS.md#wi-fi-input-cues) ran in QEMU.
 To reproduce the exact earlier hardware sequence without the cues,
 use `status`, `send 1`, 24 separate `send 64` commands, `status` and
