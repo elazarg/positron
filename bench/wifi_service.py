@@ -10,7 +10,7 @@ import time
 from bench import wifi_join as join
 from bench.operator.progress import Progress
 from bench.x86_ble import check
-from harness.cockpit import render
+from harness.cockpit import mouse, render
 from tools import touch_observer
 
 IDLE, CLOSED = 1, 7
@@ -52,7 +52,21 @@ def emit(data):
     print(json.dumps(data), file=sys.stderr, flush=True)
 
 
-async def batch(op, before, count):
+async def input_counters(op):
+    """Only aggregate counters and draw times. Leave local input untouched."""
+    view = await render.details(op)
+    device = await mouse.inspect(op)
+    return {
+        "flips": view["flips"],
+        "map_us": view["map_us"],
+        "stats_us": view["stats_us"],
+        "pad_reports": view["precision_reports"],
+        "mouse_phase": device["phase"],
+        "mouse_reports": device["reports"],
+    }
+
+
+async def batch(op, before, count, *, observe_input=False):
     """Request one batch exactly once. Polling and timing readback are read-only."""
     check(
         before["phase"] == IDLE and 1 <= count <= MAX_BATCH,
@@ -60,18 +74,48 @@ async def batch(op, before, count):
     )
     goal = before["completed"] + count
     check(goal <= join.direct.SERVICE_OBJECTS, "Session capacity reached")
-    await op.request(12, 32768, struct.pack("<H", count))
-    deadline = time.monotonic() + 2 + 1.2 * count
     polls = 0
-    while True:
+
+    async def poll(previous):
+        nonlocal polls
         end = await status(op)
         polls += 1
+        if end["phase"] != CLOSED:
+            check(
+                end["commands"] == before["commands"] + 1
+                and end["requested"] == goal
+                and IDLE <= end["phase"] < CLOSED
+                and previous["completed"] <= end["completed"] <= goal
+                and previous["active_ms"] <= end["active_ms"]
+                and (end["phase"] == IDLE or end["completed"] < goal),
+                "Unexpected station request",
+            )
+        return end
+
+    await op.request(12, 32768, struct.pack("<H", count))
+    deadline = time.monotonic() + 2 + 1.2 * count
+    samples = []
+    end = before
+    while True:
+        end = await poll(end)
+        if observe_input and IDLE < end["phase"] < CLOSED:
+            # A read can straddle the last receipt. Keep both ends inside
+            # the same running batch, even when the operator is slow.
+            start = end
+            counters = await input_counters(op)
+            end = await poll(start)
+            if IDLE < end["phase"] < CLOSED:
+                sample = {
+                    "start_ms": start["active_ms"],
+                    "end_ms": end["active_ms"],
+                    "before": start["completed"],
+                    "after": end["completed"],
+                    **counters,
+                }
+                samples.append(sample)
+                emit({"input_sample": sample})
         if end["phase"] == CLOSED:
             return end, None
-        check(
-            end["commands"] == before["commands"] + 1 and end["requested"] == goal,
-            "Unexpected station request",
-        )
         if end["phase"] == IDLE:
             break
         check(time.monotonic() < deadline, "Station batch timed out")
@@ -91,6 +135,8 @@ async def batch(op, before, count):
         "status_reads": polls,
     }
     emit({"batch": {k: v for k, v in result.items() if k != "times_us"}})
+    if observe_input:
+        result["input_samples"] = samples
     return end, result
 
 
@@ -148,7 +194,9 @@ async def exercise(op, identity, interactive, progress, result):
                 count = {0: 1, 1: MAX_BATCH}.get(n, 0)
             if not count:
                 break
-            state, receipt = await batch(op, state, count)
+            state, receipt = await batch(
+                op, state, count, observe_input=interactive and progress
+            )
             if not receipt:
                 break
             result["batches"].append(receipt)

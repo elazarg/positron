@@ -7,9 +7,9 @@ on the built-in display. Bluetooth pairing can start on the map. No microphone
 or keypress is needed for a provisioned controller.
 
 [USB readback](../../../bench/results/DISPLAYS.md#resident-station-on-usb)
-passed on KVM and TCG. The [physical Predator](../../../bench/results/WIFI-INIT.md#resident-station)
-confirmed all 47 firmware blocks and the same station program with the
-previous receiver. Both laptops still need physical boots of this revision.
+passed on KVM and TCG. The [physical Predator](../../../bench/results/WIFI-INIT.md#usb-station-on-the-predator)
+booted the same revision, confirmed all 47 firmware blocks and staged
+the station in 352 bytes. A physical ThinkPad boot remains due.
 The dashboard does not drive NVIDIA HDMI. Keep the [display probe](../README.md#display-build)
 and older loaders on separate test media.
 

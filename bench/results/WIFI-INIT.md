@@ -1136,9 +1136,105 @@ program bytes before Bluetooth framing. The times sum the guest reports
 for uploads only. The guests had no radio and used a disabled binding.
 Both preserved the screen, saw no firmware ALIVE and finished with
 translation off and zero retries. The physical transfer rates above
-were measured on the previous receiver. The new start time on hardware
-is still unknown.
+were measured on the previous receiver. The physical comparison follows.
 
 Repeat with the [station procedure](../WIFI.md#resident-station) under
 both accelerators and run `python3 -m unittest tests.test_usb_programs`
 to check the totals and reconstruct every program in the native stager.
+
+## USB station on the Predator
+
+On 20 December 2026 in Jerusalem (19 December UTC), the Predator
+booted the updated SanDisk. The [two laptops' results](x86-touch/wifi-station-usb-physical.json)
+cover one boot, one temporary ThinkPad group on channel 1, a silent
+control, an authorization check and five successful station starts.
+The provisioned Bluetooth connection took 9.194 s from command launch
+to exit. The receiver reported `9cdcf5a976972603` and the generation 13
+digest. All 47 blocks matched on the initial check. The Predator
+verified the whole firmware in 2.580 s without a block upload.
+
+### Time to the first round trip
+
+Each automatic run asked for one object, then 64, then another after
+21 seconds idle. The ThinkPad timed the [controller command](../WIFI.md#timing-and-local-input)
+with a monotonic clock. The clock starts just before launching `uv`.
+Station ready and first receipt are elapsed times when the ThinkPad
+read the corresponding progress lines. The receipt includes the time
+to read back the result over Bluetooth. The last column includes the
+idle interval, radio stop, dashboard update and controller exit.
+
+| Run | Station upload | All nine uploads | Station ready | First receipt | Exit |
+|---|---:|---:|---:|---:|---:|
+| 1 | 149 ms | 1.261 s | 39.631 s | 40.458 s | 83.293 s |
+| 2 | 150 ms | 1.306 s | 39.604 s | 40.368 s | 82.886 s |
+| 3 | 151 ms | 1.384 s | 40.516 s | 41.280 s | 84.552 s |
+
+The signed station used 352 upload bytes on all five starts. The
+other eight programs used 2,496 bytes. Median total upload time fell
+from 11.486 s on the [previous boot](#measurements-with-the-dashboard-active)
+to 1.306 s in the three automatic runs. The earlier runs included one
+interactive session. The comparison covers program uploads only.
+Most of the 40.458 s to first receipt remains outside those uploads.
+This clock includes connecting to the dashboard, calibration and setup.
+It excludes power-on, provisioning, the cache check and group creation.
+Neither interactive session contributes to the startup median.
+
+### Delivery and foreground input
+
+| Request sequence | Objects | Station lifetime | Time in batches | Dashboard windows |
+|---|---:|---:|---:|---:|
+| 1, 64, idle, 1 | 66 | 32.545 s | 3.913 s | 35 |
+| 1, 64, idle, 1 | 66 | 32.745 s | 3.824 s | 35 |
+| 1, 64, idle, 1 | 66 | 33.094 s | 4.274 s | 36 |
+| 10 × 64, 1 | 641 | 64.473 s | 34.388 s | 67 |
+| 1, 24 × 64 | 1,537 | 150.208 s | 85.640 s | 153 |
+
+Both sides verified 2,376 round trips, **38,928,384 bytes each way**.
+There were 37 full batches. Each contained 64 independent generated
+objects with separate receipts. The combined payload rate over 132.039 s
+of active batches was 4.717 Mbit/s. It was 1.990 Mbit/s over 313.067 s
+of station time including idle and operator pauses. The median full
+batch reached 5.198 Mbit/s. Over their separate transfer intervals
+downloads averaged 7.295 Mbit/s and returns averaged 4.415 Mbit/s.
+The best individual 16 KiB rates were 16.817 and 10.938 Mbit/s.
+Challenge round trips took 2.015 ms minimum, 4.016 ms median,
+30.020 ms at the 95th percentile and 182.172 ms maximum.
+
+The driver counted 116 unconfirmed transmit statuses, two repeated
+challenges, 19 extra reads, 84 extra writes and 86 extra receipt polls.
+All 2,376 final receipts matched. Bluetooth reported zero retries.
+
+The controller read aggregate dashboard counters between pairs of busy
+station reports. The first interactive run had 36 such samples with no
+input. After shutdown a fresh connection saw five view switches and
+2,526 touchpad reports. Those counts give no evidence of input under load.
+
+In the longer run, 86 samples yielded 62 pairs of consecutive readings
+in the same batch with a completed object between them. Inside those
+pairs the Predator registered **seven view switches and 4,620 precision
+touchpad reports**. The controller issued no view switch. The seven
+changed draw times ranged from 9,521 to 9,961 µs. The longest observed
+gap between station turns was 11,626 µs. The USB mouse driver remained
+in phase 1 waiting for a port, with zero reports. The dashboard's
+performance state changed in both interactive runs and its pin changed
+in the longer run. The three automatic runs preserved the dashboard
+state. There is no external count of attempted input or measurement of
+motion, lost keystrokes or time from a keypress to visible pixels.
+
+### State after the check
+
+Every calibration and runtime cycle confirmed stop, radio reset,
+translation off and restoration with no recorded remapping fault.
+The ThinkPad observed 2,858 uplink samples over 733.472 s. Its carrier
+counter stayed at 42. It removed the group interface and temporary
+directory. The Predator reported erasure status 2. The final firmware
+check took 2.520 s with all 47 blocks present. Bluetooth reconnected
+to the same generation and digest with no trial or staged bytes. The
+dashboard acknowledged `2376 X 16 KIB. OFFLINE`.
+
+Repeat the [station procedure](../WIFI.md#resident-station) and
+[input check](../WIFI.md#timing-and-local-input). Recompute rates,
+startup and foreground counts with
+`python3 -m bench.wifi_rates bench/results/x86-touch/wifi-station-usb-physical.json`.
+The measurements leave a cold power-on repeat, one whole 1 MiB object
+and recovery after peer loss open.

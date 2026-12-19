@@ -3,7 +3,7 @@
 from statistics import median
 
 from bench import wifi_join as join
-from bench import wifi_probe, wifi_reports
+from bench import wifi_probe, wifi_reports, wifi_startup
 from bench import wifi_service as service
 from bench.x86_ble import check
 from tools import touch_observer
@@ -229,7 +229,7 @@ def rates(record):
         == owner["messages"]["sent"],
         "Unmatched peer results",
     )
-    return {
+    result = {
         "starts": len(rows) + sum(missed.values()),
         "beacon_timeouts": sum(missed.values()),
         "by_beacon_wait_ms": {
@@ -243,3 +243,6 @@ def rates(record):
         },
         **summarize(verified),
     }
+    if any("progress_ms" in row for row in rows):
+        result["startup"] = wifi_startup.summarize(record, rows)
+    return result

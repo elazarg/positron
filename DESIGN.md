@@ -475,7 +475,12 @@ The operator checks the exact receiver, foreground and signed service
 before using the shared connection. [Progress](bench/operator/progress.py)
 can edit the Wi-Fi card while that companion runs. One operator serializes
 edits, data requests and readbacks. Reading a counter never repeats a
-request. Rollback, local takeover and link loss call the companion's
+request. For [input measurements](bench/wifi_startup.py), the operator
+reads station progress before and after reading aggregate dashboard
+counters. Count changes only between readings inside the same batch
+with at least one intervening completion. This excludes pauses for
+operator commands and keeps local text and contact data on the laptop.
+Rollback, local takeover and link loss call the companion's
 pause operation once before returning the bank. This is cooperative
 scheduling of trusted code. A stalled callback can still stall the machine.
 

@@ -429,7 +429,8 @@ windows on each. Explicit rollback, disconnect and local takeover
 each stopped the companion once. Use the [companion commands](#dashboard-with-a-companion)
 to repeat these checks.
 
-Only the storage checks used the physical SanDisk directly. QEMU
-booted copies of its public files with a synthetic pairing root.
-Neither laptop has booted this revision on hardware in this test.
-HDMI and the physical Wi-Fi startup time remain unverified.
+QEMU booted copies of the SanDisk's public files with a synthetic
+pairing root. A [subsequent physical boot](WIFI-INIT.md#usb-station-on-the-predator)
+confirmed this receiver and the 352-byte activation on the Predator.
+The ThinkPad served as the operator. Its native USB boot and HDMI
+output remain unverified.

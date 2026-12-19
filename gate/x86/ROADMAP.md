@@ -62,7 +62,7 @@ keeps that connection for eight objects and stops the radio at the end.
 The [resident station](../../bench/results/WIFI-INIT.md#resident-station)
 keeps one connection through independent requests, an idle interval
 and repeated reuse of both queues while the dashboard advances. It has
-returned ten 1 MiB batches on one association. Each batch checks 64
+returned 24 full 1 MiB batches on one association. Each batch checks 64
 separate 16 KiB objects. Bluetooth still carries the control requests.
 A verified power-off repeat is still due.
 
@@ -86,8 +86,10 @@ A verified power-off repeat is still due.
    now seeds those blocks for the Predator and stages signed programs
    from a read-only catalog. The hardware check confirmed the initial
    whole-file digest without sending any blocks. The [updated catalog](../../bench/results/DISPLAYS.md#resident-station-on-usb)
-   stages the resident station in 352 bytes in both guests. Verify the
-   new receiver on the Predator. Measure cold startup separately
+   stages the resident station in 352 bytes in both guests and on the
+   [Predator](../../bench/results/WIFI-INIT.md#usb-station-on-the-predator).
+   The first receipt reached the operator in 40.46 s at the median from
+   launching the command with the group ready. Measure cold startup separately
    from repeated [trial uploads](../../bench/results/WIFI-INIT.md#usb-program-staging).
    The largest Wi-Fi handoff measures 6,454 lines against 3,995 for boot.
    Keep reporting this cost while developing the link.
@@ -147,7 +149,8 @@ A verified power-off repeat is still due.
    chunks, receipt bitmaps and a whole-object hash. The station has
    [measured batch rates and request latency](../../bench/results/WIFI-INIT.md#resident-station).
    Next check one 1 MiB object with a single digest and a single
-   receipt. Measure physical input during a sustained transfer, including
+   receipt. The dashboard processed view switches and touchpad reports
+   during a sustained transfer. Measure input latency and check input
    when the peer drops out. Keep control
    requests serialized across both links with a single receipt. Lose
    the Wi-Fi reply after a commit, recover its receipt over Bluetooth,

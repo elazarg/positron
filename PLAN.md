@@ -77,16 +77,15 @@ verified a message and 16 KiB each way. The [next trial](bench/WIFI.md#eight-obj
 kept the association up for eight objects. The Predator confirmed all 47
 [firmware blocks](bench/WIFI.md#starting-from-the-dedicated-usb) in 2.565 s
 with one 312-byte upload. The [resident station](bench/WIFI.md#resident-station)
-now serves multiple requests on one association. The Predator passed
-two 21-second idle tests and a 641-object session using the terminal
-commands. All three starts of the final build succeeded on one boot.
-The [measurements](bench/results/WIFI-INIT.md#resident-station) cover
-773 round trips at 4.08 Mbit/s during batches. The dashboard advanced
-and received a live Wi-Fi edit. Both guest accelerators checked
-keyboard routing and cancellation. The [USB station](bench/results/DISPLAYS.md#resident-station-on-usb)
-reduced its staging request from 29,496 to 352 bytes in both guests.
-Check that request on a fresh Predator boot. Measure physical input
-under load and cold power-on to first data.
+now serves multiple requests on one association. After the
+[first three successful starts](bench/results/WIFI-INIT.md#resident-station)
+of the final build, the [updated stick](bench/results/WIFI-INIT.md#usb-station-on-the-predator)
+cut the station upload from 29,496 to 352 bytes on the Predator.
+Five starts on this boot verified 2,376 round trips at 4.72 Mbit/s
+during batches. Three automatic runs took a median 40.46 s from command
+launch to first receipt. The dashboard processed seven view switches
+and 4,620 touchpad reports inside active batches. Measure cold power-on
+to first data and end-to-end input latency separately.
 Next give a single 1 MiB object a receipt that Bluetooth can recover
 if the Wi-Fi reply is lost. Confirm one effect after a retry.
 Radio startup, verification, calibration and reset still run per trial.
@@ -110,7 +109,8 @@ with one EFI, Bluetooth pairing, the Predator firmware and the station. Both mod
 passed KVM and TCG from the physical readback. Check the 1920 × 1200
 viewport and local typing on the ThinkPad. The earlier Predator boots confirmed
 generation 13, Bluetooth pairing on the dashboard, the firmware cache
-and Wi-Fi card updates. Check physical pointer motion separately.
+and Wi-Fi card updates. The latest boot confirmed touchpad reports.
+Check the wired mouse and visible pointer motion separately.
 Treat HDMI as optional. Keep the internal desktop, local input and Bluetooth
 control usable with no external monitor or a failed display probe. Check
 firmware monitor identification independently of active graphics modes
@@ -786,7 +786,7 @@ writes under KVM and TCG. [ThinkPad USB run](bench/results/X86-LINK.md#thinkpad-
 | Operator continuity | [Windows launcher checks](bench/results/X86-LINK.md#windows-continuation) passed. A Windows Codex chat guided the physical run from screen photos. Chat transfer remains untested. |
 | Hardware in QEMU | The Intel function has its own IOMMU group and advertises a function reset. Prepare a local recovery path or independent network connection before testing exclusive device assignment. Validate reset, Linux recovery and guest access on hardware. |
 | Direct Bluetooth | [Physical program replacement](bench/results/X86-BLE.md#predator-over-bluetooth), [QR](bench/results/X86-BLE.md#physical-qr-scan), [audible](bench/results/X86-BLE.md#audio-pairing) and [ultrasonic pairing](bench/results/X86-BLE.md#physical-reception) worked on the Predator. Follow the [remote experiment plan](#remote-experiments-on-the-predator). The ThinkPad target and physical cold-start recovery remain open. |
-| Native Wi-Fi | [Predator 8086:A370](bench/WIFI.md#predator-bring-up) answered register reads. The ThinkPad reported 8086:7E40. [Page retirement and reuse](bench/WIFI.md#retiring-a-page-in-qemu) passed in QEMU only. On the Predator's remapper the radio's page was [retired and reused](bench/WIFI.md#retiring-the-radios-page-on-the-predator) after a refused read. Every probe was a read. The radio then ran its INIT firmware inside seven pages and [answered ALIVE](bench/WIFI.md#the-firmwares-alive-message). The firmware stop was acknowledged twice. The firmware [answered one read-only command](bench/WIFI.md#the-first-command), and the remapper refused its write to a read-only page in an earlier build. [Calibration and runtime setup](bench/WIFI.md#applying-calibration) passed on the USB dashboard. [Direct association](bench/WIFI.md#direct-association) passed. The [authorization trial](bench/WIFI.md#wpa2-authorization) passed twice after restart. The [linked transfers](bench/WIFI.md#eight-objects-on-one-association) returned eight 16 KiB objects intact on one association. A [resident station](bench/results/WIFI-INIT.md#resident-station) kept the dashboard running through 641 round trips. Check physical input and Bluetooth recovery during a link failure. |
+| Native Wi-Fi | [Predator 8086:A370](bench/WIFI.md#predator-bring-up) answered register reads. The ThinkPad reported 8086:7E40. [Page retirement and reuse](bench/WIFI.md#retiring-a-page-in-qemu) passed in QEMU only. On the Predator's remapper the radio's page was [retired and reused](bench/WIFI.md#retiring-the-radios-page-on-the-predator) after a refused read. Every probe was a read. The radio then ran its INIT firmware inside seven pages and [answered ALIVE](bench/WIFI.md#the-firmwares-alive-message). The firmware stop was acknowledged twice. The firmware [answered one read-only command](bench/WIFI.md#the-first-command), and the remapper refused its write to a read-only page in an earlier build. [Calibration and runtime setup](bench/WIFI.md#applying-calibration) passed on the USB dashboard. [Direct association](bench/WIFI.md#direct-association) passed. The [authorization trial](bench/WIFI.md#wpa2-authorization) passed twice after restart. The [linked transfers](bench/WIFI.md#eight-objects-on-one-association) returned eight 16 KiB objects intact on one association. The [USB station](bench/results/WIFI-INIT.md#usb-station-on-the-predator) processed local input during a 1,537-object session. Check input and Bluetooth recovery during a link failure. |
 | Containment | Exercise multiple cores, independent timer recovery and device ownership. Account for firmware and DMA before admitting untrusted workloads. |
 | User environment | Add an x86-64 relay and syscall path before attempting native BusyBox. The existing Unix supervisor still assumes RV64. |
 

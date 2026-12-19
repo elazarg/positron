@@ -159,20 +159,21 @@ The Predator verified all 47 blocks with a 312-byte request in 2.580 s
 after restart. The [service receiver](bench/results/DISPLAYS.md#dashboard-with-a-companion)
 keeps the generation 13 dashboard in the foreground while a signed
 station handles separate requests. The [latest catalog](bench/results/DISPLAYS.md#resident-station-on-usb)
-includes that station. In KVM and TCG, staging all nine programs for
-a session took 2,848 Bluetooth payload bytes, down from 31,992.
+includes that station. On the Predator, KVM and TCG, staging all nine
+programs took 2,848 Bluetooth payload bytes, down from 31,992.
 The boot path uses 3,995 of 4,000 lines. The largest
 experimental handoff measures 6,454 lines including the station.
 
-The [resident station](bench/results/WIFI-INIT.md#resident-station)
-connected on all three starts of the final driver on one Predator boot
-with the previous catalog. A physical boot of the updated stick is due.
-The laptops verified 773 generated 16 KiB objects in both directions.
-Payload averaged 4.08 Mbit/s during batches and 1.32 Mbit/s including
-idle time on the station. A short request took 3.65 ms at the median.
-The longest run kept the station open for 86 seconds. Bluetooth still
-carries control. The [test procedure](bench/WIFI.md#resident-station)
-ends by stopping the radio and removing the temporary group.
+The [Predator booted the updated SanDisk](bench/results/WIFI-INIT.md#usb-station-on-the-predator)
+and connected on all five starts. The first verified round trip took
+40.46 s at the median from launching the command with the group ready.
+The two laptops verified 2,376 generated 16 KiB objects in both directions.
+Payload averaged 4.72 Mbit/s during batches and 1.99 Mbit/s including
+station idle time. A short request took 4.02 ms at the median.
+During the 150-second session the dashboard processed view switches and
+touchpad reports while data moved. Bluetooth carries control. The
+[test procedure](bench/WIFI.md#resident-station) ends by stopping the
+radio and removing the temporary group.
 
 The Predator runs the x86 loader on real hardware. The RISC-V gate runs
 in QEMU. A read-only observer now applies the RISC-V experiments' journal

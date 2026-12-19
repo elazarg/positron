@@ -4,13 +4,14 @@
 
 **The Predator now handles repeated Wi-Fi requests while its generation
 13 dashboard keeps running.** The [resident station](#resident-station)
-completed ten batches of 1 MiB each way and another 16 KiB round trip
-on one association. Each batch comprises 64 separately verified test
-objects. Two other runs resumed transfers after 21 seconds idle.
-These three runs of the final build verified 773 objects at 4.08 Mbit/s
-of combined payload during batches. The [hardware record](results/WIFI-INIT.md#resident-station)
-includes two earlier failures to hear the group, shutdown checks and
-timings. Bluetooth carries operator commands and results. After the
+connected five times on the [updated USB boot](results/WIFI-INIT.md#usb-station-on-the-predator).
+Both laptops verified 2,376 generated 16 KiB objects at 4.72 Mbit/s
+of combined payload during batches. The longest run included 24
+full batches of 64 objects each way on one association. The dashboard
+processed view switches and touchpad reports during transfers.
+Three automatic runs resumed after 21 seconds idle. The [earlier
+hardware record](results/WIFI-INIT.md#resident-station) includes two
+failures to hear the group. Bluetooth carries commands and results. After the
 operator stopped the station, the Predator confirmed radio reset and
 the ThinkPad removed its temporary group.
 
@@ -412,7 +413,8 @@ uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_cache --s
 ```
 
 Check `build.receiver`, `initial_matches` and `whole_verified`. The
-[USB guest results](results/DISPLAYS.md#resident-station-on-usb) show
+[USB guest results](results/DISPLAYS.md#resident-station-on-usb) and
+[Predator boot](results/WIFI-INIT.md#usb-station-on-the-predator) show
 47 initial matches, no sent blocks and the expected whole-file digest.
 The one signed manifest used 312 upload bytes. This operation hashes
 RAM and leaves the NIC alone. A partial result on the Predator can be
@@ -425,7 +427,7 @@ The [catalog](../tools/usb_programs.py) supplies 27 fixed program bodies.
 the controller sent to stage it, before BLE framing. Each load cycle
 also records the initial translation guard. The [nine-program rehearsal](results/WIFI-INIT.md#usb-program-staging)
 checks both cycles of a transfer. The ordinary radio commands are
-unchanged. The [Predator measurements](results/WIFI-INIT.md#resident-station)
+unchanged. The [Predator measurements](results/WIFI-INIT.md#usb-station-on-the-predator)
 separate the cache check from radio startup.
 
 ### Resuming a firmware transfer
@@ -1987,16 +1989,17 @@ The ring layout follows Linux v6.12 iwlwifi's
 [receive credits](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/pcie/rx.c#L1419-L1423)
 and [transmit handling](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/pcie/tx.c#L1915-L1959).
 The [time event](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/fw/api/time-event.h#L189)
-uses 1,024 microsecond units. The controller uploads this station in
-full so it can change independently of the boot image.
+uses 1,024 microsecond units. A station that differs from the catalog
+uses a full signed upload.
 
 To check the station without a physical radio, run the following.
 
 ```sh
-python3 -m unittest tests.test_wifi_service tests.test_wifi_board tests.test_wifi_direct tests.test_wifi_linked
+python3 -m unittest tests.test_wifi_service tests.test_wifi_startup tests.test_wifi_board tests.test_wifi_direct tests.test_wifi_linked
 python3 -m bench.wifi_load --resident --dashboard preload --accel kvm --progress
 python3 -m bench.wifi_load --resident --dashboard preload --accel tcg --progress
 python3 -m bench.wifi_rates bench/results/x86-touch/wifi-service-physical.json
+python3 -m bench.wifi_rates bench/results/x86-touch/wifi-station-usb-physical.json
 ```
 
 The [USB guest runs](results/x86-touch/wifi-station-usb-guests.json)
@@ -2006,4 +2009,59 @@ checks local input and cancellation on both accelerators. The
 [in-memory test](../tests/test_wifi_service.py) runs the real station,
 controller and echo endpoint with a simulated association, clock,
 queues, dashboard windows and device replies. Only the
-[physical runs](results/WIFI-INIT.md#resident-station) measure the radio.
+[physical runs](results/WIFI-INIT.md#usb-station-on-the-predator) measure the radio.
+
+### Timing and local input
+
+For the [USB measurements](results/WIFI-INIT.md#usb-station-on-the-predator)
+start the group, control and authorization as above. Time three
+automatic runs separately. Start the clock just before launching the
+command. Read each flushed progress line as it arrives. For example,
+save this script outside the checkout and pass the usual `uv run`
+command and its arguments after the script name. Keep stdout and
+stderr separate. The script prints elapsed milliseconds and progress
+labels to stderr and leaves the controller's JSON on stdout.
+
+```python
+import json
+import subprocess
+import sys
+import time
+
+start = time.monotonic_ns()
+with subprocess.Popen(sys.argv[1:], stderr=subprocess.PIPE) as process:
+    for line in process.stderr:
+        ms = (time.monotonic_ns() - start) / 1e6
+        if line.startswith(b"{"):
+            print(round(ms, 3), next(iter(json.loads(line))), file=sys.stderr, flush=True)
+        else:
+            sys.stderr.buffer.write(line)
+    code = process.wait()
+    print(round((time.monotonic_ns() - start) / 1e6, 3), "exit", code, file=sys.stderr)
+    sys.exit(code)
+```
+
+Compare the first `station` and `batch` lines only for automatic runs.
+The first batch contains one object. Include the five calibration
+uploads and four runtime uploads in the staging total. Keep the
+startup clock separate from the station's internal batch timer and
+the time to boot, provision and open the group.
+
+For the input check use `--resident --interactive --progress` as above.
+Have the person at the Predator ready before starting. Enter `status`,
+then `send 1`. Wait for the live Wi-Fi card update. Enter `send 64`
+and **signal the person to start at the first `input_sample` line**.
+Ask them to alternate views with Tab and move a finger on the touchpad.
+Keep sending full batches through 24 in total. Signal them to stop
+before leaving the station. Check `status` for 1,537 receipts and enter
+`stop`. Stop the group and complete the shutdown checks above.
+
+With these two options the controller reads dashboard pages 19 and 18
+between reads of station page 41. Only readings bracketed by the
+same busy command appear in `input_samples`. No text, coordinates or
+contact data enter the log. The [replay](wifi_startup.py) compares
+consecutive samples inside the same batch only when another object
+finished between them. It never counts input during the pauses between
+commands. Each page remembers its latest native draw time. A single
+switch with one changed time identifies a redraw. These measurements
+cannot establish end-to-end input latency.
