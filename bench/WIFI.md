@@ -2,11 +2,21 @@
 
 ## Current status and immediate goal
 
-**The Predator and ThinkPad exchanged eight 16 KiB objects in both
-directions on one Wi-Fi association.** The [linked test](#eight-objects-on-one-association)
-uses a private group with no router. The [hardware record](results/WIFI-INIT.md#eight-objects-on-one-association)
-separates the active series from setup. The radio resets after the
-series. Bluetooth remains the control link.
+**The Predator now handles repeated Wi-Fi requests while its generation
+13 dashboard keeps running.** The [resident station](#resident-station)
+completed ten batches of 1 MiB each way and another 16 KiB round trip
+on one association. Each batch comprises 64 separately verified test
+objects. Two other runs resumed transfers after 21 seconds idle.
+These three runs of the final build verified 773 objects at 4.08 Mbit/s
+of combined payload during batches. The [hardware record](results/WIFI-INIT.md#resident-station)
+includes two earlier failures to hear the group, shutdown checks and
+timings. Bluetooth carries operator commands and results. After the
+operator stopped the station, the Predator confirmed radio reset and
+the ThinkPad removed its temporary group.
+
+The earlier [linked test](#eight-objects-on-one-association) returned
+eight 16 KiB objects in a single call. Both tests use a private group
+with no router.
 
 After a [restart](results/WIFI-INIT.md#calibration-after-restart) the
 Predator confirmed a local stop during calibration. It then completed
@@ -31,13 +41,16 @@ paging, antenna selection, each record and PHY configuration. Two
 coexistence, read the world profile and reset the device. Press **6**
 for the latest report. Bluetooth remains the control path.
 
-**18 December 2026. The [dedicated USB build](#starting-from-the-dedicated-usb)
-uses receiver `8907c3e8ad5fe200`.** The Wi-Fi runner identifies the receiver
-and the confirmed dashboard independently. It also supports the
+**19 December 2026. The [dedicated USB build](#starting-from-the-dedicated-usb)
+uses receiver `7e2b1c8d6f59557d`.** The Wi-Fi runner identifies the receiver
+and the confirmed dashboard independently. The [resident station](#resident-station)
+requires this receiver. Ordinary trials still work on the
+[first preloaded receiver](results/DISPLAYS.md#one-stick-for-both-laptops)
+`8907c3e8ad5fe200`, the
 [earlier Predator boot](results/DISPLAYS.md#dashboard-on-the-predator)
 `5a7f0298b0a05c99`, the [Bluetooth pairing build](results/DISPLAYS.md#bluetooth-pairing-on-the-dashboard)
 `4d7a70558da4c8e2` and the original receiver `972b8c7e5cd34114`.
-All four support the same generation 13 dashboard and signed trials.
+All five support the same generation 13 dashboard and signed trials.
 Group enrollment requires a USB dashboard receiver. During bring-up the runner
 [reports the source count](results/WIFI-INIT.md#receiver-compatibility)
 even when it exceeds 4,000. Each program must fit its 32 KiB bank.
@@ -56,7 +69,7 @@ That receiver lost its RAM copy on reboot. Use the
 an existing boot.
 
 **Done in QEMU — a replacement can take over a retired driver's page.**
-The receiver gives a rolled-back driver no exit call. The
+An ordinary trial gets no exit call at rollback. The
 [next program](#retiring-a-page-in-qemu) therefore does the work from
 a record the driver left in RAM. All three criteria held under both
 KVM and TCG.
@@ -403,13 +416,14 @@ RAM and leaves the NIC alone. A partial result on the Predator can be
 resumed by removing `--limit 0`. Verify the final digest before using
 the radio. The native ThinkPad profile leaves this Predator cache empty.
 
-The [catalog](../tools/usb_programs.py) supplies 25 fixed program bodies.
+The [catalog](../tools/usb_programs.py) supplies 26 fixed program bodies.
 `staging` is `usb` for a matching body and `full` for ordinary transfer.
 `bytes` counts the complete signed release. `upload_bytes` counts what
 the controller sent to stage it, before BLE framing. Each load cycle
 also records the initial translation guard. The [nine-program rehearsal](results/WIFI-INIT.md#usb-program-staging)
 checks both cycles of a transfer. The ordinary radio commands are
-unchanged. Physical cache and time measurements are pending.
+unchanged. The [Predator measurements](results/WIFI-INIT.md#resident-station)
+separate the cache check from radio startup.
 
 ### Resuming a firmware transfer
 
@@ -1114,6 +1128,15 @@ and a zero page at 436 for five unused tail slots. After a confirmed
 DMA stop the driver reverses the move and hashes the whole file.
 An interrupted move can leave an invalid cache. Check shutdown before
 using the [resumable transfer](#resuming-a-firmware-transfer).
+
+Version 72 needs a writable working copy once it marks the MAC as
+associated. It compares the cached file against the original in the
+receiver's read-only bundle before setup. It then copies the 59 data
+pages to aligned scratch space within the cache and allows writeback
+only there among the paging inputs. After an acknowledged stop, it
+counts changes and restores the original cache range from the bundle.
+Require `load.paging.restored` and a fresh cache check after the test.
+See the [observed write](results/WIFI-INIT.md#firmware-paging-writeback).
 
 ### Applying calibration
 
@@ -1860,8 +1883,8 @@ uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_load --se
    interface removal, uplink continuity and Predator erasure status 2.
    Recheck the cache and dashboard after disconnect.
 
-Version 71 uses the ordinary signed upload on the installed receiver.
-The eight other stages use its existing catalog. The station submits
+Version 71 used the ordinary signed upload on the first preloaded receiver.
+The current receiver has all nine bodies in its catalog. The station submits
 at most 224 commands across seven descriptor pages and posts at most
 504 receive entries. It waits up to 250 ms for each data exchange.
 After 2.6 seconds from station setup it stops submitting data and
@@ -1878,3 +1901,101 @@ rates cover one directional 16 KiB transfer at a time.
 Rehearse without a radio with `python3 -m bench.wifi_load --linked --dashboard preload --accel kvm --progress`
 and repeat with `--accel tcg`. Run `python3 -m unittest tests.test_wifi_linked tests.test_wifi_board tests.test_wifi_direct`
 to check the peer, report validation and native queue boundaries.
+
+### Resident station
+
+This test keeps a single Predator association with the ThinkPad across
+independent Bluetooth commands. Version 72 runs in the second bank
+alongside the generation 13 dashboard. It still exchanges generated
+16 KiB objects with the paired echo service. Each object has a fresh
+challenge, digest check on the Predator, byte comparison on the
+ThinkPad and authenticated receipt. There is no router, Internet
+service, file installation or general IP interface here.
+
+1. Follow [USB startup](#starting-from-the-dedicated-usb) and require
+   receiver `7e2b1c8d6f59557d`, generation 13 and 47 matching blocks.
+   Open [one echo group](#application-message-and-file-transfer) on the
+   ThinkPad. Wait for the group and keep that terminal open.
+2. From a second terminal run the [control and authorization](#eight-objects-on-one-association).
+   Require zero transmissions in the control, authorization on both
+   laptops and clean shutdown on both runs. Keep the dashboard in focus
+   during setup and shutdown. Then run the station.
+
+```sh
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_load --session "$session" --resident --progress
+```
+
+3. The controller requests one object, posts a Wi-Fi edit and requests
+   64 more. It leaves the station idle for 21 seconds before requesting
+   one last object on the same association. Require stage 11, three
+   commands and 66 matching receipts on both laptops. Require completed
+   transmit and receive ring wraps, advancing dashboard windows, no
+   device faults and an acknowledged stop with translation off. Check
+   `load.join.passed` even if the controller exits normally.
+4. For operator-selected batches, add `--interactive`. At the prompt
+   use `send 1` through `send 64`, `status` and `stop`. Status reads
+   never start a transfer. A batch completes or fails before the next
+   command. The group enrollment expires after one hour. The station
+   will accept at most 4,096 objects. Stop the station before closing
+   its terminal. Then type `stop` at the owner terminal. Confirm group
+   cleanup, uplink continuity and erasure status 2. Finally reconnect
+   and verify the firmware cache and dashboard.
+5. Ctrl+Alt+Del takes local control. Bluetooth disconnect also cancels
+   the companion. Both request a local stop. If the operator misses
+   the result, verify the stop before releasing any memory. The
+   [off switch](#checking-the-dma-stop) refuses an unconfirmed stop.
+   The last card is a time-stamped report, which can be stale.
+
+To repeat the longer measurement, start this command while the owner
+is still running. Enter `status`, then `send 64` ten times, waiting
+for a new prompt after each batch. Finish with `send 1`, `status`
+and `stop`. Check that the final status shows 641 completed objects
+before stopping the owner. The command writes progress to stderr and
+the full result to stdout after shutdown.
+
+```sh
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_load --session "$session" --resident --interactive --progress
+```
+
+The [station](wifi_service.h) reuses a 256-slot transmit ring and a
+512-entry receive ring. [Two groups of eight](wifi_receive.h) alternate
+so the radio can still receive while the driver replenishes a group.
+One turn checks at most eight receive buffers
+and submits at most one group of three blocks. An incomplete receipt
+can request missing blocks. A missing transmit completion ends the
+test without reusing the buffer. The [operator](wifi_service.py)
+writes action 32768 with a two-byte little-endian object count.
+Page 41 contains 24 counters and status words. Pages 42–49 contain up
+to eight timing triples each for the latest batch. Page 50 reports
+the MAC update and expiry of the initial association interval. Page 51
+reports the checked firmware copy and counts pages and bytes that
+changed in the paging area. Page 52 gives the beacon count, transmit
+completions, successes, retry count, last index, status, next sequence,
+unconfirmed transmissions and repeated challenges. A zero status
+requires an exact completion before buffer reuse and independent
+verification of delivery. Page 27 stops the radio and records the state.
+The second bank cannot be confirmed or replaced while it serves the dashboard.
+
+The ring layout follows Linux v6.12 iwlwifi's
+[receive credits](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/pcie/rx.c#L1419-L1423)
+and [transmit handling](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/pcie/tx.c#L1915-L1959).
+The [time event](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/fw/api/time-event.h#L189)
+uses 1,024 microsecond units. The controller uploads this station in
+full so it can change independently of the boot image.
+
+To check the station without a physical radio, run the following.
+
+```sh
+python3 -m unittest tests.test_wifi_service tests.test_wifi_board tests.test_wifi_direct tests.test_wifi_linked
+python3 -m bench.wifi_load --resident --dashboard preload --accel kvm --progress
+python3 -m bench.wifi_load --resident --dashboard preload --accel tcg --progress
+python3 -m bench.wifi_rates bench/results/x86-touch/wifi-service-physical.json
+```
+
+The [guest runs](results/x86-touch/wifi-service-guests.json) check that
+the station remains idle without its radio. The [companion test](results/DISPLAYS.md#dashboard-with-a-companion)
+checks local input and cancellation on both accelerators. The
+[in-memory test](../tests/test_wifi_service.py) runs the real station,
+controller and echo endpoint with a simulated association, clock,
+queues, dashboard windows and device replies. Only the
+[physical runs](results/WIFI-INIT.md#resident-station) measure the radio.

@@ -149,7 +149,7 @@ def provisioned(root, files):
 
 
 def previous_receivers():
-    return {
+    return {json.loads(usb_programs.FIRST_MANIFEST.read_text())["efi_sha256"]} | {
         json.loads((usb_programs.MANIFEST.parent / name).read_text())["build"][
             "efi_sha256"
         ]

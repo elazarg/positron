@@ -59,6 +59,11 @@ twice. A later [application exchange](../../bench/results/WIFI-INIT.md#applicati
 carried a verified reply and a checked 16 KiB object in both directions.
 The [linked trial](../../bench/results/WIFI-INIT.md#eight-objects-on-one-association)
 keeps that connection for eight objects and stops the radio at the end.
+The [resident station](../../bench/results/WIFI-INIT.md#resident-station)
+keeps one connection through independent requests, an idle interval
+and repeated reuse of both queues while the dashboard advances. It has
+returned ten 1 MiB batches on one association. Each batch checks 64
+separate 16 KiB objects. Bluetooth still carries the control requests.
 A verified power-off repeat is still due.
 
 1. **Prove the peer first.** Try a temporary 2.4 GHz
@@ -82,7 +87,7 @@ A verified power-off repeat is still due.
    from a read-only catalog. The hardware check confirmed the initial
    whole-file digest without sending any blocks. Measure cold startup separately
    from repeated [trial uploads](../../bench/results/WIFI-INIT.md#usb-program-staging).
-   The largest Wi-Fi handoff measures 5,996 lines against 3,983 for boot.
+   The largest Wi-Fi handoff measures 6,454 lines against 3,995 for boot.
    Keep reporting this cost while developing the link.
 3. **Prove recovery before letting the radio move data.** The
    [Predator survey](../../bench/WIFI.md#placing-every-function) placed
@@ -137,9 +142,11 @@ A verified power-off repeat is still due.
    confidential session keys before sending user files or secrets.
    Keep signing native releases separate from authorizing traffic.
 6. **Make it fast and recoverable.** The first 16 KiB test uses numbered
-   chunks, receipt bitmaps and a whole-object hash. Eight objects now
-   share one association. Check throughput, latency and input during
-   a sustained transfer, including when the peer drops out. Keep control
+   chunks, receipt bitmaps and a whole-object hash. The station has
+   [measured batch rates and request latency](../../bench/results/WIFI-INIT.md#resident-station).
+   Next check one 1 MiB object with a single digest and a single
+   receipt. Measure physical input during a sustained transfer, including
+   when the peer drops out. Keep control
    requests serialized across both links with a single receipt. Lose
    the Wi-Fi reply after a commit, recover its receipt over Bluetooth,
    then resume the transfer without reapplying the effect. Ctrl+Alt+Del

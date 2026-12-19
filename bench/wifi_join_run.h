@@ -1,3 +1,15 @@
+#if RESIDENT
+/* Verify the complete descriptor before making it visible to firmware. */
+static int associate_mac(void) {
+    if (!association.period || !phy_ready() || link_test.ended) return 34;
+    if (phy_descriptor(27)!=0x1b0028 || p[7][0]!=(148ull<<32|0x1b0128)) return 35;
+    association.sent=1;
+    csr[0x460/4]=28;
+    int rc=phy_receive(0x1b0028);
+    if (rc) return rc;
+    return association.acknowledged && !link_test.ended ? 0 : 35;
+}
+#endif
 static void try_group(void) {
     link_test.stage=1;
     if (profile.stage!=3 || profile.faults || profile.error ||
@@ -47,7 +59,7 @@ static void try_group(void) {
     for (u32 step=1;step<=2 && !link_test.error && !link_test.control;step++) {
         if (!phy_ready() || !link_test.started || !link_test.matched ||
             link_test.ended || !link_test.power || (step==2 && link_test.auth!=1) ||
-            ticks()-start>650*tick) { link_test.error=12; break; }
+            ticks()-start>JOIN_BY_MS*tick) { link_test.error=12; break; }
         link_test.stage=3+step;
         scheduling.before=(ticks()-start)*1000/tick;
         join_descriptor(step);
@@ -64,7 +76,10 @@ static void try_group(void) {
         if (!link_test.error) link_test.stage=7;
 #if MESSAGE
         if (!link_test.error) {
-#if LINKED
+#if RESIDENT
+            link_test.error=associate_mac();
+            if (!link_test.error) service_open();
+#elif LINKED
             link_test.error=linked_transfers(start);
 #else
             link_test.error=exchange_message(start);

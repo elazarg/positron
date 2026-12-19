@@ -99,6 +99,10 @@ def rates(record):
         and record["cleanup"]["temporary_directory_removed"],
         "Incomplete session",
     )
+    if any(row["mode"] == "resident" for row in record["runs"]):
+        from bench import wifi_service_rates
+
+        return {"resident": wifi_service_rates.rates(record)}
     if any(row["mode"] == "linked" for row in record["runs"]):
         return {"linked": linked_rates(record)}
     runs = [r for r in record["runs"] if r["mode"] in join.SINGLE_TRANSFERS]

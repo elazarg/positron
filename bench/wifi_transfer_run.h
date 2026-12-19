@@ -20,7 +20,12 @@ static u32 prepare_window(u32 step) {
 #endif
 static int transfer_send(u64 start,u32 kind,u32 index) {
     if (link_test.tx>=SEND_END || link_test.tx!=link_test.tx_done ||
-        link_test.tx_status!=1 || !phy_ready() || link_test.ended ||
+#if RESIDENT
+        (link_test.tx_status!=1 && !unconfirmed()) ||
+#else
+        link_test.tx_status!=1 ||
+#endif
+        !phy_ready() || link_test.ended ||
         ticks()-start>DATA_MS*tick) return 25;
     if (kind==BACK && (!transfer.checked || index>=PARTS)) return 26;
     object.kind=kind;
@@ -38,6 +43,11 @@ static int transfer_send(u64 start,u32 kind,u32 index) {
 #endif
     link_test.tx=step;
     link_test.tx_status=0;
+#if RESIDENT
+    csr[0x460/4]=(5u<<8)|(step&255);
+    return 0;
+}
+#else
     csr[0x460/4]=(5u<<8)|step;
     int rc=phy_receive(0);
     if (rc==5 && link_test.tx_done==step && link_test.tx_status==1) {
@@ -76,3 +86,4 @@ static int round_trip(u64 start) {
     transfer.up_us=(ticks()-then)*1000/tick;
     return 0;
 }
+#endif

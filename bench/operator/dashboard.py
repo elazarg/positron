@@ -37,18 +37,31 @@ def packet(key, intent):
     return ble.encode(key, intent["base_revision"], 12, 9, body)
 
 
-async def sample(op, release, *, receivers=(touch_observer.SOURCE,)):
+async def sample(op, release, *, receivers=(touch_observer.SOURCE,), companion=None):
     """Only SYNC reads. Reject a snapshot spanning a second writer's action."""
-    if await touch.identify(op) not in receivers:
+    receiver = await touch.identify(op)
+    if receiver not in receivers:
         raise ValueError("Unexpected boot image")
     initial = op.state
     runtime = await touch.revision(op)
+    # Only the service receiver can keep a confirmed generation 13 in
+    # the foreground. Match the specific signed service at both reads.
+    if companion is not None and (
+        receiver != touch_observer.PRELOAD_SOURCE
+        or runtime["trial"] != 2
+        or runtime["staged"]
+        or not runtime["enabled"]
+        or (runtime["generation"], runtime["digest"]) != companion
+    ):
+        raise ValueError("Expected the active dashboard companion")
     automatic = release is None
     if automatic:
-        release = runtime["generation"]
+        release = 13 if companion is not None else runtime["generation"]
         if release not in (12, 13):
             raise ValueError("Expected generation 12 or 13")
-    if (
+    if companion is not None and release != 13:
+        raise ValueError("Expected the generation 13 foreground")
+    if companion is None and (
         runtime["generation"] != release
         or runtime["digest"] != RELEASES[release]
         or runtime["trial"]

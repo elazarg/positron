@@ -368,8 +368,9 @@ current peer data and signs the actual program before enabling translation.
 A receive buffer can contain several firmware messages. Drain all frames
 before reposting the buffer. Keep calibration records outside the radio's
 DMA mappings across the reset between INIT and runtime. The [runtime trial](bench/WIFI.md#runtime-paging)
-temporarily aligns the cached firmware for read-only paging and restores
-the file only after a confirmed stop. Its hash checks the reversal.
+temporarily aligns the cached firmware for read-only paging. A resident
+station additionally needs writable paging data. The original in the
+boot image, CSS and padding stay outside the writable mappings.
 Runtime configuration uses only the records collected in this cycle.
 The [radio profile](bench/WIFI.md#current-radio-profile) comes from
 the Predator's running firmware. Keep the controller's own connection
@@ -457,13 +458,48 @@ starting the next object. The peer accepts at most eight distinct
 challenges on this station. The station limits both time and queue
 space, requests a local radio stop on exit and reports the timing
 of each exchange in a single page. The synchronous call delays local
-input. A resident service will need to yield between bounded operations
-and handle cancellation even if its controller disappears.
+input.
 
-A lost Bluetooth reply must not leave the final calibration, key
-exchange or application trial waiting for the operator to request a
-stop. In these steps the signed program requests the radio stop locally
-before reporting.
+The [resident station](bench/WIFI.md#resident-station) uses a separate
+activation path in [the receiver](gate/x86/touch/transition.h). On a
+confirmed generation 13, update 65531 asks the signed entry point to
+accept the `SVC1` role. The receiver records trial state 2 only on an
+exact acknowledgement. The prior dashboard owns local input, actions
+below 32768 and its display reports. The companion gets actions at or
+above 32768, the version report and pages 24 and up. Each gets one
+turn in the polling loop. No third program can stage or confirm while
+the companion occupies the second bank. An ordinary trial still has a
+20-second deadline and receives no exit call.
+
+The operator checks the exact receiver, foreground and signed service
+before using the shared connection. [Progress](bench/operator/progress.py)
+can edit the Wi-Fi card while that companion runs. One operator serializes
+edits, data requests and readbacks. Reading a counter never repeats a
+request. Rollback, local takeover and link loss call the companion's
+pause operation once before returning the bank. This is cooperative
+scheduling of trusted code. A stalled callback can still stall the machine.
+
+After synchronous setup, [the station](bench/wifi_service.h) processes
+at most eight receive buffers and submits at most three commands in a
+turn. Reuse a transmit slot only after completion. The
+[receive queue](bench/wifi_receive.h) alternates two groups of eight
+buffers, reposting a group only after consuming all eight. The 256 transmit slots and 512
+receive entries wrap independently of the packet numbers. Scratch page
+438 supplies the last 32 transmit descriptors, read-only for the radio.
+The station compares the full firmware cache to the receiver's immutable
+copy before loading it. After runtime startup it uses the first eight
+cache pages as the second receive group and 59 other pages as firmware
+paging data. After a confirmed stop it restores both areas from the
+immutable copy and rechecks the whole digest. The radio never has a
+mapping to that copy.
+The station keeps the one-object staging area and returns timings for
+the latest batch. A local stop runs on explicit close, a device error,
+expiry or cancellation. The controller must check the acknowledgement
+before the separate translation switch can release the mappings.
+
+In an exclusive trial a lost Bluetooth reply must not leave the final
+calibration, key exchange or application test waiting for the operator
+to request a stop. The signed program requests the stop before reporting.
 Every runtime trial starts with the same [calibration](bench/WIFI.md#continuing-init).
 The last calibration reply includes the stop result. The operator can
 request a separate stop if the reply is missing. A negative acknowledgement
@@ -737,8 +773,9 @@ at offset 65532 with the 312-byte signed header and a template-specific
 public binding of 0, 40, 48 or 56 bytes. The [stage operation](gate/x86/touch/preload.h)
 requires an empty, enabled staging area outside a trial. It checks the
 indexed body and binding bounds and copies into the ordinary stage buffer.
-Only the separate activation at 65535 can start a program. It checks
-the signature and the digest of the full reconstructed body. Abort,
+Activation is separate. Offset 65535 starts an exclusive trial. The service
+receiver also supports offset 65531 for a companion. Both check the
+signature and the digest of the full reconstructed body. Abort,
 timeout and rollback use the existing transition path. Unknown releases
 and older receivers use ordinary uploads. The USB stores no group
 session or signing key. A new owner signature is still required for each
@@ -747,9 +784,9 @@ bound release.
 The [link step](tools/touch_receiver.py) fills the session's original
 text slot and compares the service addresses with the archived receiver.
 The boot count includes the staging logic, header replacement and slot
-assembly. The 218,706-byte data catalog has 25 inactive programs.
-Each Wi-Fi handoff adds its trial sources and headers to the 3,983 boot
-lines. The largest measured handoff is 5,996 lines. The limit applies to
+assembly. The 243,804-byte data catalog has 26 inactive programs.
+Each Wi-Fi handoff adds its trial sources and headers to the 3,995 boot
+lines. The largest measured handoff is 6,454 lines. The limit applies to
 the boot path. The handoff count covers the code used for that trial.
 
 The [dashboard receiver](gate/x86/touch/README.md#pair-on-the-dashboard)

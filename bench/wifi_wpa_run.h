@@ -15,7 +15,7 @@ static int finish_keys(u64 start) {
                 if (rc) return rc;
             }
         }
-        if (!phy_ready() || link_test.ended || ticks()-start>750*tick ||
+        if (!phy_ready() || link_test.ended || ticks()-start>KEYS_BY_MS*tick ||
             (step==3 && !wpa.first) || (step==4 && (!wpa.pair_status || !wpa.group_status)))
             return 21;
         join_descriptor(step);

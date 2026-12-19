@@ -39,14 +39,29 @@ static int invited(void) {
 static void set_address(volatile u32 *b,const u8 *address) {
     for (u32 i=0;i<6;i++) ((volatile u8 *)b)[i]=address[i];
 }
+#if RESIDENT
+#include "wifi_associated.h"
+#endif
+/* The group owner shares its radio with the uplink. Allow ten full
+ * beacon periods and leave time for both management replies and keys. */
+enum {
+    PROTECT_TU=RESIDENT ? 1800 : LINKED ? 2800 : 850,
+    BEACON_WAIT_MS=RESIDENT ? 1100 : 300,
+    JOIN_BY_MS=RESIDENT ? 1450 : 650, KEYS_BY_MS=RESIDENT ? 1650 : 750
+};
+_Static_assert(BEACON_WAIT_MS<JOIN_BY_MS && JOIN_BY_MS<KEYS_BY_MS &&
+               KEYS_BY_MS*1000<PROTECT_TU*1024,"association interval");
 static u32 join_command(volatile u32 *b,u32 n,u32 *size) {
     if (n==16) return aux_command(b,16,size);
     if (n==17) return station_command(b,16,size);
-    if (n==18) {
+    if (n==18 || (RESIDENT && n==27)) {
         u32 id=station_command(b,17,size);
         set_address(b+4,local);
         set_address(b+6,owner);
         b[29]=100; /* beacon interval in TU, checked against our group */
+#if RESIDENT
+        if (n==27) mark_associated(b);
+#endif
         return id;
     }
     if (n==20) return station_command(b,18,size);
@@ -71,13 +86,19 @@ static u32 join_command(volatile u32 *b,u32 n,u32 *size) {
     b[1]=1;
     b[4]=200;
     b[6]=1;
-    b[7]=LINKED ? 2800 : 850;
+    b[7]=PROTECT_TU;
     b[8]=0x08030001; /* one immediate association interval with start/end */
     return 0x29;
 }
 
 static int join_reply(u32 h,const volatile u32 *d,u32 bytes) {
     switch (h) {
+#if RESIDENT
+    case 0x1b0028:
+        if (!association.sent || association.acknowledged) return 0;
+        association.acknowledged=1;
+        return 1;
+#endif
 #if WPA
     case 0x190017: case 0x1a0017:
         wpa.reply_bytes=bytes;
@@ -109,7 +130,12 @@ static int join_reply(u32 h,const volatile u32 *d,u32 bytes) {
 
 /* Check this group's own beacon. Only CCMP, one PSK suite, no
  * required management protection, and a fixed 20 MHz channel. */
+#if RESIDENT
+static int group_beacon(const volatile u8 *m,u32 length,u32 arrival) {
+    u32 tim=0;
+#else
 static int group_beacon(const volatile u8 *m,u32 length) {
+#endif
     if (length<36 || !(m[34]&1) || !(m[34]&16) || m[32]!=100 || m[33]) return 0;
     for (u32 i=4;i<10;i++) if (m[i]!=255) return 0;
     u32 flags=0;
@@ -127,6 +153,11 @@ static int group_beacon(const volatile u8 *m,u32 length) {
         } else if (id==3) {
             if ((flags&2) || size!=1 || m[i]!=1) return 0;
             flags|=2;
+#if RESIDENT
+        } else if (id==5) {
+            if (tim || size<4 || !m[i+1] || m[i]>=m[i+1]) return 0;
+            tim=i;
+#endif
         } else if (id==48) {
             if ((flags&4) || (size!=18 && size!=20) ||
                 !same_bytes(m+i,rsn_ie+2,18) || (size==20 && (m[i+18]&64))) return 0;
@@ -142,6 +173,10 @@ static int group_beacon(const volatile u8 *m,u32 length) {
         i+=size;
     }
     if (flags!=7) return 0;
+#if RESIDENT
+    if (!tim) return 0;
+    if (!association.sent) beacon_time(m,tim,arrival);
+#endif
 #if WPA
     /* Commit only a complete match. A rejected beacon must not leave
      * an extension behind for a later attempt without one. */
@@ -164,7 +199,14 @@ static void station_receive(const volatile u32 *d,u32 bytes) {
     if (!same_bytes(m+10,owner,6)) return;
     if (m[0]==0x80 && !(m[1]&0x47) && same_bytes(m+16,owner,6)) {
         link_test.seen=1;
+#if RESIDENT
+        if (group_beacon(m,len,d[9])) {
+            link_test.matched=1;
+            traffic.beacons++;
+        }
+#else
         if (group_beacon(m,len)) link_test.matched=1;
+#endif
         return;
     }
     if (!same_bytes(m+4,local,6) || len<30) return;
@@ -205,15 +247,33 @@ static int join_notice(u32 h,const volatile u32 *d,u32 bytes) {
     if ((h&0xfeff)==0xc1) station_receive(d,bytes);
     if ((h&0xfeff)==0x2a) {
         if (bytes!=24 || d[3] || d[2]!=event_id || !link_test.event) return 0;
+#if RESIDENT
+        if (d[4]&2 && association.acknowledged) {
+            association.interval_ended=1;
+            association.tx_at_end=link_test.tx;
+        } else
+#endif
         if (d[4]&2) link_test.ended=1;
         if ((d[4]&1) && d[5]) link_test.started=1;
     }
     if ((h&0xfeff)==0x1c) {
         link_test.tx_length=bytes;
         if (!link_test.tx || link_test.tx_done==link_test.tx || bytes!=44 ||
-            (d[0]&255)!=1 || ((h>>16)&0x7fff)!=0x500+(WINDOW ? link_test.tx_done : link_test.tx-1)) return 0;
+            (d[0]&255)!=1 || ((h>>16)&0x7fff)!=0x500+(RESIDENT ? (link_test.tx_done&255) : WINDOW ? link_test.tx_done : link_test.tx-1)) return 0;
         link_test.tx_status=d[9]&255;
         link_test.tx_done++;
+#if RESIDENT
+        traffic.completions++;
+        traffic.successes+=link_test.tx_status==1;
+        traffic.retries+=d[0]>>24;
+        traffic.queue_index=(h>>16)&255;
+        traffic.status=d[9]&65535;
+        traffic.ssn=d[10]&4095;
+        if (unconfirmed()) {
+            traffic.unconfirmed++;
+            return 1;
+        }
+#endif
 #if WINDOW
         /* Check each completion even when several were submitted together. */
         if (link_test.tx_status!=1) return 0;
@@ -240,7 +300,7 @@ static u32 management_body(u8 *b,u32 step) {
 /* The first twenty bytes include the write-back scratch field. Keep
  * them separate from the header and body as in iwlwifi pcie/tx.c. */
 static void join_descriptor(u32 step) {
-    u32 index=step-1;
+    u32 index=RESIDENT ? ((step-1)&255) : step-1;
     u64 addr=bus(CMD)+1024+256*index;
     u32 *c=(void *)((u8 *)p[EXTRA+CMD]+1024+(LINKED && step>5 ? 0 : index*256));
 #if TRANSFER
@@ -254,7 +314,9 @@ static void join_descriptor(u32 step) {
     }
 #endif
     u8 *m=(u8 *)(c+15);
-#if LINKED
+#if RESIDENT
+    u8 *d=(u8 *)p[tx_page(index)]+128*(index%32);
+#elif LINKED
     u8 *d=(u8 *)p[EXTRA+TFD+1+index/32]+128*(index%32);
 #else
     u8 *d=(u8 *)p[EXTRA+TFD+1]+128*index;

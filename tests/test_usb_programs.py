@@ -232,7 +232,7 @@ class Rehearsals(unittest.TestCase):
     def test_readback_and_candidate_profiles(self):
         root = usb_programs.MANIFEST.parent
         build = json.loads(usb_programs.MANIFEST.read_text())
-        results = json.loads((root / "dashboard-preload-usb.json").read_text())
+        results = json.loads((root / "dashboard-service-usb.json").read_text())
         stick = results["usb"]
         self.assertTrue(stick["read_only"] and stick["provisioning_matched"])
         self.assertEqual(stick["efi_files"], 1)
@@ -315,7 +315,8 @@ class Rehearsals(unittest.TestCase):
             )
             self.assertTrue(
                 all(
-                    p["staging"] == "usb" and p["build"]["receiver"] == RECEIVER
+                    p["staging"] == "usb"
+                    and p["build"]["receiver"] == touch_observer.FIRST_PRELOAD_SOURCE
                     for p in programs
                 )
             )

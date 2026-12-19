@@ -3,14 +3,20 @@
 #include "wifi_mac.h"
 enum { MESSAGE_BYTES=72 };
 #if LINKED
-/* Never wrap a transmit descriptor or reuse a packet number. Each object
- * is allowed its challenge plus 27 submissions, including retries. */
+/* Each object is allowed its challenge plus 27 submissions, including
+ * retries. Only the resident variant can wrap the descriptor ring. */
+#if RESIDENT
+#define DATA_MS 1200u
+static u32 first_challenge;
+#define SEND_END (first_challenge+27)
+#else
 enum { OBJECTS=8, SERIES_MS=2600, SEND_LIMIT=224 };
 _Static_assert(SEND_LIMIT==(COUNT-TFD-1)*32,"seven descriptor pages");
-static u32 challenge_step=5; /* Handshake entries 1..4 precede all object traffic. */
-#define CHALLENGE_STEP challenge_step
 #define SEND_END (challenge_step+27)
 #define DATA_MS SERIES_MS
+#endif
+static u32 challenge_step=5; /* Handshake entries 1..4 precede all object traffic. */
+#define CHALLENGE_STEP challenge_step
 #else
 #define CHALLENGE_STEP 5u
 #define SEND_END 32u
@@ -36,7 +42,7 @@ static void sign_message(const u8 *pmk) {
     copy(context+sizeof(label)+29,local,6);
     mac256(key,pmk,context,sizeof(context));
 #if TRANSFER
-    copy(challenge_data.request,(const u8 *)(LINKED ? "POS1FLOW" : "POS1TEST"),8);
+    copy(challenge_data.request,(const u8 *)(RESIDENT ? "POS1LIVE" : LINKED ? "POS1FLOW" : "POS1TEST"),8);
     start_transfer(key,challenge_data.request+8);
 #else
     copy(challenge_data.request,(const u8 *)"POS1PING",8);
@@ -58,7 +64,14 @@ static u32 message_body(u32 *c,u8 *m,u32 step) {
     copy(m+24,iv,8);
     copy(m+32,message_llc,8);
 #if TRANSFER
-    if (step>5) m[24]=step-4; /* one new PN per descriptor, including retries */
+#if RESIDENT
+    /* Descriptor indices wrap. The association-wide packet number never
+     * wraps. The object limit keeps it comfortably below 2^32. */
+    put(m+24,step-4);
+    put(m+28,(step-4)>>16);
+#else
+    if (step>5) m[24]=step-4;
+#endif
     if (step>CHALLENGE_STEP) {
         return 16+transfer_body(m+40);
     }

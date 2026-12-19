@@ -282,6 +282,7 @@ class TestObject:
 
 
 LINKED_OBJECTS = 8
+SERVICE_OBJECTS = 4096
 
 
 class Echo:
@@ -294,6 +295,7 @@ class Echo:
         self.port = port
         self.used = set()
         self.flow = None
+        self.label = None
         self.nonces = set()
         self.until = 0
         self.transfer = self.station = None
@@ -322,7 +324,9 @@ class Echo:
         if peer[:3] != (GROUP, LOCAL_TYPE, socket.PACKET_HOST):
             return
         station = peer[4]
-        linked = packet[:8] == b"POS1FLOW"
+        label = packet[:8]
+        resident = label == b"POS1LIVE"
+        linked = resident or label == b"POS1FLOW"
         continuing = self.transfer and station == self.station
         if continuing and not linked:
             for reply in self.transfer.reply(packet):
@@ -339,7 +343,8 @@ class Echo:
             if (
                 not self.flow
                 or not self.transfer.counts["verified"]
-                or len(self.nonces) >= LINKED_OBJECTS
+                or label != self.label
+                or len(self.nonces) >= (SERVICE_OBJECTS if resident else LINKED_OBJECTS)
                 or nonce in self.nonces
                 or time.monotonic() >= self.until
             ):
@@ -348,7 +353,7 @@ class Echo:
             return
         if (
             len(packet) != 72
-            or packet[:8] not in (b"POS1PING", b"POS1TEST", b"POS1FLOW")
+            or packet[:8] not in (b"POS1PING", b"POS1TEST", b"POS1FLOW", b"POS1LIVE")
             or len(station) != 6
             or station[0] != 2
             or station == self.owner
@@ -370,8 +375,11 @@ class Echo:
             self.flow = None
             self.nonces.clear()
             if linked:
-                self.until = time.monotonic() + 3
+                self.label = label
+                self.until = time.monotonic() + (3600 if resident else 3)
                 self.flow = {"started": 0, "verified": 0}
+                if resident:
+                    self.flow["resident"] = True
                 self.record.setdefault("flows", []).append(self.flow)
         if linked:
             self.nonces.add(nonce)

@@ -16,7 +16,13 @@ PRELOAD_OUTPUT = build.OUTPUT / "dashboard-preload"
 PAIRED_REV = "a1ec337b2e84bc7cb4589acdd37598b1066c613e"
 PAIRED_MANIFEST = touch_observer.MANIFEST.parent / "dashboard-pairing.json"
 PAIRED = ("touch/startup.c", "touch/pairing.c", "touch/challenge.c", "touch/bundle.S")
-STARTUP = (*PAIRED, "touch/preload.h", "touch/slot.S", "touch/transition.h")
+STARTUP = (
+    *PAIRED,
+    "touch/preload.h",
+    "touch/slot.S",
+    "touch/transition.h",
+    "touch/session.c",
+)
 DRIVER_SHA = "4f253b0303dc4710706c92fc796af4162c02a6bc9afd8ff967297ddaae9ad801"
 
 
@@ -125,8 +131,8 @@ def line_count(counts, *, preload=True):
         if base["sources"].get(name)
         != sha256((build.SOURCE / name).read_bytes()).hexdigest()
     )
-    # The new transition header replaces all 90 lines from db35776.
-    return base["lines"] - 90 + extra + mouse
+    # Both units replace the original receiver sources in this build.
+    return base["lines"] - 90 - 58 + extra + mouse
 
 
 def sources(preload):
@@ -237,6 +243,16 @@ def assemble(tmp, key, *, preload=False, firmware=Path("/lib/firmware")):
     )
     if layout_symbols(tmp / "loader.map") != layout_symbols(tmp / "dashboard.map"):
         raise ValueError("Dashboard requires the measured receiver layout")
+    # Version 72 verifies the read-only firmware copy at this RVA on
+    # the service receiver before it enables a writable paging workspace.
+    if preload:
+        addresses = [
+            int(fields[2], 16)
+            for line in (tmp / "dashboard.map").read_text().splitlines()
+            if len(fields := line.split()) >= 3 and fields[1] == "firmware"
+        ]
+        if addresses != [0x1407078FC]:
+            raise ValueError("Unexpected firmware location in the service receiver")
     loader = (tmp / "dashboard.efi").read_bytes()
     if any(loader.count(data) != 1 for data in parts.values()):
         raise ValueError("Missing or duplicated dashboard boot input")

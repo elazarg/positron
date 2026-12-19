@@ -23,6 +23,8 @@ and stops the radio locally before reporting its result.
 --transfer-24 changes only the requested rate for the return blocks.
 --transfer-window also submits up to three return blocks together.
 --linked checks eight objects over a single association, with a pause.
+--resident serves independent batches alongside the dashboard. Add
+--interactive to request batches until stop, EOF, or loss of the link.
 """
 
 import asyncio
@@ -36,6 +38,7 @@ from bench import wifi_join as join
 from bench import wifi_modes as modes
 from bench import wifi_programs as programs
 from bench import wifi_reports as reports
+from bench import wifi_service as service
 from bench import wifi_wake as wake
 from bench.operator.progress import Progress
 from bench.x86_ble import check
@@ -117,7 +120,7 @@ async def finish_init(op, physical, mode, trial):
     trial["passed"] = passed and not trial["stop"]["faults"]
 
 
-async def feed(op, physical, mode=None, partial=None):
+async def feed(op, physical, mode=None, partial=None, resident=None):
     # A caller's dictionary keeps what was collected if the cycle stops.
     result = {} if partial is None else partial
     handoff = False
@@ -128,6 +131,11 @@ async def feed(op, physical, mode=None, partial=None):
     idle = reports.load((await op.request(offset=24)).data)
     if not physical:
         check(idle["stage"] == 0, f"Acted without a radio {idle}")
+        if mode == "resident":
+            check(
+                not any((await service.status(op)).values()),
+                "Station acted without radio",
+            )
         if mode in join.MODES:
             row = await join.report(op, mode)
             series = row.pop("series", {})
@@ -204,7 +212,11 @@ async def feed(op, physical, mode=None, partial=None):
                     if mode in beacon.MODES and result["profile"]["passed"]:
                         result["beacon"] = await beacon.report(op)
                     if mode in join.MODES and result["profile"]["passed"]:
-                        result["join"] = await join.report(op, mode)
+                        if mode == "resident":
+                            result["join"] = {}
+                            await service.exercise(op, *resident, result["join"])
+                        else:
+                            result["join"] = await join.report(op, mode)
                     if mode == "station" and result["profile"]["passed"]:
                         reply = await reports.station_report(op)
                         result["station"] = reply | {
@@ -246,7 +258,11 @@ async def stop_loader(op, idle):
     )
 
 
-async def observe(tmp, op, key, platform, bare=False, mode=None):
+async def observe(
+    tmp, op, key, platform, bare=False, mode=None, *, interactive=False, progress=False
+):
+    if mode == "resident":
+        await service.require_receiver(op)
     if mode not in programs.RUNTIME:
         return await cycle(tmp, op, key, platform, bare, mode)
     check(not bare, "Need a normal calibration before runtime")
@@ -272,14 +288,25 @@ async def observe(tmp, op, key, platform, bare=False, mode=None):
         ) != (0x33, 11, 24748, 1, 255):
             return calibration | {"runtime_skipped": True}
     try:
-        result = await cycle(tmp, op, key, platform, False, mode)
+        result = await cycle(
+            tmp,
+            op,
+            key,
+            platform,
+            False,
+            mode,
+            interactive=interactive,
+            progress=progress,
+        )
     except Unfinished as error:
         error.partial["calibration"] = calibration
         raise
     return result | {"calibration": calibration}
 
 
-async def cycle(tmp, op, key, platform, bare, mode):
+async def cycle(
+    tmp, op, key, platform, bare, mode, *, interactive=False, progress=False
+):
     physical = platform == "physical"
     runtime = mode in programs.RUNTIME
     prior = await board.ready(op)
@@ -320,12 +347,28 @@ async def cycle(tmp, op, key, platform, bare, mode):
             )
             result["ring"] = {"build": ring_meta, "radio": seen, **times}
             result["load"] = {"build": meta}
-            seen, times = await board.trial(
-                op,
-                loader,
-                prior,
-                collect=lambda op: feed(op, physical, mode, result["load"]),
-            )
+            if mode == "resident":
+                identity = (meta["trial"], loader[24:56].hex())
+                seen, times = await board.trial(
+                    op,
+                    loader,
+                    prior,
+                    companion=True,
+                    collect=lambda op: feed(
+                        op,
+                        physical,
+                        mode,
+                        result["load"],
+                        (identity, interactive, progress),
+                    ),
+                )
+            else:
+                seen, times = await board.trial(
+                    op,
+                    loader,
+                    prior,
+                    collect=lambda op: feed(op, physical, mode, result["load"]),
+                )
             result["load"] |= times
             if mode in programs.CONTINUE and (
                 not physical or result["load"].get("handoff")
@@ -386,11 +429,16 @@ async def cycle(tmp, op, key, platform, bare, mode):
                 pass
             row["passed"] = beacon.passed(row, mode)
         after = await board.state(op)
-        result["view_selection_and_mouse_preserved"] = before == after
-        if before != after:
+        expected = list(before)
+        if mode == "resident" and result["load"].get("join", {}).get("live_edit"):
+            expected[1] += 1
+        result["view_selection_and_mouse_preserved"] = tuple(expected) == after
+        if tuple(expected) != after:
             names = ("frames", "edits", "performance", "pin", "held", "mouse_phase")
             result["dashboard_changes"] = [
-                name for name, a, b in zip(names, before, after, strict=True) if a != b
+                name
+                for name, a, b in zip(names, expected, after, strict=True)
+                if a != b
             ]
     except (ValueError, OSError, EOFError, struct.error) as error:
         # Whatever stopped the cycle, keep what the radio had already said.
@@ -412,10 +460,24 @@ async def cycle(tmp, op, key, platform, bare, mode):
 async def run(args):
     args.off = False
     mode = getattr(args, "mode", None)
+    interactive = getattr(args, "interactive", False)
+    check(
+        not interactive or (mode == "resident" and args.session),
+        "Interactive mode needs --resident and a physical session",
+    )
 
     async def experiment(tmp, op, key, platform):
         if not args.progress:
-            return await observe(tmp, op, key, platform, args.bare, mode)
+            return await observe(
+                tmp,
+                op,
+                key,
+                platform,
+                args.bare,
+                mode,
+                interactive=interactive,
+                progress=args.progress,
+            )
         progress = Progress(op)
 
         async def publish(*fields):
@@ -430,7 +492,16 @@ async def run(args):
             "Check DMA stop",
         )
         try:
-            result = await observe(tmp, op, key, platform, args.bare, mode)
+            result = await observe(
+                tmp,
+                op,
+                key,
+                platform,
+                args.bare,
+                mode,
+                interactive=interactive,
+                progress=args.progress,
+            )
         except Exception:
             try:
                 await publish(

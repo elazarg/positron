@@ -15,16 +15,16 @@ void seed_init(const u8 *secret) {
     active(&services,START,0,0,0);
 }
 int waiting(void) { return 0; }
-void local_pause(void) { revert(); active(&services,PAUSE,0,0,0); }
-void local_key(u8 c) { if (local_only || live.trial) console_byte(c); else active(&services,KEY,c,0,0); }
-void aux_input(u8 c) { if (!local_only) active(&services,AUX,c,0,0); }
+void local_pause(void) { if (live.trial == 1) revert(); foreground()(&services,PAUSE,0,0,0); }
+void local_key(u8 c) { if (local_only || live.trial == 1) console_byte(c); else foreground()(&services,KEY,c,0,0); }
+void aux_input(u8 c) { if (!local_only) foreground()(&services,AUX,c,0,0); }
 
 static int report(u32 page, u8 *dst) {
-    if (!page) { copy(dst,(u8 *)&health,4); return 4; }
-    if (page == 1) { copy(dst,(u8 *)&health,128); return 128; }
+    if (page < 2) { u32 n = page ? 128 : 4; copy(dst,(u8 *)&health,n); return n; }
     if (page == 15) { copy(dst,(u8 *)&media_status,4); return 4; }
     if (page == 13) { copy(dst,(u8 *)&live,sizeof(live)); return sizeof(live); }
-    return active(&services,REPORT,page,dst,BLOCK);
+    runtime *target = page == 14 || page >= 24 ? active : foreground();
+    return target(&services,REPORT,page,dst,BLOCK);
 }
 
 u32 exchange(const u8 *q, u32 n, u8 *reply) {
@@ -39,7 +39,8 @@ u32 exchange(const u8 *q, u32 n, u8 *reply) {
     int size = -1;
     if (!op && !seq && n == 39) size = report(offset == UPLOAD ? 0 : offset, reply+32);
     if (seq == sequence && seq != ~0u &&
-        ((op == 12 && !live.trial && !active(&services,ACTION,offset,(u8 *)q+7,n-23)) ||
+        ((op == 12 && live.trial != 1 &&
+          !(offset >= 32768 ? active : foreground())(&services,ACTION,offset,(u8 *)q+7,n-23)) ||
          (op == 13 && !update(offset,q+7,n-23)))) {
         sequence++;
         copy(receipt,tag,16);

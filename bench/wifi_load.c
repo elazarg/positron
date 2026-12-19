@@ -5,7 +5,8 @@
  * Linux v6.12 iwlwifi for this file, which was verified in RAM. */
 #include "wifi_live.h"
 
-#define LINKED (POS_VERSION == 71)
+#define RESIDENT (POS_VERSION == 72)
+#define LINKED (POS_VERSION == 71 || RESIDENT)
 #define WINDOW (POS_VERSION == 70 || LINKED)
 #define TX24 (POS_VERSION == 69 || WINDOW)
 #define TRANSFER (POS_VERSION == 68 || TX24)
@@ -70,10 +71,14 @@ static void poke(u32 at,u32 v) { csr[0x444/4]=(at&0xfffff)|3u<<24; csr[0x44c/4]=
 #if WPA
 #include "wifi_wpa_run.h"
 #if MESSAGE
+#if !RESIDENT
 #include "wifi_message_run.h"
+#endif
 #if TRANSFER
 #include "wifi_transfer_run.h"
-#if LINKED
+#if RESIDENT
+#include "wifi_service.h"
+#elif LINKED
 #include "wifi_linked.h"
 #endif
 #endif
@@ -112,6 +117,9 @@ static void start(struct service *api) {
     fw=(const u8 *)p+16*4096;
     ((void (*)(const u8 *,u32,u8 *))((u64)api->hardware-0x2dc9b8+0x81a0))(fw,IMAGE,digest);
     for (u32 i=0; i<32; i++) if (digest[i]!=expected[i]) return;
+#if RESIDENT
+    if (!verify_bundle((const void *)((u64)api->hardware-0x2dc9b8+0x120f0))) return;
+#endif
     report.stage=2;
 }
 /* Release the radio's processor, then feed its loader one page at a
@@ -178,15 +186,35 @@ static void quiet(void) {
 }
 
 int positron(struct service *api,u32 op,u32 n,u8 *dst,u32 size) {
+#if RESIDENT
+    if (op==START) {
+        if (n!=0x53564331) return -1;
+        start(api);
+        return n;
+    }
+    if (op==ACTION) return service_action(n,dst,size);
+    if (op==PAUSE || op==TICK) {
+        if (!report.stage || report.stage>=5) return 0;
+        if (op==TICK) {
+            if (!service.phase || service.phase==CLOSED) return 0;
+            int rc=service_tick();
+            if (!rc) return 0;
+            link_test.error=rc;
+        } else link_test.error=33;
+        goto stop_before_reply;
+    }
+    if (op==REPORT && n>=41) return service_report(n,dst,size);
+#else
     if (op==START) { start(api); return 0; }
     if (op==ACTION) return -1;
+#endif
     if (op!=REPORT) return 0;
 #if PAGED
 #if JOIN
 #if WPA
 #if MESSAGE
 #if TRANSFER
-#if LINKED
+#if LINKED && !RESIDENT
     if (n==41 && size>=sizeof(series)) {
         copy(dst,(const u8 *)&series,sizeof(series));
         return sizeof(series);
@@ -217,7 +245,9 @@ int positron(struct service *api,u32 op,u32 n,u8 *dst,u32 size) {
             hash256=(void *)((u64)api->hardware-0x2dc9b8+0x81a0);
 #endif
             try_group();
-#if WPA
+#if RESIDENT
+            if (!service.phase || link_test.error) goto stop_before_reply;
+#elif WPA
 #if MESSAGE
 #if TRANSFER
             clear_transfer();
@@ -301,6 +331,9 @@ int positron(struct service *api,u32 op,u32 n,u8 *dst,u32 size) {
 #if WPA
 stop_before_reply:
 #endif
+#if RESIDENT
+        service_close(link_test.error);
+#endif
         quiet();
 #if BEACON
         if (report.stage==5 && beacon.stage) clear_receive();
@@ -319,6 +352,9 @@ stop_before_reply:
 #endif
 #if PAGED
         if (report.stage==5 && paging.mapped) {
+#if RESIDENT
+            restore_receive();
+#endif
             restore_cache();
             u8 digest[32];
             ((void (*)(const u8 *,u32,u8 *))((u64)api->hardware-0x2dc9b8+0x81a0))(fw,IMAGE,digest);
@@ -327,6 +363,10 @@ stop_before_reply:
         }
 #endif
     }
+#if RESIDENT
+    if (report.stage>=5) service.cleared=wpa.cleared=report.stage==5;
+    if (op!=REPORT) return 0;
+#endif
 #if WPA
     if (n==36) {
         wpa.cleared=report.stage==5;

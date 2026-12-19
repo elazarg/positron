@@ -11,8 +11,10 @@ from bench.x86_ble import check
 from tools import live_x86
 
 SINGLE_TRANSFERS = ("transfer", "transfer-24", "transfer-window")
-TRANSFERS = (*SINGLE_TRANSFERS, "linked")
+TRANSFERS = (*SINGLE_TRANSFERS, "linked", "resident")
 APPLICATION = ("message", *TRANSFERS)
+RESIDENT_VERSION = 72
+RESIDENT_TEMPLATE = "cbd0b3a972768659763fad41a8bb027023069aa8ee35a1f31f7f29b4db0a59a7"
 LINKED_VERSION = 71
 LINKED_TEMPLATE = "077ca02168ed1a17271f9a8f881cbc814cc583e6eb90435c580574f8e47f6bdb"
 LINKED_OBJECTS = direct.LINKED_OBJECTS
@@ -96,6 +98,7 @@ def group():
 def program(mode):
     check(mode in MODES, "Unknown station mode")
     return {
+        "resident": (RESIDENT_VERSION, RESIDENT_TEMPLATE),
         "linked": (LINKED_VERSION, LINKED_TEMPLATE),
         "authorize": (WPA_VERSION, WPA_TEMPLATE),
         "message": (MESSAGE_VERSION, MESSAGE_TEMPLATE),
@@ -224,7 +227,7 @@ async def report(op, mode=None):
             "clear",
             "error",
         ]
-        if mode in ("transfer-window", "linked"):
+        if mode in ("transfer-window", "linked", "resident"):
             names.extend(("batches", "largest"))
         reply = (await op.request(offset=40)).data
         row["transfer"] = dict(
@@ -317,7 +320,7 @@ def passed(r, mode):
     stage = count + 3
     if mode in TRANSFERS:
         t = r["transfer"]
-        if mode in ("transfer-window", "linked") and not (
+        if mode in ("transfer-window", "linked", "resident") and not (
             t["largest"] == 3 and 6 <= t["batches"] <= t["writes"] <= 3 * t["batches"]
         ):
             return False
@@ -338,6 +341,10 @@ def passed(r, mode):
             and not t["rejected"]
         ):
             return False
+        if mode == "resident":
+            from bench import wifi_service
+
+            return wifi_service.passed(r)
         if mode == "linked":
             series = r["series"]
             times = series["times_us"]
@@ -378,6 +385,14 @@ def outcome(row, mode):
     if row.get("passed"):
         if mode == "associate-control":
             return "passed", "Group confirmed", "No TX. Offline", "Test association"
+        if mode == "resident":
+            count = row["service"]["completed"]
+            return (
+                "passed",
+                "Wi-Fi service",
+                f"{count} verified. Offline",
+                "Ready for next link",
+            )
         if mode == "linked":
             return (
                 "passed",
@@ -397,6 +412,25 @@ def outcome(row, mode):
         if mode == "authorize":
             return "passed", "WPA2 authorized", "Trial ended. Offline", "Test data"
         return "passed", "Associated", "No keys. Offline", "Test WPA2"
+    if mode == "resident" and row.get("stage") == 11:
+        station = row["service"]
+        detail = f"{station['completed']} verified. Offline"
+        if not station["commands"] and not station["error"]:
+            return (
+                "paused",
+                "Station stopped",
+                "No requests. Offline",
+                "Ready for next link",
+            )
+        issue = {
+            16: "Firmware stopped",
+            24: "Reply timeout",
+            25: "Transfer deadline",
+            30: "TX timeout",
+            32: "Enrollment expired",
+            33: "Station cancelled",
+        }.get(station["error"], "Station incomplete")
+        return "failed", issue, detail, "Check station report"
     if row.get("tx_status") == 0x83:
         return "failed", "No Wi-Fi ACK", "0x83. Offline", "Check peer timing"
     if row.get("lmac") == 0x34:

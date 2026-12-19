@@ -79,7 +79,7 @@ class Evidence(unittest.TestCase):
 
     def test_current_receiver_and_controls(self):
         record = self.record
-        self.assertEqual(record["receiver"], touch_observer.PRELOAD_SOURCE)
+        self.assertEqual(record["receiver"], touch_observer.FIRST_PRELOAD_SOURCE)
         self.assertEqual(record["dashboard_sha256"], touch_observer.GEN13_SHA)
         for name in ("initial_cache", "final_cache"):
             cache = record[name]

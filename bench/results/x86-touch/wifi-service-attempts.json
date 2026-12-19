@@ -1,0 +1,3242 @@
+{
+  "date": "2026-12-19",
+  "boots": [
+    {
+      "initial_cache": {
+        "platform": "physical",
+        "build": {
+          "receiver": "7e2b1c8d6f59557d",
+          "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+          "trial": 15,
+          "header_sha256": "91c7ebb39a3200ed1b70d8a30b71bf0d8105c4ed7c0a22f49dbe7ff82cbd5951",
+          "handoff_lines": 4066
+        },
+        "bytes": 1519568,
+        "sha256": "9a0c5d938646942f9798e6212579c25771e4bb44301cd409b82abe361ca2c3e0",
+        "parts": 47,
+        "initial_matches": 47,
+        "sent": [],
+        "matches": 47,
+        "whole_verified": true,
+        "signed_bytes": 3356,
+        "upload_bytes": 312,
+        "elapsed_s": 2.596,
+        "longest_trial_s": 0.615,
+        "restored": true,
+        "view_selection_and_mouse_preserved": true,
+        "retries": 0,
+        "stream": true,
+        "nic_access": false
+      },
+      "enrollment": {
+        "platform": "physical",
+        "build": {
+          "receiver": "7e2b1c8d6f59557d",
+          "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+          "trial": 61,
+          "handoff_lines": 4285,
+          "template_header_sha256": "bc83c924f8abe0a704dcc6b538c3368ea6672127a676df6a27a0c94f4e54c04a"
+        },
+        "restored": true,
+        "status": 1,
+        "retries": 0,
+        "bytes": 4520,
+        "upload_bytes": 368,
+        "staging": "usb",
+        "upload_s": 0.149,
+        "trial_s": 0.57
+      },
+      "owner": {
+        "samples": 1880,
+        "active_ms": 487972,
+        "uplink_continuous": true,
+        "clean": true,
+        "was_station": true,
+        "messages": {
+          "received": 65,
+          "verified": 65,
+          "sent": 65
+        },
+        "ports": [
+          {
+            "ms": 0,
+            "counts": {
+              "authenticated": 0,
+              "associated": 0,
+              "authorized": 0
+            }
+          },
+          {
+            "ms": 105676,
+            "counts": {
+              "authenticated": 1,
+              "associated": 1,
+              "authorized": 1
+            }
+          },
+          {
+            "ms": 260283,
+            "counts": {
+              "authenticated": 2,
+              "associated": 2,
+              "authorized": 2
+            }
+          },
+          {
+            "ms": 418664,
+            "counts": {
+              "authenticated": 2,
+              "associated": 2,
+              "authorized": 1
+            }
+          },
+          {
+            "ms": 419704,
+            "counts": {
+              "authenticated": 1,
+              "associated": 1,
+              "authorized": 1
+            }
+          },
+          {
+            "ms": 434496,
+            "counts": {
+              "authenticated": 2,
+              "associated": 2,
+              "authorized": 2
+            }
+          }
+        ],
+        "flows": [
+          {
+            "started": 65,
+            "verified": 65,
+            "resident": true
+          }
+        ],
+        "transfers": [
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          },
+          {
+            "requests": 21,
+            "blocks_sent": 16,
+            "blocks_received": 16,
+            "receipts": 1,
+            "verified": true
+          }
+        ],
+        "events": [
+          "AP-ENABLED",
+          "AP-STA-CONNECTED"
+        ],
+        "uplink_after": true,
+        "ready_mhz": 2412,
+        "echo": true
+      },
+      "erasure": {
+        "platform": "physical",
+        "build": {
+          "receiver": "7e2b1c8d6f59557d",
+          "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+          "trial": 61,
+          "handoff_lines": 4285,
+          "template_header_sha256": "bc83c924f8abe0a704dcc6b538c3368ea6672127a676df6a27a0c94f4e54c04a"
+        },
+        "restored": true,
+        "status": 2,
+        "retries": 0,
+        "bytes": 4520,
+        "upload_bytes": 368,
+        "staging": "usb",
+        "upload_s": 0.15,
+        "trial_s": 0.601
+      },
+      "cleanup": {
+        "interface_removed": true,
+        "temporary_directory_removed": true,
+        "carrier_changes_before": 42,
+        "carrier_changes_after": 42
+      },
+      "runs": [
+        {
+          "platform": "physical",
+          "mode": "associate-control",
+          "alive": true,
+          "stop_confirmed": true,
+          "translation_off": true,
+          "restored": true,
+          "retries": 0,
+          "view_selection_and_mouse_preserved": true,
+          "off": "yes",
+          "load": {
+            "build": {
+              "receiver": "7e2b1c8d6f59557d",
+              "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+              "trial": 60,
+              "handoff_lines": 5457,
+              "template_header_sha256": "57f65831129ef7c38845592c0428d6c46d8cdffceb1e2f313037ac58a2a8611f"
+            },
+            "paging": {
+              "stage": 4,
+              "mapped": 1,
+              "flags": 771,
+              "before": 1,
+              "after": 2,
+              "header": 335,
+              "length": 4,
+              "faults": 0,
+              "elapsed_us": 21993,
+              "restored": 1,
+              "passed": true
+            },
+            "phy": {
+              "stage": 3,
+              "sent": 13,
+              "replies": 13,
+              "consumed": 15,
+              "last": 852330,
+              "error": 0,
+              "faults": 0,
+              "events": 0,
+              "bytes": 24748,
+              "passed": true
+            },
+            "profile": {
+              "stage": 3,
+              "replies": 2,
+              "error": 0,
+              "faults": 0,
+              "last": 983496,
+              "length": 220,
+              "status": 1,
+              "country": 12336,
+              "source": 7,
+              "count": 51,
+              "valid_24": 8191,
+              "channel_36": 3937,
+              "channel_1": 843,
+              "passed": true
+            },
+            "join": {
+              "stage": 3,
+              "error": 0,
+              "sent": 9,
+              "replies": 9,
+              "last": 2148466881,
+              "cause": 2281701377,
+              "faults": 0,
+              "elapsed_us": 323588,
+              "queue": 84410368,
+              "added": 1,
+              "updated": 1,
+              "event": 1,
+              "started": 1,
+              "ended": 0,
+              "seen": 1,
+              "matched": 1,
+              "tx": 0,
+              "tx_done": 0,
+              "tx_length": 0,
+              "tx_status": 0,
+              "auth": 0,
+              "assoc": 0,
+              "aid": 0,
+              "eapol": 0,
+              "rd": 0,
+              "wr": 0,
+              "lmac": 0,
+              "umac": 0,
+              "power": 1,
+              "rx": 1,
+              "config": 155,
+              "control": 1,
+              "queues": 33,
+              "chained": 32,
+              "active": 1,
+              "fifo": 255,
+              "channel": 2147483656,
+              "dma": 134152195,
+              "dma_error": 0,
+              "before": 0,
+              "scratch": 0,
+              "last_cmd": 0,
+              "handler": 0,
+              "at_us": 0,
+              "idle_us": 250005,
+              "consumed": 41,
+              "closed": 41,
+              "posted": 48,
+              "same_group": true,
+              "passed": true
+            }
+          },
+          "versions": [
+            20,
+            30,
+            60,
+            28
+          ],
+          "upload_bytes": [
+            312,
+            312,
+            352,
+            312
+          ],
+          "upload_s": 0.554,
+          "trial_s": 9.765,
+          "calibration": {
+            "platform": "physical",
+            "mode": "calibrate",
+            "alive": true,
+            "stop_confirmed": true,
+            "translation_off": true,
+            "restored": true,
+            "retries": 0,
+            "view_selection_and_mouse_preserved": true,
+            "off": "yes",
+            "load": {
+              "build": {
+                "receiver": "7e2b1c8d6f59557d",
+                "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+                "trial": 31,
+                "header_sha256": "bc551a14cc928c34bf85755ec4528b852c02e40896aa7234d3e181cd8f0e465c",
+                "handoff_lines": 4492
+              }
+            },
+            "init": {
+              "passed": true,
+              "stop": {
+                "stage": 6,
+                "error": 0,
+                "next": 4,
+                "consumed": 19,
+                "last": 2148270084,
+                "bytes": 12,
+                "faults": 0,
+                "gp": 134479885,
+                "chains": 51,
+                "regulatory": 512,
+                "sections": 54,
+                "records": 11,
+                "stored": 24748,
+                "complete": 1,
+                "stopped": 1,
+                "ignored": 0,
+                "valid24": 8191,
+                "active24": 8191,
+                "papd": 1,
+                "tx_power": 255,
+                "largest": 3080,
+                "packed": 0
+              }
+            },
+            "versions": [
+              20,
+              30,
+              31,
+              63,
+              28
+            ],
+            "upload_bytes": [
+              312,
+              312,
+              312,
+              312,
+              312
+            ],
+            "upload_s": 0.767,
+            "trial_s": 10.152
+          },
+          "start_utc": "20:34:46",
+          "card": {
+            "now": "GROUP CONFIRMED",
+            "state": "PASSED",
+            "evidence": "NO TX. OFFLINE",
+            "utc": "20:35:25"
+          }
+        },
+        {
+          "platform": "physical",
+          "mode": "authorize",
+          "alive": true,
+          "stop_confirmed": true,
+          "translation_off": true,
+          "restored": true,
+          "retries": 0,
+          "view_selection_and_mouse_preserved": true,
+          "off": "yes",
+          "load": {
+            "build": {
+              "receiver": "7e2b1c8d6f59557d",
+              "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+              "trial": 66,
+              "handoff_lines": 5750,
+              "template_header_sha256": "150f570c87fd31c94ce2673c6da79e60bc9eb5fce4f976b55fe10220073f7390"
+            },
+            "paging": {
+              "stage": 4,
+              "mapped": 1,
+              "flags": 771,
+              "before": 1,
+              "after": 2,
+              "header": 335,
+              "length": 4,
+              "faults": 0,
+              "elapsed_us": 22000,
+              "restored": 1,
+              "passed": true
+            },
+            "phy": {
+              "stage": 3,
+              "sent": 13,
+              "replies": 13,
+              "consumed": 15,
+              "last": 852330,
+              "error": 0,
+              "faults": 0,
+              "events": 0,
+              "bytes": 24748,
+              "passed": true
+            },
+            "profile": {
+              "stage": 3,
+              "replies": 2,
+              "error": 0,
+              "faults": 0,
+              "last": 983496,
+              "length": 220,
+              "status": 1,
+              "country": 12336,
+              "source": 7,
+              "count": 51,
+              "valid_24": 8191,
+              "channel_36": 3937,
+              "channel_1": 843,
+              "passed": true
+            },
+            "join": {
+              "stage": 7,
+              "error": 0,
+              "sent": 9,
+              "replies": 9,
+              "last": 84082716,
+              "cause": 2281701377,
+              "faults": 0,
+              "elapsed_us": 148044,
+              "queue": 84410368,
+              "added": 1,
+              "updated": 1,
+              "event": 1,
+              "started": 1,
+              "ended": 0,
+              "seen": 1,
+              "matched": 1,
+              "tx": 4,
+              "tx_done": 4,
+              "tx_length": 44,
+              "tx_status": 1,
+              "auth": 1,
+              "assoc": 1,
+              "aid": 1,
+              "eapol": 1,
+              "rd": 4,
+              "wr": 4,
+              "lmac": 0,
+              "umac": 0,
+              "power": 1,
+              "rx": 1,
+              "config": 155,
+              "control": 0,
+              "queues": 33,
+              "chained": 32,
+              "active": 1,
+              "fifo": 255,
+              "channel": 2147483656,
+              "dma": 134152195,
+              "dma_error": 0,
+              "before": 117733,
+              "scratch": 2,
+              "last_cmd": 0,
+              "handler": 0,
+              "at_us": 0,
+              "idle_us": 0,
+              "consumed": 41,
+              "closed": 41,
+              "posted": 48,
+              "wpa": {
+                "ready": 1,
+                "data_seen": 1,
+                "first": 1,
+                "second": 1,
+                "third": 1,
+                "fourth": 1,
+                "mic": 1,
+                "wrapped": 1,
+                "pair_status": 1,
+                "group_status": 1,
+                "error": 0,
+                "cleared": 1,
+                "reply_bytes": 4,
+                "info": 5066,
+                "wait": 0,
+                "duplicates": 0
+              },
+              "same_group": true,
+              "authorized": true,
+              "passed": true
+            }
+          },
+          "versions": [
+            20,
+            30,
+            66,
+            28
+          ],
+          "upload_bytes": [
+            312,
+            312,
+            352,
+            312
+          ],
+          "upload_s": 0.569,
+          "trial_s": 9.766,
+          "calibration": {
+            "platform": "physical",
+            "mode": "calibrate",
+            "alive": true,
+            "stop_confirmed": true,
+            "translation_off": true,
+            "restored": true,
+            "retries": 0,
+            "view_selection_and_mouse_preserved": true,
+            "off": "yes",
+            "load": {
+              "build": {
+                "receiver": "7e2b1c8d6f59557d",
+                "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+                "trial": 31,
+                "header_sha256": "bc551a14cc928c34bf85755ec4528b852c02e40896aa7234d3e181cd8f0e465c",
+                "handoff_lines": 4492
+              }
+            },
+            "init": {
+              "passed": true,
+              "stop": {
+                "stage": 6,
+                "error": 0,
+                "next": 4,
+                "consumed": 19,
+                "last": 2148270084,
+                "bytes": 12,
+                "faults": 0,
+                "gp": 134479885,
+                "chains": 51,
+                "regulatory": 512,
+                "sections": 54,
+                "records": 11,
+                "stored": 24748,
+                "complete": 1,
+                "stopped": 1,
+                "ignored": 0,
+                "valid24": 8191,
+                "active24": 8191,
+                "papd": 1,
+                "tx_power": 255,
+                "largest": 3080,
+                "packed": 0
+              }
+            },
+            "versions": [
+              20,
+              30,
+              31,
+              63,
+              28
+            ],
+            "upload_bytes": [
+              312,
+              312,
+              312,
+              312,
+              312
+            ],
+            "upload_s": 0.67,
+            "trial_s": 10.081
+          },
+          "start_utc": "20:35:40",
+          "card": {
+            "now": "WPA2 AUTHORIZED",
+            "state": "PASSED",
+            "evidence": "TRIAL ENDED. OFFLINE",
+            "utc": "20:36:19"
+          }
+        },
+        {
+          "platform": "physical",
+          "mode": "resident",
+          "alive": true,
+          "stop_confirmed": true,
+          "translation_off": true,
+          "restored": true,
+          "retries": 0,
+          "view_selection_and_mouse_preserved": true,
+          "off": "yes",
+          "load": {
+            "build": {
+              "receiver": "7e2b1c8d6f59557d",
+              "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+              "trial": 72,
+              "handoff_lines": 6233,
+              "template_header_sha256": "b2ae4d34ba9a09409a13378adcc85d86a8a73b360c7b77258e2802e8e1aa167c"
+            },
+            "paging": {
+              "stage": 4,
+              "mapped": 1,
+              "flags": 771,
+              "before": 1,
+              "after": 2,
+              "header": 335,
+              "length": 4,
+              "faults": 0,
+              "elapsed_us": 21995,
+              "restored": 1,
+              "passed": true
+            },
+            "phy": {
+              "stage": 3,
+              "sent": 13,
+              "replies": 13,
+              "consumed": 15,
+              "last": 852330,
+              "error": 0,
+              "faults": 0,
+              "events": 0,
+              "bytes": 24748,
+              "passed": true
+            },
+            "profile": {
+              "stage": 3,
+              "replies": 2,
+              "error": 0,
+              "faults": 0,
+              "last": 983496,
+              "length": 220,
+              "status": 1,
+              "country": 12336,
+              "source": 7,
+              "count": 51,
+              "valid_24": 8191,
+              "channel_36": 3937,
+              "channel_1": 843,
+              "passed": true
+            },
+            "join": {
+              "opened": {
+                "phase": 7,
+                "error": 5,
+                "commands": 0,
+                "requested": 0,
+                "completed": 0,
+                "turns": 0,
+                "max_turn_us": 0,
+                "max_gap_us": 0,
+                "reads": 0,
+                "writes": 0,
+                "polls": 0,
+                "timeouts": 0,
+                "rejected": 0,
+                "duplicates": 0,
+                "active_ms": 0,
+                "batch_us": 0,
+                "tx": 0,
+                "done": 0,
+                "consumed": 0,
+                "submitted": 0,
+                "busy_turns": 0,
+                "max_wait_us": 0,
+                "final_phase": 0,
+                "cleared": 1
+              },
+              "batches": [],
+              "stage": 2,
+              "error": 5,
+              "sent": 9,
+              "replies": 8,
+              "last": 1507608,
+              "cause": 2315255809,
+              "faults": 0,
+              "elapsed_us": 200972,
+              "queue": 84410368,
+              "added": 1,
+              "updated": 1,
+              "event": 0,
+              "started": 0,
+              "ended": 0,
+              "seen": 0,
+              "matched": 0,
+              "tx": 0,
+              "tx_done": 0,
+              "tx_length": 0,
+              "tx_status": 0,
+              "auth": 0,
+              "assoc": 0,
+              "aid": 0,
+              "eapol": 0,
+              "rd": 0,
+              "wr": 0,
+              "lmac": 12387,
+              "umac": 536871024,
+              "power": 1,
+              "rx": 0,
+              "config": 0,
+              "control": 0,
+              "queues": 0,
+              "chained": 0,
+              "active": 0,
+              "fifo": 0,
+              "channel": 0,
+              "dma": 134152195,
+              "dma_error": 0,
+              "before": 0,
+              "scratch": 0,
+              "last_cmd": 1442077,
+              "handler": 8224,
+              "at_us": 0,
+              "idle_us": 0,
+              "consumed": 26,
+              "closed": 26,
+              "posted": 32,
+              "wpa": {
+                "ready": 1,
+                "data_seen": 0,
+                "first": 0,
+                "second": 0,
+                "third": 0,
+                "fourth": 0,
+                "mic": 0,
+                "wrapped": 0,
+                "pair_status": 0,
+                "group_status": 0,
+                "error": 0,
+                "cleared": 1,
+                "reply_bytes": 0,
+                "info": 0,
+                "wait": 0,
+                "duplicates": 0
+              },
+              "message": {
+                "sent": 0,
+                "protected_rx": 0,
+                "status": 0,
+                "length": 0,
+                "checked": 0,
+                "matched": 0,
+                "verified": 0,
+                "elapsed_us": 0
+              },
+              "transfer": {
+                "down": 0,
+                "up": 0,
+                "checked": 0,
+                "confirmed": 0,
+                "down_us": 0,
+                "up_us": 0,
+                "reads": 0,
+                "writes": 0,
+                "polls": 0,
+                "timeouts": 0,
+                "rejected": 0,
+                "duplicates": 0,
+                "last_size": 0,
+                "status": 0,
+                "clear": 1,
+                "error": 0,
+                "batches": 0,
+                "largest": 0
+              },
+              "service": {
+                "phase": 7,
+                "error": 5,
+                "commands": 0,
+                "requested": 0,
+                "completed": 0,
+                "turns": 0,
+                "max_turn_us": 0,
+                "max_gap_us": 0,
+                "reads": 0,
+                "writes": 0,
+                "polls": 0,
+                "timeouts": 0,
+                "rejected": 0,
+                "duplicates": 0,
+                "active_ms": 0,
+                "batch_us": 0,
+                "tx": 0,
+                "done": 0,
+                "consumed": 0,
+                "submitted": 0,
+                "busy_turns": 0,
+                "max_wait_us": 0,
+                "final_phase": 0,
+                "cleared": 1
+              },
+              "interactive": false,
+              "dashboard_windows": 2,
+              "same_group": true,
+              "authorized": false,
+              "passed": false
+            }
+          },
+          "versions": [
+            20,
+            30,
+            72,
+            28
+          ],
+          "upload_bytes": [
+            312,
+            312,
+            29496,
+            312
+          ],
+          "upload_s": 10.094,
+          "trial_s": 11.639,
+          "calibration": {
+            "platform": "physical",
+            "mode": "calibrate",
+            "alive": true,
+            "stop_confirmed": true,
+            "translation_off": true,
+            "restored": true,
+            "retries": 0,
+            "view_selection_and_mouse_preserved": false,
+            "dashboard_changes": [
+              "pin"
+            ],
+            "off": "yes",
+            "load": {
+              "build": {
+                "receiver": "7e2b1c8d6f59557d",
+                "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+                "trial": 31,
+                "header_sha256": "bc551a14cc928c34bf85755ec4528b852c02e40896aa7234d3e181cd8f0e465c",
+                "handoff_lines": 4492
+              }
+            },
+            "init": {
+              "passed": true,
+              "stop": {
+                "stage": 6,
+                "error": 0,
+                "next": 4,
+                "consumed": 19,
+                "last": 2148270084,
+                "bytes": 12,
+                "faults": 0,
+                "gp": 134479885,
+                "chains": 51,
+                "regulatory": 512,
+                "sections": 54,
+                "records": 11,
+                "stored": 24748,
+                "complete": 1,
+                "stopped": 1,
+                "ignored": 0,
+                "valid24": 8191,
+                "active24": 8191,
+                "papd": 1,
+                "tx_power": 255,
+                "largest": 3080,
+                "packed": 0
+              }
+            },
+            "versions": [
+              20,
+              30,
+              31,
+              63,
+              28
+            ],
+            "upload_bytes": [
+              312,
+              312,
+              312,
+              312,
+              312
+            ],
+            "upload_s": 0.703,
+            "trial_s": 10.047
+          },
+          "start_utc": "20:36:36",
+          "card": {
+            "now": "ASSOCIATION TEST",
+            "state": "FAILED",
+            "evidence": "OFFLINE",
+            "utc": "20:37:28"
+          }
+        },
+        {
+          "platform": "physical",
+          "mode": "resident",
+          "alive": true,
+          "stop_confirmed": true,
+          "translation_off": true,
+          "restored": true,
+          "retries": 0,
+          "view_selection_and_mouse_preserved": true,
+          "off": "yes",
+          "load": {
+            "build": {
+              "receiver": "7e2b1c8d6f59557d",
+              "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+              "trial": 72,
+              "handoff_lines": 6233,
+              "template_header_sha256": "9a13dfc555f59328c7fe59ad993a94df1071c1dcc6e030366f8c42474a0e475a"
+            },
+            "paging": {
+              "stage": 4,
+              "mapped": 1,
+              "flags": 771,
+              "before": 1,
+              "after": 2,
+              "header": 335,
+              "length": 4,
+              "faults": 0,
+              "elapsed_us": 22008,
+              "restored": 1,
+              "passed": true
+            },
+            "phy": {
+              "stage": 3,
+              "sent": 13,
+              "replies": 13,
+              "consumed": 15,
+              "last": 852330,
+              "error": 0,
+              "faults": 0,
+              "events": 0,
+              "bytes": 24748,
+              "passed": true
+            },
+            "profile": {
+              "stage": 3,
+              "replies": 2,
+              "error": 0,
+              "faults": 0,
+              "last": 983496,
+              "length": 220,
+              "status": 1,
+              "country": 12336,
+              "source": 7,
+              "count": 51,
+              "valid_24": 8191,
+              "channel_36": 3937,
+              "channel_1": 843,
+              "passed": true
+            },
+            "join": {
+              "opened": {
+                "phase": 1,
+                "error": 0,
+                "commands": 0,
+                "requested": 0,
+                "completed": 0,
+                "turns": 531,
+                "max_turn_us": 42,
+                "max_gap_us": 1674,
+                "reads": 0,
+                "writes": 0,
+                "polls": 0,
+                "timeouts": 0,
+                "rejected": 0,
+                "duplicates": 0,
+                "active_ms": 293,
+                "batch_us": 0,
+                "tx": 4,
+                "done": 4,
+                "consumed": 61,
+                "submitted": 64,
+                "busy_turns": 0,
+                "max_wait_us": 0,
+                "final_phase": 0,
+                "cleared": 0
+              },
+              "batches": [
+                {
+                  "objects": 1,
+                  "completed": 1,
+                  "elapsed_us": 194086,
+                  "end_ms": 939,
+                  "times_us": [
+                    [
+                      87095,
+                      15769,
+                      90873
+                    ]
+                  ],
+                  "status_reads": 2
+                },
+                {
+                  "objects": 64,
+                  "completed": 65,
+                  "elapsed_us": 4925572,
+                  "end_ms": 9742,
+                  "times_us": [
+                    [
+                      96815,
+                      17303,
+                      81959
+                    ],
+                    [
+                      16137,
+                      191262,
+                      26653
+                    ],
+                    [
+                      169012,
+                      100282,
+                      14300
+                    ],
+                    [
+                      14780,
+                      69849,
+                      15182
+                    ],
+                    [
+                      5505,
+                      190014,
+                      33863
+                    ],
+                    [
+                      163835,
+                      10844,
+                      100696
+                    ],
+                    [
+                      6131,
+                      9802,
+                      77760
+                    ],
+                    [
+                      6136,
+                      10133,
+                      180890
+                    ],
+                    [
+                      6172,
+                      9826,
+                      13584
+                    ],
+                    [
+                      4506,
+                      9304,
+                      165648
+                    ],
+                    [
+                      5505,
+                      10850,
+                      89355
+                    ],
+                    [
+                      5147,
+                      9845,
+                      14444
+                    ],
+                    [
+                      4005,
+                      69526,
+                      14512
+                    ],
+                    [
+                      5635,
+                      175965,
+                      15043
+                    ],
+                    [
+                      16783,
+                      10862,
+                      62969
+                    ],
+                    [
+                      5505,
+                      10831,
+                      14003
+                    ],
+                    [
+                      5136,
+                      58435,
+                      13929
+                    ],
+                    [
+                      5005,
+                      9821,
+                      190098
+                    ],
+                    [
+                      5505,
+                      194219,
+                      14492
+                    ],
+                    [
+                      5136,
+                      10340,
+                      159170
+                    ],
+                    [
+                      5023,
+                      9751,
+                      16528
+                    ],
+                    [
+                      4648,
+                      9877,
+                      51887
+                    ],
+                    [
+                      4516,
+                      11300,
+                      16677
+                    ],
+                    [
+                      5005,
+                      11822,
+                      53443
+                    ],
+                    [
+                      4141,
+                      9841,
+                      13959
+                    ],
+                    [
+                      5505,
+                      10779,
+                      44528
+                    ],
+                    [
+                      5008,
+                      11755,
+                      13558
+                    ],
+                    [
+                      5138,
+                      10331,
+                      14983
+                    ],
+                    [
+                      5505,
+                      39747,
+                      16006
+                    ],
+                    [
+                      5005,
+                      10278,
+                      22737
+                    ],
+                    [
+                      5133,
+                      39078,
+                      15610
+                    ],
+                    [
+                      5640,
+                      12817,
+                      14028
+                    ],
+                    [
+                      4998,
+                      11801,
+                      43914
+                    ],
+                    [
+                      5507,
+                      11381,
+                      16185
+                    ],
+                    [
+                      6520,
+                      10242,
+                      51291
+                    ],
+                    [
+                      4141,
+                      10634,
+                      14861
+                    ],
+                    [
+                      5505,
+                      10819,
+                      40888
+                    ],
+                    [
+                      5654,
+                      14258,
+                      18198
+                    ],
+                    [
+                      4506,
+                      9832,
+                      14491
+                    ],
+                    [
+                      5005,
+                      34563,
+                      17189
+                    ],
+                    [
+                      6005,
+                      9818,
+                      28684
+                    ],
+                    [
+                      4160,
+                      34150,
+                      16512
+                    ],
+                    [
+                      7139,
+                      10657,
+                      14861
+                    ],
+                    [
+                      5005,
+                      10785,
+                      36338
+                    ],
+                    [
+                      5004,
+                      11289,
+                      15688
+                    ],
+                    [
+                      5005,
+                      10296,
+                      14042
+                    ],
+                    [
+                      5134,
+                      31944,
+                      16618
+                    ],
+                    [
+                      3500,
+                      10319,
+                      14984
+                    ],
+                    [
+                      5005,
+                      9813,
+                      36378
+                    ],
+                    [
+                      5647,
+                      10343,
+                      13980
+                    ],
+                    [
+                      5005,
+                      9783,
+                      14008
+                    ],
+                    [
+                      4666,
+                      9155,
+                      40458
+                    ],
+                    [
+                      5003,
+                      10776,
+                      14031
+                    ],
+                    [
+                      4633,
+                      10629,
+                      14820
+                    ],
+                    [
+                      4004,
+                      33691,
+                      15572
+                    ],
+                    [
+                      5642,
+                      10132,
+                      15142
+                    ],
+                    [
+                      4505,
+                      9802,
+                      34787
+                    ],
+                    [
+                      5005,
+                      12854,
+                      16220
+                    ],
+                    [
+                      5005,
+                      9256,
+                      13805
+                    ],
+                    [
+                      4490,
+                      33102,
+                      19729
+                    ],
+                    [
+                      4004,
+                      11859,
+                      13487
+                    ],
+                    [
+                      5139,
+                      9666,
+                      36821
+                    ],
+                    [
+                      5158,
+                      11789,
+                      14514
+                    ],
+                    [
+                      6165,
+                      10161,
+                      16118
+                    ]
+                  ],
+                  "status_reads": 18
+                }
+              ],
+              "live_edit": {
+                "event": {
+                  "v": 1,
+                  "seq": 1,
+                  "source": "Wi-Fi",
+                  "state": "running",
+                  "now": "Wi-Fi replied",
+                  "evidence": "Verified round trip",
+                  "next": "Keep link open"
+                },
+                "utc": "2026-12-19T20:38:51Z",
+                "bytes": 107,
+                "effect": "applied",
+                "generation": 13,
+                "wifi_card": {
+                  "now": "WI-FI REPLIED",
+                  "state": "RUNNING",
+                  "evidence": "VERIFIED ROUND TRIP",
+                  "utc": "20:38:51"
+                },
+                "frames": 1,
+                "edits": 10,
+                "retries": 0,
+                "ack_ms": 120.22
+              },
+              "after_idle": {
+                "phase": 7,
+                "error": 16,
+                "commands": 2,
+                "requested": 65,
+                "completed": 65,
+                "turns": 37234,
+                "max_turn_us": 309,
+                "max_gap_us": 10942,
+                "reads": 260,
+                "writes": 1040,
+                "polls": 65,
+                "timeouts": 0,
+                "rejected": 0,
+                "duplicates": 23,
+                "active_ms": 20577,
+                "batch_us": 4925572,
+                "tx": 1434,
+                "done": 1434,
+                "consumed": 3311,
+                "submitted": 240,
+                "busy_turns": 9266,
+                "max_wait_us": 183415,
+                "final_phase": 1,
+                "cleared": 1
+              },
+              "stage": 11,
+              "error": 16,
+              "sent": 9,
+              "replies": 9,
+              "last": 84082716,
+              "cause": 2315255809,
+              "faults": 0,
+              "elapsed_us": 20577506,
+              "queue": 84410368,
+              "added": 1,
+              "updated": 1,
+              "event": 1,
+              "started": 1,
+              "ended": 0,
+              "seen": 1,
+              "matched": 1,
+              "tx": 1434,
+              "tx_done": 1434,
+              "tx_length": 44,
+              "tx_status": 1,
+              "auth": 1,
+              "assoc": 1,
+              "aid": 2,
+              "eapol": 1,
+              "rd": 154,
+              "wr": 154,
+              "lmac": 0,
+              "umac": 0,
+              "power": 1,
+              "rx": 1,
+              "config": 155,
+              "control": 0,
+              "queues": 33,
+              "chained": 32,
+              "active": 1,
+              "fifo": 255,
+              "channel": 2147483656,
+              "dma": 134152195,
+              "dma_error": 0,
+              "before": 389944,
+              "scratch": 2,
+              "last_cmd": 0,
+              "handler": 0,
+              "at_us": 11,
+              "idle_us": 0,
+              "consumed": 3311,
+              "closed": 240,
+              "posted": 240,
+              "wpa": {
+                "ready": 1,
+                "data_seen": 1,
+                "first": 1,
+                "second": 1,
+                "third": 1,
+                "fourth": 1,
+                "mic": 1,
+                "wrapped": 1,
+                "pair_status": 1,
+                "group_status": 1,
+                "error": 0,
+                "cleared": 1,
+                "reply_bytes": 4,
+                "info": 5066,
+                "wait": 0,
+                "duplicates": 0
+              },
+              "message": {
+                "sent": 72,
+                "protected_rx": 1,
+                "status": 2655,
+                "length": 112,
+                "checked": 1,
+                "matched": 1,
+                "verified": 72,
+                "elapsed_us": 6165
+              },
+              "transfer": {
+                "down": 65535,
+                "up": 65535,
+                "checked": 16384,
+                "confirmed": 16384,
+                "down_us": 10161,
+                "up_us": 16118,
+                "reads": 4,
+                "writes": 16,
+                "polls": 1,
+                "timeouts": 0,
+                "rejected": 0,
+                "duplicates": 1,
+                "last_size": 116,
+                "status": 2655,
+                "clear": 1,
+                "error": 0,
+                "batches": 6,
+                "largest": 3
+              },
+              "service": {
+                "phase": 7,
+                "error": 16,
+                "commands": 2,
+                "requested": 65,
+                "completed": 65,
+                "turns": 37234,
+                "max_turn_us": 309,
+                "max_gap_us": 10942,
+                "reads": 260,
+                "writes": 1040,
+                "polls": 65,
+                "timeouts": 0,
+                "rejected": 0,
+                "duplicates": 23,
+                "active_ms": 20577,
+                "batch_us": 4925572,
+                "tx": 1434,
+                "done": 1434,
+                "consumed": 3311,
+                "submitted": 240,
+                "busy_turns": 9266,
+                "max_wait_us": 183415,
+                "final_phase": 1,
+                "cleared": 1
+              },
+              "interactive": false,
+              "dashboard_windows": 36,
+              "same_group": true,
+              "authorized": true,
+              "passed": false
+            }
+          },
+          "versions": [
+            20,
+            30,
+            72,
+            28
+          ],
+          "upload_bytes": [
+            312,
+            312,
+            29496,
+            312
+          ],
+          "upload_s": 10.02,
+          "trial_s": 44.443,
+          "calibration": {
+            "platform": "physical",
+            "mode": "calibrate",
+            "alive": true,
+            "stop_confirmed": true,
+            "translation_off": true,
+            "restored": true,
+            "retries": 0,
+            "view_selection_and_mouse_preserved": true,
+            "off": "yes",
+            "load": {
+              "build": {
+                "receiver": "7e2b1c8d6f59557d",
+                "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+                "trial": 31,
+                "header_sha256": "bc551a14cc928c34bf85755ec4528b852c02e40896aa7234d3e181cd8f0e465c",
+                "handoff_lines": 4492
+              }
+            },
+            "init": {
+              "passed": true,
+              "stop": {
+                "stage": 6,
+                "error": 0,
+                "next": 4,
+                "consumed": 18,
+                "last": 2148270084,
+                "bytes": 12,
+                "faults": 0,
+                "gp": 134479885,
+                "chains": 51,
+                "regulatory": 512,
+                "sections": 54,
+                "records": 11,
+                "stored": 24748,
+                "complete": 1,
+                "stopped": 1,
+                "ignored": 0,
+                "valid24": 8191,
+                "active24": 8191,
+                "papd": 1,
+                "tx_power": 255,
+                "largest": 3080,
+                "packed": 1
+              }
+            },
+            "versions": [
+              20,
+              30,
+              31,
+              63,
+              28
+            ],
+            "upload_bytes": [
+              312,
+              312,
+              312,
+              312,
+              312
+            ],
+            "upload_s": 0.763,
+            "trial_s": 10.065
+          },
+          "start_utc": "20:38:04",
+          "card": {
+            "now": "TRANSFER INCOMPLETE",
+            "state": "FAILED",
+            "evidence": "OFFLINE",
+            "utc": "20:39:28"
+          }
+        },
+        {
+          "platform": "physical",
+          "mode": "resident",
+          "stop_confirmed": true,
+          "unfinished": "Unverified shutdown. Keep translation on and pages reserved.",
+          "load": {
+            "build": {
+              "receiver": "7e2b1c8d6f59557d",
+              "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+              "trial": 72,
+              "handoff_lines": 6307,
+              "template_header_sha256": "282682ef15b9c447f62328abc7594b0922f3a9aa238e538d0a1be309528c8a78"
+            },
+            "paging": {
+              "stage": 4,
+              "mapped": 1,
+              "flags": 771,
+              "before": 1,
+              "after": 2,
+              "header": 335,
+              "length": 4,
+              "faults": 0,
+              "elapsed_us": 22001,
+              "restored": 1,
+              "passed": true
+            },
+            "phy": {
+              "stage": 3,
+              "sent": 13,
+              "replies": 13,
+              "consumed": 15,
+              "last": 852330,
+              "error": 0,
+              "faults": 0,
+              "events": 0,
+              "bytes": 24748,
+              "passed": true
+            },
+            "profile": {
+              "stage": 3,
+              "replies": 2,
+              "error": 0,
+              "faults": 0,
+              "last": 983496,
+              "length": 220,
+              "status": 1,
+              "country": 12336,
+              "source": 7,
+              "count": 51,
+              "valid_24": 8191,
+              "channel_36": 3937,
+              "channel_1": 843,
+              "passed": true
+            },
+            "join": {
+              "opened": {
+                "phase": 7,
+                "error": 2,
+                "commands": 0,
+                "requested": 0,
+                "completed": 0,
+                "turns": 0,
+                "max_turn_us": 0,
+                "max_gap_us": 0,
+                "reads": 0,
+                "writes": 0,
+                "polls": 0,
+                "timeouts": 0,
+                "rejected": 0,
+                "duplicates": 0,
+                "active_ms": 0,
+                "batch_us": 0,
+                "tx": 0,
+                "done": 0,
+                "consumed": 0,
+                "submitted": 0,
+                "busy_turns": 0,
+                "max_wait_us": 0,
+                "final_phase": 0,
+                "cleared": 1
+              },
+              "batches": [],
+              "stage": 7,
+              "error": 2,
+              "sent": 9,
+              "replies": 9,
+              "last": 84082716,
+              "cause": 2281701377,
+              "faults": 0,
+              "elapsed_us": 155500,
+              "queue": 84410368,
+              "added": 1,
+              "updated": 1,
+              "event": 1,
+              "started": 1,
+              "ended": 0,
+              "seen": 1,
+              "matched": 1,
+              "tx": 4,
+              "tx_done": 4,
+              "tx_length": 44,
+              "tx_status": 1,
+              "auth": 1,
+              "assoc": 1,
+              "aid": 1,
+              "eapol": 1,
+              "rd": 4,
+              "wr": 4,
+              "lmac": 0,
+              "umac": 0,
+              "power": 1,
+              "rx": 1,
+              "config": 155,
+              "control": 0,
+              "queues": 33,
+              "chained": 32,
+              "active": 1,
+              "fifo": 255,
+              "channel": 2147483656,
+              "dma": 125763587,
+              "dma_error": 0,
+              "before": 150525,
+              "scratch": 2,
+              "last_cmd": 0,
+              "handler": 0,
+              "at_us": 0,
+              "idle_us": 0,
+              "consumed": 44,
+              "closed": 4015,
+              "posted": 48,
+              "wpa": {
+                "ready": 1,
+                "data_seen": 1,
+                "first": 1,
+                "second": 1,
+                "third": 1,
+                "fourth": 1,
+                "mic": 1,
+                "wrapped": 1,
+                "pair_status": 1,
+                "group_status": 1,
+                "error": 0,
+                "cleared": 1,
+                "reply_bytes": 4,
+                "info": 5066,
+                "wait": 0,
+                "duplicates": 0
+              },
+              "message": {
+                "sent": 0,
+                "protected_rx": 0,
+                "status": 0,
+                "length": 0,
+                "checked": 0,
+                "matched": 0,
+                "verified": 0,
+                "elapsed_us": 0
+              },
+              "transfer": {
+                "down": 0,
+                "up": 0,
+                "checked": 0,
+                "confirmed": 0,
+                "down_us": 0,
+                "up_us": 0,
+                "reads": 0,
+                "writes": 0,
+                "polls": 0,
+                "timeouts": 0,
+                "rejected": 0,
+                "duplicates": 0,
+                "last_size": 0,
+                "status": 0,
+                "clear": 1,
+                "error": 0,
+                "batches": 0,
+                "largest": 0
+              },
+              "service": {
+                "phase": 7,
+                "error": 2,
+                "commands": 0,
+                "requested": 0,
+                "completed": 0,
+                "turns": 0,
+                "max_turn_us": 0,
+                "max_gap_us": 0,
+                "reads": 0,
+                "writes": 0,
+                "polls": 0,
+                "timeouts": 0,
+                "rejected": 0,
+                "duplicates": 0,
+                "active_ms": 0,
+                "batch_us": 0,
+                "tx": 0,
+                "done": 0,
+                "consumed": 0,
+                "submitted": 0,
+                "busy_turns": 0,
+                "max_wait_us": 0,
+                "final_phase": 0,
+                "cleared": 1
+              },
+              "association": {
+                "period": 2,
+                "sent": 1,
+                "acknowledged": 0,
+                "interval_ended": 0,
+                "tx_at_end": 0
+              },
+              "interactive": false,
+              "dashboard_windows": 3
+            }
+          },
+          "versions": [
+            20,
+            30,
+            72
+          ],
+          "upload_bytes": [
+            312,
+            312,
+            29496
+          ],
+          "upload_s": 9.867,
+          "trial_s": 10.739,
+          "calibration": {
+            "platform": "physical",
+            "mode": "calibrate",
+            "alive": true,
+            "stop_confirmed": true,
+            "translation_off": true,
+            "restored": true,
+            "retries": 0,
+            "view_selection_and_mouse_preserved": true,
+            "off": "yes",
+            "load": {
+              "build": {
+                "receiver": "7e2b1c8d6f59557d",
+                "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+                "trial": 31,
+                "header_sha256": "bc551a14cc928c34bf85755ec4528b852c02e40896aa7234d3e181cd8f0e465c",
+                "handoff_lines": 4492
+              }
+            },
+            "init": {
+              "passed": true,
+              "stop": {
+                "stage": 6,
+                "error": 0,
+                "next": 4,
+                "consumed": 18,
+                "last": 2148270084,
+                "bytes": 12,
+                "faults": 0,
+                "gp": 134479885,
+                "chains": 51,
+                "regulatory": 512,
+                "sections": 54,
+                "records": 11,
+                "stored": 24748,
+                "complete": 1,
+                "stopped": 1,
+                "ignored": 0,
+                "valid24": 8191,
+                "active24": 8191,
+                "papd": 1,
+                "tx_power": 255,
+                "largest": 3080,
+                "packed": 1
+              }
+            },
+            "versions": [
+              20,
+              30,
+              31,
+              63,
+              28
+            ],
+            "upload_bytes": [
+              312,
+              312,
+              312,
+              312,
+              312
+            ],
+            "upload_s": 0.687,
+            "trial_s": 10.083
+          },
+          "start_utc": "20:40:59",
+          "card": {
+            "now": "TRIAL INTERRUPTED",
+            "state": "UNKNOWN",
+            "evidence": "STATE UNVERIFIED",
+            "utc": "20:41:48"
+          }
+        }
+      ],
+      "inspection": {
+        "read_only": true,
+        "inspection": {
+          "board": 1,
+          "status": "c0000000",
+          "faults": 0,
+          "root": 0,
+          "state": 0,
+          "mappings": 0
+        },
+        "switch": {
+          "stage": 1,
+          "status": "c0000000",
+          "off": "no",
+          "translation": true
+        },
+        "restored": true,
+        "retries": 0
+      },
+      "next_boot": {
+        "read_only": true,
+        "inspection": {
+          "board": 1,
+          "status": "0",
+          "faults": 0,
+          "root": 0,
+          "state": 0,
+          "mappings": 0
+        },
+        "switch": {
+          "stage": 1,
+          "status": "00000000",
+          "off": "no",
+          "translation": false
+        },
+        "restored": true,
+        "retries": 0
+      }
+    },
+    {
+      "initial_cache": {
+        "platform": "physical",
+        "build": {
+          "receiver": "7e2b1c8d6f59557d",
+          "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+          "trial": 15,
+          "header_sha256": "91c7ebb39a3200ed1b70d8a30b71bf0d8105c4ed7c0a22f49dbe7ff82cbd5951",
+          "handoff_lines": 4066
+        },
+        "bytes": 1519568,
+        "sha256": "9a0c5d938646942f9798e6212579c25771e4bb44301cd409b82abe361ca2c3e0",
+        "parts": 47,
+        "initial_matches": 47,
+        "sent": [],
+        "matches": 47,
+        "whole_verified": true,
+        "signed_bytes": 3356,
+        "upload_bytes": 312,
+        "elapsed_s": 2.58,
+        "longest_trial_s": 0.631,
+        "restored": true,
+        "view_selection_and_mouse_preserved": true,
+        "retries": 0,
+        "stream": true,
+        "nic_access": false
+      },
+      "enrollment": {
+        "platform": "physical",
+        "build": {
+          "receiver": "7e2b1c8d6f59557d",
+          "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+          "trial": 61,
+          "handoff_lines": 4285,
+          "template_header_sha256": "bc83c924f8abe0a704dcc6b538c3368ea6672127a676df6a27a0c94f4e54c04a"
+        },
+        "restored": true,
+        "status": 1,
+        "retries": 0,
+        "bytes": 4520,
+        "upload_bytes": 368,
+        "staging": "usb",
+        "upload_s": 0.15,
+        "trial_s": 0.57
+      },
+      "owner": {
+        "samples": 2909,
+        "active_ms": 752512,
+        "uplink_continuous": true,
+        "clean": true,
+        "was_station": true,
+        "messages": {
+          "received": 0,
+          "verified": 0,
+          "sent": 0
+        },
+        "ports": [
+          {
+            "ms": 0,
+            "counts": {
+              "authenticated": 0,
+              "associated": 0,
+              "authorized": 0
+            }
+          },
+          {
+            "ms": 609137,
+            "counts": {
+              "authenticated": 1,
+              "associated": 1,
+              "authorized": 1
+            }
+          },
+          {
+            "ms": 670854,
+            "counts": {
+              "authenticated": 2,
+              "associated": 2,
+              "authorized": 2
+            }
+          }
+        ],
+        "events": [
+          "AP-ENABLED",
+          "AP-STA-CONNECTED"
+        ],
+        "uplink_after": true,
+        "ready_mhz": 2412,
+        "echo": true
+      },
+      "erasure": {
+        "platform": "physical",
+        "build": {
+          "receiver": "7e2b1c8d6f59557d",
+          "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+          "trial": 61,
+          "handoff_lines": 4285,
+          "template_header_sha256": "bc83c924f8abe0a704dcc6b538c3368ea6672127a676df6a27a0c94f4e54c04a"
+        },
+        "restored": true,
+        "status": 2,
+        "retries": 0,
+        "bytes": 4520,
+        "upload_bytes": 368,
+        "staging": "usb",
+        "upload_s": 0.149,
+        "trial_s": 0.569
+      },
+      "cleanup": {
+        "interface_removed": true,
+        "temporary_directory_removed": true,
+        "carrier_changes_before": 42,
+        "carrier_changes_after": 42
+      },
+      "runs": [
+        {
+          "platform": "physical",
+          "mode": "associate-control",
+          "alive": true,
+          "stop_confirmed": true,
+          "translation_off": true,
+          "restored": true,
+          "retries": 0,
+          "view_selection_and_mouse_preserved": true,
+          "off": "yes",
+          "load": {
+            "build": {
+              "receiver": "7e2b1c8d6f59557d",
+              "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+              "trial": 60,
+              "handoff_lines": 5510,
+              "template_header_sha256": "57f65831129ef7c38845592c0428d6c46d8cdffceb1e2f313037ac58a2a8611f"
+            },
+            "paging": {
+              "stage": 4,
+              "mapped": 1,
+              "flags": 771,
+              "before": 1,
+              "after": 2,
+              "header": 335,
+              "length": 4,
+              "faults": 0,
+              "elapsed_us": 21998,
+              "restored": 1,
+              "passed": true
+            },
+            "phy": {
+              "stage": 3,
+              "sent": 13,
+              "replies": 13,
+              "consumed": 15,
+              "last": 852330,
+              "error": 0,
+              "faults": 0,
+              "events": 0,
+              "bytes": 24748,
+              "passed": true
+            },
+            "profile": {
+              "stage": 3,
+              "replies": 2,
+              "error": 0,
+              "faults": 0,
+              "last": 983496,
+              "length": 220,
+              "status": 1,
+              "country": 12336,
+              "source": 7,
+              "count": 51,
+              "valid_24": 8191,
+              "channel_36": 3937,
+              "channel_1": 843,
+              "passed": true
+            },
+            "join": {
+              "stage": 3,
+              "error": 0,
+              "sent": 9,
+              "replies": 9,
+              "last": 2148532417,
+              "cause": 2281701377,
+              "faults": 0,
+              "elapsed_us": 397527,
+              "queue": 84410368,
+              "added": 1,
+              "updated": 1,
+              "event": 1,
+              "started": 1,
+              "ended": 0,
+              "seen": 1,
+              "matched": 1,
+              "tx": 0,
+              "tx_done": 0,
+              "tx_length": 0,
+              "tx_status": 0,
+              "auth": 0,
+              "assoc": 0,
+              "aid": 0,
+              "eapol": 0,
+              "rd": 0,
+              "wr": 0,
+              "lmac": 0,
+              "umac": 0,
+              "power": 1,
+              "rx": 1,
+              "config": 155,
+              "control": 1,
+              "queues": 33,
+              "chained": 32,
+              "active": 1,
+              "fifo": 255,
+              "channel": 2147483656,
+              "dma": 134152195,
+              "dma_error": 0,
+              "before": 0,
+              "scratch": 0,
+              "last_cmd": 0,
+              "handler": 0,
+              "at_us": 0,
+              "idle_us": 250000,
+              "consumed": 42,
+              "closed": 42,
+              "posted": 48,
+              "same_group": true,
+              "passed": true
+            }
+          },
+          "versions": [
+            20,
+            30,
+            60,
+            28
+          ],
+          "upload_bytes": [
+            312,
+            312,
+            352,
+            312
+          ],
+          "upload_s": 0.631,
+          "trial_s": 9.987,
+          "calibration": {
+            "platform": "physical",
+            "mode": "calibrate",
+            "alive": true,
+            "stop_confirmed": true,
+            "translation_off": true,
+            "restored": true,
+            "retries": 0,
+            "view_selection_and_mouse_preserved": true,
+            "off": "yes",
+            "load": {
+              "build": {
+                "receiver": "7e2b1c8d6f59557d",
+                "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+                "trial": 31,
+                "header_sha256": "bc551a14cc928c34bf85755ec4528b852c02e40896aa7234d3e181cd8f0e465c",
+                "handoff_lines": 4492
+              }
+            },
+            "init": {
+              "passed": true,
+              "stop": {
+                "stage": 6,
+                "error": 0,
+                "next": 4,
+                "consumed": 19,
+                "last": 2148270084,
+                "bytes": 12,
+                "faults": 0,
+                "gp": 134479885,
+                "chains": 51,
+                "regulatory": 512,
+                "sections": 54,
+                "records": 11,
+                "stored": 24748,
+                "complete": 1,
+                "stopped": 1,
+                "ignored": 0,
+                "valid24": 8191,
+                "active24": 8191,
+                "papd": 1,
+                "tx_power": 255,
+                "largest": 3080,
+                "packed": 0
+              }
+            },
+            "versions": [
+              20,
+              30,
+              31,
+              63,
+              28
+            ],
+            "upload_bytes": [
+              312,
+              312,
+              312,
+              312,
+              312
+            ],
+            "upload_s": 0.764,
+            "trial_s": 10.47
+          },
+          "start_utc": "21:05:12",
+          "card": {
+            "now": "GROUP CONFIRMED",
+            "state": "PASSED",
+            "evidence": "NO TX. OFFLINE",
+            "utc": "21:05:50"
+          }
+        },
+        {
+          "platform": "physical",
+          "mode": "authorize",
+          "alive": true,
+          "stop_confirmed": true,
+          "translation_off": true,
+          "restored": true,
+          "retries": 0,
+          "view_selection_and_mouse_preserved": true,
+          "off": "yes",
+          "load": {
+            "build": {
+              "receiver": "7e2b1c8d6f59557d",
+              "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+              "trial": 66,
+              "handoff_lines": 5803,
+              "template_header_sha256": "150f570c87fd31c94ce2673c6da79e60bc9eb5fce4f976b55fe10220073f7390"
+            },
+            "paging": {
+              "stage": 4,
+              "mapped": 1,
+              "flags": 771,
+              "before": 1,
+              "after": 2,
+              "header": 335,
+              "length": 4,
+              "faults": 0,
+              "elapsed_us": 21998,
+              "restored": 1,
+              "passed": true
+            },
+            "phy": {
+              "stage": 3,
+              "sent": 13,
+              "replies": 13,
+              "consumed": 15,
+              "last": 852330,
+              "error": 0,
+              "faults": 0,
+              "events": 0,
+              "bytes": 24748,
+              "passed": true
+            },
+            "profile": {
+              "stage": 3,
+              "replies": 2,
+              "error": 0,
+              "faults": 0,
+              "last": 983496,
+              "length": 220,
+              "status": 1,
+              "country": 12336,
+              "source": 7,
+              "count": 51,
+              "valid_24": 8191,
+              "channel_36": 3937,
+              "channel_1": 843,
+              "passed": true
+            },
+            "join": {
+              "stage": 7,
+              "error": 0,
+              "sent": 9,
+              "replies": 9,
+              "last": 84082716,
+              "cause": 2281701377,
+              "faults": 0,
+              "elapsed_us": 487503,
+              "queue": 84410368,
+              "added": 1,
+              "updated": 1,
+              "event": 1,
+              "started": 1,
+              "ended": 0,
+              "seen": 1,
+              "matched": 1,
+              "tx": 4,
+              "tx_done": 4,
+              "tx_length": 44,
+              "tx_status": 1,
+              "auth": 1,
+              "assoc": 1,
+              "aid": 1,
+              "eapol": 1,
+              "rd": 4,
+              "wr": 4,
+              "lmac": 0,
+              "umac": 0,
+              "power": 1,
+              "rx": 1,
+              "config": 155,
+              "control": 0,
+              "queues": 33,
+              "chained": 32,
+              "active": 1,
+              "fifo": 255,
+              "channel": 2147483656,
+              "dma": 134152195,
+              "dma_error": 0,
+              "before": 384075,
+              "scratch": 2,
+              "last_cmd": 0,
+              "handler": 0,
+              "at_us": 0,
+              "idle_us": 0,
+              "consumed": 55,
+              "closed": 55,
+              "posted": 56,
+              "wpa": {
+                "ready": 1,
+                "data_seen": 1,
+                "first": 1,
+                "second": 1,
+                "third": 1,
+                "fourth": 1,
+                "mic": 1,
+                "wrapped": 1,
+                "pair_status": 1,
+                "group_status": 1,
+                "error": 0,
+                "cleared": 1,
+                "reply_bytes": 4,
+                "info": 5066,
+                "wait": 0,
+                "duplicates": 0
+              },
+              "same_group": true,
+              "authorized": true,
+              "passed": true
+            }
+          },
+          "versions": [
+            20,
+            30,
+            66,
+            28
+          ],
+          "upload_bytes": [
+            312,
+            312,
+            352,
+            312
+          ],
+          "upload_s": 0.584,
+          "trial_s": 10.319,
+          "calibration": {
+            "platform": "physical",
+            "mode": "calibrate",
+            "alive": true,
+            "stop_confirmed": true,
+            "translation_off": true,
+            "restored": true,
+            "retries": 0,
+            "view_selection_and_mouse_preserved": true,
+            "off": "yes",
+            "load": {
+              "build": {
+                "receiver": "7e2b1c8d6f59557d",
+                "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+                "trial": 31,
+                "header_sha256": "bc551a14cc928c34bf85755ec4528b852c02e40896aa7234d3e181cd8f0e465c",
+                "handoff_lines": 4492
+              }
+            },
+            "init": {
+              "passed": true,
+              "stop": {
+                "stage": 6,
+                "error": 0,
+                "next": 4,
+                "consumed": 19,
+                "last": 2148270084,
+                "bytes": 12,
+                "faults": 0,
+                "gp": 134479885,
+                "chains": 51,
+                "regulatory": 512,
+                "sections": 54,
+                "records": 11,
+                "stored": 24748,
+                "complete": 1,
+                "stopped": 1,
+                "ignored": 0,
+                "valid24": 8191,
+                "active24": 8191,
+                "papd": 1,
+                "tx_power": 255,
+                "largest": 3080,
+                "packed": 0
+              }
+            },
+            "versions": [
+              20,
+              30,
+              31,
+              63,
+              28
+            ],
+            "upload_bytes": [
+              312,
+              312,
+              312,
+              312,
+              312
+            ],
+            "upload_s": 0.766,
+            "trial_s": 10.319
+          },
+          "start_utc": "21:06:01",
+          "card": {
+            "now": "WPA2 AUTHORIZED",
+            "state": "PASSED",
+            "evidence": "TRIAL ENDED. OFFLINE",
+            "utc": "21:06:39"
+          }
+        },
+        {
+          "platform": "physical",
+          "mode": "resident",
+          "stop_confirmed": true,
+          "unfinished": "Unverified shutdown. Keep translation on and pages reserved.",
+          "load": {
+            "build": {
+              "receiver": "7e2b1c8d6f59557d",
+              "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+              "trial": 72,
+              "handoff_lines": 6320,
+              "template_header_sha256": "16856905e581d148eb8a5848dba075427d0db4e1bb1a56f6584a38b9c8938f1b"
+            },
+            "paging": {
+              "stage": 4,
+              "mapped": 1,
+              "flags": 771,
+              "before": 1,
+              "after": 2,
+              "header": 335,
+              "length": 4,
+              "faults": 0,
+              "elapsed_us": 21989,
+              "restored": 1,
+              "passed": true
+            },
+            "phy": {
+              "stage": 3,
+              "sent": 13,
+              "replies": 13,
+              "consumed": 15,
+              "last": 852330,
+              "error": 0,
+              "faults": 0,
+              "events": 0,
+              "bytes": 24748,
+              "passed": true
+            },
+            "profile": {
+              "stage": 3,
+              "replies": 2,
+              "error": 0,
+              "faults": 0,
+              "last": 983496,
+              "length": 220,
+              "status": 1,
+              "country": 12336,
+              "source": 7,
+              "count": 51,
+              "valid_24": 8191,
+              "channel_36": 3937,
+              "channel_1": 843,
+              "passed": true
+            },
+            "join": {
+              "opened": {
+                "phase": 7,
+                "error": 1,
+                "commands": 0,
+                "requested": 0,
+                "completed": 0,
+                "turns": 0,
+                "max_turn_us": 0,
+                "max_gap_us": 0,
+                "reads": 0,
+                "writes": 0,
+                "polls": 0,
+                "timeouts": 0,
+                "rejected": 0,
+                "duplicates": 0,
+                "active_ms": 0,
+                "batch_us": 0,
+                "tx": 0,
+                "done": 0,
+                "consumed": 0,
+                "submitted": 0,
+                "busy_turns": 0,
+                "max_wait_us": 0,
+                "final_phase": 0,
+                "cleared": 1
+              },
+              "batches": [],
+              "stage": 7,
+              "error": 1,
+              "sent": 9,
+              "replies": 9,
+              "last": 84082716,
+              "cause": 2281701377,
+              "faults": 3,
+              "elapsed_us": 186632,
+              "queue": 84410368,
+              "added": 1,
+              "updated": 1,
+              "event": 1,
+              "started": 1,
+              "ended": 0,
+              "seen": 1,
+              "matched": 1,
+              "tx": 4,
+              "tx_done": 4,
+              "tx_length": 44,
+              "tx_status": 1,
+              "auth": 1,
+              "assoc": 1,
+              "aid": 2,
+              "eapol": 1,
+              "rd": 0,
+              "wr": 0,
+              "lmac": 0,
+              "umac": 0,
+              "power": 1,
+              "rx": 1,
+              "config": 155,
+              "control": 0,
+              "queues": 33,
+              "chained": 32,
+              "active": 1,
+              "fifo": 255,
+              "channel": 2147483656,
+              "dma": 0,
+              "dma_error": 0,
+              "before": 181964,
+              "scratch": 0,
+              "last_cmd": 0,
+              "handler": 0,
+              "at_us": 0,
+              "idle_us": 0,
+              "consumed": 0,
+              "closed": 0,
+              "posted": 0,
+              "wpa": {
+                "ready": 1,
+                "data_seen": 1,
+                "first": 1,
+                "second": 1,
+                "third": 1,
+                "fourth": 1,
+                "mic": 1,
+                "wrapped": 1,
+                "pair_status": 1,
+                "group_status": 1,
+                "error": 0,
+                "cleared": 1,
+                "reply_bytes": 4,
+                "info": 5066,
+                "wait": 0,
+                "duplicates": 0
+              },
+              "message": {
+                "sent": 0,
+                "protected_rx": 0,
+                "status": 0,
+                "length": 0,
+                "checked": 0,
+                "matched": 0,
+                "verified": 0,
+                "elapsed_us": 0
+              },
+              "transfer": {
+                "down": 0,
+                "up": 0,
+                "checked": 0,
+                "confirmed": 0,
+                "down_us": 0,
+                "up_us": 0,
+                "reads": 0,
+                "writes": 0,
+                "polls": 0,
+                "timeouts": 0,
+                "rejected": 0,
+                "duplicates": 0,
+                "last_size": 0,
+                "status": 0,
+                "clear": 1,
+                "error": 0,
+                "batches": 0,
+                "largest": 0
+              },
+              "service": {
+                "phase": 7,
+                "error": 1,
+                "commands": 0,
+                "requested": 0,
+                "completed": 0,
+                "turns": 0,
+                "max_turn_us": 0,
+                "max_gap_us": 0,
+                "reads": 0,
+                "writes": 0,
+                "polls": 0,
+                "timeouts": 0,
+                "rejected": 0,
+                "duplicates": 0,
+                "active_ms": 0,
+                "batch_us": 0,
+                "tx": 0,
+                "done": 0,
+                "consumed": 0,
+                "submitted": 0,
+                "busy_turns": 0,
+                "max_wait_us": 0,
+                "final_phase": 0,
+                "cleared": 1
+              },
+              "association": {
+                "period": 2,
+                "sent": 1,
+                "acknowledged": 0,
+                "interval_ended": 0,
+                "tx_at_end": 0
+              },
+              "interactive": false,
+              "dashboard_windows": 3
+            }
+          },
+          "versions": [
+            20,
+            30,
+            72
+          ],
+          "upload_bytes": [
+            312,
+            312,
+            29496
+          ],
+          "upload_s": 11.114,
+          "trial_s": 11.611,
+          "calibration": {
+            "platform": "physical",
+            "mode": "calibrate",
+            "alive": true,
+            "stop_confirmed": true,
+            "translation_off": true,
+            "restored": true,
+            "retries": 0,
+            "view_selection_and_mouse_preserved": true,
+            "off": "yes",
+            "load": {
+              "build": {
+                "receiver": "7e2b1c8d6f59557d",
+                "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+                "trial": 31,
+                "header_sha256": "bc551a14cc928c34bf85755ec4528b852c02e40896aa7234d3e181cd8f0e465c",
+                "handoff_lines": 4492
+              }
+            },
+            "init": {
+              "passed": true,
+              "stop": {
+                "stage": 6,
+                "error": 0,
+                "next": 4,
+                "consumed": 18,
+                "last": 2148270084,
+                "bytes": 12,
+                "faults": 0,
+                "gp": 134479885,
+                "chains": 51,
+                "regulatory": 512,
+                "sections": 54,
+                "records": 11,
+                "stored": 24748,
+                "complete": 1,
+                "stopped": 1,
+                "ignored": 0,
+                "valid24": 8191,
+                "active24": 8191,
+                "papd": 1,
+                "tx_power": 255,
+                "largest": 3080,
+                "packed": 1
+              }
+            },
+            "versions": [
+              20,
+              30,
+              31,
+              63,
+              28
+            ],
+            "upload_bytes": [
+              312,
+              312,
+              312,
+              312,
+              312
+            ],
+            "upload_s": 0.748,
+            "trial_s": 10.638
+          },
+          "start_utc": "21:06:50",
+          "card": {
+            "now": "TRIAL INTERRUPTED",
+            "state": "UNKNOWN",
+            "evidence": "STATE UNVERIFIED",
+            "utc": "21:07:41"
+          }
+        }
+      ],
+      "inspection": {
+        "read_only": true,
+        "fault": {
+          "pending": true,
+          "access": "write",
+          "reason": 5,
+          "requester": "00a3",
+          "at_command_page": false
+        },
+        "location": {
+          "at_zero": false,
+          "at_descriptor": false,
+          "at_last_descriptor": false,
+          "at_keep_warm": false,
+          "within_queue": false,
+          "same_leaf": true,
+          "paging": true,
+          "paging_offset": 23
+        },
+        "inspection": {
+          "board": 1,
+          "status": "c0000000",
+          "faults": 3,
+          "root": 1,
+          "state": 4,
+          "mappings": 14
+        },
+        "switch": {
+          "stage": 1,
+          "status": "c0000000",
+          "off": "no",
+          "translation": true
+        },
+        "restored": true,
+        "retries": 0
+      },
+      "next_boot": {
+        "read_only": true,
+        "inspection": {
+          "board": 1,
+          "status": "0",
+          "faults": 0,
+          "root": 0,
+          "state": 0,
+          "mappings": 0
+        },
+        "switch": {
+          "stage": 1,
+          "status": "00000000",
+          "off": "no",
+          "translation": false
+        },
+        "restored": true,
+        "retries": 0
+      }
+    }
+  ]
+}

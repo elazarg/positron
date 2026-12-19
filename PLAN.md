@@ -61,7 +61,7 @@ confirmed the coexistence command and the default channel flags.
 The Predator [received the lab router's beacons](bench/WIFI.md#one-router-beacon)
 on channel 36 and [the ThinkPad's temporary group](bench/WIFI.md#direct-thinkpad-group)
 on channel 1 with Bluetooth connected. The largest experimental handoff
-now measures 5,996 lines on the [dedicated USB build](bench/results/WIFI-INIT.md#eight-objects-on-one-association).
+now measures 6,454 lines on the [dedicated USB build](bench/results/WIFI-INIT.md#resident-station).
 Defer size work until the link works.
 The [unassociated station](bench/WIFI.md#unassociated-station)
 passed two add and remove cycles. A separate client joined the
@@ -76,9 +76,17 @@ twice on the new boot. The [application trial](bench/results/WIFI-INIT.md#applic
 verified a message and 16 KiB each way. The [next trial](bench/WIFI.md#eight-objects-on-one-association)
 kept the association up for eight objects. The Predator confirmed all 47
 [firmware blocks](bench/WIFI.md#starting-from-the-dedicated-usb) in 2.565 s
-with one 312-byte upload. Measure cold power-on to first data separately.
-Let the dashboard and local controls run between exchanges, recover
-a lost Wi-Fi receipt over Bluetooth and measure a longer connection.
+with one 312-byte upload. The [resident station](bench/WIFI.md#resident-station)
+now serves multiple requests on one association. The Predator passed
+two 21-second idle tests and a 641-object session using the terminal
+commands. All three starts of the final build succeeded on one boot.
+The [measurements](bench/results/WIFI-INIT.md#resident-station) cover
+773 round trips at 4.08 Mbit/s during batches. The dashboard advanced
+and received a live Wi-Fi edit. Both guest
+accelerators checked keyboard routing and cancellation.
+Measure physical input under load and cold power-on to first data.
+Next give a single 1 MiB object a receipt that Bluetooth can recover
+if the Wi-Fi reply is lost. Confirm one effect after a retry.
 Radio startup, verification, calibration and reset still run per trial.
 Work on AC and battery readout and a disconnected
 local workspace in parallel. Windows associates the Philips HDMI monitor
@@ -776,7 +784,7 @@ writes under KVM and TCG. [ThinkPad USB run](bench/results/X86-LINK.md#thinkpad-
 | Operator continuity | [Windows launcher checks](bench/results/X86-LINK.md#windows-continuation) passed. A Windows Codex chat guided the physical run from screen photos. Chat transfer remains untested. |
 | Hardware in QEMU | The Intel function has its own IOMMU group and advertises a function reset. Prepare a local recovery path or independent network connection before testing exclusive device assignment. Validate reset, Linux recovery and guest access on hardware. |
 | Direct Bluetooth | [Physical program replacement](bench/results/X86-BLE.md#predator-over-bluetooth), [QR](bench/results/X86-BLE.md#physical-qr-scan), [audible](bench/results/X86-BLE.md#audio-pairing) and [ultrasonic pairing](bench/results/X86-BLE.md#physical-reception) worked on the Predator. Follow the [remote experiment plan](#remote-experiments-on-the-predator). The ThinkPad target and physical cold-start recovery remain open. |
-| Native Wi-Fi | [Predator 8086:A370](bench/WIFI.md#predator-bring-up) answered register reads. The ThinkPad reported 8086:7E40. [Page retirement and reuse](bench/WIFI.md#retiring-a-page-in-qemu) passed in QEMU only. On the Predator's remapper the radio's page was [retired and reused](bench/WIFI.md#retiring-the-radios-page-on-the-predator) after a refused read. Every probe was a read. The radio then ran its INIT firmware inside seven pages and [answered ALIVE](bench/WIFI.md#the-firmwares-alive-message). The firmware stop was acknowledged twice. The firmware [answered one read-only command](bench/WIFI.md#the-first-command), and the remapper refused its write to a read-only page in an earlier build. [Calibration and runtime setup](bench/WIFI.md#applying-calibration) passed on the USB dashboard. [Direct association](bench/WIFI.md#direct-association) passed. The [authorization trial](bench/WIFI.md#wpa2-authorization) passed twice after restart. The [linked transfers](bench/WIFI.md#eight-objects-on-one-association) returned eight 16 KiB objects intact on one association. Keep the keyboard and Bluetooth usable through failure. |
+| Native Wi-Fi | [Predator 8086:A370](bench/WIFI.md#predator-bring-up) answered register reads. The ThinkPad reported 8086:7E40. [Page retirement and reuse](bench/WIFI.md#retiring-a-page-in-qemu) passed in QEMU only. On the Predator's remapper the radio's page was [retired and reused](bench/WIFI.md#retiring-the-radios-page-on-the-predator) after a refused read. Every probe was a read. The radio then ran its INIT firmware inside seven pages and [answered ALIVE](bench/WIFI.md#the-firmwares-alive-message). The firmware stop was acknowledged twice. The firmware [answered one read-only command](bench/WIFI.md#the-first-command), and the remapper refused its write to a read-only page in an earlier build. [Calibration and runtime setup](bench/WIFI.md#applying-calibration) passed on the USB dashboard. [Direct association](bench/WIFI.md#direct-association) passed. The [authorization trial](bench/WIFI.md#wpa2-authorization) passed twice after restart. The [linked transfers](bench/WIFI.md#eight-objects-on-one-association) returned eight 16 KiB objects intact on one association. A [resident station](bench/results/WIFI-INIT.md#resident-station) kept the dashboard running through 641 round trips. Check physical input and Bluetooth recovery during a link failure. |
 | Containment | Exercise multiple cores, independent timer recovery and device ownership. Account for firmware and DMA before admitting untrusted workloads. |
 | User environment | Add an x86-64 relay and syscall path before attempting native BusyBox. The existing Unix supervisor still assumes RV64. |
 
@@ -928,11 +936,12 @@ calibration to the runtime firmware. The Predator [associated directly with the 
 After restart, the Predator reported all 11 calibration records and a
 stop acknowledgement in one reply. The ThinkPad opened the data port
 for the Predator twice. The [direct link](bench/results/WIFI-INIT.md#application-delivery)
-then carried a fresh challenge and a generated object. The controller
-still reloads the test program over Bluetooth for every transfer.
-The [timings](bench/results/WIFI-INIT.md#application-delivery) separate
-transfer from startup. Test multiple verified objects without a radio
-reset. Share one receipt across both paths.
+then carried a fresh challenge and a generated object. The [eight-object
+test](bench/results/WIFI-INIT.md#eight-objects-on-one-association) kept
+the connection through multiple verified round trips. The
+[resident station](bench/WIFI.md#resident-station) accepts separate
+requests alongside the dashboard. Share one receipt across both paths
+before admitting operations with lasting effects.
 Defer general networking.
 
 **Next hardware checks.** The restart established a clean state on a new

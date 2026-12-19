@@ -16,8 +16,10 @@ Bluetooth pairing works on the dashboard with a provisioned controller.
 No keypress or microphone is needed. F2 is for recovery and shows private
 information. Keep that screen off camera. Keep this stick private too.
 
-The Predator starts with its 9560 firmware in RAM. Wi-Fi stays offline until
-the controller asks for a trial. Boot one laptop at a time from this stick.
+The Predator starts with its 9560 firmware in RAM. Wi-Fi starts offline.
+The paired controller can run a Wi-Fi service alongside the dashboard.
+Press 6 for the latest report. Ctrl+Alt+Del stops the service and takes
+local control. Boot one laptop at a time from this stick.
 
 For the usual installed OS, power off, remove the stick and start normally.
 Build, pairing and verification instructions are in gate/x86/touch/README.md

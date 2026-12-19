@@ -6,8 +6,8 @@ Press **F12**, select the **UEFI SanDisk** entry and look for **RUNTIME V13**
 on the built-in display. Bluetooth pairing can start on the map. No microphone
 or keypress is needed for a provisioned controller.
 
-[USB readback](../../../bench/results/DISPLAYS.md#one-stick-for-both-laptops)
-passed on KVM and TCG. The [physical Predator](../../../bench/results/WIFI-INIT.md#eight-objects-on-one-association)
+[USB readback](../../../bench/results/DISPLAYS.md#dashboard-with-a-companion)
+passed on KVM and TCG. The [physical Predator](../../../bench/results/WIFI-INIT.md#resident-station)
 confirmed this receiver and all 47 firmware blocks after boot.
 A physical ThinkPad boot is still pending.
 The dashboard does not drive NVIDIA HDMI. Keep the [display probe](../README.md#display-build)
@@ -46,9 +46,23 @@ with the [Wi-Fi procedure](../../../bench/WIFI.md#starting-from-the-dedicated-us
 after pairing. The radio stays offline at boot. The ThinkPad runs the
 keyboard dashboard and leaves the Predator cache empty.
 
+### A service alongside the dashboard
+
+The [resident Wi-Fi test](../../../bench/WIFI.md#resident-station)
+uses the second live bank for one signed companion. It starts only on
+request. The confirmed dashboard keeps its map, pin, local input and
+progress channel. Press **6** for the latest report and its UTC time.
+Ordinary trials still occupy the foreground during calibration and setup.
+
+The service shares the operator's Bluetooth connection. Stop it from
+the controller to check the radio's stop and turn off translation.
+Disconnect or **Ctrl+Alt+Del** also requests a local stop. A dropped
+connection can leave translation on until a separate check and shutdown.
+The last Wi-Fi report on screen can outlive the connection.
+
 ## Pair on the dashboard
 
-**Receiver `8907c3e8ad5fe200` on the SanDisk.** The provisioned ThinkPad
+**Receiver `7e2b1c8d6f59557d` on the SanDisk.** The provisioned ThinkPad
 can connect while the Predator shows the map. There is no timer, keypress
 or microphone in this path. Both devices must have their matching
 [provisioning file](../ble/README.md#audio-pairing). The existing
@@ -92,7 +106,7 @@ python3 -m bench.dashboard_preload --accel both
 ```
 
 The last command rebuilds and compares the exact installation file
-and its [reviewed record](../../../bench/results/x86-touch/dashboard-preload.json).
+and its [reviewed record](../../../bench/results/x86-touch/dashboard-service.json).
 It tests two laptop profiles with a synthetic Bluetooth pairing root.
 The controller keeps its signing key. Running `tools.touch_startup`
 without `--preload` reproduces the earlier Predator pairing build from
@@ -598,8 +612,10 @@ A connection without an action also selects `connect`. It signs the
 verified checkout's live build and sends it only when newer. Explicit
 status and device requests leave the active release in place. The old
 runtime runs during transfer. The controller reads back the candidate's
-generation, digest and startup state before confirmation. An unconfirmed
-trial returns to the previous runtime after 20 seconds or a disconnect.
+generation, digest and startup state before confirmation. An ordinary
+unconfirmed trial returns to the previous runtime after 20 seconds or a
+disconnect. A [companion](#a-service-alongside-the-dashboard) runs until
+cancellation or loss of control and cannot become the foreground.
 A completed handoff starts with a fresh driver state. Start the selected
 device again. The pairing and resident keyboard pad survive.
 

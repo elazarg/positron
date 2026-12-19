@@ -18,7 +18,15 @@ static int aux_space(void) {
         for (u32 j=0;j<512;j++) if (p[EXTRA+k][j]) return 0;
     }
     for (u32 j=0;j<512;j++) if (p[PAD][j]) return 0;
+#if RESIDENT
+    /* The last 32 slots require a distinct page. Leave the paging pad
+     * untouched and give the device read-only access to scratch 438. */
+    for (u32 j=0;j<512;j++) p[TX_TAIL][j]=0;
+    sync(p[TX_TAIL],4096);
+    p[6][last]=(u64)p[TX_TAIL]|1;
+#else
     p[6][last]=(u64)p[PAD]|1;
+#endif
     sync(p[6],4096);
     return 1;
 }

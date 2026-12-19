@@ -1,7 +1,7 @@
 /* SEC_RT paging data from the hash-checked file. The first 664 bytes
  * are the CSS record. The second record spans 59 whole pages but its
- * source starts 1,888 bytes into a page. Align it for read-only DMA and
- * undo the move after a confirmed stop. The dashboard starts at 440. */
+ * source starts 1,888 bytes into a page. Only the resident station
+ * allows writeback to a disposable copy of these 59 data pages. */
 enum { CSS=15, SAVE=435-48, PAD=436-48, DATA=16+272, GAP=1888, PAGES=59 };
 _Static_assert(272*4096+GAP==1116000 && 1116000+PAGES*4096==1357664 &&
                16*4096+IMAGE<=SAVE*4096 && PAD+48<440,"paging layout");
@@ -12,28 +12,71 @@ static struct {
 /* A disjoint range in the same leaf as the ring. Page zero of this
  * range is CSS. Map the five unused tail pages to one zero page. */
 static u32 first_page(void) { return (bus(0)>>12&511)==16 ? 111 : 319; }
+#if RESIDENT
+/* The service receiver has a second, immutable firmware copy in its
+ * .bundle. It is never mapped for the radio. Check it against the
+ * already hash-checked cache before reusing part of the cache for DMA. */
+enum { BUNDLE_FW=0x7078fc };
+_Static_assert(BUNDLE_FW>=0x2f9000+1023*4096,"bundle follows scratch");
+static const u8 *original;
+static struct { u32 verified, pages, changed_pages, changed_bytes; } workspace;
+static int verify_bundle(const struct boot_info *image) {
+    if (image->image_size<BUNDLE_FW+IMAGE) return 0;
+    const u8 *source=(const u8 *)(image->image_base+BUNDLE_FW);
+    for (u32 i=0;i<IMAGE;i++) if (source[i]!=fw[i]) return 0;
+    original=source;
+    workspace.verified=1;
+    return 1;
+}
+#endif
 static int map_cache(void) {
     u32 start=first_page();
     for (u32 i=0;i<=64;i++) if (p[6][start+i]) return 0;
-    volatile u8 *aligned=(void *)p[DATA], *css=(void *)p[CSS], *saved=(void *)p[SAVE];
+    volatile u8 *aligned=(void *)p[DATA], *css=(void *)p[CSS];
+#if RESIDENT
+    if (!original || !workspace.verified) return 0;
+#endif
     for (u32 i=0;i<4096;i++) css[i]=i<664 ? fw[1115324+i] : 0;
+#if RESIDENT
+    for (u32 i=0;i<PAGES*4096;i++) aligned[i]=original[1116000+i];
+    workspace.pages=PAGES;
+#else
+    volatile u8 *saved=(void *)p[SAVE];
     for (u32 i=0;i<GAP;i++) saved[i]=aligned[i];
     for (u32 i=0;i<PAGES*4096;i++) aligned[i]=aligned[i+GAP];
+#endif
     for (u32 i=0;i<512;i++) p[PAD][i]=0;
     sync(css,4096);
     sync(aligned,PAGES*4096);
     sync(p[PAD],4096);
     p[6][start]=(u64)p[CSS]|1;
     for (u32 i=0;i<64;i++)
-        p[6][start+1+i]=(u64)p[i<PAGES ? DATA+i : PAD]|1;
+        p[6][start+1+i]=(u64)p[i<PAGES ? DATA+i : PAD]|(RESIDENT && i<PAGES ? 3 : 1);
     sync(p[6],4096);
     paging.mapped=1;
     return 1;
 }
 static void restore_cache(void) {
+#if RESIDENT
+    /* Only called after the radio acknowledged stop. Never promote
+     * device writeback into the next firmware image. */
+    for (u32 page=0;page<PAGES;page++) {
+        volatile u8 *dst=(void *)p[DATA+page];
+        u32 changed=0;
+        for (u32 i=0;i<4096;i++) {
+            u32 at=4096*page+i;
+            changed+=dst[i]!=original[1116000+at];
+            dst[i]=original[272*4096+at];
+        }
+        workspace.changed_bytes+=changed;
+        workspace.changed_pages+=changed!=0;
+    }
+    sync(p[DATA],PAGES*4096);
+#else
     volatile u8 *aligned=(void *)p[DATA], *saved=(void *)p[SAVE];
     for (u32 i=PAGES*4096;i>0;i--) aligned[i-1+GAP]=aligned[i-1];
     for (u32 i=0;i<GAP;i++) aligned[i]=saved[i];
+#endif
 }
 
 static void page_descriptor(void) {

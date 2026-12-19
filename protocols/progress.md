@@ -57,7 +57,15 @@ started = await progress.report("Input", "running", "Checking mouse",
 ```
 
 The [Wi-Fi loader](../bench/wifi_load.py) implements this pattern with
-`--progress`. It publishes before the cycle and after cleanup. The
+`--progress`. It publishes before the cycle and after cleanup. A
+[resident station](../bench/WIFI.md#resident-station) can also report its
+first verified round trip while the connection stays open. Its operator
+uses `Progress(op, companion=(version, digest))` with the version and
+body digest of the exact release it activated. Both status reads must
+see that companion in state 2 on the service receiver, with the
+generation 13 dashboard still in the foreground. The owner of the
+existing connection sends the edit. A separate process cannot attach
+to a running station to publish. The
 monitor receives records on standard error and the ordinary trial
 result stays on standard output. A missing final update leaves the
 previous observation on screen. The UTC time dates the report. A
@@ -141,7 +149,8 @@ See the [upgrade and screen measurements](../bench/results/X86-BLE.md#wi-fi-card
 writer checks the pinned receiver and dashboard before and after the
 edit. It requires one sequence advance, the exact authenticated
 receipt, one additional edit and the same frame count. Local typing,
-a pending layout or another live program blocks publication.
+a pending layout, an exclusive trial or an unexpected companion blocks
+publication.
 Changing views locally remains possible. The writer uses the existing
 transport's identical-packet retry rule. If delivery is uncertain,
 the stream stops. Inspect the last receipt before starting another

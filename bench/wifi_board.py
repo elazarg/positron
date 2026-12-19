@@ -102,7 +102,18 @@ async def ready(op):
     return {**prior, "receiver": receiver}
 
 
-async def trial(op, release, prior, page=24, collect=None):
+COMPANION_START = 65531
+COMPANION_STATE = 2
+
+
+async def trial(op, release, prior, page=24, collect=None, *, companion=False):
+    if companion:
+        check(
+            prior.get("receiver") == touch_observer.PRELOAD_SOURCE
+            and prior["generation"] == 13
+            and prior["digest"] == touch_observer.GEN13_SHA,
+            "Need the service receiver and confirmed dashboard",
+        )
     check(await render.keyboard(op) == "dashboard", "Dashboard not in focus")
     start = time.monotonic()
     compact = usb_programs.compact(release, prior.get("receiver"))
@@ -115,13 +126,13 @@ async def trial(op, release, prior, page=24, collect=None):
         staged = time.monotonic()
         check(await render.keyboard(op) == "dashboard", "Local typing in progress")
         activated = time.monotonic()
-        await op.request(ble.PAD_UPDATE, 65535)
+        await op.request(ble.PAD_UPDATE, COMPANION_START if companion else 65535)
         # Read the live record directly to keep the candidate interval short.
         version, active, _, _, digest = struct.unpack(
             "<4I32s", (await op.request(offset=13)).data
         )
         check(
-            active == 1
+            active == (COMPANION_STATE if companion else 1)
             and version == int.from_bytes(release[8:12], "little")
             and digest == release[24:56],
             "Unexpected trial",

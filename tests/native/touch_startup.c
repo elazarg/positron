@@ -47,7 +47,7 @@ static int modeled(struct service *s, u32 op, u32 i, u8 *p, u32 n) {
 }
 
 static runtime *active=modeled;
-static int activate(void) { live.generation=*stage; live.trial=1; return 0; }
+static int activate(u32 companion) { if (companion) return -1; live.generation=*stage; live.trial=1; return 0; }
 static void revert(void) { live.generation=1; live.trial=0; }
 void finish_pairing(void) { finished++; }
 int keyboard_step(void) { return 0; }

@@ -14,7 +14,7 @@ static int load(const u8 *image, u32 n, u32 generation) {
     if (n>LIMIT) return 0;
     copy(stage,image,n);
     live.staged=n;
-    int ok=!activate() && active(&services,REPORT,14,result,BLOCK)==4 && number(result)==generation;
+    int ok=!activate(0) && active(&services,REPORT,14,result,BLOCK)==4 && number(result)==generation;
     live.staged=0;
     if (!ok) revert();
     return ok;

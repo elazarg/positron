@@ -101,9 +101,13 @@ def loader(mode):
             if mode in join.PAIRED:
                 headers += ("wifi_keys.h", "wifi_rsn.h", "wifi_wpa.h", "wifi_wpa_run.h")
             if mode in join.APPLICATION:
-                headers += ("wifi_mac.h", "wifi_message.h", "wifi_message_run.h")
+                headers += ("wifi_mac.h", "wifi_message.h")
+                if mode != "resident":
+                    headers += ("wifi_message_run.h",)
             if mode in join.TRANSFERS:
                 headers += ("wifi_transfer.h", "wifi_transfer_run.h")
+            if mode == "resident":
+                headers += ("wifi_associated.h", "wifi_receive.h", "wifi_service.h")
             if mode == "linked":
                 headers += ("wifi_linked.h",)
     elif mode in RUNTIME:

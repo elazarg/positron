@@ -55,10 +55,13 @@ def encode(event, at):
     return packet
 
 
-async def deliver(op, data, *, wifi=None):
+async def deliver(op, data, *, wifi=None, companion=None):
     """Use the current writer. A receipt alone cannot establish screen visibility."""
     retries = op.retries
-    before = await dashboard.sample(op, None, receivers=DASHBOARD_RECEIVERS)
+    context = {"receivers": DASHBOARD_RECEIVERS}
+    if companion is not None:
+        context["companion"] = companion
+    before = await dashboard.sample(op, None, **context)
     generation = before["generation"]
     card = generation == 13 and wifi is not None
     seq = before["next"]
@@ -74,7 +77,7 @@ async def deliver(op, data, *, wifi=None):
     ack = await render.text(op, data, wifi=card)
     if card and await render.wifi_report(op) != wifi:
         raise ValueError("Wi-Fi card readback disagrees with the observation")
-    after = await dashboard.sample(op, generation, receivers=DASHBOARD_RECEIVERS)
+    after = await dashboard.sample(op, generation, **context)
     if dashboard.classify(intent, after) != "applied":
         raise ValueError("Dashboard edit unverified. Stop and inspect before resuming.")
     return {
@@ -91,9 +94,12 @@ async def deliver(op, data, *, wifi=None):
 class Progress:
     """One ordered stream per writer. Stop on an uncertain delivery."""
 
-    def __init__(self, op=None, *, session=None):
+    def __init__(self, op=None, *, session=None, companion=None):
         if op is not None and session is not None:
             raise ValueError("Use one dashboard writer")
+        if companion is not None and op is None:
+            raise ValueError("A companion shares the active operator connection")
+        self.companion = companion
         self.session = session
         self.op = op
         self.expected = 1
@@ -116,7 +122,9 @@ class Progress:
             wifi = {name: event[name].upper() for name in ("now", "state", "evidence")}
             wifi["utc"] = record["utc"][11:19]
         if self.op is not None:
-            record.update(await deliver(self.op, data, wifi=wifi))
+            record.update(
+                await deliver(self.op, data, wifi=wifi, companion=self.companion)
+            )
         elif self.session is not None:
             # No lab lock or Bluetooth connection while awaiting another activity.
             with ble.key_session(self.session) as key:

@@ -624,6 +624,7 @@ class Group(unittest.TestCase):
             TRANSFER_24_TEMPLATE=digest,
             WINDOW_TEMPLATE=digest,
             LINKED_TEMPLATE=digest,
+            RESIDENT_TEMPLATE=digest,
         ):
             with self.assertRaises(ValueError):
                 join.bind(raw[:-1], peer, "associate")

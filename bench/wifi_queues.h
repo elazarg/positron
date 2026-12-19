@@ -4,6 +4,12 @@
 enum { EXTRA=1009-48, KW=4, CMD=5, TFD=6, COUNT=14 };
 _Static_assert(440*4096+3*616*314*4+5504+83 <= (EXTRA+48)*4096 &&
                EXTRA+48+COUNT==1023 && TFD+8==COUNT,"dashboard boundary");
+#if RESIDENT
+enum { TX_TAIL=438-48 };
+static u32 tx_page(u32 index) {
+    return index<224 ? EXTRA+TFD+1+index/32 : TX_TAIL;
+}
+#endif
 static u64 bus(u32 slot) {
     u64 first=(u64)p[7];
     u32 index=(first&(1ull<<20)) ? 16 : 480;

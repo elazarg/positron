@@ -75,6 +75,10 @@ def boot_lines(receiver):
     """All programs in a build hand off from the same pinned dashboard."""
     from tools import touch_startup
 
+    if receiver == touch_observer.FIRST_PRELOAD_SOURCE:
+        from tools import usb_programs
+
+        return json.loads(usb_programs.FIRST_MANIFEST.read_text())["lines"]
     if receiver == touch_observer.BOOT_SOURCE:
         release = json.loads(
             (touch_observer.MANIFEST.parent / "dashboard-boot.json").read_text()

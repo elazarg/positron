@@ -63,7 +63,7 @@ static u32 phy_descriptor(u32 n) {
         size=64;
         install_key(c+2,n==26);
 #endif
-    } else if (n>=16 && n<=24) {
+    } else if ((n>=16 && n<=24) || (RESIDENT && n==27)) {
         op=join_command(c+2,n,&size);
 #endif
 #if AUX_QUEUE
@@ -80,9 +80,17 @@ static u32 phy_descriptor(u32 n) {
         size=passive_command(c+2,n);
 #endif
     } else {
+#if RESIDENT
+        /* Only calibration records 2..12 can use this path. A new command
+         * must never index the calibration array, even before submission. */
+        if (n<2 || n>=2+RECORDS || !item[n-2]) return 0;
+#endif
         op=0x6c;
         const u8 *src=item[n-2];
         size=4+word(src+2);
+#if RESIDENT
+        if (size<6 || size>3084) return 0;
+#endif
         for (u32 i=0;i<size;i++) ((volatile u8 *)(c+2))[i]=src[i];
         phy.bytes+=size;
     }
@@ -101,11 +109,25 @@ static int phy_ready(void) {
     phy.faults=vtd[0x34/4];
     return !phy.faults && vtd[7]>>30==3 && (csr[GP]&0x08000019)==0x08000009;
 }
+#if RESIDENT
+/* Drain at most eight buffers per turn. Waiting for new
+ * packets belongs to the receiver loop, never to a background turn. */
+#define POLL_ONLY 0xffffffffu
+#include "wifi_receive.h"
+#endif
 static int phy_receive(u32 expected_reply) {
+#if RESIDENT
+    int poll_only=expected_reply==POLL_ONLY;
+    u32 budget=8;
+    if (poll_only) expected_reply=0;
+#endif
     u64 start=ticks();
     int ack=0;
 #if JOIN
     u64 limit=(expected_reply ? 200 : 300)*tick, matched_at=0;
+#if RESIDENT
+    if (!expected_reply && !link_test.tx) limit=BEACON_WAIT_MS*tick;
+#endif
 #if TRANSFER
     if (!expected_reply && link_test.tx>CHALLENGE_STEP) limit=(LINKED ? 250 : 100)*tick;
 #endif
@@ -132,6 +154,9 @@ static int phy_receive(u32 expected_reply) {
                 scheduling.idle_us=(ticks()-matched_at)*1000/tick;
                 if (scheduling.idle_us>=250000) return 0;
             }
+#if RESIDENT
+            if (!poll_only)
+#endif
             if (link_test.tx && link_test.tx_done==link_test.tx &&
                 (link_test.tx_status!=1 || (link_test.tx==1 ? link_test.auth :
 #if MESSAGE
@@ -154,6 +179,14 @@ static int phy_receive(u32 expected_reply) {
 #endif
         if (!phy_ready()) return 1;
         u32 i=phy.consumed, end=p[10][256]&0xfff, slot=i%8;
+#if RESIDENT
+        int pending=rx_available(i,end);
+        if (pending<0) return 2;
+        if (poll_only && (!pending || !budget--)) return 0;
+        if (!pending) { __asm__ volatile("pause"); continue; }
+        if ((((volatile u32 *)p[10])[i&511]&0xfff)!=(i&15)+1) return 2;
+        volatile u32 *r=rx_buffer(i&15);
+#else
         if (i==end) { __asm__ volatile("pause"); continue; }
         /* Stop short of wrapping the 512-entry ring. Reuse only a fully
          * consumed group of eight buffers, as in the shorter trials. */
@@ -161,6 +194,7 @@ static int phy_receive(u32 expected_reply) {
         if (end<i || end>i-slot+8 || i>=RX_LIMIT ||
             (((volatile u32 *)p[10])[i]&0xfff)!=slot+1) return 2;
         volatile u32 *r=(void *)p[slot<4 ? 11+slot : EXTRA+slot-4];
+#endif
         for (u32 at=0;at<4096;) {
             u32 first=r[at/4], h=r[at/4+1], len=first&0x3fff;
             if (at && (!first || first==0x55550000)) break;
@@ -204,6 +238,9 @@ static int phy_receive(u32 expected_reply) {
             at+=(len+4+63)&~63u;
         }
         phy.consumed++;
+#if RESIDENT
+        if (slot==7) replenish(phy.consumed);
+#else
         if (slot==7 && i<RX_LIMIT-1) {
             for (u32 j=0;j<8;j++) {
                 volatile u32 *buf=(void *)p[j<4 ? 11+j : EXTRA+j-4];
@@ -213,6 +250,7 @@ static int phy_receive(u32 expected_reply) {
             sync(p[8]+i+1,64);
             csr[0x1c80/4]=i+9;
         }
+#endif
 #if BEACON
         if (expected_reply==0x11000d && !beacon.complete) continue;
 #endif
@@ -227,11 +265,17 @@ static void configure_phy(struct service *api) {
         !phy_ready() || p[6][((u64)p[7]>>12)&511]!=((u64)p[7]|3) ||
         *(volatile u32 *)((u64)api->hardware-0x2dc9b8+0x2e7064)>34 ||
         !index_records((const u8 *)((u64)p-14*4096))) return;
+#if RESIDENT
+    if (!extend_receive()) return;
+#endif
     phy.stage=2;
     phy.consumed=2;
     for (u32 i=1;i<=13;i++) {
         if (!phy_ready()) { phy.error=1; return; }
         u32 reply=phy_descriptor(i);
+#if RESIDENT
+        if (!reply) { phy.error=36; break; }
+#endif
         phy.sent=i;
         csr[0x460/4]=i+1;
         phy.error=phy_receive(reply);

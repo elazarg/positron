@@ -354,3 +354,37 @@ A [subsequent physical Predator boot](WIFI-INIT.md#eight-objects-on-one-associat
 confirmed receiver `8907c3e8ad5fe200`, the generation 13 digest and all
 47 firmware blocks. The operator paired over Bluetooth and verified
 dashboard updates. The physical ThinkPad boot is still untested.
+
+## Dashboard with a companion
+
+On 19 December 2026 the [new boot image](x86-touch/dashboard-service.json)
+put receiver `7e2b1c8d6f59557d` on the same SanDisk. The generation 13
+dashboard digest stayed the same. The 1,876,480-byte EFI contains the
+Predator firmware and a 243,804-byte catalog of 26 inactive programs.
+The boot path measures 3,995 lines. The [read-only USB check](x86-touch/dashboard-service-usb.json)
+found one EFI file with the same digest as the build. Both laptop
+profiles passed under KVM and TCG with the candidate and again with
+the files read from USB. See the [build and readback procedure](../../gate/x86/touch/README.md#build-and-check-the-receiver).
+
+A [signed test program](../companion.c) counted calls from the receiver
+while the dashboard retained its own bank. Repeat the
+[guest tests](x86-touch/companion-guests.json) with these commands.
+
+```sh
+python3 -m bench.companion --accel kvm
+python3 -m bench.companion --accel tcg
+```
+
+In 21 seconds the test program received 42,579 turns on KVM and 41,974
+on TCG. Each dashboard advanced 21 measurement windows. The operator
+pinned Wi-Fi, switched views, entered and left local typing and read back
+a Wi-Fi card edit. The fixture received two explicit requests. Neither
+confirmation nor replacement succeeded. On the next activation the
+fixture checked the retained stop count after explicit rollback,
+disconnect and local takeover. Each added one. The guest fixture and
+boot path together measured 4,019 lines.
+
+The [Predator](WIFI-INIT.md#resident-station) then confirmed the new
+receiver over Bluetooth with no pending trial or staged bytes. The
+initial check matched all 47 firmware blocks in 2.596 s. This boot
+did not test the ThinkPad profile on hardware or change HDMI support.

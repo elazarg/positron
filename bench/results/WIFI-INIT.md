@@ -1,4 +1,4 @@
-# Predator INIT and runtime, 17–18 December 2026
+# Predator INIT and runtime, 17–19 December 2026
 
 Offline on Windows 11 x64 with Clang and LLD 21.1.8 (LLVM MinGW
 20251216) and CPython 3.13.6. The installed Windows adapter stayed up.
@@ -874,3 +874,238 @@ returning to the dashboard. The synchronous call occupies the processor
 during the exchange. Local input during transfer, longer sessions,
 controller loss, cross-link recovery and independent cold boots remain
 untested.
+
+## Resident station
+
+On 19 December 2026 the Predator booted the [new receiver](DISPLAYS.md#dashboard-with-a-companion)
+from the SanDisk. A Bluetooth session confirmed receiver
+`7e2b1c8d6f59557d`, generation 13, all 47 firmware blocks already in RAM
+and the whole digest in 2.596 s. See the [repeat procedure](../WIFI.md#resident-station).
+The ThinkPad hosted the direct group and kept its existing uplink.
+Both the [guest station](x86-touch/wifi-service-guests.json) and the
+[concurrent dashboard test](x86-touch/companion-guests.json) ran in
+KVM and TCG. No guest had a physical Wi-Fi device.
+
+### First boot and recovery
+
+The [first session](x86-touch/wifi-service-attempts.json) contains two
+controls and three prototypes in time order. The control heard the group
+without sending anything. A separate WPA2 exchange opened the port and
+ended offline. Each prototype used a different signed build of version
+72. These runs are excluded from the performance results.
+
+1. With a requested 3,515,625 TU association interval, the ninth command
+   timed out after eight replies. The firmware reported `0x3063`. No
+   station frame went out. The dashboard pin changed during calibration.
+   Its cause was not established.
+2. With 58,594 TU the station completed one round trip, the operator
+   updated the Wi-Fi card and a second command completed 64 round trips
+   in 4.926 s. The ThinkPad checked 65 complete objects and the Predator
+   reported 1,434 transmit completions. At 20.578 s, while idle, the
+   firmware signalled an error. The station stopped before the third
+   request. Both of these runs ended with translation off.
+3. A third build attempted to update the MAC after the handshake. The
+   command builder understood position 27 but the dispatcher omitted
+   it and indexed past the calibration array. The observed receive
+   cursor was outside the ring. The radio acknowledged stop. The
+   shutdown program could no longer validate its ownership record and
+   correctly refused to release the pages. A separate read of page 24
+   in the inspection and shutdown programs confirmed translation on,
+   zero pending faults and an unrecognized record. The precise extent
+   of the RAM change was not measured. No attempt was made to repair
+   the record or force the switch. The group was removed and the
+   Predator confirmed erasure of the group slot before power cycling.
+
+The next boot reported translation off and zero pending faults on the
+same two status pages. All 47 firmware blocks verified in 2.580 s.
+The [dispatcher test](../../tests/native/wifi_service.c) now drives all
+27 commands through the real descriptor builder, checks the complete
+MAC update and reply and rejects out-of-range positions. The service
+bounds the calibration index and length before copying. It checks the
+command ID and size before advancing the queue.
+
+The [associated MAC setup](../wifi_associated.h) uses the timing and
+delivery interval in the matched group beacon, the radio's receive
+clock and the peer's assigned station ID. It follows the
+[Linux MAC context layout](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/fw/api/mac.h#L166-L177)
+and [delivery time calculation](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/mvm/mac-ctxt.c#L598-L632).
+Linux [ends session protection after beacon information arrives](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/mvm/mac80211.c#L2772-L2778).
+Here the firmware's setup interval expires on its own. The initial
+station used 850 TU and the revised one uses 1,800 TU. Page 50
+records the MAC acknowledgement, end notification and transmit count
+at that point. The final check requires traffic after the interval.
+
+### Firmware paging writeback
+
+The second boot in the [attempt log](x86-touch/wifi-service-attempts.json)
+passed both controls. The corrected dispatcher submitted the MAC change.
+The radio then stopped after the remapper refused a write. Two
+read-only status checks found requester `00a3`, reason 5, a valid
+ownership record with state 4 (stopped), all 14 expected queue mappings
+and fault status 3. The recorded page was at offset 23 relative to the
+paging CSS page, outside the command and descriptor queues. The overflow
+bit means this record cannot account for every attempted access.
+
+The switch left translation enabled. No fault was acknowledged. The
+ThinkPad removed its group, the Predator erased the group slot and a
+new boot confirmed translation off, zero faults and the intact cache.
+For both shutdown checks, only page 24 of the existing inspection
+and switch programs was requested. The record retains the classification
+of the address and omits addresses and buffer contents.
+
+Linux v6.12 [maps paging blocks for transfers in both directions](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/fw/paging.c#L64-L79).
+The [revised station](../wifi_paging.h) gives write access to a working
+copy of the 59 populated data pages. The CSS and padding remain read-only.
+The [receiver builder](../../tools/touch_startup.py) checks the location
+of the read-only firmware in the link map. The station verifies it
+against the hash-checked cache before using it as a restoration source.
+The [native test](../../tests/native/wifi_service_sim.h) rejects a short
+or changed source, changes one byte on each working page and checks the
+entire restored file.
+
+### Receive and transmit completion
+
+The [third boot](x86-touch/wifi-service-physical.json) began with the
+same two controls. The station heard the group and sent nothing in the
+first. Both laptops confirmed authorization in the second. All five
+subsequent diagnostic runs stopped the radio, restored the firmware,
+turned translation off and returned to the same dashboard. These are
+the first five entries in `prototypes`, in order.
+
+| Run | What the Predator reported |
+|---|---|
+| 1 | One round trip passed. The radio consumed transmission 27 without returning its completion in 250 ms. The driver had processed 95 receive buffers and offered 96. |
+| 2 | With no application request, the firmware reported `0x22ce` after 16.37 s. The driver had processed 55 receive buffers and offered 56. |
+| 3 | With 16 buffers, the first download verified. Transmission 15 returned status zero during the return trip. |
+| 4 | After waiting past the association interval, the download again verified. Transmission 26 returned status zero at the receipt request. |
+| 5 | Additional counters showed four verified objects and 93 completions, 92 marked successful. The last completion named queue index 92 and next sequence 93 with status zero. |
+
+Both early stops left one offered receive buffer. The [driver](../wifi_receive.h)
+now keeps two groups of eight, so the device can continue receiving
+while software replenishes a group. The eight extra buffers use the
+beginning of the cache after the loader has finished with it. The driver
+restores those bytes from the checked copy after stop. The read-only
+bundle, firmware paging area and dashboard are disjoint from these
+buffers. The observations do not establish the cause of `0x22ce`.
+
+The [Linux transmit status list](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/fw/api/tx.h#L345-L381)
+uses 1 for success. The station counts a zero response separately. Only
+after key setup, with the exact queue index and matching next position,
+can this response release the descriptor. It gives no credit for
+delivery. A missing completion still ends the trial. A missing reply
+after a zero response permits a bounded retry of the same request with
+a new packet number. On return, the peer's authenticated bitmap
+identifies blocks still missing. A fresh challenge cannot start until
+the peer has verified every byte and the Predator has checked its
+receipt. The [native test](../../tests/native/wifi_service.c) checks
+missing completions, incorrect positions, an incomplete receipt and
+zero responses on the challenge, data and poll paths.
+
+### Measurements with the dashboard active
+
+The final station started three times on one boot. The two laptops
+verified **773 round trips of 16 KiB each way**. The middle run handled
+11 separate requests over one association. Both other runs delivered
+an object after an intentional 21-second pause. The Predator kept the
+same generation 13 dashboard throughout.
+
+The [third boot record](x86-touch/wifi-service-physical.json) lists
+two controls and then all seven measurement attempts in `runs`.
+The first four attempts used a 300 ms beacon wait. Two expired without
+a match at 301.354 and 301.349 ms. Both stopped at stage 3 with error
+5 and zero transmissions. The group was still running. The final
+[station](../wifi_join.h) allows 1,100 ms for a beacon, 1,450 ms to
+submit the association request and 1,650 ms for key setup. Its setup
+interval lasts 1,800 TU (1,843.2 ms). All three association requests
+went out within 181 ms. These samples cannot establish whether the
+longer wait improved discovery.
+
+| Start UTC | Beacon wait, ms | Requests | Verified objects | Station, s | Batches, s | Batch payload, Mbit/s | Dashboard windows |
+|---|---:|---|---:|---:|---:|---:|---:|
+| 21:47:01 | 300 | 1, 64, idle, 1 | 66 | 34.343 | 5.748 | 3.010 | 37 |
+| 21:48:41 | 300 | 10 × 64, 1 | 641 | 84.440 | 37.342 | 4.500 | 87 |
+| 21:51:13 | 300 | No match | 0 | 0.301 | — | — | 3 |
+| 21:52:28 | 300 | No match | 0 | 0.301 | — | — | 3 |
+| 21:54:12 | 1,100 | 1, 64, idle, 1 | 66 | 32.837 | 3.861 | 4.481 | 35 |
+| 21:55:50 | 1,100 | 10 × 64, 1 | 641 | 86.309 | 39.932 | 4.208 | 89 |
+| 21:58:20 | 1,100 | 1, 64, idle, 1 | 66 | 34.509 | 5.855 | 2.955 | 36 |
+
+Recompute the results with the [two-endpoint check](../wifi_service_rates.py).
+It separates the two builds by signed program identity, checks the
+earlier diagnostic records separately and counts both missed starts.
+Only completed associations contribute to data rates. Across both
+builds five of seven starts succeeded and 1,480 objects made the round
+trip. The ThinkPad also logged eight challenges from the five diagnostic
+runs. Those challenges contribute no timing samples.
+
+```sh
+python3 -m bench.wifi_rates bench/results/x86-touch/wifi-service-physical.json
+```
+
+For the final build, see `resident.by_beacon_wait_ms["1100"]`.
+
+- Each direction carried 12,664,832 verified payload bytes. Counting
+  both directions over 49.649 s of batches gives **4.081 Mbit/s**.
+  Batch time includes each challenge, sequential download and return,
+  retries and receipt. Over the full 153.655 s of station time, including
+  idle and Bluetooth requests between batches, the rate was 1.319 Mbit/s.
+  The median of the twelve 64-object batches was
+  4.652 Mbit/s. Each sends 1 MiB each way as 64 independent objects.
+- Counting only the respective direction's transfer time gives
+  6.137 Mbit/s to the Predator and 3.786 Mbit/s back to the ThinkPad.
+  The fastest individual objects reached 16.873 and 10.853 Mbit/s
+  respectively. The two directions ran in sequence.
+- A 72-byte request and reply took **2.013 ms minimum, 3.649 ms median**,
+  30.452 ms at the nearest-rank 95th percentile and 178.494 ms maximum.
+  Each challenge preceded its object. This measures the application
+  exchange over Wi-Fi. It excludes Bluetooth and concurrent input.
+- The radio supplied 17,266 transmit completions. The station recorded
+  145 zero statuses, six repeated challenges, 29 extra read requests,
+  104 extra return blocks and 109 extra receipt requests. Both endpoints
+  required complete objects before advancing. The 641-object run alone
+  processed 26,921 receive buffers and 14,317 transmit completions.
+  Both rings wrapped repeatedly.
+
+The [operator](../wifi_service.py) used scripted terminal commands in
+the long runs. It read status before and after the batches. In the two
+shorter runs of the final build, the idle status came 23.364 and
+23.469 s after the 64-object batch, including report reads. Each
+association accepted a live Wi-Fi card edit and returned its text.
+Dashboard windows count measurement intervals. In the longest run
+the station got 156,363 turns, its longest turn took 330 µs and it
+reported a largest gap of 6.647 ms. Only the [guest tests](DISPLAYS.md#dashboard-with-a-companion)
+exercised typing and local takeover during companion operation.
+
+For successful runs the station clock starts after the MAC update
+and ends at the stop request. It excludes calibration, program upload,
+association and radio shutdown. The two missed starts show time
+until the discovery timeout instead.
+The three final runs took approximately 84, 137 and 87 s between the
+first and last progress reports. Eight 312-byte requests used the USB
+catalog. Bluetooth also carried the 29,496-byte signed station once
+per run. Uploads alone took 11.486, 11.054 and 11.741 s. The boot path
+measured 3,995 lines and the final experimental handoff measured 6,454.
+
+### Cleanup and limits
+
+All seven measured attempts reported radio stop, translation off,
+zero remapping faults and an unchanged view, selection and mouse
+state. Each successful association changed 22 bytes on two of the
+59 writable paging pages. The two missed starts changed none. After
+stop the driver restored the paging and receive areas and verified
+the complete firmware cache.
+
+The ThinkPad recorded 7,583 uplink samples over 1,947.905 s with the
+carrier change counter at 42 before and after. It removed the group
+interface and temporary directory. The Predator reported group erasure
+status 2. All 47 firmware blocks matched on the final check and the
+whole 1,519,568-byte file verified in 2.565 s without sending a block.
+A fresh Bluetooth connection returned the original dashboard digest,
+generation 13 and no pending program. The final card read
+`773 X 16 KIB. OFFLINE`.
+
+The test used generated data and a single peer on channel 1. It leaves
+Wi-Fi off between sessions. A power-off repeat of this final build,
+physical input latency under load and recovery after peer loss remain
+open. The next transfer test needs one larger object with one digest
+and a receipt retrievable over Bluetooth if the Wi-Fi reply goes missing.

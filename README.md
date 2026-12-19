@@ -154,13 +154,23 @@ Bluetooth carries the operator commands. The [repeat procedure](bench/WIFI.md#ei
 uses a temporary group on the ThinkPad.
 
 The [dedicated USB build](bench/WIFI.md#starting-from-the-dedicated-usb)
-includes the Predator firmware and 25 unsigned Wi-Fi program templates.
-The Predator verified the 47 blocks with a 312-byte request in 2.565 s.
-For the nine signed programs in the [transfer rehearsal](bench/results/WIFI-INIT.md#usb-program-staging),
-the controller sent 2,848 of 47,832 bytes. The eight-object test uses a
-new station program uploaded in full alongside eight preloaded stages.
-The boot path uses 3,983 of 4,000 lines. The largest experimental Wi-Fi
-handoff measures 5,996 lines including its temporary program.
+includes the Predator firmware and 26 unsigned Wi-Fi program templates.
+The Predator verified all 47 blocks with a 312-byte request in 2.580 s
+after restart. The [service receiver](bench/results/DISPLAYS.md#dashboard-with-a-companion)
+keeps the generation 13 dashboard in the foreground while a signed
+station handles separate requests. The station itself travels in full
+over Bluetooth once per connection. Its eight setup and cleanup stages
+use the catalog. The boot path uses 3,995 of 4,000 lines. The largest
+experimental handoff measures 6,454 lines including the station.
+
+The [resident station](bench/results/WIFI-INIT.md#resident-station)
+connected on all three starts of the final build on one Predator boot.
+The laptops verified 773 generated 16 KiB objects in both directions.
+Payload averaged 4.08 Mbit/s during batches and 1.32 Mbit/s including
+idle time on the station. A short request took 3.65 ms at the median.
+The longest run kept the station open for 86 seconds. Bluetooth still
+carries control. The [test procedure](bench/WIFI.md#resident-station)
+ends by stopping the radio and removing the temporary group.
 
 The Predator runs the x86 loader on real hardware. The RISC-V gate runs
 in QEMU. A read-only observer now applies the RISC-V experiments' journal

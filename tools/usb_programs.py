@@ -15,7 +15,8 @@ STAGE = 65532
 HEADER = live_x86.HEADER.size + live_x86.SIGNATURE
 # Index the table by generation. Absent entries have size zero.
 ENTRY = struct.Struct("<IHHH")  # body offset, size, binding offset and width
-MANIFEST = touch_observer.MANIFEST.parent / "dashboard-preload.json"
+FIRST_MANIFEST = touch_observer.MANIFEST.parent / "dashboard-preload.json"
+MANIFEST = FIRST_MANIFEST.with_name("dashboard-service.json")
 
 
 def templates(tmp, image):
@@ -53,9 +54,8 @@ def templates(tmp, image):
     seen = set()
     for mode in (None, "command", *programs.RUNTIME):
         program = programs.loader(mode)
-        # The installed receiver predates trial 71. Subsequent trials use
-        # ordinary uploads until a new catalog and receiver are published.
-        if program.version <= 70 and program not in seen:
+        # The replaceable service uses its own upload while its ABI settles.
+        if program.version <= 71 and program not in seen:
             yield program.build(tmp, prior)[0], markers.get(mode, b"")
             seen.add(program)
 
@@ -101,23 +101,30 @@ def pack(items):
     return bytes(table + bodies), records
 
 
-@lru_cache(maxsize=1)
-def installed():
+@lru_cache(maxsize=2)
+def installed(receiver=touch_observer.PRELOAD_SOURCE):
     """Metadata alone is sufficient for a controller without a local EFI."""
-    if not MANIFEST.exists():
+    manifest = (
+        FIRST_MANIFEST if receiver == touch_observer.FIRST_PRELOAD_SOURCE else MANIFEST
+    )
+    if not manifest.exists():
         return {}
-    record = json.loads(MANIFEST.read_text())
-    if record["receiver"] != touch_observer.PRELOAD_SOURCE:
+    record = json.loads(manifest.read_text())
+    if record["receiver"] != receiver:
         return {}
     return record["programs"]
 
 
 def compact(release, receiver):
     """Return the staging request, or None for the ordinary upload path."""
-    if receiver != touch_observer.PRELOAD_SOURCE or len(release) <= HEADER:
+    if (
+        receiver
+        not in (touch_observer.PRELOAD_SOURCE, touch_observer.FIRST_PRELOAD_SOURCE)
+        or len(release) <= HEADER
+    ):
         return None
     _, version, size, _, _, digest = live_x86.HEADER.unpack_from(release)
-    record = installed().get(str(version))
+    record = installed(receiver).get(str(version))
     body = release[HEADER:]
     if not record or record["size"] != size or len(body) != size:
         return None

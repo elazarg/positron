@@ -22,24 +22,30 @@ static u32 number(const u8 *p) { return word(p) | word(p+2)<<16; }
 
 #include "verify.h"
 
+/* A companion shares turns with the confirmed foreground. A normal trial
+ * still replaces it temporarily and is never called during rollback. */
+enum { COMPANION = 2 };
+static runtime *foreground(void) { return live.trial == COMPANION ? previous : active; }
 static void revert(void) {
     if (live.trial) {
+        if (live.trial == COMPANION) active(&services,PAUSE,0,0,0);
         active = previous;
         live = prior;
     }
 }
 extern u32 removable(u8 *dst, u32 limit), media_status;
-static int activate(void);
+static int activate(u32 companion);
 void trial_check(enum trial_result reason) {
-    if (reason || (live.trial && ticks()-trial_start >= ms(20000))) revert();
+    if (reason || (live.trial == 1 && ticks()-trial_start >= ms(20000))) revert();
     if (live.staged && (reason || ticks()-last_chunk > ms(15000))) live.staged = 0;
     if (reason || local_only) return;
     active(&services,TICK,0,0,0);
+    if (live.trial == COMPANION) previous(&services,TICK,0,0,0);
     int accept = live.enabled && !live.trial && !live.staged;
     u32 n = removable(stage,accept ? LIMIT : 0);
     if (n) {
         live.staged = n;
-        if (!activate()) {
+        if (!activate(0)) {
             u8 output[BLOCK];
             if (active(&services,REPORT,14,output,BLOCK)==4 && number(output)==live.generation) {
                 live.trial = 0;
@@ -52,7 +58,10 @@ void trial_check(enum trial_result reason) {
 
 /* Authentication covers format, generation, length, entry and digest. A
  * pairing secret alone cannot authorize a release. */
-static int activate(void) {
+#ifdef CATALOG_SIZE
+__attribute__((noinline,section(".startup")))
+#endif
+static int activate(u32 companion) {
     u8 digest[32];
     if (!live.enabled || live.trial || live.staged <= HEADER ||
         number(stage) != 0x4c534f50 || number(stage+4) != 0x31455649) return -1;
@@ -67,12 +76,14 @@ static int activate(void) {
     for (u32 i = size; i < BANK; i++) dst[i] = 0;
     __asm__ volatile("mfence" ::: "memory");
     runtime *next = (runtime *)(dst+entry);
-    if (next(&services,START,0,0,0)) return -1;
+    /* The signed entry point must explicitly accept the requested mode. */
+    int role = companion ? 0x53564331 : 0; /* SVC1 */
+    if (next(&services,START,role,0,0) != role) return -1;
     previous = active;
     live.staged = 0;
     prior = live;
     trial_start = ticks();
-    live.trial = 1;
+    live.trial = 1 + companion;
     live.generation = version;
     copy(live.digest,digest,32);
     active = next;
@@ -85,10 +96,11 @@ __attribute__((noinline,section(".startup")))
 static int update(u32 offset, const u8 *p, u32 n) {
     if (!live.enabled) return -1;
 #ifdef CATALOG_SIZE
+    if (offset == 65531 && !n && live.generation == 13) return activate(1);
     if (offset == 65532) return stage_program(p,n);
 #endif
-    if (offset == 65535 && !n) return activate();
-    if (offset == 65534 && live.trial && n == 32 &&
+    if (offset == 65535 && !n) return activate(0);
+    if (offset == 65534 && live.trial == 1 && n == 32 &&
         equal(p,live.digest) && equal(p+16,live.digest+16)) {
         live.trial = 0;
         return 0;

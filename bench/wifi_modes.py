@@ -15,6 +15,10 @@ MODES = {
         "Calibrate radio",
         "also configure antennas and collect INIT calibration results",
     ),
+    "resident": (
+        "Start Wi-Fi service",
+        "run the signed station alongside the dashboard on the service receiver",
+    ),
     "linked": (
         "Keep Wi-Fi up",
         "verify eight objects on one association with wifi_pair --echo",
@@ -104,6 +108,11 @@ def parser(description):
         )
     options.add_argument(
         "--bare", action="store_true", help="omit the scheduler's mode"
+    )
+    p.add_argument(
+        "--interactive",
+        action="store_true",
+        help="with --resident, accept status, send N and stop on stdin",
     )
     return p
 
