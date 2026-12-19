@@ -85,7 +85,9 @@ A verified power-off repeat is still due.
    matched across 47 resumable blocks. The [dual-laptop USB](../../bench/results/DISPLAYS.md#one-stick-for-both-laptops)
    now seeds those blocks for the Predator and stages signed programs
    from a read-only catalog. The hardware check confirmed the initial
-   whole-file digest without sending any blocks. Measure cold startup separately
+   whole-file digest without sending any blocks. The [updated catalog](../../bench/results/DISPLAYS.md#resident-station-on-usb)
+   stages the resident station in 352 bytes in both guests. Verify the
+   new receiver on the Predator. Measure cold startup separately
    from repeated [trial uploads](../../bench/results/WIFI-INIT.md#usb-program-staging).
    The largest Wi-Fi handoff measures 6,454 lines against 3,995 for boot.
    Keep reporting this cost while developing the link.

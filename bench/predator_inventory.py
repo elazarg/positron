@@ -73,12 +73,12 @@ INVENTORY = {
 @cache
 def boot_lines(receiver):
     """All programs in a build hand off from the same pinned dashboard."""
-    from tools import touch_startup
+    from tools import touch_startup, usb_programs
 
-    if receiver == touch_observer.FIRST_PRELOAD_SOURCE:
-        from tools import usb_programs
-
-        return json.loads(usb_programs.FIRST_MANIFEST.read_text())["lines"]
+    if receiver in usb_programs.CATALOGS and receiver != touch_observer.PRELOAD_SOURCE:
+        release = json.loads(usb_programs.CATALOGS[receiver].read_text())
+        check(release["receiver"] == receiver, "Wrong USB release")
+        return release["lines"]
     if receiver == touch_observer.BOOT_SOURCE:
         release = json.loads(
             (touch_observer.MANIFEST.parent / "dashboard-boot.json").read_text()

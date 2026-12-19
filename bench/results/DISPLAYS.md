@@ -388,3 +388,48 @@ The [Predator](WIFI-INIT.md#resident-station) then confirmed the new
 receiver over Bluetooth with no pending trial or staged bytes. The
 initial check matched all 47 firmware blocks in 2.596 s. This boot
 did not test the ThinkPad profile on hardware or change HDMI support.
+
+### Resident station on USB
+
+On 20 December 2026 the dedicated SanDisk received [build
+`9cdcf5a976972603`](x86-touch/dashboard-station.json). Only the catalog
+changed among the recorded build inputs. It now contains 27 inactive
+programs in 272,998 bytes, including the same version 72 that ran on
+the Predator. The previous 26 entries retain their sizes, binding
+positions and fixed digests. The boot path still measures 3,995 lines.
+The [controller](../../tools/usb_programs.py) recognizes each receiver's
+own catalog, so the previous service receiver can still run the same
+signed station by full upload.
+
+The installer replaced the default EFI and `SHA256SUMS`. Both
+provisioning files matched before and after installation. A read-only
+remount found one EFI of 1,905,664 bytes. The ten public file checksums
+matched. The [candidate and readback](x86-touch/dashboard-station-usb.json)
+use the [dedicated stick procedure](../../gate/x86/touch/README.md#refresh-the-dedicated-stick).
+The Predator and ThinkPad profiles each passed on KVM and TCG with
+both sources, eight successful boots. The offline map for each profile
+matched the previous build pixel for pixel. The Predator profile
+verified all 47 firmware blocks. The ThinkPad profile kept that cache
+empty. Each boot had zero retries and a separate control boot with
+an unrelated update public key stayed at generation 1.
+
+Each case checks an offline map, Bluetooth pairing on the dashboard,
+F2 recovery, local input and a live Wi-Fi card edit. The [station
+check](../dashboard_preload.py) signs a release with transmission
+disabled, changes one binding byte and requires activation to fail.
+It then sends the intact 352-byte request, checks the full digest,
+reads version 72 from the companion and verifies rollback to the
+same generation 13 dashboard. The [two-cycle rehearsal](WIFI-INIT.md#staging-the-station-from-usb)
+measures all nine uploads.
+
+The [companion rehearsal](x86-touch/companion-station-guests.json)
+repeated on this revision. In 21 seconds KVM counted 42,806 service
+turns and TCG counted 42,223. The dashboard advanced 21 measurement
+windows on each. Explicit rollback, disconnect and local takeover
+each stopped the companion once. Use the [companion commands](#dashboard-with-a-companion)
+to repeat these checks.
+
+Only the storage checks used the physical SanDisk directly. QEMU
+booted copies of its public files with a synthetic pairing root.
+Neither laptop has booted this revision on hardware in this test.
+HDMI and the physical Wi-Fi startup time remain unverified.

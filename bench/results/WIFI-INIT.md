@@ -1109,3 +1109,36 @@ Wi-Fi off between sessions. A power-off repeat of this final build,
 physical input latency under load and recovery after peer loss remain
 open. The next transfer test needs one larger object with one digest
 and a receipt retrievable over Bluetooth if the Wi-Fi reply goes missing.
+
+## Staging the station from USB
+
+On 20 December 2026 the [new receiver](DISPLAYS.md#resident-station-on-usb)
+added the 29,184-byte body of version 72 to the catalog. This is the
+same station template as the final three physical runs above. The
+controller chooses the group and signs the complete bound release for
+each activation. The new receiver needs 312 bytes of signed header and
+40 bytes identifying the current group and station. No group enrollment
+or Bluetooth session is saved on the stick.
+
+KVM and TCG [replayed both cycles](x86-touch/wifi-station-usb-guests.json)
+of `--resident`. In each case the program versions were 20, 30, 31, 63
+and 28 for calibration, then 20, 30, 72 and 28 for runtime. The same
+nine releases total 51,928 signed bytes. The following counts include
+both guard programs and both shutdown programs.
+
+| Receiver | Station upload | Other eight uploads | Total staged | Guest upload time |
+|---|---:|---:|---:|---:|
+| [First service receiver](x86-touch/wifi-service-guests.json) | 29,496 B | 2,496 B | 31,992 B | 2.013 s |
+| [Station on USB](x86-touch/wifi-station-usb-guests.json) | 352 B | 2,496 B | 2,848 B | 0.191 s |
+
+Both accelerators reported the same totals. The 91.1% saving covers
+program bytes before Bluetooth framing. The times sum the guest reports
+for uploads only. The guests had no radio and used a disabled binding.
+Both preserved the screen, saw no firmware ALIVE and finished with
+translation off and zero retries. The physical transfer rates above
+were measured on the previous receiver. The new start time on hardware
+is still unknown.
+
+Repeat with the [station procedure](../WIFI.md#resident-station) under
+both accelerators and run `python3 -m unittest tests.test_usb_programs`
+to check the totals and reconstruct every program in the native stager.

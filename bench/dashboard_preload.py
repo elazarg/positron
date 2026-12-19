@@ -9,7 +9,9 @@ from pathlib import Path
 from bench import touch_startup as boot
 from bench import wifi_board as board
 from bench import wifi_cache as cache
+from bench import wifi_join as join
 from bench import wifi_pair as pair
+from bench import wifi_programs as programs
 from bench.wifi_probe import PREDATOR
 from bench.x86_ble import check
 from harness import ble_art
@@ -75,6 +77,39 @@ async def controls(tmp, op, key, prior):
     }
 
 
+async def station(tmp, op, key, prior):
+    """Activate the exact resident release with a non-transmitting guest binding."""
+    raw, meta = programs.loader("resident").build(tmp, prior)
+    bound, _ = join.bind(raw, None, "resident")
+    release = board.signed(key, bound)
+    request = usb_programs.compact(release, prior["receiver"])
+    check(
+        request and request == release[: usb_programs.HEADER] + bytes(len(join.MARKER)),
+        "Missing resident template or wrong binding",
+    )
+    # The companion entry point must verify the reconstructed body too.
+    damaged = request[:-1] + b"\x01"
+    await op.request(ble.PAD_UPDATE, usb_programs.STAGE, damaged)
+    await refused(op, board.COMPANION_START)
+    await op.request(ble.PAD_UPDATE, 65533)
+    check(await board.ready(op) == prior, "Failed companion disturbed dashboard")
+    version, timing = await board.trial(op, release, prior, page=14, companion=True)
+    check(
+        version == join.RESIDENT_VERSION.to_bytes(4, "little")
+        and timing["staging"] == "usb"
+        and timing["upload_bytes"] == len(request),
+        "Wrong station or unexpected full upload",
+    )
+    return {
+        "trial": meta["trial"],
+        "template_header_sha256": meta["header_sha256"],
+        "bytes": timing["bytes"],
+        "upload_bytes": timing["upload_bytes"],
+        "staging": timing["staging"],
+        "bad_binding_refused": True,
+    }
+
+
 async def verify_profile(tmp, op, key, profile, accel):
     prior = await board.ready(op)
     result = await cache.transfer(tmp, op, key, accel, limit=0)
@@ -88,11 +123,17 @@ async def verify_profile(tmp, op, key, profile, accel):
         "Wrong cold firmware cache",
     )
     tests = await controls(tmp, op, key, prior)
+    service = await station(tmp, op, key, prior)
     check(
         await board.ready(op) == prior and op.retries == 0,
         "Guest did not return cleanly",
     )
-    return {"cache": result, "controls": tests, "retries": op.retries}
+    return {
+        "cache": result,
+        "controls": tests,
+        "station": service,
+        "retries": op.retries,
+    }
 
 
 def inputs(tmp, readback):

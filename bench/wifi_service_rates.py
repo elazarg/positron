@@ -16,11 +16,12 @@ SHORT_WAIT = "be34103a5d67e731113b076eef6e7ca2c462fc9a19f12bb334084e2488ea88fb"
 
 def verify_session(record):
     """Check both ends of the boot, including the final firmware and dashboard."""
-    receiver = touch_observer.PRELOAD_SOURCE
+    receiver = record["receiver"]
     digest = touch_observer.GEN13_SHA
     current = record["reconnected"]
     check(
-        record["receiver"] == current["source"] == receiver
+        receiver in touch_observer.SERVICE_RECEIVERS
+        and current["source"] == receiver
         and record["generation"] == current["generation"] == 13
         and record["dashboard_sha256"] == current["digest"] == digest
         and current["enabled"]

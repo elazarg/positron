@@ -15,8 +15,12 @@ STAGE = 65532
 HEADER = live_x86.HEADER.size + live_x86.SIGNATURE
 # Index the table by generation. Absent entries have size zero.
 ENTRY = struct.Struct("<IHHH")  # body offset, size, binding offset and width
-FIRST_MANIFEST = touch_observer.MANIFEST.parent / "dashboard-preload.json"
-MANIFEST = FIRST_MANIFEST.with_name("dashboard-service.json")
+MANIFEST = touch_observer.MANIFEST.with_name("dashboard-station.json")
+CATALOGS = {
+    touch_observer.FIRST_PRELOAD_SOURCE: MANIFEST.with_name("dashboard-preload.json"),
+    touch_observer.FIRST_SERVICE_SOURCE: MANIFEST.with_name("dashboard-service.json"),
+    touch_observer.PRELOAD_SOURCE: MANIFEST,
+}
 
 
 def templates(tmp, image):
@@ -54,8 +58,8 @@ def templates(tmp, image):
     seen = set()
     for mode in (None, "command", *programs.RUNTIME):
         program = programs.loader(mode)
-        # The replaceable service uses its own upload while its ABI settles.
-        if program.version <= 71 and program not in seen:
+        # Later trials can use normal uploads until the next USB release.
+        if program.version <= 72 and program not in seen:
             yield program.build(tmp, prior)[0], markers.get(mode, b"")
             seen.add(program)
 
@@ -101,13 +105,11 @@ def pack(items):
     return bytes(table + bodies), records
 
 
-@lru_cache(maxsize=2)
+@lru_cache(maxsize=len(CATALOGS))
 def installed(receiver=touch_observer.PRELOAD_SOURCE):
     """Metadata alone is sufficient for a controller without a local EFI."""
-    manifest = (
-        FIRST_MANIFEST if receiver == touch_observer.FIRST_PRELOAD_SOURCE else MANIFEST
-    )
-    if not manifest.exists():
+    manifest = CATALOGS.get(receiver)
+    if manifest is None or not manifest.exists():
         return {}
     record = json.loads(manifest.read_text())
     if record["receiver"] != receiver:
@@ -117,11 +119,7 @@ def installed(receiver=touch_observer.PRELOAD_SOURCE):
 
 def compact(release, receiver):
     """Return the staging request, or None for the ordinary upload path."""
-    if (
-        receiver
-        not in (touch_observer.PRELOAD_SOURCE, touch_observer.FIRST_PRELOAD_SOURCE)
-        or len(release) <= HEADER
-    ):
+    if receiver not in CATALOGS or len(release) <= HEADER:
         return None
     _, version, size, _, _, digest = live_x86.HEADER.unpack_from(release)
     record = installed(receiver).get(str(version))

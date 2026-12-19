@@ -208,6 +208,11 @@ class Exchange(unittest.IsolatedAsyncioTestCase):
 
 
 class Controller(unittest.IsolatedAsyncioTestCase):
+    async def test_both_service_receivers_can_start_a_station(self):
+        for receiver in touch_observer.SERVICE_RECEIVERS:
+            with patch.object(touch, "identify", return_value=receiver):
+                await service.require_receiver(Mock())
+
     def test_station_card_retains_partial_success(self):
         state = {"completed": 1, "commands": 2, "error": 30}
         row = {"stage": 11, "service": state}
@@ -410,12 +415,24 @@ class Physical(unittest.TestCase):
 
 class Guests(unittest.TestCase):
     def test_receiver_and_station(self):
-        companions = json.loads((RESULTS / "companion-guests.json").read_text())
-        guests = json.loads((RESULTS / "wifi-service-guests.json").read_text())
+        self.check_receiver(
+            touch_observer.FIRST_SERVICE_SOURCE,
+            "companion-guests.json",
+            "wifi-service-guests.json",
+        )
+        self.check_receiver(
+            touch_observer.PRELOAD_SOURCE,
+            "companion-station-guests.json",
+            "wifi-station-usb-guests.json",
+        )
+
+    def check_receiver(self, receiver, companion_record, station_record):
+        companions = json.loads((RESULTS / companion_record).read_text())
+        guests = json.loads((RESULTS / station_record).read_text())
         self.assertEqual([r["accelerator"] for r in companions], ["kvm", "tcg"])
         self.assertEqual([r["platform"] for r in guests], ["kvm", "tcg"])
         for record, station in zip(companions, guests, strict=True):
-            self.assertEqual(record["receiver"], touch_observer.PRELOAD_SOURCE)
+            self.assertEqual(record["receiver"], receiver)
             self.assertGreater(record["wait_s"], 20)
             self.assertGreater(record["service_turns"], record["dashboard_windows"])
             self.assertGreater(record["dashboard_windows"], 0)

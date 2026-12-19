@@ -317,6 +317,6 @@ async def require_receiver(op):
     from harness import x86_touch
 
     check(
-        await x86_touch.identify(op) == touch_observer.PRELOAD_SOURCE,
+        await x86_touch.identify(op) in touch_observer.SERVICE_RECEIVERS,
         "Boot the service receiver before starting a resident station",
     )

@@ -776,15 +776,19 @@ indexed body and binding bounds and copies into the ordinary stage buffer.
 Activation is separate. Offset 65535 starts an exclusive trial. The service
 receiver also supports offset 65531 for a companion. Both check the
 signature and the digest of the full reconstructed body. Abort,
-timeout and rollback use the existing transition path. Unknown releases
-and older receivers use ordinary uploads. The USB stores no group
+timeout and rollback use the existing transition path. The controller
+selects the catalog by exact receiver identity. A missing template
+or a changed program falls back to a full upload. Both service receivers
+can run version 72. Only the [newer one](bench/results/DISPLAYS.md#resident-station-on-usb)
+has its body on USB, so it needs just the signed header and 40 bytes
+for the current group. The USB stores no group
 session or signing key. A new owner signature is still required for each
 bound release.
 
 The [link step](tools/touch_receiver.py) fills the session's original
 text slot and compares the service addresses with the archived receiver.
 The boot count includes the staging logic, header replacement and slot
-assembly. The 243,804-byte data catalog has 26 inactive programs.
+assembly. The 272,998-byte data catalog has 27 inactive programs.
 Each Wi-Fi handoff adds its trial sources and headers to the 3,995 boot
 lines. The largest measured handoff is 6,454 lines. The limit applies to
 the boot path. The handoff count covers the code used for that trial.

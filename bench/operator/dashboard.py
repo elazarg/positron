@@ -47,7 +47,7 @@ async def sample(op, release, *, receivers=(touch_observer.SOURCE,), companion=N
     # Only the service receiver can keep a confirmed generation 13 in
     # the foreground. Match the specific signed service at both reads.
     if companion is not None and (
-        receiver != touch_observer.PRELOAD_SOURCE
+        receiver not in touch_observer.SERVICE_RECEIVERS
         or runtime["trial"] != 2
         or runtime["staged"]
         or not runtime["enabled"]

@@ -109,7 +109,7 @@ COMPANION_STATE = 2
 async def trial(op, release, prior, page=24, collect=None, *, companion=False):
     if companion:
         check(
-            prior.get("receiver") == touch_observer.PRELOAD_SOURCE
+            prior.get("receiver") in touch_observer.SERVICE_RECEIVERS
             and prior["generation"] == 13
             and prior["digest"] == touch_observer.GEN13_SHA,
             "Need the service receiver and confirmed dashboard",

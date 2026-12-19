@@ -10,12 +10,13 @@ from hashlib import sha256
 from pathlib import Path
 from unittest.mock import patch
 
-from bench import wifi_cache
+from bench import wifi_cache, wifi_join
 from bench.wifi_probe import PREDATOR
 from tools import (
     build_x86,
     kloc,
     live_x86,
+    touch_media,
     touch_observer,
     touch_startup,
     usb_programs,
@@ -98,6 +99,36 @@ class Catalog(unittest.TestCase):
 
 
 class PreloadedBuild(unittest.TestCase):
+    def test_station_extends_the_previous_catalog(self):
+        previous = touch_observer.FIRST_SERVICE_SOURCE
+        before = json.loads(usb_programs.CATALOGS[previous].read_text())
+        now = json.loads(usb_programs.MANIFEST.read_text())
+        self.assertEqual(
+            now["inputs"], before["inputs"] | {"catalog": now["inputs"]["catalog"]}
+        )
+        self.assertEqual(before["lines"], now["lines"])
+        self.assertEqual(now["programs"].keys() - before["programs"].keys(), {"72"})
+        self.assertEqual(
+            now["programs"], before["programs"] | {"72": now["programs"]["72"]}
+        )
+        self.assertEqual(now["programs"]["72"]["width"], len(wifi_join.MARKER))
+        self.assertEqual(now["programs"]["72"]["size"] + usb_programs.HEADER, 29496)
+        self.assertEqual(
+            set(usb_programs.installed()) - set(usb_programs.installed(previous)),
+            {"72"},
+        )
+        self.assertEqual(usb_programs.installed("unknown"), {})
+        self.assertEqual(
+            set(usb_programs.CATALOGS),
+            {touch_observer.FIRST_PRELOAD_SOURCE, *touch_observer.SERVICE_RECEIVERS},
+        )
+        for receiver, path in usb_programs.CATALOGS.items():
+            record = json.loads(path.read_text())
+            self.assertEqual(record["receiver"], receiver)
+            self.assertEqual(usb_programs.installed(receiver), record["programs"])
+            if receiver != RECEIVER:
+                self.assertIn(record["efi_sha256"], touch_media.previous_receivers())
+
     @unittest.skipUnless(
         platform.machine().lower() in ("x86_64", "amd64") and shutil.which("cc"),
         "need x86 compiler",
@@ -186,6 +217,10 @@ class PreloadedBuild(unittest.TestCase):
                     release = h + bytes(live_x86.SIGNATURE) + body
                     request = usb_programs.compact(release, RECEIVER)
                     self.assertEqual(len(request), 312 + len(marker))
+                    if version == wifi_join.RESIDENT_VERSION:
+                        self.assertEqual(len(request), 352)
+                        for old in usb_programs.CATALOGS.keys() - {RECEIVER}:
+                            self.assertIsNone(usb_programs.compact(release, old))
                     actual = subprocess.check_output([binary], input=request)
                     self.assertEqual(actual, release)
 
@@ -232,12 +267,16 @@ class Rehearsals(unittest.TestCase):
     def test_readback_and_candidate_profiles(self):
         root = usb_programs.MANIFEST.parent
         build = json.loads(usb_programs.MANIFEST.read_text())
-        results = json.loads((root / "dashboard-service-usb.json").read_text())
+        results = json.loads((root / "dashboard-station-usb.json").read_text())
         stick = results["usb"]
         self.assertTrue(stick["read_only"] and stick["provisioning_matched"])
         self.assertEqual(stick["efi_files"], 1)
         self.assertTrue(stick["legacy_files_removed"])
         self.assertEqual(stick["efi_sha256"], build["efi_sha256"])
+        previous = json.loads((root / "dashboard-service-usb.json").read_text())
+        panels = {
+            row["machine"]: row["offline_panel_sha256"] for row in previous["readback"]
+        }
         screens = {}
         for key in ("candidate", "readback"):
             rows = results[key]
@@ -258,6 +297,17 @@ class Rehearsals(unittest.TestCase):
                 self.assertEqual(r["other_public_key_generation"], 1)
                 self.assertEqual(r["height"], 1080 if predator else 1200)
                 self.assertIn("OFFLINE", r["offline_wifi_label"])
+                self.assertEqual(r["offline_panel_sha256"], panels[r["machine"]])
+                station = r["station"]
+                self.assertEqual(
+                    (station["trial"], station["template_header_sha256"]),
+                    wifi_join.program("resident"),
+                )
+                self.assertEqual(station["staging"], "usb")
+                self.assertEqual(
+                    (station["bytes"], station["upload_bytes"]), (29496, 352)
+                )
+                self.assertTrue(station["bad_binding_refused"])
                 screens.setdefault(r["machine"], set()).add(r["offline_panel_sha256"])
                 for field in (
                     "offline_tab_round_trip",
@@ -288,13 +338,11 @@ class Rehearsals(unittest.TestCase):
         self.assertTrue(all(len(variants) == 1 for variants in screens.values()))
         self.assertNotEqual(screens["Predator"], screens["ThinkPad"])
 
-    def test_all_nine_uploads_include_both_guards(self):
-        trials = json.loads(
-            (usb_programs.MANIFEST.parent / "wifi-preload-guests.json").read_text()
-        )
+    def check_cycle(self, name, mode, receiver, trial, size, lines):
+        trials = json.loads(usb_programs.MANIFEST.with_name(name).read_text())
         self.assertEqual([r["platform"] for r in trials], ["kvm", "tcg"])
         for r in trials:
-            self.assertEqual(r["mode"], "transfer-window")
+            self.assertEqual(r["mode"], mode)
             self.assertTrue(r["screen_checked"])
             programs = []
             for cycle in (r["calibration"], r):
@@ -311,15 +359,47 @@ class Rehearsals(unittest.TestCase):
                 )
             self.assertEqual(
                 [p["build"]["trial"] for p in programs],
-                [20, 30, 31, 63, 28, 20, 30, 70, 28],
+                [20, 30, 31, 63, 28, 20, 30, trial, 28],
             )
-            self.assertTrue(
-                all(
-                    p["staging"] == "usb"
-                    and p["build"]["receiver"] == touch_observer.FIRST_PRELOAD_SOURCE
-                    for p in programs
-                )
+            self.assertTrue(all(p["build"]["receiver"] == receiver for p in programs))
+            self.assertEqual(
+                r["load"]["build"]["template_header_sha256"], wifi_join.program(mode)[1]
             )
-            self.assertEqual(sum(p["bytes"] for p in programs), 47832)
-            self.assertEqual(sum(p["upload_bytes"] for p in programs), 2848)
-            self.assertEqual(max(p["build"]["handoff_lines"] for p in programs), 5921)
+            self.assertEqual(sum(p["bytes"] for p in programs), size)
+            self.assertEqual(max(p["build"]["handoff_lines"] for p in programs), lines)
+            full = receiver == touch_observer.FIRST_SERVICE_SOURCE
+            for p in programs:
+                if full and p["build"]["trial"] == trial:
+                    self.assertEqual((p["staging"], p["upload_bytes"]), ("full", 29496))
+                else:
+                    upload = 352 if p["build"]["trial"] == trial else 312
+                    self.assertEqual((p["staging"], p["upload_bytes"]), ("usb", upload))
+            self.assertEqual(
+                sum(p["upload_bytes"] for p in programs), 31992 if full else 2848
+            )
+
+    def test_all_nine_uploads_include_both_guards(self):
+        self.check_cycle(
+            "wifi-preload-guests.json",
+            "transfer-window",
+            touch_observer.FIRST_PRELOAD_SOURCE,
+            70,
+            47832,
+            5921,
+        )
+        self.check_cycle(
+            "wifi-service-guests.json",
+            "resident",
+            touch_observer.FIRST_SERVICE_SOURCE,
+            72,
+            51928,
+            6454,
+        )
+        self.check_cycle(
+            "wifi-station-usb-guests.json",
+            "resident",
+            RECEIVER,
+            72,
+            51928,
+            6454,
+        )

@@ -6,10 +6,10 @@ Press **F12**, select the **UEFI SanDisk** entry and look for **RUNTIME V13**
 on the built-in display. Bluetooth pairing can start on the map. No microphone
 or keypress is needed for a provisioned controller.
 
-[USB readback](../../../bench/results/DISPLAYS.md#dashboard-with-a-companion)
+[USB readback](../../../bench/results/DISPLAYS.md#resident-station-on-usb)
 passed on KVM and TCG. The [physical Predator](../../../bench/results/WIFI-INIT.md#resident-station)
-confirmed this receiver and all 47 firmware blocks after boot.
-A physical ThinkPad boot is still pending.
+confirmed all 47 firmware blocks and the same station program with the
+previous receiver. Both laptops still need physical boots of this revision.
 The dashboard does not drive NVIDIA HDMI. Keep the [display probe](../README.md#display-build)
 and older loaders on separate test media.
 
@@ -54,7 +54,9 @@ request. The confirmed dashboard keeps its map, pin, local input and
 progress channel. Press **6** for the latest report and its UTC time.
 Ordinary trials still occupy the foreground during calibration and setup.
 
-The service shares the operator's Bluetooth connection. Stop it from
+The station body is in the USB catalog. The controller sends a 352-byte
+signed request for each connection. The service shares the operator's
+Bluetooth connection. Stop it from
 the controller to check the radio's stop and turn off translation.
 Disconnect or **Ctrl+Alt+Del** also requests a local stop. A dropped
 connection can leave translation on until a separate check and shutdown.
@@ -62,7 +64,7 @@ The last Wi-Fi report on screen can outlive the connection.
 
 ## Pair on the dashboard
 
-**Receiver `7e2b1c8d6f59557d` on the SanDisk.** The provisioned ThinkPad
+**Receiver `9cdcf5a976972603` on the SanDisk.** The provisioned ThinkPad
 can connect while the Predator shows the map. There is no timer, keypress
 or microphone in this path. Both devices must have their matching
 [provisioning file](../ble/README.md#audio-pairing). The existing
@@ -106,8 +108,9 @@ python3 -m bench.dashboard_preload --accel both
 ```
 
 The last command rebuilds and compares the exact installation file
-and its [reviewed record](../../../bench/results/x86-touch/dashboard-service.json).
-It tests two laptop profiles with a synthetic Bluetooth pairing root.
+and its [reviewed record](../../../bench/results/x86-touch/dashboard-station.json).
+It tests two laptop profiles with a synthetic Bluetooth pairing root,
+checks station activation and verifies that an altered binding is refused.
 The controller keeps its signing key. Running `tools.touch_startup`
 without `--preload` reproduces the earlier Predator pairing build from
 Git for firmware-independent guests.

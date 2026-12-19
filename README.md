@@ -154,17 +154,19 @@ Bluetooth carries the operator commands. The [repeat procedure](bench/WIFI.md#ei
 uses a temporary group on the ThinkPad.
 
 The [dedicated USB build](bench/WIFI.md#starting-from-the-dedicated-usb)
-includes the Predator firmware and 26 unsigned Wi-Fi program templates.
+includes the Predator firmware and 27 unsigned Wi-Fi program templates.
 The Predator verified all 47 blocks with a 312-byte request in 2.580 s
 after restart. The [service receiver](bench/results/DISPLAYS.md#dashboard-with-a-companion)
 keeps the generation 13 dashboard in the foreground while a signed
-station handles separate requests. The station itself travels in full
-over Bluetooth once per connection. Its eight setup and cleanup stages
-use the catalog. The boot path uses 3,995 of 4,000 lines. The largest
+station handles separate requests. The [latest catalog](bench/results/DISPLAYS.md#resident-station-on-usb)
+includes that station. In KVM and TCG, staging all nine programs for
+a session took 2,848 Bluetooth payload bytes, down from 31,992.
+The boot path uses 3,995 of 4,000 lines. The largest
 experimental handoff measures 6,454 lines including the station.
 
 The [resident station](bench/results/WIFI-INIT.md#resident-station)
-connected on all three starts of the final build on one Predator boot.
+connected on all three starts of the final driver on one Predator boot
+with the previous catalog. A physical boot of the updated stick is due.
 The laptops verified 773 generated 16 KiB objects in both directions.
 Payload averaged 4.08 Mbit/s during batches and 1.32 Mbit/s including
 idle time on the station. A short request took 3.65 ms at the median.

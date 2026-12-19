@@ -1249,9 +1249,7 @@ class Receiver(unittest.IsolatedAsyncioTestCase):
         for receiver, generation in (
             (touch_observer.SOURCE, 12),
             (touch_observer.SOURCE, 13),
-            (touch_observer.BOOT_SOURCE, 13),
-            (touch_observer.PAIRED_SOURCE, 13),
-            (touch_observer.PRELOAD_SOURCE, 13),
+            *((receiver, 13) for receiver in touch_observer.BOOT_RECEIVERS),
         ):
             row = {
                 "generation": generation,

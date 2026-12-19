@@ -41,16 +41,19 @@ paging, antenna selection, each record and PHY configuration. Two
 coexistence, read the world profile and reset the device. Press **6**
 for the latest report. Bluetooth remains the control path.
 
-**19 December 2026. The [dedicated USB build](#starting-from-the-dedicated-usb)
-uses receiver `7e2b1c8d6f59557d`.** The Wi-Fi runner identifies the receiver
+**20 December 2026. The [dedicated USB build](#starting-from-the-dedicated-usb)
+uses receiver `9cdcf5a976972603`.** The Wi-Fi runner identifies the receiver
 and the confirmed dashboard independently. The [resident station](#resident-station)
-requires this receiver. Ordinary trials still work on the
+uses a 352-byte staging request on this build. The previous
+[service receiver](results/DISPLAYS.md#dashboard-with-a-companion)
+`7e2b1c8d6f59557d` accepts the same station by full upload.
+Ordinary trials still work on the
 [first preloaded receiver](results/DISPLAYS.md#one-stick-for-both-laptops)
 `8907c3e8ad5fe200`, the
 [earlier Predator boot](results/DISPLAYS.md#dashboard-on-the-predator)
 `5a7f0298b0a05c99`, the [Bluetooth pairing build](results/DISPLAYS.md#bluetooth-pairing-on-the-dashboard)
 `4d7a70558da4c8e2` and the original receiver `972b8c7e5cd34114`.
-All five support the same generation 13 dashboard and signed trials.
+All six support the same generation 13 dashboard and signed trials.
 Group enrollment requires a USB dashboard receiver. During bring-up the runner
 [reports the source count](results/WIFI-INIT.md#receiver-compatibility)
 even when it exceeds 4,000. Each program must fit its 32 KiB bank.
@@ -409,14 +412,14 @@ uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_cache --s
 ```
 
 Check `build.receiver`, `initial_matches` and `whole_verified`. The
-[USB guest results](results/DISPLAYS.md#one-stick-for-both-laptops) show
+[USB guest results](results/DISPLAYS.md#resident-station-on-usb) show
 47 initial matches, no sent blocks and the expected whole-file digest.
 The one signed manifest used 312 upload bytes. This operation hashes
 RAM and leaves the NIC alone. A partial result on the Predator can be
 resumed by removing `--limit 0`. Verify the final digest before using
 the radio. The native ThinkPad profile leaves this Predator cache empty.
 
-The [catalog](../tools/usb_programs.py) supplies 26 fixed program bodies.
+The [catalog](../tools/usb_programs.py) supplies 27 fixed program bodies.
 `staging` is `usb` for a matching body and `full` for ordinary transfer.
 `bytes` counts the complete signed release. `upload_bytes` counts what
 the controller sent to stage it, before BLE framing. Each load cycle
@@ -1913,7 +1916,8 @@ ThinkPad and authenticated receipt. There is no router, Internet
 service, file installation or general IP interface here.
 
 1. Follow [USB startup](#starting-from-the-dedicated-usb) and require
-   receiver `7e2b1c8d6f59557d`, generation 13 and 47 matching blocks.
+   receiver `9cdcf5a976972603`, generation 13 and 47 matching blocks
+   to check the new USB staging path.
    Open [one echo group](#application-message-and-file-transfer) on the
    ThinkPad. Wait for the group and keep that terminal open.
 2. From a second terminal run the [control and authorization](#eight-objects-on-one-association).
@@ -1931,7 +1935,10 @@ uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_load --se
    commands and 66 matching receipts on both laptops. Require completed
    transmit and receive ring wraps, advancing dashboard windows, no
    device faults and an acknowledged stop with translation off. Check
-   `load.join.passed` even if the controller exits normally.
+   `load.join.passed` even if the controller exits normally. On the
+   [new stick](results/DISPLAYS.md#resident-station-on-usb), also check
+   `load.staging` is `usb`, `load.bytes` is 29,496 and `load.upload_bytes`
+   is 352. The eight other programs total 2,496 upload bytes.
 4. For operator-selected batches, add `--interactive`. At the prompt
    use `send 1` through `send 64`, `status` and `stop`. Status reads
    never start a transfer. A batch completes or fails before the next
@@ -1992,8 +1999,9 @@ python3 -m bench.wifi_load --resident --dashboard preload --accel tcg --progress
 python3 -m bench.wifi_rates bench/results/x86-touch/wifi-service-physical.json
 ```
 
-The [guest runs](results/x86-touch/wifi-service-guests.json) check that
-the station remains idle without its radio. The [companion test](results/DISPLAYS.md#dashboard-with-a-companion)
+The [USB guest runs](results/x86-touch/wifi-station-usb-guests.json)
+and [earlier full upload](results/x86-touch/wifi-service-guests.json)
+check that the station remains idle without its radio. The [companion test](results/DISPLAYS.md#dashboard-with-a-companion)
 checks local input and cancellation on both accelerators. The
 [in-memory test](../tests/test_wifi_service.py) runs the real station,
 controller and echo endpoint with a simulated association, clock,

@@ -82,9 +82,11 @@ two 21-second idle tests and a 641-object session using the terminal
 commands. All three starts of the final build succeeded on one boot.
 The [measurements](bench/results/WIFI-INIT.md#resident-station) cover
 773 round trips at 4.08 Mbit/s during batches. The dashboard advanced
-and received a live Wi-Fi edit. Both guest
-accelerators checked keyboard routing and cancellation.
-Measure physical input under load and cold power-on to first data.
+and received a live Wi-Fi edit. Both guest accelerators checked
+keyboard routing and cancellation. The [USB station](bench/results/DISPLAYS.md#resident-station-on-usb)
+reduced its staging request from 29,496 to 352 bytes in both guests.
+Check that request on a fresh Predator boot. Measure physical input
+under load and cold power-on to first data.
 Next give a single 1 MiB object a receipt that Bluetooth can recover
 if the Wi-Fi reply is lost. Confirm one effect after a retry.
 Radio startup, verification, calibration and reset still run per trial.
@@ -103,10 +105,10 @@ touchpad polling advanced and mouse discovery was waiting. The
 [Bluetooth pairing build](bench/results/DISPLAYS.md#bluetooth-pairing-on-the-dashboard)
 kept the map visible beyond 30 seconds and authenticated without audio
 in KVM and TCG. The [signed installation file](bench/results/DISPLAYS.md#signed-installation-file)
-repeated both runs. The SanDisk now holds the [dual-laptop build](bench/results/DISPLAYS.md#one-stick-for-both-laptops)
-with one EFI, Bluetooth pairing and the Predator firmware. Both models
+repeated both runs. The SanDisk now holds the [dual-laptop build](bench/results/DISPLAYS.md#resident-station-on-usb)
+with one EFI, Bluetooth pairing, the Predator firmware and the station. Both models
 passed KVM and TCG from the physical readback. Check the 1920 × 1200
-viewport and local typing on the ThinkPad. The Predator confirmed
+viewport and local typing on the ThinkPad. The earlier Predator boots confirmed
 generation 13, Bluetooth pairing on the dashboard, the firmware cache
 and Wi-Fi card updates. Check physical pointer motion separately.
 Treat HDMI as optional. Keep the internal desktop, local input and Bluetooth
