@@ -173,7 +173,9 @@ station idle time. A short request took 4.02 ms at the median.
 During the 150-second session the dashboard processed view switches and
 touchpad reports while data moved. Bluetooth carries control. The
 [test procedure](bench/WIFI.md#resident-station) ends by stopping the
-radio and removing the temporary group.
+radio and removing the temporary group. For another check, the
+[input command](bench/WIFI.md#timing-and-local-input) shows start and
+stop cues on the map. Both cues have passed a screen check in QEMU.
 
 The Predator runs the x86 loader on real hardware. The RISC-V gate runs
 in QEMU. A read-only observer now applies the RISC-V experiments' journal

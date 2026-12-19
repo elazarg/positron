@@ -9,6 +9,8 @@ from pathlib import Path
 
 from bench import touch_startup as boot
 from bench import wifi_board as board
+from bench import wifi_input
+from bench.cockpit_witness import WHITE, reader
 from bench.dashboard_preload import refused
 from bench.operator.progress import Progress
 from bench.predator_inventory import compile_trial
@@ -20,6 +22,28 @@ from tools import touch_observer
 
 async def counts(op):
     return struct.unpack("<3I", (await op.request(offset=24)).data)
+
+
+async def input_cues(op, writer, capture, press):
+    """Check the visible Wi-Fi tile, including after a round trip through stats."""
+
+    def title():
+        return reader(capture())(493, 179, 20, WHITE)
+
+    before = await render.details(op)
+    start = await wifi_input.start(writer)
+    first = title()
+    check(first == start["wifi_card"]["now"], f"Missing start cue {first!r}")
+    press("tab")
+    check((await render.status(op))["performance"], "Cannot leave the map")
+    press("tab")
+    check(title() == first, "Missing input cue on return")
+    after = await render.details(op)
+    check(after["flips"] - before["flips"] == 2, "Unexpected tab count")
+    end = await wifi_input.finish(writer, {"intervals": 0})
+    last = title()
+    check(last == end["wifi_card"]["now"], f"Missing stop cue {last!r}")
+    return [first, last]
 
 
 async def run(tmp, accel):
@@ -57,6 +81,8 @@ async def run(tmp, accel):
         first, actions, _ = await counts(op)
         before = await render.status(op)
         check(actions == 1, "Action not delivered")
+        writer = Progress(op, companion=identity)
+        cues = await input_cues(op, writer, capture, press)
         press("6")
         press("tab")
         check(
@@ -70,7 +96,7 @@ async def run(tmp, accel):
         await op.request(12, 32768)
         press("esc")
         check(await render.keyboard(op) == "dashboard", "Cannot leave local typing")
-        posted = await Progress(op, companion=identity).report(
+        posted = await writer.report(
             "Wi-Fi", "running", "Guest companion", "Checking turns", "Wait for stop"
         )
         check(posted["effect"] == "applied", "No simultaneous dashboard progress")
@@ -112,6 +138,7 @@ async def run(tmp, accel):
             "actions": actions,
             "pin_tab_and_local_typing": True,
             "wifi_edit_confirmed": True,
+            "input_cues_on_map": cues,
             "confirmation_refused": True,
             "replacement_refused": True,
             "ordinary_activation_refused": True,

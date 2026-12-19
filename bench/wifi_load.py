@@ -25,6 +25,7 @@ and stops the radio locally before reporting its result.
 --linked checks eight objects over a single association, with a pause.
 --resident serves independent batches alongside the dashboard. Add
 --interactive to request batches until stop, EOF, or loss of the link.
+Add --progress to enable the input command and its dashboard cues.
 """
 
 import asyncio

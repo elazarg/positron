@@ -62,6 +62,12 @@ Disconnect or **Ctrl+Alt+Del** also requests a local stop. A dropped
 connection can leave translation on until a separate check and shutdown.
 The last Wi-Fi report on screen can outlive the connection.
 
+During an [input check](../../../bench/WIFI.md#timing-and-local-input),
+watch the Wi-Fi tile on the map. **TAB TWICE + TOUCHPAD** means switch
+views with Tab, return with Tab and move a finger on the touchpad.
+Repeat until **INPUT DONE**. Press **6** to read the counts. The
+operator starts the check from the ThinkPad.
+
 ## Pair on the dashboard
 
 **Receiver `9cdcf5a976972603` on the SanDisk.** The provisioned ThinkPad

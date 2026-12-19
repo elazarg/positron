@@ -8,7 +8,10 @@
 static u64 simulated_clock=100000000;
 static u32 next_nonce;
 static int nonce(u8 *out) {
-    memset(out,++next_nonce,32);
+    /* A full input check runs past the first 256 test challenges. */
+    next_nonce++;
+    memset(out,0,32);
+    memcpy(out,&next_nonce,sizeof(next_nonce));
     return 1;
 }
 #define ticks() (simulated_clock+=10)

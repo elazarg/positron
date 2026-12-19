@@ -1942,7 +1942,8 @@ uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_load --se
    `load.staging` is `usb`, `load.bytes` is 29,496 and `load.upload_bytes`
    is 352. The eight other programs total 2,496 upload bytes.
 4. For operator-selected batches, add `--interactive`. At the prompt
-   use `send 1` through `send 64`, `status` and `stop`. Status reads
+   use `send 1` through `send 64`, `status` and `stop`. With `--progress`
+   the [input command](#timing-and-local-input) is also available. Status reads
    never start a transfer. A batch completes or fails before the next
    command. The group enrollment expires after one hour. The station
    will accept at most 4,096 objects. Stop the station before closing
@@ -2047,19 +2048,38 @@ uploads and four runtime uploads in the staging total. Keep the
 startup clock separate from the station's internal batch timer and
 the time to boot, provision and open the group.
 
-For the input check use `--resident --interactive --progress` as above.
-Have the person at the Predator ready before starting. Enter `status`,
-then `send 1`. Wait for the live Wi-Fi card update. Enter `send 64`
-and **signal the person to start at the first `input_sample` line**.
-Ask them to alternate views with Tab and move a finger on the touchpad.
-Keep sending full batches through 24 in total. Signal them to stop
-before leaving the station. Check `status` for 1,537 receipts and enter
-`stop`. Stop the group and complete the shutdown checks above.
+**To check local input**, start the interactive command above with
+`--progress`. Have the person at the Predator leave the hardware map
+open and watch the Wi-Fi tile. At the ThinkPad prompt enter `input`
+once. The controller checks that the map is active and there is room
+for ten more batches of 64 objects. The test then works as follows.
+
+1. On **TAB TWICE + TOUCHPAD**, press Tab twice to visit the performance
+   screen and return to the map. Move a finger on the touchpad. Repeat
+   while the cue is on screen.
+2. On **INPUT DONE**, stop. The controller reports changes in the view
+   and touchpad counters. Press **6** to see the Wi-Fi detail. If the
+   display says **NO PAIRED READINGS**, the controller could not measure
+   activity between two samples. Zero observed changes is a separate result.
+3. The station is still open. Enter `status` on the ThinkPad to confirm
+   640 more receipts, then enter `stop`. A command queued during the
+   check ends the sequence after the current batch. In that case expect
+   fewer receipts. Stop the group and verify cleanup as above.
+
+The controller never selects a view. If the person switches to local
+typing, the controller cannot overwrite that screen. A missed end
+edit or a disconnected operator can leave an old time-stamped cue on
+the map. Check the ThinkPad's `input_result` and station status if unsure.
+The [cue checks](results/DISPLAYS.md#wi-fi-input-cues) ran in QEMU.
+To reproduce the exact earlier hardware sequence without the cues,
+use `status`, `send 1`, 24 separate `send 64` commands, `status` and
+`stop`. Signal the person at the first `input_sample` line. Expect 1,537
+receipts on that run.
 
 With these two options the controller reads dashboard pages 19 and 18
 between reads of station page 41. Only readings bracketed by the
 same busy command appear in `input_samples`. No text, coordinates or
-contact data enter the log. The [replay](wifi_startup.py) compares
+contact data enter the log. The [counter check](wifi_input.py) compares
 consecutive samples inside the same batch only when another object
 finished between them. It never counts input during the pauses between
 commands. Each page remembers its latest native draw time. A single

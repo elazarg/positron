@@ -434,3 +434,33 @@ pairing root. A [subsequent physical boot](WIFI-INIT.md#usb-station-on-the-preda
 confirmed this receiver and the 352-byte activation on the Predator.
 The ThinkPad served as the operator. Its native USB boot and HDMI
 output remain unverified.
+
+### Wi-Fi input cues
+
+The [physical input check](WIFI-INIT.md#delivery-and-foreground-input)
+used a chat signal. The first attempt missed the person's
+input. The operator can now use the [input command](../WIFI.md#timing-and-local-input)
+to put the instruction on the Predator map and post the result when
+the interval ends. This uses the existing generation 13 progress edit.
+The installed receiver and station are unchanged.
+
+In [two guest boots](x86-touch/wifi-input-guests.json), the
+[companion rehearsal](../companion.py) read **TAB TWICE + TOUCHPAD**
+from the Wi-Fi tile in a QMP screen capture, switched to performance
+and back with Tab and read the same instruction again. It then read
+**INPUT DONE** from a fresh capture. The dashboard counted both
+switches. KVM and TCG each confirmed the edits, local typing and
+three separate stop paths. Repeat with the following commands.
+
+```sh
+python3 -m bench.companion --accel kvm
+python3 -m bench.companion --accel tcg
+python3 -m unittest tests.test_wifi_service tests.test_wifi_startup
+```
+
+These guests have a test companion and no radio. The separate
+in-memory test ran the new command through ten batches against the
+native station and Python peer. Both sides verified 640 objects. The
+simulated device completes each batch before the first read, so the
+detail reported no paired readings. The new cues have yet to run on
+the physical Predator.

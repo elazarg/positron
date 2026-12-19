@@ -109,6 +109,35 @@ class Exchange(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(directory.cleanup)
         self.op = Station(Path(directory.name))
 
+    async def test_input_command_with_native_station_and_peer(self):
+        op, row = self.op, {}
+        with (
+            patch.object(direct, "ours", return_value=True),
+            patch.object(direct, "station_authorized", return_value=True),
+            patch.object(service.render, "keyboard", return_value="dashboard"),
+            patch.object(
+                service.render, "status", return_value={"performance": 0, "windows": 0}
+            ),
+            patch.object(service, "command", side_effect=["input", 0]),
+            patch.object(service, "console_ready", return_value=False),
+            patch.object(
+                progress,
+                "deliver",
+                side_effect=lambda op, data, **kw: {"wifi_card": kw["wifi"]},
+            ),
+            patch("builtins.print"),
+        ):
+            await service.exercise(op, (72, "test"), True, True, row)
+        self.assertTrue(service.passed(row))
+        self.assertEqual(op.commands, [(12, 32768, struct.pack("<H", 64))] * 10)
+        rates.match(row, op.record["flows"][0], op.record["transfers"])
+        self.assertEqual(op.record["flows"][0]["verified"], 640)
+        # This fixture completes every batch in one call. It offers no
+        # opportunities to take concurrent readings or count local input.
+        (window,) = row["input_checks"]
+        self.assertEqual(window["activity"]["intervals"], 0)
+        self.assertEqual(window["end"]["wifi_card"]["evidence"], "NO PAIRED READINGS")
+
     async def test_real_operator_station_and_echo(self):
         op, row = self.op, {}
         with (
@@ -414,6 +443,18 @@ class Physical(unittest.TestCase):
 
 
 class Guests(unittest.TestCase):
+    def test_input_cues_on_screen(self):
+        guests = json.loads((RESULTS / "wifi-input-guests.json").read_text())
+        self.assertEqual([g["accelerator"] for g in guests], ["kvm", "tcg"])
+        for g in guests:
+            self.assertEqual(g["receiver"], touch_observer.PRELOAD_SOURCE)
+            self.assertEqual(
+                g["input_cues_on_map"], ["TAB TWICE + TOUCHPAD", "INPUT DONE"]
+            )
+            self.assertTrue(g["wifi_edit_confirmed"] and g["restored"])
+            self.assertEqual(g["actions"], 2)
+            self.assertGreater(g["dashboard_windows"], 0)
+
     def test_receiver_and_station(self):
         self.check_receiver(
             touch_observer.FIRST_SERVICE_SOURCE,

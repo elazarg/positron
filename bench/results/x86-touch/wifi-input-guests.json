@@ -1,0 +1,52 @@
+[
+  {
+    "accelerator": "kvm",
+    "receiver": "9cdcf5a976972603",
+    "fixture_sha256": "3605bfc5664f8debc06a39fa794bf15d71c1358b49878509b56b65034bbf36b0",
+    "handoff_lines": 4019,
+    "wait_s": 21,
+    "service_turns": 43696,
+    "dashboard_windows": 22,
+    "actions": 2,
+    "pin_tab_and_local_typing": true,
+    "wifi_edit_confirmed": true,
+    "input_cues_on_map": [
+      "TAB TWICE + TOUCHPAD",
+      "INPUT DONE"
+    ],
+    "confirmation_refused": true,
+    "replacement_refused": true,
+    "ordinary_activation_refused": true,
+    "stops_verified": [
+      "explicit",
+      "disconnect",
+      "local_takeover"
+    ],
+    "restored": true
+  },
+  {
+    "accelerator": "tcg",
+    "receiver": "9cdcf5a976972603",
+    "fixture_sha256": "3605bfc5664f8debc06a39fa794bf15d71c1358b49878509b56b65034bbf36b0",
+    "handoff_lines": 4019,
+    "wait_s": 21,
+    "service_turns": 43123,
+    "dashboard_windows": 21,
+    "actions": 2,
+    "pin_tab_and_local_typing": true,
+    "wifi_edit_confirmed": true,
+    "input_cues_on_map": [
+      "TAB TWICE + TOUCHPAD",
+      "INPUT DONE"
+    ],
+    "confirmation_refused": true,
+    "replacement_refused": true,
+    "ordinary_activation_refused": true,
+    "stops_verified": [
+      "explicit",
+      "disconnect",
+      "local_takeover"
+    ],
+    "restored": true
+  }
+]

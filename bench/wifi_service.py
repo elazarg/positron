@@ -7,10 +7,11 @@ import struct
 import sys
 import time
 
+from bench import wifi_input
 from bench import wifi_join as join
 from bench.operator.progress import Progress
 from bench.x86_ble import check
-from harness.cockpit import mouse, render
+from harness.cockpit import render
 from tools import touch_observer
 
 IDLE, CLOSED = 1, 7
@@ -52,20 +53,6 @@ def emit(data):
     print(json.dumps(data), file=sys.stderr, flush=True)
 
 
-async def input_counters(op):
-    """Only aggregate counters and draw times. Leave local input untouched."""
-    view = await render.details(op)
-    device = await mouse.inspect(op)
-    return {
-        "flips": view["flips"],
-        "map_us": view["map_us"],
-        "stats_us": view["stats_us"],
-        "pad_reports": view["precision_reports"],
-        "mouse_phase": device["phase"],
-        "mouse_reports": device["reports"],
-    }
-
-
 async def batch(op, before, count, *, observe_input=False):
     """Request one batch exactly once. Polling and timing readback are read-only."""
     check(
@@ -102,7 +89,7 @@ async def batch(op, before, count, *, observe_input=False):
             # A read can straddle the last receipt. Keep both ends inside
             # the same running batch, even when the operator is slow.
             start = end
-            counters = await input_counters(op)
+            counters = await wifi_input.counters(op)
             end = await poll(start)
             if IDLE < end["phase"] < CLOSED:
                 sample = {
@@ -140,14 +127,21 @@ async def batch(op, before, count, *, observe_input=False):
     return end, result
 
 
-async def command(op):
+def console_ready():
+    return bool(select.select([sys.stdin], [], [], 0)[0])
+
+
+async def command(op, progress):
     """Read one operator command. Keep the Bluetooth link responsive while idle."""
-    emit({"ready": "send 1..64, status, or stop"})
+    choices = "send 1..64, status, " + ("input, " if progress else "") + "or stop"
+    emit({"ready": choices})
     while True:
-        if select.select([sys.stdin], [], [], 0)[0]:
+        if console_ready():
             words = sys.stdin.readline().strip().split()
             if not words or words == ["stop"]:
                 return 0
+            if progress and words == ["input"]:
+                return "input"
             if (
                 len(words) == 2
                 and words[0] == "send"
@@ -155,7 +149,7 @@ async def command(op):
             ):
                 return int(words[1])
             if words != ["status"]:
-                emit({"expected": "send 1..64, status, or stop"})
+                emit({"expected": choices})
                 continue
         else:
             await asyncio.sleep(1)
@@ -167,6 +161,47 @@ async def command(op):
         emit({"status": await status(op)})
 
 
+async def input_check(op, writer, state, result):
+    """Make the interval visible locally. Never switch a view or type a key."""
+    capacity = wifi_input.CHECK_BATCHES * MAX_BATCH
+    if state["completed"] + capacity > join.direct.SERVICE_OBJECTS:
+        emit({"blocked": f"Input check needs room for {capacity} objects"})
+        return state
+    if (
+        await render.keyboard(op) != "dashboard"
+        or (await render.status(op))["performance"]
+    ):
+        emit({"blocked": "Return to the map on the Predator, then enter input again"})
+        return state
+    first = len(result["batches"])
+    cue = await wifi_input.start(writer)
+    emit({"input_cue": cue["wifi_card"]})
+    window = {"first_batch": first, "start": cue}
+    result.setdefault("input_checks", []).append(window)
+    state = await status(op)
+    earliest = state["active_ms"]
+    for _ in range(wifi_input.CHECK_BATCHES):
+        if state["phase"] != IDLE:
+            return state
+        state, receipt = await batch(op, state, MAX_BATCH, observe_input=True)
+        if receipt is None:
+            return state
+        result["batches"].append(receipt)
+        # Leave queued commands (including stop) for the ordinary prompt.
+        if console_ready():
+            break
+    batches = result["batches"][first:]
+    counts = wifi_input.activity(batches, earliest)
+    window.update(batches=len(batches), activity=counts)
+    emit({"input_result": counts})
+    if await render.keyboard(op) == "dashboard":
+        window["end"] = await wifi_input.finish(writer, counts)
+        emit({"input_cue": window["end"]["wifi_card"]})
+    else:
+        emit({"blocked": "Input done. Local typing prevented the closing card"})
+    return await status(op)
+
+
 async def exercise(op, identity, interactive, progress, result):
     """Keep one station across independently requested batches, including a long idle."""
     initial = await render.status(op)
@@ -176,42 +211,42 @@ async def exercise(op, identity, interactive, progress, result):
     result["batches"] = []
     writer = Progress(op, companion=identity)
     emit({"station": state})
-    if state["phase"] == IDLE:
-        while True:
-            n = len(result["batches"])
-            if interactive:
-                count = await command(op)
-            elif n == 2:
-                # The old receiver would have rolled back an exclusive trial
-                # after 20 seconds. There is no pending data request here.
-                await asyncio.sleep(21)
-                state = await status(op)
-                result["after_idle"] = state
-                if state["phase"] != IDLE:
-                    break
-                count = 1
-            else:
-                count = {0: 1, 1: MAX_BATCH}.get(n, 0)
-            if not count:
+    while state["phase"] == IDLE:
+        n = len(result["batches"])
+        if interactive:
+            count = await command(op, progress)
+            if count == "input":
+                state = await input_check(op, writer, state, result)
+                continue
+        elif n == 2:
+            # The old receiver would have rolled back an exclusive trial
+            # after 20 seconds. There is no pending data request here.
+            await asyncio.sleep(21)
+            state = await status(op)
+            result["after_idle"] = state
+            if state["phase"] != IDLE:
                 break
-            state, receipt = await batch(
-                op, state, count, observe_input=interactive and progress
+            count = 1
+        else:
+            count = {0: 1, 1: MAX_BATCH}.get(n, 0)
+        if not count:
+            break
+        state, receipt = await batch(
+            op, state, count, observe_input=interactive and progress
+        )
+        if not receipt:
+            break
+        result["batches"].append(receipt)
+        if n == 0 and progress and await render.keyboard(op) == "dashboard":
+            result["live_edit"] = await writer.report(
+                "Wi-Fi",
+                "running",
+                "Wi-Fi replied",
+                "Verified round trip",
+                "Keep link open",
             )
-            if not receipt:
-                break
-            result["batches"].append(receipt)
-            if n == 0 and progress and await render.keyboard(op) == "dashboard":
-                result["live_edit"] = await writer.report(
-                    "Wi-Fi",
-                    "running",
-                    "Wi-Fi replied",
-                    "Verified round trip",
-                    "Keep link open",
-                )
-                emit({"live_card": result["live_edit"]["wifi_card"]})
-                state = await status(op)
-                if state["phase"] != IDLE:
-                    break
+            emit({"live_card": result["live_edit"]["wifi_card"]})
+            state = await status(op)
     await op.request(offset=27)
     result.update(await join.report(op, "resident"))
     result["service"] = await status(op)

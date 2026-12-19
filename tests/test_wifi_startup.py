@@ -3,12 +3,14 @@
 import json
 import struct
 import unittest
+from io import StringIO
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, call, patch
 
-from bench import wifi_rates, wifi_startup
+from bench import wifi_input, wifi_rates, wifi_startup
 from bench import wifi_service as service
+from bench.operator import progress
 
 RESULTS = Path(__file__).parents[1] / "bench/results/x86-touch"
 
@@ -76,7 +78,7 @@ class Sampling(unittest.IsolatedAsyncioTestCase):
 
     async def test_ignore_sample_straddling_completion_or_stop(self):
         self.op.request.return_value = SimpleNamespace(data=bytes(24))
-        with patch.object(service, "input_counters", return_value={}):
+        with patch.object(wifi_input, "counters", return_value={}):
             (_, receipt), events = await self.run_batch([self.busy, self.end])
             self.assertEqual(receipt["input_samples"], [])
             self.assertEqual(len(events), 1)
@@ -95,11 +97,145 @@ class Sampling(unittest.IsolatedAsyncioTestCase):
         ):
             with (
                 self.subTest(replies=replies),
-                patch.object(service, "input_counters", return_value={}) as read,
+                patch.object(wifi_input, "counters", return_value={}) as read,
                 self.assertRaisesRegex(ValueError, "Unexpected"),
             ):
                 await self.run_batch(replies)
             self.assertEqual(read.await_count, len(replies) - 1)
+
+
+class LocalCheck(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.result = {"batches": []}
+        self.state = {"phase": 1, "completed": 0, "active_ms": 0}
+        self.op = object()
+        self.writer = progress.Progress(self.op)
+        self.events = []
+
+        def mock(target, name, **kwargs):
+            return self.enterContext(patch.object(target, name, **kwargs))
+
+        mock(
+            progress,
+            "deliver",
+            side_effect=lambda op, data, **kw: {"wifi_card": kw["wifi"]},
+        )
+        mock(service, "emit", side_effect=self.events.append)
+        self.ready = mock(service, "console_ready", return_value=False)
+        self.keyboard = mock(service.render, "keyboard", return_value="dashboard")
+        self.display = mock(service.render, "status", return_value={"performance": 0})
+        self.status = mock(service, "status", return_value=self.state)
+        self.batch = mock(service, "batch", side_effect=self.transfer)
+
+    async def transfer(self, op, state, count, *, observe_input):
+        self.assertIs(op, self.op)
+        self.assertTrue(observe_input)
+        self.assertEqual(count, 64)
+        self.assertEqual(self.events[0]["input_cue"]["now"], "TAB TWICE + TOUCHPAD")
+        n = state["completed"]
+        sample = {
+            "start_ms": n,
+            "end_ms": n + 1,
+            "before": n,
+            "after": n + 2,
+            "flips": n,
+            "pad_reports": n,
+            "mouse_reports": 0,
+            "mouse_phase": 1,
+            "map_us": 0,
+            "stats_us": 0,
+        }
+        self.state = dict(state, completed=n + 64, active_ms=n + 64)
+        self.status.return_value = self.state
+        return self.state, {
+            "objects": 64,
+            "completed": n + 64,
+            "end_ms": n + 64,
+            "status_reads": 5,
+            "input_samples": [
+                sample,
+                dict(
+                    sample,
+                    start_ms=n + 8,
+                    end_ms=n + 9,
+                    before=n + 8,
+                    after=n + 9,
+                    flips=n + 1,
+                    pad_reports=n + 3,
+                    map_us=15,
+                ),
+            ],
+        }
+
+    async def check_input(self):
+        return await service.input_check(self.op, self.writer, self.state, self.result)
+
+    async def test_explicit_command_and_visible_interval(self):
+        self.ready.return_value = True
+        with patch("sys.stdin", StringIO("input\nstop\n")):
+            self.assertEqual(await service.command(self.op, False), 0)
+            self.assertNotIn("input", self.events[-1]["expected"])
+        with patch("sys.stdin", StringIO("input\n")):
+            self.assertEqual(await service.command(self.op, True), "input")
+        self.events.clear()
+        self.ready.return_value = False
+        end = await self.check_input()
+        self.assertEqual(end["completed"], 640)
+        self.assertEqual(self.batch.await_count, 10)
+        (window,) = self.result["input_checks"]
+        self.assertEqual((window["first_batch"], window["batches"]), (0, 10))
+        self.assertEqual(self.events[-1]["input_cue"]["now"], "INPUT DONE")
+        self.assertEqual(
+            self.events[-1]["input_cue"]["evidence"], "10 FLIPS. 30 PAD REPORTS"
+        )
+        self.assertEqual(window["end"]["event"]["seq"], 2)
+        self.assertEqual(window["activity"]["intervals"], 10)
+
+    async def test_pause_between_batches_for_operator(self):
+        self.ready.return_value = True
+        with patch("sys.stdin", StringIO("stop\n")):
+            end = await self.check_input()
+            self.assertEqual(end["completed"], 64)
+            self.assertEqual(await service.command(self.op, True), 0)
+        self.assertEqual(self.batch.await_count, 1)
+
+    async def test_map_required_and_capacity_checked_before_cue(self):
+        self.display.return_value = {"performance": 1}
+        await self.check_input()
+        self.display.return_value = {"performance": 0}
+        self.keyboard.return_value = "local pad"
+        await self.check_input()
+        self.keyboard.return_value = "dashboard"
+        self.state["completed"] = 4096 - 639
+        await self.check_input()
+        self.assertEqual([list(e) for e in self.events], [["blocked"]] * 3)
+        self.batch.assert_not_awaited()
+        self.assertEqual(self.writer.expected, 1)
+
+    async def test_never_edit_local_pad_or_claim_success_after_close(self):
+        self.keyboard.side_effect = ["dashboard", "local pad", "dashboard"]
+        self.ready.return_value = True
+        await self.check_input()
+        self.assertIn("blocked", self.events[-1])
+        self.assertNotIn("end", self.result["input_checks"][-1])
+        self.events.clear()
+        self.batch.side_effect = None
+        self.batch.return_value = ({"phase": service.CLOSED}, None)
+        self.assertEqual(await self.check_input(), {"phase": service.CLOSED})
+        self.assertEqual([list(e) for e in self.events], [["input_cue"]])
+        self.assertNotIn("end", self.result["input_checks"][-1])
+
+    async def test_zero_coverage_is_distinct_from_no_observed_input(self):
+        cue = await wifi_input.finish(self.writer, {"intervals": 0})
+        self.assertEqual(cue["wifi_card"]["evidence"], "NO PAIRED READINGS")
+        for count in (0, 2**32 - 1):
+            cue = await wifi_input.finish(
+                self.writer, {"intervals": 1, "flips": count, "pad_reports": count}
+            )
+            self.assertEqual(
+                cue["wifi_card"]["evidence"], f"{count} FLIPS. {count} PAD REPORTS"
+            )
+            self.assertLessEqual(cue["bytes"], 128)
 
 
 class Predator(unittest.TestCase):
@@ -172,12 +308,53 @@ class Predator(unittest.TestCase):
     def test_ignore_gaps_and_stalled_intervals(self):
         samples = self.live["batches"][1]["input_samples"]
         with patch.dict(samples[1], before=samples[0]["after"]):
-            result = wifi_startup.activity(self.live)
+            result = wifi_input.activity(
+                self.live["batches"], self.live["opened"]["active_ms"]
+            )
         self.assertEqual(result["intervals"], 61)
         self.assertEqual(
             result["pad_reports"],
             4620 - samples[1]["pad_reports"] + samples[0]["pad_reports"],
         )
+
+    def test_replay_cues_around_their_own_batches(self):
+        # Insert synthetic cues around two existing batches. Neither
+        # the earlier single object nor the remaining batches count.
+        row = self.rows[-1]
+        events = row["progress_ms"]
+        batches = self.live["batches"]
+        counts = wifi_input.activity(batches[1:3], batches[0]["end_ms"])
+        window = {"first_batch": 1, "batches": 2, "activity": counts, "end": {}}
+        start = next(i for i, e in enumerate(events) if e["event"] == "input_sample")
+        end = [i for i, e in enumerate(events) if e["event"] == "batch"][2]
+        with_cues = [
+            *events[:start],
+            dict(events[start], event="input_cue"),
+            *events[start : end + 1],
+            dict(events[end], event="input_result"),
+            dict(events[end], event="input_cue"),
+            *events[end + 1 :],
+        ]
+        with (
+            patch.dict(self.live, input_checks=[window]),
+            patch.dict(row, progress_ms=with_cues),
+        ):
+            wifi_startup.command_clock(row)
+            with (
+                patch.dict(counts, flips=1234),
+                self.assertRaisesRegex(ValueError, "Wrong input"),
+            ):
+                wifi_startup.command_clock(row)
+            with (
+                patch.dict(window, first_batch=-1),
+                self.assertRaisesRegex(ValueError, "range"),
+            ):
+                wifi_startup.command_clock(row)
+            with (
+                patch.dict(row, progress_ms=events),
+                self.assertRaisesRegex(ValueError, "progress event"),
+            ):
+                wifi_startup.command_clock(row)
 
     def test_refuse_mismatched_measurements(self):
         row = self.rows[2]

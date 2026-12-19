@@ -4,8 +4,8 @@ from itertools import pairwise
 from math import isfinite
 from statistics import median
 
+from bench import wifi_input
 from bench.x86_ble import check
-from harness.cockpit import mouse
 from tools import usb_programs
 
 
@@ -39,11 +39,42 @@ def command_clock(row):
     )
     # A status command can occur at any prompt. It must never be
     # mistaken for the first completed batch or a second station.
-    sequence = [e["event"] for e in events if e["event"] not in ("ready", "status")]
+    sequence = [
+        e["event"] for e in events if e["event"] not in ("ready", "status", "blocked")
+    ]
+    starts = set()
+    ends = {}
+    previous = 0
+    batches = station["batches"]
+    for window in station.get("input_checks", ()):
+        first = window["first_batch"]
+        limit = first + window["batches"]
+        check(
+            station["interactive"]
+            and previous <= first < limit <= len(batches)
+            and window["batches"] <= wifi_input.CHECK_BATCHES,
+            "Invalid input check range",
+        )
+        earliest = (
+            batches[first - 1]["end_ms"] if first else station["opened"]["active_ms"]
+        )
+        check(
+            window["activity"] == wifi_input.activity(batches[first:limit], earliest),
+            "Wrong input check result",
+        )
+        starts.add(first)
+        ends[limit - 1] = "end" in window
+        previous = limit
     expected = ["event", "station"]
-    for i, batch in enumerate(station["batches"]):
+    for i, batch in enumerate(batches):
+        if i in starts:
+            expected.append("input_cue")
         expected.extend(["input_sample"] * len(batch.get("input_samples", [])))
         expected.append("batch")
+        if i in ends:
+            expected.append("input_result")
+            if ends[i]:
+                expected.append("input_cue")
         if i == 0 and "live_edit" in station:
             expected.append("live_card")
     check(sequence == [*expected, "event"], "Missing or misplaced progress event")
@@ -54,50 +85,6 @@ def command_clock(row):
         "First batch longer than controller interval",
     )
     return ready, first
-
-
-def activity(station):
-    """Compare successive reads only within a batch that made progress."""
-    result = {
-        "samples": 0,
-        "intervals": 0,
-        "flips": 0,
-        "pad_reports": 0,
-        "mouse_reports": 0,
-    }
-    redraws = []
-    phases = set()
-    earliest = station["opened"]["active_ms"]
-    for batch in station["batches"]:
-        samples = batch["input_samples"]
-        result["samples"] += len(samples)
-        check(batch["status_reads"] >= 2 * len(samples) + 1, "Missing station reads")
-        completed = batch["completed"] - batch["objects"]
-        for s in samples:
-            check(
-                all(type(v) is int and 0 <= v < 2**32 for v in s.values())
-                and earliest <= s["start_ms"] <= s["end_ms"] <= batch["end_ms"]
-                and completed <= s["before"] <= s["after"] < batch["completed"]
-                and s["mouse_phase"] < len(mouse.PHASES),
-                "Input read outside running batch",
-            )
-            phases.add(s["mouse_phase"])
-            earliest, completed = s["end_ms"], s["after"]
-        earliest = batch["end_ms"]
-        for a, b in pairwise(samples):
-            if a["after"] == b["before"]:
-                continue
-            result["intervals"] += 1
-            for field in ("flips", "pad_reports", "mouse_reports"):
-                check(b[field] >= a[field], "Input counter reset")
-                result[field] += b[field] - a[field]
-            # Each page remembers only its most recent redraw. A repeated
-            # duration or several flips leave no unambiguous individual time.
-            if b["flips"] == a["flips"] + 1:
-                changed = [b[k] for k in ("map_us", "stats_us") if b[k] != a[k]]
-                if len(changed) == 1:
-                    redraws.extend(changed)
-    return dict(result, redraws_us=redraws, mouse_phases=sorted(phases))
 
 
 def summarize(record, rows):
@@ -120,7 +107,12 @@ def summarize(record, rows):
         ready, first = command_clock(row)
         if station["interactive"]:
             interactive.append(
-                {"objects": station["service"]["completed"], **activity(station)}
+                {
+                    "objects": station["service"]["completed"],
+                    **wifi_input.activity(
+                        station["batches"], station["opened"]["active_ms"]
+                    ),
+                }
             )
             continue
         # Automatic sessions always ask for a single object immediately.

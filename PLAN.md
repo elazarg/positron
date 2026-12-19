@@ -84,8 +84,10 @@ cut the station upload from 29,496 to 352 bytes on the Predator.
 Five starts on this boot verified 2,376 round trips at 4.72 Mbit/s
 during batches. Three automatic runs took a median 40.46 s from command
 launch to first receipt. The dashboard processed seven view switches
-and 4,620 touchpad reports inside active batches. Measure cold power-on
-to first data and end-to-end input latency separately.
+and 4,620 touchpad reports inside active batches. KVM and TCG displayed
+the [new input cues](bench/results/DISPLAYS.md#wi-fi-input-cues).
+Check them on the next hardware run. Measure cold power-on to first
+data and end-to-end input latency separately.
 Next give a single 1 MiB object a receipt that Bluetooth can recover
 if the Wi-Fi reply is lost. Confirm one effect after a retry.
 Radio startup, verification, calibration and reset still run per trial.
