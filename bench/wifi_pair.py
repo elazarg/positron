@@ -113,8 +113,14 @@ async def run(args):
     return ticket
 
 
-def own(ticket, *, echo=False):
+def own(ticket, *, echo=False, handbook=None, drop_first=False):
     helper = Path(__file__).resolve().with_name("wifi_direct.py")
+    options = ["--echo" if echo else "--paired"]
+    if handbook is not None:
+        check(len(handbook) == direct.BOOK_BYTES, "Expected a 1 MiB handbook")
+        options = ["--handbook"]
+        if drop_first:
+            options.append("--drop-first")
     with subprocess.Popen(
         [
             "pkexec",
@@ -123,13 +129,14 @@ def own(ticket, *, echo=False):
             "-I",
             "-S",
             str(helper),
-            "--echo" if echo else "--paired",
+            *options,
         ],
         stdin=subprocess.PIPE,
-        text=True,
     ) as owner:
         try:
-            owner.stdin.write(ticket)
+            owner.stdin.write(ticket.encode("ascii"))
+            if handbook is not None:
+                owner.stdin.write(handbook)
             owner.stdin.flush()
             while owner.poll() is None:
                 if select.select([sys.stdin], [], [], 0.5)[
@@ -143,12 +150,26 @@ def own(ticket, *, echo=False):
 
 def main(args):
     check(not args.echo or not args.forget, "Cannot serve while erasing")
+    options = {"echo": args.echo}
+    check(not getattr(args, "drop_first", False) or args.handbook, "Need --handbook")
+    if getattr(args, "handbook", False):
+        from bench import wifi_handbook
+
+        check(
+            args.session and not (args.echo or args.forget),
+            "Need a dedicated handbook session",
+        )
+        image, metadata = wifi_handbook.current()
+        print(
+            json.dumps({"archive": metadata, "drop_first": args.drop_first}), flush=True
+        )
+        options = {"handbook": image, "drop_first": args.drop_first}
     if args.forget or not args.session:
         asyncio.run(run(args))
         return
     check(not (direct.NET / direct.GROUP).exists(), "A group is already running")
     try:
-        own(asyncio.run(run(args)), echo=args.echo)
+        own(asyncio.run(run(args)), **options)
     finally:
         args.forget = True
         try:
@@ -168,5 +189,13 @@ if __name__ == "__main__":
         "--echo",
         action="store_true",
         help="also answer the paired challenge and serve the generated test object",
+    )
+    parser.add_argument(
+        "--handbook", action="store_true", help="serve the public POSITRON guides"
+    )
+    parser.add_argument(
+        "--drop-first",
+        action="store_true",
+        help="discard the first handbook receipt before delivery",
     )
     main(parser.parse_args())

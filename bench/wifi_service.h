@@ -10,9 +10,11 @@ static struct {
     u32 reads, writes, polls, timeouts, rejected, duplicates, active_ms, batch_us;
     u32 tx, done, consumed, submitted, busy_turns, max_wait_us, final_phase, cleared;
 } service;
-static struct sample { u32 message_us, down_us, up_us; } samples[BATCH_MAX];
 static u64 opened, last_turn, began, sent_at, direction_at, batch_at;
+#if !HANDBOOK
+static struct sample { u32 message_us, down_us, up_us; } samples[BATCH_MAX];
 static u32 first_object;
+#endif
 
 static u32 micros(u64 dt) { return dt*1000/tick; }
 static void service_open(void) {
@@ -20,6 +22,7 @@ static void service_open(void) {
     service.phase=IDLE;
     link_test.stage=11;
 }
+#if !HANDBOOK
 static int service_action(u32 i,const u8 *data,u32 n) {
     /* A sequence-checked operator action sets a target. Re-reading the
      * progress page never admits another batch. */
@@ -34,6 +37,7 @@ static int service_action(u32 i,const u8 *data,u32 n) {
     service.phase=BEGIN;
     return 0;
 }
+#endif
 static int service_report(u32 page,u8 *dst,u32 n) {
     if (page==52 && n>=sizeof(traffic)) {
         copy(dst,(const u8 *)&traffic,sizeof(traffic));
@@ -51,6 +55,20 @@ static int service_report(u32 page,u8 *dst,u32 n) {
         copy(dst,(const u8 *)&service,sizeof(service));
         return sizeof(service);
     }
+#if HANDBOOK
+    if (page==54 && n>=sizeof(book)) {
+        copy(dst,(const u8 *)&book,sizeof(book));
+        return sizeof(book);
+    }
+    if (service.phase!=IDLE || book.commits!=1) return -1;
+    if (page==53 && n>=sizeof(receipt)) {
+        copy(dst,(const u8 *)&receipt,sizeof(receipt));
+        return sizeof(receipt);
+    }
+    if (page<64 || page>=64+BOOK_BYTES/128 || n<128) return -1;
+    copy(dst,handbook()+(page-64)*128,128);
+    return 128;
+#else
     /* Return only complete timings for the requested batch. */
     if (page<42 || page>49 || n<8*sizeof(*samples)) return -1;
     u32 at=(page-42)*8;
@@ -59,6 +77,7 @@ static int service_report(u32 page,u8 *dst,u32 n) {
     u32 bytes=(count>8 ? 8 : count)*sizeof(*samples);
     copy(dst,(const u8 *)(samples+at),bytes);
     return bytes;
+#endif
 }
 
 static void account_object(void) {
@@ -79,6 +98,9 @@ static void send_challenge(void) {
     service.phase=CHALLENGE;
     csr[0x460/4]=(5u<<8)|(challenge_step&255);
 }
+#if HANDBOOK
+#include "wifi_handbook_run.h"
+#else
 static int begin_object(u64 now) {
     if (link_test.tx!=link_test.tx_done || (link_test.tx_status!=1 && !unconfirmed()) ||
         !wpa.fourth || !random32(challenge_data.request+8)) return 22;
@@ -164,6 +186,7 @@ static int advance(u64 now) {
     service.phase=index<PARTS ? RETURNING : RECEIPT;
     return transfer_send(began,index<PARTS ? BACK : POLL,index);
 }
+#endif
 
 static void snapshot_service(void) {
     service.tx=link_test.tx;
@@ -189,7 +212,7 @@ static int service_tick(void) {
 }
 static void service_close(u32 error) {
     if (service.phase==CLOSED) return;
-    if (service.phase>=CHALLENGE) account_object();
+    if (HANDBOOK || service.phase>=CHALLENGE) account_object();
     if (service.phase) {
         snapshot_service();
         link_test.elapsed_us=micros(ticks()-opened);

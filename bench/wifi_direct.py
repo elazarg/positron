@@ -12,6 +12,7 @@ import secrets
 import select
 import signal
 import socket
+import struct
 import subprocess
 import sys
 import tempfile
@@ -201,11 +202,21 @@ def station_authorized(station):
     return False
 
 
-class TestObject:
+class Transfer:
+    def __init__(self, key, nonce):
+        self.key = hmac.digest(key, b"POS1FILE" + nonce, "sha256")
+
+    def tag(self, head, block=b""):
+        if block:
+            head += sha256(block).digest()
+        return hmac.digest(self.key, head, "sha256")
+
+
+class TestObject(Transfer):
     """A fresh 16 KiB test object. Neither side accepts a file name or user data."""
 
     def __init__(self, key, nonce, record):
-        self.key = hmac.digest(key, b"POS1FILE" + nonce, "sha256")
+        super().__init__(key, nonce)
         self.source = secrets.token_bytes(16384)
         self.digest = sha256(self.source).digest()
         self.copy = bytearray(len(self.source))
@@ -219,11 +230,6 @@ class TestObject:
             "verified": False,
         }
         record.setdefault("transfers", []).append(self.counts)
-
-    def tag(self, head, block=b""):
-        if block:
-            head += sha256(block).digest()
-        return hmac.digest(self.key, head, "sha256")
 
     def reply(self, packet):
         if time.monotonic() > self.deadline or self.counts["requests"] >= 27:
@@ -281,6 +287,89 @@ class TestObject:
         return packets
 
 
+BOOK_BYTES = 1 << 20
+
+
+class Handbook(Transfer):
+    """One read-only object. A 16-bit block mask covers one of 64 windows."""
+
+    def __init__(self, key, nonce, record, image, *, drop_first=False):
+        super().__init__(key, nonce)
+        if len(image) != BOOK_BYTES:
+            raise ValueError("Expected a 1 MiB handbook")
+        self.source = image
+        self.digest = sha256(image).digest()
+        self.nonce = nonce
+        self.drop = drop_first
+        self.deadline = time.monotonic() + 30
+        self.sent = set()
+        self.counts = {
+            "sha256": self.digest.hex(),
+            "reads": 0,
+            "blocks_sent": 0,
+            "distinct_blocks": 0,
+            "dropped": 0,
+            "accepted": 0,
+        }
+        record.setdefault("handbooks", []).append(self.counts)
+
+    def reply(self, packet):
+        if time.monotonic() > self.deadline:
+            return []
+        if len(packet) == 112 and packet[:8] == b"POS1SAVE":
+            return self.receipt(packet)
+        if (
+            len(packet) != 72
+            or packet[:8] != b"POS1READ"
+            or any(packet[12:40])
+            or self.counts["reads"] >= 384
+            or self.counts["accepted"]
+            or self.counts["dropped"]
+            or not hmac.compare_digest(packet[40:], self.tag(packet[:40]))
+        ):
+            return []
+        have, window = struct.unpack_from("<HH", packet, 8)
+        if window >= 64 or have == 65535:
+            return []
+        self.counts["reads"] += 1
+        replies = []
+        for part in range(16):
+            if have & (1 << part):
+                continue
+            index = 16 * window + part
+            block = self.source[1024 * index : 1024 * (index + 1)]
+            head = b"POS1PAGE" + struct.pack("<HH", part, window) + self.digest
+            replies.append(head + self.tag(head, block) + block)
+            self.sent.add(index)
+            if len(replies) == 4:
+                break
+        self.counts["blocks_sent"] += len(replies)
+        self.counts["distinct_blocks"] = len(self.sent)
+        return replies
+
+    def receipt(self, packet):
+        expected = (
+            b"POS1SAVE" + self.nonce + self.digest + struct.pack("<II", BOOK_BYTES, 1)
+        )
+        if (
+            len(self.sent) != 1024
+            or packet[:80] != expected
+            or not hmac.compare_digest(packet[80:], self.tag(expected))
+        ):
+            return []
+        # The fault injection is after authentication but before delivery to
+        # the owner. No application receipt or acknowledgement escapes.
+        if self.drop:
+            self.drop = False
+            self.counts["dropped"] += 1
+            return []
+        digest = sha256(packet).digest()
+        self.counts["accepted"] = 1
+        self.counts["receipt_sha256"] = digest.hex()
+        head = b"POS1SEEN" + struct.pack("<I", 1) + digest
+        return [head + self.tag(head)]
+
+
 LINKED_OBJECTS = 8
 SERVICE_OBJECTS = 4096
 
@@ -288,11 +377,13 @@ SERVICE_OBJECTS = 4096
 class Echo:
     """One request per station, or a bounded series of checked objects."""
 
-    def __init__(self, ticket, record, port):
+    def __init__(self, ticket, record, port, *, handbook=None, drop_first=False):
         suffix, key = ticket.strip().split()
         self.name = f"DIRECT-{suffix}-POSITRON".encode()
         self.key = bytes.fromhex(key)
         self.port = port
+        self.handbook = handbook
+        self.drop_first = drop_first
         self.used = set()
         self.flow = None
         self.label = None
@@ -325,6 +416,7 @@ class Echo:
             return
         station = peer[4]
         label = packet[:8]
+        book = self.handbook is not None and label == b"POS1BOOK"
         resident = label == b"POS1LIVE"
         linked = resident or label == b"POS1FLOW"
         continuing = self.transfer and station == self.station
@@ -335,6 +427,11 @@ class Echo:
                     if self.flow and self.transfer.counts["verified"]:
                         self.flow["verified"] = len(self.nonces)
                     print(json.dumps({"transfer": self.transfer.counts}), flush=True)
+                elif reply.startswith(b"POS1SEEN"):
+                    print(json.dumps({"handbook": self.transfer.counts}), flush=True)
+            # An abandoned download must not consume the one requested drop.
+            if self.drop_first and self.transfer.counts.get("dropped"):
+                self.drop_first = False
             return
         self.counts["received"] += 1
         nonce = packet[8:40]
@@ -353,7 +450,10 @@ class Echo:
             return
         if (
             len(packet) != 72
-            or packet[:8] not in (b"POS1PING", b"POS1TEST", b"POS1FLOW", b"POS1LIVE")
+            or (
+                not book
+                and label not in (b"POS1PING", b"POS1TEST", b"POS1FLOW", b"POS1LIVE")
+            )
             or len(station) != 6
             or station[0] != 2
             or station == self.owner
@@ -384,7 +484,12 @@ class Echo:
         if linked:
             self.nonces.add(nonce)
             self.flow["started"] = len(self.nonces)
-        if linked or packet[:8] == b"POS1TEST":
+        if book:
+            self.transfer = Handbook(
+                key, nonce, self.record, self.handbook, drop_first=self.drop_first
+            )
+            self.station = station
+        elif linked or packet[:8] == b"POS1TEST":
             self.transfer = TestObject(key, nonce, self.record)
             self.station = station
         self.send(reply, station)
@@ -464,7 +569,16 @@ def serve(
     raise ValueError("Group process exited")
 
 
-def main(hold, client=False, *, session=False, paired=False, echo=False):
+def main(
+    hold,
+    client=False,
+    *,
+    session=False,
+    paired=False,
+    echo=False,
+    handbook=False,
+    drop_first=False,
+):
     if os.geteuid() != 0:
         raise SystemExit(
             "Creating a temporary wireless interface requires administrator access"
@@ -475,7 +589,18 @@ def main(hold, client=False, *, session=False, paired=False, echo=False):
     index = proc = None
     with tempfile.TemporaryDirectory(dir="/run", prefix="positron-direct-") as temp:
         config = Path(temp) / "group.conf"
-        ticket = sys.stdin.readline(75 if paired else 43) if paired or client else None
+        image = None
+        if handbook:
+            # The unprivileged controller selects public Git blobs. The
+            # helper reads one fixed-size buffer and never opens an input path.
+            ticket = sys.stdin.buffer.readline(75).decode("ascii")
+            image = sys.stdin.buffer.read(BOOK_BYTES)
+            if len(image) != BOOK_BYTES:
+                raise ValueError("Incomplete handbook")
+        else:
+            ticket = (
+                sys.stdin.readline(75 if paired else 43) if paired or client else None
+            )
         config.write_text(configuration(ticket, paired=paired))
         with tempfile.TemporaryFile(dir=temp) as log:
             try:
@@ -501,7 +626,13 @@ def main(hold, client=False, *, session=False, paired=False, echo=False):
                             record,
                             hold,
                             session=True,
-                            echo=Echo(ticket, record, port),
+                            echo=Echo(
+                                ticket,
+                                record,
+                                port,
+                                handbook=image,
+                                drop_first=drop_first,
+                            ),
                         )
                 else:
                     serve(index, link, proc, log, record, hold, client, session=session)
@@ -531,9 +662,11 @@ if __name__ == "__main__":
         ["--session"],
         ["--paired"],
         ["--echo"],
+        ["--handbook"],
+        ["--handbook", "--drop-first"],
     ):
         raise SystemExit(
-            "Expected an optional --hold, --client, --session, --paired or --echo"
+            "Expected --hold, --client, --session, --paired, --echo or --handbook [--drop-first]"
         )
 
     def stop(*_):
@@ -546,8 +679,10 @@ if __name__ == "__main__":
             "--hold" in sys.argv,
             "--client" in sys.argv,
             session="--session" in sys.argv or "--paired" in sys.argv,
-            paired="--paired" in sys.argv or "--echo" in sys.argv,
-            echo="--echo" in sys.argv,
+            paired=any(a in sys.argv for a in ("--paired", "--echo", "--handbook")),
+            echo="--echo" in sys.argv or "--handbook" in sys.argv,
+            handbook="--handbook" in sys.argv,
+            drop_first="--drop-first" in sys.argv,
         )
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
         raise SystemExit(f"Local command failed: {Path(exc.cmd[0]).name}") from None

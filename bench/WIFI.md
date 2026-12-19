@@ -2,6 +2,16 @@
 
 ## Current status and immediate goal
 
+**The Predator received a [1 MiB handbook](#one-handbook-one-receipt)
+from the ThinkPad over Wi-Fi.** It verified the whole archive before
+making any part readable. When the ThinkPad deliberately discarded the
+first receipt, the operator recovered it over Bluetooth. Repeating the
+same action sent one extra frame and left the commit count at one.
+The [hardware record](results/WIFI-INIT.md#one-handbook-one-receipt)
+includes direct delivery and a real read timeout. The lifetime of the
+archive and its receipt is one live station. Recovery across a real
+disconnect or reboot remains open.
+
 **The Predator now handles repeated Wi-Fi requests while its generation
 13 dashboard keeps running.** The [resident station](#resident-station)
 connected five times on the [updated USB boot](results/WIFI-INIT.md#usb-station-on-the-predator).
@@ -2057,8 +2067,10 @@ for ten more batches of 64 objects. The test then works as follows.
 1. On **TAB TWICE + TOUCHPAD**, press Tab twice to visit the performance
    screen and return to the map. Move a finger on the touchpad. Repeat
    while the cue is on screen.
-2. On **INPUT DONE**, stop. The controller reports changes in the view
-   and touchpad counters. Press **6** to see the Wi-Fi detail. If the
+2. On **INPUT DONE**, stop. Press **6** to see view switches, taps
+   and physical touchpad clicks during the sampled intervals. Raw
+   touchpad reports continue on an unattended machine. They remain in
+   the log and give no count of finger movements. If the
    display says **NO PAIRED READINGS**, the controller could not measure
    activity between two samples. Zero observed changes is a separate result.
 3. The station is still open. Enter `status` on the ThinkPad to confirm
@@ -2092,3 +2104,82 @@ finished between them. It never counts input during the pauses between
 commands. Each page remembers its latest native draw time. A single
 switch with one changed time identifies a redraw. These measurements
 cannot establish end-to-end input latency.
+
+### One handbook, one receipt
+
+The [operator](wifi_handbook.py) builds a standard tar archive of
+20 committed guides and a short keyboard reference. It fixes the
+timestamps and file order, then pads the archive to 1,048,576 bytes.
+Both commands use the same Git HEAD. Keep that commit unchanged until
+the owner stops. Only the unprivileged process reads the fixed list of
+Git blobs. The [group helper](wifi_direct.py) gets the bytes through
+a pipe. It takes no file name from the station.
+
+Use the [USB dashboard](#starting-from-the-dedicated-usb), the usual
+private Bluetooth session and the [group prerequisites](#resident-station).
+Check the cache first. In the first terminal start the owner and
+wait for enrollment status 1 and `ready_mhz` 2412.
+
+```sh
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_cache --session "$session" --limit 0 --progress
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_pair --session "$session" --handbook --drop-first
+```
+
+In a second terminal run these in order. Confirm the stop, cleared
+translation and restored firmware after each cycle. If the stop is
+unconfirmed, follow [the stop check](#checking-the-dma-stop) before
+using the radio again.
+
+```sh
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_load --session "$session" --associate-control --progress
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_load --session "$session" --authorize --progress
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_load --session "$session" --handbook --progress
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_load --session "$session" --handbook --progress
+```
+
+1. Require zero station transmissions in the control and an open
+   authorized port in the second run.
+2. In the first handbook run require 64 complete windows, 1,024 blocks
+   and one publication. The owner drops the first authenticated receipt
+   before delivering it to the application or acknowledging it. Allow
+   750 ms for the acknowledgement. Compare the fingerprint read over
+   Bluetooth before the retry with the one accepted by the ThinkPad.
+   The retry should add just one transmit completion.
+3. The next run normally needs one receipt send. Both runs must return
+   the five expected 128-byte samples, including the first shortcut.
+   The dashboard can display that shortcut while the station is open.
+4. Finish any further checks in this group, then enter `stop` in the
+   owner terminal. Require a clean exit, continuous uplink, removal of
+   the temporary interface and directory, and erasure status 2. Check
+   the cache again with the first command above. Reconnect and check
+   generation 13 with no trial or staged bytes.
+
+The [station](wifi_handbook_run.h) accepts one operation on action
+32768. Its 64 bytes are a random 32-byte ID followed by the expected
+SHA-256. A [read](wifi_handbook.h) carries a 16-bit presence mask for
+one 16 KiB window. The owner sends up to four missing 1 KiB blocks.
+The station bounds the download to 384 requests and 20 seconds. The
+receipt contains the operation ID, digest, byte count, commit number
+and an authentication tag. Its bytes stay the same on a retry. A new
+Wi-Fi packet number protects each transmission. A matching action
+after success returns without sending again. A conflicting action
+fails. Page 53 is the cached receipt. Page 54 gives counters. Pages
+64 through 8255 expose the committed archive while idle. Closing the
+station ends read access and a confirmed stop restores the borrowed
+firmware pages. The data is public, volatile and never executed.
+
+Rehearse and replay with these commands.
+
+```sh
+python3 -m unittest tests.test_wifi_handbook tests.test_wifi_startup
+python3 -m bench.wifi_load --handbook --dashboard preload --accel kvm --progress
+python3 -m bench.wifi_load --handbook --dashboard preload --accel tcg --progress
+python3 -m bench.wifi_rates bench/results/x86-touch/wifi-handbook-physical.json
+```
+
+The [guest runs](results/x86-touch/wifi-handbook-guests.json) exercise
+the full signed upload and idle path without a radio. The
+[in-memory tests](../tests/test_wifi_handbook.py) use simulated queues
+and the actual C station and Python peer. They check byte-for-byte
+readback, a missing block, a wrong digest, partial cancellation and
+duplicate requests. Neither test measures radio speed.

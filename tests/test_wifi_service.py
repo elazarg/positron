@@ -28,7 +28,7 @@ RESULTS = Path(__file__).parents[1] / "bench/results/x86-touch"
 class Station:
     """Move the exact application bytes between the C queues and the Python peer."""
 
-    def __init__(self, directory):
+    def __init__(self, directory, *, handbook=None, drop_first=False):
         binary = directory / "station.so"
         subprocess.run(
             [
@@ -36,6 +36,7 @@ class Station:
                 "-O2",
                 "-shared",
                 "-fPIC",
+                "-DPOS_VERSION=73" if handbook is not None else "-DPOS_VERSION=72",
                 "-I",
                 build_x86.SOURCE,
                 Path(__file__).with_name("native") / "wifi_service_peer.c",
@@ -56,11 +57,18 @@ class Station:
             ("peer_reply", None, [ctypes.c_char_p, ctypes.c_uint]),
             ("peer_wait", None, [ctypes.c_uint]),
             ("peer_cancel", None, [ctypes.c_int]),
+            ("peer_restored", ctypes.c_int, []),
         ):
             fn = getattr(self.lib, name)
             fn.argtypes, fn.restype = inputs, result
         self.record = {}
-        self.echo = direct.Echo("12345678 " + "01" * 32, self.record, self)
+        self.echo = direct.Echo(
+            "12345678 " + "01" * 32,
+            self.record,
+            self,
+            handbook=handbook,
+            drop_first=drop_first,
+        )
         self.echo.owner = bytes.fromhex("020000112233")
         self.station = bytes.fromhex("020000445566")
         self.lib.peer_setup(
@@ -87,17 +95,20 @@ class Station:
             raise ValueError("Station rejected the request")
         if op:
             self.commands.append((op, offset, data))
-            for _ in range(64 * 28 + 1):
-                self.size = self.lib.peer_send(self.out)
-                if not self.size:
-                    break
-                self.echo.answer("8")
-            else:
-                raise ValueError("Station failed to yield")
+            self.drain()
         return SimpleNamespace(data=buf.raw[:n])
+
+    def drain(self):
+        for _ in range(64 * 28 + 1):
+            self.size = self.lib.peer_send(self.out)
+            if not self.size:
+                return
+            self.echo.answer("8")
+        raise ValueError("Station failed to yield")
 
     async def wait(self, seconds):
         self.lib.peer_wait(int(seconds * 1000))
+        self.drain()
 
 
 @unittest.skipUnless(

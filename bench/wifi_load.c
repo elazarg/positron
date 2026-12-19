@@ -5,7 +5,8 @@
  * Linux v6.12 iwlwifi for this file, which was verified in RAM. */
 #include "wifi_live.h"
 
-#define RESIDENT (POS_VERSION == 72)
+#define HANDBOOK (POS_VERSION == 73)
+#define RESIDENT (POS_VERSION == 72 || HANDBOOK)
 #define LINKED (POS_VERSION == 71 || RESIDENT)
 #define WINDOW (POS_VERSION == 70 || LINKED)
 #define TX24 (POS_VERSION == 69 || WINDOW)
@@ -354,6 +355,9 @@ stop_before_reply:
         if (report.stage==5 && paging.mapped) {
 #if RESIDENT
             restore_receive();
+#if HANDBOOK
+            restore_handbook();
+#endif
 #endif
             restore_cache();
             u8 digest[32];

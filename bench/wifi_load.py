@@ -26,15 +26,18 @@ and stops the radio locally before reporting its result.
 --resident serves independent batches alongside the dashboard. Add
 --interactive to request batches until stop, EOF, or loss of the link.
 Add --progress to enable the input command and its dashboard cues.
+--handbook reads the public POSITRON guides with a single receipt.
 """
 
 import asyncio
+import functools
 import json
 import struct
 import sys
 
 from bench import wifi_beacon as beacon
 from bench import wifi_board as board
+from bench import wifi_handbook
 from bench import wifi_join as join
 from bench import wifi_modes as modes
 from bench import wifi_programs as programs
@@ -121,7 +124,7 @@ async def finish_init(op, physical, mode, trial):
     trial["passed"] = passed and not trial["stop"]["faults"]
 
 
-async def feed(op, physical, mode=None, partial=None, resident=None):
+async def feed(op, physical, mode=None, partial=None, *, run_station=None):
     # A caller's dictionary keeps what was collected if the cycle stops.
     result = {} if partial is None else partial
     handoff = False
@@ -132,11 +135,16 @@ async def feed(op, physical, mode=None, partial=None, resident=None):
     idle = reports.load((await op.request(offset=24)).data)
     if not physical:
         check(idle["stage"] == 0, f"Acted without a radio {idle}")
-        if mode == "resident":
+        if mode in join.SERVICES:
             check(
                 not any((await service.status(op)).values()),
                 "Station acted without radio",
             )
+            if mode == "handbook":
+                check(
+                    not any((await wifi_handbook.counters(op)).values()),
+                    "Handbook acted without a radio",
+                )
         if mode in join.MODES:
             row = await join.report(op, mode)
             series = row.pop("series", {})
@@ -213,9 +221,9 @@ async def feed(op, physical, mode=None, partial=None, resident=None):
                     if mode in beacon.MODES and result["profile"]["passed"]:
                         result["beacon"] = await beacon.report(op)
                     if mode in join.MODES and result["profile"]["passed"]:
-                        if mode == "resident":
+                        if mode in join.SERVICES:
                             result["join"] = {}
-                            await service.exercise(op, *resident, result["join"])
+                            await run_station(op, result=result["join"])
                         else:
                             result["join"] = await join.report(op, mode)
                     if mode == "station" and result["profile"]["passed"]:
@@ -262,7 +270,7 @@ async def stop_loader(op, idle):
 async def observe(
     tmp, op, key, platform, bare=False, mode=None, *, interactive=False, progress=False
 ):
-    if mode == "resident":
+    if mode in join.SERVICES:
         await service.require_receiver(op)
     if mode not in programs.RUNTIME:
         return await cycle(tmp, op, key, platform, bare, mode)
@@ -347,6 +355,22 @@ async def cycle(
     ring_release, loader, switch = (
         board.signed(key, raw) for raw in (ring_raw, firmware, off)
     )
+    if mode in join.SERVICES:
+        identity = (meta["trial"], loader[24:56].hex())
+        if mode == "handbook":
+            run_station = functools.partial(
+                wifi_handbook.exercise,
+                identity=identity,
+                payload=wifi_handbook.current() if physical else None,
+                progress=progress,
+            )
+        else:
+            run_station = functools.partial(
+                service.exercise,
+                identity=identity,
+                interactive=interactive,
+                progress=progress,
+            )
     before = await board.state(op)
     guard = await wake.prepare(tmp, op, key, prior)
     result = {"platform": platform, "guard": guard}
@@ -359,19 +383,14 @@ async def cycle(
             )
             result["ring"] = {"build": ring_meta, "radio": seen, **times}
             result["load"] = {"build": meta}
-            if mode == "resident":
-                identity = (meta["trial"], loader[24:56].hex())
+            if mode in join.SERVICES:
                 seen, times = await board.trial(
                     op,
                     loader,
                     prior,
                     companion=True,
                     collect=lambda op: feed(
-                        op,
-                        physical,
-                        mode,
-                        result["load"],
-                        (identity, interactive, progress),
+                        op, physical, mode, result["load"], run_station=run_station
                     ),
                 )
             else:
@@ -441,7 +460,7 @@ async def cycle(
                 pass
             row["passed"] = beacon.passed(row, mode)
         after = await board.state(op)
-        station = result["load"].get("join", {}) if mode == "resident" else {}
+        station = result["load"].get("join", {}) if mode in join.SERVICES else {}
         changes = dashboard_changes(before, after, station)
         result["view_selection_and_mouse_preserved"] = not changes
         if changes:

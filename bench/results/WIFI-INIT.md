@@ -1,4 +1,4 @@
-# Predator INIT and runtime, 17–19 December 2026
+# Predator INIT and runtime, 17–20 December 2026
 
 Offline on Windows 11 x64 with Clang and LLD 21.1.8 (LLVM MinGW
 20251216) and CPython 3.13.6. The installed Windows adapter stayed up.
@@ -1236,5 +1236,132 @@ Repeat the [station procedure](../WIFI.md#resident-station) and
 [input check](../WIFI.md#timing-and-local-input). Recompute rates,
 startup and foreground counts with
 `python3 -m bench.wifi_rates bench/results/x86-touch/wifi-station-usb-physical.json`.
-The measurements leave a cold power-on repeat, one whole 1 MiB object
-and recovery after peer loss open.
+At this point a cold power-on repeat, one whole 1 MiB object and
+recovery after peer loss remained open.
+
+## One handbook, one receipt
+
+On 20 December in Jerusalem (19 December UTC), the Predator received
+the same 1 MiB archive five times. It committed each delivery once.
+The [record from both laptops](x86-touch/wifi-handbook-physical.json)
+covers one warm boot and one ThinkPad group on channel 1. The
+generation 13 dashboard stayed in the foreground. A silent control
+sent zero frames. Both peers confirmed authorization on the next run.
+Each of the five deliveries used a fresh association and operation ID.
+
+The tar file contains 20 public guides from commit
+`084713d1b1e44e082f5956ef8773eb8abe45dd51` and a keyboard reference.
+The contents occupy 890,968 bytes. Headers and padding bring the
+object to 1,048,576 bytes. Its SHA-256 is
+`3014b6c923b42eda1dbda66f11a6acfc7150b4cb542c861a27c44739f892afb2`.
+On every run the station checked all 1,024 blocks and the entire
+archive before exposing it. The operator compared five 128-byte samples
+over Bluetooth, including the ends and the midpoint. The Predator
+acknowledged a live dashboard edit with the recovered line
+`TAB SWITCHES VIEWS. 6 SHOWS WI-FI.`
+
+### Transfer and recovery
+
+The Predator timed each operation from accepting the request through
+publication, including the challenge and whole-file hash. The rate
+counts the archive once. It excludes startup, receipt delivery,
+Bluetooth readback and shutdown. The final column totals waits for
+the owner's acknowledgement, including the deliberate timeout.
+
+| Run | Station reads | Commit (ms) | Mbit/s | Whole hash (µs) | Receipt sends | Wait (ms) |
+|---|---:|---:|---:|---:|---:|---:|
+| Deliberate drop | 256 | 1,413.304 | 5.935 | 6,971 | 2 | 863.121 |
+| Direct | 256 | 1,551.471 | 5.407 | 6,972 | 1 | 29.112 |
+| Timed 1 | 257 | 1,929.518 | 4.348 | 6,974 | 1 | 1.095 |
+| Timed 2 | 256 | 1,470.421 | 5.705 | 6,973 | 1 | 1.701 |
+| Timed 3 | 256 | 1,389.347 | 6.038 | 6,975 | 1 | 1.701 |
+
+On the first run the ThinkPad authenticated the receipt, then
+discarded it before application delivery and acknowledgement. At
+750,349 µs the station recorded one missed acknowledgement. Reading
+the cached receipt over Bluetooth took **270.032 ms** for that request
+alone. The operator checked the ID, digest, length and commit number
+before retrying. The transmit count advanced from 262 to 263.
+The ThinkPad accepted the retry with the same receipt fingerprint as
+both Bluetooth reads. The station still reported one commit. The
+ThinkPad served exactly 256 reads and 1,024 distinct blocks in each
+of the five runs.
+
+The first timed run had a read timeout and two transmit completions
+without confirmation. The ThinkPad saw 256 reads for the Predator's
+257 requests. The records cannot locate the loss. Across all five runs
+the station counted 82 duplicates and zero rejected transfer frames.
+The median archive rate was **5.705 Mbit/s**, about 0.68 MiB/s. The
+longest measured station turn was 7,107 µs. The final hash runs
+synchronously in a single turn.
+
+### Startup with the group ready
+
+Version 73 used a full signed 29,496-byte upload. The USB catalog
+still holds version 72. All nine stages together sent 31,992 bytes
+over Bluetooth. The dedicated boot path still measures 3,995 lines.
+The experimental handoff for version 73 measures 6,663 lines.
+The [controller clock](../WIFI.md#timing-and-local-input) starts
+immediately before launching the command. The three elapsed columns
+include setup. Receipt includes the Bluetooth check. Exit includes
+the readbacks, dashboard edits and shutdown.
+
+| Run | Station upload (s) | Ready (s) | Receipt (s) | Exit (s) |
+|---|---:|---:|---:|---:|
+| Timed 1 | 9.271 | 48.764 | 51.435 | 68.189 |
+| Timed 2 | 9.210 | 48.722 | 51.031 | 67.196 |
+| Timed 3 | 9.779 | 49.383 | 51.649 | 67.722 |
+
+### Unattended input checks
+
+The same group served two [interactive checks](../WIFI.md#timing-and-local-input)
+with version 72. No input was requested from a person during either
+run. Each verified 640 generated 16 KiB round trips. Their combined
+batch rate was 4.667 Mbit/s. The controller verified both the start
+and end card on each run. It measured changes only between consecutive
+reads within a batch with an intervening completion.
+
+| Closing card | Samples | Intervals | View switches | Pad reports | Taps | Physical pad clicks |
+|---|---:|---:|---:|---:|---:|---:|
+| First | 35 | 25 | 0 | 1,850 | Unrecorded | Unrecorded |
+| Revised | 38 | 28 | 0 | 2,027 | 0 | 0 |
+
+The [dashboard driver](../../gate/x86/touch/observer.c) counts every
+valid precision report. Even a repeated report can raise that count.
+The revised controller uses the tap and switch counters in the same
+reply. Its closing card read `0 FLIPS. 0 TAPS. 0 CLICKS`. The earlier
+seven measured view switches remain evidence of input under load.
+Neither report count establishes motion or a count of human gestures.
+
+### Cleanup and repeat
+
+All nine calibration and runtime pairs confirmed stop, translation
+off and restoration. The station reported no remapping fault.
+Bluetooth reported zero retries. The group lasted 752.441 s. All
+2,931 uplink checks passed and the carrier counter stayed at 42.
+The ThinkPad removed the group interface and temporary directory. The
+Predator confirmed erasure status 2. All 47 firmware blocks were
+present on the initial and final checks. The final whole-cache check
+took 2.730 s. Bluetooth reconnected with the original generation 13
+digest, no running trial and no staged bytes. The final dashboard
+card read `1 MIB HANDBOOK` and `BT RECEIPT VERIFIED. OFFLINE`.
+
+Follow the [handbook procedure](../WIFI.md#one-handbook-one-receipt).
+For the same order, follow the first two deliveries with an interactive
+input check, a timed delivery, another input check and two more timed
+deliveries. The revised counter display now applies to both checks.
+Rebuild the historical object and validate the recorded measurements
+from a checkout containing the cited commit.
+
+```sh
+python3 -m unittest tests.test_wifi_handbook.Predator
+python3 -m bench.wifi_rates bench/results/x86-touch/wifi-handbook-physical.json
+```
+
+The [guests](x86-touch/wifi-handbook-guests.json) stayed idle without
+a radio. Only the in-memory tests read back every byte. This was a
+public, compressible archive in one direction. Publication and the
+cached receipt last only while the station runs. The injected drop
+kept both radios connected. The [bidirectional target](../../gate/x86/ROADMAP.md#the-first-fast-link),
+physical link loss, a power-off repeat and end-to-end input latency
+remain open.

@@ -36,6 +36,9 @@ static void block_tag(u8 *tag,const u8 *head,const u8 *data) {
     hash256(data,PART,input+44);
     mac256(tag,object.key,input,sizeof(input));
 }
+#if HANDBOOK
+#include "wifi_handbook.h"
+#else
 static u32 transfer_body(u8 *b) {
     if (object.kind==BACK) {
         copy(b,(const u8 *)"POS1BACK",8);
@@ -51,6 +54,7 @@ static u32 transfer_body(u8 *b) {
     mac256(b+40,object.key,b,40);
     return 72;
 }
+#endif
 static u32 next_window(u32 mask) {
     u32 need=0, n=0;
     for (u32 i=0;i<PARTS && n<4;i++)
@@ -63,6 +67,7 @@ static int transfer_ready(void) {
     return object.kind==BACK;
 }
 
+#if !HANDBOOK
 static int transfer_packet(const volatile u8 *b,u32 n) {
     if (n!=76 && n!=76+PART) return 0;
     u8 head[76],tag[32];
@@ -102,8 +107,13 @@ static int check_download(void) {
     transfer.checked=OBJECT;
     return 1;
 }
+#endif
 static void clear_transfer(void) {
+#if HANDBOOK
+    erase(&receipt,sizeof(receipt));
+#else
     if (object.data) erase(object.data,OBJECT);
+#endif
     erase(&object,sizeof(object));
     transfer.clear=1;
 }

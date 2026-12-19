@@ -6,9 +6,15 @@ enum { MESSAGE_BYTES=72 };
 /* Each object is allowed its challenge plus 27 submissions, including
  * retries. Only the resident variant can wrap the descriptor ring. */
 #if RESIDENT
-#define DATA_MS 1200u
 static u32 first_challenge;
+#if HANDBOOK
+/* 256 four-block reads, bounded retries and two receipt transmissions. */
+#define DATA_MS 20000u
+#define SEND_END (first_challenge+388)
+#else
+#define DATA_MS 1200u
 #define SEND_END (first_challenge+27)
+#endif
 #else
 enum { OBJECTS=8, SERIES_MS=2600, SEND_LIMIT=224 };
 _Static_assert(SEND_LIMIT==(COUNT-TFD-1)*32,"seven descriptor pages");
@@ -42,7 +48,11 @@ static void sign_message(const u8 *pmk) {
     copy(context+sizeof(label)+29,local,6);
     mac256(key,pmk,context,sizeof(context));
 #if TRANSFER
+#if HANDBOOK
+    copy(challenge_data.request,(const u8 *)"POS1BOOK",8);
+#else
     copy(challenge_data.request,(const u8 *)(RESIDENT ? "POS1LIVE" : LINKED ? "POS1FLOW" : "POS1TEST"),8);
+#endif
     start_transfer(key,challenge_data.request+8);
 #else
     copy(challenge_data.request,(const u8 *)"POS1PING",8);

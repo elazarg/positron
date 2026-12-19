@@ -16,7 +16,9 @@ static int nonce(u8 *out) {
 }
 #define ticks() (simulated_clock+=10)
 #define random32 nonce
+#ifndef POS_VERSION
 #define POS_VERSION 72
+#endif
 #include "../../bench/wifi_load.c"
 #undef random32
 #define rotate rotate_sha256
@@ -41,9 +43,16 @@ static u32 *event(u32 h,u32 size) {
     slot_count++;
     return r+2;
 }
+static struct service api;
 static void turn(void) {
     simulated_clock+=500;
+#if HANDBOOK
+    /* Bad data and lost replies exercise the station's local stop. */
+    assert(!positron(&api,TICK,0,0,0));
+#else
+    (void)api;
     assert(service_tick()==0);
+#endif
 }
 static u8 *packet(u32 n) {
     u32 *r=event(0x800000c1,n+40+48);
@@ -71,7 +80,8 @@ static u8 *outgoing(void) {
     }
     assert(cmd[2]==index && cmd[3]==5);
     assert(packet_number(cmd+84)==step-4);
-    if (service.phase==CHALLENGE) assert(!memcmp(cmd+100,"POS1LIVE",8));
+    if (service.phase==CHALLENGE)
+        assert(!memcmp(cmd+100,HANDBOOK ? "POS1BOOK" : "POS1LIVE",8));
     return cmd;
 }
 static void finish_transmit(u32 status) {

@@ -162,7 +162,18 @@ station handles separate requests. The [latest catalog](bench/results/DISPLAYS.m
 includes that station. On the Predator, KVM and TCG, staging all nine
 programs took 2,848 Bluetooth payload bytes, down from 31,992.
 The boot path uses 3,995 of 4,000 lines. The largest
-experimental handoff measures 6,454 lines including the station.
+experimental handoff measures 6,663 lines including the handbook station.
+
+The Predator [received a 1 MiB handbook](bench/results/WIFI-INIT.md#one-handbook-one-receipt)
+over Wi-Fi five times. On the first run the ThinkPad deliberately
+discarded the receipt. Bluetooth recovered it in 270 ms after the
+acknowledgement timed out. A retry sent the same receipt and left the
+commit count at one. The median transfer through verification took
+1.47 s (5.705 Mbit/s). Starting the [command](bench/WIFI.md#one-handbook-one-receipt)
+with the group ready and waiting for the receipt took 51.43 s at the
+median of three timed runs. The dashboard displayed a shortcut read
+from the archive. The archive and receipt live only until the station
+closes. The radio is offline between trials.
 
 The [Predator booted the updated SanDisk](bench/results/WIFI-INIT.md#usb-station-on-the-predator)
 and connected on all five starts. The first verified round trip took
@@ -175,7 +186,10 @@ touchpad reports while data moved. Bluetooth carries control. The
 [test procedure](bench/WIFI.md#resident-station) ends by stopping the
 radio and removing the temporary group. For another check, the
 [input command](bench/WIFI.md#timing-and-local-input) shows start and
-stop cues on the map. Both cues have passed a screen check in QEMU.
+stop cues on the map. Both cues passed a screen check in QEMU. The
+Predator acknowledged both edits in two unattended checks. The closing
+card now counts view switches, taps and clicks. An idle touchpad can
+still send thousands of reports.
 
 The Predator runs the x86 loader on real hardware. The RISC-V gate runs
 in QEMU. A read-only observer now applies the RISC-V experiments' journal

@@ -6,6 +6,7 @@ from bench.x86_ble import check
 from harness.cockpit import mouse, render
 
 CHECK_BATCHES = 10
+GESTURES = ("pad_taps", "pad_clicks")
 
 
 async def start(writer):
@@ -20,11 +21,13 @@ async def start(writer):
 
 
 async def finish(writer, result):
-    detail = (
-        f"{result['flips']} flips. {result['pad_reports']} pad reports"
-        if result["intervals"]
-        else "No paired readings"
-    )
+    detail = "No paired readings"
+    if result["intervals"]:
+        # Valid HID reports continue to arrive on an unattended touchpad.
+        flips, taps, clicks = result["flips"], result["pad_taps"], result["pad_clicks"]
+        detail = f"{flips} flips. {taps} taps. {clicks} clicks"
+        if len(detail) > 40:
+            detail = f"{flips} flips. {taps + clicks} taps/clicks"
     return await writer.report("Wi-Fi", "running", "Input done", detail, "Wi-Fi open")
 
 
@@ -37,6 +40,8 @@ async def counters(op):
         "map_us": view["map_us"],
         "stats_us": view["stats_us"],
         "pad_reports": view["precision_reports"],
+        "pad_taps": view["taps"],
+        "pad_clicks": view["button_presses"],
         "mouse_phase": device["phase"],
         "mouse_reports": device["reports"],
     }
@@ -53,12 +58,25 @@ def activity(batches, earliest):
     }
     redraws = []
     phases = set()
+    fields = ("flips", "pad_reports", "mouse_reports")
+    # Older recordings counted reports but did not record gesture counters.
+    # Keep that evidence distinct from a measured zero.
+    gestures = None
     for batch in batches:
         samples = batch["input_samples"]
         result["samples"] += len(samples)
         check(batch["status_reads"] >= 2 * len(samples) + 1, "Missing station reads")
         completed = batch["completed"] - batch["objects"]
         for s in samples:
+            if gestures is None:
+                gestures = "pad_taps" in s
+                if gestures:
+                    fields += GESTURES
+                    result.update(dict.fromkeys(GESTURES, 0))
+            check(
+                all((k in s) == gestures for k in GESTURES),
+                "Incomplete touchpad counters",
+            )
             check(
                 all(type(v) is int and 0 <= v < 2**32 for v in s.values())
                 and earliest <= s["start_ms"] <= s["end_ms"] <= batch["end_ms"]
@@ -73,7 +91,7 @@ def activity(batches, earliest):
             if a["after"] == b["before"]:
                 continue
             result["intervals"] += 1
-            for field in ("flips", "pad_reports", "mouse_reports"):
+            for field in fields:
                 check(b[field] >= a[field], "Input counter reset")
                 result[field] += b[field] - a[field]
             # Each page remembers only its most recent redraw. A repeated

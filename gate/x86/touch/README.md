@@ -54,8 +54,13 @@ request. The confirmed dashboard keeps its map, pin, local input and
 progress channel. Press **6** for the latest report and its UTC time.
 Ordinary trials still occupy the foreground during calibration and setup.
 
-The station body is in the USB catalog. The controller sends a 352-byte
-signed request for each connection. The service shares the operator's
+The version 72 station body is in the USB catalog. The controller sends
+a 352-byte signed request for each connection. The
+[1 MiB handbook trial](../../../bench/WIFI.md#one-handbook-one-receipt)
+uses version 73 in the same bank with a full 29,496-byte upload. The
+dashboard can show a shortcut from the verified archive. The archive
+and its receipt are available only while that station runs.
+The service shares the operator's
 Bluetooth connection. Stop it from
 the controller to check the radio's stop and turn off translation.
 Disconnect or **Ctrl+Alt+Del** also requests a local stop. A dropped
@@ -65,8 +70,10 @@ The last Wi-Fi report on screen can outlive the connection.
 During an [input check](../../../bench/WIFI.md#timing-and-local-input),
 watch the Wi-Fi tile on the map. **TAB TWICE + TOUCHPAD** means switch
 views with Tab, return with Tab and move a finger on the touchpad.
-Repeat until **INPUT DONE**. Press **6** to read the counts. The
-operator starts the check from the ThinkPad.
+Repeat until **INPUT DONE**. Press **6** to read the counts of view
+switches, taps and clicks. Moving a finger alone can move the pointer
+without incrementing those counters. The operator starts the check
+from the ThinkPad.
 
 ## Pair on the dashboard
 

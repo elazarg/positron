@@ -64,6 +64,8 @@ keeps one connection through independent requests, an idle interval
 and repeated reuse of both queues while the dashboard advances. It has
 returned 24 full 1 MiB batches on one association. Each batch checks 64
 separate 16 KiB objects. Bluetooth still carries the control requests.
+The [handbook](../../bench/results/WIFI-INIT.md#one-handbook-one-receipt)
+used one receipt for a full 1 MiB object on each of five associations.
 A verified power-off repeat is still due.
 
 1. **Prove the peer first.** Try a temporary 2.4 GHz
@@ -91,7 +93,7 @@ A verified power-off repeat is still due.
    The first receipt reached the operator in 40.46 s at the median from
    launching the command with the group ready. Measure cold startup separately
    from repeated [trial uploads](../../bench/results/WIFI-INIT.md#usb-program-staging).
-   The largest Wi-Fi handoff measures 6,454 lines against 3,995 for boot.
+   The largest Wi-Fi handoff measures 6,663 lines against 3,995 for boot.
    Keep reporting this cost while developing the link.
 3. **Prove recovery before letting the radio move data.** The
    [Predator survey](../../bench/WIFI.md#placing-every-function) placed
@@ -148,14 +150,15 @@ A verified power-off repeat is still due.
 6. **Make it fast and recoverable.** The first 16 KiB test uses numbered
    chunks, receipt bitmaps and a whole-object hash. The station has
    [measured batch rates and request latency](../../bench/results/WIFI-INIT.md#resident-station).
-   Next check one 1 MiB object with a single digest and a single
-   receipt. The dashboard processed view switches and touchpad reports
-   during a sustained transfer. Measure input latency and check input
-   when the peer drops out. Keep control
-   requests serialized across both links with a single receipt. Lose
-   the Wi-Fi reply after a commit, recover its receipt over Bluetooth,
-   then resume the transfer without reapplying the effect. Ctrl+Alt+Del
-   must revoke both links. The [existing cross-link test](../../bench/results/X86-BLE.md#direct-wireless-datagrams)
+   The [1 MiB handbook](../../bench/WIFI.md#one-handbook-one-receipt)
+   recovered a receipt over Bluetooth after a deliberate application
+   drop. One retry delivered the same receipt with one commit. The
+   archive survives only for the active station. Next interrupt the
+   link during transfer and after the commit. Check recovery across a
+   real disconnect. The dashboard processed view switches and touchpad
+   reports during a sustained transfer. Measure input latency and check
+   input when the peer drops out. Ctrl+Alt+Del must revoke both links.
+   The [earlier cross-link test](../../bench/results/X86-BLE.md#direct-wireless-datagrams)
    used a different runtime and a simulated second transport.
 
 **Proposed performance target.** Transfer a 1 MiB incompressible object

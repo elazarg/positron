@@ -507,6 +507,30 @@ the latest batch. A local stop runs on explicit close, a device error,
 expiry or cancellation. The controller must check the acknowledgement
 before the separate translation switch can release the mappings.
 
+The [handbook trial](bench/WIFI.md#one-handbook-one-receipt) gives
+one public 1 MiB object a single commit on the Predator. A Bluetooth
+action carries a fresh 32-byte operation ID and the expected SHA-256.
+That ID also identifies the Wi-Fi challenge. The station requests
+missing blocks from successive 16 KiB windows. Only the whole-object
+digest check publishes the archive. The station authenticates a receipt
+with the per-operation message key. The receipt covers the ID, digest,
+length and commit number. The owner acknowledges its fingerprint.
+
+After a missing acknowledgement, the operator reads the receipt over
+Bluetooth before repeating the action. The same ID and digest can
+send the cached receipt once more. A different action is refused.
+The record lasts for one live association. A reset, local takeover
+or lost control connection ends it. There is no durable journal.
+
+The archive borrows scratch pages 72 through 327 (`p[24]` through
+`p[279]` in the station) after firmware startup.
+They sit between the spare receive buffers and radio paging, outside
+the radio's mappings. Reads are possible only after publication while
+the station is idle. The dashboard uses a line read back from the
+archive. A confirmed stop restores the borrowed pages from the same
+immutable firmware copy before the whole-cache check. An unconfirmed
+stop leaves memory reserved. No part of the archive is executed.
+
 In an exclusive trial a lost Bluetooth reply must not leave the final
 calibration, key exchange or application test waiting for the operator
 to request a stop. The signed program requests the stop before reporting.
@@ -800,7 +824,7 @@ text slot and compares the service addresses with the archived receiver.
 The boot count includes the staging logic, header replacement and slot
 assembly. The 272,998-byte data catalog has 27 inactive programs.
 Each Wi-Fi handoff adds its trial sources and headers to the 3,995 boot
-lines. The largest measured handoff is 6,454 lines. The limit applies to
+lines. The largest measured handoff is 6,663 lines. The limit applies to
 the boot path. The handoff count covers the code used for that trial.
 
 The [dashboard receiver](gate/x86/touch/README.md#pair-on-the-dashboard)

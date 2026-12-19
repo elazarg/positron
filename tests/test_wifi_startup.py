@@ -69,6 +69,8 @@ class Sampling(unittest.IsolatedAsyncioTestCase):
             "map_us": 3,
             "stats_us": 4,
             "pad_reports": 7,
+            "pad_taps": 8,
+            "pad_clicks": 9,
             "mouse_phase": 1,
             "mouse_reports": 4,
         }
@@ -155,6 +157,8 @@ class LocalCheck(unittest.IsolatedAsyncioTestCase):
             "after": n + 2,
             "flips": n,
             "pad_reports": n,
+            "pad_taps": 0,
+            "pad_clicks": 0,
             "mouse_reports": 0,
             "mouse_phase": 1,
             "map_us": 0,
@@ -177,6 +181,8 @@ class LocalCheck(unittest.IsolatedAsyncioTestCase):
                     after=n + 9,
                     flips=n + 1,
                     pad_reports=n + 3,
+                    pad_taps=1,
+                    pad_clicks=2,
                     map_us=15,
                 ),
             ],
@@ -201,7 +207,7 @@ class LocalCheck(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((window["first_batch"], window["batches"]), (0, 10))
         self.assertEqual(self.events[-1]["input_cue"]["now"], "INPUT DONE")
         self.assertEqual(
-            self.events[-1]["input_cue"]["evidence"], "10 FLIPS. 30 PAD REPORTS"
+            self.events[-1]["input_cue"]["evidence"], "10 FLIPS. 10 TAPS. 20 CLICKS"
         )
         self.assertEqual(window["end"]["event"]["seq"], 2)
         self.assertEqual(window["activity"]["intervals"], 10)
@@ -243,13 +249,21 @@ class LocalCheck(unittest.IsolatedAsyncioTestCase):
     async def test_zero_coverage_is_distinct_from_no_observed_input(self):
         cue = await wifi_input.finish(self.writer, {"intervals": 0})
         self.assertEqual(cue["wifi_card"]["evidence"], "NO PAIRED READINGS")
-        for count in (0, 2**32 - 1):
+        for count, expected in (
+            (0, "0 FLIPS. 0 TAPS. 0 CLICKS"),
+            (2**32 - 1, "4294967295 FLIPS. 8589934590 TAPS/CLICKS"),
+        ):
             cue = await wifi_input.finish(
-                self.writer, {"intervals": 1, "flips": count, "pad_reports": count}
+                self.writer,
+                {
+                    "intervals": 1,
+                    "flips": count,
+                    "pad_reports": 1850,
+                    "pad_taps": count,
+                    "pad_clicks": count,
+                },
             )
-            self.assertEqual(
-                cue["wifi_card"]["evidence"], f"{count} FLIPS. {count} PAD REPORTS"
-            )
+            self.assertEqual(cue["wifi_card"]["evidence"], expected)
             self.assertLessEqual(cue["bytes"], 128)
 
 
@@ -311,6 +325,8 @@ class Predator(unittest.TestCase):
             (active["objects"], active["samples"], active["intervals"]), (1537, 86, 62)
         )
         self.assertEqual((active["flips"], active["pad_reports"]), (7, 4620))
+        self.assertNotIn("pad_taps", active)
+        self.assertNotIn("pad_clicks", active)
         self.assertEqual(
             active["redraws_us"], [9527, 9858, 9541, 9838, 9527, 9521, 9961]
         )
@@ -319,6 +335,20 @@ class Predator(unittest.TestCase):
         self.assertEqual(
             [s["completed"] for s in self.rows[-1]["operator_status"]], [0, 1537]
         )
+
+    def test_incomplete_gesture_evidence_is_not_a_zero(self):
+        batches = self.live["batches"]
+        sample = batches[1]["input_samples"][0]
+        for added in (
+            {"pad_taps": 0},
+            {"pad_clicks": 0},
+            {"pad_taps": 0, "pad_clicks": 0},
+        ):
+            with (
+                patch.dict(sample, added),
+                self.assertRaisesRegex(ValueError, "touchpad"),
+            ):
+                wifi_input.activity(batches, self.live["opened"]["active_ms"])
 
     def test_ignore_gaps_and_stalled_intervals(self):
         samples = self.live["batches"][1]["input_samples"]

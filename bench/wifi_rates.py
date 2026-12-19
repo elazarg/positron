@@ -99,6 +99,10 @@ def rates(record):
         and record["cleanup"]["temporary_directory_removed"],
         "Incomplete session",
     )
+    if any(row["mode"] == "handbook" for row in record["runs"]):
+        from bench import wifi_handbook_rates
+
+        return {"handbook": wifi_handbook_rates.rates(record)}
     if any(row["mode"] == "resident" for row in record["runs"]):
         from bench import wifi_service_rates
 

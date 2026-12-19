@@ -202,15 +202,20 @@ async def input_check(op, writer, state, result):
     return await status(op)
 
 
-async def exercise(op, identity, interactive, progress, result):
-    """Keep one station across independently requested batches, including a long idle."""
+async def open_station(op, result):
     initial = await render.status(op)
     await op.request(offset=36)
-    state = await status(op)
-    result["opened"] = state
+    result["opened"] = await status(op)
+    emit({"station": result["opened"]})
+    return initial
+
+
+async def exercise(op, identity, interactive, progress, result):
+    """Keep one station across independently requested batches, including a long idle."""
+    initial = await open_station(op, result)
+    state = result["opened"]
     result["batches"] = []
     writer = Progress(op, companion=identity)
-    emit({"station": state})
     while state["phase"] == IDLE:
         n = len(result["batches"])
         if interactive:
@@ -247,8 +252,13 @@ async def exercise(op, identity, interactive, progress, result):
             )
             emit({"live_card": result["live_edit"]["wifi_card"]})
             state = await status(op)
+    result["interactive"] = interactive
+    await close_station(op, "resident", initial, result)
+
+
+async def close_station(op, mode, initial, result):
     await op.request(offset=27)
-    result.update(await join.report(op, "resident"))
+    result.update(await join.report(op, mode))
     result["service"] = await status(op)
     association = (await op.request(offset=50)).data
     result["association"] = dict(
@@ -284,22 +294,20 @@ async def exercise(op, identity, interactive, progress, result):
             strict=True,
         )
     )
-    result["interactive"] = interactive
     after = await render.status(op)
     result["dashboard_windows"] = after["windows"] - initial["windows"]
 
 
-def passed(row):
-    """Require a clean close and independent records for every action in the run."""
+def station_ok(row):
+    """Common association, queue, workspace and stop checks for both services."""
     s = row["service"]
-    batches = row["batches"]
     opened = row["opened"]
     association = row["association"]
     workspace = row["workspace"]
     count = s["completed"]
     traffic = row["traffic"]
     tx = 4 + count + s["reads"] + s["writes"] + s["polls"] + traffic["repeated"]
-    if not (
+    return (
         row["stage"] == 11
         and row["control"] == 0
         and workspace["verified"] == 1
@@ -327,13 +335,8 @@ def passed(row):
         and traffic["queue_index"] == ((tx - 1) & 255)
         and traffic["status"] & 255 == row["tx_status"]
         and (traffic["ssn"] & 255) == (tx & 255)
-        and tx <= 4 + count * 28
         and s["active_ms"] * 1000 <= row["elapsed_us"] < (s["active_ms"] + 2) * 1000
-        and 0 < len(batches) == s["commands"]
         and not s["rejected"]
-        and s["reads"] >= 4 * count
-        and s["writes"] >= 16 * count
-        and s["polls"] >= count
         and s["turns"] >= s["busy_turns"] > 0
         and s["max_turn_us"] > 0
         and s["tx"] == s["done"] == row["tx"] == row["tx_done"] == tx
@@ -346,6 +349,22 @@ def passed(row):
         and 0 <= row["closed"] < 512
         and row["posted"] == ((row["consumed"] // 8 + 2) * 8) & 511
         and (row["closed"] - row["consumed"]) % 512 <= 16 - row["consumed"] % 8
+    )
+
+
+def passed(row):
+    """Require independent records for every batch in the run."""
+    s = row["service"]
+    count, tx = s["completed"], s["tx"]
+    batches, opened = row["batches"], row["opened"]
+    association = row["association"]
+    if not (
+        station_ok(row)
+        and tx <= 4 + count * 28
+        and 0 < len(batches) == s["commands"]
+        and s["reads"] >= 4 * count
+        and s["writes"] >= 16 * count
+        and s["polls"] >= count
     ):
         return False
     complete = 0

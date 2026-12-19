@@ -11,10 +11,12 @@ from bench.x86_ble import check
 from tools import live_x86
 
 SINGLE_TRANSFERS = ("transfer", "transfer-24", "transfer-window")
-TRANSFERS = (*SINGLE_TRANSFERS, "linked", "resident")
+SERVICES = ("resident", "handbook")
+TRANSFERS = (*SINGLE_TRANSFERS, "linked", *SERVICES)
 APPLICATION = ("message", *TRANSFERS)
 RESIDENT_VERSION = 72
 RESIDENT_TEMPLATE = "cbd0b3a972768659763fad41a8bb027023069aa8ee35a1f31f7f29b4db0a59a7"
+HANDBOOK_TEMPLATE = "f2ce6a6f7e5e32159dc0daa7098648e048898f50c44846164e376193c5391958"
 LINKED_VERSION = 71
 LINKED_TEMPLATE = "077ca02168ed1a17271f9a8f881cbc814cc583e6eb90435c580574f8e47f6bdb"
 LINKED_OBJECTS = direct.LINKED_OBJECTS
@@ -99,6 +101,7 @@ def program(mode):
     check(mode in MODES, "Unknown station mode")
     return {
         "resident": (RESIDENT_VERSION, RESIDENT_TEMPLATE),
+        "handbook": (73, HANDBOOK_TEMPLATE),
         "linked": (LINKED_VERSION, LINKED_TEMPLATE),
         "authorize": (WPA_VERSION, WPA_TEMPLATE),
         "message": (MESSAGE_VERSION, MESSAGE_TEMPLATE),
@@ -227,7 +230,7 @@ async def report(op, mode=None):
             "clear",
             "error",
         ]
-        if mode in ("transfer-window", "linked", "resident"):
+        if mode in ("transfer-window", "linked", *SERVICES):
             names.extend(("batches", "largest"))
         reply = (await op.request(offset=40)).data
         row["transfer"] = dict(
@@ -318,6 +321,10 @@ def passed(r, mode):
     else:
         return False
     stage = count + 3
+    if mode == "handbook":
+        from bench import wifi_handbook
+
+        return wifi_handbook.passed(r)
     if mode in TRANSFERS:
         t = r["transfer"]
         if mode in ("transfer-window", "linked", "resident") and not (
@@ -385,6 +392,9 @@ def outcome(row, mode):
     if row.get("passed"):
         if mode == "associate-control":
             return "passed", "Group confirmed", "No TX. Offline", "Test association"
+        if mode == "handbook":
+            detail = "BT recovered" if row["book"]["missed"] else "Wi-Fi receipt"
+            return "passed", "1 MiB handbook", f"{detail}. Offline", "Bluetooth ready"
         if mode == "resident":
             count = row["service"]["completed"]
             return (
@@ -412,6 +422,9 @@ def outcome(row, mode):
         if mode == "authorize":
             return "passed", "WPA2 authorized", "Trial ended. Offline", "Test data"
         return "passed", "Associated", "No keys. Offline", "Test WPA2"
+    if mode == "handbook" and row.get("stage") == 11:
+        detail = "Check receipt" if row["book"]["commits"] else "No publication"
+        return "failed", "Handbook test", f"{detail}. Offline", "Inspect result"
     if mode == "resident" and row.get("stage") == 11:
         station = row["service"]
         detail = f"{station['completed']} verified. Offline"

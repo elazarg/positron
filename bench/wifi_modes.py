@@ -19,6 +19,10 @@ MODES = {
         "Start Wi-Fi service",
         "run the signed station alongside the dashboard on the service receiver",
     ),
+    "handbook": (
+        "Load handbook",
+        "verify a single 1 MiB archive with wifi_pair --handbook and recover a lost receipt",
+    ),
     "linked": (
         "Keep Wi-Fi up",
         "verify eight objects on one association with wifi_pair --echo",
