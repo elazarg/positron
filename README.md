@@ -370,7 +370,7 @@ regression tests. The scored pilots used the earlier supervisor.
 of the gate from the parts tested on smaller processors, MPI ranks,
 independent nodes and a simulated quantum experiment.
 
-Current gate: **3569/4000** lines of Rust, assembly and linker script.
+Current gate: **3600/4000** lines of Rust, assembly and linker script.
 
 [RV64 revision 5](gate/README.md#the-first-stage-ii-transition-and-its-deliberately-narrow-edge)
 checks live RAM ownership on both activation paths, preserves supervisor

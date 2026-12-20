@@ -145,6 +145,10 @@ impl Machine for Board {
     }
     fn write(&mut self, addr: u64, data: &[u8], scratch: &mut [u8]) -> Result<(), Refusal> {
         if let Some(base) = crate::pmp::device(addr, addr.saturating_add(data.len() as u64)) {
+            let _mutation = transition::ordinary_mutation().map_err(refusal)?;
+            if crate::platform::narrow_supervisor(addr, data) {
+                return Ok(());
+            }
             return Err((NAK_SOVEREIGNTY, base));
         }
         let _mutation = transition::ordinary_mutation().map_err(refusal)?;

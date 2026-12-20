@@ -7,12 +7,12 @@ counts below are a snapshot at `88c9df4` on 16 December 2026.
 
 ## The gate
 
-Recounted 20 December at `6952a7c`. The [counter](../../tools/kloc.py)
+Recounted 20 December for RV64 gate revision 5. The [counter](../../tools/kloc.py)
 drops blank lines, comments and Rust test-only code.
 
 | Build | Counted lines | Budget | How to recount |
 |---|---:|---:|---|
-| RV64, 16 files including `gate/link.ld` | 3,569 | 4,000 | `python3 -m tools.kloc --stage stage2` |
+| RV64, 16 files including `gate/link.ld` | 3,600 | 4,000 | `python3 -m tools.kloc --stage stage2` |
 | x86 EFI self-test, display, link, BLE | 938, 1,036, 1,540, 1,984 | 2,000 each | `python3 -m tools.kloc --root gate/x86` |
 | x86 touch base | 2,000 | 2,000 | same command |
 | x86 touch with transitions | 2,368 | 4,000 | same command |

@@ -1271,6 +1271,27 @@ class TestGateRoute(unittest.TestCase):
         self.rig.route(vec_plic(12), RouteTarget.port())
         self.assertEqual(self.rig.sysreg("mideleg") & (1 << schema.IRQ_S_EXT), 0)
 
+    def test_supervisor_route_may_only_be_narrowed_by_the_operator(self):
+        source = 11
+        rig = self.rig
+        rig.route(vec_plic(source), RouteTarget.direct(self.sym["_reflex"], Priv.S))
+        first = 0x0C00_2000
+        supervisor = first + 0x80
+        other = supervisor + 0x100
+        before = rig.peek(supervisor, 4)
+        bit = 1 << source
+        self.assertTrue(int.from_bytes(before, "little") & bit)
+        rig.poke(supervisor, before)
+        rig.poke(supervisor, bytes(4))
+        self.assertEqual(rig.peek(supervisor, 4), bytes(4))
+        self.assertTrue(int.from_bytes(rig.peek(other, 4), "little") & bit)
+        for addr, data in ((supervisor, before), (first, bytes(4)), (supervisor + 1, bytes(4)),
+                           (supervisor, bytes(8)), (supervisor, bytes(1))):
+            with self.subTest(addr=addr, length=len(data)), self.assertRaises(VerbError) as why:
+                rig.poke(addr, data)
+            self.assertEqual(why.exception.reason, Nak.SOVEREIGNTY)
+        self.assertEqual(rig.peek(supervisor, 4), bytes(4))
+
     def test_a_full_route_table_refuses_before_touching_hardware(self):
         pc = self.sym["_reflex"]
         for cause in range(64):

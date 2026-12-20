@@ -4,7 +4,7 @@ The [x86-64 EFI probe](x86/README.md) is built and counted separately.
 The gate and protocol described below run on RV64. The
 [hosted profile](../hosted/README.md) also compiles `shared.rs` and `wire.rs`.
 
-*Current Stage-II gate: **3569/4000** lines of Rust, assembly and linker script. Everything
+*Current Stage-II gate: **3600/4000** lines of Rust, assembly and linker script. Everything
 else on this machine, the operator put there.*
 
 **What installed code cannot reach.** Every PMP layout denies S- and U-mode
@@ -13,8 +13,16 @@ the port UART and, on QEMU, the power-off register. The ordinary layout allows
 reading the clock and using the hart's four-byte S-mode PLIC claim register.
 A confined direct reflex can explicitly request that same word by naming its
 S claim page as `pmpshared`. The rest of the page stays denied and a transition
-cannot take the page as shared RAM. The operator's `poke` is refused across
-the reserved devices. The gate never waits more
+cannot take the page as shared RAM. The trusted operator can narrow the destination set of a
+direct route. Under the ordinary mutation lease, a single aligned
+four-byte `poke` may retain or clear enabled bits in a present hart's
+supervisor enable word. Only `route` can grant another interrupt. This
+keeps the existing network launchers working without opening the
+controller to installed code. Run `python3 -m tools.ci_tests
+tests.test_gate_boot.TestGateRoute tests.test_records_world` to check
+the routing restrictions and a guest service together.
+
+The gate never waits more
 than 50 ms for the port's transmitter: a frame nobody is reading is cut short
 and counted in `sysreg portdrops`. A fault
 the gate recovers from while answering the port no longer changes the
@@ -32,9 +40,9 @@ src/
   transition.rs transactional world handoff, grants and rollback          869
   harts.rs      the hart table, parking, run/park, CSR mailboxes          624
   trap.rs       the M-mode vector, fault fixup, target-hart snapshots     292
+  verbs.rs      RV64 adapter and seven additional commands               256
   route.rs      transactional routes, mideleg/medeleg, the PLIC           253
-  verbs.rs      RV64 adapter and seven additional commands               252
-  platform.rs   the RV64 runtime hardware boundary and reserved devices   204
+  platform.rs   the RV64 runtime hardware boundary and reserved devices   231
   port.rs       port ownership, UART service and events                   198
   wire.rs       shared PXPT framing, CRC32 and streaming decoder          169
   main.rs       entry, the boot handshake, hello, the actuator loop       143
@@ -46,7 +54,7 @@ src/
   clint.rs      watchdog timing policy over the platform clock             36
   uart.rs       byte transport semantics over the platform port            12
                                                                          ----
-                                                                         3569
+                                                                         3600
 ```
 
 The per-file numbers are `python3 tools/kloc.py --stage stage2`, in its order.

@@ -197,4 +197,4 @@ class GateTests(unittest.TestCase):
         "requires cargo xtask check and QEMU",
     )
     def test_rv64(self):
-        self.exercise("rv64", "RV64 gate 4")
+        self.exercise("rv64", "RV64 gate 5")

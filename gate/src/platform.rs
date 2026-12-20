@@ -246,6 +246,39 @@ fn plic_context(hart: usize, supervisor: bool) -> usize {
     2 * hart - 1 + supervisor as usize
 }
 
+/// A trusted port operator narrows a machine-wide route to the harts
+/// handling that source. This is the only writable subset of the PLIC
+/// exposed through poke. Granting any new bit still requires route.
+pub fn narrow_supervisor(addr: u64, data: &[u8]) -> bool {
+    let Ok(bytes) = <[u8; 4]>::try_from(data) else {
+        return false;
+    };
+    if addr & 3 != 0 {
+        return false;
+    }
+    let count = 1 + PLIC_MAX_SOURCE as usize / 32;
+    for hart in 0..MAX_HARTS {
+        if !crate::harts::present(hart) {
+            continue;
+        }
+        let first = PLIC + PLIC_ENABLE + 0x80 * plic_context(hart, true);
+        if (first..first + count * 4).contains(&(addr as usize)) {
+            let word = addr as *mut u32;
+            let requested = u32::from_le_bytes(bytes);
+            // The caller holds the ordinary mutation lease. Neither cargo
+            // nor another port verb can add an enable during this update.
+            unsafe {
+                if requested & !read_volatile(word) != 0 {
+                    return false;
+                }
+                write_volatile(word, requested);
+            }
+            return true;
+        }
+    }
+    false
+}
+
 pub fn plic_enable(hart: usize, supervisor: bool, source: u16, on: bool) {
     let context = plic_context(hart, supervisor);
     let word = (PLIC + PLIC_ENABLE + 0x80 * context + 4 * (source as usize / 32)) as *mut u32;
