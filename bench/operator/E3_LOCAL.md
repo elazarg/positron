@@ -60,7 +60,18 @@ python3 -m bench.operator.e3_blind development qwen2.5-coder-1.5b-q4_k_m greedy 
 
 Stop the service with Ctrl+C after outstanding calls have finished. Keep
 scratch outputs local. Start a new service and audit file before a scored
-batch. An old socket file is never replaced automatically.
+batch. Use a fresh socket name for each run. Existing sockets and
+prompt files are never replaced.
+
+The service writes the complete prompt and grammar to an owner-only
+file beside the socket before each inference. Keep that file private
+with the original run. Given the original socket path and service log,
+check every sent turn offline after shutdown with
+`python3 -m bench.operator.e3_local --socket "$POSITRON_E3_SOCKET" --check-audit build/isolated/dev-final-audit.jsonl`.
+The check reads the file named by adding `.prompts.jsonl` to the socket
+path. It fails on a missing prompt or digest mismatch, and counts
+unmatched inputs such as requests whose inference never finished.
+Run `python3 -m unittest tests.test_e3_local` for an offline fixture.
 
 Read `development.json` for fixture validity, worker attribution, service
 reconciliation and the three verdicts. A successful command means the run

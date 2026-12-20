@@ -73,6 +73,18 @@ their audit. Start any repetition of the full comparison in a new
 directory with its own audit. Keep raw trial folders private until
 reviewed for publication.
 
+Keep the new private `matrix.prompts.jsonl` file beside the socket with
+the service audit. Verify it without starting a model after the run.
+
+```sh
+python3 -m bench.operator.e3_local --socket "$POSITRON_E3_SOCKET" --check-audit "$audit"
+```
+
+This compares the recorded input for each sent turn with the service's
+hashes. The public historical comparison below retains only hashes and
+the earlier reconstruction counts. The input text cannot be recovered
+from those files alone.
+
 ## Recount the published comparison
 
 The [frozen run](../results/OPERATOR-E3.md#frozen-comparison-on-the-revised-supervisor)

@@ -98,7 +98,11 @@ combinations. Do not retroactively change this batch's validity rules.
 [Recount and limitations](../operator/E3_BLIND.md#recount-the-published-comparison).
 The archive was produced after rescoring all private trials and checking
 attribution against the raw journals. It preserves summaries and terms.
-The raw logs and projections stay local.
+The raw logs and projections stay local. The public audit includes
+prompt and grammar hashes only. Its reconstruction counts were made
+from the private projections and cannot establish the original wording
+without them. New [offline worker](../operator/E3_LOCAL.md) runs also
+retain the exact inputs locally, separately from the public audit.
 
 ### Historical comparison
 

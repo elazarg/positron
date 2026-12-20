@@ -820,6 +820,16 @@ generated code and preview bytes. The API request uses `store: false`.
 The worker omits the full transcript, terminal input and unrelated raw
 register frames. Keep private data out of the experiment.
 
+The shared [decision adapter](decision.py) emits a JSON `model_receipt`
+on standard error for each decoded API response, including incomplete
+ones. Capture standard error with the private run. Each receipt lists
+the requested and resolved model, effort, status, and the token counts
+the response supplied. Missing counts are null. The decision still has
+the worker's strict action schema. Receipts omit keys, instructions,
+observations and the answer. Historical runs without receipts cannot
+identify a resolved model or recover usage from the model alias alone.
+Exercise the adapter offline with `python3 -m unittest tests.test_decision`.
+
 The offline tests supply structured responses and exercise code installation
 against QEMU. Model behavior, access and inference latency require a separate
 live run. Decision time includes network time or local input wait. The

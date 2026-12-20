@@ -137,6 +137,30 @@ class Decisions(unittest.TestCase):
             self.assertEqual(audit["choice"], name)
             self.assertEqual(audit["turn"], body()["turn"])
 
+    def test_exact_inputs_are_private_and_survive_before_inference(self):
+        address = Path(self.enterContext(tempfile.TemporaryDirectory())) / "service"
+        path = address.parent / "service.prompts.jsonl"
+
+        def infer(prompt, grammar):
+            self.assertEqual(json.loads(path.read_bytes()),
+                             dict(turn=body()["turn"], prompt=prompt, grammar=grammar))
+            return completion(b"WAIT [end of text]\n")
+
+        with local.prompt_log(address) as prompts:
+            _, event = local.answer(blind.encoded(body()) + b"\n", infer, prompts=prompts)
+        self.assertEqual(path.stat().st_mode & 0o077, 0)
+        with self.assertRaises(FileExistsError):
+            local.prompt_log(address)
+        header = blind.encoded(dict(model=local.MODEL, effort=local.EFFORT)) + b"\n"
+        audit = header + blind.encoded(dict(event, status="sent")) + b"\n"
+        raw = path.read_bytes()
+        self.assertEqual(local.check_prompts(raw, audit), {"verified": 1, "unmatched_inputs": 0})
+        for changed in (b"", raw + raw, raw.replace(b"WAIT", b"OTHER")):
+            with self.subTest(size=len(changed)), self.assertRaises(ValueError):
+                local.check_prompts(changed, audit)
+        with self.assertRaisesRegex(ValueError, "no sent turns"):
+            local.check_prompts(raw, header)
+
     def test_no_inference_on_unbound_input(self):
         infer = mock.Mock()
         for key, value in [

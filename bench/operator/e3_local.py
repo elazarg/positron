@@ -254,7 +254,40 @@ def usage(stderr):
     }
 
 
-def answer(raw, infer):
+def prompt_log(address):
+    """New, owner-only sidecar in the private socket directory."""
+    path = address.with_name(address.name + ".prompts.jsonl")
+    return os.fdopen(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "wb")
+
+
+def check_prompts(raw, audit):
+    """Match the actual input text to every sent turn in the service log."""
+    lines = audit.splitlines()
+    header = json.loads(lines[0], object_pairs_hook=blind.unique) if lines else {}
+    if header.get("model") != MODEL or header.get("effort") != EFFORT:
+        raise ValueError("wrong E3 service audit")
+    rows = {}
+    for line in raw.splitlines():
+        item = json.loads(line, object_pairs_hook=blind.unique)
+        if set(item) != {"turn", "prompt", "grammar"} or item["turn"] in rows:
+            raise ValueError("duplicate or malformed private prompt")
+        rows[item["turn"]] = item
+    matched = 0
+    for line in lines[1:]:
+        event = json.loads(line, object_pairs_hook=blind.unique)
+        if event.get("status") != "sent":
+            continue
+        row = rows.pop(event["turn"], None)
+        if row is None or any(blind.digest(row[name].encode()) != event[name + "_sha256"]
+                              for name in ("prompt", "grammar")):
+            raise ValueError("missing private prompt or input hash mismatch")
+        matched += 1
+    if not matched:
+        raise ValueError("no sent turns to verify")
+    return {"verified": matched, "unmatched_inputs": len(rows)}
+
+
+def answer(raw, infer, *, prompts=None):
     if len(raw) > blind.LIMIT + 1 or not raw.endswith(b"\n"):
         raise ValueError("invalid input line")
     body = json.loads(raw.decode("utf-8"), object_pairs_hook=blind.unique)
@@ -262,6 +295,10 @@ def answer(raw, infer):
     if body != blind.request(projection, MODEL, EFFORT):
         raise ValueError("unexpected request")
     prompt, grammar, actions = menu(projection)
+    if prompts is not None:
+        prompts.write(blind.encoded(dict(turn=body["turn"], prompt=prompt, grammar=grammar)) + b"\n")
+        prompts.flush()
+        os.fsync(prompts.fileno())
     result = infer(prompt, grammar)
     token, sep, tail = result.stdout.partition(b" [end of text]")
     if not sep or tail.strip() or token.decode("ascii") not in actions:
@@ -290,7 +327,7 @@ def log(**event):
     print(json.dumps(event, sort_keys=True), flush=True)
 
 
-def serve_one(listener, infer):
+def serve_one(listener, infer, *, prompts=None):
     conn, _ = listener.accept()
     start = time.monotonic()
     status, audit = "sent", {}
@@ -298,7 +335,7 @@ def serve_one(listener, infer):
         with conn:
             conn.settimeout(1)
             with conn.makefile("rb") as source:
-                reply, audit = answer(source.read(blind.LIMIT + 2), infer)
+                reply, audit = answer(source.read(blind.LIMIT + 2), infer, prompts=prompts)
             conn.sendall(blind.encoded(reply) + b"\n")
     except (
         ValueError,
@@ -316,26 +353,37 @@ def serve_one(listener, infer):
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--socket", required=True, type=Path)
-    address = cli.parse_args().socket
+    cli.add_argument("--check-audit", type=Path, help="compare recorded prompts offline and exit")
+    args = cli.parse_args()
+    address = args.socket
     parent = address.parent.stat()
     if parent.st_uid != os.getuid() or parent.st_mode & 0o077:
         cli.error("socket directory must be private and owned by this user")
+    if args.check_audit:
+        try:
+            path = address.with_name(address.name + ".prompts.jsonl")
+            result = check_prompts(path.read_bytes(), args.check_audit.read_bytes())
+        except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
+            cli.error(str(exc))
+        print(json.dumps(result))
+        return
     with sandbox() as (infer, signatures), socket.socket(socket.AF_UNIX) as listener:
         listener.bind(str(address))
         try:
-            listener.listen()
-            log(
-                model=MODEL,
-                effort=EFFORT,
-                options=OPTIONS,
-                timeout_s=TIMEOUT_S,
-                cost_microusd=0,
-                mounted_sha256=signatures,
-                worker_sha256=blind.digest(Path(__file__).read_bytes()),
-                bwrap_sha256=blind.digest(Path(BWRAP).read_bytes()),
-            )
-            while True:
-                serve_one(listener, infer)
+            with prompt_log(address) as prompts:
+                listener.listen()
+                log(
+                    model=MODEL,
+                    effort=EFFORT,
+                    options=OPTIONS,
+                    timeout_s=TIMEOUT_S,
+                    cost_microusd=0,
+                    mounted_sha256=signatures,
+                    worker_sha256=blind.digest(Path(__file__).read_bytes()),
+                    bwrap_sha256=blind.digest(Path(BWRAP).read_bytes()),
+                )
+                while True:
+                    serve_one(listener, infer, prompts=prompts)
         except KeyboardInterrupt:
             pass
         finally:
