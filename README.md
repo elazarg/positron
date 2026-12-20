@@ -62,6 +62,13 @@ In eight cases the pixels were right but the wrong input had moved the
 pointer. Device reports exposed the difference. Both sources ran in
 the same process.
 
+In [20 Linux copy attempts](bench/results/WORKSPACE.md#whose-copy-did-i-see)
+the workspace carried its prediction through a change of worker.
+It checked the intended revision, even when the write finished late.
+Two operations remained unresolved. None was issued twice. When two
+writers could produce identical bytes, the editor could verify the
+copy without knowing who published it.
+
 The x86 link now [reports two user execution errors](bench/results/X86-LINK.md#user-execution-errors)
 and preserves the previous result. The tests used private guest fixtures.
 A [Wi-Fi receipt inspector](bench/WIFI.md#recovering-observations-from-an-interrupted-job)

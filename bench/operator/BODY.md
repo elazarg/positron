@@ -162,9 +162,11 @@ It chose an alternative only after the simulator guaranteed that the
 first operation had settled. A missing reading kept the action open.
 The two observations share a process and could fail together.
 
-Next, keep the prediction and the unresolved action with the workspace
-through a change of reasoning worker. Test this with a real workspace
-operation for which delayed completion is possible. Make an independent
-read of the destination distinguish a lost receipt from a failed copy.
-A user's apparently similar keystroke or a draft edited in the meantime
-must remain distinct from the operator's own effect.
+In the [workspace experiment](../results/WORKSPACE.md#whose-copy-did-i-see)
+one publication could still finish after a change of worker. The operator
+knew the store contract. It had to retain the prediction, wait for the
+right observation and distinguish the selected copy from subsequent
+edits. Two publishers produced identical evidence. In that case the
+operator could verify the goal while leaving authorship open. This is
+an important difference from the pointer, where another observation
+actually distinguished the two causes.

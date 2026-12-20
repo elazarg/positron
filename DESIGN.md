@@ -1153,6 +1153,16 @@ only after settling the first effect. On real devices that can require
 a receipt, an independent readback or a documented device guarantee.
 Mere silence has no such meaning.
 
+Some operations have a precise expected effect before any learning.
+For a [workspace publication](bench/operator/COPY.md), bind the bytes,
+attachment, revision and need for later access before issuing the call.
+Keep the observed reply and any subsequent check separate. A provider
+may see an empty folder while an earlier publication can still complete.
+Wait for the provider to establish that the observation covers all
+earlier requests. Read the exact revision and compare the bytes. This
+answers whether the requested copy exists. Authorship can remain
+unknowable even on a perfect match. Recheck the current draft separately.
+
 **How many controllers?** [Decision placement](bench/operator/PLACEMENT.md)
 depends on which observations and grants a task needs and when it needs
 them. A device interface can change slowly even while the queue and its

@@ -95,6 +95,20 @@ class Operator:
         elif self.view:
             self.reason = "Request a fresh suggestion"
 
+    def prediction(self):
+        """Describe the owner's exact comparison without exporting the bytes."""
+        w = self.workspace
+        item = w.pending
+        if item is None:
+            return None
+        return {
+            "source": item.source,
+            "revision": item.revision,
+            "product": item.product,
+            "compare": "exact bytes",
+            "reopen": w.readback.reopen,
+        }
+
     def _frame(self, tool):
         w = self.workspace
         offer = w.offers.get(self.target)
@@ -119,10 +133,16 @@ class Operator:
                 "head": offer.head,
                 "age_ms": int((monotonic() - w.observed_at[self.target]) * 1000),
                 "reopen": offer.reopen,
+                # A cached offer can predate the attempted append. Only
+                # reconcile can answer for the outstanding publication.
+                "settled": None if pending else offer.settled,
                 "remaining": offer.remaining,
                 "max_bytes": offer.max_bytes,
             },
             "attempt": pending.revision if pending else None,
+            "prediction": self.prediction(),
+            "returned": w.readback.returned if pending else None,
+            "observation": w.readback.observation if pending else None,
             "verified": result.revision if result else None,
             "draft_changed": self.changed,
             "restart": "Verify the current draft separately",
@@ -277,7 +297,9 @@ class Operator:
         if w.pending:
             return Reading(
                 "unknown",
-                "Reply unverified",
+                "Copy may still finish"
+                if w.readback.observation == "in progress"
+                else "Copy unverified",
                 f"{w.pending.source} revision {w.pending.revision}",
                 "Check the same revision",
             )

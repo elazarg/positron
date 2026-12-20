@@ -1080,3 +1080,61 @@ python3 -m unittest tests.test_workspace_choices
 
 The check uses the recorded proposals. It cannot establish the origin
 of a proposal or reproduce an elapsed time.
+
+## Whose copy did I see?
+
+Across [20 attempts](workspace/copy-v1/handoff.json), the editor's operator
+settled 18 correctly and kept two pending. Every attempt issued a single
+publication. Only six cases established that the current draft could be
+reopened. All ten cases with later edits kept the restart warning.
+
+The [plan](../operator/COPY.md) at `0e54a42` specified ten events, each
+with and without a later edit. The operator knew exactly what a correct
+copy should contain before sending anything. The local worker selected
+an append, the provider observed the bound prediction on entry, and a
+fresh Python process inherited the request before readback. The old
+worker's prepared check was rejected. The new worker could only wait or
+check the original slot. The operator supplied metadata and kept the
+selected bytes, store handles and paths private.
+
+| Rule | Correct final conclusions | Wrong | Still open when answerable | Premature first answers |
+| --- | ---: | ---: | ---: | ---: |
+| Workspace, exact slot after settlement | 20 | 0 | 0 | 0 |
+| Trust a normal return, wait otherwise | 4 | 0 | 16 | 0 |
+| Decide from the newest visible file | 14 | 6 | 0 | 6 |
+
+Correct includes the two cases in which waiting was the only justified
+answer. A premature answer can turn out to be right. The last column
+can overlap the others. Both comparison rules replayed the observations.
+Neither made a second attempt.
+
+An empty folder looked the same before two opposite outcomes. One
+pending operation published the selected bytes. Another finished without
+publishing anything. A third remained open at the last observation.
+The attachment's `settled` indication distinguished a final observation
+from an early look. A different file at revision 2 did not erase the
+verified copy at revision 1. In the two cases where another writer put
+identical bytes at revision 1, the worker's observations and the editor's
+answer matched the lost-reply cases exactly. Only the fixture knew who
+had written the file.
+
+### Repeat the copy handoff
+
+Run from the repository root on Linux.
+
+```sh
+python3 -m bench.operator.copy_handoff
+python3 -m bench.operator.copy_handoff --replay bench/results/workspace/copy-v1/handoff.json
+python3 -m unittest tests.test_copy_handoff tests.test_autonomy
+```
+
+The first command starts with empty temporary folders and compares the
+whole result with the recording. The second scores the recording alone.
+Use `--record` with an unused path for a new set. The [runner](../operator/copy_handoff.py)
+controls a worker thread at a barrier before a real Linux folder
+publication. A separate process reads the files before and after each
+check. The scheduler, unavailable reading and reply losses are deliberate.
+Both readers use the same host filesystem. The test exercises the editor
+operator directly and measures neither disk durability nor operator
+latency. The ordinary folder implementation is synchronous. No language
+model, physical target or change of machine was involved.

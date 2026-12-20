@@ -50,8 +50,11 @@ reached 48 of 48 display goals in each guest. A visible cue also
 predicted an input effect across a release change. The [two pointer paths](bench/results/GANGLION.md#two-routes-to-one-pointer)
 preserved selection through simulated input loss. A [feedback test](bench/results/GANGLION.md#choosing-between-two-movements)
 reached all 48 supported goals, including eight via a second path.
-The [next test](bench/operator/COPY.md) carries a prediction and an
-outstanding effect through a change of worker on a real workspace copy.
+The [workspace test](bench/results/WORKSPACE.md#whose-copy-did-i-see)
+carried one predicted copy through a change of worker in each of 20
+cases. It settled 18 correctly and left two pending. Next, give the
+current dashboard the same distinction between a returned command,
+the observed effect and edits still in memory.
 
 1. **Hosted continuity demonstrated.** The [native editor](worlds/native/README.md#ask-ganglion)
    asked a fresh process to count the selected workspace draft. A

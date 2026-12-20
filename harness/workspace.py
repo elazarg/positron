@@ -17,6 +17,10 @@ class Offer:
     evidence: str
     # A fresh workspace can attach this same store and address its revisions.
     reopen: bool = False
+    # The observed head includes all effects of earlier puts on this attachment.
+    # Synchronous providers promise this even after an exception. An asynchronous
+    # provider must withhold it until no earlier put can publish after the probe.
+    settled: bool = True
 
     def require_head(self) -> int:
         if self.head is None:
@@ -24,6 +28,8 @@ class Offer:
         return self.head
 
     def objection(self, size: int) -> str:
+        if self.settled is not True:
+            return "an earlier publication can still finish"
         if self.head is None:
             return "revision history unavailable"
         if self.remaining == 0:
@@ -140,6 +146,15 @@ class Snapshot:
     product: str = "draft"
 
 
+@dataclass
+class Readback:
+    """Evidence for the pending snapshot. A returned put never proves a match."""
+
+    reopen: bool
+    returned: bool = False
+    observation: str = "unchecked"
+
+
 class Workspace:
     """The editor owns the draft. One operator serializes service calls."""
 
@@ -150,7 +165,7 @@ class Workspace:
         self.observed_at: dict[str, float] = {}
         self.failures: dict[str, str] = {}
         self.pending: Snapshot | None = None
-        self._pending_reopen = False
+        self.readback = Readback(False)
         self.deferred = None
 
     def attach(self, name: str, store: Store) -> Offer:
@@ -239,16 +254,23 @@ class Workspace:
         item = self.pending
         if not item:
             return None
+        self.readback.observation = "unavailable"
         current = self._observed(item.source, self.stores[item.source].probe())
+        if current.settled is not True:
+            self.readback.observation = "in progress"
+            raise ValueError("An earlier publication can still finish")
         head = current.require_head()
-        if self._pending_reopen and not current.reopen:
+        if self.readback.reopen and not current.reopen:
             raise ValueError("Cannot confirm access from a fresh workspace")
         if head < item.revision:
+            self.readback.observation = "missing"
             self.pending = None
             return None
         if self.stores[item.source].read(item.revision) != item.data:
+            self.readback.observation = "different"
             self.pending = None
             raise ValueError("Another version occupies this slot. Draft retained.")
+        self.readback.observation = "match"
         self.pending = None
         return item
 
@@ -257,12 +279,13 @@ class Workspace:
         if self.pending or self.deferred is not owner:
             raise ValueError("Another save is in progress")
         self.pending = item
-        self._pending_reopen = reopen
+        self.readback = Readback(reopen)
 
     def dispatch(self, item: Snapshot, *, owner=None, reopen=False) -> None:
         """Keep the exact attempted slot even when the provider never replies."""
         self.hold(item, owner=owner, reopen=reopen)
         self.stores[item.source].put(item.revision, item.data)
+        self.readback.returned = True
 
     def save(self, data: bytes, *, expected: str | None = None) -> Snapshot:
         if self.deferred:

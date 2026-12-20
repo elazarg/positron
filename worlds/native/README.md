@@ -161,9 +161,19 @@ request is pending. The RV64 image remains a separate attachment.
 An immediate save with a lost reply stays pending in memory while
 the folder is offline, even if a different folder takes its place.
 Restore the original and use **Check save** before closing. An observed
-empty folder can settle a missing revision. A failed observation cannot.
+empty folder can settle a missing revision once the provider says every
+earlier operation has finished. A failed observation cannot.
 The window also retries active queued checks after a temporary error,
 backing off from one second to at most fifteen seconds between checks.
+
+The built-in folder publishes synchronously. An adapter that queues work
+must report `Offer.settled=False` until its observation covers all earlier
+publications on that attachment. **Copy may still finish** means to wait.
+**Draft verified** means that the exact bytes were read at the named
+revision. Another writer can publish identical bytes. **Check current
+draft** answers separately for the latest edits. Run
+`python3 -m bench.operator.copy_handoff` on Linux to repeat the
+[delayed cases](../../bench/results/WORKSPACE.md#whose-copy-did-i-see).
 Run `python3 -m unittest tests.test_keep_restart` to exercise both cases.
 
 * The recovery file is a local SQLite database. Its owner can read the

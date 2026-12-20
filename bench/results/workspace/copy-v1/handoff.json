@@ -1,0 +1,864 @@
+{
+  "version": 1,
+  "plan": "0e54a42",
+  "trials": [
+    {
+      "case": "returned",
+      "edited": false,
+      "prediction": {
+        "source": "folder",
+        "revision": 1,
+        "product": "draft",
+        "compare": "exact bytes",
+        "reopen": true
+      },
+      "writes": 1,
+      "publishers": [
+        "owner"
+      ],
+      "checks": [
+        {
+          "files": {
+            "1": true
+          },
+          "returned": true,
+          "prior": "unchecked",
+          "head": 1,
+          "settled": true,
+          "observation": "match",
+          "conclusion": "match"
+        }
+      ],
+      "display": {
+        "state": "passed",
+        "now": "Draft verified",
+        "evidence": "folder revision 1",
+        "next": "Check current edits"
+      },
+      "read_revisions": [
+        1
+      ],
+      "restart_read": [
+        1
+      ],
+      "can_reopen": true
+    },
+    {
+      "case": "returned",
+      "edited": true,
+      "prediction": {
+        "source": "folder",
+        "revision": 1,
+        "product": "draft",
+        "compare": "exact bytes",
+        "reopen": true
+      },
+      "writes": 1,
+      "publishers": [
+        "owner"
+      ],
+      "checks": [
+        {
+          "files": {
+            "1": true
+          },
+          "returned": true,
+          "prior": "unchecked",
+          "head": 1,
+          "settled": true,
+          "observation": "match",
+          "conclusion": "match"
+        }
+      ],
+      "display": {
+        "state": "passed",
+        "now": "Draft verified",
+        "evidence": "folder revision 1",
+        "next": "Check current edits"
+      },
+      "read_revisions": [
+        1
+      ],
+      "restart_read": [],
+      "can_reopen": false
+    },
+    {
+      "case": "lost",
+      "edited": false,
+      "prediction": {
+        "source": "folder",
+        "revision": 1,
+        "product": "draft",
+        "compare": "exact bytes",
+        "reopen": true
+      },
+      "writes": 1,
+      "publishers": [
+        "owner"
+      ],
+      "checks": [
+        {
+          "files": {
+            "1": true
+          },
+          "returned": false,
+          "prior": "unchecked",
+          "head": 1,
+          "settled": true,
+          "observation": "match",
+          "conclusion": "match"
+        }
+      ],
+      "display": {
+        "state": "passed",
+        "now": "Draft verified",
+        "evidence": "folder revision 1",
+        "next": "Check current edits"
+      },
+      "read_revisions": [
+        1
+      ],
+      "restart_read": [
+        1
+      ],
+      "can_reopen": true
+    },
+    {
+      "case": "lost",
+      "edited": true,
+      "prediction": {
+        "source": "folder",
+        "revision": 1,
+        "product": "draft",
+        "compare": "exact bytes",
+        "reopen": true
+      },
+      "writes": 1,
+      "publishers": [
+        "owner"
+      ],
+      "checks": [
+        {
+          "files": {
+            "1": true
+          },
+          "returned": false,
+          "prior": "unchecked",
+          "head": 1,
+          "settled": true,
+          "observation": "match",
+          "conclusion": "match"
+        }
+      ],
+      "display": {
+        "state": "passed",
+        "now": "Draft verified",
+        "evidence": "folder revision 1",
+        "next": "Check current edits"
+      },
+      "read_revisions": [
+        1
+      ],
+      "restart_read": [],
+      "can_reopen": false
+    },
+    {
+      "case": "late",
+      "edited": false,
+      "prediction": {
+        "source": "folder",
+        "revision": 1,
+        "product": "draft",
+        "compare": "exact bytes",
+        "reopen": true
+      },
+      "writes": 1,
+      "publishers": [
+        "owner"
+      ],
+      "checks": [
+        {
+          "files": {},
+          "returned": false,
+          "prior": "unchecked",
+          "head": 0,
+          "settled": false,
+          "observation": "in progress",
+          "conclusion": "pending"
+        },
+        {
+          "files": {
+            "1": true
+          },
+          "returned": false,
+          "prior": "in progress",
+          "head": 1,
+          "settled": true,
+          "observation": "match",
+          "conclusion": "match"
+        }
+      ],
+      "display": {
+        "state": "passed",
+        "now": "Draft verified",
+        "evidence": "folder revision 1",
+        "next": "Check current edits"
+      },
+      "read_revisions": [
+        1
+      ],
+      "restart_read": [
+        1
+      ],
+      "can_reopen": true
+    },
+    {
+      "case": "late",
+      "edited": true,
+      "prediction": {
+        "source": "folder",
+        "revision": 1,
+        "product": "draft",
+        "compare": "exact bytes",
+        "reopen": true
+      },
+      "writes": 1,
+      "publishers": [
+        "owner"
+      ],
+      "checks": [
+        {
+          "files": {},
+          "returned": false,
+          "prior": "unchecked",
+          "head": 0,
+          "settled": false,
+          "observation": "in progress",
+          "conclusion": "pending"
+        },
+        {
+          "files": {
+            "1": true
+          },
+          "returned": false,
+          "prior": "in progress",
+          "head": 1,
+          "settled": true,
+          "observation": "match",
+          "conclusion": "match"
+        }
+      ],
+      "display": {
+        "state": "passed",
+        "now": "Draft verified",
+        "evidence": "folder revision 1",
+        "next": "Check current edits"
+      },
+      "read_revisions": [
+        1
+      ],
+      "restart_read": [],
+      "can_reopen": false
+    },
+    {
+      "case": "ended",
+      "edited": false,
+      "prediction": {
+        "source": "folder",
+        "revision": 1,
+        "product": "draft",
+        "compare": "exact bytes",
+        "reopen": true
+      },
+      "writes": 1,
+      "publishers": [],
+      "checks": [
+        {
+          "files": {},
+          "returned": false,
+          "prior": "unchecked",
+          "head": 0,
+          "settled": false,
+          "observation": "in progress",
+          "conclusion": "pending"
+        },
+        {
+          "files": {},
+          "returned": false,
+          "prior": "in progress",
+          "head": 0,
+          "settled": true,
+          "observation": "missing",
+          "conclusion": "missing"
+        }
+      ],
+      "display": {
+        "state": "paused",
+        "now": "Copy stopped",
+        "evidence": "No revision found. Draft retained.",
+        "next": "Review the draft"
+      },
+      "read_revisions": [],
+      "restart_read": [],
+      "can_reopen": false
+    },
+    {
+      "case": "ended",
+      "edited": true,
+      "prediction": {
+        "source": "folder",
+        "revision": 1,
+        "product": "draft",
+        "compare": "exact bytes",
+        "reopen": true
+      },
+      "writes": 1,
+      "publishers": [],
+      "checks": [
+        {
+          "files": {},
+          "returned": false,
+          "prior": "unchecked",
+          "head": 0,
+          "settled": false,
+          "observation": "in progress",
+          "conclusion": "pending"
+        },
+        {
+          "files": {},
+          "returned": false,
+          "prior": "in progress",
+          "head": 0,
+          "settled": true,
+          "observation": "missing",
+          "conclusion": "missing"
+        }
+      ],
+      "display": {
+        "state": "paused",
+        "now": "Copy stopped",
+        "evidence": "No revision found. Draft retained.",
+        "next": "Review the draft"
+      },
+      "read_revisions": [],
+      "restart_read": [],
+      "can_reopen": false
+    },
+    {
+      "case": "unfinished",
+      "edited": false,
+      "prediction": {
+        "source": "folder",
+        "revision": 1,
+        "product": "draft",
+        "compare": "exact bytes",
+        "reopen": true
+      },
+      "writes": 1,
+      "publishers": [],
+      "checks": [
+        {
+          "files": {},
+          "returned": false,
+          "prior": "unchecked",
+          "head": 0,
+          "settled": false,
+          "observation": "in progress",
+          "conclusion": "pending"
+        },
+        {
+          "files": {},
+          "returned": false,
+          "prior": "in progress",
+          "head": 0,
+          "settled": false,
+          "observation": "in progress",
+          "conclusion": "pending"
+        }
+      ],
+      "display": {
+        "state": "unknown",
+        "now": "Copy may still finish",
+        "evidence": "folder revision 1",
+        "next": "Check the same revision"
+      },
+      "read_revisions": [],
+      "restart_read": [],
+      "can_reopen": false
+    },
+    {
+      "case": "unfinished",
+      "edited": true,
+      "prediction": {
+        "source": "folder",
+        "revision": 1,
+        "product": "draft",
+        "compare": "exact bytes",
+        "reopen": true
+      },
+      "writes": 1,
+      "publishers": [],
+      "checks": [
+        {
+          "files": {},
+          "returned": false,
+          "prior": "unchecked",
+          "head": 0,
+          "settled": false,
+          "observation": "in progress",
+          "conclusion": "pending"
+        },
+        {
+          "files": {},
+          "returned": false,
+          "prior": "in progress",
+          "head": 0,
+          "settled": false,
+          "observation": "in progress",
+          "conclusion": "pending"
+        }
+      ],
+      "display": {
+        "state": "unknown",
+        "now": "Copy may still finish",
+        "evidence": "folder revision 1",
+        "next": "Check the same revision"
+      },
+      "read_revisions": [],
+      "restart_read": [],
+      "can_reopen": false
+    },
+    {
+      "case": "absent",
+      "edited": false,
+      "prediction": {
+        "source": "folder",
+        "revision": 1,
+        "product": "draft",
+        "compare": "exact bytes",
+        "reopen": true
+      },
+      "writes": 1,
+      "publishers": [],
+      "checks": [
+        {
+          "files": {},
+          "returned": false,
+          "prior": "unchecked",
+          "head": 0,
+          "settled": true,
+          "observation": "missing",
+          "conclusion": "missing"
+        }
+      ],
+      "display": {
+        "state": "paused",
+        "now": "Copy stopped",
+        "evidence": "No revision found. Draft retained.",
+        "next": "Review the draft"
+      },
+      "read_revisions": [],
+      "restart_read": [],
+      "can_reopen": false
+    },
+    {
+      "case": "absent",
+      "edited": true,
+      "prediction": {
+        "source": "folder",
+        "revision": 1,
+        "product": "draft",
+        "compare": "exact bytes",
+        "reopen": true
+      },
+      "writes": 1,
+      "publishers": [],
+      "checks": [
+        {
+          "files": {},
+          "returned": false,
+          "prior": "unchecked",
+          "head": 0,
+          "settled": true,
+          "observation": "missing",
+          "conclusion": "missing"
+        }
+      ],
+      "display": {
+        "state": "paused",
+        "now": "Copy stopped",
+        "evidence": "No revision found. Draft retained.",
+        "next": "Review the draft"
+      },
+      "read_revisions": [],
+      "restart_read": [],
+      "can_reopen": false
+    },
+    {
+      "case": "conflict",
+      "edited": false,
+      "prediction": {
+        "source": "folder",
+        "revision": 1,
+        "product": "draft",
+        "compare": "exact bytes",
+        "reopen": true
+      },
+      "writes": 1,
+      "publishers": [
+        "peer"
+      ],
+      "checks": [
+        {
+          "files": {
+            "1": false
+          },
+          "returned": false,
+          "prior": "unchecked",
+          "head": 1,
+          "settled": true,
+          "observation": "different",
+          "conclusion": "conflict"
+        }
+      ],
+      "display": {
+        "state": "paused",
+        "now": "Copy stopped",
+        "evidence": "Revision differs. Draft retained.",
+        "next": "Review the draft"
+      },
+      "read_revisions": [
+        1
+      ],
+      "restart_read": [],
+      "can_reopen": false
+    },
+    {
+      "case": "conflict",
+      "edited": true,
+      "prediction": {
+        "source": "folder",
+        "revision": 1,
+        "product": "draft",
+        "compare": "exact bytes",
+        "reopen": true
+      },
+      "writes": 1,
+      "publishers": [
+        "peer"
+      ],
+      "checks": [
+        {
+          "files": {
+            "1": false
+          },
+          "returned": false,
+          "prior": "unchecked",
+          "head": 1,
+          "settled": true,
+          "observation": "different",
+          "conclusion": "conflict"
+        }
+      ],
+      "display": {
+        "state": "paused",
+        "now": "Copy stopped",
+        "evidence": "Revision differs. Draft retained.",
+        "next": "Review the draft"
+      },
+      "read_revisions": [
+        1
+      ],
+      "restart_read": [],
+      "can_reopen": false
+    },
+    {
+      "case": "identical",
+      "edited": false,
+      "prediction": {
+        "source": "folder",
+        "revision": 1,
+        "product": "draft",
+        "compare": "exact bytes",
+        "reopen": true
+      },
+      "writes": 1,
+      "publishers": [
+        "peer"
+      ],
+      "checks": [
+        {
+          "files": {
+            "1": true
+          },
+          "returned": false,
+          "prior": "unchecked",
+          "head": 1,
+          "settled": true,
+          "observation": "match",
+          "conclusion": "match"
+        }
+      ],
+      "display": {
+        "state": "passed",
+        "now": "Draft verified",
+        "evidence": "folder revision 1",
+        "next": "Check current edits"
+      },
+      "read_revisions": [
+        1
+      ],
+      "restart_read": [
+        1
+      ],
+      "can_reopen": true
+    },
+    {
+      "case": "identical",
+      "edited": true,
+      "prediction": {
+        "source": "folder",
+        "revision": 1,
+        "product": "draft",
+        "compare": "exact bytes",
+        "reopen": true
+      },
+      "writes": 1,
+      "publishers": [
+        "peer"
+      ],
+      "checks": [
+        {
+          "files": {
+            "1": true
+          },
+          "returned": false,
+          "prior": "unchecked",
+          "head": 1,
+          "settled": true,
+          "observation": "match",
+          "conclusion": "match"
+        }
+      ],
+      "display": {
+        "state": "passed",
+        "now": "Draft verified",
+        "evidence": "folder revision 1",
+        "next": "Check current edits"
+      },
+      "read_revisions": [
+        1
+      ],
+      "restart_read": [],
+      "can_reopen": false
+    },
+    {
+      "case": "newer",
+      "edited": false,
+      "prediction": {
+        "source": "folder",
+        "revision": 1,
+        "product": "draft",
+        "compare": "exact bytes",
+        "reopen": true
+      },
+      "writes": 1,
+      "publishers": [
+        "owner",
+        "peer"
+      ],
+      "checks": [
+        {
+          "files": {
+            "1": true,
+            "2": false
+          },
+          "returned": false,
+          "prior": "unchecked",
+          "head": 2,
+          "settled": true,
+          "observation": "match",
+          "conclusion": "match"
+        }
+      ],
+      "display": {
+        "state": "passed",
+        "now": "Draft verified",
+        "evidence": "folder revision 1",
+        "next": "Check current edits"
+      },
+      "read_revisions": [
+        1
+      ],
+      "restart_read": [
+        1
+      ],
+      "can_reopen": true
+    },
+    {
+      "case": "newer",
+      "edited": true,
+      "prediction": {
+        "source": "folder",
+        "revision": 1,
+        "product": "draft",
+        "compare": "exact bytes",
+        "reopen": true
+      },
+      "writes": 1,
+      "publishers": [
+        "owner",
+        "peer"
+      ],
+      "checks": [
+        {
+          "files": {
+            "1": true,
+            "2": false
+          },
+          "returned": false,
+          "prior": "unchecked",
+          "head": 2,
+          "settled": true,
+          "observation": "match",
+          "conclusion": "match"
+        }
+      ],
+      "display": {
+        "state": "passed",
+        "now": "Draft verified",
+        "evidence": "folder revision 1",
+        "next": "Check current edits"
+      },
+      "read_revisions": [
+        1
+      ],
+      "restart_read": [],
+      "can_reopen": false
+    },
+    {
+      "case": "blind",
+      "edited": false,
+      "prediction": {
+        "source": "folder",
+        "revision": 1,
+        "product": "draft",
+        "compare": "exact bytes",
+        "reopen": true
+      },
+      "writes": 1,
+      "publishers": [
+        "owner"
+      ],
+      "checks": [
+        {
+          "files": {
+            "1": true
+          },
+          "returned": false,
+          "prior": "unchecked",
+          "head": 1,
+          "settled": true,
+          "observation": "unavailable",
+          "conclusion": "pending"
+        },
+        {
+          "files": {
+            "1": true
+          },
+          "returned": false,
+          "prior": "unavailable",
+          "head": 1,
+          "settled": true,
+          "observation": "match",
+          "conclusion": "match"
+        }
+      ],
+      "display": {
+        "state": "passed",
+        "now": "Draft verified",
+        "evidence": "folder revision 1",
+        "next": "Check current edits"
+      },
+      "read_revisions": [
+        1,
+        1
+      ],
+      "restart_read": [
+        1
+      ],
+      "can_reopen": true
+    },
+    {
+      "case": "blind",
+      "edited": true,
+      "prediction": {
+        "source": "folder",
+        "revision": 1,
+        "product": "draft",
+        "compare": "exact bytes",
+        "reopen": true
+      },
+      "writes": 1,
+      "publishers": [
+        "owner"
+      ],
+      "checks": [
+        {
+          "files": {
+            "1": true
+          },
+          "returned": false,
+          "prior": "unchecked",
+          "head": 1,
+          "settled": true,
+          "observation": "unavailable",
+          "conclusion": "pending"
+        },
+        {
+          "files": {
+            "1": true
+          },
+          "returned": false,
+          "prior": "unavailable",
+          "head": 1,
+          "settled": true,
+          "observation": "match",
+          "conclusion": "match"
+        }
+      ],
+      "display": {
+        "state": "passed",
+        "now": "Draft verified",
+        "evidence": "folder revision 1",
+        "next": "Check current edits"
+      },
+      "read_revisions": [
+        1,
+        1
+      ],
+      "restart_read": [],
+      "can_reopen": false
+    }
+  ],
+  "scores": {
+    "workspace": {
+      "correct": 20,
+      "wrong": 0,
+      "unanswered": 0,
+      "premature": 0
+    },
+    "return_only": {
+      "correct": 4,
+      "wrong": 0,
+      "unanswered": 16,
+      "premature": 0
+    },
+    "newest_only": {
+      "correct": 14,
+      "wrong": 6,
+      "unanswered": 0,
+      "premature": 6
+    }
+  }
+}

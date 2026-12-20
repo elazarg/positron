@@ -127,6 +127,14 @@ turn is `abc` and the referent is unclear, return
   leaves an open question unresolved. An already confirmed task can
   use the small local planner and shows that fallback. After an
   uncertain append it can only check the original revision.
+- A pending `prediction` describes the store, product, revision, exact
+  comparison and reopening requirement. The bytes remain with the owner.
+  `returned` records a normal return from the provider. The latest
+  `observation` can be `unchecked`, `in progress` or `unavailable` while
+  the attempt is open. A cached offer may predate the action, so its
+  `settled` field is withheld for a pending attempt. These are additional
+  observations in version 1. The response stays one choice and a turn ID.
+  See the [delayed copy](COPY.md).
 - Closing the panel leaves the editor's checks active. Restart of the
   Linux editor with an explicitly selected recovery file can recover
   the draft request and slot. It cannot recover the conversation or
