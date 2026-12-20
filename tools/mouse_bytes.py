@@ -1,8 +1,6 @@
-"""Single live experiment on the db35776 Predator receiver.
+"""Boot mouse for the measured db35776 Predator controller layout.
 
-Literal x64 bytes. Only the four-byte relative branch distances are filled in.
-No assembler, compiler, dynamic symbol selection, or device-supplied code.
-
+Literal x64 bytes with four-byte relative branch displacements.
 Microsoft ABI: EAX mouse(RCX receiver, EDX operation, R8 state[16]).
 Call the byte following MUS1. Operations: 1 arm, 2 tick, 0 release.
 State words 0..3 are phase, root port, packed VID/PID, report count.
@@ -11,7 +9,7 @@ three boot-mouse bytes, least significant first. Keep those bytes local.
 """
 
 
-def mouse_bytes():
+def mouse_bytes(*, logitech=False):
     body = bytearray(b"MUS1")
     labels = {}
     offsets = []
@@ -22,8 +20,7 @@ def mouse_bytes():
     def mark(label):
         labels[label] = len(body)
 
-    # A test and its conditional jump form one decision. Keep the named
-    # conditions beside their targets and fix up every displacement together.
+    # Fix up the displacements together once every label has an address.
     jumps = {"je": "0f 84", "jne": "0f 85", "jb": "0f 82", "ja": "0f 87", "jmp": "e9"}
 
     def branch(condition, label, code=""):
@@ -32,12 +29,15 @@ def mouse_bytes():
         offsets.append((len(body), label))
         put("00 00 00 00")
 
+    def descriptor(kind, size):
+        put(f"b9 80 06 00 {kind} {size}")
+        branch("je", "drop", "48 8d 83 d0 fc 00 00 ff d0 85 c0")
+
     # Save nonvolatiles and leave Windows call space below an aligned stack.
     # RBX = installed EFI base, RBP = state, R12 = port 1 register,
     # R13 = xHCI context stride. The receiver owns all DMA storage.
     put("53 55 56 57 41 54 41 55 41 56 41 57 48 83 ec 28")
-    put("48 89 cb 4c 89 c5")
-    put("4c 8b a3 18 70 2e 00 49 81 c4 00 04 00 00")
+    put("48 89 cb 4c 89 c5 4c 8b a3 18 70 2e 00 49 81 c4 00 04 00 00")
     put("44 8b ab 00 70 2e 00")
     branch("je", "stop", "85 d2")
     branch("jne", "tick", "83 fa 01")
@@ -66,35 +66,42 @@ def mouse_bytes():
     branch("je", "active", "83 7d 00 02")
     branch("jne", "empty", "83 7d 00 01")
 
-    # First scan: only already enabled low/full speed devices. Later
-    # scans: one new port (before port reset its speed may be unknown).
-    # Never choose the radio or a recognized high/super speed device.
-    put("4c 89 e7 31 c9 31 d2 31 f6")
-    mark("scan")
-    branch("je", "advance", "83 f9 0d")
-    branch("je", "advance", "8b 07 a8 01")
-    branch("ja", "advance", "41 89 c0 c1 e8 0a 83 e0 0f 83 f8 02")
-    branch("je", "advance", "0f ab ca 85 c0")
-    branch("je", "advance", "41 f6 c0 02")
-    put("0f ab ce")
-    mark("advance")
-    branch("jb", "scan", "48 83 c7 10 ff c1 3a 8b 5b 70 2e 00")
-    branch("je", "first", "83 7d 3c 00")
-    put("8b 75 10 f7 d6 21 d6")
-    mark("first")
-    branch("je", "empty", "89 55 10 c7 45 3c 01 00 00 00 85 f6")
-    branch("jne", "empty", "8d 46 ff 85 f0")
+    if logitech:
+        # Only port 5, connected at low speed outside reset. Do not require
+        # PED here. The port can need a reset before it becomes enabled.
+        branch("jne", "empty", "41 8b 44 24 40 25 11 3c 00 00 3d 01 08 00 00")
+        put("be 10 00 00 00")
+    else:
+        # First scan: only already enabled low/full speed devices. Later
+        # scans: one new port (before port reset its speed may be unknown).
+        # Never choose the radio or a recognized high/super speed device.
+        put("4c 89 e7 31 c9 31 d2 31 f6")
+        mark("scan")
+        branch("je", "advance", "83 f9 0d")
+        branch("je", "advance", "8b 07 a8 01")
+        branch("ja", "advance", "41 89 c0 c1 e8 0a 83 e0 0f 83 f8 02")
+        branch("je", "advance", "0f ab ca 85 c0")
+        branch("je", "advance", "41 f6 c0 02")
+        put("0f ab ce")
+        mark("advance")
+        branch("jb", "scan", "48 83 c7 10 ff c1 3a 8b 5b 70 2e 00")
+        branch("je", "first", "83 7d 3c 00")
+        put("8b 75 10 f7 d6 21 d6")
+        mark("first")
+        branch("je", "empty", "89 55 10 c7 45 3c 01 00 00 00 85 f6")
+        branch("jne", "empty", "8d 46 ff 85 f0")
     put("0f bc ce 8d 41 01 89 45 04 c1 e1 04 49 01 cc")
     put("c7 45 28 08 00 00 00")  # Default control endpoint MPS 8.
     put("48 6b 8b 28 21 01 00 64 48 8d 83 c0 dc 00 00 ff d0")
     mark("reset")
     put("c7 45 00 04 00 00 00")
     branch("je", "free", "41 8b 04 24 a8 01")
-    branch("ja", "free", "c1 e8 0a 83 e0 0f 83 f8 02")
+    wrong_speed = "jne" if logitech else "ja"
+    branch(wrong_speed, "free", "c1 e8 0a 83 e0 0f 83 f8 02")
     put("41 c7 04 24 10 02 00 00")
     put("48 6b 8b 28 21 01 00 50 48 8d 83 c0 dc 00 00 ff d0")
     branch("jne", "free", "45 8b 34 24 44 89 f0 83 e0 13 83 f8 03")
-    branch("ja", "free", "41 c1 ee 0a 41 83 e6 0f 41 8d 46 ff 83 f8 01")
+    branch(wrong_speed, "free", "41 c1 ee 0a 41 83 e6 0f 41 8d 46 ff 83 f8 01")
     put("44 89 75 14")
 
     # Reset ONLY the second slot's device, input context, indices and
@@ -115,31 +122,26 @@ def mouse_bytes():
     # Ask for just eight bytes first. If full speed advertises a larger
     # EP0 packet, disable and re-address once with that packet size.
     put("c7 45 00 07 00 00 00 48 8d b3 00 c0 6f 00")
-    branch(
-        "je", "drop", "b9 80 06 00 01 ba 08 00 00 00 48 8d 83 d0 fc 00 00 ff d0 85 c0"
-    )
+    descriptor("01", "ba 08 00 00 00")
     branch("jne", "drop", "66 81 3e 12 01")
     branch("je", "device", "0f b6 46 07 3b 45 28")
     branch("jne", "drop", "41 83 fe 01")
     branch("jne", "drop", "83 7d 28 08")
     branch("jne", "drop", "8d 48 ff 85 c1")
     branch("ja", "drop", "83 e9 0f 83 f9 30")
-    branch(
-        "je", "quarantine", "89 45 28 b9 0a 00 00 00 48 8d 83 40 f3 00 00 ff d0 85 c0"
-    )
+    put("89 45 28")
+    branch("je", "quarantine", "b9 0a 00 00 00 48 8d 83 40 f3 00 00 ff d0 85 c0")
     branch("jmp", "reset")
 
     mark("device")
-    branch(
-        "je", "drop", "b9 80 06 00 01 ba 12 00 00 00 48 8d 83 d0 fc 00 00 ff d0 85 c0"
-    )
+    descriptor("01", "ba 12 00 00 00")
     branch("jne", "drop", "66 81 3e 12 01")
     put("8b 46 08 89 45 08")
-    branch(
-        "je", "drop", "b9 80 06 00 02 ba 09 00 00 00 48 8d 83 d0 fc 00 00 ff d0 85 c0"
-    )
+    if logitech:
+        branch("jne", "drop", "3d 6d 04 77 c0")  # 046D:C077 before configuration.
+    descriptor("02", "ba 09 00 00 00")
     branch("ja", "drop", "44 0f b7 7e 02 41 8d 47 de 3d de 01 00 00")
-    branch("je", "drop", "b9 80 06 00 02 44 89 fa 48 8d 83 d0 fc 00 00 ff d0 85 c0")
+    descriptor("02", "44 89 fa")
 
     # Config header (9), interface zero alt zero (9), HID (9),
     # interrupt IN EP 81 (7). No other interface can feed input here.
@@ -216,9 +218,7 @@ def mouse_bytes():
     mark("stop")
     branch("jb", "empty", "8b 45 00 83 f8 01")
     branch("ja", "empty", "83 f8 02")
-    branch(
-        "jb", "free", "c7 45 00 00 00 00 00"
-    )  # MOV preserves the preceding CMP flags.
+    branch("jb", "free", "c7 45 00 00 00 00 00")  # MOV preserves CMP flags.
     mark("drop")
     # If command completion is uncertain, preserve the reservation.
     branch("jne", "quarantine", "48 83 bb 48 80 2f 00 00")

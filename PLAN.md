@@ -967,8 +967,9 @@ added a local return from typing. Wake the panel before replacing
 either runtime. Test physical mouse detach before using the second
 USB slot for a signed release on SanDisk reinsertion. Repeat the
 combined startup on a cold boot. The [port snapshot](bench/results/X86-BLE.md#missed-wired-mouse-on-the-station)
-found the earlier mouse port connected but disabled. Handle a mouse
-already present at startup and recover after a disconnect.
+found the earlier mouse port connected but disabled. A [temporary
+trial](bench/results/X86-BLE.md#logitech-on-the-disabled-port) configured
+the Logitech there. Check motion, clicks and reconnection on the dashboard.
 The CPU advertises performance counters. Reading event counts and
 recovering from a failed counter access remain open. Keep the radio,
 verifier and local takeover fixed for these trials.

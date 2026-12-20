@@ -36,7 +36,9 @@ Logitech mouse attached. The [mouse driver](#one-shot-wired-mouse)
 can reset another low or full speed device during discovery. A waiting
 driver can see a new attachment. A
 [phase 4 failure](../../../bench/results/X86-BLE.md#missed-wired-mouse-on-the-station)
-stops discovery on this build, even after replugging.
+stops discovery on this build, even after replugging. The [separate
+port 5 test](../../../bench/results/X86-BLE.md#logitech-on-the-disabled-port)
+can check the Logitech on that original station without replacing the dashboard.
 
 Use **1–8** to pin a device, **0** to clear, **Tab** for performance
 and **Esc** to enter or leave local typing. **6** selects Wi-Fi.

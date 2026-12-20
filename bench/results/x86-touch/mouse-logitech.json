@@ -1,0 +1,198 @@
+[
+  {
+    "before": {
+      "platform": "kvm",
+      "build": {
+        "receiver": "9cdcf5a976972603",
+        "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+        "trial": 78,
+        "header_sha256": "315d5803737444ec437cd7b2700603542967933a01facd4a5a068e80082ec79a",
+        "handoff_lines": 4021
+      },
+      "connected": [
+        {
+          "port": 1,
+          "enabled": true,
+          "resetting": false,
+          "link": 0,
+          "powered": true,
+          "speed": "super"
+        },
+        {
+          "port": 14,
+          "enabled": true,
+          "resetting": false,
+          "link": 0,
+          "powered": true,
+          "speed": "full"
+        }
+      ],
+      "mouse": {
+        "phase": 0,
+        "description": "Stopped",
+        "port": 0,
+        "device": null,
+        "reports": 0
+      },
+      "restored": true,
+      "view_selection_and_mouse_preserved": true,
+      "retries": 0,
+      "bytes": 760,
+      "upload_bytes": 760,
+      "staging": "full",
+      "upload_s": 0.05,
+      "trial_s": 0.029
+    },
+    "build": {
+      "header_sha256": "abe19b5774749a46b6a3ec330ad2a7717d68a6042588431b48511e3be1f03e7c",
+      "mouse_sha256": "bc434440695fda46b7b28fb4596998ffa09d65212609a431d6f0a3fb88dea0ce",
+      "handoff_lines": 4017
+    },
+    "phase": 3,
+    "port": 0,
+    "device": null,
+    "reports": 0,
+    "after_release": 3,
+    "restored": true,
+    "retries": 0,
+    "bytes": 2601,
+    "upload_bytes": 2601,
+    "staging": "full",
+    "upload_s": 0.167,
+    "trial_s": 0.026,
+    "screen_checked": true
+  },
+  {
+    "before": {
+      "platform": "tcg",
+      "build": {
+        "receiver": "9cdcf5a976972603",
+        "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+        "trial": 78,
+        "header_sha256": "315d5803737444ec437cd7b2700603542967933a01facd4a5a068e80082ec79a",
+        "handoff_lines": 4021
+      },
+      "connected": [
+        {
+          "port": 1,
+          "enabled": true,
+          "resetting": false,
+          "link": 0,
+          "powered": true,
+          "speed": "super"
+        },
+        {
+          "port": 14,
+          "enabled": true,
+          "resetting": false,
+          "link": 0,
+          "powered": true,
+          "speed": "full"
+        }
+      ],
+      "mouse": {
+        "phase": 0,
+        "description": "Stopped",
+        "port": 0,
+        "device": null,
+        "reports": 0
+      },
+      "restored": true,
+      "view_selection_and_mouse_preserved": true,
+      "retries": 0,
+      "bytes": 760,
+      "upload_bytes": 760,
+      "staging": "full",
+      "upload_s": 0.05,
+      "trial_s": 0.039
+    },
+    "build": {
+      "header_sha256": "abe19b5774749a46b6a3ec330ad2a7717d68a6042588431b48511e3be1f03e7c",
+      "mouse_sha256": "bc434440695fda46b7b28fb4596998ffa09d65212609a431d6f0a3fb88dea0ce",
+      "handoff_lines": 4017
+    },
+    "phase": 3,
+    "port": 0,
+    "device": null,
+    "reports": 0,
+    "after_release": 3,
+    "restored": true,
+    "retries": 0,
+    "bytes": 2601,
+    "upload_bytes": 2601,
+    "staging": "full",
+    "upload_s": 0.167,
+    "trial_s": 0.037,
+    "screen_checked": true
+  },
+  {
+    "before": {
+      "platform": "physical",
+      "build": {
+        "receiver": "9cdcf5a976972603",
+        "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+        "trial": 78,
+        "header_sha256": "315d5803737444ec437cd7b2700603542967933a01facd4a5a068e80082ec79a",
+        "handoff_lines": 4021
+      },
+      "connected": [
+        {
+          "port": 5,
+          "enabled": false,
+          "resetting": false,
+          "link": 7,
+          "powered": true,
+          "speed": "low"
+        },
+        {
+          "port": 7,
+          "enabled": false,
+          "resetting": false,
+          "link": 7,
+          "powered": true,
+          "speed": "full"
+        },
+        {
+          "port": 14,
+          "enabled": true,
+          "resetting": false,
+          "link": 0,
+          "powered": true,
+          "speed": "full"
+        }
+      ],
+      "mouse": {
+        "phase": 4,
+        "description": "Port reset or speed",
+        "port": 7,
+        "device": null,
+        "reports": 0
+      },
+      "restored": true,
+      "view_selection_and_mouse_preserved": true,
+      "retries": 0,
+      "bytes": 760,
+      "upload_bytes": 760,
+      "staging": "full",
+      "upload_s": 0.3,
+      "trial_s": 0.657
+    },
+    "build": {
+      "header_sha256": "abe19b5774749a46b6a3ec330ad2a7717d68a6042588431b48511e3be1f03e7c",
+      "mouse_sha256": "bc434440695fda46b7b28fb4596998ffa09d65212609a431d6f0a3fb88dea0ce",
+      "handoff_lines": 4017
+    },
+    "phase": 2,
+    "port": 5,
+    "device": "046D:C077",
+    "reports": 0,
+    "after_release": 0,
+    "restored": true,
+    "retries": 0,
+    "bytes": 2601,
+    "upload_bytes": 2601,
+    "staging": "full",
+    "upload_s": 0.96,
+    "trial_s": 0.765
+  }
+]

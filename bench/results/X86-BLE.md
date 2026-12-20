@@ -2251,3 +2251,38 @@ guests checked the screen pixels. The temporary trial adds 26 lines to
 the 3,995-line station, putting this diagnostic handoff 21 lines over the
 boot budget. It does not ship on the stick. It reads connection, enable,
 link, power, reset and speed flags. It sends no commands to USB devices.
+
+### Logitech on the disabled port
+
+A [temporary signed test](../touch_wired.c) on the original station
+first repeated the port snapshot. It found a low-speed connection on
+port 5 beside the full-speed connection on 7. The revised discovery in
+[the mouse driver](../../tools/mouse_bytes.py) waits for a low-speed
+connection on 5 even when disabled, checks speed again after the delay
+and reset, and requires `046D:C077` before requesting the configuration.
+The old discovery path still builds the exact earlier bytes.
+
+The [Predator result](x86-touch/mouse-logitech.json) identified that
+Logitech, entered phase 2 and released the slot to phase 0, with zero
+transport retries. The program requests release before returning from
+startup, so the host never has to send a separate stop. It neither waits
+for movement nor fixes the old running dashboard. Both guests declined
+the non-Intel controller at phase 3. The temporary handoff used 4,017
+lines, 17 above the boot budget. It shares the same mouse emitter and
+receiver headers with the old dashboard.
+
+```sh
+python3 -m unittest tests.test_wired
+python3 -m bench.touch_wired --accel kvm
+python3 -m bench.touch_wired --accel tcg
+uv run --no-project --with bleak==3.1.0 python -m bench.touch_wired --predator
+```
+
+The last command is for the provisioned original station, its mouse
+driver inactive and the Logitech alone on port 5. It can reset a
+different low-speed device in that socket before learning its identity.
+The [native test](../../tests/native/wired.c) runs the actual emitted
+driver with fake registers and receiver helpers. It covers 600 packets,
+ring wrap, detach, reconnect, changed speed, mismatched identity and
+uncertain slot release. The hardware test proves configuration and
+release only.

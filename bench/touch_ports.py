@@ -62,18 +62,18 @@ async def observe(tmp, op, key, platform):
     }
 
 
-async def main():
-    p = argparse.ArgumentParser(description=__doc__)
+async def main(experiment=observe, description=__doc__):
+    p = argparse.ArgumentParser(description=description)
     group = p.add_mutually_exclusive_group()
     group.add_argument("--accel", choices=("kvm", "tcg"), default="kvm")
     group.add_argument("--predator", action="store_true")
     args = p.parse_args()
     if not args.predator:
         args.session, args.dashboard = None, "preload"
-        return await board.run(args, observe)
+        return await board.run(args, experiment)
     with tempfile.TemporaryDirectory() as tmp:
         async with predator() as op:
-            return await observe(Path(tmp), op, touch.key_path(), "physical")
+            return await experiment(Path(tmp), op, touch.key_path(), "physical")
 
 
 if __name__ == "__main__":

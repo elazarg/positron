@@ -59,7 +59,8 @@ The [physical Predator](bench/results/WIFI-INIT.md#eight-objects-on-one-associat
 confirmed generation 13 and all 47 cached firmware blocks on this build.
 The physical ThinkPad boot remains untested. A [wired mouse check](bench/results/X86-BLE.md#missed-wired-mouse-on-the-station)
 found a connected low-speed device on port 5 while the driver had
-stopped on port 7.
+stopped on port 7. A [temporary driver test](bench/results/X86-BLE.md#logitech-on-the-disabled-port)
+identified the Logitech on port 5 and released its slot.
 
 ## Start with a note
 
