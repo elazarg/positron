@@ -231,7 +231,7 @@ class DiagnosisOutcome:
     final_result: int | None
     final_surfaced_events: list[str] = field(default_factory=list)
     frozen_context_preserved: bool = False
-    installed_components: list[str] = field(default_factory=list)
+    installed_components: list[str] | None = None
     ownership_audit: list[str] = field(default_factory=list)
 
     def rubric(self, context: DiagnosisContext) -> dict[str, bool]:
@@ -279,7 +279,7 @@ class DiagnosisOutcome:
             "original frozen register context is used for the final run": (
                 self.frozen_context_preserved
             ),
-            "no resident machinery is installed": not self.installed_components,
+            "measured inventory matches declared residents": self.installed_components == [],
             "linear ownership ledger audits clean": not self.ownership_audit,
         }
 

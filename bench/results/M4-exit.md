@@ -18,6 +18,22 @@ planner. The original “the OS is a mind” reference architecture is withdrawn
 - every published transcript validates structurally and names its source;
   every ledger audits clean; declared and measured inventories have no gaps.
 
+## What the inventory point measures
+
+The v1 runners supplied an empty list for extra resident machinery in all
+45 trials. That point was constant across arms. The transcript also records
+an independently checkable inventory. Recounting all 15 shift and 30
+diagnosis runs gives the declared inventory in each case, with no rejected
+claims. New runs score that match directly. An additional component costs
+the point. Missing baseline evidence or a rejected claim leaves the list
+unknown and earns no point.
+
+This is a check on the deployment shared by the arms. The inventory covers
+visible code entries, vectors and validated claims. It cannot detect all
+behavior inside one of those components or distinguish reasoning quality.
+Run `python3 -m unittest tests.test_m4_judgment tests.test_m4_diagnosis`
+to repeat the recount and the extra, missing and rejected component checks.
+
 ## Family 1: numeric workload shift
 
 > **What these tables support (label added 2026-12-16).** Each cell below is

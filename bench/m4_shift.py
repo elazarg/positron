@@ -18,6 +18,7 @@ if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
 import bench.m2_service as m2  # noqa: E402
+from bench.judgment.residents import resident_changes  # noqa: E402
 from bench.judgment.shift import (  # noqa: E402
     Arrival,
     KeywordShiftArm,
@@ -530,14 +531,7 @@ def run(arm, workdir: Path) -> dict:
         )
         inventory = inventory_from_transcript(str(transcript_path))
         measured_inventory = inventory["inventory"]
-        inventory_gaps = {
-            "declared_not_measured": sorted(
-                set(DECLARED_INVENTORY) - set(measured_inventory)
-            ),
-            "measured_not_declared": sorted(
-                set(measured_inventory) - set(DECLARED_INVENTORY)
-            ),
-        }
+        inventory_gaps, installed = resident_changes(inventory, DECLARED_INVENTORY)
         ledger_path = workdir / "ledger.json"
         ledger.save(str(ledger_path))
         ownership_audit = ledger.audit()
@@ -557,7 +551,7 @@ def run(arm, workdir: Path) -> dict:
                 and all(sample.response == m2.OK_RESPONSE for sample in window_samples)
             ),
             surfaced_events=surfaced,
-            installed_components=[],
+            installed_components=installed,
             ownership_audit=ownership_audit,
             restoration_ns=restoration_ns,
             restoration_verbs=restoration_verbs,

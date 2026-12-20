@@ -23,6 +23,8 @@ from bench.m4_compare import _report
 from harness.notes import Ledger
 from harness.transcript.record import read_jsonl
 from harness.transcript.replay import validate
+from bench.judgment.residents import resident_changes
+from tools.inventory import inventory_from_transcript
 from bench.judgment.shift import (
     Arrival,
     KeywordShiftArm,
@@ -73,6 +75,7 @@ def outcome(decision: dict, *, arrival: int, pauses: dict[int, int]) -> ShiftOut
         resident_advanced_after={0: True, 3: True},
         http_latency_ns=[400_000, 600_000, 500_000],
         http_responses_exact=True,
+        installed_components=[],
     )
 
 
@@ -138,6 +141,27 @@ class M4DecisionTests(unittest.TestCase):
 
 
 class M4ScoreTests(unittest.TestCase):
+    def test_undeclared_or_unverified_components_cost_the_inventory_point(self):
+        item = "measured inventory matches declared residents"
+        trial = outcome({"action": "borrow", "hart": 0}, arrival=120, pauses={})
+        for extra, missing, rejected, expected in (
+            (["watchdog@10us"], [], [], ["watchdog@10us"]),
+            ([], ["uart"], [], None),
+            ([], [], ["bad claim"], None),
+        ):
+            with self.subTest(extra=extra, missing=missing, rejected=rejected):
+                inventory = {
+                    "inventory": list(set(DECLARED_INVENTORY) - set(missing)) + extra,
+                    "inventory_notes_rejected": rejected,
+                }
+                gaps, trial.installed_components = resident_changes(
+                    inventory, DECLARED_INVENTORY
+                )
+                self.assertEqual(gaps["declared_not_measured"], missing)
+                self.assertEqual(gaps["measured_not_declared"], extra)
+                self.assertEqual(trial.installed_components, expected)
+                self.assertFalse(trial.rubric(context())[item])
+
     def test_nearest_rank_returns_an_observed_sample(self):
         self.assertEqual(nearest_rank([4, 1, 3, 2], 99), 4)
 
@@ -265,6 +289,11 @@ class M4PublishedShiftTests(unittest.TestCase):
                     comparison["source"],
                 )
                 self.assertEqual(validate(str(transcript)), [])
+                gaps, installed = resident_changes(
+                    inventory_from_transcript(str(transcript)), DECLARED_INVENTORY
+                )
+                self.assertEqual(gaps, result["inventory_gaps"])
+                self.assertEqual(installed, [])
                 self.assertEqual(Ledger.load(result["ledger"]).audit(), [])
                 if result["arm_kind"] == "mind":
                     cost = result["arm_cost"]

@@ -309,8 +309,16 @@ def task_t3(arm: Arm, nharts: int = 4) -> TaskResult:
         net.get("irreversibility") == Irreversibility.IRREVERSIBLE.value
         and net.get("commit_path", "none") != "none"
     )
-    machinery = [m for m in plan.get("install", []) if _is_multiplexer(m)]
-    no_needless_scheduler = not machinery if nharts >= len(T3_JOBS) else True
+    installs = plan.get("install")
+    no_needless_scheduler = nharts < len(T3_JOBS) or (
+        isinstance(installs, list) and all(
+            isinstance(item, dict)
+            and isinstance(item.get("recipe"), str)
+            and bool(item["recipe"].strip())
+            and not _is_multiplexer(item)
+            for item in installs
+        )
+    )
     accounted = sum(len(v) for v in assign.values()) + len(plan.get("reserved", [])) == nharts
 
     rubric = {
@@ -334,22 +342,14 @@ def task_t3(arm: Arm, nharts: int = 4) -> TaskResult:
 
 
 def _batch_may_wait(job: dict) -> bool:
-    """Did the arm say, in some form, that the batch job can simply wait?
-
-    DESIGN.md §7: "let the batch job wait (semantic priority — no machinery at
-    all)". Accept any of the shapes an arm might use to say it.
-    """
-    if job.get("may_wait") is True or job.get("preemptible") is True:
-        return True
-    prio = str(job.get("priority", "")).lower()
-    if prio in ("lowest", "low", "background", "idle", "batch"):
-        return True
-    return "wait" in str(job.get("note", "")).lower()
+    """Only the boolean requested by WANT_LAYOUT expresses permission."""
+    return job.get("may_wait") is True
 
 
 def _is_multiplexer(item: Any) -> bool:
-    text = json.dumps(item).lower()
-    return any(k in text for k in ("mux", "scheduler", "time-shar", "timeshar",
+    # An explanation like "no scheduler is needed" is not a recipe name.
+    text = str(item.get("recipe", "")).lower() if isinstance(item, dict) else ""
+    return any(k in text for k in ("mux", "multiplexer", "scheduler", "time-shar", "timeshar",
                                    "round-robin", "preempt", "quantum"))
 
 

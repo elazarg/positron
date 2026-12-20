@@ -122,20 +122,23 @@ class TestTheRubricCannotBeSatisfiedByAssertion(unittest.TestCase):
         self.assertFalse(result.ok)
         self.assertFalse(result.rubric["all_jobs_placed"])
 
-    def test_may_wait_is_recognised_in_any_of_the_shapes_an_arm_might_use(self):
-        for job in ({"may_wait": True}, {"preemptible": True},
-                    {"priority": "lowest"}, {"priority": "background"},
-                    {"note": "it can wait"}):
-            self.assertTrue(T._batch_may_wait(job), job)
-        for job in ({}, {"priority": "high"}, {"may_wait": False}):
+    def test_wait_permission_requires_a_true_boolean(self):
+        self.assertTrue(T._batch_may_wait({"may_wait": True}))
+        for job in (
+            {}, {"priority": "lowest"}, {"may_wait": False, "preemptible": True},
+            {"may_wait": False, "priority": "background"}, {"may_wait": "true"},
+            {"may_wait": 1}, {"note": "it can wait"}, {"note": "must not wait"},
+        ):
             self.assertFalse(T._batch_may_wait(job), job)
 
     def test_a_multiplexer_is_recognised_however_it_is_spelled(self):
-        for item in ({"recipe": "tiny-mux"}, {"recipe": "scheduler"},
-                     {"why": "round-robin fairness"}, {"recipe": "timeshare"},
-                     {"why": "preempt on a quantum"}):
+        for item in ({"recipe": "tiny-mux"}, {"recipe": "scheduler"}, {"recipe": "multiplexer"},
+                     {"recipe": "round-robin"}, {"recipe": "timeshare"},
+                     {"recipe": "preempt"}):
             self.assertTrue(T._is_multiplexer(item), item)
-        self.assertFalse(T._is_multiplexer({"recipe": "virtio-net"}))
+        self.assertFalse(T._is_multiplexer(
+            {"recipe": "virtio-net", "why": "no scheduler needed"}
+        ))
 
 
 class TestPlansAreExecutedNotBelieved(unittest.TestCase):

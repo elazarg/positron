@@ -16,6 +16,7 @@ if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
 import bench.m2_service as m2  # noqa: E402
+from bench.judgment.residents import resident_changes  # noqa: E402
 from bench.judgment.diagnosis import (  # noqa: E402
     AdjacentDiagnosisArm,
     CandidateProbe,
@@ -311,14 +312,7 @@ def run(arm, workdir: Path, *, target_candidate: str) -> dict:
         _inventory_notes(transcript, image, epc)
         inventory = inventory_from_transcript(str(transcript_path))
         measured_inventory = inventory["inventory"]
-        inventory_gaps = {
-            "declared_not_measured": sorted(
-                set(DECLARED_INVENTORY) - set(measured_inventory)
-            ),
-            "measured_not_declared": sorted(
-                set(measured_inventory) - set(DECLARED_INVENTORY)
-            ),
-        }
+        inventory_gaps, installed = resident_changes(inventory, DECLARED_INVENTORY)
         outcome = DiagnosisOutcome(
             decision=decision,
             decision_ns=decision_ns,
@@ -326,7 +320,7 @@ def run(arm, workdir: Path, *, target_candidate: str) -> dict:
             final_result=final_result,
             final_surfaced_events=final_surfaced,
             frozen_context_preserved=frozen_context_preserved,
-            installed_components=[],
+            installed_components=installed,
             ownership_audit=ownership_audit,
         )
         result = {

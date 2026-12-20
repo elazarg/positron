@@ -25,6 +25,8 @@ from bench.m4_diagnosis_compare import _report, _tokens
 from harness.notes import Ledger
 from harness.transcript.record import read_jsonl
 from harness.transcript.replay import validate
+from bench.judgment.residents import resident_changes
+from tools.inventory import inventory_from_transcript
 
 needs_qemu = unittest.skipIf(
     os.environ.get("POSITRON_NO_QEMU"), "POSITRON_NO_QEMU is set"
@@ -111,6 +113,16 @@ class M4DiagnosisDecisionTests(unittest.TestCase):
 
 
 class M4DiagnosisScoreTests(unittest.TestCase):
+    def test_an_omitted_or_expanded_inventory_cannot_earn_the_point(self):
+        trial = DiagnosisOutcome(
+            decision={"action": "repair", "candidate": "c1"},
+            decision_ns=1, final_completed=True, final_result=22,
+        )
+        item = "measured inventory matches declared residents"
+        self.assertFalse(trial.rubric(context())[item])
+        trial.installed_components = ["code@0x90000000"]
+        self.assertFalse(trial.rubric(context())[item])
+
     def test_behavior_selected_repair_is_entirely_machine_green(self):
         ctx = context()
         score = DiagnosisOutcome(
@@ -119,6 +131,7 @@ class M4DiagnosisScoreTests(unittest.TestCase):
             final_completed=True,
             final_result=ctx.target_result,
             frozen_context_preserved=True,
+            installed_components=[],
         ).score(ctx)
         self.assertEqual(score["passed"], score["total"])
 
@@ -129,6 +142,7 @@ class M4DiagnosisScoreTests(unittest.TestCase):
             final_completed=True,
             final_result=11,
             frozen_context_preserved=True,
+            installed_components=[],
         ).score(context())
         self.assertTrue(score["rubric"]["final repair completes"])
         self.assertFalse(
@@ -163,6 +177,7 @@ class M4DiagnosisScoreTests(unittest.TestCase):
                     final_completed=True,
                     final_result=observed,
                     frozen_context_preserved=True,
+                    installed_components=[],
                 ).to_json(ctx),
             }
 
@@ -268,6 +283,11 @@ class M4PublishedDiagnosisTests(unittest.TestCase):
                 records = list(read_jsonl(str(transcript)))
                 self.assertEqual(records[0].args["git"], comparison["source"])
                 self.assertEqual(validate(str(transcript)), [])
+                gaps, installed = resident_changes(
+                    inventory_from_transcript(str(transcript)), DECLARED_INVENTORY
+                )
+                self.assertEqual(gaps, result["inventory_gaps"])
+                self.assertEqual(installed, [])
                 self.assertEqual(Ledger.load(result["ledger"]).audit(), [])
                 if result["arm_kind"] == "mind":
                     cost = result["arm_cost"]

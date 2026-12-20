@@ -70,6 +70,12 @@ no model, no reasoning and no understanding of anything, and it scores **7/7** �
 tying the mind arm on all three items this report previously argued were where "a
 script structurally cannot follow".
 
+The current T3 scorer requires the explicit boolean `may_wait: true` and
+examines recipe names in the installation list. A free-text remark such as
+"must not wait" used to earn the waiting point. The withdrawal still stands.
+`python3 -m unittest tests.test_judgment` checks negations and confirms that
+the keyword control still scores 7/7.
+
 The failure is in the task, not in the arms. `T3_JOBS` hands every arm
 pre-digested, machine-readable English — `"deadline": "none at all"`,
 `"effect": "packets leave the machine and cannot be recalled"` — and the rubric
