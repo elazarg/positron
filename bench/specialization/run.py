@@ -27,6 +27,7 @@ import signal
 import subprocess
 import sys
 import time
+import zlib
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -430,33 +431,44 @@ def cmd_simplicity(args) -> int:
 
     out = args.out.resolve()
     result = simplicity.measure(out / "instrumented")
-    (out / "simplicity.json").write_text(
-        json.dumps(result, indent=1, sort_keys=True) + "\n", encoding="utf-8"
-    )
+    with (out / "simplicity.json").open("x", encoding="utf-8") as output:
+        output.write(json.dumps(result, indent=1, sort_keys=True) + "\n")
     for arm, counts in result["counts"].items():
         print(arm, counts)
     return 0
+
+
+def _verified_simplicity(out: Path) -> dict:
+    from bench.specialization import simplicity
+
+    report = json.loads((out / "simplicity.json").read_bytes())
+    simplicity.verify_execution(out / "instrumented", report)
+    return report
 
 
 def cmd_score(args) -> int:
     out = args.out.resolve()
     trials = load_trials(out / "trials")
     simplicity_path = out / "simplicity.json"
-    counts = None
+    report = None
+    error = None
     if simplicity_path.exists():
-        counts = json.loads(simplicity_path.read_text(encoding="utf-8"))["counts"]
-    result = S.score(trials, counts)
-    (out / "score.json").write_text(
-        json.dumps(result, indent=1, sort_keys=True) + "\n", encoding="utf-8"
-    )
+        try:
+            report = _verified_simplicity(out)
+        except (ValueError, KeyError, TypeError, OSError, EOFError, zlib.error) as exc:
+            error = f"Cannot verify S2 translation inputs: {exc}"
+            print(error, file=sys.stderr)
+    result = S.score(trials, report["counts"] if report else None)
     text = tables(result) + "\n" + thread_table(trials)
-    if simplicity_path.exists():
-        text += "\n" + simplicity_tables(
-            json.loads(simplicity_path.read_text(encoding="utf-8")), result
-        )
-    (out / "tables.md").write_text(text, encoding="utf-8")
+    if report:
+        text += "\n" + simplicity_tables(report, result)
+    if not error and not any((out / name).exists() for name in ("score.json", "tables.md")):
+        with (out / "score.json").open("x", encoding="utf-8") as output:
+            output.write(json.dumps(result, indent=1, sort_keys=True) + "\n")
+        with (out / "tables.md").open("x", encoding="utf-8") as output:
+            output.write(text)
     print(text)
-    return 0
+    return 1 if error else 0
 
 
 def cmd_publish(args) -> int:
@@ -474,7 +486,9 @@ def cmd_publish(args) -> int:
     if manifest.get("rehearsal") or "finished_utc" not in manifest:
         print("refusing to publish a rehearsal or an unfinished run", file=sys.stderr)
         return 2
-    dest.mkdir(parents=True, exist_ok=True)
+    if (out / "simplicity.json").exists():
+        _verified_simplicity(out)
+    dest.mkdir(parents=True)
     for name in ("manifest.json", "score.json", "simplicity.json", "tables.md",
                  EXCLUSIONS):
         if (out / name).exists():
@@ -499,6 +513,9 @@ def cmd_publish(args) -> int:
         if source.exists():
             (dest / "instrumented" / name).mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source, dest / "instrumented" / name / "trial.json")
+            log = source.with_name("in_asm.log.gz")
+            if log.exists():
+                shutil.copyfile(log, dest / "instrumented" / name / log.name)
     if args.tuning:
         tuning = args.tuning.resolve()
         (dest / "calibration").mkdir(parents=True, exist_ok=True)

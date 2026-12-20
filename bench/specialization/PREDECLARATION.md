@@ -438,3 +438,12 @@ The cause of the slow first half of the run is recorded here too: until
 unpinned on the reserved CPUs, and 67 of the first 106 trials were invalid
 under the predeclared rule. From 13:16Z that work was confined to CPUs
 0-5,12,13.
+
+## Evidence note, 20 December 2026
+
+The address-and-privilege wording in the frozen S2 table was superseded
+before scoring by amendment 1, item 3 (`eea6c33`). The rule used for
+the published counts and their repetitions is one entry per address.
+The [report](../results/SPECIALIZATION-v1.md#raw-data) records which
+inputs were retained and how new runs can be checked. This note leaves
+the original text, decision rule and recorded verdict unchanged.

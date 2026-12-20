@@ -8,13 +8,18 @@ and the verdict is undetermined. No emulator runs here.
 from __future__ import annotations
 
 import copy
+import contextlib
 import gzip
+import hashlib
+import io
+import json
 import os
 import shutil
 import struct
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 
 from bench.specialization import run as R
 from bench.specialization import score as S
@@ -578,6 +583,90 @@ class TestSimplicityCounters(unittest.TestCase):
         self.assertEqual(summary["repository_modules"], [("bench/m2_service.py", 1000)])
         with self.assertRaises(RuntimeError):
             C.summarize_construction(probe | {"ok": False})
+
+
+class TestTranslationReceipt(unittest.TestCase):
+    block = b"----------------\nIN: \n0x00001000:  0001              nop\n\n"
+    service = (b"----------------\nIN: \n0x80000000:  00006297          auipc\n"
+               b"0x80000004:  8082              ret\n0x80000006:  0001              nop\n\n")
+
+    def setUp(self):
+        self.out = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.directory = self.out / "instrumented" / "instrumented-positron"
+        self.regions = [("reset ROM", 0x1000, 0x2000), ("gate", 0x80000000, 0x80000004),
+                        ("virtio-net", 0x80000004, 0x80000006), ("http", 0x80000006, 0x80000008)]
+        self.log = self.block + self.service + self.block
+        self.write_trial("positron", self.log)
+
+    def write_trial(self, arm, raw):
+        folder = self.out / "instrumented" / f"instrumented-{arm}"
+        folder.mkdir(parents=True, exist_ok=True)
+        workload = dict(requests=20, responses_exact=True, latency_ns=[1] * 20)
+        trial = dict(arm=arm, status="ok", phase="instrumented", first_reply_exact=True,
+                     host={"translation_log": True}, warmup=workload,
+                     workloads={"sequential": workload, "paced": workload},
+                     translation_receipt=dict(log_bytes=len(raw),
+                                              log_sha256="sha256:" + hashlib.sha256(raw).hexdigest()))
+        (folder / "trial.json").write_text(json.dumps(trial))
+        (folder / "in_asm.log.gz").write_bytes(gzip.compress(raw))
+        return folder
+
+    def test_whole_block_removed_after_runner_exit_is_detected(self):
+        result = C.recount("positron", self.directory, self.regions)
+        self.assertEqual((result["instructions"], result["executed_bytes"]), (4, 10))
+        self.assertEqual(result["requests_served"], 60)
+        (self.directory / "in_asm.log.gz").write_bytes(gzip.compress(self.block + self.service))
+        with self.assertRaisesRegex(ValueError, "differs from the trial"):
+            C.recount("positron", self.directory, self.regions)
+
+    def test_partial_or_empty_capture_fails_even_with_matching_digest(self):
+        for broken in (b"", self.log[:-1], self.log[:-18], self.block, self.service,
+                       self.log.replace(b"0001", b"00001"), self.log.replace(b"0x8", b"bad")):
+            with self.subTest(log=broken), self.assertRaises(ValueError):
+                self.write_trial("positron", broken)
+                C.recount("positron", self.directory, self.regions)
+
+    def test_incomplete_workload_does_not_claim_sixty_replies(self):
+        path = self.directory / "trial.json"
+        trial = json.loads(path.read_bytes())
+        trial["workloads"]["paced"]["latency_ns"].pop()
+        path.write_text(json.dumps(trial))
+        with self.assertRaisesRegex(ValueError, "paced"):
+            C.recount("positron", self.directory, self.regions)
+
+    def test_recount_after_publication_rejects_a_changed_count(self):
+        (self.out / "trials").mkdir()
+        (self.out / "manifest.json").write_text('{"finished_utc": "test"}')
+        report = {"counts": {}, "arms": {}}
+        for arm in ("positron", "linux", "linux-tuned"):
+            regions = self.regions if arm == "positron" else [
+                self.regions[0], ("kernel image", 0x80000000, 0x80000006), ("user: /server", 0x80000006, 0x80000008)]
+            folder = self.write_trial(arm, self.log)
+            measured = C.recount(arm, folder, regions)
+            counts = {"executed_bytes_machine": measured["executed_bytes"]}
+            report["arms"][arm] = {"executed": measured, "counts": counts}
+            report["counts"][arm] = counts
+        (self.out / "simplicity.json").write_text(json.dumps(report))
+        args = SimpleNamespace(out=self.out, dest=self.out / "published", tuning=None)
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(R.cmd_publish(args), 0)
+        self.assertEqual(R._verified_simplicity(args.dest), report)
+        report["counts"]["linux"]["executed_bytes_machine"] = 1
+        (args.dest / "simplicity.json").write_text(json.dumps(report))
+        with self.assertRaisesRegex(ValueError, "counts differ"):
+            R._verified_simplicity(args.dest)
+
+    def test_legacy_archive_is_not_rewritten_or_treated_as_a_recount(self):
+        old = C.REPO / "bench/results/specialization-v1"
+        shutil.copyfile(old / "simplicity.json", self.out / "simplicity.json")
+        recorded = self.out / "score.json"
+        recorded.write_bytes(b"historical")
+        with contextlib.redirect_stdout(io.StringIO()) as text, contextlib.redirect_stderr(io.StringIO()) as log:
+            self.assertEqual(R.cmd_score(SimpleNamespace(out=self.out)), 1)
+        self.assertIn("lacks retained translation inputs", log.getvalue())
+        self.assertIn("simplicity: **undetermined**", text.getvalue())
+        self.assertEqual(recorded.read_bytes(), b"historical")
+        self.assertFalse((self.out / "tables.md").exists())
 
 
 class FakeCable:

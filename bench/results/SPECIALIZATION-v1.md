@@ -437,10 +437,10 @@ python3 -m unittest tests.test_specialization
 
 `./positron bench specialization scored --out run/specialization-v1` is the
 same entry point. The scored run needs a host whose CPUs 6 to 11 are quiet;
-on a loaded host it waits and repeats, and can take hours. `score` can be
-rerun on the published records: copy `bench/results/specialization-v1` to a
-scratch directory and run the `score` step on it. The tuned arm's selection
-is `python3 -m bench.specialization.run tune --out run/tuning`.
+on a loaded host it waits and repeats, and can take hours. For a new run,
+`score` rechecks S2 from the compressed logs and prints its report again
+without overwriting a prior score. The tuned arm's selection is
+`python3 -m bench.specialization.run tune --out run/tuning`.
 
 ## Raw data
 
@@ -451,5 +451,22 @@ attempt under `trials/` with every latency sample and the host accounting,
 the full transcript, port log and console of block 0 as a worked example of
 each arm, the instrumented boots' records, the calibration boots, and the
 operator-silence boot. In two `verdict.json` files of block 0 the absolute
-path of the checkout was replaced by `.` after the run; rescoring the
-published records reproduces `score.json`.
+path of the checkout was replaced by `.` after the run.
+
+**20 December evidence note.** The historical instrumented runs retained
+the translation log sizes, hashes and aggregate counts. Their original
+`in_asm` logs were deleted after counting. Reusing those counts reproduces
+the recorded arithmetic, but S2 cannot be independently counted again.
+On this archive the current `score` command still reports overhead,
+marks simplicity undetermined and returns nonzero. The published result
+is unchanged. Address-only counting was fixed before scoring in amendment
+1.3 of the [predeclaration](../specialization/PREDECLARATION.md#amendments).
+
+New instrumented trials record the size and SHA-256 after QEMU exits.
+Each trial directory retains `in_asm.log.gz`. Recounting checks that the
+decompressed bytes match the trial, the last translation block is complete,
+reset and service code are present, and all three groups of 20 requests
+received exact replies. The measured address ranges accompany the counts.
+The tests include a lost final block, a torn block and an altered total.
+A log that already lost whole blocks before the first digest could still
+pass. Translation alone cannot establish instruction retirement.

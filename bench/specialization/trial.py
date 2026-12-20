@@ -688,6 +688,16 @@ def run_trial(
         ]
         if inexact:
             raise RuntimeError(f"responses were not byte-exact in {inexact}")
+        if phase == "instrumented":
+            # Record the producer's bytes after QEMU has stopped, before
+            # the parent compresses, measures or publishes the log.
+            log = Path(os.environ["POSITRON_SPEC_QEMU_LOG"])
+            with log.open("rb") as raw:
+                digest = hashlib.file_digest(raw, "sha256").hexdigest()
+            record["translation_receipt"] = {
+                "log_bytes": log.stat().st_size,
+                "log_sha256": "sha256:" + digest,
+            }
         record["status"] = "ok"
         record["failure"] = None
     except Exception as exc:  # recorded, never swallowed: the trial is failed

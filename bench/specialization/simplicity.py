@@ -25,10 +25,10 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import struct
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -102,10 +102,10 @@ def executed_instructions(lines) -> dict[int, int]:
         match = _INSTRUCTION.match(line)
         if match is None:
             continue
-        length = len(match.group(2)) // 2
-        if length not in (2, 4):
+        digits = len(match.group(2))
+        if digits not in (4, 8):
             raise ValueError(f"unexpected instruction width in {line!r}")
-        seen[int(match.group(1), 16)] = length
+        seen[int(match.group(1), 16)] = digits // 2
     return seen
 
 
@@ -368,14 +368,80 @@ def loaded_images(arm: str) -> list[dict]:
     return rows
 
 
+def _translation_lines(path: Path, receipt: dict):
+    """Read whole QEMU in_asm blocks and check the trial's pre-count digest."""
+    digest = hashlib.sha256()
+    size = 0
+    state = "separator"
+    with gzip.open(path, "rb") as log:
+        for raw in log:
+            size += len(raw)
+            digest.update(raw)
+            line = raw.decode("ascii", errors="replace")
+            if state == "separator" and line == "----------------\n":
+                state = "header"
+            elif state == "header" and line.startswith("IN:"):
+                state = "first"
+            elif state in ("first", "body") and _INSTRUCTION.match(line):
+                state = "body"
+                yield line
+            elif state == "body" and line == "\n":
+                state = "separator"
+            else:
+                raise ValueError(f"unexpected translation log format at byte {size}")
+    if not size or state != "separator":
+        raise ValueError("incomplete translation log")
+    if size != receipt["log_bytes"] or "sha256:" + digest.hexdigest() != receipt["log_sha256"]:
+        raise ValueError("translation log differs from the trial receipt")
+
+
+def recount(arm: str, directory: Path, regions: list) -> dict:
+    """Recompute address-only S2 from a completed instrumented trial."""
+    trial = json.loads((directory / "trial.json").read_bytes())
+    receipt = trial.get("translation_receipt")
+    if (trial.get("arm") != arm or trial.get("phase") != "instrumented"
+            or trial.get("status") != "ok" or trial.get("first_reply_exact") is not True
+            or trial.get("host", {}).get("translation_log") is not True or not receipt):
+        raise ValueError(f"missing completed {arm} translation recording or receipt")
+    requests = 0
+    for name, count in zip(("warmup", "sequential", "paced"), INSTRUMENTED_COUNTS, strict=True):
+        row = trial["warmup"] if name == "warmup" else trial["workloads"][name]
+        if row["requests"] != count or len(row["latency_ns"]) != count or row["responses_exact"] is not True:
+            raise ValueError(f"incomplete {arm} {name} workload")
+        requests += row["requests"]
+    seen = executed_instructions(_translation_lines(directory / "in_asm.log.gz", receipt))
+    result = classify_executed(seen, regions)
+    required = ("gate", "virtio-net", "http") if arm == "positron" else ("kernel image", "user: /server")
+    if not all(result["by_region"].get(name) for name in ("reset ROM", *required)):
+        raise ValueError(f"missing reset or service instructions for {arm}")
+    return {
+        **result, "regions": [list(region) for region in regions],
+        "log_bytes": receipt["log_bytes"], "log_sha256": receipt["log_sha256"],
+        "requests_served": requests,
+        "command_line": trial.get("linux", {}).get("command_line"),
+    }
+
+
+def verify_execution(workdir: Path, report: dict) -> None:
+    for arm in ("positron", "linux", "linux-tuned"):
+        stored = report["arms"][arm]
+        if "regions" not in stored["executed"]:
+            raise ValueError(f"{arm} lacks retained translation inputs")
+        measured = recount(arm, workdir / f"instrumented-{arm}", stored["executed"]["regions"])
+        if (measured != stored["executed"] or stored["counts"] != report["counts"][arm]
+                or measured["executed_bytes"] != stored["counts"]["executed_bytes_machine"]):
+            raise ValueError(f"{arm} translation counts differ on replay")
+
+
 def instrumented_boot(arm: str, workdir: Path, command_line: str | None) -> dict:
     """One boot of `arm` with the translation log on; returns executed bytes."""
-    workdir.mkdir(parents=True, exist_ok=True)
-    log = Path(tempfile.mkdtemp(prefix="spec-log-", dir=workdir)) / "in_asm.log"
+    directory = workdir.resolve() / f"instrumented-{arm}"
+    directory.mkdir(parents=True)
+    log = directory / "in_asm.log"
     argv = [
         "taskset", "-c", ARMS.CLIENT_CPUS, sys.executable, "-m",
         "bench.specialization.trial", "--arm", arm, "--workdir",
-        str(workdir / f"instrumented-{arm}"), "--phase", "instrumented",
+        str(directory), "--phase", "instrumented",
         "--no-wait", "--ready-timeout", "600",
         "--warmups", str(INSTRUMENTED_COUNTS[0]),
         "--sequential", str(INSTRUMENTED_COUNTS[1]),
@@ -387,25 +453,14 @@ def instrumented_boot(arm: str, workdir: Path, command_line: str | None) -> dict
         argv, cwd=REPO, env=os.environ | {"POSITRON_SPEC_QEMU_LOG": str(log)},
         capture_output=True, text=True, timeout=1200,
     )
-    trial = json.loads((workdir / f"instrumented-{arm}" / "trial.json").read_text())
+    trial = json.loads((directory / "trial.json").read_text())
     if completed.returncode != 0 or trial["status"] != "ok":
         raise RuntimeError(f"instrumented {arm} boot failed: {trial.get('failure')}")
-    digest = hashlib.sha256()
-    with log.open("rb") as handle:
-        for block in iter(lambda: handle.read(1 << 20), b""):
-            digest.update(block)
-    with log.open(encoding="ascii", errors="replace") as handle:
-        seen = executed_instructions(handle)
+    with log.open("rb") as source, gzip.open(directory / "in_asm.log.gz", "xb") as output:
+        shutil.copyfileobj(source, output)
     regions = positron_regions() if arm == "positron" else LINUX_REGIONS
-    result = classify_executed(seen, regions)
-    result |= {
-        "log_bytes": log.stat().st_size,
-        "log_sha256": "sha256:" + digest.hexdigest(),
-        "requests_served": sum(INSTRUMENTED_COUNTS),
-        "command_line": trial.get("linux", {}).get("command_line"),
-    }
+    result = recount(arm, directory, regions)
     log.unlink()
-    log.parent.rmdir()
     return result
 
 
@@ -466,7 +521,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     result = measure(args.workdir.resolve(), args.tuned_command_line)
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    with args.out.open("w", encoding="utf-8") as handle:
+    with args.out.open("x", encoding="utf-8") as handle:
         json.dump(result, handle, indent=1, sort_keys=True)
         handle.write("\n")
     for arm, counts in result["counts"].items():
