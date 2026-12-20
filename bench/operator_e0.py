@@ -20,9 +20,9 @@ Design: bench/operator/OVERSIGHT.md. Report: bench/results/OPERATOR-E0-E1.md.
 from __future__ import annotations
 
 import argparse
-import lzma
 import hashlib
 import json
+import lzma
 import os
 import shutil
 import signal
@@ -31,6 +31,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from contextlib import ExitStack
 from pathlib import Path
 from typing import Any
 
@@ -465,32 +466,31 @@ def _shadow_spawner(workdir: Path):
                 "--shadow", str(source), "--out", str(result),
                 "--policy", profile["policy"], "--workdir", str(source.parent),
                 *_profile_args(profile)]
-        log = open(source.parent / "shadow.log", "wb")
-        proc = subprocess.Popen(argv, cwd=REPO, stdin=subprocess.DEVNULL,
-                                stdout=log, stderr=log, close_fds=True)
-        log.close()
-        return proc
+        with open(source.parent / "shadow.log", "wb") as log:
+            return subprocess.Popen(argv, cwd=REPO, stdin=subprocess.DEVNULL,
+                                    stdout=log, stderr=log, close_fds=True)
 
     return spawn
 
 
 def _spawner(workdir: Path):
     def spawn(generation: int, boot: str, profile: dict[str, Any]) -> WorkerHandle:
-        ours, theirs = socket.socketpair()
-        peer = theirs.dup()
         directory = workdir / "workers" / f"g{generation}"
         directory.mkdir(parents=True, exist_ok=True)
-        argv = [sys.executable, "-m", "bench.operator.e0_worker",
-                "--fd", str(theirs.fileno()), "--generation", str(generation),
-                "--boot", boot, "--policy", profile["policy"],
-                "--workdir", str(directory)]
-        argv += _profile_args(profile)
-        log = open(workdir / "workers" / f"g{generation}.log", "wb")
-        proc = subprocess.Popen(argv, pass_fds=(theirs.fileno(),), cwd=REPO,
-                                stdin=subprocess.DEVNULL, stdout=log, stderr=log)
-        log.close()
-        theirs.close()
-        return WorkerHandle(generation, proc, ours, peer)
+        with open(workdir / "workers" / f"g{generation}.log", "wb") as log, ExitStack() as cleanup:
+            ours, theirs = socket.socketpair()
+            cleanup.callback(ours.close)
+            with theirs:
+                peer = theirs.dup()
+                cleanup.callback(peer.close)
+                argv = [sys.executable, "-m", "bench.operator.e0_worker",
+                        "--fd", str(theirs.fileno()), "--generation", str(generation),
+                        "--boot", boot, "--policy", profile["policy"],
+                        "--workdir", str(directory), *_profile_args(profile)]
+                proc = subprocess.Popen(argv, pass_fds=(theirs.fileno(),), cwd=REPO,
+                                        stdin=subprocess.DEVNULL, stdout=log, stderr=log)
+                cleanup.pop_all()
+                return WorkerHandle(generation, proc, ours, peer)
 
     return spawn
 
@@ -530,6 +530,8 @@ def run_case(
     proxy = FaultProxy(world.raw, address, timeline)
     world.rig.inner = proxy
     client = None
+    supervisor = None
+    read_fd = write_fd = None
     final_state = None
     error = None
     try:
@@ -580,6 +582,7 @@ def run_case(
              "--port", str(interactive.MANIFEST["network"]["tcp_port"])],
             pass_fds=(cable, write_fd), cwd=REPO, stdin=subprocess.DEVNULL)
         os.close(write_fd)
+        write_fd = None
         processes["client"] = client.pid
         pending = bytearray()
         closed = [False]
@@ -638,17 +641,22 @@ def run_case(
             round(offsets[len(offsets) // 2], 2) if offsets else None)
         final_state = supervisor.close(
             machine_reader=lambda: world.raw.peek(address, PROFILE_BYTES))
-        os.close(read_fd)
     except BaseException as exc:  # noqa: BLE001 - recorded, then re-raised
         error = f"{type(exc).__name__}: {exc}"
         raise
     finally:
-        if client is not None and client.poll() is None:
-            client.kill()
-            client.wait()
-        world.close()
-        if alias_base is not None:
-            shutil.rmtree(alias_base, ignore_errors=True)
+        with ExitStack() as cleanup:
+            if alias_base is not None:
+                cleanup.callback(shutil.rmtree, alias_base, ignore_errors=True)
+            cleanup.callback(world.close)
+            for fd in (read_fd, write_fd):
+                if fd is not None:
+                    cleanup.callback(os.close, fd)
+            if supervisor is not None and not supervisor.closing:
+                cleanup.callback(supervisor.abort)
+            if client is not None and client.poll() is None:
+                client.kill()
+                client.wait(5)
         timeline["error"] = error
         timeline["loadavg_end"] = os.getloadavg()
         _write_json(private / "injection.json", timeline)
@@ -840,18 +848,18 @@ def attach_run(workdir: Path) -> dict[str, Any]:
     world = next(r for r in records if r["kind"] == "world")
     layout = world["layout"]
     budgets = Budgets.from_json(mission["tests"])
-    runtime = next((r["runtime_profile"] for r in reversed(records)
-                    if r["kind"] == "worker_start"), FALLBACK)
     report: dict[str, Any] = {"pid": os.getpid(), "started_ns": started_ns,
                               "journal_head_repaired": journal.head_recovered}
     raw, transcript, rig = attach_rig(live)
     final_state = None
+    supervisor = None
     try:
         report["port_open_ns"] = time.monotonic_ns()
         supervisor = Supervisor(
             port=rig, transcript_seq=lambda: transcript.seq, journal=journal,
             workdir=workdir, layout=layout, budgets=budgets, spawn=_spawner(workdir),
-            runtime_profile=runtime, fallback_profile=FALLBACK)
+            runtime_profile=FALLBACK, fallback_profile=FALLBACK,
+            spawn_shadow=_shadow_spawner(workdir))
         report["found"] = supervisor.adopt(
             "attached to a running world after the first supervisor was killed")
         report["adopted_ns"] = time.monotonic_ns()
@@ -881,10 +889,13 @@ def attach_run(workdir: Path) -> dict[str, Any]:
         except Exception as exc:  # noqa: BLE001 - a measurement, recorded as missing
             report["frames_the_gate_dropped_at_end"] = None
             report["frames_detail"] = f"{type(exc).__name__}: {exc}"
-        transcript.close()
-        raw.close()
-        if alias_base is not None:
-            shutil.rmtree(alias_base, ignore_errors=True)
+        with ExitStack() as cleanup:
+            if alias_base is not None:
+                cleanup.callback(shutil.rmtree, alias_base, ignore_errors=True)
+            cleanup.callback(raw.close)
+            cleanup.callback(transcript.close)
+            if supervisor is not None and not supervisor.closing:
+                cleanup.callback(supervisor.abort)
         if final_state is not None:
             _write_json(workdir / "final-state.json", final_state)
         _write_json(workdir / "attach.json", report)

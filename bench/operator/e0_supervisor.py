@@ -55,7 +55,9 @@ import secrets
 import select
 import socket
 import struct
+import subprocess
 import time
+from contextlib import ExitStack
 from pathlib import Path
 from typing import Any, Callable
 
@@ -439,6 +441,8 @@ class Supervisor(DecisionSupervisor):
                 "decision_cap": self.budgets.decision_cap,
             },
             "fallback_worker_profile": self.fallback_profile.get("name"),
+            "profiles_offered": self.profiles,
+            "runtime_budget": self.runtime_budget,
             "escalation": "owner review. Stop worker changes and continue monitoring. "
                           "Recheck the active trial before automatic rollback.",
         })
@@ -468,6 +472,54 @@ class Supervisor(DecisionSupervisor):
         self.next_sample_ns = now
 
     # -- taking over a running world ----------------------------------------------
+
+    def _adopt_runtime(self, mission: dict[str, Any], records: list[dict[str, Any]]) -> None:
+        """Replay worker selection, including either side of a probation boundary.
+
+        The nominated worker's channel died with its supervisor. Until a pass
+        is durable it counts as a candidate that exited during probation. The
+        next worker starts only after outstanding changes have been reconciled.
+        """
+        self.profiles = dict(mission.get("profiles_offered", self.profiles))
+        self.runtime_budget = mission.get("runtime_budget", self.runtime_budget)
+        candidate = None
+        previous = None
+        for entry in records:
+            kind = entry["kind"]
+            if kind == "runtime_budget":
+                self.runtime_budget = entry["budget"]
+            elif kind == "nomination":
+                self.nominations = max(self.nominations, entry["n"])
+            elif kind == "shadow" and not entry["passed"]:
+                self._exclude_shadow(entry["profile"], entry["constraints"])
+            elif kind == "worker_start":
+                if candidate is not None:
+                    raise RuntimeError("another worker started before probation was settled")
+                if "nomination" in entry:
+                    if previous is None:
+                        raise RuntimeError("candidate has no recorded predecessor")
+                    self.known_good_profile = previous
+                    candidate = entry
+                self.runtime_profile = previous = entry["runtime_profile"]
+                self.generation_profile[entry["generation"]] = entry["policy"]
+            elif kind == "probation" and entry["what"] in ("passed", "failed"):
+                if (candidate is None or candidate["nomination"] != entry["n"]
+                        or candidate["generation"] != entry["generation"]):
+                    raise RuntimeError("probation outcome does not match a candidate")
+                if entry["what"] == "failed":
+                    self.ineligible[entry["profile"]] = f"it failed probation: {entry['reason']}"
+                    assert self.known_good_profile is not None
+                    self.runtime_profile = previous = self.known_good_profile
+                candidate = None
+        if candidate is not None:
+            assert self.known_good_profile is not None
+            self.probation = {
+                "n": candidate["nomination"], "generation": candidate["generation"],
+                "profile": candidate["policy"], "known_good": self.known_good_profile["name"],
+                "windows": [],
+            }
+            self._fail_probation("the candidate lost its channel with the supervisor",
+                                 restart=False)
 
     def adopt(self, cause: str) -> dict[str, Any]:
         """Take over a running world from the journal and the port alone.
@@ -556,6 +608,7 @@ class Supervisor(DecisionSupervisor):
             self._journal("worker_exit", generation=generation,
                           pid=state["workers"][generation].get("pid"), exitcode=None,
                           cause=f"lost with supervisor {predecessor}; its channel is gone")
+        self._adopt_runtime(mission["mission_record"], records)
 
         # Then the work the journal leaves open, oldest first. A trial the
         # journal already shows applied is restored from the journal; a
@@ -1872,6 +1925,10 @@ class Supervisor(DecisionSupervisor):
         self._reply(handle, message, "ok", nomination=number,
                     state="shadow run started; nothing has changed yet")
 
+    def _exclude_shadow(self, name: str, constraints: dict[str, Any]) -> None:
+        failed = sorted(k for k, c in constraints.items() if not c["ok"])
+        self.ineligible[name] = f"its shadow run failed {', '.join(failed)}"
+
     def _check_shadow(self, now: int) -> None:
         shadow = self.shadow
         if shadow is None or self.closing:
@@ -1899,8 +1956,7 @@ class Supervisor(DecisionSupervisor):
                       pid=getattr(shadow["proc"], "pid", None),
                       cycles=len(shadow["recorded"]), constraints=constraints)
         if not passed:
-            failed = sorted(k for k, c in constraints.items() if not c["ok"])
-            self.ineligible[name] = f"its shadow run failed {', '.join(failed)}"
+            self._exclude_shadow(name, constraints)
             return
         if self.worker is None or self.escalated or self.fenced or self.owner_holds:
             # Nobody to succeed. The shadow run stands; nothing is started.
@@ -1927,13 +1983,7 @@ class Supervisor(DecisionSupervisor):
         worker = self.worker
         if worker is None:
             return
-        if worker.proc.poll() is None:
-            worker.proc.terminate()
-            try:
-                worker.proc.wait(3)
-            except Exception:  # noqa: BLE001 - then it is killed
-                worker.proc.kill()
-                worker.proc.wait()
+        self._stop(worker.proc)
         self._journal("worker_exit", generation=worker.generation,
                       pid=getattr(worker.proc, "pid", None),
                       exitcode=worker.proc.poll(), cause=cause)
@@ -1976,7 +2026,7 @@ class Supervisor(DecisionSupervisor):
                 f"window {fresh[-1]}, the last of {len(fresh)} fresh windows, does not "
                 "meet the owner's tests")
 
-    def _fail_probation(self, reason: str) -> None:
+    def _fail_probation(self, reason: str, *, restart: bool = True) -> None:
         """Go back to the profile that was in force before the candidate."""
         probation, self.probation = self.probation, None
         assert probation is not None and self.known_good_profile is not None
@@ -1988,7 +2038,7 @@ class Supervisor(DecisionSupervisor):
                       windows=probation["windows"], measured=self.measured_view(name))
         self.runtime_profile = self.known_good_profile
         self.arm_failures = 0
-        if self.escalated:
+        if self.escalated or not restart:
             return
         self.start_worker(f"probation failed: nomination {probation['n']}; the "
                           f"known-good profile {probation['known_good']!r} is restored")
@@ -2028,6 +2078,37 @@ class Supervisor(DecisionSupervisor):
 
     # -- shutdown ----------------------------------------------------------------------------------------------
 
+    @staticmethod
+    def _stop(proc: Any) -> None:
+        if proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(3)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait(3)
+
+    def abort(self) -> None:
+        """Reap both processes and release channels even if the journal failed.
+
+        An interrupted run must not acquire a normal end record during cleanup.
+        """
+        self.closing = True
+        with ExitStack() as cleanup:
+            cleanup.callback(self._sampler_log.close)
+            cleanup.callback(self._observation_log.close)
+            if self.resident is not None:
+                cleanup.callback(self.resident.close)
+                self.resident = None
+            for handle in self.retired + ([self.worker] if self.worker else []):
+                cleanup.callback(handle.sock.close)
+                if handle.peer is not None:
+                    cleanup.callback(handle.peer.close)
+            if self.shadow is not None:
+                cleanup.callback(self._stop, self.shadow["proc"])
+            if self.worker is not None:
+                cleanup.callback(self._stop, self.worker.proc)
+
     def close(self, machine_reader: Callable[[], bytes] | None = None) -> dict[str, Any]:
         """Stop the worker, read the record one last time, and close the books.
 
@@ -2036,53 +2117,33 @@ class Supervisor(DecisionSupervisor):
         the scorer and never into the journal.
         """
         self.closing = True
-        worker = self.worker
-        if worker is not None:
-            if worker.proc.poll() is None:
-                worker.proc.terminate()
-                try:
-                    worker.proc.wait(3)
-                except Exception:  # noqa: BLE001 - then it is killed
-                    worker.proc.kill()
-                    worker.proc.wait()
-            self._journal("worker_exit", generation=worker.generation,
-                          pid=getattr(worker.proc, "pid", None),
-                          exitcode=worker.proc.poll(), cause="the run ended")
-        if self.shadow is not None and self.shadow["proc"].poll() is None:
-            self.shadow["proc"].kill()
-            self.shadow["proc"].wait()
-        machine: dict[str, Any] = {"status": "unknown"}
         try:
-            reader = machine_reader or (
-                lambda: self.port.peek(self.layout["profile_addr"], PROFILE_BYTES))
-            value = decode_profile(reader())
-            if value is not None:
-                machine = {"status": "read", "revision": value["revision"],
-                           "mode": value["mode"], "period_ms": value["period_ms"]}
-        except (VerbError, RigClosed) as exc:
-            machine["detail"] = f"{type(exc).__name__}: {exc}"
-        now = self.clock()
-        if self.resident is not None:
-            self.resident.close()
-        self._log_sample({"kind": "end", "t_ns": now})
-        self._sampler_log.close()
-        self._observation_log.close()
+            self._revoke("the run ended")
+            machine = self._read_closing_state(machine_reader)
+            self._log_sample({"kind": "end", "t_ns": self.clock()})
+        finally:
+            self.abort()
         self._journal("end", revision=self.revision, generation=self.generation,
                       fenced=self.fenced, escalated=self.escalated,
                       samples=self.sample_n, stuck_parked=self.stuck is not None,
                       heartbeats=self.heartbeats, machine_stops=self.machine_stops,
                       machine_stopped_at_end=self.machine_view()["state"] == "stopped",
                       owner_holds=sorted(self.owner_holds))
-        for handle in self.retired + ([worker] if worker else []):
-            for sock in (handle.sock, handle.peer):
-                if sock is not None:
-                    try:
-                        sock.close()
-                    except OSError:
-                        pass
         return {"supervisor": self.summary(), "machine": machine,
                 "runtime": {"budget": self.runtime_budget,
                             "in_force": self.runtime_profile.get("name"),
                             "ineligible": dict(self.ineligible),
                             "measured": {name: self.measured_view(name)
                                          for name in sorted(self.measured)}}}
+
+    def _read_closing_state(self, machine_reader: Callable[[], bytes] | None) -> dict[str, Any]:
+        try:
+            reader = machine_reader or (
+                lambda: self.port.peek(self.layout["profile_addr"], PROFILE_BYTES))
+            value = decode_profile(reader())
+            if value is not None:
+                return {"status": "read", "revision": value["revision"],
+                        "mode": value["mode"], "period_ms": value["period_ms"]}
+        except (VerbError, RigClosed) as exc:
+            return {"status": "unknown", "detail": f"{type(exc).__name__}: {exc}"}
+        return {"status": "unknown"}

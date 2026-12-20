@@ -399,6 +399,18 @@ journal leaves open by reading the profile record, and starts a fresh
 worker. A read that does not match what the journal implies fences further
 changes.
 
+The successor also restores the offered profiles, current budget, nomination
+number and exclusions from failed shadow runs and probations. A nominated
+worker whose channel dies before a durable pass has failed probation, even
+if the supervisor died between recording the worker start and recording the
+start of probation. The previous profile returns after reconciliation. Past
+resource measurements stay in the old records. An interrupted run stops
+the worker and shadow without writing a normal end record.
+
+`python3 -m unittest tests.test_operator_e0.ProfileChangeTests` exercises
+those cuts on a fake port, including a second takeover after rejection.
+The published QEMU attach trials did not interrupt a probation.
+
 What cannot be known afterwards is listed in `supervisor-loss.json`: what
 the machine did between the two supervisors, the contents of frames the
 gate dropped, and whether the dead supervisor's last command arrived, except

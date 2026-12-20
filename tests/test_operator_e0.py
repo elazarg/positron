@@ -19,6 +19,7 @@ import time
 import unittest
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 from bench import operator_e0
 from bench.operator import e0_protocol as protocol
@@ -1776,6 +1777,80 @@ class ProfileChangeTests(Case):
 
     # -- probation --------------------------------------------------------------------------
 
+    def resume(self, first: Bench) -> Successor:
+        second = Successor(first, self.dir)
+        self.addCleanup(second.shut)
+        second.sup.spawn_shadow = self.shadow
+        self.assertIsNone(second.sup.worker)  # adoption never starts an early replacement
+        second.sup.start_worker("supervisor attached")
+        return second
+
+    def test_lost_candidate_reverts_before_any_new_window_can_promote_it(self) -> None:
+        first = self.bench(runtime_budget=operator_e0.BUDGET_WIDE)
+        first.sup.set_runtime_budget(TIGHT, "owner")
+        self.on_probation(first)
+        second = self.resume(first)
+        self.assertEqual(second.sup.runtime_budget, TIGHT)
+        self.assertEqual(second.sup.profiles, {"wide": WIDE, "narrow": NARROW})
+        self.assertEqual(second.last("probation")["what"], "failed")
+        self.assertEqual(second.last("worker_start")["policy"], "wide")
+        self.assertIn("ruled out", self.nominate(second)["reason"])
+        self.assertEqual(second.last("nomination")["n"], 2)
+        self.assertEqual(e0_score.known_good_recovery(second.journal.records)["outcome"],
+                         e0_score.PASS)
+        third = self.resume(second)
+        self.assertEqual(third.last("worker_start")["policy"], "wide")
+        self.assertIn("ruled out", self.nominate(third)["reason"])
+        self.assertEqual(third.last("nomination")["n"], 3)
+        self.assertEqual(self.shadow.calls, ["narrow"])
+
+    def test_loss_between_worker_start_and_probation_start(self) -> None:
+        first = self.bench()
+        append = first.journal.append
+
+        def cut(kind, **fields):
+            if kind == "probation":
+                raise Died
+            return append(kind, **fields)
+
+        with mock.patch.object(first.journal, "append", cut), self.assertRaises(Died):
+            self.on_probation(first)
+        self.assertEqual(first.last("worker_start")["policy"], "narrow")
+        second = self.resume(first)
+        self.assertEqual(second.last("worker_start")["policy"], "wide")
+        self.assertIn("ruled out", self.nominate(second)["reason"])
+
+    def test_loss_after_failure_before_predecessor_restart(self) -> None:
+        first = self.bench()
+        self.on_probation(first)
+        first.sup.worker.proc.kill()
+        with mock.patch.object(first.sup, "start_worker", side_effect=Died), self.assertRaises(Died):
+            first.advance(0.1)
+        self.assertEqual(first.last("probation")["what"], "failed")
+        second = self.resume(first)
+        self.assertEqual(second.last("worker_start")["policy"], "wide")
+        self.assertIn("ruled out", self.nominate(second)["reason"])
+
+    def test_takeover_preserves_a_failed_shadow(self) -> None:
+        first = self.bench(shadow=FakeShadow(write=False))
+        self.nominate(first)
+        first.advance(0.1)
+        second = self.resume(first)
+        self.assertIn("shadow run failed", self.nominate(second)["reason"])
+        self.assertEqual(self.shadow.calls, ["narrow"])
+
+    def test_interruption_cleans_up_both_workers_without_a_normal_end(self) -> None:
+        first = self.bench(shadow=FakeShadow(finish=False))
+        self.nominate(first)
+        handle = first.sup.worker
+        with mock.patch.object(first.journal, "append", side_effect=OSError), self.assertRaises(OSError):
+            first.sup.close()
+        self.assertIsNotNone(handle.proc.poll())
+        self.assertIsNotNone(self.shadow.procs[0].poll())
+        self.assertEqual(handle.sock.fileno(), -1)
+        self.assertTrue(first.sup._sampler_log.closed)
+        self.assertNotIn("end", first.kinds())
+
     def test_probation_passes_on_fresh_windows_that_pass(self) -> None:
         bench = self.bench(profile=LIVE)
         self.on_probation(bench)
@@ -1790,6 +1865,9 @@ class ProfileChangeTests(Case):
         self.assertEqual((passed["what"], passed["windows"]), ("passed", [first, first + 1]))
         self.assertIsNone(bench.sup.probation)
         self.assertEqual(bench.sup.runtime_profile["name"], "narrow")
+        second = self.resume(bench)
+        self.assertEqual(second.last("worker_start")["policy"], "narrow")
+        self.assertNotIn("narrow", second.sup.ineligible)
 
     def test_counterexample_a_candidate_that_exits_gives_way_to_the_known_good(self) -> None:
         bench = self.bench()
