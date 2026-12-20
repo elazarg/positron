@@ -1,8 +1,10 @@
 """No executable, weights or external service required to check the benchmark."""
 
 import copy
+import json
 import unittest
 from contextlib import closing
+from pathlib import Path
 
 from bench.operator import workspace_choices as bench
 from harness.adviser import AdviserError
@@ -61,6 +63,23 @@ class Fixture(unittest.TestCase):
         controls["arms"]["selection"]["summary"]["wrong"] = 0
         with self.assertRaises(ValueError):
             bench.audit(controls)
+
+    def test_cpu_archive_preserves_the_unfavorable_choices(self):
+        root = Path(__file__).resolve().parents[1]
+        record = root / "bench/results/workspace/autonomy-v1/choices.json"
+        result = json.loads(record.read_text())
+        bench.audit(result)
+        cpu = result["arms"]["cpu"]
+        self.assertEqual(
+            cpu["adapter_sha256"], bench.digest(root / "bench/operator/choice_cpu.cpp")
+        )
+        self.assertEqual(cpu["summary"]["wrong"], 11)
+        self.assertEqual(cpu["summary"]["clarified"], 0)
+        self.assertEqual(cpu["summary"]["stale"], 4)
+        self.assertEqual(sum(r["prompt_tokens"] for r in cpu["cases"]), 2789)
+        cpu["cases"][-1]["peak_kib"] = 0
+        with self.assertRaisesRegex(ValueError, "CPU measurement"):
+            bench.audit(result)
 
     def test_no_labels_or_content_in_model_projection(self):
         for case in bench.CASES:

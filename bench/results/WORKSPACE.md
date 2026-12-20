@@ -983,3 +983,49 @@ establishes neither physical removal nor survival of an entire
 conversation after a reboot. The independent [recovery checks](#recovering-one-linux-request)
 cover just the selected Linux draft and its attempt. No online
 account, physical drive or Predator was involved.
+
+## Choosing between a draft and its counts
+
+On 20 December 2026 the [fixed comparison](../operator/AUTONOMY.md#fixed-workspace-comparison)
+at `2865123` ran on the Linux ThinkPad (Core Ultra 7 155U) with writes
+disabled. Of 20 unchanged requests, 14 named one item by wording or
+selection and six required a question. In four other cases the editor
+changed state or worker before the reply arrived. It discarded all four
+in each arm. There were zero calls to the store's write method.
+
+| Decision source | Correct item | Needed question asked | Unnecessary question | Wrong item proposed | Median decision |
+|---|---:|---:|---:|---:|---:|
+| Scripted explicit choice | 14 | 6 | 0 | 0 | No human timing |
+| Selection rule | 4 | 3 | 6 | 7 | 1 µs |
+| Qwen2.5-Coder 1.5B Instruct Q4_K_M | 9 | 0 | 0 | 11 | 1.627 s |
+
+The [per-case record](workspace/autonomy-v1/choices.json) includes
+all inputs, proposals and timings. The model recognized “Hang on to the
+words I wrote” without a selection. It proposed the draft for “Save it”
+with two unselected items and even for “Never mind, don't save anything”.
+It chose draft 15 times, counts five times and clarification zero times
+on unchanged requests. The rule chose the wrong target when words
+overrode selection. **Keep confirmation explicit.** Neither method
+earned permission to infer what to publish.
+
+The model used four CPU threads with a fresh context per decision.
+Initialization after backend startup took 459 ms, followed by one
+excluded warm-up of 1.300 s. The 24 scored prompts used 2,789 input
+tokens. The adapter compared three single-token scores, masking the
+hidden report when absent. Peak resident memory was 1,799,152 KiB
+(1.72 GiB). Worst warm time was 2.568 s. The whole subprocess ran for
+43.95 s. The model file had already been read for its digest. These are
+single runs with a warm file cache, one prompt, fixed answer order and
+a small authored set. They cannot separate model limitations from
+prompt or label bias. No online service, GPU or Predator was tested.
+
+Repeat the [build and run](../operator/AUTONOMY.md#fixed-workspace-comparison),
+or recompute the scores, case coverage and controls without the model.
+
+```sh
+python3 -m bench.operator.workspace_choices --check bench/results/workspace/autonomy-v1/choices.json
+python3 -m unittest tests.test_workspace_choices
+```
+
+The check uses the recorded proposals. It cannot establish the origin
+of a proposal or reproduce an elapsed time.

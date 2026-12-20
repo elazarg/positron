@@ -38,8 +38,10 @@ issued revision. The panel distinguished **Draft verified** from **Edits
 in memory**. The built-in rule uses selection and asks when two objects
 are visible with neither selected. The user confirms the copy.
 
-The [plan](PLAN.md#immediate-work) compares language advisers on the
-same requests before testing reasoning on the Predator. Its current
+A [local CPU model](bench/results/WORKSPACE.md#choosing-between-a-draft-and-its-counts)
+chose nine correct items but made 11 wrong suggestions in 20 synthetic
+requests. It never asked for clarification. The [plan](PLAN.md#immediate-work)
+keeps decisions separate from authority to save. The Predator's current
 Wi-Fi link still depends on the ThinkPad. The Predator's internal
 Windows drive is outside the storage plan.
 

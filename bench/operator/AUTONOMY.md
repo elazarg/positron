@@ -163,7 +163,7 @@ EOF_PROGRESS
 
 ## Autonomy with optional model advice
 
-The first language comparison uses **save it** while a draft and its
+The [first language comparison](../results/WORKSPACE.md#choosing-between-a-draft-and-its-counts) uses **save it** while a draft and its
 counts report are visible. This tests what the user meant. The operating
 loop must also handle the next event with no new instruction.
 

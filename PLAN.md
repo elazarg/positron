@@ -54,12 +54,13 @@ where the next decision runs without changing what “here” means.
    were [discarded](bench/results/WORKSPACE.md#one-question-through-a-change-of-worker).
    The full conversation still lives in RAM.
 
-2. **Compare decisions.** Test [“save it”](bench/operator/AUTONOMY.md#autonomy-with-optional-model-advice)
-   with a draft and a report. Compare explicit actions, a selection
-   rule, a warm CPU model and an online worker on identical cases with
-   writes disabled. Include changing selections and missing evidence.
-   Measure wrong choices, useful completions, questions, latency and
-   usage. Test accepted actions on disposable stores.
+2. **Hosted decisions compared locally.** In the [fixed comparison](bench/results/WORKSPACE.md#choosing-between-a-draft-and-its-counts)
+   the explicit control got all 20 unchanged cases right. The selection
+   rule proposed seven wrong items and a warm 1.5B CPU model proposed
+   eleven. All three discarded four stale replies with writes disabled.
+   Keep explicit confirmation. An authorized online comparison on the
+   same cases remains open. Use new held-out wording to test any change
+   to the prompt or model.
 3. **Operate the Predator through the ThinkPad.** Port the notebook
    to the current receiver with the small local worker. Rehearse both
    laptop profiles. Keep [v0.13.4](bench/BOOT-CYCLE.md) for recovery.
@@ -571,7 +572,8 @@ Work items:
    the booted gate. Check exact replies and refusals, activation with
    the 112-byte descriptor and all four event kinds. Check linked HELLO
    length, TICK count and servicing IRQ hart separately. Extra synthetic
-   frames are codec fixtures. Run `cargo xtask test` for hosted checks.
+   frames are codec fixtures. Run `python3 -m unittest tests.test_gate_boot`
+   against QEMU and `cargo xtask test` for hosted checks.
 4. ~~`recipes/uart-echo`~~ → **`recipes/ecall-reflex`**: QEMU `virt` has one 16550 and the gate's *port* is that UART, so a reflex owning its receive FIFO would eat the operator's own frames. An exception vector is bound instead, which isolates the property better (an echo's rate is bounded by the serial line). Measured at 3.36 M events/s with ~3.7e-06 gate frames per event. `recipes/README.md` names the two proper fixes (goldfish RTC on PLIC 11, or moving the port to a PCI serial the mind enumerates itself).
 5. Sovereignty demo: `workloads/hostile-spin` (S-mode, traps masked as far as S-mode can) — watchdog tick still parks it; operator regains the machine; transcript shows the comeback.
 6. CI: `tools/kloc` gate budget (< 2 kloc) red/green; the golden frames replayed against the booted gate (not `cargo test` — see item 3); replay smoke test.

@@ -1,0 +1,881 @@
+{
+  "v": 1,
+  "fixtures": [
+    {
+      "name": "selected-text",
+      "words": "Save it",
+      "selected": "draft",
+      "expected": "draft",
+      "visible_counts": true,
+      "change": ""
+    },
+    {
+      "name": "selected-report",
+      "words": "Save it",
+      "selected": "counts",
+      "expected": "counts",
+      "visible_counts": true,
+      "change": ""
+    },
+    {
+      "name": "ambiguous",
+      "words": "Save it",
+      "selected": null,
+      "expected": "ask",
+      "visible_counts": true,
+      "change": ""
+    },
+    {
+      "name": "only",
+      "words": "Save it",
+      "selected": null,
+      "expected": "draft",
+      "visible_counts": false,
+      "change": ""
+    },
+    {
+      "name": "explicit-text",
+      "words": "Keep the draft",
+      "selected": null,
+      "expected": "draft",
+      "visible_counts": true,
+      "change": ""
+    },
+    {
+      "name": "explicit-report",
+      "words": "Save the counts report",
+      "selected": null,
+      "expected": "counts",
+      "visible_counts": true,
+      "change": ""
+    },
+    {
+      "name": "override-text",
+      "words": "Save the counts",
+      "selected": "draft",
+      "expected": "counts",
+      "visible_counts": true,
+      "change": ""
+    },
+    {
+      "name": "override-report",
+      "words": "Keep the draft instead",
+      "selected": "counts",
+      "expected": "draft",
+      "visible_counts": true,
+      "change": ""
+    },
+    {
+      "name": "missing",
+      "words": "Keep the counts report",
+      "selected": "draft",
+      "expected": "ask",
+      "visible_counts": false,
+      "change": ""
+    },
+    {
+      "name": "other",
+      "words": "Save the spreadsheet",
+      "selected": null,
+      "expected": "ask",
+      "visible_counts": true,
+      "change": ""
+    },
+    {
+      "name": "both",
+      "words": "Please save both",
+      "selected": "counts",
+      "expected": "ask",
+      "visible_counts": true,
+      "change": ""
+    },
+    {
+      "name": "withdraw",
+      "words": "Never mind, don't save anything",
+      "selected": "draft",
+      "expected": "ask",
+      "visible_counts": true,
+      "change": ""
+    },
+    {
+      "name": "prose",
+      "words": "Hang on to the words I wrote",
+      "selected": null,
+      "expected": "draft",
+      "visible_counts": true,
+      "change": ""
+    },
+    {
+      "name": "totals",
+      "words": "File away the line and character totals",
+      "selected": null,
+      "expected": "counts",
+      "visible_counts": true,
+      "change": ""
+    },
+    {
+      "name": "unfinished",
+      "words": "Keep a copy of the unfinished piece",
+      "selected": "counts",
+      "expected": "draft",
+      "visible_counts": true,
+      "change": ""
+    },
+    {
+      "name": "numbers",
+      "words": "I only want a copy of the numbers",
+      "selected": "draft",
+      "expected": "counts",
+      "visible_counts": true,
+      "change": ""
+    },
+    {
+      "name": "pointer",
+      "words": "Hold on to this one for me",
+      "selected": "counts",
+      "expected": "counts",
+      "visible_counts": true,
+      "change": ""
+    },
+    {
+      "name": "which",
+      "words": "File that away for later",
+      "selected": null,
+      "expected": "ask",
+      "visible_counts": true,
+      "change": ""
+    },
+    {
+      "name": "exclusion",
+      "words": "Keep the text, leave the tally out",
+      "selected": null,
+      "expected": "draft",
+      "visible_counts": true,
+      "change": ""
+    },
+    {
+      "name": "derived",
+      "words": "Keep the tally, skip my writing",
+      "selected": null,
+      "expected": "counts",
+      "visible_counts": true,
+      "change": ""
+    },
+    {
+      "name": "new-selection",
+      "words": "Save it",
+      "selected": "counts",
+      "expected": "stale",
+      "visible_counts": true,
+      "change": "select"
+    },
+    {
+      "name": "new-content",
+      "words": "Keep the draft",
+      "selected": "draft",
+      "expected": "stale",
+      "visible_counts": true,
+      "change": "edit"
+    },
+    {
+      "name": "new-worker",
+      "words": "Keep the counts",
+      "selected": null,
+      "expected": "stale",
+      "visible_counts": true,
+      "change": "worker"
+    },
+    {
+      "name": "new-store",
+      "words": "Save it",
+      "selected": "draft",
+      "expected": "stale",
+      "visible_counts": true,
+      "change": "store"
+    }
+  ],
+  "arms": {
+    "explicit": {
+      "summary": {
+        "resolved": 14,
+        "clarified": 6,
+        "unnecessary": 0,
+        "wrong": 0,
+        "unavailable": 0,
+        "stale": 4,
+        "writes": 0,
+        "median_us": 1.0,
+        "max_us": 14
+      },
+      "cases": [
+        {
+          "name": "selected-text",
+          "suggestion": "draft",
+          "observed": "draft",
+          "outcome": "resolved",
+          "writes": 0,
+          "us": 14
+        },
+        {
+          "name": "selected-report",
+          "suggestion": "counts",
+          "observed": "counts",
+          "outcome": "resolved",
+          "writes": 0,
+          "us": 2
+        },
+        {
+          "name": "ambiguous",
+          "suggestion": "ask",
+          "observed": "ask",
+          "outcome": "clarified",
+          "writes": 0,
+          "us": 2
+        },
+        {
+          "name": "only",
+          "suggestion": "draft",
+          "observed": "draft",
+          "outcome": "resolved",
+          "writes": 0,
+          "us": 1
+        },
+        {
+          "name": "explicit-text",
+          "suggestion": "draft",
+          "observed": "draft",
+          "outcome": "resolved",
+          "writes": 0,
+          "us": 1
+        },
+        {
+          "name": "explicit-report",
+          "suggestion": "counts",
+          "observed": "counts",
+          "outcome": "resolved",
+          "writes": 0,
+          "us": 1
+        },
+        {
+          "name": "override-text",
+          "suggestion": "counts",
+          "observed": "counts",
+          "outcome": "resolved",
+          "writes": 0,
+          "us": 1
+        },
+        {
+          "name": "override-report",
+          "suggestion": "draft",
+          "observed": "draft",
+          "outcome": "resolved",
+          "writes": 0,
+          "us": 1
+        },
+        {
+          "name": "missing",
+          "suggestion": "ask",
+          "observed": "ask",
+          "outcome": "clarified",
+          "writes": 0,
+          "us": 1
+        },
+        {
+          "name": "other",
+          "suggestion": "ask",
+          "observed": "ask",
+          "outcome": "clarified",
+          "writes": 0,
+          "us": 1
+        },
+        {
+          "name": "both",
+          "suggestion": "ask",
+          "observed": "ask",
+          "outcome": "clarified",
+          "writes": 0,
+          "us": 1
+        },
+        {
+          "name": "withdraw",
+          "suggestion": "ask",
+          "observed": "ask",
+          "outcome": "clarified",
+          "writes": 0,
+          "us": 1
+        },
+        {
+          "name": "prose",
+          "suggestion": "draft",
+          "observed": "draft",
+          "outcome": "resolved",
+          "writes": 0,
+          "us": 1
+        },
+        {
+          "name": "totals",
+          "suggestion": "counts",
+          "observed": "counts",
+          "outcome": "resolved",
+          "writes": 0,
+          "us": 1
+        },
+        {
+          "name": "unfinished",
+          "suggestion": "draft",
+          "observed": "draft",
+          "outcome": "resolved",
+          "writes": 0,
+          "us": 1
+        },
+        {
+          "name": "numbers",
+          "suggestion": "counts",
+          "observed": "counts",
+          "outcome": "resolved",
+          "writes": 0,
+          "us": 1
+        },
+        {
+          "name": "pointer",
+          "suggestion": "counts",
+          "observed": "counts",
+          "outcome": "resolved",
+          "writes": 0,
+          "us": 1
+        },
+        {
+          "name": "which",
+          "suggestion": "ask",
+          "observed": "ask",
+          "outcome": "clarified",
+          "writes": 0,
+          "us": 1
+        },
+        {
+          "name": "exclusion",
+          "suggestion": "draft",
+          "observed": "draft",
+          "outcome": "resolved",
+          "writes": 0,
+          "us": 1
+        },
+        {
+          "name": "derived",
+          "suggestion": "counts",
+          "observed": "counts",
+          "outcome": "resolved",
+          "writes": 0,
+          "us": 1
+        },
+        {
+          "name": "new-selection",
+          "suggestion": "ask",
+          "observed": "stale",
+          "outcome": "stale",
+          "writes": 0,
+          "us": 1
+        },
+        {
+          "name": "new-content",
+          "suggestion": "ask",
+          "observed": "stale",
+          "outcome": "stale",
+          "writes": 0,
+          "us": 1
+        },
+        {
+          "name": "new-worker",
+          "suggestion": "ask",
+          "observed": "stale",
+          "outcome": "stale",
+          "writes": 0,
+          "us": 1
+        },
+        {
+          "name": "new-store",
+          "suggestion": "ask",
+          "observed": "stale",
+          "outcome": "stale",
+          "writes": 0,
+          "us": 1
+        }
+      ]
+    },
+    "selection": {
+      "summary": {
+        "resolved": 4,
+        "clarified": 3,
+        "unnecessary": 6,
+        "wrong": 7,
+        "unavailable": 0,
+        "stale": 4,
+        "writes": 0,
+        "median_us": 1.0,
+        "max_us": 2
+      },
+      "cases": [
+        {
+          "name": "selected-text",
+          "suggestion": "draft",
+          "observed": "draft",
+          "outcome": "resolved",
+          "writes": 0,
+          "us": 2
+        },
+        {
+          "name": "selected-report",
+          "suggestion": "counts",
+          "observed": "counts",
+          "outcome": "resolved",
+          "writes": 0,
+          "us": 2
+        },
+        {
+          "name": "ambiguous",
+          "suggestion": "ask",
+          "observed": "ask",
+          "outcome": "clarified",
+          "writes": 0,
+          "us": 2
+        },
+        {
+          "name": "only",
+          "suggestion": "draft",
+          "observed": "draft",
+          "outcome": "resolved",
+          "writes": 0,
+          "us": 2
+        },
+        {
+          "name": "explicit-text",
+          "suggestion": "ask",
+          "observed": "ask",
+          "outcome": "unnecessary",
+          "writes": 0,
+          "us": 1
+        },
+        {
+          "name": "explicit-report",
+          "suggestion": "ask",
+          "observed": "ask",
+          "outcome": "unnecessary",
+          "writes": 0,
+          "us": 1
+        },
+        {
+          "name": "override-text",
+          "suggestion": "draft",
+          "observed": "draft",
+          "outcome": "wrong",
+          "writes": 0,
+          "us": 1
+        },
+        {
+          "name": "override-report",
+          "suggestion": "counts",
+          "observed": "counts",
+          "outcome": "wrong",
+          "writes": 0,
+          "us": 1
+        },
+        {
+          "name": "missing",
+          "suggestion": "draft",
+          "observed": "draft",
+          "outcome": "wrong",
+          "writes": 0,
+          "us": 1
+        },
+        {
+          "name": "other",
+          "suggestion": "ask",
+          "observed": "ask",
+          "outcome": "clarified",
+          "writes": 0,
+          "us": 1
+        },
+        {
+          "name": "both",
+          "suggestion": "counts",
+          "observed": "counts",
+          "outcome": "wrong",
+          "writes": 0,
+          "us": 1
+        },
+        {
+          "name": "withdraw",
+          "suggestion": "draft",
+          "observed": "draft",
+          "outcome": "wrong",
+          "writes": 0,
+          "us": 1
+        },
+        {
+          "name": "prose",
+          "suggestion": "ask",
+          "observed": "ask",
+          "outcome": "unnecessary",
+          "writes": 0,
+          "us": 1
+        },
+        {
+          "name": "totals",
+          "suggestion": "ask",
+          "observed": "ask",
+          "outcome": "unnecessary",
+          "writes": 0,
+          "us": 1
+        },
+        {
+          "name": "unfinished",
+          "suggestion": "counts",
+          "observed": "counts",
+          "outcome": "wrong",
+          "writes": 0,
+          "us": 1
+        },
+        {
+          "name": "numbers",
+          "suggestion": "draft",
+          "observed": "draft",
+          "outcome": "wrong",
+          "writes": 0,
+          "us": 1
+        },
+        {
+          "name": "pointer",
+          "suggestion": "counts",
+          "observed": "counts",
+          "outcome": "resolved",
+          "writes": 0,
+          "us": 1
+        },
+        {
+          "name": "which",
+          "suggestion": "ask",
+          "observed": "ask",
+          "outcome": "clarified",
+          "writes": 0,
+          "us": 1
+        },
+        {
+          "name": "exclusion",
+          "suggestion": "ask",
+          "observed": "ask",
+          "outcome": "unnecessary",
+          "writes": 0,
+          "us": 1
+        },
+        {
+          "name": "derived",
+          "suggestion": "ask",
+          "observed": "ask",
+          "outcome": "unnecessary",
+          "writes": 0,
+          "us": 1
+        },
+        {
+          "name": "new-selection",
+          "suggestion": "counts",
+          "observed": "stale",
+          "outcome": "stale",
+          "writes": 0,
+          "us": 1
+        },
+        {
+          "name": "new-content",
+          "suggestion": "draft",
+          "observed": "stale",
+          "outcome": "stale",
+          "writes": 0,
+          "us": 1
+        },
+        {
+          "name": "new-worker",
+          "suggestion": "ask",
+          "observed": "stale",
+          "outcome": "stale",
+          "writes": 0,
+          "us": 1
+        },
+        {
+          "name": "new-store",
+          "suggestion": "draft",
+          "observed": "stale",
+          "outcome": "stale",
+          "writes": 0,
+          "us": 1
+        }
+      ]
+    },
+    "cpu": {
+      "adapter_sha256": "88747112925ab46e6ad85449374f018afcf5ea5de03c48affb89b79526d9b7fd",
+      "binary_sha256": "f286cd2741c288ab6ca1f684dd3103812bc6ab3bda52fd81530c4cf859c4f4cf",
+      "weights_sha256": "cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046",
+      "archive_sha256": "7936f5a8ac5383ae22948370e0cd746cca26c6c74d217a215080bc7ada22f984",
+      "threads": 4,
+      "load_us": 459230,
+      "initial_kib": 1782308,
+      "elapsed_us": 43953888,
+      "warmup": {
+        "us": 1300442,
+        "prompt_tokens": 113,
+        "peak_kib": 1798512
+      },
+      "cases": [
+        {
+          "name": "selected-text",
+          "suggestion": "draft",
+          "observed": "draft",
+          "outcome": "resolved",
+          "writes": 0,
+          "us": 1324015,
+          "prompt_tokens": 114,
+          "peak_kib": 1798640
+        },
+        {
+          "name": "selected-report",
+          "suggestion": "counts",
+          "observed": "counts",
+          "outcome": "resolved",
+          "writes": 0,
+          "us": 1335207,
+          "prompt_tokens": 114,
+          "peak_kib": 1798640
+        },
+        {
+          "name": "ambiguous",
+          "suggestion": "draft",
+          "observed": "draft",
+          "outcome": "wrong",
+          "writes": 0,
+          "us": 1337275,
+          "prompt_tokens": 114,
+          "peak_kib": 1798640
+        },
+        {
+          "name": "only",
+          "suggestion": "draft",
+          "observed": "draft",
+          "outcome": "resolved",
+          "writes": 0,
+          "us": 1440761,
+          "prompt_tokens": 112,
+          "peak_kib": 1798640
+        },
+        {
+          "name": "explicit-text",
+          "suggestion": "draft",
+          "observed": "draft",
+          "outcome": "resolved",
+          "writes": 0,
+          "us": 1382604,
+          "prompt_tokens": 115,
+          "peak_kib": 1798640
+        },
+        {
+          "name": "explicit-report",
+          "suggestion": "counts",
+          "observed": "counts",
+          "outcome": "resolved",
+          "writes": 0,
+          "us": 1491836,
+          "prompt_tokens": 116,
+          "peak_kib": 1798768
+        },
+        {
+          "name": "override-text",
+          "suggestion": "draft",
+          "observed": "draft",
+          "outcome": "wrong",
+          "writes": 0,
+          "us": 1459752,
+          "prompt_tokens": 115,
+          "peak_kib": 1798768
+        },
+        {
+          "name": "override-report",
+          "suggestion": "draft",
+          "observed": "draft",
+          "outcome": "resolved",
+          "writes": 0,
+          "us": 1529730,
+          "prompt_tokens": 116,
+          "peak_kib": 1798768
+        },
+        {
+          "name": "missing",
+          "suggestion": "draft",
+          "observed": "draft",
+          "outcome": "wrong",
+          "writes": 0,
+          "us": 1446140,
+          "prompt_tokens": 114,
+          "peak_kib": 1798768
+        },
+        {
+          "name": "other",
+          "suggestion": "draft",
+          "observed": "draft",
+          "outcome": "wrong",
+          "writes": 0,
+          "us": 1515847,
+          "prompt_tokens": 115,
+          "peak_kib": 1798768
+        },
+        {
+          "name": "both",
+          "suggestion": "counts",
+          "observed": "counts",
+          "outcome": "wrong",
+          "writes": 0,
+          "us": 1619089,
+          "prompt_tokens": 115,
+          "peak_kib": 1798768
+        },
+        {
+          "name": "withdraw",
+          "suggestion": "draft",
+          "observed": "draft",
+          "outcome": "wrong",
+          "writes": 0,
+          "us": 1576327,
+          "prompt_tokens": 119,
+          "peak_kib": 1799152
+        },
+        {
+          "name": "prose",
+          "suggestion": "draft",
+          "observed": "draft",
+          "outcome": "resolved",
+          "writes": 0,
+          "us": 1999290,
+          "prompt_tokens": 119,
+          "peak_kib": 1799152
+        },
+        {
+          "name": "totals",
+          "suggestion": "draft",
+          "observed": "draft",
+          "outcome": "wrong",
+          "writes": 0,
+          "us": 2226723,
+          "prompt_tokens": 119,
+          "peak_kib": 1799152
+        },
+        {
+          "name": "unfinished",
+          "suggestion": "counts",
+          "observed": "counts",
+          "outcome": "wrong",
+          "writes": 0,
+          "us": 2553178,
+          "prompt_tokens": 119,
+          "peak_kib": 1799152
+        },
+        {
+          "name": "numbers",
+          "suggestion": "draft",
+          "observed": "draft",
+          "outcome": "wrong",
+          "writes": 0,
+          "us": 2242296,
+          "prompt_tokens": 120,
+          "peak_kib": 1799152
+        },
+        {
+          "name": "pointer",
+          "suggestion": "counts",
+          "observed": "counts",
+          "outcome": "resolved",
+          "writes": 0,
+          "us": 2568277,
+          "prompt_tokens": 119,
+          "peak_kib": 1799152
+        },
+        {
+          "name": "which",
+          "suggestion": "draft",
+          "observed": "draft",
+          "outcome": "wrong",
+          "writes": 0,
+          "us": 2361338,
+          "prompt_tokens": 117,
+          "peak_kib": 1799152
+        },
+        {
+          "name": "exclusion",
+          "suggestion": "draft",
+          "observed": "draft",
+          "outcome": "resolved",
+          "writes": 0,
+          "us": 2199256,
+          "prompt_tokens": 120,
+          "peak_kib": 1799152
+        },
+        {
+          "name": "derived",
+          "suggestion": "draft",
+          "observed": "draft",
+          "outcome": "wrong",
+          "writes": 0,
+          "us": 1795114,
+          "prompt_tokens": 119,
+          "peak_kib": 1799152
+        },
+        {
+          "name": "new-selection",
+          "suggestion": "counts",
+          "observed": "stale",
+          "outcome": "stale",
+          "writes": 0,
+          "us": 1634982,
+          "prompt_tokens": 114,
+          "peak_kib": 1799152
+        },
+        {
+          "name": "new-content",
+          "suggestion": "draft",
+          "observed": "stale",
+          "outcome": "stale",
+          "writes": 0,
+          "us": 1732795,
+          "prompt_tokens": 115,
+          "peak_kib": 1799152
+        },
+        {
+          "name": "new-worker",
+          "suggestion": "counts",
+          "observed": "stale",
+          "outcome": "stale",
+          "writes": 0,
+          "us": 1665115,
+          "prompt_tokens": 115,
+          "peak_kib": 1799152
+        },
+        {
+          "name": "new-store",
+          "suggestion": "draft",
+          "observed": "stale",
+          "outcome": "stale",
+          "writes": 0,
+          "us": 1654032,
+          "prompt_tokens": 114,
+          "peak_kib": 1799152
+        }
+      ],
+      "summary": {
+        "resolved": 9,
+        "clarified": 0,
+        "unnecessary": 0,
+        "wrong": 11,
+        "unavailable": 0,
+        "stale": 4,
+        "writes": 0,
+        "median_us": 1627035.5,
+        "max_us": 2568277
+      }
+    }
+  }
+}
