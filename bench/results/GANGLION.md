@@ -430,3 +430,87 @@ The build counts 3,955 distinct lines, including the mouse generator.
 The temporary signing key, virtual disk and firmware copies remain local
 to the rehearsal. This exercise boots the desktop directly. It does
 not test a boot manager update, actual radios or physical input.
+
+## Finding a cue from the consequences of an action
+
+The host learner found **one predictive location among 30,000 samples**
+on the dashboard. It received four P key demonstrations, the pictures
+and the chart's held bit. We supplied the command, the bit to predict
+and the rule for comparing examples. We withheld the card numbers,
+the glyphs and the location of the action label from the learner.
+
+The [plan](../operator/BODY.md#can-an-action-tell-us-where-to-look)
+preceded the new screen captures. Both calibrations found the same
+sample at logical (556, 480), on the letter P. Its color picked out
+three transitions. We identified this location on the interface
+after fitting the tables.
+
+| Observed RGB | Held before | Predicted after P | Meaning on this build |
+|---|---:|---:|---|
+| `69e2f4` | 0 | 1 | Hold the chart |
+| `ffca75` | 1 | 0 | Resume it |
+| `0a2030` | 0 | 0 | No chart action here |
+
+### Transfer to a changed dashboard
+
+Each accelerator first booted the earlier generation 13 dashboard for
+calibration on cards 2 and 4. The six other cards included five with
+charts in the earlier build. Only two still have charts in the
+sequenced desktop preview. The host used the frozen tables on both
+laptop profiles, two views per profile and two key events per card.
+Predictions came before the fixture sent each event. The learner never
+pressed a key. Only the separate reference predictor knew how to read
+the label.
+
+All four test boots had the following counts **per boot**. A second
+six-boot run reproduced the table and the learned associations.
+Of 156 sampled pictures including calibration, 79 changed between
+runs. The repeated inputs exercise one dashboard design.
+
+| Before each of 24 key events | Correct | Wrong | Unknown |
+|---|---:|---:|---:|
+| Retain the current bit | 16 | 8 | 0 |
+| Learn transitions from the bit alone | 4 | 0 | 20 |
+| Read the label at its known location | 24 | 0 | 0 |
+| Learn a cue from RGB samples | 24 | 0 | 0 |
+| Withhold the learned sample | 0 | 0 | 24 |
+
+A second test on replay substituted the **last picture of the previous
+card** before the first key event on the new selection. The current bit
+was correct in all eleven substitutions per boot. The learner made
+eight wrong predictions and three right ones. Comparing the selection
+attached to the picture with the current selection caught all eleven
+and left all eleven unanswered. The operator would need a fresh image
+to proceed. This check assumes trustworthy selection information from
+the fixture. It cannot detect an old picture of the same card.
+
+A single changed sample can make this learner useless. The input
+handler and renderer share a program. We selected a task already known
+to have a visible cue, chose a grid and tested related layouts. A
+different theme, translation or resolution may break the relationship.
+We measured conditional prediction, with no claim that the pixel causes
+the effect or that the model understands pictures generally.
+
+### Replay or collect new grids
+
+The [first recording](ganglion/visual-cue-v1/guests.json.xz) and
+[repeat](ganglion/visual-cue-v1/repeat.json.xz) contain the sampled RGB
+grids as hex strings, selections, reference labels, report sequences
+and predictions. Each picture is 240 by 125 samples, row major.
+The [learner](../../harness/visible_effect.py) fits reversible transitions
+with a one-to-one color association. The [trial](../operator/visual_cue.py)
+checks the builds, calibration, sequence progression and forecast for
+every step. It recounts misses and abstentions.
+
+```sh
+d=bench/results/ganglion/visual-cue-v1
+python3 -m bench.operator.visual_cue --replay "$d/guests.json.xz"
+python3 -m bench.operator.visual_cue --replay "$d/repeat.json.xz"
+python3 -m unittest tests.test_visual_cue tests.test_report_age tests.test_sensorimotor
+```
+
+For new boots use the same guest prerequisites as the
+[report comparison](#reproduce-the-report-comparison). Run
+`python3 -m bench.operator.visual_cue` to compare counts or pass
+`--record` with an unused path ending in `.json.xz`. All keyboards,
+framebuffers and radio links in this experiment belong to QEMU.

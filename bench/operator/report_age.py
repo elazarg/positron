@@ -8,22 +8,15 @@ import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
-from bench import touch_startup as boot
-from bench.boot_cycle import rehearse
-from bench.cockpit_witness import WHITE, reader
 from bench.operator import body_context as context
+from bench.operator import desktop_guest as desktop
 from bench.operator.body_check import exact, require
 from harness import x86_ble as ble
-from harness import x86_touch as touch
 from harness.cockpit import render
-from tools import live_x86, touch_desktop, touch_observer, x86_ble_kit, x86_media
-from tools.boot_cycle import build
+from tools import touch_observer
 
-VERSION = touch_desktop.REPORT_PREVIEW
 ROOT = Path(__file__).parents[1] / "results/ganglion"
 ARCHIVE = ROOT / "report-age-v1/guests.json"
-PROFILES = (boot.PREDATOR, boot.THINKPAD)
-ACCELS = ("kvm", "tcg")
 CARDS = (2, 2, 4)
 
 
@@ -90,30 +83,14 @@ async def lose_reply(op, press, frame, target):
 async def exercise(image, files, receiver, accel, profile):
     prior = training(accel)
     model = context.reference(prior, accel)
-    target = profile.name.upper()
     rows = []
-    with boot.guest(accel, image, files, profile=profile) as (radio, raw, press):
-
-        def frame():
-            return profile.viewport(raw())
-
-        radio.wait(lambda: radio.advertising, 60)
-        await asyncio.sleep(1)
-        shot = frame()
-        rehearse.check_label(shot, VERSION)
-        title = reader(shot)(29, 68, len(target), WHITE, 2)
-        require(title == target, "Wrong laptop profile")
-        op = await boot.connect(radio, receiver)
-        protocol = (await op.request()).data.decode("ascii")
-        version = await touch.revision(op)
-        require(
-            protocol == "PAD2"
-            and version["generation"] == 13
-            and version["digest"] == touch_observer.DESKTOP_SHA
-            and not version["trial"]
-            and not version["staged"],
-            "Unexpected receiver or runtime",
-        )
+    async with desktop.guest(image, files, receiver, accel, profile) as (
+        op,
+        frame,
+        press,
+        meta,
+    ):
+        target = meta["title"]
         for pin in CARDS:
             # Reselecting a card clears its hold. Leave the second event
             # on the card exactly as the first local event left it.
@@ -129,14 +106,8 @@ async def exercise(image, files, receiver, accel, profile):
                     **readings,
                 }
             )
-        require(await touch.revision(op) == version, "Runtime changed")
         return {
-            "accel": accel,
-            "title": title,
-            "height": profile.height,
-            "protocol": protocol,
-            "generation": version["generation"],
-            "runtime": version["digest"],
+            **meta,
             "training_sha256": context.digest(prior),
             "lost_replies": op.retries,
             "cases": rows,
@@ -144,45 +115,25 @@ async def exercise(image, files, receiver, accel, profile):
 
 
 async def run(tmp):
-    key = tmp / "guest.pem"
-    live_x86.generate(key)
-    loader, manifest = touch_desktop.assemble(tmp, key, managed_version=VERSION)
-    layout = build.check_layout(tmp / "dashboard.map")
-    files = x86_ble_kit.inputs(Path("/lib/firmware/intel"))
-    files.update({"AUDIO.KEY": bytes(range(16)), "UPDATE.PUB": live_x86.public(key)})
-    image = x86_media.build(loader)
+    image, files, description = desktop.assemble(tmp)
     guests = []
-    for accel in ACCELS:
-        for profile in PROFILES:
-            result = await exercise(image, files, manifest["receiver"], accel, profile)
+    for accel in desktop.ACCELS:
+        for profile in desktop.PROFILES:
+            result = await exercise(
+                image, files, description["receiver"], accel, profile
+            )
             guests.append(result)
             print(accel, profile.name, "completed", flush=True)
-    return {
-        "plan": "84f4214",
-        "version": VERSION,
-        "receiver": manifest["receiver"],
-        "session": manifest["inputs"]["touch/session.c"],
-        "lines": manifest["line_counts"],
-        "services": layout,
-        "guests": guests,
-    }
+    return {"plan": "84f4214", **description, "guests": guests}
 
 
 def score(report):
-    require(
-        report["plan"] == "84f4214"
-        and report["version"] == VERSION
-        and report["receiver"] == "8b04ccb73df73e57"
-        and report["session"]
-        == "a5826b3b0913840f85a92656c949714f6f93a99ec3e57acbfdd93fd0f92bd979"
-        and exact(report["services"], build.ABI),
-        "Unexpected build or service layout",
-    )
-    lines = report["lines"]
-    expected = lines["receiver"] + lines["runtime"] - lines["shared"] + lines["mouse"]
-    require(lines["total"] == expected <= 4000, "Incorrect line count")
+    require(report["plan"] == "84f4214", "Unexpected plan")
+    desktop.check_build(report)
     results = {"guests": 0, "retrieved": 0, "outdated": 0, "predicted": 0}
-    matrix = [(accel, profile) for accel in ACCELS for profile in PROFILES]
+    matrix = [
+        (accel, profile) for accel in desktop.ACCELS for profile in desktop.PROFILES
+    ]
     for guest, (accel, profile) in zip(report["guests"], matrix, strict=True):
         prior = training(accel)
         require(

@@ -53,7 +53,11 @@ learned five display controls, predicted all 30 unseen combinations
 and reached 48 goals per boot. A known driver matched it. On a second
 task, adding a visible cue to a prediction about input helped when
 the dashboard changed between releases. This experiment uses no
-language model. The cue and the features were chosen by hand.
+language model. We chose the cue by hand in that test.
+A [follow-up](bench/results/GANGLION.md#finding-a-cue-from-the-consequences-of-an-action)
+found a predictive pixel from four demonstrations. It predicted all 96
+events on four guest boots. Pictures from the preceding selection gave
+32 wrong answers in 44 substitutions even with the current state bit.
 
 A [second test](bench/results/GANGLION.md#choosing-between-two-movements)
 let the controller choose simulated input on a running dashboard. It

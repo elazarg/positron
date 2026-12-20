@@ -251,3 +251,10 @@ feature selection on a known problem.
 Only the fixture can press keys. Even a perfect score cannot establish
 that the colors cause the behavior, that the mapping survives a
 redesign or that the operator can discover which goal matters.
+
+The [result](../results/GANGLION.md#finding-a-cue-from-the-consequences-of-an-action)
+found one such sample. The fresh pictures were predictive on all four
+test boots. Stale pictures gave eight wrong answers per boot. Retain
+what a sample was taken from along with the sample itself. The next
+test of this method should change the layout while preserving the
+action contract, then measure how much recalibration it needs.

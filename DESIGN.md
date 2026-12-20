@@ -1140,9 +1140,13 @@ In a [guest test](bench/results/GANGLION.md#learning-the-effects-of-controls)
 the operator learned the effects of five unnamed controls using a
 factored table. A prediction of keyboard behavior needed context.
 Including an independently read action label transferred across a
-release change. Both sources originated in the same dashboard. The
-experiment leaves open how to learn the right features and which
-observations stay available through a real fault.
+release change. A [later trial](bench/results/GANGLION.md#finding-a-cue-from-the-consequences-of-an-action)
+selected one predictive pixel from four demonstrations. Both signals
+originated in the same dashboard. The predictor failed on stale
+pictures even with a correct current bit. Bind an observation to the
+selection and layout that produced it. An old picture can predict
+behavior for an entirely different target. Remaining questions include
+what survives a layout change or a real fault.
 
 The [pointer experiment](bench/operator/POINTING.md#feedback-trial)
 separates a prediction of visible change from a prediction of which

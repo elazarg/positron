@@ -47,7 +47,11 @@ where the next decision runs without changing what “here” means.
 
 An [experiment in sensing and control](bench/results/GANGLION.md#learning-the-effects-of-controls)
 reached 48 of 48 display goals in each guest. A visible cue also
-predicted an input effect across a release change. The [two pointer paths](bench/results/GANGLION.md#two-routes-to-one-pointer)
+predicted an input effect across a release change. A [learner given
+RGB samples](bench/results/GANGLION.md#finding-a-cue-from-the-consequences-of-an-action)
+found a cue on its own. Its predictions failed on stale selections.
+Test a layout change before depending on a fixed location.
+The [two pointer paths](bench/results/GANGLION.md#two-routes-to-one-pointer)
 preserved selection through simulated input loss. A [feedback test](bench/results/GANGLION.md#choosing-between-two-movements)
 reached all 48 supported goals, including eight via a second path.
 The [workspace test](bench/results/WORKSPACE.md#whose-copy-did-i-see)
