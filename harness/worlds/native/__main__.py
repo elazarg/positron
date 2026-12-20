@@ -4,6 +4,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from harness.counts import REPORT, keep_report, progress
 from harness.keep import Keep
 from harness.workspace import Workspace
 
@@ -15,6 +16,7 @@ append TEXT           add a line
 show                  print the draft
 compute PROVIDER      choose local, hosted, rv64 or service PATH
 stats                 count characters and lines in this draft
+keep-counts           count now and keep a report in the selected folder
 attach folder PATH    offer a revision directory
 attach vm IMAGE       offer a dedicated RV64 record image
 detach NAME           remove a provider, keep the draft
@@ -34,6 +36,10 @@ def status(workspace, data):
     print(f"Draft in RAM  /  {len(data)} bytes")
     plan = workspace.statistics.plan(len(data))
     print("Next count", plan.target, plan.reason, sep="  /  ")
+    copy = workspace.deferred or workspace.pending
+    if copy and copy.product == REPORT:
+        state = "Unverified" if workspace.pending else "Queued"
+        print(f"{state} counts report  /  The draft needs its own save")
     for name in workspace.stores:
         if name in workspace.failures:
             print(name, workspace.failures[name])
@@ -63,7 +69,10 @@ def describe(item):
 def advance(request):
     item = request.advance()
     if not item:
-        print(request.reason)
+        if request.product == REPORT and REPORT in request.outputs and request.active:
+            print("Counts ready", progress(request), sep="  /  ")
+        else:
+            print(request.reason)
     return item
 
 
@@ -121,6 +130,8 @@ def terminal(workspace, commands, interactive):
                 status(workspace, text.encode())
             elif cmd == "save":
                 item = workspace.save(text.encode())
+            elif cmd == "keep-counts" and not arg:
+                item = advance(keep_report(workspace, text.encode()))
             elif cmd == "keep":
                 if "folder" not in workspace.stores:
                     raise ValueError("Attach a folder before choosing Keep")
@@ -161,7 +172,12 @@ def terminal(workspace, commands, interactive):
                 print(HELP)
             elif cmd:
                 raise ValueError("Unknown or incomplete command. Enter help.")
-            if item:
+            if item and item.product == REPORT:
+                print(
+                    f"Verified counts in {item.source} revision {item.revision}. Draft unchanged."
+                )
+                print(item.data.decode(), end="")
+            elif item:
                 saved = describe(item)
         except (KeyError, ValueError, OSError, RuntimeError) as exc:
             print(f"Could not {cmd}. {exc}", file=sys.stderr)

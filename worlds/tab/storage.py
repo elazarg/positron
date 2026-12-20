@@ -5,8 +5,9 @@ import sys
 from dataclasses import asdict
 from uuid import uuid4
 
+from harness.counts import REPORT, keep_report, progress
 from harness.keep import Keep
-from harness.monitor.workspace import report
+from harness.monitor.workspace import cancelled, report
 from harness.workspace import Offer, Workspace
 
 if sys.platform == "emscripten":
@@ -98,6 +99,11 @@ class BrowserWorkspace:
     def preview(self, size, verified="", activity=""):
         """Typing supplies only the UTF-8 byte count. Never probe on a keystroke."""
         w = self.workspace
+        current = w.deferred or w.pending
+        counting = current is not None and current.product == REPORT
+        reason = ""
+        if w.deferred:
+            reason = progress(w.deferred) if counting else w.deferred.reason
         return json.dumps(
             {
                 "report": asdict(
@@ -113,7 +119,8 @@ class BrowserWorkspace:
                 "plan": asdict(w.plan(size)),
                 "pending": w.pending is not None,
                 "queued": next(iter(w.deferred.stores)) if w.deferred else None,
-                "reason": w.deferred.reason if w.deferred else "",
+                "counting": counting,
+                "reason": reason,
                 "stores": {
                     name: asdict(w.offers[name])
                     if name in w.offers
@@ -123,7 +130,7 @@ class BrowserWorkspace:
             }
         )
 
-    def dispatch(self, action, name, text):
+    def dispatch(self, action, name, text, revision=None):
         w = self.workspace
         item, error, message = None, "", ""
         try:
@@ -145,28 +152,27 @@ class BrowserWorkspace:
                 item = w.save(text.encode(), expected=name)
             elif action == "check":
                 item = w.reconcile()
-            elif action in ("keep", "resume"):
-                if action == "keep":
+            elif action in ("keep", "keep-counts", "resume"):
+                if action != "resume":
                     if name not in w.stores:
                         raise ValueError("Attach storage first")
-                    Keep(
-                        w, text.encode(), (name,), reopen=AREAS[name] == "localStorage"
-                    )
+                    reopen = AREAS[name] == "localStorage"
+                    if action == "keep-counts":
+                        keep_report(w, text.encode(), name, reopen=reopen)
+                    else:
+                        Keep(w, text.encode(), (name,), reopen=reopen)
                 job = w.deferred
                 if job is None:
                     raise ValueError("No queued copy")
                 item = job.advance()
                 if not item:
-                    message = job.reason
+                    message = progress(job) if job.product == REPORT else job.reason
             elif action == "cancel" and w.deferred:
+                counting = w.deferred.product == REPORT
                 w.deferred.cancel()
-                message = (
-                    "Check the original save."
-                    if w.pending
-                    else "Queued copy cancelled."
-                )
+                message = cancelled(counting=counting, pending=w.pending)
             elif action == "open":
-                item = w.load(name)
+                item = w.load(name, revision)
             else:
                 raise ValueError("Unknown command")
         except (JsException, OSError, RuntimeError, ValueError) as exc:
@@ -178,5 +184,6 @@ class BrowserWorkspace:
                 "source": item.source,
                 "revision": item.revision,
                 "text": item.data.decode(),
+                "counts": item.product == REPORT,
             }
         return json.dumps(result)

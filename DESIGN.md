@@ -1093,6 +1093,14 @@ accepts the possible cost of unused work. A pending snapshot carries
 the requested product through readback so verifying a derived result
 cannot mark a draft saved. The file itself remains ordinary text.
 
+In [both editors](bench/results/WORKSPACE.md#keeping-counts-in-the-editors)
+the user explicitly selects a report and its store. The owner can
+reuse a checked local result after a provider exits. The report shares
+the store's numbered history with editable text. The editor retains its
+last verified draft independently. Opening a revision starts an editable
+draft from the stored bytes. Only an explicit Linux request to keep
+the draft across restarts writes to the selection journal.
+
 The [first x86 prototype](bench/results/GANGLION.md) keeps the last
 committed edit with the display owner. A replaceable CPU worker uses
 timings and graph freshness to vary optional redraws. It verifies local

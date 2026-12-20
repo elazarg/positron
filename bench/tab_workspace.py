@@ -15,6 +15,105 @@ def check(condition, message):
         raise ValueError(message)
 
 
+def fill_session(page, *, reserve=0):
+    """Use actual quota in this disposable tab. Release with removeItem."""
+    page.evaluate(
+        """reserve => {
+      let lo = 0, hi = 16 * 1024 * 1024;
+      while (hi - lo > 1) {
+        const mid = Math.floor((hi + lo) / 2);
+        try { sessionStorage.setItem('filler', 'x'.repeat(mid)); lo = mid; }
+        catch (e) { if (e.name !== 'QuotaExceededError') throw e; hi = mid; }
+      }
+      sessionStorage.setItem('filler', 'x'.repeat(lo - reserve));
+    }""",
+        reserve,
+    )
+
+
+def reports(page, storage, note, earlier):
+    """Two areas, one report queued while the chosen area is full."""
+    from playwright.sync_api import expect
+
+    original = storage(page, "local")
+    page.locator("#session .toggle").click()
+    draft = page.locator("#draft")
+    draft.fill("Río\n月\n")
+    fill_session(page)
+    button = page.locator("#session .counts")
+    button.click()
+    expect(button).to_have_text("Cancel report")
+    expect(page.locator("#session .keep")).to_be_disabled()
+    expect(page.locator("#browser .counts")).to_be_disabled()
+    expect(page.locator("#route")).to_have_text("Keep counts in tab storage")
+    draft.fill("Newer text")
+    draft.evaluate("d => d.setSelectionRange(2, 6)")
+    page.evaluate("sessionStorage.removeItem('filler')")
+    expect(page.locator("#feedback")).to_have_text(
+        "Counts verified in tab storage · revision 2", timeout=10000
+    )
+    expect(page.locator("#state")).to_have_text("In memory")
+    expect(draft).to_have_value("Newer text")
+    check(
+        draft.evaluate("d => [d.selectionStart,d.selectionEnd]") == [2, 6],
+        "Selection moved during preparation",
+    )
+    session = {
+        "positron.note.v1.00000001": earlier,
+        "positron.note.v1.00000002": "6 characters\n2 lines\n",
+    }
+    check(
+        storage(page, "session") == session and storage(page, "local") == original,
+        "Report reached wrong revision or area",
+    )
+
+    dialogs = []
+
+    def answer(dialog):
+        dialogs.append(dialog.type)
+        if dialog.type == "prompt":
+            dialog.accept("1")
+        elif dialogs.count("confirm") == 1:
+            dialog.dismiss()
+        else:
+            dialog.accept()
+
+    page.on("dialog", answer)
+    page.locator("#session .earlier").click()
+    expect(page.locator("#feedback")).to_have_text("Kept your current draft.")
+    expect(draft).to_have_value("Newer text")
+    page.locator("#session .earlier").click()
+    expect(draft).to_have_value(earlier)
+    page.locator("#browser .counts").click()
+    expect(page.locator("#feedback")).to_have_text(
+        "Counts verified in browser storage · revision 4"
+    )
+    expect(page.locator("#state")).to_have_text("Verified · Tab only · r1")
+    check(
+        storage(page, "session") == session
+        and storage(page, "local")
+        == {**original, "positron.note.v1.00000004": "2048 characters\n1 line\n"},
+        "Second report changed the note or tab history",
+    )
+    page.locator("#browser .load").click()
+    expect(draft).to_have_value("2048 characters\n1 line\n")
+    page.locator("#browser .earlier").click()
+    expect(draft).to_have_value(note)
+    check(
+        dialogs == ["prompt", "confirm", "prompt", "confirm", "prompt"],
+        "Unexpected confirmation",
+    )
+    page.remove_listener("dialog", answer)
+    return {
+        "queued_tab_revision": 2,
+        "browser_revision": 4,
+        "dirty_edit_retained": True,
+        "saved_draft_still_verified": True,
+        "selection_preserved": True,
+        "earlier_reopened": True,
+    }
+
+
 def exercise(browser, screenshot=None):
     from playwright.sync_api import expect
 
@@ -140,15 +239,7 @@ def exercise(browser, screenshot=None):
 
     # Leave room for the tiny probe but too little for the new revision.
     # Only this disposable tab is filled. No quota value is assumed.
-    fresh.evaluate("""() => {
-      let lo = 0, hi = 16 * 1024 * 1024;
-      while (hi - lo > 1) {
-        const mid = Math.floor((hi + lo) / 2);
-        try { sessionStorage.setItem('filler', 'x'.repeat(mid)); lo = mid; }
-        catch (e) { if (e.name !== 'QuotaExceededError') throw e; hi = mid; }
-      }
-      sessionStorage.setItem('filler', 'x'.repeat(lo - 256));
-    }""")
+    fill_session(fresh, reserve=256)
     longer = "q" * 2048
     fresh.locator("#draft").fill(longer)
     fresh.locator("#save").click()
@@ -204,6 +295,7 @@ def exercise(browser, screenshot=None):
         },
         "Concurrent tabs lost a revision",
     )
+    retained = reports(fresh, storage, note, longer)
     offline()
     context.close()
     return {
@@ -226,6 +318,7 @@ def exercise(browser, screenshot=None):
         "retry_after_freeing_space_bytes": len(longer),
         "queued_writers_revisions": [2, 3],
         "newer_edit_kept_dirty": True,
+        "count_reports": retained,
     }
 
 

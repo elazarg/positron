@@ -3,12 +3,13 @@
 import tkinter as tk
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from tkinter import filedialog, messagebox
+from tkinter import filedialog, messagebox, simpledialog
 
 from harness.cockpit import scene
+from harness.counts import REPORT, keep_report, progress
 from harness.keep import Keep
 from harness.monitor import COLORS
-from harness.monitor.workspace import report
+from harness.monitor.workspace import cancelled, report
 
 from . import WINDOWS, attach, host
 from .service import select
@@ -105,6 +106,7 @@ class Editor:
         self.initial_provider, self.service = provider, service
         self.measured = None
         self.keep_buttons = {}
+        self.earlier_buttons = {}
         self.recheck = None
         self.delay = 1000
         root.title("POSITRON   /   Workspace")
@@ -165,6 +167,9 @@ class Editor:
             label(row, title, 16, weight="bold").pack(side="left")
             toggle = button(row, "Attach", lambda n=name: self.toggle(n))
             toggle.pack(side="right")
+            self.earlier_buttons[name] = button(
+                row, "Earlier…", lambda n=name: self.earlier(n)
+            )
             detail = label(rail, "", 13, DIM, wraplength=276)
             detail.pack(anchor="w", pady=(0, 5))
             actions = tk.Frame(rail, bg=SIDE)
@@ -182,7 +187,10 @@ class Editor:
         self.count = label(foot, "", 13, DIM)
         self.count.pack(side="right")
         self.feedback = label(foot, "Ready to write", 14, TEAL, wraplength=390)
-        self.feedback.pack(side="left")
+        self.feedback.pack(side="left", fill="x", expand=True, padx=(0, 14))
+        self.feedback.bind(
+            "<Configure>", lambda event: self.feedback.configure(wraplength=event.width)
+        )
         tk.Frame(left, bg=EDGE, height=1).pack(side="bottom", fill="x")
         toolbar = tk.Frame(left, bg=PAPER)
         toolbar.pack(fill="x", padx=34, pady=(25, 0))
@@ -215,8 +223,14 @@ class Editor:
             button(
                 toolbar, title, lambda d=direction: self.text.event_generate(f"<<{d}>>")
             ).pack(side="right", padx=6)
-        self.result = label(left, "", 13, DIM, wraplength=425)
-        self.result.pack(anchor="w", padx=34, pady=(4, 0))
+        results = tk.Frame(left, bg=PAPER)
+        results.pack(fill="x", padx=34, pady=(4, 0))
+        self.report_button = button(
+            results, "Keep counts in folder", lambda: self.keep("folder", counts=True)
+        )
+        self.report_button.pack(side="right")
+        self.result = label(results, "", 13, DIM, wraplength=264)
+        self.result.pack(side="left")
         book = tk.Frame(left, bg=PAPER)
         book.pack(fill="both", expand=True, padx=40, pady=(18, 20))
         self.text = tk.Text(
@@ -347,13 +361,41 @@ class Editor:
         if self.busy:
             self.result.configure(text="")
             return
+        self.render_request(data)
+        self.render_counter(data)
+        self.render_resources()
+        self.publish.configure(text=self.save_action(summary.target))
+
+    def save_action(self, target):
+        w = self.workspace
+        current = w.deferred or w.pending
+        if current and current.product == REPORT:
+            return "Check report"
+        if w.deferred:
+            return "Check queued copy"
+        if w.pending:
+            return "Check save"
+        if target:
+            return "Save revision    Ctrl+S"
+        return "Check storage" if "folder" in w.stores else "Attach folder"
+
+    def render_request(self, data):
+        w = self.workspace
         request = w.deferred
+        counting = request and request.product == REPORT
         if request:
             name = next(iter(request.stores))
             self.next_label.configure(text="NEXT")
             self.route.configure(text=f"Recheck {NAMES[name]}")
             which = "this draft" if request.data == data else "the earlier draft"
-            if self.recovery and name == "folder":
+            if counting:
+                self.route.configure(
+                    text="Check report" if w.pending else "Keep counts in folder"
+                )
+                self.reason.configure(
+                    text=f"Counts ready for {which}. {progress(request)}."
+                )
+            elif self.recovery and name == "folder":
                 offer = w.offers.get(name)
                 if offer and not offer.reopen:
                     self.route.configure(
@@ -366,7 +408,19 @@ class Editor:
                 self.reason.configure(
                     text=f"{request.reason}. Auto-check queued for {which}."
                 )
-        stats = w.statistics
+        self.report_button.configure(
+            text="Stop checks"
+            if counting and w.pending
+            else "Cancel report"
+            if counting
+            else "Keep counts in folder",
+            state="normal"
+            if counting or ("folder" in w.stores and not request and not w.pending)
+            else "disabled",
+        )
+
+    def render_counter(self, data):
+        stats = self.workspace.statistics
         self.provider.configure(text=f"{self.providers[stats.name]}  ▾")
         if self.measured and self.measured[0] == data:
             self.result.configure(text=self.measured[1])
@@ -377,16 +431,22 @@ class Editor:
             if plan.target != stats.name:
                 hint = "Counting locally. " + hint
             self.result.configure(text=hint)
+
+    def render_resources(self):
+        w = self.workspace
+        request = w.deferred
+        counting = request and request.product == REPORT
         for name, (toggle, detail, load) in self.rows.items():
             present = name in w.stores
             fixed = self.recovery and name == "folder"
-            queued = request and name in request.stores
+            reserved = request and name in request.stores
+            queued = reserved and not counting
             if fixed and self.recovery.review:
                 toggle.configure(text="Forget recovery", state="normal")
             else:
                 toggle.configure(
                     text="Pinned" if fixed else "Detach" if present else "+ Attach",
-                    state="disabled" if queued or fixed else "normal",
+                    state="disabled" if reserved or fixed else "normal",
                 )
             self.keep_buttons[name].configure(
                 text="Stop checks"
@@ -401,11 +461,21 @@ class Editor:
                 else "disabled",
             )
             offer = w.offers.get(name)
+            earlier = self.earlier_buttons[name]
+            if offer and offer.head > 1:
+                earlier.pack(side="left", padx=(8, 0))
+                earlier.configure(
+                    state="disabled" if request or w.pending else "normal"
+                )
+            else:
+                earlier.pack_forget()
             load.configure(
-                state="normal" if offer and offer.head and not request else "disabled"
+                state="normal"
+                if offer and offer.head and not request and not w.pending
+                else "disabled"
             )
-            if fixed and offer and not offer.reopen:
-                info = f"{self.paths[name].name[:22]}   ·   Offline\n{offer.evidence}"
+            if name == "folder" and offer and not offer.reopen:
+                info = f"{self.paths[name].name[:22]}   ·   Offline\nRestore the original folder to continue."
             elif offer:
                 info = f"{self.paths[name].name[:22]}   ·   {amount(offer.head, 'revision')}"
                 if offer.max_bytes is not None:
@@ -421,17 +491,6 @@ class Editor:
                     else "Start an optional VM with a record disk."
                 )
             detail.configure(text=info)
-        self.publish.configure(
-            text="Check queued copy"
-            if request
-            else "Check save"
-            if w.pending
-            else "Save revision    Ctrl+S"
-            if summary.target
-            else "Attach folder"
-            if "folder" not in w.stores
-            else "Check storage"
-        )
 
     def background(self, activity, action, done):
         if self.busy:
@@ -445,7 +504,9 @@ class Editor:
             self.refresh,
             self.provider,
             self.measure,
+            self.report_button,
             *self.keep_buttons.values(),
+            *self.earlier_buttons.values(),
         ]
         for toggle, _, load in self.rows.values():
             controls.extend((toggle, load))
@@ -529,11 +590,16 @@ class Editor:
             lambda _: self.feedback.configure(text="Resources checked."),
         )
 
-    def keep(self, name):
+    def keep(self, name, *, counts=False):
         if self.busy:
             return
         w = self.workspace
         if w.deferred:
+            if (
+                counts != (w.deferred.product == REPORT)
+                or name not in w.deferred.stores
+            ):
+                return
             if self.recheck:
                 self.root.after_cancel(self.recheck)
                 self.recheck = None
@@ -543,15 +609,14 @@ class Editor:
                 self.feedback.configure(text=str(exc))
                 self.render()
                 return
-            self.feedback.configure(
-                text="Check the original save."
-                if w.pending
-                else "Queued copy cancelled."
-            )
+            self.feedback.configure(text=cancelled(counting=counts, pending=w.pending))
             self.render()
             return
         self.delay = 1000
-        if self.recovery and name == "folder":
+        if counts:
+            keep_report(w, self.draft())
+            self.check_copy()
+        elif self.recovery and name == "folder":
             data = self.draft()
 
             def queued(_):
@@ -577,16 +642,31 @@ class Editor:
             if snapshot:
                 self.verified(snapshot)
                 return
-            self.feedback.configure(text=request.reason)
+            if request.product == REPORT and request.active:
+                self.feedback.configure(
+                    text="Checking the counts report automatically."
+                )
+            else:
+                self.feedback.configure(text=request.reason)
             if request.active:
                 self.recheck = self.root.after(self.delay, self.check_copy)
                 self.delay = min(15000, self.delay * 2)
 
-        self.background("Checking queued copy…", request.advance, ready)
+        activity = (
+            "Checking counts report…"
+            if request.product == REPORT
+            else "Checking queued copy…"
+        )
+        self.background(activity, request.advance, ready)
 
     def verified(self, snapshot):
         if not snapshot:
             self.feedback.configure(text="No matching revision found. Draft retained.")
+            return
+        if snapshot.product == REPORT:
+            self.feedback.configure(
+                text=f"Counts verified in {NAMES[snapshot.source]} revision {snapshot.revision}."
+            )
             return
         self.last = snapshot
         self.last_path = self.paths[snapshot.source]
@@ -619,7 +699,20 @@ class Editor:
         else:
             self.probe()
 
-    def load(self, name):
+    def earlier(self, name):
+        maximum = self.workspace.offers[name].head - 1
+        revision = simpledialog.askinteger(
+            "Open earlier revision",
+            f"{NAMES[name]}  ·  Choose a revision from 1 to {maximum}",
+            minvalue=1,
+            maxvalue=maximum,
+            initialvalue=maximum,
+            parent=self.root,
+        )
+        if revision is not None:
+            self.load(name, revision)
+
+    def load(self, name, revision=None):
         def replace(snapshot):
             text = snapshot.data.decode()
             if self.dirty() and not messagebox.askyesno(
@@ -637,7 +730,7 @@ class Editor:
             self.verified(snapshot)
 
         self.background(
-            "Reading latest revision…", lambda: self.workspace.load(name), replace
+            "Reading revision…", lambda: self.workspace.load(name, revision), replace
         )
 
     def dirty(self):

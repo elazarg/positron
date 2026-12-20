@@ -9,6 +9,7 @@ from pathlib import Path
 from threading import Thread
 
 from bench.keep_replay import EXPECTED, check, replay
+from bench.tab_workspace import fill_session
 from harness.worlds import tab
 from harness.worlds.native import connect
 from worlds.tab.storage import PREFIX
@@ -41,15 +42,7 @@ def queue_copy(page):
     text = "Offline snapshot"
     draft = page.locator("#draft")
     draft.fill(text)
-    # Fill to the actual quota, leaving no space even for a probe.
-    page.evaluate("""() => {
-      let lo = 0, hi = 16 * 1024 * 1024;
-      while (hi - lo > 1) {
-        const mid = Math.floor((hi + lo) / 2);
-        try { sessionStorage.setItem("filler", "x".repeat(mid)); lo = mid; }
-        catch (e) { if (e.name !== "QuotaExceededError") throw e; hi = mid; }
-      }
-    }""")
+    fill_session(page)
     keep = page.locator("#session .keep")
     keep.click()
     expect(keep).to_have_text("Cancel copy")

@@ -1,13 +1,16 @@
 """Expose checked UTF-8 statistics as a result the workspace can keep."""
 
-from harness.keep import Computation
-from harness.workspace import Counts, Statistics, local_counts
+from harness.keep import Computation, Keep
+from harness.workspace import Counts, Statistics, Workspace, local_counts
 
 REPORT = "text-statistics"
 
 
 def encode(counts: Counts) -> bytes:
-    return f"{counts.characters} characters\n{counts.lines} lines\n".encode()
+    def line(n, unit):
+        return f"{n} {unit}{'' if n == 1 else 's'}\n"
+
+    return (line(counts.characters, "character") + line(counts.lines, "line")).encode()
 
 
 def local() -> Computation:
@@ -47,3 +50,38 @@ class FirstReady:
         if goal in known:
             return None
         return next((step for step in offers if step.requires in known), None)
+
+
+def keep_report(
+    workspace: Workspace, draft: bytes, target="folder", *, reopen=True
+) -> Keep:
+    """Prepare counts now and keep the report in the selected store."""
+    if target not in workspace.stores:
+        raise ValueError("Attach storage before keeping counts")
+    providers = [local()]
+    if workspace.statistics.provider is not None:
+        providers.insert(0, attached(workspace.statistics))
+    job = Keep(
+        workspace,
+        draft,
+        (target,),
+        product=REPORT,
+        computations=providers,
+        reopen=reopen,
+    )
+    job.replace(FirstReady())
+    return job
+
+
+def progress(job: Keep) -> str:
+    if not job.active:
+        return job.reason
+    if job.workspace.pending:
+        return "Waiting to verify the original report"
+    name = next(iter(job.stores))
+    offer = job.workspace.offers.get(name)
+    if name == "folder" and (not offer or not offer.reopen):
+        return "Waiting for the original folder"
+    if offer and offer.remaining == 0:
+        return "Waiting for writable space"
+    return job.reason

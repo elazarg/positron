@@ -155,13 +155,42 @@ The [process interruption trial](../../bench/results/WORKSPACE.md#recovering-one
 covers a Linux process ending abruptly. Power loss, changes to mount
 identity, reboot and recovery of later edits remain outside the test.
 
+## Keep counts in folder
+
+Attach a folder and select **Keep counts in folder**. This takes a
+snapshot and prepares a plain text report with its character and line
+counts. The selected counter can receive the snapshot even when the
+folder is offline. The editor can use local counting if that service
+is unavailable. Switching providers or typing more text leaves the
+request attached to the original input and folder.
+
+The editor checks automatically. **Check report** checks sooner.
+**Cancel report** drops an unstarted copy. After a write, **Stop
+checks** leaves the attempted revision available for a manual check.
+The request lives in memory even when `--recovery` is enabled. Only
+**Keep across restarts** records a draft for recovery.
+
+The report can become the latest numbered revision. It leaves the
+draft's saved status alone. Once the store has two revisions, choose
+**Earlier…** and enter a revision number to reopen older text.
+**Open latest** opens the newest note or report as editable text.
+The terminal can do the same work. Try this with a fresh folder.
+
+```sh
+notes=$(mktemp -d)
+./positron world native --folder "$notes" --command 'set Field notes' \
+  --command save --command keep-counts --command 'open folder 1' --command show
+```
+
+See the [window trial](../../bench/results/WORKSPACE.md#keeping-counts-in-the-editors)
+for a folder moving away and a reply lost after publication.
+
 ## Count text
 
 To try the [combination of counting and storage](../../bench/results/WORKSPACE.md#keeping-a-derived-result)
 from the repository root on Linux, run `python3 -m bench.compose_workspace`.
-It starts a separate counter and uses temporary folders. The resulting
-reports stay separate from the note's revision history. This exercise
-uses synthetic text and leaves the editor's Count text button unchanged.
+It starts a separate counter and uses temporary folders for synthetic
+reports. **Count text** alone displays a result without creating a file.
 
 Use the menu beside **Count text** to choose a provider. Press the
 button to send one snapshot. The result names the provider that counted

@@ -36,12 +36,12 @@ class Composition(unittest.TestCase):
         )
 
     def test_count_limits_and_unavailable_provider(self):
-        self.assertEqual(self.request(b"1234567").advance(), b"7 characters\n1 lines\n")
+        self.assertEqual(self.request(b"1234567").advance(), b"7 characters\n1 line\n")
         self.assertEqual(self.service.seen, [])
-        self.assertEqual(self.request(b"123456").advance(), b"6 characters\n1 lines\n")
+        self.assertEqual(self.request(b"123456").advance(), b"6 characters\n1 line\n")
         self.assertEqual(self.service.seen, [b"123456"])
         self.stats.close()
-        self.assertEqual(self.request(b"A").advance(), b"1 characters\n1 lines\n")
+        self.assertEqual(self.request(b"A").advance(), b"1 character\n1 line\n")
         self.assertEqual(self.service.seen, [b"123456"])
 
     def test_provider_replaced_after_proposal_cannot_receive_draft(self):
@@ -52,7 +52,7 @@ class Composition(unittest.TestCase):
         self.stats.attach("service", other)
         other.seen.clear()
         job.apply(proposal)
-        self.assertEqual(job.advance(), b"1 characters\n1 lines\n")
+        self.assertEqual(job.advance(), b"1 character\n1 line\n")
         self.assertEqual(other.seen, [])
         self.assertEqual(self.service.seen, [])
 
@@ -74,13 +74,13 @@ class Composition(unittest.TestCase):
         self.assertEqual(self.service.seen, [b"A"])
         self.stats.close()
         small.probe = lambda: Offer(len(small.rows), 128, 1, "new limit")
-        self.assertEqual(job.advance().data, b"1 characters\n1 lines\n")
-        self.assertEqual(small.rows, [b"1 characters\n1 lines\n"])
+        self.assertEqual(job.advance().data, b"1 character\n1 line\n")
+        self.assertEqual(small.rows, [b"1 character\n1 line\n"])
         self.assertEqual(self.service.seen, [b"A"])
 
     def test_existing_report_on_full_store(self):
         store = Memory()
-        store.rows = [b"old", b"2 characters\n1 lines\n"]
+        store.rows = [b"old", b"2 characters\n1 line\n"]
         self.world.attach("reports", store)
         job = self.request("€\n".encode(), ("reports",))
         self.assertEqual(job.advance().revision, 2)

@@ -62,6 +62,23 @@ The [Chrome test](../../bench/results/WORKSPACE.md#one-worker-across-three-store
 checks the distinction between the two storage lifetimes and verifies
 automatic recovery after freeing space.
 
+## Keep counts
+
+Choose **Keep counts** on the storage area where you want a report.
+The tab counts the whole draft as it was when you clicked and prepares a
+two-line revision. If the chosen area is full, the request can
+wait for space. The tab keeps later edits separate and leaves the
+other store alone. **Check report** checks sooner. **Cancel report**
+stops an unstarted copy. **Stop checks** after an uncertain write
+leaves its original revision available for manual verification.
+
+The report uses the same history as notes. It does not save the draft.
+Use **Open latest** to edit the newest revision, including a report.
+With more than one revision, **Earlier…** lets you enter an older
+revision number. Both operations ask before discarding unsaved text.
+The [offline Chrome run](../../bench/results/WORKSPACE.md#keeping-counts-in-the-editors)
+exercised both storage areas, including a real quota wait.
+
 ## Where things run
 
 The [launcher](../../harness/worlds/tab.py) serves a fixed set of files

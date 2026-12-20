@@ -81,6 +81,13 @@ operator run the count on the hosted gate. **RV64** uses the gate in QEMU.
 The [integration run](bench/results/WORKSPACE.md#switching-count-providers)
 covers Linux. The new Windows path still needs a live run.
 
+To keep a report, attach a folder and choose [Keep counts in folder](worlds/native/README.md#keep-counts-in-folder).
+The [browser tab](worlds/tab/README.md#keep-counts) offers **Keep counts**
+on each attached store. Both editors count the whole draft immediately
+and can finish [storing the report](bench/results/WORKSPACE.md#keeping-counts-in-the-editors)
+when the destination returns. The draft needs its own save. Use
+**Earlier…** to open a previous revision after saving a report.
+
 Run `./positron world tab --open` for the same operator in a browser tab.
 After the page loads, you can stop the server and keep working. Attach
 browser storage to reopen a note in a fresh tab, or tab storage for

@@ -27,11 +27,12 @@ def report(size, *, workspace, names, verified="", activity="", hint=""):
     pending = workspace.pending
     if pending:
         name = names[pending.source]
+        derived = pending.product != "draft"
         return Report(
             "attention",
-            "Save unverified",
+            "Report unverified" if derived else "Save unverified",
             f"{name} · revision {pending.revision}",
-            "Check save",
+            "Check report" if derived else "Check save",
             f"{amount} in the editor. Check the original revision before saving again.",
         )
     if verified:
@@ -55,3 +56,9 @@ def report(size, *, workspace, names, verified="", activity="", hint=""):
     else:
         target, reason = "Attach storage", "Choose where to keep revisions."
     return Report(tone, now, evidence, target, reason, plan.target)
+
+
+def cancelled(*, counting, pending):
+    if pending:
+        return "Check the original report." if counting else "Check the original save."
+    return "Counts report cancelled." if counting else "Queued copy cancelled."

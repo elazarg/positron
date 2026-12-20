@@ -142,6 +142,53 @@ class Tab(unittest.TestCase):
         self.assertFalse(done["pending"])
         self.assertEqual(self.session.rows, {})
 
+    def test_report_stays_in_the_chosen_area_until_it_has_room(self):
+        self.dispatch("attach", BROWSER)
+        self.dispatch("attach", SESSION)
+        self.local.limit = 0
+        reply = self.dispatch("keep-counts", BROWSER, "水")
+        self.assertTrue(reply["counting"])
+        self.assertEqual(reply["queued"], BROWSER)
+        self.assertIn("space", reply["reason"])
+        self.assertTrue(self.dispatch("keep", SESSION, "later")["error"])
+        self.local.limit = None
+        result = self.dispatch("resume", text="later")
+        self.assertEqual(result["snapshot"]["text"], "1 character\n1 line\n")
+        self.assertTrue(result["snapshot"]["counts"])
+        self.assertFalse(result["counting"])
+        self.assertEqual(self.session.rows, {})
+
+    def test_cancel_and_check_after_lost_report_reply(self):
+        self.dispatch("attach", SESSION)
+        self.session.limit = 0
+        self.dispatch("keep-counts", SESSION, "abc")
+        self.assertFalse(self.dispatch("cancel")["counting"])
+        self.assertEqual(self.session.rows, {})
+        self.session.limit = None
+        self.session.lost = True
+        self.assertTrue(self.dispatch("keep-counts", SESSION, "next")["pending"])
+        stopped = self.dispatch("cancel")
+        self.assertTrue(stopped["counting"])
+        self.assertEqual(stopped["report"]["next"], "Check report")
+        result = self.dispatch("check")
+        self.assertTrue(result["snapshot"]["counts"])
+        self.assertEqual(
+            self.session.rows, {PREFIX + "00000001": "4 characters\n1 line\n"}
+        )
+
+    def test_earlier_revision_and_report_are_editable_text(self):
+        self.dispatch("attach", BROWSER)
+        self.dispatch("save", BROWSER, "old")
+        self.dispatch("keep-counts", BROWSER, "new")
+        latest = self.dispatch("open", BROWSER)["snapshot"]
+        self.assertFalse(latest["counts"])
+        self.assertEqual(latest["text"], "3 characters\n1 line\n")
+        old = json.loads(self.app.dispatch("open", BROWSER, "", 1))
+        self.assertEqual(old["snapshot"]["text"], "old")
+        for number in [0, 3]:
+            invalid = json.loads(self.app.dispatch("open", BROWSER, "", number))
+            self.assertTrue(invalid["error"])
+
     def test_host_serves_only_named_files(self):
         with tab.server({"index.html": b"site", "file.wasm": b"wasm"}, 0) as http:
             thread = Thread(target=http.serve_forever, args=(0.01,))

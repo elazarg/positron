@@ -629,3 +629,63 @@ frequency of real interruptions. No language interpretation, newly
 discovered API, blind model evaluation or external inference was tested.
 For a cheap requested report the [short fixed rule](../../harness/counts.py)
 earned the same result without an advisor.
+
+## Keeping counts in the editors
+
+On 20 December 2026 the [native editor](../../worlds/native/README.md#keep-counts-in-folder)
+and [offline tab](../../worlds/tab/README.md#keep-counts) used the
+[first eligible action](#teaching-the-worker-to-prepare-a-result)
+for a user-requested report. They prepared counts for the whole draft
+at the time of the request and kept the result in the chosen history.
+The worker can run a checked computation while the store is absent.
+**Count text** by itself still creates no revision.
+
+| Exercise | Interruption | Observed result |
+|---|---|---|
+| Linux, 850 × 650 window | Replaced folder at the same path. Stopped counter. Lost reply after write. | Timer verified one report in the original folder. Selection, caret and newer draft survived. |
+| Linux, 1080 × 710 window | Same events, then stopped automatic checks | Manual check verified the report without another write. Draft remained in memory. |
+| Chrome tab storage | Filled quota, kept counts, changed the text and selected part of it | Freeing space let the timer publish the earlier report to tab revision 2. Browser history stayed unchanged. |
+| Chrome browser storage | Requested counts with a verified tab revision open | Browser revision 4 held the new report. The earlier tab revision still verified the draft. |
+
+The [Linux recording](workspace/reports.json) used Tk on Xvfb, temporary
+directories and a real [counter process](../../worlds/native/counter.py).
+The [driver](../report_workspace.py) paused the call to that process
+until Tk handled another edit. The original text contained six Unicode
+characters and two lines. The adapter simulated the lost reply after
+the numbered file was synced. An independent process reopened that
+file. The two tests each used one count beyond initial checks, one
+publication and one readback. The caret and selection were checked
+through Tk. Modal answers for opening the earlier revision were supplied
+by the test. A first version occasionally crashed when Tcl cleanup ran
+on a worker thread. One interpreter now outlives all the windows and
+workers. Twelve reruns with independent Xvfb displays reproduced the
+recording, six with frequent garbage collection. Use a separate display
+per concurrent run. On a shared X display another window taking the
+primary selection clears the earlier selection in Tk.
+
+The [Chrome recording](workspace/chrome.json) now includes the separate
+report checks. The [test](../tab_workspace.py) observed the two Web
+Storage areas directly. It exercised declining and accepting the
+replacement prompt. On both platforms **Earlier…** reopened revision 1
+after a newer report. The [Linux gate and guest run](workspace/linux.json)
+also reproduced its original results with the updated operator source.
+The guides show [the window](../../worlds/native/workspace.png) and
+[the tab](../../worlds/tab/workspace.png) from the new runs.
+
+Repeat from the root with Tk, Xvfb and Chrome. The native gate and
+storage rehearsals above have additional build prerequisites.
+
+```sh
+xvfb-run -a python3 -m bench.report_workspace | diff -u bench/results/workspace/reports.json -
+uv run --isolated --no-project --with playwright==1.55.0 python -m bench.tab_workspace
+python3 -m unittest tests.test_report_workspace tests.test_tab_world
+```
+
+The [tests](../../tests/test_report_workspace.py) cover an unavailable
+provider, a changed counter, manual reconciliation of a report whose
+bytes equal the draft and a process exit with a report waiting. The
+[tab tests](../../tests/test_tab_world.py) cover cancellation, missing
+space and an interrupted report write. A waiting report is in memory
+only. The Linux recovery option applies to the separately selected
+draft copy. The report controls were tested on Linux and in Chrome.
+The packaged Windows app and physical notebook have no result here.

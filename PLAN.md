@@ -73,9 +73,10 @@ the link dropped inside the store.
    when computation and storage never overlap. A local advisor and
    a fixed rule tied. Keep the simpler rule for users who explicitly
    want a report prepared at the first opportunity.
-9. [ ] Offer the measured rule in the native editor. Keep a report while
-   the folder is away. Verify its bytes, distinguish it from a saved
-   draft and preserve later edits.
+9. [x] Offer the measured rule in the [native editor and tab](bench/results/WORKSPACE.md#keeping-counts-in-the-editors).
+   Keep a report while the folder is away or the browser area is full.
+   Verify its bytes, distinguish it from a saved draft and preserve
+   later edits. Open an earlier revision from either editor.
 
 Pause Wi-Fi tuning until a workspace task exposes a bottleneck. The
 existing transfer results establish a usable experimental link. The

@@ -1,0 +1,56 @@
+{
+  "interruptions": [
+    {
+      "readback": "automatic",
+      "size": [
+        850,
+        650
+      ],
+      "edited_during_count": true,
+      "service_calls": 1,
+      "counter_stopped_before_put": true,
+      "writes": 1,
+      "reads": 1,
+      "reopened": {
+        "files": 1,
+        "match": true
+      },
+      "caret": "3.5",
+      "selection": [
+        "3.0",
+        "3.5"
+      ],
+      "draft": "In memory",
+      "feedback": "Counts verified in Linux folder revision 1."
+    },
+    {
+      "readback": "manual",
+      "size": [
+        1080,
+        710
+      ],
+      "edited_during_count": true,
+      "service_calls": 1,
+      "counter_stopped_before_put": true,
+      "writes": 1,
+      "reads": 1,
+      "reopened": {
+        "files": 1,
+        "match": true
+      },
+      "caret": "3.5",
+      "selection": [
+        "3.0",
+        "3.5"
+      ],
+      "draft": "In memory",
+      "feedback": "Counts verified in Linux folder revision 1."
+    }
+  ],
+  "history": {
+    "verification_preserved": true,
+    "unsaved_edit_retained": true,
+    "latest_report_opened": true,
+    "earlier_note_reopened": true
+  }
+}

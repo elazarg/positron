@@ -21,13 +21,21 @@ function updateDraft() {
   return bytes;
 }
 
+function saveLabel({counting, queued, pending, plan, stores}) {
+  if (counting) return "Check report";
+  if (queued) return "Check queued copy";
+  if (pending) return "Check save";
+  if (plan.target) return "Save revision";
+  return stores[browser] ? "Check storage" : "Attach browser storage";
+}
+
 function render() {
   const bytes = updateDraft();
   if (!operator) return;
   const verified = last && last.text === draft.value
     ? (last.source === browser ? "Browser" : "Tab only") + " · r" + last.revision : "";
   status = JSON.parse(operator.preview(bytes, verified, busy));
-  const {plan, stores, pending, report, queued} = status;
+  const {plan, stores, pending, report, queued, counting} = status;
   document.querySelector(".px-monitor").dataset.tone = report.tone;
   byId("state").textContent = report.now;
   byId("ram").textContent = report.evidence;
@@ -37,8 +45,9 @@ function render() {
   if (busy) return;
   if (queued) {
     document.querySelector(".px-next .px-label").textContent = "Next";
-    byId("route").textContent = "Recheck " + queued.toLowerCase();
-    byId("reason").textContent = status.reason + ". Later edits need a separate save.";
+    byId("route").textContent = (counting ? "Keep counts in " : "Recheck ") + queued.toLowerCase();
+    byId("reason").textContent = status.reason +
+      (counting ? ". The draft needs its own save." : ". Later edits need a separate save.");
   }
   for (const section of resources) {
     const name = section.querySelector("h3").textContent;
@@ -52,16 +61,24 @@ function render() {
       const count = offer.head === 1 ? "1 revision" : offer.head + " revisions";
       section.querySelector(".details span").textContent =
         offer.error || (offer.remaining === 0 ? offer.evidence : count);
-      section.querySelector(".load").disabled = Boolean(queued) || !offer.head;
-      const keep = section.querySelector(".keep");
-      keep.disabled = queued ? name !== queued : pending;
-      keep.textContent = name === queued ? (pending ? "Stop checks" : "Cancel copy") : "Keep when ready";
-      keep.setAttribute("aria-label", keep.textContent + " · " + name);
+      section.querySelector(".load").disabled = Boolean(queued) || pending || !offer.head;
+      const earlier = section.querySelector(".earlier");
+      earlier.hidden = !(offer.head > 1);
+      earlier.disabled = Boolean(queued) || pending;
+      earlier.setAttribute("aria-label", "Open earlier revision · " + name);
+      for (const reportOnly of [false, true]) {
+        const button = section.querySelector(reportOnly ? ".counts" : ".keep");
+        const active = name === queued && counting === reportOnly;
+        button.disabled = !active && (Boolean(queued) || pending);
+        const label = reportOnly ? "Keep counts" : "Keep when ready";
+        const cancel = reportOnly ? "Cancel report" : "Cancel copy";
+        button.textContent = active ? (pending ? "Stop checks" : cancel) : label;
+        button.setAttribute("aria-label", button.textContent + " · " + name);
+      }
     }
   }
   byId("refresh").disabled = byId("stats").disabled = save.disabled = false;
-  save.textContent = queued ? "Check queued copy" : pending ? "Check save" : plan.target ? "Save revision" :
-    !stores[browser] ? "Attach browser storage" : "Check storage";
+  save.textContent = saveLabel(status);
   if (!queued && plan.target) {
     const shortcut = document.createElement("kbd");
     shortcut.textContent = "Ctrl+S";
@@ -69,12 +86,14 @@ function render() {
   }
 }
 
-async function run(action, name = "") {
+async function run(action, name = "", revision) {
   if (busy || !operator) return;
   clearTimeout(timer);
-  const frozen = action === "save" || action === "keep" ? draft.value : "";
-  if (action === "keep") delay = 1000;
+  const keep = action === "keep" || action === "keep-counts";
+  const frozen = action === "save" || keep ? draft.value : "";
+  if (keep) delay = 1000;
   busy = {
+    "keep-counts": "Preparing counts…",
     keep: "Queuing copy…", resume: "Checking queued copy…", cancel: "Stopping checks…",
     save: "Saving revision…", check: "Checking save…", open: "Reading revision…",
     refresh: "Checking storage…", attach: "Attaching storage…", detach: "Detaching storage…",
@@ -84,14 +103,17 @@ async function run(action, name = "") {
   try {
     // Each tab has its own operator. Keep the browser origin's writers in order.
     const result = await navigator.locks.request("positron.note.v1", () =>
-      JSON.parse(operator.dispatch(action, name, frozen)));
+      JSON.parse(revision === undefined ? operator.dispatch(action, name, frozen)
+        : operator.dispatch(action, name, frozen, revision)));
     if (result.error) {
       const full = result.error.includes("QuotaExceededError");
       feedback(full ? "Storage full. Check the save before trying again." : result.error, true);
       return;
     }
     const item = result.snapshot;
-    if (item) {
+    if (item?.counts) {
+      feedback("Counts verified in " + item.source.toLowerCase() + " · revision " + item.revision);
+    } else if (item) {
       if (action === "open") {
         if (draft.value !== (last?.text ?? "") &&
             !confirm("Replace your current draft with the saved text?")) {
@@ -154,8 +176,20 @@ for (const section of resources) {
   section.querySelector(".toggle").onclick = () =>
     run(status.stores[name] ? "detach" : "attach", name);
   section.querySelector(".load").onclick = () => run("open", name);
+  section.querySelector(".earlier").onclick = () => {
+    const max = status.stores[name].head - 1;
+    const value = prompt(name + " · Choose a revision from 1 to " + max, String(max));
+    if (value === null) return;
+    if (!/^[1-9][0-9]*$/.test(value) || Number(value) > max) {
+      feedback("Choose a revision from 1 to " + max + ".", true);
+      return;
+    }
+    run("open", name, Number(value));
+  };
   section.querySelector(".keep").onclick = () =>
     run(status.queued === name ? "cancel" : "keep", name);
+  section.querySelector(".counts").onclick = () =>
+    run(status.queued === name ? "cancel" : "keep-counts", name);
 }
 window.addEventListener("keydown", event => {
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
