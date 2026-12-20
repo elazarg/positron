@@ -106,6 +106,11 @@ class DesktopBoot(unittest.TestCase):
             touch_desktop.scene(True, thinkpad=True)
 
     def test_four_profiles_before_and_after_direct_install(self):
+        for receiver in (
+            touch_observer.FIRST_DESKTOP_SOURCE,
+            touch_observer.DESKTOP_SOURCE,
+        ):
+            self.assertIn(receiver, touch_observer.DIRECT_BUILDS)
         for receiver, (_, digest) in touch_observer.DIRECT_BUILDS.items():
             with self.subTest(receiver=receiver):
                 self.check_readback(receiver, digest)

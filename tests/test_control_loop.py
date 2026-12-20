@@ -31,6 +31,9 @@ class PublishedControlTests(unittest.TestCase):
     def test_timing_and_effects_match_guest_memory(self):
         root = RESULTS / "control-v0"
         verdict = json.loads((root / "verdict.json").read_text())
+        self.assertCountEqual(
+            [(run["watchdog_us"], run["injected_delay_at_sample"]) for run in verdict["timing"]],
+            [(100_000, None), (20_000, None), (20_000, 32)])
         for run in verdict["timing"]:
             fault = run["injected_delay_at_sample"]
             name = "rtc-overrun" if fault is not None else f"rtc-{run['watchdog_us']}"

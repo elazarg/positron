@@ -402,8 +402,14 @@ class Protocol(unittest.IsolatedAsyncioTestCase):
 
 
 class Evidence(unittest.TestCase):
+    def managed_builds(self):
+        builds = touch_observer.MANAGED_BUILDS
+        for receiver in (release.BASE, touch_observer.PREVIEW_SOURCE, release.TARGET):
+            self.assertIn(receiver, builds)
+        return builds
+
     def test_managed_inputs_and_version_labels(self):
-        for receiver, (version, runtime) in touch_observer.MANAGED_BUILDS.items():
+        for receiver, (version, runtime) in self.managed_builds().items():
             record = measured(receiver)
             self.assertEqual(record["receiver"], build_x86.source_id(record["inputs"]))
             self.assertEqual(record["receiver"], receiver)
@@ -454,7 +460,7 @@ class Evidence(unittest.TestCase):
         def digest(data):
             return build.digest(data).hex()
 
-        for receiver in touch_observer.MANAGED_BUILDS:
+        for receiver in self.managed_builds():
             record = measured(receiver)
             self.assertEqual(
                 record["runtime_sources"], {k: digest(v) for k, v in app.items()}
@@ -491,6 +497,16 @@ class Evidence(unittest.TestCase):
             self.assertGreater(g["nvme_read_bytes"], 0)
             self.assertEqual(g["nvme_read_bytes_during_maintenance"], 0)
             self.assertEqual(g["nvme_write_or_discard_attempts"], 0)
+            self.assertGreaterEqual(
+                g["controls"].keys(),
+                {
+                    "bad_signature_no_writes",
+                    "bad_digest_no_writes",
+                    "lost_link_during_write",
+                    "lost_link_during_readback",
+                    "disconnect_cancelled_restart",
+                },
+            )
             self.assertTrue(all(g["controls"].values()))
             self.assertEqual(g["service"]["header_sha256"], operator.PROGRAM)
             self.assertEqual(
@@ -508,21 +524,18 @@ class Evidence(unittest.TestCase):
                     (0, 2),
                 ],
             )
-            self.assertTrue(g["controls"]["disconnect_cancelled_restart"])
             self.assertEqual(g["updates"][-2]["syncs"], 4)
             self.assertEqual(g["boots"][-1]["sequence"], 3)
             self.assertTrue(all(b["guest_reset"] for b in g["boots"][1:]))
             self.assertTrue(all(b["usb_next_verified"] for b in g["boots"][:-1]))
-            self.assertTrue(
-                all(
-                    b["version_seen_in_pixels"]
-                    for b in g["boots"]
-                    if b["receiver"] == release.TARGET
-                )
-            )
+            targets = [b for b in g["boots"] if b["receiver"] == release.TARGET]
+            self.assertTrue(targets)
+            self.assertTrue(all(b["version_seen_in_pixels"] for b in targets))
 
     def test_recovery_images(self):
-        for g in evidence("recovery"):
+        guests = evidence("recovery")
+        self.assertCountEqual([g["accelerator"] for g in guests], ["kvm", "tcg"])
+        for g in guests:
             self.assertEqual(
                 [b["receiver"] for b in g["boots"]],
                 [release.TARGET] * 2

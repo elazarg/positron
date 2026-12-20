@@ -257,10 +257,17 @@ class Exchange(unittest.IsolatedAsyncioTestCase):
 
 
 class Controller(unittest.IsolatedAsyncioTestCase):
-    async def test_both_service_receivers_can_start_a_station(self):
+    async def test_service_receiver_check_accepts_every_supported_image(self):
+        for receiver in (
+            touch_observer.FIRST_SERVICE_SOURCE,
+            touch_observer.PRELOAD_SOURCE,
+        ):
+            self.assertIn(receiver, touch_observer.SERVICE_RECEIVERS)
         for receiver in touch_observer.SERVICE_RECEIVERS:
-            with patch.object(touch, "identify", return_value=receiver):
-                await service.require_receiver(Mock())
+            op = Mock()
+            with patch.object(touch, "identify", return_value=receiver) as identify:
+                await service.require_receiver(op)
+                identify.assert_awaited_once_with(op)
 
     def test_station_card_retains_partial_success(self):
         state = {"completed": 1, "commands": 2, "error": 30}

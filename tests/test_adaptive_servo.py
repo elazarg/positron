@@ -21,9 +21,13 @@ ARCHIVE = Path(__file__).resolve().parents[1] / "bench/results/adaptive-servo-v0
 class TestAdaptiveServo(unittest.TestCase):
     def test_each_trial_replays(self):
         verdict = json.loads((ARCHIVE / "verdict.json").read_text())
-        for label, trial in verdict["trials"].items():
+        expected = {label + suffix for label in ("rising", "reversing", "negative-start")
+                    for suffix in ("", "-fixed")}
+        self.assertEqual(set(verdict["trials"]), expected | {"guest-repair"})
+        for label, run in verdict["trials"].items():
             with self.subTest(label=label):
                 rows = json.loads((ARCHIVE / label / "samples.json").read_text())
+                self.assertEqual(len(rows), COUNT)
                 path = ARCHIVE / label / "machine/transcript.jsonl"
                 self.assertEqual(validate(str(path)), [])
                 blobs = BlobStore(str(path) + ".blobs")
@@ -32,10 +36,10 @@ class TestAdaptiveServo(unittest.TestCase):
                     if command.name == "peek" and command.args["addr"] == TRACE + len(raw):
                         raw.extend(decode_bytes(command.result, blobs))
                 self.assertEqual([dict(zip(FIELDS, row)) for row in ROW.iter_unpack(raw)], rows)
-                replay = assess(rows, trial["gains_in_quarters"], trial["biases"],
+                replay = assess(rows, run["gains_in_quarters"], run["biases"],
                                 not label.endswith("-fixed"), local_recovery=label == "guest-repair")
-                self.assertTrue(all(replay["checks"].values()), replay)
-                self.assertEqual(replay["tracking_error_sum"], trial["tracking_error_sum"])
+                self.assertTrue(replay["checks"] and all(replay["checks"].values()), replay)
+                self.assertEqual(replay["tracking_error_sum"], run["tracking_error_sum"])
 
     def test_local_restart_consumes_exactly_one_faulting_ticket(self):
         trial = json.loads((ARCHIVE / "verdict.json").read_text())["trials"]["guest-repair"]

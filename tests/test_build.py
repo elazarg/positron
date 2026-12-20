@@ -86,6 +86,13 @@ def boot(elf: Path, seconds: float) -> tuple[str, bool]:
 
 
 class DiscoveryTests(unittest.TestCase):
+    def _packages(self, *kinds):
+        packages = [pkg for pkg in buildtool.discover() if pkg.kind in kinds]
+        self.assertEqual({pkg.kind for pkg in packages}, set(kinds))
+        manifests = {p.parent for kind in kinds for p in (REPO / kind).glob("*/Cargo.toml")}
+        self.assertCountEqual([pkg.src for pkg in packages], manifests)
+        return packages
+
     def test_finds_every_workload(self) -> None:
         found = {pkg.name: pkg for pkg in buildtool.discover()}
         for name in WORKLOADS:
@@ -98,9 +105,7 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(found["constructor0"].priv, "S")
 
     def test_manifest_names_match_directories(self) -> None:
-        for pkg in buildtool.discover():
-            if pkg.kind != "workloads":
-                continue
+        for pkg in self._packages("workloads"):
             name = pkg.name
             pkg_name, bin_name = buildtool.read_manifest(
                 REPO / "workloads" / name / "Cargo.toml"
@@ -109,9 +114,7 @@ class DiscoveryTests(unittest.TestCase):
             self.assertEqual(bin_name, name)
 
     def test_every_workload_has_the_full_kit(self) -> None:
-        for pkg in buildtool.discover():
-            if pkg.kind != "workloads":
-                continue
+        for pkg in self._packages("workloads"):
             name = pkg.name
             root = REPO / "workloads" / name
             for member in ("Cargo.toml", ".cargo/config.toml", "link.ld",
@@ -119,9 +122,7 @@ class DiscoveryTests(unittest.TestCase):
                 self.assertTrue((root / member).is_file(), f"{name}/{member} missing")
 
     def test_cargo_packages_select_the_installed_riscv_target(self) -> None:
-        for pkg in buildtool.discover():
-            if pkg.kind not in {"recipes", "workloads"}:
-                continue
+        for pkg in self._packages("workloads", "recipes"):
             config = (pkg.src / ".cargo" / "config.toml").read_text(
                 encoding="utf-8"
             )

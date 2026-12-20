@@ -131,6 +131,7 @@ class Archive(unittest.TestCase):
         self.assertFalse(transfer.reply(head + transfer.tag(head)))
 
     def test_templates_and_new_mode_fit_without_replacing_the_usb(self):
+        self.assertGreaterEqual(set(join.SERVICES), {"resident", "handbook", "library"})
         prior = {
             "receiver": touch_observer.PRELOAD_SOURCE,
             "generation": 13,

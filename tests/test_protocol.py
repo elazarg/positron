@@ -203,7 +203,8 @@ class TestGoldenFrames(unittest.TestCase):
         self.assertEqual(len(set(c.name for c in golden.CASES)), len(golden.CASES))
 
     def test_exported_hex_matches_the_case(self):
-        for entry, case in zip(self.entries, golden.CASES):
+        self.assertTrue(self.entries)
+        for entry, case in zip(self.entries, golden.CASES, strict=True):
             with self.subTest(case.name):
                 self.assertEqual(entry["hex"], case.frame.hex())
                 self.assertEqual(entry["body_hex"], case.body.hex())
@@ -239,10 +240,12 @@ class TestGoldenFrames(unittest.TestCase):
         # without anything noticing.  (Zero-valued fields are exempt: the
         # encoders default them to zero, so dropping one is invisible by
         # construction.)
+        exercised = set()
         for entry in self.entries:
             for key, value in entry["body_fields"].items():
                 if not value or (entry["name"], key) in ENCODER_DEFAULTED:
                     continue
+                exercised.add(entry["kind"])
                 thinner = dict(entry, body_fields={k: v for k, v in entry["body_fields"].items()
                                                    if k != key})
                 with self.subTest(entry["name"], dropped=key):
@@ -251,6 +254,7 @@ class TestGoldenFrames(unittest.TestCase):
                     except (KeyError, TypeError, struct.error):
                         continue
                     self.assertNotEqual(rebuilt, entry["hex"])
+        self.assertEqual(exercised, {kind.name.lower() for kind in Kind})
 
     def test_replies_correlate_with_a_command_by_tag(self):
         # The tag is the whole correlation mechanism; the golden set models a

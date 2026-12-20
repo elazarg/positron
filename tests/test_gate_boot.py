@@ -732,10 +732,10 @@ class TestGateBackstop(unittest.TestCase):
         deadline = time.monotonic() + 1.5
         while time.monotonic() < deadline:
             self.rig.poll_events(0.2)
-        self.rig.regs(1)  # parked
+        self.assertEqual(self.rig.regs(1).pc, SCRATCH + 0x540)
         self.rig.tick(schema.TICK_DEFAULT_US)
         self.rig.run(1, SCRATCH + 0x540, {}, Priv.S)
-        self.rig.park(1)
+        self.assertEqual(self.rig.park(1).pc, SCRATCH + 0x540)
 
     def test_the_silent_window_does_not_shrink_with_four_running_harts(self):
         """Elapsed watchdog epochs, not per-hart trap entries, define silence."""

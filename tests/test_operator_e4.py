@@ -621,10 +621,12 @@ class ShadowBehaviour(unittest.TestCase):
         self.shadow.shown(1, 1001, self.observations)
         self.steps(8)
         self.shadow.close()
+        self.assertEqual({call[0] for call in self.port.calls}, {"peek", "poke", "sysreg"})
         for call in self.port.calls:
             if call[0] in ("poke", "peek"):
-                self.assertTrue(resident.CELL_BASE <= call[1]
-                                < resident.CELL_BASE + (1 << resident.CELL_SHIFT), call)
+                _, address, length = call
+                self.assertTrue(resident.CELL_BASE <= address < address + length
+                                <= resident.CELL_BASE + (1 << resident.CELL_SHIFT), call)
             else:
                 self.assertEqual(call[0], "sysreg")
                 self.assertEqual(call[2], "r")
@@ -756,8 +758,10 @@ class Published(unittest.TestCase):
     @unittest.skipUnless((PUBLISHED / "replay" / "replay.jsonl.xz").is_file(),
                          "no published replay")
     def test_the_replay_summary_is_recomputable_from_the_rows(self):
-        rows = [json.loads(line) for line in lzma.open(
-            PUBLISHED / "replay" / "replay.jsonl.xz", "rt", encoding="utf-8")]
+        path = PUBLISHED / "replay" / "replay.jsonl.xz"
+        with lzma.open(path, "rt", encoding="utf-8") as stream:
+            rows = [json.loads(line) for line in stream]
+        self.assertTrue(rows)
         summary = json.loads((PUBLISHED / "replay" / "summary.json").read_text())
         again = json.loads(json.dumps(e4.replay_summary(rows)))
         for key in ("all", "by_arm", "disagreements", "disagreements_by_attribution"):
@@ -767,20 +771,29 @@ class Published(unittest.TestCase):
     @unittest.skipUnless((PUBLISHED / "shadow" / "summary.json").is_file(),
                          "no published shadow runs")
     def test_every_shadow_run_is_rejudged_from_its_own_records(self):
+        expected = {f"{case}-{arm}-r{repeat}" for case in e4.SHADOW_CASES
+                    for arm in ("resident", "absent") for repeat in (1, 2)}
+        self.assertTrue(expected)
         for name in ("shadow", "shadow-loaded-host"):
             summary = json.loads((PUBLISHED / name / "summary.json").read_text())
             outcomes: dict[str, int] = {}
+            self.assertEqual(set(summary["runs"]), expected, name)
             for label, entry in summary["runs"].items():
-                if entry["arm"] != "resident" or "shadow" not in entry:
+                self.assertEqual(label, f"{entry['case']}-{entry['arm']}-r{entry['repeat']}")
+                if entry["arm"] != "resident":
                     continue
                 with self.subTest(set=name, run=label):
+                    self.assertIn("shadow", entry)
                     again = e4.shadow_summary(PUBLISHED / name / label)
+                    self.assertIsNotNone(again)
+                    self.assertGreater(sum(again["outcomes"].values()), 0)
                     self.assertEqual(again["outcomes"], entry["shadow"]["outcomes"])
                     self.assertEqual(again["comparison"], entry["shadow"]["comparison"])
                     self.assertEqual(again["comparison"].get("disagree", 0), 0)
                     for outcome, count in again["outcomes"].items():
                         outcomes[outcome] = outcomes.get(outcome, 0) + count
             self.assertEqual(outcomes, summary["outcomes"])
+            self.assertGreater(sum(outcomes.values()), 0)
 
     @unittest.skipUnless((PUBLISHED / "shadow" / "summary.json").is_file(),
                          "no published shadow runs")
@@ -798,11 +811,11 @@ class Published(unittest.TestCase):
 
     @unittest.skipUnless(PUBLISHED.is_dir(), "nothing published")
     def test_no_path_of_this_machine_is_published(self):
-        for path in PUBLISHED.rglob("*"):
-            if not path.is_file():
-                continue
+        files = [path for path in PUBLISHED.rglob("*") if path.is_file()]
+        self.assertIn(PUBLISHED / "replay" / "summary.json", files)
+        for path in files:
             data = path.read_bytes()
-            if path.suffix == ".xz" and not path.name.endswith(".tar.xz"):
+            if path.suffix == ".xz":
                 data = lzma.decompress(data)
             for needle in (b"/home/", b"/tmp/"):
                 self.assertNotIn(needle, data, str(path))

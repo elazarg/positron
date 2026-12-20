@@ -30,6 +30,11 @@ class Measurements(unittest.TestCase):
 
     def test_rebuild_archived_stations_outside_the_live_selection(self):
         current = wifi_programs.loader("library")
+        self.assertEqual(
+            set(wifi_library_rates.EARLIER),
+            set(wifi_library_rates.FULL) - {current.version},
+        )
+        self.assertGreaterEqual(wifi_library_rates.EARLIER.keys(), {74, 75})
         prior = {
             "generation": self.data["generation"],
             "digest": self.data["dashboard_sha256"],

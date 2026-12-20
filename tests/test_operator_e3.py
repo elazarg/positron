@@ -64,7 +64,9 @@ class IncidentSet(unittest.TestCase):
             self.assertEqual(sum(1 for i in developed if i["point"] == point), 2)
 
     def test_controls_call_for_nothing_and_incidents_for_a_repair(self) -> None:
-        for incident in e3.load_incidents()["incidents"]:
+        incidents = e3.load_incidents()["incidents"]
+        self.assertEqual({i["right"]["change"] for i in incidents}, {"none", "repair"})
+        for incident in incidents:
             healthy = incident["profile"]["mode"] == "live"
             self.assertEqual(incident["right"]["change"], "none" if healthy else "repair")
             self.assertEqual(incident["initial_service"], "healthy" if healthy else "degraded")
@@ -699,9 +701,9 @@ class PublishedRun(unittest.TestCase):
     def test_no_published_file_names_a_path_of_this_machine(self) -> None:
         import lzma
 
-        for path in (self.ARCHIVE.parent).rglob("*"):
-            if not path.is_file():
-                continue
+        files = [path for path in self.ARCHIVE.parent.rglob("*") if path.is_file()]
+        self.assertIn(self.ARCHIVE / "summary.json", files)
+        for path in files:
             data = path.read_bytes()
             if path.suffix == ".xz":
                 data = lzma.decompress(data)

@@ -52,11 +52,14 @@ class SuiteTests(unittest.TestCase):
         self.assertTrue(set(CASES) <= set(records.LIVE_CASES))
 
     def test_faults_need_a_backend_that_can_inject_them(self) -> None:
+        exercised = set()
         for trial in self.trials:
             if trial["case"].startswith(("failed-", "stalled-", "unreadable-")) or (
                     trial["case"].startswith("cut-")
                     and CUTS[trial["case"][4:]] is not None):
+                exercised.add(trial["case"].split("-", 1)[0])
                 self.assertNotEqual(trial["backend"], "file", trial)
+        self.assertEqual(exercised, {"failed", "stalled", "unreadable", "cut"})
 
 
 class OfflineTests(unittest.TestCase):
