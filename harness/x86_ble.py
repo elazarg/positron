@@ -25,9 +25,12 @@ HEADER = struct.Struct("<IBBHHHI16s")
 STATES = ("empty", "ready", "yielded", "halted", "fault", "waiting")
 SYNC, BEGIN, APPEND, INSTALL, WRITE, READ, RUN, RESTART, TRY, CONFIRM, ABORT, WRITE_RUN = range(12)
 PAD_UPDATE = 13
+ATTEST = 14
 UPLOAD = 512
 DIAGNOSTICS = struct.Struct("<I16s16s13I")
-TRIAL_VERSION = struct.pack("<I", 2)
+LEGACY_TRIAL = struct.pack("<I", 2)
+TRIAL_VERSION = struct.pack("<I", 3)
+TRIAL_VERSIONS = (LEGACY_TRIAL, TRIAL_VERSION)
 PROGRAM = struct.Struct("<II32s")
 OUTCOMES = ("none", "confirmed", "aborted", "link down", "timeout", "fuel", "fault", "early I/O", "rekey")
 OPS = (
@@ -168,8 +171,8 @@ class Program:
 
 
 def program_info(data):
-    if len(data) != DIAGNOSTICS.size + PROGRAM.size or data[:4] != TRIAL_VERSION:
-        raise ValueError("Expected a version 2 program report")
+    if len(data) != DIAGNOSTICS.size + PROGRAM.size or data[:4] not in TRIAL_VERSIONS:
+        raise ValueError("Expected a version 2 or 3 program report")
     pending, outcome, digest = PROGRAM.unpack_from(data, DIAGNOSTICS.size)
     if pending > 1 or outcome >= len(OUTCOMES):
         raise ValueError("Invalid program status")
@@ -204,7 +207,8 @@ class Operator:
         # Keep retrying precisely this packet, including its authentication tag.
         # From dispatch until authentication we cannot trust the old NEXT.
         self.state = None
-        self._proof = None
+        if op != SYNC:
+            self._proof = None
         for attempt in range(3):
             try:
                 if attempt:
@@ -225,9 +229,9 @@ class Operator:
         if op != SYNC and (state.next != seq + 1 or state.receipt != packet[-16:]):
             raise ValueError("Receipt does not identify the request")
         self.state = state
-        if probe and state.data == TRIAL_VERSION:
+        if probe and state.data in TRIAL_VERSIONS:
             self.fast = self.transport.stream = True
-        if op == SYNC and offset == 1:
+        if op == ATTEST or (op == SYNC and offset == 1 and state.data[:4] == LEGACY_TRIAL):
             self._proof = raw[-16:]
         return state
 
@@ -243,15 +247,28 @@ class Operator:
         return await self.request(INSTALL, data=sha256(code).digest())
 
     async def program(self):
-        if (await self.request()).data != TRIAL_VERSION:
+        version = (await self.request()).data
+        if version not in TRIAL_VERSIONS:
             raise ValueError("This loader lacks recoverable RAM replacement")
-        return program_info((await self.request(offset=1)).data)
+        status = await self.request(offset=1)
+        if status.data[:4] != version:
+            raise ValueError("Diagnostic version changed")
+        return program_info(status.data)
+
+    async def attest(self):
+        """Get the sequenced confirmation proof for a live v3 candidate."""
+        state = await self.request(ATTEST, data=secrets.token_bytes(16))
+        if state.data[:4] != TRIAL_VERSION or not program_info(state.data).pending:
+            self._proof = None
+            raise ValueError("Expected a pending version 3 trial")
+        return state
 
     async def replace(self, code, expected):
         """Run a private startup slice and commit only a verified result."""
         if not 0 <= expected <= 0xFFFFFFFF:
             raise ValueError("Expected a 32-bit startup result")
         previous = await self.program()
+        version = self.state.data[:4]
         if previous.pending or self.state.state == "waiting":
             raise ValueError("Finish the current trial or local input first")
         digest = sha256(code).digest()
@@ -260,6 +277,8 @@ class Operator:
         # A retried TRY can return a cached snapshot after disconnect.
         # Only the fresh reply can authorize committing the candidate.
         status = await self.request(offset=1)
+        if status.data[:4] != version:
+            raise ValueError("Diagnostic version changed")
         trial = program_info(status.data)
         if not trial.pending:
             if trial.digest != previous.digest:
@@ -272,6 +291,11 @@ class Operator:
             if restored.pending or restored.digest != previous.digest:
                 raise ValueError("Could not verify rollback")
             raise ValueError(f"Startup check failed. Restored {restored.digest.hex()}")
+        if version == TRIAL_VERSION:
+            proof = await self.attest()
+            if (program_info(proof.data) != trial or proof.state != status.state
+                    or proof.value != expected or proof.pc != status.pc or proof.size != status.size):
+                raise ValueError("Candidate changed during confirmation")
         committed = await self.request(CONFIRM, data=self._proof)
         active = await self.program()
         if (active != Program(False, "confirmed", digest) or self.state.receipt != committed.receipt

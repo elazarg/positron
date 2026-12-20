@@ -99,6 +99,7 @@ async def exercise(peer, key, capture, press):
     await restored("disconnect after TRY", "link down")
     await begin(good)
     check((await op.program()).pending, "Missing candidate before disconnect")
+    await op.attest()
     proof = op._proof
     await peer.reconnect()
     await rejected(op.request(ble.CONFIRM, data=proof), "rejected")
@@ -126,20 +127,33 @@ async def exercise(peer, key, capture, press):
     check(new != key, "F2 did not rotate the key")
     peer.connect()
     check(not await peer.transfer(ble.encode(key, 1, ble.WRITE, 0, b"x")), "Old key accepted")
-    op = ble.Operator(peer, new)
+    observations = []
+
+    class ObservedOperator(ble.Operator):
+        async def attest(self):
+            reply = await super().attest()
+            observer = ble.Operator(peer, new)
+            check(await observer.program() == ble.program_info(reply.data), "Candidate changed")
+            check(observer.state.next == reply.next and observer.state.receipt == reply.receipt,
+                  "Status changed the attestation receipt")
+            observations.append(reply.next)
+            return reply
+
+    op = ObservedOperator(peer, new)
     await restored("F2 during trial", "rekey")
     check_hidden(capture())
     check((await op.request(ble.RUN)).value == 42, "Could not resume original registers")
 
-    # One BEGIN, one TRY and one CONFIRM. Replay consumes no extra number.
+    # One BEGIN, TRY, ATTEST and CONFIRM. Replay consumes no extra number.
     await op.write(32, bytes([7, 13, 29, 42, 0]))
     before = op.state.next
     peer.lose = ble.CONFIRM
     first = await ble.command(op, f"replace {shlex.quote(str(EXAMPLES / 'sum.seed'))} 91")
     confirmed = op.state.next
-    check(op.retries == 1 and confirmed == before + 3, "Confirmation recovery")
+    check(op.retries == 1 and confirmed == before + 4, "Confirmation recovery")
     check(await op.read(36, 1) == bytes([91]), "First commit lost RAM update")
     second = await ble.command(op, f"replace {shlex.quote(str(EXAMPLES / 'ready.seed'))} 42")
+    check(observations == [confirmed - 1, op.state.next - 1], "Missing independent observations")
     await peer.reconnect()
     op = ble.Operator(peer, new)
     check(await op.program() == second and await op.read(36, 1) == bytes([91]), "Lost committed state")
@@ -150,7 +164,8 @@ async def exercise(peer, key, capture, press):
     check(panel(capture())[0](268, 186, 3) == "A1B", "Missing local echo")
     return dict(original_sha256=prior.hex(), cases=results, idle_expiry_seconds=elapsed,
                 prior_resumed_r0=42, old_key_rejected=True, local_pad_during_trial=True,
-                lost_confirm_recovered=True, next_across_first_replacement=[before, confirmed],
+                lost_confirm_recovered=True, next_at_independent_observations=observations,
+                next_across_first_replacement=[before, confirmed],
                 confirmed_sha256=[first.digest.hex(), second.digest.hex()],
                 fresh_operator_verified=True, ram_after_both=91, program_echo=True, final_next=final.next)
 

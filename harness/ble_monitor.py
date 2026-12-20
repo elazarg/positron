@@ -18,7 +18,7 @@ FIRMWARE = ("already running", "BT0", "BT16", "BTAX")
 
 def unpack_health(data):
     program = {}
-    if data[:4] == VERSION:
+    if data[:4] in ble.TRIAL_VERSIONS:
         info = ble.program_info(data)
         program = dict(trial_pending=info.pending, last_trial=info.last_trial,
                        program_sha256=info.digest.hex())
@@ -45,7 +45,7 @@ def unpack_health(data):
 
 async def sample(op):
     state = await op.request()
-    if state.data in (VERSION_1, VERSION):
+    if state.data in (VERSION_1, *ble.TRIAL_VERSIONS):
         version = state.data
         state = await op.request(offset=1)
         if state.data[:4] != version:

@@ -2387,3 +2387,37 @@ for a click before sampling.
 ```sh
 uv run --no-project --with bleak==3.1.0 python -m bench.touch_inputs
 ```
+
+## Separate observation and confirmation
+
+On 20 December 2026 the interpreter switched to version 3. Each of
+two successful replacements ran an independent observer on the same
+modeled transport **between issuing a confirmation proof and using it**.
+Both observers saw the pending candidate and the unchanged receipt. The
+first confirmation reply was deliberately lost. After reconnecting, its
+retry left NEXT at 9, four steps from 5 for BEGIN, TRY, ATTEST and
+CONFIRM. The two intervening observations saw NEXT 8 and 13. Both
+commits survived and RAM retained 91. The original deadline and
+disconnect controls still rolled back the pending program.
+
+| QEMU | Trial and retry | Diagnostics | Display and handoff |
+|---|---|---|---|
+| KVM | [rollback](x86-ble/attestation-v3/kvm-rollback.json) | [monitor](x86-ble/attestation-v3/kvm-monitor.json) | [trial](x86-ble/attestation-v3/kvm-trial.json) |
+| TCG | [rollback](x86-ble/attestation-v3/tcg-rollback.json) | [monitor](x86-ble/attestation-v3/tcg-monitor.json) | [trial](x86-ble/attestation-v3/tcg-trial.json) |
+
+Rebuild the interpreter and run the three guests per accelerator.
+
+```sh
+./positron build gate --platform x86-ble
+python3 -m unittest tests.test_x86_ble
+for accel in kvm tcg; do
+    python3 -m bench.ble_rollback --accel "$accel"
+    python3 -m bench.ble_monitor --accel "$accel"
+    python3 -m bench.ble_trial --accel "$accel"
+done
+```
+
+These are virtual boots. The guest has one link and two operator objects.
+The host tests also check a superseded proof and the timeout. Existing
+version 2 images still have a stateful extended read during a trial.
+The Predator touch dashboard runs a separate receiver.

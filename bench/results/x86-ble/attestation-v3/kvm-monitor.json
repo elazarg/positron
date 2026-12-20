@@ -1,0 +1,93 @@
+{
+  "accel": "kvm",
+  "physical": false,
+  "revision": null,
+  "faults_at_fragment": [],
+  "efi_sha256": "03dde955b50cc08107699e8a18c8e1e169213831a5ea6f112a4e6b885345e2a3",
+  "start": {
+    "state": "empty",
+    "pc": 0,
+    "next": 1,
+    "code_bytes": 0,
+    "staged_bytes": 0,
+    "source": "668816e7e47462ec",
+    "phase": "OPERATOR",
+    "pci": [
+      [
+        "000D1B36",
+        "0C033001",
+        "11001AF4"
+      ],
+      [
+        "FFFFFFFF",
+        "FFFFFFFF",
+        "FFFFFFFF"
+      ]
+    ],
+    "bluetooth_usb": "8087:0AAA",
+    "usb_buffers": 0,
+    "firmware": "already running",
+    "usb_retries": 0,
+    "connections": 1,
+    "vm_faults": 0,
+    "last_fault_pc": null,
+    "trial_pending": false,
+    "last_trial": "none",
+    "program_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "map": {
+    "usb": [
+      "000D1B36",
+      "0C033001",
+      "11001AF4"
+    ],
+    "wifi": [
+      "FFFFFFFF",
+      "FFFFFFFF",
+      "FFFFFFFF"
+    ],
+    "program_bytes": 400,
+    "tile_bytes": 1355,
+    "slices": 4,
+    "workspace_cleared": true,
+    "final_next": 30
+  },
+  "checked_labels": true,
+  "local_typing": true,
+  "pci_probe_matched": true,
+  "fault_reported": true,
+  "dropped_replies": 1,
+  "operator_retries": 1,
+  "fresh_operator_verified_receipt": true,
+  "end": {
+    "state": "halted",
+    "pc": 1,
+    "next": 55,
+    "code_bytes": 4,
+    "staged_bytes": 0,
+    "source": "668816e7e47462ec",
+    "phase": "OPERATOR",
+    "pci": [
+      [
+        "000D1B36",
+        "0C033001",
+        "11001AF4"
+      ],
+      [
+        "FFFFFFFF",
+        "FFFFFFFF",
+        "FFFFFFFF"
+      ]
+    ],
+    "bluetooth_usb": "8087:0AAA",
+    "usb_buffers": 0,
+    "firmware": "already running",
+    "usb_retries": 0,
+    "connections": 4,
+    "vm_faults": 1,
+    "last_fault_pc": 1,
+    "trial_pending": false,
+    "last_trial": "none",
+    "program_sha256": "df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119"
+  }
+}

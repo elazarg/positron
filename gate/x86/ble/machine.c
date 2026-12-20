@@ -2,7 +2,8 @@
 #include "seed.h"
 
 enum { EMPTY, READY, YIELDED, HALTED, FAULT, WAITING };
-enum { SYNC, BEGIN, APPEND, INSTALL, WRITE, READ, RUN, RESTART, TRY, CONFIRM, ABORT, WRITE_RUN };
+enum { SYNC, BEGIN, APPEND, INSTALL, WRITE, READ, RUN, RESTART, TRY, CONFIRM, ABORT, WRITE_RUN,
+       ATTEST = 14 };
 static struct machine {
     u8 ram[65536], code[4096];
     u32 r[16], pc, state, size;
@@ -14,7 +15,7 @@ static u64 started;
 #ifndef BLE_SOURCE_ID
 #define BLE_SOURCE_ID "0000000000000000"
 #endif
-struct diagnostics health = {.version = 2};
+struct diagnostics health = {.version = 3};
 
 /* Only CONFIRM moves current. A failed trial leaves the entire previous
  * machine intact, including RAM, registers and instruction position. */
@@ -149,6 +150,11 @@ static int publish(const u8 *hash, int trial) {
 static int apply(u8 op, u32 offset, const u8 *p, u32 n, u8 *out) {
     if (health.trial) {
         if (offset) return -1;
+        if (op == ATTEST && n == 16) {
+            sha256(vm->code, vm->size, health.program);
+            copy(out, (const u8 *)&health, sizeof(health));
+            return sizeof(health);
+        }
         if (op == CONFIRM && queried && n == 16 && same(proof, p, 16))
             current = vm;
         else if (op != ABORT || n)
@@ -241,7 +247,7 @@ u32 exchange(const u8 *q, u32 n, u8 *reply) {
     copy(buf + 1, tag, 16);
     copy(buf + 17, reply, m);
     sign_packet(key, buf, 17 + m, reply + m);
-    if (op == SYNC && offset && health.trial) {
+    if (op == ATTEST && length > 0) {
         copy(proof, reply + m, 16);
         queried = 1;
     }

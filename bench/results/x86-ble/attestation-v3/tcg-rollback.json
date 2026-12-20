@@ -1,0 +1,129 @@
+{
+  "accel": "tcg",
+  "physical": false,
+  "connections": 7,
+  "efi_sha256": "03dde955b50cc08107699e8a18c8e1e169213831a5ea6f112a4e6b885345e2a3",
+  "original_sha256": "da923e9de45221374343538dbe987d48b133e0e994ab526a0f903516891f9430",
+  "cases": [
+    {
+      "case": "interrupted append",
+      "last_trial": "none",
+      "next": 7,
+      "previous_hash_verified": true,
+      "pc": 3,
+      "r0": 41,
+      "ram_edges_preserved": true
+    },
+    {
+      "case": "wrong digest",
+      "last_trial": "none",
+      "next": 9,
+      "previous_hash_verified": true,
+      "pc": 3,
+      "r0": 41,
+      "ram_edges_preserved": true
+    },
+    {
+      "case": "invalid branch",
+      "last_trial": "none",
+      "next": 12,
+      "previous_hash_verified": true,
+      "pc": 3,
+      "r0": 41,
+      "ram_edges_preserved": true
+    },
+    {
+      "case": "spin: jnz r0 spin",
+      "last_trial": "fuel",
+      "next": 16,
+      "previous_hash_verified": true,
+      "pc": 3,
+      "r0": 41,
+      "ram_edges_preserved": true
+    },
+    {
+      "case": "set r0 0",
+      "last_trial": "fault",
+      "next": 20,
+      "previous_hash_verified": true,
+      "pc": 3,
+      "r0": 41,
+      "ram_edges_preserved": true
+    },
+    {
+      "case": "putc r0",
+      "last_trial": "early I/O",
+      "next": 24,
+      "previous_hash_verified": true,
+      "pc": 3,
+      "r0": 41,
+      "ram_edges_preserved": true
+    },
+    {
+      "case": "wrong startup result",
+      "last_trial": "aborted",
+      "next": 29,
+      "previous_hash_verified": true,
+      "pc": 3,
+      "r0": 41,
+      "ram_edges_preserved": true
+    },
+    {
+      "case": "disconnect after TRY",
+      "last_trial": "link down",
+      "next": 33,
+      "previous_hash_verified": true,
+      "pc": 3,
+      "r0": 41,
+      "ram_edges_preserved": true
+    },
+    {
+      "case": "disconnect before CONFIRM",
+      "last_trial": "link down",
+      "next": 38,
+      "previous_hash_verified": true,
+      "pc": 3,
+      "r0": 41,
+      "ram_edges_preserved": true
+    },
+    {
+      "case": "idle without confirmation",
+      "last_trial": "timeout",
+      "next": 42,
+      "previous_hash_verified": true,
+      "pc": 3,
+      "r0": 41,
+      "ram_edges_preserved": true
+    },
+    {
+      "case": "F2 during trial",
+      "last_trial": "rekey",
+      "next": 1,
+      "previous_hash_verified": true,
+      "pc": 3,
+      "r0": 41,
+      "ram_edges_preserved": true
+    }
+  ],
+  "idle_expiry_seconds": 5.116,
+  "prior_resumed_r0": 42,
+  "old_key_rejected": true,
+  "local_pad_during_trial": true,
+  "lost_confirm_recovered": true,
+  "next_at_independent_observations": [
+    8,
+    13
+  ],
+  "next_across_first_replacement": [
+    5,
+    9
+  ],
+  "confirmed_sha256": [
+    "a8940281a1d066ffa87581a6cf0a0f535aa3467176304d2ca55fbcd75cffc14a",
+    "4d36c90922f4474bd8cc0bdf80bb7392da340ce627ca1a41d52eacb90c6692f3"
+  ],
+  "fresh_operator_verified": true,
+  "ram_after_both": 91,
+  "program_echo": true,
+  "final_next": 16
+}

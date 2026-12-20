@@ -1120,7 +1120,8 @@ Test the ThinkPad as a target with a second operator when available.
 
 The [automatic pairing build](bench/results/x86-ble/automatic/manifest.json)
 used 1,982 of the 2,000 Stage I lines. The current ordinary BLE image
-uses 1,984. The
+uses 1,990. Its [version 3 trial](bench/results/X86-BLE.md#separate-observation-and-confirmation)
+separates monitoring from confirmation in both guests. The
 [automatic pairing checks](bench/results/X86-BLE.md#automatic-ultrasonic-pairing)
 cover acquisition, local typing and silence after authentication or takeover.
 The Predator paired on the second listening window and reconnected with

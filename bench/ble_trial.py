@@ -33,7 +33,7 @@ async def exercise(link, key, physical):
     start = time.monotonic()
     op = ble.Operator(link, key)
     initial, health = await monitor.sample(op)
-    check(health and health.get("trial_pending") is False, "A version 2 loader with no trial is required")
+    check(health and health.get("trial_pending") is False, "A version 3 loader with no trial is required")
     check(health["source"] == build_x86.source_id(build_x86.sources(ble=True)), "Unexpected loader source")
     check(health["pci"][0][0] == (0xA36D8086 if physical else 0x000D1B36), "Unexpected USB host")
     check(initial.next == 1 and initial.state == "empty" and not initial.staged, "Expected a fresh session")
@@ -91,7 +91,7 @@ async def handoff(link, key, physical, expected_next):
     first = await op.replace(sender, 21)
     first_next = op.state.next
     second = await op.replace(receiver, 42)
-    check(op.state.next == first_next + 3, "Unexpected command between replacements")
+    check(op.state.next == first_next + 4, "Unexpected command between replacements")
     await link.reconnect()
     fresh = ble.Operator(link, key)
     check(await fresh.program() == second and fresh.state.value == 42, "Lost successor on reconnect")

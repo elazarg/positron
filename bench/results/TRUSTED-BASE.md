@@ -13,7 +13,7 @@ drops blank lines, comments and Rust test-only code.
 | Build | Counted lines | Budget | How to recount |
 |---|---:|---:|---|
 | RV64, 16 files including `gate/link.ld` | 3,600 | 4,000 | `python3 -m tools.kloc --stage stage2` |
-| x86 EFI self-test, display, link, BLE | 938, 1,036, 1,540, 1,984 | 2,000 each | `python3 -m tools.kloc --root gate/x86` |
+| x86 EFI self-test, display, link, BLE | 938, 1,036, 1,540, 1,990 | 2,000 each | `python3 -m tools.kloc --root gate/x86` |
 | x86 touch base | 2,000 | 2,000 | same command |
 | x86 touch with transitions | 2,368 | 4,000 | same command |
 

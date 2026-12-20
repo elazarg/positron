@@ -487,7 +487,7 @@ class MachineTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(await bridge.op.read(32768, 8192), bytes(8192))
             previous, before = bridge.term.code, bridge.op.state
 
-    async def test_trial_needs_proof_from_the_latest_extended_status(self):
+    async def test_only_sequenced_attestation_can_change_a_trial_proof(self):
         await self.op.request()
         previous = ble.assemble("set r0 7\nhalt")
         await self.op.install(previous)
@@ -504,12 +504,23 @@ class MachineTests(unittest.IsolatedAsyncioTestCase):
                 await self.op.request(op, data=data)
             self.assertEqual(self.op.state.next, trial.next)
         self.assertTrue((await self.op.program()).pending)
+        self.assertIsNone(self.op._proof)
+        for offset, data in ((1, bytes(16)), (0, bytes(15))):
+            with self.assertRaisesRegex(ValueError, "rejected"):
+                await self.op.request(ble.ATTEST, offset, data)
+            self.assertEqual(self.op.state.next, trial.next)
+        attested = await self.op.attest()
+        self.assertEqual(attested.next, trial.next + 1)
         first = self.op._proof
         state, health = await monitor.sample(self.op)
+        self.assertEqual((state.next, state.receipt), (attested.next, attested.receipt))
+        self.assertEqual(self.op._proof, first)
         self.assertTrue(health["trial_pending"])
         self.assertEqual(health["program_sha256"], sha256(code).hexdigest())
         with self.assertRaisesRegex(ValueError, "trial"):
             await monitor.draw(self.op, state, health, state.next)
+        await self.op.attest()
+        self.assertNotEqual(self.op._proof, first)
         with self.assertRaisesRegex(ValueError, "rejected"):
             await self.op.request(ble.CONFIRM, data=first)
         await self.op.request(ble.ABORT)
@@ -518,8 +529,9 @@ class MachineTests(unittest.IsolatedAsyncioTestCase):
         await self.op.request(ble.TRY, data=sha256(code).digest())
         with self.assertRaisesRegex(ValueError, "rejected"):
             await self.op.request(ble.CONFIRM, data=first)
-        await self.op.program()
+        await self.op.attest()
         proof = self.op._proof
+        await monitor.sample(ble.Operator(self.op.transport, self.key))
         packet = ble.encode(self.key, self.op.state.next, ble.CONFIRM, 0, proof)
         ack = self.call(packet)
         self.assertFalse(ble.decode(self.key, packet, ack).rejected)
@@ -569,6 +581,7 @@ class MachineTests(unittest.IsolatedAsyncioTestCase):
         await self.op.stage(code)
         await self.op.request(ble.TRY, data=sha256(code).digest())
         self.assertTrue((await self.op.program()).pending)
+        await self.op.attest()
         clock = ctypes.c_uint64.in_dll(self.lib, "ticks_per_ms")
         previous = clock.value
         try:
@@ -620,6 +633,7 @@ class MachineTests(unittest.IsolatedAsyncioTestCase):
         data = ble.decode(self.key, query, reply).data
         old = monitor.VERSION_1 + data[4:88]
         self.assertNotIn("program_sha256", monitor.unpack_health(old))
+        self.assertEqual(monitor.unpack_health(ble.LEGACY_TRIAL + data[4:]), monitor.unpack_health(data))
         for position in (88, 92):
             with self.assertRaises(ValueError):
                 monitor.unpack_health(data[:position] + b"\xff" + data[position + 1:])

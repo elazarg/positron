@@ -458,7 +458,7 @@ addresses, firmware, screen photos showing secrets and private sessions.
 ## What can be replaced live
 
 Use `replace FILE EXPECTED_R0` for [guarded replacement](#try-a-program-in-ram)
-on version 2. Both Bluetooth loaders support `load` and `run` for immediate
+on versions 2 and 3. Both Bluetooth loaders support `load` and `run` for immediate
 replacement. The target stages up
 to 4 KiB and checks the full digest, instructions and branch targets
 before replacing the current program. Rejection leaves the old program
@@ -802,7 +802,7 @@ central chooses the timing. The loader keeps serving ATT if it declines.
 
 When the characteristic advertises write without response, the operator
 first sends a fully acknowledged status query at offset 512. A signed
-version 2 response bound to that challenge enables larger BEGIN, APPEND
+version 2 or 3 response bound to that challenge enables larger BEGIN, APPEND
 and WRITE requests and WRITE_RUN (11). An empty reply triggers an ordinary
 status query for legacy firmware. A bad signature fails the request.
 This probe never authorizes trial confirmation. WRITE_RUN checks the RAM
@@ -835,7 +835,7 @@ with pairing and cannot establish physical proximity.
 
 The status query uses sequence zero and a random 16-byte challenge.
 An offset of zero returns the standard header with no data on the
-original loader, or four little-endian bytes giving version 1 or 2.
+original loader, or four little-endian bytes giving version 1, 2 or 3.
 Only after recognizing the version does the monitor request offset 1
 with a new challenge. The first 88 bytes have layout
 `<I16s16s13I` in [Python struct notation](../../../harness/ble_monitor.py).
@@ -850,16 +850,29 @@ ID is the first 16 hex digits of SHA-256 over the build manifest's
 hashes remain separate. Status uses the same authentication as commands
 and preserves the last action receipt.
 
-Version 2 appends `<II32s` for a total of 128 data bytes. The fields
+Versions 2 and 3 append `<II32s` for a total of 128 data bytes. The fields
 are a pending bit, the last completed trial outcome and the SHA-256 of
 the selected program (the candidate while pending, empty input for an
 empty slot). Outcomes 0 through 8 are none, confirmed, aborted, link
 down, timeout, fuel, fault, early I/O and rekey. The outcome describes
 the last trial even across ordinary loads. TRY (8) uses the same staged
-digest and offset zero as INSTALL. While pending, only status, CONFIRM
-(9) and ABORT (10) are accepted as new requests. CONFIRM carries the
-16-byte authentication tag of the latest extended status reply from
-that trial. ABORT has no data. Both use offset zero. A duplicate TRY
+digest and offset zero as INSTALL. During a trial both versions accept
+status, CONFIRM (9) and ABORT (10). ABORT has no data. CONFIRM carries
+a 16-byte proof. Both use offset zero.
+
+In [version 3](../../../bench/results/X86-BLE.md#separate-observation-and-confirmation)
+only ATTEST (14) can issue or replace a proof. It takes the next sequence
+number, offset zero and a fresh 16-byte operator challenge. It returns
+the extended candidate report. The proof is this reply's authentication
+tag. The operator checks the candidate and the startup result again.
+Repeated observations preserve the proof and the receipt. An exact retry
+of ATTEST gets the same reply. The trial still expires on its deadline,
+a disconnection or a rekey.
+
+The operator can still use a version 2 loader. Its latest extended status
+reply supplies the proof, so another read can invalidate a pending
+confirmation. Updating the operator alone cannot fix an old image.
+A duplicate TRY
 can return its original reply after automatic rollback. Always query
 the current state before acting on a retry.
 
@@ -879,7 +892,10 @@ A waiting program can still accept local input.
 **Traffic is visible over the air.** Keep command contents non-sensitive.
 Authentication is experimental and has had no external audit. A nearby
 peer can still disrupt the link, reconnect repeatedly or replay a recorded
-valid message to occupy the connection. Rekey locally to remove authority.
+valid message to occupy the connection. Version 2 has the additional
+trial limitation above. This wire description covers the interpreter.
+The [touch receiver](../touch/README.md) has a separate page protocol.
+Rekey locally to remove authority.
 USB, Bluetooth and keyboard timing depend on a stable time stamp counter
 measured before firmware handoff. The keyboard and interpreter share a
 privileged loop with the USB driver. A controller failure can still require
