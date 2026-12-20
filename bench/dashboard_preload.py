@@ -83,8 +83,8 @@ async def controls(tmp, op, key, prior):
 
 async def station(tmp, op, key, prior):
     """Activate the exact resident release with a non-transmitting guest binding."""
-    raw, meta = programs.loader("resident").build(tmp, prior)
-    bound, _ = join.bind(raw, None, "resident")
+    raw, meta = programs.loader("resident", catalog=True).build(tmp, prior)
+    bound, _ = join.bind_catalog_guest(raw, "resident")
     release = board.signed(key, bound)
     request = usb_programs.compact(release, prior["receiver"])
     check(

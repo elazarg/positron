@@ -64,7 +64,7 @@ def templates(tmp, image):
     }
     seen = set()
     for mode in (None, "command", *programs.RUNTIME):
-        program = programs.loader(mode)
+        program = programs.loader(mode, catalog=True)
         # Later trials can use normal uploads until the next USB release.
         if program.version <= 72 and program not in seen:
             yield program.build(tmp, prior)[0], markers.get(mode, b"")

@@ -2,6 +2,12 @@
 
 ## Current status and immediate goal
 
+The physical measurements here use earlier station programs. The
+[current programs](#a-changed-offer-before-authorization) use a full
+upload on the installed USB and can start one new association after
+a changed offer and verified cleanup. That path has only offline and
+no-radio guest coverage.
+
 **The Predator now receives different 1 MiB guides without restarting
 Wi-Fi between requests.** The [library station](#several-guides-on-one-association)
 delivered 64 consecutive guides twice, once with live dashboard edits
@@ -1755,6 +1761,38 @@ The command layouts and sequence follow Linux v6.12 iwlwifi's
 [transmit command](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/fw/api/tx.h#L224-L252)
 and [PCIe descriptors](https://github.com/torvalds/linux/blob/v6.12/drivers/net/wireless/intel/iwlwifi/pcie/tx.c#L2170-L2231).
 
+### A changed offer before authorization
+
+The client has one transmit sequence for authorization. An identical
+opening message counts as a duplicate. A different offer during the
+unfinished exchange stops that attempt with station error 18 and
+`wpa.error` 16. This says nothing about who sent it. It does not
+replace an installed key. The dashboard can report **OFFER CHANGED**.
+
+The host can make one fresh attempt. Require the same enrolled group,
+a matching current program, a clean radio report, no authorization on
+the owner, no confirmed third message, no key installation or application
+work, cleared state, acknowledged stop, translation off and a restored
+dashboard. Recheck the group before fresh calibration and at binding.
+A completed attempt, an application timeout, a failed verification or
+an unobserved shutdown cannot trigger this path. A second change ends
+the job. `previous_association` contains the first cycle including its
+calibration. The private job log marks `reassociate` before restarting.
+The rate summaries still grade the older published program IDs.
+A one-association measurement cannot include this pair of attempts.
+
+| Command family | Earlier measured program | Current program |
+|---|---:|---:|
+| authorize, message | 66, 67 | 77, 78 |
+| transfer, transfer-24, transfer-window | 68–70 | 79–81 |
+| linked, resident | 71, 72 | 82, 83 |
+| handbook, library | 73, 76 | 84, 85 |
+
+All fit the existing banks. The old USB catalog reproduces its recorded
+bodies. Only the current digest can enter a new paired job. The control
+and unpaired association are unchanged. See the [tests and four guest
+boots](results/WIFI-INIT.md#a-changed-offer-before-authorization).
+
 ### WPA2 authorization
 
 **[Passed twice on hardware](results/WIFI-INIT.md#both-laptops-confirm-authorization).**
@@ -1989,7 +2027,7 @@ uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_load --se
    shutdown results as for the single-object test. Require the control
    to leave both queue pointers at zero. The second command should open
    the station port with no application traffic.
-2. The third command uses [version 71](wifi_linked.h). Require stage 10,
+2. The third command uses [version 82](wifi_linked.h). Require stage 10,
    eight completions and all transmit completions on the same station.
    The ThinkPad should report one new flow with eight verified objects.
    Each object needs its own challenge, a full download, a checked
@@ -2003,7 +2041,7 @@ uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_load --se
    Recheck the cache and dashboard after disconnect.
 
 Version 71 used the ordinary signed upload on the first preloaded receiver.
-The current receiver has all nine bodies in its catalog. The station submits
+The current program requires a full upload on that stick. The station submits
 at most 224 commands across seven descriptor pages and posts at most
 504 receive entries. It waits up to 250 ms for each data exchange.
 After 2.6 seconds from station setup it stops submitting data and
@@ -2024,7 +2062,7 @@ to check the peer, report validation and native queue boundaries.
 ### Resident station
 
 This test keeps a single Predator association with the ThinkPad across
-independent Bluetooth commands. Version 72 runs in the second bank
+independent Bluetooth commands. Version 83 runs in the second bank
 alongside the generation 13 dashboard. It still exchanges generated
 16 KiB objects with the paired echo service. Each object has a fresh
 challenge, digest check on the Predator, byte comparison on the
@@ -2053,9 +2091,10 @@ uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_load --se
    transmit and receive ring wraps, advancing dashboard windows, no
    device faults and an acknowledged stop with translation off. Check
    `load.join.passed` even if the controller exits normally. On the
-   [new stick](results/DISPLAYS.md#resident-station-on-usb), also check
-   `load.staging` is `usb`, `load.bytes` is 29,496 and `load.upload_bytes`
-   is 352. The eight other programs total 2,496 upload bytes.
+   [installed stick](results/DISPLAYS.md#resident-station-on-usb),
+   expect `load.staging` to be `full` and both `load.bytes` and
+   `load.upload_bytes` to be 29,496. The earlier version 72 needed
+   only 352 bytes when the receiver held that exact program.
 4. For operator-selected batches, add `--interactive`. At the prompt
    use `send 1` through `send 64`, `status` and `stop`. With `--progress`
    the [input command](#timing-and-local-input) is also available. Status reads
@@ -2308,7 +2347,7 @@ duplicate requests. Neither test measures radio speed.
 
 ### Several guides on one association
 
-Use version 76 to fetch up to 64 guides on one connection. The
+Use version 85 to fetch up to 64 guides on one connection. The
 [handbook](#one-handbook-one-receipt) and the operator reference are
 different public 1 MiB tar archives. The reference covers the dashboard,
 control protocol, operator and experiments. Their opening lines give
@@ -2317,7 +2356,7 @@ second request replaces the first guide, even when the names match.
 Nothing is installed. The ThinkPad group can remain open across runs.
 
 Use the [USB dashboard and group prerequisites](#resident-station).
-The installed version 72 does not need replacing. Both ThinkPad
+The installed catalog can remain in place. Both ThinkPad
 processes must use the same Git commit. Leave HEAD in place until
 the group closes. A new run packs the guides at the current commit.
 To rebuild the archived payloads offline, use `wifi_library.catalog`

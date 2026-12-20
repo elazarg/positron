@@ -204,6 +204,11 @@ the [new input cues](bench/results/DISPLAYS.md#wi-fi-input-cues).
 The Predator acknowledged both cues on two unattended runs. Count
 view changes, taps and clicks separately from raw touchpad reports.
 Measure cold power-on to first data and end-to-end input latency separately.
+The [revised station programs](bench/WIFI.md#a-changed-offer-before-authorization)
+can restart association once after verified cleanup. Offline checks
+and no-radio guests passed. The installed catalog needs a full upload
+for these programs. Measure startup separately on a physical repeat.
+
 Five [1 MiB handbook deliveries](bench/WIFI.md#one-handbook-one-receipt)
 each published a single archive in RAM. Bluetooth recovered the first
 receipt after a deliberate drop. Retrying sent only the same receipt.

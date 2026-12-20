@@ -95,7 +95,7 @@ def verify_group(record, modes, *, previous=None):
         check(
             mode in ("associate-control", "authorize", *modes)
             and (
-                identity == join.program(mode)
+                identity == join.recorded_program(mode)
                 or identity in (previous or {}).get(mode, ())
             )
             and build["receiver"] == record["receiver"]

@@ -41,7 +41,7 @@ def linked_rates(record):
         start = skipped + n * i
         receipts = owner["transfers"][start : start + n]
         check(
-            (build["trial"], build["template_header_sha256"]) == join.program("linked")
+            (build["trial"], build["template_header_sha256"]) == join.recorded_program("linked")
             and r["passed"]
             and join.passed(r, "linked")
             and flow["started"] == flow["verified"] == n
@@ -123,7 +123,7 @@ def rates(record, *, summary=False):
         t = r["transfer"]
         cycles = (row["calibration"], row)
         check(
-            (build["trial"], build["template_header_sha256"]) == join.program(mode)
+            (build["trial"], build["template_header_sha256"]) == join.recorded_program(mode)
             and r["passed"]
             and join.passed(r, mode)
             and receipt["verified"]

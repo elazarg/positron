@@ -5,17 +5,20 @@
  * Linux v6.12 iwlwifi for this file, which was verified in RAM. */
 #include "wifi_live.h"
 
-#define LONG_DISCOVERY (POS_VERSION == 76)
+/* 66..76 reproduce the measured releases. The current station family
+ * has a distinct header and a terminal outcome for a changed exchange. */
+#define CURRENT_STATION (POS_VERSION >= 77 && POS_VERSION <= 85)
+#define LONG_DISCOVERY (POS_VERSION == 76 || POS_VERSION == 85)
 #define RETRY_LIBRARY (POS_VERSION == 75 || LONG_DISCOVERY)
 #define LIBRARY (POS_VERSION == 74 || RETRY_LIBRARY)
-#define HANDBOOK (POS_VERSION == 73 || LIBRARY)
-#define RESIDENT (POS_VERSION == 72 || HANDBOOK)
-#define LINKED (POS_VERSION == 71 || RESIDENT)
-#define WINDOW (POS_VERSION == 70 || LINKED)
-#define TX24 (POS_VERSION == 69 || WINDOW)
-#define TRANSFER (POS_VERSION == 68 || TX24)
-#define MESSAGE (POS_VERSION == 67 || TRANSFER)
-#define WPA (POS_VERSION == 66 || MESSAGE)
+#define HANDBOOK (POS_VERSION == 73 || POS_VERSION == 84 || LIBRARY)
+#define RESIDENT (POS_VERSION == 72 || POS_VERSION == 83 || HANDBOOK)
+#define LINKED (POS_VERSION == 71 || POS_VERSION == 82 || RESIDENT)
+#define WINDOW (POS_VERSION == 70 || POS_VERSION == 81 || LINKED)
+#define TX24 (POS_VERSION == 69 || POS_VERSION == 80 || WINDOW)
+#define TRANSFER (POS_VERSION == 68 || POS_VERSION == 79 || TX24)
+#define MESSAGE (POS_VERSION == 67 || POS_VERSION == 78 || TRANSFER)
+#define WPA (POS_VERSION == 66 || POS_VERSION == 77 || MESSAGE)
 #define JOIN (POS_VERSION == 60 || WPA)
 #define AUX_QUEUE (POS_VERSION == 50)
 #define STATION (POS_VERSION == 47)

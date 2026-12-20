@@ -162,7 +162,7 @@ class Catalog(unittest.TestCase):
                 (build["trial"], build["template_header_sha256"]),
                 (version, rates.EARLIER[version])
                 if version in rates.EARLIER
-                else join.program("library"),
+                else join.recorded_program("library"),
             )
             self.assertEqual(build["receiver"], touch_observer.PRELOAD_SOURCE)
             self.assertEqual(load["staging"], "full")

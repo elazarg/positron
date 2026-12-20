@@ -250,7 +250,13 @@ async def feed(op, physical, mode=None, partial=None, *, run_station=None):
                             await run_station(op, result=result["join"])
                         else:
                             result["join"] = await join.report(op, mode)
-                        journal.observed("join", stage=result["join"].get("stage"))
+                        station = result["join"]
+                        journal.observed(
+                            "join",
+                            stage=station.get("stage"),
+                            error=station.get("error"),
+                            wpa_error=station.get("wpa", {}).get("error"),
+                        )
                     if mode == "station" and result["profile"]["passed"]:
                         reply = await reports.station_report(op)
                         result["station"] = reply | {
@@ -314,13 +320,56 @@ async def observe(
     progress=False,
     compare_edits=False,
 ):
+    # Check the owner before calibration and again at binding. The identity
+    # stays local to this job, including across one clean early restart.
+    group = join.group() if mode in join.PAIRED and platform == "physical" else None
+    run_once = functools.partial(
+        attempt,
+        tmp,
+        op,
+        key,
+        platform,
+        bare,
+        mode,
+        group=group,
+        interactive=interactive,
+        progress=progress,
+        compare_edits=compare_edits,
+    )
+    first = await run_once()
+    if group is None or not join.can_reassociate(first, mode):
+        return first
+    try:
+        if group != join.group():
+            return first | {"restart_skipped": "group changed"}
+        journal.observed("reassociate")
+        result = await run_once()
+    except Unfinished as error:
+        error.partial["previous_association"] = first
+        raise
+    except (ValueError, OSError, EOFError, struct.error) as error:
+        raise Unfinished(str(error), {"previous_association": first}) from error
+    return result | {"previous_association": first}
+
+
+async def attempt(
+    tmp,
+    op,
+    key,
+    platform,
+    bare,
+    mode,
+    *,
+    group,
+    interactive,
+    progress,
+    compare_edits,
+):
     if mode in join.SERVICES:
         await service.require_receiver(op)
     if mode not in programs.RUNTIME:
         return await cycle(tmp, op, key, platform, bare, mode)
     check(not bare, "Need a normal calibration before runtime")
-    if mode in join.PAIRED and platform == "physical":
-        join.group()  # Avoid a calibration cycle when the owner is absent.
     calibration = await cycle(tmp, op, key, platform, False, "calibrate")
     init = calibration.get("init", {})
     if platform == "physical" and not (
@@ -353,6 +402,7 @@ async def observe(
             interactive=interactive,
             progress=progress,
             compare_edits=compare_edits,
+            group=group,
         )
     except Unfinished as error:
         error.partial["calibration"] = calibration
@@ -385,6 +435,7 @@ async def cycle(
     interactive=False,
     progress=False,
     compare_edits=False,
+    group=None,
 ):
     physical = platform == "physical"
     runtime = mode in programs.RUNTIME
@@ -402,6 +453,8 @@ async def cycle(
     firmware, meta = programs.loader(mode).build(tmp, prior)
     if mode in join.MODES:
         peer = join.group() if physical else None
+        if mode in join.PAIRED and physical:
+            check(peer == group, "Group changed during calibration")
         firmware, station_address = join.bind(firmware, peer, mode)
         meta["template_header_sha256"] = meta.pop("header_sha256")
     if mode in beacon.MODES:

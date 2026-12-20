@@ -1786,3 +1786,38 @@ summaries from the individual calls.
 python3 -m bench.wifi_rates --summary bench/results/x86-touch/wifi-edit-live.json
 python3 -m unittest tests.test_wifi_edit
 ```
+
+## A changed offer before authorization
+
+The [revised stations](../WIFI.md#a-changed-offer-before-authorization)
+build from the same 32 KiB bank layout. On 20 December 2026 the active
+and earlier templates all rebuilt with their separate header digests.
+The [native test](../../tests/native/wifi_wpa.c) exercised an identical
+opening and changed offers before and after the second message. The
+existing known-answer exchange still completed. GCC with address and
+undefined-behavior sanitizers and Clang 21 ran the test. The
+[host tests](../../tests/test_wifi_reassociate.py) cover the two-attempt
+limit, group identity, cleanup, missing evidence, interrupted retry and
+journal. The reference [supplicant](https://android.googlesource.com/platform/external/wpa_supplicant_8/%2B/354414562024b5281f61514b03569fc5eb1560c9/src/rsn_supp/wpa.c)
+has separate pending and installed state. POSITRON starts over from
+association because this trial has only one transmit sequence.
+
+| Signed guest program | KVM | TCG | Bytes sent for program |
+|---|---|---|---:|
+| 77 authorization | [run](x86-touch/association-v2/authorize-kvm.json) | [run](x86-touch/association-v2/authorize-tcg.json) | 21,304 |
+| 85 library | [run](x86-touch/association-v2/library-kvm.json) | [run](x86-touch/association-v2/library-tcg.json) | 29,496 |
+
+Each trial used a non-transmitting binding and temporary guest keys.
+Both cycles in every run reported no radio, no retry, translation off
+and the same dashboard state. The guests exercise ordinary upload,
+dispatch and cleanup. They cannot demonstrate a restarted handshake
+or successful association. The earlier physical evidence remains
+specific to those earlier programs.
+
+```sh
+python3 -m unittest tests.test_wifi_reassociate tests.test_wifi_board
+for a in kvm tcg; do
+    python3 -m bench.wifi_load --accel "$a" --dashboard preload --authorize
+    python3 -m bench.wifi_load --accel "$a" --dashboard preload --library
+done
+```

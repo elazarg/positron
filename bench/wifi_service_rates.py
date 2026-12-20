@@ -43,6 +43,9 @@ def verify_session(record):
 
 
 def clean_cycle(row):
+    # This scorer pairs one association with one peer record.
+    if "previous_association" in row:
+        return False
     load = row["load"]
     init = row["calibration"]["init"]
     return (
@@ -171,7 +174,7 @@ def rates(record):
         mode = row["mode"]
         build = row["load"]["build"]
         r = row["load"]["join"]
-        trial, template = join.program(mode)
+        trial, template = join.recorded_program(mode)
         wait = 1100
         if mode == "resident" and build["template_header_sha256"] == SHORT_WAIT:
             wait, template = 300, SHORT_WAIT

@@ -100,7 +100,8 @@ def group():
     return bytes.fromhex(address[1].replace(":", "")), name[1].encode(), int(index[1])
 
 
-def program(mode):
+def recorded_program(mode):
+    """Only for earlier evidence and rebuilding the installed USB catalog."""
     check(mode in MODES, "Unknown station mode")
     return {
         "resident": (RESIDENT_VERSION, RESIDENT_TEMPLATE),
@@ -115,10 +116,58 @@ def program(mode):
     }.get(mode, (VERSION, TEMPLATE))
 
 
+# Current paired programs stop an interrupted handshake before any
+# application work. Keep historical images out of the live selection.
+STATIONS = {
+    "authorize": (
+        77,
+        "42127e58e8c0141df5ee770f8e1758fb8c5040a7d0a65dc7a4dcfcddb5a1c0ba",
+    ),
+    "message": (78, "40183190d9893a6ded08bf20665f6afdc9820b893269b7af9e46f672a29d7b6f"),
+    "transfer": (
+        79,
+        "bff2374192cfc5d88ab931259f37037d44054d1b93544497b35d41a530f66cb5",
+    ),
+    "transfer-24": (
+        80,
+        "4d4cb6e6b2191eb223fa4a95e9e97878d7fba921121fdf2b824fb8661094e9f5",
+    ),
+    "transfer-window": (
+        81,
+        "5dc27c7b041e3708aafedf66e14ff1b50ff654dbd923a2cab9a4022a2917a6cd",
+    ),
+    "linked": (82, "f0da17bc07bab1ef4d61fb896f77160d4a000ed0898d06a588826d6a2f5698b0"),
+    "resident": (
+        83,
+        "92060c8696dd0aad837cd67f99b2241355deb3efe156772cec42925281d8d63f",
+    ),
+    "handbook": (
+        84,
+        "a652f4063f1edd7a01f3dc7dc4956a840befd90089a7b0a8e14ed32f544d28fb",
+    ),
+    "library": (85, "e43ca6eda409656e4231d9a74292e31f431dc7548c5a61efbf46f592681960b5"),
+}
+
+
+def program(mode):
+    if mode in PAIRED:
+        return STATIONS[mode]
+    return recorded_program(mode)
+
+
+def bind_catalog_guest(raw, mode):
+    """Exercise the old USB stager with the radio disabled."""
+    return _bind(raw, None, mode, recorded_program(mode)[1])
+
+
 def bind(raw, peer, mode):
+    return _bind(raw, peer, mode, program(mode)[1])
+
+
+def _bind(raw, peer, mode, expected):
     header = live_x86.HEADER
     check(
-        sha256(raw[: header.size]).hexdigest() == program(mode)[1],
+        sha256(raw[: header.size]).hexdigest() == expected,
         "Unknown station program",
     )
     magic, version, size, entry, reserved, digest = header.unpack_from(raw)
@@ -291,6 +340,61 @@ def radio_ok(r):
     )
 
 
+def can_reassociate(result, mode):
+    """One changed offer before mutual confirmation, with verified cleanup."""
+    load = result.get("load", {})
+    row = load.get("join", {})
+    wpa = row.get("wpa", {})
+    if mode not in PAIRED or wpa.get("error") != 16:
+        return False
+    trial = load.get("build", {})
+    try:
+        healthy = radio_ok(row)
+    except (KeyError, TypeError):
+        return False
+    return (
+        healthy
+        and result.get("mode") == mode
+        and result.get("platform") == "physical"
+        and "previous_association" not in result
+        and "unfinished" not in result
+        and all(
+            result.get(k) is True
+            for k in ("alive", "translation_off", "stop_confirmed", "restored")
+        )
+        and load.get("paging", {}).get("passed") is True
+        and (trial.get("trial"), trial.get("template_header_sha256")) == program(mode)
+        and row.get("same_group") is True
+        and row.get("authorized") is False
+        and row.get("error") == 18
+        and row.get("stage") in (5, 6)
+        and (row.get("tx"), wpa.get("second")) in ((2, 0), (3, 1))
+        and row.get("assoc") == 1
+        and wpa.get("first") == wpa.get("cleared") == 1
+        and all(
+            wpa.get(k) == 0
+            for k in (
+                "third",
+                "fourth",
+                "mic",
+                "wrapped",
+                "pair_status",
+                "group_status",
+            )
+        )
+        and not any(row.get(k) for k in ("batches", "deliveries", "live_edit"))
+        and (
+            mode not in SERVICES
+            or (
+                row.get("service", {}).get("completed") == 0
+                and row.get("service", {}).get("commands") == 0
+                and row.get("service", {}).get("cleared") == 1
+            )
+        )
+        and (mode not in APPLICATION or row.get("message", {}).get("sent") == 0)
+    )
+
+
 def paired_ok(r):
     w = r["wpa"]
     return (
@@ -417,6 +521,8 @@ def passed(r, mode):
 
 
 def outcome(row, mode):
+    if row.get("wpa", {}).get("error") == 16:
+        return "failed", "Offer changed", "Offline", "Check group and retry"
     if row.get("passed"):
         if mode == "associate-control":
             return "passed", "Group confirmed", "No TX. Offline", "Test association"

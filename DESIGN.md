@@ -431,6 +431,13 @@ group key and padding after those elements. Confirm both key commands,
 the final transmit completion and the current station's authorization
 on the ThinkPad. A stale station count cannot establish that last fact.
 
+A changed offer before mutual confirmation terminates this fixed
+transmit sequence. [One new association](bench/WIFI.md#a-changed-offer-before-authorization)
+requires observed cleanup, no application work and the same enrolled
+group. A change is observable before the identity of its source is
+established. Keep the first attempt separate in the record. Never
+continue the first exchange with a different challenge.
+
 The [application trial](bench/WIFI.md#application-message-and-file-transfer)
 uses a unicast datagram bound to the same pair. Check a fresh challenge
 in both directions before counting application delivery. Record the
@@ -857,8 +864,9 @@ selects the catalog by exact receiver identity. A missing template
 or a changed program falls back to a full upload. The original service
 receiver accepts a full version 72 upload. The [station](bench/results/DISPLAYS.md#resident-station-on-usb)
 and [desktop builds](bench/results/DISPLAYS.md#v132-usb-sockets) carry its body
-on USB, so they need just the signed header and 40 bytes for the current
-group. The USB stores no group
+on USB. Version 72 needed only a signed header and 40 bytes for the
+group. The revised paired programs require full uploads on that USB.
+The USB stores no group
 session or signing key. A new owner signature is still required for each
 bound release.
 

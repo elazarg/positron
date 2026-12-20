@@ -44,7 +44,7 @@ class Programs(unittest.TestCase):
         prior = {"generation": 13}
         with patch.object(board, "template") as build:
             programs.loader("transfer-window").build("tmp", prior)
-            self.assertEqual(build.call_args.args[2], 70)
+            self.assertEqual(build.call_args.args[2], 81)
             inputs = [p.name for p in build.call_args.kwargs["includes"]]
             self.assertEqual(inputs[0], "wifi_live.h")
             self.assertEqual(inputs[-2:], ["wifi_transfer.h", "wifi_transfer_run.h"])

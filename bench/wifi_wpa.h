@@ -57,7 +57,20 @@ static int key_message(u8 *m,u32 len,const u8 *pmk) {
     u32 info=net16(m+5);
     wpa.info=info;
     if (info==0x008a) {
-        if (wpa.first) { wpa.duplicates++; return 0; }
+        if (wpa.first) {
+#if CURRENT_STATION
+            /* This queue has room for one exchange. Another offer before
+             * confirmation must start a fresh association after shutdown.
+             * Never replace installed keys or mix replies across attempts. */
+            if (!wpa.third) {
+                if (!key_equal(m+81,zero,16)) return 2;
+                if (m[0]!=handshake.version || !key_equal(handshake.replay,m+9,8) ||
+                    !key_equal(handshake.anonce,m+17,32)) return 16;
+            }
+#endif
+            wpa.duplicates++;
+            return 0;
+        }
         if (link_test.tx!=2 || !key_equal(m+81,zero,16)) return 2;
         handshake.version=m[0];
         copy(handshake.replay,m+9,8);

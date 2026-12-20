@@ -80,7 +80,7 @@ class Group(unittest.TestCase):
             )
             b = row["load"]["build"]
             self.assertEqual(
-                (b["trial"], b["template_header_sha256"]), join.program(mode)
+                (b["trial"], b["template_header_sha256"]), join.recorded_program(mode)
             )
             r = row["load"]["join"]
             self.assertTrue(r["passed"] and join.passed(r, mode))
@@ -126,7 +126,7 @@ class Group(unittest.TestCase):
             self.assertFalse(g["alive"] or g["retries"])
             b = g["station_build"]
             self.assertEqual(
-                (b["trial"], b["template_header_sha256"]), join.program(g["mode"])
+                (b["trial"], b["template_header_sha256"]), join.recorded_program(g["mode"])
             )
 
     def test_rate_report_requires_matching_results_and_shutdown(self):
@@ -615,19 +615,7 @@ class Group(unittest.TestCase):
         with self.assertRaises(ValueError):
             join.bind(raw, peer, "associate")
         digest = sha256(raw[: header.size]).hexdigest()
-        with patch.multiple(
-            join,
-            TEMPLATE=digest,
-            WPA_TEMPLATE=digest,
-            MESSAGE_TEMPLATE=digest,
-            TRANSFER_TEMPLATE=digest,
-            TRANSFER_24_TEMPLATE=digest,
-            WINDOW_TEMPLATE=digest,
-            LINKED_TEMPLATE=digest,
-            RESIDENT_TEMPLATE=digest,
-            HANDBOOK_TEMPLATE=digest,
-            LIBRARY_TEMPLATE=digest,
-        ):
+        with patch.object(join, "program", return_value=(join.VERSION, digest)):
             with self.assertRaises(ValueError):
                 join.bind(raw[:-1], peer, "associate")
             for mode in join.MODES:

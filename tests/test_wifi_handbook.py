@@ -151,10 +151,22 @@ class Archive(unittest.TestCase):
                     + bound[live_x86.HEADER.size :]
                 )
                 compact = usb_programs.compact(release, prior["receiver"])
-                if mode in join.BOOKS:
-                    self.assertIsNone(compact)
-                else:
-                    self.assertEqual(len(compact), 352)
+                self.assertIsNone(compact)
+                if mode == "resident":
+                    old, _ = wifi_programs.loader(mode, catalog=True).build(
+                        Path(tmp), prior
+                    )
+                    with self.assertRaises(ValueError):
+                        join.bind(old, None, mode)
+                    inactive, _ = join.bind_catalog_guest(old, mode)
+                    legacy = (
+                        inactive[: live_x86.HEADER.size]
+                        + bytes(live_x86.SIGNATURE)
+                        + inactive[live_x86.HEADER.size :]
+                    )
+                    self.assertEqual(
+                        len(usb_programs.compact(legacy, prior["receiver"])), 352
+                    )
 
     def test_guest_start_and_shutdown(self):
         rows = json.loads((RESULTS / "wifi-handbook-guests.json").read_text())
@@ -166,7 +178,7 @@ class Archive(unittest.TestCase):
             build = load["build"]
             self.assertEqual(
                 (build["trial"], build["template_header_sha256"]),
-                join.program("handbook"),
+                join.recorded_program("handbook"),
             )
             self.assertEqual(build["receiver"], touch_observer.PRELOAD_SOURCE)
             self.assertEqual(load["staging"], "full")

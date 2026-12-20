@@ -290,9 +290,8 @@ class PreloadedBuild(unittest.TestCase):
                 touch_startup.prepared_inventory(work, preload=True)
         with patch.object(
             touch_observer, "driver_sources", return_value={"touch/control.c": b"wrong"}
-        ):
-            with self.assertRaisesRegex(ValueError, "embedded driver inputs"):
-                touch_startup.line_inventory()
+        ), self.assertRaisesRegex(ValueError, "embedded driver inputs"):
+            touch_startup.line_inventory()
 
     def test_pinned_sources_layouts_and_budget(self):
         record = json.loads(usb_programs.MANIFEST.read_text())
@@ -366,7 +365,7 @@ class Rehearsals(unittest.TestCase):
                 station = r["station"]
                 self.assertEqual(
                     (station["trial"], station["template_header_sha256"]),
-                    wifi_join.program("resident"),
+                    wifi_join.recorded_program("resident"),
                 )
                 self.assertEqual(station["staging"], "usb")
                 self.assertEqual(
@@ -428,7 +427,7 @@ class Rehearsals(unittest.TestCase):
             )
             self.assertTrue(all(p["build"]["receiver"] == receiver for p in programs))
             self.assertEqual(
-                r["load"]["build"]["template_header_sha256"], wifi_join.program(mode)[1]
+                r["load"]["build"]["template_header_sha256"], wifi_join.recorded_program(mode)[1]
             )
             self.assertEqual(sum(p["bytes"] for p in programs), size)
             self.assertEqual(max(p["build"]["handoff_lines"] for p in programs), lines)

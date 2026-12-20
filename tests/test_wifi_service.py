@@ -520,7 +520,7 @@ class Guests(unittest.TestCase):
             build = station["load"]["build"]
             self.assertEqual(
                 (build["trial"], build["template_header_sha256"]),
-                join.program("resident"),
+                join.recorded_program("resident"),
             )
             self.assertEqual(build["receiver"], record["receiver"])
             self.assertTrue(station["screen_checked"])

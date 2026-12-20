@@ -1,4 +1,4 @@
-#define POS_VERSION 66
+#define POS_VERSION 77
 #include "../../bench/wifi_load.c"
 #include <assert.h>
 #include <string.h>
@@ -101,6 +101,21 @@ int main(void) {
     for (int i=0;i<99;i++) assert(key_message(msg,i,slot->pmk)==1);
     assert(key_message(msg,99,slot->pmk)==0 && wpa.first);
     assert(key_message(msg,99,slot->pmk)==0 && wpa.duplicates==1);
+    /* A new offer needs a new association, before or after sending M2. */
+    for (int sent=0;sent<2;sent++) {
+        link_test.tx=2+sent;
+        wpa.second=sent;
+        msg[16]++;
+        assert(key_message(msg,99,slot->pmk)==16);
+        assert(handshake.replay[7]==1 && !wpa.mic && !wpa.third);
+        msg[16]--;
+        msg[17]++;
+        assert(key_message(msg,99,slot->pmk)==16);
+        assert(handshake.anonce[0]==32 && !wpa.pair_status && !wpa.group_status);
+        msg[17]--;
+    }
+    wpa.second=0;
+    link_test.tx=2;
     join_descriptor(3);
     u8 *cmd=(u8 *)pages[EXTRA+CMD]+1536;
     assert(cmd[60]==8 && cmd[61]==1);

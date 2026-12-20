@@ -62,12 +62,13 @@ def continuation(mode):
     raise ValueError("No INIT continuation for this mode")
 
 
-def loader(mode):
+def loader(mode, *, catalog=False):
     if mode in PAGED:
+        station = join.recorded_program if catalog else join.program
         version, expected = {
             **dict.fromkeys(beacon.ROUTER, (45, beacon.TEMPLATE)),
             **dict.fromkeys(beacon.DIRECT, (46, beacon.DIRECT_TEMPLATE)),
-            **{m: join.program(m) for m in join.MODES},
+            **{m: station(m) for m in join.MODES},
             "aux": (50, AUX_SHA),
             "station": (47, STATION_SHA),
             "profile": (41, PROFILE_SHA),

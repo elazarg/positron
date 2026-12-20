@@ -29,7 +29,7 @@ class Measurements(unittest.TestCase):
         self.assertEqual([m["content_bytes"] for _, m in rebuilt], [906251, 585310])
 
     def test_rebuild_archived_stations_outside_the_live_selection(self):
-        current = wifi_programs.loader("library")
+        current = wifi_programs.loader("library", catalog=True)
         self.assertEqual(
             set(wifi_library_rates.EARLIER),
             set(wifi_library_rates.FULL) - {current.version},

@@ -110,7 +110,9 @@ measured 124–125 polls/s, up from 83. Both laptop profiles passed the
 under KVM and TCG. The ThinkPad profile uses the keyboard and still
 needs a physical boot.
 The [physical Wi-Fi transfers](bench/results/WIFI-INIT.md#eight-objects-on-one-association)
-used the earlier dashboard.
+used the earlier dashboard. The [revised station](bench/WIFI.md#a-changed-offer-before-authorization)
+can try one fresh association after an interrupted exchange and confirmed
+shutdown. Hardware behavior and startup costs remain unmeasured.
 
 The current [touch instrument](gate/x86/touch/README.md#receiver-reports)
 separates passive status from driver calls. KVM and TCG recovered lost

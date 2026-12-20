@@ -1,0 +1,265 @@
+{
+  "platform": "kvm",
+  "guard": {
+    "build": {
+      "receiver": "9cdcf5a976972603",
+      "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+      "trial": 20,
+      "header_sha256": "c3647c85cf8fd7623131ad2317410c7ccfadcd0201a9df3a40cc28e4160e3c48",
+      "handoff_lines": 4109
+    },
+    "bytes": 2064,
+    "upload_bytes": 312,
+    "staging": "usb",
+    "upload_s": 0.021,
+    "trial_s": 3.067
+  },
+  "mode": "authorize",
+  "ring": {
+    "build": {
+      "receiver": "9cdcf5a976972603",
+      "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+      "trial": 30,
+      "header_sha256": "a5332149559c2231c44a5d05c5b89cd94f6cc59d7916c5da77c61a495d810e39",
+      "handoff_lines": 4214
+    },
+    "radio": {
+      "stage": 0,
+      "step": 0,
+      "hw": "00000000",
+      "gp": "00000000",
+      "dma": "00000000",
+      "active": "00000000",
+      "general": "00000000",
+      "faults": 0,
+      "enabled": 0
+    },
+    "bytes": 2904,
+    "upload_bytes": 312,
+    "staging": "usb",
+    "upload_s": 0.021,
+    "trial_s": 0.033
+  },
+  "load": {
+    "build": {
+      "receiver": "9cdcf5a976972603",
+      "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+      "trial": 77,
+      "handoff_lines": 5883,
+      "template_header_sha256": "42127e58e8c0141df5ee770f8e1758fb8c5040a7d0a65dc7a4dcfcddb5a1c0ba"
+    },
+    "loaded": {
+      "stage": 0,
+      "section": 0,
+      "offset": 0,
+      "closed": 0,
+      "cause": "00000000",
+      "dma": "00000000",
+      "fault_status": 0,
+      "boot1": "00000000",
+      "boot2": "00000000",
+      "gp": "00000000"
+    },
+    "bytes": 21304,
+    "upload_bytes": 21304,
+    "staging": "full",
+    "upload_s": 1.333,
+    "trial_s": 0.085
+  },
+  "shutdown": {
+    "build": {
+      "receiver": "9cdcf5a976972603",
+      "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+      "trial": 28,
+      "header_sha256": "d9d17eb9abe147b78984a974d4501d573c4be5077d834fa3c3ddca494de96614",
+      "handoff_lines": 4159
+    },
+    "radio": {
+      "stage": 2,
+      "step": 0,
+      "off": "yes",
+      "hw": "00000000",
+      "gp": "00000000",
+      "status": "c0000000",
+      "reset": "00000000",
+      "stop_confirmed": [
+        false,
+        false,
+        false
+      ],
+      "translation": false
+    },
+    "bytes": 2152,
+    "upload_bytes": 312,
+    "staging": "usb",
+    "upload_s": 0.021,
+    "trial_s": 0.043
+  },
+  "translation_off": true,
+  "restored": true,
+  "dashboard_samples": {
+    "before": {
+      "frames": 1,
+      "edits": 0,
+      "performance": 1,
+      "pin": 2,
+      "held": 0,
+      "mouse_phase": 0
+    },
+    "after": {
+      "frames": 1,
+      "edits": 0,
+      "performance": 1,
+      "pin": 2,
+      "held": 0,
+      "mouse_phase": 0
+    },
+    "applied_edits": 0
+  },
+  "dashboard_changes": [],
+  "dashboard_counters_match": true,
+  "view_selection_and_mouse_preserved": true,
+  "alive": false,
+  "retries": 0,
+  "calibration": {
+    "platform": "kvm",
+    "guard": {
+      "build": {
+        "receiver": "9cdcf5a976972603",
+        "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+        "trial": 20,
+        "header_sha256": "c3647c85cf8fd7623131ad2317410c7ccfadcd0201a9df3a40cc28e4160e3c48",
+        "handoff_lines": 4109
+      },
+      "bytes": 2064,
+      "upload_bytes": 312,
+      "staging": "usb",
+      "upload_s": 0.021,
+      "trial_s": 3.067
+    },
+    "mode": "calibrate",
+    "ring": {
+      "build": {
+        "receiver": "9cdcf5a976972603",
+        "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+        "trial": 30,
+        "header_sha256": "a5332149559c2231c44a5d05c5b89cd94f6cc59d7916c5da77c61a495d810e39",
+        "handoff_lines": 4214
+      },
+      "radio": {
+        "stage": 0,
+        "step": 0,
+        "hw": "00000000",
+        "gp": "00000000",
+        "dma": "00000000",
+        "active": "00000000",
+        "general": "00000000",
+        "faults": 0,
+        "enabled": 0
+      },
+      "bytes": 2904,
+      "upload_bytes": 312,
+      "staging": "usb",
+      "upload_s": 0.021,
+      "trial_s": 0.034
+    },
+    "load": {
+      "build": {
+        "receiver": "9cdcf5a976972603",
+        "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+        "trial": 31,
+        "header_sha256": "bc551a14cc928c34bf85755ec4528b852c02e40896aa7234d3e181cd8f0e465c",
+        "handoff_lines": 4506
+      },
+      "loaded": {
+        "stage": 0,
+        "section": 0,
+        "offset": 0,
+        "closed": 0,
+        "cause": "00000000",
+        "dma": "00000000",
+        "fault_status": 0,
+        "boot1": "00000000",
+        "boot2": "00000000",
+        "gp": "00000000"
+      },
+      "bytes": 4164,
+      "upload_bytes": 312,
+      "staging": "usb",
+      "upload_s": 0.021,
+      "trial_s": 0.051
+    },
+    "init": {
+      "build": {
+        "receiver": "9cdcf5a976972603",
+        "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+        "trial": 63,
+        "header_sha256": "7efb8698f721daec63d5a2d55860555c83562c6631051ec08f13d748b95f6ad9",
+        "handoff_lines": 4262
+      },
+      "steps": [],
+      "passed": false,
+      "bytes": 4028,
+      "upload_bytes": 312,
+      "staging": "usb",
+      "upload_s": 0.021,
+      "trial_s": 0.079
+    },
+    "shutdown": {
+      "build": {
+        "receiver": "9cdcf5a976972603",
+        "dashboard_sha256": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+        "trial": 28,
+        "header_sha256": "d9d17eb9abe147b78984a974d4501d573c4be5077d834fa3c3ddca494de96614",
+        "handoff_lines": 4159
+      },
+      "radio": {
+        "stage": 2,
+        "step": 0,
+        "off": "yes",
+        "hw": "00000000",
+        "gp": "00000000",
+        "status": "c0000000",
+        "reset": "00000000",
+        "stop_confirmed": [
+          false,
+          false,
+          false
+        ],
+        "translation": false
+      },
+      "bytes": 2152,
+      "upload_bytes": 312,
+      "staging": "usb",
+      "upload_s": 0.021,
+      "trial_s": 0.043
+    },
+    "translation_off": true,
+    "restored": true,
+    "dashboard_samples": {
+      "before": {
+        "frames": 1,
+        "edits": 0,
+        "performance": 1,
+        "pin": 2,
+        "held": 0,
+        "mouse_phase": 0
+      },
+      "after": {
+        "frames": 1,
+        "edits": 0,
+        "performance": 1,
+        "pin": 2,
+        "held": 0,
+        "mouse_phase": 0
+      },
+      "applied_edits": 0
+    },
+    "dashboard_changes": [],
+    "dashboard_counters_match": true,
+    "view_selection_and_mouse_preserved": true,
+    "alive": false,
+    "retries": 0
+  },
+  "screen_checked": true
+}
