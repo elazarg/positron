@@ -256,7 +256,12 @@ The live QEMU checks include four busy harts, a park followed by a mismatched
 cell hash, and a readback of the bottom KiB in each active stack slot. They
 also cover PLIC routes and exact PMP spans, refused device addresses in both
 RAM fields, overlapping ownership, resumed progress and supervisor CSR
-restoration. The stack check samples one build and path. The physical
+restoration. The live stack check samples one build and path.
+[The release estimate](../bench/results/GATE-STACK.md) also checks
+the linked frame sizes, local jump tables and call paths on both builds.
+Charging an extra complete trap leaves 576 bytes on virt and 640 on
+BeagleV-Fire. Run `python3 -m tools.gate_stack` after building both
+profiles. See the report for compiler and trap assumptions. The physical
 interrupt controller, hardware PMP repair failure and the BeagleV-Fire
 preflight on a real board remain untested.
 

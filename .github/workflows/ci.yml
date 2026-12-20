@@ -173,4 +173,5 @@ jobs:
       - name: Build board payload and compare every committed sidecar
         run: |
           python3 tools/build_beaglev_fire.py --hss-source build/tools/hss-source
+          python3 -m tools.gate_stack
           git diff --exit-code -- '*.json'

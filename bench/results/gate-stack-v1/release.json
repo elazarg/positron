@@ -1,0 +1,980 @@
+{
+  "gate": {
+    "elf_sha256": "33f0aabef7afd4dd63268293253013a7dd2a7dd99584c63a045a2fbbd2e5c802",
+    "per_hart": 8192,
+    "local_table_lengths": {
+      "gate::csr::read": [
+        5,
+        11,
+        5,
+        27
+      ],
+      "gate::csr::write_raw": [
+        5,
+        11,
+        5,
+        27
+      ],
+      "gate::port::service": [
+        7,
+        5,
+        8
+      ],
+      "gate::harts::sysreg": [
+        7
+      ],
+      "<gate::verbs::Board as gate::shared::Machine>::run": [
+        8,
+        5
+      ],
+      "<gate::verbs::Board as gate::shared::Machine>::write": [
+        8,
+        8
+      ]
+    },
+    "frames": {
+      "<gate::sha256::Sha256>::compress": 416,
+      "<gate::shared::wire::Decoder>::drop1": 48,
+      "<gate::shared::wire::Decoder>::shift": 32,
+      "<gate::transition::Descriptor>::parse": 288,
+      "<gate::transition::Guard>::take": 80,
+      "<gate::verbs::Board as gate::shared::Machine>::read": 32,
+      "<gate::verbs::Board as gate::shared::Machine>::run": 96,
+      "<gate::verbs::Board as gate::shared::Machine>::write": 64,
+      "__gate_copy": 0,
+      "__rustc::rust_begin_unwind": 16,
+      "__trap_return": 0,
+      "__trap_stub": 0,
+      "_start": 0,
+      "boot_main": 32,
+      "compiler_builtins::mem::memcpy": 16,
+      "compiler_builtins::mem::memmove": 32,
+      "core::panicking::panic": 16,
+      "core::panicking::panic_bounds_check": 16,
+      "core::panicking::panic_fmt": 16,
+      "core::slice::index::slice_index_fail": 16,
+      "gate::actuator_loop": 112,
+      "gate::csr::read": 0,
+      "gate::csr::write_raw": 16,
+      "gate::fail_stop": 0,
+      "gate::harts::commit_run": 0,
+      "gate::harts::csr_access": 80,
+      "gate::harts::ctl": 0,
+      "gate::harts::drain_reports": 64,
+      "gate::harts::freeze": 32,
+      "gate::harts::init_self": 16,
+      "gate::harts::park": 48,
+      "gate::harts::park_loop": 16,
+      "gate::harts::parked": 80,
+      "gate::harts::resume": 32,
+      "gate::harts::resume_self": 0,
+      "gate::harts::run": 96,
+      "gate::harts::service_sysreg": 32,
+      "gate::harts::stage_run": 128,
+      "gate::harts::sysreg": 0,
+      "gate::harts::try_become_actuator": 0,
+      "gate::harts::wait_parked": 0,
+      "gate::pmp::cell_range": 0,
+      "gate::pmp::install": 320,
+      "gate::pmp::lock": 176,
+      "gate::pmp::partitions": 96,
+      "gate::pmp::ram_range": 48,
+      "gate::pmp::write_layout": 96,
+      "gate::port::send": 80,
+      "gate::port::service": 816,
+      "gate::port::write_snapshot_into": 320,
+      "gate::route::any_direct_irq": 0,
+      "gate::route::apply": 16,
+      "gate::route::has_direct": 0,
+      "gate::route::service_external": 80,
+      "gate::route::sync": 0,
+      "gate::route::with_routes::<bool, gate::route::set::{closure#0}>": 0,
+      "gate::route::with_routes::<u64, gate::route::set::{closure#1}>": 0,
+      "gate::shared::wire::crc_feed": 0,
+      "gate::shared::wire::get16": 0,
+      "gate::shared::wire::get32": 0,
+      "gate::transition::activate_local": 368,
+      "gate::transition::activate_locked": 1280,
+      "gate::transition::install_pmp_world": 80,
+      "gate::transition::restore_predecessor": 560,
+      "gate::transition::stage_successor": 448,
+      "gate::transition::supervisor_bank": 256,
+      "gate::transition::write_pmp_world": 64,
+      "gate::trap::restore_and_mret": 0,
+      "gate::trap::watchdog": 64,
+      "gate::uart::put": 0,
+      "gate::verbs::mutation_guard": 16,
+      "gate::verbs::refusal": 0,
+      "gate::verbs::transition_nak": 0,
+      "memcmp": 0,
+      "memcpy": 0,
+      "memmove": 0,
+      "memset": 0,
+      "secondary_main": 16,
+      "trap_rust": 64
+    },
+    "edges": {
+      "<gate::sha256::Sha256>::compress": [
+        "memset"
+      ],
+      "<gate::shared::wire::Decoder>::drop1": [
+        "<gate::shared::wire::Decoder>::shift",
+        "memcmp"
+      ],
+      "<gate::shared::wire::Decoder>::shift": [
+        "core::slice::index::slice_index_fail",
+        "memmove"
+      ],
+      "<gate::transition::Descriptor>::parse": [
+        "gate::shared::wire::get16",
+        "memcpy"
+      ],
+      "<gate::transition::Guard>::take": [
+        "core::panicking::panic_bounds_check",
+        "gate::harts::service_sysreg"
+      ],
+      "<gate::verbs::Board as gate::shared::Machine>::read": [
+        "__gate_copy"
+      ],
+      "<gate::verbs::Board as gate::shared::Machine>::run": [
+        "<gate::transition::Guard>::take",
+        "gate::harts::commit_run",
+        "gate::harts::stage_run"
+      ],
+      "<gate::verbs::Board as gate::shared::Machine>::write": [
+        "<gate::transition::Guard>::take",
+        "__gate_copy",
+        "core::slice::index::slice_index_fail",
+        "memcpy"
+      ],
+      "__gate_copy": [],
+      "__rustc::rust_begin_unwind": [
+        "gate::port::send",
+        "memset"
+      ],
+      "__trap_return": [],
+      "__trap_stub": [
+        "trap_rust"
+      ],
+      "_start": [
+        "boot_main",
+        "secondary_main"
+      ],
+      "boot_main": [
+        "gate::actuator_loop",
+        "gate::fail_stop",
+        "gate::harts::init_self",
+        "gate::harts::park_loop",
+        "gate::harts::try_become_actuator",
+        "gate::port::send"
+      ],
+      "compiler_builtins::mem::memcpy": [],
+      "compiler_builtins::mem::memmove": [],
+      "core::panicking::panic": [
+        "core::panicking::panic_fmt"
+      ],
+      "core::panicking::panic_bounds_check": [
+        "core::panicking::panic_fmt"
+      ],
+      "core::panicking::panic_fmt": [
+        "__rustc::rust_begin_unwind"
+      ],
+      "core::slice::index::slice_index_fail": [
+        "core::panicking::panic_fmt"
+      ],
+      "gate::actuator_loop": [
+        "core::panicking::panic_bounds_check",
+        "gate::harts::drain_reports",
+        "gate::harts::resume_self",
+        "gate::harts::service_sysreg",
+        "gate::port::service",
+        "gate::route::service_external",
+        "gate::transition::restore_predecessor",
+        "gate::trap::watchdog"
+      ],
+      "gate::csr::read": [],
+      "gate::csr::write_raw": [
+        "gate::csr::read"
+      ],
+      "gate::fail_stop": [],
+      "gate::harts::commit_run": [
+        "core::panicking::panic_bounds_check"
+      ],
+      "gate::harts::csr_access": [
+        "gate::csr::read",
+        "gate::csr::write_raw",
+        "gate::pmp::install",
+        "gate::route::sync"
+      ],
+      "gate::harts::ctl": [
+        "core::panicking::panic_bounds_check"
+      ],
+      "gate::harts::drain_reports": [
+        "gate::port::send",
+        "gate::port::write_snapshot_into"
+      ],
+      "gate::harts::freeze": [
+        "gate::harts::ctl",
+        "gate::harts::park_loop"
+      ],
+      "gate::harts::init_self": [
+        "core::panicking::panic_bounds_check",
+        "gate::pmp::lock"
+      ],
+      "gate::harts::park": [
+        "gate::harts::wait_parked"
+      ],
+      "gate::harts::park_loop": [
+        "gate::harts::ctl"
+      ],
+      "gate::harts::parked": [
+        "core::panicking::panic_bounds_check",
+        "gate::actuator_loop",
+        "gate::harts::resume",
+        "gate::harts::service_sysreg",
+        "gate::harts::try_become_actuator"
+      ],
+      "gate::harts::resume": [
+        "gate::harts::ctl",
+        "gate::route::sync",
+        "gate::trap::restore_and_mret"
+      ],
+      "gate::harts::resume_self": [
+        "gate::harts::resume"
+      ],
+      "gate::harts::run": [
+        "gate::harts::commit_run",
+        "gate::harts::stage_run",
+        "memcpy"
+      ],
+      "gate::harts::service_sysreg": [
+        "gate::harts::csr_access"
+      ],
+      "gate::harts::stage_run": [
+        "core::panicking::panic",
+        "gate::pmp::cell_range"
+      ],
+      "gate::harts::sysreg": [
+        "gate::harts::csr_access"
+      ],
+      "gate::harts::try_become_actuator": [
+        "core::panicking::panic_bounds_check"
+      ],
+      "gate::harts::wait_parked": [],
+      "gate::pmp::cell_range": [],
+      "gate::pmp::install": [
+        "core::panicking::panic_bounds_check",
+        "core::slice::index::slice_index_fail",
+        "gate::pmp::cell_range",
+        "gate::pmp::lock",
+        "gate::pmp::write_layout",
+        "memcpy"
+      ],
+      "gate::pmp::lock": [
+        "core::panicking::panic_bounds_check",
+        "gate::pmp::write_layout",
+        "memset"
+      ],
+      "gate::pmp::partitions": [
+        "gate::pmp::cell_range"
+      ],
+      "gate::pmp::ram_range": [
+        "gate::pmp::cell_range"
+      ],
+      "gate::pmp::write_layout": [
+        "gate::csr::write_raw"
+      ],
+      "gate::port::send": [
+        "core::slice::index::slice_index_fail",
+        "gate::shared::wire::crc_feed",
+        "gate::uart::put"
+      ],
+      "gate::port::service": [
+        "<gate::shared::wire::Decoder>::drop1",
+        "<gate::shared::wire::Decoder>::shift",
+        "<gate::transition::Guard>::take",
+        "<gate::verbs::Board as gate::shared::Machine>::read",
+        "<gate::verbs::Board as gate::shared::Machine>::run",
+        "<gate::verbs::Board as gate::shared::Machine>::write",
+        "core::panicking::panic_bounds_check",
+        "core::slice::index::slice_index_fail",
+        "gate::harts::park",
+        "gate::harts::park_loop",
+        "gate::harts::sysreg",
+        "gate::pmp::cell_range",
+        "gate::port::send",
+        "gate::port::write_snapshot_into",
+        "gate::route::apply",
+        "gate::route::sync",
+        "gate::route::with_routes::<bool, gate::route::set::{closure#0}>",
+        "gate::route::with_routes::<u64, gate::route::set::{closure#1}>",
+        "gate::shared::wire::crc_feed",
+        "gate::shared::wire::get16",
+        "gate::shared::wire::get32",
+        "gate::transition::activate_locked",
+        "gate::transition::install_pmp_world",
+        "gate::transition::supervisor_bank",
+        "gate::verbs::mutation_guard",
+        "gate::verbs::transition_nak",
+        "memcmp",
+        "memcpy",
+        "memset"
+      ],
+      "gate::port::write_snapshot_into": [],
+      "gate::route::any_direct_irq": [],
+      "gate::route::apply": [
+        "gate::route::any_direct_irq"
+      ],
+      "gate::route::has_direct": [],
+      "gate::route::service_external": [
+        "core::panicking::panic_bounds_check",
+        "gate::port::send"
+      ],
+      "gate::route::sync": [],
+      "gate::route::with_routes::<bool, gate::route::set::{closure#0}>": [],
+      "gate::route::with_routes::<u64, gate::route::set::{closure#1}>": [],
+      "gate::shared::wire::crc_feed": [],
+      "gate::shared::wire::get16": [
+        "core::panicking::panic_bounds_check"
+      ],
+      "gate::shared::wire::get32": [
+        "core::panicking::panic_bounds_check"
+      ],
+      "gate::transition::activate_local": [
+        "<gate::transition::Descriptor>::parse",
+        "<gate::transition::Guard>::take",
+        "__gate_copy",
+        "core::panicking::panic_bounds_check",
+        "gate::pmp::cell_range",
+        "gate::pmp::partitions",
+        "gate::transition::activate_locked",
+        "memcmp",
+        "memcpy",
+        "memset"
+      ],
+      "gate::transition::activate_locked": [
+        "<gate::sha256::Sha256>::compress",
+        "<gate::transition::Descriptor>::parse",
+        "__gate_copy",
+        "core::panicking::panic_bounds_check",
+        "core::slice::index::slice_index_fail",
+        "gate::harts::commit_run",
+        "gate::harts::park",
+        "gate::harts::run",
+        "gate::pmp::cell_range",
+        "gate::pmp::ram_range",
+        "gate::route::has_direct",
+        "gate::transition::restore_predecessor",
+        "gate::transition::stage_successor",
+        "gate::transition::supervisor_bank",
+        "memcmp",
+        "memcpy",
+        "memset"
+      ],
+      "gate::transition::install_pmp_world": [
+        "core::panicking::panic_bounds_check",
+        "gate::transition::write_pmp_world"
+      ],
+      "gate::transition::restore_predecessor": [
+        "gate::harts::park",
+        "gate::harts::run",
+        "gate::transition::install_pmp_world",
+        "gate::transition::supervisor_bank",
+        "memcpy",
+        "memset"
+      ],
+      "gate::transition::stage_successor": [
+        "core::panicking::panic_bounds_check",
+        "gate::harts::stage_run",
+        "gate::pmp::cell_range",
+        "gate::transition::install_pmp_world",
+        "gate::transition::supervisor_bank",
+        "memset"
+      ],
+      "gate::transition::supervisor_bank": [
+        "gate::harts::sysreg",
+        "memcpy",
+        "memset"
+      ],
+      "gate::transition::write_pmp_world": [
+        "gate::harts::sysreg"
+      ],
+      "gate::trap::restore_and_mret": [
+        "__trap_return"
+      ],
+      "gate::trap::watchdog": [
+        "gate::harts::drain_reports",
+        "gate::port::send",
+        "gate::port::service"
+      ],
+      "gate::uart::put": [],
+      "gate::verbs::mutation_guard": [
+        "<gate::transition::Guard>::take",
+        "gate::verbs::transition_nak"
+      ],
+      "gate::verbs::refusal": [],
+      "gate::verbs::transition_nak": [
+        "gate::port::send"
+      ],
+      "memcmp": [],
+      "memcpy": [
+        "compiler_builtins::mem::memcpy"
+      ],
+      "memmove": [
+        "compiler_builtins::mem::memmove"
+      ],
+      "memset": [],
+      "secondary_main": [
+        "gate::fail_stop",
+        "gate::harts::init_self",
+        "gate::harts::park_loop"
+      ],
+      "trap_rust": [
+        "<gate::transition::Guard>::take",
+        "core::panicking::panic_bounds_check",
+        "gate::harts::freeze",
+        "gate::harts::park_loop",
+        "gate::harts::service_sysreg",
+        "gate::pmp::install",
+        "gate::route::service_external",
+        "gate::route::sync",
+        "gate::transition::activate_local",
+        "gate::trap::watchdog",
+        "gate::verbs::refusal"
+      ]
+    },
+    "outer": {
+      "bytes": 3872,
+      "path": [
+        "gate::harts::parked",
+        "gate::actuator_loop",
+        "gate::trap::watchdog",
+        "gate::port::service",
+        "gate::transition::activate_locked",
+        "gate::transition::restore_predecessor",
+        "gate::transition::supervisor_bank",
+        "gate::harts::sysreg",
+        "gate::harts::csr_access",
+        "gate::pmp::install",
+        "gate::pmp::lock",
+        "core::panicking::panic_bounds_check",
+        "core::panicking::panic_fmt",
+        "__rustc::rust_begin_unwind",
+        "gate::port::send",
+        "gate::uart::put"
+      ]
+    },
+    "nested": {
+      "bytes": 3744,
+      "path": [
+        "__trap_stub",
+        "trap_rust",
+        "gate::trap::watchdog",
+        "gate::port::service",
+        "gate::transition::activate_locked",
+        "gate::transition::restore_predecessor",
+        "gate::transition::supervisor_bank",
+        "gate::harts::sysreg",
+        "gate::harts::csr_access",
+        "gate::pmp::install",
+        "gate::pmp::lock",
+        "core::panicking::panic_bounds_check",
+        "core::panicking::panic_fmt",
+        "__rustc::rust_begin_unwind",
+        "gate::port::send",
+        "gate::uart::put"
+      ]
+    },
+    "budget_used": 7616,
+    "remaining": 576
+  },
+  "gate-beaglev-fire": {
+    "elf_sha256": "a131fe3ef5b3476921c36784e23142f4e074559cc053852c9368228b3ab57cee",
+    "per_hart": 8192,
+    "local_table_lengths": {
+      "gate::csr::read": [
+        5,
+        11,
+        5,
+        8
+      ],
+      "gate::csr::write_raw": [
+        5,
+        11,
+        5,
+        27
+      ],
+      "gate::port::service": [
+        7,
+        5,
+        8
+      ],
+      "gate::harts::sysreg": [
+        7
+      ],
+      "<gate::verbs::Board as gate::shared::Machine>::run": [
+        8,
+        5
+      ],
+      "<gate::verbs::Board as gate::shared::Machine>::write": [
+        8,
+        8
+      ]
+    },
+    "frames": {
+      "<gate::sha256::Sha256>::compress": 416,
+      "<gate::shared::wire::Decoder>::drop1": 48,
+      "<gate::shared::wire::Decoder>::shift": 32,
+      "<gate::transition::Descriptor>::parse": 288,
+      "<gate::transition::Guard>::take": 80,
+      "<gate::verbs::Board as gate::shared::Machine>::read": 32,
+      "<gate::verbs::Board as gate::shared::Machine>::run": 96,
+      "<gate::verbs::Board as gate::shared::Machine>::write": 64,
+      "__gate_copy": 0,
+      "__rustc::rust_begin_unwind": 16,
+      "__trap_return": 0,
+      "__trap_stub": 0,
+      "_start": 0,
+      "boot_main": 32,
+      "compiler_builtins::mem::memcpy": 16,
+      "compiler_builtins::mem::memmove": 32,
+      "core::panicking::panic": 16,
+      "core::panicking::panic_bounds_check": 16,
+      "core::panicking::panic_fmt": 16,
+      "core::slice::index::slice_index_fail": 16,
+      "gate::actuator_loop": 112,
+      "gate::csr::read": 0,
+      "gate::csr::write_raw": 16,
+      "gate::fail_stop": 0,
+      "gate::harts::commit_run": 0,
+      "gate::harts::csr_access": 80,
+      "gate::harts::ctl": 0,
+      "gate::harts::drain_reports": 64,
+      "gate::harts::freeze": 32,
+      "gate::harts::init_self": 16,
+      "gate::harts::park": 48,
+      "gate::harts::park_loop": 16,
+      "gate::harts::parked": 80,
+      "gate::harts::resume": 32,
+      "gate::harts::resume_self": 0,
+      "gate::harts::run": 96,
+      "gate::harts::service_sysreg": 32,
+      "gate::harts::stage_run": 128,
+      "gate::harts::sysreg": 0,
+      "gate::harts::try_become_actuator": 0,
+      "gate::harts::wait_parked": 0,
+      "gate::pmp::cell_range": 0,
+      "gate::pmp::install": 320,
+      "gate::pmp::lock": 144,
+      "gate::pmp::partitions": 96,
+      "gate::pmp::ram_range": 48,
+      "gate::pmp::write_layout": 96,
+      "gate::port::send": 80,
+      "gate::port::service": 816,
+      "gate::port::write_snapshot_into": 320,
+      "gate::route::any_direct_irq": 0,
+      "gate::route::apply": 16,
+      "gate::route::has_direct": 0,
+      "gate::route::service_external": 80,
+      "gate::route::sync": 0,
+      "gate::route::with_routes::<bool, gate::route::set::{closure#0}>": 0,
+      "gate::route::with_routes::<u64, gate::route::set::{closure#1}>": 0,
+      "gate::shared::wire::crc_feed": 0,
+      "gate::shared::wire::get16": 0,
+      "gate::shared::wire::get32": 0,
+      "gate::transition::activate_local": 368,
+      "gate::transition::activate_locked": 1280,
+      "gate::transition::install_pmp_world": 80,
+      "gate::transition::restore_predecessor": 560,
+      "gate::transition::stage_successor": 448,
+      "gate::transition::supervisor_bank": 256,
+      "gate::transition::write_pmp_world": 64,
+      "gate::trap::restore_and_mret": 0,
+      "gate::trap::watchdog": 64,
+      "gate::uart::put": 0,
+      "gate::verbs::mutation_guard": 16,
+      "gate::verbs::refusal": 0,
+      "gate::verbs::transition_nak": 0,
+      "memcmp": 0,
+      "memcpy": 0,
+      "memmove": 0,
+      "memset": 0,
+      "secondary_main": 16,
+      "trap_rust": 64
+    },
+    "edges": {
+      "<gate::sha256::Sha256>::compress": [
+        "memset"
+      ],
+      "<gate::shared::wire::Decoder>::drop1": [
+        "<gate::shared::wire::Decoder>::shift",
+        "memcmp"
+      ],
+      "<gate::shared::wire::Decoder>::shift": [
+        "core::slice::index::slice_index_fail",
+        "memmove"
+      ],
+      "<gate::transition::Descriptor>::parse": [
+        "gate::shared::wire::get16",
+        "memcpy"
+      ],
+      "<gate::transition::Guard>::take": [
+        "core::panicking::panic_bounds_check",
+        "gate::harts::service_sysreg"
+      ],
+      "<gate::verbs::Board as gate::shared::Machine>::read": [
+        "__gate_copy"
+      ],
+      "<gate::verbs::Board as gate::shared::Machine>::run": [
+        "<gate::transition::Guard>::take",
+        "gate::harts::commit_run",
+        "gate::harts::stage_run"
+      ],
+      "<gate::verbs::Board as gate::shared::Machine>::write": [
+        "<gate::transition::Guard>::take",
+        "__gate_copy",
+        "core::slice::index::slice_index_fail",
+        "memcpy"
+      ],
+      "__gate_copy": [],
+      "__rustc::rust_begin_unwind": [
+        "gate::port::send",
+        "memset"
+      ],
+      "__trap_return": [],
+      "__trap_stub": [
+        "trap_rust"
+      ],
+      "_start": [
+        "boot_main",
+        "secondary_main"
+      ],
+      "boot_main": [
+        "gate::actuator_loop",
+        "gate::fail_stop",
+        "gate::harts::init_self",
+        "gate::harts::park_loop",
+        "gate::harts::try_become_actuator",
+        "gate::port::send"
+      ],
+      "compiler_builtins::mem::memcpy": [],
+      "compiler_builtins::mem::memmove": [],
+      "core::panicking::panic": [
+        "core::panicking::panic_fmt"
+      ],
+      "core::panicking::panic_bounds_check": [
+        "core::panicking::panic_fmt"
+      ],
+      "core::panicking::panic_fmt": [
+        "__rustc::rust_begin_unwind"
+      ],
+      "core::slice::index::slice_index_fail": [
+        "core::panicking::panic_fmt"
+      ],
+      "gate::actuator_loop": [
+        "core::panicking::panic_bounds_check",
+        "gate::harts::drain_reports",
+        "gate::harts::resume_self",
+        "gate::harts::service_sysreg",
+        "gate::port::service",
+        "gate::route::service_external",
+        "gate::transition::restore_predecessor",
+        "gate::trap::watchdog"
+      ],
+      "gate::csr::read": [],
+      "gate::csr::write_raw": [
+        "gate::csr::read"
+      ],
+      "gate::fail_stop": [],
+      "gate::harts::commit_run": [
+        "core::panicking::panic_bounds_check"
+      ],
+      "gate::harts::csr_access": [
+        "gate::csr::read",
+        "gate::csr::write_raw",
+        "gate::pmp::install",
+        "gate::route::sync"
+      ],
+      "gate::harts::ctl": [
+        "core::panicking::panic_bounds_check"
+      ],
+      "gate::harts::drain_reports": [
+        "gate::port::send",
+        "gate::port::write_snapshot_into"
+      ],
+      "gate::harts::freeze": [
+        "gate::harts::ctl",
+        "gate::harts::park_loop"
+      ],
+      "gate::harts::init_self": [
+        "core::panicking::panic_bounds_check",
+        "gate::pmp::lock"
+      ],
+      "gate::harts::park": [
+        "gate::harts::wait_parked"
+      ],
+      "gate::harts::park_loop": [
+        "gate::harts::ctl"
+      ],
+      "gate::harts::parked": [
+        "core::panicking::panic_bounds_check",
+        "gate::actuator_loop",
+        "gate::harts::resume",
+        "gate::harts::service_sysreg",
+        "gate::harts::try_become_actuator"
+      ],
+      "gate::harts::resume": [
+        "gate::harts::ctl",
+        "gate::route::sync",
+        "gate::trap::restore_and_mret"
+      ],
+      "gate::harts::resume_self": [
+        "gate::harts::resume"
+      ],
+      "gate::harts::run": [
+        "gate::harts::commit_run",
+        "gate::harts::stage_run",
+        "memcpy"
+      ],
+      "gate::harts::service_sysreg": [
+        "gate::harts::csr_access"
+      ],
+      "gate::harts::stage_run": [
+        "core::panicking::panic",
+        "gate::pmp::cell_range"
+      ],
+      "gate::harts::sysreg": [
+        "gate::harts::csr_access"
+      ],
+      "gate::harts::try_become_actuator": [
+        "core::panicking::panic_bounds_check"
+      ],
+      "gate::harts::wait_parked": [],
+      "gate::pmp::cell_range": [],
+      "gate::pmp::install": [
+        "core::panicking::panic_bounds_check",
+        "core::slice::index::slice_index_fail",
+        "gate::pmp::cell_range",
+        "gate::pmp::lock",
+        "gate::pmp::write_layout",
+        "memcpy"
+      ],
+      "gate::pmp::lock": [
+        "core::panicking::panic_bounds_check",
+        "gate::pmp::write_layout",
+        "memset"
+      ],
+      "gate::pmp::partitions": [
+        "gate::pmp::cell_range"
+      ],
+      "gate::pmp::ram_range": [
+        "gate::pmp::cell_range"
+      ],
+      "gate::pmp::write_layout": [
+        "gate::csr::write_raw"
+      ],
+      "gate::port::send": [
+        "core::slice::index::slice_index_fail",
+        "gate::shared::wire::crc_feed",
+        "gate::uart::put"
+      ],
+      "gate::port::service": [
+        "<gate::shared::wire::Decoder>::drop1",
+        "<gate::shared::wire::Decoder>::shift",
+        "<gate::transition::Guard>::take",
+        "<gate::verbs::Board as gate::shared::Machine>::read",
+        "<gate::verbs::Board as gate::shared::Machine>::run",
+        "<gate::verbs::Board as gate::shared::Machine>::write",
+        "core::panicking::panic_bounds_check",
+        "core::slice::index::slice_index_fail",
+        "gate::harts::park",
+        "gate::harts::park_loop",
+        "gate::harts::sysreg",
+        "gate::pmp::cell_range",
+        "gate::port::send",
+        "gate::port::write_snapshot_into",
+        "gate::route::apply",
+        "gate::route::sync",
+        "gate::route::with_routes::<bool, gate::route::set::{closure#0}>",
+        "gate::route::with_routes::<u64, gate::route::set::{closure#1}>",
+        "gate::shared::wire::crc_feed",
+        "gate::shared::wire::get16",
+        "gate::shared::wire::get32",
+        "gate::transition::activate_locked",
+        "gate::transition::install_pmp_world",
+        "gate::transition::supervisor_bank",
+        "gate::verbs::mutation_guard",
+        "gate::verbs::transition_nak",
+        "memcmp",
+        "memcpy",
+        "memset"
+      ],
+      "gate::port::write_snapshot_into": [],
+      "gate::route::any_direct_irq": [],
+      "gate::route::apply": [
+        "gate::route::any_direct_irq"
+      ],
+      "gate::route::has_direct": [],
+      "gate::route::service_external": [
+        "core::panicking::panic_bounds_check",
+        "gate::port::send"
+      ],
+      "gate::route::sync": [],
+      "gate::route::with_routes::<bool, gate::route::set::{closure#0}>": [],
+      "gate::route::with_routes::<u64, gate::route::set::{closure#1}>": [],
+      "gate::shared::wire::crc_feed": [],
+      "gate::shared::wire::get16": [
+        "core::panicking::panic_bounds_check"
+      ],
+      "gate::shared::wire::get32": [
+        "core::panicking::panic_bounds_check"
+      ],
+      "gate::transition::activate_local": [
+        "<gate::transition::Descriptor>::parse",
+        "<gate::transition::Guard>::take",
+        "__gate_copy",
+        "core::panicking::panic_bounds_check",
+        "gate::pmp::cell_range",
+        "gate::pmp::partitions",
+        "gate::transition::activate_locked",
+        "memcmp",
+        "memcpy",
+        "memset"
+      ],
+      "gate::transition::activate_locked": [
+        "<gate::sha256::Sha256>::compress",
+        "<gate::transition::Descriptor>::parse",
+        "__gate_copy",
+        "core::panicking::panic_bounds_check",
+        "core::slice::index::slice_index_fail",
+        "gate::harts::commit_run",
+        "gate::harts::park",
+        "gate::harts::run",
+        "gate::pmp::cell_range",
+        "gate::pmp::ram_range",
+        "gate::route::has_direct",
+        "gate::transition::restore_predecessor",
+        "gate::transition::stage_successor",
+        "gate::transition::supervisor_bank",
+        "memcmp",
+        "memcpy",
+        "memset"
+      ],
+      "gate::transition::install_pmp_world": [
+        "core::panicking::panic_bounds_check",
+        "gate::transition::write_pmp_world"
+      ],
+      "gate::transition::restore_predecessor": [
+        "gate::harts::park",
+        "gate::harts::run",
+        "gate::transition::install_pmp_world",
+        "gate::transition::supervisor_bank",
+        "memcpy",
+        "memset"
+      ],
+      "gate::transition::stage_successor": [
+        "core::panicking::panic_bounds_check",
+        "gate::harts::stage_run",
+        "gate::pmp::cell_range",
+        "gate::transition::install_pmp_world",
+        "gate::transition::supervisor_bank",
+        "memset"
+      ],
+      "gate::transition::supervisor_bank": [
+        "gate::harts::sysreg",
+        "memcpy",
+        "memset"
+      ],
+      "gate::transition::write_pmp_world": [
+        "gate::harts::sysreg"
+      ],
+      "gate::trap::restore_and_mret": [
+        "__trap_return"
+      ],
+      "gate::trap::watchdog": [
+        "gate::harts::drain_reports",
+        "gate::port::send",
+        "gate::port::service"
+      ],
+      "gate::uart::put": [],
+      "gate::verbs::mutation_guard": [
+        "<gate::transition::Guard>::take",
+        "gate::verbs::transition_nak"
+      ],
+      "gate::verbs::refusal": [],
+      "gate::verbs::transition_nak": [
+        "gate::port::send"
+      ],
+      "memcmp": [],
+      "memcpy": [
+        "compiler_builtins::mem::memcpy"
+      ],
+      "memmove": [
+        "compiler_builtins::mem::memmove"
+      ],
+      "memset": [],
+      "secondary_main": [
+        "gate::fail_stop",
+        "gate::harts::init_self",
+        "gate::harts::park_loop"
+      ],
+      "trap_rust": [
+        "<gate::transition::Guard>::take",
+        "core::panicking::panic_bounds_check",
+        "gate::harts::freeze",
+        "gate::harts::park_loop",
+        "gate::harts::service_sysreg",
+        "gate::pmp::install",
+        "gate::route::service_external",
+        "gate::route::sync",
+        "gate::transition::activate_local",
+        "gate::trap::watchdog",
+        "gate::verbs::refusal"
+      ]
+    },
+    "outer": {
+      "bytes": 3840,
+      "path": [
+        "gate::harts::parked",
+        "gate::actuator_loop",
+        "gate::trap::watchdog",
+        "gate::port::service",
+        "gate::transition::activate_locked",
+        "gate::transition::restore_predecessor",
+        "gate::transition::supervisor_bank",
+        "gate::harts::sysreg",
+        "gate::harts::csr_access",
+        "gate::pmp::install",
+        "gate::pmp::lock",
+        "core::panicking::panic_bounds_check",
+        "core::panicking::panic_fmt",
+        "__rustc::rust_begin_unwind",
+        "gate::port::send",
+        "gate::uart::put"
+      ]
+    },
+    "nested": {
+      "bytes": 3712,
+      "path": [
+        "__trap_stub",
+        "trap_rust",
+        "gate::trap::watchdog",
+        "gate::port::service",
+        "gate::transition::activate_locked",
+        "gate::transition::restore_predecessor",
+        "gate::transition::supervisor_bank",
+        "gate::harts::sysreg",
+        "gate::harts::csr_access",
+        "gate::pmp::install",
+        "gate::pmp::lock",
+        "core::panicking::panic_bounds_check",
+        "core::panicking::panic_fmt",
+        "__rustc::rust_begin_unwind",
+        "gate::port::send",
+        "gate::uart::put"
+      ]
+    },
+    "budget_used": 7552,
+    "remaining": 640
+  }
+}

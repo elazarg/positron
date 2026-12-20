@@ -420,7 +420,9 @@ Current gate: **3600/4000** lines of Rust, assembly and linker script.
 [RV64 revision 5](gate/README.md#the-first-stage-ii-transition-and-its-deliberately-narrow-edge)
 checks live RAM ownership on both activation paths, preserves supervisor
 state across rollback and exposes phase and authority for readback.
-These are QEMU results. The [board contract](gate/PLATFORM.md) still
+The [stack estimate](bench/results/GATE-STACK.md) leaves 576 bytes on
+the QEMU build and 640 on the board build after allowing for a second
+trap. The recovery tests run on QEMU. The [board contract](gate/PLATFORM.md) still
 needs a physical test.
 
 The separate x86-64 boot experiment has its own size check. To build

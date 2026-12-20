@@ -283,13 +283,15 @@ QEMU. Order 3 and the research row are in progress.
 | 3 · External worker | Run [E0](#external-operator-track), then E1 and E2 in parallel, then E3. Exercise a hosted two-computer input and display loop with the same recovery rules. | Independent client observations survive worker and relay replacement. An unseen interaction, a disconnect and a healthy run are scored separately. Keep E4 dependent on this external reference. |
 | Alongside 2–3 · Research | M6 and specialization can proceed independently when suitable hardware is available. | Record the first physical RV64 hello separately from device confinement. Score criterion 3 against a tuned, matched baseline. Publish negative outcomes. |
 
-**Status, 17 December 2026.**
+**Status, 20 December 2026.**
 
 - **1a, done on QEMU.** [Thirteen gate defects](bench/results/GATE-RECOVERY.md)
   are reproduced on the earlier gate and covered by booted tests on one,
   two and four harts. `prepare` names the one hart that may `become`
   locally. Recorded transitions replay through the Lean model with
-  `python3 -m tools.conformance corpus`. Not done: any run on the
+  `python3 -m tools.conformance corpus`. CI also checks the [stack
+  budget](bench/results/GATE-STACK.md) on both release images and
+  the busy-hart park and rollback path in QEMU. Still pending are a run on the
   BeagleV-Fire, a storm test of the PLIC drain loop, and DMA confinement.
 - **1b, done.** CI requires the gate boot suite, builds four EFI variants
   and boots the self-test, touch dashboard, Bluetooth model and unknown-radio
