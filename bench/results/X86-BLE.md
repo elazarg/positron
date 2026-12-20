@@ -2214,3 +2214,40 @@ done
 Use the [dashboard instructions](../../gate/x86/touch/README.md#dedicated-screen)
 on the paired machine. Post a fresh observation with the protocol writer
 and compare `wifi_card` with `dashboard --metrics` after reconnecting.
+
+### Missed wired mouse on the station
+
+On 20 December 2026 the [original USB station](x86-touch/dashboard-station.json)
+reported zero wired mouse packets. The mouse driver had stopped at phase 4
+on port 7. The operator reported a wired mouse and a switched-off guitar
+processor attached. A signed [read-only check](../touch_ports.c) of the
+receiver's existing xHCI port registers found the following on this boot.
+
+| Root port | Reported speed | Connected | Enabled |
+| --- | --- | --- | --- |
+| 5 | Low | Yes | No |
+| 7 | Full | Yes | No |
+| 14 | Full | Yes | Yes |
+
+The earlier Logitech was on port 5. The original discovery skips connected
+but disabled ports at startup and records them as seen. Later it accepts
+only a new connection. A reset or speed failure ends discovery. These
+observations explain how the mouse could remain invisible. The snapshot
+cannot reconstruct the order of attachments or identify either peripheral.
+
+Run these commands from the repository root. The physical check requires
+the provisioned controller and the original station on its dashboard.
+
+```sh
+python3 -m bench.touch_ports --accel kvm
+python3 -m bench.touch_ports --accel tcg
+uv run --no-project --with bleak==3.1.0 python -m bench.touch_ports --predator
+python3 -m unittest tests.test_touch_ports
+```
+
+[All three trials](x86-touch/mouse-ports.json) restored the previous
+dashboard with unchanged frame, selection, view and mouse phase. Only the
+guests checked the screen pixels. The temporary trial adds 26 lines to
+the 3,995-line station, putting this diagnostic handoff 21 lines over the
+boot budget. It does not ship on the stick. It reads connection, enable,
+link, power, reset and speed flags. It sends no commands to USB devices.

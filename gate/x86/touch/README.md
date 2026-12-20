@@ -33,8 +33,10 @@ The screen links show QEMU before pairing. The guest has no physical pad.
 
 On the Predator, leave just the stick and the usual directly connected
 Logitech mouse attached. The [mouse driver](#one-shot-wired-mouse)
-can reset another low or full speed device during discovery. If a connected
-mouse stays idle, unplug and reinsert the mouse once.
+can reset another low or full speed device during discovery. A waiting
+driver can see a new attachment. A
+[phase 4 failure](../../../bench/results/X86-BLE.md#missed-wired-mouse-on-the-station)
+stops discovery on this build, even after replugging.
 
 Use **1–8** to pin a device, **0** to clear, **Tab** for performance
 and **Esc** to enter or leave local typing. **6** selects Wi-Fi.

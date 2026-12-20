@@ -57,7 +57,9 @@ the UEFI USB entry. KVM and TCG booted both profiles from the
 [USB readback](bench/results/DISPLAYS.md#one-stick-for-both-laptops).
 The [physical Predator](bench/results/WIFI-INIT.md#eight-objects-on-one-association)
 confirmed generation 13 and all 47 cached firmware blocks on this build.
-The physical ThinkPad boot remains untested.
+The physical ThinkPad boot remains untested. A [wired mouse check](bench/results/X86-BLE.md#missed-wired-mouse-on-the-station)
+found a connected low-speed device on port 5 while the driver had
+stopped on port 7.
 
 ## Start with a note
 
