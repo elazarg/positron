@@ -170,3 +170,28 @@ edits. Two publishers produced identical evidence. In that case the
 operator could verify the goal while leaving authorship open. This is
 an important difference from the pointer, where another observation
 actually distinguished the two causes.
+
+## When a true report is old
+
+Use the current sequenced receiver in a disposable desktop build. Keep
+the installed v0.13.4 image, firmware layout, desktop program and both
+laptop profiles intact. Boot each profile under KVM and TCG. Require the
+visible version, profile, report protocol, runtime digest and every fixed
+service address to agree before testing. No boot manager or hardware
+update is part of this test.
+
+In each guest, use the [earlier calibration](../results/GANGLION.md#learning-the-effects-of-controls)
+for that accelerator without fitting any new examples. Read the current
+card, action label and hold bit. Predict the result of pressing P on the
+Processor card twice and the Keyboard card once, making each prediction
+before its key event. The last event should leave the hold bit unchanged.
+
+For every event, lose the reply to a selection report after the receiver
+has produced it. Inject the local key *between* that reply and the
+operator's normal retry. The retried report must return the original
+sample and advance the receiver sequence only once in all. Passive status
+must preserve its receipt. Require a new report to advance once more,
+agree with the prediction and agree with the newly rendered control.
+Count how often using the retried report as a current observation would
+have been wrong. The keyboard event is external to the controller.
+The caller owns the report request. Neither owns the other action.
