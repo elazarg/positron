@@ -1,0 +1,83 @@
+{
+  "cases": [
+    {
+      "cut": "unrequested",
+      "issued": null,
+      "result": "idle",
+      "new_puts": [],
+      "checks": [],
+      "files": 0,
+      "review": false
+    },
+    {
+      "cut": "waiting",
+      "issued": null,
+      "result": "verified",
+      "new_puts": [
+        1
+      ],
+      "checks": [
+        1
+      ],
+      "files": 1,
+      "review": false
+    },
+    {
+      "cut": "issued",
+      "issued": 1,
+      "result": "missing",
+      "new_puts": [],
+      "checks": [],
+      "files": 0,
+      "review": true
+    },
+    {
+      "cut": "published",
+      "issued": 1,
+      "result": "verified",
+      "new_puts": [],
+      "checks": [
+        1
+      ],
+      "files": 2,
+      "review": false
+    },
+    {
+      "cut": "conflict",
+      "issued": 1,
+      "result": "conflict",
+      "new_puts": [],
+      "checks": [
+        1
+      ],
+      "files": 1,
+      "review": true
+    },
+    {
+      "cut": "stopped",
+      "issued": 1,
+      "result": "manual",
+      "new_puts": [],
+      "checks": [
+        1
+      ],
+      "files": 1,
+      "review": false
+    },
+    {
+      "cut": "cancelled",
+      "issued": null,
+      "result": "idle",
+      "new_puts": [],
+      "checks": [],
+      "files": 0,
+      "review": false
+    }
+  ],
+  "window": {
+    "only_selection_restored": true,
+    "verified_revision": 1,
+    "dirty": true,
+    "caret_and_selection_intact": true
+  }
+}

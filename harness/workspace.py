@@ -233,12 +233,16 @@ class Workspace:
         self.pending = None
         return item
 
-    def dispatch(self, item: Snapshot, *, owner=None, reopen=False) -> None:
-        """Keep the exact attempted slot even when the provider never replies."""
+    def hold(self, item: Snapshot, *, owner=None, reopen=False) -> None:
+        """Remember an attempted slot, including one restored by the owner."""
         if self.pending or self.deferred is not owner:
             raise ValueError("Another save is in progress")
         self.pending = item
         self._pending_reopen = reopen
+
+    def dispatch(self, item: Snapshot, *, owner=None, reopen=False) -> None:
+        """Keep the exact attempted slot even when the provider never replies."""
+        self.hold(item, owner=owner, reopen=reopen)
         self.stores[item.source].put(item.revision, item.data)
 
     def save(self, data: bytes, *, expected: str | None = None) -> Snapshot:

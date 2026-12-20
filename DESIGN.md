@@ -1060,6 +1060,20 @@ Only that store can settle it. Readback can establish a copy even if
 there is no space for another revision. This first model has no costs,
 concurrent goals or inference about unfamiliar operations.
 
+The Linux editor can opt into [one recoverable folder request](harness/worlds/native/recovery.py).
+It follows the [mission journal](harness/contract.py) in separating
+preparation from observed results and committing transitions in SQLite.
+The mission history tracks changes to running implementations. Storing
+a user document there would retain its bytes across unrelated events.
+The folder owner instead keeps a single private row. It binds the
+selection to a directory identity, commits the slot before publication
+and deletes the row on verification. One exclusive connection serializes
+ownership across process replacement. After dispatch, recovery restores
+the existing workspace's pending attempt and permits only a check. A
+missing or conflicting revision retains the selection for review.
+Cancelling before dispatch and stopping checks after dispatch have
+different restart behavior. See the [process cuts](bench/results/WORKSPACE.md#recovering-one-linux-request).
+
 The [composition trial](bench/results/WORKSPACE.md#keeping-a-derived-result)
 adds a checked computation on a fixed snapshot. Its output can satisfy
 the request directly or serve as the bytes for publication. An alternative

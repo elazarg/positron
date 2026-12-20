@@ -60,6 +60,9 @@ Run `./positron world native` on Linux for an editable workspace in an
 ordinary process. It starts in memory. Attach a folder to keep revisions.
 An optional RV64 guest can join while you type. The operator checks
 which provider can hold the next revision and reads the bytes back.
+For a Linux folder you can [keep a request across a process restart](worlds/native/README.md#keep-across-process-restarts-on-linux)
+with `--folder PATH --recovery FILE`. Only the text selected with
+**Keep across restarts** is recorded. Later edits stay in RAM.
 [Linux walkthrough](worlds/native/README.md)
 
 On Windows, [build and open Positron-editor.exe](worlds/native/README.md#windows)

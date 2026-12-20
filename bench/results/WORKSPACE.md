@@ -464,3 +464,54 @@ status from pixels. On hardware the automatic checks have only counters,
 request transitions and an independently reopened file containing `sun`.
 A human must verify the later text and the screen. The trial discards
 its folder after the check. A verified test revision is temporary.
+
+## Recovering one Linux request
+
+On 20 December 2026 the [Linux experiment](../keep_restart.py) killed
+seven terminal owners and one Tk owner in separate temporary directories.
+Each parent waited for a particular point, checked that a second owner
+could not take the open recovery file, then sent SIGKILL to its own
+child. A fresh workspace reopened the private selection. A second reopen
+checked that finished operations did not start again. Three repetitions
+matched the [recording](workspace/restart.json) exactly. The earlier
+[in-memory exercise](#one-request-through-a-disconnect) still produced
+the same JSON.
+
+| At process death | After reopening | New writes |
+|---|---|---:|
+| No request | No selection | 0 |
+| Original directory away | Waited through a different directory at the same path, then published and checked revision 1 in the original | 1 |
+| Slot 1 recorded, put had yet to start | Empty folder observed. Kept the draft for review | 0 |
+| Revision 1 published, no reply | A later revision 2 existed. Verified the bytes of 1 | 0 |
+| Slot 1 recorded, another writer filled it | Reported a conflict. Kept the draft for review | 0 |
+| Checks stopped after a missing reply | Waited for a manual check of revision 1 | 0 |
+| Cancelled before dispatch | No outstanding request | 0 |
+
+In the **window** run, the first process selected A and then typed B.
+Only A crossed process loss. The second process restored A, accepted new
+edits and selected some of the new text. When the original folder
+returned, the editor verified A automatically. Its text, insertion point,
+selection and unsaved indicator still described the later edit. Direct
+inspection found one numbered file with exactly A.
+
+```sh
+xvfb-run -a python3 -m bench.keep_restart
+python3 -m bench.keep_restart --no-gui
+python3 -m unittest tests.test_keep_restart
+```
+
+The [opt-in editor mode](../../worlds/native/README.md#keep-across-process-restarts-on-linux)
+uses the same worker and a new Linux request owner. The
+[tests](../../tests/test_keep_restart.py) also change the marker,
+copy the marker to another directory, fail the record commit before
+dispatch and after readback, and check an unrelated database. A failed
+preparation blocked publication. A failed acknowledgement kept the
+attempt available for another check.
+
+The interruptions cover process death on one Linux boot. The underlying
+filesystems stayed mounted. The publication cut followed the return of
+the folder's put operation. A crash inside the file writer can leave
+a temporary name. A crash after recording the slot but before the write
+can leave a missing revision. The user then decides whether to make a
+new request. No host reboot, disk removal, private-text recovery from
+unselected edits, x86 peer restart or Windows recovery was tested.

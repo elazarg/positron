@@ -34,8 +34,9 @@ Ordering rule (from DESIGN.md §14): **research risk first, engineering risk las
   on Linux. Use the same local operation in Chrome with the server down.
 - [ ] Repeat provider replacement in the packaged Windows workspace.
   Test both an unavailable service and a count that finishes after an edit.
-- [ ] Recover pending intent across process loss. Test a physical provider
-  separately before claiming bare-metal portability.
+- [x] Recover a selected Linux folder copy after process loss and
+  check an issued revision before allowing another write.
+- [ ] Test a physical provider separately before claiming bare-metal portability.
 
 ## Immediate work
 
@@ -64,7 +65,9 @@ the link dropped inside the store.
    and a read-only check of the live receiver. Check the physical screen
    and keyboard. Resolve the USB build's 268 extra lines over target and
    wired mouse support before making the notebook a default.
-7. [ ] Test recovery of unfinished requests across process loss.
+7. [x] Test [Linux folder recovery](bench/results/WORKSPACE.md#recovering-one-linux-request)
+   after process loss. Restarting a disconnected x86 peer or a machine
+   with a pending request remains open.
 8. [ ] Use the remaining failures to choose a [teaching and escalation
    experiment](bench/operator/GANGLION.md#when-to-call-another-decision-maker).
 

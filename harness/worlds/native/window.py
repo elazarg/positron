@@ -96,6 +96,11 @@ class Editor:
         self.activity = ""
         self.last = None
         self.paths = {}
+        self.recovery = getattr(workspace, "journal", None)
+        self.resume = False
+        if self.recovery:
+            self.paths["folder"] = workspace.destination.path
+            self.resume = workspace.deferred is not None
         self.starts = list(starts.items())
         self.initial_provider, self.service = provider, service
         self.measured = None
@@ -239,13 +244,24 @@ class Editor:
         )
         self.hint.bind("<Button-1>", lambda _: self.text.focus_set())
         self.text.bind("<<Modified>>", self.changed)
+        if self.recovery and workspace.restored is not None:
+            self.text.insert("1.0", workspace.restored.decode())
+            self.text.edit_reset()
+            self.feedback.configure(
+                text="The file was missing or different. Review the recovered draft."
+                if self.recovery.review
+                else "Recovered the requested copy. Later edits lived in memory."
+            )
         self.text.focus_set()
         root.bind("<Control-s>", lambda _: self.save())
         self.render()
         self.start_next()
 
     def start_next(self):
-        if self.starts:
+        if self.resume:
+            self.resume = False
+            self.check_copy()
+        elif self.starts:
             self.connect(*self.starts.pop(0))
         elif self.initial_provider != "local":
             name, self.initial_provider = self.initial_provider, "local"
@@ -336,10 +352,20 @@ class Editor:
             name = next(iter(request.stores))
             self.next_label.configure(text="NEXT")
             self.route.configure(text=f"Recheck {NAMES[name]}")
-            which = "this draft" if request.data == data else "earlier draft"
-            self.reason.configure(
-                text=f"{request.reason}. Auto-check queued for {which}."
-            )
+            which = "this draft" if request.data == data else "the earlier draft"
+            if self.recovery and name == "folder":
+                offer = w.offers.get(name)
+                if offer and not offer.reopen:
+                    self.route.configure(
+                        text=f"Waiting for {self.paths[name].name[:20]}"
+                    )
+                self.reason.configure(
+                    text=f"Checking {which} automatically. Only that copy survives a restart."
+                )
+            else:
+                self.reason.configure(
+                    text=f"{request.reason}. Auto-check queued for {which}."
+                )
         stats = w.statistics
         self.provider.configure(text=f"{self.providers[stats.name]}  ▾")
         if self.measured and self.measured[0] == data:
@@ -353,14 +379,22 @@ class Editor:
             self.result.configure(text=hint)
         for name, (toggle, detail, load) in self.rows.items():
             present = name in w.stores
-            toggle.configure(text="Detach" if present else "+ Attach")
+            fixed = self.recovery and name == "folder"
             queued = request and name in request.stores
-            toggle.configure(state="disabled" if queued else "normal")
+            if fixed and self.recovery.review:
+                toggle.configure(text="Forget recovery", state="normal")
+            else:
+                toggle.configure(
+                    text="Pinned" if fixed else "Detach" if present else "+ Attach",
+                    state="disabled" if queued or fixed else "normal",
+                )
             self.keep_buttons[name].configure(
                 text="Stop checks"
                 if queued and w.pending
                 else "Cancel copy"
                 if queued
+                else "Keep across restarts"
+                if fixed
                 else "Keep when ready",
                 state="normal"
                 if queued or (present and not request and not w.pending)
@@ -370,7 +404,9 @@ class Editor:
             load.configure(
                 state="normal" if offer and offer.head and not request else "disabled"
             )
-            if offer:
+            if fixed and offer and not offer.reopen:
+                info = f"{self.paths[name].name[:22]}   ·   Offline\n{offer.evidence}"
+            elif offer:
                 info = f"{self.paths[name].name[:22]}   ·   {amount(offer.head, 'revision')}"
                 if offer.max_bytes is not None:
                     info += f"\n{offer.max_bytes} B limit   ·   {offer.remaining} slots free"
@@ -451,6 +487,15 @@ class Editor:
         )
 
     def toggle(self, name):
+        if self.recovery and name == "folder":
+            self.background(
+                "Removing the recovery record…",
+                self.recovery.dismiss,
+                lambda _: self.feedback.configure(
+                    text="Removed recovery record. Draft unchanged."
+                ),
+            )
+            return
         if name in self.workspace.stores:
             self.background(
                 "Detaching…",
@@ -492,7 +537,12 @@ class Editor:
             if self.recheck:
                 self.root.after_cancel(self.recheck)
                 self.recheck = None
-            w.deferred.cancel()
+            try:
+                w.deferred.cancel()
+            except OSError as exc:
+                self.feedback.configure(text=str(exc))
+                self.render()
+                return
             self.feedback.configure(
                 text="Check the original save."
                 if w.pending
@@ -500,9 +550,17 @@ class Editor:
             )
             self.render()
             return
-        Keep(w, self.draft(), (name,), reopen=True)
         self.delay = 1000
-        self.check_copy()
+        if self.recovery and name == "folder":
+            data = self.draft()
+
+            def queued(_):
+                self.resume = True
+
+            self.background("Recording this copy…", lambda: w.queue(data), queued)
+        else:
+            Keep(w, self.draft(), (name,), reopen=True)
+            self.check_copy()
 
     def check_copy(self):
         if self.recheck:
@@ -598,7 +656,9 @@ class Editor:
             self.dirty() or self.workspace.pending or self.workspace.deferred
         ) and not messagebox.askyesno(
             "Leave workspace",
-            "Close with unsaved text or an unfinished request?",
+            "Only the requested copy can be recovered. Close and discard later edits?"
+            if self.recovery and self.recovery.current
+            else "Close with unsaved text or an unfinished request?",
             parent=self.root,
         ):
             if self.workspace.deferred:

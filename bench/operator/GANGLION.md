@@ -158,12 +158,12 @@ has since completed the emulated part of step 2.
    ThinkPad revision service. Drop the link during a write and verify
    the reopened copy after reconnect. The [Wi-Fi guide trials](../results/WIFI-INIT.md#full-run-with-the-shorter-checks)
    establish only part of the transport needed here.
-3. Test process loss separately. Account for the frozen bytes, request
-   and pending attempt in storage that outlives the worker and process.
-   The [mission journal](../../harness/contract.py) already separates
-   proposals and observed effects. Check which parts apply here before
-   adding a new journal. Only claim reboot recovery after a fresh boot and
-   independent retrieval.
+3. The [Linux restart experiment](../results/WORKSPACE.md#recovering-one-linux-request)
+   now binds a selected copy and an issued revision to the original
+   directory across process death. It shares the [mission journal's](../../harness/contract.py)
+   prepare and readback distinction. The single private selection has a
+   shorter lifetime than mission history. Test a new peer process and
+   a machine reboot separately before claiming those recoveries.
 
 Classify remaining failures before adding intelligence. A missing
 observation needs a probe. Missing authority needs a decision by the

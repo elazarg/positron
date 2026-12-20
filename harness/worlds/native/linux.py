@@ -11,8 +11,9 @@ from harness.workspace import Offer
 class Folder:
     """Anchor the store to the directory we opened, including across renames."""
 
-    def __init__(self, path: Path):
-        path.mkdir(mode=0o700, parents=True, exist_ok=True)
+    def __init__(self, path: Path, *, create=True):
+        if create:
+            path.mkdir(mode=0o700, parents=True, exist_ok=True)
         self.path = path.absolute()
         self.fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
 

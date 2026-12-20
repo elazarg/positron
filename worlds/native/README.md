@@ -92,7 +92,7 @@ One request can wait in memory. **Cancel copy** drops an unstarted
 request. After a write with an unknown outcome, **Stop checks** leaves
 the original revision under **Check save**. Read it back before saving
 again. A conflicting or missing revision ends the request without success.
-Closing the process loses any outstanding request. Detaching and replacing
+By default, closing the process loses the outstanding request. Detaching and replacing
 a store is different from recovering access to the same attachment.
 For a queued copy, the folder or guest image must still be reachable by
 its original path. If the path changes while the store is attached,
@@ -100,10 +100,60 @@ restore the original binding or cancel the unstarted request.
 
 The [repeatable Linux exercise](../../bench/results/WORKSPACE.md#one-request-through-a-disconnect)
 uses a temporary folder. It simulates an outage and a lost reply. The
-Windows window, real device removal and restart recovery remain untested
-for this action. The terminal still uses immediate Save. The
+Windows window and real device removal remain untested for this action.
+The terminal can also queue a folder copy with `keep`. The
 [browser action](../tab/README.md#keep-when-ready) also distinguishes
 a tab's lifetime from a browser profile's lifetime.
+
+### Keep across process restarts on Linux
+
+Opt in with a recovery file outside the revision folder. Keep using the
+same two paths after a restart. This example uses a private local directory
+for the recovery file.
+
+```sh
+./positron world native --gui --folder "$HOME/Notes" \
+  --recovery "$HOME/.local/state/positron/notes.sqlite"
+```
+
+In **Resources**, select **Keep across restarts** on the pinned Linux
+folder. This records just the selected text and one request. If you type
+more, the later edits stay in RAM. Closing the window keeps the request.
+On restart the window opens the selected text and resumes checking.
+**Save revision** and Ctrl+S still use the immediate operation when no
+request is pending. The RV64 image remains a separate attachment.
+
+* The recovery file is a local SQLite database. Its owner can read the
+  selected text in plain form. One process owns the file at a time.
+  Use a new file or an existing owner-only POSITRON recovery database.
+  Clearing a request removes the row. It provides no secure erasure.
+* Opening this mode creates a 16-byte `.positron-folder-id` marker in
+  the folder. Recovery checks the marker and the original directory's
+  device and inode. If the folder is away or different, restore the
+  original. A replacement directory with the same name receives nothing.
+* **Cancel copy** drops the request before dispatch. **Stop checks** after
+  dispatch leaves a pending revision. Use **Check save** to read it.
+  Only a matching readback counts as success. If the revision is missing
+  or different, review the text, then choose another copy or **Forget
+  recovery**. Forgetting leaves the draft and folder files alone.
+
+The terminal accepts `keep`, `check`, `cancel` and `dismiss`. It checks a
+recovered request once on launch. Use `check` for another observation
+after the folder returns. Without `--recovery`, a queued copy lives only
+in the current process. A pipe ending with an unsaved draft still exits
+unsuccessfully.
+
+```sh
+./positron world native --terminal --folder "$HOME/Notes" \
+  --recovery "$HOME/.local/state/positron/notes.sqlite" <<'END'
+set Field notes
+keep
+END
+```
+
+The [process interruption trial](../../bench/results/WORKSPACE.md#recovering-one-linux-request)
+covers a Linux process ending abruptly. Power loss, changes to mount
+identity, reboot and recovery of later edits remain outside the test.
 
 ## Count text
 
@@ -229,8 +279,8 @@ never edits the VM's records through the host disk image.
 A failed probe before a write can change the plan. The window asks the user
 to review a changed destination before saving again. A failed confirmation
 after a write blocks other saves. Use **Check save** or `check` to read that
-exact revision. The pending record is in RAM. A crash requires inspecting
-the destination before resuming. Verification covers the observed bytes
+exact revision. Immediate Save keeps its pending record in RAM. A crash
+during that operation requires inspecting the destination before resuming. Verification covers the observed bytes
 at that instant. External modification, power loss, a failed guest and
 concurrent independent writers are outside the guarantee.
 
