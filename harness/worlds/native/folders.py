@@ -84,7 +84,7 @@ class Destination:
         try:
             return self._get().probe()
         except (OSError, ValueError):
-            return Offer(0, None, 0, "Waiting for the original folder", reopen=False)
+            return Offer(None, None, 0, "Waiting for the original folder")
 
     def read(self, revision):
         return self._get().read(revision)

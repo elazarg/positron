@@ -9,14 +9,22 @@ from typing import Protocol
 class Offer:
     """Observed limits on adding a single immutable revision."""
 
-    head: int
+    # Zero means an observed empty store. None means we could not look.
+    head: int | None
     max_bytes: int | None
     remaining: int | None
     evidence: str
     # A fresh workspace can attach this same store and address its revisions.
     reopen: bool = False
 
+    def require_head(self) -> int:
+        if self.head is None:
+            raise ValueError(self.evidence or "Revision history unavailable")
+        return self.head
+
     def objection(self, size: int) -> str:
+        if self.head is None:
+            return "revision history unavailable"
         if self.remaining == 0:
             return "no writable slots"
         if self.max_bytes is not None and size > self.max_bytes:
@@ -210,9 +218,10 @@ class Workspace:
         store = self.stores[name]
         self.offers[name] = offer = store.probe()
         self.failures.pop(name, None)
-        number = offer.head if revision is None else revision
-        if not 1 <= number <= offer.head:
-            raise ValueError(f"No such revision. {name} has {offer.head}.")
+        head = offer.require_head()
+        number = head if revision is None else revision
+        if not 1 <= number <= head:
+            raise ValueError(f"No such revision. {name} has {head}.")
         return Snapshot(name, number, store.read(number))
 
     def reconcile(self, *, owner=None) -> Snapshot | None:
@@ -225,9 +234,10 @@ class Workspace:
         current = self.stores[item.source].probe()
         self.offers[item.source] = current
         self.failures.pop(item.source, None)
+        head = current.require_head()
         if self._pending_reopen and not current.reopen:
             raise ValueError("Cannot confirm access from a fresh workspace")
-        if current.head < item.revision:
+        if head < item.revision:
             self.pending = None
             return None
         if self.stores[item.source].read(item.revision) != item.data:
@@ -260,7 +270,7 @@ class Workspace:
         if expected is not None and plan.target != expected:
             raise ValueError("Destination changed. Review the next save and try again.")
         name = plan.target
-        store, head = self.stores[name], self.offers[name].head
+        store, head = self.stores[name], self.offers[name].require_head()
         if head and store.read(head) == data:
             return Snapshot(name, head, data)
         try:

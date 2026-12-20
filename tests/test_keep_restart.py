@@ -7,10 +7,11 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from concurrent.futures import Future
 from contextlib import closing
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from harness.worlds.native.folders import MARKER
 from harness.worlds.native.linux import Folder
@@ -159,6 +160,92 @@ class Recovery(unittest.TestCase):
             self.assertIsNone(w.journal.current)
         with closing(self.start()) as w:
             self.assertIsNone(w.restored)
+
+    def test_check_save_survives_an_unreachable_or_replaced_folder(self):
+        with closing(self.start()) as w:
+            put = w.destination.put
+
+            def lose_reply(number, data):
+                put(number, data)
+                raise TimeoutError("reply lost")
+
+            with patch.object(w.destination, "put", side_effect=lose_reply) as calls:
+                with self.assertRaisesRegex(RuntimeError, "unverified"):
+                    w.save(b"sun")
+                attempt = w.pending
+                self.folder.rename(self.away)
+                for replaced in (False, True):
+                    if replaced:
+                        self.folder.mkdir()
+                    with self.assertRaisesRegex(ValueError, "original folder"):
+                        w.reconcile()
+                    self.assertIs(w.pending, attempt)
+                    self.assertIsNone(w.offers["folder"].head)
+                    with self.assertRaisesRegex(ValueError, "original folder"):
+                        w.load("folder")
+                    with self.assertRaisesRegex(ValueError, "Check folder revision 1"):
+                        w.save(b"sunrise")
+                self.folder.rmdir()
+                self.away.rename(self.folder)
+                self.assertIs(w.reconcile(), attempt)
+                self.assertEqual(w.load("folder").data, b"sun")
+                calls.assert_called_once_with(1, b"sun")
+            self.assertIsNone(w.pending)
+            self.assertIsNone(w.journal.current)
+
+    def test_observed_empty_folder_still_settles_a_missing_save(self):
+        with closing(self.start()) as w:
+            with (
+                patch.object(w.destination, "put", side_effect=TimeoutError),
+                self.assertRaisesRegex(RuntimeError, "unverified"),
+            ):
+                w.save(b"sun")
+            self.assertIsNone(w.reconcile())
+            self.assertEqual(w.offers["folder"].head, 0)
+            self.assertIsNone(w.pending)
+
+    def test_window_rechecks_active_request_after_exception(self):
+        from harness.worlds.native.window import Editor
+
+        # Drive the actual Tk completion callbacks without needing a display.
+        with closing(self.start()) as w:
+            w.save(b"sun")
+            request = w.queue(b"sun")
+            editor = Editor.__new__(Editor)
+            editor.workspace = w
+            editor.busy, editor.recheck, editor.delay = False, None, 1000
+            editor.root, editor.worker = Mock(), Mock()
+            editor.render, editor.start_next = Mock(), Mock()
+            editor.verified, editor.feedback = Mock(), Mock()
+            editor.keep_buttons, editor.earlier_buttons, editor.rows = {}, {}, {}
+            editor.publish = editor.refresh = editor.provider = Mock()
+            editor.measure = editor.report_button = Mock()
+            events = []
+            editor.root.after.side_effect = lambda ms, cb: events.append((ms, cb)) or 1
+
+            def immediate(fn):
+                future = Future()
+                try:
+                    future.set_result(fn())
+                except OSError as error:
+                    future.set_exception(error)
+                return future
+
+            editor.worker.submit.side_effect = immediate
+            with patch.object(w.journal, "set", side_effect=OSError("busy")):
+                editor.check_copy()
+                events.pop(0)[1]()
+                self.assertTrue(request.active)
+                self.assertEqual(events, [(1000, editor.check_copy)])
+                self.assertEqual(
+                    editor.feedback.configure.call_args.kwargs["text"], "busy"
+                )
+            events.pop(0)[1]()
+            events.pop(0)[1]()
+            editor.verified.assert_called_once_with(request.result)
+            self.assertEqual(request.result.revision, 1)
+            self.assertFalse(request.active)
+            self.assertFalse(events)
 
     def test_issue_is_durable_before_put(self):
         with closing(self.start()) as w:

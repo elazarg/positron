@@ -462,7 +462,7 @@ class Editor:
             )
             offer = w.offers.get(name)
             earlier = self.earlier_buttons[name]
-            if offer and offer.head > 1:
+            if offer and offer.head is not None and offer.head > 1:
                 earlier.pack(side="left", padx=(8, 0))
                 earlier.configure(
                     state="disabled" if request or w.pending else "normal"
@@ -492,7 +492,7 @@ class Editor:
                 )
             detail.configure(text=info)
 
-    def background(self, activity, action, done):
+    def background(self, activity, action, done, *, settled=None):
         if self.busy:
             return
         self.busy = True
@@ -526,6 +526,8 @@ class Editor:
                 done(future.result())
             except Exception as exc:  # noqa: BLE001 - surface a failed provider without losing edits
                 self.feedback.configure(text=str(exc), fg="#a34121")
+            if settled:
+                settled()
             self.render()
             self.start_next()
 
@@ -627,6 +629,12 @@ class Editor:
             Keep(w, self.draft(), (name,), reopen=True)
             self.check_copy()
 
+    def schedule_check(self, request):
+        # A failed journal operation can leave the same request active.
+        if request and request.active and self.recheck is None:
+            self.recheck = self.root.after(self.delay, self.check_copy)
+            self.delay = min(15000, self.delay * 2)
+
     def check_copy(self):
         if self.recheck:
             self.root.after_cancel(self.recheck)
@@ -648,16 +656,18 @@ class Editor:
                 )
             else:
                 self.feedback.configure(text=request.reason)
-            if request.active:
-                self.recheck = self.root.after(self.delay, self.check_copy)
-                self.delay = min(15000, self.delay * 2)
 
         activity = (
             "Checking counts report…"
             if request.product == REPORT
             else "Checking queued copy…"
         )
-        self.background(activity, request.advance, ready)
+        self.background(
+            activity,
+            request.advance,
+            ready,
+            settled=lambda: self.schedule_check(request),
+        )
 
     def verified(self, snapshot):
         if not snapshot:

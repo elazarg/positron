@@ -136,7 +136,7 @@ class Keep:
                 heads[name] = w.pending.revision
             else:
                 offer = w.observe(name)
-                if offer is None:
+                if offer is None or offer.head is None:
                     reasons.append(f"{name} unavailable")
                     continue
                 if self.reopen and not offer.reopen:

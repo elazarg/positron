@@ -45,7 +45,7 @@ def status(workspace, data):
             print(name, workspace.failures[name])
             continue
         offer = workspace.offers[name]
-        if (
+        if offer.head is None or (
             name == "folder"
             and getattr(workspace, "journal", None)
             and not offer.reopen

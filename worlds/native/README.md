@@ -123,6 +123,14 @@ On restart the window opens the selected text and resumes checking.
 **Save revision** and Ctrl+S still use the immediate operation when no
 request is pending. The RV64 image remains a separate attachment.
 
+An immediate save with a lost reply stays pending in memory while
+the folder is offline, even if a different folder takes its place.
+Restore the original and use **Check save** before closing. An observed
+empty folder can settle a missing revision. A failed observation cannot.
+The window also retries active queued checks after a temporary error,
+backing off from one second to at most fifteen seconds between checks.
+Run `python3 -m unittest tests.test_keep_restart` to exercise both cases.
+
 * The recovery file is a local SQLite database. Its owner can read the
   selected text in plain form. One process owns the file at a time.
   Use a new file or an existing owner-only POSITRON recovery database.
