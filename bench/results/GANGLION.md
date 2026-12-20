@@ -203,3 +203,116 @@ when it can act on fresh evidence under a deadline its parent cannot
 meet, or when it measurably reduces contention. Test a simple local
 owner with direct observations first. Count handoffs, stale decisions,
 CPU use and missed deadlines before and after splitting it.
+
+## Learning the effects of controls
+
+**20 December 2026. Six disposable QEMU boots.** A small controller
+on the host learned a relationship between actions, display changes and
+device reports. It predicted previously unobserved combinations. It
+also made a wrong prediction on a real input dependency. Including
+the visible control label corrected that mistake across two releases.
+
+We specified the [design and controls](../operator/BODY.md) in
+`11659ad` and the [input comparison](../operator/BODY.md#follow-up-with-a-real-dependency)
+in `4077893`. Transferring to v0.13.4 was a follow-up after inspecting
+the results. All keys, actions and UI content belong to these guests.
+
+### Predict and plan
+
+The [learner](../../harness/sensorimotor.py) knows a simple hypothesis.
+For each operation, each output bit depends only on the corresponding
+input bit. It has two entries per feature. Missing entries are unknown.
+The model also learns changes to counters and expects the selection
+to survive. Conflicting calibration invalidates the slot. The owner
+reserves one step of a shortest plan and waits for fresh evidence
+before issuing the next. We supplied the features, permitted operations
+and costs. This task has eight possible visible states.
+
+| Per boot | [KVM](ganglion/body-v1/kvm.json) | [TCG](ganglion/body-v1/tcg.json) |
+|---|---:|---:|
+| Calibration interventions, two starting states | 10 | 10 |
+| Correct predictions on six other starting states | 30/30 | 30/30 |
+| Goals reached, selection preserved | 48/48 | 48/48 |
+| Commands over those goals, including six goals already met | 72 | 72 |
+| Extra commands above a shortest path | 0 | 0 |
+| Goals with the correct fixed table, in replay | 48 | 48 |
+| Goals with an incorrectly assumed canonical order | 9 | 6 |
+| Goals with only whole calibration states memorized | 6 | 6 |
+
+A conventional driver with the right binding ties the learned controller
+and needs no calibration. The two orderings were chosen to exercise
+rebinding. Each replay used all 40 measured single steps. Reordering
+the same features and controls in 720 ways per trace yielded 21,600
+matching predictions and 34,560 shortest solutions per trace. Those
+counts measure invariance to naming, with no new independent trials.
+
+An external Tab changed the view without consuming an action. During
+a real guest link interruption pixels remained observable while the
+runtime report was missing. Three additional actions tested the owner
+with a missing frame, an old frame and a withheld receipt. The test
+adapter delayed that evidence **after** collecting it. The owner kept
+each operation unresolved until the next agreeing observation. No
+second effect was dispatched. The saved samples cannot distinguish
+an old camera frame from a stuck display. The latter was modeled
+offline, as was invalidation on rebinding.
+
+### When the same input has different effects
+
+Pressing P on the processor chart holds it. The first prediction on
+the keyboard card was wrong in both guests. In the original dashboard
+five of the six other cards have a chart. In the released desktop
+only two do. We took the models taught on two cards in the original
+and used them unchanged on the second build. Each pair of runs gave
+the same counts per accelerator. These were **predictions of external
+key events**. Only the guest fixture could send them.
+
+| Predictor on the six other cards in both views | Original, correct / wrong / unknown | v0.13.4, correct / wrong / unknown |
+|---|---:|---:|
+| Expect no change | 4 / 20 / 0 | 16 / 8 / 0 |
+| Keep the rule from the first chart | 20 / 4 / 0 | 8 / 16 / 0 |
+| Withhold conflicting predictions | 10 / 0 / 14 | 4 / 0 / 20 |
+| Include whether the action label is visible | 24 / 0 / 0 | 24 / 0 / 0 |
+
+The [original KVM](ganglion/body-v1/kvm-context.json) and
+[original TCG](ganglion/body-v1/tcg-context.json) readings include the
+error. The [desktop KVM](ganglion/body-v1/kvm-desktop.json) and
+[desktop TCG](ganglion/body-v1/tcg-desktop.json) reports identify
+the original training trace by digest. The label comes from a guest
+framebuffer, the hold bit from a runtime report. Both originate in
+the same program. We chose the cue after inspecting the code. A
+designer could encode this particular relationship directly.
+
+### Recheck the body model
+
+Run the checks from the repository root. Use a full checkout and
+the x86 build prerequisites for new guests. The v0.13.4 guest also
+needs the [public firmware inputs](../BOOT-CYCLE.md).
+The saved observations contain extracted values, not whole screen images.
+
+```sh
+d=bench/results/ganglion/body-v1
+python3 -m unittest tests.test_sensorimotor
+for a in kvm tcg; do
+  python3 -m bench.operator.body_check --permutations "$d/$a.json"
+  python3 -m bench.operator.body_context --check "$d/$a-context.json"
+  python3 -m bench.operator.body_context --check "$d/$a-desktop.json" --transfer-from "$d/$a-context.json"
+done
+```
+
+To collect fresh readings, use a new directory for `d` and then run
+the same loop of checks against it.
+
+```sh
+d=$(mktemp -d)
+for a in kvm tcg; do
+  python3 -m bench.operator.body_trial --accel "$a" > "$d/$a.json"
+  python3 -m bench.operator.body_context --accel "$a" > "$d/$a-context.json"
+  python3 -m bench.operator.body_context --accel "$a" --transfer-from "$d/$a-context.json" > "$d/$a-desktop.json"
+done
+```
+
+There is no language model in the observation loop. The experiment
+does not establish general understanding, automatic feature discovery,
+independence of the sensors, real mouse failover or physical display
+delivery. The local OS would need an observation path of its own to
+replace the host's framebuffer reader.

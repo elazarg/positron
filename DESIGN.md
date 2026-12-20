@@ -1120,6 +1120,14 @@ driver, run a bounded local loop and delegate reasoning elsewhere.
 Its own experience must survive an adviser change. Knowledge of the
 machine supplies no evidence of the user's intent or a new grant.
 
+In a [guest test](bench/results/GANGLION.md#learning-the-effects-of-controls)
+the operator learned the effects of five unnamed controls using a
+factored table. A prediction of keyboard behavior needed context.
+Including an independently read action label transferred across a
+release change. Both sources originated in the same dashboard. The
+experiment leaves open how to learn the right features and which
+observations stay available through a real fault.
+
 **How many controllers?** [Decision placement](bench/operator/PLACEMENT.md)
 depends on which observations and grants a task needs and when it needs
 them. A device interface can change slowly even while the queue and its

@@ -143,3 +143,24 @@ control is visible. Also report a baseline that always predicts no
 change. Require counts of correct, wrong and unknown answers. Compare
 the same readings with the visual cue omitted. No held-out example
 may update a model.
+
+## What survived the tests
+
+The [guest measurements](../results/GANGLION.md#learning-the-effects-of-controls)
+support testing predictions with several sources and retaining the
+observation that explains a change in behavior. Directly knowing the
+binding was equally effective in the first test. A contextual prediction
+also transferred between the old dashboard and v0.13.4. It was trained
+on the earlier build and made no decisions on the later one. Its cue
+was hand selected. Deciding which context matters remains open.
+
+The next test needs two independently observable pointing paths. Keep
+the user's current selection fixed. Record the relative order of
+events, resulting motion, attachment generations and a rendered change
+in a disposable workspace. Keep raw input private. Withhold each path
+in turn, then stop the observation channel alone. Check whether the
+operator can identify which interactions still work, ask for a
+distinguishing observation when it cannot tell, and leave the surviving
+path usable. A screen observation comes from somewhere. Identify the
+source and how it can fail with the other signals before counting it as
+independent evidence.

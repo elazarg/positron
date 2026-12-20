@@ -45,6 +45,14 @@ reason](bench/operator/AUTONOMY.md#where-ganglion-lives). The workspace
 keeps the request, conversation, wake conditions and evidence. Change
 where the next decision runs without changing what “here” means.
 
+An [experiment in sensing and control](bench/results/GANGLION.md#learning-the-effects-of-controls)
+reached 48 of 48 display goals in each guest. A visible cue also
+predicted an input effect across a release change. The next
+[interaction test](bench/operator/BODY.md#what-survived-the-tests)
+should distinguish loss of one pointing path from loss of the view
+or the observation link. This can proceed in guests alongside the
+workspace milestones.
+
 1. **Hosted continuity demonstrated.** The [native editor](worlds/native/README.md#ask-ganglion)
    asked a fresh process to count the selected workspace draft. A
    different file beside the worker had a different count. With the

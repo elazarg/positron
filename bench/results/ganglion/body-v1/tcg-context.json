@@ -1,0 +1,679 @@
+{
+  "accel": "tcg",
+  "receiver": "972b8c7e5cd34114",
+  "runtime": "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+  "cases": [
+    [
+      {
+        "before": {
+          "view": "map",
+          "pin": 2,
+          "held": 0,
+          "label": "P HOLD",
+          "sequence": 214
+        },
+        "forecast": {
+          "unchanged": 0,
+          "original": null,
+          "bit": null,
+          "with_label": null
+        },
+        "after": {
+          "view": "map",
+          "pin": 2,
+          "held": 1,
+          "label": "P LIVE",
+          "sequence": 214
+        },
+        "receipt_preserved": true
+      },
+      {
+        "before": {
+          "view": "map",
+          "pin": 2,
+          "held": 1,
+          "label": "P LIVE",
+          "sequence": 214
+        },
+        "forecast": {
+          "unchanged": 1,
+          "original": null,
+          "bit": null,
+          "with_label": null
+        },
+        "after": {
+          "view": "map",
+          "pin": 2,
+          "held": 0,
+          "label": "P HOLD",
+          "sequence": 214
+        },
+        "receipt_preserved": true
+      }
+    ],
+    [
+      {
+        "before": {
+          "view": "map",
+          "pin": 4,
+          "held": 0,
+          "label": "",
+          "sequence": 214
+        },
+        "forecast": {
+          "unchanged": 0,
+          "original": 1,
+          "bit": 1,
+          "with_label": null
+        },
+        "after": {
+          "view": "map",
+          "pin": 4,
+          "held": 0,
+          "label": "",
+          "sequence": 214
+        },
+        "receipt_preserved": true
+      },
+      {
+        "before": {
+          "view": "map",
+          "pin": 4,
+          "held": 0,
+          "label": "",
+          "sequence": 214
+        },
+        "forecast": {
+          "unchanged": 0,
+          "original": 1,
+          "bit": null,
+          "with_label": 0
+        },
+        "after": {
+          "view": "map",
+          "pin": 4,
+          "held": 0,
+          "label": "",
+          "sequence": 214
+        },
+        "receipt_preserved": true
+      }
+    ],
+    [
+      {
+        "before": {
+          "view": "map",
+          "pin": 1,
+          "held": 0,
+          "label": "P HOLD",
+          "sequence": 214
+        },
+        "forecast": {
+          "unchanged": 0,
+          "original": 1,
+          "bit": null,
+          "with_label": 1
+        },
+        "after": {
+          "view": "map",
+          "pin": 1,
+          "held": 1,
+          "label": "P LIVE",
+          "sequence": 214
+        },
+        "receipt_preserved": true
+      },
+      {
+        "before": {
+          "view": "map",
+          "pin": 1,
+          "held": 1,
+          "label": "P LIVE",
+          "sequence": 214
+        },
+        "forecast": {
+          "unchanged": 1,
+          "original": 0,
+          "bit": 0,
+          "with_label": 0
+        },
+        "after": {
+          "view": "map",
+          "pin": 1,
+          "held": 0,
+          "label": "P HOLD",
+          "sequence": 214
+        },
+        "receipt_preserved": true
+      }
+    ],
+    [
+      {
+        "before": {
+          "view": "map",
+          "pin": 3,
+          "held": 0,
+          "label": "P HOLD",
+          "sequence": 214
+        },
+        "forecast": {
+          "unchanged": 0,
+          "original": 1,
+          "bit": null,
+          "with_label": 1
+        },
+        "after": {
+          "view": "map",
+          "pin": 3,
+          "held": 1,
+          "label": "P LIVE",
+          "sequence": 214
+        },
+        "receipt_preserved": true
+      },
+      {
+        "before": {
+          "view": "map",
+          "pin": 3,
+          "held": 1,
+          "label": "P LIVE",
+          "sequence": 214
+        },
+        "forecast": {
+          "unchanged": 1,
+          "original": 0,
+          "bit": 0,
+          "with_label": 0
+        },
+        "after": {
+          "view": "map",
+          "pin": 3,
+          "held": 0,
+          "label": "P HOLD",
+          "sequence": 214
+        },
+        "receipt_preserved": true
+      }
+    ],
+    [
+      {
+        "before": {
+          "view": "map",
+          "pin": 5,
+          "held": 0,
+          "label": "P HOLD",
+          "sequence": 214
+        },
+        "forecast": {
+          "unchanged": 0,
+          "original": 1,
+          "bit": null,
+          "with_label": 1
+        },
+        "after": {
+          "view": "map",
+          "pin": 5,
+          "held": 1,
+          "label": "P LIVE",
+          "sequence": 214
+        },
+        "receipt_preserved": true
+      },
+      {
+        "before": {
+          "view": "map",
+          "pin": 5,
+          "held": 1,
+          "label": "P LIVE",
+          "sequence": 214
+        },
+        "forecast": {
+          "unchanged": 1,
+          "original": 0,
+          "bit": 0,
+          "with_label": 0
+        },
+        "after": {
+          "view": "map",
+          "pin": 5,
+          "held": 0,
+          "label": "P HOLD",
+          "sequence": 214
+        },
+        "receipt_preserved": true
+      }
+    ],
+    [
+      {
+        "before": {
+          "view": "map",
+          "pin": 6,
+          "held": 0,
+          "label": "",
+          "sequence": 214
+        },
+        "forecast": {
+          "unchanged": 0,
+          "original": 1,
+          "bit": null,
+          "with_label": 0
+        },
+        "after": {
+          "view": "map",
+          "pin": 6,
+          "held": 0,
+          "label": "",
+          "sequence": 214
+        },
+        "receipt_preserved": true
+      },
+      {
+        "before": {
+          "view": "map",
+          "pin": 6,
+          "held": 0,
+          "label": "",
+          "sequence": 214
+        },
+        "forecast": {
+          "unchanged": 0,
+          "original": 1,
+          "bit": null,
+          "with_label": 0
+        },
+        "after": {
+          "view": "map",
+          "pin": 6,
+          "held": 0,
+          "label": "",
+          "sequence": 214
+        },
+        "receipt_preserved": true
+      }
+    ],
+    [
+      {
+        "before": {
+          "view": "map",
+          "pin": 7,
+          "held": 0,
+          "label": "P HOLD",
+          "sequence": 214
+        },
+        "forecast": {
+          "unchanged": 0,
+          "original": 1,
+          "bit": null,
+          "with_label": 1
+        },
+        "after": {
+          "view": "map",
+          "pin": 7,
+          "held": 1,
+          "label": "P LIVE",
+          "sequence": 214
+        },
+        "receipt_preserved": true
+      },
+      {
+        "before": {
+          "view": "map",
+          "pin": 7,
+          "held": 1,
+          "label": "P LIVE",
+          "sequence": 214
+        },
+        "forecast": {
+          "unchanged": 1,
+          "original": 0,
+          "bit": 0,
+          "with_label": 0
+        },
+        "after": {
+          "view": "map",
+          "pin": 7,
+          "held": 0,
+          "label": "P HOLD",
+          "sequence": 214
+        },
+        "receipt_preserved": true
+      }
+    ],
+    [
+      {
+        "before": {
+          "view": "map",
+          "pin": 8,
+          "held": 0,
+          "label": "P HOLD",
+          "sequence": 214
+        },
+        "forecast": {
+          "unchanged": 0,
+          "original": 1,
+          "bit": null,
+          "with_label": 1
+        },
+        "after": {
+          "view": "map",
+          "pin": 8,
+          "held": 1,
+          "label": "P LIVE",
+          "sequence": 214
+        },
+        "receipt_preserved": true
+      },
+      {
+        "before": {
+          "view": "map",
+          "pin": 8,
+          "held": 1,
+          "label": "P LIVE",
+          "sequence": 214
+        },
+        "forecast": {
+          "unchanged": 1,
+          "original": 0,
+          "bit": 0,
+          "with_label": 0
+        },
+        "after": {
+          "view": "map",
+          "pin": 8,
+          "held": 0,
+          "label": "P HOLD",
+          "sequence": 214
+        },
+        "receipt_preserved": true
+      }
+    ],
+    [
+      {
+        "before": {
+          "view": "performance",
+          "pin": 1,
+          "held": 0,
+          "label": "P HOLD",
+          "sequence": 214
+        },
+        "forecast": {
+          "unchanged": 0,
+          "original": 1,
+          "bit": null,
+          "with_label": 1
+        },
+        "after": {
+          "view": "performance",
+          "pin": 1,
+          "held": 1,
+          "label": "P LIVE",
+          "sequence": 214
+        },
+        "receipt_preserved": true
+      },
+      {
+        "before": {
+          "view": "performance",
+          "pin": 1,
+          "held": 1,
+          "label": "P LIVE",
+          "sequence": 214
+        },
+        "forecast": {
+          "unchanged": 1,
+          "original": 0,
+          "bit": 0,
+          "with_label": 0
+        },
+        "after": {
+          "view": "performance",
+          "pin": 1,
+          "held": 0,
+          "label": "P HOLD",
+          "sequence": 214
+        },
+        "receipt_preserved": true
+      }
+    ],
+    [
+      {
+        "before": {
+          "view": "performance",
+          "pin": 3,
+          "held": 0,
+          "label": "P HOLD",
+          "sequence": 214
+        },
+        "forecast": {
+          "unchanged": 0,
+          "original": 1,
+          "bit": null,
+          "with_label": 1
+        },
+        "after": {
+          "view": "performance",
+          "pin": 3,
+          "held": 1,
+          "label": "P LIVE",
+          "sequence": 214
+        },
+        "receipt_preserved": true
+      },
+      {
+        "before": {
+          "view": "performance",
+          "pin": 3,
+          "held": 1,
+          "label": "P LIVE",
+          "sequence": 214
+        },
+        "forecast": {
+          "unchanged": 1,
+          "original": 0,
+          "bit": 0,
+          "with_label": 0
+        },
+        "after": {
+          "view": "performance",
+          "pin": 3,
+          "held": 0,
+          "label": "P HOLD",
+          "sequence": 214
+        },
+        "receipt_preserved": true
+      }
+    ],
+    [
+      {
+        "before": {
+          "view": "performance",
+          "pin": 5,
+          "held": 0,
+          "label": "P HOLD",
+          "sequence": 214
+        },
+        "forecast": {
+          "unchanged": 0,
+          "original": 1,
+          "bit": null,
+          "with_label": 1
+        },
+        "after": {
+          "view": "performance",
+          "pin": 5,
+          "held": 1,
+          "label": "P LIVE",
+          "sequence": 214
+        },
+        "receipt_preserved": true
+      },
+      {
+        "before": {
+          "view": "performance",
+          "pin": 5,
+          "held": 1,
+          "label": "P LIVE",
+          "sequence": 214
+        },
+        "forecast": {
+          "unchanged": 1,
+          "original": 0,
+          "bit": 0,
+          "with_label": 0
+        },
+        "after": {
+          "view": "performance",
+          "pin": 5,
+          "held": 0,
+          "label": "P HOLD",
+          "sequence": 214
+        },
+        "receipt_preserved": true
+      }
+    ],
+    [
+      {
+        "before": {
+          "view": "performance",
+          "pin": 6,
+          "held": 0,
+          "label": "",
+          "sequence": 214
+        },
+        "forecast": {
+          "unchanged": 0,
+          "original": 1,
+          "bit": null,
+          "with_label": 0
+        },
+        "after": {
+          "view": "performance",
+          "pin": 6,
+          "held": 0,
+          "label": "",
+          "sequence": 214
+        },
+        "receipt_preserved": true
+      },
+      {
+        "before": {
+          "view": "performance",
+          "pin": 6,
+          "held": 0,
+          "label": "",
+          "sequence": 214
+        },
+        "forecast": {
+          "unchanged": 0,
+          "original": 1,
+          "bit": null,
+          "with_label": 0
+        },
+        "after": {
+          "view": "performance",
+          "pin": 6,
+          "held": 0,
+          "label": "",
+          "sequence": 214
+        },
+        "receipt_preserved": true
+      }
+    ],
+    [
+      {
+        "before": {
+          "view": "performance",
+          "pin": 7,
+          "held": 0,
+          "label": "P HOLD",
+          "sequence": 214
+        },
+        "forecast": {
+          "unchanged": 0,
+          "original": 1,
+          "bit": null,
+          "with_label": 1
+        },
+        "after": {
+          "view": "performance",
+          "pin": 7,
+          "held": 1,
+          "label": "P LIVE",
+          "sequence": 214
+        },
+        "receipt_preserved": true
+      },
+      {
+        "before": {
+          "view": "performance",
+          "pin": 7,
+          "held": 1,
+          "label": "P LIVE",
+          "sequence": 214
+        },
+        "forecast": {
+          "unchanged": 1,
+          "original": 0,
+          "bit": 0,
+          "with_label": 0
+        },
+        "after": {
+          "view": "performance",
+          "pin": 7,
+          "held": 0,
+          "label": "P HOLD",
+          "sequence": 214
+        },
+        "receipt_preserved": true
+      }
+    ],
+    [
+      {
+        "before": {
+          "view": "performance",
+          "pin": 8,
+          "held": 0,
+          "label": "P HOLD",
+          "sequence": 214
+        },
+        "forecast": {
+          "unchanged": 0,
+          "original": 1,
+          "bit": null,
+          "with_label": 1
+        },
+        "after": {
+          "view": "performance",
+          "pin": 8,
+          "held": 1,
+          "label": "P LIVE",
+          "sequence": 214
+        },
+        "receipt_preserved": true
+      },
+      {
+        "before": {
+          "view": "performance",
+          "pin": 8,
+          "held": 1,
+          "label": "P LIVE",
+          "sequence": 214
+        },
+        "forecast": {
+          "unchanged": 1,
+          "original": 0,
+          "bit": 0,
+          "with_label": 0
+        },
+        "after": {
+          "view": "performance",
+          "pin": 8,
+          "held": 0,
+          "label": "P HOLD",
+          "sequence": 214
+        },
+        "receipt_preserved": true
+      }
+    ]
+  ]
+}

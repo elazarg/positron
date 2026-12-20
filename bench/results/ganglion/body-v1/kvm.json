@@ -1,0 +1,5138 @@
+{
+  "schema": 1,
+  "binding": "kvm/972b8c7e5cd34114/263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468",
+  "slots": [
+    2,
+    4,
+    0,
+    1,
+    3
+  ],
+  "calibration": [
+    {
+      "before": {
+        "pixels": [
+          0,
+          0,
+          0,
+          2
+        ],
+        "runtime": [
+          215,
+          0,
+          1,
+          0,
+          2
+        ]
+      },
+      "slot": 0,
+      "matched": true,
+      "after": {
+        "pixels": [
+          0,
+          1,
+          0,
+          2
+        ],
+        "runtime": [
+          216,
+          0,
+          2,
+          0,
+          2
+        ]
+      }
+    },
+    {
+      "before": {
+        "pixels": [
+          0,
+          0,
+          0,
+          2
+        ],
+        "runtime": [
+          217,
+          0,
+          3,
+          0,
+          2
+        ]
+      },
+      "slot": 1,
+      "matched": true,
+      "after": {
+        "pixels": [
+          0,
+          0,
+          1,
+          2
+        ],
+        "runtime": [
+          218,
+          0,
+          4,
+          0,
+          2
+        ]
+      }
+    },
+    {
+      "before": {
+        "pixels": [
+          0,
+          0,
+          0,
+          2
+        ],
+        "runtime": [
+          219,
+          0,
+          5,
+          0,
+          2
+        ]
+      },
+      "slot": 2,
+      "matched": true,
+      "after": {
+        "pixels": [
+          1,
+          0,
+          0,
+          2
+        ],
+        "runtime": [
+          220,
+          1,
+          5,
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "before": {
+        "pixels": [
+          0,
+          0,
+          0,
+          2
+        ],
+        "runtime": [
+          222,
+          2,
+          6,
+          0,
+          2
+        ]
+      },
+      "slot": 3,
+      "matched": true,
+      "after": {
+        "pixels": [
+          0,
+          0,
+          0,
+          2
+        ],
+        "runtime": [
+          223,
+          2,
+          7,
+          0,
+          2
+        ]
+      }
+    },
+    {
+      "before": {
+        "pixels": [
+          0,
+          0,
+          0,
+          2
+        ],
+        "runtime": [
+          224,
+          2,
+          8,
+          0,
+          2
+        ]
+      },
+      "slot": 4,
+      "matched": true,
+      "after": {
+        "pixels": [
+          0,
+          0,
+          0,
+          2
+        ],
+        "runtime": [
+          225,
+          2,
+          9,
+          0,
+          2
+        ]
+      }
+    },
+    {
+      "before": {
+        "pixels": [
+          1,
+          1,
+          1,
+          2
+        ],
+        "runtime": [
+          227,
+          3,
+          10,
+          1,
+          2
+        ]
+      },
+      "slot": 0,
+      "matched": true,
+      "after": {
+        "pixels": [
+          1,
+          1,
+          1,
+          2
+        ],
+        "runtime": [
+          228,
+          3,
+          11,
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "before": {
+        "pixels": [
+          1,
+          1,
+          1,
+          2
+        ],
+        "runtime": [
+          229,
+          3,
+          12,
+          1,
+          2
+        ]
+      },
+      "slot": 1,
+      "matched": true,
+      "after": {
+        "pixels": [
+          1,
+          1,
+          1,
+          2
+        ],
+        "runtime": [
+          230,
+          3,
+          13,
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "before": {
+        "pixels": [
+          1,
+          1,
+          1,
+          2
+        ],
+        "runtime": [
+          231,
+          3,
+          14,
+          1,
+          2
+        ]
+      },
+      "slot": 2,
+      "matched": true,
+      "after": {
+        "pixels": [
+          0,
+          1,
+          1,
+          2
+        ],
+        "runtime": [
+          232,
+          4,
+          14,
+          0,
+          2
+        ]
+      }
+    },
+    {
+      "before": {
+        "pixels": [
+          1,
+          1,
+          1,
+          2
+        ],
+        "runtime": [
+          234,
+          5,
+          15,
+          1,
+          2
+        ]
+      },
+      "slot": 3,
+      "matched": true,
+      "after": {
+        "pixels": [
+          1,
+          0,
+          1,
+          2
+        ],
+        "runtime": [
+          235,
+          5,
+          16,
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "before": {
+        "pixels": [
+          1,
+          1,
+          1,
+          2
+        ],
+        "runtime": [
+          236,
+          5,
+          17,
+          1,
+          2
+        ]
+      },
+      "slot": 4,
+      "matched": true,
+      "after": {
+        "pixels": [
+          1,
+          1,
+          0,
+          2
+        ],
+        "runtime": [
+          237,
+          5,
+          18,
+          1,
+          2
+        ]
+      }
+    }
+  ],
+  "held_out": [
+    {
+      "before": {
+        "pixels": [
+          0,
+          0,
+          1,
+          6
+        ],
+        "runtime": [
+          239,
+          6,
+          19,
+          0,
+          6
+        ]
+      },
+      "slot": 0,
+      "matched": true,
+      "after": {
+        "pixels": [
+          0,
+          1,
+          1,
+          6
+        ],
+        "runtime": [
+          240,
+          6,
+          20,
+          0,
+          6
+        ]
+      },
+      "prediction": [
+        0,
+        1,
+        1,
+        6,
+        240,
+        6,
+        20
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          0,
+          0,
+          1,
+          6
+        ],
+        "runtime": [
+          241,
+          6,
+          21,
+          0,
+          6
+        ]
+      },
+      "slot": 1,
+      "matched": true,
+      "after": {
+        "pixels": [
+          0,
+          0,
+          1,
+          6
+        ],
+        "runtime": [
+          242,
+          6,
+          22,
+          0,
+          6
+        ]
+      },
+      "prediction": [
+        0,
+        0,
+        1,
+        6,
+        242,
+        6,
+        22
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          0,
+          0,
+          1,
+          6
+        ],
+        "runtime": [
+          243,
+          6,
+          23,
+          0,
+          6
+        ]
+      },
+      "slot": 2,
+      "matched": true,
+      "after": {
+        "pixels": [
+          1,
+          0,
+          1,
+          6
+        ],
+        "runtime": [
+          244,
+          7,
+          23,
+          1,
+          6
+        ]
+      },
+      "prediction": [
+        1,
+        0,
+        1,
+        6,
+        244,
+        7,
+        23
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          0,
+          0,
+          1,
+          6
+        ],
+        "runtime": [
+          246,
+          8,
+          24,
+          0,
+          6
+        ]
+      },
+      "slot": 3,
+      "matched": true,
+      "after": {
+        "pixels": [
+          0,
+          0,
+          1,
+          6
+        ],
+        "runtime": [
+          247,
+          8,
+          25,
+          0,
+          6
+        ]
+      },
+      "prediction": [
+        0,
+        0,
+        1,
+        6,
+        247,
+        8,
+        25
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          0,
+          0,
+          1,
+          6
+        ],
+        "runtime": [
+          248,
+          8,
+          26,
+          0,
+          6
+        ]
+      },
+      "slot": 4,
+      "matched": true,
+      "after": {
+        "pixels": [
+          0,
+          0,
+          0,
+          6
+        ],
+        "runtime": [
+          249,
+          8,
+          27,
+          0,
+          6
+        ]
+      },
+      "prediction": [
+        0,
+        0,
+        0,
+        6,
+        249,
+        8,
+        27
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          0,
+          1,
+          0,
+          6
+        ],
+        "runtime": [
+          250,
+          8,
+          28,
+          0,
+          6
+        ]
+      },
+      "slot": 0,
+      "matched": true,
+      "after": {
+        "pixels": [
+          0,
+          1,
+          0,
+          6
+        ],
+        "runtime": [
+          251,
+          8,
+          29,
+          0,
+          6
+        ]
+      },
+      "prediction": [
+        0,
+        1,
+        0,
+        6,
+        251,
+        8,
+        29
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          0,
+          1,
+          0,
+          6
+        ],
+        "runtime": [
+          252,
+          8,
+          30,
+          0,
+          6
+        ]
+      },
+      "slot": 1,
+      "matched": true,
+      "after": {
+        "pixels": [
+          0,
+          1,
+          1,
+          6
+        ],
+        "runtime": [
+          253,
+          8,
+          31,
+          0,
+          6
+        ]
+      },
+      "prediction": [
+        0,
+        1,
+        1,
+        6,
+        253,
+        8,
+        31
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          0,
+          1,
+          0,
+          6
+        ],
+        "runtime": [
+          254,
+          8,
+          32,
+          0,
+          6
+        ]
+      },
+      "slot": 2,
+      "matched": true,
+      "after": {
+        "pixels": [
+          1,
+          1,
+          0,
+          6
+        ],
+        "runtime": [
+          255,
+          9,
+          32,
+          1,
+          6
+        ]
+      },
+      "prediction": [
+        1,
+        1,
+        0,
+        6,
+        255,
+        9,
+        32
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          0,
+          1,
+          0,
+          6
+        ],
+        "runtime": [
+          257,
+          10,
+          33,
+          0,
+          6
+        ]
+      },
+      "slot": 3,
+      "matched": true,
+      "after": {
+        "pixels": [
+          0,
+          0,
+          0,
+          6
+        ],
+        "runtime": [
+          258,
+          10,
+          34,
+          0,
+          6
+        ]
+      },
+      "prediction": [
+        0,
+        0,
+        0,
+        6,
+        258,
+        10,
+        34
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          0,
+          1,
+          0,
+          6
+        ],
+        "runtime": [
+          259,
+          10,
+          35,
+          0,
+          6
+        ]
+      },
+      "slot": 4,
+      "matched": true,
+      "after": {
+        "pixels": [
+          0,
+          1,
+          0,
+          6
+        ],
+        "runtime": [
+          260,
+          10,
+          36,
+          0,
+          6
+        ]
+      },
+      "prediction": [
+        0,
+        1,
+        0,
+        6,
+        260,
+        10,
+        36
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          0,
+          1,
+          1,
+          6
+        ],
+        "runtime": [
+          261,
+          10,
+          37,
+          0,
+          6
+        ]
+      },
+      "slot": 0,
+      "matched": true,
+      "after": {
+        "pixels": [
+          0,
+          1,
+          1,
+          6
+        ],
+        "runtime": [
+          262,
+          10,
+          38,
+          0,
+          6
+        ]
+      },
+      "prediction": [
+        0,
+        1,
+        1,
+        6,
+        262,
+        10,
+        38
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          0,
+          1,
+          1,
+          6
+        ],
+        "runtime": [
+          263,
+          10,
+          39,
+          0,
+          6
+        ]
+      },
+      "slot": 1,
+      "matched": true,
+      "after": {
+        "pixels": [
+          0,
+          1,
+          1,
+          6
+        ],
+        "runtime": [
+          264,
+          10,
+          40,
+          0,
+          6
+        ]
+      },
+      "prediction": [
+        0,
+        1,
+        1,
+        6,
+        264,
+        10,
+        40
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          0,
+          1,
+          1,
+          6
+        ],
+        "runtime": [
+          265,
+          10,
+          41,
+          0,
+          6
+        ]
+      },
+      "slot": 2,
+      "matched": true,
+      "after": {
+        "pixels": [
+          1,
+          1,
+          1,
+          6
+        ],
+        "runtime": [
+          266,
+          11,
+          41,
+          1,
+          6
+        ]
+      },
+      "prediction": [
+        1,
+        1,
+        1,
+        6,
+        266,
+        11,
+        41
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          0,
+          1,
+          1,
+          6
+        ],
+        "runtime": [
+          268,
+          12,
+          42,
+          0,
+          6
+        ]
+      },
+      "slot": 3,
+      "matched": true,
+      "after": {
+        "pixels": [
+          0,
+          0,
+          1,
+          6
+        ],
+        "runtime": [
+          269,
+          12,
+          43,
+          0,
+          6
+        ]
+      },
+      "prediction": [
+        0,
+        0,
+        1,
+        6,
+        269,
+        12,
+        43
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          0,
+          1,
+          1,
+          6
+        ],
+        "runtime": [
+          270,
+          12,
+          44,
+          0,
+          6
+        ]
+      },
+      "slot": 4,
+      "matched": true,
+      "after": {
+        "pixels": [
+          0,
+          1,
+          0,
+          6
+        ],
+        "runtime": [
+          271,
+          12,
+          45,
+          0,
+          6
+        ]
+      },
+      "prediction": [
+        0,
+        1,
+        0,
+        6,
+        271,
+        12,
+        45
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          1,
+          0,
+          0,
+          6
+        ],
+        "runtime": [
+          273,
+          13,
+          46,
+          1,
+          6
+        ]
+      },
+      "slot": 0,
+      "matched": true,
+      "after": {
+        "pixels": [
+          1,
+          1,
+          0,
+          6
+        ],
+        "runtime": [
+          274,
+          13,
+          47,
+          1,
+          6
+        ]
+      },
+      "prediction": [
+        1,
+        1,
+        0,
+        6,
+        274,
+        13,
+        47
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          1,
+          0,
+          0,
+          6
+        ],
+        "runtime": [
+          275,
+          13,
+          48,
+          1,
+          6
+        ]
+      },
+      "slot": 1,
+      "matched": true,
+      "after": {
+        "pixels": [
+          1,
+          0,
+          1,
+          6
+        ],
+        "runtime": [
+          276,
+          13,
+          49,
+          1,
+          6
+        ]
+      },
+      "prediction": [
+        1,
+        0,
+        1,
+        6,
+        276,
+        13,
+        49
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          1,
+          0,
+          0,
+          6
+        ],
+        "runtime": [
+          277,
+          13,
+          50,
+          1,
+          6
+        ]
+      },
+      "slot": 2,
+      "matched": true,
+      "after": {
+        "pixels": [
+          0,
+          0,
+          0,
+          6
+        ],
+        "runtime": [
+          278,
+          14,
+          50,
+          0,
+          6
+        ]
+      },
+      "prediction": [
+        0,
+        0,
+        0,
+        6,
+        278,
+        14,
+        50
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          1,
+          0,
+          0,
+          6
+        ],
+        "runtime": [
+          280,
+          15,
+          51,
+          1,
+          6
+        ]
+      },
+      "slot": 3,
+      "matched": true,
+      "after": {
+        "pixels": [
+          1,
+          0,
+          0,
+          6
+        ],
+        "runtime": [
+          281,
+          15,
+          52,
+          1,
+          6
+        ]
+      },
+      "prediction": [
+        1,
+        0,
+        0,
+        6,
+        281,
+        15,
+        52
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          1,
+          0,
+          0,
+          6
+        ],
+        "runtime": [
+          282,
+          15,
+          53,
+          1,
+          6
+        ]
+      },
+      "slot": 4,
+      "matched": true,
+      "after": {
+        "pixels": [
+          1,
+          0,
+          0,
+          6
+        ],
+        "runtime": [
+          283,
+          15,
+          54,
+          1,
+          6
+        ]
+      },
+      "prediction": [
+        1,
+        0,
+        0,
+        6,
+        283,
+        15,
+        54
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          1,
+          0,
+          1,
+          6
+        ],
+        "runtime": [
+          284,
+          15,
+          55,
+          1,
+          6
+        ]
+      },
+      "slot": 0,
+      "matched": true,
+      "after": {
+        "pixels": [
+          1,
+          1,
+          1,
+          6
+        ],
+        "runtime": [
+          285,
+          15,
+          56,
+          1,
+          6
+        ]
+      },
+      "prediction": [
+        1,
+        1,
+        1,
+        6,
+        285,
+        15,
+        56
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          1,
+          0,
+          1,
+          6
+        ],
+        "runtime": [
+          286,
+          15,
+          57,
+          1,
+          6
+        ]
+      },
+      "slot": 1,
+      "matched": true,
+      "after": {
+        "pixels": [
+          1,
+          0,
+          1,
+          6
+        ],
+        "runtime": [
+          287,
+          15,
+          58,
+          1,
+          6
+        ]
+      },
+      "prediction": [
+        1,
+        0,
+        1,
+        6,
+        287,
+        15,
+        58
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          1,
+          0,
+          1,
+          6
+        ],
+        "runtime": [
+          288,
+          15,
+          59,
+          1,
+          6
+        ]
+      },
+      "slot": 2,
+      "matched": true,
+      "after": {
+        "pixels": [
+          0,
+          0,
+          1,
+          6
+        ],
+        "runtime": [
+          289,
+          16,
+          59,
+          0,
+          6
+        ]
+      },
+      "prediction": [
+        0,
+        0,
+        1,
+        6,
+        289,
+        16,
+        59
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          1,
+          0,
+          1,
+          6
+        ],
+        "runtime": [
+          291,
+          17,
+          60,
+          1,
+          6
+        ]
+      },
+      "slot": 3,
+      "matched": true,
+      "after": {
+        "pixels": [
+          1,
+          0,
+          1,
+          6
+        ],
+        "runtime": [
+          292,
+          17,
+          61,
+          1,
+          6
+        ]
+      },
+      "prediction": [
+        1,
+        0,
+        1,
+        6,
+        292,
+        17,
+        61
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          1,
+          0,
+          1,
+          6
+        ],
+        "runtime": [
+          293,
+          17,
+          62,
+          1,
+          6
+        ]
+      },
+      "slot": 4,
+      "matched": true,
+      "after": {
+        "pixels": [
+          1,
+          0,
+          0,
+          6
+        ],
+        "runtime": [
+          294,
+          17,
+          63,
+          1,
+          6
+        ]
+      },
+      "prediction": [
+        1,
+        0,
+        0,
+        6,
+        294,
+        17,
+        63
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          1,
+          1,
+          0,
+          6
+        ],
+        "runtime": [
+          295,
+          17,
+          64,
+          1,
+          6
+        ]
+      },
+      "slot": 0,
+      "matched": true,
+      "after": {
+        "pixels": [
+          1,
+          1,
+          0,
+          6
+        ],
+        "runtime": [
+          296,
+          17,
+          65,
+          1,
+          6
+        ]
+      },
+      "prediction": [
+        1,
+        1,
+        0,
+        6,
+        296,
+        17,
+        65
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          1,
+          1,
+          0,
+          6
+        ],
+        "runtime": [
+          297,
+          17,
+          66,
+          1,
+          6
+        ]
+      },
+      "slot": 1,
+      "matched": true,
+      "after": {
+        "pixels": [
+          1,
+          1,
+          1,
+          6
+        ],
+        "runtime": [
+          298,
+          17,
+          67,
+          1,
+          6
+        ]
+      },
+      "prediction": [
+        1,
+        1,
+        1,
+        6,
+        298,
+        17,
+        67
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          1,
+          1,
+          0,
+          6
+        ],
+        "runtime": [
+          299,
+          17,
+          68,
+          1,
+          6
+        ]
+      },
+      "slot": 2,
+      "matched": true,
+      "after": {
+        "pixels": [
+          0,
+          1,
+          0,
+          6
+        ],
+        "runtime": [
+          300,
+          18,
+          68,
+          0,
+          6
+        ]
+      },
+      "prediction": [
+        0,
+        1,
+        0,
+        6,
+        300,
+        18,
+        68
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          1,
+          1,
+          0,
+          6
+        ],
+        "runtime": [
+          302,
+          19,
+          69,
+          1,
+          6
+        ]
+      },
+      "slot": 3,
+      "matched": true,
+      "after": {
+        "pixels": [
+          1,
+          0,
+          0,
+          6
+        ],
+        "runtime": [
+          303,
+          19,
+          70,
+          1,
+          6
+        ]
+      },
+      "prediction": [
+        1,
+        0,
+        0,
+        6,
+        303,
+        19,
+        70
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          1,
+          1,
+          0,
+          6
+        ],
+        "runtime": [
+          304,
+          19,
+          71,
+          1,
+          6
+        ]
+      },
+      "slot": 4,
+      "matched": true,
+      "after": {
+        "pixels": [
+          1,
+          1,
+          0,
+          6
+        ],
+        "runtime": [
+          305,
+          19,
+          72,
+          1,
+          6
+        ]
+      },
+      "prediction": [
+        1,
+        1,
+        0,
+        6,
+        305,
+        19,
+        72
+      ]
+    }
+  ],
+  "goals": [
+    {
+      "before": {
+        "pixels": [
+          0,
+          0,
+          1,
+          6
+        ],
+        "runtime": [
+          307,
+          20,
+          73,
+          0,
+          6
+        ]
+      },
+      "goal": [
+        0,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "slot": 4,
+          "matched": true,
+          "after": {
+            "pixels": [
+              0,
+              0,
+              0,
+              6
+            ],
+            "runtime": [
+              308,
+              20,
+              74,
+              0,
+              6
+            ]
+          },
+          "prediction": [
+            0,
+            0,
+            0,
+            6,
+            308,
+            20,
+            74
+          ],
+          "outcome": "verified"
+        }
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          0,
+          0,
+          1,
+          6
+        ],
+        "runtime": [
+          309,
+          20,
+          75,
+          0,
+          6
+        ]
+      },
+      "goal": [
+        0,
+        0,
+        1
+      ],
+      "steps": []
+    },
+    {
+      "before": {
+        "pixels": [
+          0,
+          0,
+          1,
+          6
+        ],
+        "runtime": [
+          310,
+          20,
+          76,
+          0,
+          6
+        ]
+      },
+      "goal": [
+        0,
+        1,
+        0
+      ],
+      "steps": [
+        {
+          "slot": 0,
+          "matched": true,
+          "after": {
+            "pixels": [
+              0,
+              1,
+              1,
+              6
+            ],
+            "runtime": [
+              311,
+              20,
+              77,
+              0,
+              6
+            ]
+          },
+          "prediction": [
+            0,
+            1,
+            1,
+            6,
+            311,
+            20,
+            77
+          ],
+          "outcome": "verified"
+        },
+        {
+          "slot": 4,
+          "matched": true,
+          "after": {
+            "pixels": [
+              0,
+              1,
+              0,
+              6
+            ],
+            "runtime": [
+              312,
+              20,
+              78,
+              0,
+              6
+            ]
+          },
+          "prediction": [
+            0,
+            1,
+            0,
+            6,
+            312,
+            20,
+            78
+          ],
+          "outcome": "verified"
+        }
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          0,
+          0,
+          1,
+          6
+        ],
+        "runtime": [
+          313,
+          20,
+          79,
+          0,
+          6
+        ]
+      },
+      "goal": [
+        0,
+        1,
+        1
+      ],
+      "steps": [
+        {
+          "slot": 0,
+          "matched": true,
+          "after": {
+            "pixels": [
+              0,
+              1,
+              1,
+              6
+            ],
+            "runtime": [
+              314,
+              20,
+              80,
+              0,
+              6
+            ]
+          },
+          "prediction": [
+            0,
+            1,
+            1,
+            6,
+            314,
+            20,
+            80
+          ],
+          "outcome": "verified"
+        }
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          0,
+          0,
+          1,
+          6
+        ],
+        "runtime": [
+          315,
+          20,
+          81,
+          0,
+          6
+        ]
+      },
+      "goal": [
+        1,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "slot": 2,
+          "matched": true,
+          "after": {
+            "pixels": [
+              1,
+              0,
+              1,
+              6
+            ],
+            "runtime": [
+              316,
+              21,
+              81,
+              1,
+              6
+            ]
+          },
+          "prediction": [
+            1,
+            0,
+            1,
+            6,
+            316,
+            21,
+            81
+          ],
+          "outcome": "verified"
+        },
+        {
+          "slot": 4,
+          "matched": true,
+          "after": {
+            "pixels": [
+              1,
+              0,
+              0,
+              6
+            ],
+            "runtime": [
+              317,
+              21,
+              82,
+              1,
+              6
+            ]
+          },
+          "prediction": [
+            1,
+            0,
+            0,
+            6,
+            317,
+            21,
+            82
+          ],
+          "outcome": "verified"
+        }
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          0,
+          0,
+          1,
+          6
+        ],
+        "runtime": [
+          319,
+          22,
+          83,
+          0,
+          6
+        ]
+      },
+      "goal": [
+        1,
+        0,
+        1
+      ],
+      "steps": [
+        {
+          "slot": 2,
+          "matched": true,
+          "after": {
+            "pixels": [
+              1,
+              0,
+              1,
+              6
+            ],
+            "runtime": [
+              320,
+              23,
+              83,
+              1,
+              6
+            ]
+          },
+          "prediction": [
+            1,
+            0,
+            1,
+            6,
+            320,
+            23,
+            83
+          ],
+          "outcome": "verified"
+        }
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          0,
+          0,
+          1,
+          6
+        ],
+        "runtime": [
+          322,
+          24,
+          84,
+          0,
+          6
+        ]
+      },
+      "goal": [
+        1,
+        1,
+        0
+      ],
+      "steps": [
+        {
+          "slot": 0,
+          "matched": true,
+          "after": {
+            "pixels": [
+              0,
+              1,
+              1,
+              6
+            ],
+            "runtime": [
+              323,
+              24,
+              85,
+              0,
+              6
+            ]
+          },
+          "prediction": [
+            0,
+            1,
+            1,
+            6,
+            323,
+            24,
+            85
+          ],
+          "outcome": "verified"
+        },
+        {
+          "slot": 2,
+          "matched": true,
+          "after": {
+            "pixels": [
+              1,
+              1,
+              1,
+              6
+            ],
+            "runtime": [
+              324,
+              25,
+              85,
+              1,
+              6
+            ]
+          },
+          "prediction": [
+            1,
+            1,
+            1,
+            6,
+            324,
+            25,
+            85
+          ],
+          "outcome": "verified"
+        },
+        {
+          "slot": 4,
+          "matched": true,
+          "after": {
+            "pixels": [
+              1,
+              1,
+              0,
+              6
+            ],
+            "runtime": [
+              325,
+              25,
+              86,
+              1,
+              6
+            ]
+          },
+          "prediction": [
+            1,
+            1,
+            0,
+            6,
+            325,
+            25,
+            86
+          ],
+          "outcome": "verified"
+        }
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          0,
+          0,
+          1,
+          6
+        ],
+        "runtime": [
+          327,
+          26,
+          87,
+          0,
+          6
+        ]
+      },
+      "goal": [
+        1,
+        1,
+        1
+      ],
+      "steps": [
+        {
+          "slot": 0,
+          "matched": true,
+          "after": {
+            "pixels": [
+              0,
+              1,
+              1,
+              6
+            ],
+            "runtime": [
+              328,
+              26,
+              88,
+              0,
+              6
+            ]
+          },
+          "prediction": [
+            0,
+            1,
+            1,
+            6,
+            328,
+            26,
+            88
+          ],
+          "outcome": "verified"
+        },
+        {
+          "slot": 2,
+          "matched": true,
+          "after": {
+            "pixels": [
+              1,
+              1,
+              1,
+              6
+            ],
+            "runtime": [
+              329,
+              27,
+              88,
+              1,
+              6
+            ]
+          },
+          "prediction": [
+            1,
+            1,
+            1,
+            6,
+            329,
+            27,
+            88
+          ],
+          "outcome": "verified"
+        }
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          0,
+          1,
+          0,
+          6
+        ],
+        "runtime": [
+          331,
+          28,
+          89,
+          0,
+          6
+        ]
+      },
+      "goal": [
+        0,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "slot": 3,
+          "matched": true,
+          "after": {
+            "pixels": [
+              0,
+              0,
+              0,
+              6
+            ],
+            "runtime": [
+              332,
+              28,
+              90,
+              0,
+              6
+            ]
+          },
+          "prediction": [
+            0,
+            0,
+            0,
+            6,
+            332,
+            28,
+            90
+          ],
+          "outcome": "verified"
+        }
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          0,
+          1,
+          0,
+          6
+        ],
+        "runtime": [
+          333,
+          28,
+          91,
+          0,
+          6
+        ]
+      },
+      "goal": [
+        0,
+        0,
+        1
+      ],
+      "steps": [
+        {
+          "slot": 1,
+          "matched": true,
+          "after": {
+            "pixels": [
+              0,
+              1,
+              1,
+              6
+            ],
+            "runtime": [
+              334,
+              28,
+              92,
+              0,
+              6
+            ]
+          },
+          "prediction": [
+            0,
+            1,
+            1,
+            6,
+            334,
+            28,
+            92
+          ],
+          "outcome": "verified"
+        },
+        {
+          "slot": 3,
+          "matched": true,
+          "after": {
+            "pixels": [
+              0,
+              0,
+              1,
+              6
+            ],
+            "runtime": [
+              335,
+              28,
+              93,
+              0,
+              6
+            ]
+          },
+          "prediction": [
+            0,
+            0,
+            1,
+            6,
+            335,
+            28,
+            93
+          ],
+          "outcome": "verified"
+        }
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          0,
+          1,
+          0,
+          6
+        ],
+        "runtime": [
+          336,
+          28,
+          94,
+          0,
+          6
+        ]
+      },
+      "goal": [
+        0,
+        1,
+        0
+      ],
+      "steps": []
+    },
+    {
+      "before": {
+        "pixels": [
+          0,
+          1,
+          0,
+          6
+        ],
+        "runtime": [
+          337,
+          28,
+          95,
+          0,
+          6
+        ]
+      },
+      "goal": [
+        0,
+        1,
+        1
+      ],
+      "steps": [
+        {
+          "slot": 1,
+          "matched": true,
+          "after": {
+            "pixels": [
+              0,
+              1,
+              1,
+              6
+            ],
+            "runtime": [
+              338,
+              28,
+              96,
+              0,
+              6
+            ]
+          },
+          "prediction": [
+            0,
+            1,
+            1,
+            6,
+            338,
+            28,
+            96
+          ],
+          "outcome": "verified"
+        }
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          0,
+          1,
+          0,
+          6
+        ],
+        "runtime": [
+          339,
+          28,
+          97,
+          0,
+          6
+        ]
+      },
+      "goal": [
+        1,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "slot": 2,
+          "matched": true,
+          "after": {
+            "pixels": [
+              1,
+              1,
+              0,
+              6
+            ],
+            "runtime": [
+              340,
+              29,
+              97,
+              1,
+              6
+            ]
+          },
+          "prediction": [
+            1,
+            1,
+            0,
+            6,
+            340,
+            29,
+            97
+          ],
+          "outcome": "verified"
+        },
+        {
+          "slot": 3,
+          "matched": true,
+          "after": {
+            "pixels": [
+              1,
+              0,
+              0,
+              6
+            ],
+            "runtime": [
+              341,
+              29,
+              98,
+              1,
+              6
+            ]
+          },
+          "prediction": [
+            1,
+            0,
+            0,
+            6,
+            341,
+            29,
+            98
+          ],
+          "outcome": "verified"
+        }
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          0,
+          1,
+          0,
+          6
+        ],
+        "runtime": [
+          343,
+          30,
+          99,
+          0,
+          6
+        ]
+      },
+      "goal": [
+        1,
+        0,
+        1
+      ],
+      "steps": [
+        {
+          "slot": 1,
+          "matched": true,
+          "after": {
+            "pixels": [
+              0,
+              1,
+              1,
+              6
+            ],
+            "runtime": [
+              344,
+              30,
+              100,
+              0,
+              6
+            ]
+          },
+          "prediction": [
+            0,
+            1,
+            1,
+            6,
+            344,
+            30,
+            100
+          ],
+          "outcome": "verified"
+        },
+        {
+          "slot": 2,
+          "matched": true,
+          "after": {
+            "pixels": [
+              1,
+              1,
+              1,
+              6
+            ],
+            "runtime": [
+              345,
+              31,
+              100,
+              1,
+              6
+            ]
+          },
+          "prediction": [
+            1,
+            1,
+            1,
+            6,
+            345,
+            31,
+            100
+          ],
+          "outcome": "verified"
+        },
+        {
+          "slot": 3,
+          "matched": true,
+          "after": {
+            "pixels": [
+              1,
+              0,
+              1,
+              6
+            ],
+            "runtime": [
+              346,
+              31,
+              101,
+              1,
+              6
+            ]
+          },
+          "prediction": [
+            1,
+            0,
+            1,
+            6,
+            346,
+            31,
+            101
+          ],
+          "outcome": "verified"
+        }
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          0,
+          1,
+          0,
+          6
+        ],
+        "runtime": [
+          348,
+          32,
+          102,
+          0,
+          6
+        ]
+      },
+      "goal": [
+        1,
+        1,
+        0
+      ],
+      "steps": [
+        {
+          "slot": 2,
+          "matched": true,
+          "after": {
+            "pixels": [
+              1,
+              1,
+              0,
+              6
+            ],
+            "runtime": [
+              349,
+              33,
+              102,
+              1,
+              6
+            ]
+          },
+          "prediction": [
+            1,
+            1,
+            0,
+            6,
+            349,
+            33,
+            102
+          ],
+          "outcome": "verified"
+        }
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          0,
+          1,
+          0,
+          6
+        ],
+        "runtime": [
+          351,
+          34,
+          103,
+          0,
+          6
+        ]
+      },
+      "goal": [
+        1,
+        1,
+        1
+      ],
+      "steps": [
+        {
+          "slot": 1,
+          "matched": true,
+          "after": {
+            "pixels": [
+              0,
+              1,
+              1,
+              6
+            ],
+            "runtime": [
+              352,
+              34,
+              104,
+              0,
+              6
+            ]
+          },
+          "prediction": [
+            0,
+            1,
+            1,
+            6,
+            352,
+            34,
+            104
+          ],
+          "outcome": "verified"
+        },
+        {
+          "slot": 2,
+          "matched": true,
+          "after": {
+            "pixels": [
+              1,
+              1,
+              1,
+              6
+            ],
+            "runtime": [
+              353,
+              35,
+              104,
+              1,
+              6
+            ]
+          },
+          "prediction": [
+            1,
+            1,
+            1,
+            6,
+            353,
+            35,
+            104
+          ],
+          "outcome": "verified"
+        }
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          0,
+          1,
+          1,
+          6
+        ],
+        "runtime": [
+          355,
+          36,
+          105,
+          0,
+          6
+        ]
+      },
+      "goal": [
+        0,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "slot": 3,
+          "matched": true,
+          "after": {
+            "pixels": [
+              0,
+              0,
+              1,
+              6
+            ],
+            "runtime": [
+              356,
+              36,
+              106,
+              0,
+              6
+            ]
+          },
+          "prediction": [
+            0,
+            0,
+            1,
+            6,
+            356,
+            36,
+            106
+          ],
+          "outcome": "verified"
+        },
+        {
+          "slot": 4,
+          "matched": true,
+          "after": {
+            "pixels": [
+              0,
+              0,
+              0,
+              6
+            ],
+            "runtime": [
+              357,
+              36,
+              107,
+              0,
+              6
+            ]
+          },
+          "prediction": [
+            0,
+            0,
+            0,
+            6,
+            357,
+            36,
+            107
+          ],
+          "outcome": "verified"
+        }
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          0,
+          1,
+          1,
+          6
+        ],
+        "runtime": [
+          358,
+          36,
+          108,
+          0,
+          6
+        ]
+      },
+      "goal": [
+        0,
+        0,
+        1
+      ],
+      "steps": [
+        {
+          "slot": 3,
+          "matched": true,
+          "after": {
+            "pixels": [
+              0,
+              0,
+              1,
+              6
+            ],
+            "runtime": [
+              359,
+              36,
+              109,
+              0,
+              6
+            ]
+          },
+          "prediction": [
+            0,
+            0,
+            1,
+            6,
+            359,
+            36,
+            109
+          ],
+          "outcome": "verified"
+        }
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          0,
+          1,
+          1,
+          6
+        ],
+        "runtime": [
+          360,
+          36,
+          110,
+          0,
+          6
+        ]
+      },
+      "goal": [
+        0,
+        1,
+        0
+      ],
+      "steps": [
+        {
+          "slot": 4,
+          "matched": true,
+          "after": {
+            "pixels": [
+              0,
+              1,
+              0,
+              6
+            ],
+            "runtime": [
+              361,
+              36,
+              111,
+              0,
+              6
+            ]
+          },
+          "prediction": [
+            0,
+            1,
+            0,
+            6,
+            361,
+            36,
+            111
+          ],
+          "outcome": "verified"
+        }
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          0,
+          1,
+          1,
+          6
+        ],
+        "runtime": [
+          362,
+          36,
+          112,
+          0,
+          6
+        ]
+      },
+      "goal": [
+        0,
+        1,
+        1
+      ],
+      "steps": []
+    },
+    {
+      "before": {
+        "pixels": [
+          0,
+          1,
+          1,
+          6
+        ],
+        "runtime": [
+          363,
+          36,
+          113,
+          0,
+          6
+        ]
+      },
+      "goal": [
+        1,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "slot": 2,
+          "matched": true,
+          "after": {
+            "pixels": [
+              1,
+              1,
+              1,
+              6
+            ],
+            "runtime": [
+              364,
+              37,
+              113,
+              1,
+              6
+            ]
+          },
+          "prediction": [
+            1,
+            1,
+            1,
+            6,
+            364,
+            37,
+            113
+          ],
+          "outcome": "verified"
+        },
+        {
+          "slot": 3,
+          "matched": true,
+          "after": {
+            "pixels": [
+              1,
+              0,
+              1,
+              6
+            ],
+            "runtime": [
+              365,
+              37,
+              114,
+              1,
+              6
+            ]
+          },
+          "prediction": [
+            1,
+            0,
+            1,
+            6,
+            365,
+            37,
+            114
+          ],
+          "outcome": "verified"
+        },
+        {
+          "slot": 4,
+          "matched": true,
+          "after": {
+            "pixels": [
+              1,
+              0,
+              0,
+              6
+            ],
+            "runtime": [
+              366,
+              37,
+              115,
+              1,
+              6
+            ]
+          },
+          "prediction": [
+            1,
+            0,
+            0,
+            6,
+            366,
+            37,
+            115
+          ],
+          "outcome": "verified"
+        }
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          0,
+          1,
+          1,
+          6
+        ],
+        "runtime": [
+          368,
+          38,
+          116,
+          0,
+          6
+        ]
+      },
+      "goal": [
+        1,
+        0,
+        1
+      ],
+      "steps": [
+        {
+          "slot": 2,
+          "matched": true,
+          "after": {
+            "pixels": [
+              1,
+              1,
+              1,
+              6
+            ],
+            "runtime": [
+              369,
+              39,
+              116,
+              1,
+              6
+            ]
+          },
+          "prediction": [
+            1,
+            1,
+            1,
+            6,
+            369,
+            39,
+            116
+          ],
+          "outcome": "verified"
+        },
+        {
+          "slot": 3,
+          "matched": true,
+          "after": {
+            "pixels": [
+              1,
+              0,
+              1,
+              6
+            ],
+            "runtime": [
+              370,
+              39,
+              117,
+              1,
+              6
+            ]
+          },
+          "prediction": [
+            1,
+            0,
+            1,
+            6,
+            370,
+            39,
+            117
+          ],
+          "outcome": "verified"
+        }
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          0,
+          1,
+          1,
+          6
+        ],
+        "runtime": [
+          372,
+          40,
+          118,
+          0,
+          6
+        ]
+      },
+      "goal": [
+        1,
+        1,
+        0
+      ],
+      "steps": [
+        {
+          "slot": 2,
+          "matched": true,
+          "after": {
+            "pixels": [
+              1,
+              1,
+              1,
+              6
+            ],
+            "runtime": [
+              373,
+              41,
+              118,
+              1,
+              6
+            ]
+          },
+          "prediction": [
+            1,
+            1,
+            1,
+            6,
+            373,
+            41,
+            118
+          ],
+          "outcome": "verified"
+        },
+        {
+          "slot": 4,
+          "matched": true,
+          "after": {
+            "pixels": [
+              1,
+              1,
+              0,
+              6
+            ],
+            "runtime": [
+              374,
+              41,
+              119,
+              1,
+              6
+            ]
+          },
+          "prediction": [
+            1,
+            1,
+            0,
+            6,
+            374,
+            41,
+            119
+          ],
+          "outcome": "verified"
+        }
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          0,
+          1,
+          1,
+          6
+        ],
+        "runtime": [
+          376,
+          42,
+          120,
+          0,
+          6
+        ]
+      },
+      "goal": [
+        1,
+        1,
+        1
+      ],
+      "steps": [
+        {
+          "slot": 2,
+          "matched": true,
+          "after": {
+            "pixels": [
+              1,
+              1,
+              1,
+              6
+            ],
+            "runtime": [
+              377,
+              43,
+              120,
+              1,
+              6
+            ]
+          },
+          "prediction": [
+            1,
+            1,
+            1,
+            6,
+            377,
+            43,
+            120
+          ],
+          "outcome": "verified"
+        }
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          1,
+          0,
+          0,
+          6
+        ],
+        "runtime": [
+          378,
+          43,
+          121,
+          1,
+          6
+        ]
+      },
+      "goal": [
+        0,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "slot": 2,
+          "matched": true,
+          "after": {
+            "pixels": [
+              0,
+              0,
+              0,
+              6
+            ],
+            "runtime": [
+              379,
+              44,
+              121,
+              0,
+              6
+            ]
+          },
+          "prediction": [
+            0,
+            0,
+            0,
+            6,
+            379,
+            44,
+            121
+          ],
+          "outcome": "verified"
+        }
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          1,
+          0,
+          0,
+          6
+        ],
+        "runtime": [
+          381,
+          45,
+          122,
+          1,
+          6
+        ]
+      },
+      "goal": [
+        0,
+        0,
+        1
+      ],
+      "steps": [
+        {
+          "slot": 1,
+          "matched": true,
+          "after": {
+            "pixels": [
+              1,
+              0,
+              1,
+              6
+            ],
+            "runtime": [
+              382,
+              45,
+              123,
+              1,
+              6
+            ]
+          },
+          "prediction": [
+            1,
+            0,
+            1,
+            6,
+            382,
+            45,
+            123
+          ],
+          "outcome": "verified"
+        },
+        {
+          "slot": 2,
+          "matched": true,
+          "after": {
+            "pixels": [
+              0,
+              0,
+              1,
+              6
+            ],
+            "runtime": [
+              383,
+              46,
+              123,
+              0,
+              6
+            ]
+          },
+          "prediction": [
+            0,
+            0,
+            1,
+            6,
+            383,
+            46,
+            123
+          ],
+          "outcome": "verified"
+        }
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          1,
+          0,
+          0,
+          6
+        ],
+        "runtime": [
+          385,
+          47,
+          124,
+          1,
+          6
+        ]
+      },
+      "goal": [
+        0,
+        1,
+        0
+      ],
+      "steps": [
+        {
+          "slot": 0,
+          "matched": true,
+          "after": {
+            "pixels": [
+              1,
+              1,
+              0,
+              6
+            ],
+            "runtime": [
+              386,
+              47,
+              125,
+              1,
+              6
+            ]
+          },
+          "prediction": [
+            1,
+            1,
+            0,
+            6,
+            386,
+            47,
+            125
+          ],
+          "outcome": "verified"
+        },
+        {
+          "slot": 2,
+          "matched": true,
+          "after": {
+            "pixels": [
+              0,
+              1,
+              0,
+              6
+            ],
+            "runtime": [
+              387,
+              48,
+              125,
+              0,
+              6
+            ]
+          },
+          "prediction": [
+            0,
+            1,
+            0,
+            6,
+            387,
+            48,
+            125
+          ],
+          "outcome": "verified"
+        }
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          1,
+          0,
+          0,
+          6
+        ],
+        "runtime": [
+          389,
+          49,
+          126,
+          1,
+          6
+        ]
+      },
+      "goal": [
+        0,
+        1,
+        1
+      ],
+      "steps": [
+        {
+          "slot": 0,
+          "matched": true,
+          "after": {
+            "pixels": [
+              1,
+              1,
+              0,
+              6
+            ],
+            "runtime": [
+              390,
+              49,
+              127,
+              1,
+              6
+            ]
+          },
+          "prediction": [
+            1,
+            1,
+            0,
+            6,
+            390,
+            49,
+            127
+          ],
+          "outcome": "verified"
+        },
+        {
+          "slot": 1,
+          "matched": true,
+          "after": {
+            "pixels": [
+              1,
+              1,
+              1,
+              6
+            ],
+            "runtime": [
+              391,
+              49,
+              128,
+              1,
+              6
+            ]
+          },
+          "prediction": [
+            1,
+            1,
+            1,
+            6,
+            391,
+            49,
+            128
+          ],
+          "outcome": "verified"
+        },
+        {
+          "slot": 2,
+          "matched": true,
+          "after": {
+            "pixels": [
+              0,
+              1,
+              1,
+              6
+            ],
+            "runtime": [
+              392,
+              50,
+              128,
+              0,
+              6
+            ]
+          },
+          "prediction": [
+            0,
+            1,
+            1,
+            6,
+            392,
+            50,
+            128
+          ],
+          "outcome": "verified"
+        }
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          1,
+          0,
+          0,
+          6
+        ],
+        "runtime": [
+          394,
+          51,
+          129,
+          1,
+          6
+        ]
+      },
+      "goal": [
+        1,
+        0,
+        0
+      ],
+      "steps": []
+    },
+    {
+      "before": {
+        "pixels": [
+          1,
+          0,
+          0,
+          6
+        ],
+        "runtime": [
+          395,
+          51,
+          130,
+          1,
+          6
+        ]
+      },
+      "goal": [
+        1,
+        0,
+        1
+      ],
+      "steps": [
+        {
+          "slot": 1,
+          "matched": true,
+          "after": {
+            "pixels": [
+              1,
+              0,
+              1,
+              6
+            ],
+            "runtime": [
+              396,
+              51,
+              131,
+              1,
+              6
+            ]
+          },
+          "prediction": [
+            1,
+            0,
+            1,
+            6,
+            396,
+            51,
+            131
+          ],
+          "outcome": "verified"
+        }
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          1,
+          0,
+          0,
+          6
+        ],
+        "runtime": [
+          397,
+          51,
+          132,
+          1,
+          6
+        ]
+      },
+      "goal": [
+        1,
+        1,
+        0
+      ],
+      "steps": [
+        {
+          "slot": 0,
+          "matched": true,
+          "after": {
+            "pixels": [
+              1,
+              1,
+              0,
+              6
+            ],
+            "runtime": [
+              398,
+              51,
+              133,
+              1,
+              6
+            ]
+          },
+          "prediction": [
+            1,
+            1,
+            0,
+            6,
+            398,
+            51,
+            133
+          ],
+          "outcome": "verified"
+        }
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          1,
+          0,
+          0,
+          6
+        ],
+        "runtime": [
+          399,
+          51,
+          134,
+          1,
+          6
+        ]
+      },
+      "goal": [
+        1,
+        1,
+        1
+      ],
+      "steps": [
+        {
+          "slot": 0,
+          "matched": true,
+          "after": {
+            "pixels": [
+              1,
+              1,
+              0,
+              6
+            ],
+            "runtime": [
+              400,
+              51,
+              135,
+              1,
+              6
+            ]
+          },
+          "prediction": [
+            1,
+            1,
+            0,
+            6,
+            400,
+            51,
+            135
+          ],
+          "outcome": "verified"
+        },
+        {
+          "slot": 1,
+          "matched": true,
+          "after": {
+            "pixels": [
+              1,
+              1,
+              1,
+              6
+            ],
+            "runtime": [
+              401,
+              51,
+              136,
+              1,
+              6
+            ]
+          },
+          "prediction": [
+            1,
+            1,
+            1,
+            6,
+            401,
+            51,
+            136
+          ],
+          "outcome": "verified"
+        }
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          1,
+          0,
+          1,
+          6
+        ],
+        "runtime": [
+          402,
+          51,
+          137,
+          1,
+          6
+        ]
+      },
+      "goal": [
+        0,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "slot": 2,
+          "matched": true,
+          "after": {
+            "pixels": [
+              0,
+              0,
+              1,
+              6
+            ],
+            "runtime": [
+              403,
+              52,
+              137,
+              0,
+              6
+            ]
+          },
+          "prediction": [
+            0,
+            0,
+            1,
+            6,
+            403,
+            52,
+            137
+          ],
+          "outcome": "verified"
+        },
+        {
+          "slot": 4,
+          "matched": true,
+          "after": {
+            "pixels": [
+              0,
+              0,
+              0,
+              6
+            ],
+            "runtime": [
+              404,
+              52,
+              138,
+              0,
+              6
+            ]
+          },
+          "prediction": [
+            0,
+            0,
+            0,
+            6,
+            404,
+            52,
+            138
+          ],
+          "outcome": "verified"
+        }
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          1,
+          0,
+          1,
+          6
+        ],
+        "runtime": [
+          406,
+          53,
+          139,
+          1,
+          6
+        ]
+      },
+      "goal": [
+        0,
+        0,
+        1
+      ],
+      "steps": [
+        {
+          "slot": 2,
+          "matched": true,
+          "after": {
+            "pixels": [
+              0,
+              0,
+              1,
+              6
+            ],
+            "runtime": [
+              407,
+              54,
+              139,
+              0,
+              6
+            ]
+          },
+          "prediction": [
+            0,
+            0,
+            1,
+            6,
+            407,
+            54,
+            139
+          ],
+          "outcome": "verified"
+        }
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          1,
+          0,
+          1,
+          6
+        ],
+        "runtime": [
+          409,
+          55,
+          140,
+          1,
+          6
+        ]
+      },
+      "goal": [
+        0,
+        1,
+        0
+      ],
+      "steps": [
+        {
+          "slot": 0,
+          "matched": true,
+          "after": {
+            "pixels": [
+              1,
+              1,
+              1,
+              6
+            ],
+            "runtime": [
+              410,
+              55,
+              141,
+              1,
+              6
+            ]
+          },
+          "prediction": [
+            1,
+            1,
+            1,
+            6,
+            410,
+            55,
+            141
+          ],
+          "outcome": "verified"
+        },
+        {
+          "slot": 2,
+          "matched": true,
+          "after": {
+            "pixels": [
+              0,
+              1,
+              1,
+              6
+            ],
+            "runtime": [
+              411,
+              56,
+              141,
+              0,
+              6
+            ]
+          },
+          "prediction": [
+            0,
+            1,
+            1,
+            6,
+            411,
+            56,
+            141
+          ],
+          "outcome": "verified"
+        },
+        {
+          "slot": 4,
+          "matched": true,
+          "after": {
+            "pixels": [
+              0,
+              1,
+              0,
+              6
+            ],
+            "runtime": [
+              412,
+              56,
+              142,
+              0,
+              6
+            ]
+          },
+          "prediction": [
+            0,
+            1,
+            0,
+            6,
+            412,
+            56,
+            142
+          ],
+          "outcome": "verified"
+        }
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          1,
+          0,
+          1,
+          6
+        ],
+        "runtime": [
+          414,
+          57,
+          143,
+          1,
+          6
+        ]
+      },
+      "goal": [
+        0,
+        1,
+        1
+      ],
+      "steps": [
+        {
+          "slot": 0,
+          "matched": true,
+          "after": {
+            "pixels": [
+              1,
+              1,
+              1,
+              6
+            ],
+            "runtime": [
+              415,
+              57,
+              144,
+              1,
+              6
+            ]
+          },
+          "prediction": [
+            1,
+            1,
+            1,
+            6,
+            415,
+            57,
+            144
+          ],
+          "outcome": "verified"
+        },
+        {
+          "slot": 2,
+          "matched": true,
+          "after": {
+            "pixels": [
+              0,
+              1,
+              1,
+              6
+            ],
+            "runtime": [
+              416,
+              58,
+              144,
+              0,
+              6
+            ]
+          },
+          "prediction": [
+            0,
+            1,
+            1,
+            6,
+            416,
+            58,
+            144
+          ],
+          "outcome": "verified"
+        }
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          1,
+          0,
+          1,
+          6
+        ],
+        "runtime": [
+          418,
+          59,
+          145,
+          1,
+          6
+        ]
+      },
+      "goal": [
+        1,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "slot": 4,
+          "matched": true,
+          "after": {
+            "pixels": [
+              1,
+              0,
+              0,
+              6
+            ],
+            "runtime": [
+              419,
+              59,
+              146,
+              1,
+              6
+            ]
+          },
+          "prediction": [
+            1,
+            0,
+            0,
+            6,
+            419,
+            59,
+            146
+          ],
+          "outcome": "verified"
+        }
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          1,
+          0,
+          1,
+          6
+        ],
+        "runtime": [
+          420,
+          59,
+          147,
+          1,
+          6
+        ]
+      },
+      "goal": [
+        1,
+        0,
+        1
+      ],
+      "steps": []
+    },
+    {
+      "before": {
+        "pixels": [
+          1,
+          0,
+          1,
+          6
+        ],
+        "runtime": [
+          421,
+          59,
+          148,
+          1,
+          6
+        ]
+      },
+      "goal": [
+        1,
+        1,
+        0
+      ],
+      "steps": [
+        {
+          "slot": 0,
+          "matched": true,
+          "after": {
+            "pixels": [
+              1,
+              1,
+              1,
+              6
+            ],
+            "runtime": [
+              422,
+              59,
+              149,
+              1,
+              6
+            ]
+          },
+          "prediction": [
+            1,
+            1,
+            1,
+            6,
+            422,
+            59,
+            149
+          ],
+          "outcome": "verified"
+        },
+        {
+          "slot": 4,
+          "matched": true,
+          "after": {
+            "pixels": [
+              1,
+              1,
+              0,
+              6
+            ],
+            "runtime": [
+              423,
+              59,
+              150,
+              1,
+              6
+            ]
+          },
+          "prediction": [
+            1,
+            1,
+            0,
+            6,
+            423,
+            59,
+            150
+          ],
+          "outcome": "verified"
+        }
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          1,
+          0,
+          1,
+          6
+        ],
+        "runtime": [
+          424,
+          59,
+          151,
+          1,
+          6
+        ]
+      },
+      "goal": [
+        1,
+        1,
+        1
+      ],
+      "steps": [
+        {
+          "slot": 0,
+          "matched": true,
+          "after": {
+            "pixels": [
+              1,
+              1,
+              1,
+              6
+            ],
+            "runtime": [
+              425,
+              59,
+              152,
+              1,
+              6
+            ]
+          },
+          "prediction": [
+            1,
+            1,
+            1,
+            6,
+            425,
+            59,
+            152
+          ],
+          "outcome": "verified"
+        }
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          1,
+          1,
+          0,
+          6
+        ],
+        "runtime": [
+          426,
+          59,
+          153,
+          1,
+          6
+        ]
+      },
+      "goal": [
+        0,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "slot": 2,
+          "matched": true,
+          "after": {
+            "pixels": [
+              0,
+              1,
+              0,
+              6
+            ],
+            "runtime": [
+              427,
+              60,
+              153,
+              0,
+              6
+            ]
+          },
+          "prediction": [
+            0,
+            1,
+            0,
+            6,
+            427,
+            60,
+            153
+          ],
+          "outcome": "verified"
+        },
+        {
+          "slot": 3,
+          "matched": true,
+          "after": {
+            "pixels": [
+              0,
+              0,
+              0,
+              6
+            ],
+            "runtime": [
+              428,
+              60,
+              154,
+              0,
+              6
+            ]
+          },
+          "prediction": [
+            0,
+            0,
+            0,
+            6,
+            428,
+            60,
+            154
+          ],
+          "outcome": "verified"
+        }
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          1,
+          1,
+          0,
+          6
+        ],
+        "runtime": [
+          430,
+          61,
+          155,
+          1,
+          6
+        ]
+      },
+      "goal": [
+        0,
+        0,
+        1
+      ],
+      "steps": [
+        {
+          "slot": 1,
+          "matched": true,
+          "after": {
+            "pixels": [
+              1,
+              1,
+              1,
+              6
+            ],
+            "runtime": [
+              431,
+              61,
+              156,
+              1,
+              6
+            ]
+          },
+          "prediction": [
+            1,
+            1,
+            1,
+            6,
+            431,
+            61,
+            156
+          ],
+          "outcome": "verified"
+        },
+        {
+          "slot": 2,
+          "matched": true,
+          "after": {
+            "pixels": [
+              0,
+              1,
+              1,
+              6
+            ],
+            "runtime": [
+              432,
+              62,
+              156,
+              0,
+              6
+            ]
+          },
+          "prediction": [
+            0,
+            1,
+            1,
+            6,
+            432,
+            62,
+            156
+          ],
+          "outcome": "verified"
+        },
+        {
+          "slot": 3,
+          "matched": true,
+          "after": {
+            "pixels": [
+              0,
+              0,
+              1,
+              6
+            ],
+            "runtime": [
+              433,
+              62,
+              157,
+              0,
+              6
+            ]
+          },
+          "prediction": [
+            0,
+            0,
+            1,
+            6,
+            433,
+            62,
+            157
+          ],
+          "outcome": "verified"
+        }
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          1,
+          1,
+          0,
+          6
+        ],
+        "runtime": [
+          435,
+          63,
+          158,
+          1,
+          6
+        ]
+      },
+      "goal": [
+        0,
+        1,
+        0
+      ],
+      "steps": [
+        {
+          "slot": 2,
+          "matched": true,
+          "after": {
+            "pixels": [
+              0,
+              1,
+              0,
+              6
+            ],
+            "runtime": [
+              436,
+              64,
+              158,
+              0,
+              6
+            ]
+          },
+          "prediction": [
+            0,
+            1,
+            0,
+            6,
+            436,
+            64,
+            158
+          ],
+          "outcome": "verified"
+        }
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          1,
+          1,
+          0,
+          6
+        ],
+        "runtime": [
+          438,
+          65,
+          159,
+          1,
+          6
+        ]
+      },
+      "goal": [
+        0,
+        1,
+        1
+      ],
+      "steps": [
+        {
+          "slot": 1,
+          "matched": true,
+          "after": {
+            "pixels": [
+              1,
+              1,
+              1,
+              6
+            ],
+            "runtime": [
+              439,
+              65,
+              160,
+              1,
+              6
+            ]
+          },
+          "prediction": [
+            1,
+            1,
+            1,
+            6,
+            439,
+            65,
+            160
+          ],
+          "outcome": "verified"
+        },
+        {
+          "slot": 2,
+          "matched": true,
+          "after": {
+            "pixels": [
+              0,
+              1,
+              1,
+              6
+            ],
+            "runtime": [
+              440,
+              66,
+              160,
+              0,
+              6
+            ]
+          },
+          "prediction": [
+            0,
+            1,
+            1,
+            6,
+            440,
+            66,
+            160
+          ],
+          "outcome": "verified"
+        }
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          1,
+          1,
+          0,
+          6
+        ],
+        "runtime": [
+          442,
+          67,
+          161,
+          1,
+          6
+        ]
+      },
+      "goal": [
+        1,
+        0,
+        0
+      ],
+      "steps": [
+        {
+          "slot": 3,
+          "matched": true,
+          "after": {
+            "pixels": [
+              1,
+              0,
+              0,
+              6
+            ],
+            "runtime": [
+              443,
+              67,
+              162,
+              1,
+              6
+            ]
+          },
+          "prediction": [
+            1,
+            0,
+            0,
+            6,
+            443,
+            67,
+            162
+          ],
+          "outcome": "verified"
+        }
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          1,
+          1,
+          0,
+          6
+        ],
+        "runtime": [
+          444,
+          67,
+          163,
+          1,
+          6
+        ]
+      },
+      "goal": [
+        1,
+        0,
+        1
+      ],
+      "steps": [
+        {
+          "slot": 1,
+          "matched": true,
+          "after": {
+            "pixels": [
+              1,
+              1,
+              1,
+              6
+            ],
+            "runtime": [
+              445,
+              67,
+              164,
+              1,
+              6
+            ]
+          },
+          "prediction": [
+            1,
+            1,
+            1,
+            6,
+            445,
+            67,
+            164
+          ],
+          "outcome": "verified"
+        },
+        {
+          "slot": 3,
+          "matched": true,
+          "after": {
+            "pixels": [
+              1,
+              0,
+              1,
+              6
+            ],
+            "runtime": [
+              446,
+              67,
+              165,
+              1,
+              6
+            ]
+          },
+          "prediction": [
+            1,
+            0,
+            1,
+            6,
+            446,
+            67,
+            165
+          ],
+          "outcome": "verified"
+        }
+      ]
+    },
+    {
+      "before": {
+        "pixels": [
+          1,
+          1,
+          0,
+          6
+        ],
+        "runtime": [
+          447,
+          67,
+          166,
+          1,
+          6
+        ]
+      },
+      "goal": [
+        1,
+        1,
+        0
+      ],
+      "steps": []
+    },
+    {
+      "before": {
+        "pixels": [
+          1,
+          1,
+          0,
+          6
+        ],
+        "runtime": [
+          448,
+          67,
+          167,
+          1,
+          6
+        ]
+      },
+      "goal": [
+        1,
+        1,
+        1
+      ],
+      "steps": [
+        {
+          "slot": 1,
+          "matched": true,
+          "after": {
+            "pixels": [
+              1,
+              1,
+              1,
+              6
+            ],
+            "runtime": [
+              449,
+              67,
+              168,
+              1,
+              6
+            ]
+          },
+          "prediction": [
+            1,
+            1,
+            1,
+            6,
+            449,
+            67,
+            168
+          ],
+          "outcome": "verified"
+        }
+      ]
+    }
+  ],
+  "disturbances": {
+    "before": {
+      "pixels": [
+        0,
+        0,
+        0,
+        6
+      ],
+      "runtime": [
+        451,
+        68,
+        169,
+        0,
+        6
+      ]
+    },
+    "external": {
+      "pixels": [
+        1,
+        0,
+        0,
+        6
+      ],
+      "runtime": [
+        451,
+        69,
+        169,
+        1,
+        6
+      ]
+    },
+    "idle": "external change",
+    "offline": {
+      "pixels": [
+        1,
+        0,
+        0,
+        6
+      ],
+      "runtime": null
+    },
+    "restored": {
+      "pixels": [
+        1,
+        0,
+        0,
+        6
+      ],
+      "runtime": [
+        451,
+        69,
+        169,
+        1,
+        6
+      ]
+    },
+    "cases": [
+      {
+        "case": "missing frame",
+        "before": {
+          "pixels": [
+            1,
+            0,
+            0,
+            6
+          ],
+          "runtime": [
+            451,
+            69,
+            169,
+            1,
+            6
+          ]
+        },
+        "slot": 2,
+        "matched": true,
+        "after": {
+          "pixels": [
+            0,
+            0,
+            0,
+            6
+          ],
+          "runtime": [
+            452,
+            70,
+            169,
+            0,
+            6
+          ]
+        },
+        "initial": {
+          "pixels": null,
+          "runtime": [
+            452,
+            70,
+            169,
+            0,
+            6
+          ]
+        },
+        "early": "unobserved",
+        "fresh": {
+          "pixels": [
+            0,
+            0,
+            0,
+            6
+          ],
+          "runtime": [
+            452,
+            70,
+            169,
+            0,
+            6
+          ]
+        },
+        "outcome": "verified"
+      },
+      {
+        "case": "old frame",
+        "before": {
+          "pixels": [
+            0,
+            0,
+            0,
+            6
+          ],
+          "runtime": [
+            452,
+            70,
+            169,
+            0,
+            6
+          ]
+        },
+        "slot": 2,
+        "matched": true,
+        "after": {
+          "pixels": [
+            1,
+            0,
+            0,
+            6
+          ],
+          "runtime": [
+            453,
+            71,
+            169,
+            1,
+            6
+          ]
+        },
+        "initial": {
+          "pixels": [
+            0,
+            0,
+            0,
+            6
+          ],
+          "runtime": [
+            453,
+            71,
+            169,
+            1,
+            6
+          ]
+        },
+        "early": "unobserved",
+        "fresh": {
+          "pixels": [
+            1,
+            0,
+            0,
+            6
+          ],
+          "runtime": [
+            453,
+            71,
+            169,
+            1,
+            6
+          ]
+        },
+        "outcome": "verified"
+      },
+      {
+        "case": "hidden receipt",
+        "before": {
+          "pixels": [
+            1,
+            0,
+            0,
+            6
+          ],
+          "runtime": [
+            453,
+            71,
+            169,
+            1,
+            6
+          ]
+        },
+        "slot": 2,
+        "matched": true,
+        "after": {
+          "pixels": [
+            0,
+            0,
+            0,
+            6
+          ],
+          "runtime": [
+            454,
+            72,
+            169,
+            0,
+            6
+          ]
+        },
+        "initial": {
+          "pixels": [
+            0,
+            0,
+            0,
+            6
+          ],
+          "runtime": [
+            454,
+            72,
+            169,
+            0,
+            6
+          ]
+        },
+        "early": "unconfirmed",
+        "fresh": {
+          "pixels": [
+            0,
+            0,
+            0,
+            6
+          ],
+          "runtime": [
+            454,
+            72,
+            169,
+            0,
+            6
+          ]
+        },
+        "outcome": "verified"
+      }
+    ]
+  },
+  "commands": 115,
+  "transport_retries": 0
+}

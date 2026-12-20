@@ -47,6 +47,14 @@ Windows drive is outside the storage plan. A [timing replay](bench/results/GANGL
 supports keeping routine input local. The best way to group controllers
 remains open.
 
+**[Learning what changes here](bench/results/GANGLION.md#learning-the-effects-of-controls)**
+tests a different part of Ganglion. In two QEMU boots a host controller
+learned five display controls, predicted all 30 unseen combinations
+and reached 48 goals per boot. A known driver matched it. On a second
+task, adding a visible cue to a prediction about input helped when
+the dashboard changed between releases. This experiment uses no
+language model. The cue and the features were chosen by hand.
+
 ## Run the Rust gate
 
 Run `cargo xtask run` from this checkout on Windows or Linux. The Rust
