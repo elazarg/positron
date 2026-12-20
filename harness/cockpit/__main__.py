@@ -87,15 +87,7 @@ async def display(
         first["generation"] == 6 and (not device["ready"] or device["mode"] != 4)
     ):
         device = await prepare(op, key, first, device)
-    if (device["bus"], device["device"], device["ready"]) != (1, 44, 1):
-        raise ValueError("Start and verify Synaptics HID on I2C 1 first")
-    descriptor = (await op.request(offset=3)).data
-    if (
-        len(descriptor) != 30
-        or descriptor[20:24] != bytes.fromhex("cb0641cd")
-        or descriptor[10:12] != b"\x40\0"
-    ):
-        raise ValueError("Unexpected HID device or report size")
+    descriptor = await state.pad_descriptor(op, device)
     events.insert(0, event("Synaptics 06CB:CD41 on I2C 1"))
 
     prior_mouse = None
@@ -132,9 +124,7 @@ async def display(
     if version["trial"] or version["digest"] != build["sha256"]:
         raise ValueError("No confirmed matching display runtime")
     events.insert(0, event(f"Runtime {version['generation']} verified in RAM"))
-    await op.request(12, 8, descriptor)
-    if version["generation"] >= 10:
-        await op.request(12, 15, b"\x03")
+    await state.bind_pad(op, descriptor, version["generation"])
     if sleep:
         from harness.cockpit.screen import control
 
@@ -211,7 +201,8 @@ async def run(args):
                 if args.details or args.view or args.input_mode or args.focus:
                     version = await touch.revision(op)
                     if (
-                        await touch.identify(op) not in touch_observer.DASHBOARD_RECEIVERS
+                        await touch.identify(op)
+                        not in touch_observer.DASHBOARD_RECEIVERS
                         or version["trial"]
                         or version["generation"] not in (10, 11, 12, 13)
                     ):

@@ -59,9 +59,11 @@ the link dropped inside the store.
    Check the storage lifetime against a fresh tab and a new RV64 boot.
 5. [x] In x86 QEMU, keep a draft editable for a minute without a peer,
    switch decision workers and check a retrieved revision.
-6. [ ] Repeat on the Predator with the ThinkPad folder service.
-   Check physical input and the screen during a disconnect. Account for
-   the USB build's 268 extra lines over target and the wired mouse.
+6. [ ] Run the [local keyboard trial](bench/operator/GANGLION.md#try-the-notebook-on-the-predator)
+   on the Predator. The ThinkPad controller passed two guest rehearsals
+   and a read-only check of the live receiver. Check the physical screen
+   and keyboard. Resolve the USB build's 268 extra lines over target and
+   wired mouse support before making the notebook a default.
 7. [ ] Test recovery of unfinished requests across process loss.
 8. [ ] Use the remaining failures to choose a [teaching and escalation
    experiment](bench/operator/GANGLION.md#when-to-call-another-decision-maker).

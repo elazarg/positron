@@ -5,6 +5,7 @@ has no editor controls. Losing the connection after a claim leaves the
 owner asking for a read of exactly that slot, even if the file is missing.
 """
 
+import asyncio
 import secrets
 import struct
 from dataclasses import dataclass
@@ -62,21 +63,36 @@ async def status(op) -> Request:
     return Request(folder, revision, epoch, Step(step), Phase(phase))
 
 
+async def _storage(operation, *args):
+    """Finish a running filesystem call before its owner may close the folder."""
+    task = asyncio.create_task(asyncio.to_thread(operation, *args))
+    try:
+        return await asyncio.shield(task)
+    except asyncio.CancelledError:
+        # Cancelling the await cannot stop the thread using the directory fd.
+        await task
+        raise
+
+
 class RevisionPeer:
-    """One store instance per attachment, retained across link loss."""
+    """One attached store across disconnects. Serialize calls from the operator.
+
+    Storage may block on sync. It runs off the Bluetooth event loop and
+    must be usable from a worker thread, like the Linux folder.
+    """
 
     def __init__(self, store: Store):
         self._store = store
         self.folder = secrets.randbelow(2**64 - 1) + 1
 
-    def _next(self):
-        offer = self._store.probe()
+    async def _next(self):
+        offer = await _storage(self._store.probe)
         if not offer.reopen or offer.objection(LIMIT) or not 0 <= offer.head < LAST:
             return 0  # Checks can continue with a read-only offer.
         return offer.head + 1
 
     async def attach(self, op) -> Request:
-        await op.request(12, 18, OFFER.pack(self.folder, self._next()))
+        await op.request(12, 18, OFFER.pack(self.folder, await self._next()))
         return await status(op)
 
     async def serve(self, op, request: Request) -> Step:
@@ -84,7 +100,7 @@ class RevisionPeer:
         if request.folder != self.folder:
             raise ValueError("The folder attachment changed")
         if request.step == Step.APPEND:
-            if not request.revision or self._next() != request.revision:
+            if not request.revision or await self._next() != request.revision:
                 return Step.WAIT
             payload = (await op.request(offset=25)).data
             if not 0 < len(payload) <= LIMIT:
@@ -92,10 +108,10 @@ class RevisionPeer:
             # The owner checks the attachment, slot and decision epoch again.
             # Only a confirmed claim permits the single create-if-absent.
             await op.request(12, 19, request.ticket)
-            self._store.put(request.revision, payload)
+            await _storage(self._store.put, request.revision, payload)
         elif request.step == Step.CHECK:
             try:
-                payload = self._store.read(request.revision)
+                payload = await _storage(self._store.read, request.revision)
             except FileNotFoundError:
                 return Step.WAIT
             if not 0 < len(payload) <= LIMIT:

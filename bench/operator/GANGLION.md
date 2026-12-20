@@ -213,6 +213,59 @@ object or the owner needs a separate recovery design.
 
 [Run the guest and rescore the evidence](../results/WORKSPACE.md#repeat-the-x86-run).
 
+### Try the notebook on the Predator
+
+Use the [ThinkPad controller](../predator_note.py) for the small public
+example **sun** and **sunrise**. It keeps one attached Linux folder
+across two Bluetooth disconnects. The test removes the temporary folder
+after reopening the sample. Do not use it to keep real work. The
+[guest evidence](../results/WORKSPACE.md#the-thinkpad-revision-service)
+includes a read-only hardware check.
+
+On the provisioned ThinkPad, with the Predator showing the SanDisk map,
+check without signing or uploading anything.
+
+```sh
+uv run --no-project --with bleak==3.1.0 python -m bench.predator_note --check-predator
+```
+
+The [installer](note_target.py) checks receiver `9cdcf5a976972603`, the
+confirmed generation 13 digest, the awake panel, keyboard focus, the
+Synaptics descriptor and an inactive mouse. A trial, staged image or
+unfinished scene stops the handoff. Use a keyboard and the built-in pad.
+Leave the map alone during upload. The test checks the target again
+before activation. The signed body must match both guest recordings.
+
+The next command loads generation 15 in RAM using the ThinkPad's
+[lab authority](RESIDENT.md#1-record-who-may-change-the-machine). It
+does not write the boot stick. It replaces the dashboard for this boot,
+including the previous Wi-Fi companion entry point. The notebook view
+temporarily stops touch input. The build omits the wired mouse. Have
+someone at the Predator ready for the following steps.
+
+```sh
+uv run --no-project --with bleak==3.1.0 python -m bench.predator_note --predator
+```
+
+1. Wait for **NOTEBOOK READY** and **IDLE**. The terminal also says
+   **OFFLINE**. The peer stays away for 62 seconds.
+2. Press **2** to pin the CPU. Press **N** to open Note. Type `sun`
+   in lower case and press **Tab** once to request a copy.
+3. Type `rise` without a space. Press the grave accent key below Esc
+   once to switch to worker B. Leave the note open.
+4. The peer reconnects, claims the copy and disconnects again while
+   writing. Look for **OUTCOME UNKNOWN**. After the second reconnect,
+   check **COPY VERIFIED**, **EDITS UNSAVED**, the word `sunrise`, the
+   caret after its last letter and the CPU graph. Record the visual
+   check separately. The controller cannot see the physical display.
+5. Esc returns to the map. Reboot from the same stick to restore the
+   generation 13 runtime and its Wi-Fi trial support. This loses the
+   RAM draft. Ctrl+Alt+Del remains the local takeover path.
+
+The command uses the provisioned Bluetooth connection only. A failed
+claim or missing observation can leave the request unresolved. Check the
+display before leaving the trial. The service has no reboot recovery.
+
 ## What we can build on
 
 - **Predator.** The [input loop](../../gate/x86/touch/observer.c) already

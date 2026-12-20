@@ -1,0 +1,38 @@
+{
+  "platform": "qemu",
+  "authority": "disposable QEMU",
+  "before": {
+    "receiver": "9cdcf5a976972603",
+    "generation": 13,
+    "pin": 0,
+    "mouse_phase": 0,
+    "touchpad_checked": false
+  },
+  "build": {
+    "source_revision": "44ea5acb6b031d89373c6aebe26683c0a8bbceb4",
+    "generation": 15,
+    "header_sha256": "a5348167c46395e7c447178b8f47aa532b60c3e2e292f58f4db5f72a15d21e6d",
+    "sha256": "1c7cd6e5ea49fced2e236b62b693076a6a934a7356b310bc9e00a6b406b0bcf6",
+    "body_bytes": 23811,
+    "handoff_lines": 4268
+  },
+  "offline_ms": 62061,
+  "reconnects": 2,
+  "edits": 7,
+  "samples": 61,
+  "offline_epoch_changes": 3,
+  "pin": 2,
+  "cut_before_directory_sync": true,
+  "writes": [
+    1
+  ],
+  "reads": [
+    1
+  ],
+  "revision": 1,
+  "retries": 0,
+  "keyboard": "notebook",
+  "screen": "QMP pixels",
+  "accelerator": "tcg",
+  "sample_reopened": true
+}

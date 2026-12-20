@@ -424,3 +424,43 @@ while the store completes its write. A lost claim before publication
 can leave the outcome unknown indefinitely. It does not cover process
 or power loss, a new session, physical input, radio interference or
 Wi-Fi. The operator was explicitly told to keep a particular revision.
+
+## The ThinkPad revision service
+
+On 20 December 2026 the [physical readiness check](workspace/peer-check.json)
+found the provisioned Predator on receiver `9cdcf5a976972603`, confirmed
+generation 13 with CPU pinned. The panel was awake. The controller
+verified the touchpad and found no pending trial, upload or private pad
+session. The wired mouse reported phase 4, a port reset or speed error.
+There was no active mouse. This check read status only. The physical
+notebook upload, keystrokes and screen observation are outstanding.
+
+The [controller](../predator_note.py) ran twice with each accelerator.
+The final [KVM](workspace/peer-kvm.json) and [TCG](workspace/peer-tcg.json)
+runs each spent 62,061 ms disconnected. Only the elapsed time differed
+between repetitions on each accelerator. The guests accepted seven
+characters, sampled CPU 61 times and reopened the three-byte copy after
+one write, one readback and two reconnects. Neither used a transport
+retry. They used the same generation 15 body as the longer editing trial.
+Each guest boot used a disposable signing key.
+
+The ThinkPad loop remains available while the Linux folder syncs. A
+[trial store](../operator/note_folder.py) asks the controller to close
+the link between the directory entry appearing and directory sync. The
+second reconnect rechecks the receiver and dashboard. The service can
+then settle only the issued revision. The tests also cover a disconnect
+failure and cancelling a blocked folder call.
+
+```sh
+python3 -m bench.predator_note --accel kvm
+python3 -m bench.predator_note --accel tcg
+python3 -m unittest tests.test_predator_note tests.test_x86_note
+```
+
+The [keyboard guide](../operator/GANGLION.md#try-the-notebook-on-the-predator)
+gives the read-only command and the separate live procedure. The guest
+observer checks the whole word `sunrise`, the worker change, caret and
+status from pixels. On hardware the automatic checks have only counters,
+request transitions and an independently reopened file containing `sun`.
+A human must verify the later text and the screen. The trial discards
+its folder after the check. A verified test revision is temporary.

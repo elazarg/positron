@@ -44,9 +44,12 @@ class Folder:
                 f.flush()
                 os.fsync(f.fileno())
             os.link(tmp, name, src_dir_fd=self.fd, dst_dir_fd=self.fd)
-            os.fsync(self.fd)
+            self._sync_directory()
         finally:
             os.unlink(tmp, dir_fd=self.fd)
+
+    def _sync_directory(self):
+        os.fsync(self.fd)
 
     def put(self, revision, data):
         self._publish(self.filename(revision), data)

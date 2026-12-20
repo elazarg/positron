@@ -75,6 +75,15 @@ switches, taps and clicks. Moving a finger alone can move the pointer
 without incrementing those counters. The operator starts the check
 from the ThinkPad.
 
+### Notebook experiment
+
+The [keyboard trial](../../../bench/operator/GANGLION.md#try-the-notebook-on-the-predator)
+uses a separate RAM dashboard with an explicit copy to a temporary
+ThinkPad folder. A read-only check and both USB guest rehearsals passed.
+The experiment replaces the Wi-Fi companion path for that boot and
+omits the wired mouse. Rebooting from the same SanDisk brings back
+generation 13.
+
 ## Pair on the dashboard
 
 **Receiver `9cdcf5a976972603` on the SanDisk.** The provisioned ThinkPad

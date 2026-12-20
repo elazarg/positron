@@ -1089,6 +1089,14 @@ The [notebook protocol](bench/operator/GANGLION.md#notebook-protocol)
 uses an explicit local gesture to select a copy. The private pad remains
 separate.
 
+The [ThinkPad service](bench/predator_note.py) serializes folder calls
+outside the Bluetooth loop. Cancelling the caller waits for the
+outstanding filesystem operation before closing the directory. The
+trial cuts the connection after a numbered revision becomes visible
+and before syncing the directory. Reconnecting cannot authorize a
+second publication. The measured guest body and the selected receiver
+are checked separately before a physical handoff.
+
 The [progress protocol](protocols/progress.md) separates public
 observations from authority to act. A producer supplies a source,
 state, activity, evidence and next step in stream order. One writer

@@ -155,6 +155,27 @@ def view(header, revision, pad, descriptor=None):
     }
 
 
+async def pad_descriptor(op, device):
+    """Verify the already identified Predator touchpad before a handoff."""
+    if (device["bus"], device["device"], device["ready"]) != (1, 44, 1):
+        raise ValueError("Start and verify Synaptics HID on I2C 1 first")
+    descriptor = (await op.request(offset=3)).data
+    if (
+        len(descriptor) != 30
+        or descriptor[20:24] != bytes.fromhex("cb0641cd")
+        or descriptor[10:12] != b"\x40\0"
+    ):
+        raise ValueError("Unexpected HID device or report size")
+    return descriptor
+
+
+async def bind_pad(op, descriptor, generation):
+    """Give the new dashboard the same measured pad and input mode."""
+    await op.request(12, 8, descriptor)
+    if generation >= 10:
+        await op.request(12, 15, b"\x03")
+
+
 async def snapshot(op):
     if (await op.request()).data != b"PAD1":
         raise ValueError("Expected a live receiver")

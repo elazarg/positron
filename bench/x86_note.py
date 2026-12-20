@@ -4,21 +4,19 @@ import argparse
 import asyncio
 import json
 import math
-import os
 import struct
 import tempfile
 import time
 from contextlib import asynccontextmanager, closing
 from pathlib import Path
-from unittest.mock import patch
 
 from bench import cockpit_focus, note_witness, touch_observer, touch_startup
 from bench.operator import trial_build
+from bench.operator.note_folder import ObservedFolder
 from bench.x86_ble import check, panel
 from harness import x86_touch as touch
 from harness.cockpit import render, revisions
 from harness.cockpit.revisions import Phase, RevisionPeer, Step
-from harness.worlds.native.linux import Folder
 from tools import build_x86, kloc, live_x86
 from tools import touch_observer as observer
 from tools import touch_startup as startup
@@ -129,35 +127,6 @@ class Witness:
             await self.see(*(local if j < len(BEFORE) else waiting))
         check(self.text == EDITED, "Unexpected edit script")
         return round((time.monotonic() - start) * 1000)
-
-
-class ObservedFolder(Folder):
-    def __init__(self, path):
-        super().__init__(path)
-        self.puts = []
-        self.reads = []
-        self.disconnect = None
-        self.cut = False
-
-    def put(self, revision, data):
-        self.puts.append(revision)
-        fsync = os.fsync
-
-        def sync(fd):
-            # This hook runs inside Folder._publish between link and directory
-            # sync. The numbered file is visible but put has not yet returned.
-            if fd == self.fd and self.disconnect and not self.cut:
-                check((self.path / self.filename(revision)).is_file(), "Early cut")
-                self.disconnect()
-                self.cut = True
-            fsync(fd)
-
-        with patch.object(os, "fsync", sync):
-            super().put(revision, data)
-
-    def read(self, revision):
-        self.reads.append(revision)
-        return super().read(revision)
 
 
 async def rejected(op, action):
