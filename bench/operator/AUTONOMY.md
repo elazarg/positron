@@ -30,6 +30,11 @@ question stays open. The monitor can show this without exposing the text.
 device groups, overlapping tasks and a stalled parent. Topology is an
 experimental question.
 
+The [machine's own state](BODY.md) includes expectations about how
+an action will change its senses. Record those expectations with the
+owner and compare them with independent observations even when an
+adviser is unavailable. The first test uses a rendered dashboard.
+
 ### The operating loop
 
 1. **Wake** on a user request, a change the current goal depends on, a

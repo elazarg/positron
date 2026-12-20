@@ -1,0 +1,117 @@
+# What the machine can predict about itself
+
+The operating question is “if I do this here, what should I sense next?”
+An action can affect several observations. A second route to the same
+observation might belong to the user. A successful command, an effect
+in the machine and the effect reaching a person are three different claims.
+
+Consider a mouse. A change in the USB report count, movement of the
+pointer in the compositor and actual changed pixels are different kinds
+of evidence. With a touchpad available, losing the mouse need not remove
+pointing or change the selection. The [physical samples](../results/x86-touch/desktop-inputs.json)
+contain reports, taps, view switches and aggregate selections. They omit
+the timing and direction of individual motions, independent frames and
+paired interventions. They cannot teach the full relationship or prove
+what the person saw.
+
+## What changes in the design
+
+Keep the small gate, installed reflexes and the owner of an operation.
+A driver translates a particular device's signals. What should persist
+across driver replacement is the ability to predict and test consequences,
+with the provenance and uncertainty of those predictions. A new attachment
+can invalidate an association even if its command names survive. An old
+prediction cannot authorize a new effect.
+
+* **Use the actual modalities.** Keep samples, events, acknowledgements,
+  queue pressure, marks in memory and changes in a rendered surface in
+  their native forms with sequence, source and scope. A language
+  description is a view of that evidence. It can omit information.
+* **Keep a record of intent.** Preserve the issued operation, the bound
+  target and what was expected to change or remain still. Distinguish
+  a change while idle from a consequence consistent with an issued
+  command. Simultaneous causes can be indistinguishable.
+* **Learn where the uncertainty is.** Start with the firmware contract,
+  version and grants. Learn which effects are reliable together, in what
+  context, the expected delay and what remains possible when a route
+  disappears. Test surprising observations against another source. When
+  sources conflict, retain both and identify the missing measurement.
+* **Separate learning from permission.** Local code must meet device
+  deadlines independently of inquiry. Controlled calibration belongs on
+  disposable surfaces. Predictions can guide the next observation or
+  proposal. They confer no new access and cannot prove publication.
+* **Make the point of view portable.** A local rule, an accelerator and
+  a remote adviser can use the same history of actions and observations.
+  The workspace where the action occurs owns its reconciliation. The
+  hardware hosting a worker is a different object of observation.
+
+There is precedent for asking this question. In [a robot experiment](https://pubmed.ncbi.nlm.nih.gov/17110570/),
+a machine inferred aspects of its structure from motion and adapted its
+behavior after damage. [Predictive representations of state](https://proceedings.neurips.cc/paper_files/paper/2001/hash/1e4d36177d71bbb3558e43af9577d70e-Abstract.html)
+study state in terms of predictions conditional on future actions.
+[Autonomic computing](https://research.ibm.com/publications/unity-experiences-with-a-prototype-autonomic-computing-system)
+has also explored coordinated self-management. Neither anatomy nor the
+physical layout of buses determines how to place a controller. Use
+[task deadlines and shared state](PLACEMENT.md) to evaluate that choice.
+
+## First trial, specified before guest collection
+
+Use the generation 13 POSITRON dashboard in isolated KVM and TCG guests.
+Leave physical inputs, networks and storage out. Restrict the test
+operator to five disposable display controls. Each boot has a different
+ordering, given below. Offer opaque indices to the learner. The fixture
+can select a card, use Tab and set up a starting surface. These are
+external events and must stay outside the operator's action set.
+
+| Physical control | Canonical index |
+|---|---:|
+| Switch between the map and performance | 0 |
+| Put ZERO in NOW | 1 |
+| Put ONE in NOW | 2 |
+| Put ZERO in NEXT | 3 |
+| Put ONE in NEXT | 4 |
+
+The opaque slots map to canonical indices `[2, 4, 0, 1, 3]` for KVM
+and `[3, 0, 4, 2, 1]` for TCG. This is test wiring, independent of the
+accelerator. Record three independently readable binary features of the
+surface, in order view, NOW and NEXT, plus the pin. Compare the view
+and pin with the runtime's report. Retain the change in edit and view
+counters and the action sequence. The learner gets no field names or
+control semantics. A human supplies the feature extractors, goals and
+the assumption that each binary output depends just on that feature
+and the action. A camera here means a QEMU framebuffer read, which
+cannot establish presentation on a physical monitor.
+
+1. **Calibrate.** Try every slot from 000 and 111 with card 2 selected.
+   Learn a separate two-entry transition table per output and the
+   counter changes. Never train on setup, unsolicited changes or missing
+   evidence. Predict the effect of each action on the six remaining
+   starting configurations. Compare with all 30 observed transitions
+   per boot on a different card. Report both exact joint predictions
+   and the fraction covered.
+2. **Act.** For each of those six held-out starts, reach each of the
+   eight goals on the actual dashboard with card 6 selected. Choose a
+   shortest sequence using only the learned changes. Reobserve after
+   each action. Score final pixels, pin, counters, one receipt per
+   command, and excess commands over an oracle with the correct wiring.
+   Compare with a table that remembers only entire calibration states
+   and with a fixed canonical wiring. Recompute comparisons from the
+   held-out transitions, including all six orderings of features
+   in the learner and all 120 actuator permutations in replay.
+3. **Disagree or lose contact.** Apply an external Tab during idle,
+   disconnect the observation link, withhold one framebuffer sample,
+   substitute one earlier frame while counters advance and hide an
+   acknowledgement after the effect. Each disturbance has a separate
+   witness. Require an unsolicited change to remain unclaimed, an
+   outstanding effect to wait for agreement and no extra dispatch to
+   cure an ambiguous outcome. On rebinding, require fresh calibration
+   before investing a prediction with a new meaning. Compare identical
+   incomplete observations from different causes. Correctly withholding
+   a diagnosis counts here.
+
+The test can falsify a small compositional model. A fixed driver that
+knows the true wiring should do just as well on stable hardware from
+the first action. Deliberately hiding the binding tests adaptability.
+It says nothing about whether real firmware changes this way, or
+whether a neural network would help. A full trial of input loss would
+also need an independently observed input path and a live alternative.

@@ -1109,6 +1109,17 @@ are observations that can change or be missing. Discovery initially
 matches offers to understood contracts. Inferring an unfamiliar API and
 interpreting free text are separate research questions.
 
+**What does the operator know about its own machine?** A [working
+hypothesis](bench/operator/BODY.md) is to learn the consequences of
+operations across native signals. Keep issued actions, predictions,
+invariants, mismatches and independent observations with the workspace.
+Firmware fixes the commands and their permitted ranges. A command
+receipt can agree with device state while the display still differs.
+The controller must represent this disagreement. It can still use a
+driver, run a bounded local loop and delegate reasoning elsewhere.
+Its own experience must survive an adviser change. Knowledge of the
+machine supplies no evidence of the user's intent or a new grant.
+
 **How many controllers?** [Decision placement](bench/operator/PLACEMENT.md)
 depends on which observations and grants a task needs and when it needs
 them. A device interface can change slowly even while the queue and its
