@@ -395,9 +395,37 @@ cases use eight facts. A changed head, lost claim reply, missing result,
 read-only offer, stale ticket and conflicting readback have additional
 [offline checks](../../tests/test_x86_note.py).
 
+### Two notebook runs with recorded observations
+
+Two fresh boots at `dab43ca` used the same original receiver and notebook
+image as the first two rows above. Each used disposable credentials, a
+separate temporary folder and synthetic keys. Both recordings retain
+119 frame readings, four refusals and eight revision states. The link
+counters stayed fixed during the disconnected minute. Each store logged
+one publication, a disconnect before directory sync and one readback.
+Reopening the folder found one copy with the requested digest. All eleven
+checks passed on the live result and again from each saved file. Neither
+run retried a transport operation.
+
+| Original receiver | Disconnected (ms) | First to last edit (ms) | Samples | Longest window (ms) | Draw p95 (µs) | Max (µs) |
+|---|---:|---:|---:|---:|---:|---:|
+| [KVM](workspace/note-dab43ca/kvm.json) | 62,072 | 61,503 | 62 | 1,002 | 129 | 185 |
+| [TCG](workspace/note-dab43ca/tcg.json) | 62,077 | 60,778 | 61 | 1,009 | 354 | 430 |
+
+These two runs used the same host, with some overlap. The timings
+describe the recorded attempts. They do not estimate accelerator speed
+or independent failure rates. The preloaded receiver has no corresponding
+recording with the new observations.
+
+```sh
+for accel in kvm tcg; do
+  python3 -m bench.x86_note --verify "bench/results/workspace/note-dab43ca/$accel.json"
+done
+```
+
 ### Repeat the x86 run
 
-The four December archives above retain timings and outcome flags.
+The original four archives above retain timings and outcome flags.
 They lack the per-frame readings, link counters, refused operations
 and storage events needed for a fresh check of those outcomes.
 `--verify` now shows the historical claims under `reported_checks`
@@ -433,7 +461,7 @@ python3 -m bench.x86_note --verify /tmp/note-usb.json
 python3 -m unittest tests.test_x86_note
 ```
 
-One run per combination, zero transport retries. The body was 23,811
+The first four runs recorded zero transport retries. The body was 23,811
 bytes in a 32 KiB bank. The trial adds 273 source lines. The older
 receiver handoff totals 3,950 lines with the current mouse generator
 count. The USB build already uses 3,995, so the experiment reaches

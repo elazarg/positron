@@ -186,29 +186,24 @@ class Service(unittest.IsolatedAsyncioTestCase):
 
 class Evidence(unittest.TestCase):
     @staticmethod
-    def complete_record():
-        row = json.loads((ARCHIVE / "x86-preload-kvm.json").read_bytes())
-        name = "positron-00000001.txt"
-        digest = hashlib.sha256(x86_note.REQUESTED).hexdigest()
-        frames = [dict(note_witness.expected(*state), age="1", value="99")
-                  for state in x86_note.frame_script()]
-        row["witness"] = {
-            "interval_ns": [0, row["offline_ms"] * 1_000_000],
-            "links": [[1, 100, True], [1, 100, True]],
-            "frames": frames,
-            "refusals": [[0, 25, 1], [12, 18, 1], [12, 19, 1], [0, 25, 1]],
-            "statuses": [[0, 1, 0, 0], [0, 4, 0, 1], [1, 5, 1, 1], [1, 6, 1, 1],
-                         [1, 9, 0, 2], [1, 10, 2, 2], [1, 11, 0, 3], [1, 12, 0, 3]],
-            "store": [["put", 1, digest], ["linked", name], ["disconnect", True],
-                      ["directory synced", name], ["read", 1, digest]],
-            "other_store": [],
-            "view": "map",
-            "pin": "2",
-            "outlines": [2],
-            "pad_sha256": hashlib.sha256(b"789").hexdigest(),
-            "reopened": [[name, digest]],
+    def complete_record(accel="kvm"):
+        return json.loads((ARCHIVE / "note-dab43ca" / f"{accel}.json").read_bytes())
+
+    def test_two_recorded_guests_have_complete_replayable_witnesses(self):
+        checks = {
+            "minute", "disconnected", "edits", "latency", "graph", "handoff",
+            "controls", "interrupted", "single_copy", "verified", "dashboard",
         }
-        return row
+        for accel in ("kvm", "tcg"):
+            with self.subTest(accel=accel):
+                row = self.complete_record(accel)
+                old = json.loads((ARCHIVE / f"x86-original-{accel}.json").read_bytes())
+                self.assertEqual(row["receiver"], touch_observer.SOURCE)
+                self.assertEqual(row["platform"], accel)
+                self.assertEqual(row["build"]["sha256"], old["build"]["sha256"])
+                self.assertEqual(row["retries"], 0)
+                self.assertEqual(len(row["witness"]["frames"]), 119)
+                self.assertEqual(x86_note.score(row)["checks"], dict.fromkeys(checks, True))
 
     def test_both_receivers_and_accelerators(self):
         builds = set()
@@ -284,12 +279,12 @@ class Evidence(unittest.TestCase):
         self.assertTrue(all(x86_note.score(full)["checks"].values()))
         for key, damage in [
             ("minute", lambda w: w["interval_ns"].__setitem__(1, 100)),
-            ("disconnected", lambda w: w["links"][1].__setitem__(1, 101)),
+            ("disconnected", lambda w: w["links"][1].__setitem__(1, w["links"][0][1] + 1)),
             ("edits", lambda w: w["frames"][76].update(caret="wrong")),
             ("edits", lambda w: w["frames"].pop()),
             ("edits", lambda w: w["frames"][5].update(text="wrong")),
             ("edits", lambda w: w["frames"][5].update(age="2000")),
-            ("handoff", lambda w: w["statuses"][3].__setitem__(1, 5)),
+            ("handoff", lambda w: w["statuses"][3].__setitem__(1, w["statuses"][2][1])),
             ("controls", lambda w: w["refusals"].pop()),
             ("interrupted", lambda w: w["store"].reverse()),
             ("single_copy", lambda w: w["store"][-1].__setitem__(2, "wrong")),
