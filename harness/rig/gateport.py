@@ -133,7 +133,7 @@ class GatePortRig(Rig):
             self.name = "gateport-serial"
         self._machine: Machine | None = None
         self._sock: _Wire | None = None
-        self._workdir: str | None = self.cfg.workdir
+        self._scratch: tempfile.TemporaryDirectory[str] | None = None
         self._dec = FrameDecoder()
         self._events: list[Event] = []
         self._tag = 0
@@ -168,13 +168,18 @@ class GatePortRig(Rig):
         rig.hello()
         return rig
 
+    def _workdir(self, prefix: str) -> str:
+        if self.cfg.workdir:
+            return self.cfg.workdir
+        if self._scratch is None:
+            self._scratch = tempfile.TemporaryDirectory(prefix=prefix)
+        return self._scratch.name
+
     @property
     def machine(self) -> Machine:
         if self.cfg.serial_path is not None:
             raise RigClosed("a physical serial gate has no host-managed QEMU machine")
         if self._machine is None:
-            workdir = self.cfg.workdir or tempfile.mkdtemp(prefix="positron-gate-")
-            self._workdir = workdir
             kernel = self.cfg.kernel or self.cfg.machine.kernel or _default_gate()
             mcfg = MachineConfig(
                 machine=self.cfg.machine.machine,
@@ -190,7 +195,7 @@ class GatePortRig(Rig):
                 serial="socket",
                 paused=True,
             )
-            self._machine = Machine(mcfg, workdir)
+            self._machine = Machine(mcfg, self._workdir("positron-gate-"))
             self._machine.start()
         return self._machine
 
@@ -242,8 +247,8 @@ class GatePortRig(Rig):
         from .ttywire import SerialWire
 
         assert self.cfg.serial_path is not None
-        self._workdir = self.cfg.workdir or tempfile.mkdtemp(prefix="positron-metal-")
-        os.makedirs(self._workdir, exist_ok=True)
+        workdir = self._workdir("positron-metal-")
+        os.makedirs(workdir, exist_ok=True)
         try:
             wire = SerialWire(self.cfg.serial_path, self.cfg.baud)
         except (OSError, ValueError) as exc:
@@ -252,7 +257,7 @@ class GatePortRig(Rig):
             ) from exc
         self._sock = wire
         wire.settimeout(0.05)
-        self._log = open(os.path.join(self._workdir, "port.bin"), "wb")
+        self._log = open(os.path.join(workdir, "port.bin"), "wb")
         frame = self._await_kind(Kind.EVENT, schema.Event.HELLO, self.cfg.timeout)
         f = codec.decode_event(schema.Event.HELLO, frame.body)
         return Hello(
@@ -285,6 +290,8 @@ class GatePortRig(Rig):
     def close(self) -> None:
         try:
             with ExitStack() as cleanup:
+                if self._scratch is not None:
+                    cleanup.callback(self._scratch.cleanup)
                 if self._machine is not None:
                     cleanup.callback(self._machine.stop)
                 if self._log is not None:
@@ -305,6 +312,7 @@ class GatePortRig(Rig):
             self._sock = None
             self._log = None
             self._machine = None
+            self._scratch = None
 
     def __enter__(self) -> "GatePortRig":
         self.hello()

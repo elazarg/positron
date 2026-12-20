@@ -167,6 +167,7 @@ class PuppetRig(Rig):
         })
         self._machine = machine
         self._owns_machine = machine is None
+        self._scratch: tempfile.TemporaryDirectory[str] | None = None
         self._hello: Hello | None = None
         self._dtb: dtblib.Dtb | None = None
         self._state: dict[int, str] = {}
@@ -195,7 +196,10 @@ class PuppetRig(Rig):
     @property
     def machine(self) -> Machine:
         if self._machine is None:
-            workdir = self.cfg.workdir or tempfile.mkdtemp(prefix="positron-puppet-")
+            workdir = self.cfg.workdir
+            if not workdir:
+                self._scratch = tempfile.TemporaryDirectory(prefix="positron-puppet-")
+                workdir = self._scratch.name
             self._machine = Machine(self.cfg.machine, workdir)
             self._owns_machine = True
             self._machine.start()
@@ -206,10 +210,15 @@ class PuppetRig(Rig):
         return self.machine.rsp
 
     def close(self) -> None:
-        if self._machine is not None and self._owns_machine:
-            self._machine.stop()
-        self._machine = None
-        self._hello = None
+        try:
+            if self._machine is not None and self._owns_machine:
+                self._machine.stop()
+        finally:
+            self._machine = None
+            self._hello = None
+            if self._scratch is not None:
+                self._scratch.cleanup()
+                self._scratch = None
 
     def __enter__(self) -> "PuppetRig":
         self.hello()

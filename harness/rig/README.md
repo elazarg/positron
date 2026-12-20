@@ -3,6 +3,9 @@
 Opening a puppet or gate starts its machine and waits for a description.
 If that fails, the rig closes its port and log and stops any QEMU it started.
 An injected machine remains its caller's responsibility.
+With no work directory supplied, scratch logs last until close or failed
+startup. Supply `workdir` to keep the QEMU logs and gate's `port.bin`.
+Normal shell sessions supply a directory under `run/`.
 
 ## Debugger transport
 

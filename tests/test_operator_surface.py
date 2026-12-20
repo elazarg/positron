@@ -643,6 +643,27 @@ class LeasedMachine:
 
 
 class TestFailedHello(unittest.TestCase):
+    def test_rig_scratch_ends_at_close_or_failed_startup(self):
+        from harness.rig import gateport, puppet
+
+        for backend, rig_type, cfg in (
+                (gateport, gateport.GatePortRig, gateport.GatePortConfig(kernel="unused")),
+                (puppet, puppet.PuppetRig, puppet.PuppetConfig())):
+            for fails in (True, False):
+                with self.subTest(backend=backend.__name__, fails=fails), \
+                        mock.patch.object(backend, "Machine") as machine:
+                    rig = rig_type(cfg)
+                    if fails:
+                        machine.return_value.start.side_effect = OSError("cannot start")
+                        with self.assertRaisesRegex(OSError, "cannot start"):
+                            rig.hello()
+                    else:
+                        self.assertIs(rig.machine, machine.return_value)
+                        self.assertTrue(os.path.isdir(machine.call_args.args[1]))
+                        rig.close()
+                    self.assertFalse(os.path.exists(machine.call_args.args[1]))
+                    rig.close()
+
     def test_gate_launch_reaps_qemu_even_when_the_port_disappears(self):
         from harness.rig import gateport
         from harness.verbs.api import RigClosed

@@ -190,6 +190,8 @@ class TestPhysicalGatePort(unittest.TestCase):
             thread.join()
             os.close(master)
             os.close(slave)
+        with open(os.path.join(workdir, "port.bin"), "rb") as log:
+            self.assertIn(hello, log.read())  # explicit paths survive close
 
     def test_keepalive_observes_the_reported_physical_boot_hart(self):
         rig = GatePortRig(GatePortConfig(serial_path="/dev/null", keepalive_s=0.001))
