@@ -30,14 +30,14 @@ import socket
 import tempfile
 import threading
 import time
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass, field, replace
 from typing import Callable, Iterator, Mapping, Protocol
 
 from ..become import WorldDescriptor
 from ..protocol import codec, schema
 from ..protocol.codec import Frame, FrameDecoder, Snapshot
-from ..protocol.schema import Kind, Nak, Priv, RouteKind, Verb
+from ..protocol.schema import Kind, Nak, Priv, Verb
 from ..verbs.api import (
     ALL_VERB_CAPS,
     CAP_RESET,
@@ -196,7 +196,12 @@ class GatePortRig(Rig):
 
     def hello(self) -> Hello:
         if self._hello is None:
-            self._hello = self._boot()
+            try:
+                self._hello = self._boot()
+            except BaseException:
+                # launch() and __enter__ both fail before the caller owns us.
+                self.close()
+                raise
         return self._hello
 
     def _boot(self) -> Hello:
@@ -245,14 +250,10 @@ class GatePortRig(Rig):
             raise RigClosed(
                 f"cannot open serial gate at {self.cfg.serial_path}: {exc}"
             ) from exc
-        wire.settimeout(0.05)
         self._sock = wire
-        try:
-            self._log = open(os.path.join(self._workdir, "port.bin"), "wb")
-            frame = self._await_kind(Kind.EVENT, schema.Event.HELLO, self.cfg.timeout)
-        except BaseException:
-            self.close()
-            raise
+        wire.settimeout(0.05)
+        self._log = open(os.path.join(self._workdir, "port.bin"), "wb")
+        frame = self._await_kind(Kind.EVENT, schema.Event.HELLO, self.cfg.timeout)
         f = codec.decode_event(schema.Event.HELLO, frame.body)
         return Hello(
             proto_ver=f["proto_ver"], gate_ver=f["gate_ver"], nharts=f["nharts"],
@@ -282,8 +283,17 @@ class GatePortRig(Rig):
         return self.hello()
 
     def close(self) -> None:
-        if self._sock is not None:
-            try:
+        try:
+            with ExitStack() as cleanup:
+                if self._machine is not None:
+                    cleanup.callback(self._machine.stop)
+                if self._log is not None:
+                    cleanup.callback(self._log.close)
+                if self._sock is None:
+                    return
+                cleanup.callback(self._sock.close)
+                if self._hello is None:
+                    return
                 # Ingest bytes already waiting in the host socket before it is
                 # closed. An installed transcript sink observes these even when
                 # the operator never issued a final `events` command.
@@ -291,14 +301,9 @@ class GatePortRig(Rig):
                     self._pump(0.0)
                 except RigClosed:
                     pass
-                self._sock.close()
-            finally:
-                self._sock = None
-        if self._log is not None:
-            self._log.close()
+        finally:
+            self._sock = None
             self._log = None
-        if self._machine is not None:
-            self._machine.stop()
             self._machine = None
 
     def __enter__(self) -> "GatePortRig":

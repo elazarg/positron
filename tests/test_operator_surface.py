@@ -642,6 +642,39 @@ class LeasedMachine:
         return True
 
 
+class TestFailedHello(unittest.TestCase):
+    def test_gate_launch_reaps_qemu_even_when_the_port_disappears(self):
+        from harness.rig import gateport
+        from harness.verbs.api import RigClosed
+
+        log = io.BytesIO()
+        with mock.patch.object(gateport, "Machine") as machine, \
+                mock.patch.object(gateport.socket, "socket") as wire, \
+                mock.patch.object(gateport, "open", return_value=log, create=True):
+            machine.return_value.workdir = "unused"
+            wire.return_value.recv.return_value = b""
+            with self.assertRaisesRegex(RigClosed, "end of stream"):
+                gateport.GatePortRig.launch(
+                    gateport.GatePortConfig(workdir="unused", kernel="unused"))
+        wire.return_value.close.assert_called_once()
+        machine.return_value.stop.assert_called_once()
+        self.assertTrue(log.closed)
+
+    def test_context_failure_releases_only_owned_puppets(self):
+        from harness.rig import puppet
+
+        with mock.patch.object(puppet, "Machine") as machine, \
+                mock.patch.object(puppet.PuppetRig, "_find_dtb", side_effect=KeyboardInterrupt):
+            for borrowed in (True, False):
+                rig = puppet.PuppetRig(puppet.PuppetConfig(workdir="unused"),
+                                       machine.return_value if borrowed else None)
+                with self.assertRaises(KeyboardInterrupt):
+                    with rig:
+                        self.fail("failed hello entered the body")
+                self.assertIsNone(rig._machine)
+                self.assertEqual(machine.return_value.stop.call_count, int(not borrowed))
+
+
 class TestTheOperatorLease(unittest.TestCase):
     """REVIEW.md §2: "Specify whether an idle session holds a lease. Count
     renewals and test operator loss independently of quiet human input."

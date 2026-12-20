@@ -59,7 +59,7 @@ from typing import Iterator, Mapping
 from .. import dtb as dtblib
 from ..protocol import schema
 from ..protocol.codec import Snapshot
-from ..protocol.schema import Nak, Priv, SNAPSHOT_CSRS, XREGS
+from ..protocol.schema import Nak, Priv, SNAPSHOT_CSRS
 from ..verbs.api import (
     RigClosed,
     CAP_PARK,
@@ -197,6 +197,7 @@ class PuppetRig(Rig):
         if self._machine is None:
             workdir = self.cfg.workdir or tempfile.mkdtemp(prefix="positron-puppet-")
             self._machine = Machine(self.cfg.machine, workdir)
+            self._owns_machine = True
             self._machine.start()
         return self._machine
 
@@ -221,7 +222,12 @@ class PuppetRig(Rig):
 
     def hello(self) -> Hello:
         if self._hello is None:
-            self._hello = self._boot()
+            try:
+                self._hello = self._boot()
+            except BaseException:
+                # launch() and __enter__ both fail before the caller owns us.
+                self.close()
+                raise
         return self._hello
 
     def reset(self) -> Hello:
@@ -238,7 +244,7 @@ class PuppetRig(Rig):
         return self.hello()
 
     def _boot(self) -> Hello:
-        m = self.machine  # starts QEMU, paused at the reset vector
+        _ = self.machine  # starts QEMU, paused at the reset vector
         dtb_addr, dtb_blob = self._find_dtb()
         self._dtb = dtblib.Dtb.parse(dtb_blob)
 
@@ -292,6 +298,8 @@ class PuppetRig(Rig):
             magic, total = struct.unpack(">II", header)
             if magic == FDT_MAGIC and 64 <= total <= (1 << 20):
                 return addr, self.rsp.read_mem(addr, total)
+        except RspTimeout:
+            raise
         except (RspError, struct.error, IndexError):
             pass
 
@@ -361,9 +369,10 @@ class PuppetRig(Rig):
             # telling us or the client is a reply behind, and in both cases the next
             # verb would fail for a reason that has nothing to do with the verb.
             # `resync` is the documented escape and this is its caller: interrupt
-            # again, swallow whatever is on the wire, and continue from a known
-            # stopped state rather than from a guess.
+            # again and insist on evidence of a stop before doing anything.
             stop = self.rsp.resync(timeout=2.0)
+            if stop is None:
+                raise RspTimeout("no stop reply after two interrupts")
         return stop
 
     def _resume(self, harts: list[int], what: str = "a verb") -> None:
@@ -730,15 +739,13 @@ class PuppetRig(Rig):
     def _snapshot(self, hart: int) -> Snapshot:
         self.rsp.select_hart(hart)
         core = self.rsp.read_all()
-        x = tuple(core[i] if i < len(core) else 0 for i in range(32))
+        if len(core) < 32:
+            raise RspError(f"incomplete core registers ({len(core)} of 32)")
+        x = tuple(core[:32])
         pc = core[32] if len(core) > 32 else self.rsp.read_reg(self.rsp.regnum("pc"))
         priv = self.rsp.read_reg_named("priv") if self.rsp.has_reg("priv") else int(Priv.M)
-        csrs = {}
-        for name in SNAPSHOT_CSRS:
-            try:
-                csrs[name] = self.rsp.read_reg_named(name) if self.rsp.has_reg(name) else 0
-            except RspError:
-                csrs[name] = 0
+        csrs = {name: self.rsp.read_reg_named(name) for name in SNAPSHOT_CSRS
+                if self.rsp.has_reg(name)}
         return Snapshot(x=x, pc=pc, priv=priv & 3, csrs=csrs)
 
     # -- what the operator should know about this backend ------------------
@@ -746,7 +753,7 @@ class PuppetRig(Rig):
     def describe(self) -> str:
         lines = [f"backend {self.name}",
                  f"  capabilities : {', '.join(sorted(self.capabilities))}",
-                 f"  refused      : route, tick",
+                 "  refused      : route, tick",
                  f"  reserved     : 0x{self.reserved_addr:x} + 0x{RESERVED_LEN:x} "
                  f"(park stub 0x{self.park_stub_addr:x}, trap catcher 0x{self.trap_catch_addr:x})"]
         lines += [f"  deviation    : {d}" for d in DEVIATIONS]

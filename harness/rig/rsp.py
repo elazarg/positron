@@ -72,7 +72,9 @@ byte received in the running state into `vm_stop(PAUSED)` and consumes it, so a
 `$m...#` sent to a running machine gets no reply *and* silently pauses it.
 Only the bare 0x03 is safe.  `RspClient` therefore refuses commands between
 `cont()` and the stop reply (`RspBusy`) rather than wedging; `resync()` is the
-documented escape hatch.
+documented escape hatch for an asynchronous stop. Ordinary command replies
+carry no request id. Losing one ends the connection, since a later packet
+could otherwise be mistaken for the answer to a different request.
 
 Stop replies observed (`T` packets, no `core:` key, no register values):
   * initial state:          `T05thread:p01.01;`   signal 5 (SIGTRAP)
@@ -441,13 +443,26 @@ class RspClient:
         later chunking decision depends on), then the target description, then
         the thread list, then `?` for the current stop state.
         """
-        self.sock = socket.create_connection((self.host, self.port), timeout=self.timeout)
-        self.sock.settimeout(self.timeout)
+        if self.sock is not None:
+            raise RspError("already connected")
+        self.packet_size = 0x400
+        self.xml.clear()
+        self.regs_by_name.clear()
+        self.regs_by_num.clear()
+        self.reg_order.clear()
+        self._threads.clear()
+        self.last_stop = None
+        self._has_x = None
         self._buf.clear()
         self._stops.clear()
         self._selected.clear()
         self._running = False
-        self._handshake()
+        self.sock = socket.create_connection((self.host, self.port), timeout=self.timeout)
+        try:
+            self._handshake()
+        except BaseException:
+            self._disconnect()
+            raise
 
     def close(self) -> None:
         """Detach and drop the socket.  Idempotent."""
@@ -457,6 +472,14 @@ class RspClient:
             self.sock.sendall(frame(b"D"))
         except OSError:
             pass
+        self._disconnect()
+
+    def _disconnect(self) -> None:
+        """Discard an untrusted stream without sending another command."""
+        self._running = False
+        self._selected.clear()
+        if self.sock is None:
+            return
         try:
             self.sock.close()
         except OSError:
@@ -497,6 +520,8 @@ class RspClient:
         try:
             self.last_stop = parse_stop_reply(self.cmd(b"?"))
         except RspError:
+            if self.sock is None:
+                raise
             self.last_stop = None
 
     # -- framing -----------------------------------------------------------
@@ -560,22 +585,25 @@ class RspClient:
             return rle_decode(payload)
         raise RspError("too many corrupt packets from the stub")
 
-    def _send_packet(self, payload: bytes, expect_ack: bool = True) -> None:
+    def _send_packet(self, payload: bytes, deadline: float, expect_ack: bool) -> None:
         """Transmit one packet, retransmitting while the stub NAKs."""
         pkt = frame(payload)
         s = self._sock()
         for _ in range(_MAX_RETRIES):
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise RspTimeout("deadline expired")
+            s.settimeout(remaining)
             s.sendall(pkt)
             if not expect_ack:
                 return
-            ack = self._read_ack()
+            ack = self._read_ack(deadline)
             if ack == b"+":
                 return
             log.warning("stub NAKed %r, retransmitting", payload[:32])
         raise RspError(f"stub kept NAKing {payload[:32]!r}")
 
-    def _read_ack(self) -> bytes:
-        deadline = time.monotonic() + self.timeout
+    def _read_ack(self, deadline: float) -> bytes:
         while True:
             while not self._buf:
                 self._fill(deadline)
@@ -621,6 +649,25 @@ class RspClient:
                 continue
             return payload
 
+    def _exchange(self, payload: bytes, *, expect_ack: bool = True,
+                  resume: bool = False) -> bytes:
+        # Only evaluate E xx or "unsupported" *after* a complete reply. Such
+        # replies keep framing intact. An interrupted exchange, even Ctrl-C
+        # between an ack and the response, leaves untagged bytes in flight.
+        deadline = time.monotonic() + self.timeout
+        try:
+            self._send_packet(payload, deadline, expect_ack)
+            if resume:
+                self._running = True
+                return b""
+            return self._recv_reply(deadline)
+        except socket.timeout as exc:
+            self._disconnect()
+            raise RspTimeout("send timed out") from exc
+        except BaseException:
+            self._disconnect()
+            raise
+
     def cmd(self, payload: bytes, expect_ack: bool = True) -> bytes:
         """Send one packet and return its reply payload.
 
@@ -633,8 +680,7 @@ class RspClient:
             raise RspBusy(
                 f"cannot send {payload[:16]!r} while the machine is running; "
                 "park it first (interrupt + wait_stop) or call resync()")
-        self._send_packet(payload, expect_ack=expect_ack)
-        reply = self._recv_reply()
+        reply = self._exchange(payload, expect_ack=expect_ack)
         if reply == b"":
             raise RspUnsupported(f"stub does not implement {payload[:24]!r}")
         _raise_if_error(reply, payload)
@@ -644,24 +690,17 @@ class RspClient:
         """Like `cmd`, but hands back `E xx` and the empty reply untouched."""
         if self._running:
             raise RspBusy(f"cannot send {payload[:16]!r} while running")
-        self._send_packet(payload)
-        return self._recv_reply()
+        return self._exchange(payload)
 
     def resync(self, timeout: float = 2.0) -> StopReply | None:
         """Force the client and the stub back into a known stopped state.
 
         For the case where a `wait_stop` timed out but the machine really did
-        stop (or really is still running): interrupt, swallow whatever is on
-        the wire, and declare the machine parked.
+        stop (or really is still running), interrupt once more. Only a stop
+        reply permits another command. A second timeout leaves us waiting.
         """
-        try:
-            self._sock().sendall(b"\x03")
-        except OSError:
-            pass
-        self._running = True
+        self.interrupt()
         stop = self.wait_stop(timeout)
-        self._running = False
-        self._buf.clear()
         self._selected.clear()
         return stop
 
@@ -765,9 +804,9 @@ class RspClient:
             try:
                 self.cmd(b"X0,0:")
                 self._has_x = True
-            except RspUnsupported:
-                self._has_x = False
             except RspError:
+                if self.sock is None:
+                    raise
                 self._has_x = False
         return self._has_x
 
@@ -839,15 +878,19 @@ class RspClient:
         result is as long as the reply allows — never padded with fictions.
         """
         reply = self.cmd(b"g")
-        blob = bytes.fromhex(reply.replace(b"x", b"0").decode("ascii"))
-        if b"x" in reply:
-            log.warning("stub reported unavailable registers in 'g'")
+        if b"x" in reply or b"X" in reply:
+            raise RspError("unavailable registers in 'g'")
+        if len(reply) % 2 or not all(c in _HEXDIGITS for c in reply):
+            raise RspError("invalid register data in 'g'")
+        blob = bytes.fromhex(reply.decode("ascii"))
         out: list[int] = []
         off = 0
         for info in self.reg_order:
             nbytes = (info.bitsize + 7) // 8
-            if off + nbytes > len(blob):
+            if off == len(blob):
                 break
+            if off + nbytes > len(blob):
+                raise RspError(f"truncated register {info.name} in 'g'")
             out.append(int.from_bytes(blob[off:off + nbytes], "little"))
             off += nbytes
         return out
@@ -866,14 +909,12 @@ class RspClient:
         others, so waiting here would serialise the whole workshop.
         """
         payload = b"vCont;c" + (b":" + thread.encode("ascii") if thread else b"")
-        self._send_packet(payload)
-        self._running = True
+        self._exchange(payload, resume=True)
 
     def step(self, thread: str | None = None) -> None:
         """`vCont;s[:thread]` — single instruction, still asynchronous."""
         payload = b"vCont;s" + (b":" + thread.encode("ascii") if thread else b"")
-        self._send_packet(payload)
-        self._running = True
+        self._exchange(payload, resume=True)
 
     def interrupt(self) -> None:
         """Send a bare 0x03.

@@ -18,13 +18,14 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest import mock
 
 from harness.rig.rsp import (
     RspBusy,
     RspClient,
     RspError,
+    RspTimeout,
     RspUnsupported,
-    StopReply,
     checksum,
     escape_binary,
     frame,
@@ -439,11 +440,12 @@ class FakeStubTest(unittest.TestCase):
         self.assertEqual(c.read_mem(0x1000, 0x20), b"\x00" * 32)
 
     def test_error_reply_raises(self):
-        c, _ = self._client({b"m0,8": b"E14"})
+        c, _ = self._client({b"m0,8": b"E14", b"m1,1": b"aa"})
         with self.assertRaises(RspError) as ctx:
             c.read_mem(0, 8)
         self.assertNotIsInstance(ctx.exception, RspUnsupported)
         self.assertIn("14", str(ctx.exception))
+        self.assertEqual(c.read_mem(1, 1), b"\xaa")
 
     def test_empty_reply_is_unsupported_not_error(self):
         c, _ = self._client()
@@ -515,6 +517,14 @@ class FakeStubTest(unittest.TestCase):
         c, _ = self._client({b"g": b"01" + b"00" * 7 + b"02" + b"00" * 7})
         self.assertEqual(c.read_all(), [1, 2])
 
+    def test_unavailable_and_partial_registers_never_become_zeros(self):
+        for bad, reason in ((b"xx" * 8, "unavailable"), (b"XX" * 8, "unavailable"),
+                            (b"1234", "truncated"), (b"abc", "invalid")):
+            with self.subTest(bad=bad):
+                c, _ = self._client({b"g": b"00" * 8 + bad})
+                with self.assertRaisesRegex(RspError, reason):
+                    c.read_all()
+
     def test_write_reg_uses_the_declared_bitsize(self):
         c, stub = self._client({b"P20=0000008000000000": b"OK"})
         c.write_reg(32, 0x80000000)
@@ -544,6 +554,58 @@ class FakeStubTest(unittest.TestCase):
         c, _ = self._client()
         with self.assertRaises(RspError):
             c.regnum("mcause")
+
+
+class InterruptedExchange(unittest.TestCase):
+    def _pair(self):
+        c = RspClient("unused", 0, timeout=0.025)
+        c.sock, peer = socket.socketpair()
+        peer.settimeout(1.0)
+        self.addCleanup(peer.close)
+        self.addCleanup(c.close)
+        return c, peer
+
+    def test_incomplete_replies_end_the_untagged_stream(self):
+        for request, start, call in (
+            (b"m1000,1", b"+", lambda c: c.read_mem(0x1000, 1)),
+            (b"m1000,1", b"+$aa#", lambda c: c.cmd_raw(b"m1000,1")),
+            (b"vCont;c", b"", lambda c: c.cont()),
+            (b"X0,0:", b"+", lambda c: c.write_mem(0x1000, b"A")),
+        ):
+            with self.subTest(request=request, start=start):
+                c, peer = self._pair()
+                peer.sendall(start)
+                with self.assertRaises(RspTimeout):
+                    call(c)
+                self.assertIsNone(c.sock)
+                with self.assertRaisesRegex(RspError, "not connected"):
+                    c.read_mem(0x2000, 1)
+                # No next command, fallback write, or implicit detach.
+                self.assertEqual(peer.recv(4096), frame(request))
+                self.assertEqual(peer.recv(4096), b"")
+
+    def test_stop_poll_timeout_preserves_the_partial_packet(self):
+        c, peer = self._pair()
+        stop = frame(b"T05thread:p01.01;")
+        peer.sendall(b"+" + stop[:5])
+        c.cont()
+        self.assertIsNone(c.wait_stop(c.timeout))
+        self.assertIsNone(c.resync(c.timeout))
+        with self.assertRaises(RspBusy):
+            c.read_mem(0x2000, 1)
+        peer.sendall(stop[5:])
+        self.assertEqual(c.wait_stop(1.0).signal, 5)
+        self.assertFalse(c.running)
+
+    def test_lost_initial_stop_does_not_complete_a_handshake(self):
+        c, peer = self._pair()
+        sock, c.sock = c.sock, None
+        peer.sendall(b"+" + frame(b"PacketSize=1000") + b"+" + frame(b"l") + b"+")
+        with mock.patch.object(socket, "create_connection", return_value=sock):
+            with self.assertRaises(RspTimeout):
+                c.connect()
+        self.assertIsNone(c.sock)
+        self.assertEqual(sock.fileno(), -1)
 
 
 # --------------------------------------------------------------------------
@@ -888,6 +950,15 @@ class PuppetOverAStubTest(unittest.TestCase):
         with self.assertRaises(VerbError):
             self.rig.park(0)
 
+    def test_short_core_does_not_supply_fictional_gprs(self):
+        from harness.verbs.api import VerbError
+
+        self.stub.fail = {b"g": b"00" * 8 * 31}
+        with self.assertRaisesRegex(VerbError, "incomplete core"):
+            self.rig.regs(0)
+        self.stub.fail.clear()
+        self.assertEqual(self.rig.regs(0).csrs, {})  # stub declares none
+
     def test_reset_forgets_events_from_the_previous_machine(self):
         from harness.verbs.api import Event
 
@@ -1052,7 +1123,11 @@ class QemuMemoryTest(unittest.TestCase):
         self.assertEqual(self.c.read_mem(self.RAM + 0x8000, len(blob)), blob)
 
     def test_zero_length_write_is_a_no_op(self):
-        self.c.write_mem(self.RAM, b"")
+        self.c.write_mem(self.RAM, b"sentinel")
+        with mock.patch.object(self.c, "cmd", wraps=self.c.cmd) as send:
+            self.c.write_mem(self.RAM, b"")
+            send.assert_not_called()
+        self.assertEqual(self.c.read_mem(self.RAM, 8), b"sentinel")
 
     def test_mmio_is_reachable_like_ram(self):
         # The 16550 at 0x1000_0000; reading LSR must not fault.
