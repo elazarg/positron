@@ -158,6 +158,34 @@ class RunnerTests(unittest.TestCase):
         self.assertIn("ERROR: pt_dies", out)
         self.assertIn("exited with status 7 and left no result", out)
 
+    def test_keep_does_not_reuse_an_old_result_for_a_dead_process(self):
+        result = self.dir / "pt_dies.result.json"
+        result.write_text('{"rows":[]}')
+        code, out, _ = self.run_suite("--keep", str(self.dir), modules=("pt_dies",), serial={})
+        self.assertEqual(code, 1, out)
+        self.assertIn("exited with status 7", out)
+        self.assertFalse(result.exists())
+
+    def test_strict_rejects_an_unexpected_skip_and_accepts_only_the_named_test(self):
+        args = ("--require-complete", "--allow-skip")
+        code, out, _ = self.run_suite(*args, "pt_suite.NeverRuns")
+        self.assertEqual(code, 1, out)
+        self.assertIn("required test skipped: not on this host", out)
+        code, out, _ = self.run_suite(*args, "pt_suite.NeverRuns.test_absent")
+        self.assertEqual(code, 0, out)
+        self.assertIn("platform exception: pt_suite.NeverRuns.test_absent", out)
+
+    def test_strict_rejects_empty_filters_and_empty_modules(self):
+        code, out, _ = self.run_suite("--require-complete", "-k", "absent_name")
+        self.assertEqual(code, 1, out)
+        self.assertIn("no test completed", out)
+        (self.dir / "pt_empty.py").write_text("")
+        code, out, _ = self.run_suite("--require-complete", modules=("pt_suite", "pt_empty"))
+        self.assertEqual(code, 1, out)
+        self.assertIn("empty required test process", out)
+        code, out, _ = self.run_suite("--require-complete", "-k", "Mixed")
+        self.assertEqual(code, 0, out)
+
     def test_a_module_that_does_not_import_is_an_error(self):
         (self.dir / "pt_typo.py").write_text("import no_such_module_anywhere\n")
         code, out, _ = self.run_suite(modules=("pt_suite", "pt_typo"))

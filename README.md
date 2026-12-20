@@ -670,7 +670,26 @@ runs once and nothing is retried, so a test that fails only beside others is
 a failure until it is given a wider margin or added to that list.
 `--no-qemu` runs the first phase only, `--slowest 20` lists the slowest
 tests, `--keep DIR` keeps each test process's log, and `--serial` runs one test at a time as `python3 -m unittest
-discover -s tests -t .` does. CI uses the serial form.
+discover -s tests -t .` does.
+
+CI builds both guest families, the hosted operator, the Lean model,
+the Linux images and the DOS inputs before the full three-phase run.
+`python3 -m tools.partest --require-complete` rejects empty selections,
+missing worker results and skips. A repeatable `--allow-skip TEST_ID`
+names a single platform exception. On a Linux runner the [workflow](.github/workflows/ci.yml)
+exempts the Windows rename case and the exact previously signed USB
+image. CI has no personal signing key. The native stager and simulated
+USB selector still run. The runner reports the exact skip names.
+The guest tests also catch incomplete host timing evidence. Inspect
+the original measurements if the host is too slow for a trial.
+
+`python3 -m tools.ci_images` builds each of the four x86 targets twice
+in separate directories. It compares manifests and disk bytes and
+rechecks the EFI files, source digests and live runtime. This checks
+repeatability on one compiler. RV64 has committed image sidecars.
+The CI runner uses a [dated package snapshot](https://snapshot.ubuntu.com/),
+a checked elan archive and the LLVM tools bundled with the pinned Rust
+toolchain. The hosted runner image itself can still change.
 
 The build integration tests compile the current sources twice in a
 temporary workspace. Their emulators read only those outputs. Run

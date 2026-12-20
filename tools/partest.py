@@ -43,6 +43,10 @@ SERIAL = {
         "gives the machine 10 s of host time to trap before the worker is "
         "woken; failed twice in eight full runs on a loaded host and in none "
         "of 18 runs six at a time, so the cause is not established",
+    "tests.test_specialization.TestTunedImage":
+        "rebuilds shared Linux inputs also used by the M2 and specialization trials",
+    "tests.test_operator_e3.LiveTests":
+        "uses the same bounded host sampling interval as the E0 trial",
     "tests.test_operator_e0.LiveTests":
         "scores a 5 ms p95 latency budget in host time; failed one term and "
         "declared its fixture invalid beside two other emulators",
@@ -146,6 +150,8 @@ def _run_unit(unit, names, env, workdir, patterns, exclude=()):
     spec = workdir / f"{safe}.spec.json"
     out = workdir / f"{safe}.result.json"
     log = workdir / f"{safe}.log"
+    # A crash must not inherit a passing result from an earlier --keep run.
+    out.unlink(missing_ok=True)
     spec.write_text(json.dumps({"names": names, "out": str(out), "patterns": patterns,
                                 "exclude": list(exclude)}))
     began = time.monotonic()
@@ -155,7 +161,14 @@ def _run_unit(unit, names, env, workdir, patterns, exclude=()):
     seconds = time.monotonic() - began
     try:
         rows = json.loads(out.read_text())["rows"]
-    except (OSError, ValueError, KeyError):
+        if code or not isinstance(rows, list) or any(
+            not isinstance(row, dict) or not isinstance(row.get("id"), str)
+            or row.get("outcome") not in ("ok", "error", "fail", "skip")
+            or not isinstance(row.get("detail"), str)
+            or type(row.get("seconds")) not in (float, int) for row in rows
+        ):
+            raise ValueError("Incomplete test result")
+    except (OSError, TypeError, ValueError, KeyError):
         tail = log.read_text(errors="replace")[-2000:]
         rows = [{"id": unit, "outcome": "error", "seconds": seconds,
                  "detail": f"the test process exited with status {code} and left no result\n{tail}"}]
@@ -223,10 +236,16 @@ def main(argv=None, modules=None, serial=None):
                         help="run only tests whose name matches, as `unittest -k`")
     parser.add_argument("--slowest", type=int, default=0, help="list this many of the slowest tests")
     parser.add_argument("--keep", help="keep the per-process logs in this directory")
+    parser.add_argument("--require-complete", action="store_true",
+                        help="fail on an empty selected suite, an empty required unit or a skipped test")
+    parser.add_argument("--allow-skip", action="append", default=[], metavar="TEST_ID",
+                        help="accept a named platform exception with --require-complete")
     parser.add_argument("-v", "--verbose", action="store_true", help="print each process as it finishes")
     args = parser.parse_args(argv)
     if args.child:
         return _child(args.child)
+    if args.allow_skip and not args.require_complete:
+        parser.error("--allow-skip needs --require-complete")
 
     serial = SERIAL if serial is None else serial
     modules = _modules() if modules is None else modules
@@ -238,13 +257,14 @@ def main(argv=None, modules=None, serial=None):
     began = time.monotonic()
 
     with tempfile.TemporaryDirectory(prefix="partest-") as temp:
-        workdir = pathlib.Path(args.keep or temp)
+        workdir = pathlib.Path(args.keep or temp).resolve()
         workdir.mkdir(parents=True, exist_ok=True)
         quiet = {**base, "POSITRON_NO_QEMU": "1"}
         host, host_s = _run_phase("host", [(m, [m]) for m in modules], jobs,
                                   quiet, workdir, patterns, tuple(serial), args.verbose)
         rows = [r for unit in host for r in unit["rows"]]
         skipped = [r["id"] for r in rows if r["outcome"] == "skip"]
+        live = []
         live_s = 0.0
         if skipped and not args.no_qemu:
             # The live phase decides these tests; the host phase only found them.
@@ -259,6 +279,20 @@ def main(argv=None, modules=None, serial=None):
         total_s = time.monotonic() - began
         bad = [r for r in rows if r["outcome"] in ("fail", "error")]
         skips = [r for r in rows if r["outcome"] == "skip"]
+        if args.require_complete:
+            def missing(ident, message):
+                bad.append({"id": ident, "outcome": "error", "detail": message})
+
+            if not any(r["outcome"] == "ok" for r in rows):
+                missing("selection", "no test completed successfully")
+            for unit in (*host, *live, *alone):
+                if not unit["rows"] and (not patterns or unit in live):
+                    missing(unit["unit"], "empty required test process")
+            for row in skips:
+                if row["id"] not in args.allow_skip:
+                    missing(row["id"], "required test skipped: " + row["detail"])
+                else:
+                    print("platform exception: " + row["id"])
         for row in bad:
             print("=" * 70)
             print(f"{row['outcome'].upper()}: {row['id']}")

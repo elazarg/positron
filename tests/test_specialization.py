@@ -1138,10 +1138,11 @@ class TestLiveTrial(unittest.TestCase):
     def test_a_tuned_trial_without_a_command_line_fails_closed(self) -> None:
         from bench.specialization import arms
 
-        if arms.LINUX_TUNED is not None:
-            self.skipTest("the tuned command line has been fixed")
-        with self.assertRaises(ValueError):
-            self.trial("linux-tuned")
+        from unittest import mock
+
+        with mock.patch.dict(arms.LINUX_COMMAND_LINES, {"linux-tuned": None}):
+            with self.assertRaisesRegex(ValueError, "has no command line"):
+                self.trial("linux-tuned")
 
 
 if __name__ == "__main__":

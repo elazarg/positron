@@ -5,46 +5,95 @@ on:
     branches: ['**']
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   tests:
-    # The harness is standard-library Python, so this needs no install step.
-    # Tests that require an emulator skip themselves under POSITRON_NO_QEMU;
-    # the gate job below requires live coverage for the RV64 boot suite.
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
     steps:
-      - uses: actions/checkout@v4
-        # The notebook evidence tests rebuild inputs from earlier commits.
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           fetch-depth: 0
-      - uses: actions/setup-python@v5
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
-          python-version: '3.13'
-      - name: unit tests
+          python-version: '3.13.9'
+      - name: Check both committed guide sizes and recording history
         env:
-          POSITRON_NO_QEMU: '1'
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          python3 -m bench.wifi_handbook --staged
+          if [[ -z "$BASE" || "$BASE" =~ ^0+$ ]]; then BASE=10fd049; fi
+          python3 -m tools.evidence_index --check-immutable "$BASE"
+      - name: Install simulation and native test dependencies
+        run: bash tools/ci_linux.sh suite
+      - name: Use the Rust toolchain and LLVM tools pinned in rust-toolchain.toml
+        run: |
+          rustup show
+          echo "$(rustc --print sysroot)/lib/rustlib/x86_64-unknown-linux-gnu/bin" >> "$GITHUB_PATH"
+      - name: Install the checked Lean launcher
+        run: bash tools/ci_lean.sh
+      - name: Build the pinned Lean model
+        working-directory: formal
+        run: lake build
+      - name: Build verified guest and host inputs
+        run: |
+          command -v llvm-objcopy
+          ./positron build
+          cargo xtask check
+          python3 -m tools.ci_images
+          git diff --exit-code -- '*.json'
+          ./positron world unix --command 'exit 0'
+          python3 - <<'PY'
+          from bench.linux import build
+          from harness.worlds.dos import media
+          build.build()
+          build.build_tuned()
+          for name in ('msdos400.ima', 'ctmouse.zip', 'himemx.zip'):
+              media.fetch(name)
+          PY
+      - name: Test the actual editor through a worker change
+        run: |
+          xvfb-run -a python3 -m bench.worker_change > "$RUNNER_TEMP/continuity.json"
+          cmp "$RUNNER_TEMP/continuity.json" bench/results/workspace/autonomy-v1/continuity.json
+          python3 -m bench.operator.placement --check bench/results/ganglion/placement-v1/replay.json
+      - name: All host, emulator and isolated timing tests
         run: |
           set -o pipefail
-          python -m unittest discover -s tests -t . --verbose 2>&1 | tee "$RUNNER_TEMP/host-tests.log"
-        # The run log remains authoritative if the job fails.
-      - name: report actual suite totals
+          python3 -m tools.partest -j 3 --live-jobs 2 --slowest 12 --require-complete \
+            --allow-skip tests.test_native_world.Native.test_windows_folder_rejects_replacement_and_revision_collision \
+            --allow-skip tests.test_usb_programs.PreloadedBuild.test_all_efi_programs_through_the_native_stager \
+            --keep "$RUNNER_TEMP/suite" 2>&1 | tee "$RUNNER_TEMP/tests.log"
+          git diff --exit-code -- '*.json'
+      - name: Report actual coverage
         if: always()
-        run: grep -E '^(Ran [0-9]+ tests|OK|FAILED)' "$RUNNER_TEMP/host-tests.log" >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          if [[ -f "$RUNNER_TEMP/tests.log" ]]; then
+            grep -E '^(Ran [0-9]+ tests|OK|FAILED|platform exception:|skipped )' "$RUNNER_TEMP/tests.log" >> "$GITHUB_STEP_SUMMARY"
+          fi
 
   x86:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
-          python-version: '3.13'
-      - name: build four EFI images and boot in software emulation
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: '3.13.9'
+      - name: Use the Rust toolchain and LLVM tools pinned in rust-toolchain.toml
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends clang lld qemu-system-x86 ovmf
-          ./positron build gate --platform x86-uefi
-          ./positron build gate --platform x86-link
-          ./positron build gate --platform x86-ble
-          ./positron build gate --platform x86-touch
+          rustup show
+          echo "$(rustc --print sysroot)/lib/rustlib/x86_64-unknown-linux-gnu/bin" >> "$GITHUB_PATH"
+      - name: Build four EFI images and boot in software emulation
+        run: |
+          bash tools/ci_linux.sh efi
+          python3 -m tools.ci_images
+          git diff --exit-code -- '*.json'
           python3 -m bench.x86_touch --accel tcg
           python3 -m bench.touch_handoff --accel tcg
           python3 -m bench.touch_usb --accel tcg
@@ -61,38 +110,26 @@ jobs:
           python3 -m bench.ble_typing --accel tcg
           python3 -m bench.ble_surface --accel tcg
           ./positron bench x86-boot --accel tcg --timeout 45
-      - name: hosted world survives worker and relay replacement
-        # The only place these run against images built from this commit's
-        # source: the development machine has no clang and uses older images.
-        timeout-minutes: 15
-        run: python -m tools.ci_tests tests.test_x86_world_live
-
+      - name: Hosted world survives worker and relay replacement
+        run: python3 -m tools.ci_tests tests.test_x86_world_live
 
   formal:
-    # The M5 mechanism model and its proofs. Toolchain pinned in
-    # formal/lean-toolchain; elan reads it.
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/cache@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
-          path: |
-            ~/.elan
-            formal/.lake
-          key: lean-${{ hashFiles('formal/lean-toolchain', 'formal/lake-manifest.json') }}
-      - name: install elan
-        run: |
-          curl -sSfL https://github.com/leanprover/elan/releases/latest/download/elan-x86_64-unknown-linux-gnu.tar.gz \
-            | tar xz
-          ./elan-init -y --default-toolchain none
-          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-      - name: lake build
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: '3.13.9'
+      - name: Install the checked Lean launcher
+        run: bash tools/ci_lean.sh
+      - name: Build the pinned Lean model
         working-directory: formal
         run: lake build
-      - name: recorded transitions agree with the model
-        # Replays the archived and hand-written transition traces through the
-        # Lean model. Fails on the first disagreement, and on a trace that is
-        # meant to be rejected and is not.
+      - name: Check accepted and rejected recordings
         env:
           POSITRON_NO_QEMU: '1'
         run: |
@@ -100,59 +137,35 @@ jobs:
           python3 -m tools.ci_tests tests.test_conformance.ProjectionTests tests.test_conformance.CheckerTests
 
   gate:
-    # The machine-side stub and the operator's corpus actually compile for
-    # RISC-V, and the built blobs match their committed sidecars.
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
-          python-version: '3.13'
-      - name: rust toolchain
-        # rust-toolchain.toml pins the version, target and components; `rustup
-        # show` is what makes rustup install them. The pin is what makes the
-        # sidecar check below reproducible.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: '3.13.9'
+      - name: Use the Rust toolchain and LLVM tools pinned in rust-toolchain.toml
         run: |
           rustup show
-          cargo install cargo-binutils --locked
-      - name: build
-        run: ./positron build
-      - uses: actions/checkout@v4
+          echo "$(rustc --print sysroot)/lib/rustlib/x86_64-unknown-linux-gnu/bin" >> "$GITHUB_PATH"
+      - name: Install board build and emulator dependencies
+        run: bash tools/ci_linux.sh board
+      - name: Build the RV64 gate and all workloads
+        run: |
+          command -v llvm-objcopy
+          ./positron build
+          cargo xtask check
+          ./positron kloc --stage stage2
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           repository: polarfire-soc/hart-software-services
           ref: c8e60a911688f2359c91ad7601e2422ee68ed1fe
           path: build/tools/hss-source
-      - name: build board gate and inspect its boot payload
+          persist-credentials: false
+      - name: Build board payload and compare every committed sidecar
         run: |
-          sudo apt-get update
-          sudo apt-get install -y libelf-dev libyaml-dev zlib1g-dev libssl-dev
           python3 tools/build_beaglev_fire.py --hss-source build/tools/hss-source
-      - name: sidecars match the built blobs
-        # `./positron build` rewrites every sidecar from what it just built, so
-        # on its own it can only ever agree with itself. The claim in this job's
-        # comment is this diff: a committed sidecar that no longer describes the
-        # source beside it is a published hash nobody can reproduce.
-        run: git diff --exit-code -- '*.json'
-      - name: live ownership regression tests
-        run: |
-          if apt-cache show qemu-system-riscv >/dev/null 2>&1; then
-            sudo apt-get install -y --no-install-recommends qemu-system-riscv
-          else
-            sudo apt-get install -y --no-install-recommends qemu-system-misc
-          fi
-          qemu-system-riscv64 --version
-          cargo xtask check
-          python -m tools.ci_tests tests.test_text_stats
-          python -m tools.ci_tests tests.test_gate_boot
-          python -m tools.ci_tests \
-            tests.test_control_loop.LiveAuthorityTests.test_fenced_journal_survives_rollback_and_handoff \
-            tests.test_control_loop.LiveAuthorityTests.test_two_gates_transfer_after_frame_loss \
-            tests.test_adaptive_servo.TestAdaptiveServo.test_running_guest_recovers_without_port_commands
-      - name: Unpaged exchange and live replacement
-        run: python -m tools.ci_tests tests.test_exchange.ExchangeBootTests tests.test_exchange_console.ConsoleBootTests tests.test_dashboard.DashboardBootTests
-      - name: Unix guest and live provider changes
-        run: |
-          ./positron world unix --command 'exit 0'
-          python -m tools.ci_tests tests.test_unix_world.UnixBootTests
-      - name: gate size budget
-        run: ./positron kloc --stage stage2
+          git diff --exit-code -- '*.json'
