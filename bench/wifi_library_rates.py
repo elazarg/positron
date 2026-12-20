@@ -361,12 +361,21 @@ def rates(record, *, summary=False):
             offset == 0 and record["drop_first"],
         )
         offset = end
+        # service_open through service_close includes the opening card,
+        # every readback, operator pauses and any final unconfirmed request.
+        active = station["elapsed_us"]
+        check(
+            active > 0 and sum(d["commit_us"] for d in deliveries) <= active,
+            "Impossible station lifetime",
+        )
         session = {
             **staging(row, catalog),
             "passed": station["passed"],
             "requested": flow["started"],
             "published": station["service"]["completed"],
             "confirmed": len(deliveries),
+            "active_us": active,
+            "active_Mbps": round(len(deliveries) * book.SIZE * 8 / active, 3),
             "opening_repeats": station["traffic"]["repeated"],
             "interactive": station["interactive"],
             "live_edits": sum("live_edit" in d for d in station["deliveries"]),
@@ -374,6 +383,12 @@ def rates(record, *, summary=False):
         }
         if not summary:
             session["deliveries"] = deliveries
+        if any("after_receipt" in d for d in station["deliveries"]):
+            from bench import wifi_edit
+
+            session["edit_comparison"] = wifi_edit.live_summary(
+                station["deliveries"][: len(deliveries)]
+            )
         session["quiet_intervals_ms"] = idle_intervals(row)
         if "progress_ms" in row:
             session["clock"] = command_clock(row)

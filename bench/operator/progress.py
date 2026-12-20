@@ -55,12 +55,17 @@ def encode(event, at):
     return packet
 
 
-async def deliver(op, data, *, wifi=None, companion=None):
+async def deliver(
+    op, data, *, wifi=None, companion=None, full_sample=False, receiver_check=None
+):
     """Use the current writer. A receipt alone cannot establish screen visibility."""
     retries = op.retries
     context = {"receivers": DASHBOARD_RECEIVERS}
     if companion is not None:
         context["companion"] = companion
+        context["compact"] = not full_sample
+        if not full_sample:
+            context["receiver_check"] = receiver_check
     before = await dashboard.sample(op, None, **context)
     generation = before["generation"]
     card = generation == 13 and wifi is not None
@@ -100,6 +105,8 @@ class Progress:
         if companion is not None and op is None:
             raise ValueError("A companion shares the active operator connection")
         self.companion = companion
+        self.receiver_check = dashboard.ReceiverCheck() if companion else None
+        self.full_sample = False
         self.session = session
         self.op = op
         self.expected = 1
@@ -123,7 +130,14 @@ class Progress:
             wifi["utc"] = record["utc"][11:19]
         if self.op is not None:
             record.update(
-                await deliver(self.op, data, wifi=wifi, companion=self.companion)
+                await deliver(
+                    self.op,
+                    data,
+                    wifi=wifi,
+                    companion=self.companion,
+                    full_sample=self.full_sample,
+                    receiver_check=self.receiver_check,
+                )
             )
         elif self.session is not None:
             # No lab lock or Bluetooth connection while awaiting another activity.

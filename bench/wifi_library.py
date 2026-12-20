@@ -61,11 +61,17 @@ async def deliver(op, writer, state, payload, name, row):
     return after
 
 
-async def exercise(op, identity, payload, interactive, progress, result):
+async def exercise(
+    op, identity, payload, interactive, progress, result, *, compare_edits=False
+):
     initial = await service.open_station(op, result)
     state = result["opened"]
     result["interactive"] = interactive
     deliveries = result["deliveries"] = []
+    if compare_edits:
+        from bench.wifi_edit import Timed
+
+        op = Timed(op)
     writer = Progress(op, companion=identity) if progress else None
     if state["phase"] == service.IDLE:
         await card(op, writer, result, "Wi-Fi link open", "Handbook or reference")
@@ -90,7 +96,18 @@ async def exercise(op, identity, payload, interactive, progress, result):
         # Keep partial observations on a failed or cancelled request.
         row = {}
         deliveries.append(row)
+        if compare_edits:
+            # The link card has already verified the build for this writer.
+            # Reverse the order on successive pairs to balance the titles.
+            writer.full_sample = len(deliveries) % 4 in (1, 0)
+            op.calls.clear()
         state = await deliver(op, writer, state, payload, name, row)
+        if compare_edits and state and "live_edit" in row:
+            receipt = max(i for i, call in enumerate(op.calls) if call[:2] == [0, 53])
+            row["after_receipt"] = {
+                "mode": "full" if writer.full_sample else "compact",
+                "calls": op.calls[receipt + 1 :],
+            }
     await service.close_station(op, "library", initial, result)
     result["book"] = await book.counters(op)
 

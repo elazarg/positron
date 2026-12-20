@@ -9,6 +9,11 @@ and once without. Each run used one association and one slot in RAM.
 Two other tests resumed after more than a minute idle.
 The [hardware measurements](results/WIFI-INIT.md#several-guides-on-one-association)
 separate transfer, receipt readback and dashboard costs.
+The [shorter dashboard checks](#timing-the-dashboard-checks) reduced
+the median wait after a receipt from 5.27 to 3.77 s over 24 deliveries
+on one association. A [full repeat](results/WIFI-INIT.md#full-run-with-the-shorter-checks)
+confirmed all 64 deliveries and updates. The installed receiver and
+station are unchanged.
 
 **The Predator received a [1 MiB handbook](#one-handbook-one-receipt)
 from the ThinkPad over Wi-Fi.** It verified the whole archive before
@@ -195,12 +200,11 @@ recorded cycles with zero retries.
 5. With the page writable the unit recorded no fault. The radio left
    one changed word in the page, at offset 12.
 
-**Next radio task.** Reduce the wait for the next request while keeping
-the dashboard informative. The [full runs](results/WIFI-INIT.md#a-full-run-with-live-dashboard-updates)
-show a median wait of 5.51 s after the receipt with live edits.
-Measure the individual Bluetooth reads and combine related reports
-where possible. Check local input and recovery during an actual
-link interruption.
+**Next radio task.** The [timed calls](results/WIFI-INIT.md#fewer-bluetooth-reads-per-guide)
+put the cost of five diagnostic sample reads at 1.58 s per guide.
+Measure how much an ordinary delivery needs to read back after a
+matching whole-file receipt. Check local input and recovery during
+an actual link interruption.
 The current Bluetooth delivery of signed programs is visible over
 the air. Keep private Wi-Fi keys out of those programs and reports.
 Keep Bluetooth as the control link. Check the radio disable state,
@@ -2134,7 +2138,7 @@ wait for enrollment status 1 and `ready_mhz` 2412.
 
 ```sh
 uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_cache --session "$session" --limit 0 --progress
-uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_pair --session "$session" --handbook --drop-first
+uv run --offline --no-project --with bleak==3.1.0 --with cryptography==46.0.5 python -m bench.wifi_pair --session "$session" --handbook --drop-first
 ```
 
 In a second terminal run these in order. Confirm the stop, cleared
@@ -2216,7 +2220,7 @@ archives before starting the radio. The isolated group helper reads
 the two fixed-size buffers from its pipe. There is no path argument.
 The `uv` examples assume Bleak is cached. If the offline lookup fails,
 check the dependencies once before enrollment with
-`uv run --no-project --with bleak==3.1.0 --with dbus-fast==5.2.0 python -c 'import bleak, dbus_fast'`
+`uv run --no-project --with bleak==3.1.0 --with dbus-fast==5.2.0 --with cryptography==46.0.5 python -c 'import bleak, dbus_fast, cryptography'`
 on the Linux host.
 
 In the owner terminal, check the cache and start the group once.
@@ -2227,7 +2231,7 @@ receipt in the entire group, before application delivery.
 
 ```sh
 uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_cache --session "$session" --limit 0 --progress
-uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_pair --session "$session" --library --drop-first
+uv run --offline --no-project --with bleak==3.1.0 --with cryptography==46.0.5 python -m bench.wifi_pair --session "$session" --library --drop-first
 ```
 
 Use a second terminal for the station. Run these commands separately.
@@ -2342,4 +2346,56 @@ python3 -m unittest tests.test_wifi_library tests.test_wifi_handbook tests.test_
 python3 -m unittest tests.test_wifi_library_records
 python3 -m bench.wifi_load --library --dashboard preload --accel kvm --progress
 python3 -m bench.wifi_load --library --dashboard preload --accel tcg --progress
+```
+
+### Timing the dashboard checks
+
+The [comparison](wifi_edit.py) uses the existing signed station and
+generation 13 dashboard. The controller changes only the reads around
+the display update. For the isolated test, the station has no peer
+binding. The test checks that the loader stays at stage 0, alternates
+the two paths for twelve edits and restores the dashboard. On the
+Predator it also checks translation off before and after the test.
+No Wi-Fi group is needed.
+
+```sh
+python3 -m bench.wifi_edit --dashboard preload --accel kvm
+python3 -m bench.wifi_edit --dashboard preload --accel tcg
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_edit --session "$session"
+```
+
+Each isolated edit reads the receiver identity on both sides. In the
+live test, the [companion writer](../protocols/progress.md#repeated-edits-with-a-companion)
+can reuse the identity it checked on the opening card for the duration
+of that connection. The active station and foreground checks still run
+twice on every edit.
+
+For the live test follow [the library procedure](#several-guides-on-one-association).
+Use the owner command without `--drop-first`. Leave the group open after
+the silent and authorization controls. Send the following in Bash with
+the dashboard in focus. Avoid switching to local typing during timing
+comparisons. The first command uses full, compact, compact and full
+checks in that order for each four guides. The second uses the default
+writer for an entire session. Check both radio stops before continuing.
+
+```sh
+printf 'handbook\nreference\n%.0s' {1..12} |
+  uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_load --session "$session" --library --interactive --progress --compare-edits
+
+printf 'handbook\nreference\n%.0s' {1..32} |
+  uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_load --session "$session" --library --interactive --progress
+```
+
+Stop the owner once all tests are done. Verify erasure, firmware cache
+and reconnection as in the library procedure. The optional
+`after_receipt.calls` array records operation number, page and elapsed
+microseconds for each call after the final receipt. It excludes the
+request and response bodies. The five archive reads and two reports
+come first. A full dashboard edit then takes 19 calls and a subsequent
+compact edit takes 11. The [measurements](results/WIFI-INIT.md#fewer-bluetooth-reads-per-guide)
+separate those intervals from the time spent receiving the payload.
+
+```sh
+python3 -m bench.wifi_rates --summary bench/results/x86-touch/wifi-edit-live.json
+python3 -m unittest tests.test_wifi_edit tests.test_wifi_library tests.test_wifi_library_records
 ```

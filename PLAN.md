@@ -97,14 +97,18 @@ The median transfer took 1.47 s. Three timed commands took a median
 needs the full 29,496-byte station upload.
 The [library](bench/WIFI.md#several-guides-on-one-association) keeps
 the station open for up to 64 independent 1 MiB requests per upload.
-The Predator reached that limit twice, on version 75 without live
+The Predator first reached that limit on version 75 without live
 dashboard edits and on version 76 with edits. Two shorter runs each
 resumed after a minute idle. The [full runs](bench/results/WIFI-INIT.md#a-full-run-with-live-dashboard-updates)
 spent a median 1.97 s and 5.51 s respectively between receipt and
-readiness for the next command. Measure and reduce the separate
-Bluetooth readbacks and dashboard update time. Keep the check that
-both laptops agree on each receipt. Measure cold starts and missed
-beacons and confirm opening retries with the revised ThinkPad owner. Check
+readiness for the next command. The [controller comparison](bench/results/WIFI-INIT.md#fewer-bluetooth-reads-per-guide)
+cut that wait with live edits from 5.27 to 3.77 s on the same
+association. The five archive samples still take 1.58 s. Separate
+diagnostic sampling from ordinary delivery and measure both paths.
+Keep the check that both laptops agree on each receipt. The revised
+ThinkPad owner repeated an opening reply during a [64-guide run](bench/results/WIFI-INIT.md#full-run-with-the-shorter-checks)
+with live edits and one publication per request. Measure cold starts,
+investigate the earlier missed beacons and check
 recovery after a real disconnect and sustained bidirectional delivery
 of incompressible data.
 Radio startup, verification, calibration and reset still run per trial.

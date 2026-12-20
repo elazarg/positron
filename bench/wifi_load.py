@@ -269,7 +269,16 @@ async def stop_loader(op, idle):
 
 
 async def observe(
-    tmp, op, key, platform, bare=False, mode=None, *, interactive=False, progress=False
+    tmp,
+    op,
+    key,
+    platform,
+    bare=False,
+    mode=None,
+    *,
+    interactive=False,
+    progress=False,
+    compare_edits=False,
 ):
     if mode in join.SERVICES:
         await service.require_receiver(op)
@@ -307,6 +316,7 @@ async def observe(
             mode,
             interactive=interactive,
             progress=progress,
+            compare_edits=compare_edits,
         )
     except Unfinished as error:
         error.partial["calibration"] = calibration
@@ -327,7 +337,16 @@ def dashboard_changes(before, after, station):
 
 
 async def cycle(
-    tmp, op, key, platform, bare, mode, *, interactive=False, progress=False
+    tmp,
+    op,
+    key,
+    platform,
+    bare,
+    mode,
+    *,
+    interactive=False,
+    progress=False,
+    compare_edits=False,
 ):
     physical = platform == "physical"
     runtime = mode in programs.RUNTIME
@@ -369,6 +388,7 @@ async def cycle(
         elif mode == "library":
             run_station = functools.partial(
                 wifi_library.exercise,
+                compare_edits=compare_edits,
                 identity=identity,
                 payload=wifi_library.catalog() if physical else None,
                 interactive=interactive,
@@ -496,6 +516,11 @@ async def run(args):
     args.off = False
     mode = getattr(args, "mode", None)
     interactive = getattr(args, "interactive", False)
+    compare = getattr(args, "compare_edits", False)
+    check(
+        not compare or (args.progress and mode == "library" and interactive),
+        "Edit comparison needs --library --interactive --progress",
+    )
     check(
         not interactive or (mode in ("resident", "library") and args.session),
         "Interactive mode needs --resident or --library and a physical session",
@@ -512,6 +537,7 @@ async def run(args):
                 mode,
                 interactive=interactive,
                 progress=args.progress,
+                compare_edits=compare,
             )
         progress = Progress(op)
 
@@ -536,6 +562,7 @@ async def run(args):
                 mode,
                 interactive=interactive,
                 progress=args.progress,
+                compare_edits=compare,
             )
         except Exception:
             try:

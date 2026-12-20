@@ -165,14 +165,23 @@ The boot path uses 3,995 of 4,000 lines. The largest
 experimental handoff measures 6,710 lines including the library station.
 
 The Predator can now request [different 1 MiB guides on one Wi-Fi link](bench/WIFI.md#several-guides-on-one-association).
-The two laptops confirmed **64 consecutive deliveries twice**. Each
+The [latest comparison](bench/results/WIFI-INIT.md#fewer-bluetooth-reads-per-guide)
+cut Bluetooth calls after each receipt from **26 to 18**. Across
+24 guides on the same connection, the median wait from request to
+next prompt fell from 7.38 to 5.93 s. Both paths updated the live
+dashboard and checked the same five samples of each guide. The
+[64-guide repeat](bench/results/WIFI-INIT.md#full-run-with-the-shorter-checks)
+confirmed every delivery at 1.38 Mbit/s over the station's lifetime.
+A follow-up request took a median 5.83 s through the dashboard update.
+
+In the first series the laptops confirmed **64 consecutive deliveries twice**. Each
 run needed one station upload, calibration and association. The
 Predator keeps one guide in RAM at a time. Two other runs resumed
-after a minute idle. Across [all attempts](bench/results/WIFI-INIT.md#several-guides-on-one-association)
+after a minute idle. Across [that series](bench/results/WIFI-INIT.md#several-guides-on-one-association)
 the laptops confirmed 280 of 283 requests. Two starts missed the
 group beacon before any request.
 
-The first receipt took 47.68 s from launch without live dashboard edits
+In those two runs the first receipt took 47.68 s from launch without live dashboard edits
 and 61.28 s with them. A follow-up guide took about 1.4 s to verify
 in both full runs. Including all Bluetooth checks, the median wait
 for the next prompt was 4.29 s without live edits and 7.84 s with

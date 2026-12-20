@@ -122,6 +122,11 @@ def parser(description):
         action="store_true",
         help="accept status and stop, plus send N (--resident) or handbook and reference (--library). Add --progress for input cues with --resident",
     )
+    p.add_argument(
+        "--compare-edits",
+        action="store_true",
+        help="alternate full and compact dashboard checks with --library --interactive --progress",
+    )
     return p
 
 

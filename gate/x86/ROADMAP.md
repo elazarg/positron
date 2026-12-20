@@ -160,9 +160,10 @@ A verified power-off repeat is still due.
    recovered a receipt over Bluetooth after a deliberate application
    drop. One retry delivered the same receipt with one commit. The
    archive survives only for the active station. The [library](../../bench/WIFI.md#several-guides-on-one-association)
-   confirmed 280 of 283 requests. With live dashboard edits the full
-   64-guide run spent a median 5.51 s per follow-up after the receipt.
-   Measure and reduce the time for readbacks and display updates.
+   confirmed 280 of 283 requests in the first series. The [dashboard
+   comparison](../../bench/results/WIFI-INIT.md#fewer-bluetooth-reads-per-guide)
+   reduced the median wait after the receipt from 5.27 to 3.77 s.
+   Check the cost of diagnostic samples separately from ordinary use.
    Interrupt the link during transfer and after the commit. Check
    recovery across a real disconnect. The dashboard processed view switches and touchpad
    reports during a sustained transfer. Measure input latency and check

@@ -261,7 +261,7 @@ class Exchange(unittest.IsolatedAsyncioTestCase):
         self.enterContext(patch.object(service.asyncio, "sleep", op.wait))
         return op
 
-    async def run_service(self, op, *, commands=None, cards=False):
+    async def run_service(self, op, *, commands=None, cards=False, compare=False):
         row = {}
         if commands is not None:
             self.enterContext(patch.object(service, "command", side_effect=commands))
@@ -287,6 +287,7 @@ class Exchange(unittest.IsolatedAsyncioTestCase):
             commands is not None,
             cards,
             row,
+            compare_edits=compare,
         )
         self.assertTrue(op.lib.peer_restored())
         for page in (53, 64):
@@ -300,6 +301,27 @@ class Exchange(unittest.IsolatedAsyncioTestCase):
             + bytes(27)
             + sha256(self.payload[volume % 2][0]).digest()
         )
+
+    async def test_comparison_times_the_reads_after_the_final_receipt(self):
+        row = await self.run_service(
+            self.station(drop=True),
+            commands=["handbook", "reference"] * 2 + [0],
+            cards=True,
+            compare=True,
+        )
+        self.assertTrue(library.passed(row))
+        self.assertEqual(len(row["deliveries"][0]["attempts"]), 2)
+        modes = []
+        for guide in row["deliveries"]:
+            timing = guide["after_receipt"]
+            modes.append(timing["mode"])
+            # This native fixture mocks the dashboard. The seven sample
+            # and report reads use the actual station.
+            self.assertEqual(
+                [p for _, p, _ in timing["calls"]],
+                [*(64 + p for p in book.PROBES), 39, 40],
+            )
+        self.assertEqual(modes, ["full", "compact", "compact", "full"])
 
     async def test_three_deliveries_one_link_and_one_receipt_replay(self):
         op = self.station(drop=True)

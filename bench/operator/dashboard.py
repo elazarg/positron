@@ -37,13 +37,57 @@ def packet(key, intent):
     return ble.encode(key, intent["base_revision"], 12, 9, body)
 
 
-async def sample(op, release, *, receivers=(touch_observer.SOURCE,), companion=None):
+class ReceiverCheck:
+    """The boot build is immutable for the life of a companion connection."""
+
+    def __init__(self):
+        self.receiver = None
+
+    @staticmethod
+    def connection(op):
+        transport = getattr(op, "transport", None)
+        return (
+            op,
+            transport,
+            getattr(transport, "client", None),
+            getattr(transport, "connections", None),
+            op.retries,
+        )
+
+    def verify(self, op):
+        if self.bound != self.connection(op):
+            raise ValueError("Companion connection changed")
+
+    async def identify(self, op):
+        if self.receiver is None:
+            self.bound = self.connection(op)
+            self.receiver = await touch.receiver_report(op)
+        self.verify(op)
+        return self.receiver
+
+
+async def sample(
+    op,
+    release,
+    *,
+    receivers=(touch_observer.SOURCE,),
+    companion=None,
+    compact=False,
+    receiver_check=None,
+):
     """Only SYNC reads. Reject a snapshot spanning a second writer's action."""
-    receiver = await touch.identify(op)
+    if compact and companion is None:
+        raise ValueError("Compact edit checks need a dashboard companion")
+    if receiver_check is not None:
+        if not compact:
+            raise ValueError("Receiver reuse needs a compact companion check")
+        receiver = await receiver_check.identify(op)
+    else:
+        receiver = await (touch.receiver_report(op) if compact else touch.identify(op))
     if receiver not in receivers:
         raise ValueError("Unexpected boot image")
     initial = op.state
-    runtime = await touch.revision(op)
+    runtime = await (touch.active_revision(op) if compact else touch.revision(op))
     # Only the service receiver can keep a confirmed generation 13 in
     # the foreground. Match the specific signed service at both reads.
     if companion is not None and (
@@ -70,20 +114,27 @@ async def sample(op, release, *, receivers=(touch_observer.SOURCE,), companion=N
         raise ValueError(f"Expected the confirmed generation {release} dashboard")
     if release >= 12 and await render.keyboard(op) != "dashboard":
         raise ValueError("Dashboard paused for local typing")
-    details = await render.details(op)
+    details = None if compact else await render.details(op)
     status = await render.status(op)
+    if receiver_check is not None:
+        receiver_check.verify(op)
     if (
         not status["frames"]
         or status["received"]
         or (initial.next, initial.receipt) != (op.state.next, op.state.receipt)
     ):
         raise ValueError("Dashboard changing or not loaded")
-    return {
+    snapshot = {
         **({"generation": release} if automatic else {}),
         "next": op.state.next,
         "receipt_hash": digest(op.state.receipt),
         "frames": status["frames"],
         "edits": status["edits"],
+    }
+    if compact:
+        return snapshot
+    return {
+        **snapshot,
         "windows": status["windows"],
         "polls_s": status["polls_s"],
         "flips": details["flips"],

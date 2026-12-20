@@ -1059,6 +1059,15 @@ from the same record even when another task takes over the main fields.
 The timestamp is the controller's publication time. The dashboard
 does no radio polling. A runtime restart clears this observation.
 
+During a companion run, the [writer](bench/operator/progress.py)
+identifies the boot receiver once per continuous connection. The
+receiver build is fixed at boot. The active program can change, so
+the writer checks its version, digest and role on both sides of the
+edit. It also checks focus, frame and edit counters, sequence, receipt
+and the retained card. A connection change invalidates the receiver
+check. This optimization requires no change to the boot receiver,
+the station or the progress event format.
+
 For the [blind E3 experiment](bench/operator/E3_BLIND.md), only a
 constrained choice of operation passes to a fresh inference process.
 Trusted host code translates live observations into the prompt and

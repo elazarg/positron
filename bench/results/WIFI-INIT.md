@@ -1649,3 +1649,140 @@ distinguishes these tests from the radio measurements. Only the
 simulated test removed the peer during a transfer. Recovery across a
 real disconnect, sustained bidirectional transfers of incompressible
 data and a verified power-off repeat remain open.
+
+## Fewer Bluetooth reads per guide
+
+On 20 December the ThinkPad compared dashboard updates on the same
+generation 13 receiver and version 76 station as the
+[previous run](#several-guides-on-one-association). The station and
+USB image stayed unchanged. Only the controller changed. See the
+[repeat procedure](../WIFI.md#timing-the-dashboard-checks).
+
+### Isolating the display update
+
+In the [isolated measurements](x86-touch/wifi-edit.json) the station
+used a blank peer binding. The loader reported stage 0 before and after
+all twelve edits on each platform. The Predator reported translation
+off on both sides of the trial. Each edit included a separate focus
+check, one write, a readback of the card and two dashboard snapshots.
+There were six edits per path in alternating pairs, with equal message
+lengths and no Bluetooth retries.
+
+The full snapshot took eight reads. The compact snapshot needed five.
+Diagnostics page 1 already contains both the PAD1 marker and the
+receiver build ID. The edit verifier uses neither media status nor
+pointer statistics. It still compares the signed companion's digest
+and version with the live record, checks the actual running version,
+and checks keyboard focus, frame and edit counters, sequence and
+receipt. A different retained card fails the update.
+
+| Platform | Full, 19 calls | Compact, 13 calls |
+|---|---:|---:|
+| Predator over Bluetooth | 3,180 ms | 2,355 ms |
+| KVM with simulated Bluetooth | 148 ms | 108 ms |
+| TCG with simulated Bluetooth | 148 ms | 108 ms |
+
+Times are medians for the entire edit. On the Predator the write
+acknowledgement alone took about 120 ms on both paths. Reading the
+128-byte identity page took about 300 ms each time. Both guest
+[companion runs](../companion.py) also checked the visible cues, Tab,
+local typing and restoration after explicit stop, disconnect and
+local takeover.
+
+### Comparing edits on one Wi-Fi association
+
+The running [progress writer](../operator/progress.py) can go further.
+It checks the boot build on the opening card and reuses that identity
+for the same operator and uninterrupted connection. A changed client,
+transport, connection count or retry count invalidates that check.
+Both snapshots still read the release record, the active program's
+own version, the keyboard destination and the dashboard status. No
+active program or foreground state is carried forward.
+
+In the [live comparison](x86-touch/wifi-edit-live.json) the silent
+control transmitted nothing and both laptops confirmed authorization
+in the second control. The Predator then alternated the handbook
+and reference for 24 requests on one association. Within every four
+requests the full check ran first and last. Each path therefore
+handled six of each title. All 24 updates read back the expected
+shortcut. The radio recorded four unconfirmed transmissions,
+four extra reads and zero rejected blocks. The dashboard advanced
+170 windows.
+
+| Median per guide | Full | Compact |
+|---|---:|---:|
+| Verification on the Predator | 1.267 s | 1.217 s |
+| Confirmed receipt on the controller | 2.091 s | 2.105 s |
+| Bluetooth calls after receipt | 26 | 18 |
+| Five archive samples and two reports | 1.957 s | 1.950 s |
+| Dashboard calls including focus | 3.315 s | 1.814 s |
+| Receipt to next prompt | 5.274 s | 3.773 s |
+| Request to next prompt | 7.380 s | 5.925 s |
+
+The controller timed each call after the final Bluetooth receipt and
+kept the operation number, page and elapsed microseconds. The dashboard
+and archive rows sum calls within each guide before taking the median.
+The two prompt rows use the controller's full intervals, including
+local work. The medians need not add up. The wait after receipt ranged
+from 5.101 to 5.762 s with full checks and from 3.662 to 4.037 s with
+compact checks. Five 128-byte archive samples alone took a median
+1.582 s on the compact path. The controller still checked all five
+and matched the complete archive digest and the separate Wi-Fi receipt.
+
+### Full run with the shorter checks
+
+The next run used the default companion writer for all 64 requests.
+All 64 guides and their dashboard updates were confirmed. The station
+consumed 86,660 receive buffers, counted 1,058 duplicate blocks or
+replies, rejected none and advanced 391 dashboard windows. Across
+16,536 transmissions there were four for association and key setup,
+65 openings, 16,403 block reads and 64 receipts. Nineteen transmissions
+had unconfirmed status. There were 19 extra reads. These counters
+cannot establish a one-to-one correspondence.
+
+On guide 12 the station issued a second opening. The opening interval
+was 151,285 µs. The revised ThinkPad owner counted one repeated reply
+on this association, the first such observation in these hardware
+records. The station published the guide once. The counters cannot
+tell which reply arrived first or whether the original was lost.
+
+Across the 63 follow-up requests, median publication took 1.208 s
+(6.942 Mbit/s). A confirmed receipt took 2.054 s. Readiness took
+5.834 s at the median and 7.005 s at the nearest-rank 95th percentile.
+The median wait after receipt was 3.663 s. The complete 64 MiB took
+388.535 s of active station time, giving **1.382 Mbit/s** with live
+edits. This interval begins at station opening and includes the opening
+card and all requests through the local stop. It excludes calibration,
+program uploads, association and the subsequent cleanup. Using that
+same clock, the earlier 64-guide run with live edits measured
+1.006 Mbit/s. Radio conditions differed, so use the 24-guide comparison
+to assess the effect of changing the dashboard checks.
+
+Both runs used the padded public archives from commit
+`d5306d21a35d28a759c9edeece1aaf1e980d0b33`. The ThinkPad confirmed
+88 distinct receipts for 88 publications. The median payload rate
+through publication was 6.803 Mbit/s and the peak was 7.951 Mbit/s.
+This is one-way delivery of two known archives on a warm boot.
+Recovery from a physical disconnect during a download, latency of
+local input under load and a power-off repeat remain unverified.
+
+One group stayed open for 906.856 s across both controls and both
+runs. All 3,516 uplink observations passed and the carrier change
+count stayed at 42. All eight calibration and runtime cycles confirmed
+a radio stop, translation off and restoration of the foreground with
+no Bluetooth retries. The temporary interface and directory were
+removed. The Predator reported erasure status 2. The cache matched
+all 47 parts without an upload. A new Bluetooth connection reported
+the same generation 13 digest with no trial or staged update. The
+final card read `64 MIB ON 1 LINK. OFFLINE`.
+
+Recompute the measurements from the repository root. The live
+[report checker](../wifi_library_rates.py) matches the two endpoints
+before computing the timing comparison. The
+[tests](../../tests/test_wifi_edit.py) also rebuild the isolated timing
+summaries from the individual calls.
+
+```sh
+python3 -m bench.wifi_rates --summary bench/results/x86-touch/wifi-edit-live.json
+python3 -m unittest tests.test_wifi_edit
+```

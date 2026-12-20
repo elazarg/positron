@@ -48,6 +48,14 @@ async def identify(operator):
     return (await operator.request(offset=1)).data[4:20].decode("ascii")
 
 
+async def receiver_report(operator):
+    """Service receivers repeat PAD1 and the build ID together on page 1."""
+    data = (await operator.request(offset=1)).data
+    if len(data) != 128 or data[:4] != b"PAD1":
+        raise ValueError("Expected a complete PAD1 diagnostics page")
+    return data[4:20].decode("ascii")
+
+
 async def sample(operator):
     return unpack((await operator.request(offset=2)).data)
 
@@ -97,21 +105,26 @@ def release(key):
     return header + live_x86.sign(key, header) + body
 
 
-async def revision(op):
+async def active_revision(op):
+    """Check both the receiver's release record and the active program."""
     meta = (await op.request(offset=13)).data
     version, trial, staged, enabled, digest = struct.unpack("<4I32s", meta)
     (actual,) = struct.unpack("<I", (await op.request(offset=14)).data)
     if actual != version:
         raise ValueError("Runtime version differs from the resident record")
-    (media,) = struct.unpack("<I", (await op.request(offset=15)).data)
     return {
-        "media": media,
         "generation": actual,
         "trial": trial,
         "staged": staged,
         "enabled": enabled,
         "digest": digest.hex(),
     }
+
+
+async def revision(op):
+    active = await active_revision(op)
+    (media,) = struct.unpack("<I", (await op.request(offset=15)).data)
+    return {"media": media, **active}
 
 
 async def stage(op, image):

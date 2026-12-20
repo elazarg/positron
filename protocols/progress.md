@@ -71,6 +71,28 @@ result stays on standard output. A missing final update leaves the
 previous observation on screen. The UTC time dates the report. A
 running label can outlive the task if the writer disappears.
 
+### Repeated edits with a companion
+
+The companion writer reads the immutable receiver ID and the `PAD1`
+marker together on diagnostics page 1. It uses that ID for one writer
+on one continuous connection. A changed client, transport or retry count
+stops the writer. Start a fresh writer only after checking the station
+and dashboard again.
+
+Each edit still takes two fresh snapshots. Each reads the active release
+record, the program's own version, keyboard focus and dashboard status.
+The writer checks the companion digest, sequence and receipt, verifies
+the retained Wi-Fi text and requires one new edit on the same frame.
+The compact snapshots omit media status and pointer statistics. These
+remain available in the full supervisor reports. The writer does not
+cache the card or the state of the active program.
+
+The [Wi-Fi comparison](../bench/WIFI.md#timing-the-dashboard-checks)
+includes the separate keyboard check that lets a guide arrive while
+local typing has focus. On the first visible card it takes 12 calls,
+then 11 for each subsequent card. The standalone progress command
+continues to take full snapshots.
+
 ## Contract
 
 Each input is a UTF-8 JSON object on one line of at most 1,024 bytes
