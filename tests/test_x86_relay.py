@@ -508,6 +508,27 @@ class Terminal(unittest.TestCase):
         self.assertNotIn("receipt", stdout.getvalue())
         self.assertEqual(stdout.getvalue().count('"next"'), 3)
 
+    def test_ctrl_c_does_not_report_success_with_an_open_receipt(self):
+        class Gate:
+            state = dict(session=SESSION, next=1, value=43, last="boot", state="ready")
+            ledger = relay.Ledger(SESSION)
+
+        def interrupted(*args):
+            Gate.ledger.dispatch(1, "add 8")
+            raise KeyboardInterrupt
+
+        stderr = io.StringIO()
+        with patch.object(relay.build_x86, "verified_image", return_value=b""), \
+                patch.object(relay, "machine", return_value=contextlib.nullcontext(Gate())), \
+                patch.object(relay, "serve", interrupted), \
+                patch.object(lan, "load_key", return_value=os.urandom(32)), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(stderr), \
+                self.assertRaises(SystemExit) as stopped:
+            relay.main(["--key", "unused", "--port", "0"])
+        self.assertEqual(stopped.exception.code, 1)
+        self.assertIn("gate outcome unknown", stderr.getvalue())
+        self.assertIn("incomplete receipts", stderr.getvalue())
+
     def test_terminal_that_stops_accepting_output_is_reported_and_fails_the_run(self):
         class Full(io.StringIO):
             def write(self, text):

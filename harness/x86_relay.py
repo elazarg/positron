@@ -45,11 +45,25 @@ class Journal:
 
     def __init__(self, path):
         self.path = Path(path)
-        self.path.touch()
+        if not self.path.exists():
+            self.path.touch(mode=0o600)
+            if hasattr(os, "O_DIRECTORY"):
+                fd = os.open(self.path.parent, os.O_RDONLY | os.O_DIRECTORY)
+                try:
+                    os.fsync(fd)
+                finally:
+                    os.close(fd)
 
     def __call__(self, record):
-        with self.path.open("ab") as stream:
-            stream.write(json.dumps(record, separators=(",", ":")).encode() + b"\n")
+        line = json.dumps(record, separators=(",", ":")).encode() + b"\n"
+        with self.path.open("a+b") as stream:
+            if stream.seek(0, os.SEEK_END):
+                stream.seek(-1, os.SEEK_END)
+                if stream.read(1) != b"\n":
+                    # Preserve the fragment for inspection. Even a complete
+                    # JSON value without its terminating LF must stay damaged.
+                    line = b" [torn]\n" + line
+            stream.write(line)
             stream.flush()
             os.fsync(stream.fileno())
 
@@ -64,12 +78,14 @@ class Journal:
             raw = Path(path).read_bytes()
         except FileNotFoundError:
             return records, damaged
-        for line in raw.split(b"\n"):
+        lines = raw.split(b"\n")
+        damaged = bool(lines.pop())  # never apply a record without its terminating LF
+        for line in lines:
             if not line:
                 continue
             try:
                 record = json.loads(line)
-            except ValueError:
+            except (ValueError, RecursionError):
                 damaged = True   # a relay killed while writing leaves at most its last line unfinished
                 continue
             if isinstance(record, dict):
@@ -596,6 +612,7 @@ def main(argv=None):
                 yield gate
 
         ledger = None
+        interrupted = False
         try:
             with (attached() if args.attach else machine(image, args.accel, bundle=bundle)) as gate, \
                     lan.listen(args.bind, args.port) as listener:
@@ -609,15 +626,19 @@ def main(argv=None):
                 if args.pair:
                     print("Private pairing code", "-".join(secret[i:i+4] for i in range(0,32,4)), file=sys.stderr)
                 serve(listener, key, gate, observe)
+        except KeyboardInterrupt:
+            interrupted = True
         finally:
             # Without --attach receipts end with this process. Say what they could not establish.
             problems = report(ledger) if ledger else []
             for line in problems:
                 print("Receipt.", line, file=sys.stderr)
-        if ledger.gaps():
+        if problems:
             parser.exit(1, "Relay stopped with incomplete receipts.\n")
+        if interrupted:
+            parser.exit(130, "Relay interrupted.\n")
     except KeyboardInterrupt:
-        pass
+        parser.exit(130, "Relay interrupted.\n")
     except (OSError, ValueError, RuntimeError) as exc:
         parser.exit(1, f"Relay stopped. {exc}\n")
 

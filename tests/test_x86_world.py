@@ -705,6 +705,32 @@ class Durable(unittest.TestCase):
         self.assertEqual(relay.Journal.load(self.path), ([dict(type="alive", t=1.0)], True))
         self.assertEqual(relay.Journal.load(self.path.with_name("absent")), ([], False))
 
+    def test_settlement_survives_a_torn_receipt_and_another_relay_restart(self):
+        first = relay.Ledger(SESSION, durable=relay.Journal(self.path), name="r1")
+        observed = op.expected(self.state(), "add 8")
+        first.dispatch(1, "add 8", observed)
+        fragment = b'{"type":"receipt","sequence":1,"outcome":"comm'
+        with self.path.open("ab") as stream:
+            stream.write(fragment)
+        lines, damaged = relay.Journal.load(self.path)
+        second = relay.Ledger.restore(SESSION, lines, damaged=damaged,
+                                      durable=relay.Journal(self.path), name="r2")
+        self.assertTrue(second.damaged)
+        self.assertEqual(second.reconcile(observed)[0]["outcome"], "committed")
+        lines, damaged = relay.Journal.load(self.path)
+        self.assertTrue(damaged)
+        self.assertIn(fragment, self.path.read_bytes())
+        third = relay.Ledger.restore(SESSION, lines, damaged=damaged)
+        self.assertEqual(third.open(), [])
+        self.assertEqual(third.records[1]["reply"], observed)
+        third.dispatch(2, "park")
+
+    def test_append_does_not_complete_a_record_missing_only_its_line_ending(self):
+        self.path.write_bytes(b'{"type":"alive","t":0}')
+        self.assertEqual(relay.Journal.load(self.path), ([], True))
+        relay.Journal(self.path)(dict(type="alive", t=1))
+        self.assertEqual(relay.Journal.load(self.path), ([dict(type="alive", t=1)], True))
+
     def successor(self, after, fields=None):
         """One relay journals an intent and dies. Another reads the journal and the gate's state."""
         first = relay.Ledger(SESSION, durable=relay.Journal(self.path), name="r1")
@@ -1128,6 +1154,19 @@ class Service(ServiceRig, unittest.TestCase):
         channel.send(dict(session=SESSION, receipt=1))
         answer = op.check_receipt(self.until(channel, "record"), SESSION, 1)
         self.assertEqual(answer["receipt"]["acknowledgement"], "sent")
+
+    def test_invalid_queries_and_empty_void_leave_the_relay_available(self):
+        channel, obs = self.connect()
+        for request in (dict(session=SESSION, receipt=True), dict(confirm=0),
+                        dict(session=SESSION, next=1, input=None, void=True),
+                        dict(session=SESSION, next=True, input=None, command="add 1")):
+            channel.send(request)
+            self.assertIn("refused", self.until(channel, "refused"))
+        self.assertEqual(self.machine.accepted, [])
+        self.assertEqual(self.bench.lines("intent"), [])
+        channel.send(world.decision(obs, "add 8"))
+        self.assertEqual(self.until(channel, "result")["result"]["outcome"], "committed")
+        self.assertEqual(self.machine.accepted, ["add 8"])
 
     def test_stale_and_malformed_decisions_are_refused_and_change_nothing(self):
         channel, obs = self.connect()

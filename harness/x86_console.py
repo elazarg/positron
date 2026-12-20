@@ -33,11 +33,11 @@ REJECTED. Each absence is journaled with its start and end.
 from __future__ import annotations
 
 import argparse
+from contextlib import closing, contextmanager, ExitStack
 import json
 import os
 from pathlib import Path
 import select
-import sys
 import time
 
 from harness import x86_host, x86_lan as lan, x86_world as world
@@ -333,11 +333,21 @@ def serve(listener, key, gate, journal, stop=None, *, name=None, tick=.04, beat=
     this machine's relays have served, is turned away.
     """
     ledger = gate.ledger
-    channel, pushed, lease, intro = None, None, 0, None
+    channel, fresh, pushed, lease, intro = None, None, None, 0, None
     without_worker = time.monotonic()
     blind_since = None
     last_beat = 0.0
     parked_at = None
+
+    @contextmanager
+    def connections():
+        try:
+            yield
+        finally:
+            if channel:
+                channel.close()
+            if fresh and fresh is not channel:
+                fresh.close()
 
     def write(record, **fields):
         journal(dict(type=record, relay=name, t=time.monotonic(), **fields))
@@ -369,11 +379,14 @@ def serve(listener, key, gate, journal, stop=None, *, name=None, tick=.04, beat=
 
     def handle(message):
         nonlocal parked_at
-        if "receipt" in message:
-            send(ledger.answer(message, gate.state))
-            return
-        if "confirm" in message:
-            ledger.confirm(message)
+        if "receipt" in message or "confirm" in message:
+            try:
+                if "receipt" in message:
+                    send(ledger.answer(message, gate.state))
+                else:
+                    ledger.confirm(message)
+            except ValueError as exc:
+                refuse(str(exc), message)
             return
         gate.refresh()
         if len(gate.entry) > 1:
@@ -381,7 +394,9 @@ def serve(listener, key, gate, journal, stop=None, *, name=None, tick=.04, beat=
         obs = gate.observation()
         text, void = message.get("command"), message.get("void")
         if (set(message) not in ({"session", "next", "input", "command"}, {"session", "next", "input", "void"})
-                or (void is not None and void is not True)):
+                or type(message.get("next")) is not int
+                or ("command" in message and not isinstance(text, str))
+                or ("void" in message and (void is not True or message.get("input") is None))):
             return refuse("Not a decision", message)
         if any(message[k] != obs[k] for k in ("session", "next", "input")):
             return refuse("Stale decision: it does not answer what the machine shows now", message)
@@ -390,7 +405,10 @@ def serve(listener, key, gate, journal, stop=None, *, name=None, tick=.04, beat=
         if obs["state"] == "parked":
             return refuse("Gate parked", message)
         if void:
-            keys = gate.void()
+            try:
+                keys = gate.void()
+            except ValueError as exc:
+                return refuse(str(exc), message)
             write("void", keys=keys, lease=lease)
             flush_dropped()
             send(dict(voided=keys, observation=gate.observation()))
@@ -408,7 +426,7 @@ def serve(listener, key, gate, journal, stop=None, *, name=None, tick=.04, beat=
             ledger.note(record, "acknowledgement", ConnectionError("the worker's connection was gone"))
         ledger.finish(record)
 
-    with lan.Acceptor(listener, key, 3) as door:
+    with lan.Acceptor(listener, key, 3) as door, connections():
         while not (stop and stop.is_set()):
             now = time.monotonic()
             if now - last_beat >= beat:
@@ -467,7 +485,7 @@ def serve(listener, key, gate, journal, stop=None, *, name=None, tick=.04, beat=
                     without_worker = now
                 lease += 1
                 fence = intro["generation"]
-                channel, pushed = fresh, None
+                channel, pushed, fresh = fresh, None, None
                 absence = dict(kind="worker", to=now, pending=gate.entry[:1] or None, **{"from": without_worker})
                 write("gap", **absence)
                 write("worker", event="attached", lease=lease, worker=intro["worker"], generation=fence)
@@ -495,6 +513,7 @@ def serve(listener, key, gate, journal, stop=None, *, name=None, tick=.04, beat=
                 channel.set_timeout(5)
                 message = channel.recv()
             except (OSError, ValueError) as exc:
+                channel.close()
                 channel, pushed, without_worker = None, None, time.monotonic()
                 write("worker", event="lost", lease=lease, why=f"{type(exc).__name__}: {exc}"[:120])
                 continue
@@ -513,8 +532,6 @@ def serve(listener, key, gate, journal, stop=None, *, name=None, tick=.04, beat=
                 else:
                     # Every decision gets an answer. A worker left waiting would hold the world still.
                     refuse(f"Not established. {exc}"[:160], message)
-    if channel:
-        channel.close()
     return ledger
 
 
@@ -522,26 +539,23 @@ def attach(directory, journal_path, name):
     """Attach to a hosted machine as relay `name`. Returns the gate, the journal and the attach record."""
     lines, damaged = Journal.load(journal_path)
     earlier = [line["t"] for line in lines if isinstance(line.get("t"), (int, float)) and line.get("relay") != name]
-    journal = Journal(journal_path)
-    console = Console(directory, "relay")
-    try:
+    with ExitStack() as cleanup:
+        journal = cleanup.enter_context(closing(Journal(journal_path)))
+        console = cleanup.enter_context(closing(Console(directory, "relay")))
         gate = ScreenGate(console, lines, damaged=damaged, durable=journal, name=name)
-    except BaseException:
-        console.close()
-        journal.close()
-        raise
-    now = time.monotonic()
-    gap = dict(kind="relay", to=now, **{"from": max(earlier)}) if earlier else None
-    gate.fence = max((line.get("generation", 0) for line in lines if line.get("type") == "worker"), default=0)
-    record = dict(type="attach", relay=name, pid=os.getpid(), t=now, wall=time.time(), found=gate.found,
-                  resolved=gate.resolved, unsettled=[r["sequence"] for r in gate.ledger.open()],
-                  resident=gate.resident, damaged=damaged, gap=gap,
-                  unrecorded=gate.ledger.gaps_before(gate.state["next"]))
-    journal(record)
-    for keys, reason in gate.dropped:
-        journal(dict(type="dropped", relay=name, t=now, keys=keys, reason=reason))
-    gate.dropped.clear()
-    return gate, journal, record
+        now = time.monotonic()
+        gap = dict(kind="relay", to=now, **{"from": max(earlier)}) if earlier else None
+        gate.fence = max((line.get("generation", 0) for line in lines if line.get("type") == "worker"), default=0)
+        record = dict(type="attach", relay=name, pid=os.getpid(), t=now, wall=time.time(), found=gate.found,
+                      resolved=gate.resolved, unsettled=[r["sequence"] for r in gate.ledger.open()],
+                      resident=gate.resident, damaged=damaged, gap=gap,
+                      unrecorded=gate.ledger.gaps_before(gate.state["next"]))
+        journal(record)
+        for keys, reason in gate.dropped:
+            journal(dict(type="dropped", relay=name, t=now, keys=keys, reason=reason))
+        gate.dropped.clear()
+        cleanup.pop_all()
+        return gate, journal, record
 
 
 def main(argv=None):
@@ -553,16 +567,19 @@ def main(argv=None):
     parser.add_argument("--port", type=int, required=True)
     parser.add_argument("--name", default=f"relay-{os.getpid()}")
     args = parser.parse_args(argv)
+    gate = None
     try:
         key = lan.load_key(args.key)
         gate, journal, record = attach(args.directory, args.journal, args.name)
-        with lan.listen(args.bind, args.port) as listener:
+        with closing(gate.console), closing(journal), lan.listen(args.bind, args.port) as listener:
             print(json.dumps(dict(ready=args.name, port=listener.getsockname()[1], attach=record)), flush=True)
             ledger = serve(listener, key, gate, journal, name=args.name, gap=record["gap"], fence=gate.fence)
         if ledger.open():
             parser.exit(1, "Relay stopped with unsettled receipts.\n")
     except KeyboardInterrupt:
-        pass
+        if gate is not None and gate.ledger.open():
+            parser.exit(1, "Relay interrupted with unsettled receipts.\n")
+        parser.exit(130, "Relay interrupted.\n")
     except (OSError, ValueError, RuntimeError, TimeoutError) as exc:
         parser.exit(1, f"Relay stopped. {exc}\n")
 

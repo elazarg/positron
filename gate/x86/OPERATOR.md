@@ -394,6 +394,15 @@ a successor reports the program as unknown and refuses `run` until a new
 `./positron link serve --attach run/vm --journal run/relay.jsonl --key FILE`.
 A parked gate does not answer its UART. Receipts left open then stay unknown.
 
+A journal record ends at LF. After a torn write, the next append leaves
+the fragment marked `[torn]` and starts a new line. Readers keep reporting
+damage and can still recover subsequent receipts. A relay interrupted with
+unresolved receipts exits with status 1 and reports them. Other operator
+interruptions exit with status 130. Malformed worker requests are refused
+without taking the keyboard relay down. Check these cases with
+`python3 -m unittest tests.test_x86_world.Durable tests.test_x86_world.Service tests.test_x86_relay.Terminal`.
+The tests use temporary files, a loopback channel and gate models.
+
 **Offline policy.** These rules hold with no relay, no worker or neither.
 
 | Question | Answer |
