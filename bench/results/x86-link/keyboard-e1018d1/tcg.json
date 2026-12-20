@@ -1,0 +1,653 @@
+{
+  "accel": "tcg",
+  "efi_sha256": "d2954ca4a84fd102c8e4b6c8f751ad0abdecb76896f1a9aa842999292c2f4ae8",
+  "radio_files": false,
+  "behaviour": {
+    "passed": true,
+    "failure": null,
+    "steps": [
+      {
+        "check": "boot",
+        "command": "boot",
+        "expected": {
+          "next": 1,
+          "value": 43,
+          "last": "boot",
+          "state": "ready",
+          "exit": false,
+          "prompt": "OPERATOR CODE"
+        },
+        "observed": {
+          "next": 1,
+          "value": 43,
+          "last": "boot",
+          "state": "ready",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        },
+        "same_session": true,
+        "passed": true
+      },
+      {
+        "check": "rejection",
+        "command": "run with no program loaded",
+        "expected": {
+          "next": 1,
+          "value": 43,
+          "last": "boot",
+          "state": "rejected",
+          "exit": false,
+          "prompt": "RETRY CODE"
+        },
+        "observed": {
+          "next": 1,
+          "value": 43,
+          "last": "boot",
+          "state": "rejected",
+          "prompt": "RETRY CODE",
+          "exit": false
+        },
+        "same_session": true,
+        "passed": true
+      },
+      {
+        "check": "entry",
+        "command": "load x dup mul 3 add",
+        "expected": {
+          "next": 1,
+          "value": 43,
+          "last": "boot",
+          "state": "rejected",
+          "exit": false,
+          "prompt": null,
+          "entry": "x dup mul 3 add"
+        },
+        "observed": {
+          "next": 1,
+          "value": 43,
+          "last": "boot",
+          "state": "rejected",
+          "prompt": null,
+          "exit": false,
+          "entry": "x dup mul 3 add"
+        },
+        "same_session": true,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "command": "load x dup mul 3 add",
+        "expected": {
+          "next": 2,
+          "value": 43,
+          "last": "load",
+          "state": "loaded",
+          "exit": false,
+          "prompt": "OPERATOR CODE"
+        },
+        "observed": {
+          "next": 2,
+          "value": 43,
+          "last": "load",
+          "state": "loaded",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        },
+        "same_session": true,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "command": "set 99",
+        "expected": {
+          "next": 3,
+          "value": 99,
+          "last": "set",
+          "state": "returned",
+          "exit": false,
+          "prompt": "OPERATOR CODE"
+        },
+        "observed": {
+          "next": 3,
+          "value": 99,
+          "last": "set",
+          "state": "returned",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        },
+        "same_session": true,
+        "passed": true
+      },
+      {
+        "check": "rejection",
+        "command": "repeat of the accepted code for set 99",
+        "expected": {
+          "next": 3,
+          "value": 99,
+          "last": "set",
+          "state": "rejected",
+          "exit": false,
+          "prompt": "RETRY CODE"
+        },
+        "observed": {
+          "next": 3,
+          "value": 99,
+          "last": "set",
+          "state": "rejected",
+          "prompt": "RETRY CODE",
+          "exit": false
+        },
+        "same_session": true,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "command": "fault",
+        "expected": {
+          "next": 4,
+          "value": 99,
+          "last": "fault",
+          "state": "fault",
+          "exit": false,
+          "prompt": "OPERATOR CODE"
+        },
+        "observed": {
+          "next": 4,
+          "value": 99,
+          "last": "fault",
+          "state": "fault",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        },
+        "same_session": true,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "command": "spin",
+        "expected": {
+          "next": 5,
+          "value": 99,
+          "last": "spin",
+          "state": "preempted",
+          "exit": false,
+          "prompt": "OPERATOR CODE"
+        },
+        "observed": {
+          "next": 5,
+          "value": 99,
+          "last": "spin",
+          "state": "preempted",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        },
+        "same_session": true,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "command": "add 1",
+        "expected": {
+          "next": 6,
+          "value": 100,
+          "last": "add",
+          "state": "returned",
+          "exit": false,
+          "prompt": "OPERATOR CODE"
+        },
+        "observed": {
+          "next": 6,
+          "value": 100,
+          "last": "add",
+          "state": "returned",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        },
+        "same_session": true,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "command": "xor 1",
+        "expected": {
+          "next": 7,
+          "value": 101,
+          "last": "xor",
+          "state": "returned",
+          "exit": false,
+          "prompt": "OPERATOR CODE"
+        },
+        "observed": {
+          "next": 7,
+          "value": 101,
+          "last": "xor",
+          "state": "returned",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        },
+        "same_session": true,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "command": "xor 1",
+        "expected": {
+          "next": 8,
+          "value": 100,
+          "last": "xor",
+          "state": "returned",
+          "exit": false,
+          "prompt": "OPERATOR CODE"
+        },
+        "observed": {
+          "next": 8,
+          "value": 100,
+          "last": "xor",
+          "state": "returned",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        },
+        "same_session": true,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "command": "run",
+        "expected": {
+          "next": 9,
+          "value": 10003,
+          "last": "run",
+          "state": "returned",
+          "exit": false,
+          "prompt": "OPERATOR CODE"
+        },
+        "observed": {
+          "next": 9,
+          "value": 10003,
+          "last": "run",
+          "state": "returned",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        },
+        "same_session": true,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "command": "set 8",
+        "expected": {
+          "next": 10,
+          "value": 8,
+          "last": "set",
+          "state": "returned",
+          "exit": false,
+          "prompt": "OPERATOR CODE"
+        },
+        "observed": {
+          "next": 10,
+          "value": 8,
+          "last": "set",
+          "state": "returned",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        },
+        "same_session": true,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "command": "run",
+        "expected": {
+          "next": 11,
+          "value": 67,
+          "last": "run",
+          "state": "returned",
+          "exit": false,
+          "prompt": "OPERATOR CODE"
+        },
+        "observed": {
+          "next": 11,
+          "value": 67,
+          "last": "run",
+          "state": "returned",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        },
+        "same_session": true,
+        "passed": true
+      },
+      {
+        "check": "entry",
+        "command": "load x 8 lt x 1 add x if",
+        "expected": {
+          "next": 11,
+          "value": 67,
+          "last": "run",
+          "state": "returned",
+          "exit": false,
+          "prompt": null,
+          "entry": "x 8 lt x 1 add x if"
+        },
+        "observed": {
+          "next": 11,
+          "value": 67,
+          "last": "run",
+          "state": "returned",
+          "prompt": null,
+          "exit": false,
+          "entry": "x 8 lt x 1 add x if"
+        },
+        "same_session": true,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "command": "load x 8 lt x 1 add x if",
+        "expected": {
+          "next": 12,
+          "value": 67,
+          "last": "load",
+          "state": "loaded",
+          "exit": false,
+          "prompt": "OPERATOR CODE"
+        },
+        "observed": {
+          "next": 12,
+          "value": 67,
+          "last": "load",
+          "state": "loaded",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        },
+        "same_session": true,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "command": "set 5",
+        "expected": {
+          "next": 13,
+          "value": 5,
+          "last": "set",
+          "state": "returned",
+          "exit": false,
+          "prompt": "OPERATOR CODE"
+        },
+        "observed": {
+          "next": 13,
+          "value": 5,
+          "last": "set",
+          "state": "returned",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        },
+        "same_session": true,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "command": "run",
+        "expected": {
+          "next": 14,
+          "value": 6,
+          "last": "run",
+          "state": "returned",
+          "exit": false,
+          "prompt": "OPERATOR CODE"
+        },
+        "observed": {
+          "next": 14,
+          "value": 6,
+          "last": "run",
+          "state": "returned",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        },
+        "same_session": true,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "command": "set 7",
+        "expected": {
+          "next": 15,
+          "value": 7,
+          "last": "set",
+          "state": "returned",
+          "exit": false,
+          "prompt": "OPERATOR CODE"
+        },
+        "observed": {
+          "next": 15,
+          "value": 7,
+          "last": "set",
+          "state": "returned",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        },
+        "same_session": true,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "command": "run",
+        "expected": {
+          "next": 16,
+          "value": 8,
+          "last": "run",
+          "state": "returned",
+          "exit": false,
+          "prompt": "OPERATOR CODE"
+        },
+        "observed": {
+          "next": 16,
+          "value": 8,
+          "last": "run",
+          "state": "returned",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        },
+        "same_session": true,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "command": "set 8",
+        "expected": {
+          "next": 17,
+          "value": 8,
+          "last": "set",
+          "state": "returned",
+          "exit": false,
+          "prompt": "OPERATOR CODE"
+        },
+        "observed": {
+          "next": 17,
+          "value": 8,
+          "last": "set",
+          "state": "returned",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        },
+        "same_session": true,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "command": "run",
+        "expected": {
+          "next": 18,
+          "value": 8,
+          "last": "run",
+          "state": "returned",
+          "exit": false,
+          "prompt": "OPERATOR CODE"
+        },
+        "observed": {
+          "next": 18,
+          "value": 8,
+          "last": "run",
+          "state": "returned",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        },
+        "same_session": true,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "command": "set 13",
+        "expected": {
+          "next": 19,
+          "value": 13,
+          "last": "set",
+          "state": "returned",
+          "exit": false,
+          "prompt": "OPERATOR CODE"
+        },
+        "observed": {
+          "next": 19,
+          "value": 13,
+          "last": "set",
+          "state": "returned",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        },
+        "same_session": true,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "command": "run",
+        "expected": {
+          "next": 20,
+          "value": 13,
+          "last": "run",
+          "state": "returned",
+          "exit": false,
+          "prompt": "OPERATOR CODE"
+        },
+        "observed": {
+          "next": 20,
+          "value": 13,
+          "last": "run",
+          "state": "returned",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        },
+        "same_session": true,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "command": "park",
+        "expected": {
+          "next": 21,
+          "value": 13,
+          "last": "park",
+          "state": "parked",
+          "exit": true,
+          "prompt": null
+        },
+        "observed": {
+          "next": 21,
+          "value": 13,
+          "last": "park",
+          "state": "parked",
+          "prompt": null,
+          "exit": true
+        },
+        "same_session": true,
+        "passed": true
+      },
+      {
+        "check": "terminal",
+        "command": "add 1 after park",
+        "expected": {
+          "next": 21,
+          "value": 13,
+          "last": "park",
+          "state": "parked",
+          "exit": true,
+          "prompt": null
+        },
+        "observed": {
+          "next": 21,
+          "value": 13,
+          "last": "park",
+          "state": "parked",
+          "prompt": null,
+          "exit": true
+        },
+        "same_session": true,
+        "passed": true
+      }
+    ]
+  },
+  "storage": {
+    "passed": true,
+    "failure": null,
+    "ready": {
+      "writes": {
+        "stick": {
+          "wr_operations": 0,
+          "wr_bytes": 0,
+          "failed_wr_operations": 0,
+          "invalid_wr_operations": 0,
+          "unmap_operations": 0,
+          "failed_unmap_operations": 0,
+          "invalid_unmap_operations": 0
+        },
+        "internal": {
+          "wr_operations": 0,
+          "wr_bytes": 0,
+          "failed_wr_operations": 0,
+          "invalid_wr_operations": 0,
+          "unmap_operations": 0,
+          "failed_unmap_operations": 0,
+          "invalid_unmap_operations": 0
+        }
+      },
+      "reads": {
+        "stick": 205824,
+        "internal": 55808
+      },
+      "vars_sha256": "e4ee8db62cdcf09852e781b3f9ec50ea1284ab7f4b0c4f4f7d6f476eda10d3d9"
+    },
+    "parked": {
+      "writes": {
+        "stick": {
+          "wr_operations": 0,
+          "wr_bytes": 0,
+          "failed_wr_operations": 0,
+          "invalid_wr_operations": 0,
+          "unmap_operations": 0,
+          "failed_unmap_operations": 0,
+          "invalid_unmap_operations": 0
+        },
+        "internal": {
+          "wr_operations": 0,
+          "wr_bytes": 0,
+          "failed_wr_operations": 0,
+          "invalid_wr_operations": 0,
+          "unmap_operations": 0,
+          "failed_unmap_operations": 0,
+          "invalid_unmap_operations": 0
+        }
+      },
+      "reads": {
+        "stick": 205824,
+        "internal": 55808
+      },
+      "vars_sha256": "e4ee8db62cdcf09852e781b3f9ec50ea1284ab7f4b0c4f4f7d6f476eda10d3d9"
+    },
+    "before": {
+      "usb.img": "364a1da20d86e489cbc89eaa5d032146a69f92252a4619fbdc2a840517276b52",
+      "internal.img": "c75e4a5145937ac76c138914bcbd65b7fd71e1f9c0e6dcfc1958a53c9ba7bd8d"
+    },
+    "after": {
+      "usb.img": "364a1da20d86e489cbc89eaa5d032146a69f92252a4619fbdc2a840517276b52",
+      "internal.img": "c75e4a5145937ac76c138914bcbd65b7fd71e1f9c0e6dcfc1958a53c9ba7bd8d"
+    }
+  }
+}

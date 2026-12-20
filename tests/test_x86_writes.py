@@ -1,5 +1,6 @@
 """Keyboard qualification against a screen-and-keyboard double, and on the real image."""
 import ast
+import json
 import os
 from pathlib import Path
 import re
@@ -166,6 +167,28 @@ class Qualification(unittest.TestCase):
         shown = {(step["observed"]["last"], step["observed"]["state"]) for step in behaviour["steps"]}
         self.assertLessEqual({("fault", "fault"), ("spin", "preempted"), ("park", "parked"),
                               ("boot", "rejected"), ("load", "loaded"), ("run", "returned")}, shown)
+
+    def test_december_20_keyboard_recordings(self):
+        runs = Path(__file__).resolve().parents[1] / "bench/results/x86-link/keyboard-e1018d1"
+        _, expected, _ = self.run_double()
+        self.assertEqual(len(expected["steps"]), 26)
+        for accel in ("kvm", "tcg"):
+            with self.subTest(accel=accel):
+                report = json.loads((runs / f"{accel}.json").read_text())
+                self.assertEqual(report["accel"], accel)
+                self.assertFalse(report["radio_files"])
+                self.assertEqual(x86_writes.verdict(report), [])
+                self.assertEqual(report["behaviour"], expected)
+                disks = report["storage"]
+                self.assertEqual(set(disks["before"]), {"usb.img", "internal.img"})
+                self.assertEqual(disks["before"], disks["after"])
+                for name in ("ready", "parked"):
+                    point = disks[name]
+                    self.assertEqual(set(point["writes"]), {"stick", "internal"})
+                    self.assertEqual(set(point["reads"]), {"stick", "internal"})
+                    for counts in point["writes"].values():
+                        self.assertEqual(counts, dict.fromkeys(FIELDS, 0))
+                self.assertTrue(x86_writes.storage(disks["ready"], disks["parked"])["passed"])
 
     def test_value_preserving_arithmetic_in_place_of_fault_spin_and_park_fails(self):
         double, behaviour, storage = self.run_double(substitute=ARITHMETIC)

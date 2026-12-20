@@ -523,3 +523,14 @@ the gate reported a recovered fault and a timer preemption. The
 evidence that those paths execute. The run with radio files was not
 repeated because mtools is not installed on the test host. The image was
 not rebuilt for this check. No physical keyboard run used the new bench.
+
+On 20 December 2026 the expanded check at `e1018d1` passed in
+[KVM](x86-link/keyboard-e1018d1/kvm.json) and
+[TCG](x86-link/keyboard-e1018d1/tcg.json) using the commands above
+and fresh builds without radio files. All 26 screen observations matched
+the keyboard double, including both entries before Enter. At READY each
+firmware had read 205,824 bytes from the virtual stick and 55,808 bytes
+from the virtual second disk. The counters at READY and Park showed no
+write or discard. Both disk image hashes stayed equal across the run
+and the variable file hash stayed equal between the two observations.
+Both disks were disposable files. This says nothing about physical media.
