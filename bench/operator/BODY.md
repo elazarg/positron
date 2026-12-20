@@ -258,3 +258,36 @@ test boots. Stale pictures gave eight wrong answers per boot. Retain
 what a sample was taken from along with the sample itself. The next
 test of this method should change the layout while preserving the
 action contract, then measure how much recalibration it needs.
+
+## Which program answered
+
+A reply to a driver request can survive the driver. Test this separately
+from a change of selection. Use the sequenced desktop from the earlier
+report test on both laptop profiles in KVM and TCG. Use the original
+version 27 Wi-Fi loader in its ordinary exclusive trial. Each guest has
+a disposable signing key and no modeled Wi-Fi device. Require the current
+preview receiver, boot image metadata, service layout and confirmed
+generation 13 runtime before each series. Keep the physical allowlist
+and installed build unchanged.
+
+* In a control, request the loader's report pages 24, 25, 26 and 27
+  in order. The firmware loader should stay at stage zero. Require the
+  signed loader to be active for each reply and the original dashboard
+  to return at the end.
+* In a fresh activation for each of those pages, follow the same
+  prefix. Withhold that page's completed reply from the caller once.
+  Allow the operator's normal retry and reconnection. Check for the
+  same request and response in memory. Count sequence advances,
+  transport reconnections and retries. Read back the current resident
+  program and preserve the original observation separately. Stop the
+  sequence at the interrupted page. Report if the program still runs,
+  has reverted to the dashboard or cannot be determined.
+* Verify a fresh dashboard report and selection after every trial.
+  Keep observations and counters only. No packet, pairing data or
+  signature belongs in the recording.
+
+A single receipt establishes the receiver's account of the operation.
+Use the native callback counter tests to check dispatch counts separately.
+This exercise has no working radio. A zero stage cannot establish
+how a live device stops, what was in flight, or whether a page is safe
+to reuse.
