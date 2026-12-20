@@ -14,7 +14,7 @@ import stat
 import struct
 import time
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from hashlib import sha256
 from pathlib import Path
 
@@ -143,6 +143,9 @@ class State:
     value: int
     receipt: bytes
     data: bytes
+    # Local delivery evidence. A PAD2 retry can recover the original
+    # sample even if the device has since changed.
+    retried_report: bool = False
 
     def __str__(self):
         return (
@@ -233,6 +236,8 @@ class Operator:
         if probe and not raw:
             return await self.request()  # Older loader with stale discovery metadata.
         state = decode(self.key, packet, raw)
+        if attempt and op == PAD_REPORT:
+            state = replace(state, retried_report=True)
         if state.rejected:
             if op == PAD_REPORT and state.next == seq + 1 and state.receipt == packet[-16:]:
                 self.state = state

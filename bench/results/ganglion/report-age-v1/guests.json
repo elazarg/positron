@@ -1,0 +1,738 @@
+{
+  "plan": "84f4214",
+  "version": "v0.13.5-dev",
+  "receiver": "8b04ccb73df73e57",
+  "session": "a5826b3b0913840f85a92656c949714f6f93a99ec3e57acbfdd93fd0f92bd979",
+  "lines": {
+    "receiver": 2439,
+    "runtime": 1435,
+    "shared": 161,
+    "mouse": 242,
+    "total": 3955
+  },
+  "services": {
+    "plot": 25120,
+    "sha256": 33184,
+    "pci": 53648,
+    "health": 73832,
+    "modulus": 401728,
+    "info": 3000760,
+    "usb_caps": 3043416,
+    "media_status": 3076140,
+    "boot_ticket": 9166848,
+    "command_drive": 62272,
+    "storage": 62608,
+    "bulk": 65648,
+    "boot": 73968,
+    "memory_map": 74032,
+    "stride": 3043328,
+    "slot": 3043332,
+    "op": 3043352,
+    "disabled": 3076132,
+    "device": 3080192,
+    "pipes": 3092480,
+    "deadline": 3112960,
+    "command_ticket": 3113032,
+    "pending": 3113044,
+    "sector": 7323648,
+    "wrapper": 7327744
+  },
+  "guests": [
+    {
+      "accel": "kvm",
+      "title": "PREDATOR",
+      "height": 1080,
+      "protocol": "PAD2",
+      "generation": 13,
+      "runtime": "1af7c4bc33c0b3063c3a1f1405582996ee54802b64e66e6cc66e9d43d8f15747",
+      "training_sha256": "8b53ff6c11536d56f30374b8e36158d547488c47ab1081cc6dd59edfca1fddf5",
+      "lost_replies": 3,
+      "cases": [
+        {
+          "before": {
+            "view": "map",
+            "pin": 2,
+            "held": 0,
+            "label": "P HOLD",
+            "sequence": 3
+          },
+          "forecast": 1,
+          "withheld": {
+            "pin": 2,
+            "held": 0,
+            "sequence": 4
+          },
+          "during_loss": {
+            "view": "map",
+            "pin": 2,
+            "label": "P LIVE"
+          },
+          "retry": {
+            "pin": 2,
+            "held": 0,
+            "sequence": 4
+          },
+          "passive": [
+            [
+              0,
+              4
+            ],
+            [
+              1,
+              4
+            ],
+            [
+              13,
+              4
+            ],
+            [
+              15,
+              4
+            ],
+            [
+              512,
+              4
+            ]
+          ],
+          "fresh": {
+            "view": "map",
+            "pin": 2,
+            "held": 1,
+            "label": "P LIVE",
+            "sequence": 5
+          }
+        },
+        {
+          "before": {
+            "view": "map",
+            "pin": 2,
+            "held": 1,
+            "label": "P LIVE",
+            "sequence": 6
+          },
+          "forecast": 0,
+          "withheld": {
+            "pin": 2,
+            "held": 1,
+            "sequence": 7
+          },
+          "during_loss": {
+            "view": "map",
+            "pin": 2,
+            "label": "P HOLD"
+          },
+          "retry": {
+            "pin": 2,
+            "held": 1,
+            "sequence": 7
+          },
+          "passive": [
+            [
+              0,
+              7
+            ],
+            [
+              1,
+              7
+            ],
+            [
+              13,
+              7
+            ],
+            [
+              15,
+              7
+            ],
+            [
+              512,
+              7
+            ]
+          ],
+          "fresh": {
+            "view": "map",
+            "pin": 2,
+            "held": 0,
+            "label": "P HOLD",
+            "sequence": 8
+          }
+        },
+        {
+          "before": {
+            "view": "map",
+            "pin": 4,
+            "held": 0,
+            "label": "",
+            "sequence": 9
+          },
+          "forecast": 0,
+          "withheld": {
+            "pin": 4,
+            "held": 0,
+            "sequence": 10
+          },
+          "during_loss": {
+            "view": "map",
+            "pin": 4,
+            "label": ""
+          },
+          "retry": {
+            "pin": 4,
+            "held": 0,
+            "sequence": 10
+          },
+          "passive": [
+            [
+              0,
+              10
+            ],
+            [
+              1,
+              10
+            ],
+            [
+              13,
+              10
+            ],
+            [
+              15,
+              10
+            ],
+            [
+              512,
+              10
+            ]
+          ],
+          "fresh": {
+            "view": "map",
+            "pin": 4,
+            "held": 0,
+            "label": "",
+            "sequence": 11
+          }
+        }
+      ]
+    },
+    {
+      "accel": "kvm",
+      "title": "THINKPAD",
+      "height": 1200,
+      "protocol": "PAD2",
+      "generation": 13,
+      "runtime": "1af7c4bc33c0b3063c3a1f1405582996ee54802b64e66e6cc66e9d43d8f15747",
+      "training_sha256": "8b53ff6c11536d56f30374b8e36158d547488c47ab1081cc6dd59edfca1fddf5",
+      "lost_replies": 3,
+      "cases": [
+        {
+          "before": {
+            "view": "map",
+            "pin": 2,
+            "held": 0,
+            "label": "P HOLD",
+            "sequence": 3
+          },
+          "forecast": 1,
+          "withheld": {
+            "pin": 2,
+            "held": 0,
+            "sequence": 4
+          },
+          "during_loss": {
+            "view": "map",
+            "pin": 2,
+            "label": "P LIVE"
+          },
+          "retry": {
+            "pin": 2,
+            "held": 0,
+            "sequence": 4
+          },
+          "passive": [
+            [
+              0,
+              4
+            ],
+            [
+              1,
+              4
+            ],
+            [
+              13,
+              4
+            ],
+            [
+              15,
+              4
+            ],
+            [
+              512,
+              4
+            ]
+          ],
+          "fresh": {
+            "view": "map",
+            "pin": 2,
+            "held": 1,
+            "label": "P LIVE",
+            "sequence": 5
+          }
+        },
+        {
+          "before": {
+            "view": "map",
+            "pin": 2,
+            "held": 1,
+            "label": "P LIVE",
+            "sequence": 6
+          },
+          "forecast": 0,
+          "withheld": {
+            "pin": 2,
+            "held": 1,
+            "sequence": 7
+          },
+          "during_loss": {
+            "view": "map",
+            "pin": 2,
+            "label": "P HOLD"
+          },
+          "retry": {
+            "pin": 2,
+            "held": 1,
+            "sequence": 7
+          },
+          "passive": [
+            [
+              0,
+              7
+            ],
+            [
+              1,
+              7
+            ],
+            [
+              13,
+              7
+            ],
+            [
+              15,
+              7
+            ],
+            [
+              512,
+              7
+            ]
+          ],
+          "fresh": {
+            "view": "map",
+            "pin": 2,
+            "held": 0,
+            "label": "P HOLD",
+            "sequence": 8
+          }
+        },
+        {
+          "before": {
+            "view": "map",
+            "pin": 4,
+            "held": 0,
+            "label": "",
+            "sequence": 9
+          },
+          "forecast": 0,
+          "withheld": {
+            "pin": 4,
+            "held": 0,
+            "sequence": 10
+          },
+          "during_loss": {
+            "view": "map",
+            "pin": 4,
+            "label": ""
+          },
+          "retry": {
+            "pin": 4,
+            "held": 0,
+            "sequence": 10
+          },
+          "passive": [
+            [
+              0,
+              10
+            ],
+            [
+              1,
+              10
+            ],
+            [
+              13,
+              10
+            ],
+            [
+              15,
+              10
+            ],
+            [
+              512,
+              10
+            ]
+          ],
+          "fresh": {
+            "view": "map",
+            "pin": 4,
+            "held": 0,
+            "label": "",
+            "sequence": 11
+          }
+        }
+      ]
+    },
+    {
+      "accel": "tcg",
+      "title": "PREDATOR",
+      "height": 1080,
+      "protocol": "PAD2",
+      "generation": 13,
+      "runtime": "1af7c4bc33c0b3063c3a1f1405582996ee54802b64e66e6cc66e9d43d8f15747",
+      "training_sha256": "38c63a7f1f432fe83ec4cb6d50f377d43249a457d69f9fe6263ca3df654f69d6",
+      "lost_replies": 3,
+      "cases": [
+        {
+          "before": {
+            "view": "map",
+            "pin": 2,
+            "held": 0,
+            "label": "P HOLD",
+            "sequence": 3
+          },
+          "forecast": 1,
+          "withheld": {
+            "pin": 2,
+            "held": 0,
+            "sequence": 4
+          },
+          "during_loss": {
+            "view": "map",
+            "pin": 2,
+            "label": "P LIVE"
+          },
+          "retry": {
+            "pin": 2,
+            "held": 0,
+            "sequence": 4
+          },
+          "passive": [
+            [
+              0,
+              4
+            ],
+            [
+              1,
+              4
+            ],
+            [
+              13,
+              4
+            ],
+            [
+              15,
+              4
+            ],
+            [
+              512,
+              4
+            ]
+          ],
+          "fresh": {
+            "view": "map",
+            "pin": 2,
+            "held": 1,
+            "label": "P LIVE",
+            "sequence": 5
+          }
+        },
+        {
+          "before": {
+            "view": "map",
+            "pin": 2,
+            "held": 1,
+            "label": "P LIVE",
+            "sequence": 6
+          },
+          "forecast": 0,
+          "withheld": {
+            "pin": 2,
+            "held": 1,
+            "sequence": 7
+          },
+          "during_loss": {
+            "view": "map",
+            "pin": 2,
+            "label": "P HOLD"
+          },
+          "retry": {
+            "pin": 2,
+            "held": 1,
+            "sequence": 7
+          },
+          "passive": [
+            [
+              0,
+              7
+            ],
+            [
+              1,
+              7
+            ],
+            [
+              13,
+              7
+            ],
+            [
+              15,
+              7
+            ],
+            [
+              512,
+              7
+            ]
+          ],
+          "fresh": {
+            "view": "map",
+            "pin": 2,
+            "held": 0,
+            "label": "P HOLD",
+            "sequence": 8
+          }
+        },
+        {
+          "before": {
+            "view": "map",
+            "pin": 4,
+            "held": 0,
+            "label": "",
+            "sequence": 9
+          },
+          "forecast": 0,
+          "withheld": {
+            "pin": 4,
+            "held": 0,
+            "sequence": 10
+          },
+          "during_loss": {
+            "view": "map",
+            "pin": 4,
+            "label": ""
+          },
+          "retry": {
+            "pin": 4,
+            "held": 0,
+            "sequence": 10
+          },
+          "passive": [
+            [
+              0,
+              10
+            ],
+            [
+              1,
+              10
+            ],
+            [
+              13,
+              10
+            ],
+            [
+              15,
+              10
+            ],
+            [
+              512,
+              10
+            ]
+          ],
+          "fresh": {
+            "view": "map",
+            "pin": 4,
+            "held": 0,
+            "label": "",
+            "sequence": 11
+          }
+        }
+      ]
+    },
+    {
+      "accel": "tcg",
+      "title": "THINKPAD",
+      "height": 1200,
+      "protocol": "PAD2",
+      "generation": 13,
+      "runtime": "1af7c4bc33c0b3063c3a1f1405582996ee54802b64e66e6cc66e9d43d8f15747",
+      "training_sha256": "38c63a7f1f432fe83ec4cb6d50f377d43249a457d69f9fe6263ca3df654f69d6",
+      "lost_replies": 3,
+      "cases": [
+        {
+          "before": {
+            "view": "map",
+            "pin": 2,
+            "held": 0,
+            "label": "P HOLD",
+            "sequence": 3
+          },
+          "forecast": 1,
+          "withheld": {
+            "pin": 2,
+            "held": 0,
+            "sequence": 4
+          },
+          "during_loss": {
+            "view": "map",
+            "pin": 2,
+            "label": "P LIVE"
+          },
+          "retry": {
+            "pin": 2,
+            "held": 0,
+            "sequence": 4
+          },
+          "passive": [
+            [
+              0,
+              4
+            ],
+            [
+              1,
+              4
+            ],
+            [
+              13,
+              4
+            ],
+            [
+              15,
+              4
+            ],
+            [
+              512,
+              4
+            ]
+          ],
+          "fresh": {
+            "view": "map",
+            "pin": 2,
+            "held": 1,
+            "label": "P LIVE",
+            "sequence": 5
+          }
+        },
+        {
+          "before": {
+            "view": "map",
+            "pin": 2,
+            "held": 1,
+            "label": "P LIVE",
+            "sequence": 6
+          },
+          "forecast": 0,
+          "withheld": {
+            "pin": 2,
+            "held": 1,
+            "sequence": 7
+          },
+          "during_loss": {
+            "view": "map",
+            "pin": 2,
+            "label": "P HOLD"
+          },
+          "retry": {
+            "pin": 2,
+            "held": 1,
+            "sequence": 7
+          },
+          "passive": [
+            [
+              0,
+              7
+            ],
+            [
+              1,
+              7
+            ],
+            [
+              13,
+              7
+            ],
+            [
+              15,
+              7
+            ],
+            [
+              512,
+              7
+            ]
+          ],
+          "fresh": {
+            "view": "map",
+            "pin": 2,
+            "held": 0,
+            "label": "P HOLD",
+            "sequence": 8
+          }
+        },
+        {
+          "before": {
+            "view": "map",
+            "pin": 4,
+            "held": 0,
+            "label": "",
+            "sequence": 9
+          },
+          "forecast": 0,
+          "withheld": {
+            "pin": 4,
+            "held": 0,
+            "sequence": 10
+          },
+          "during_loss": {
+            "view": "map",
+            "pin": 4,
+            "label": ""
+          },
+          "retry": {
+            "pin": 4,
+            "held": 0,
+            "sequence": 10
+          },
+          "passive": [
+            [
+              0,
+              10
+            ],
+            [
+              1,
+              10
+            ],
+            [
+              13,
+              10
+            ],
+            [
+              15,
+              10
+            ],
+            [
+              512,
+              10
+            ]
+          ],
+          "fresh": {
+            "view": "map",
+            "pin": 4,
+            "held": 0,
+            "label": "",
+            "sequence": 11
+          }
+        }
+      ]
+    }
+  ]
+}

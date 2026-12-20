@@ -163,7 +163,14 @@ async def focus(op):
         "sample",
         "usb_presses",
     )
-    raw = (await op.request(offset=20)).data
+    report = await op.request(offset=20)
+    if getattr(report, "retried_report", False):
+        # Page 20 only samples dashboard state. Ask once for a new sample
+        # after a reconnect. Other report handlers can have side effects.
+        report = await op.request(offset=20)
+        if report.retried_report:
+            raise ValueError("Current selection unknown after two retried reports")
+    raw = report.data
     if len(raw) != 44:
         raise ValueError("Expected a generation 11 selection report")
     data = dict(zip(fields, struct.unpack("<11I", raw), strict=True))

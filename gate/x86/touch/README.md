@@ -286,6 +286,18 @@ effects the program produced or whether later rollback preserved them.
 The cache lasts only within this receiver session. A program can still
 stall in its callback.
 
+The operator marks a recovered PAD2 report with `retried_report`. A
+retry might return an earlier sample. The dashboard's page 20 only
+reads the local selection, so `render.focus` requests one new sample
+after a retry. If that also needed a retry, it leaves the current
+selection unknown. The transport never makes that choice for other
+pages. Some reports start or finish work.
+
+A [guest-only desktop preview](../../../bench/results/GANGLION.md#when-a-true-report-is-old)
+uses this session with the current mouse-capable desktop. Its label
+`v0.13.5-dev` distinguishes it from the installed recovery image. It
+has no entry in the physical release list.
+
 [Rehearsals](../../../bench/results/X86-BLE.md#sequenced-touch-reports)
 used disposable guest releases. Run `python3 -m unittest tests.test_touch_reports`
 to exercise the compiled receiver with a counting runtime.

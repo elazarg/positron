@@ -64,22 +64,34 @@ class Comparison:
             self.context.learn((value, bool(label)), after["held"])
 
 
-async def sample(op, capture):
-    frame = capture()
+def controls(frame, *, target="PREDATOR"):
     read = reader(frame)
     candidates = [read(555, 477, 6, color) for color in (BLUE, AMBER)]
     require(any(s is not None for s in candidates), "Unreadable control label")
     label = next((s for s in candidates if s), "")
     require(label in ("P HOLD", "P LIVE", ""), "Unexpected control")
-    focus = await render.focus(op)
     pin = int(read(454, 406, 1, GREEN))
-    require(focus["pin"] == pin, "Different cards reported")
     return {
-        "view": observe(frame, "HANDOFF 000000")["view"],
+        "view": observe(frame, "HANDOFF 000000", target=target)["view"],
         "pin": pin,
-        "held": focus["held"],
         "label": label,
-        "sequence": op.state.next,
+    }
+
+
+async def sample(op, capture, *, target="PREDATOR"):
+    visible = controls(capture(), target=target)
+    focus = await render.focus(op)
+    return selection(visible, focus, op.state.next)
+
+
+def selection(visible, focus, sequence):
+    require(focus["pin"] == visible["pin"], "Different cards reported")
+    return {
+        "view": visible["view"],
+        "pin": visible["pin"],
+        "held": focus["held"],
+        "label": visible["label"],
+        "sequence": sequence,
     }
 
 

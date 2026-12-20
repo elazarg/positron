@@ -25,8 +25,8 @@ STATS = (
 BASE, CANDIDATE = release.BASE, release.TARGET
 
 
-def check_label(screen):
-    expected = "RUNTIME  " + release.version(CANDIDATE).upper()
+def check_label(screen, version=None):
+    expected = "RUNTIME  " + (version or release.version(CANDIDATE)).upper()
     actual = reader(screen)(
         610 - len(expected) * 6, 72, len(expected), bytes.fromhex("69e2f4")
     )

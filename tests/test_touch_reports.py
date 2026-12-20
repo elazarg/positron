@@ -109,6 +109,7 @@ class Reports(unittest.IsolatedAsyncioTestCase):
         await self.op.request()
         self.peer.lose = 1
         result = await self.op.request(offset=25)
+        self.assertTrue(result.retried_report)
         self.assertEqual((result.next, result.data), (2, bytes([1]) * 128))
         saved = self.peer.traffic[-1]
         self.assertEqual(self.peer.traffic[-2], saved)
@@ -119,6 +120,7 @@ class Reports(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.peer.send(saved[0]), saved[1])
         self.assertEqual(self.native.reports(), 1)
         result = await self.op.request(offset=25)
+        self.assertFalse(result.retried_report)
         self.assertEqual((result.next, result.data), (3, bytes([2]) * 128))
         old = ble.decode(KEY, saved[0], self.peer.send(saved[0]))
         self.assertEqual((old.rejected, old.next, old.receipt), (1, 3, result.receipt))

@@ -195,3 +195,8 @@ agree with the prediction and agree with the newly rendered control.
 Count how often using the retried report as a current observation would
 have been wrong. The keyboard event is external to the controller.
 The caller owns the report request. Neither owns the other action.
+
+The [four-guest result](../results/GANGLION.md#when-a-true-report-is-old)
+shows how a reliable channel can still give the operator an old view.
+Use the receipt to settle the request and the new sample to decide
+what is happening now.

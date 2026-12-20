@@ -146,6 +146,18 @@ def selector(recovery, public, seal):
         return loader
 
 
+def check_layout(link_map):
+    """Every service address is part of the measured desktop interface."""
+    layout = {}
+    for line in link_map.read_text().splitlines():
+        row = line.split()
+        if len(row) == 4 and row[1] in ABI:
+            layout[row[1]] = int(row[2], 16) - 0x140000000
+    if layout != ABI:
+        raise ValueError("Review the new boot payload and its receiver layout")
+    return layout
+
+
 def desktop(key, receiver):
     """Rebuild from the measured source, checking every external service address."""
     from tools import touch_desktop, touch_observer
@@ -154,16 +166,8 @@ def desktop(key, receiver):
         tmp = Path(d)
         version, digest = touch_observer.MANAGED_BUILDS[receiver]
         data, record = touch_desktop.assemble(tmp, key, managed_version=version)
-        layout = {}
-        for line in (tmp / "dashboard.map").read_text().splitlines():
-            row = line.split()
-            if len(row) == 4 and row[1] in ABI:
-                layout[row[1]] = int(row[2], 16) - 0x140000000
-        if (
-            layout != ABI
-            or record["receiver"] != receiver
-            or record["runtime_sha256"] != digest
-        ):
+        check_layout(tmp / "dashboard.map")
+        if record["receiver"] != receiver or record["runtime_sha256"] != digest:
             raise ValueError("Review the new boot payload and its receiver layout")
     record["version"] = version
     return data, record

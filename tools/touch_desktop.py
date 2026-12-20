@@ -20,6 +20,7 @@ from tools import (
 
 OUTPUT = build.OUTPUT / "desktop"
 EXTRA = ("touch/devices.h", "touch/pointers.h")
+REPORT_PREVIEW = "v0.13.5-dev"
 
 
 # Reproduce the exact signed images already on the stick. Only those
@@ -34,8 +35,13 @@ def scene(pad, *, thinkpad=False, version="v0.13.2"):
     return b"".join(render.template(view))
 
 
-def sources(tmp, *, managed=False):
+def sources(tmp, *, managed=False, sequenced=False):
     boot = touch_boot.sources(tmp, 13, desktop=True)
+    if sequenced:
+        # Rebuild every published desktop from its measured PAD1 input.
+        # Only the named guest preview picks up the current receiver.
+        session = "touch/session.c"
+        boot[session] = (build.SOURCE / session).read_bytes()
     if managed:
         boot["touch/handoff.h"] = (touch_boot.ROOT / "handoff.h").read_bytes()
         original = touch_boot.once(
@@ -61,7 +67,11 @@ def line_count(*, managed=False):
 def assemble(tmp, key, *, managed_version=None):
     touch_receiver.rebuild(tmp)
     touch_startup.configure(tmp, preload=True)
-    boot, app = sources(tmp, managed=managed_version is not None)
+    boot, app = sources(
+        tmp,
+        managed=managed_version is not None,
+        sequenced=managed_version == REPORT_PREVIEW,
+    )
     parts, programs = touch_startup.preload_parts(tmp, Path("/lib/firmware"))
     base = json.loads(usb_programs.MANIFEST.read_bytes())
     if programs != base["programs"] or any(

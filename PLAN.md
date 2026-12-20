@@ -954,8 +954,10 @@ reboots, pairing and manual recovery.
 
 **Report dispatch.** [PAD2](bench/results/X86-BLE.md#sequenced-touch-reports)
 passed the KVM and TCG touch trials. Keep the v0.13.4 receiver pinned
-for recovery. Rehearse a separate signed desktop build and interrupted
-Wi-Fi reports before any change to physical media.
+for recovery. A [separate signed desktop](bench/results/GANGLION.md#when-a-true-report-is-old)
+passed all four guest boots and distinguished old selections from fresh
+ones. Check interrupted Wi-Fi reports on this receiver before considering
+physical deployment. The preview has no physical release entry.
 
 **Boot maintenance.** [v0.13.4](bench/BOOT-CYCLE.md) arrived over
 Bluetooth with the SanDisk in the Predator. The operator wrote and

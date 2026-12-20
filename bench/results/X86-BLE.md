@@ -2441,3 +2441,8 @@ two errors, an interrupted read and the last usable command number.
 Only that test counts calls directly. QEMU used modeled input, temporary
 signing keys and disposable media. This does not update the installed
 dashboard or establish behavior on a physical radio.
+
+A [full desktop trial](GANGLION.md#when-a-true-report-is-old) repeated
+the lost report on both laptop profiles. Recovering the selection gave
+a historical sample in eight of twelve cases. The new read-only check
+observed the current selection in all twelve.

@@ -370,3 +370,63 @@ GCC, Clang 21 and a GCC build with address and undefined-behavior
 sanitizers reproduced the readings. The comparison tests selection
 from known kinds of observations and actions. It measures no physical
 latency, driver discovery, independent display output or user intention.
+
+## When a true report is old
+
+The [four guest boots](ganglion/report-age-v1/guests.json) returned
+identical results on the 1080-row Predator and 1200-row ThinkPad
+profiles under KVM and TCG. All 12 lost replies were recovered. Eight
+were already out of date. A new observation matched the predicted state
+12 times out of 12.
+
+| Local key during delivery | Sample before | Sample recovered | Screen during loss | New sample |
+| --- | --- | --- | --- | --- |
+| P on Processor | Live | Live | P LIVE | Held |
+| P again | Held | Held | P HOLD | Live |
+| P on Keyboard | Live | Live | No such command | Live |
+
+The label names the *available action*. Seeing P LIVE means the graph
+is currently held. The [controller](../operator/body_context.py) used
+the same four calibration examples from the earlier dashboard for each
+accelerator. We chose the card and cue. The label and state report come
+from the same guest. These cases test delivery and interpretation.
+They provide no new evidence about learning the right features.
+
+The [plan](../operator/BODY.md#when-a-true-report-is-old) was committed
+at `84f4214`. A pilot reselected the Processor card before the second
+key, which cleared the hold. We removed that selection to measure both
+directions. The recorded [runner](../operator/report_age.py) reads the
+old report, holds its reply back, injects the key, samples the screen
+and signals a connection loss. The normal operator reconnects. The
+fixture compares the two requests and replies byte for byte. Across
+five passive reads it checks the same sequence and receipt. The first
+report advances NEXT once in total. Each new sample advances it once
+more. The trace retains the readings and sequence numbers. No private
+packets, keys or screen images are published.
+
+The controller now treats recovery as evidence about an earlier
+request. Only the known read-only dashboard selection report gets
+a new request. If that also needs a retry, the operator reports an
+unknown selection. A received report can still age before use. Never
+assume a new driver report is harmless.
+
+### Reproduce the report comparison
+
+Use the [touch build prerequisites](../../gate/x86/touch/README.md#run-the-checks),
+the measured Intel firmware inputs and a full Git checkout. Both
+accelerators are required for a fresh run. The second command needs
+only the recorded observations.
+
+```sh
+python3 -m bench.operator.report_age
+python3 -m bench.operator.report_age --replay bench/results/ganglion/report-age-v1/guests.json
+python3 -m unittest tests.test_report_age tests.test_touch_reports
+```
+
+Use `--record` with an unused path to retain a new measurement. The
+guest-only v0.13.5-dev build has receiver `8b04ccb73df73e57`, uses the
+v0.13.4 generation 13 runtime and checks all 25 service addresses.
+The build counts 3,955 distinct lines, including the mouse generator.
+The temporary signing key, virtual disk and firmware copies remain local
+to the rehearsal. This exercise boots the desktop directly. It does
+not test a boot manager update, actual radios or physical input.

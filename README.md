@@ -123,7 +123,9 @@ shutdown. Hardware behavior and startup costs remain unmeasured.
 
 The current [touch instrument](gate/x86/touch/README.md#receiver-reports)
 separates passive status from driver calls. KVM and TCG recovered lost
-reports with one sequence step per call. The installed v0.13.4 receiver
+reports with one sequence step per call. On the [full guest dashboard](bench/results/GANGLION.md#when-a-true-report-is-old),
+eight recovered selections were already out of date. The controller
+read the current selection separately. The installed v0.13.4 receiver
 retains its original protocol.
 
 ## Start with a note

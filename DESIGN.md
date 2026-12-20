@@ -1153,6 +1153,13 @@ only after settling the first effect. On real devices that can require
 a receipt, an independent readback or a documented device guarantee.
 Mere silence has no such meaning.
 
+The [age of an observation](bench/results/GANGLION.md#when-a-true-report-is-old)
+matters even if delivery is reliable. A recovered receipt can describe
+state before a later input. Bind it to the operation that produced it.
+When a decision needs current state, ask for another reading only if
+that operation is safe to repeat. A first delivery also takes time.
+The receiver gives no guarantee that the state will hold until use.
+
 Some operations have a precise expected effect before any learning.
 For a [workspace publication](bench/operator/COPY.md), bind the bytes,
 attachment, revision and need for later access before issuing the call.
