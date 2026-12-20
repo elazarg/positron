@@ -238,11 +238,18 @@ The result is `undetermined`, and no trace is written, when:
 - a `portdrops` read is nonzero: the gate abandoned a frame on a stalled port,
   and a reply or trap event may be missing;
 - a transition verb failed outside the gate (`rig-closed`, an exception);
-- a record is unreadable, a sequence number is missing, or the transcript was
-  resumed.
+- a record is unreadable, a sequence number is missing, the transcript was
+  resumed or its ending is incomplete. A linked transcript needs its
+  matching `.seal`. Legacy recordings from before the link format lack
+  that check, so a missing final line can go undetected.
 
-**Limits of inference.** An accepted mutation or a premature return from
-PROVISIONAL can look like a rollback. When an explanation requires a
+**Limits of inference.** When a phase read or a guarded refusal still
+shows PROVISIONAL after a mutation, and there has been no fresh prepare
+or reset, a rollback cannot explain the accepted mutation. Lean reports
+the disagreement even if the elapsed time exceeds the deadline.
+
+Without that observation, an accepted mutation or a premature return
+from PROVISIONAL can look like a rollback. When an explanation requires a
 deadline before the host interval could support it, the projector returns
 `undetermined` and emits no trace. This includes the test that accepts a
 `poke` 36 μs into a five-second window. The host clock excludes the

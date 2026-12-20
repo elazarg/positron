@@ -92,6 +92,19 @@ ENVIRONMENTAL_REASONS = {"busy", "access_fault"}
 #: Verbs behind `verbs.rs::mutation_guard`: refused outside RUNNING/PREPARED.
 GUARDED_VERBS = {"poke", "run", "park", "route", "tick"}
 
+
+def guarded(record) -> bool:
+    return record.name in GUARDED_VERBS or (
+        record.name == "sysreg" and record.args.get("rw") == "w")
+
+
+def confirms_provisional(record) -> bool:
+    if record.ok:
+        return (record.name == "sysreg" and record.args.get("rw") != "w"
+                and record.args.get("csr") in ("phase", 0x7C4) and record.result == 2)
+    return (guarded(record) and record.error == "bad_state"
+            and (record.meta or {}).get("detail") == 2)
+
 #: `platform::GATE_VER` from which `prepare` names the constructor and a hart
 #: nobody named is refused the local become. Below it any S-mode hart that
 #: presented the capability was let in.
@@ -460,6 +473,9 @@ class Projector:
         #: prepare seq -> the hart the operator then launched with the
         #: PXBECOME arguments. Used only under the rule from before grants.
         self.grants: dict[int, int] = {}
+        # Guarded mutations followed by a direct provisional observation
+        # before any new identity was issued or the machine was reset.
+        self.provisional_after: set[int] = set()
         #: What the transcript says each hart's PMP world is.
         self.pmp: dict[tuple[int, str], int] = {}
         self.pmp_zero = False  # unlisted entries are zero (true after boot)
@@ -495,6 +511,10 @@ class Projector:
         """Everything the gate can do to the phase from `h` without a port command."""
         steps: list[Hypothesis] = []
         seq = record.seq
+        if h.tag in (PROVISIONAL, EXPIRED) and seq in self.provisional_after:
+            # A rollback would consume this identity. The ensuing phase
+            # observation rules it out independently of the host clock.
+            return []
         if h.tag == PROVISIONAL and h.candidate is not None:
             candidate = h.candidate
             elapsed = int(round((record.t_wall - candidate.t_wall) * 1_000_000))
@@ -636,7 +656,7 @@ class Projector:
     # -- records -----------------------------------------------------------
 
     def prescan(self, records: list) -> None:
-        """Collect what the grant rule needs from the whole recording.
+        """Collect grant evidence and observations that exclude a rollback.
 
         Which contract applies is decided at each boot from `hello`'s
         `gate_ver` (see `_contract`). This pass finds, for the rule from before
@@ -645,6 +665,7 @@ class Projector:
         first record that only a gate with grants produces.
         """
         prepares: dict[int, int] = {}
+        mutations = []
         greeted = False
         for record in records:
             if record.dir == "evt" and record.name == "trap":
@@ -655,6 +676,13 @@ class Projector:
                         f"the caller frozen at seq {record.seq} reports a refusal number")
             if record.dir != "cmd":
                 continue
+            if record.ok and record.name in ("reset", "prepare"):
+                mutations.clear()
+            elif record.ok and guarded(record):
+                mutations.append(record.seq)
+            elif confirms_provisional(record):
+                self.provisional_after.update(mutations)
+                mutations.clear()
             if (record.name == "prepare" and record.args.get("constructor") is not None
                     and self.grant_evidence is None):
                 self.grant_evidence = f"the prepare at seq {record.seq} names a constructor"
@@ -728,7 +756,7 @@ class Projector:
             self._transition(record, self._ack)
         elif name == "finalize":
             self._transition(record, self._finalize)
-        elif name in GUARDED_VERBS or (name == "sysreg" and record.args.get("rw") == "w"):
+        elif guarded(record):
             self._mutation(record)
         elif name == "peek" and record.ok:
             self._peek(record)
@@ -1363,6 +1391,9 @@ def project(path: str | os.PathLike, *, publish: tuple[int, int] | None = None,
     if scanned.corrupt:
         projector._undetermined(
             f"{scanned.corrupt} record(s) are unreadable; a transition command may be missing")
+    if scanned.truncated or scanned.gaps or scanned.seal_state == "open":
+        projector._undetermined(
+            "the transcript has a gap or an unverified ending. A transition may be missing")
     expected = None
     for record in scanned.records:
         if expected is not None and record.seq != expected:

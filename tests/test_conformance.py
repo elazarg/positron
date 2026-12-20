@@ -85,12 +85,24 @@ def descriptor(generation: int, base: int = CELL_A, **changes) -> WorldDescripto
     return WorldDescriptor(**values)
 
 
+class SyntheticTranscript(Transcript):
+    """Assign test times before the writer links and seals a record."""
+
+    def __init__(self, path, spacing_us):
+        self.spacing_us = spacing_us
+        super().__init__(path, meta={"backend": "test"})
+
+    def _write(self, rec, **kwargs):
+        rec.t_wall = 1 + self.seq * self.spacing_us / 1_000_000
+        return super()._write(rec, **kwargs)
+
+
 class Script:
     """Write a synthetic transcript the way `TranscribingRig` would."""
 
-    def __init__(self, folder: str, gate_ver: int | None = 3) -> None:
+    def __init__(self, folder: str, gate_ver: int | None = 3, spacing_us: int = 200_000) -> None:
         self.path = os.path.join(folder, "transcript.jsonl")
-        self.log = Transcript(self.path, meta={"backend": "test"})
+        self.log = SyntheticTranscript(self.path, spacing_us)
         hello = dict(HELLO, gate_ver=gate_ver)
         if gate_ver is None:
             del hello["gate_ver"]
@@ -114,15 +126,8 @@ class Script:
     def poke(self, addr: int = SCRATCH, data: bytes = b"\0") -> "Script":
         return self.ok("poke", {"addr": addr, "data": data})
 
-    def done(self, *, spacing_us: int | None = None) -> str:
+    def done(self) -> str:
         self.log.close()
-        if spacing_us is not None:
-            # Synthetic clock for tests that need a specific deadline margin.
-            path = Path(self.path)
-            records = [json.loads(line) for line in path.read_text().splitlines()]
-            for index, record in enumerate(records):
-                record["t_wall"] = 1 + index * spacing_us / 1_000_000
-            path.write_text("".join(json.dumps(record) + "\n" for record in records))
         return self.path
 
 
@@ -136,8 +141,8 @@ class ProjectionTests(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.folder = folder.name
 
-    def script(self, gate_ver: int | None = 3) -> Script:
-        return Script(self.folder, gate_ver)
+    def script(self, gate_ver: int | None = 3, *, spacing_us: int = 200_000) -> Script:
+        return Script(tempfile.mkdtemp(dir=self.folder), gate_ver, spacing_us)
 
     def test_record_never_reuses_an_existing_transcript(self):
         path = Path(self.script().prepare(1).done())
@@ -169,7 +174,7 @@ class ProjectionTests(unittest.TestCase):
     def test_a_rollback_is_inferred_from_the_next_accepted_prepare(self):
         path = (self.script().prepare(1).activate(1, descriptor(1))
                 .nak("poke", {"addr": SCRATCH, "data": b"\0"}, "bad_state", 2)
-                .prepare(2).done(spacing_us=100_000))
+                .prepare(2).done())
         projection = conformance.project(path)
         self.assertEqual(projection.status, "determined")
         self.assertEqual(kinds(projection),
@@ -192,7 +197,7 @@ class ProjectionTests(unittest.TestCase):
 
     def test_a_late_ack_refused_in_phase_two_infers_only_the_deadline(self):
         path = (self.script().prepare(1).activate(1, descriptor(1))
-                .nak("ack", {"generation": 1}, "bad_state", 2).done(spacing_us=200_000))
+                .nak("ack", {"generation": 1}, "bad_state", 2).done())
         projection = conformance.project(path)
         self.assertEqual(projection.status, "determined")
         self.assertEqual(kinds(projection), ["boot", "prepare", "activate", "deadline", "ack"])
@@ -214,7 +219,7 @@ class ProjectionTests(unittest.TestCase):
         installed = {"csr": "pmpio", "rw": "r", "value": None, "hart": 2}
         start = self.script().prepare(1).activate(1, world).ok("sysreg", installed, IO_SETTING)
         start.poke()  # only a rolled-back gate accepts this
-        projection = conformance.project(start.done(spacing_us=200_000))
+        projection = conformance.project(start.done())
         self.assertEqual(projection.status, "determined")
         self.assertEqual(projection.branches, 1)
         self.assertEqual(kinds(projection)[3:], ["deadline", "timeout", "observe", "mutate"])
@@ -224,7 +229,7 @@ class ProjectionTests(unittest.TestCase):
         world = descriptor(1, io_cell=IO_SETTING)
         reading = {"csr": "pmpio", "rw": "r", "value": None, "hart": 2}
         path = (self.script().prepare(1).activate(1, world).ok("sysreg", reading, 0)
-                .prepare(2).ok("sysreg", reading, 0).done(spacing_us=200_000))
+                .prepare(2).ok("sysreg", reading, 0).done())
         projection = conformance.project(path)
         self.assertEqual(projection.status, "determined", projection.report())
         self.assertEqual(kinds(projection),
@@ -280,7 +285,7 @@ class ProjectionTests(unittest.TestCase):
     def test_early_opening_cannot_be_explained_as_a_compatible_rollback(self):
         for evidence in ("poke", "prepare", "phase"):
             with self.subTest(evidence=evidence):
-                script = self.script(gate_ver=5).prepare(1).activate(
+                script = self.script(gate_ver=5, spacing_us=36).prepare(1).activate(
                     1, descriptor(1, deadline_us=5_000_000))
                 if evidence == "poke":
                     script.poke()
@@ -288,7 +293,7 @@ class ProjectionTests(unittest.TestCase):
                     script.prepare(2)
                 else:
                     script.ok("sysreg", {"csr": "phase", "rw": "r", "hart": 0}, 0)
-                self.assertUndetermined(script.done(spacing_us=36), "after only 36 us")
+                self.assertUndetermined(script.done(), "after only 36 us")
 
     def test_revision_five_rejects_mmio_in_both_ram_roles(self):
         for candidate in (descriptor(1, base=0x1001_0000),
@@ -311,6 +316,17 @@ class ProjectionTests(unittest.TestCase):
         del lines[3]
         Path(path).write_bytes(b"".join(lines))
         self.assertUndetermined(path, "sequence numbers jump")
+
+    def test_missing_seal_or_final_complete_record_is_undetermined(self):
+        for damage in ("seal", "last command"):
+            with self.subTest(damage=damage):
+                path = Path(self.script(5).prepare(1).activate(1, descriptor(1)).done())
+                self.assertEqual(conformance.project(path).status, "determined")
+                if damage == "seal":
+                    path.with_suffix(".jsonl.seal").unlink()
+                else:
+                    path.write_bytes(b"".join(path.read_bytes().splitlines(keepends=True)[:-1]))
+                self.assertUndetermined(path, "unverified ending")
 
     def test_a_verb_the_rig_lost_is_undetermined(self):
         script = self.script().prepare(1)
@@ -627,8 +643,8 @@ class CheckerTests(unittest.TestCase):
         self.assertEqual(projection.status, "determined", projection.report())
         return self.check_text(projection.trace)
 
-    def script(self, gate_ver: int | None = 3) -> Script:
-        return Script(tempfile.mkdtemp(dir=self.folder), gate_ver)
+    def script(self, gate_ver: int | None = 3, *, spacing_us: int = 200_000) -> Script:
+        return Script(tempfile.mkdtemp(dir=self.folder), gate_ver, spacing_us)
 
     def test_port_ownership_is_never_computed_from_a_valid_descriptor_alone(self):
         for version, evidence in ((4, "assumed=ownership_exclusive"),
@@ -649,7 +665,7 @@ class CheckerTests(unittest.TestCase):
                 path = (self.script(5).prepare(1).activate(1, descriptor(1))
                         .ok("sysreg", {"csr": 0x7C4, "rw": "r", "hart": 0}, 0)
                         .ok("sysreg", {"csr": 0x7C5, "rw": "r", "hart": 0}, authority)
-                        .done(spacing_us=150_000))
+                        .done())
                 projected = conformance.project(path)
                 self.assertNotIn("assumed=authority", projected.trace)
                 verdict = self.check_text(projected.trace)
@@ -665,6 +681,32 @@ class CheckerTests(unittest.TestCase):
         verdict = self.check_text(projection.trace)
         self.assertTrue(verdict.agrees, verdict.text)
         self.assertIn("computed=5 gate_attested=0 assumed_facts=2", verdict.text)
+
+    def test_direct_phase_evidence_exposes_an_unfenced_mutation_at_any_time(self):
+        for delay in (36, 6_000_000):
+            for evidence in ("phase", "refusal"):
+                with self.subTest(delay=delay, evidence=evidence):
+                    run = self.script(5, spacing_us=delay).prepare(1).activate(1, descriptor(1)).poke()
+                    if evidence == "phase":
+                        run.ok("sysreg", {"csr": 0x7C4, "rw": "r", "hart": 0}, 2)
+                    else:
+                        run.nak("park", {"hart": 1}, "bad_state", 2)
+                    projected = conformance.project(run.done())
+                    self.assertEqual(projected.status, "determined", projected.report())
+                    self.assertNotIn("timeout", kinds(projected))
+                    verdict = self.check_text(projected.trace)
+                    self.assertEqual(verdict.status, conformance.DISAGREE, verdict.text)
+                    self.assertIn("gate accepted", verdict.text)
+
+    def test_a_new_preparation_can_explain_another_provisional_phase(self):
+        path = (self.script(5).prepare(1).activate(1, descriptor(1)).poke()
+                .prepare(2).activate(2, descriptor(2))
+                .ok("sysreg", {"csr": "phase", "rw": "r", "hart": 0}, 2)
+                .done())
+        projected = conformance.project(path)
+        self.assertIn("timeout", kinds(projected))
+        verdict = self.check_text(projected.trace)
+        self.assertTrue(verdict.agrees, verdict.text)
 
     def test_a_fact_cannot_be_counted_as_both_attested_and_assumed(self):
         path = self.script(5).prepare(1).activate(1, descriptor(1)).done()
