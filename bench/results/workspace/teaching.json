@@ -1,0 +1,295 @@
+{
+  "worker_sha256": "4dc4252eaf3307aad5cb178b64e742a30bcef06bfd53c9c16ac491b3620ab919",
+  "owner_sha256": "86952a087ef71a63ac602d0c4009ace126dc0fa5cb8ec760c10a084101682216",
+  "one_request": {
+    "stalled": [
+      {
+        "goal": "copy",
+        "known": [
+          "draft"
+        ],
+        "offers": [
+          {
+            "operation": "compute",
+            "source": "0",
+            "requires": "draft",
+            "produces": "text-statistics"
+          }
+        ]
+      },
+      {
+        "goal": "copy",
+        "known": [
+          "draft"
+        ],
+        "offers": [
+          {
+            "operation": "append",
+            "source": "0",
+            "requires": "text-statistics",
+            "produces": "attempt/0"
+          },
+          {
+            "operation": "check",
+            "source": "0",
+            "requires": "attempt/0",
+            "produces": "copy"
+          }
+        ]
+      }
+    ],
+    "advice": {
+      "goal": "copy",
+      "requires": "draft",
+      "product": "text-statistics"
+    },
+    "preview": "compute",
+    "withdrawn_preview_calls": 0,
+    "granted_calls": 1,
+    "writes": 1,
+    "reads": 1,
+    "reopened": {
+      "files": 1,
+      "match": true
+    },
+    "observed_steps": [
+      "wait",
+      "wait",
+      "compute",
+      "append",
+      "check"
+    ]
+  },
+  "three_windows": {
+    "frozen": {
+      "verified": 37,
+      "counts": 37,
+      "unused": 0,
+      "schedules": {
+        "verified": [
+          "--B",
+          "-CB",
+          "-FB",
+          "-B-",
+          "-BC",
+          "-BF",
+          "-BB",
+          "C-B",
+          "CCB",
+          "CFB",
+          "CB-",
+          "CBC",
+          "CBF",
+          "CBB",
+          "F-B",
+          "FCB",
+          "FFB",
+          "FB-",
+          "FBC",
+          "FBF",
+          "FBB",
+          "B--",
+          "B-C",
+          "B-F",
+          "B-B",
+          "BC-",
+          "BCC",
+          "BCF",
+          "BCB",
+          "BF-",
+          "BFC",
+          "BFF",
+          "BFB",
+          "BB-",
+          "BBC",
+          "BBF",
+          "BBB"
+        ],
+        "unused": [],
+        "idle": [
+          "---",
+          "--C",
+          "--F",
+          "-C-",
+          "-CC",
+          "-CF",
+          "-F-",
+          "-FC",
+          "-FF",
+          "C--",
+          "C-C",
+          "C-F",
+          "CC-",
+          "CCC",
+          "CCF",
+          "CF-",
+          "CFC",
+          "CFF",
+          "F--",
+          "F-C",
+          "F-F",
+          "FC-",
+          "FCC",
+          "FCF",
+          "FF-",
+          "FFC",
+          "FFF"
+        ]
+      }
+    },
+    "taught": {
+      "verified": 44,
+      "counts": 56,
+      "unused": 12,
+      "schedules": {
+        "verified": [
+          "--B",
+          "-CF",
+          "-CB",
+          "-FB",
+          "-B-",
+          "-BC",
+          "-BF",
+          "-BB",
+          "C-F",
+          "C-B",
+          "CCF",
+          "CCB",
+          "CF-",
+          "CFC",
+          "CFF",
+          "CFB",
+          "CB-",
+          "CBC",
+          "CBF",
+          "CBB",
+          "F-B",
+          "FCF",
+          "FCB",
+          "FFB",
+          "FB-",
+          "FBC",
+          "FBF",
+          "FBB",
+          "B--",
+          "B-C",
+          "B-F",
+          "B-B",
+          "BC-",
+          "BCC",
+          "BCF",
+          "BCB",
+          "BF-",
+          "BFC",
+          "BFF",
+          "BFB",
+          "BB-",
+          "BBC",
+          "BBF",
+          "BBB"
+        ],
+        "unused": [
+          "--C",
+          "-C-",
+          "-CC",
+          "-FC",
+          "C--",
+          "C-C",
+          "CC-",
+          "CCC",
+          "F-C",
+          "FC-",
+          "FCC",
+          "FFC"
+        ],
+        "idle": [
+          "---",
+          "--F",
+          "-F-",
+          "-FF",
+          "F--",
+          "F-F",
+          "FF-",
+          "FFF"
+        ]
+      }
+    },
+    "eager": {
+      "verified": 44,
+      "counts": 56,
+      "unused": 12,
+      "schedules": {
+        "verified": [
+          "--B",
+          "-CF",
+          "-CB",
+          "-FB",
+          "-B-",
+          "-BC",
+          "-BF",
+          "-BB",
+          "C-F",
+          "C-B",
+          "CCF",
+          "CCB",
+          "CF-",
+          "CFC",
+          "CFF",
+          "CFB",
+          "CB-",
+          "CBC",
+          "CBF",
+          "CBB",
+          "F-B",
+          "FCF",
+          "FCB",
+          "FFB",
+          "FB-",
+          "FBC",
+          "FBF",
+          "FBB",
+          "B--",
+          "B-C",
+          "B-F",
+          "B-B",
+          "BC-",
+          "BCC",
+          "BCF",
+          "BCB",
+          "BF-",
+          "BFC",
+          "BFF",
+          "BFB",
+          "BB-",
+          "BBC",
+          "BBF",
+          "BBB"
+        ],
+        "unused": [
+          "--C",
+          "-C-",
+          "-CC",
+          "-FC",
+          "C--",
+          "C-C",
+          "CC-",
+          "CCC",
+          "F-C",
+          "FC-",
+          "FCC",
+          "FFC"
+        ],
+        "idle": [
+          "---",
+          "--F",
+          "-F-",
+          "-FF",
+          "F--",
+          "F-F",
+          "FF-",
+          "FFF"
+        ]
+      }
+    }
+  }
+}

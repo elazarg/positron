@@ -24,6 +24,11 @@ In a [portability trial](bench/results/WORKSPACE.md#one-worker-across-three-stor
 the worker took the same five steps with a Linux folder, an RV64 guest
 store and Chrome. A fresh guest boot and a new tab reopened the result.
 Chrome ran the worker in WebAssembly. Linux ran it for both native stores.
+When counting and storage were available at different times, [one piece
+of advice](bench/results/WORKSPACE.md#teaching-the-worker-to-prepare-a-result)
+raised completions from 37 to 44 across 64 schedules. A simple rule
+that counts at the first opportunity matched all 44. Both computed
+12 unused reports.
 
 ## Run the Rust gate
 

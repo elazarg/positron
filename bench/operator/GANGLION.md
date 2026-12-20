@@ -120,7 +120,8 @@ as saved. Keep the decision record separate from the public
 20 December 2026.** The worker from `ce9ae35` passed all four cases.
 The workspace gained a way to expose pure computations. The experiment
 provides evidence for reusing the decision rule with a known operation.
-Teaching an unfamiliar behavior is still open.
+The [teaching comparison](#advice-for-a-stalled-copy) later tested
+one new order of operations.
 
 Freeze the worker and record its revision. Give it the existing text
 counter contract. Change byte limits and withdraw a provider. A pure
@@ -140,6 +141,32 @@ If a task needs a new branch in the worker, report where the abstraction
 failed. If the small handlers do as well with less machinery, keep them.
 These rehearsals test composition. For the [teaching experiment](RESIDENT.md),
 choose a further task only after freezing the available behavior.
+
+### Advice for a stalled copy
+
+The initial worker required a complete route before taking a step.
+The [Linux comparison](../results/WORKSPACE.md#teaching-the-worker-to-prepare-a-result)
+uses a failure where the counter and folder appeared in separate
+windows. The [recorder](preparation.py) retains up to eight observations
+of one stalled request. It clears them when the worker can move. It
+replaces provider names and their matching attempt labels with local
+numbers. The advisor receives only goal, known facts and offered edges.
+
+The advisor tests what a checked result from an earlier observation
+would make possible later. It abstains on changing facts, an existing
+route or ambiguous products. A lesson names the goal, input and product.
+The caller can preview it, withdraw it or grant one fresh decision.
+A lesson has no provider address. The owner still binds the snapshot,
+permitted computations and folder. The advisor exits before the first
+granted decision.
+
+For this task choose the fixed rule if early computation is welcome.
+The lesson was effective and costlier to implement. Both incurred
+unused counts when storage never returned in time. On an expensive
+service, ask for an explicit cost preference before preparing work
+early. A missing claimed revision in the notebook needs evidence from
+the writer. Advice alone cannot justify another write. Keep the broader
+[escalation comparison](#when-to-call-another-decision-maker) open.
 
 ### Move the work onto the machine
 

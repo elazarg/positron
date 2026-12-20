@@ -69,8 +69,13 @@ the link dropped inside the store.
    and [replacing the Linux peer](bench/results/WORKSPACE.md#replacing-the-linux-peer)
    after process loss. A claimed but missing file still needs a decision.
    Rebooting a machine with a pending request remains open.
-8. [ ] Use the remaining failures to choose a [teaching and escalation
-   experiment](bench/operator/GANGLION.md#when-to-call-another-decision-maker).
+8. [x] [Teach one missing step](bench/results/WORKSPACE.md#teaching-the-worker-to-prepare-a-result)
+   when computation and storage never overlap. A local advisor and
+   a fixed rule tied. Keep the simpler rule for users who explicitly
+   want a report prepared at the first opportunity.
+9. [ ] Offer the measured rule in the native editor. Keep a report while
+   the folder is away. Verify its bytes, distinguish it from a saved
+   draft and preserve later edits.
 
 Pause Wi-Fi tuning until a workspace task exposes a bottleneck. The
 existing transfer results establish a usable experimental link. The

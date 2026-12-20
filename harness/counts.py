@@ -38,3 +38,12 @@ def attached(stats: Statistics) -> Computation:
         return encode(result)
 
     return Computation(name, REPORT, available, compute)
+
+
+class FirstReady:
+    """Compute early when explicitly requested. Keep supplies all eligible actions."""
+
+    def choose(self, goal, known, offers):
+        if goal in known:
+            return None
+        return next((step for step in offers if step.requires in known), None)

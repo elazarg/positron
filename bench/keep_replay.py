@@ -76,7 +76,8 @@ def replay(store, temporary=None):
         target.online = True
         job.advance()
         check(
-            job.status == "unknown" and w.pending == Snapshot("target", 1, EXPECTED),
+            job.status == "unknown"
+            and w.pending == Snapshot("target", 1, EXPECTED, counts.REPORT),
             "Lost the pending effect",
         )
         stale = job.propose()
@@ -87,7 +88,8 @@ def replay(store, temporary=None):
         target.online = True
         result = job.advance()
         check(
-            result == Snapshot("target", 1, EXPECTED) and w.pending is None,
+            result == Snapshot("target", 1, EXPECTED, counts.REPORT)
+            and w.pending is None,
             "Unverified report",
         )
         check(target.writes == target.reads == 1, "Repeated publication or read")

@@ -224,7 +224,7 @@ class Keep:
                 self._unreadable.add(name)
                 return True
             if latest == payload:
-                self._verified(Snapshot(name, head, payload))
+                self._verified(Snapshot(name, head, payload, self.product))
             else:
                 self._different[name] = head
         else:
@@ -240,7 +240,9 @@ class Keep:
             self.status, self.reason = "unknown", "Awaiting readback"
             try:
                 w.dispatch(
-                    Snapshot(name, head + 1, payload), owner=self, reopen=self.reopen
+                    Snapshot(name, head + 1, payload, self.product),
+                    owner=self,
+                    reopen=self.reopen,
                 )
             except (OSError, ValueError, RuntimeError):
                 return False

@@ -562,3 +562,70 @@ test folders and is public. No guarantee of uniqueness across all
 filesystems or resistance to deliberate substitution is claimed.
 A missing file after a claim remains unresolved. The guest lacks
 evidence that a previous writer could no longer publish it.
+
+## Teaching the worker to prepare a result
+
+On 20 December 2026 the [Linux trial](../teach_workspace.py) reproduced
+a case the [composition run](#keeping-a-derived-result) left open.
+Only the counter was available at first. Only the folder was available
+next. The original worker waited both times. An [advisor](../operator/preparation.py)
+in a separate process found that having the checked count in hand
+would have enabled a route in the second window.
+
+The [record](workspace/teaching.json) gives the two observations, the
+lesson and all evaluation schedules. The initial worker was frozen at
+`ce9ae35`. The request owner from `fbd42c5` produced the same outcomes
+before adding the product label to pending and verified snapshots.
+The two source digests in the report identify the measured versions.
+After strengthening the [portability replay](../keep_replay.py) to
+require this label, a new Linux, RV64 and Chrome run still reproduced
+[all three earlier results](workspace/portable.json) byte for byte.
+
+With the advisor gone, the new worker still waited when the counter
+was missing. On the counter's return it proposed a count. Reverting to
+the original worker invalidated that preview. The counter received zero
+calls beyond its initial probes. The trial then permitted a fresh
+decision, got one checked report from the counter process and closed
+the counter. The original worker finished the copy when the folder
+returned. The adapter dropped the write reply. A replacement worker
+verified the original slot. A separate process found one file with
+the expected report.
+
+### New requests after the advisor exited
+
+We changed the draft, folder and provider, using local CPU counting
+instead of the external service. Each arm ran all 64 ordered triples
+of four observations. `C` makes only the counter available, `F` only
+the folder, `B` both and `-` neither. After an issued write, every
+arm got the same extra readback opportunity. No new write could
+start in that extra window. The harness cancelled unfinished requests
+after three observations.
+
+| Policy | Verified copies | Counts run | Counts unused |
+|---|---:|---:|---:|
+| Original shortest route | 37 | 37 | 0 |
+| Same route with one intermediate goal | 44 | 56 | 12 |
+| First eligible action | 44 | 56 | 12 |
+
+The first 37 had at least one simultaneous offer. Seven more had a
+counter before a later folder. The remaining 20 had no feasible order.
+Both eager policies ran twelve counts with no later place to publish.
+Every verified copy survived a lost reply with one write. The
+[tests](../../tests/test_workspace_teaching.py) compute the expected
+outcomes directly from event order and compare every case. Repeat on
+Linux from the repository root.
+
+```sh
+python3 -m bench.teach_workspace | diff -u bench/results/workspace/teaching.json -
+python3 -m unittest tests.test_workspace_teaching tests.test_ganglion_composition
+```
+
+The advisor used a known operation contract, a scripted replay and an
+explicit grant. It saw no text or service address in the input.
+This was an open synthetic exercise. The processes shared a host and
+checkout. Availability changes and reply losses were injected. The
+64 schedules have equal weight here. They say nothing about the
+frequency of real interruptions. No language interpretation, newly
+discovered API, blind model evaluation or external inference was tested.
+For a cheap requested report the [short fixed rule](../../harness/counts.py)
+earned the same result without an advisor.

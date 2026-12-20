@@ -126,6 +126,9 @@ class Snapshot:
     source: str
     revision: int
     data: bytes
+    # The current request knows what it published. Reopened text has no
+    # such metadata and becomes a new editable draft.
+    product: str = "draft"
 
 
 class Workspace:

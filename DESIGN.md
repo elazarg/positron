@@ -1081,6 +1081,18 @@ provider may repeat a pure computation. After publication starts, only
 the original revision can settle the outstanding write. The owner
 supplies these effect rules, limits and checks to the unchanged worker.
 
+An [advisory process](bench/operator/preparation.py) can replay a short
+history of offers on one stalled request. If a pure result from one
+window would make a later route possible, the advisor can nominate that
+result as an intermediate goal. A new proposal still needs a live,
+permitted computation. No offer from the history authorizes an effect.
+On [one count-and-copy task](bench/results/WORKSPACE.md#teaching-the-worker-to-prepare-a-result)
+the owner already supplied enough information for the first eligible
+operation to do equally well. Prefer that simpler rule when the caller
+accepts the possible cost of unused work. A pending snapshot carries
+the requested product through readback so verifying a derived result
+cannot mark a draft saved. The file itself remains ordinary text.
+
 The [first x86 prototype](bench/results/GANGLION.md) keeps the last
 committed edit with the display owner. A replaceable CPU worker uses
 timings and graph freshness to vary optional redraws. It verifies local
