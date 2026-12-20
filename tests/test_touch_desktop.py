@@ -16,6 +16,7 @@ from harness import x86_ble as ble
 from harness import x86_touch as touch
 from harness.cockpit import __main__ as cockpit
 from harness.cockpit import mouse, render
+from tests.git_history import require_revision
 from tests.test_notebook_boot import input_test
 from tools import (
     build_x86,
@@ -49,6 +50,7 @@ class DesktopBoot(unittest.TestCase):
         "x86 C compiler",
     )
     def test_mouse_starts_without_pad_only_on_predator_after_a_complete_frame(self):
+        require_revision(self, touch_receiver.RECEIVER)
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)
             boot, _ = sources(work)
@@ -67,6 +69,16 @@ class DesktopBoot(unittest.TestCase):
         self.assertEqual(build["programs"], base["programs"])
         for key in ("catalog", "firmware"):
             self.assertEqual(build["inputs"][key], base["inputs"][key])
+        self.assertLessEqual(build["lines"], kloc.BUDGETS["stage2"])
+        text, data = build["layout"][".text"], build["layout"][".data"]
+        self.assertEqual(text["offset"], 0)
+        self.assertLessEqual(text["bytes"], data["offset"])
+        self.assertGreater(data["bytes"], 0)
+        self.assertLessEqual(data["offset"] + data["bytes"], live_x86.BANK)
+
+    def test_historical_linked_sources(self):
+        require_revision(self, touch_receiver.RECEIVER)
+        build = json.loads(BUILD.read_bytes())
         with tempfile.TemporaryDirectory() as tmp:
             boot, app = sources(Path(tmp))
         for name, data in boot.items():
@@ -76,12 +88,6 @@ class DesktopBoot(unittest.TestCase):
         )
         self.assertEqual(build["line_counts"], touch_boot.line_count(boot, app))
         self.assertEqual(build["lines"], touch_desktop.line_count()["total"])
-        self.assertLessEqual(build["lines"], kloc.BUDGETS["stage2"])
-        text, data = build["layout"][".text"], build["layout"][".data"]
-        self.assertEqual(text["offset"], 0)
-        self.assertLessEqual(text["bytes"], data["offset"])
-        self.assertGreater(data["bytes"], 0)
-        self.assertLessEqual(data["offset"] + data["bytes"], live_x86.BANK)
 
     def test_no_input_trace_in_default_scenes(self):
         inputs = json.loads(BUILD.read_bytes())["inputs"]

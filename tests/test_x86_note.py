@@ -17,6 +17,7 @@ from bench import note_witness, x86_note
 from harness import ganglion
 from harness.cockpit import revisions as rev
 from harness.workspace import Offer
+from tests.git_history import require_revision
 from tools import touch_observer
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -227,11 +228,9 @@ class Evidence(unittest.TestCase):
                 self.assertLessEqual(build["body_bytes"], 32768)
                 builds.add(build["sha256"])
                 for name, digest in build["sources"].items():
-                    content = (
-                        x86_note.measured_source()
-                        if name == "note.c"
-                        else (ROOT / "bench/operator" / name).read_bytes()
-                    )
+                    if name == "note.c":
+                        continue  # Exact historical bytes are checked separately below.
+                    content = (ROOT / "bench/operator" / name).read_bytes()
                     self.assertEqual(hashlib.sha256(content).hexdigest(), digest)
                 self.assertEqual(row["retries"], 0)
                 summary = x86_note.score(row)
@@ -240,6 +239,15 @@ class Evidence(unittest.TestCase):
                                  {"latency", "graph"})
                 self.assertIsNone(summary["checks"]["disconnected"])
         self.assertEqual(len(builds), 1)
+
+    def test_historical_notebook_source(self):
+        require_revision(self, x86_note.SOURCE)
+        digest = hashlib.sha256(x86_note.measured_source()).hexdigest()
+        for receiver in ("original", "preload"):
+            for accel in ("kvm", "tcg"):
+                path = ARCHIVE / f"x86-{receiver}-{accel}.json"
+                row = json.loads(path.read_bytes())
+                self.assertEqual(row["build"]["sources"]["note.c"], digest)
 
     def test_reject_incomplete_or_wrong_evidence(self):
         for key, damage in [

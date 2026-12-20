@@ -46,24 +46,17 @@ def verdict(name: str) -> dict:
         return json.load(f)
 
 
-def have(name: str) -> bool:
-    return os.path.exists(REPORTS[name]) and os.path.exists(VERDICTS[name])
-
-
 class TestQuotedNumbersMatchTheArtifacts(unittest.TestCase):
     def test_the_gate_line_count_is_current(self):
         from tools import kloc
 
         total = sum(kloc.count_tree(os.path.join(REPO, "gate")).values())
-        if not total:
-            self.skipTest("no gate/ in this tree")
+        self.assertGreater(total, 0, "gate sources are missing")
         # Exit reports freeze the gate that produced their evidence. Once Stage II
         # starts, M1's 1895/2000 is history rather than a stale current count.
         # Live documentation carries one deliberately recognisable current marker.
         for path in [os.path.join(REPO, "gate", "README.md"),
                      os.path.join(REPO, "README.md"), os.path.join(REPO, "PLAN.md")]:
-            if not os.path.exists(path):
-                continue
             text = read(path)
             with self.subTest(file=os.path.relpath(path, REPO)):
                 matches = re.findall(
@@ -92,28 +85,26 @@ class TestQuotedNumbersMatchTheArtifacts(unittest.TestCase):
 
     def test_replay_counts_match_the_verdict(self):
         for name in REPORTS:
-            if not have(name):
-                continue
             v, text = verdict(name), read(REPORTS[name])
             with self.subTest(report=name):
-                for m in re.finditer(r"(\d+) commands re-executed", text):
-                    self.assertEqual(int(m.group(1)), v["replay_compared"])
-                for m in re.finditer(r"and (\d+) tolerated observations", text):
-                    self.assertEqual(int(m.group(1)), v["replay_tolerated"])
-                for m in re.finditer(r"\*\*(\d+)\*\* tolerated", text):
-                    self.assertEqual(int(m.group(1)), v["replay_tolerated"])
+                for pattern, key in (
+                    (r"(\d+) commands re-executed", "replay_compared"),
+                    (r"(\d+)(?:\*\*)? tolerated observations", "replay_tolerated"),
+                ):
+                    quoted = re.findall(pattern, text)
+                    self.assertTrue(quoted, f"{name} must quote {key}")
+                    self.assertEqual({int(n) for n in quoted}, {v[key]})
 
     def test_the_named_regions_are_the_ones_the_run_actually_named(self):
         for name in REPORTS:
-            if not have(name):
-                continue
             v = verdict(name)
             with self.subTest(report=name):
-                self.assertEqual(len(v.get("replay_volatile_why", [])),
-                                 len(set(v.get("replay_volatile_why", []))),
+                self.assertTrue(v["replay_volatile_why"])
+                self.assertEqual(len(v["replay_volatile_why"]),
+                                 len(set(v["replay_volatile_why"])),
                                  "a region named twice is a bookkeeping bug")
                 text = read(REPORTS[name])
-                for why in v.get("replay_volatile_why", []):
+                for why in v["replay_volatile_why"]:
                     # The distinctive token, not the whole phrase: a report should be
                     # free to say "the `ecall-reflex` counter" where the run said
                     # "ecall-reflex counter", and still be checked.
@@ -134,8 +125,6 @@ class TestWithdrawnClaimsStayWithdrawn(unittest.TestCase):
 
     def test_no_report_claims_a_demo_replays_strictly(self):
         for name in REPORTS:
-            if not os.path.exists(REPORTS[name]):
-                continue
             text = read(REPORTS[name]).lower()
             with self.subTest(report=name):
                 for phrase in ("replays fully strict", "runs in strict mode",
@@ -159,8 +148,6 @@ class TestWithdrawnClaimsStayWithdrawn(unittest.TestCase):
                     self.assertNotIn("strict=True", call)
 
     def test_t3s_withdrawal_is_stated_where_the_result_is_shown(self):
-        if not os.path.exists(REPORTS["M0"]):
-            self.skipTest("no M0 report")
         text = read(REPORTS["M0"])
         self.assertIn("withdrawn", text.lower())
         self.assertIn("keyword", text.lower(),
@@ -179,10 +166,9 @@ class TestTheRustTestClaimIsHonest(unittest.TestCase):
         for rel in ("PLAN.md", "harness/protocol/golden.py", "gate/src/port.rs",
                     "gate/README.md"):
             path = os.path.join(REPO, rel)
-            if not os.path.exists(path):
-                continue
             text = read(path)
             with self.subTest(file=rel):
+                self.assertTrue(text.strip(), f"{rel} is empty")
                 for m in re.finditer(r"cargo test", text):
                     # A window either side: the disclaimer may precede the mention
                     # ("not `cargo test` — see item 3") as easily as follow it.
@@ -218,8 +204,6 @@ class TestTheInventoryIsPublishedAsThreeThings(unittest.TestCase):
 
     def test_both_are_recorded_and_so_is_the_gap(self):
         for name in VERDICTS:
-            if not have(name):
-                continue
             v = verdict(name)
             with self.subTest(report=name):
                 self.assertIn("inventory_measured", v)
@@ -227,25 +211,25 @@ class TestTheInventoryIsPublishedAsThreeThings(unittest.TestCase):
                 self.assertIn("inventory_gaps", v)
 
     def test_the_measured_inventory_is_what_the_report_quotes(self):
-        for name in REPORTS:
-            if not have(name):
-                continue
-            v = verdict(name)
-            measured = set(v.get("inventory_measured", []))
-            text = read(REPORTS[name])
-            m = re.search(r"abstraction inventory \| `\{([^}]*)\}`", text)
-            if not m:
-                continue
+        from tools.inventory import inventory_from_transcript
+
+        for name, report in REPORTS.items():
             with self.subTest(report=name):
-                quoted = {s.strip() for s in m.group(1).split(",") if s.strip()}
-                self.assertEqual(quoted, measured,
-                                 "the report must quote the measured inventory, not "
-                                 "the ledger's declared intent")
+                path = os.path.join(os.path.dirname(VERDICTS[name]), "transcript.jsonl")
+                measured = inventory_from_transcript(path)["inventory"]
+                self.assertCountEqual(verdict(name)["inventory_measured"], measured)
+                labels = ["measured (the §14 metric)"]
+                if name == "M0":
+                    labels.append("abstraction inventory (measured)")
+                for label in labels:
+                    pattern = r"^\|\s*" + re.escape(label) + r"\s*\|\s*`\{([^}]*)\}`\s*\|$"
+                    rows = re.findall(pattern, read(report), re.MULTILINE)
+                    self.assertEqual(len(rows), 1, f"{name} needs exactly one row for {label!r}")
+                    quoted = [item.strip() for item in rows[0].split(",") if item.strip()]
+                    self.assertCountEqual(quoted, measured)
 
     def test_a_clean_run_has_no_gap(self):
         for name in VERDICTS:
-            if not have(name):
-                continue
             with self.subTest(report=name):
                 self.assertEqual(verdict(name).get("inventory_gaps"), [],
                                  "the ledger claims something the transcript does not "
@@ -255,13 +239,12 @@ class TestTheInventoryIsPublishedAsThreeThings(unittest.TestCase):
 class TestEveryExitCheckPassedInTheCommittedRun(unittest.TestCase):
     def test_the_artifacts_record_a_passing_run(self):
         for name in VERDICTS:
-            if not have(name):
-                continue
             v = verdict(name)
             with self.subTest(report=name):
-                self.assertTrue(v["ok"], v["verdict"])
+                self.assertIs(v["ok"], True, v["verdict"])
+                self.assertTrue(v["verdict"])
                 for check, passed in v["verdict"].items():
-                    self.assertTrue(passed, f"{name}: {check}")
+                    self.assertIs(passed, True, f"{name}: {check}")
 
 
 if __name__ == "__main__":

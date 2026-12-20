@@ -1,7 +1,6 @@
 """Recompute delivery, idle and timing claims from the two laptop reports."""
 
 import json
-import subprocess
 import tempfile
 import unittest
 from dataclasses import replace
@@ -12,6 +11,7 @@ from bench import wifi_handbook as book
 from bench import wifi_join as join
 from bench import wifi_library as library
 from bench import wifi_library_rates, wifi_programs, wifi_rates
+from tests.git_history import require_revision
 from tests.test_wifi_service import RESULTS
 from tools import live_x86
 
@@ -23,13 +23,7 @@ class Measurements(unittest.TestCase):
 
     def test_rebuild_both_guides(self):
         revision = self.data["catalog"][0]["revision"]
-        if subprocess.run(
-            ["git", "cat-file", "-e", revision + "^{commit}"],
-            cwd=book.ROOT,
-            check=False,
-            stderr=subprocess.DEVNULL,
-        ).returncode:
-            self.skipTest("Historical guides need the recorded Git commit")
+        require_revision(self, revision)
         rebuilt = library.catalog(revision)
         self.assertEqual([m for _, m in rebuilt], self.data["catalog"])
         self.assertEqual([m["content_bytes"] for _, m in rebuilt], [906251, 585310])

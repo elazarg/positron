@@ -135,6 +135,18 @@ own code looks like. Only [INTERACTIVE-v0](INTERACTIVE-v0.md) and [LOCAL-AGENT-v
 state a clean tree. For the rest, treat the publishing commit as the best
 available identity of the code.
 
+Run `python3 -m unittest tests.test_reports tests.test_evidence_index`
+from the checkout to check these tables. The M0 and M1 inventory checks
+derive the measured names again from both transcripts and require the
+quoted rows, including M0's opening summary. Replay counts and named
+regions also have to be present. These are consistency checks against
+the available recordings, including the historical edits below.
+
+Rebuilding pinned guest inputs and the historical guides needs full
+Git history. On a shallow checkout only the checks that need a missing
+commit skip. Their messages identify the commit and the command
+`git fetch --unshallow`. A missing pin in a full checkout is an error.
+
 Commands assume a built checkout (`./positron build`) and an unused work
 directory. Where a row gives `--ledger`, the path is deliberately outside
 `notes/` so a repeat does not overwrite a published ledger. Commands marked

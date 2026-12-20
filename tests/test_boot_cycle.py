@@ -15,6 +15,7 @@ from unittest.mock import AsyncMock, patch
 
 from bench.boot_cycle import operator, physical
 from harness.cockpit import render, state
+from tests.git_history import require_revision
 from tests.test_x86_media import loader
 from tools import (
     build_x86,
@@ -385,15 +386,6 @@ class Protocol(unittest.IsolatedAsyncioTestCase):
 
 class Evidence(unittest.TestCase):
     def test_managed_inputs_and_version_labels(self):
-        with tempfile.TemporaryDirectory() as directory:
-            tmp = Path(directory)
-            touch_receiver.source_tree(tmp)
-            touch_startup.configure(tmp, preload=True)
-            boot, app = touch_desktop.sources(tmp, managed=True)
-
-        def digest(data):
-            return build.digest(data).hex()
-
         for receiver, (version, runtime) in touch_observer.MANAGED_BUILDS.items():
             record = measured(receiver)
             self.assertEqual(record["receiver"], build_x86.source_id(record["inputs"]))
@@ -404,10 +396,6 @@ class Evidence(unittest.TestCase):
             self.assertEqual(
                 record["programs"], measured(touch_observer.DESKTOP_SOURCE)["programs"]
             )
-            self.assertEqual(
-                record["runtime_sources"], {k: digest(v) for k, v in app.items()}
-            )
-            self.assertEqual(record["line_counts"], touch_boot.line_count(boot, app))
             self.assertEqual(record["lines"], 3955)
             self.assertEqual(
                 build.footprint(record),
@@ -419,15 +407,13 @@ class Evidence(unittest.TestCase):
                 },
             )
             self.assertLess(record["lines"], kloc.BUDGETS["stage2"])
-            for name, data in boot.items():
-                self.assertEqual(record["inputs"][name], digest(data))
             for name, pad, laptop in (
                 ("layout", False, False),
                 ("with_pad", True, False),
                 ("thinkpad", False, True),
             ):
                 data = touch_desktop.scene(pad, thinkpad=laptop, version=version)
-                self.assertEqual(record["inputs"][name], digest(data))
+                self.assertEqual(record["inputs"][name], build.digest(data).hex())
                 if receiver == release.TARGET:
                     self.assertIn(b"RUNTIME  V0.13.4", data)
                     self.assertNotIn(b"V13.4", data)
@@ -439,6 +425,26 @@ class Evidence(unittest.TestCase):
                             )
                         ),
                     )
+
+    def test_managed_historical_sources(self):
+        require_revision(self, touch_receiver.RECEIVER)
+        with tempfile.TemporaryDirectory() as directory:
+            tmp = Path(directory)
+            touch_receiver.source_tree(tmp)
+            touch_startup.configure(tmp, preload=True)
+            boot, app = touch_desktop.sources(tmp, managed=True)
+
+        def digest(data):
+            return build.digest(data).hex()
+
+        for receiver in touch_observer.MANAGED_BUILDS:
+            record = measured(receiver)
+            self.assertEqual(
+                record["runtime_sources"], {k: digest(v) for k, v in app.items()}
+            )
+            self.assertEqual(record["line_counts"], touch_boot.line_count(boot, app))
+            for name, data in boot.items():
+                self.assertEqual(record["inputs"][name], digest(data))
 
     def test_usb_was_read_back_on_both_profiles(self):
         report = evidence("usb")

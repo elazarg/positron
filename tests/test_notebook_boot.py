@@ -12,6 +12,7 @@ from pathlib import Path
 
 from bench import notebook_boot
 from bench.operator import note_image
+from tests.git_history import require_revision
 from tools import (
     build_x86,
     kloc,
@@ -82,6 +83,18 @@ class NotebookBoot(unittest.TestCase):
         self.assertNotIn(build["receiver"], touch_observer.DASHBOARD_RECEIVERS)
         self.assertEqual(build["receiver"], build_x86.source_id(build["inputs"]))
         self.assertEqual(build["generation"], self.generation)
+        self.assertEqual(build["mouse_sha256"], digest(mouse_bytes.mouse_bytes()))
+        self.assertLessEqual(build["lines"]["total"], kloc.BUDGETS["stage2"])
+        self.assertEqual(build["bank_bytes"], live_x86.BANK)
+        text, data = build["layout"][".text"], build["layout"][".data"]
+        self.assertEqual(text["offset"], 0)
+        self.assertLessEqual(text["bytes"], data["offset"])
+        self.assertGreater(data["bytes"], 0)
+        self.assertLessEqual(data["offset"] + data["bytes"], live_x86.BANK)
+
+    def test_historical_sources(self):
+        require_revision(self, touch_receiver.RECEIVER)
+        build = json.loads(self.archive.read_bytes())["build"]
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)
             touch_receiver.source_tree(work)
@@ -109,17 +122,9 @@ class NotebookBoot(unittest.TestCase):
         )
         for name, data in boot.items():
             self.assertEqual(build["inputs"][name], digest(data), name)
-        self.assertEqual(build["mouse_sha256"], digest(mouse_bytes.mouse_bytes()))
         self.assertEqual(build["lines"], touch_boot.line_count(boot, app))
-        self.assertLessEqual(build["lines"]["total"], kloc.BUDGETS["stage2"])
         with self.assertRaisesRegex(ValueError, "4,000"):
             touch_boot.line_count(boot, app | {"overflow.c": b"int excess;\n" * 50})
-        self.assertEqual(build["bank_bytes"], live_x86.BANK)
-        text, data = build["layout"][".text"], build["layout"][".data"]
-        self.assertEqual(text["offset"], 0)
-        self.assertLessEqual(text["bytes"], data["offset"])
-        self.assertGreater(data["bytes"], 0)
-        self.assertLessEqual(data["offset"] + data["bytes"], live_x86.BANK)
 
     def test_layouts_match_the_recording(self):
         inputs = json.loads(self.archive.read_bytes())["build"]["inputs"]

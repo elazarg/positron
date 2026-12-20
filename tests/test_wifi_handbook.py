@@ -5,7 +5,6 @@ import json
 import platform
 import shutil
 import struct
-import subprocess
 import tarfile
 import tempfile
 import unittest
@@ -20,6 +19,7 @@ from bench import wifi_join as join
 from bench import wifi_pair, wifi_programs, wifi_rates
 from bench import wifi_service as service
 from bench.operator import progress
+from tests.git_history import require_revision
 from tests.test_wifi_service import Station
 from tools import live_x86, touch_observer, usb_programs
 
@@ -209,13 +209,7 @@ class Predator(unittest.TestCase):
         expected = self.record["archive"]
         self.assertEqual(expected["content_bytes"], 890968)
         rev = expected["revision"]
-        if subprocess.run(
-            ["git", "cat-file", "-e", rev + "^{commit}"],
-            cwd=book.ROOT,
-            check=False,
-            stderr=subprocess.DEVNULL,
-        ).returncode:
-            self.skipTest("Historical handbook needs the recorded Git commit")
+        require_revision(self, rev)
         image, meta = book.archive(rev)
         self.assertEqual(meta, expected)
         self.assertEqual(
