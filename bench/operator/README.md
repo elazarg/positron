@@ -103,6 +103,14 @@ time, or that the daemon cuts off, is journaled with `cut_off: true` and
 `delivery: "uncertain"`. If it was a mutation, the worker then reads `hello`,
 the registers and the result record and journals what it saw.
 
+The supervisor gives each worker a separate wall-clock deadline, including
+one inference and up to four bounded commands per step, four commands for
+recovery and wake-up, and 20 seconds for startup. The default model
+timeout is 180 seconds per inference. On expiry the supervisor kills the
+worker's process group, reaps the worker, and records `timeout_s`,
+`timed_out` and the exit status in `supervision.json`. A timeout fails
+the replacement check even if the successor repairs an uncertain tail.
+
 ### The journal
 
 Each record carries its sequence number, the previous record's hash and its
@@ -129,6 +137,16 @@ says so in its `agent_start` record (`head_recovered`). Anything else stops
 the worker. A first worker must find no journal (`run` without `--resume`); a
 successor must find a whole one (`--resume`). A missing journal is never read
 as an empty one.
+
+Local POSIX workers hold an exclusive lock on `.journal.jsonl.lock`
+throughout their turn. The lock file stays in place after the process
+exits. The OS releases the lock when its descriptor closes. Other
+journal users take the same lock for recovery and each append, and stop
+if either file has changed since their last operation. Reopen the journal
+to reconcile the new tail before deciding what to do. Run
+`python3 -m unittest tests.test_local_agent` for competing writers, a
+crash during head replacement, deadline expiry and interruption. These
+tests use a scripted model and a disposable sleeping subprocess.
 
 The head file sits beside the journal and is written by the same process. It
 detects truncation, deletion and replacement of the journal alone. Someone who
@@ -167,7 +185,7 @@ only when all nine pass. An unknown is not a pass.
 |---|---|---|---|
 | model artifact is local and identified | the file's hash, now and before the run, equals a hash supplied by `--model-sha256` or `--model-manifest` | either hash differs | no independent hash was given (`identity: "unverified"`), or the file is not on this host |
 | real machine event woke the agent | a journaled trigger that reports a trap, before any decision, and a trap on the mission hart in the transcript from before it | the wait timed out; the transcript holds no such trap | no transcript, or no verified journal |
-| agent process was replaced while machine stayed live | two workers with different pids that the supervisor reaped in turn; the same pids, each a new instance, in the journal; the canary identical and non-zero in every sample; one gate identity; one transcript session with no `reset`; watchdog tick counts that only rise on both sides of the handover | same pid, one worker, overlapping workers, other pids in the journal, a changed or unreadable canary, a second session, a `reset`, a tick count that falls | no supervisor record, no samples, no ticks on both sides of the handover, no transcript |
+| agent process was replaced while machine stayed live | two workers with different pids that the supervisor reaped in turn; the same pids, each a new instance, in the journal; the canary identical and non-zero in every sample; one gate identity; one transcript session with no `reset`; watchdog tick counts that only rise on both sides of the handover | same pid, one worker, overlapping workers, a supervisor timeout, other pids in the journal, a changed or unreadable canary, a second session, a `reset`, a tick count that falls | no supervisor record, no samples, no ticks on both sides of the handover, no transcript |
 | model selected at least one machine command | an accepted command in the journal, and the same verb with the same operands in the transcript between that decision and its result | every choice refused by policy; the transcript holds no such command | only `watch`, `events` or `serial` were accepted (they leave no gate record); no transcript |
 | model exercised machine authority | an accepted `run` or `park` the machine did not refuse, and that command succeeding in the transcript in the same interval | reads only; the gate refused it; the transcript shows other operands or a failure | no transcript |
 | machine remained responsive | the closing `hello` returned a gate identity, the transcript holds it, and no command was cut off or left unanswered | the closing `hello` failed; a command was cut off | no closing observation |

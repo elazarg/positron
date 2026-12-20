@@ -21,15 +21,18 @@ of named checks over evidence re-read from disk; a check is true, false, or
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import json
 import math
 import os
 import re
 import shlex
+import signal
 import struct
 import subprocess
 import sys
+import threading
 import time
 import uuid
 from dataclasses import dataclass
@@ -372,6 +375,49 @@ class Journal:
         self.path = path
         self.head_path = journal_head_path(path)
         self.head_recovered = False
+        self._holder = None
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with self.writer():
+            self._open(mode)
+            self._version = self._files()
+
+    @contextlib.contextmanager
+    def writer(self):
+        """Exclusive through recovery or append, optionally a whole worker.
+
+        The head is replaced on every append, so use a stable sibling for
+        the lock. Never remove that file while a writer might be running.
+        """
+        import fcntl
+
+        holder = (os.getpid(), threading.get_ident())
+        if self._holder == holder:
+            yield
+            return
+        with self.path.with_name("." + self.path.name + ".lock").open("a") as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError as exc:
+                raise JournalError(f"{self.path}: another journal writer is active") from exc
+            self._holder = holder
+            try:
+                yield
+            finally:
+                self._holder = None
+
+    def _files(self) -> tuple:
+        """Reject an old in-memory tail if another writer appended between calls."""
+        def stamp(path):
+            try:
+                stat = path.stat()
+            except FileNotFoundError:
+                return None
+            return stat.st_dev, stat.st_ino, stat.st_size, stat.st_ctime_ns
+
+        return stamp(self.path), stamp(self.head_path)
+
+    def _open(self, mode: str) -> None:
+        path = self.path
         check = inspect_journal(path)
         if check.status == "missing":
             if mode == "resume":
@@ -403,6 +449,14 @@ class Journal:
         )
 
     def append(self, kind: str, **fields: Any) -> dict:
+        with self.writer():
+            if self._files() != self._version:
+                raise JournalError(f"{self.path}: stale journal writer, reopen and reconcile")
+            record = self._append(kind, fields)
+            self._version = self._files()
+            return record
+
+    def _append(self, kind: str, fields: dict) -> dict:
         body = {
             "seq": len(self.records),
             "prev": self.records[-1]["hash"] if self.records else GENESIS,
@@ -411,7 +465,6 @@ class Journal:
             **fields,
         }
         record = {**body, "hash": hashlib.sha256(_canonical(body)).hexdigest()}
-        self.path.parent.mkdir(parents=True, exist_ok=True)
         payload = _canonical(record) + b"\n"
         fd = os.open(self.path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o644)
         try:
@@ -498,6 +551,8 @@ class LocalModel:
         timeout: float = 180.0,
         seed: int = 1,
     ):
+        if not math.isfinite(timeout) or timeout <= 0:
+            raise ExperimentError("--model-timeout must be positive and finite")
         if not cli.is_file():
             raise FileNotFoundError(f"no local llama.cpp CLI at {cli}")
         if not model.is_file():
@@ -971,6 +1026,11 @@ def run_worker(args: argparse.Namespace, model: Any = None) -> int:
     journal = Journal(
         Path(args.journal), mode="resume" if args.resume else "create"
     )
+    with journal.writer():
+        return _work(args, mission, journal, model)
+
+
+def _work(args: argparse.Namespace, mission: dict, journal: Journal, model: Any) -> int:
     journal.append(
         "agent_start",
         instance=str(uuid.uuid4()),
@@ -1219,6 +1279,30 @@ def _worker_command(
     return command + ["--resume"] if resume else command
 
 
+def _worker_budget(model_timeout: float, steps: int) -> float:
+    # Allow one command and up to three reconciliation reads per decision,
+    # plus startup, trigger and a prior worker's uncertain tail.
+    if not math.isfinite(model_timeout) or model_timeout <= 0:
+        raise ExperimentError("--model-timeout must be positive and finite")
+    if type(steps) is not int or not 0 < steps <= threading.TIMEOUT_MAX:
+        raise ExperimentError("worker needs a positive, bounded step count")
+    commands = 4 * (DAEMON_COMMAND_BUDGET_S + CLIENT_MARGIN_S)
+    budget = COMMAND_OVERHEAD_S + commands + steps * (model_timeout + commands)
+    if budget > threading.TIMEOUT_MAX:
+        raise ExperimentError("worker timeout too large")
+    return budget
+
+
+def _stop_worker(process: subprocess.Popen) -> int:
+    # Each worker starts a fresh session. Its inference subprocess inherits
+    # that process group, so killing only the worker could strand the model.
+    try:
+        os.killpg(process.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+    return process.wait(timeout=5)
+
+
 def _run_worker_process(
     args: argparse.Namespace, *, number: int, steps: int, resume: bool
 ) -> dict:
@@ -1229,6 +1313,8 @@ def _run_worker_process(
     fails is evidence to score, not a reason to stop measuring.
     """
 
+    timeout = _worker_budget(args.model_timeout, steps)
+    timed_out = False
     log_path = Path(args.workdir) / f"agent-{number}.log"
     with log_path.open("w", encoding="utf-8") as log:
         started_ns = time.time_ns()
@@ -1237,12 +1323,22 @@ def _run_worker_process(
             cwd=REPO,
             stdout=log,
             stderr=subprocess.STDOUT,
+            start_new_session=True,
         )
-        returncode = process.wait()
+        try:
+            returncode = process.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            timed_out = True
+            returncode = _stop_worker(process)
+        except BaseException:
+            _stop_worker(process)
+            raise
     return {
         "number": number,
         "pid": process.pid,
         "returncode": returncode,
+        "timeout_s": timeout,
+        "timed_out": timed_out,
         "started_ns": started_ns,
         "exited_ns": time.time_ns(),
         "log": log_path.name,
@@ -1709,6 +1805,10 @@ def _score_replacement(e: _Evidence) -> dict:
     workers, samples, starts = e.workers, e.samples, e.of_kind("agent_start")
     if workers is not None:
         pids = [worker["pid"] for worker in workers]
+        if any("timed_out" in worker or "timeout_s" in worker for worker in workers):
+            checks["each worker exited within its supervisor deadline"] = all(
+                worker.get("timed_out") is False for worker in workers
+            )
         checks[two_processes] = (
             len(workers) >= 2
             and len(set(pids)) == len(pids)
@@ -2069,6 +2169,7 @@ def _print_verdict(verdict: dict, where: Path) -> int:
 
 
 def run_experiment(args: argparse.Namespace) -> int:
+    _worker_budget(args.model_timeout, args.max_steps)
     workdir = Path(args.workdir).resolve()
     if workdir.exists() and any(workdir.iterdir()):
         raise FileExistsError(f"{workdir} is not empty")

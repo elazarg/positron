@@ -502,6 +502,38 @@ class TestJournalAnchor(unittest.TestCase):
         self.assertEqual(check.head["hash"], check.records[-1]["hash"])
         self.assertIsNotNone(Journal(self.path, mode="resume").pending_decision())
 
+    def test_two_handles_may_not_extend_the_same_tail(self):
+        first = Journal(self.path, mode="create")
+        late = Journal(self.path, mode="create")
+        first.append("trigger", response="one")
+        with self.assertRaisesRegex(JournalError, "stale"):
+            late.append("trigger", response="lost")
+        successor = Journal(self.path, mode="resume")
+        successor.append("trigger", response="two")
+        with self.assertRaisesRegex(JournalError, "stale"):
+            first.append("trigger", response="lost")
+        check = inspect_journal(self.path)
+        self.assertEqual(check.status, "verified")
+        self.assertEqual([r["response"] for r in check.records], ["one", "two"])
+
+    def test_active_writer_blocks_append_and_repair_until_head_is_durable(self):
+        journal = self.write()
+        other = Journal(self.path, mode="resume")
+        write_head = journal._write_head
+
+        def competing_writer():
+            self.assertEqual(inspect_journal(self.path).status, "ahead")
+            with self.assertRaisesRegex(JournalError, "writer is active"):
+                other.append("trigger")
+            with self.assertRaisesRegex(JournalError, "writer is active"):
+                Journal(self.path, mode="resume")
+            write_head()
+
+        with mock.patch.object(journal, "_write_head", competing_writer):
+            journal.append("trigger")
+        self.assertEqual(inspect_journal(self.path).status, "verified")
+        self.assertFalse(Journal(self.path, mode="resume").head_recovered)
+
     def test_deleting_the_unresolved_tail_record_is_detected(self):
         # The attack from the review: drop the last, unresolved mutation
         # decision and the chain that remains is still a valid chain.
@@ -1043,6 +1075,18 @@ class WorkerCase(unittest.TestCase):
 
 
 class TestRecoveryAfterWorkerDeath(WorkerCase):
+    def test_running_worker_keeps_ownership_between_decisions(self):
+        decide = ScriptedModel.decide
+
+        def check_lock(model, prompt):
+            with self.assertRaisesRegex(JournalError, "writer is active"):
+                Journal(self.journal_path, mode="resume")
+            return decide(model, prompt)
+
+        with mock.patch.object(ScriptedModel, "decide", check_lock):
+            self.assertEqual(self.worker(FINISH), 0)
+        self.assertIsNone(Journal(self.journal_path, mode="resume").pending_decision())
+
     """`_recover_pending`, reached the only way it ever is: a worker dies
     between journaling what it will do and journaling what happened."""
 
@@ -1306,6 +1350,44 @@ class TestCommandBudgets(WorkerCase):
                     self.assertTrue(local_agent._send_bounded("unused", REPAIR)["machine_ok"])
 
 
+class TestSupervisorDeadline(unittest.TestCase):
+    def setUp(self):
+        self.args = argparse.Namespace(
+            workdir=self.enterContext(tempfile.TemporaryDirectory()), model_timeout=1.0
+        )
+
+    def run_one(self):
+        return local_agent._run_worker_process(self.args, number=1, steps=2, resume=False)
+
+    def test_budget_includes_steps_and_recovery_and_is_finite(self):
+        self.assertGreater(local_agent._worker_budget(5, 2), local_agent._worker_budget(5, 1) + 5)
+        for timeout, steps in ((float("inf"), 1), (float("nan"), 1), (-1, 1), (1, 0), (1e308, 2)):
+            with self.subTest(timeout=timeout, steps=steps), self.assertRaises(ExperimentError):
+                local_agent._worker_budget(timeout, steps)
+
+    def test_stalled_worker_is_killed_reaped_and_counted(self):
+        command = [sys.executable, "-c", "import time; time.sleep(60)"]
+        with mock.patch.object(local_agent, "_worker_command", return_value=command), \
+                mock.patch.object(local_agent, "_worker_budget", return_value=.2):
+            report = self.run_one()
+        self.assertTrue(report["timed_out"])
+        self.assertEqual(report["timeout_s"], .2)
+        self.assertLess(report["returncode"], 0)
+        with self.assertRaises(ChildProcessError):
+            os.waitpid(report["pid"], os.WNOHANG)
+
+    def test_interruption_also_stops_the_worker_group(self):
+        process = mock.Mock(pid=1234)
+        process.wait.side_effect = [KeyboardInterrupt, -9]
+        with mock.patch.object(local_agent, "_worker_command", return_value=["worker"]), \
+                mock.patch.object(subprocess, "Popen", return_value=process) as spawn, \
+                mock.patch.object(os, "killpg") as terminate, self.assertRaises(KeyboardInterrupt):
+            self.run_one()
+        self.assertTrue(spawn.call_args.kwargs["start_new_session"])
+        terminate.assert_called_once_with(1234, local_agent.signal.SIGKILL)
+        self.assertTrue(all(call.kwargs["timeout"] > 0 for call in process.wait.call_args_list))
+
+
 class TestTaskMechanism(unittest.TestCase):
     """The result record is RAM, and `run` sets any register and any pc."""
 
@@ -1550,6 +1632,14 @@ class TestRubricTerms(unittest.TestCase):
     def test_replacement_fails_when_it_was_the_same_process(self):
         run = Run(self.dir)
         run.supervision["workers"][1]["pid"] = run.supervision["workers"][0]["pid"]
+        self.assertEqual(self.status(self.REPLACED, run), "fail")
+
+    def test_deadline_overrun_prevents_clean_handover(self):
+        run = Run(self.dir)
+        for worker in run.supervision["workers"]:
+            worker.update(timeout_s=30.0, timed_out=False)
+        self.assertEqual(self.status(self.REPLACED, run), "pass")
+        run.supervision["workers"][0]["timed_out"] = True
         self.assertEqual(self.status(self.REPLACED, run), "fail")
 
     def test_replacement_fails_when_there_was_only_one_worker(self):
