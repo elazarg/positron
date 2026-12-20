@@ -1,0 +1,88 @@
+[
+  {
+    "accelerator": "kvm",
+    "qemu": {
+      "micro": 1,
+      "minor": 2,
+      "major": 10
+    },
+    "ovmf_sha256": "0d362a7daf354c9b16cf6b257f6853a3e4e10b274de414060652b33d4e8f3730",
+    "trial_source_sha256": "fbefb77b02c9ffa6385a3c7f2554fbafa3b4dad38a9e041aa08a224d8dafe37e",
+    "trial_sha256": "0157c3dd4df29c8ae13d6476528ed212e52aa25d82957ce3a186e159b1d98ecb",
+    "trial_slot": 1,
+    "trial_sequence": 2,
+    "trial_bytes": 1024,
+    "boot_order": [
+      2,
+      3,
+      0,
+      1,
+      4
+    ],
+    "usb_entry": 2,
+    "boot_next": [
+      null,
+      2,
+      null,
+      null
+    ],
+    "resets": [
+      "guest-reset",
+      "host-qmp-system-reset"
+    ],
+    "trial_entries": 1,
+    "same_halted_pc_ms": 501,
+    "only_trial_record_cleared_in_arena": true,
+    "returned": {
+      "version": "v0.13.4",
+      "slot": 0,
+      "sequence": 1,
+      "kind": 2
+    },
+    "nvme_write_or_discard_attempts": 0,
+    "nvme_identical": true
+  },
+  {
+    "accelerator": "tcg",
+    "qemu": {
+      "micro": 1,
+      "minor": 2,
+      "major": 10
+    },
+    "ovmf_sha256": "0d362a7daf354c9b16cf6b257f6853a3e4e10b274de414060652b33d4e8f3730",
+    "trial_source_sha256": "fbefb77b02c9ffa6385a3c7f2554fbafa3b4dad38a9e041aa08a224d8dafe37e",
+    "trial_sha256": "0157c3dd4df29c8ae13d6476528ed212e52aa25d82957ce3a186e159b1d98ecb",
+    "trial_slot": 1,
+    "trial_sequence": 2,
+    "trial_bytes": 1024,
+    "boot_order": [
+      2,
+      3,
+      0,
+      1,
+      4
+    ],
+    "usb_entry": 2,
+    "boot_next": [
+      null,
+      2,
+      null,
+      null
+    ],
+    "resets": [
+      "guest-reset",
+      "host-qmp-system-reset"
+    ],
+    "trial_entries": 1,
+    "same_halted_pc_ms": 501,
+    "only_trial_record_cleared_in_arena": true,
+    "returned": {
+      "version": "v0.13.4",
+      "slot": 0,
+      "sequence": 1,
+      "kind": 2
+    },
+    "nvme_write_or_discard_attempts": 0,
+    "nvme_identical": true
+  }
+]

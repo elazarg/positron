@@ -1,7 +1,10 @@
 """Cross-check guest OVMF boot selections from disposable pflash bytes."""
 
+import json
 import struct
 import unittest
+from hashlib import sha256
+from pathlib import Path
 from unittest.mock import Mock
 
 from bench.boot_cycle import ovmf, stall
@@ -59,3 +62,37 @@ class BootVariables(unittest.TestCase):
         ):
             with self.assertRaises(ValueError):
                 ovmf.selection(malformed)
+
+
+class Evidence(unittest.TestCase):
+    def test_stall_and_external_reset_on_both_accelerators(self):
+        root = Path(__file__).resolve().parents[1]
+        rows = json.loads(
+            (root / "bench/results/x86-touch/boot-cycle-stall.json").read_bytes()
+        )
+        self.assertEqual([row["accelerator"] for row in rows], ["kvm", "tcg"])
+        self.assertEqual(len({row["trial_sha256"] for row in rows}), 1)
+        for row in rows:
+            self.assertEqual(
+                row["trial_source_sha256"],
+                sha256(stall.SOURCE.read_bytes()).hexdigest(),
+            )
+            self.assertEqual((row["trial_slot"], row["trial_sequence"]), (1, 2))
+            self.assertEqual(row["trial_bytes"], 1024)
+            self.assertEqual(row["boot_order"].count(row["usb_entry"]), 1)
+            self.assertEqual(row["boot_next"], [None, row["usb_entry"], None, None])
+            self.assertEqual(row["resets"], ["guest-reset", "host-qmp-system-reset"])
+            self.assertEqual(row["trial_entries"], 1)
+            self.assertGreaterEqual(row["same_halted_pc_ms"], 500)
+            self.assertIs(row["only_trial_record_cleared_in_arena"], True)
+            self.assertEqual(
+                row["returned"],
+                {
+                    "version": "v0.13.4",
+                    "slot": 0,
+                    "kind": 2,
+                    "sequence": 1,
+                },
+            )
+            self.assertIs(row["nvme_identical"], True)
+            self.assertEqual(row["nvme_write_or_discard_attempts"], 0)

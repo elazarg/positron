@@ -52,6 +52,24 @@ bad signature, bad payload, read-only trial and wrong trailing marker.
 The tests cover neither a real power cut during a write nor physical
 ThinkPad startup. The early Esc prompt still needs a physical check.
 
+### A trial that cannot confirm itself
+
+The [KVM and TCG records](x86-touch/boot-cycle-stall.json) cover the
+[forced recovery test](../boot_cycle/stall.py). The host read the
+temporary OVMF store directly. BootNext was absent at startup, named
+the USB device at entry 2 after selection, and was absent again at
+both subsequent checks. BootOrder stayed unchanged. USB was already
+first, so this run cannot establish precedence over another default.
+
+In each guest, the 1,024-byte trial in B emitted its entry marker once.
+QEMU showed the same halted instruction pointer in two samples 501 ms
+apart. Within the 8 MiB update file, only B's 512-byte record changed.
+It was already zero when the host requested a QMP reset. The same
+virtual stick then returned to confirmed A, sequence 1, v0.13.4.
+The virtual NVMe remained byte-identical with no write or discard
+attempts. Recovery here required an external reset. It does not
+establish automatic recovery from a hang on the Predator.
+
 ## Source count
 
 The build reports 3,955 dashboard lines and 566 selector lines.
