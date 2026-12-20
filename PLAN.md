@@ -47,11 +47,10 @@ where the next decision runs without changing what “here” means.
 
 An [experiment in sensing and control](bench/results/GANGLION.md#learning-the-effects-of-controls)
 reached 48 of 48 display goals in each guest. A visible cue also
-predicted an input effect across a release change. The next
-[interaction test](bench/operator/BODY.md#what-survived-the-tests)
-should distinguish loss of one pointing path from loss of the view
-or the observation link. This can proceed in guests alongside the
-workspace milestones.
+predicted an input effect across a release change. The [two pointer paths](bench/results/GANGLION.md#two-routes-to-one-pointer)
+preserved selection through simulated input loss. Test whether an
+operator can [choose the next move](bench/operator/POINTING.md#choosing-the-next-move)
+without being told which path is working.
 
 1. **Hosted continuity demonstrated.** The [native editor](worlds/native/README.md#ask-ganglion)
    asked a fresh process to count the selected workspace draft. A

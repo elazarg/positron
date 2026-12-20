@@ -79,3 +79,45 @@ fault upstream of both could make them agree incorrectly. The fingerprint
 covers a fixed region in this layout. The experiment measures handler
 behavior in memory. Physical input, bus discovery, display output, link
 delivery, real timing and autonomous decisions remain untested here.
+
+## Choosing the next move
+
+The fixed sequence above cannot establish that the controller can choose
+what to try next. This follow-up specifies its test before collecting new
+traces. The fixed trace and dashboard code were available when designing it.
+
+Use a fresh in-memory dashboard for each case. The only actuators belong
+to the simulator. They can supply a bounded motion on one of two unnamed
+routes or wait for another observation. A real mouse and touchpad would
+be sensors. There is no permission here to move a person's pointer.
+
+* Supply two example motions per route. Learn the displacement and
+  which counter changes, with no route labels, controller constants or
+  failure schedule. Hold the Processor selection, click state and
+  detail panel fixed. Forecast the next change **before** observing it.
+* Use step sizes 5 and 7, then 4 and 6 logical pixels. Swap assignment
+  to input devices and order of control slots independently. After
+  calibration ask for their least common multiple in additional pixels.
+  These distances admit a solution on either route alone. The fastest
+  route takes the fewest actions. Reverse the counter labels in replay.
+* Test normal motion, each missing route separately, one lost frame,
+  one lost report and a delayed motion. Lose each observation channel
+  persistently in separate runs. Also supply motion from the other
+  route, a counter reset, a changed attachment and disagreeing pixels.
+  Apply the disturbance at the first goal action. Do not give the
+  decision procedure the trial name or any later observation.
+* In this simulator only, an extra observation settles any delayed
+  motion. An unchanged pair of readings then supports trying the
+  alternative. A lost reading alone never justifies repeating an action.
+  Leave the request unresolved on a persistent loss or disagreement.
+  Silence gives no general deadline guarantee on a real machine.
+* Score exact verified arrivals separately from stops. Count extra
+  moves, waits, overshoots, unsatisfied requests and any disturbance
+  of selection. Compare with the same policy restricted to its fastest
+  route and with the supplied correct binding. Report the examples
+  needed by the learner separately. Test both missing and conflicting
+  evidence even if this costs an otherwise reachable goal.
+
+The point is to test adaptation to current observations. Step sizes,
+the family of actions, the goal, the sensors and the settling rule are
+supplied. Learning these concepts from scratch falls outside the trial.

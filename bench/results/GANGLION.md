@@ -316,3 +316,16 @@ does not establish general understanding, automatic feature discovery,
 independence of the sensors, real mouse failover or physical display
 delivery. The local OS would need an observation path of its own to
 replace the host's framebuffer reader.
+
+## Two routes to one pointer
+
+The [32-window trace](ganglion/pointing-v1/trace.json) used the actual
+dashboard's pointer handling and rendering with simulated transfers.
+Both paths moved the same tip while the other was unavailable. There
+was one cancellation on removal during a press and no commit on the
+late release. The card stayed selected. A missing frame, a missing
+report and the cursor disappearing from a visible card all produced
+different observations. The trace has a fixed script. See the
+[measurement and follow-up plan](../operator/POINTING.md) for the
+distinction between observing and choosing a movement. No physical
+input was collected.
