@@ -219,8 +219,9 @@ QEMU build so switching profiles cannot silently reuse the wrong final image.
 
 The exact four-hart HSS handoff is
 [`beaglev-fire-hss.yaml`](beaglev-fire-hss.yaml). The payload generator needs
-Make, a host C compiler, and development headers and libraries for ELF, YAML,
-zlib and OpenSSL. On Debian or Ubuntu the packages are `build-essential`,
+Make, a host GCC supporting `-ftrivial-auto-var-init=zero`, and development
+headers and libraries for ELF, YAML, zlib and OpenSSL. On Debian or Ubuntu
+the packages are `build-essential`,
 `libelf-dev`, `libyaml-dev`, `zlib1g-dev` and `libssl-dev`. If the dependencies
 are installed locally, set `CPATH` and `LIBRARY_PATH` for the host compiler.
 
@@ -232,6 +233,8 @@ have a clean checkout at that revision.
 git clone https://github.com/polarfire-soc/hart-software-services.git build/tools/hss-source
 git -C build/tools/hss-source checkout --detach c8e60a911688f2359c91ad7601e2422ee68ed1fe
 python3 tools/build_beaglev_fire.py --hss-source build/tools/hss-source
+git diff --exit-code -- gate/gate-beaglev-fire.json gate/gate-beaglev-fire.hss.json
+python3 -m unittest tests.test_beaglev_image
 ```
 
 The wrapper refuses a different revision or a dirty vendor tree, builds the
@@ -240,10 +243,16 @@ both input and output hashes. The payload is deliberately marked unsigned:
 HSS image authentication and the future externally signed allowed-heartbeat
 authority are different protocols and must not be blurred together.
 
-The CI gate job now runs the same generator and compares both regenerated
-manifests with the tracked versions. A fresh local rebuild reproduced the
-33,112-byte HSS payload byte for byte. The gate ELF and payload digests are
-recorded together in [the payload manifest](../gate-beaglev-fire.hss.json).
+The generator writes each C chunk descriptor including the padding after
+its owner field. On GCC 13.4, four runs of the default vendor build produced
+four different outputs for the same ELF. The wrapper rebuilds the tool with
+automatic storage initialized to zero and runs it twice in separate processes.
+It replaces the payload only when both outputs match byte for byte. The CI
+gate job also compares both regenerated manifests with the tracked versions.
+Local builds with GCC 13.4 and 15.2 both reproduced the same unsigned
+payload. [The payload manifest](../gate-beaglev-fire.hss.json) records its
+size, input ELF digest and output digest. These are host build checks.
+The board boot remains unverified.
 
 ## Boot media and cold boot
 

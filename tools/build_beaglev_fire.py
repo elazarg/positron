@@ -14,6 +14,7 @@ import hashlib
 import json
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -81,6 +82,20 @@ def digest(path: Path) -> str:
     return "sha256:" + value.hexdigest()
 
 
+def emit_payload(generator: Path, payload: Path) -> None:
+    """Publish only identical results from two fresh generator processes."""
+    with tempfile.TemporaryDirectory(dir=payload.parent) as directory:
+        first = Path(directory) / "first.bin"
+        second = Path(directory) / "second.bin"
+        for output in (first, second):
+            run([str(generator), "-c", str(CONFIG), str(output)])
+            if not output.is_file() or not output.stat().st_size:
+                raise BuildError("HSS generator produced no payload")
+        if first.read_bytes() != second.read_bytes():
+            raise BuildError("HSS payload differs between consecutive builds")
+        first.replace(payload)
+
+
 def build(source: Path) -> dict[str, object]:
     verify_hss_source(source)
     run(
@@ -96,13 +111,25 @@ def build(source: Path) -> dict[str, object]:
     tool_source = source / "tools" / "hss-payload-generator"
     tool_build = BUILD / "tools" / f"hss-payload-generator-{HSS_REVISION[:7]}"
     tool_build.mkdir(parents=True, exist_ok=True)
-    run(["make", "-C", str(tool_source), f"O={tool_build}"])
+    # The pinned generator writes C chunk descriptors including padding after
+    # the owner field. GCC 13 can leave those bytes unspecified. Rebuild even
+    # if Make has cached objects compiled without the initialization flag.
+    run(
+        [
+            "make",
+            "-B",
+            "-C",
+            str(tool_source),
+            f"O={tool_build}",
+            "CC=gcc -ftrivial-auto-var-init=zero",
+        ]
+    )
     generator = tool_build / "hss-payload-generator"
     if not generator.is_file():
         raise BuildError(f"vendor build did not produce {generator}")
 
     PAYLOAD.parent.mkdir(parents=True, exist_ok=True)
-    run([str(generator), "-c", str(CONFIG), str(PAYLOAD)])
+    emit_payload(generator, PAYLOAD)
     report = run([str(generator), "-d", str(PAYLOAD)], capture=True)
     REPORT.write_text(report, encoding="utf-8")
 

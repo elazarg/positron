@@ -9,8 +9,42 @@ import tempfile
 import unittest
 import zlib
 from pathlib import Path
+from unittest.mock import patch
 
+from tools import build_beaglev_fire as builder
 from tools import prepare_beaglev_fire_image as image
+
+
+class PayloadGeneration(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.payload = Path(tmp.name) / "gate.bin"
+        self.payload.write_bytes(b"previous")
+
+    def generate(self, first: bytes, second: bytes) -> None:
+        outputs = iter((first, second))
+
+        def emit(command):
+            Path(command[-1]).write_bytes(next(outputs))
+
+        with patch.object(builder, "run", side_effect=emit) as run:
+            builder.emit_payload(Path("generator"), self.payload)
+        self.assertEqual(run.call_count, 2)
+
+    def test_two_matching_outputs_replace_previous_payload(self):
+        self.generate(b"next", b"next")
+        self.assertEqual(self.payload.read_bytes(), b"next")
+
+    def test_different_output_leaves_previous_payload_in_place(self):
+        with self.assertRaisesRegex(builder.BuildError, "differs"):
+            self.generate(b"next", b"NEXT")
+        self.assertEqual(self.payload.read_bytes(), b"previous")
+
+    def test_empty_output_cannot_validate_a_previous_payload(self):
+        with self.assertRaisesRegex(builder.BuildError, "no payload"):
+            self.generate(b"", b"")
+        self.assertEqual(self.payload.read_bytes(), b"previous")
 
 
 def put_u32(data: bytearray, offset: int, value: int) -> None:
