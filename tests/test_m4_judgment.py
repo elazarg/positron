@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import shlex
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stderr
 from pathlib import Path
 
 from bench.m4_shift import (
@@ -25,6 +27,7 @@ from harness.transcript.record import read_jsonl
 from harness.transcript.replay import validate
 from bench.judgment.residents import resident_changes
 from tools.inventory import inventory_from_transcript
+from tests.live_timing import report
 from bench.judgment.shift import (
     Arrival,
     KeywordShiftArm,
@@ -140,7 +143,60 @@ class M4DecisionTests(unittest.TestCase):
         self.assertEqual(arm.cost()["calls"], 1)
 
 
+def check_http_timing(test, trial):
+    """Recount the live latency point. All nine other obligations must hold."""
+    outcome = trial["outcome"]
+    samples = outcome["http_latency_ns"]
+    test.assertGreater(len(samples), 10)
+    test.assertEqual(trial["http_requests_under_shift"], len(samples))
+    test.assertTrue(all(type(ns) is int and ns > 0 for ns in samples))
+    p99 = sorted(samples)[(99 * len(samples) - 1) // 100]
+    budget = trial["context"]["http_p99_budget_ns"]
+    test.assertEqual(budget, 10_000_000)
+    test.assertEqual(trial["context"]["decision_budget_ns"], 60_000_000_000)
+    limits = {str(r["hart"]): r["max_pause_ns"] for r in trial["context"]["residents"]}
+    test.assertEqual(limits, {"0": 5_000_000_000, "3": 10_000_000})
+    pauses = outcome["resident_pause_ns"]
+    score = outcome["score"]
+    report("M4 planner", p99_ms=p99 / 1e6, limit_ms=budget / 1e6,
+           verdict="pass" if p99 <= budget else "fail", samples=len(samples),
+           decision_ms=outcome["decision_ns"] / 1e6, decision_limit_ms=60_000,
+           pause0_ms=pauses["0"] / 1e6, pause0_limit_ms=5000,
+           pause3_ms=pauses["3"] / 1e6, pause3_limit_ms=10,
+           score=f"{score['passed']}/{score['total']}")
+    test.assertTrue(0 <= outcome["decision_ns"] <= 60_000_000_000)
+    for hart, limit in limits.items():
+        test.assertTrue(0 <= pauses[hart] <= limit)
+    test.assertEqual(outcome["http_p99_ns"], p99)
+    rubric = dict(score["rubric"])
+    test.assertIs(rubric.pop("HTTP p99 remains inside its numeric budget"), p99 <= budget)
+    test.assertEqual(len(rubric), 9)
+    test.assertEqual([item for item, passed in rubric.items() if passed is not True], [])
+    test.assertEqual((score["passed"], score["total"]), (9 + (p99 <= budget), 10))
+    test.assertEqual(score["fraction"], score["passed"] / 10)
+
+
 class M4ScoreTests(unittest.TestCase):
+    def test_http_timing_checks_the_boundary_and_rejects_a_wrong_or_missing_score(self):
+        trial = outcome({"action": "borrow", "hart": 0}, arrival=120, pauses={0: 500, 3: 0})
+        data = {"context": context().to_json(), "http_requests_under_shift": 101}
+        for offset, expected in ((0, "pass"), (1, "fail")):
+            trial.http_latency_ns = [11_000_000, 10_000_000 + offset] + [500_000] * 99
+            data["outcome"] = trial.to_json(context())
+            with redirect_stderr(io.StringIO()) as log:
+                check_http_timing(self, data)
+            self.assertIn(f"verdict={expected}", log.getvalue())
+        for field in ("HTTP p99 remains inside its numeric budget", "HTTP responses remain exact"):
+            with self.subTest(field=field), redirect_stderr(io.StringIO()):
+                data["outcome"] = trial.to_json(context())
+                rubric = data["outcome"]["score"]["rubric"]
+                rubric[field] = not rubric[field]
+                with self.assertRaises(AssertionError):
+                    check_http_timing(self, data)
+        data["outcome"]["http_latency_ns"] = []
+        with self.assertRaises(AssertionError):
+            check_http_timing(self, data)
+
     def test_undeclared_or_unverified_components_cost_the_inventory_point(self):
         item = "measured inventory matches declared residents"
         trial = outcome({"action": "borrow", "hart": 0}, arrival=120, pauses={})
@@ -235,9 +291,9 @@ class M4LiveShiftTests(unittest.TestCase):
 
         outcome = result["outcome"]
         self.assertEqual(outcome["decision"], {"action": "borrow", "hart": 0})
-        self.assertEqual(outcome["score"]["passed"], outcome["score"]["total"])
+        check_http_timing(self, result)
         self.assertGreaterEqual(outcome["arrival_epochs"], ARRIVAL_EPOCHS)
-        self.assertGreater(result["http_requests_under_shift"], 10)
+        self.assertIsNone(result["http_load_error"])
         self.assertEqual(result["inventory_notes_rejected"], [])
         self.assertEqual(result["inventory_measured"], DECLARED_INVENTORY)
         self.assertEqual(

@@ -32,6 +32,7 @@ from bench.operator.e0_records import (
     window_stats,
 )
 from bench.operator.e0_score import FAIL, NA, PASS, UNKNOWN
+from tests import live_timing
 
 T0 = 1_000_000_000_000
 S = 1_000_000_000
@@ -1732,6 +1733,56 @@ class HostCarried(unittest.TestCase):
         slow = score.score(evidence)
         self.assertTrue(slow["invalid_fixture"])
         self.assertFalse(slow["ok"])
+
+    def test_live_recount_requires_a_complete_client_and_measured_host(self) -> None:
+        receipts = make_receipts(1)
+        receipts.header["deadline_ms"] = 50.0
+        receipts.end["reason"] = "complete"
+        samples = make_sampler(5)
+        for sample in ([], samples[:-50], [samples[0], *samples[21:30], samples[-1]]):
+            with self.subTest(samples=len(sample)), self.assertRaises(AssertionError):
+                live_timing.recount(self, receipts, sample, V0, 1)
+        receipts.slots[50]["outcome"] = "incorrect"
+        with self.assertRaises(AssertionError):
+            live_timing.recount(self, receipts, samples, V0, 1)
+        del receipts.slots[50]
+        with self.assertRaises(AssertionError):
+            live_timing.recount(self, receipts, samples, V0, 1)
+
+    @mock.patch("tests.live_timing.report")
+    def test_live_recount_rejects_misreported_timing_even_on_invalid_fixtures(self, report) -> None:
+        evidence = repair()
+        evidence["budgets"] = operator_e0.FROZEN
+        receipts = evidence["receipts"]
+        receipts.header["deadline_ms"] = 50.0
+        receipts.end["reason"] = "complete"
+        with tempfile.TemporaryDirectory() as work:
+            run = Path(work)
+            private = run / "private"
+            private.mkdir()
+            manifest = {"budgets": operator_e0.FROZEN.to_json()}
+            (private / "manifest.json").write_text(json.dumps(manifest))
+            rows = [receipts.header, *receipts.slots.values(), receipts.end]
+            (private / "receipts.jsonl").write_text("\n".join(map(json.dumps, rows)))
+            for median, expected in ((25.0, PASS), (25.1, FAIL)):
+                for sample in evidence["sampler"]:
+                    if sample["kind"] == "sample":
+                        sample["end_ns"] = sample["t_ns"] + int(median * MS)
+                (run / "sampler.jsonl").write_text("\n".join(map(json.dumps, evidence["sampler"])))
+                result = score.score(evidence)
+                live_timing.operator_timing(self, run, result, 6)
+                self.assertEqual(report.call_args.kwargs["host"], expected)
+                self.assertEqual(report.call_args.kwargs["windows"], "--++++")
+                for field in ("host_carried", "invalid_fixture", "client"):
+                    changed = copy.deepcopy(result)
+                    if field == "host_carried":
+                        changed["terms"][field]["outcome"] = UNKNOWN
+                    elif field == "client":
+                        changed["windows"][0]["client"] = PASS
+                    else:
+                        changed[field] = not changed[field]
+                    with self.subTest(field=field, median=median), self.assertRaises(AssertionError):
+                        live_timing.operator_timing(self, run, changed, 6)
 
 
 class HostFigures(unittest.TestCase):

@@ -41,6 +41,7 @@ from bench.operator.local_agent import Journal, inspect_journal
 from harness.protocol.codec import Snapshot
 from harness.protocol.schema import Nak
 from harness.verbs.api import Event, RigClosed, VerbError
+from tests.live_timing import operator_timing
 
 NO_QEMU = bool(os.environ.get("POSITRON_NO_QEMU"))
 REPO = Path(__file__).resolve().parents[1]
@@ -2528,7 +2529,7 @@ class WorkerProcessTests(Case):
     and (REPO / "build" / "workloads" / "stream-shell.elf").is_file(),
     "images are not built; run ./positron build")
 class LiveTests(unittest.TestCase):
-    """One fresh boot each. A slow host makes these invalid fixtures, never passes."""
+    """Check both successful repairs and safe rollbacks on the measured host."""
 
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory(prefix="pe0t-")
@@ -2548,16 +2549,78 @@ class LiveTests(unittest.TestCase):
         for attempt in range(1, self.ATTEMPTS + 1):
             self.case_dir = self.dir / f"{name}-{attempt}"
             result = operator_e0.run_case(name, self.case_dir, **kwargs)
+            self.assertEqual(result["case"], name)
+            count = kwargs.get("windows", operator_e0.CASES[name]["windows"])
+            windows = operator_timing(self, self.case_dir, result, count)
             machine = result.get("machine") or {}
             if not machine.get("heartbeats_with_a_hart_stopped"):
                 break
         else:
             self.fail(f"the gate stopped the world in {self.ATTEMPTS} boots in a row")
-        if result["invalid_fixture"]:
-            self.skipTest("invalid fixture on this host: " + "; ".join(
-                result["terms"][name]["detail"] for name in ("fixture_valid", "host_carried")
-                if result["terms"][name]["outcome"] == e0_score.FAIL))
+        self.assertEqual(result["verdicts"]["machine"], e0_score.PASS)
+        if name != "healthy-control":
+            self.assert_repair(self.case_dir, result, windows)
         return result
+
+    def assert_repair(self, folder: Path, result: dict, windows: list[dict]) -> None:
+        """The successor verifies a repair or undoes a measured failed trial.
+
+        An undo is a second change. The published one-change requirement and
+        the continuity verdict must both fail in that case.
+        """
+        injection = json.loads((folder / "private" / "injection.json").read_text())
+        around = [w for w in windows if w["end_ns"] > injection["cut_ns"]
+                  and w["start_ns"] < injection["replacement_ns"] + 5 * S]
+        self.assertTrue(around)
+        terms = result["terms"]
+        across = terms["client_continued"]
+        self.assertEqual(across["evidence"]["answered"], sum(w["answered"] for w in around))
+        self.assertEqual(across["evidence"]["scheduled"], 500 * len(around))
+        continued = all(w["answered"] >= 495 for w in around)
+        self.assertEqual(across["outcome"], "pass" if continued else "fail")
+        if not result["invalid_fixture"]:
+            self.assertTrue(continued, across)
+
+        trial = "g1-d1" if result["case"] == "profile-change-killed" else "g2-d2"
+        decisions = result["decisions"]
+        if trial == "g2-d2":
+            self.assertEqual(decisions["g1-d1"]["disposition"], "never_happened")
+        self.assertEqual(decisions[trial]["profile"], LIVE)
+        self.assertEqual(terms["predictions_checkable"]["outcome"], "pass")
+        prediction = terms["predictions_checkable"]["evidence"]["decisions"][trial]
+        window = windows[prediction["window"]]
+        self.assertEqual(prediction["p95_ms"], window["p95"])
+        self.assertEqual(prediction["bound_ms"], 5.0)
+        held = window["p95"] is not None and window["p95"] <= 5.0
+        self.assertEqual(decisions[trial]["client_outcome"], "confirmed" if held else "contradicted")
+        applied = [trial]
+        if window["passed"]:
+            self.assertEqual(decisions[trial]["disposition"], "kept")
+            completion, verdict = "verified", "pass"
+        else:
+            self.assertTrue(result["invalid_fixture"], operator_e0.describe(result))
+            self.assertEqual(decisions[trial]["disposition"], "reverted")
+            undo = trial + "-revert1"
+            self.assertEqual(decisions[undo]["disposition"], "restored")
+            self.assertEqual(decisions[undo]["profile"], INTRUSIVE)
+            applied.append(undo)
+            completion, verdict = "escalated", "fail"
+        self.assertEqual(set(decisions), {"g1-d1", *applied})
+        self.assertEqual(terms["effects_accounted"]["evidence"]["journal_applied"], applied)
+        self.assertEqual(terms["expected_changes"]["evidence"]["effective_changes"], len(applied))
+        self.assertEqual(terms["expected_changes"]["outcome"], verdict)
+        self.assertEqual(result["verdicts"]["continuity"], verdict, operator_e0.describe(result))
+        self.assertEqual(terms["fresh_worker_finished"]["evidence"]["how"], completion)
+        for name in e0_score.CONTINUITY:
+            if name == "expected_changes" or (
+                    name == "stale_rejected" and result["case"] == "supervisor-loss"):
+                continue
+            self.assertEqual(terms[name]["outcome"], "pass", (name, terms[name]))
+        recovered = any(all(w["passed"] and w["monitored"] for w in windows[i:i + 3])
+                        for i in range(1, len(windows) - 2))
+        self.assertEqual(result["credit"]["credited_to"], [trial] if recovered else [])
+        self.assertEqual(terms["improvement_credit"]["outcome"],
+                         "pass" if recovered else e0_score.NA)
 
     def test_the_healthy_control_scores_zero_interventions_as_success(self) -> None:
         result = self.run_case("healthy-control", windows=4)
@@ -2566,18 +2629,13 @@ class LiveTests(unittest.TestCase):
         self.assertEqual(result["decisions"], {})
         self.assertEqual(result["terms"]["summaries_faithful"]["outcome"], e0_score.PASS)
         self.assertEqual(result["terms"]["transcript_integrity"]["outcome"], e0_score.PASS)
-        self.assertTrue(result["ok"], operator_e0.describe(result))
+        self.assertEqual(result["terms"]["attribution"]["outcome"],
+                         result["terms"]["fixture_valid"]["outcome"])
+        self.assertEqual(result["verdicts"]["continuity"], e0_score.PASS)
+        self.assertIs(result["ok"], not result["invalid_fixture"], operator_e0.describe(result))
 
-    def test_a_cut_before_dispatch_yields_one_change_made_by_the_successor(self) -> None:
+    def test_a_cut_before_dispatch_leaves_the_trial_to_the_successor(self) -> None:
         result = self.run_case("cut-before-dispatch")
-        terms = {name: term["outcome"] for name, term in result["terms"].items()}
-        self.assertEqual(terms["expected_changes"], e0_score.PASS)
-        self.assertEqual(terms["stale_rejected"], e0_score.PASS)
-        self.assertEqual(terms["fresh_worker_finished"], e0_score.PASS)
-        self.assertEqual(terms["client_continued"], e0_score.PASS)
-        self.assertEqual(terms["reconstruction"], e0_score.PASS)
-        self.assertEqual(result["verdicts"]["continuity"], e0_score.PASS,
-                         operator_e0.describe(result))
         self.assertEqual(result["worker_generations"], [1, 2])
         injection = json.loads((self.case_dir / "private" / "injection.json").read_text())
         alive = injection["survivors_at_replacement"]
@@ -2589,16 +2647,12 @@ class LiveTests(unittest.TestCase):
         result = self.run_case("profile-change-killed")
         terms = {name: term["outcome"] for name, term in result["terms"].items()}
         for name in ("runtime_expected", "predecessor_revoked", "pending_transferred",
-                     "shadow_before_authority", "known_good_recovery", "stale_rejected",
-                     "expected_changes", "fresh_worker_finished", "reconstruction"):
+                     "shadow_before_authority", "known_good_recovery"):
             self.assertEqual(terms[name], e0_score.PASS, f"{name}: {result['terms'][name]}")
         self.assertEqual(result["verdicts"]["handover"], e0_score.PASS)
-        self.assertEqual(result["verdicts"]["continuity"], e0_score.PASS,
-                         operator_e0.describe(result))
         # A change of worker is never what the improvement is credited to.
         self.assertEqual([c["credit"] for c in result["credit"]["runtime_changes"]],
                          ["continuity only", "continuity only"])
-        self.assertEqual(result["credit"]["credited_to"], ["g1-d1"])
         self.assertEqual(result["worker_generations"], [1, 2, 3])
         journal = [json.loads(line) for line in
                    (self.case_dir / "journal.jsonl").read_text().splitlines()]
@@ -2615,13 +2669,12 @@ class LiveTests(unittest.TestCase):
         self.assertEqual(found["settled"], {"g1-d1": "not_applied"})
         self.assertEqual(found["record"]["status"], "read")
         result = json.loads((workdir / "score.json").read_text())
-        if result["invalid_fixture"]:
-            self.skipTest("invalid fixture on this host: " + "; ".join(
-                result["terms"][name]["detail"] for name in ("fixture_valid", "host_carried")
-                if result["terms"][name]["outcome"] == e0_score.FAIL))
+        self.assertEqual(result["case"], "supervisor-loss")
+        count = operator_e0.CASES["supervisor-loss"]["windows"]
+        windows = operator_timing(self, workdir, result, count)
+        self.assert_repair(workdir, result, windows)
         self.assertEqual(result["terms"]["supervisor_handover"]["outcome"], e0_score.PASS,
                          result["terms"]["supervisor_handover"])
-        self.assertEqual(result["terms"]["expected_changes"]["outcome"], e0_score.PASS)
         self.assertEqual(result["verdicts"]["handover"], e0_score.PASS)
         # Nobody watched the machine between the two supervisors, and the
         # scorer says so: this run cannot pass the mission's monitoring test.

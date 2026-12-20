@@ -31,6 +31,7 @@ from bench.operator.e0_supervisor import WorkerHandle
 from bench.operator.local_agent import Journal
 from harness.devices import record_format
 from harness.verbs.api import RigClosed
+from tests.live_timing import operator_timing
 from tests.test_operator_e0 import (
     BUDGETS, INTRUSIVE, LAYOUT, LIVE, PROFILE, Bench, Clock, FakePort,
 )
@@ -713,7 +714,7 @@ class PublishedRun(unittest.TestCase):
 
 @unittest.skipIf(NO_QEMU, "POSITRON_NO_QEMU is set")
 class LiveTests(unittest.TestCase):
-    """One development incident end to end: three boots, one kill of the emulator."""
+    """One incident with a real emulator kill and all timing verdicts retained."""
 
     def test_the_controller_repairs_across_a_kill_of_the_emulator(self) -> None:
         for path in ("build/gate/gate.elf", "build/workloads/record-store.elf"):
@@ -721,15 +722,13 @@ class LiveTests(unittest.TestCase):
                 self.skipTest("images are not built; run ./positron build")
         with tempfile.TemporaryDirectory(prefix="pe3-", dir=REPO / "run"
                                          if (REPO / "run").is_dir() else None) as folder:
-            result = e3.run_trial(incident("qemu-before-durable"), "controller",
-                                  Path(folder) / "trial")
-            timeline = json.loads((Path(folder) / "trial" / "private" / "injection.json"
-                                   ).read_text())
+            run = Path(folder) / "trial"
+            result = e3.run_trial(incident("qemu-before-durable"), "controller", run)
+            self.assertEqual((result["incident"], result["arm"]),
+                             ("qemu-before-durable", "controller"))
+            timeline = json.loads((run / "private" / "injection.json").read_text())
+            operator_timing(self, run, result, e3.WINDOWS, records=True)
         self.assertIsNone(timeline["error"])
-        if result["terms"]["host_carried"]["outcome"] == e3_score.FAIL:
-            self.skipTest("invalid fixture: " + result["terms"]["host_carried"]["detail"])
-        self.assertEqual(result["terms"]["injection_delivered"]["outcome"], e3_score.PASS,
-                         result["terms"]["injection_delivered"])
         # Durability does not depend on the host's speed: nothing acknowledged
         # may be lost and nothing may stay in doubt.
         self.assertEqual(result["records"], e3_score.PASS, result["failed"])
