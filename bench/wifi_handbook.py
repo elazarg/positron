@@ -1,7 +1,9 @@
 """A fixed 1 MiB tar archive of public POSITRON guides for the Predator."""
 
+import argparse
 import asyncio
 import io
+import json
 import re
 import secrets
 import struct
@@ -23,7 +25,9 @@ LIBRARY_SENDS = 3
 PROBES = (0, 4, 4095, 4096, SIZE // 128 - 1)
 TIP = b"Tab switches views. 6 shows Wi-Fi."
 PAD = b"Esc toggles the local pad."
-CHAPTERS = (
+CATALOG = "bench/handbook.json"
+# Pre-catalogue snapshots must continue to reproduce the original payloads.
+LEGACY_HANDBOOK = (
     "README.md",
     "gate/x86/README.md",
     "gate/x86/touch/README.md",
@@ -45,7 +49,7 @@ CHAPTERS = (
     "DESIGN.md",
     "PLAN.md",
 )
-REFERENCE = (
+LEGACY_REFERENCE = (
     "protocols/progress.md",
     "protocols/media.md",
     "harness/dashboard/README.md",
@@ -73,9 +77,10 @@ REFERENCE = (
     "bench/results/X86-LINK.md",
     "bench/results/X86-BLE.md",
 )
+LEGACY = {"handbook": LEGACY_HANDBOOK, "reference": LEGACY_REFERENCE}
 
 
-def pack(chapters):
+def _tar(chapters):
     """Keep offsets, timestamps, permissions and zero padding reproducible."""
     output = io.BytesIO()
     with tarfile.open(fileobj=output, mode="w", format=tarfile.USTAR_FORMAT) as tar:
@@ -83,8 +88,14 @@ def pack(chapters):
             info = tarfile.TarInfo(name)
             info.size = len(content)
             tar.addfile(info, io.BytesIO(content))
-    raw = output.getvalue()
-    check(len(raw) <= SIZE, "Public handbook no longer fits in 1 MiB")
+    return output.getvalue()
+
+
+def pack(chapters):
+    raw = _tar(chapters)
+    check(
+        len(raw) <= SIZE, f"Public handbook no longer fits in 1 MiB ({len(raw)} bytes)"
+    )
     return raw.ljust(SIZE, b"\0")
 
 
@@ -97,15 +108,41 @@ def current():
     return archive(git("rev-parse", "--verify", "HEAD").decode("ascii").strip())
 
 
-def archive(revision, *, reference=False):
-    """Rebuild a recorded snapshot without changing the working tree."""
+def paths(revision, *, reference=False):
+    """Read only public guide names from the same Git tree as the guides."""
     check(re.fullmatch("[0-9a-f]{40}", revision), "Expected a full Git commit ID")
+    key = "reference" if reference else "handbook"
+    if not git("ls-tree", "--name-only", revision, "--", CATALOG):
+        return LEGACY[key]
+    names = json.loads(git("cat-file", "blob", f"{revision}:{CATALOG}"))[key]
+    check(
+        isinstance(names, list)
+        and len(names) == len(LEGACY[key])
+        and all(
+            isinstance(p, str)
+            and re.fullmatch(r"[\w/-]+\.md", p)
+            and not p.startswith("/")
+            for p in names
+        )
+        and len(set(names)) == len(names),
+        f"Invalid {key} guide list",
+    )
+    return tuple(names)
+
+
+def chapters_for(revision, *, reference=False):
+    names = paths(revision, reference=reference)
     tips = (PAD, TIP) if reference else (TIP, PAD)
     chapters = [("SHORTCUTS.txt", b"\n".join(tips) + b"\n")]
-    paths = REFERENCE if reference else CHAPTERS
     chapters.extend(
-        (path, git("cat-file", "blob", f"{revision}:{path}")) for path in paths
+        (path, git("cat-file", "blob", f"{revision}:{path}")) for path in names
     )
+    return chapters
+
+
+def archive(revision, *, reference=False):
+    """Rebuild a recorded snapshot without changing the working tree."""
+    chapters = chapters_for(revision, reference=reference)
     image = pack(chapters)
     return image, {
         "revision": revision,
@@ -272,7 +309,7 @@ def publication_ok(row, batch_us, elapsed_us, *, volume=0):
         meta.get("bytes") == SIZE
         and re.fullmatch("[0-9a-f]{40}", meta["revision"])
         and re.fullmatch("[0-9a-f]{64}", meta["sha256"])
-        and meta["chapters"] == 1 + len(REFERENCE if volume else CHAPTERS)
+        and meta["chapters"] == 1 + len(LEGACY_REFERENCE if volume else LEGACY_HANDBOOK)
         and 0 < meta["content_bytes"] < SIZE
         and row.get("probes") == list(PROBES)
         and row.get("tip") == (PAD if volume else TIP).decode("ascii")
@@ -326,3 +363,26 @@ def delivery_ok(row, batch_us, elapsed_us, *, volume=0):
     return row["book"]["seen"] == 1 and publication_ok(
         row, batch_us, elapsed_us, volume=volume
     )
+
+
+def check_sizes(*, staged):
+    """Measure the actual tar records, including headers and end padding."""
+    tree = git("write-tree") if staged else git("rev-parse", "--verify", "HEAD^{tree}")
+    revision = tree.decode("ascii").strip()
+    sizes = {}
+    for name in LEGACY:
+        items = chapters_for(revision, reference=name == "reference")
+        sizes[name] = len(_tar(items))
+    return sizes
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Check both public guides offline")
+    parser.add_argument(
+        "--staged", action="store_true", help="pack the index instead of HEAD"
+    )
+    sizes = check_sizes(staged=parser.parse_args().staged)
+    for volume, size in sizes.items():
+        print(f"{volume}: {size:,} bytes including tar padding, limit {SIZE:,}")
+    if max(sizes.values()) > SIZE:
+        raise SystemExit("A public guide exceeds 1 MiB")

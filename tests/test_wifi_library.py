@@ -107,7 +107,10 @@ class Catalog(unittest.TestCase):
         self.assertEqual(len(second), direct.BOOK_BYTES)
         self.assertEqual(sha256(second).hexdigest(), reference["sha256"])
         with tarfile.open(fileobj=io.BytesIO(second)) as archive:
-            self.assertEqual(archive.getnames(), ["SHORTCUTS.txt", *book.REFERENCE])
+            self.assertEqual(
+                archive.getnames(),
+                ["SHORTCUTS.txt", *book.paths(meta["revision"], reference=True)],
+            )
             self.assertTrue(all(m.isfile() and not m.mtime for m in archive))
             self.assertEqual(
                 archive.extractfile("SHORTCUTS.txt").readline().strip(), book.PAD

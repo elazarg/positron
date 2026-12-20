@@ -33,7 +33,9 @@ class Archive(unittest.TestCase):
         self.assertEqual(meta["bytes"], direct.BOOK_BYTES)
         self.assertEqual(sha256(image).hexdigest(), meta["sha256"])
         with tarfile.open(fileobj=io.BytesIO(image)) as t:
-            self.assertEqual(t.getnames(), ["SHORTCUTS.txt", *book.CHAPTERS])
+            self.assertEqual(
+                t.getnames(), ["SHORTCUTS.txt", *book.paths(meta["revision"])]
+            )
             self.assertTrue(all(m.isfile() and m.mtime == 0 for m in t))
             self.assertEqual(sum(m.size for m in t), meta["content_bytes"])
             self.assertEqual(
@@ -46,6 +48,35 @@ class Archive(unittest.TestCase):
             book.archive("HEAD")
         with self.assertRaisesRegex(ValueError, "fits"):
             book.pack([("too-large", bytes(book.SIZE))])
+
+    def test_index_check_catches_each_overflow_and_ignores_unstaged_changes(self):
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.object(book, "ROOT", Path(tmp)),
+        ):
+            book.git("init", "--quiet")
+            names = json.loads((RESULTS.parents[1] / "handbook.json").read_bytes())
+            (book.ROOT / book.CATALOG).parent.mkdir()
+            (book.ROOT / book.CATALOG).write_text(json.dumps(names))
+            for name in set().union(*names.values()):
+                path = book.ROOT / name
+                path.parent.mkdir(exist_ok=True, parents=True)
+                path.write_bytes(b"public")
+            book.git("add", ".")
+            before = book.check_sizes(staged=True)
+            self.assertEqual(set(before), {"handbook", "reference"})
+            self.assertLess(max(before.values()), book.SIZE)
+            for key, other in (("handbook", "reference"), ("reference", "handbook")):
+                name = next(n for n in names[key] if n not in names[other])
+                path = book.ROOT / name
+                path.write_bytes(bytes(book.SIZE - 8000))
+                self.assertEqual(book.check_sizes(staged=True), before)
+                book.git("add", "--", name)
+                path.write_bytes(b"public")
+                oversize = book.check_sizes(staged=True)
+                self.assertGreater(oversize[key], book.SIZE)
+                self.assertEqual(oversize[other], before[other])
+                book.git("add", "--", name)
 
     def test_owner_prepares_in_user_process_and_always_erases(self):
         args = SimpleNamespace(

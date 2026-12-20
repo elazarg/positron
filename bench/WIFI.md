@@ -2146,6 +2146,15 @@ the owner stops. Only the unprivileged process reads the fixed list of
 Git blobs. The [group helper](wifi_direct.py) gets the bytes through
 a pipe. It takes no file name from the station.
 
+After staging documentation, run `python3 -m bench.wifi_handbook --staged`
+before committing. This offline check packs both volumes from one Git
+index snapshot. It includes tar headers, end markers and 10,240-byte
+record padding. The largest tar that fits is 1,044,480 bytes. Omit
+`--staged` to check HEAD. New snapshots carry the [chapter lists](handbook.json).
+The main volume includes the autonomy guide. The reference carries the
+full design. Snapshots before the lists were introduced retain their
+original order and contents.
+
 Use the [USB dashboard](#starting-from-the-dedicated-usb), the usual
 private Bluetooth session and the [group prerequisites](#resident-station).
 Check the cache first. In the first terminal start the owner and
