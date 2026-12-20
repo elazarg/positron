@@ -31,6 +31,7 @@ from __future__ import annotations
 import enum
 import json
 import os
+import tempfile
 import time
 from dataclasses import asdict, dataclass, field
 from typing import Any, Iterable, Iterator
@@ -270,12 +271,24 @@ class Ledger:
 
     def undertake(self, id: str, statement: str, assurance: Assurance | str,
                   assumptions: Iterable[str] = (), residual_risk: str = "",
-                  evidence: str = "", subject: str = "") -> Obligation:
+                  evidence: str = "", subject: str = "", *,
+                  revision_reason: str | None = None) -> Obligation:
+        """Repeat identical commitments freely. Record any deliberate change."""
         ob = Obligation(
             id=id, statement=statement, assurance=Assurance(assurance),
             assumptions=list(assumptions), residual_risk=residual_risk,
             evidence=evidence, subject=subject,
         )
+        previous = self.obligations.get(id)
+        if previous == ob:
+            return previous
+        if previous is not None:
+            if not revision_reason or not revision_reason.strip():
+                raise LedgerError(f"obligation {id!r} already exists, supply a revision_reason")
+            self.note(f"revise obligation {id}", reason=revision_reason,
+                      previous=asdict(previous), updated=asdict(ob))
+        elif revision_reason is not None:
+            raise LedgerError(f"cannot revise undeclared obligation {id!r}")
         self.obligations[id] = ob
         return ob
 
@@ -469,12 +482,40 @@ class Ledger:
         return led
 
     def save(self, path: str) -> None:
-        os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-        tmp = path + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(self.to_json(), f, indent=2, sort_keys=True)
-            f.write("\n")
-        os.replace(tmp, path)
+        """Publish a single-writer snapshot. A sync failure reaches the caller."""
+        path = os.path.abspath(path)
+        directory = os.path.dirname(path)
+        parents = []
+        parent = directory
+        while parent != os.path.dirname(parent) and not os.path.exists(parent):
+            parent = os.path.dirname(parent)
+            parents.append(parent)
+        os.makedirs(directory, exist_ok=True)
+        tmp = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                mode="w", encoding="utf-8", dir=directory, prefix=".ledger-", delete=False
+            ) as f:
+                tmp = f.name
+                json.dump(self.to_json(), f, indent=2, sort_keys=True)
+                f.write("\n")
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp, path)
+        except BaseException:
+            if tmp is not None:
+                try:
+                    os.unlink(tmp)
+                except FileNotFoundError:
+                    pass
+            raise
+        if hasattr(os, "O_DIRECTORY"):
+            for parent in [directory, *parents]:
+                fd = os.open(parent, os.O_RDONLY | os.O_DIRECTORY)
+                try:
+                    os.fsync(fd)
+                finally:
+                    os.close(fd)
 
     @classmethod
     def load(cls, path: str) -> "Ledger":

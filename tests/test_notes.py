@@ -22,8 +22,11 @@ from __future__ import annotations
 
 import json
 import os
+import stat
 import tempfile
 import unittest
+from pathlib import Path
+from unittest import mock
 
 from harness.notes import (
     Assurance,
@@ -105,6 +108,9 @@ class TestIrreversibilityClasses(unittest.TestCase):
         led = Ledger(machine="t")
         led.declare_channel("scratch", Irreversibility.REVOCABLE)
         led.declare_channel("disk", Irreversibility.ROLLBACK_SAFE)
+        self.assertEqual({name: ch.commit_path for name, ch in led.channels.items()},
+                         {"scratch": "none", "disk": "none"})
+        self.assertEqual(led.audit(), [])
 
     def test_a_channel_cannot_be_reclassified(self):
         """Deciding a packet was revocable after all is not a decision available
@@ -202,8 +208,31 @@ class TestAssuranceHonesty(unittest.TestCase):
             Assurance.ISOLATED,
             assumptions=["CPU accesses only; no DMA authority"],
             evidence="transcript seq 4 pmpcell + probe test",
+            revision_reason="record the cell installation and its assumptions",
         )
         self.assertEqual(led.audit(), [])
+
+    def test_repeat_is_idempotent_but_changed_commitments_need_a_recorded_reason(self):
+        led = Ledger()
+        original = led.undertake("task", "done", "proved", evidence="certificate")
+        self.assertIs(led.undertake("task", "done", "proved", evidence="certificate"),
+                      original)
+        for reason in (None, "", " "):
+            with self.assertRaises(LedgerError):
+                led.undertake("task", "maybe", "judgment", residual_risk="uncertain",
+                              revision_reason=reason)
+        with self.assertRaises(LedgerError):
+            led.undertake("typo", "done", "tested", revision_reason="fix task")
+        self.assertEqual(led.obligations, {"task": original})
+        self.assertEqual(led.journal, [])
+        led.undertake("task", "maybe", "judgment", residual_risk="uncertain",
+                      revision_reason="evidence withdrawn")
+        back = Ledger.from_json(json.loads(json.dumps(led.to_json())))
+        change, = back.journal
+        self.assertEqual(change["reason"], "evidence withdrawn")
+        self.assertEqual(change["previous"]["evidence"], "certificate")
+        self.assertEqual(change["updated"]["assurance"], "judgment")
+        self.assertEqual(back.obligations["task"].statement, "maybe")
 
     def test_judgment_without_a_stated_residual_risk_is_a_problem(self):
         led = Ledger(machine="t")
@@ -231,11 +260,11 @@ class TestAssuranceHonesty(unittest.TestCase):
             "m2-service",
             "m2-exit",
             "m3-checksum",
+            "m3-society",
         ):
-            path = os.path.join("notes", machine, "ledger.json")
-            if not os.path.exists(path):
-                continue
+            path = Path(__file__).resolve().parents[1] / "notes" / machine / "ledger.json"
             with self.subTest(machine=machine):
+                self.assertTrue(path.is_file(), path)
                 self.assertEqual(Ledger.load(path).audit(), [])
 
 
@@ -462,6 +491,32 @@ class TestPersistence(unittest.TestCase):
             self.assertFalse(os.path.exists(path + ".tmp"))
             led.save(path)  # and it overwrites cleanly
             self.assertTrue(os.path.exists(path))
+
+    def test_failed_sync_preserves_previous_snapshot_and_cleans_private_temp(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "ledger.json"
+            other = Path(d) / "ledger.json.tmp"
+            other.write_text("other writer")
+            Ledger(machine="first").save(path)
+            with mock.patch("harness.notes.os.fsync", side_effect=OSError("full")), \
+                    self.assertRaisesRegex(OSError, "full"):
+                Ledger(machine="second").save(path)
+            self.assertEqual(Ledger.load(path).machine, "first")
+            self.assertEqual(other.read_text(), "other writer")
+            self.assertEqual(set(Path(d).iterdir()), {path, other})
+
+    @unittest.skipUnless(hasattr(os, "O_DIRECTORY"), "POSIX directory sync")
+    def test_snapshot_syncs_data_before_publication_then_new_directory_entries(self):
+        synced = []
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "new" / "ledger.json"
+
+            def sync(fd):
+                synced.append((stat.S_ISDIR(os.fstat(fd).st_mode), path.exists()))
+
+            with mock.patch("harness.notes.os.fsync", side_effect=sync):
+                Ledger().save(path)
+        self.assertEqual(synced, [(False, False), (True, True), (True, True)])
 
 
 if __name__ == "__main__":

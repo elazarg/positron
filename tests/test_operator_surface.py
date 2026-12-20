@@ -30,7 +30,7 @@ from harness.become import WorldDescriptor
 from harness.elf import EM_RISCV, PF_R, PF_X, ElfImage, Segment
 from harness.mcp.server import PortServer, parse_bytes, parse_int
 from harness.protocol.codec import Snapshot
-from harness.protocol.schema import Nak, Priv, TICK_MIN_US
+from harness.protocol.schema import Nak, Priv
 from harness.rig.gateport import LEASE_NOTE
 from harness.verbs.api import (
     CAP_ACK,
@@ -48,7 +48,6 @@ from harness.verbs.api import (
     RigClosed,
     TransitionIdentity,
     VerbError,
-    VerbUnsupported,
 )
 
 
@@ -1398,10 +1397,9 @@ class TestInventory(unittest.TestCase):
         from tools.inventory import inventory_from_transcript
 
         for name in ("m0-exit", "m1-exit"):
-            path = os.path.join("bench", "results", name, "transcript.jsonl")
-            if not os.path.exists(path):
-                continue
+            path = os.path.join(REPO, "bench", "results", name, "transcript.jsonl")
             with self.subTest(name=name):
+                self.assertTrue(os.path.isfile(path), path)
                 inv = inventory_from_transcript(path)
                 self.assertIsInstance(inv["inventory"], list)
                 self.assertTrue(inv["backend"])

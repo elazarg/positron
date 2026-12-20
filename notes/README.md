@@ -99,6 +99,20 @@ Per obligation, not per program. One workload may hold three obligations by thre
 risk. That is DESIGN.md §13.7 — "assurance dishonesty" — made into a test that can go red. If it
 never goes red across the project, that is itself a result worth reporting.
 
+Repeating `Ledger.undertake` with the same ID and contents returns the
+existing promise. Changing any field requires an explicit
+`revision_reason="..."`. The journal keeps both versions and the reason.
+For a single writer, `Ledger.save(path)` syncs a private temporary file,
+replaces the selected snapshot, then syncs the directory and any newly
+created directory entries on systems with directory handles. A directory
+sync failure can leave the new file visible but its durability uncertain.
+Check it before resuming. The ledger does not reconcile concurrent writers
+or automatically save after each operation.
+
+Run `python3 -m unittest tests.test_notes` to check duplicate commitments,
+interrupted saves, and the six committed ledgers. The interruption test
+injects a failed sync in a temporary directory. Physical power loss is untested.
+
 ## Abstraction inventory
 
 Reflexes and channel-wired jobs name executable abstractions. Protocols and
