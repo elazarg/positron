@@ -3,6 +3,12 @@
 The RTC entry runs on a dedicated hart. Its alarm stays aligned to the original
 period. The handler records scheduled release, observed IRQ entry, completion,
 and skipped releases. The reversible actuator is a 64-entry RAM journal.
+After the 64th sample, a late claim clears the RTC and completes the
+interrupt without changing either the samples or the journal. To check
+this boundary, run `./positron build gate control-loop` and
+`python3 -m unittest tests.test_gate_boot.TestGateTransition -k rtc_sample`.
+The test calls the guest handler with RAM standing in for the register
+words, so it exercises the boundary independently of alarm timing.
 
 A second entry exercises the same commit checks across a gate transition. The
 planner has a private code cell and a shared proposal mailbox. Only the commit

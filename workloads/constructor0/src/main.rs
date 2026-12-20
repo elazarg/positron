@@ -212,6 +212,9 @@ extern "C" fn constructor0_start(config_addr: u64) -> ! {
     hash.update(cell);
     build_descriptor(base, size, cfg, &hash.finish());
     put64(cfg.status_addr, READY);
+    // PXBECOME has no return register. A refusal freezes this hart on
+    // the ecall with the reason in the trap's tval. Only a timeout
+    // restores this context at the following instruction.
     unsafe {
         asm!(
             "fence rw, rw",

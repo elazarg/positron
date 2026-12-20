@@ -51,6 +51,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GATE = os.path.join(REPO, "build", "gate", "gate.elf")
 REFLEX = os.path.join(REPO, "build", "recipes", "ecall-reflex.elf")
 CONSTRUCTOR0 = os.path.join(REPO, "build", "workloads", "constructor0.elf")
+CONTROL_LOOP = os.path.join(REPO, "build", "workloads", "control-loop.elf")
 
 SCRATCH = 0x8010_0000
 
@@ -2022,15 +2023,19 @@ class TestGateTransition(GateCase):
             "a7": LOCAL_BECOME_MAGIC,
         }, Priv.S)
 
-    def _refused(self, hart, reason, code_addr=RECOVERY_BASE):
-        """The caller froze at its ecall saying why, and the operator still
-        has the whole machine: the frozen frame, memory, and the clock."""
+    def _wait_trap(self, hart):
         trap = None
         deadline = time.monotonic() + 3.0
         while trap is None and time.monotonic() < deadline:
             trap = next((event for event in self.rig.poll_events(0.1)
                          if event.name == "trap" and event.fields["hart"] == hart), None)
-        self.assertIsNotNone(trap, f"hart {hart} was not refused")
+        self.assertIsNotNone(trap, f"hart {hart} did not trap")
+        return trap
+
+    def _refused(self, hart, reason, code_addr=RECOVERY_BASE):
+        """The caller froze at its ecall saying why, and the operator still
+        has the whole machine: the frozen frame, memory, and the clock."""
+        trap = self._wait_trap(hart)
         self.assertEqual(
             (trap.fields["cause"], trap.fields["tval"], trap.fields["epc"]),
             (9, reason, code_addr))
@@ -2169,15 +2174,49 @@ class TestGateTransition(GateCase):
         self.assertEqual(self.rig.sysreg("pmpcell", hart=1), CELL_BASE | 15)
         self.assertEqual(self.rig.sysreg("pmpcell", hart=2), 0)
 
-    @unittest.skipUnless(os.path.exists(CONSTRUCTOR0), "build workloads/constructor0 first")
-    def test_constructor0_builds_capsule_descriptor_and_cell_locally(self):
-        with open(CONSTRUCTOR0, "rb") as handle:
-            constructor = ElfImage.parse(handle.read())
+    @unittest.skipUnless(os.path.exists(CONTROL_LOOP), "build workloads/control-loop first")
+    def test_rtc_sample_stops_at_capacity_and_completes_late_claims(self):
+        cargo = ElfImage.from_file(CONTROL_LOOP)
+        for paddr, data in cargo.load_plan():
+            self.rig.poke_chunked(paddr, data)
+        clock, journal, rtc = 0x8062_0000, 0x8061_0000, 0x8063_0000
+        self.rig.poke(SCRATCH, struct.pack("<I", 0x0010_0073))  # ebreak after return
+        for count in (63, 64, 65):
+            with self.subTest(count=count):
+                # RAM stands in for the registers. On the last iteration
+                # clearing the alarm also clears our simulated claim word,
+                # so completing the claim must write its source back.
+                claim = rtc + (28 if count == 65 else 32)
+                self.rig.poke(rtc, struct.pack("<9I", 123, 0, 0, 0, 0, 0, 0, 11, 11))
+                header = struct.pack("<7Q", claim, rtc, 20, 200, count, journal, 100)
+                samples = header + bytes(64 * 32) + b"sentinel"
+                entries = struct.pack("<4Q", 0, 63, 0, 0) + bytes(64 * 24)
+                self.rig.poke(clock, samples)
+                self.rig.poke(journal, entries)
+                self.rig.run(1, cargo.symbols["rtc_sample"], {
+                    "a0": clock, "sp": CELL_BASE + CELL_SIZE, "ra": SCRATCH,
+                }, Priv.S)
+                trap = self._wait_trap(1)
+                self.assertEqual((trap.fields["cause"], trap.fields["epc"]), (3, SCRATCH))
+                self.assertEqual(self.rig.peek(claim, 4), struct.pack("<I", 11))
+                if count != 65:
+                    self.assertEqual(self.rig.peek(rtc + 28, 4), bytes(4))
+                if count == 63:
+                    self.assertEqual(self.rig.peek(clock + 32, 8), struct.pack("<Q", 64))
+                    self.assertEqual(self.rig.peek(clock + 56 + 63 * 32, 32),
+                                     struct.pack("<4Q", 200, 123, 123, 1))
+                    self.assertEqual(self.rig.peek(journal + 8, 8), struct.pack("<Q", 64))
+                else:
+                    self.assertEqual(self.rig.peek(clock, len(samples)), samples)
+                    self.assertEqual(self.rig.peek(journal, len(entries)), entries)
+
+    def _launch_constructor0(self, *, grant=True, deadline_us=5_000_000):
+        constructor = ElfImage.from_file(CONSTRUCTOR0)
         for paddr, data in constructor.load_plan():
             self.rig.poke_chunked(paddr, data)
 
         self.rig.sysreg("pmpcell", "w", BUILDER_SETTING, hart=1)
-        identity = self.rig.prepare(constructor=1)
+        identity = self.rig.prepare(constructor=1 if grant else None)
         code_addr = RECOVERY_BASE + 0x4000
         descriptor_addr = RECOVERY_BASE + 0x5000
         status_addr = RECOVERY_BASE + 0x5100
@@ -2192,7 +2231,7 @@ class TestGateTransition(GateCase):
             77,
             code_addr,
             len(PUBLISH_GENERATION),
-            5_000_000,
+            deadline_us,
             CELL_SETTING,
             RECOVERY_SETTING,
             descriptor_addr,
@@ -2209,6 +2248,30 @@ class TestGateTransition(GateCase):
             {"a0": config_addr, "sp": RECOVERY_BASE + CELL_SIZE},
             Priv.S,
         )
+        return identity, status_addr, descriptor_addr
+
+    @unittest.skipUnless(os.path.exists(CONSTRUCTOR0), "build workloads/constructor0 first")
+    def test_constructor0_refusal_freezes_at_ready_with_the_reason(self):
+        identity, status_addr, _ = self._launch_constructor0(grant=False)
+        trap = self._wait_trap(1)
+        self.assertEqual((trap.fields["cause"], trap.fields["tval"]), (9, Nak.UNAUTHORIZED))
+        self.assertEqual(trap.fields["snapshot"].x[10], identity.capability)
+        self.assertEqual(trap.fields["snapshot"].x[17], LOCAL_BECOME_MAGIC)
+        self.assertEqual(self.rig.sysreg("phase"), 1)
+        self.assertEqual(self.rig.peek(status_addr, 8), struct.pack("<Q", 0x5058_5245_4144_5930))
+
+    @unittest.skipUnless(os.path.exists(CONSTRUCTOR0), "build workloads/constructor0 first")
+    def test_constructor0_timeout_resumes_after_ecall_and_marks_rollback(self):
+        identity, status_addr, _ = self._launch_constructor0(deadline_us=300_000)
+        self._wait_word(status_addr, lambda value: value == 0x5058_524F_4C4C_4230, timeout=4)
+        self.assertEqual(self.rig.peek(CELL_BASE, 8), struct.pack("<Q", identity.generation))
+        self.assertEqual(self.rig.sysreg("phase"), 0)
+        self.assertEqual(self.rig.sysreg("authority"), 0)
+        self.assertEqual(self.rig.sysreg("pmpcell", hart=1), BUILDER_SETTING)
+
+    @unittest.skipUnless(os.path.exists(CONSTRUCTOR0), "build workloads/constructor0 first")
+    def test_constructor0_builds_capsule_descriptor_and_cell_locally(self):
+        identity, status_addr, descriptor_addr = self._launch_constructor0()
 
         self.assertEqual(
             self._wait_word(CELL_BASE, lambda value: value == identity.generation),

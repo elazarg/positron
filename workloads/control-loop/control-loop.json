@@ -2,7 +2,7 @@
  "args": {},
  "bss_bytes": 0,
  "built_from": "workloads/control-loop",
- "elf_sha256": "sha256:1e5a9f0189c26b40e52b12cb0a244b4eb812778b919489b5fea1b26373fac1e4",
+ "elf_sha256": "sha256:62738602bc2089da83f7e9568d6b1b0bdbd9d09eeacdfe13b27623dc9b9fa1a3",
  "entry": 2151677952,
  "load_addr": 2151677952,
  "machine": "riscv64",
@@ -11,25 +11,24 @@
  "priv": "S",
  "segments": [
   {
-   "len": 1790,
+   "len": 1780,
    "paddr": 2151677952,
    "perm": "r-x",
    "zeros": 0
   },
   {
    "len": 8,
-   "paddr": 2151679744,
+   "paddr": 2151679736,
    "perm": "r--",
    "zeros": 0
   }
  ],
- "sha256": "sha256:787163cdcf7f603ed8787bb89719ad9ba6a9cb4c220a295be4c98414ace38114",
+ "sha256": "sha256:513dda869744f18a8e35212ddcfc02a105a8b43a1912e1e70ce65fb101f29971",
  "sidecar_version": 1,
- "size": 1800,
+ "size": 1792,
  "symbols": {
-  "_RNvNtCs60gRTuvmiBG_4core9panicking18panic_bounds_check": 2151679710,
-  "_RNvNtCs60gRTuvmiBG_4core9panicking9panic_fmt": 2151679704,
-  "_RNvNtNtCs60gRTuvmiBG_4core9panicking11panic_const23panic_const_div_by_zero": 2151679726,
+  "_RNvNtCs60gRTuvmiBG_4core9panicking9panic_fmt": 2151679710,
+  "_RNvNtNtCs60gRTuvmiBG_4core9panicking11panic_const23panic_const_div_by_zero": 2151679716,
   "_commit_loop": 2151677952,
   "_federate_start": 2151678604,
   "_planner_start": 2151678608,
@@ -38,6 +37,6 @@
   "_rtc_reflex": 2151678588,
   "federate": 2151678632,
   "rtc_sample": 2151679374,
-  "rtc_start": 2151679672
+  "rtc_start": 2151679678
  }
 }

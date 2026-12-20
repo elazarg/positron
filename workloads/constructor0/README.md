@@ -12,8 +12,17 @@ physical blueprint, it:
 
 The blueprint supplies physical addresses, code bytes, the identity returned by
 `prepare`, and a target hart. It does not supply a preassembled cell, capsule,
-descriptor, or digest. A provisional timeout returns after the consumed `ecall`
-and publishes `ROLLED_BACK`; successful handoff never returns.
+descriptor, or digest. `READY` means the descriptor is sealed. The gate
+reports a refused local call by freezing the constructor at the `ecall`,
+with the reason in the trap's `tval`. The word stays `READY`. A provisional
+timeout restores the constructor after that instruction and publishes
+`ROLLED_BACK`. A finalized handoff never resumes the constructor. There is
+no return value in `a0` to interpret.
+
+Build with `./positron build gate constructor0` and run
+`python3 -m unittest tests.test_gate_boot.TestGateTransition -k constructor0`.
+The QEMU cases check the sealed handoff, the frozen refusal with its
+reason and the resumed timeout with its status and restored PMP cell.
 
 This first constructor deliberately understands exactly one layout and no
 devices. Its 64 KiB recovery cell at `0x80410000` and the 64 KiB successor cell

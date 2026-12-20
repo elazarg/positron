@@ -174,6 +174,13 @@ unsafe extern "C" fn rtc_sample(clock: &mut Clock) {
     if irq == 0 {
         return;
     }
+    // An already pending alarm may be delivered after the last sample.
+    // Release both devices without creating an unrecordable journal entry.
+    if clock.count >= CAPACITY as u64 {
+        write_volatile(clock.rtc.add(7), 0);
+        write_volatile(clock.claim, irq);
+        return;
+    }
     let arrival = clock.now();
     write_volatile(clock.rtc.add(7), 0);
     let sample = clock.count as usize;
