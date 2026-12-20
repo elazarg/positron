@@ -1036,6 +1036,21 @@ It can delegate fast responses to installed reflexes. The first response
 to a novel request keeps its existing name, [Instinct](#510-improvisation).
 The controller is optional and adds no gate role.
 
+The [next Ganglion experiment](bench/operator/GANGLION.md#one-request-across-a-change-of-provider)
+assumes known operation contracts. The operator knows what a successful
+operation means and what evidence can establish it. Which providers are
+present, which limits still hold and whether a particular effect occurred
+are observations that can change or be missing. Discovery initially
+matches offers to understood contracts. Inferring an unfamiliar API and
+interpreting free text are separate research questions.
+
+The caller supplies a desired result, its subject and the allowed scope.
+The operator chooses a next step using current evidence. The owner of an
+effect retains any unresolved attempt across a change of decision worker.
+The worker can be replaced without putting its policy in the gate or
+putting deliberation in the input path. A completed decision and a
+verified effect are separate events.
+
 The [first x86 prototype](bench/results/GANGLION.md) keeps the last
 committed edit with the display owner. A replaceable CPU worker uses
 timings and graph freshness to vary optional redraws. It verifies local

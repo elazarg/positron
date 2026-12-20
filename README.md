@@ -10,6 +10,12 @@
 `DESIGN.md` is the design and the authority. `PLAN.md` is the execution plan. This file is the
 map of what exists in the tree today, and how to run it.
 
+**Next experiment** — [keep a request alive while the available services change](bench/operator/GANGLION.md#one-request-across-a-change-of-provider).
+The workspace already chooses a store and checks a write. The proposed
+Ganglion trial starts one step earlier. Ask once for a copy while storage
+is offline, keep typing, then reconnect. Can the operator finish the
+original request without losing a later edit or writing twice?
+
 ## Run the Rust gate
 
 Run `cargo xtask run` from this checkout on Windows or Linux. The Rust
@@ -238,7 +244,7 @@ redraw decisions inside the disconnected x86 dashboard in QEMU. It
 kept a useful change and detected a second injected delay. In both
 KVM and TCG the fixed setting missed 8 of 240 deadlines, retained
 learning missed 10 and starting with empty memory missed 12. Use one
-refresh for this workload. The [next comparison](bench/operator/GANGLION.md#when-to-call-another-decision-maker)
+refresh for this workload. A [later comparison](bench/operator/GANGLION.md#when-to-call-another-decision-maker)
 would measure when another worker can help. No physical trial ran.
 
 The [external supervisor](bench/operator/OVERSIGHT.md#bridge-loss-local-takeover-and-escalation)

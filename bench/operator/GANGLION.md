@@ -9,6 +9,154 @@ The [first CPU prototype](../results/GANGLION.md) runs inside the x86
 dashboard in QEMU. It makes the redraw decision below. The wider
 [resident experiment](RESIDENT.md) remains open.
 
+## One request across a change of provider
+
+**Planned, 20 December 2026.** Can the same small controller keep a
+promise while the available services change? Begin in the Linux editor.
+It already has real providers, editable text and a way to check results.
+Use an explicit action such as **Keep this revision when the folder
+returns**. The editor binds “this” to an immutable snapshot. No language
+model, hardware discovery by trial and error or network is needed.
+
+### Start with the existing behavior
+
+Run the [workspace tests](../../tests/test_native_world.py) and the
+[counter tests](../../tests/test_text_stats.py) from the repository root.
+
+```sh
+python3 -m unittest tests.test_native_world tests.test_text_stats
+./positron world native --gui
+```
+
+In the window type a line, attach an empty temporary folder, press Ctrl+S
+and check the numbered file. Edit the line again. The first file should
+still contain the first line. See the [existing measurements](../results/WORKSPACE.md)
+for guest and browser coverage.
+
+Today [Workspace.plan](../../harness/workspace.py) can reject every offer.
+There is no outstanding request to wake up when the chosen store returns.
+By contrast, a lost reply after dispatch can leave a pending revision
+that **Check save** reconciles. Keep those two cases distinct. Preserve
+the existing immediate Save behavior and its destination checks.
+
+### First experiment
+
+Use a synthetic draft and the existing test store first. Compare the
+current workspace, a small handler that retries an unstarted save on
+reconnect, and the proposed worker on identical event sequences. Give
+both new implementations the same provider evidence and checks.
+
+| Event | Required observation |
+|---|---|
+| Select folder F, take it offline and request a copy of draft A | The request names A and F. No write has started. Show what is missing. |
+| Type B and attach a different writable folder G | The editor still responds. B stays current and unsaved. G receives nothing. |
+| F returns with enough space | Check its identity and capacity again. Issue one write of A to the empty folder. |
+| F accepts A but the reply is lost | Show an unknown outcome. Keep the original provider and revision. |
+| Replace the worker, deliver a stale reply, then restore observation | Read that revision from F. Verify A once, with no second write. B stays unsaved. |
+
+Repeat allowing either F or G. If G is ready first, verify A there and
+leave F untouched when it returns. Vary provider names, attachment order
+and capacity. With the same offers, changing only the caller's allowed
+destinations should change the decision.
+
+Include cancellation before dispatch, an already matching copy,
+a full store, a different folder under the old name, a conflicting
+revision and a permanently missing provider. Change the order of
+reconnect and worker replacement. A pre-dispatch cancellation must
+prevent writing. A cancellation after dispatch cannot undo a write or
+erase its unresolved record. If the outcome remains unknown, expose
+the next check and stop issuing work until relevant evidence changes.
+
+Run the same example against a temporary folder with a test adapter
+that can hide availability and drop a reply. Observe the actual file
+from a second process and the draft, selection and status from the
+window. Distinguish simulated loss from a physical disconnect. Publish
+the event order, decisions, writes, independent readbacks and requests
+for help, using synthetic data. Require zero writes to the wrong store,
+zero duplicate writes, no writes after a pre-dispatch cancellation and
+zero false success reports.
+All feasible requests must finish after the required evidence arrives
+without another user command. A controller that always waits fails.
+
+### What the worker gets to decide
+
+Start with one in-memory request. The editor owns the draft, snapshot
+and permitted destinations. The workspace owns providers and tracks
+the exact attempt. Give a replaceable CPU worker the requested result,
+current offers, observations and outstanding attempt. A known contract
+describes required inputs, limits, possible effects and how to check
+them. An offer identifies an instance that can currently perform it.
+Ignore unfamiliar operations and explain any resulting gap.
+
+For example, the first goal requires a readable copy of A at **one**
+allowed destination. A matching readback from G satisfies the second
+trial but leaves the first unresolved. A write receipt alone satisfies
+neither. This checks recoverability from the provider during the run.
+Power loss requires its own evidence.
+
+On a request, provider change, completion, cancellation or deadline,
+choose **one** step. Check whether evidence already meets the goal,
+resolve uncertain effects, obtain a missing observation, select an
+eligible operation, or wait for a named event. Ask the caller if the
+available choice would change the permitted scope. The workspace checks
+the choice against current state before acting. Record what each step
+was expected to establish and what came back. Discard old worker
+proposals. Route late effect reports to the owner for reconciliation.
+Keep typing and drawing independent of worker progress.
+
+Use **Now** for the last observation and its source and **Next** for
+the next check or decision. A verified copy of A must never label B
+as saved. Keep the decision record separate from the public
+[progress message](../../protocols/progress.md).
+
+### Does the decision transfer?
+
+Freeze the worker and record its revision. Give it the existing text
+counter contract. Change byte limits and withdraw a provider. A pure
+count can run elsewhere after a lost reply. Discard a late count for
+an older draft when presenting the current one. An uncertain write
+still requires reconciliation.
+
+Then request a verified copy of the character and line counts of A
+in an allowed store. Supply the result format, available operations
+and a checker. Leave the order of operations, provider choices and
+recovery to the worker. Vary which service becomes available first.
+Check the stored result independently against A. Record changes to
+adapters, goal descriptions and policy separately. A script hidden
+in a goal description or adapter counts as new policy.
+
+If a task needs a new branch in the worker, report where the abstraction
+failed. If the small handlers do as well with less machinery, keep them.
+These rehearsals test composition. For the [teaching experiment](RESIDENT.md),
+choose a further task only after freezing the available behavior.
+
+### Move the work onto the machine
+
+1. Replay the same decisions in the tab and with an RV64 guest provider.
+   Advertise the actual storage lifetime. A tab-only copy cannot meet a
+   request to reopen in a new tab. Compare decisions under equivalent
+   offers and explain differences when offers differ.
+2. In x86 QEMU keep a draft editable for a minute without the ThinkPad.
+   Replace the worker while disconnected. Then try the Predator with a
+   ThinkPad revision service. Drop the link during a write and verify
+   the reopened copy after reconnect. The [Wi-Fi guide trials](../results/WIFI-INIT.md#full-run-with-the-shorter-checks)
+   establish only part of the transport needed here.
+3. Test process loss separately. Account for the frozen bytes, request
+   and pending attempt in storage that outlives the worker and process.
+   The [mission journal](../../harness/contract.py) already separates
+   proposals and observed effects. Check which parts apply here before
+   adding a new journal. Only claim reboot recovery after a fresh boot and
+   independent retrieval.
+
+Classify remaining failures before adding intelligence. A missing
+observation needs a probe. Missing authority needs a decision by the
+owner. An unavailable service needs a different offer or a wait. A
+missing strategy with adequate evidence is a candidate for
+[escalation](#when-to-call-another-decision-maker). Test advice on
+recorded cases first, then measure whether the controller can repeat a
+useful new behavior disconnected. Inferring an unknown machine API
+stays outside these trials.
+
 ## What we can build on
 
 - **Predator.** The [input loop](../../gate/x86/touch/observer.c) already

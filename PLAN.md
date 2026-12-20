@@ -39,6 +39,31 @@ Ordering rule (from DESIGN.md §14): **research risk first, engineering risk las
 
 ## Immediate work
 
+**First deliverable** — a runnable, deterministic [Ganglion experiment](bench/operator/GANGLION.md#one-request-across-a-change-of-provider)
+in the hosted workspace. Start with known operations and an explicit
+request. The question is whether one decision loop can finish different
+requests as resources change. Keep the existing editor as the comparison.
+
+1. [ ] Record what happens today when a requested store is offline and
+   when a write succeeds but its reply is lost. Add a test that requires
+   completion on reconnect without a second request.
+2. [ ] Keep one request in memory, recheck offers on events and verify
+   its effect. Replace the decision worker before and after dispatch.
+   Check the real Linux editor with a temporary folder.
+3. [ ] Freeze the worker. Exercise a count and a new combination of
+   counting and storage. Publish where the worker needed special cases.
+4. [ ] Replay the decisions in a browser and a guest. On the Predator
+   keep local input alive through a peer disconnect and check a retrieved
+   revision. Test restart recovery separately with persistent state.
+5. [ ] Use the remaining failures to choose a [teaching and escalation
+   experiment](bench/operator/GANGLION.md#when-to-call-another-decision-maker).
+
+Pause Wi-Fi tuning until a workspace task exposes a bottleneck. The
+existing transfer results establish a usable experimental link. A peer
+that can store and retrieve a user revision is still to build.
+
+## Hardware status and backlog
+
 For the laptops follow the [Predator driver roadmap](gate/x86/ROADMAP.md).
 The [radio probe and resumable staging](bench/WIFI.md#predator-bring-up)
 worked on one boot. [Buffer reuse after driver replacement](bench/WIFI.md#retiring-a-page-in-qemu)
@@ -103,8 +128,8 @@ resumed after a minute idle. The [full runs](bench/results/WIFI-INIT.md#a-full-r
 spent a median 1.97 s and 5.51 s respectively between receipt and
 readiness for the next command. The [controller comparison](bench/results/WIFI-INIT.md#fewer-bluetooth-reads-per-guide)
 cut that wait with live edits from 5.27 to 3.77 s on the same
-association. The five archive samples still take 1.58 s. Separate
-diagnostic sampling from ordinary delivery and measure both paths.
+association. The five archive samples still take 1.58 s. If that cost
+blocks local work, compare diagnostic sampling with ordinary delivery.
 Keep the check that both laptops agree on each receipt. The revised
 ThinkPad owner repeated an opening reply during a [64-guide run](bench/results/WIFI-INIT.md#full-run-with-the-shorter-checks)
 with live edits and one publication per request. Measure cold starts,
@@ -112,8 +137,8 @@ investigate the earlier missed beacons and check
 recovery after a real disconnect and sustained bidirectional delivery
 of incompressible data.
 Radio startup, verification, calibration and reset still run per trial.
-Work on AC and battery readout and a disconnected
-local workspace in parallel. Windows associates the Philips HDMI monitor
+Prioritize the disconnected local workspace. AC and battery readout
+remain open. Windows associates the Philips HDMI monitor
 with the GTX 1660 Ti. The [display experiment](bench/results/DISPLAYS.md)
 passed on Windows and two virtual UEFI outputs. The [SanDisk readback](bench/results/DISPLAYS.md#sandisk-readback)
 also passed in QEMU. The [Predator boot](bench/results/DISPLAYS.md#predator-boot)

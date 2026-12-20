@@ -13,7 +13,14 @@ This is the proposed order for the dedicated lab laptop. Targets below
 are acceptance tests. [Physical inventory and limits](../../bench/results/X86-BLE.md#predator-driver-inventory)
 describe what actually ran on 17 December 2026.
 
-## What to build in parallel
+## Hardware workstreams
+
+Prioritize **1C** for the [next operator experiment](../../bench/operator/GANGLION.md#one-request-across-a-change-of-provider).
+Start with a local draft and a disappearing provider in emulation.
+The Predator's guide transfers exercise Wi-Fi in one direction.
+Writing a revision to the ThinkPad and independently reopening it
+requires a storage service and a return path. Test those before tuning
+the link further.
 
 | Order | User-visible result | Test that closes the step |
 |---|---|---|
@@ -163,7 +170,7 @@ A verified power-off repeat is still due.
    confirmed 280 of 283 requests in the first series. The [dashboard
    comparison](../../bench/results/WIFI-INIT.md#fewer-bluetooth-reads-per-guide)
    reduced the median wait after the receipt from 5.27 to 3.77 s.
-   Check the cost of diagnostic samples separately from ordinary use.
+   Revisit diagnostic sampling if it delays a workspace task.
    Interrupt the link during transfer and after the commit. Check
    recovery across a real disconnect. The dashboard processed view switches and touchpad
    reports during a sustained transfer. Measure input latency and check
