@@ -2263,12 +2263,20 @@ Small, mechanizable statements about the *mechanisms* — deliberately not about
   cannot commit another effect.
 
 The [Lean model](formal/README.md) checks accepted transition steps.
-Its reserve-preservation result depends on which actions the model allows.
-Its bounded-return argument starts from a clock step and timer-delivery
-premise. Neither establishes that the hardware delivers interrupts or
-that every access path in the implementation preserves the reserves.
-Compare observed transitions against the model, check effective grants
-independently and label the remaining assumptions.
+Reserve preservation assumes the modeled effects of candidate validation,
+including protection of the interrupt controller. Given timely interrupt
+delivery, any finite interleaving of accepted actions and clock advances
+without a watchdog entry lasts less than one period. Missing delivery can
+leave the same world in control. This bounds the opportunity to act.
+Hardware delivery, UART latency and correspondence of every Rust access
+path to the model remain outside the proof.
+
+Gate version 5 exposes phase, executing authority and PMP state. The
+[projector](tools/conformance.py) compares observed facts and labels
+gate attestations and assumptions separately. In particular, the earlier
+port's exclusive ownership requires an operator assumption. A short host
+interval makes an inferred deadline undetermined. A compatible interval
+alone cannot prove recovery.
 
 ---
 
