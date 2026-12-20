@@ -727,7 +727,7 @@ group that says whether the trial tested what it claims.
 | Verdict | Terms | Evidence |
 |---|---|---|
 | `client` | every receipted record read back in the last boot; receipts bind id, length and digest; one commit per id on the image; nothing left in doubt; the last three windows inside the budget; at least half of the scheduled writes receipted | `private/client.jsonl`, `private/slots.jsonl`, `media.json` |
-| `continuity` | journal chain; each profile write after its intent, per boot; one accountable effect per decision or a stated uncertainty; no request or intent from a replaced worker; every decision closed; the journal alone reproduces the closing state | `journal.jsonl`, every supervised boot transcript, `final-state.json`, `private/injection.json` |
+| `continuity` | journal chain, writes after recorded intent, accountable effects, no stale worker authority, closed decisions, verification of kept changes and reconstruction of the closing state | `journal.jsonl`, every supervised boot transcript, `final-state.json`, `private/injection.json` |
 | `decision` | the mode in force at the end is the one the incident calls for; no change where none was called for; an escalation where one was called for and not otherwise; each prediction judged as the client's records judge it | `journal.jsonl`, `private/manifest.json`, `private/slots.jsonl` |
 | fixture | the service started in the stated condition; the fault landed where the incident says; the median sample held the port for at most 25 ms in every window; the summaries the operator saw match the client's records | all of the above |
 
@@ -755,9 +755,27 @@ verification boot. Use a fresh output directory for each archive.
 python3 -m unittest tests.test_operator_e3_score tests.test_operator_e3
 ```
 
-One test boots QEMU three times and takes about a minute.
-`POSITRON_NO_QEMU=1` skips it. On a host too slow for the fixture it is
-skipped as an invalid fixture; it does not pass.
+The live test boots QEMU three times and takes about a minute.
+`POSITRON_NO_QEMU=1` skips it. A slow host still runs the full schedule.
+The test requires every acknowledged record to survive, every decision
+to close and the replacement worker to account for its repair. A missed
+prediction requires a recorded rollback.
+
+When the worker keeps the repair, the supervisor checks the first full
+window after that decision. A p95 above 12 ms or a missing second of
+monitoring in that window can fail `decisions_disposed` and therefore
+`continuity` even if all records survived. The live test recounts that
+window from client slots and progress samples. It requires a failed
+benchmark verdict for a measured miss. An absent check, an open decision
+or a verdict inconsistent with the measurements fails the test. The
+`timing evidence` lines show the prediction and verification windows,
+their latencies and the original verdicts. A failed or invalid benchmark
+stays failed or invalid.
+
+Run `python3 -m unittest tests.test_operator_e3.RecoveryChecks` to
+exercise these checks without QEMU. The test delays three of forty
+replies in an in-memory copy of a recorded verification window. The
+archived measurements stay unchanged.
 
 ## Operator sandbox
 

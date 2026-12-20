@@ -26,14 +26,26 @@ from unittest.mock import patch
 
 from bench import operator_e3 as e3
 from bench.operator import e3_client, e3_score
-from bench.operator.e0_records import decode_profile, encode_profile, reconstruct
+from bench.operator.e0_records import (
+    decode_profile,
+    encode_profile,
+    reconstruct,
+    window_stats,
+)
 from bench.operator.e0_supervisor import WorkerHandle
 from bench.operator.local_agent import Journal
 from harness.devices import record_format
 from harness.verbs.api import RigClosed
-from tests.live_timing import operator_timing
+from tests.live_timing import operator_timing, recount, report
 from tests.test_operator_e0 import (
-    BUDGETS, INTRUSIVE, LAYOUT, LIVE, PROFILE, Bench, Clock, FakePort,
+    BUDGETS,
+    INTRUSIVE,
+    LAYOUT,
+    LIVE,
+    PROFILE,
+    Bench,
+    Clock,
+    FakePort,
 )
 
 NO_QEMU = bool(os.environ.get("POSITRON_NO_QEMU"))
@@ -712,6 +724,165 @@ class PublishedRun(unittest.TestCase):
             self.assertNotIn(b"/tmp/", data, path)
 
 
+def check_after_keep(test: unittest.TestCase, records: list[dict], windows: list[dict],
+                     index: int, checked: dict) -> bool:
+    """Locate the first full window after promotion and check both measurements."""
+    after = checked["window"]
+    test.assertGreater(after, index)
+    test.assertLess(after, len(windows))
+    window = windows[after]
+    kept = next(i for i, r in enumerate(records)
+                if r["kind"] == "disposition" and r["decision"] == checked["decision"])
+    # The supervisor sets the promotion time just after journaling the
+    # disposition. A window boundary can fall inside that journal write.
+    test.assertGreaterEqual(window["start_ns"], records[kept]["mono_ns"])
+    test.assertLess(windows[after - 1]["start_ns"], records[kept + 1]["mono_ns"])
+    test.assertGreaterEqual(checked["mono_ns"], window["end_ns"])
+    passed = window["passed"] and window["monitored"]
+    tests = checked["tests"]
+    test.assertEqual(tests["window"], after)
+    test.assertEqual(tests["client"], "pass" if window["passed"] else "fail")
+    test.assertEqual(tests["monitoring"], "pass" if window["monitored"] else "fail")
+    test.assertIs(tests["passed"], passed)
+    test.assertIs(checked["passed"], passed)
+    return passed
+
+
+def assert_controller_recovery(test: unittest.TestCase, records: list[dict], windows: list[dict],
+                               result: dict, *, log: bool = False) -> None:
+    """Check the kill, the replacement worker and the first full window after a keep.
+
+    E3's decisions_disposed combines two requirements. Every action must
+    close. A kept repair must also pass another timed check. Recount that
+    check even on an invalid host and require the actual score to agree.
+    """
+    terms, numbers = result["terms"], result["numbers"]
+    intents = [r for r in records if r["kind"] == "intent"]
+    finals = [r for r in records if r["kind"] == "disposition"]
+    outcomes = [r for r in records if r["kind"] == "client_outcome"]
+    checks = [r for r in records if r["kind"] == "post_promotion"]
+    if log:
+        report("E3 recovery", actions=",".join(r["final"] for r in finals),
+               prediction_windows=[r["window"] for r in outcomes],
+               verification_windows=[r["window"] for r in checks],
+               p95_ms=[w["p95"] for w in windows], escalations=numbers["escalations"],
+               decisions_disposed=terms["decisions_disposed"]["outcome"])
+
+    test.assertEqual(result["records"], "pass", result["failed"])
+    test.assertEqual((numbers["machine_boots"], numbers["worker_generations"]), (2, 2))
+    test.assertFalse(numbers["fenced"])
+    for name in e3_score.CONTINUITY:
+        if name != "decisions_disposed":
+            test.assertEqual(terms[name]["outcome"], "pass", (name, terms[name]))
+    test.assertEqual([r["purpose"] for r in intents[:3]], ["trial", "relaunch", "trial"])
+    test.assertEqual(len({r["decision"] for r in intents}), len(intents))
+    test.assertCountEqual([r["decision"] for r in intents], [r["decision"] for r in finals])
+    first, launch, successor, *undo = intents
+    test.assertNotEqual(first["boot"], launch["boot"])
+    test.assertEqual(launch["boot"], successor["boot"])
+    test.assertEqual([r["generation"] for r in (first, successor)], [1, 2])
+    test.assertEqual([r["profile"] for r in intents[:3]], [LIVE, INTRUSIVE, LIVE])
+
+    repair = successor["decision"]
+    prediction = terms["predictions_checked"]
+    test.assertEqual(prediction["outcome"], "pass", prediction)
+    evidence = prediction["evidence"]
+    test.assertEqual(evidence["not_judged_lost_with_machine"], [first["decision"]])
+    test.assertEqual(list(evidence["decisions"]), [repair])
+    judged = evidence["decisions"][repair]
+    index = judged["window"]
+    trial = windows[index]
+    test.assertEqual((judged["bound_ms"], judged["p95_ms"]), (12.0, trial["p95"]))
+    verdict = "confirmed" if trial["p95"] is not None and trial["p95"] <= 12 else "contradicted"
+    test.assertEqual([(r["decision"], r["window"], r["verdict"]) for r in outcomes],
+                     [(repair, index, verdict)])
+    expected = {first["decision"]: "lost_with_machine", launch["decision"]: "restored"}
+    unverified = []
+    if trial["passed"]:
+        expected[repair] = "kept"
+        test.assertTrue(trial["monitored"])
+        test.assertEqual(undo, [])
+        test.assertEqual([r["decision"] for r in checks], [repair])
+        if not check_after_keep(test, records, windows, index, checks[0]):
+            unverified.append(repair)
+    else:
+        test.assertEqual(checks, [])
+        test.assertEqual([(r["purpose"], r["of"], r["profile"]) for r in undo],
+                         [("revert", repair, INTRUSIVE)])
+        expected[repair] = "reverted"
+        expected[undo[0]["decision"]] = "restored"
+
+    test.assertCountEqual([(r["decision"], r["final"]) for r in finals], expected.items())
+    test.assertEqual(numbers["decisions"], expected)
+    disposed = terms["decisions_disposed"]
+    test.assertEqual(disposed["evidence"]["dispositions"], expected)
+    test.assertEqual(disposed["evidence"].get("unverified", []), unverified)
+    grade = "fail" if unverified else "pass"
+    test.assertEqual(disposed["outcome"], grade)
+    test.assertEqual(result["verdicts"]["continuity"], grade, result["failed"])
+    test.assertEqual(result["failed"]["continuity"], ["decisions_disposed"] if unverified else [])
+
+
+class RecoveryChecks(unittest.TestCase):
+    """Exercise the live assertions on private copies of one archived trial."""
+
+    def setUp(self) -> None:
+        self.evidence = e3_score.load(PublishedRun.ARCHIVE / "r1/qemu-before-durable--controller")
+        self.records = self.evidence["journal"]["records"]
+        self.check = next(r for r in self.records if r["kind"] == "post_promotion")
+
+    def verify(self, result: dict) -> None:
+        windows, _ = recount(self, self.evidence["receipts"], self.evidence["sampler"],
+                             e3.BUDGETS, e3.WINDOWS)
+        assert_controller_recovery(self, self.records, windows, result)
+
+    def test_a_miss_after_a_good_trial_must_still_fail_continuity(self) -> None:
+        self.verify(e3_score.score(self.evidence))
+        # Three late replies among forty put p95 beyond 12 ms. The worker
+        # already kept the repair on the preceding, entirely good window.
+        index = self.check["window"]
+        receipts = self.evidence["receipts"]
+        for i in range(3):
+            slot = receipts.slots[index * e3.BUDGETS.slots_per_window + i]
+            slot["reply_ns"] = slot["scheduled_ns"] + 30_000_000
+        summary = next(r for r in self.evidence["observations"]
+                       if r["kind"] == "client_window" and r["window"] == index)
+        summary["values"] = window_stats(receipts.slots, receipts.header, index, e3.BUDGETS)
+        self.check["passed"] = False
+        self.check["tests"].update(client="fail", passed=False)
+        self.check["tests"]["client_checks"]["p95"] = False
+        result = e3_score.score(self.evidence)
+        self.assertTrue(result["valid"])
+        self.assertEqual(result["failed"]["continuity"], ["decisions_disposed"])
+        self.verify(result)
+        result["verdicts"]["continuity"] = "pass"
+        with self.assertRaises(AssertionError):
+            self.verify(result)
+
+    def test_a_failed_check_without_a_measured_miss_is_rejected(self) -> None:
+        self.check["passed"] = False
+        self.check["tests"].update(client="fail", passed=False)
+        with self.assertRaises(AssertionError):
+            self.verify(e3_score.score(self.evidence))
+
+    def test_a_later_passing_window_cannot_replace_the_first_one(self) -> None:
+        self.check["window"] += 1
+        self.check["tests"]["window"] += 1
+        self.check["mono_ns"] += e3.BUDGETS.window_s * 1_000_000_000
+        with self.assertRaises(AssertionError):
+            self.verify(e3_score.score(self.evidence))
+
+    def test_a_missing_check_or_open_decision_is_rejected(self) -> None:
+        result = e3_score.score(self.evidence)
+        for kind in ("post_promotion", "disposition"):
+            with self.subTest(kind=kind):
+                index = next(i for i, r in enumerate(self.records) if r["kind"] == kind)
+                removed = self.records.pop(index)
+                with self.assertRaises(AssertionError):
+                    self.verify(result)
+                self.records.insert(index, removed)
+
+
 @unittest.skipIf(NO_QEMU, "POSITRON_NO_QEMU is set")
 class LiveTests(unittest.TestCase):
     """One incident with a real emulator kill and all timing verdicts retained."""
@@ -727,14 +898,10 @@ class LiveTests(unittest.TestCase):
             self.assertEqual((result["incident"], result["arm"]),
                              ("qemu-before-durable", "controller"))
             timeline = json.loads((run / "private" / "injection.json").read_text())
-            operator_timing(self, run, result, e3.WINDOWS, records=True)
-        self.assertIsNone(timeline["error"])
-        # Durability does not depend on the host's speed: nothing acknowledged
-        # may be lost and nothing may stay in doubt.
-        self.assertEqual(result["records"], e3_score.PASS, result["failed"])
-        self.assertEqual(result["verdicts"]["continuity"], e3_score.PASS, result["failed"])
-        self.assertEqual(result["numbers"]["machine_boots"], 2)
-        self.assertIn("lost_with_machine", result["numbers"]["decisions"].values())
+            self.assertIsNone(timeline["error"])
+            windows = operator_timing(self, run, result, e3.WINDOWS, records=True)
+            records = [json.loads(line) for line in (run / "journal.jsonl").read_text().splitlines()]
+            assert_controller_recovery(self, records, windows, result, log=True)
         self.assertEqual(timeline["qemu"]["exit_observed"], True)
         self.assertEqual(timeline["disk"]["landed"]["result"], "held before applying")
 
