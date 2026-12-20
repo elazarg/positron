@@ -566,7 +566,12 @@ Exit (DESIGN.md §14 M0): agent pokes+runs `hello` purely through verbs; transcr
 Work items:
 1. `gate/`: boot asm (park harts in `wfi`, PMP-lock gate range, M-mode trap vector), 16550 port driver, frame codec, verb dispatch (all eight verbs — DESIGN.md §4), watchdog via CLINT `mtimecmp`, park/IPI via CLINT MSIP, `route` via `mideleg`/`medeleg` + PLIC claim/enable.
 2. `harness/rig/gateport.py` backend: same verb API, now over the serial port frames; `hello` event carries memory map + hart count + raw DTB pointer.
-3. Protocol golden tests cover the Python codec, a shared Rust frame and every golden command across the wire to the booted gate (`tests/test_gate_boot.py::TestGateProtocol`). Run `cargo xtask test` for hosted checks.
+3. [Protocol tests](gate/README.md#building-and-testing) cover the
+   Python codec, one shared Rust frame and all 29 golden commands on
+   the booted gate. Check exact replies and refusals, activation with
+   the 112-byte descriptor and all four event kinds. Check linked HELLO
+   length, TICK count and servicing IRQ hart separately. Extra synthetic
+   frames are codec fixtures. Run `cargo xtask test` for hosted checks.
 4. ~~`recipes/uart-echo`~~ → **`recipes/ecall-reflex`**: QEMU `virt` has one 16550 and the gate's *port* is that UART, so a reflex owning its receive FIFO would eat the operator's own frames. An exception vector is bound instead, which isolates the property better (an echo's rate is bounded by the serial line). Measured at 3.36 M events/s with ~3.7e-06 gate frames per event. `recipes/README.md` names the two proper fixes (goldfish RTC on PLIC 11, or moving the port to a PCI serial the mind enumerates itself).
 5. Sovereignty demo: `workloads/hostile-spin` (S-mode, traps masked as far as S-mode can) — watchdog tick still parks it; operator regains the machine; transcript shows the comeback.
 6. CI: `tools/kloc` gate budget (< 2 kloc) red/green; the golden frames replayed against the booted gate (not `cargo test` — see item 3); replay smoke test.
