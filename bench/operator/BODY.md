@@ -154,13 +154,17 @@ also transferred between the old dashboard and v0.13.4. It was trained
 on the earlier build and made no decisions on the later one. Its cue
 was hand selected. Deciding which context matters remains open.
 
-The next test needs two independently observable pointing paths. Keep
-the user's current selection fixed. Record the relative order of
-events, resulting motion, attachment generations and a rendered change
-in a disposable workspace. Keep raw input private. Withhold each path
-in turn, then stop the observation channel alone. Check whether the
-operator can identify which interactions still work, ask for a
-distinguishing observation when it cannot tell, and leave the surviving
-path usable. A screen observation comes from somewhere. Identify the
-source and how it can fail with the other signals before counting it as
-independent evidence.
+The [pointing test](POINTING.md) now separates three things that can
+look alike to an operator. A transfer failed, an observation was lost
+or a different route produced the expected pixels. The same local
+planner that chose dashboard edits used learned movement effects.
+It chose an alternative only after the simulator guaranteed that the
+first operation had settled. A missing reading kept the action open.
+The two observations share a process and could fail together.
+
+Next, keep the prediction and the unresolved action with the workspace
+through a change of reasoning worker. Test this with a real workspace
+operation for which delayed completion is possible. Make an independent
+read of the destination distinguish a lost receipt from a failed copy.
+A user's apparently similar keystroke or a draft edited in the meantime
+must remain distinct from the operator's own effect.

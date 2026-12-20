@@ -10,6 +10,30 @@ from dataclasses import dataclass
 Bits = tuple[int, ...]
 
 
+def shortest_plan(start, target, offered, transition):
+    """Unit-cost search over a finite set of observable states.
+
+    Only the adapter supplies available controls. An unknown transition
+    contributes no edge. Retain predecessors instead of complete paths.
+    """
+    slots = sorted({i for i in offered if type(i) is int})
+    queue, prior = deque([start]), {start: None}
+    while queue:
+        state = queue.popleft()
+        if state == target:
+            path = []
+            while state != start:
+                state, slot = prior[state]
+                path.append(slot)
+            return tuple(reversed(path))
+        for slot in slots:
+            result = transition(state, slot)
+            if result is not None and result not in prior:
+                prior[result] = state, slot
+                queue.append(result)
+    return None
+
+
 def _check(bits):
     if (
         not isinstance(bits, tuple)
@@ -137,18 +161,12 @@ class Body:
         _check(target)
         if len(start) != len(target):
             raise ValueError("Incompatible goal")
-        slots = sorted(self.effects.keys() & {s for s in offered if type(s) is int})
-        seen, queue = {start}, deque([(start, ())])
-        while queue:
-            state, path = queue.popleft()
-            if state == target:
-                return path
-            for slot in slots:
-                out = self.effects[slot].apply(state)
-                if out is not None and out not in seen:
-                    seen.add(out)
-                    queue.append((out, (*path, slot)))
-        return None
+        return shortest_plan(
+            start,
+            target,
+            (s for s in offered if type(s) is int and s in self.effects),
+            lambda state, slot: self.effects[slot].apply(state),
+        )
 
     def observe(self, sample: Sample | None, *, matched=False):
         """Lose readiness on missing evidence. A pending action remains pending."""

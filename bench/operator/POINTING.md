@@ -19,7 +19,8 @@ python3 -m unittest tests.test_pointing
 
 The first command compiles [the fixture](pointing.c) in a temporary
 directory, runs it in host memory and compares every field with the
-archive. It checks the digests of the compiler's local source dependencies,
+[current fixed trace](../results/ganglion/pointing-v2/trace.json).
+It checks the digests of the compiler's local source dependencies,
 the glyphs and the packed scene. Run it at the revision that published
 the trace for exact source agreement. The unit tests also compare the
 current native observations with the archive when a compiler is available.
@@ -121,3 +122,54 @@ be sensors. There is no permission here to move a person's pointer.
 The point is to test adaptation to current observations. Step sizes,
 the family of actions, the goal, the sensors and the settling rule are
 supplied. Learning these concepts from scratch falls outside the trial.
+
+## Feedback trial
+
+The [recording](../results/ganglion/pointing-v2/goals.json) contains
+96 fresh native processes. See the [results and comparisons](../results/GANGLION.md#choosing-between-two-movements).
+Run from the repository root.
+
+```sh
+python3 -m bench.operator.reach
+python3 -m bench.operator.reach --replay bench/results/ganglion/pointing-v2/goals.json
+python3 -m unittest tests.test_motion tests.test_pointing tests.test_sensorimotor
+```
+
+The first command rebuilds the dashboard, sends one request at a time
+and checks every resulting decision and observation. Use `--record FILE`
+for a new file. The second command needs no compiler. It walks the
+archive, checks the apparatus against a separate reconstruction of
+the planned interventions and repeats decisions using only observations
+up to that point. Reversing the two report channels must leave the
+choices unchanged. The comparison policies can only follow an observed
+prefix. A new action with no matching observation fails the replay.
+
+The [model](../../harness/motion.py) receives the current horizontal
+goal and allowable slots. It gets four demonstrations and sees only
+ordered counters, position, protected fields, cursor and panel. Each
+slot must twice produce the same positive horizontal displacement,
+one increment on the same channel and agreement with the rendered
+tip. The [planner](../../harness/sensorimotor.py) also serves the
+earlier dashboard experiment. It finds a shortest supported path to
+the goal, issues one step and replans from the observed result.
+
+The [apparatus](reach.py) keeps the physical assignment and incident
+schedule to itself. It records the following separately.
+
+* `rows` starts with a quiet observation followed by the four
+  demonstrations. Each later row contains the actual simulator request
+  and both observations **before** hiding a reading or supplying an
+  older view. The first five rows are common setup for all policies.
+* `decisions` gives the chosen slot, predicted endpoint and outcome
+  at each later row. A null slot asks for another observation. A
+  delayed movement can arrive in this interval. Only in this simulation
+  is a second unchanged observation sufficient to exclude a late move.
+* `case` names the intervention for auditing. For a missing route the
+  simulator omits its transfer. The slow route is never tried when the
+  fast one keeps working, so that loss goes undetected. A reset changes
+  the counter. A new attachment changes the adapter epoch. Neither
+  injects a USB electrical fault.
+
+On the real dashboard the operator could observe, display uncertainty
+and offer another input route. It could not direct a user to make a
+calibrated movement on demand or assume a quiet device has stopped.

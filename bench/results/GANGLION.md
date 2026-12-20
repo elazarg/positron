@@ -329,3 +329,44 @@ different observations. The trace has a fixed script. See the
 [measurement and follow-up plan](../operator/POINTING.md) for the
 distinction between observing and choosing a movement. No physical
 input was collected.
+
+## Choosing between two movements
+
+On 20 December the controller chose each next movement in a
+[disposable dashboard](../operator/POINTING.md#feedback-trial). The
+[test plan](../operator/POINTING.md#choosing-the-next-move) at `56e66ad`
+preceded collection. The [96 runs](ganglion/pointing-v2/goals.json)
+used eight arrangements and twelve conditions per arrangement. The
+original 32 fixed observations also [repeated](ganglion/pointing-v2/trace.json)
+with the new simulator. Only its C source digest changed.
+
+| Controller | Verified arrivals | Unreachable | Missing evidence | Conflict | Moves requested | Waits |
+|---|---:|---:|---:|---:|---:|---:|
+| Learned two routes | 48 | 0 | 16 | 32 | 236 | 48 |
+| Given both bindings | 48 | 0 | 16 | 32 | 236 | 48 |
+| Restricted to the fastest | 40 | 8 | 16 | 32 | 196 | 48 |
+
+The learner ran against the native process. The other two rows are
+matched replays. Counts exclude the four calibration motions in each
+run. A correct binding supplied in advance needs no demonstrations.
+The learner requested 236 motions, of which 228 were delivered. No
+position overshot the goal. Selection, pending-click state, commit and
+cancellation counts and the sampled detail panel stayed unchanged.
+
+* All eight arrangements reached the exact goal under ordinary motion,
+  loss of either route, either single missing observation and delayed
+  motion. Only loss of the preferred route required switching. The
+  sole-route policy could not finish those eight cases.
+* Under sustained loss of either observation channel the first movement
+  did happen. The controller kept it unresolved and requested no more
+  movements. A single follow-up reading is a simulation budget.
+* Motion by the wrong input, a reset counter, a new attachment and
+  an old view each left eight conflicts. The wrong input produced
+  exactly the predicted pixels and coordinates. Only checking which
+  counter changed distinguished it. The controller has no way to detect
+  a common fault that makes all witnesses tell the same story.
+
+GCC, Clang 21 and a GCC build with address and undefined-behavior
+sanitizers reproduced the readings. The comparison tests selection
+from known kinds of observations and actions. It measures no physical
+latency, driver discovery, independent display output or user intention.

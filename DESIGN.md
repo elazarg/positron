@@ -1136,6 +1136,15 @@ release change. Both sources originated in the same dashboard. The
 experiment leaves open how to learn the right features and which
 observations stay available through a real fault.
 
+The [pointer experiment](bench/operator/POINTING.md#feedback-trial)
+separates a prediction of visible change from a prediction of which
+route should have caused it. The machine needs both to distinguish its
+own operation from a coincident change. When observations conflict,
+keep the outstanding operation with the workspace. Use a second route
+only after settling the first effect. On real devices that can require
+a receipt, an independent readback or a documented device guarantee.
+Mere silence has no such meaning.
+
 **How many controllers?** [Decision placement](bench/operator/PLACEMENT.md)
 depends on which observations and grants a task needs and when it needs
 them. A device interface can change slowly even while the queue and its

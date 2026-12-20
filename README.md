@@ -55,6 +55,13 @@ task, adding a visible cue to a prediction about input helped when
 the dashboard changed between releases. This experiment uses no
 language model. The cue and the features were chosen by hand.
 
+A [second test](bench/results/GANGLION.md#choosing-between-two-movements)
+let the controller choose simulated input on a running dashboard. It
+reached 48 goals and stopped on 48 incomplete or conflicting observations.
+In eight cases the pixels were right but the wrong input had moved the
+pointer. Device reports exposed the difference. Both sources ran in
+the same process.
+
 The x86 link now [reports two user execution errors](bench/results/X86-LINK.md#user-execution-errors)
 and preserves the previous result. The tests used private guest fixtures.
 A [Wi-Fi receipt inspector](bench/WIFI.md#recovering-observations-from-an-interrupted-job)

@@ -13,7 +13,7 @@ from harness.live.font import FONT
 from tools import touch_desktop
 
 ROOT = Path(__file__).resolve().parents[2]
-ARCHIVE = ROOT / "bench/results/ganglion/pointing-v1/trace.json"
+ARCHIVE = ROOT / "bench/results/ganglion/pointing-v2/trace.json"
 SOURCE = "bench/operator/pointing.c"
 VERSION = "v0.13.4"
 ORIGIN = {
@@ -29,43 +29,55 @@ ORIGIN = {
 }
 
 
-def measure():
+def build(tmp):
     glyphs = bytes(32 * 7) + b"".join(FONT[i : i + 7] for i in range(0, 96 * 8, 8))
     scene = touch_desktop.scene(True, version=VERSION)
+    exe = Path(tmp) / "dashboard"
+    deps = Path(tmp) / "sources.d"
+    subprocess.run(
+        [
+            "cc",
+            "-O2",
+            "-std=gnu11",
+            "-Wall",
+            "-Werror",
+            "-Igate/x86",
+            "-MMD",
+            "-MT",
+            "dashboard",
+            "-MF",
+            deps,
+            SOURCE,
+            "-o",
+            exe,
+        ],
+        cwd=ROOT,
+        check=True,
+    )
+    inputs = deps.read_text().replace("\\\n", " ").split(":", 1)[1]
+    paths = {(ROOT / name).resolve().relative_to(ROOT) for name in shlex.split(inputs)}
+    hashes = {
+        name.as_posix(): sha256((ROOT / name).read_bytes()).hexdigest()
+        for name in sorted(paths)
+    }
+    return (
+        exe,
+        glyphs + scene,
+        ORIGIN
+        | {
+            "font_sha256": sha256(glyphs).hexdigest(),
+            "scene_sha256": sha256(scene).hexdigest(),
+            "sources_sha256": hashes,
+        },
+    )
+
+
+def measure():
     with tempfile.TemporaryDirectory() as tmp:
-        exe = Path(tmp) / "dashboard"
-        deps = Path(tmp) / "sources.d"
-        subprocess.run(
-            [
-                "cc",
-                "-O2",
-                "-std=gnu11",
-                "-Wall",
-                "-Werror",
-                "-Igate/x86",
-                "-MMD",
-                "-MT",
-                "dashboard",
-                "-MF",
-                deps,
-                SOURCE,
-                "-o",
-                exe,
-            ],
-            cwd=ROOT,
-            check=True,
-        )
-        inputs = deps.read_text().replace("\\\n", " ").split(":", 1)[1]
-        paths = {
-            (ROOT / name).resolve().relative_to(ROOT) for name in shlex.split(inputs)
-        }
-        hashes = {
-            name.as_posix(): sha256((ROOT / name).read_bytes()).hexdigest()
-            for name in sorted(paths)
-        }
+        exe, payload, info = build(tmp)
         run = subprocess.run(
             [exe],
-            input=glyphs + scene,
+            input=payload,
             stdout=subprocess.PIPE,
             cwd=tmp,
             check=True,
@@ -73,12 +85,7 @@ def measure():
         )
     record = {
         "format": "pointing-v1",
-        "provenance": ORIGIN
-        | {
-            "font_sha256": sha256(glyphs).hexdigest(),
-            "scene_sha256": sha256(scene).hexdigest(),
-            "sources_sha256": hashes,
-        },
+        "provenance": info,
         "windows": [json.loads(line) for line in run.stdout.splitlines()],
     }
     replay(record)

@@ -86,7 +86,6 @@ static void setup(void) {
         u32 n = total-i < 128 ? total-i : 128;
         assert(fread(body, 1, n, stdin) == n && !update_screen(256+i, body, n));
     }
-    assert(getchar() == EOF);
     assert(!positron(&api, ACTION, 11, NULL, 0));
     assert(!positron(&api, KEY, '2', NULL, 0));
     pad[4] = X0-9;
@@ -162,7 +161,7 @@ static const struct { enum action event; enum control control; } windows[] = {
     {M_MOVE, RESET}, {M_MOVE}, {T_DOWN}, {T_UP}
 };
 
-static void step_input(enum action event, enum control control) {
+static void step_input(enum action event, enum control control, u32 amount) {
     instant += 32*CLOCK;
     packet = 0;
     if (control == REMOVE) connected = 0;
@@ -175,10 +174,10 @@ static void step_input(enum action event, enum control control) {
     if (control == START_PAD) attach_pad();
     if (control == RESET) device[3] = 0;
     if (event == M_MOVE || event == M_DOWN || event == M_UP)
-        packet = (1U<<31) | (event == M_MOVE ? (9U<<8) : event == M_DOWN);
+        packet = (1U<<31) | (event == M_MOVE ? (amount<<8) : event == M_DOWN);
     input_tick(instant, CLOCK);
     if (pad[0] && (event == T_MOVE || event == T_DOWN || event == T_UP)) {
-        if (event == T_MOVE) finger += 18;
+        if (event == T_MOVE) finger += 2*amount;
         pressed = event == T_DOWN;
         sample();
     }
@@ -186,7 +185,34 @@ static void step_input(enum action event, enum control control) {
     if (dirty) cursor(0);
 }
 
-int main(void) {
+/* Single-step the same fixture. Only idle and bounded motions are offered.
+ * Always return both witnesses. The lab can withhold a reading afterwards. */
+static void feedback(u32 clean) {
+    for (int i=0; i<24; i++) {
+        int event = getchar();
+        if (event == EOF) return;
+        int amount = getchar(), change = getchar();
+        assert(event >= IDLE && event <= T_MOVE && amount > 0 && amount <= 9);
+        assert(change >= 0 && change <= 2);
+        if (change == 1) {
+            if (event == M_MOVE) device[3] = 0;
+            else pad[3] = 0;
+        }
+        if (change == 2) {
+            if (event == M_MOVE) mouse_epoch++;
+            else touch_epoch++;
+        }
+        step_input(event, ORDINARY, (u32)amount);
+        printf("{\"link\":");
+        controller();
+        printf(",\"view\":");
+        view(clean);
+        puts("}");
+        fflush(stdout);
+    }
+}
+
+int main(int argc, char **argv) {
     static const char *attempt[] = {
         "null", "[\"mouse\",\"move\"]", "[\"touchpad\",\"move\"]",
         "[\"mouse\",\"press\"]", "[\"mouse\",\"release\"]",
@@ -194,9 +220,14 @@ int main(void) {
     };
     setup();
     u32 clean = fingerprint(23,159,133,44);
-    step_input(T_MOVE, ORDINARY);  /* Establish a visible starting tip. */
+    step_input(T_MOVE, ORDINARY, 9);  /* Establish a visible starting tip. */
+    if (argc == 2 && !strcmp(argv[1], "--feedback")) {
+        feedback(clean);
+        return 0;
+    }
+    assert(argc == 1 && getchar() == EOF);
     for (u32 i = 0; i < sizeof(windows)/sizeof(*windows); i++) {
-        step_input(windows[i].event, windows[i].control);
+        step_input(windows[i].event, windows[i].control, 9);
         printf("{\"seq\":%u,\"attempt\":%s,\"link\":", i, attempt[windows[i].event]);
         if (windows[i].control == NO_LINK) printf("null");
         else controller();
