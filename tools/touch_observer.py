@@ -100,6 +100,20 @@ def measured_sources(generation):
     return inputs
 
 
+DRIVER_UNITS = (
+    "touch/control.c",
+    "touch/ports.S",
+    "touch/pad.h",
+    "boot.h",
+    "ble/seed.h",
+)
+
+
+def driver_sources():
+    """Generation 6 shares its ABI and assembly with the boot receiver."""
+    return {name: (build.SOURCE / name).read_bytes() for name in DRIVER_UNITS}
+
+
 def unsigned(generation=CURRENT):
     if generation not in (6, 10, 11, 12, CURRENT):
         raise ValueError("Unsupported dashboard generation")
@@ -107,36 +121,20 @@ def unsigned(generation=CURRENT):
 
     if generation >= 12:
         unit = "touch/workspace.c"
-    files = (
-        observer_sources(generation)
-        if generation >= 10
-        else (unit, "touch/ports.S", "touch/pad.h", "boot.h", "ble/seed.h")
-    )
     old = json.loads((MANIFEST.parent / "physical10.json").read_text())["build"]
     prior = json.loads((MANIFEST.parent / "physical12.json").read_text())["build"]
     if prior["sha256"] != GEN12_SHA:
         raise ValueError("Unexpected generation 12 baseline")
-    inputs = (
-        measured_sources(generation)
-        if generation >= 10
-        else {name: (build.SOURCE / name).read_bytes() for name in files}
-    )
+    inputs = measured_sources(generation) if generation >= 10 else driver_sources()
     sources = {name: sha256(data).hexdigest() for name, data in inputs.items()}
     counts = kloc.count_tree(str(build.SOURCE))
-    for name, data in inputs.items():
-        if name.endswith((".h", ".c")):
-            counts["gate/x86/" + name] = len(kloc.strip_c(data.decode()))
+    measured = kloc.native_lines(inputs.items())
+    for name, size in measured.items():
+        counts["gate/x86/" + name] = size
     record = json.loads(MANIFEST.read_text())
     # Both the installed driver and an earlier live runtime can still be
     # resident during a trial. Count both, even when headers are shared.
-    live = sum(
-        len(
-            kloc.strip_asm(data.decode(), True)
-            if name.endswith(".S")
-            else kloc.strip_c(data.decode())
-        )
-        for name, data in inputs.items()
-    )
+    live = sum(measured.values())
     previous = counts["gate/x86/touch/control.c"] + counts["gate/x86/touch/ports.S"]
     mouse = mouse_bytes.mouse_bytes() if generation >= 10 else None
     if mouse:

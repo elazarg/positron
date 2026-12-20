@@ -221,6 +221,21 @@ def strip_asm(text: str, preprocessed: bool = False) -> list[str]:
     return out
 
 
+def native_lines(units) -> dict[str, int]:
+    """Count a named collection of C and assembly inputs, including archived bytes."""
+    counts = {}
+    for name, data in sorted(units):
+        if name in counts:
+            raise ValueError(f"Duplicate native source {name}")
+        if name.endswith(C_EXT):
+            counts[name] = len(strip_c(data.decode()))
+        elif name.endswith(ASM_EXT):
+            counts[name] = len(strip_asm(data.decode(), preprocessed=name.endswith(".S")))
+        else:
+            raise ValueError(f"Unexpected native source {name}")
+    return counts
+
+
 def count_tree(root: str) -> dict[str, int]:
     counts: dict[str, int] = {}
     for dirpath, dirnames, filenames in os.walk(root):
@@ -259,6 +274,7 @@ def main(argv: list[str] | None = None) -> int:
     budget = args.budget if args.budget is not None else BUDGETS[args.stage]
     counts = count_tree(args.root) if os.path.isdir(args.root) else {}
     images = {}
+    station = None
     combined = 0
     if os.path.realpath(args.root) == os.path.join(REPO, "gate", "x86"):
         # Different binaries share sources. Account for all reachable
@@ -278,7 +294,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.stage == "stage2":
             from tools import touch_desktop, touch_observer, touch_startup
 
-            images["x86-dashboard boot"] = touch_startup.line_count(counts)
+            station = touch_startup.line_inventory()
+            images["x86-dashboard boot"] = station["total"]
             images["x86-desktop boot"] = touch_desktop.line_count()["total"]
             images["x86-touch + transition"] = combined
             runtime = set(touch_observer.observer_sources()) | set(touch_desktop.EXTRA)
@@ -298,6 +315,8 @@ def main(argv: list[str] | None = None) -> int:
         if images:
             report["images"] = images
             report["transition_total"] = combined
+        if station:
+            report["dashboard_sources"] = station
         json.dump(report,
                   sys.stdout, indent=2, sort_keys=True)
         print()

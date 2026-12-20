@@ -18,7 +18,7 @@ from harness import ganglion
 from harness.cockpit import revisions as rev
 from harness.workspace import Offer
 from tests.git_history import require_revision
-from tools import touch_observer
+from tools import touch_observer, usb_programs
 
 ROOT = Path(__file__).resolve().parents[1]
 ARCHIVE = ROOT / "bench/results/workspace"
@@ -214,7 +214,11 @@ class Evidence(unittest.TestCase):
         builds = set()
         for receiver, source, base in [
             ("original", touch_observer.SOURCE, 3677),
-            ("preload", touch_observer.PRELOAD_SOURCE, 3995),
+            (
+                "preload",
+                touch_observer.PRELOAD_SOURCE,
+                json.loads(usb_programs.MANIFEST.read_bytes())["lines"],
+            ),
         ]:
             for accel in ("kvm", "tcg"):
                 path = ARCHIVE / f"x86-{receiver}-{accel}.json"

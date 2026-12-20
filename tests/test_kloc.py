@@ -7,6 +7,15 @@ from tools import kloc
 
 
 class Controls(unittest.TestCase):
+    def test_native_input_inventory(self):
+        units = [("startup.S", b"# comment\n#include \"x.h\"\nret"),
+                 ("x.h", b"/* comment */\nint x;")]
+        self.assertEqual(kloc.native_lines(units), {"startup.S": 2, "x.h": 1})
+        with self.assertRaisesRegex(ValueError, "Duplicate"):
+            kloc.native_lines(units + [("x.h", b"int other;")])
+        with self.assertRaisesRegex(ValueError, "Unexpected"):
+            kloc.native_lines([("unknown", b"int x;")])
+
     def test_plain_code_comments_and_test_modules(self):
         src = ("// a comment\n\nfn a() {}\n/* block\n   comment */\nfn b() {}\n"
                "#[cfg(test)]\nmod t {\n    fn hidden() {}\n}\nfn c() {}\n")

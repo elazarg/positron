@@ -12,12 +12,14 @@ from unittest.mock import patch
 
 from bench import wifi_cache, wifi_join
 from bench.wifi_probe import PREDATOR
+from tests.git_history import require_revision
 from tools import (
     build_x86,
     kloc,
     live_x86,
     touch_media,
     touch_observer,
+    touch_receiver,
     touch_startup,
     usb_programs,
     x86_media,
@@ -231,19 +233,75 @@ class PreloadedBuild(unittest.TestCase):
                     actual = subprocess.check_output([binary], input=request)
                     self.assertEqual(actual, release)
 
+    def test_pinned_overlays_survive_changes_in_the_current_receiver(self):
+        require_revision(self, touch_startup.PRELOAD_REV)
+        inputs = json.loads(usb_programs.MANIFEST.read_bytes())["inputs"]
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory)
+            for name in touch_startup.STARTUP:
+                (source / name).parent.mkdir(parents=True, exist_ok=True)
+                (source / name).write_bytes(b"different working receiver")
+            with patch.object(build_x86, "SOURCE", source):
+                pinned = dict(touch_startup.sources(True))
+        self.assertEqual(set(pinned), set(touch_startup.STARTUP))
+        for name, data in pinned.items():
+            self.assertEqual(inputs[name], sha256(data).hexdigest())
+
+    def test_preload_counts_link_inputs_and_distinct_control_versions(self):
+        for rev in (
+            touch_receiver.RECEIVER,
+            touch_observer.GEN13_REV,
+            touch_startup.PRELOAD_REV,
+        ):
+            require_revision(self, rev)
+        counts = touch_startup.line_inventory()
+        self.assertEqual(
+            counts["total"], json.loads(usb_programs.MANIFEST.read_bytes())["lines"]
+        )
+        self.assertEqual(set(counts["driver"]), {"touch/control.c"})
+        self.assertNotEqual(
+            counts["driver"]["touch/control.c"], counts["receiver"]["touch/control.c"]
+        )
+        self.assertEqual(
+            counts["driver"],
+            kloc.native_lines(
+                [
+                    (
+                        "touch/control.c",
+                        (build_x86.SOURCE / "touch/control.c").read_bytes(),
+                    )
+                ]
+            ),
+        )
+        self.assertFalse(
+            {"boot.h", "ble/seed.h", "touch/pad.h", "touch/ports.S"}
+            & counts["runtime"].keys()
+        )
+        with tempfile.TemporaryDirectory() as d:
+            work = Path(d)
+            touch_receiver.source_tree(work)
+            touch_startup.configure(work, preload=True)
+            self.assertEqual(
+                touch_startup.prepared_inventory(work, preload=True), counts
+            )
+            session = work / "source/touch/session.c"
+            session.write_bytes(session.read_bytes() + b"\n")
+            with self.assertRaisesRegex(ValueError, "configured boot sources"):
+                touch_startup.prepared_inventory(work, preload=True)
+        with patch.object(
+            touch_observer, "driver_sources", return_value={"touch/control.c": b"wrong"}
+        ):
+            with self.assertRaisesRegex(ValueError, "embedded driver inputs"):
+                touch_startup.line_inventory()
+
     def test_pinned_sources_layouts_and_budget(self):
         record = json.loads(usb_programs.MANIFEST.read_text())
-        counts = kloc.count_tree(str(build_x86.SOURCE))
-        self.assertEqual(record["lines"], touch_startup.line_count(counts))
         self.assertLessEqual(record["lines"], kloc.BUDGETS["stage2"])
         self.assertEqual(record["runtime_sha256"], touch_observer.GEN13_SHA)
         self.assertEqual(record["receiver"], RECEIVER)
         inputs = record["inputs"]
         self.assertEqual(build_x86.source_id(inputs), RECEIVER)
-        for name in touch_startup.STARTUP:
-            self.assertEqual(
-                inputs[name], sha256((build_x86.SOURCE / name).read_bytes()).hexdigest()
-            )
+        self.assertTrue(set(touch_startup.STARTUP) <= inputs.keys())
         for name in ("layout", "with_pad", "thinkpad"):
             pad = name == "with_pad"
             thinkpad = name == "thinkpad"

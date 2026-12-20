@@ -14,7 +14,15 @@ from unittest.mock import AsyncMock, Mock, patch
 
 from bench import touch_startup as startup
 from harness import x86_ble as ble
-from tools import build_x86, kloc, mouse_bytes, touch_observer, touch_startup
+from tests.git_history import require_revision
+from tools import (
+    build_x86,
+    kloc,
+    mouse_bytes,
+    touch_observer,
+    touch_receiver,
+    touch_startup,
+)
 
 EVIDENCE = touch_observer.MANIFEST.parent / "dashboard-boot.json"
 
@@ -118,17 +126,32 @@ class DashboardBootTests(unittest.TestCase):
             self.assertEqual(b"TOUCHPAD IDENTIFIED" in layout, pad)
             self.assertEqual(b"NO TOUCHPAD REPORT" in layout, not pad)
 
+    def test_original_and_current_pairing_inventories(self):
+        first = "0e41949056edd0f110ca237d9118c00417059c8e"
+        for rev in (
+            touch_receiver.RECEIVER,
+            touch_observer.GEN13_REV,
+            touch_startup.PAIRED_REV,
+            first,
+        ):
+            require_revision(self, rev)
+        original = subprocess.check_output(
+            ["git", "show", f"{first}:tools/mouse_bytes.py"], cwd=build_x86.ROOT
+        )
+        counts = touch_startup.line_inventory(preload=False)
+        c_and_asm = sum(
+            sum(counts[k].values()) for k in ("receiver", "driver", "runtime")
+        )
+        self.assertEqual(
+            c_and_asm + len(original.splitlines()),
+            json.loads(PAIRED.read_text())["build"]["lines"],
+        )
+        mouse = len(Path(mouse_bytes.__file__).read_bytes().splitlines())
+        self.assertEqual(counts["total"], c_and_asm + mouse)
+        self.assertLessEqual(counts["total"], kloc.BUDGETS["stage2"])
+
     def test_startup_budget_and_identity(self):
         build = json.loads(PAIRED.read_text())["build"]
-        counts = kloc.count_tree(str(build_x86.SOURCE))
-        # The earlier recording charged the previous 305-line emitter. The
-        # current emitter names branch conditions and emits the same driver.
-        self.assertEqual(
-            touch_startup.line_count(counts, preload=False),
-            build["lines"]
-            - 305
-            + len(Path(mouse_bytes.__file__).read_text().splitlines()),
-        )
         self.assertEqual(
             sha256(mouse_bytes.mouse_bytes()).hexdigest(),
             "b5bd6a9398f5e4cf4ae32f495f08941bf8623044b623c5df6a0b86537c4f69bf",

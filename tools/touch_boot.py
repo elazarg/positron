@@ -74,14 +74,7 @@ def line_count(boot, app):
     """Charge different versions separately, including the full mouse generator."""
 
     def count(units):
-        return sum(
-            len(
-                kloc.strip_asm(data.decode(), True)
-                if name.endswith(".S")
-                else kloc.strip_c(data.decode())
-            )
-            for name, data in units
-        )
+        return sum(kloc.native_lines(units).values())
 
     receiver = count(boot.items())
     shared = count(boot.items() & app.items())

@@ -9,11 +9,20 @@ from pathlib import Path
 from harness import x86_touch
 from harness.cockpit import render, state
 from tools import build_x86 as build
-from tools import kloc, live_x86, touch_observer, touch_receiver, x86_media
+from tools import (
+    kloc,
+    live_x86,
+    mouse_bytes,
+    touch_observer,
+    touch_receiver,
+    usb_programs,
+    x86_media,
+)
 
 OUTPUT = build.OUTPUT / "dashboard"
 PRELOAD_OUTPUT = build.OUTPUT / "dashboard-preload"
 PAIRED_REV = "a1ec337b2e84bc7cb4589acdd37598b1066c613e"
+PRELOAD_REV = "d87a543427f13718821a77ff3d0e7867ce7963c7"
 PAIRED_MANIFEST = touch_observer.MANIFEST.parent / "dashboard-pairing.json"
 PAIRED = ("touch/startup.c", "touch/pairing.c", "touch/challenge.c", "touch/bundle.S")
 STARTUP = (
@@ -128,44 +137,105 @@ def layout_symbols(path):
     return symbols
 
 
-def line_count(counts, *, preload=True):
-    """The archived receiver, the startup inputs and distinct runtime sources."""
-    mouse = len((build.ROOT / "tools/mouse_bytes.py").read_text().splitlines())
-    if not preload:
-        return json.loads(PAIRED_MANIFEST.read_text())["build"]["lines"] - 305 + mouse
-    base = json.loads(touch_observer.MANIFEST.read_text())
-    # The archived dashboard is part of the station. Count the exact
-    # generation 13 sources, excluding headers already in the receiver.
-    runtime = json.loads(
+def release_inputs(preload):
+    if preload:
+        record = json.loads(usb_programs.MANIFEST.read_bytes())
+        expected = touch_observer.PRELOAD_SOURCE
+    else:
+        record = json.loads(PAIRED_MANIFEST.read_bytes())["build"]
+        expected = touch_observer.PAIRED_SOURCE
+    inputs = record["inputs"]
+    if record["receiver"] != expected or build.source_id(inputs) != expected:
+        raise ValueError("Unexpected dashboard release inputs")
+    return inputs
+
+
+def prepared_inventory(tmp, *, preload):
+    """Count each distinct (path, bytes) once across the configured images."""
+    base = json.loads(touch_observer.MANIFEST.read_bytes())["sources"]
+    inputs = release_inputs(preload)
+    startup = STARTUP if preload else PAIRED
+    expected = base | {name: inputs[name] for name in startup}
+    expected["ble/console.c"] = inputs["boot_console"]
+    root = tmp / "source"
+    boot = {
+        p.relative_to(root).as_posix(): p.read_bytes()
+        for p in root.rglob("*")
+        if p.is_file()
+    }
+    if {name: sha256(data).hexdigest() for name, data in boot.items()} != expected:
+        raise ValueError("Unexpected configured boot sources")
+
+    # The embedded generation 6 driver has a different control.c from
+    # the receiver. Its remaining inputs are shared with the receiver.
+    observations = json.loads(
+        touch_observer.MANIFEST.with_name("predator.json").read_bytes()
+    )
+    (driver_record,) = (
+        row for row in observations["updates"] if row["generation"] == 6
+    )
+    driver = touch_observer.driver_sources()
+    driver_pins = {name: base[name] for name in touch_observer.DRIVER_UNITS}
+    driver_pins["touch/control.c"] = driver_record["control_source_sha256"]
+    if (
+        driver_record["body_sha256"] != DRIVER_SHA
+        or {name: sha256(data).hexdigest() for name, data in driver.items()}
+        != driver_pins
+    ):
+        raise ValueError("Unexpected embedded driver inputs")
+
+    runtime = touch_observer.measured_sources(13)
+    record = json.loads(
         touch_observer.MANIFEST.with_name("physical13.json").read_bytes()
     )["build"]
-    if runtime["sha256"] != touch_observer.GEN13_SHA:
-        raise ValueError("Unexpected station dashboard")
-    extra = sum(
-        counts[str(Path("gate/x86") / name)]
-        for name in (*STARTUP, "touch/control.c")
-        if base["sources"].get(name)
-        != sha256((build.SOURCE / name).read_bytes()).hexdigest()
-    )
-    # The session and transition replace two units in the original receiver.
-    return runtime["resident_lines"] - 305 + mouse - 90 - 58 + extra
+    if (
+        runtime.keys() != record["sources"].keys()
+        or sha256(mouse_bytes.mouse_bytes()).hexdigest() != record["mouse_sha256"]
+    ):
+        raise ValueError("Unexpected generation 13 sources or mouse")
+    groups = {
+        "receiver": kloc.native_lines(boot.items()),
+        "driver": kloc.native_lines(driver.items() - boot.items()),
+        "runtime": kloc.native_lines(runtime.items() - boot.items() - driver.items()),
+        "mouse": {
+            "tools/mouse_bytes.py": len(
+                Path(mouse_bytes.__file__).read_bytes().splitlines()
+            )
+        },
+    }
+    return groups | {"total": sum(sum(files.values()) for files in groups.values())}
+
+
+def line_inventory(*, preload=True):
+    """Recreate the link inputs without a compiler, signing key or firmware."""
+    with tempfile.TemporaryDirectory() as directory:
+        tmp = Path(directory)
+        touch_receiver.source_tree(tmp)
+        configure(tmp, preload=preload)
+        return prepared_inventory(tmp, preload=preload)
 
 
 def sources(preload):
+    inputs = release_inputs(preload)
     if preload:
+        # This is also the basis of the installed desktop images. A change
+        # to today's receiver must not rewrite their measured session ABI.
         for unit in STARTUP:
-            yield unit, (build.SOURCE / unit).read_bytes()
+            path = build.SOURCE / unit
+            data = path.read_bytes() if path.is_file() else None
+            if data is None or sha256(data).hexdigest() != inputs[unit]:
+                data = touch_receiver.archived(PRELOAD_REV, unit, inputs[unit])
+            yield unit, data
     else:
         # Reproduce the original, firmware-independent guest without keeping
         # a second copy of its sources or EFI in the tree.
-        inputs = json.loads(PAIRED_MANIFEST.read_text())["build"]["inputs"]
         for unit in PAIRED:
             yield unit, touch_receiver.archived(PAIRED_REV, unit, inputs[unit])
 
 
 def preload_parts(tmp, firmware):
     from bench.wifi_probe import PREDATOR
-    from tools import usb_programs, x86_radio
+    from tools import x86_radio
 
     image = x86_radio.checked_input(firmware, *PREDATOR)
     work = tmp / "programs"
@@ -240,7 +310,7 @@ def assemble(tmp, key, *, preload=False, firmware=Path("/lib/firmware")):
     )
     if source_id != expected:
         raise ValueError(f"Review new dashboard receiver inputs ({source_id})")
-    lines = line_count(kloc.count_tree(str(build.SOURCE)), preload=preload)
+    lines = prepared_inventory(tmp, preload=preload)["total"]
     if lines > kloc.BUDGETS["stage2"]:
         raise ValueError(f"Dashboard boot exceeds 4,000 lines ({lines})")
     loader = link(tmp, source_id, parts, programs if preload else None)

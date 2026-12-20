@@ -85,10 +85,10 @@ def boot_lines(receiver):
         )["build"]
         check(release["receiver"] == receiver, "Wrong boot release")
         return release["lines"]
-    return touch_startup.line_count(
-        kloc.count_tree(str(build.SOURCE)),
-        preload=receiver == touch_observer.PRELOAD_SOURCE,
+    inventory = touch_startup.line_inventory(
+        preload=receiver == touch_observer.PRELOAD_SOURCE
     )
+    return inventory["total"]
 
 
 def compile_trial(

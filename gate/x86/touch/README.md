@@ -171,7 +171,7 @@ Follow the [managed build procedure](../../../bench/BOOT-CYCLE.md#one-time-insta
 for the current SanDisk. The commands below reproduce the v0.13.2
 direct-boot build used as input to the one-time conversion.
 
-Use a full checkout containing `db35776` and `7d0bbc6`, the
+Use a full checkout containing `db35776`, `7d0bbc6` and `d87a543`, the
 [pinned toolchain](#dedicated-screen),
 the existing controller signing key and the local Intel firmware under
 `/lib/firmware`. The [builder](../../../tools/touch_desktop.py) checks
@@ -194,6 +194,35 @@ The controller keeps its signing key. For older evidence only,
 `python3 -m tools.touch_startup --preload` reproduces the previous
 station and omitting `--preload` reproduces the pairing build. The
 installer takes its single EFI from `build/x86/desktop`.
+
+### Recount the historical USB builds
+
+Run `python3 -m tools.kloc --root gate/x86 --stage stage2 --json` and
+inspect `dashboard_sources`. This inventory covers the preloaded
+station `9cdcf5a976972603`. The [startup builder](../../../tools/touch_startup.py)
+recreates the receiver from verified Git sources, applies the initial
+console change and reads each configured file. It verifies the startup
+overlays against the [station manifest](../../../bench/results/x86-touch/dashboard-station.json).
+If a working source such as `touch/session.c` changes, the measured
+build reads the matching bytes from `d87a543`. This preserves the
+USB release while development continues on the active receiver.
+
+| Distinct input lines | Pairing release | Preloaded station |
+|---|---:|---:|
+| Configured receiver | 2,453 | 2,511 |
+| Generation 6 driver | 157 | 157 |
+| Generation 13 dashboard | 1,085 | 1,085 |
+| Current mouse generator | 242 | 242 |
+| Total | 3,937 | 3,995 |
+
+Identical paths with identical bytes count once. The driver and the
+receiver contain different versions of `touch/control.c`, so both
+count. The mouse generator includes comments and blank lines. The
+[pairing record](../../../bench/results/x86-touch/dashboard-pairing.json)
+reports 4,000 using the original generator at `0e41949`. The tests
+read both versions and check the recorded counts. The [managed boot
+path](../../../bench/results/BOOT-CYCLE.md#source-count) has a separate
+count that includes its selector.
 
 ### Refresh the dedicated stick
 
