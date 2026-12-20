@@ -689,7 +689,11 @@ rechecks the EFI files, source digests and live runtime. This checks
 repeatability on one compiler. RV64 has committed image sidecars.
 The CI runner uses a [dated package snapshot](https://snapshot.ubuntu.com/),
 a checked elan archive and the LLVM tools bundled with the pinned Rust
-toolchain. The hosted runner image itself can still change.
+toolchain. Its full suite needs Ubuntu 26.04 with clang 21 and QEMU
+10.2 for the archived trial headers and device inventory. The other
+jobs still exercise Ubuntu 24.04. The audio decoder tests use synthetic
+samples and a [pinned NumPy wheel](tools/ci-audio.txt). The hosted
+runner image itself can still change.
 
 The build integration tests compile the current sources twice in a
 temporary workspace. Their emulators read only those outputs. Run

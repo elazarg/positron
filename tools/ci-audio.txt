@@ -1,0 +1,2 @@
+# CPython 3.13, Linux x86-64. Synthetic audio in tests.test_x86_ble.
+numpy==2.3.5 --hash=sha256:11e06aa0af8c0f05104d56450d6093ee639e15f24ecf62d417329d06e522e017

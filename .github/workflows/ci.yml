@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   tests:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 65
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -28,7 +28,9 @@ jobs:
           if [[ -z "$BASE" || "$BASE" =~ ^0+$ ]]; then BASE=10fd049; fi
           python3 -m tools.evidence_index --check-immutable "$BASE"
       - name: Install simulation and native test dependencies
-        run: bash tools/ci_linux.sh suite
+        run: |
+          bash tools/ci_linux.sh suite
+          python3 -m pip install --only-binary=:all: --no-deps --require-hashes -r tools/ci-audio.txt
       - name: Use the Rust toolchain and LLVM tools pinned in rust-toolchain.toml
         run: |
           rustup show
