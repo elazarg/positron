@@ -58,7 +58,7 @@ def _malformed(what: str, body: bytes, exc: Exception) -> ProtocolError:
 # --------------------------------------------------------------------------
 
 
-def crc32(data: bytes) -> int:
+def crc32(data: bytes | bytearray) -> int:
     return binascii.crc32(data) & 0xFFFF_FFFF
 
 
@@ -98,10 +98,32 @@ class FrameDecoder:
     buf: bytearray = field(default_factory=bytearray)
     dropped: int = 0
     bad_crc: int = 0
+    torn: int = 0
 
     def feed(self, data: bytes) -> list[Frame]:
         self.buf += data
         return list(self._drain())
+
+    def recover(self) -> list[Frame]:
+        """After a frame deadline, look past a stalled, incomplete body.
+
+        A payload may itself contain entire frames, so ordinary fragmented
+        reads must always give the outer frame first chance. Even on expiry
+        keep the partial data unless a complete later frame checks out.
+        """
+        pos = self.buf.find(MAGIC, 1)
+        while 0 < pos <= len(self.buf) - HEADER_LEN:
+            _, ver, kind, _, _, blen, crc = _HDR.unpack_from(self.buf, pos)
+            end = pos + HEADER_LEN + blen
+            if (ver == PROTO_VERSION and kind in _KINDS and blen <= MAX_BODY
+                    and end <= len(self.buf)
+                    and crc32(self.buf[pos + 4:pos + 16] + self.buf[pos + HEADER_LEN:end]) == crc):
+                self.dropped += pos
+                self.torn += 1
+                del self.buf[:pos]
+                return list(self._drain())
+            pos = self.buf.find(MAGIC, pos + 1)
+        return []
 
     def _drain(self) -> Iterator[Frame]:
         while True:

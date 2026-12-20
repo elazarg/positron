@@ -26,3 +26,20 @@ check that no next command enters the stale stream. The startup tests fail
 before the caller receives a rig. The QEMU tests use the normal emulator
 transport and the gate image built by `python3 -m tools.build gate`.
 These checks don't measure timing or loss on a physical UART.
+
+## Gate frames
+
+The gate can abandon a frame on a stalled UART. The host first gives
+an incomplete body time to finish, including the transmission time of a
+maximum frame at the configured baud rate. Later ticks do not extend this
+deadline. On expiry it scans for a complete, CRC-valid successor and counts
+the skipped prefix. Reply tags still have to match. No command is retried.
+
+The deadline resolves a real ambiguity. Arbitrary payload bytes can contain
+whole frames. On an unusually slow link an embedded frame in a delayed
+body can look like a later frame. The offline decoder only takes this step
+when its caller explicitly requests `recover()`.
+
+Run `python3 -m unittest tests.test_protocol tests.test_serial` to check the
+golden frames, fragmented data containing nested frames, and delivery after
+a torn 4,080-byte reply on a quiet link and one carrying regular ticks.

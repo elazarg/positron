@@ -499,6 +499,28 @@ class TestBodyCodecs(unittest.TestCase):
 class TestResynchronisation(unittest.TestCase):
     """Losing sync must cost bytes, never the stream."""
 
+    def test_recovery_finds_a_complete_reply_behind_torn_and_bad_frames(self):
+        torn = encode_frame(Kind.REPLY, Verb.PEEK, 7, bytes(4080))[:HEADER_LEN]
+        valid = encode_frame(Kind.REPLY, Verb.PEEK, 8, b"result")
+        bad = valid[:-1] + bytes([valid[-1] ^ 1])
+        dec = FrameDecoder()
+        prefix = torn + bad + torn
+        self.assertEqual(dec.feed(prefix + valid[:-1]), [])
+        self.assertEqual(dec.recover(), [])
+        self.assertEqual(dec.buf, prefix + valid[:-1])
+        self.assertEqual(dec.feed(valid[-1:]), [])
+        self.assertEqual(dec.recover(), FrameDecoder().feed(valid))
+        self.assertEqual((dec.torn, dec.dropped, dec.bad_crc), (1, len(prefix), 0))
+        self.assertFalse(dec.buf)
+
+    def test_a_fragmented_payload_may_itself_contain_complete_frames(self):
+        nested = golden.by_name("evt_irq").frame + golden.by_name("evt_tick").frame
+        frame = encode_frame(Kind.REPLY, Verb.PEEK, 9, nested + b"suffix")
+        dec = FrameDecoder()
+        self.assertEqual(dec.feed(frame[:-6]), [])
+        self.assertEqual(dec.feed(frame[-6:]), FrameDecoder().feed(frame))
+        self.assertEqual((dec.torn, dec.dropped, dec.bad_crc), (0, 0, 0))
+
     def test_garbage_frame_truncation_frame(self):
         garbage = bytes.fromhex("ff00deadbeef") * 3 + b"PXP"  # includes a near-magic
         first = golden.by_name("cmd_peek").frame

@@ -135,6 +135,7 @@ class GatePortRig(Rig):
         self._sock: _Wire | None = None
         self._scratch: tempfile.TemporaryDirectory[str] | None = None
         self._dec = FrameDecoder()
+        self._frame_deadline: float | None = None
         self._events: list[Event] = []
         self._tag = 0
         self._hello: Hello | None = None
@@ -276,6 +277,7 @@ class GatePortRig(Rig):
         self.close()
         self._hello = None
         self._dec = FrameDecoder()
+        self._frame_deadline = None
         with self._events_lock:
             self._events.clear()
         # Everything timed against the previous machine is void. A stale
@@ -351,6 +353,31 @@ class GatePortRig(Rig):
         except (OSError, ValueError):
             return True  # let the read itself say what is wrong with the port
 
+    def _frames(self, data: bytes) -> list[Frame]:
+        """Allow a whole frame's line time before searching a stalled body.
+
+        Base the deadline on the first header. More bytes may be watchdog
+        events arriving behind a torn reply and must not keep renewing it.
+        """
+        size = len(self._dec.buf) + len(data)
+        frames = self._dec.feed(data)
+        if len(self._dec.buf) < schema.HEADER_LEN:
+            self._frame_deadline = None
+        elif self._frame_deadline is None or len(self._dec.buf) != size:
+            # A different header now leads the buffer. 8N1 takes ten bits
+            # per byte. Leave headroom for scheduling and USB aggregation.
+            line_s = 0.0
+            if self.cfg.serial_path is not None:
+                line_s = (schema.HEADER_LEN + schema.MAX_BODY) * 10 / self.cfg.baud
+            budget = max(1.5 * line_s, min(0.75, self.cfg.timeout / 2))
+            self._frame_deadline = time.monotonic() + budget
+        elif time.monotonic() >= self._frame_deadline:
+            recovered = self._dec.recover()
+            if recovered:
+                self._frame_deadline = None
+                frames.extend(recovered)
+        return frames
+
     def _pump(self, timeout: float, settling: bool = False) -> list[Frame]:
         """Read whatever the wire has, sorting events aside from replies.
 
@@ -370,32 +397,32 @@ class GatePortRig(Rig):
         while True:
             # The wire has a 50 ms transaction timeout. Even a zero-duration
             # poll would otherwise block until a heartbeat.
-            if timeout <= 0 and not self._readable_now():
-                return out
-            data: bytes | None
-            try:
-                data = self._sock.recv(65536)
-            except (socket.timeout, TimeoutError, BlockingIOError):
-                data = None
-            except OSError as exc:
-                raise RigClosed(f"the port dropped: {exc}") from exc
+            data: bytes | None = None
+            if timeout > 0 or self._readable_now():
+                try:
+                    data = self._sock.recv(65536)
+                except (socket.timeout, TimeoutError, BlockingIOError):
+                    pass
+                except OSError as exc:
+                    raise RigClosed(f"the port dropped: {exc}") from exc
             if data is not None and not data:
                 raise RigClosed(
                     "the port dropped: the other end closed it (end of stream)")
-            if data:
-                if self._log is not None:
-                    self._log.write(b"<" + data)
-                for frame in self._dec.feed(data):
-                    if frame.kind is Kind.EVENT:
-                        self._absorb(frame)
-                    elif self._ka_tag is not None and frame.tag == self._ka_tag:
-                        # The gate answered a keepalive read. A refusal counts:
-                        # the backstop asks whether the gate *heard* a frame.
-                        self._ka_tag = None
-                        self._keepalives += 1
-                        self._last_answer = time.monotonic()
-                    else:
-                        out.append(frame)
+            if data and self._log is not None:
+                self._log.write(b"<" + data)
+            for frame in self._frames(data or b""):
+                if frame.kind is Kind.EVENT:
+                    self._absorb(frame)
+                elif frame.tag == self._ka_tag and (
+                        frame.kind is Kind.NAK or
+                        (frame.kind is Kind.REPLY and frame.op == Verb.SYSREG)):
+                    # The gate answered a keepalive read. A refusal counts:
+                    # the backstop asks whether the gate *heard* a frame.
+                    self._ka_tag = None
+                    self._keepalives += 1
+                    self._last_answer = time.monotonic()
+                else:
+                    out.append(frame)
             if out or time.monotonic() >= deadline:
                 return out
             if settling and self._ka_tag is None:
@@ -499,7 +526,7 @@ class GatePortRig(Rig):
                             f"{frame.op}, which this harness does not know "
                             f"(detail 0x{detail:x})", detail) from None
                     raise VerbError(reason, _nak_text(verb, reason, detail), detail)
-                if frame.kind is Kind.REPLY:
+                if frame.kind is Kind.REPLY and frame.op == verb:
                     return codec.decode_reply(verb, frame.body)
         raise RigClosed(f"{verb.name.lower()} got no answer in {self.cfg.timeout}s")
 
@@ -876,7 +903,7 @@ class GatePortRig(Rig):
         if self.cfg.serial_path is not None:
             lines.append(f"  transport    : {self.cfg.serial_path} at {self.cfg.baud} baud")
         lines.append(f"  wire         : {self._dec.dropped} bytes dropped, "
-                     f"{self._dec.bad_crc} bad CRCs")
+                     f"{self._dec.bad_crc} bad CRCs, {self._dec.torn} torn prefixes")
         lines.append(f"  keepalives   : {self._ka_sent} sent, {self._keepalives} answered, "
                      f"{self._ka_unanswered} unanswered "
                      f"(the gate parks every hart after {self.lease_window:g} s of silence)")

@@ -10,6 +10,7 @@ import termios
 import threading
 import time
 import unittest
+from unittest import mock
 
 from harness.protocol import codec, schema
 from harness.protocol.codec import Frame, FrameDecoder
@@ -437,6 +438,47 @@ class TestPortLossIsNamed(unittest.TestCase):
         rig, theirs = self._pair(keepalive_s=0.0)
         self.addCleanup(theirs.close)
         self.assertEqual(rig.poll_events(0.05), [])
+
+
+class TestTornReply(unittest.TestCase):
+    def test_gate_recovers_a_tagged_answer_with_and_without_ticks(self):
+        for ticks in (False, True):
+            now = 100.0
+
+            class Wire(FakeGate):
+                def recv(self, length: int) -> bytes:
+                    nonlocal now
+                    now += 0.1
+                    if ticks:
+                        self.emit(schema.Event.TICK, count=1, running_mask=0)
+                    return super().recv(length)
+
+            with self.subTest(ticks=ticks), mock.patch(
+                    "harness.rig.gateport.time.monotonic", side_effect=lambda: now):
+                gate = Wire()
+                torn = codec.encode_frame(
+                    Kind.REPLY, Verb.PEEK, 0, bytes(schema.MAX_PAYLOAD))[:schema.HEADER_LEN]
+                gate.to_host += torn
+                gate.to_host += codec.encode_frame(Kind.REPLY, Verb.PEEK, 999, b"late")
+                gate.to_host += codec.encode_frame(Kind.REPLY, Verb.SYSREG, 1, bytes(8))
+                gate.memory[0x8000_0000] = b"live"
+                rig = rig_on(gate, keepalive_s=0.0, timeout=10.0)
+                self.assertEqual(rig.peek(0x8000_0000, 4), b"live")
+                self.assertLess(now, 102.0)
+                self.assertEqual(gate.verbs(), [Verb.PEEK])
+                self.assertEqual((rig._dec.torn, rig._dec.dropped), (1, len(torn)))
+                self.assertEqual(bool(rig._events), ticks)
+
+    def test_slow_uart_gets_time_for_a_maximum_frame(self):
+        rig = rig_on(FakeGate(), baud=9600, timeout=10.0)
+        embedded = codec.encode_frame(Kind.REPLY, Verb.PEEK, 1, b"inner")
+        body = embedded.ljust(schema.MAX_PAYLOAD, b"x")
+        full = codec.encode_frame(Kind.REPLY, Verb.PEEK, 2, body)
+        with mock.patch("harness.rig.gateport.time.monotonic", return_value=100.0) as clock:
+            self.assertFalse(rig._frames(full[:100]))
+            clock.return_value += 4.2
+            self.assertFalse(rig._frames(b""))
+            self.assertEqual(rig._frames(full[100:]), FrameDecoder().feed(full))
 
 
 class TestRefusalsKeepTheirOwnNames(unittest.TestCase):
