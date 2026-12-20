@@ -1,0 +1,988 @@
+{
+  "baseline": "8c6d54b7720bc80707f4a89bb597a68e0360e304",
+  "system": {
+    "kernel": "7.0.0-48-generic",
+    "python": "3.14.4",
+    "sqlite": "3.46.1"
+  },
+  "kernel_sha256": "f913bd9c704ac8a5fc7f06603d8edc5f93714e9ebadade2a846c4cb0beb410a3",
+  "initramfs_sha256": {
+    "baseline": "3fa7044e5cc19cbed91099785f603d624ffcf3af7fbb02d15ee7163bd2b5fdb2",
+    "current": "e3382ca2988cce3dd1686e1dfee5d38077ed125e5c1d674b2442584f02676488"
+  },
+  "distinct_boots": 72,
+  "cases": [
+    {
+      "accel": "kvm",
+      "version": "baseline",
+      "cut": "published",
+      "boots": 3,
+      "same_inode": true,
+      "observations": [
+        {
+          "phase": "resume",
+          "device_changed": false,
+          "filesystem_changed": false,
+          "restored": true,
+          "result": "verified",
+          "puts": [],
+          "reads": [
+            1
+          ],
+          "versions": [
+            "selected"
+          ],
+          "review": false,
+          "staging": 1,
+          "selected_links": 1
+        },
+        {
+          "phase": "audit",
+          "device_changed": false,
+          "filesystem_changed": false,
+          "restored": false,
+          "result": "idle",
+          "puts": [],
+          "reads": [],
+          "versions": [
+            "selected"
+          ],
+          "review": false,
+          "staging": 1,
+          "selected_links": 1
+        }
+      ]
+    },
+    {
+      "accel": "kvm",
+      "version": "baseline",
+      "cut": "moved",
+      "boots": 4,
+      "same_inode": true,
+      "observations": [
+        {
+          "phase": "moved",
+          "device_changed": true,
+          "filesystem_changed": false,
+          "restored": true,
+          "result": "waiting",
+          "puts": [],
+          "reads": [],
+          "versions": [],
+          "review": false,
+          "staging": 0,
+          "selected_links": 0
+        },
+        {
+          "phase": "resume",
+          "device_changed": false,
+          "filesystem_changed": false,
+          "restored": true,
+          "result": "verified",
+          "puts": [
+            1
+          ],
+          "reads": [
+            1
+          ],
+          "versions": [
+            "selected"
+          ],
+          "review": false,
+          "staging": 0,
+          "selected_links": 0
+        },
+        {
+          "phase": "audit",
+          "device_changed": false,
+          "filesystem_changed": false,
+          "restored": false,
+          "result": "idle",
+          "puts": [],
+          "reads": [],
+          "versions": [
+            "selected"
+          ],
+          "review": false,
+          "staging": 2,
+          "selected_links": 0
+        }
+      ]
+    },
+    {
+      "accel": "kvm",
+      "version": "upgrade",
+      "cut": "moved",
+      "boots": 4,
+      "same_inode": true,
+      "observations": [
+        {
+          "phase": "moved",
+          "device_changed": true,
+          "filesystem_changed": false,
+          "restored": true,
+          "result": "waiting",
+          "puts": [],
+          "reads": [],
+          "versions": [],
+          "review": false,
+          "staging": 0,
+          "selected_links": 0
+        },
+        {
+          "phase": "resume",
+          "device_changed": false,
+          "filesystem_changed": false,
+          "restored": true,
+          "result": "verified",
+          "puts": [
+            1
+          ],
+          "reads": [
+            1
+          ],
+          "versions": [
+            "selected"
+          ],
+          "review": false,
+          "staging": 0,
+          "selected_links": 0
+        },
+        {
+          "phase": "audit",
+          "device_changed": false,
+          "filesystem_changed": false,
+          "restored": false,
+          "result": "idle",
+          "puts": [],
+          "reads": [],
+          "versions": [
+            "selected"
+          ],
+          "review": false,
+          "staging": 0,
+          "selected_links": 0
+        }
+      ]
+    },
+    {
+      "accel": "kvm",
+      "version": "current",
+      "cut": "waiting",
+      "boots": 3,
+      "same_inode": true,
+      "observations": [
+        {
+          "phase": "resume",
+          "device_changed": false,
+          "filesystem_changed": false,
+          "restored": true,
+          "result": "verified",
+          "puts": [
+            1
+          ],
+          "reads": [
+            1
+          ],
+          "versions": [
+            "selected"
+          ],
+          "review": false,
+          "staging": 0,
+          "selected_links": 0
+        },
+        {
+          "phase": "audit",
+          "device_changed": false,
+          "filesystem_changed": false,
+          "restored": false,
+          "result": "idle",
+          "puts": [],
+          "reads": [],
+          "versions": [
+            "selected"
+          ],
+          "review": false,
+          "staging": 0,
+          "selected_links": 0
+        }
+      ]
+    },
+    {
+      "accel": "kvm",
+      "version": "current",
+      "cut": "issued",
+      "boots": 3,
+      "same_inode": true,
+      "observations": [
+        {
+          "phase": "resume",
+          "device_changed": false,
+          "filesystem_changed": false,
+          "restored": true,
+          "result": "missing",
+          "puts": [],
+          "reads": [],
+          "versions": [],
+          "review": true,
+          "staging": 0,
+          "selected_links": 0
+        },
+        {
+          "phase": "audit",
+          "device_changed": false,
+          "filesystem_changed": false,
+          "restored": true,
+          "result": "idle",
+          "puts": [],
+          "reads": [],
+          "versions": [],
+          "review": true,
+          "staging": 0,
+          "selected_links": 0
+        }
+      ]
+    },
+    {
+      "accel": "kvm",
+      "version": "current",
+      "cut": "published",
+      "boots": 3,
+      "same_inode": true,
+      "observations": [
+        {
+          "phase": "resume",
+          "device_changed": false,
+          "filesystem_changed": false,
+          "restored": true,
+          "result": "verified",
+          "puts": [],
+          "reads": [
+            1
+          ],
+          "versions": [
+            "selected"
+          ],
+          "review": false,
+          "staging": 0,
+          "selected_links": 0
+        },
+        {
+          "phase": "audit",
+          "device_changed": false,
+          "filesystem_changed": false,
+          "restored": false,
+          "result": "idle",
+          "puts": [],
+          "reads": [],
+          "versions": [
+            "selected"
+          ],
+          "review": false,
+          "staging": 0,
+          "selected_links": 0
+        }
+      ]
+    },
+    {
+      "accel": "kvm",
+      "version": "current",
+      "cut": "conflict",
+      "boots": 3,
+      "same_inode": true,
+      "observations": [
+        {
+          "phase": "resume",
+          "device_changed": false,
+          "filesystem_changed": false,
+          "restored": true,
+          "result": "conflict",
+          "puts": [],
+          "reads": [
+            1
+          ],
+          "versions": [
+            "other"
+          ],
+          "review": true,
+          "staging": 0,
+          "selected_links": 0
+        },
+        {
+          "phase": "audit",
+          "device_changed": false,
+          "filesystem_changed": false,
+          "restored": true,
+          "result": "idle",
+          "puts": [],
+          "reads": [],
+          "versions": [
+            "other"
+          ],
+          "review": true,
+          "staging": 0,
+          "selected_links": 0
+        }
+      ]
+    },
+    {
+      "accel": "kvm",
+      "version": "current",
+      "cut": "cancelled",
+      "boots": 3,
+      "same_inode": true,
+      "observations": [
+        {
+          "phase": "resume",
+          "device_changed": false,
+          "filesystem_changed": false,
+          "restored": false,
+          "result": "idle",
+          "puts": [],
+          "reads": [],
+          "versions": [],
+          "review": false,
+          "staging": 0,
+          "selected_links": 0
+        },
+        {
+          "phase": "audit",
+          "device_changed": false,
+          "filesystem_changed": false,
+          "restored": false,
+          "result": "idle",
+          "puts": [],
+          "reads": [],
+          "versions": [],
+          "review": false,
+          "staging": 0,
+          "selected_links": 0
+        }
+      ]
+    },
+    {
+      "accel": "kvm",
+      "version": "current",
+      "cut": "verified",
+      "boots": 3,
+      "same_inode": true,
+      "observations": [
+        {
+          "phase": "resume",
+          "device_changed": false,
+          "filesystem_changed": false,
+          "restored": false,
+          "result": "idle",
+          "puts": [],
+          "reads": [],
+          "versions": [
+            "selected"
+          ],
+          "review": false,
+          "staging": 0,
+          "selected_links": 0
+        },
+        {
+          "phase": "audit",
+          "device_changed": false,
+          "filesystem_changed": false,
+          "restored": false,
+          "result": "idle",
+          "puts": [],
+          "reads": [],
+          "versions": [
+            "selected"
+          ],
+          "review": false,
+          "staging": 0,
+          "selected_links": 0
+        }
+      ]
+    },
+    {
+      "accel": "kvm",
+      "version": "current",
+      "cut": "moved",
+      "boots": 3,
+      "same_inode": true,
+      "observations": [
+        {
+          "phase": "moved",
+          "device_changed": true,
+          "filesystem_changed": false,
+          "restored": true,
+          "result": "verified",
+          "puts": [
+            1
+          ],
+          "reads": [
+            1
+          ],
+          "versions": [
+            "selected"
+          ],
+          "review": false,
+          "staging": 0,
+          "selected_links": 0
+        },
+        {
+          "phase": "audit",
+          "device_changed": false,
+          "filesystem_changed": false,
+          "restored": false,
+          "result": "idle",
+          "puts": [],
+          "reads": [],
+          "versions": [
+            "selected"
+          ],
+          "review": false,
+          "staging": 0,
+          "selected_links": 0
+        }
+      ]
+    },
+    {
+      "accel": "kvm",
+      "version": "current",
+      "cut": "substitute",
+      "boots": 4,
+      "same_inode": true,
+      "observations": [
+        {
+          "phase": "substitute",
+          "device_changed": false,
+          "filesystem_changed": true,
+          "restored": true,
+          "result": "waiting",
+          "puts": [],
+          "reads": [],
+          "versions": [],
+          "review": false,
+          "staging": 0,
+          "selected_links": 0
+        },
+        {
+          "phase": "resume",
+          "device_changed": false,
+          "filesystem_changed": false,
+          "restored": true,
+          "result": "verified",
+          "puts": [
+            1
+          ],
+          "reads": [
+            1
+          ],
+          "versions": [
+            "selected"
+          ],
+          "review": false,
+          "staging": 0,
+          "selected_links": 0
+        },
+        {
+          "phase": "audit",
+          "device_changed": false,
+          "filesystem_changed": false,
+          "restored": false,
+          "result": "idle",
+          "puts": [],
+          "reads": [],
+          "versions": [
+            "selected"
+          ],
+          "review": false,
+          "staging": 0,
+          "selected_links": 0
+        }
+      ]
+    },
+    {
+      "accel": "tcg",
+      "version": "baseline",
+      "cut": "published",
+      "boots": 3,
+      "same_inode": true,
+      "observations": [
+        {
+          "phase": "resume",
+          "device_changed": false,
+          "filesystem_changed": false,
+          "restored": true,
+          "result": "verified",
+          "puts": [],
+          "reads": [
+            1
+          ],
+          "versions": [
+            "selected"
+          ],
+          "review": false,
+          "staging": 1,
+          "selected_links": 1
+        },
+        {
+          "phase": "audit",
+          "device_changed": false,
+          "filesystem_changed": false,
+          "restored": false,
+          "result": "idle",
+          "puts": [],
+          "reads": [],
+          "versions": [
+            "selected"
+          ],
+          "review": false,
+          "staging": 1,
+          "selected_links": 1
+        }
+      ]
+    },
+    {
+      "accel": "tcg",
+      "version": "baseline",
+      "cut": "moved",
+      "boots": 4,
+      "same_inode": true,
+      "observations": [
+        {
+          "phase": "moved",
+          "device_changed": true,
+          "filesystem_changed": false,
+          "restored": true,
+          "result": "waiting",
+          "puts": [],
+          "reads": [],
+          "versions": [],
+          "review": false,
+          "staging": 0,
+          "selected_links": 0
+        },
+        {
+          "phase": "resume",
+          "device_changed": false,
+          "filesystem_changed": false,
+          "restored": true,
+          "result": "verified",
+          "puts": [
+            1
+          ],
+          "reads": [
+            1
+          ],
+          "versions": [
+            "selected"
+          ],
+          "review": false,
+          "staging": 0,
+          "selected_links": 0
+        },
+        {
+          "phase": "audit",
+          "device_changed": false,
+          "filesystem_changed": false,
+          "restored": false,
+          "result": "idle",
+          "puts": [],
+          "reads": [],
+          "versions": [
+            "selected"
+          ],
+          "review": false,
+          "staging": 2,
+          "selected_links": 0
+        }
+      ]
+    },
+    {
+      "accel": "tcg",
+      "version": "upgrade",
+      "cut": "moved",
+      "boots": 4,
+      "same_inode": true,
+      "observations": [
+        {
+          "phase": "moved",
+          "device_changed": true,
+          "filesystem_changed": false,
+          "restored": true,
+          "result": "waiting",
+          "puts": [],
+          "reads": [],
+          "versions": [],
+          "review": false,
+          "staging": 0,
+          "selected_links": 0
+        },
+        {
+          "phase": "resume",
+          "device_changed": false,
+          "filesystem_changed": false,
+          "restored": true,
+          "result": "verified",
+          "puts": [
+            1
+          ],
+          "reads": [
+            1
+          ],
+          "versions": [
+            "selected"
+          ],
+          "review": false,
+          "staging": 0,
+          "selected_links": 0
+        },
+        {
+          "phase": "audit",
+          "device_changed": false,
+          "filesystem_changed": false,
+          "restored": false,
+          "result": "idle",
+          "puts": [],
+          "reads": [],
+          "versions": [
+            "selected"
+          ],
+          "review": false,
+          "staging": 0,
+          "selected_links": 0
+        }
+      ]
+    },
+    {
+      "accel": "tcg",
+      "version": "current",
+      "cut": "waiting",
+      "boots": 3,
+      "same_inode": true,
+      "observations": [
+        {
+          "phase": "resume",
+          "device_changed": false,
+          "filesystem_changed": false,
+          "restored": true,
+          "result": "verified",
+          "puts": [
+            1
+          ],
+          "reads": [
+            1
+          ],
+          "versions": [
+            "selected"
+          ],
+          "review": false,
+          "staging": 0,
+          "selected_links": 0
+        },
+        {
+          "phase": "audit",
+          "device_changed": false,
+          "filesystem_changed": false,
+          "restored": false,
+          "result": "idle",
+          "puts": [],
+          "reads": [],
+          "versions": [
+            "selected"
+          ],
+          "review": false,
+          "staging": 0,
+          "selected_links": 0
+        }
+      ]
+    },
+    {
+      "accel": "tcg",
+      "version": "current",
+      "cut": "issued",
+      "boots": 3,
+      "same_inode": true,
+      "observations": [
+        {
+          "phase": "resume",
+          "device_changed": false,
+          "filesystem_changed": false,
+          "restored": true,
+          "result": "missing",
+          "puts": [],
+          "reads": [],
+          "versions": [],
+          "review": true,
+          "staging": 0,
+          "selected_links": 0
+        },
+        {
+          "phase": "audit",
+          "device_changed": false,
+          "filesystem_changed": false,
+          "restored": true,
+          "result": "idle",
+          "puts": [],
+          "reads": [],
+          "versions": [],
+          "review": true,
+          "staging": 0,
+          "selected_links": 0
+        }
+      ]
+    },
+    {
+      "accel": "tcg",
+      "version": "current",
+      "cut": "published",
+      "boots": 3,
+      "same_inode": true,
+      "observations": [
+        {
+          "phase": "resume",
+          "device_changed": false,
+          "filesystem_changed": false,
+          "restored": true,
+          "result": "verified",
+          "puts": [],
+          "reads": [
+            1
+          ],
+          "versions": [
+            "selected"
+          ],
+          "review": false,
+          "staging": 0,
+          "selected_links": 0
+        },
+        {
+          "phase": "audit",
+          "device_changed": false,
+          "filesystem_changed": false,
+          "restored": false,
+          "result": "idle",
+          "puts": [],
+          "reads": [],
+          "versions": [
+            "selected"
+          ],
+          "review": false,
+          "staging": 0,
+          "selected_links": 0
+        }
+      ]
+    },
+    {
+      "accel": "tcg",
+      "version": "current",
+      "cut": "conflict",
+      "boots": 3,
+      "same_inode": true,
+      "observations": [
+        {
+          "phase": "resume",
+          "device_changed": false,
+          "filesystem_changed": false,
+          "restored": true,
+          "result": "conflict",
+          "puts": [],
+          "reads": [
+            1
+          ],
+          "versions": [
+            "other"
+          ],
+          "review": true,
+          "staging": 0,
+          "selected_links": 0
+        },
+        {
+          "phase": "audit",
+          "device_changed": false,
+          "filesystem_changed": false,
+          "restored": true,
+          "result": "idle",
+          "puts": [],
+          "reads": [],
+          "versions": [
+            "other"
+          ],
+          "review": true,
+          "staging": 0,
+          "selected_links": 0
+        }
+      ]
+    },
+    {
+      "accel": "tcg",
+      "version": "current",
+      "cut": "cancelled",
+      "boots": 3,
+      "same_inode": true,
+      "observations": [
+        {
+          "phase": "resume",
+          "device_changed": false,
+          "filesystem_changed": false,
+          "restored": false,
+          "result": "idle",
+          "puts": [],
+          "reads": [],
+          "versions": [],
+          "review": false,
+          "staging": 0,
+          "selected_links": 0
+        },
+        {
+          "phase": "audit",
+          "device_changed": false,
+          "filesystem_changed": false,
+          "restored": false,
+          "result": "idle",
+          "puts": [],
+          "reads": [],
+          "versions": [],
+          "review": false,
+          "staging": 0,
+          "selected_links": 0
+        }
+      ]
+    },
+    {
+      "accel": "tcg",
+      "version": "current",
+      "cut": "verified",
+      "boots": 3,
+      "same_inode": true,
+      "observations": [
+        {
+          "phase": "resume",
+          "device_changed": false,
+          "filesystem_changed": false,
+          "restored": false,
+          "result": "idle",
+          "puts": [],
+          "reads": [],
+          "versions": [
+            "selected"
+          ],
+          "review": false,
+          "staging": 0,
+          "selected_links": 0
+        },
+        {
+          "phase": "audit",
+          "device_changed": false,
+          "filesystem_changed": false,
+          "restored": false,
+          "result": "idle",
+          "puts": [],
+          "reads": [],
+          "versions": [
+            "selected"
+          ],
+          "review": false,
+          "staging": 0,
+          "selected_links": 0
+        }
+      ]
+    },
+    {
+      "accel": "tcg",
+      "version": "current",
+      "cut": "moved",
+      "boots": 3,
+      "same_inode": true,
+      "observations": [
+        {
+          "phase": "moved",
+          "device_changed": true,
+          "filesystem_changed": false,
+          "restored": true,
+          "result": "verified",
+          "puts": [
+            1
+          ],
+          "reads": [
+            1
+          ],
+          "versions": [
+            "selected"
+          ],
+          "review": false,
+          "staging": 0,
+          "selected_links": 0
+        },
+        {
+          "phase": "audit",
+          "device_changed": false,
+          "filesystem_changed": false,
+          "restored": false,
+          "result": "idle",
+          "puts": [],
+          "reads": [],
+          "versions": [
+            "selected"
+          ],
+          "review": false,
+          "staging": 0,
+          "selected_links": 0
+        }
+      ]
+    },
+    {
+      "accel": "tcg",
+      "version": "current",
+      "cut": "substitute",
+      "boots": 4,
+      "same_inode": true,
+      "observations": [
+        {
+          "phase": "substitute",
+          "device_changed": false,
+          "filesystem_changed": true,
+          "restored": true,
+          "result": "waiting",
+          "puts": [],
+          "reads": [],
+          "versions": [],
+          "review": false,
+          "staging": 0,
+          "selected_links": 0
+        },
+        {
+          "phase": "resume",
+          "device_changed": false,
+          "filesystem_changed": false,
+          "restored": true,
+          "result": "verified",
+          "puts": [
+            1
+          ],
+          "reads": [
+            1
+          ],
+          "versions": [
+            "selected"
+          ],
+          "review": false,
+          "staging": 0,
+          "selected_links": 0
+        },
+        {
+          "phase": "audit",
+          "device_changed": false,
+          "filesystem_changed": false,
+          "restored": false,
+          "result": "idle",
+          "puts": [],
+          "reads": [],
+          "versions": [
+            "selected"
+          ],
+          "review": false,
+          "staging": 0,
+          "selected_links": 0
+        }
+      ]
+    }
+  ]
+}

@@ -35,7 +35,7 @@ class Folder:
                 raise ValueError("Expected a regular revision file")
             return f.read()
 
-    def _publish(self, name, data):
+    def _publish(self, name, data, *, temporary=False):
         # Publish only complete files. Concurrent writers cannot replace a revision.
         tmp = ".px-" + secrets.token_hex(12)
         fd = os.open(tmp, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600, dir_fd=self.fd)
@@ -45,9 +45,13 @@ class Folder:
                 f.flush()
                 os.fsync(f.fileno())
             os.link(tmp, name, src_dir_fd=self.fd, dst_dir_fd=self.fd)
-            self._sync_directory()
+            if temporary:
+                os.unlink(name, dir_fd=self.fd)
         finally:
             os.unlink(tmp, dir_fd=self.fd)
+            # Commit the final directory state. A sync before the unlinks can
+            # bring both temporary names back on the next mount after a crash.
+            self._sync_directory()
 
     def _sync_directory(self):
         os.fsync(self.fd)
@@ -68,12 +72,11 @@ class Folder:
                     head = max(head, int(number))
         probe = ".px-check-" + secrets.token_hex(12)
         try:
-            self._publish(probe, b"check")
+            self._publish(probe, b"check", temporary=True)
         except OSError as exc:
             return Offer(
                 head, None, 0, f"Write probe failed ({exc.strerror})", reopen=reopen
             )
-        os.unlink(probe, dir_fd=self.fd)
         return Offer(
             head,
             None,

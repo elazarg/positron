@@ -191,7 +191,9 @@ has since completed the emulated part of step 2.
    prepare and readback distinction. The single private selection has a
    shorter lifetime than mission history. A separate [peer restart](../results/WORKSPACE.md#replacing-the-linux-peer)
    preserved the guest's request across the Linux service exiting.
-   A machine reboot is still untested.
+   [Rebooting the Linux editor's guest](../results/WORKSPACE.md#recovering-after-a-linux-guest-reboot)
+   kept its selected request on ext4. The x86 notebook holds its own
+   request in RAM and still loses it on reboot.
 
 Classify remaining failures before adding intelligence. A missing
 observation needs a probe. Missing authority needs a decision by the

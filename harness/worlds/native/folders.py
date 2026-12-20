@@ -12,7 +12,7 @@ from .linux import Folder
 MARKER = ".positron-folder-id"
 
 
-def identity(folder, *, create=False):
+def identity(folder, *, create=False, across_boot=False):
     """Bind to the open directory and a public marker, never the display name."""
     info = os.fstat(folder.fd)
     flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
@@ -32,29 +32,42 @@ def identity(folder, *, create=False):
         token = f.read(17)
         if len(token) != 16:
             raise ValueError("Invalid folder identifier")
-    return f"{info.st_dev}:{info.st_ino}:{token.hex()}"
+    # Device numbers can be reassigned at boot. Keep the original spelling
+    # for existing journals, the live notebook protocol and filesystems
+    # that supply no filesystem ID.
+    volume = str(info.st_dev)
+    if across_boot:
+        fsid = getattr(os.fstatvfs(folder.fd), "f_fsid", 0)
+        if fsid:
+            volume = f"fs:{fsid}"
+    return f"{volume}:{info.st_ino}:{token.hex()}"
 
 
 class Destination:
     """Reopen the selected provider only after matching its identity."""
 
-    def __init__(self, path: Path, expected: str | None = None, *, create=True):
+    def __init__(
+        self, path: Path, expected: str | None = None, *, create=True, across_boot=False
+    ):
         self.path = path.absolute()
         self.expected = expected
         self.bound = None
         if expected is None:
             self.bound = Folder(self.path, create=create)
             try:
-                self.expected = identity(self.bound, create=create)
+                self.expected = identity(
+                    self.bound, create=create, across_boot=across_boot
+                )
             except BaseException:
                 self.close()
                 raise
+        self._across_boot = self.expected.startswith("fs:")
 
     def _get(self):
         if self.bound is None:
             candidate = Folder(self.path, create=False)
             try:
-                if identity(candidate) != self.expected:
+                if identity(candidate, across_boot=self._across_boot) != self.expected:
                     raise ValueError("Different revision folder")
             except BaseException:
                 candidate.close()
@@ -62,7 +75,7 @@ class Destination:
             self.bound = candidate
         if (
             not os.path.samestat(os.fstat(self.bound.fd), self.path.stat())
-            or identity(self.bound) != self.expected
+            or identity(self.bound, across_boot=self._across_boot) != self.expected
         ):
             raise ValueError("Original revision folder unavailable")
         return self.bound

@@ -61,7 +61,11 @@ class Journal:
             ).fetchone()
             self.db.commit()
             self.current = Record(*row) if row else None
-            if row and (not isinstance(row[1], bytes) or not isinstance(row[2], int)):
+            if row and (
+                not isinstance(row[0], str)
+                or not isinstance(row[1], bytes)
+                or not isinstance(row[2], int)
+            ):
                 raise ValueError("Unreadable recovery record")
         except BaseException:
             self.db.close()
@@ -105,7 +109,9 @@ class RecoveringWorkspace(Workspace):
             raise ValueError("Recovery file is busy or unreadable") from exc
         try:
             prior = self.journal.current
-            self.destination = Destination(folder, prior.folder if prior else None)
+            self.destination = Destination(
+                folder, prior.folder if prior else None, across_boot=True
+            )
             self.attach("folder", self.destination)
             self.restored = prior.data if prior else None
             if prior:

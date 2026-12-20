@@ -71,7 +71,9 @@ the link dropped inside the store.
 7. [x] Test [Linux folder recovery](bench/results/WORKSPACE.md#recovering-one-linux-request)
    and [replacing the Linux peer](bench/results/WORKSPACE.md#replacing-the-linux-peer)
    after process loss. A claimed but missing file still needs a decision.
-   Rebooting a machine with a pending request remains open.
+   [Rebooting Linux guests](bench/results/WORKSPACE.md#recovering-after-a-linux-guest-reboot)
+   also preserved the selected request on ext4. Physical power loss
+   remains untested. The x86 notebook still keeps its draft in RAM.
 8. [x] [Teach one missing step](bench/results/WORKSPACE.md#teaching-the-worker-to-prepare-a-result)
    when computation and storage never overlap. A local advisor and
    a fixed rule tied. Keep the simpler rule for users who explicitly

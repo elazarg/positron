@@ -128,9 +128,12 @@ request is pending. The RV64 image remains a separate attachment.
   Use a new file or an existing owner-only POSITRON recovery database.
   Clearing a request removes the row. It provides no secure erasure.
 * Opening this mode creates a 16-byte `.positron-folder-id` marker in
-  the folder. Recovery checks the marker and the original directory's
-  device and inode. If the folder is away or different, restore the
-  original. A replacement directory with the same name receives nothing.
+  the folder. Recovery checks the marker, directory inode and filesystem
+  ID. In [Linux guest reboots](../../bench/results/WORKSPACE.md#recovering-after-a-linux-guest-reboot)
+  the same ext4 volume could return under a different device number.
+  Older requests and filesystems without a usable ID require the original
+  device number. If the editor is waiting for the folder, restore the
+  original. A complete disk clone can have the same identifiers.
 * **Cancel copy** drops the request before dispatch. **Stop checks** after
   dispatch leaves a pending revision. Use **Check save** to read it.
   Only a matching readback counts as success. If the revision is missing

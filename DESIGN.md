@@ -1074,6 +1074,20 @@ missing or conflicting revision retains the selection for review.
 Cancelling before dispatch and stopping checks after dispatch have
 different restart behavior. See the [process cuts](bench/results/WORKSPACE.md#recovering-one-linux-request).
 
+Linux can assign a different device number to the same disk on the next
+boot. A newly bound recovery folder uses the filesystem ID from the open
+directory when available, plus its inode and 16-byte marker. A stored
+`fs:` prefix selects this comparison on every reopen. Previous records,
+filesystems without a nonzero ID and the live notebook peer use the
+original device number instead. A cloned filesystem can duplicate all
+three values. This check cannot authenticate a disk.
+
+The Linux writer syncs the new file, links the final name without
+replacement, removes its temporary name and then syncs the directory.
+For a write probe both names go away before that sync. The
+[guest reboot experiment](bench/results/WORKSPACE.md#recovering-after-a-linux-guest-reboot)
+showed why that order matters even when the numbered file is correct.
+
 The [composition trial](bench/results/WORKSPACE.md#keeping-a-derived-result)
 adds a checked computation on a fixed snapshot. Its output can satisfy
 the request directly or serve as the bytes for publication. An alternative

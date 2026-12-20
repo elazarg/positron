@@ -484,9 +484,9 @@ within the already checked, unpublished display pages.
 
 The build checks the original USB service addresses, firmware location,
 media image and a single copy of the measured wired mouse program.
-The standard signature check ran at boot. The unchanged generation 13
-builder reproduced the original EFI byte for byte with the same temporary
-key. The [generation 15 trial](../x86_note.py) reproduced its archived
+The standard signature check ran at boot. The refactored builder reproduced
+the original generation 13 EFI byte for byte with the same temporary key.
+The [generation 15 trial](../x86_note.py) reproduced its archived
 23,811-byte program. QEMU's USB controller did
 not match the mouse driver's Intel host check. It returned phase 3
 with no reports. A native test models the touchpad descriptor and failed
@@ -603,6 +603,86 @@ a temporary name. A crash after recording the slot but before the write
 can leave a missing revision. The user then decides whether to make a
 new request. No host reboot, disk removal, private-text recovery from
 unselected edits or Windows recovery was tested.
+
+## Recovering after a Linux guest reboot
+
+On 20 December 2026 the [reboot trial](../keep_reboot.py) interrupted
+the Linux editor's [request owner](../../harness/worlds/native/recovery.py)
+with its SQLite connection open. The [record](workspace/reboot.json)
+covers 11 cases on each of KVM and TCG, 36 distinct Linux boots each.
+Separate repeats on the two accelerators reproduced the combined record,
+including the two boot archive digests. The 144 boots used only synthetic
+text and disposable disks.
+
+The [host](../linux/cold.py) killed QEMU with SIGKILL on receipt of a
+serial checkpoint. The [guest](../linux/keep_guest.py) never unmounted
+its volume or closed the editor first. Each recovery used a new VM and
+the same 64 MiB ext4 disk. A final interruption and boot checked for
+repeat work, read the files independently and counted temporary names.
+The host checked distinct Linux boot IDs without publishing them.
+
+| Interruption or change | What the updated editor did on restart |
+|---|---|
+| Selection committed, no revision claimed | Created revision 1 once, then verified it |
+| Revision 1 claimed, no write yet | Reported a missing revision and kept the text for review |
+| Revision 1 published, reply still pending | Read revision 1 once and verified it |
+| Another writer filled the claimed slot | Preserved the other bytes and kept the selection for review |
+| Cancelled before dispatch | Stayed idle with no revision |
+| Already verified | Stayed idle with one revision |
+| Another virtio disk took the old device number | Recognized the original volume on its new number and completed one copy |
+| Another filesystem had the same path, device number, directory inode and copied marker | Waited without reading or writing a revision there, then completed one copy on the original volume |
+
+All final boots were idle. Both review cases still offered the selected
+text. No updated case left a `.px-*` name. Three comparison cases per
+accelerator explain the changes.
+
+* At `8c6d54b` the directory sync preceded temporary file removal. After
+  the publication cut, a hidden hard link to the selected bytes returned
+  alongside the correct revision. The guest checked both contents and
+  inode. The updated writer syncs the directory after removing its own
+  temporary names, including the write probe.
+* The same earlier editor waited when the original disk moved from
+  `vda` to `vdb`. Once the number was restored it completed the copy.
+  The last boot showed two leftover probe names. A new recovery binding
+  now records the filesystem ID when available.
+* Starting with an older request and upgrading the editor still required
+  the original device number. Restoring it completed the copy and left no
+  temporary names. The new reader never guesses the missing filesystem ID.
+
+To repeat, use an x86-64 Linux checkout containing `8c6d54b`, QEMU,
+`mkfs.ext4`, static BusyBox in `/bin/busybox`, and `/usr/bin/python3`
+with SQLite. Supply a readable kernel with built-in virtio block and
+ext4. The measured host used Ubuntu 26.04.1, QEMU 10.2.1, Python 3.14.4
+and SQLite 3.46.1. This example extracts the measured kernel locally.
+
+```sh
+inputs=$(mktemp -d)
+(
+  cd "$inputs" || exit 1
+  apt-get download linux-image-7.0.0-48-generic=7.0.0-48.48 &&
+  dpkg-deb --extract linux-image-*.deb unpacked &&
+  chmod u+r unpacked/boot/vmlinuz-7.0.0-48-generic
+)
+python3 -m bench.keep_reboot \
+  --kernel "$inputs/unpacked/boot/vmlinuz-7.0.0-48-generic" \
+  --output "$inputs/reboot.json"
+diff -u bench/results/workspace/reboot.json "$inputs/reboot.json"
+python3 -m unittest tests.test_keep_reboot tests.test_keep_restart
+```
+
+Add `--accel tcg` to run only the emulated half without KVM. For another
+kernel or userspace compare the case observations separately from the
+build hashes. The measured Ubuntu package had SHA-256
+`2dbea377706d1344c0bd9e98d094356e9698311bdc4d7b0aa457b42417e7d109`.
+The trial uses no network in the guest and no host mounts or administrator
+privileges. The workload runs as guest UID 1000.
+
+The host stayed powered and QEMU used writeback caching. These cuts
+cover guest RAM loss at selected boundaries. They leave physical power
+failure, disk failure and interruption inside publication untested.
+Old temporary names are left alone. A full clone can copy every identity
+field. Only the explicit Linux selection is journaled. The x86
+notebook's RAM and unselected text still disappear on reboot.
 
 ## Replacing the Linux peer
 

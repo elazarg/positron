@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from contextlib import closing
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from harness.worlds.native.folders import MARKER
@@ -37,6 +38,78 @@ class Recovery(unittest.TestCase):
             store.put(1, b"regular")
         self.assertFalse(self.db.exists())
         self.assertEqual(os.listdir(self.folder), [Folder.filename(1)])
+
+    def test_fsid_rechecked_at_the_same_directory(self):
+        with (
+            patch("os.fstatvfs", return_value=SimpleNamespace(f_fsid=7)),
+            closing(self.start()) as w,
+        ):
+            w.queue(b"alpha")
+            self.assertTrue(w.destination.expected.startswith("fs:7:"))
+        with (
+            patch("os.fstatvfs", return_value=SimpleNamespace(f_fsid=8)),
+            closing(self.start()) as w,
+        ):
+            self.assertEqual(w.restored, b"alpha")
+            self.assertIsNone(w.deferred.advance())
+            self.assertEqual(os.listdir(self.folder), [MARKER])
+            with patch("os.fstatvfs", return_value=SimpleNamespace(f_fsid=7)):
+                self.assertEqual(w.deferred.advance().data, b"alpha")
+
+    def test_legacy_device_and_unavailable_fsid(self):
+        with (
+            patch("os.fstatvfs", return_value=SimpleNamespace(f_fsid=0)),
+            closing(self.start()) as w,
+        ):
+            w.queue(b"alpha")
+            self.assertTrue(
+                w.destination.expected.startswith(f"{self.folder.stat().st_dev}:")
+            )
+        # Older records only carry a device number and cannot compare filesystems.
+        with (
+            patch("os.fstatvfs", side_effect=AssertionError("Changed identity scheme")),
+            closing(self.start()) as w,
+        ):
+            self.assertEqual(w.deferred.advance().data, b"alpha")
+
+    def test_refuse_nontext_destination_before_opening_store(self):
+        with closing(self.start()) as w:
+            w.queue(b"alpha")
+        with closing(sqlite3.connect(self.db)) as db:
+            db.execute("UPDATE queued_copy_v1 SET folder=?", (b"invalid",))
+            db.commit()
+        with self.assertRaisesRegex(ValueError, "Unreadable recovery record"):
+            self.start()
+        self.assertEqual(os.listdir(self.folder), [MARKER])
+
+    def test_sync_sees_only_final_names_even_on_conflict(self):
+        snapshots = []
+        with closing(Folder(self.folder)) as store:
+            sync = store._sync_directory
+
+            def observe():
+                snapshots.append(sorted(os.listdir(store.fd)))
+                sync()
+
+            with patch.object(store, "_sync_directory", observe):
+                store.probe()
+                store.put(1, b"first")
+                with self.assertRaises(FileExistsError):
+                    store.put(1, b"second")
+            self.assertEqual(store.read(1), b"first")
+            self.assertEqual((self.folder / store.filename(1)).stat().st_nlink, 1)
+        self.assertEqual(snapshots, [[], [Folder.filename(1)], [Folder.filename(1)]])
+
+    def test_failed_final_sync_is_reported_without_temp_names(self):
+        with closing(Folder(self.folder)) as store:
+            with patch.object(
+                store, "_sync_directory", side_effect=OSError("failed sync")
+            ):
+                self.assertEqual(store.probe().remaining, 0)
+                with self.assertRaises(OSError):
+                    store.put(1, b"first")
+            self.assertEqual(os.listdir(self.folder), [store.filename(1)])
+            self.assertEqual(store.read(1), b"first")
 
     def test_quiet_close_is_not_cancellation(self):
         with closing(self.start()) as w:
