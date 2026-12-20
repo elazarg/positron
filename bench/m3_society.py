@@ -105,11 +105,12 @@ def _wait_trap(rig, hart: int, timeout: float = 3.0) -> Event:
     raise RuntimeError(f"hart{hart} did not surface the injected trap")
 
 
-def _repair_commands_match(records, repair: dict) -> bool:
+def _repair_commands_match(records, repair: dict, *, legacy=False) -> bool:
     """Compare the port's trap-to-resume commands with the controller report.
 
-    This checks addresses, lengths and the resumed context. A matching command
-    sequence cannot identify who was sitting at the host.
+    The archived M3 controller predates frozen-context rereads. New runs
+    must see the trap snapshot twice. A matching command sequence cannot
+    identify who was sitting at the host.
     """
     traps = [
         index for index, rec in enumerate(records)
@@ -117,6 +118,13 @@ def _repair_commands_match(records, repair: dict) -> bool:
         and all(rec.args.get(k) == repair[k] for k in ("hart", "epc", "cause"))
     ]
     if len(traps) != 1:
+        return False
+    snapshot = records[traps[0]].args.get("snapshot")
+    if (
+        not isinstance(snapshot, dict)
+        or snapshot.get("pc") != repair["epc"]
+        or snapshot.get("priv") != repair["priv"]
+    ):
         return False
 
     def chunks(verb, addr, size):
@@ -132,6 +140,8 @@ def _repair_commands_match(records, repair: dict) -> bool:
         for patch in repair["patches"]
         for command in chunks("poke", patch["addr"], patch["len"])
     ]
+    frozen = [] if legacy else [("regs", repair["hart"], snapshot)]
+    expected = frozen + reads + writes + reads + frozen
     observed = []
     for rec in records[traps[0] + 1:]:
         if rec.dir != "cmd":
@@ -141,12 +151,15 @@ def _repair_commands_match(records, repair: dict) -> bool:
         if rec.name == "run":
             return (
                 bool(reads and writes)
-                and observed == reads + writes + reads
+                and observed == expected
                 and rec.args == {
                     "hart": repair["hart"], "pc": repair["epc"],
                     "priv": repair["priv"], "regs": {},
                 }
             )
+        if rec.name == "regs":
+            observed.append(("regs", rec.args.get("hart"), rec.result))
+            continue
         if rec.name == "peek":
             size = rec.args.get("length")
         elif rec.name == "poke":

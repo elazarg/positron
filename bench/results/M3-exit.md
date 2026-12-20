@@ -106,7 +106,10 @@ The historical verdict and ledger supplied zero interventions as a constant.
 The port records commands and cannot observe who is at the host. New runs
 report `human_interventions: null` and check the trap-to-resume command
 sequence, including the read, patch and verification ranges and resumed
-context. `python3 -m unittest tests.test_m3_society` checks the published
+context. New runs also require the live hart registers to match the trap
+snapshot before diagnosis and after verification. Only the archived
+controller predates those two reads.
+`python3 -m unittest tests.test_m3_society` checks the published
 sequence and rejects missing or extra writes. It also runs a fresh QEMU
 trial when the gate, NIC, HTTP, batch and checksum images are built.
 
