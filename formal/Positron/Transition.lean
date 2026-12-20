@@ -50,13 +50,15 @@ structure Candidate where
   successor's own acknowledgement may install it.
   -/
   ioBearing : Bool
-  /-- The successor RAM cell is disjoint from the protected gate image. -/
+  /-- All descriptor cells are disjoint from the protected gate image. -/
   gateUntouched : Bool
-  /-- Entry pc, stack, capsule, and descriptor ranges are structurally legal. -/
+  /-- Entry, stack, capsule and ranges are legal. Gate revision 5 also requires
+  RAM for code and shared state and excludes the platform's reserved devices. -/
   entriesLegal : Bool
   /--
-  The concrete local gate establishes this with an exact two-child PMP
-  partition and disjoint cells for every other running hart.
+  Local activation checks an exact two-child partition. Both revision 5
+  paths exclude conflicting live grants. A port replacement can transfer
+  its target's exact auxiliary grants. Earlier port recordings assume this.
   -/
   ownershipExclusive : Bool
   pagesMatch : Bool

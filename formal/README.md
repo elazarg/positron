@@ -16,7 +16,7 @@ The M5 transition engine and its recoverable constitution have two models.
   authoritative world, a provisional predecessor remains reserved, activation
   requires every structural check in `Candidate.valid`, failed generations and capabilities are
   not rewound, prepared candidates can be abandoned without consuming their
-  numbers again, provisional worlds have no external-effect authority, and any
+  numbers again, provisional worlds cannot issue the model's `commit`, and any
   two accepted external commits receive strictly increasing sequences across
   arbitrary intervening steps, including rollback.
 - It also checks the authority rules. An activation by any hart other than the
@@ -33,19 +33,27 @@ The M5 transition engine and its recoverable constitution have two models.
 - A grant names a hart in the PMP world it held when it was named. A call from
   the same hart after its world changed is a `displaced` caller, refused in
   every state (`displaced_hart_cannot_activate`, `displaced_hart_cannot_ack`).
-- `Positron/Sovereignty.lean` places that protocol inside a runtime that keeps
-  gate memory, the M-mode timer/trap vector, and the operator port as independent
-  reserves. It proves every accepted transition preserves those reserves and,
-  if physical time advances and the reserved M-mode timer interrupt is
-  delivered, an actuator opportunity occurs within one configured watchdog
-  period from every well-formed state.
+- `Positron/Sovereignty.lean` assigns an abstract effect to a grant. The
+  assumptions in `afterGrant` describe how the validated descriptor and its
+  privilege and route checks protect the reserves. Other protocol actions
+  leave reserves unchanged by construction. Under those premises,
+  `accepted_grant_keeps_reserves` follows from the acceptance checks.
+  The counterexample `unvalidated_route_loses_plic_guarantee` shows what an
+  unchecked route would cost in this model.
+- Interrupt delivery is a separate input to `elapse`. With timely delivery,
+  `no_timer_entry_less_than_one_period` proves that arbitrary accepted
+  handoffs interleaved with partial advances of the clock cannot stretch
+  the countdown. Any finite sequence with no timer entry takes less than
+  one watchdog period. `missed_timer_keeps_current_control` shows why this
+  needs the delivery premise. The bound concerns the opportunity to act.
+  UART response time and physical interrupt latency have no such proof.
 
 The model intentionally keeps `authority` as a separate state field instead of
 deriving it from the phase. The preservation proof therefore checks that each
 transition updates authority correctly rather than making the theorem true by
 representation alone.
 
-Descriptor v3 maps trusted cargo's commit cursors into a shared physical cell
+The 112-byte descriptor maps trusted cargo's commit cursors into a shared physical cell
 whose bytes are not restored with predecessor RAM. `nextCommit` remains a
 semantic monotonicity assumption: the concrete gate does not parse device
 records or allocate packet sequences. The concrete enforcement corresponding
@@ -53,6 +61,10 @@ to `effectsEnabled`, however, is now present: activation withholds descriptor
 I/O authority, the successor validates its semantic state using RAM, and only
 its generation-bound local acknowledgement installs MMIO while ending rollback.
 The theorem `provisional_cannot_commit` makes that boundary explicit.
+Gate revision 5 checks the [platform RAM window](../gate/PLATFORM.md)
+before hashing code or granting provisional shared access. A device alias
+in that window would violate the premise. Writes to shared RAM survive
+rollback. Other agents, including DMA devices, must be quiesced separately.
 
 The sovereignty liveness result also has an explicit boundary. Lean proves the
 gate/runtime implication, not the hardware premise: it cannot establish that
@@ -65,6 +77,7 @@ layer. Concrete correspondence is:
 | `machineTimerOwned` | `clint::arm` and a clamped `tick` program the timer. Every PMP layout denies S/U `msip` and `mtimecmp` and makes `mtime` read-only (`platform::RESERVED`), tested on QEMU. |
 | `machineTrapVectorOwned` | M-mode `mtvec`; installable code is U/S only |
 | `operatorPortOwned` | `trap::watchdog` services the UART port. Every PMP layout denies S/U the UART, tested on QEMU. |
+| `machinePlicOwned` | PMP reserves configuration and M-mode contexts. A direct reflex can still use its own S claim word. `route::service_external` handles at most four sources per turn. |
 | candidate recovery path | U/S privilege, absent direct routes, bounded deadline |
 
 The live transition test observes a heartbeat while a provisional successor is
@@ -133,15 +146,28 @@ present and counts what it compared. Every event states `src=observed` or
 (activation facts, `world`, `admissible`); `assumed=` lists fields supplied by
 an assumption about the workload.
 
-Activation facts are computed, not copied from the outcome. `gate_untouched`,
-`entries_legal`, `ownership_exclusive`, `lower_privilege`, `routes_absent` and
-`deadline_bounded` come from the descriptor, the `hello` reply and earlier
-`route` records. An accepted activation whose descriptor fails one of them is
-reported as a disagreement. `pages_match` is always attested: the transcript
-does not hold the cell bytes as the gate hashed them. For a local become
-`ownership_exclusive` is attested too.
+The descriptor, `hello` and earlier `route` records determine
+`gate_untouched`, `entries_legal`, `lower_privilege`, `routes_absent` and
+`deadline_bounded` for the workshop. The projector includes the revision 5
+RAM window and reserved devices in the entry checks. The descriptor can
+disprove `ownership_exclusive` through an internal overlap. A live ownership
+check also needs the other harts' state. Local become and revision 5 port
+activations mark this fact gate-attested. Prior port recordings mark it
+`assumed=ownership_exclusive`. The original transcripts remain unchanged.
+`pages_match` takes the gate's word for the cell hash. On an early refusal
+the gate may never reach the ownership check or hash. The projector marks
+those unseen inputs as assumed when the model needs them. The Lean report
+keeps computed, gate-attested and assumed activation facts separate.
 
 ### Observed and inferred
+
+The revision 5 gate answers `sysreg phase` and `sysreg authority` under
+the transition lease. The live tests wait for a running phase and compare
+the generation directly, then read the restored PMP cell. Each read is
+a separate observation. The port test also checks the recording without
+any `--publish` option. A synthetic wrong generation after a rollback must
+disagree. These checks observe the gate's report. They cannot show every
+effect of the hardware state.
 
 A transcript holds port commands and replies, and the events the operator
 drained. Four things the engine does are in neither: the deadline rollback, a
@@ -215,16 +241,18 @@ The result is `undetermined`, and no trace is written, when:
 - a record is unreadable, a sequence number is missing, or the transcript was
   resumed.
 
-**Inference can absorb two kinds of gate fault.** A gate that left PROVISIONAL
-before its deadline looks, on the wire, like a legitimate rollback. A gate that
-finalized without an acknowledgement looks like a local acknowledgement.
+**Limits of inference.** An accepted mutation or a premature return from
+PROVISIONAL can look like a rollback. When an explanation requires a
+deadline before the host interval could support it, the projector returns
+`undetermined` and emits no trace. This includes the test that accepts a
+`poke` 36 μs into a five-second window. The host clock excludes the
+activation round trip and can differ from the gate's clock. A sufficient
+host interval still cannot establish the actual deadline. A gate that
+finalized without an acknowledgement can look like a local acknowledgement.
 `tests/test_conformance.py::test_inference_absorbs_a_missing_ack_and_says_so`
-shows the second case agreeing. The only signs are the `inferred` counts and,
-for rollbacks, the host clock: the report gives the time between the `activate`
-record and the evidence beside the descriptor's deadline. `t_wall` is advisory,
-so this is corroboration and never a verdict. Closing the gap needs the gate to
-report rollback, local acknowledgement and a successful local become as port
-events. A refused local call already is one. It reaches the recording only if
+shows that case agreeing. Phase reads can corroborate the resulting state.
+They cannot identify every action in the interval between two reads.
+A refused local call is a trap event. It reaches the recording only if
 the operator drains events and the gate did not drop the frame, so a recording
 that means to show its refusals should end with a `portdrops` read of 0, as
 the `grant-*` recordings do.
@@ -245,7 +273,7 @@ reason that is sound; (b) means the model was extended and the proofs redone;
 | 6 | Found here. A HASH_MISMATCH refusal, and an ACCESS_FAULT from the port's `activate`, are sent after the predecessor has been captured, and undoing the capture moves PREPARED to RUNNING and clears the grant. The model's refusal leaves the machine unchanged. | (a) Projected as a refused `activate` followed by an inferred `abandon`. Sound because `activate_locked` returns these only after `restore_predecessor` succeeded. `live-remote` and `grant-port` confirm it for the port: the same capability is next refused with BAD_STATE detail 0. `grant-refusals` confirms it for a constructor: after HASH_MISMATCH the same hart is UNAUTHORIZED. So a grant is consumed by this refusal, though by no other that was recorded. The gate test `test_hash_mismatch_restores_running_phase_and_consumes_identity` shows it is intended. |
 | 7 | Found here. BAD_ARGS and BUSY from `activate`, and ACCESS_FAULT from a local become, do not say whether the identity survived. BAD_ARGS comes from validation or local ownership (PREPARED kept) or from staging after capture (RUNNING). BUSY comes before capture, after the undo, or with the undo incomplete; in `commit_successor` the phase can stay PROVISIONAL behind a refusal. A port caller gets a detail word that narrows this; a frozen local caller gets only the number. | (c) A refusal that can hide a state change. The tool reports `undetermined` unless a computed fact explains the BAD_ARGS. The checker reports a `busy` activation as inconclusive. |
 | 8 | BUSY from `prepare`, `ack` and `finalize` is returned before the phase changes (`finalize` may already have cleared some parked harts). | (a) Kept in the trace, counted under `environmental_refusals`, model state unchanged; later events test that. Not compared against the model, which has no such refusal. At `88c9df4` every verb took the transition lock with one attempt and a parked hart's deadline poll could win it: one `poke` was answered BUSY while recording `live-remote`. The gate now waits up to 10 ms (`LOCAL_LOCK_WAIT_US`), and no BUSY appears in the `grant-*` recordings. |
-| 9 | The model's `authority` moves to the candidate at `activate`. Rust's `current_generation` moves at `finalize`, and nothing reads it. | (a) The projection never uses `current_generation`; it is not on the wire. The model's `authority` corresponds to which world's harts run. It is observed only where a workload publishes its generation and the operator peeks it, which is an assumption about the workload, marked `assumed=authority`. The gate has no verb that reports phase or generation. |
+| 9 | The model's `authority` moves to the candidate at `activate` while Rust's `current_generation` changes at `finalize`. | (b) Revision 5 keeps execution authority separately and reports it at 0x7c5. The phase is readable at 0x7c4. A generation seen through a workload's publication still carries `assumed=authority`. |
 | 10 | The gate refuses ordinary mutating verbs outside RUNNING and PREPARED. The model has no such action. | (a) `mutate` events. An accepted one requires `running` or `prepared`; a refused one must report the model's phase code. This is the most frequent phase evidence in the recordings. |
 | 11 | The model has `commit` and `nextCommit`. The gate has no commit verb and does not parse device records. | (a) `effectsEnabled` is observed as the successor hart's `pmpio` when the descriptor carries I/O. `commit` events occur only in hand-written traces. The journals the control benches record are not projected. |
 | 12 | The model's rollback is one step. `poll_timeout` can fail part-way and retry, leaving the gate PROVISIONAL past its deadline. | (a) for safety: the `expired` state is in the model and its invariants hold there. Nothing proves the rollback eventually runs. A stuck gate would show as a trace with `deadline` and no `timeout`. Not exercised. |
@@ -295,9 +323,10 @@ same events as before; the comment on its first inferred become now names the
 right `run` record (the earlier projection looked launches up by capability,
 and both of its sessions issued capability 1).
 
-The `grant-*` recordings were made on the gate that reports version 4, with
-`python3 -m tests.test_conformance record`; each transcript's first note has
-the image's SHA-256 and its last command reads `portdrops` as 0.
+The `grant-*` recordings were made on the gate that reports version 4.
+Each transcript's first note has the image's SHA-256 and its last command
+reads `portdrops` as 0. `python3 -m tests.test_conformance record` now
+puts a fresh run under `build/conformance-*/` and preserves prior inputs.
 `intermediate-v3-refusals` is the first recording of the refusal scenario,
 made on an unreleased intermediate build that enforced grants while `hello`
 still said 3. It is kept, labelled, as the case the version rule must not
@@ -344,7 +373,7 @@ It does not establish:
   predecessor's memory is intact after rollback, or whether a provisional
   world can reach a device;
 - the premises of `Sovereignty.lean`. Its `reserves` (gate memory, machine
-  timer, trap vector, operator port) are still not connected to hardware by
+  timer, trap vector, operator port and PLIC) are still not connected to hardware by
   this check. The review recorded
   live failures of two of them at `88c9df4`; their repair is tested in
   `tests/test_gate_boot.py`, on QEMU;
@@ -357,4 +386,5 @@ It does not establish:
 - that a recording is complete. A trap event the gate dropped, or that the
   operator never drained, removes a refused local call without a trace;
   `portdrops` shows the first case and nothing shows the second;
-- timing. The model has no clock; `deadline` and `grant_expire` are events.
+- timing of transition events. The transition checker consumes `deadline`
+  and `grant_expire` as events. The separate watchdog model has a clock.

@@ -355,6 +355,8 @@ structure Event where
   facts : Nat
   /-- How many of those were taken from the gate's own answer. -/
   attested : Nat
+  /-- Activation facts supplied by an assumption, excluded from computed. -/
+  assumedFacts : Nat
   /-- Fields supplied by an assumption rather than by the recording. -/
   assumed : Nat
   /-- How many identical consecutive commands this `mutate` event stands for. -/
@@ -534,15 +536,17 @@ def parseOutcome (line : Nat) (fields : Fields) : Except Failure Outcome := do
 
 /-- Names in a comma-separated list field, each required to be one of `known`. -/
 def nameList (line : Nat) (fields : Fields) (key : String) (known : List String) :
-    Except Failure Nat :=
+    Except Failure (List String) :=
   match lookup fields key with
-  | none => pure 0
+  | none => pure []
   | some value => do
     let names := value.splitOn ","
+    if names.eraseDups.length != names.length then
+      throw (.malformed s!"line {line}: duplicate field in `{key}`")
     for name in names do
       if !known.contains name then
         throw (.malformed s!"line {line}: `{key}` names unknown field `{name}`")
-    pure names.length
+    pure names
 
 def parseEvent (line : Nat) (text : String) : Except Failure (Option Event) := do
   match tokens (stripComment text) with
@@ -579,7 +583,8 @@ def parseEvent (line : Nat) (text : String) : Except Failure (Option Event) := d
       phase, authority, effects, reserved, inferred
       facts := 0
       attested := 0
-      assumed
+      assumedFacts := 0
+      assumed := assumed.length
       count := 1
       admissible := true
     }
@@ -606,7 +611,7 @@ def parseEvent (line : Nat) (text : String) : Except Failure (Option Event) := d
         let issuedGeneration ← optNat line fields "issued_generation"
         let issuedCapability ← optNat line fields "issued_capability"
         let admissible ← optBool line fields "admissible"
-        let attested ← nameList line fields "attested" ["admissible"]
+        let _ ← nameList line fields "attested" ["admissible"]
         if outcome.accepted && (issuedGeneration.isNone || issuedCapability.isNone) then
           throw (.malformed
             s!"line {line}: an accepted prepare must state the numbers it issued")
@@ -617,7 +622,6 @@ def parseEvent (line : Nat) (text : String) : Except Failure (Option Event) := d
             body := .attempt (.prepare constructor)
             outcome := some outcome
             issuedGeneration, issuedCapability
-            attested
             admissible := admissible.getD true })
       else if kind = "activate" then
         let caller ← parseCaller line fields
@@ -633,6 +637,8 @@ def parseEvent (line : Nat) (text : String) : Except Failure (Option Event) := d
         let directRoutesAbsent ← needBool line fields "routes_absent"
         let deadlineBounded ← needBool line fields "deadline_bounded"
         let attested ← nameList line fields "attested" ("world" :: factKeys)
+        if attested.any (assumed.contains ·) then
+          throw (.malformed s!"line {line}: a field is both assumed and gate-attested")
         let candidate : Candidate := {
           generation, hart
           ioBearing := io
@@ -643,7 +649,8 @@ def parseEvent (line : Nat) (text : String) : Except Failure (Option Event) := d
           body := .attempt (.activate caller capability candidate)
           outcome := some outcome
           facts := factKeys.length
-          attested })
+          attested := (attested.filter (factKeys.contains ·)).length
+          assumedFacts := (assumed.filter (factKeys.contains ·)).length })
       else if kind = "ack" then
         let caller ← parseCaller line fields
         let generation ← needNat line fields "generation"
@@ -723,6 +730,7 @@ structure Stats where
   environmental : Nat := 0
   factsComputed : Nat := 0
   factsAttested : Nat := 0
+  factsAssumed : Nat := 0
   assumed : Nat := 0
 
 def bumpKind (kinds : List KindCount) (kind : String) (inferred : Bool) :
@@ -902,7 +910,8 @@ def checkEvent (state : Option Held) (stats : Stats) (event : Event) :
     inferred := stats.inferred + (if event.inferred then 1 else 0)
     kinds := bumpKind stats.kinds event.kind event.inferred
     factsAttested := stats.factsAttested + event.attested
-    factsComputed := stats.factsComputed + (event.facts - event.attested)
+    factsAssumed := stats.factsAssumed + event.assumedFacts
+    factsComputed := stats.factsComputed + (event.facts - event.attested - event.assumedFacts)
     assumed := stats.assumed + event.assumed
   }
   match event.body, state with
@@ -1067,7 +1076,8 @@ def renderSummary (path : String) (report : Report) : String :=
   s!"refusal_details={stats.details}\n" ++
   s!"  not compared: environmental_refusals={stats.environmental}\n" ++
   s!"  activation facts: computed={stats.factsComputed} " ++
-  s!"gate_attested={stats.factsAttested}; assumed_fields={stats.assumed}\n" ++
+  s!"gate_attested={stats.factsAttested} assumed_facts={stats.factsAssumed} " ++
+  s!"assumed_fields={stats.assumed}\n" ++
   s!"  final model state: {final}"
 
 def renderFailure (path : String) (failure : Failure) (state : Option Held)

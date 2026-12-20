@@ -39,11 +39,11 @@ If the transcript ends with more than one explanation alive, or contains a
 reply whose effect on the phase the wire does not determine, the result is
 `undetermined` and no trace is produced.
 
-Inference has a cost, stated here so nobody reads more into agreement than is
-there: a gate that left PROVISIONAL *early* looks, on the wire, exactly like a
-legitimate rollback, and a gate that finalized without acknowledgement looks
-exactly like a local acknowledgement. The trace says which events were
-inferred and the report counts them. `formal/README.md` has the full list.
+An inferred deadline that conflicts with the recorded host interval makes
+the projection undetermined. This includes an unexpectedly accepted mutation.
+Even a compatible interval cannot establish the gate's clock. A missing
+acknowledgement can still look like a local one. `formal/README.md` describes
+which observations the gate supplies directly.
 
 Standard library only.
 """
@@ -96,6 +96,9 @@ GUARDED_VERBS = {"poke", "run", "park", "route", "tick"}
 #: nobody named is refused the local become. Below it any S-mode hart that
 #: presented the capability was let in.
 GRANT_GATE_VER = 4
+RAM_GATE_VER = 5  # reserved PLIC, RAM checks and live port ownership
+RAM_WINDOW = (0x8000_0000, 0xC000_0000)
+PHASE_NAMES = ("running", "prepared", "provisional", "acknowledged")
 LOCAL_BECOME_MAGIC = 0x5058_4245_434F_4D45  # a7 of the PXBECOME ecall
 LOCAL_ACK_MAGIC = 0x5058_4143_4B4E_4F57  # a7 of the PXACKNOW ecall
 #: `verbs.rs::refusal`: the number a refused local caller freezes with, in `tval`.
@@ -141,6 +144,11 @@ def _overlap(left: tuple[int, int], right: tuple[int, int]) -> bool:
     return left[0] < right[1] and right[0] < left[1]
 
 
+def current_gate(hello: dict | None) -> bool:
+    version = (hello or {}).get("gate_ver")
+    return isinstance(version, int) and version >= RAM_GATE_VER
+
+
 def candidate_facts(descriptor: dict, hello: dict | None, direct_routes: bool,
                     *, local: bool) -> tuple[dict[str, bool], list[str]]:
     """The seven facts of `Candidate.valid`, and which ones are only attested.
@@ -149,7 +157,7 @@ def candidate_facts(descriptor: dict, hello: dict | None, direct_routes: bool,
     is *attested* when only the gate's own answer speaks for it; such a fact is
     reported as holding unless the refusal reason says otherwise. `pages_match`
     is always attested: the transcript does not carry the cell's bytes as the
-    gate hashed them.
+    gate hashed them. Legacy port ownership is marked assumed by the caller.
     """
     attested = ["pages_match"]
     cells = [descriptor["cell"]]
@@ -179,17 +187,31 @@ def candidate_facts(descriptor: dict, hello: dict | None, direct_routes: bool,
             and capsule_len > 0
             and start <= capsule_addr
             and capsule_addr + capsule_len <= end
-            and (harts is None or 0 <= descriptor["hart"] < harts)
+            and (harts is None or hello.get("boot_hart", 0) <= descriptor["hart"]
+                 < hello.get("boot_hart", 0) + harts)
         )
+        if current_gate(hello):
+            # Include the S claim word in the reserved span. A transition
+            # cannot name even this ordinary reflex aperture.
+            reserved = (((0, 0x2000_8000),) if hello.get("boot_hart") == 1 else
+                        ((0, 0x10_1000), (0x0200_0000, 0x0201_0000),
+                         (0x0C00_0000, 0x1000_1000)))
+            ram = [spans[0]]
+            if descriptor.get("shared_cell"):
+                ram.append(spans[-1])
+            entries_legal &= (
+                all(RAM_WINDOW[0] <= lo and hi <= RAM_WINDOW[1] for lo, hi in ram)
+                and not any(_overlap(span, blocked) for span in spans for blocked in reserved)
+            )
 
     exclusive = True
     known = [span for span in spans if span is not None]
     for index, span in enumerate(known):
         if any(_overlap(span, other) for other in known[:index]):
             exclusive = False
-    if local:
-        # `validate_local_ownership` also needs the constructor's exact PMP
-        # partition and every other running hart's cells: not on the wire.
+    if exclusive and (local or current_gate(hello)):
+        # A descriptor can show an internal overlap. Live ownership additionally
+        # requires the gate's check on the other harts.
         attested.append("ownership_exclusive")
 
     facts = {
@@ -357,9 +379,9 @@ class Projection:
             late = sum(1 for elapsed, deadline in self.rollback_timing if elapsed >= deadline)
             margin = min(elapsed - deadline for elapsed, deadline in self.rollback_timing)
             lines.append(
-                f"  inferred rollbacks: {len(self.rollback_timing)}; host clock shows the "
-                f"deadline already past for {late} (smallest margin {margin} us; "
-                "t_wall is advisory and excludes the activate round trip)")
+                f"  inferred deadlines: {len(self.rollback_timing)} with {late} supported "
+                f"by the host interval (smallest margin {margin} us). "
+                "The host interval excludes the activate round trip.")
         if self.expiry_timing:
             late = sum(1 for elapsed, lifetime in self.expiry_timing if elapsed >= lifetime)
             lines.append(
@@ -410,6 +432,7 @@ class Projector:
         self.source = source
         self.blobs = blobs
         self.publish = publish
+        self.current_generation = 0
         self.constructor_hart = constructor_hart
         self.hyps = [Hypothesis()]
         self.reasons: list[str] = []
@@ -728,6 +751,7 @@ class Projector:
                 f"seq {record.seq}: the machine was reset while more than one "
                 "hidden-event sequence still fitted the wire")
         self.direct.clear()
+        self.current_generation = 0
         self.last_published = None
         self.launches.clear()
         self.descriptors.clear()
@@ -845,6 +869,12 @@ class Projector:
         fields = dict(caller="port", capability=record.args["capability"],
                       generation=descriptor["generation"], hart=descriptor["hart"],
                       io=bool(descriptor.get("io_cell", 0)))
+        if facts["ownership_exclusive"] and not current_gate(self.hello):
+            fields["assumed"] = "ownership_exclusive"
+            text = ("the operator established exclusive ownership for legacy port "
+                    "activations. The descriptor alone cannot establish live ownership")
+            if text not in self.assumptions:
+                self.assumptions.append(text)
         if error is None:
             self._require({PREPARED}, record, "activate-accepted")
             self._all(event("activate", **fields, **facts, attested=",".join(attested),
@@ -877,7 +907,13 @@ class Projector:
                     "the prepared identity survived, are not on the wire")
                 facts["entries_legal"] = False
                 attested.append("entries_legal")
-        self._all(event("activate", **fields, **facts, attested=",".join(attested),
+        if error not in ("hash_mismatch", "access_fault"):
+            # A phase, identity or format check can fail before the live
+            # ownership check and hash. The model still needs input values.
+            assumed = [fields["assumed"]] if "assumed" in fields else []
+            fields["assumed"] = ",".join(assumed + attested) or None
+            attested = []
+        self._all(event("activate", **fields, **facts, attested=",".join(attested) or None,
                         **self._refusal(record, error), src="observed", seq=record.seq))
         if abandon:
             self._all(event("abandon", f"{error} is reported after the capture is undone",
@@ -909,6 +945,7 @@ class Projector:
         if error is None:
             self._require({ACKNOWLEDGED}, record, "finalize-accepted")
             self._all(event("finalize", **fields, gate="ok", src="observed", seq=record.seq))
+            self.current_generation = record.args["generation"]
             self._map(lambda h: replace(h, tag=RUNNING, prepared=None, candidate=None))
             self._forget_worlds()
             return
@@ -1032,8 +1069,32 @@ class Projector:
             self.pmp_written[key] = record.seq
 
     def _sysreg_read(self, record) -> None:
-        """`pmpio` of the successor hart: the model's `effectsEnabled`."""
+        """Read the gate's phase, handoff generation and successor's I/O grant."""
         self._note_pmp(record, written=False)
+        csr = record.args.get("csr")
+        if csr in ("phase", "authority", 0x7C4, 0x7C5):
+            value = record.result
+            if not current_gate(self.hello) or type(value) is not int or value < 0:
+                self._undetermined(f"seq {record.seq}: invalid transition status {csr}={value}")
+                return
+            if csr in ("phase", 0x7C4):
+                if value not in PHASE_CODE:
+                    self._undetermined(f"seq {record.seq}: unknown gate phase {value}")
+                    return
+                self._require(PHASE_CODE[value], record, "phase")
+                self._count("sysreg:phase")
+                seen = event("observe", phase=PHASE_NAMES[value], src="observed",
+                             via="sysreg", seq=record.seq)
+            else:
+                if value == self.current_generation:
+                    self._require(OPEN, record, "authority")
+                elif any(h.prepared and h.prepared.generation == value for h in self.hyps):
+                    self._require({PROVISIONAL, EXPIRED, ACKNOWLEDGED}, record, "authority")
+                self._count("sysreg:authority")
+                seen = event("observe", authority=value, src="observed", via="sysreg",
+                             seq=record.seq)
+            self._all(seen)
+            return
         if record.args.get("csr") in ("portdrops", 0x7C3) and isinstance(record.result, int):
             # Frames the gate cut short because nobody was reading the port.
             # A refused local call reaches the recording only as such a frame.
@@ -1215,6 +1276,10 @@ class Projector:
                 f"seq {record.seq}: hart {hart}'s local become was refused with `{reason}`; "
                 "that refusal does not say whether the transition state changed")
 
+        assumed = []
+        if reason != "hash_mismatch":
+            assumed, attested = attested, []
+
         def refused(h: Hypothesis) -> Hypothesis:
             world = self._world(h) if names(h) else "intact"
             displaced = world == "changed" or (world == "unknown" and reason == "unauthorized")
@@ -1224,7 +1289,8 @@ class Projector:
                 caller=f"hart:{hart}:displaced" if displaced else f"hart:{hart}",
                 capability=capability, generation=descriptor["generation"],
                 hart=descriptor["hart"], io=bool(descriptor.get("io_cell", 0)), **facts,
-                attested=",".join(marks), gate="refused", reason=reason,
+                assumed=",".join(assumed) or None, attested=",".join(marks) or None,
+                gate="refused", reason=reason,
                 src="observed", via="trap", seq=record.seq))
 
         self._map(refused)
@@ -1256,6 +1322,14 @@ class Projector:
                 result.inferred[item.kind] = result.inferred.get(item.kind, 0) + 1
             if item.timing is not None:
                 result.rollback_timing.append(item.timing)
+                elapsed, deadline = item.timing
+                if elapsed < deadline:
+                    fields = dict(item.fields)
+                    self._undetermined(
+                        f"seq {fields['seq']}: {fields['via']} needs an inferred deadline "
+                        f"of {deadline} us after only {elapsed} us on the host. "
+                        "The recording cannot distinguish an early exit or unfenced "
+                        "mutation from clock and transport uncertainty")
             if item.lifetime is not None:
                 result.expiry_timing.append(item.lifetime)
         if self.reasons:

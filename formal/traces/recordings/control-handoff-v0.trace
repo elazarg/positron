@@ -6,6 +6,7 @@
 # Assumptions, none of them taken from the transcript itself:
 #   - the gate is in its boot state (State::new) at the first hello; the transcript does not say how long the gate had been up
 #   - the world that is running writes its generation plus 1 to 0x80600028 (bench/control_handoff.py: wait_word(MAIL + 40, generation + 1), written by workloads/control-loop)
+#   - the operator established exclusive ownership for legacy port activations. The descriptor alone cannot establish live ownership
 positron-trace 1
 boot src=inferred seq=1  # first hello of the recording
 mutate gate=ok count=59 src=observed seq=7
@@ -13,7 +14,7 @@ observe authority=0 src=observed via=peek seq=95 assumed=authority
 mutate gate=ok count=9 src=observed seq=96
 prepare constructor=none gate=ok issued_generation=1 issued_capability=1 src=observed seq=110
 mutate gate=ok count=1 src=observed seq=111
-activate caller=port capability=1 generation=1 hart=2 io=1 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=112
+activate caller=port capability=1 generation=1 hart=2 io=1 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=112
 observe authority=1 src=observed via=peek seq=113 assumed=authority
 observe effects=0 src=observed via=pmpio seq=114
 observe effects=0 src=observed via=pmpio seq=115
@@ -39,7 +40,7 @@ observe effects=1 src=observed via=pmpio seq=134
 mutate gate=ok count=9 src=observed seq=135
 prepare constructor=none gate=ok issued_generation=2 issued_capability=2 src=observed seq=149
 mutate gate=ok count=1 src=observed seq=150
-activate caller=port capability=2 generation=2 hart=2 io=1 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=151
+activate caller=port capability=2 generation=2 hart=2 io=1 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=151
 observe authority=2 src=observed via=peek seq=152 assumed=authority
 ack caller=hart:2 generation=2 gate=ok src=inferred via=finalize-accepted seq=153  # local PXACKNOW by the successor's own hart
 finalize generation=2 gate=ok src=observed seq=153

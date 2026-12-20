@@ -10,9 +10,8 @@ verdict, and a case where the evidence is missing:
 * `LiveGateTests` — a booted gate driven through refusals, rollbacks and local
   transitions, recorded, projected and checked. Needs QEMU and `build/`.
 
-`python3 -m tests.test_conformance record` re-records the recordings committed
-under `formal/traces/recordings/grant-*/`. The `live-*` recordings beside them
-were made on the gate before constructor grants and cannot be made again.
+`python3 -m tests.test_conformance record` makes fresh recordings under
+`build/`. The committed inputs belong to their original gate revisions.
 """
 
 from __future__ import annotations
@@ -41,7 +40,6 @@ from harness.verbs.api import VerbError  # noqa: E402
 from tools import conformance  # noqa: E402
 
 GATE = REPO / "build" / "gate" / "gate.elf"
-LIVE = conformance.TRACES / "recordings"
 
 #: Scenarios the task names; each must exist as a hand-written trace.
 REQUIRED_HANDWRITTEN = (
@@ -116,8 +114,15 @@ class Script:
     def poke(self, addr: int = SCRATCH, data: bytes = b"\0") -> "Script":
         return self.ok("poke", {"addr": addr, "data": data})
 
-    def done(self) -> str:
+    def done(self, *, spacing_us: int | None = None) -> str:
         self.log.close()
+        if spacing_us is not None:
+            # Synthetic clock for tests that need a specific deadline margin.
+            path = Path(self.path)
+            records = [json.loads(line) for line in path.read_text().splitlines()]
+            for index, record in enumerate(records):
+                record["t_wall"] = 1 + index * spacing_us / 1_000_000
+            path.write_text("".join(json.dumps(record) + "\n" for record in records))
         return self.path
 
 
@@ -133,6 +138,13 @@ class ProjectionTests(unittest.TestCase):
 
     def script(self, gate_ver: int | None = 3) -> Script:
         return Script(self.folder, gate_ver)
+
+    def test_record_never_reuses_an_existing_transcript(self):
+        path = Path(self.script().prepare(1).done())
+        prior = path.read_bytes()
+        with self.assertRaises(FileExistsError):
+            record("grant-port", path.parent)
+        self.assertEqual(path.read_bytes(), prior)
 
     # -- controls ----------------------------------------------------------
 
@@ -157,7 +169,7 @@ class ProjectionTests(unittest.TestCase):
     def test_a_rollback_is_inferred_from_the_next_accepted_prepare(self):
         path = (self.script().prepare(1).activate(1, descriptor(1))
                 .nak("poke", {"addr": SCRATCH, "data": b"\0"}, "bad_state", 2)
-                .prepare(2).done())
+                .prepare(2).done(spacing_us=100_000))
         projection = conformance.project(path)
         self.assertEqual(projection.status, "determined")
         self.assertEqual(kinds(projection),
@@ -180,8 +192,9 @@ class ProjectionTests(unittest.TestCase):
 
     def test_a_late_ack_refused_in_phase_two_infers_only_the_deadline(self):
         path = (self.script().prepare(1).activate(1, descriptor(1))
-                .nak("ack", {"generation": 1}, "bad_state", 2).done())
+                .nak("ack", {"generation": 1}, "bad_state", 2).done(spacing_us=200_000))
         projection = conformance.project(path)
+        self.assertEqual(projection.status, "determined")
         self.assertEqual(kinds(projection), ["boot", "prepare", "activate", "deadline", "ack"])
         self.assertNotIn("timeout", projection.inferred)
 
@@ -201,7 +214,7 @@ class ProjectionTests(unittest.TestCase):
         installed = {"csr": "pmpio", "rw": "r", "value": None, "hart": 2}
         start = self.script().prepare(1).activate(1, world).ok("sysreg", installed, IO_SETTING)
         start.poke()  # only a rolled-back gate accepts this
-        projection = conformance.project(start.done())
+        projection = conformance.project(start.done(spacing_us=200_000))
         self.assertEqual(projection.status, "determined")
         self.assertEqual(projection.branches, 1)
         self.assertEqual(kinds(projection)[3:], ["deadline", "timeout", "observe", "mutate"])
@@ -211,7 +224,7 @@ class ProjectionTests(unittest.TestCase):
         world = descriptor(1, io_cell=IO_SETTING)
         reading = {"csr": "pmpio", "rw": "r", "value": None, "hart": 2}
         path = (self.script().prepare(1).activate(1, world).ok("sysreg", reading, 0)
-                .prepare(2).ok("sysreg", reading, 0).done())
+                .prepare(2).ok("sysreg", reading, 0).done(spacing_us=200_000))
         projection = conformance.project(path)
         self.assertEqual(projection.status, "determined", projection.report())
         self.assertEqual(kinds(projection),
@@ -263,6 +276,27 @@ class ProjectionTests(unittest.TestCase):
         installed = {"csr": "pmpio", "rw": "r", "value": None, "hart": 2}
         path = self.script().prepare(1).activate(1, world).ok("sysreg", installed, IO_SETTING).done()
         self.assertUndetermined(path, "2 different hidden-event sequences")
+
+    def test_early_opening_cannot_be_explained_as_a_compatible_rollback(self):
+        for evidence in ("poke", "prepare", "phase"):
+            with self.subTest(evidence=evidence):
+                script = self.script(gate_ver=5).prepare(1).activate(
+                    1, descriptor(1, deadline_us=5_000_000))
+                if evidence == "poke":
+                    script.poke()
+                elif evidence == "prepare":
+                    script.prepare(2)
+                else:
+                    script.ok("sysreg", {"csr": "phase", "rw": "r", "hart": 0}, 0)
+                self.assertUndetermined(script.done(spacing_us=36), "after only 36 us")
+
+    def test_revision_five_rejects_mmio_in_both_ram_roles(self):
+        for candidate in (descriptor(1, base=0x1001_0000),
+                          descriptor(1, shared_cell=IO_SETTING),
+                          descriptor(1, io_cell=0x0C20_5000 | 12)):
+            facts, _ = conformance.candidate_facts(
+                candidate.to_json(), dict(HELLO, gate_ver=5), False, local=False)
+            self.assertFalse(facts["entries_legal"])
 
     def test_an_unreadable_record_is_undetermined(self):
         path = self.script().prepare(1).activate(1, descriptor(1)).prepare(2).done()
@@ -472,7 +506,7 @@ class ProjectionTests(unittest.TestCase):
         projection = conformance.project(self.frozen(script, 1, 16).done())
         self.assertEqual(projection.status, "determined", projection.report())
         self.assertEqual(self.refusals(projection), [("hart:1:displaced", "unauthorized")])
-        self.assertNotIn("world", projection.trace.split("attested=")[-1].split()[0],
+        self.assertNotIn("world", dict(projection.events[-1].fields).get("attested", ""),
                          "both values are in the transcript, so the change is computed")
 
     def test_bad_args_is_settled_only_by_a_fact_the_transcript_holds(self):
@@ -595,6 +629,49 @@ class CheckerTests(unittest.TestCase):
 
     def script(self, gate_ver: int | None = 3) -> Script:
         return Script(tempfile.mkdtemp(dir=self.folder), gate_ver)
+
+    def test_port_ownership_is_never_computed_from_a_valid_descriptor_alone(self):
+        for version, evidence in ((4, "assumed=ownership_exclusive"),
+                                  (5, "attested=pages_match,ownership_exclusive")):
+            with self.subTest(version=version):
+                path = self.script(version).prepare(1).activate(1, descriptor(1)).done()
+                projection = conformance.project(path)
+                self.assertIn(evidence, projection.trace)
+                verdict = self.check_text(projection.trace)
+                self.assertTrue(verdict.agrees, verdict.text)
+                self.assertIn("computed=5", verdict.text)
+                self.assertIn(f"assumed_facts={int(version == 4)}", verdict.text)
+                self.assertIn(f"gate_attested={1 + int(version == 5)}", verdict.text)
+
+    def test_direct_rollback_authority_needs_no_publication_assumption(self):
+        for authority in (0, 1):
+            with self.subTest(reported=authority):
+                path = (self.script(5).prepare(1).activate(1, descriptor(1))
+                        .ok("sysreg", {"csr": 0x7C4, "rw": "r", "hart": 0}, 0)
+                        .ok("sysreg", {"csr": 0x7C5, "rw": "r", "hart": 0}, authority)
+                        .done(spacing_us=150_000))
+                projected = conformance.project(path)
+                self.assertNotIn("assumed=authority", projected.trace)
+                verdict = self.check_text(projected.trace)
+                self.assertEqual(verdict.status,
+                                 conformance.DISAGREE if authority else conformance.AGREE)
+
+    def test_a_stale_capability_does_not_attest_an_unread_image(self):
+        path = self.script(5).prepare(1).nak(
+            "activate", {"capability": 2, "descriptor": descriptor(1).to_json()},
+            "stale", 2).done()
+        projection = conformance.project(path)
+        self.assertIn("assumed=pages_match,ownership_exclusive", projection.trace)
+        verdict = self.check_text(projection.trace)
+        self.assertTrue(verdict.agrees, verdict.text)
+        self.assertIn("computed=5 gate_attested=0 assumed_facts=2", verdict.text)
+
+    def test_a_fact_cannot_be_counted_as_both_attested_and_assumed(self):
+        path = self.script(5).prepare(1).activate(1, descriptor(1)).done()
+        trace = conformance.project(path).trace
+        verdict = self.check_text(trace.replace("attested=pages_match",
+                                                "assumed=pages_match attested=pages_match"))
+        self.assertEqual(verdict.status, conformance.MALFORMED)
 
     # -- the committed hand-written traces -----------------------------------
 
@@ -901,7 +978,11 @@ class Session:
         self.transcript.note(
             "conformance recording",
             gate_sha256=hashlib.sha256(GATE.read_bytes()).hexdigest())
-        self.rig.hello()
+        try:
+            self.rig.hello()
+        except BaseException:
+            self.close()
+            raise
 
     def close(self) -> None:
         try:
@@ -993,6 +1074,22 @@ class Session:
         if self.call(self.rig.sysreg, "portdrops") != 0:
             raise AssertionError("the gate abandoned a frame during the recording")
 
+    def rollback(self, world: WorldDescriptor, predecessor: int, previous_cell: int) -> None:
+        """Wait for the actual rollback and read both logical and physical state."""
+        def read(csr: str) -> int:
+            return self.call(self.rig.sysreg, csr, hart=world.hart)
+
+        if (read("phase"), read("authority")) != (2, world.generation):
+            raise AssertionError("the provisional handoff was not visible")
+        deadline = time.monotonic() + world.deadline_us / 1_000_000 + 3
+        while read("phase") != 0:
+            if time.monotonic() >= deadline:
+                raise AssertionError("the gate did not report rollback completion")
+            time.sleep(0.025)
+        actual = read("authority"), read("pmpcell")
+        if actual != (predecessor, previous_cell):
+            raise AssertionError(f"wrong generation or PMP after rollback: {actual!r}")
+
     def handoff(self, generation: int) -> None:
         """The successor published; the operator acknowledges and finalizes."""
         self.published(generation)
@@ -1049,10 +1146,10 @@ def drive_remote(session: Session) -> None:
 
     # A successor that never acknowledges.
     lost = call(rig.prepare)
-    world = session.stage(CELL_B, lost.generation, SPIN)
+    world = session.stage(CELL_B, lost.generation, SPIN, deadline_us=750_000)
     call(rig.activate, lost.capability, world)
     refused(Nak.BAD_STATE, rig.poke, SCRATCH, b"\x5a")
-    time.sleep(0.3)
+    session.rollback(world, one.generation, CELL_A | 16)
     refused(Nak.BAD_STATE, rig.ack, lost.generation)
     refused(Nak.BAD_STATE, rig.finalize, lost.generation)
 
@@ -1060,12 +1157,12 @@ def drive_remote(session: Session) -> None:
     # rolled back with its device authority still withheld.
     withheld = call(rig.prepare)
     world = session.stage(CELL_B, withheld.generation, SPIN, io_cell=IO_SETTING,
-                          deadline_us=200_000)
+                          deadline_us=750_000)
     call(rig.activate, withheld.capability, world)
     if call(rig.sysreg, "pmpio", hart=2) != 0:
         raise AssertionError("a provisional successor holds its I/O cell")
     refused(Nak.BAD_ARGS, rig.ack, withheld.generation)
-    time.sleep(0.4)
+    session.rollback(world, one.generation, CELL_A | 16)
 
     # An I/O-bearing successor that acknowledges for itself.
     owner = call(rig.prepare)
@@ -1101,11 +1198,11 @@ def drive_local(session: Session) -> None:
     call(rig.poke, SHARED_BASE, bytes(8))
     session.confine()
     lost = call(rig.prepare, 1)
-    world = session.stage(CELL_A, lost.generation, PUBLISH, to_shared, deadline_us=150_000)
+    world = session.stage(CELL_A, lost.generation, PUBLISH, to_shared, deadline_us=750_000)
     session.become(lost.capability, world)
     session.published(lost.generation)
     session.refused(Nak.BAD_STATE, rig.poke, SCRATCH, b"\x5a")
-    time.sleep(0.35)
+    session.rollback(world, 0, 0)
     session.refused(Nak.BAD_STATE, rig.ack, lost.generation)
     if int.from_bytes(call(rig.peek, CELL_B + 0x1800, 8), "little") != 0xBEEF:
         raise AssertionError("the constructor did not resume after its ecall")
@@ -1213,9 +1310,12 @@ LIVE_SCENARIOS = {
 
 
 def record(name: str, folder: Path):
+    driver = LIVE_SCENARIOS[name]
+    if (folder / "transcript.jsonl").exists():
+        raise FileExistsError(f"{folder} already has a recording")
     session = Session(folder)
     try:
-        return LIVE_SCENARIOS[name](session)
+        return driver(session)
     finally:
         session.close()
 
@@ -1264,6 +1364,10 @@ class LiveGateTests(unittest.TestCase):
                        and not name.endswith(":ok"))
         self.assertEqual(refusals, 21)
         self.assertGreaterEqual(summary["refusal_reasons"], refusals)
+        self.assertEqual(projection.used["sysreg:authority"], 4)
+        direct = conformance.project(self.folder / "transcript.jsonl")
+        self.assertNotIn("assumed=authority", direct.trace)
+        self.assertEqual(self.agree(direct)["authorities"], 4)
 
     def test_granted_local_becomes_agree_with_the_model(self):
         _, projection = self.checked("grant-local")
@@ -1273,6 +1377,7 @@ class LiveGateTests(unittest.TestCase):
         self.assertFalse(any("predates" in text for text in projection.assumptions),
                          "the constructor is the one `prepare` named, not an assumption")
         self.assertEqual(projection.trace.count("prepare constructor=1 gate=ok"), 2)
+        self.assertEqual(projection.used["sysreg:authority"], 2)
 
     def test_refused_local_becomes_are_settled_by_their_refusal_number(self):
         _, projection = self.checked("grant-refusals")
@@ -1293,10 +1398,12 @@ def main(argv: list[str]) -> int:
     if argv[:1] != ["record"]:
         unittest.main()
         return 0
-    for name in argv[1:] or sorted(LIVE_SCENARIOS):
-        folder = LIVE / name
-        if folder.exists():
-            shutil.rmtree(folder)
+    names = argv[1:] or sorted(LIVE_SCENARIOS)
+    if any(name not in LIVE_SCENARIOS for name in names):
+        raise SystemExit(f"Choose from {', '.join(sorted(LIVE_SCENARIOS))}")
+    parent = Path(tempfile.mkdtemp(prefix="conformance-", dir=REPO / "build"))
+    for name in names:
+        folder = parent / name
         outcome = record(name, folder)
         print(f"recorded {folder.relative_to(REPO)} (returned {outcome!r})")
     return 0

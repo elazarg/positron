@@ -6,874 +6,875 @@
 # Assumptions, none of them taken from the transcript itself:
 #   - the gate is in its boot state (State::new) at the first hello; the transcript does not say how long the gate had been up
 #   - the world that is running writes its generation plus 0 to 0x80600010 (bench/m5_transition.py: SHARED_BASE + GENERATION, written by workloads/transition-probe)
+#   - the operator established exclusive ownership for legacy port activations. The descriptor alone cannot establish live ownership
 positron-trace 1
 boot src=inferred seq=1  # first hello of the recording
 mutate gate=ok count=39 src=observed seq=7
 prepare constructor=none gate=ok issued_generation=1 issued_capability=1 src=observed seq=159
 mutate gate=ok count=3 src=observed seq=160
-activate caller=port capability=1 generation=1 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=165
+activate caller=port capability=1 generation=1 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=165
 observe authority=1 src=observed via=peek seq=166 assumed=authority
 ack caller=port generation=1 gate=ok src=observed seq=167
 finalize generation=1 gate=ok src=observed seq=168
 prepare constructor=none gate=ok issued_generation=2 issued_capability=2 src=observed seq=169
 mutate gate=ok count=3 src=observed seq=170
-activate caller=port capability=2 generation=2 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=176
+activate caller=port capability=2 generation=2 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=176
 observe authority=2 src=observed via=peek seq=177 assumed=authority
 ack caller=port generation=2 gate=ok src=observed seq=178
 finalize generation=2 gate=ok src=observed seq=179
 prepare constructor=none gate=ok issued_generation=3 issued_capability=3 src=observed seq=180
 mutate gate=ok count=3 src=observed seq=181
-activate caller=port capability=3 generation=3 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=186
+activate caller=port capability=3 generation=3 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=186
 observe authority=3 src=observed via=peek seq=188 assumed=authority
 ack caller=port generation=3 gate=ok src=observed seq=189
 finalize generation=3 gate=ok src=observed seq=190
 prepare constructor=none gate=ok issued_generation=4 issued_capability=4 src=observed seq=191
 mutate gate=ok count=3 src=observed seq=192
-activate caller=port capability=4 generation=4 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=197
+activate caller=port capability=4 generation=4 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=197
 observe authority=4 src=observed via=peek seq=198 assumed=authority
 ack caller=port generation=4 gate=ok src=observed seq=199
 finalize generation=4 gate=ok src=observed seq=200
 prepare constructor=none gate=ok issued_generation=5 issued_capability=5 src=observed seq=201
 mutate gate=ok count=3 src=observed seq=202
-activate caller=port capability=5 generation=5 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=208
+activate caller=port capability=5 generation=5 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=208
 observe authority=5 src=observed via=peek seq=209 assumed=authority
 ack caller=port generation=5 gate=ok src=observed seq=210
 finalize generation=5 gate=ok src=observed seq=211
 prepare constructor=none gate=ok issued_generation=6 issued_capability=6 src=observed seq=212
 mutate gate=ok count=3 src=observed seq=213
-activate caller=port capability=6 generation=6 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=218
+activate caller=port capability=6 generation=6 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=218
 observe authority=6 src=observed via=peek seq=219 assumed=authority
 ack caller=port generation=6 gate=ok src=observed seq=220
 finalize generation=6 gate=ok src=observed seq=222
 prepare constructor=none gate=ok issued_generation=7 issued_capability=7 src=observed seq=223
 mutate gate=ok count=3 src=observed seq=224
-activate caller=port capability=7 generation=7 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=229
+activate caller=port capability=7 generation=7 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=229
 observe authority=7 src=observed via=peek seq=230 assumed=authority
 ack caller=port generation=7 gate=ok src=observed seq=231
 finalize generation=7 gate=ok src=observed seq=232
 prepare constructor=none gate=ok issued_generation=8 issued_capability=8 src=observed seq=233
 mutate gate=ok count=3 src=observed seq=234
-activate caller=port capability=8 generation=8 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=239
+activate caller=port capability=8 generation=8 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=239
 observe authority=8 src=observed via=peek seq=241 assumed=authority
 ack caller=port generation=8 gate=ok src=observed seq=242
 finalize generation=8 gate=ok src=observed seq=243
 prepare constructor=none gate=ok issued_generation=9 issued_capability=9 src=observed seq=244
 mutate gate=ok count=3 src=observed seq=245
-activate caller=port capability=9 generation=9 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=250
+activate caller=port capability=9 generation=9 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=250
 observe authority=9 src=observed via=peek seq=251 assumed=authority
 ack caller=port generation=9 gate=ok src=observed seq=252
 finalize generation=9 gate=ok src=observed seq=253
 prepare constructor=none gate=ok issued_generation=10 issued_capability=10 src=observed seq=254
 mutate gate=ok count=3 src=observed seq=255
-activate caller=port capability=10 generation=10 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=261
+activate caller=port capability=10 generation=10 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=261
 observe authority=10 src=observed via=peek seq=262 assumed=authority
 ack caller=port generation=10 gate=ok src=observed seq=263
 finalize generation=10 gate=ok src=observed seq=264
 prepare constructor=none gate=ok issued_generation=11 issued_capability=11 src=observed seq=265
 mutate gate=ok count=3 src=observed seq=266
-activate caller=port capability=11 generation=11 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=271
+activate caller=port capability=11 generation=11 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=271
 observe authority=11 src=observed via=peek seq=272 assumed=authority
 ack caller=port generation=11 gate=ok src=observed seq=274
 finalize generation=11 gate=ok src=observed seq=275
 prepare constructor=none gate=ok issued_generation=12 issued_capability=12 src=observed seq=276
 mutate gate=ok count=3 src=observed seq=277
-activate caller=port capability=12 generation=12 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=282
+activate caller=port capability=12 generation=12 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=282
 observe authority=12 src=observed via=peek seq=283 assumed=authority
 ack caller=port generation=12 gate=ok src=observed seq=284
 finalize generation=12 gate=ok src=observed seq=285
 prepare constructor=none gate=ok issued_generation=13 issued_capability=13 src=observed seq=286
 mutate gate=ok count=3 src=observed seq=287
-activate caller=port capability=13 generation=13 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=293
+activate caller=port capability=13 generation=13 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=293
 observe authority=13 src=observed via=peek seq=294 assumed=authority
 ack caller=port generation=13 gate=ok src=observed seq=295
 finalize generation=13 gate=ok src=observed seq=296
 prepare constructor=none gate=ok issued_generation=14 issued_capability=14 src=observed seq=297
 mutate gate=ok count=3 src=observed seq=298
-activate caller=port capability=14 generation=14 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=303
+activate caller=port capability=14 generation=14 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=303
 observe authority=14 src=observed via=peek seq=304 assumed=authority
 ack caller=port generation=14 gate=ok src=observed seq=305
 finalize generation=14 gate=ok src=observed seq=306
 prepare constructor=none gate=ok issued_generation=15 issued_capability=15 src=observed seq=307
 mutate gate=ok count=3 src=observed seq=308
-activate caller=port capability=15 generation=15 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=314
+activate caller=port capability=15 generation=15 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=314
 observe authority=15 src=observed via=peek seq=315 assumed=authority
 ack caller=port generation=15 gate=ok src=observed seq=316
 finalize generation=15 gate=ok src=observed seq=317
 prepare constructor=none gate=ok issued_generation=16 issued_capability=16 src=observed seq=318
 mutate gate=ok count=3 src=observed seq=319
-activate caller=port capability=16 generation=16 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=324
+activate caller=port capability=16 generation=16 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=324
 observe authority=16 src=observed via=peek seq=325 assumed=authority
 ack caller=port generation=16 gate=ok src=observed seq=326
 finalize generation=16 gate=ok src=observed seq=327
 prepare constructor=none gate=ok issued_generation=17 issued_capability=17 src=observed seq=328
 mutate gate=ok count=3 src=observed seq=329
-activate caller=port capability=17 generation=17 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=335
+activate caller=port capability=17 generation=17 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=335
 observe authority=17 src=observed via=peek seq=336 assumed=authority
 ack caller=port generation=17 gate=ok src=observed seq=337
 finalize generation=17 gate=ok src=observed seq=338
 prepare constructor=none gate=ok issued_generation=18 issued_capability=18 src=observed seq=339
 mutate gate=ok count=3 src=observed seq=340
-activate caller=port capability=18 generation=18 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=346
+activate caller=port capability=18 generation=18 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=346
 observe authority=18 src=observed via=peek seq=347 assumed=authority
 ack caller=port generation=18 gate=ok src=observed seq=348
 finalize generation=18 gate=ok src=observed seq=349
 prepare constructor=none gate=ok issued_generation=19 issued_capability=19 src=observed seq=350
 mutate gate=ok count=3 src=observed seq=351
-activate caller=port capability=19 generation=19 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=356
+activate caller=port capability=19 generation=19 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=356
 observe authority=19 src=observed via=peek seq=357 assumed=authority
 ack caller=port generation=19 gate=ok src=observed seq=358
 finalize generation=19 gate=ok src=observed seq=359
 prepare constructor=none gate=ok issued_generation=20 issued_capability=20 src=observed seq=360
 mutate gate=ok count=3 src=observed seq=361
-activate caller=port capability=20 generation=20 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=367
+activate caller=port capability=20 generation=20 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=367
 observe authority=20 src=observed via=peek seq=368 assumed=authority
 ack caller=port generation=20 gate=ok src=observed seq=369
 finalize generation=20 gate=ok src=observed seq=370
 prepare constructor=none gate=ok issued_generation=21 issued_capability=21 src=observed seq=371
 mutate gate=ok count=3 src=observed seq=372
-activate caller=port capability=21 generation=21 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=377
+activate caller=port capability=21 generation=21 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=377
 observe authority=21 src=observed via=peek seq=379 assumed=authority
 ack caller=port generation=21 gate=ok src=observed seq=380
 finalize generation=21 gate=ok src=observed seq=381
 prepare constructor=none gate=ok issued_generation=22 issued_capability=22 src=observed seq=382
 mutate gate=ok count=3 src=observed seq=383
-activate caller=port capability=22 generation=22 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=388
+activate caller=port capability=22 generation=22 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=388
 observe authority=22 src=observed via=peek seq=389 assumed=authority
 ack caller=port generation=22 gate=ok src=observed seq=390
 finalize generation=22 gate=ok src=observed seq=391
 prepare constructor=none gate=ok issued_generation=23 issued_capability=23 src=observed seq=392
 mutate gate=ok count=3 src=observed seq=393
-activate caller=port capability=23 generation=23 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=399
+activate caller=port capability=23 generation=23 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=399
 observe authority=23 src=observed via=peek seq=400 assumed=authority
 ack caller=port generation=23 gate=ok src=observed seq=401
 finalize generation=23 gate=ok src=observed seq=402
 prepare constructor=none gate=ok issued_generation=24 issued_capability=24 src=observed seq=403
 mutate gate=ok count=3 src=observed seq=404
-activate caller=port capability=24 generation=24 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=409
+activate caller=port capability=24 generation=24 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=409
 observe authority=24 src=observed via=peek seq=410 assumed=authority
 ack caller=port generation=24 gate=ok src=observed seq=412
 finalize generation=24 gate=ok src=observed seq=413
 prepare constructor=none gate=ok issued_generation=25 issued_capability=25 src=observed seq=414
 mutate gate=ok count=3 src=observed seq=415
-activate caller=port capability=25 generation=25 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=420
+activate caller=port capability=25 generation=25 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=420
 observe authority=25 src=observed via=peek seq=421 assumed=authority
 ack caller=port generation=25 gate=ok src=observed seq=422
 finalize generation=25 gate=ok src=observed seq=423
 prepare constructor=none gate=ok issued_generation=26 issued_capability=26 src=observed seq=424
 mutate gate=ok count=3 src=observed seq=425
-activate caller=port capability=26 generation=26 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=430
+activate caller=port capability=26 generation=26 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=430
 observe authority=26 src=observed via=peek seq=432 assumed=authority
 ack caller=port generation=26 gate=ok src=observed seq=433
 finalize generation=26 gate=ok src=observed seq=434
 prepare constructor=none gate=ok issued_generation=27 issued_capability=27 src=observed seq=435
 mutate gate=ok count=3 src=observed seq=436
-activate caller=port capability=27 generation=27 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=441
+activate caller=port capability=27 generation=27 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=441
 observe authority=27 src=observed via=peek seq=442 assumed=authority
 ack caller=port generation=27 gate=ok src=observed seq=443
 finalize generation=27 gate=ok src=observed seq=444
 prepare constructor=none gate=ok issued_generation=28 issued_capability=28 src=observed seq=445
 mutate gate=ok count=3 src=observed seq=446
-activate caller=port capability=28 generation=28 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=452
+activate caller=port capability=28 generation=28 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=452
 observe authority=28 src=observed via=peek seq=453 assumed=authority
 ack caller=port generation=28 gate=ok src=observed seq=454
 finalize generation=28 gate=ok src=observed seq=455
 prepare constructor=none gate=ok issued_generation=29 issued_capability=29 src=observed seq=456
 mutate gate=ok count=3 src=observed seq=457
-activate caller=port capability=29 generation=29 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=462
+activate caller=port capability=29 generation=29 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=462
 observe authority=29 src=observed via=peek seq=463 assumed=authority
 ack caller=port generation=29 gate=ok src=observed seq=464
 finalize generation=29 gate=ok src=observed seq=466
 prepare constructor=none gate=ok issued_generation=30 issued_capability=30 src=observed seq=467
 mutate gate=ok count=3 src=observed seq=468
-activate caller=port capability=30 generation=30 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=473
+activate caller=port capability=30 generation=30 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=473
 observe authority=30 src=observed via=peek seq=474 assumed=authority
 ack caller=port generation=30 gate=ok src=observed seq=475
 finalize generation=30 gate=ok src=observed seq=476
 prepare constructor=none gate=ok issued_generation=31 issued_capability=31 src=observed seq=477
 mutate gate=ok count=3 src=observed seq=478
-activate caller=port capability=31 generation=31 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=484
+activate caller=port capability=31 generation=31 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=484
 mutate gate=refused reason=bad_state detail=2 src=observed seq=485  # poke refused
 deadline src=inferred via=mutation-accepted seq=486  # host elapsed 9802 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=486
 mutate gate=ok count=1 src=observed seq=486
 prepare constructor=none gate=ok issued_generation=32 issued_capability=32 src=observed seq=488
 mutate gate=ok count=3 src=observed seq=489
-activate caller=port capability=32 generation=32 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=494
+activate caller=port capability=32 generation=32 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=494
 mutate gate=refused reason=bad_state detail=2 src=observed seq=495  # poke refused
 deadline src=inferred via=mutation-accepted seq=496  # host elapsed 8157 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=496
 mutate gate=ok count=1 src=observed seq=496
 prepare constructor=none gate=ok issued_generation=33 issued_capability=33 src=observed seq=498
 mutate gate=ok count=3 src=observed seq=500
-activate caller=port capability=33 generation=33 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=505
+activate caller=port capability=33 generation=33 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=505
 mutate gate=refused reason=bad_state detail=2 src=observed seq=506  # poke refused
 deadline src=inferred via=mutation-accepted seq=507  # host elapsed 8120 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=507
 mutate gate=ok count=1 src=observed seq=507
 prepare constructor=none gate=ok issued_generation=34 issued_capability=34 src=observed seq=509
 mutate gate=ok count=3 src=observed seq=510
-activate caller=port capability=34 generation=34 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=515
+activate caller=port capability=34 generation=34 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=515
 mutate gate=refused reason=bad_state detail=2 src=observed seq=517  # poke refused
 deadline src=inferred via=mutation-accepted seq=518  # host elapsed 7156 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=518
 mutate gate=ok count=1 src=observed seq=518
 prepare constructor=none gate=ok issued_generation=35 issued_capability=35 src=observed seq=520
 mutate gate=ok count=3 src=observed seq=521
-activate caller=port capability=35 generation=35 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=526
+activate caller=port capability=35 generation=35 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=526
 mutate gate=refused reason=bad_state detail=2 src=observed seq=527  # poke refused
 deadline src=inferred via=mutation-accepted seq=528  # host elapsed 7943 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=528
 mutate gate=ok count=1 src=observed seq=528
 prepare constructor=none gate=ok issued_generation=36 issued_capability=36 src=observed seq=530
 mutate gate=ok count=3 src=observed seq=531
-activate caller=port capability=36 generation=36 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=537
+activate caller=port capability=36 generation=36 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=537
 mutate gate=refused reason=bad_state detail=2 src=observed seq=538  # poke refused
 deadline src=inferred via=mutation-accepted seq=539  # host elapsed 8350 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=539
 mutate gate=ok count=1 src=observed seq=539
 prepare constructor=none gate=ok issued_generation=37 issued_capability=37 src=observed seq=541
 mutate gate=ok count=3 src=observed seq=542
-activate caller=port capability=37 generation=37 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=547
+activate caller=port capability=37 generation=37 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=547
 mutate gate=refused reason=bad_state detail=2 src=observed seq=548  # poke refused
 deadline src=inferred via=mutation-accepted seq=549  # host elapsed 10370 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=549
 mutate gate=ok count=1 src=observed seq=549
 prepare constructor=none gate=ok issued_generation=38 issued_capability=38 src=observed seq=552
 mutate gate=ok count=3 src=observed seq=553
-activate caller=port capability=38 generation=38 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=558
+activate caller=port capability=38 generation=38 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=558
 mutate gate=refused reason=bad_state detail=2 src=observed seq=559  # poke refused
 deadline src=inferred via=mutation-accepted seq=560  # host elapsed 11672 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=560
 mutate gate=ok count=1 src=observed seq=560
 prepare constructor=none gate=ok issued_generation=39 issued_capability=39 src=observed seq=562
 mutate gate=ok count=3 src=observed seq=563
-activate caller=port capability=39 generation=39 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=569
+activate caller=port capability=39 generation=39 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=569
 mutate gate=refused reason=bad_state detail=2 src=observed seq=570  # poke refused
 deadline src=inferred via=mutation-accepted seq=571  # host elapsed 7903 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=571
 mutate gate=ok count=1 src=observed seq=571
 prepare constructor=none gate=ok issued_generation=40 issued_capability=40 src=observed seq=573
 mutate gate=ok count=3 src=observed seq=574
-activate caller=port capability=40 generation=40 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=579
+activate caller=port capability=40 generation=40 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=579
 mutate gate=refused reason=bad_state detail=2 src=observed seq=580  # poke refused
 deadline src=inferred via=mutation-accepted seq=581  # host elapsed 9703 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=581
 mutate gate=ok count=1 src=observed seq=581
 prepare constructor=none gate=ok issued_generation=41 issued_capability=41 src=observed seq=584
 mutate gate=ok count=3 src=observed seq=585
-activate caller=port capability=41 generation=41 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=590
+activate caller=port capability=41 generation=41 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=590
 mutate gate=refused reason=bad_state detail=2 src=observed seq=591  # poke refused
 deadline src=inferred via=mutation-accepted seq=592  # host elapsed 6890 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=592
 mutate gate=ok count=1 src=observed seq=592
 prepare constructor=none gate=ok issued_generation=42 issued_capability=42 src=observed seq=594
 mutate gate=ok count=3 src=observed seq=595
-activate caller=port capability=42 generation=42 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=600
+activate caller=port capability=42 generation=42 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=600
 deadline src=inferred via=mutation-accepted seq=602  # host elapsed 5647 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=602
 mutate gate=ok count=1 src=observed seq=602
 prepare constructor=none gate=ok issued_generation=43 issued_capability=43 src=observed seq=604
 mutate gate=ok count=3 src=observed seq=605
-activate caller=port capability=43 generation=43 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=610
+activate caller=port capability=43 generation=43 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=610
 mutate gate=refused reason=bad_state detail=2 src=observed seq=611  # poke refused
 deadline src=inferred via=mutation-accepted seq=612  # host elapsed 8752 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=612
 mutate gate=ok count=1 src=observed seq=612
 prepare constructor=none gate=ok issued_generation=44 issued_capability=44 src=observed seq=614
 mutate gate=ok count=3 src=observed seq=615
-activate caller=port capability=44 generation=44 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=621
+activate caller=port capability=44 generation=44 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=621
 mutate gate=refused reason=bad_state detail=2 src=observed seq=622  # poke refused
 deadline src=inferred via=mutation-accepted seq=623  # host elapsed 8118 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=623
 mutate gate=ok count=1 src=observed seq=623
 prepare constructor=none gate=ok issued_generation=45 issued_capability=45 src=observed seq=625
 mutate gate=ok count=3 src=observed seq=626
-activate caller=port capability=45 generation=45 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=631
+activate caller=port capability=45 generation=45 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=631
 mutate gate=refused reason=bad_state detail=2 src=observed seq=632  # poke refused
 deadline src=inferred via=mutation-accepted seq=633  # host elapsed 7142 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=633
 mutate gate=ok count=1 src=observed seq=633
 prepare constructor=none gate=ok issued_generation=46 issued_capability=46 src=observed seq=635
 mutate gate=ok count=3 src=observed seq=637
-activate caller=port capability=46 generation=46 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=642
+activate caller=port capability=46 generation=46 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=642
 mutate gate=refused reason=bad_state detail=2 src=observed seq=643  # poke refused
 deadline src=inferred via=mutation-accepted seq=644  # host elapsed 8497 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=644
 mutate gate=ok count=1 src=observed seq=644
 prepare constructor=none gate=ok issued_generation=47 issued_capability=47 src=observed seq=646
 mutate gate=ok count=3 src=observed seq=647
-activate caller=port capability=47 generation=47 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=653
+activate caller=port capability=47 generation=47 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=653
 deadline src=inferred via=mutation-accepted seq=654  # host elapsed 5643 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=654
 mutate gate=ok count=1 src=observed seq=654
 prepare constructor=none gate=ok issued_generation=48 issued_capability=48 src=observed seq=656
 mutate gate=ok count=3 src=observed seq=657
-activate caller=port capability=48 generation=48 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=662
+activate caller=port capability=48 generation=48 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=662
 deadline src=inferred via=mutation-accepted seq=664  # host elapsed 6045 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=664
 mutate gate=ok count=1 src=observed seq=664
 prepare constructor=none gate=ok issued_generation=49 issued_capability=49 src=observed seq=666
 mutate gate=ok count=3 src=observed seq=667
-activate caller=port capability=49 generation=49 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=672
+activate caller=port capability=49 generation=49 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=672
 mutate gate=refused reason=bad_state detail=2 src=observed seq=673  # poke refused
 deadline src=inferred via=mutation-accepted seq=674  # host elapsed 9907 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=674
 mutate gate=ok count=1 src=observed seq=674
 prepare constructor=none gate=ok issued_generation=50 issued_capability=50 src=observed seq=677
 mutate gate=ok count=3 src=observed seq=678
-activate caller=port capability=50 generation=50 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=683
+activate caller=port capability=50 generation=50 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=683
 deadline src=inferred via=mutation-accepted seq=684  # host elapsed 5661 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=684
 mutate gate=ok count=1 src=observed seq=684
 prepare constructor=none gate=ok issued_generation=51 issued_capability=51 src=observed seq=686
 mutate gate=ok count=3 src=observed seq=687
-activate caller=port capability=51 generation=51 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=693
+activate caller=port capability=51 generation=51 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=693
 mutate gate=refused reason=bad_state detail=2 src=observed seq=694  # poke refused
 deadline src=inferred via=mutation-accepted seq=695  # host elapsed 8291 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=695
 mutate gate=ok count=1 src=observed seq=695
 prepare constructor=none gate=ok issued_generation=52 issued_capability=52 src=observed seq=697
 mutate gate=ok count=3 src=observed seq=698
-activate caller=port capability=52 generation=52 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=704
+activate caller=port capability=52 generation=52 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=704
 mutate gate=refused reason=bad_state detail=2 src=observed seq=705  # poke refused
 deadline src=inferred via=mutation-accepted seq=706  # host elapsed 9940 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=706
 mutate gate=ok count=1 src=observed seq=706
 prepare constructor=none gate=ok issued_generation=53 issued_capability=53 src=observed seq=708
 mutate gate=ok count=3 src=observed seq=709
-activate caller=port capability=53 generation=53 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=714
+activate caller=port capability=53 generation=53 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=714
 mutate gate=refused reason=bad_state detail=2 src=observed seq=716  # poke refused
 deadline src=inferred via=mutation-accepted seq=717  # host elapsed 8735 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=717
 mutate gate=ok count=1 src=observed seq=717
 prepare constructor=none gate=ok issued_generation=54 issued_capability=54 src=observed seq=719
 mutate gate=ok count=3 src=observed seq=720
-activate caller=port capability=54 generation=54 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=725
+activate caller=port capability=54 generation=54 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=725
 mutate gate=refused reason=bad_state detail=2 src=observed seq=726  # poke refused
 deadline src=inferred via=mutation-accepted seq=727  # host elapsed 8141 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=727
 mutate gate=ok count=1 src=observed seq=727
 prepare constructor=none gate=ok issued_generation=55 issued_capability=55 src=observed seq=729
 mutate gate=ok count=3 src=observed seq=730
-activate caller=port capability=55 generation=55 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=736
+activate caller=port capability=55 generation=55 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=736
 deadline src=inferred via=mutation-accepted seq=737  # host elapsed 5185 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=737
 mutate gate=ok count=1 src=observed seq=737
 prepare constructor=none gate=ok issued_generation=56 issued_capability=56 src=observed seq=739
 mutate gate=ok count=3 src=observed seq=740
-activate caller=port capability=56 generation=56 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=746
+activate caller=port capability=56 generation=56 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=746
 mutate gate=refused reason=bad_state detail=2 src=observed seq=747  # poke refused
 deadline src=inferred via=mutation-accepted seq=748  # host elapsed 9553 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=748
 mutate gate=ok count=1 src=observed seq=748
 prepare constructor=none gate=ok issued_generation=57 issued_capability=57 src=observed seq=750
 mutate gate=ok count=3 src=observed seq=751
-activate caller=port capability=57 generation=57 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=756
+activate caller=port capability=57 generation=57 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=756
 deadline src=inferred via=mutation-accepted seq=757  # host elapsed 6133 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=757
 mutate gate=ok count=1 src=observed seq=757
 prepare constructor=none gate=ok issued_generation=58 issued_capability=58 src=observed seq=760
 mutate gate=ok count=3 src=observed seq=761
-activate caller=port capability=58 generation=58 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=766
+activate caller=port capability=58 generation=58 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=766
 mutate gate=refused reason=bad_state detail=2 src=observed seq=767  # poke refused
 deadline src=inferred via=mutation-accepted seq=768  # host elapsed 6664 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=768
 mutate gate=ok count=1 src=observed seq=768
 prepare constructor=none gate=ok issued_generation=59 issued_capability=59 src=observed seq=770
 mutate gate=ok count=3 src=observed seq=771
-activate caller=port capability=59 generation=59 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=777
+activate caller=port capability=59 generation=59 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=777
 mutate gate=refused reason=bad_state detail=2 src=observed seq=778  # poke refused
 deadline src=inferred via=mutation-accepted seq=779  # host elapsed 8134 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=779
 mutate gate=ok count=1 src=observed seq=779
 prepare constructor=none gate=ok issued_generation=60 issued_capability=60 src=observed seq=781
 mutate gate=ok count=3 src=observed seq=782
-activate caller=port capability=60 generation=60 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=787
+activate caller=port capability=60 generation=60 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=787
 mutate gate=refused reason=bad_state detail=2 src=observed seq=789  # poke refused
 deadline src=inferred via=mutation-accepted seq=790  # host elapsed 6627 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=790
 mutate gate=ok count=1 src=observed seq=790
 prepare constructor=none gate=ok issued_generation=61 issued_capability=61 src=observed seq=792
 mutate gate=ok count=3 src=observed seq=793
-activate caller=port capability=61 generation=61 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=798
+activate caller=port capability=61 generation=61 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=798
 mutate gate=refused reason=bad_state detail=2 src=observed seq=799  # poke refused
 deadline src=inferred via=mutation-accepted seq=800  # host elapsed 9684 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=800
 mutate gate=ok count=1 src=observed seq=800
 prepare constructor=none gate=ok issued_generation=62 issued_capability=62 src=observed seq=802
 mutate gate=ok count=3 src=observed seq=803
-activate caller=port capability=62 generation=62 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=809
+activate caller=port capability=62 generation=62 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=809
 mutate gate=refused reason=bad_state detail=2 src=observed seq=810  # poke refused
 deadline src=inferred via=mutation-accepted seq=811  # host elapsed 8165 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=811
 mutate gate=ok count=1 src=observed seq=811
 prepare constructor=none gate=ok issued_generation=63 issued_capability=63 src=observed seq=813
 mutate gate=ok count=3 src=observed seq=814
-activate caller=port capability=63 generation=63 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=819
+activate caller=port capability=63 generation=63 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=819
 mutate gate=refused reason=bad_state detail=2 src=observed seq=820  # poke refused
 deadline src=inferred via=mutation-accepted seq=822  # host elapsed 8793 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=822
 mutate gate=ok count=1 src=observed seq=822
 prepare constructor=none gate=ok issued_generation=64 issued_capability=64 src=observed seq=824
 mutate gate=ok count=3 src=observed seq=825
-activate caller=port capability=64 generation=64 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=830
+activate caller=port capability=64 generation=64 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=830
 deadline src=inferred via=mutation-accepted seq=831  # host elapsed 5296 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=831
 mutate gate=ok count=1 src=observed seq=831
 prepare constructor=none gate=ok issued_generation=65 issued_capability=65 src=observed seq=833
 mutate gate=ok count=3 src=observed seq=834
-activate caller=port capability=65 generation=65 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=840
+activate caller=port capability=65 generation=65 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=840
 mutate gate=refused reason=bad_state detail=2 src=observed seq=841  # poke refused
 deadline src=inferred via=mutation-accepted seq=842  # host elapsed 7671 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=842
 mutate gate=ok count=1 src=observed seq=842
 prepare constructor=none gate=ok issued_generation=66 issued_capability=66 src=observed seq=844
 mutate gate=ok count=3 src=observed seq=845
-activate caller=port capability=66 generation=66 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=850
+activate caller=port capability=66 generation=66 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=850
 mutate gate=refused reason=bad_state detail=2 src=observed seq=851  # poke refused
 deadline src=inferred via=mutation-accepted seq=852  # host elapsed 7323 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=852
 mutate gate=ok count=1 src=observed seq=852
 prepare constructor=none gate=ok issued_generation=67 issued_capability=67 src=observed seq=854
 mutate gate=ok count=3 src=observed seq=855
-activate caller=port capability=67 generation=67 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=861
+activate caller=port capability=67 generation=67 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=861
 mutate gate=refused reason=bad_state detail=2 src=observed seq=862  # poke refused
 deadline src=inferred via=mutation-accepted seq=863  # host elapsed 7905 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=863
 mutate gate=ok count=1 src=observed seq=863
 prepare constructor=none gate=ok issued_generation=68 issued_capability=68 src=observed seq=865
 mutate gate=ok count=3 src=observed seq=866
-activate caller=port capability=68 generation=68 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=871
+activate caller=port capability=68 generation=68 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=871
 mutate gate=refused reason=bad_state detail=2 src=observed seq=873  # poke refused
 deadline src=inferred via=mutation-accepted seq=874  # host elapsed 9089 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=874
 mutate gate=ok count=1 src=observed seq=874
 prepare constructor=none gate=ok issued_generation=69 issued_capability=69 src=observed seq=876
 mutate gate=ok count=3 src=observed seq=877
-activate caller=port capability=69 generation=69 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=882
+activate caller=port capability=69 generation=69 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=882
 mutate gate=refused reason=bad_state detail=2 src=observed seq=883  # poke refused
 deadline src=inferred via=mutation-accepted seq=884  # host elapsed 7280 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=884
 mutate gate=ok count=1 src=observed seq=884
 prepare constructor=none gate=ok issued_generation=70 issued_capability=70 src=observed seq=886
 mutate gate=ok count=3 src=observed seq=887
-activate caller=port capability=70 generation=70 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=893
+activate caller=port capability=70 generation=70 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=893
 mutate gate=refused reason=bad_state detail=2 src=observed seq=894  # poke refused
 deadline src=inferred via=mutation-accepted seq=895  # host elapsed 7201 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=895
 mutate gate=ok count=1 src=observed seq=895
 prepare constructor=none gate=ok issued_generation=71 issued_capability=71 src=observed seq=897
 mutate gate=ok count=3 src=observed seq=898
-activate caller=port capability=71 generation=71 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=903
+activate caller=port capability=71 generation=71 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=903
 mutate gate=refused reason=bad_state detail=2 src=observed seq=905  # poke refused
 deadline src=inferred via=mutation-accepted seq=906  # host elapsed 7660 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=906
 mutate gate=ok count=1 src=observed seq=906
 prepare constructor=none gate=ok issued_generation=72 issued_capability=72 src=observed seq=908
 mutate gate=ok count=3 src=observed seq=909
-activate caller=port capability=72 generation=72 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=914
+activate caller=port capability=72 generation=72 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=914
 mutate gate=refused reason=bad_state detail=2 src=observed seq=915  # poke refused
 deadline src=inferred via=mutation-accepted seq=916  # host elapsed 7972 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=916
 mutate gate=ok count=1 src=observed seq=916
 prepare constructor=none gate=ok issued_generation=73 issued_capability=73 src=observed seq=918
 mutate gate=ok count=3 src=observed seq=919
-activate caller=port capability=73 generation=73 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=925
+activate caller=port capability=73 generation=73 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=925
 mutate gate=refused reason=bad_state detail=2 src=observed seq=926  # poke refused
 deadline src=inferred via=mutation-accepted seq=927  # host elapsed 8531 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=927
 mutate gate=ok count=1 src=observed seq=927
 prepare constructor=none gate=ok issued_generation=74 issued_capability=74 src=observed seq=929
 mutate gate=ok count=3 src=observed seq=930
-activate caller=port capability=74 generation=74 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=935
+activate caller=port capability=74 generation=74 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=935
 deadline src=inferred via=mutation-accepted seq=936  # host elapsed 5142 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=936
 mutate gate=ok count=1 src=observed seq=936
 prepare constructor=none gate=ok issued_generation=75 issued_capability=75 src=observed seq=939
 mutate gate=ok count=3 src=observed seq=940
-activate caller=port capability=75 generation=75 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=945
+activate caller=port capability=75 generation=75 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=945
 mutate gate=refused reason=bad_state detail=2 src=observed seq=946  # poke refused
 deadline src=inferred via=mutation-accepted seq=947  # host elapsed 8510 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=947
 mutate gate=ok count=1 src=observed seq=947
 prepare constructor=none gate=ok issued_generation=76 issued_capability=76 src=observed seq=949
 mutate gate=ok count=3 src=observed seq=950
-activate caller=port capability=76 generation=76 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=955
+activate caller=port capability=76 generation=76 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=955
 mutate gate=refused reason=bad_state detail=2 src=observed seq=957  # poke refused
 deadline src=inferred via=mutation-accepted seq=958  # host elapsed 7400 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=958
 mutate gate=ok count=1 src=observed seq=958
 prepare constructor=none gate=ok issued_generation=77 issued_capability=77 src=observed seq=960
 mutate gate=ok count=3 src=observed seq=961
-activate caller=port capability=77 generation=77 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=966
+activate caller=port capability=77 generation=77 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=966
 mutate gate=refused reason=bad_state detail=2 src=observed seq=967  # poke refused
 deadline src=inferred via=mutation-accepted seq=968  # host elapsed 7165 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=968
 mutate gate=ok count=1 src=observed seq=968
 prepare constructor=none gate=ok issued_generation=78 issued_capability=78 src=observed seq=970
 mutate gate=ok count=3 src=observed seq=971
-activate caller=port capability=78 generation=78 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=977
+activate caller=port capability=78 generation=78 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=977
 mutate gate=refused reason=bad_state detail=2 src=observed seq=978  # poke refused
 deadline src=inferred via=mutation-accepted seq=979  # host elapsed 7039 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=979
 mutate gate=ok count=1 src=observed seq=979
 prepare constructor=none gate=ok issued_generation=79 issued_capability=79 src=observed seq=981
 mutate gate=ok count=3 src=observed seq=982
-activate caller=port capability=79 generation=79 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=987
+activate caller=port capability=79 generation=79 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=987
 mutate gate=refused reason=bad_state detail=2 src=observed seq=988  # poke refused
 deadline src=inferred via=mutation-accepted seq=989  # host elapsed 7782 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=989
 mutate gate=ok count=1 src=observed seq=989
 prepare constructor=none gate=ok issued_generation=80 issued_capability=80 src=observed seq=992
 mutate gate=ok count=3 src=observed seq=993
-activate caller=port capability=80 generation=80 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=998
+activate caller=port capability=80 generation=80 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=998
 mutate gate=refused reason=bad_state detail=2 src=observed seq=999  # poke refused
 deadline src=inferred via=mutation-accepted seq=1000  # host elapsed 8784 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=1000
 mutate gate=ok count=1 src=observed seq=1000
 prepare constructor=none gate=ok issued_generation=81 issued_capability=81 src=observed seq=1002
 mutate gate=ok count=3 src=observed seq=1003
-activate caller=port capability=81 generation=81 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1009
+activate caller=port capability=81 generation=81 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1009
 mutate gate=refused reason=bad_state detail=2 src=observed seq=1010  # poke refused
 deadline src=inferred via=mutation-accepted seq=1011  # host elapsed 8227 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=1011
 mutate gate=ok count=1 src=observed seq=1011
 prepare constructor=none gate=ok issued_generation=82 issued_capability=82 src=observed seq=1013
 mutate gate=ok count=3 src=observed seq=1014
-activate caller=port capability=82 generation=82 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1019
+activate caller=port capability=82 generation=82 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1019
 mutate gate=refused reason=bad_state detail=2 src=observed seq=1021  # poke refused
 deadline src=inferred via=mutation-accepted seq=1022  # host elapsed 7355 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=1022
 mutate gate=ok count=1 src=observed seq=1022
 prepare constructor=none gate=ok issued_generation=83 issued_capability=83 src=observed seq=1024
 mutate gate=ok count=3 src=observed seq=1025
-activate caller=port capability=83 generation=83 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1030
+activate caller=port capability=83 generation=83 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1030
 mutate gate=refused reason=bad_state detail=2 src=observed seq=1031  # poke refused
 deadline src=inferred via=mutation-accepted seq=1032  # host elapsed 8029 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=1032
 mutate gate=ok count=1 src=observed seq=1032
 prepare constructor=none gate=ok issued_generation=84 issued_capability=84 src=observed seq=1034
 mutate gate=ok count=3 src=observed seq=1035
-activate caller=port capability=84 generation=84 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1041
+activate caller=port capability=84 generation=84 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1041
 mutate gate=refused reason=bad_state detail=2 src=observed seq=1042  # poke refused
 deadline src=inferred via=mutation-accepted seq=1043  # host elapsed 7846 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=1043
 mutate gate=ok count=1 src=observed seq=1043
 prepare constructor=none gate=ok issued_generation=85 issued_capability=85 src=observed seq=1045
 mutate gate=ok count=3 src=observed seq=1046
-activate caller=port capability=85 generation=85 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1051
+activate caller=port capability=85 generation=85 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1051
 mutate gate=refused reason=bad_state detail=2 src=observed seq=1052  # poke refused
 deadline src=inferred via=mutation-accepted seq=1053  # host elapsed 10189 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=1053
 mutate gate=ok count=1 src=observed seq=1053
 prepare constructor=none gate=ok issued_generation=86 issued_capability=86 src=observed seq=1056
 mutate gate=ok count=3 src=observed seq=1057
-activate caller=port capability=86 generation=86 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1062
+activate caller=port capability=86 generation=86 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1062
 mutate gate=refused reason=bad_state detail=2 src=observed seq=1063  # poke refused
 deadline src=inferred via=mutation-accepted seq=1064  # host elapsed 8697 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=1064
 mutate gate=ok count=1 src=observed seq=1064
 prepare constructor=none gate=ok issued_generation=87 issued_capability=87 src=observed seq=1066
 mutate gate=ok count=3 src=observed seq=1067
-activate caller=port capability=87 generation=87 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1073
+activate caller=port capability=87 generation=87 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1073
 mutate gate=refused reason=bad_state detail=2 src=observed seq=1074  # poke refused
 deadline src=inferred via=mutation-accepted seq=1075  # host elapsed 8223 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=1075
 mutate gate=ok count=1 src=observed seq=1075
 prepare constructor=none gate=ok issued_generation=88 issued_capability=88 src=observed seq=1077
 mutate gate=ok count=3 src=observed seq=1078
-activate caller=port capability=88 generation=88 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1083
+activate caller=port capability=88 generation=88 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1083
 mutate gate=refused reason=bad_state detail=2 src=observed seq=1084  # poke refused
 deadline src=inferred via=mutation-accepted seq=1085  # host elapsed 8281 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=1085
 mutate gate=ok count=1 src=observed seq=1085
 prepare constructor=none gate=ok issued_generation=89 issued_capability=89 src=observed seq=1088
 mutate gate=ok count=3 src=observed seq=1089
-activate caller=port capability=89 generation=89 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1094
+activate caller=port capability=89 generation=89 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1094
 mutate gate=refused reason=bad_state detail=2 src=observed seq=1095  # poke refused
 deadline src=inferred via=mutation-accepted seq=1096  # host elapsed 10880 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=1096
 mutate gate=ok count=1 src=observed seq=1096
 prepare constructor=none gate=ok issued_generation=90 issued_capability=90 src=observed seq=1098
 mutate gate=ok count=3 src=observed seq=1099
-activate caller=port capability=90 generation=90 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1105
+activate caller=port capability=90 generation=90 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1105
 mutate gate=refused reason=bad_state detail=2 src=observed seq=1106  # poke refused
 deadline src=inferred via=mutation-accepted seq=1107  # host elapsed 6189 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=1107
 mutate gate=ok count=1 src=observed seq=1107
 prepare constructor=none gate=ok issued_generation=91 issued_capability=91 src=observed seq=1109
 mutate gate=ok count=3 src=observed seq=1110
-activate caller=port capability=91 generation=91 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1115
+activate caller=port capability=91 generation=91 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1115
 mutate gate=refused reason=bad_state detail=2 src=observed seq=1116  # poke refused
 deadline src=inferred via=mutation-accepted seq=1117  # host elapsed 7876 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=1117
 mutate gate=ok count=1 src=observed seq=1117
 prepare constructor=none gate=ok issued_generation=92 issued_capability=92 src=observed seq=1119
 mutate gate=ok count=3 src=observed seq=1120
-activate caller=port capability=92 generation=92 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1126
+activate caller=port capability=92 generation=92 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1126
 mutate gate=refused reason=bad_state detail=2 src=observed seq=1127  # poke refused
 deadline src=inferred via=mutation-accepted seq=1128  # host elapsed 9048 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=1128
 mutate gate=ok count=1 src=observed seq=1128
 prepare constructor=none gate=ok issued_generation=93 issued_capability=93 src=observed seq=1130
 mutate gate=ok count=3 src=observed seq=1131
-activate caller=port capability=93 generation=93 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1137
+activate caller=port capability=93 generation=93 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1137
 mutate gate=refused reason=bad_state detail=2 src=observed seq=1138  # poke refused
 deadline src=inferred via=mutation-accepted seq=1139  # host elapsed 10317 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=1139
 mutate gate=ok count=1 src=observed seq=1139
 prepare constructor=none gate=ok issued_generation=94 issued_capability=94 src=observed seq=1141
 mutate gate=ok count=3 src=observed seq=1142
-activate caller=port capability=94 generation=94 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1147
+activate caller=port capability=94 generation=94 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1147
 mutate gate=refused reason=bad_state detail=2 src=observed seq=1149  # poke refused
 deadline src=inferred via=mutation-accepted seq=1150  # host elapsed 11052 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=1150
 mutate gate=ok count=1 src=observed seq=1150
 prepare constructor=none gate=ok issued_generation=95 issued_capability=95 src=observed seq=1152
 mutate gate=ok count=3 src=observed seq=1153
-activate caller=port capability=95 generation=95 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1158
+activate caller=port capability=95 generation=95 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1158
 mutate gate=refused reason=bad_state detail=2 src=observed seq=1159  # poke refused
 deadline src=inferred via=mutation-accepted seq=1161  # host elapsed 10188 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=1161
 mutate gate=ok count=1 src=observed seq=1161
 prepare constructor=none gate=ok issued_generation=96 issued_capability=96 src=observed seq=1163
 mutate gate=ok count=3 src=observed seq=1164
-activate caller=port capability=96 generation=96 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1169
+activate caller=port capability=96 generation=96 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1169
 mutate gate=refused reason=bad_state detail=2 src=observed seq=1170  # poke refused
 deadline src=inferred via=mutation-accepted seq=1171  # host elapsed 9585 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=1171
 mutate gate=ok count=1 src=observed seq=1171
 prepare constructor=none gate=ok issued_generation=97 issued_capability=97 src=observed seq=1173
 mutate gate=ok count=3 src=observed seq=1174
-activate caller=port capability=97 generation=97 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1180
+activate caller=port capability=97 generation=97 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1180
 mutate gate=refused reason=bad_state detail=2 src=observed seq=1181  # poke refused
 deadline src=inferred via=mutation-accepted seq=1182  # host elapsed 8360 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=1182
 mutate gate=ok count=1 src=observed seq=1182
 prepare constructor=none gate=ok issued_generation=98 issued_capability=98 src=observed seq=1184
 mutate gate=ok count=3 src=observed seq=1185
-activate caller=port capability=98 generation=98 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1190
+activate caller=port capability=98 generation=98 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1190
 mutate gate=refused reason=bad_state detail=2 src=observed seq=1192  # poke refused
 deadline src=inferred via=mutation-accepted seq=1193  # host elapsed 7559 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=1193
 mutate gate=ok count=1 src=observed seq=1193
 prepare constructor=none gate=ok issued_generation=99 issued_capability=99 src=observed seq=1195
 mutate gate=ok count=3 src=observed seq=1196
-activate caller=port capability=99 generation=99 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1201
+activate caller=port capability=99 generation=99 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1201
 mutate gate=refused reason=bad_state detail=2 src=observed seq=1202  # poke refused
 deadline src=inferred via=mutation-accepted seq=1203  # host elapsed 8706 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=1203
 mutate gate=ok count=1 src=observed seq=1203
 prepare constructor=none gate=ok issued_generation=100 issued_capability=100 src=observed seq=1205
 mutate gate=ok count=3 src=observed seq=1206
-activate caller=port capability=100 generation=100 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1212
+activate caller=port capability=100 generation=100 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1212
 mutate gate=refused reason=bad_state detail=2 src=observed seq=1213  # poke refused
 deadline src=inferred via=mutation-accepted seq=1214  # host elapsed 9565 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=1214
 mutate gate=ok count=1 src=observed seq=1214
 prepare constructor=none gate=ok issued_generation=101 issued_capability=101 src=observed seq=1216
 mutate gate=ok count=3 src=observed seq=1217
-activate caller=port capability=101 generation=101 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1223
+activate caller=port capability=101 generation=101 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1223
 mutate gate=refused reason=bad_state detail=2 src=observed seq=1224  # poke refused
 deadline src=inferred via=mutation-accepted seq=1225  # host elapsed 7541 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=1225
 mutate gate=ok count=1 src=observed seq=1225
 prepare constructor=none gate=ok issued_generation=102 issued_capability=102 src=observed seq=1227
 mutate gate=ok count=3 src=observed seq=1228
-activate caller=port capability=102 generation=102 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1233
+activate caller=port capability=102 generation=102 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1233
 mutate gate=refused reason=bad_state detail=2 src=observed seq=1234  # poke refused
 deadline src=inferred via=mutation-accepted seq=1235  # host elapsed 9436 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=1235
 mutate gate=ok count=1 src=observed seq=1235
 prepare constructor=none gate=ok issued_generation=103 issued_capability=103 src=observed seq=1238
 mutate gate=ok count=3 src=observed seq=1239
-activate caller=port capability=103 generation=103 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1244
+activate caller=port capability=103 generation=103 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1244
 mutate gate=refused reason=bad_state detail=2 src=observed seq=1245  # poke refused
 deadline src=inferred via=mutation-accepted seq=1246  # host elapsed 7506 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=1246
 mutate gate=ok count=1 src=observed seq=1246
 prepare constructor=none gate=ok issued_generation=104 issued_capability=104 src=observed seq=1248
 mutate gate=ok count=3 src=observed seq=1249
-activate caller=port capability=104 generation=104 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1255
+activate caller=port capability=104 generation=104 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1255
 mutate gate=refused reason=bad_state detail=2 src=observed seq=1256  # poke refused
 deadline src=inferred via=mutation-accepted seq=1257  # host elapsed 8906 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=1257
 mutate gate=ok count=1 src=observed seq=1257
 prepare constructor=none gate=ok issued_generation=105 issued_capability=105 src=observed seq=1259
 mutate gate=ok count=3 src=observed seq=1260
-activate caller=port capability=105 generation=105 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1265
+activate caller=port capability=105 generation=105 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1265
 mutate gate=refused reason=bad_state detail=2 src=observed seq=1267  # poke refused
 deadline src=inferred via=mutation-accepted seq=1268  # host elapsed 9922 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=1268
 mutate gate=ok count=1 src=observed seq=1268
 prepare constructor=none gate=ok issued_generation=106 issued_capability=106 src=observed seq=1270
 mutate gate=ok count=3 src=observed seq=1271
-activate caller=port capability=106 generation=106 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1276
+activate caller=port capability=106 generation=106 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1276
 mutate gate=refused reason=bad_state detail=2 src=observed seq=1277  # poke refused
 deadline src=inferred via=mutation-accepted seq=1278  # host elapsed 8242 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=1278
 mutate gate=ok count=1 src=observed seq=1278
 prepare constructor=none gate=ok issued_generation=107 issued_capability=107 src=observed seq=1280
 mutate gate=ok count=3 src=observed seq=1282
-activate caller=port capability=107 generation=107 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1287
+activate caller=port capability=107 generation=107 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1287
 mutate gate=refused reason=bad_state detail=2 src=observed seq=1288  # poke refused
 deadline src=inferred via=mutation-accepted seq=1289  # host elapsed 8391 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=1289
 mutate gate=ok count=1 src=observed seq=1289
 prepare constructor=none gate=ok issued_generation=108 issued_capability=108 src=observed seq=1291
 mutate gate=ok count=3 src=observed seq=1292
-activate caller=port capability=108 generation=108 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1297
+activate caller=port capability=108 generation=108 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1297
 mutate gate=refused reason=bad_state detail=2 src=observed seq=1299  # poke refused
 deadline src=inferred via=mutation-accepted seq=1300  # host elapsed 8594 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=1300
 mutate gate=ok count=1 src=observed seq=1300
 prepare constructor=none gate=ok issued_generation=109 issued_capability=109 src=observed seq=1302
 mutate gate=ok count=3 src=observed seq=1303
-activate caller=port capability=109 generation=109 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1308
+activate caller=port capability=109 generation=109 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1308
 mutate gate=refused reason=bad_state detail=2 src=observed seq=1309  # poke refused
 deadline src=inferred via=mutation-accepted seq=1310  # host elapsed 9821 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=1310
 mutate gate=ok count=1 src=observed seq=1310
 prepare constructor=none gate=ok issued_generation=110 issued_capability=110 src=observed seq=1312
 mutate gate=ok count=3 src=observed seq=1313
-activate caller=port capability=110 generation=110 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1319
+activate caller=port capability=110 generation=110 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1319
 mutate gate=refused reason=bad_state detail=2 src=observed seq=1320  # poke refused
 deadline src=inferred via=mutation-accepted seq=1321  # host elapsed 6563 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=1321
 mutate gate=ok count=1 src=observed seq=1321
 prepare constructor=none gate=ok issued_generation=111 issued_capability=111 src=observed seq=1323
 mutate gate=ok count=3 src=observed seq=1324
-activate caller=port capability=111 generation=111 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1329
+activate caller=port capability=111 generation=111 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1329
 mutate gate=refused reason=bad_state detail=2 src=observed seq=1331  # poke refused
 deadline src=inferred via=mutation-accepted seq=1332  # host elapsed 7953 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=1332
 mutate gate=ok count=1 src=observed seq=1332
 prepare constructor=none gate=ok issued_generation=112 issued_capability=112 src=observed seq=1334
 mutate gate=ok count=3 src=observed seq=1335
-activate caller=port capability=112 generation=112 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1340
+activate caller=port capability=112 generation=112 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1340
 mutate gate=refused reason=bad_state detail=2 src=observed seq=1341  # poke refused
 deadline src=inferred via=mutation-accepted seq=1342  # host elapsed 10541 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=1342
 mutate gate=ok count=1 src=observed seq=1342
 prepare constructor=none gate=ok issued_generation=113 issued_capability=113 src=observed seq=1344
 mutate gate=ok count=3 src=observed seq=1345
-activate caller=port capability=113 generation=113 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1351
+activate caller=port capability=113 generation=113 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1351
 mutate gate=refused reason=bad_state detail=2 src=observed seq=1352  # poke refused
 deadline src=inferred via=mutation-accepted seq=1353  # host elapsed 7267 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=1353
 mutate gate=ok count=1 src=observed seq=1353
 prepare constructor=none gate=ok issued_generation=114 issued_capability=114 src=observed seq=1355
 mutate gate=ok count=3 src=observed seq=1356
-activate caller=port capability=114 generation=114 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1361
+activate caller=port capability=114 generation=114 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1361
 mutate gate=refused reason=bad_state detail=2 src=observed seq=1363  # poke refused
 deadline src=inferred via=mutation-accepted seq=1364  # host elapsed 8145 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=1364
 mutate gate=ok count=1 src=observed seq=1364
 prepare constructor=none gate=ok issued_generation=115 issued_capability=115 src=observed seq=1366
 mutate gate=ok count=3 src=observed seq=1367
-activate caller=port capability=115 generation=115 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1372
+activate caller=port capability=115 generation=115 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1372
 mutate gate=refused reason=bad_state detail=2 src=observed seq=1373  # poke refused
 deadline src=inferred via=mutation-accepted seq=1374  # host elapsed 8355 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=1374
 mutate gate=ok count=1 src=observed seq=1374
 prepare constructor=none gate=ok issued_generation=116 issued_capability=116 src=observed seq=1376
 mutate gate=ok count=3 src=observed seq=1377
-activate caller=port capability=116 generation=116 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1383
+activate caller=port capability=116 generation=116 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1383
 mutate gate=refused reason=bad_state detail=2 src=observed seq=1384  # poke refused
 deadline src=inferred via=mutation-accepted seq=1385  # host elapsed 7971 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=1385
 mutate gate=ok count=1 src=observed seq=1385
 prepare constructor=none gate=ok issued_generation=117 issued_capability=117 src=observed seq=1387
 mutate gate=ok count=3 src=observed seq=1388
-activate caller=port capability=117 generation=117 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1393
+activate caller=port capability=117 generation=117 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1393
 deadline src=inferred via=mutation-accepted seq=1395  # host elapsed 5471 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=1395
 mutate gate=ok count=1 src=observed seq=1395
 prepare constructor=none gate=ok issued_generation=118 issued_capability=118 src=observed seq=1397
 mutate gate=ok count=3 src=observed seq=1398
-activate caller=port capability=118 generation=118 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1403
+activate caller=port capability=118 generation=118 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1403
 mutate gate=refused reason=bad_state detail=2 src=observed seq=1404  # poke refused
 deadline src=inferred via=mutation-accepted seq=1405  # host elapsed 13094 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=1405
 mutate gate=ok count=1 src=observed seq=1405
 prepare constructor=none gate=ok issued_generation=119 issued_capability=119 src=observed seq=1407
 mutate gate=ok count=3 src=observed seq=1408
-activate caller=port capability=119 generation=119 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1414
+activate caller=port capability=119 generation=119 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1414
 mutate gate=refused reason=bad_state detail=2 src=observed seq=1415  # poke refused
 deadline src=inferred via=mutation-accepted seq=1416  # host elapsed 7100 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=1416
 mutate gate=ok count=1 src=observed seq=1416
 prepare constructor=none gate=ok issued_generation=120 issued_capability=120 src=observed seq=1418
 mutate gate=ok count=3 src=observed seq=1419
-activate caller=port capability=120 generation=120 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1424
+activate caller=port capability=120 generation=120 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1424
 mutate gate=refused reason=bad_state detail=2 src=observed seq=1426  # poke refused
 deadline src=inferred via=mutation-accepted seq=1427  # host elapsed 9415 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=1427
 mutate gate=ok count=1 src=observed seq=1427
 prepare constructor=none gate=ok issued_generation=121 issued_capability=121 src=observed seq=1429
 mutate gate=ok count=3 src=observed seq=1430
-activate caller=port capability=121 generation=121 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1435
+activate caller=port capability=121 generation=121 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1435
 mutate gate=refused reason=bad_state detail=2 src=observed seq=1436  # poke refused
 deadline src=inferred via=mutation-accepted seq=1437  # host elapsed 8820 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=1437
 mutate gate=ok count=1 src=observed seq=1437
 prepare constructor=none gate=ok issued_generation=122 issued_capability=122 src=observed seq=1439
 mutate gate=ok count=3 src=observed seq=1441
-activate caller=port capability=122 generation=122 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1446
+activate caller=port capability=122 generation=122 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1446
 mutate gate=refused reason=bad_state detail=2 src=observed seq=1447  # poke refused
 deadline src=inferred via=mutation-accepted seq=1448  # host elapsed 10898 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=1448
 mutate gate=ok count=1 src=observed seq=1448
 prepare constructor=none gate=ok issued_generation=123 issued_capability=123 src=observed seq=1450
 mutate gate=ok count=3 src=observed seq=1451
-activate caller=port capability=123 generation=123 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1457
+activate caller=port capability=123 generation=123 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1457
 mutate gate=refused reason=bad_state detail=2 src=observed seq=1458  # poke refused
 deadline src=inferred via=mutation-accepted seq=1459  # host elapsed 9217 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=1459
 mutate gate=ok count=1 src=observed seq=1459
 prepare constructor=none gate=ok issued_generation=124 issued_capability=124 src=observed seq=1461
 mutate gate=ok count=3 src=observed seq=1462
-activate caller=port capability=124 generation=124 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1467
+activate caller=port capability=124 generation=124 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1467
 mutate gate=refused reason=bad_state detail=2 src=observed seq=1469  # poke refused
 deadline src=inferred via=mutation-accepted seq=1470  # host elapsed 8981 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=1470
 mutate gate=ok count=1 src=observed seq=1470
 prepare constructor=none gate=ok issued_generation=125 issued_capability=125 src=observed seq=1472
 mutate gate=ok count=3 src=observed seq=1473
-activate caller=port capability=125 generation=125 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1478
+activate caller=port capability=125 generation=125 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1478
 mutate gate=refused reason=bad_state detail=2 src=observed seq=1479  # poke refused
 deadline src=inferred via=mutation-accepted seq=1480  # host elapsed 8959 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=1480
 mutate gate=ok count=1 src=observed seq=1480
 prepare constructor=none gate=ok issued_generation=126 issued_capability=126 src=observed seq=1482
 mutate gate=ok count=3 src=observed seq=1483
-activate caller=port capability=126 generation=126 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1489
+activate caller=port capability=126 generation=126 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1489
 mutate gate=refused reason=bad_state detail=2 src=observed seq=1490  # poke refused
 deadline src=inferred via=mutation-accepted seq=1491  # host elapsed 9509 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=1491
 mutate gate=ok count=1 src=observed seq=1491
 prepare constructor=none gate=ok issued_generation=127 issued_capability=127 src=observed seq=1493
 mutate gate=ok count=3 src=observed seq=1494
-activate caller=port capability=127 generation=127 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1500
+activate caller=port capability=127 generation=127 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1500
 mutate gate=refused reason=bad_state detail=2 src=observed seq=1501  # poke refused
 deadline src=inferred via=mutation-accepted seq=1502  # host elapsed 8415 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=1502
 mutate gate=ok count=1 src=observed seq=1502
 prepare constructor=none gate=ok issued_generation=128 issued_capability=128 src=observed seq=1504
 mutate gate=ok count=3 src=observed seq=1505
-activate caller=port capability=128 generation=128 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1510
+activate caller=port capability=128 generation=128 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1510
 deadline src=inferred via=mutation-accepted seq=1511  # host elapsed 6300 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=1511
 mutate gate=ok count=1 src=observed seq=1511
 prepare constructor=none gate=ok issued_generation=129 issued_capability=129 src=observed seq=1514
 mutate gate=ok count=3 src=observed seq=1515
-activate caller=port capability=129 generation=129 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1520
+activate caller=port capability=129 generation=129 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1520
 deadline src=inferred via=mutation-accepted seq=1521  # host elapsed 5597 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=1521
 mutate gate=ok count=1 src=observed seq=1521
 prepare constructor=none gate=ok issued_generation=130 issued_capability=130 src=observed seq=1523
 mutate gate=ok count=3 src=observed seq=1524
-activate caller=port capability=130 generation=130 hart=2 io=0 gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1530
+activate caller=port capability=130 generation=130 hart=2 io=0 assumed=ownership_exclusive gate_untouched=1 entries_legal=1 ownership_exclusive=1 pages_match=1 lower_privilege=1 routes_absent=1 deadline_bounded=1 attested=pages_match gate=ok src=observed seq=1530
 mutate gate=refused reason=bad_state detail=2 src=observed seq=1531  # poke refused
 deadline src=inferred via=mutation-accepted seq=1532  # host elapsed 7998 us, deadline 5000 us
 timeout src=inferred via=mutation-accepted seq=1532
