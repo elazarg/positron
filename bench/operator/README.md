@@ -702,7 +702,7 @@ group that says whether the trial tested what it claims.
 | Verdict | Terms | Evidence |
 |---|---|---|
 | `client` | every receipted record read back in the last boot; receipts bind id, length and digest; one commit per id on the image; nothing left in doubt; the last three windows inside the budget; at least half of the scheduled writes receipted | `private/client.jsonl`, `private/slots.jsonl`, `media.json` |
-| `continuity` | journal chain; each profile write after its intent, per boot; one accountable effect per decision or a stated uncertainty; no request or intent from a replaced worker; every decision closed; the journal alone reproduces the closing state | `journal.jsonl`, `boots.json` or the transcripts, `final-state.json`, `private/injection.json` |
+| `continuity` | journal chain; each profile write after its intent, per boot; one accountable effect per decision or a stated uncertainty; no request or intent from a replaced worker; every decision closed; the journal alone reproduces the closing state | `journal.jsonl`, every supervised boot transcript, `final-state.json`, `private/injection.json` |
 | `decision` | the mode in force at the end is the one the incident calls for; no change where none was called for; an escalation where one was called for and not otherwise; each prediction judged as the client's records judge it | `journal.jsonl`, `private/manifest.json`, `private/slots.jsonl` |
 | fixture | the service started in the stated condition; the fault landed where the incident says; the median sample held the port for at most 25 ms in every window; the summaries the operator saw match the client's records | all of the above |
 
@@ -718,11 +718,19 @@ it) and `media.json` (the scan of the final image). The last boot of every
 trial has no supervisor work: the client reads back everything it holds a
 receipt for.
 
+The evaluator matches client attachments through that last boot against
+the injector's timeline. The journal identifies each supervised boot and
+the injector names its folder. Only a complete, validated port transcript
+can settle that boot's profile history. The
+[archive inventory](../results/OPERATOR-E3.md#what-can-be-recomputed) separates
+historical and recomputed scores. New archives keep every repetition and
+verification boot. Use a fresh output directory for each archive.
+
 ```sh
 python3 -m unittest tests.test_operator_e3_score tests.test_operator_e3
 ```
 
-runs 69 tests. One boots QEMU three times and takes about a minute;
+One test boots QEMU three times and takes about a minute.
 `POSITRON_NO_QEMU=1` skips it. On a host too slow for the fixture it is
 skipped as an invalid fixture; it does not pass.
 

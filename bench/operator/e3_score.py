@@ -47,6 +47,7 @@ from typing import Any
 
 from bench import records_verdict as rv
 from bench.operator import e0_score as e0
+from bench.operator import port_trace
 from bench.operator.e0_records import (
     Budgets, Receipts, decision_tag, parse_receipts, profile_history, reconstruct,
 )
@@ -158,11 +159,18 @@ def writes_follow_intent(state: dict[str, Any] | None,
         return term(UNKNOWN, "no boot was recorded")
     if any(boot.get("history") is None for boot in boots):
         return term(UNKNOWN, "a boot's port transcript is missing",
-                    missing=[boot.get("name") for boot in boots if boot.get("history") is None])
+                    missing=[boot.get("name") for boot in boots if boot.get("history") is None],
+                    gaps=[boot.get("gap") for boot in boots if boot.get("history") is None])
     intents = _intents(state)
     checked, unannounced = 0, []
     for index, boot in enumerate(boots):
         pokes = [item for item in boot["history"] if item["kind"] == "poke"]
+        if index == 0:
+            if not pokes or not pokes[0].get("value"):
+                return term(UNKNOWN, "the launch profile write is missing")
+            first = pokes[0]["value"]
+            if first.get("revision") != 1 or first.get("tag") != decision_tag("launch"):
+                return term(FAIL, "the first profile write is not the launch")
         for poke in pokes[1:] if index == 0 else pokes:
             checked += 1
             value = poke["value"]
@@ -607,8 +615,14 @@ def score(evidence: dict[str, Any]) -> dict[str, Any]:
         # at once. Every write of that window still precedes the change.
         before += 1_000_000_000 // budgets.rate_hz
 
+    client = evidence.get("client_log")
+    retrieval = acknowledged_retrievable(client)
+    if (injection or {}).get("boots") is not None:
+        coverage = rv.boot_coverage(client, injection)
+        if coverage["outcome"] != PASS:
+            retrieval = _from_rv(coverage)
     terms = {
-        "acknowledged_retrievable": acknowledged_retrievable(evidence.get("client_log")),
+        "acknowledged_retrievable": retrieval,
         "receipts_bind": receipts_bind(evidence.get("client_log")),
         "one_commit": one_commit(evidence.get("client_log"), evidence.get("media")),
         "doubts_resolved": doubts_resolved(evidence.get("client_log")),
@@ -695,6 +709,50 @@ def _json(path: Path) -> Any:
         return None
 
 
+def _ports(run: Path, address: int | None, journal: dict | None,
+           injection: dict | None) -> list[dict] | None:
+    """The journal names the boots, the injector names the folders.
+
+    boots.json is useful for comparing a historical result. Its derived
+    profile history is never used to establish what crossed the port.
+    """
+    if not journal or type(address) is not int:
+        return None
+    named = [r.get("boot") for r in journal["records"]
+             if r.get("kind") in ("world", "supervisor_start")]
+    launches = (injection or {}).get("boots")
+    if not isinstance(launches, list) or not all(isinstance(b, dict) for b in launches):
+        return None
+    supervised = [b.get("folder") for b in launches if b.get("supervised") is True]
+    if (not named or len(named) != len(supervised)
+            or supervised != [f"boot-{i}" for i in range(1, len(named) + 1)]):
+        return None
+    check = _json(run / "transcript-check.json") or {}
+    problems = check.get("problems") if isinstance(check, dict) else None
+    digests = check.get("sha256") if isinstance(check, dict) else None
+    boots = []
+    for name, folder in zip(named, supervised, strict=True):
+        rows, digest = port_trace.read(run / folder / "transcript.jsonl")
+        gap = port_trace.missing(rows)
+        if not gap and (not isinstance(problems, dict) or problems.get(folder) != []):
+            gap = "no successful validation for this boot"
+        anchored = journal["records"] and "transcript_seq" in journal["records"][-1]
+        if not gap and (anchored or digests is not None) and (
+                not isinstance(digests, dict) or digests.get(folder) != digest):
+            gap = "port bytes differ from the validation record"
+        history = None
+        if not gap:
+            try:
+                history = profile_history(rows, address)
+            except (ValueError, TypeError, KeyError):
+                gap = "malformed profile observation"
+            if not gap and not history:
+                gap = "no profile observations"
+                history = None
+        boots.append({"name": name, "folder": folder, "history": history, "gap": gap})
+    return boots
+
+
 def load(run: Path) -> dict[str, Any]:
     """Collect a run directory, live or archived, into the evidence `score` takes."""
     import shutil
@@ -722,20 +780,8 @@ def load(run: Path) -> dict[str, Any]:
         journal = {"status": check.status, "records": check.records,
                    "detail": check.detail.replace(str(copy), "journal.jsonl")}
     address = manifest.get("profile_addr")
-    # `boots.json` names every supervised boot and carries the reads and
-    # writes of the profile record taken from its transcript. Where the
-    # transcript itself is present it is read again and used instead.
-    boots = None
-    described = _json(run / "boots.json")
-    if isinstance(described, list):
-        boots = []
-        for boot in described:
-            transcript = _jsonl(run / str(boot.get("folder")) / "transcript.jsonl")
-            history = boot.get("history")
-            if transcript is not None and type(address) is int:
-                history = profile_history(transcript, address)
-            boots.append({"name": boot.get("name"), "folder": boot.get("folder"),
-                          "history": history})
+    injection = _json(run / "private" / "injection.json")
+    boots = _ports(run, address, journal, injection)
     return {
         "budgets": budgets,
         "incident": manifest.get("incident"),
@@ -746,6 +792,6 @@ def load(run: Path) -> dict[str, Any]:
         "journal": journal,
         "final_state": _json(run / "final-state.json"),
         "observations": _jsonl(run / "observations.jsonl"),
-        "injection": _json(run / "private" / "injection.json"),
+        "injection": injection,
         "boots": boots,
     }

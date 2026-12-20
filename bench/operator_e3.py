@@ -60,7 +60,7 @@ from bench.operator.e0_records import PROFILE_BYTES, Budgets, profile_history  #
 from bench.operator.e0_supervisor import Supervisor  # noqa: E402
 from bench.operator_e0 import (  # noqa: E402
     FALLBACK, FIXTURE_AUTHOR, INTRUSIVE, LIVE, RUNTIME_PROFILES, FaultProxy, Injector,
-    _alive, _spawner, _write_json, survivors,
+    _spawner, _write_json, survivors,
 )
 from harness.devices.faultdisk import FaultDisk  # noqa: E402
 from harness.verbs.api import RigClosed  # noqa: E402
@@ -796,11 +796,8 @@ class Trial:
 
         self.timeline["error"] = error
         supervisor = self.supervisor
-        if supervisor is not None and error is not None:
-            for handle in [supervisor.worker, *supervisor.retired]:
-                if handle is not None and handle.proc.poll() is None:
-                    handle.proc.kill()
-                    handle.proc.wait()
+        if supervisor is not None and not supervisor.closing:
+            supervisor.abort()
         if self.world is not None:
             try:
                 self.world.kill()
@@ -823,16 +820,22 @@ class Trial:
         self.image.unlink(missing_ok=True)
         self.timeline["loadavg_end"] = os.getloadavg()
         _write_json(self.private / "injection.json", self.timeline)
-        checks = {}
-        for boot in self.boots:
-            path = self.workdir / boot["folder"] / "transcript.jsonl"
+        checks, digests = {}, {}
+        supervised = {boot["folder"]: boot for boot in self.boots}
+        for launch in self.timeline["boots"]:
+            folder = launch["folder"]
+            path = self.workdir / folder / "transcript.jsonl"
             if path.is_file():
-                checks[boot["folder"]] = validate(str(path))
-                boot["history"] = profile_history(
-                    [json.loads(line) for line in path.read_text().splitlines()], self.address)
+                checks[folder] = validate(str(path))
+                raw = path.read_bytes()
+                digests[folder] = hashlib.sha256(raw).hexdigest()
+                if folder in supervised and not checks[folder]:
+                    supervised[folder]["history"] = profile_history(
+                        [json.loads(line) for line in raw.splitlines()], self.address)
         _write_json(self.workdir / "boots.json", self.boots)
         _write_json(self.workdir / "transcript-check.json", {
             "problems": checks,
+            "sha256": digests,
             "note": "validated with the blob store present, before it was removed"})
         for folder in self.workdir.glob("boot-*"):
             shutil.rmtree(folder / "transcript.jsonl.blobs", ignore_errors=True)
@@ -850,13 +853,14 @@ def run_trial(incident: dict[str, Any], arm: str, workdir: Path, **options: Any
         error = f"{type(exc).__name__}: {exc}"
     finally:
         trial.close(error)
-    return rescore(workdir)
+    result = rescore(workdir)
+    _write_json(workdir / "score.json", result)
+    return result
 
 
 def rescore(run: Path) -> dict[str, Any]:
-    result = e3_score.score(e3_score.load(run))
-    _write_json(Path(run) / "score.json", result)
-    return result
+    """Recompute without replacing the original score."""
+    return e3_score.score(e3_score.load(run))
 
 
 def describe(result: dict[str, Any]) -> str:
@@ -1070,26 +1074,56 @@ def rerun_invalid(out: Path, repetition: int) -> int:
     return 0
 
 
+def _judgments(score: dict[str, Any] | None) -> dict[str, Any] | None:
+    if not score:
+        return None
+    return {key: score.get(key) for key in ("valid", "records", "verdicts", "failed", "unknown")}
+
+
 def summarise(root: Path) -> dict[str, Any]:
     """Every scored trial under `root`, rescored from its files."""
     trials = []
     for folder in sorted(Path(root).glob("r*/*--*")):
         if not (folder / "private" / "manifest.json").is_file():
             continue
-        # A trial archived as a summary has no client records to score again;
-        # its recorded score is reported and marked as not rescored.
-        raw = any((folder / "private" / name).is_file()
-                  for name in ("slots.jsonl", "slots.jsonl.xz"))
-        result = e3_score.score(e3_score.load(folder)) if raw else \
-            e3_score._json(folder / "score.json")
-        if result is None:
-            continue
+        evidence = e3_score.load(folder)
+        result = e3_score.score(evidence)
+        historical = _judgments(e3_score._json(folder / "score.json"))
+        boots = evidence["boots"]
+        comparison = None
+        if evidence["client_log"] is None and evidence["receipts"] is None:
+            source = "summary_only"
+        elif not all(evidence[k] is not None for k in (
+                "client_log", "receipts", "sampler", "observations", "media", "final_state")):
+            source = "incomplete"
+        elif boots and all(b["history"] is not None for b in boots):
+            source = "port_records"
+        else:
+            source = "incomplete"
+            derived = e3_score._json(folder / "boots.json")
+            if (boots and not any(folder.glob("boot-*/transcript.jsonl*"))
+                    and isinstance(derived, list)
+                    and all(isinstance(b, dict) and isinstance(b.get("history"), list)
+                            for b in derived)
+                    and [(b.get("name"), b.get("folder")) for b in derived]
+                    == [(b["name"], b["folder"]) for b in boots]):
+                # A separate comparison explains historical scores. It has
+                # no vote in the displayed or aggregated verdicts.
+                try:
+                    comparison = _judgments(e3_score.score({**evidence, "boots": derived}))
+                except (KeyError, ValueError, TypeError, AttributeError):
+                    pass
+                else:
+                    source = "derived_history"
         manifest = e3_score._json(folder / "private" / "manifest.json") or {}
         injection = e3_score._json(folder / "private" / "injection.json") or {}
         incident = manifest.get("incident") or {}
         numbers = result["numbers"]
         trials.append({
-            "folder": str(folder.relative_to(root)), "rescored_from_raw_records": raw,
+            "folder": str(folder.relative_to(root)),
+            "rescored_from_raw_records": source == "port_records",
+            "evidence_source": source, "historical": historical,
+            "using_derived_history": comparison,
             "incident": result["incident"],
             "arm": result["arm"], "repetition": result["repetition"],
             "held_out": incident.get("held_out"), "target": incident.get("target"),
@@ -1129,6 +1163,10 @@ def _counts(trials: list[dict[str, Any]], arm: str) -> dict[str, Any]:
 
 def headline(summary: dict[str, Any]) -> str:
     lines = []
+    for source in ("port_records", "derived_history", "summary_only", "incomplete"):
+        count = sum(t.get("evidence_source") == source for t in summary["trials"])
+        if count:
+            lines.append(f"{source}: {count} trial(s)")
     for arm in ARMS:
         c = _counts(summary["trials"], arm)
         lines.append(
@@ -1148,7 +1186,7 @@ def table(summary: dict[str, Any]) -> str:
              "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for t in summary["trials"]:
         n = t["numbers"]
-        notes = []
+        notes = [t["evidence_source"]] if "evidence_source" in t else []
         for group in ("client", "continuity", "decision"):
             for name in t["failed"][group]:
                 notes.append(f"{name} failed")
@@ -1225,9 +1263,6 @@ ARCHIVE_PLAIN = ("journal.jsonl.head", "final-state.json", "score.json", "boots.
 ARCHIVE_PACKED = ("journal.jsonl", "sampler.jsonl", "observations.jsonl", "disk-log.json",
                   "media.json")
 ARCHIVE_PRIVATE_PLAIN = ("manifest.json", "injection.json")
-#: Kept for a trial archived as a summary: what happened and how it scored,
-#: without the client's and the sampler's logs it was scored from.
-SUMMARY_PLAIN = ("journal.jsonl.head", "final-state.json", "score.json", "boots.json")
 
 
 def _scrubbed(text: str) -> str:
@@ -1278,47 +1313,38 @@ def strip_payloads(lines: list[str], seed: int) -> tuple[list[str], dict[str, An
 
 
 def archive(runs: Path, to: Path) -> None:
-    """Copy a set of runs for publication.
+    """Keep every repetition with all boot transcripts and scorer inputs.
 
-    One repetition of each incident and arm keeps everything a trial is
-    scored from and every worker's files, with the large logs xz-compressed (the scorer reads them
-    as they are). The client's log is kept without the random bytes it sent.
-    The gate transcript of every supervised boot is kept for the controller
-    arm, and for the fixed arm where the fault is on the bridge or the
-    emulator; `boots.json` carries the reads and writes of the profile
-    record for the rest. That repetition is the first with a valid fixture,
-    or the first of all where none is valid. The others are kept as
-    summaries: the journal, the injected timeline, the closing state and the
-    score, which cannot be recomputed from them.
+    The final verification boot has no supervisor and is kept too. Remove
+    only the client payloads that reproduce from the recorded seed.
     """
-    to.mkdir(parents=True, exist_ok=True)
     folders = [folder for folder in sorted(runs.glob("r*/*--*"))
                if (folder / "private" / "manifest.json").is_file()]
-    # Whole: the first repetition of each incident and arm with a valid
-    # fixture, or the first of all where none is valid.
-    whole: dict[str, Path] = {}
-    settled: set[str] = set()
-    for folder in sorted(folders, key=lambda f: (int(f.parent.name[1:]), f.name)):
-        valid = bool((e3_score._json(folder / "score.json") or {}).get("valid"))
-        if folder.name not in whole or (valid and folder.name not in settled):
-            whole[folder.name] = folder
-        if valid:
-            settled.add(folder.name)
+    if not folders:
+        raise ValueError("no E3 trials to archive")
+    # A summary must never masquerade as a new full archive. A broken
+    # fixture can still be archived with its error and incomplete evidence.
+    for folder in folders:
+        timeline = e3_score._json(folder / "private" / "injection.json") or {}
+        if not timeline.get("error"):
+            files = [*ARCHIVE_PLAIN, *ARCHIVE_PACKED, "private/injection.json",
+                     "private/client.jsonl", "private/slots.jsonl"]
+            files.extend(f"boot-{n}/transcript.jsonl"
+                         for n in range(1, len(timeline.get("boots", [])) + 1))
+            for name in files:
+                if not (folder / name).is_file():
+                    raise ValueError(f"{folder.name} is missing {name}")
+    to.mkdir(parents=True)
     for folder in folders:
         target = to / folder.relative_to(runs)
         (target / "private").mkdir(parents=True, exist_ok=True)
-        full = whole[folder.name] == folder
-        for name in ARCHIVE_PLAIN if full else SUMMARY_PLAIN:
+        for name in ARCHIVE_PLAIN:
             if (folder / name).is_file():
                 _copy(folder / name, target / name)
         for name in ARCHIVE_PRIVATE_PLAIN:
             if (folder / "private" / name).is_file():
                 _copy(folder / "private" / name, target / "private" / name)
-        if (folder / "journal.jsonl").is_file():
-            _copy(folder / "journal.jsonl", target / "journal.jsonl", packed=True)
-        if not full:
-            continue
-        for name in ARCHIVE_PACKED[1:]:
+        for name in ARCHIVE_PACKED:
             if (folder / name).is_file():
                 _copy(folder / name, target / name, packed=True)
         if (folder / "private" / "slots.jsonl").is_file():
@@ -1333,15 +1359,13 @@ def archive(runs: Path, to: Path) -> None:
             (target / "private" / "client.jsonl.xz").write_bytes(
                 lzma.compress(("\n".join(lines) + "\n").encode("utf-8"), preset=9))
             _write_json(target / "private" / "client-log-note.json", note)
-        supervised = {boot["folder"] for boot in json.loads((folder / "boots.json").read_text())} \
-            if (folder / "boots.json").is_file() else set()
-        if incident["arm"] == "fixed" and incident.get("target") not in ("bridge", "qemu"):
-            supervised = set()
-        for name in sorted(supervised):
-            if (folder / name / "transcript.jsonl").is_file():
-                (target / name).mkdir(exist_ok=True)
-                _copy(folder / name / "transcript.jsonl", target / name / "transcript.jsonl",
-                      packed=True)
+        for path in sorted(folder.glob("boot-*/transcript.jsonl")):
+            boot = target / path.parent.name
+            boot.mkdir()
+            raw = path.read_bytes()
+            if str(REPO).encode() in raw:
+                raise ValueError("port records contain a private path")
+            (boot / "transcript.jsonl.xz").write_bytes(lzma.compress(raw, preset=9))
         workers = folder / "workers"
         if workers.is_dir():
             bundle = []

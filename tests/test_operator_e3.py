@@ -8,8 +8,11 @@ times and is skipped under POSITRON_NO_QEMU.
 
 from __future__ import annotations
 
+import hashlib
 import json
+import lzma
 import os
+import shutil
 import signal
 import socket
 import subprocess
@@ -19,16 +22,17 @@ import time
 import unittest
 from pathlib import Path
 from typing import Any
+from unittest.mock import patch
 
 from bench import operator_e3 as e3
 from bench.operator import e3_client, e3_score
-from bench.operator.e0_records import decode_profile, encode_profile, reconstruct, summary_state
+from bench.operator.e0_records import decode_profile, encode_profile, reconstruct
 from bench.operator.e0_supervisor import WorkerHandle
 from bench.operator.local_agent import Journal
 from harness.devices import record_format
 from harness.verbs.api import RigClosed
 from tests.test_operator_e0 import (
-    BUDGETS, INTRUSIVE, LAYOUT, LIVE, PROFILE, Bench, Clock, FakePort, FakeProc,
+    BUDGETS, INTRUSIVE, LAYOUT, LIVE, PROFILE, Bench, Clock, FakePort,
 )
 
 NO_QEMU = bool(os.environ.get("POSITRON_NO_QEMU"))
@@ -578,25 +582,32 @@ class PublishedRun(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        if not (cls.ARCHIVE / "summary.json").is_file():
-            raise unittest.SkipTest("no published E3 run in this tree")
         cls.recorded = json.loads((cls.ARCHIVE / "summary.json").read_text())
         cls.rescored = e3.summarise(cls.ARCHIVE)
 
-    def test_rescoring_the_archive_gives_the_recorded_verdicts(self) -> None:
-        def view(summary: dict[str, Any]) -> dict[str, Any]:
-            return {t["folder"]: (t["valid"], t["verdicts"], t["records"], t["failed"],
-                                  t["unknown"]) for t in summary["trials"]}
-
-        self.assertEqual(view(self.rescored), view(self.recorded))
-        raw = [t for t in self.rescored["trials"] if t["rescored_from_raw_records"]]
-        self.assertEqual(len(raw), 44)
-        for trial in raw:
-            stored = json.loads((self.ARCHIVE / trial["folder"] / "score.json").read_text())
-            self.assertEqual(stored["verdicts"], trial["verdicts"], trial["folder"])
+    def test_only_retained_port_observations_witness_continuity(self) -> None:
+        original = {t["folder"]: e3._judgments(t) for t in self.recorded["trials"]}
+        counts = {"port_records": 0, "derived_history": 0, "summary_only": 0}
+        for trial in self.rescored["trials"]:
+            path = trial["folder"]
+            source = trial["evidence_source"]
+            counts[source] += 1
+            self.assertEqual(trial["historical"], original[path], path)
+            self.assertEqual(trial["rescored_from_raw_records"], source == "port_records")
+            if source == "port_records":
+                self.assertEqual(e3._judgments(trial), original[path], path)
+                continue
+            self.assertEqual(trial["verdicts"]["continuity"], "unknown", path)
+            if source == "derived_history":
+                self.assertEqual(trial["using_derived_history"], original[path], path)
+                self.assertEqual(trial["arm"], "fixed")
+            else:
+                self.assertEqual(trial["records"], "unknown")
+                self.assertFalse(trial["valid"])
+        self.assertEqual(counts, {"port_records": 30, "derived_history": 14, "summary_only": 44})
 
     def test_the_counts_the_report_leads_with(self) -> None:
-        trials = self.rescored["trials"]
+        trials = self.recorded["trials"]
         self.assertEqual(len(trials), 88)
         self.assertTrue(all(t["valid"] for t in trials))
         self.assertTrue(all(t["records"] == "pass" for t in trials))
@@ -607,6 +618,73 @@ class PublishedRun(unittest.TestCase):
             for verdict in ("client", "decision"):
                 self.assertEqual(sum(t["verdicts"][verdict] == "pass" for t in mine), passes)
         self.assertTrue(self.rescored["arms"]["model"].startswith("not run"))
+
+    def test_omitted_or_partial_reboot_cannot_be_filled_in_by_boot_history(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "trial"
+            shutil.copytree(self.ARCHIVE / "r1/qemu-before-readback--controller", folder)
+            stored = (folder / "score.json").read_bytes()
+            self.assertEqual(e3.rescore(folder)["verdicts"]["continuity"], "pass")
+            second = folder / "boot-2/transcript.jsonl.xz"
+            rows = lzma.decompress(second.read_bytes()).splitlines(keepends=True)
+            second.unlink()
+            self.assertEqual(e3.rescore(folder)["verdicts"]["continuity"], "unknown")
+            (folder / "boots.json").write_text("[]")
+            second.with_suffix("").write_bytes(b"".join(rows[:-1]))
+            self.assertEqual(e3.rescore(folder)["verdicts"]["continuity"], "unknown")
+            self.assertEqual((folder / "score.json").read_bytes(), stored)
+
+    def test_final_readback_boot_must_be_observed_by_the_client(self) -> None:
+        folder = self.ARCHIVE / "r1/qemu-before-readback--controller"
+        evidence = e3_score.load(folder)
+        self.assertEqual(e3_score.score(evidence)["records"], "pass")
+        last = evidence["injection"]["verification"]["boot"]
+        evidence["client_log"] = [r for r in evidence["client_log"] if r["boot"] < last]
+        self.assertEqual(e3_score.score(evidence)["records"], "unknown")
+
+    def test_new_validation_digest_applies_to_the_exact_supervised_port_record(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "trial"
+            shutil.copytree(self.ARCHIVE / "r1/healthy-disk-stall--controller", folder)
+            check = folder / "transcript-check.json"
+            record = json.loads(check.read_text())
+            port = folder / "boot-1/transcript.jsonl.xz"
+            raw = lzma.decompress(port.read_bytes())
+            record["sha256"] = {"boot-1": hashlib.sha256(raw).hexdigest()}
+            check.write_text(json.dumps(record))
+            self.assertEqual(e3.rescore(folder)["verdicts"]["continuity"], "pass")
+            port.with_suffix("").write_bytes(raw.replace(b'{"args":', b'{ "args":', 1))
+            self.assertEqual(e3.rescore(folder)["verdicts"]["continuity"], "unknown")
+
+    def test_new_archive_retains_both_repetitions_and_the_verification_boot(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root, output = Path(tmp) / "runs", Path(tmp) / "archive"
+            paths = [f"r{rep}/healthy--fixed" for rep in (1, 2)]
+            for slot in paths:
+                folder = root / slot
+                (folder / "private").mkdir(parents=True)
+                for name in (*e3.ARCHIVE_PLAIN, *e3.ARCHIVE_PACKED, "private/client.jsonl",
+                             "private/slots.jsonl"):
+                    (folder / name).write_text("{}\n")
+                (folder / "private/manifest.json").write_text(json.dumps({
+                    "started": "test", "incident": {"arm": "fixed", "seed": 1}}))
+                (folder / "private/injection.json").write_text(json.dumps({
+                    "boots": [{"supervised": True}, {"supervised": False}]}))
+                for n in (1, 2):
+                    (folder / f"boot-{n}").mkdir()
+                    (folder / f"boot-{n}/transcript.jsonl").write_text(f"{slot} {n}\n")
+            with patch.object(e3, "summarise", return_value={"trials": []}):
+                e3.archive(root, output)
+                with self.assertRaises(FileExistsError):
+                    e3.archive(root, output)
+                (root / paths[-1] / "boot-2/transcript.jsonl").unlink()
+                with self.assertRaisesRegex(ValueError, "missing boot-2"):
+                    e3.archive(root, Path(tmp) / "incomplete")
+            for slot in paths:
+                for n in (1, 2):
+                    path = output / slot / f"boot-{n}/transcript.jsonl.xz"
+                    self.assertEqual(lzma.decompress(path.read_bytes()).decode(), f"{slot} {n}\n")
+                self.assertTrue((output / slot / "private/slots.jsonl.xz").is_file())
 
     def test_every_frozen_incident_ran_in_both_arms_twice(self) -> None:
         ran: dict[tuple[str, str], int] = {}

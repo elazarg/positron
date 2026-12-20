@@ -552,7 +552,7 @@ def boot_coverage(client: Any, timeline: Any) -> dict[str, Any]:
         if not attached:
             if row["kind"] != "attach":
                 return _term(UNKNOWN, "no client attachment", boot=number)
-            expected = boot.get("boot_id")
+            expected = boot.get("boot_id", boot.get("guest_boot_id"))
             if expected is not None:
                 stat = row.get("stat")
                 if not isinstance(stat, dict) or not stat.get("boot_id"):
@@ -565,7 +565,10 @@ def boot_coverage(client: Any, timeline: Any) -> dict[str, Any]:
         elif row["kind"] == "detach":
             if not row.get("why") or not boot.get("ended"):
                 return _term(UNKNOWN, "boot end was not recorded", boot=number)
-            if row["why"] != boot["ended"]:
+            # E3 can observe network EOF before the injector's kill notice.
+            peer_lost = ("guest_boot_id" in boot and boot["ended"] == "killed"
+                         and isinstance(row["why"], str) and row["why"].startswith("lost: "))
+            if row["why"] != boot["ended"] and not peer_lost:
                 return _term(FAIL, "the client and injector disagree on the boot end", boot=number)
             completed += 1
             attached = False

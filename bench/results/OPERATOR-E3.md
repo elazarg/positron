@@ -527,9 +527,26 @@ taskset -c 0-6 ./positron bench operator-e3 rerun-invalid --out run/e3 --repetit
 python3 -m unittest tests.test_operator_e3_score tests.test_operator_e3
 ```
 
-The last `summary` command rescores, from the archived records, the one
-repetition of each incident and arm that is archived whole, and reports the
-recorded score of the others.
+### What can be recomputed
+
+The last `summary` command above now reports the verdicts supported by
+the available observations. The original 88 scores in `runs/` are unchanged.
+The separate model comparison at the top of this report has its own
+evidence limits.
+
+| Archived observations | Trials | What the current scorer can verify |
+|---|---:|---|
+| All supervised port traces, client and sampler logs | 30 | The three original verdicts reproduce from observations across 40 supervised boots. |
+| Client and sampler logs, derived profile history only | 14 | The first fixed-policy repetition gives the historical score using the supervisor's history. Independent continuity is unknown. |
+| Summary, journal and derived history only | 44 | The second repetitions lack client, sampler and port evidence. Continuity and client outcomes are unknown. |
+
+The E3 summary records the original verdicts in `historical`. Its
+`using_derived_history` comparison for 14 trials never counts toward a
+verdict. The 30 raw repetitions retained the supervised port traces. Their
+final readback boot is evidenced by the client and injector. Future archives
+retain that transcript too and include SHA-256 checks for port records.
+Use `python3 -m unittest tests.test_operator_e3.PublishedRun` to reproduce
+the split, including the missing and shortened second-boot controls.
 
 ## Not verified
 
