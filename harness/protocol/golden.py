@@ -1,11 +1,11 @@
 """Golden frames — the byte-exact contract between the mind and the gate.
 
-`schema.py` says what the wire *is*; this module says what it *looks like*.
-Every case here is a frozen sequence of bytes that both implementations must
-agree on: the Python codec today, `gate/src/port.rs` from M1 on.  When the two
-disagree, this file decides which one is wrong — that is the whole point of
-having it (PLAN.md M1 item 3, "byte-exact frames checked on both sides" — the Rust
-side across the wire, since `cargo test` does not compile in `gate/`).
+The Python tests rebuild every frozen frame. The RV64 QEMU test replays
+every command on a fresh gate and checks its precise reply or refusal on
+the serial wire. It also checks each event kind, substituting fields that
+depend on the build or scheduling. Extra coverage examples, such as the
+all-distinct register file and the reasons the RV64 gate never sends,
+exercise the host codec alone.
 
 Two rules keep the set trustworthy:
 
@@ -18,11 +18,7 @@ Two rules keep the set trustworthy:
    fails when someone adds a verb without adding a case, so the contract cannot
    quietly fall behind the enum.
 
-The exported JSON (`tests/data/golden_frames.json`) is deliberately free of
-Python-specific encodings, because the gate is held to it too — not by a Rust test
-reading this file, which `no_std` cannot have (see `gate/src/port.rs`), but by
-`tests/test_gate_boot.py::TestGateProtocol` sending every one of these command
-frames across the wire to the booted gate. So the JSON stays free of
+The exported JSON (`tests/data/golden_frames.json`) is language independent.
 
 * `kind` / `op_name` are lowercase strings, `kind_num` / `op` are the integers
   the wire actually carries.  Read the integers; the names are for humans.
@@ -44,12 +40,14 @@ Rebuilding a frame from `body_fields` alone must reproduce `hex` exactly — see
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable, Iterator, Mapping
 
+from ..become import WorldDescriptor
 from . import schema
 from .codec import (
     Snapshot,
@@ -63,7 +61,7 @@ from .codec import (
 )
 from .schema import Event, Kind, Nak, Priv, RouteKind, Verb
 
-#: Where the exported JSON lives.  The Rust gate reads this same file at M1.
+#: The live test sends the command bytes in this file to the Rust gate.
 GOLDEN_PATH = Path(__file__).resolve().parents[2] / "tests" / "data" / "golden_frames.json"
 
 
@@ -124,6 +122,23 @@ SNAP_COVER = Snapshot(
 #: The line `workloads/hello` prints; used as a `peek` reply so the golden set
 #: contains at least one payload a human can read in the hex dump.
 HELLO_LINE = b"hello from positron workload\n"
+
+# The workshop's staged image is a single 4 KiB page with a `j .` entry.
+CELL = 0x8040_0000
+IMAGE = b"\x6f\0\0\0" + bytes(4092)
+WORLD = WorldDescriptor(
+    generation=1, cell=CELL | 12, pc=CELL, sp=CELL + len(IMAGE),
+    capsule_addr=CELL + 0x100, capsule_len=8,
+    cell_hash=hashlib.sha256(IMAGE).digest(), deadline_us=5_000_000, hart=2,
+)
+
+# The first S-mode instruction on hart 1 is an ordinary ecall. The trap
+# freezes the register updates that the RUN command set on this hart.
+ENTRY = 0x8010_0000
+ECALL = _snap(
+    ENTRY, Priv.S, {"a0": 1, "a1": ENTRY + 0x2000},
+    mstatus=0xA_0000_0880, mcause=9, mepc=ENTRY, mie=0x888,
+)
 
 
 # --------------------------------------------------------------------------
@@ -256,33 +271,38 @@ _MAX_POKE = schema.MAX_PAYLOAD
 
 CASES: tuple[GoldenCase, ...] = (
     # ---- commands: mind -> gate -------------------------------------------
-    _cmd("cmd_peek", "read 256 bytes from the start of RAM",
-         Verb.PEEK, tag=1, addr=0x8000_0000, length=256),
+    _cmd("cmd_peek", "read the staged hello line",
+         Verb.PEEK, tag=1, addr=ENTRY + 0x3000, length=len(HELLO_LINE)),
     _cmd("cmd_peek_max_payload", "the largest read one frame can answer",
-         Verb.PEEK, tag=2, addr=0x0000_0000_1000_0000, length=schema.MAX_PAYLOAD),
+         Verb.PEEK, tag=2, addr=ENTRY + 0x2000, length=schema.MAX_PAYLOAD),
+    _cmd("cmd_peek_empty", "a zero-length read",
+         Verb.PEEK, tag=41, addr=ENTRY, length=0),
     _cmd("cmd_peek_high_addr", "a 64-bit address with the top bit set",
          Verb.PEEK, tag=0xFFFF_FFFF, addr=0xFFFF_FFFF_FFFF_F000, length=8),
-    _cmd("cmd_poke", "write 16 bytes of workload image at the RAM base",
-         Verb.POKE, tag=3, addr=0x8000_0000, data=pattern(16)),
+    _cmd("cmd_poke", "stage an S-mode ecall followed by twelve known bytes",
+         Verb.POKE, tag=3, addr=ENTRY, data=b"\x73\0\0\0" + pattern(12)),
+    _cmd("cmd_poke_gate", "a write to the reserved image must be refused",
+         Verb.POKE, tag=24, addr=0x8000_0000, data=pattern(16)),
     _cmd("cmd_poke_empty", "a zero-length write: legal, and a body of exactly 12 bytes",
-         Verb.POKE, tag=4, addr=0x8000_0000, data=b""),
+         Verb.POKE, tag=4, addr=ENTRY, data=b""),
     _cmd("cmd_poke_max", "the largest write a single frame may carry (MAX_PAYLOAD)",
-         Verb.POKE, tag=5, addr=0x8000_2000, data=pattern(_MAX_POKE, seed=1)),
+         Verb.POKE, tag=5, addr=ENTRY + 0x2000, data=pattern(_MAX_POKE, seed=1)),
     _cmd("cmd_regs", "register file of the boot hart",
          Verb.REGS, tag=6, hart=0),
     _cmd("cmd_regs_hart3", "register file of the last hart on the reference machine",
          Verb.REGS, tag=7, hart=3),
+    _cmd("cmd_regs_frozen", "hart 1 retains its ecall arguments",
+         Verb.REGS, tag=42, hart=1),
     _cmd("cmd_run", "unpark hart 1 in S-mode at a loaded entry with a0/a1 set",
          Verb.RUN, tag=8, hart=1, priv=Priv.S,
-         sets=[(schema.REG_PC, 0x8000_0000), (10, 0x0000_0000_0000_0001),
-               (11, 0x0000_0000_8000_2000)]),
-    _cmd("cmd_run_no_sets", "resume a hart untouched: nsets = 0, body of 8 bytes",
+         sets=[(schema.REG_PC, ENTRY), (10, 1), (11, ENTRY + 0x2000)]),
+    _cmd("cmd_run_no_sets", "M-mode is reserved even when nsets is zero",
          Verb.RUN, tag=9, hart=0, priv=Priv.M, sets=[]),
     _cmd("cmd_run_u_mode", "unpark hart 3 in U-mode, pc only",
          Verb.RUN, tag=10, hart=3, priv=Priv.U,
-         sets=[(schema.REG_PC, 0x8010_0000)]),
-    _cmd("cmd_park", "force hart 2 back to the gate",
-         Verb.PARK, tag=11, hart=2),
+         sets=[(schema.REG_PC, ENTRY + 0x1000)]),
+    _cmd("cmd_park", "collect the context frozen at hart 1's ecall",
+         Verb.PARK, tag=11, hart=1),
     _cmd("cmd_route_port", "send the 16550's PLIC source back to the port as an event",
          Verb.ROUTE, tag=12, vec=schema.vec_plic(10), kind=RouteKind.PORT, priv=0, pc=0),
     _cmd("cmd_route_direct", "delegate the 16550's PLIC source into an S-mode reflex",
@@ -300,8 +320,8 @@ CASES: tuple[GoldenCase, ...] = (
          Verb.TICK, tag=17, period_us=schema.TICK_MIN_US),
     _cmd("cmd_tick_max", "the slowest watchdog the clamp allows",
          Verb.TICK, tag=18, period_us=schema.TICK_MAX_US),
-    _cmd("cmd_sysreg_read", "read hart 0 mstatus (CSR 0x300)",
-         Verb.SYSREG, tag=19, hart=0, csr=0x300, rw="r", value=0),
+    _cmd("cmd_sysreg_read", "read back hart 2 scounteren (CSR 0x106)",
+         Verb.SYSREG, tag=19, hart=2, csr=0x106, rw="r", value=0),
     _cmd("cmd_sysreg_write", "write hart 2 scounteren (CSR 0x106)",
          Verb.SYSREG, tag=20, hart=2, csr=0x106, rw="w",
          value=0x0000_0000_0000_0007),
@@ -310,35 +330,61 @@ CASES: tuple[GoldenCase, ...] = (
     _cmd("cmd_prepare_grant", "the same, naming hart 2 as local constructor for 5 s",
          Verb.PREPARE, tag=39, constructor=2, lifetime_us=5_000_000),
     _cmd("cmd_activate", "seal and activate one generation-bound descriptor",
-         Verb.ACTIVATE, tag=33, capability=7, descriptor=pattern(96, seed=3)),
+         Verb.ACTIVATE, tag=33, capability=1, descriptor=WORLD.encode()),
     _cmd("cmd_ack", "the provisional successor acknowledges inherited state",
-         Verb.ACK, tag=34, generation=8),
+         Verb.ACK, tag=34, generation=1),
     _cmd("cmd_finalize", "release the acknowledged predecessor",
-         Verb.FINALIZE, tag=35, generation=8),
+         Verb.FINALIZE, tag=35, generation=1),
 
     # ---- replies: gate -> mind, success ------------------------------------
     _reply("reply_peek", "the line workloads/hello prints, read back out of RAM",
            Verb.PEEK, tag=1, value=HELLO_LINE),
     _reply("reply_peek_empty", "a zero-length read: an empty body is a valid reply",
-           Verb.PEEK, tag=2, value=b""),
+           Verb.PEEK, tag=41, value=b""),
+    _reply("reply_peek_max_payload", "all bytes of the largest poke read back",
+           Verb.PEEK, tag=2, value=pattern(_MAX_POKE, seed=1)),
     _reply("reply_poke", "poke acknowledged; no body at all",
            Verb.POKE, tag=3),
-    _reply("reply_regs", "a hart parked in the gate's wfi loop",
-           Verb.REGS, tag=6, value=SNAP_PARKED),
+    _reply("reply_poke_empty", "the empty write completed",
+           Verb.POKE, tag=4),
+    _reply("reply_poke_max", "the largest write completed",
+           Verb.POKE, tag=5),
+    _reply("reply_regs", "the boot hart has never run a world",
+           Verb.REGS, tag=6, value=_snap(0, Priv.S, {})),
+    _reply("reply_regs_hart3", "the last hart has never run a world",
+           Verb.REGS, tag=7, value=_snap(0, Priv.S, {})),
+    _reply("reply_regs_frozen", "the ecall snapshot belongs to hart 1",
+           Verb.REGS, tag=42, value=ECALL),
     _reply("reply_regs_cover", "every snapshot word distinct: the field-order check",
            Verb.REGS, tag=7, value=SNAP_COVER),
     _reply("reply_run", "run acknowledged; the hart is gone, so there is nothing to say",
            Verb.RUN, tag=8),
+    _reply("reply_run_u_mode", "hart 3 launched in U-mode",
+           Verb.RUN, tag=10),
     _reply("reply_park", "the state of the hart that was just stopped",
-           Verb.PARK, tag=11, value=SNAP_TRAP),
-    _reply("reply_route", "route acknowledged",
+           Verb.PARK, tag=11, value=ECALL),
+    _reply("reply_route_port", "route acknowledged",
            Verb.ROUTE, tag=12),
-    _reply("reply_tick", "the period the gate actually adopted after clamping",
+    _reply("reply_route_direct", "the device now has a direct route",
+           Verb.ROUTE, tag=13),
+    _reply("reply_route_exception", "the exception now has a direct route",
+           Verb.ROUTE, tag=14),
+    _reply("reply_route_timer", "the timer now has a direct route",
+           Verb.ROUTE, tag=15),
+    _reply("reply_tick_default", "the normal period",
+           Verb.TICK, tag=16, value=schema.TICK_DEFAULT_US),
+    _reply("reply_tick_min", "the shortest period",
            Verb.TICK, tag=17, value=schema.TICK_MIN_US),
-    _reply("reply_sysreg", "an all-ones CSR read: the 64-bit boundary",
-           Verb.SYSREG, tag=19, value=0xFFFF_FFFF_FFFF_FFFF),
+    _reply("reply_tick_max", "the longest period",
+           Verb.TICK, tag=18, value=schema.TICK_MAX_US),
+    _reply("reply_sysreg_read", "read the three enabled counter bits",
+           Verb.SYSREG, tag=19, value=7),
+    _reply("reply_sysreg_write", "write installed all three bits",
+           Verb.SYSREG, tag=20, value=7),
     _reply("reply_prepare", "the allocated generation and its one-shot capability",
-           Verb.PREPARE, tag=32, value=(8, 7)),
+           Verb.PREPARE, tag=32, value=(1, 1)),
+    _reply("reply_prepare_grant", "the next generation grants hart 2 a local become",
+           Verb.PREPARE, tag=39, value=(2, 2)),
     _reply("reply_activate", "candidate authority installed",
            Verb.ACTIVATE, tag=33),
     _reply("reply_ack", "successor acknowledgement accepted",
@@ -348,16 +394,18 @@ CASES: tuple[GoldenCase, ...] = (
 
     # ---- events: gate -> mind, unsolicited ---------------------------------
     _event("evt_hello", "power-on: the reference machine, before any decision",
-           Event.HELLO, proto_ver=schema.PROTO_VERSION, gate_ver=2, nharts=4,
-           boot_hart=0, gate_start=0x8000_0000, gate_len=0x0002_0000,
-           dtb_addr=0x8FE0_0000, dtb_len=8124, tick_us=schema.TICK_DEFAULT_US),
+           Event.HELLO, proto_ver=schema.PROTO_VERSION, gate_ver=5, nharts=4,
+           boot_hart=0, gate_start=0x8000_0000, gate_len=0x0001_B000,
+           dtb_addr=0xBFE0_0000, dtb_len=0, tick_us=schema.TICK_DEFAULT_US),
+    _event("evt_run_trap", "hart 1 reached the ecall with its argument registers intact",
+           Event.TRAP, hart=1, cause=9, tval=0, epc=ENTRY, snapshot=ECALL),
     _event("evt_trap", "a load access fault at address 0 on hart 1",
            Event.TRAP, hart=1, cause=5, tval=0x0000_0000_0000_0000,
            epc=0x8000_0034, snapshot=SNAP_TRAP),
-    _event("evt_irq", "the 16550's PLIC source fired with nothing routed to it",
-           Event.IRQ, n=schema.vec_plic(10), hart=0),
-    _event("evt_tick", "the watchdog fired; harts 0 and 3 were running",
-           Event.TICK, count=0x0000_0000_0001_86A0, running_mask=0b1001),
+    _event("evt_irq", "the workshop RTC reached the gate on hart zero",
+           Event.IRQ, n=11, hart=0),
+    _event("evt_tick", "the watchdog fired with every hart parked",
+           Event.TICK, count=2, running_mask=0),
 
     # ---- NAKs: mechanical refusals, one per reason -------------------------
     _nak("nak_bad_crc", "the frame the gate received did not checksum; nothing to correlate",
@@ -380,6 +428,10 @@ CASES: tuple[GoldenCase, ...] = (
          Nak.OUT_OF_RANGE, tag=28, detail=schema.TICK_MIN_US - 1),
     _nak("nak_sovereignty", "routing the machine timer away would end the gate's comeback",
          Nak.SOVEREIGNTY, tag=29, detail=schema.vec_irq(schema.IRQ_M_TIMER)),
+    _nak("nak_run_no_sets", "an M-mode launch is unavailable",
+         Nak.SOVEREIGNTY, tag=9, detail=int(Priv.M)),
+    _nak("nak_peek_high_addr", "the high address has no memory backing it",
+         Nak.ACCESS_FAULT, tag=0xFFFF_FFFF, detail=0xFFFF_FFFF_FFFF_F000),
     _nak("nak_busy", "a hart did not answer the park IPI within the bounded wait",
          Nak.BUSY, tag=30, detail=2),
     _nak("nak_access_fault",

@@ -1,4 +1,4 @@
-"""Protocol tests — the frozen truth the Rust gate will be held to at M1.
+"""Protocol fixtures and correspondence with the RV64 wire definitions.
 
 Three kinds of assertion live here, and they answer three different questions:
 
@@ -20,9 +20,12 @@ from __future__ import annotations
 
 import json
 import random
+import re
 import struct
 import unittest
+from pathlib import Path
 
+from harness import become
 from harness.protocol import codec, golden, schema
 from harness.protocol.codec import (
     Frame,
@@ -225,9 +228,7 @@ class TestGoldenFrames(unittest.TestCase):
                 self.assertEqual(frame[HEADER_LEN:].hex(), entry["body_hex"])
 
     def test_frames_rebuild_from_body_fields_alone(self):
-        # This is the M1 Rust test, performed in Python: read the JSON, encode
-        # the decoded fields, demand the same bytes back.  If it passes here and
-        # fails there, the gate is wrong.
+        # The live exchange in test_gate_boot sends these bytes to the gate.
         for entry in self.entries:
             with self.subTest(entry["name"]):
                 self.assertEqual(golden.build_frame(entry).hex(), entry["hex"])
@@ -260,9 +261,8 @@ class TestGoldenFrames(unittest.TestCase):
                 self.assertIn((case.op, case.tag), commands)
 
     def test_bad_crc_nak_cannot_correlate(self):
-        # A frame whose CRC failed has no trustworthy tag in it, so the gate
-        # answers with tag 0.  This is the one NAK the mind must match by
-        # position rather than by tag.
+        # The RV64 decoder drops the bad frame. This host fixture covers the
+        # reserved reason only, for which there is no trustworthy command tag.
         self.assertEqual(golden.by_name("nak_bad_crc").tag, 0)
 
     def test_events_carry_no_tag(self):
@@ -325,6 +325,49 @@ class TestGoldenFrames(unittest.TestCase):
 
 class TestSchemaCoverage(unittest.TestCase):
     """Adding a verb without adding a golden frame must break the build."""
+
+    def test_gate_constants_match_the_python_wire_and_descriptor(self):
+        source = Path(__file__).resolve().parents[1] / "gate" / "src"
+
+        def check(file, values):
+            rust = (source / (file + ".rs")).read_text(encoding="utf-8")
+            literals = dict(re.findall(
+                r"^(?:pub )?const (\w+): (?:u\d+|usize) = ([0-9a-fA-F_x]+);", rust, re.M))
+            for name, value in values.items():
+                with self.subTest(file=file, constant=name):
+                    self.assertIn(name, literals)
+                    self.assertEqual(int(literals[name], 0), value)
+            return rust
+
+        wire = check("wire", {
+            "PROTO_VERSION": PROTO_VERSION, "HEADER_LEN": HEADER_LEN,
+            "MAX_BODY": MAX_BODY, "SNAPSHOT_WORDS": schema.SNAPSHOT_WORDS,
+            **{k.name: k for k in Kind}, **{"EV_" + e.name: e for e in Event},
+        })
+        self.assertIn(f'MAGIC: [u8; 4] = *b"{MAGIC.decode()}";', wire)
+        expected = {
+            **{v.name: v for v in Verb},
+            **{"NAK_" + n.name: n for n in Nak if n not in (Nak.BAD_CRC, Nak.UNSUPPORTED)},
+        }
+        shared = check("shared", expected)
+        self.assertEqual(set(re.findall(r"^pub const (\w+): u16 =", shared, re.M)), set(expected))
+        check("clint", {k: getattr(schema, k) for k in (
+            "TICK_MIN_US", "TICK_MAX_US", "TICK_DEFAULT_US")})
+        check("harts", {"UNREACHABLE_TICKS": schema.UNREACHABLE_TICKS})
+        check("route", {
+            **{k: getattr(schema, k) for k in (
+                "VEC_EXC_BASE", "VEC_PLIC_BASE", "IRQ_S_SOFT", "IRQ_M_SOFT",
+                "IRQ_S_TIMER", "IRQ_M_TIMER", "IRQ_S_EXT")},
+            **{"KIND_" + kind.name: kind for kind in schema.RouteKind},
+        })
+        check("transition", {k: getattr(become, k) for k in (
+            "DESCRIPTOR_LEN", "DESCRIPTOR_VERSION", "CELL_MAX_SHIFT",
+            "DEADLINE_MIN_US", "DEADLINE_MAX_US", "LOCAL_BECOME_MAGIC", "LOCAL_ACK_MAGIC")})
+
+    def test_golden_activation_names_the_exact_staged_page(self):
+        descriptor = golden.by_name("cmd_activate").decoded["descriptor"]
+        self.assertEqual(len(descriptor), become.DESCRIPTOR_LEN)
+        self.assertEqual(become.WorldDescriptor.decode(descriptor), golden.WORLD)
 
     def test_every_verb_has_a_command_case(self):
         covered = {c.op for c in golden.cases_of(Kind.CMD)}

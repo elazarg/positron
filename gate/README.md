@@ -384,7 +384,13 @@ python3 -m unittest tests.test_gate_boot   # exchanges with a booted gate
 ```
 
 From the repository root, `cargo xtask test` exercises the shared decoder
-and the [hosted gate](../hosted/README.md). The independent Python operator
-also replays every golden command on the RV64 gate under QEMU in
-`tests/test_gate_boot.py::TestGateProtocol`. The latter covers the UART,
-trap handling and port ownership in the actual freestanding build.
+and the [hosted gate](../hosted/README.md). Run
+`python3 -m unittest tests.test_protocol tests.test_gate_boot.TestGateProtocol tests.test_gate_boot.TestGateDeviceInterrupt`
+after building the gate and `rtc-tick`. The offline tests rebuild the
+[golden frames](../tests/data/golden_frames.json) and compare the Python
+schema with literal Rust constants. The QEMU tests send every golden
+command and check exact reply or refusal bytes, including a successful
+activation with a 112-byte descriptor. They also check the four event
+kinds. For HELLO the test uses the linked image length. For TICK and IRQ
+it checks the variable count or servicing hart separately. The remaining
+synthetic coverage frames exercise the Python codec alone.

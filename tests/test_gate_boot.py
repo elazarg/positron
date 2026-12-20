@@ -41,7 +41,7 @@ from harness.become import (
 )
 from harness.dtb import Dtb
 from harness.elf import ElfImage
-from harness.protocol import codec, schema
+from harness.protocol import codec, golden, schema
 from harness.protocol.schema import Kind, Nak, Priv, Verb, vec_exc, vec_irq, vec_plic
 from harness.rig.gateport import GatePortConfig, GatePortRig
 from harness.rig.machine import MachineConfig
@@ -164,6 +164,41 @@ class GateCase(unittest.TestCase):
     @classmethod
     def tearDownClass(cls) -> None:
         cls.rig.close()
+
+
+class GoldenWire(codec.FrameDecoder):
+    """Keep the bytes from the serial socket before the rig unpacks them."""
+
+    def __init__(self):
+        super().__init__()
+        self.pending = bytearray()
+        self.replies = []
+        self.events = {}
+
+    def feed(self, data):
+        self.pending.extend(data)
+        frames = super().feed(data)
+        if self.dropped or self.bad_crc:
+            raise AssertionError("corrupt or out-of-frame bytes in the golden exchange")
+        for frame in frames:
+            end = schema.HEADER_LEN + len(frame.body)
+            raw = bytes(self.pending[:end])
+            del self.pending[:end]
+            if frame.kind is Kind.EVENT:
+                self.events.setdefault(frame.op, raw)
+            else:
+                self.replies.append(raw)
+        return frames
+
+    @staticmethod
+    def expected(name, *substitutions):
+        """Only substitute explicitly checked build and scheduling fields."""
+        raw = bytearray(golden.by_name(name).frame)
+        if substitutions:
+            for offset, fmt, value in substitutions:
+                struct.pack_into("<" + fmt, raw, schema.HEADER_LEN + offset, value)
+            struct.pack_into("<I", raw, 16, codec.crc32(raw[4:16] + raw[20:]))
+        return bytes(raw)
 
 
 @needs_qemu
@@ -1333,7 +1368,9 @@ class TestGateDeviceInterrupt(unittest.TestCase):
     PERIOD_NS = 20_000_000
 
     def setUp(self) -> None:
-        self.rig = GatePortRig.launch(GatePortConfig(kernel=GATE))
+        self.rig = GatePortRig(GatePortConfig(kernel=GATE))
+        self.addCleanup(self.rig.close)
+        self.rig._dec = self.wire = GoldenWire()
         h = self.rig.hello()
         blob = self.rig.peek_chunked(
             h.dtb_addr, int.from_bytes(self.rig.peek(h.dtb_addr, 8)[4:8], "big"))
@@ -1347,9 +1384,6 @@ class TestGateDeviceInterrupt(unittest.TestCase):
         self.sym = img.symbols
         for paddr, data in img.load_plan():
             self.rig.poke_chunked(paddr, data)
-
-    def tearDown(self) -> None:
-        self.rig.close()
 
     def _arm(self) -> None:
         """Everything the mind does before the reflex exists as far as hardware
@@ -1408,6 +1442,10 @@ class TestGateDeviceInterrupt(unittest.TestCase):
                     irqs.append(ev)
         self.assertTrue(irqs, "a source routed to the port must arrive as an irq event")
         self.assertEqual(irqs[0].fields["n"], self.irq)
+        hart = irqs[0].fields["hart"]
+        self.assertIn(hart, range(self.rig.hello().nharts))
+        self.assertEqual(self.wire.events[schema.Event.IRQ],
+                         self.wire.expected("evt_irq", (4, "I", hart)))
 
 
 class TestGateAccessWidth(GateCase):
@@ -1478,47 +1516,92 @@ class TestGateProtocol(GateCase):
         self.assertEqual(len(self.rig.peek(0x1000, 8)), 8)
 
     def test_every_golden_command_frame_crosses_the_wire(self):
-        """The cross-check PLAN.md claims, done where it actually counts.
+        """Send tests/data/golden_frames.json commands and match serial response bytes."""
+        rig = GatePortRig(GatePortConfig(kernel=GATE, keepalive_s=0, liveness_factor=0))
+        self.addCleanup(rig.close)
+        rig._dec = wire = GoldenWire()
+        rig.hello()
+        cases = {c["name"]: c for c in json.loads(golden.GOLDEN_PATH.read_text())}
+        pending = {name for name, c in cases.items() if c["kind"] == "cmd"}
 
-        `tests/data/golden_frames.json` is the byte-exact contract between the two
-        codec implementations, and `no_std` gives the Rust side no way to read it
-        directly (see `gate/src/port.rs`). So the golden CMD frames are replayed
-        here, at the bytes that ship, against this codec compiled for RISC-V.
+        def send(name, answer=None):
+            command = "cmd_" + name
+            pending.remove(command)
+            before = len(wire.replies)
+            rig._sock.sendall(bytes.fromhex(cases[command]["hex"]))
+            deadline = time.monotonic() + 4
+            while len(wire.replies) == before and time.monotonic() < deadline:
+                rig._pump(0.1)
+            expected = bytes.fromhex(cases[answer or "reply_" + name]["hex"])
+            self.assertEqual(wire.replies[before:], [expected], command)
 
-        The assertion is not "every frame succeeds": several golden frames name
-        harts or addresses this machine will refuse. It is the property that
-        matters for a codec — **every frame is understood and answered with its own
-        tag, and none of them wedges the decoder**. An unanswered tag is a hung
-        mind.
-        """
-        with open(os.path.join(REPO, "tests", "data", "golden_frames.json"),
-                  "r", encoding="utf-8") as f:
-            golden = json.load(f)
-        commands = [g for g in golden if g["kind"] == "cmd"]
-        self.assertGreaterEqual(len(commands), 8, "every verb needs a golden command")
+        def event(kind):
+            deadline = time.monotonic() + 3
+            while kind not in wire.events and time.monotonic() < deadline:
+                rig._pump(0.1)
+            self.assertIn(kind, wire.events)
+            return wire.events[kind]
 
-        answered = 0
-        for case in commands:
-            raw = bytes.fromhex(case["hex"])
-            tag = case["tag"]
-            # `run` at M-mode and `park` of the servicing hart are legitimately
-            # refused; what is being tested is that an answer comes back at all.
-            self.rig._sock.sendall(raw)
-            got = None
-            deadline = time.monotonic() + 4.0
-            while got is None and time.monotonic() < deadline:
-                for frame in self.rig._pump(0.2):
-                    if frame.tag == tag:
-                        got = frame
-            self.assertIsNotNone(got, f"{case['name']} (tag {tag}) was never answered")
-            self.assertIn(got.kind, (Kind.REPLY, Kind.NAK), case["name"])
-            if got.kind is Kind.REPLY:
-                self.assertEqual(got.op, case["op"], f"{case['name']} replied for another verb")
-            answered += 1
-        self.assertEqual(answered, len(commands))
-        # And the wire is still clean afterwards.
-        self.assertEqual(self.rig._dec.bad_crc, 0)
-        self.assertEqual(len(self.rig.peek(0x1000, 8)), 8)
+        symbols = ElfImage.from_file(GATE).symbols
+        gate_len = symbols["__gate_end"] - symbols["__gate_start"]
+        self.assertEqual(event(schema.Event.HELLO),
+                         wire.expected("evt_hello", (24, "Q", gate_len)))
+        tick = event(schema.Event.TICK)
+        count, = struct.unpack_from("<Q", tick, schema.HEADER_LEN)
+        self.assertGreater(count, 0)
+        self.assertEqual(tick, wire.expected("evt_tick", (0, "Q", count)))
+
+        send("regs")
+        send("regs_hart3")
+        send("poke_gate", "nak_gate_range")
+        send("peek_high_addr", "nak_peek_high_addr")
+        send("poke_empty")
+        send("peek_empty")
+        send("poke_max")
+        send("peek_max_payload")
+        rig.poke(SCRATCH + 0x3000, golden.HELLO_LINE)
+        send("peek")
+        send("poke")
+        self.assertEqual(rig.peek(SCRATCH, 16), struct.pack("<I", 0x73) + golden.pattern(12))
+        send("run_no_sets", "nak_run_no_sets")
+        send("run")
+        self.assertEqual(event(schema.Event.TRAP), wire.expected("evt_run_trap"))
+        send("regs_frozen")
+        send("park")
+        rig.poke(SCRATCH + 0x1000, SPIN)
+        send("run_u_mode")
+        snap = rig.park(3)
+        self.assertEqual((snap.pc, snap.priv), (SCRATCH + 0x1000, Priv.U))
+
+        send("route_direct")
+        self.assertEqual(rig.sysreg("stvec"), SCRATCH)
+        self.assertTrue(rig.sysreg("mideleg") & (1 << schema.IRQ_S_EXT))
+        send("route_port")
+        self.assertFalse(rig.sysreg("mideleg") & (1 << schema.IRQ_S_EXT))
+        for name, vec, pc, csr in (
+            ("route_exception", vec_exc(5), SCRATCH + 0x1000, "medeleg"),
+            ("route_timer", vec_irq(5), SCRATCH + 0x2000, "mideleg"),
+        ):
+            send(name)
+            self.assertEqual(rig.sysreg("stvec"), pc)
+            self.assertTrue(rig.sysreg(csr) & (1 << 5))
+            rig.route(vec, RouteTarget.port())
+        send("tick_min")
+        send("tick_max")
+        send("tick_default")
+        send("sysreg_write")
+        send("sysreg_read")
+
+        rig.poke_chunked(CELL_BASE, golden.IMAGE)
+        send("prepare")
+        send("activate")
+        self.assertEqual(rig.sysreg("phase"), 2)
+        self.assertEqual(rig.sysreg("pmpcell", hart=2), CELL_BASE | 12)
+        send("ack")
+        send("finalize")
+        self.assertEqual(rig.sysreg("authority"), 1)
+        send("prepare_grant")
+        self.assertEqual(pending, set())
 
     def test_a_bad_crc_frame_is_ignored_and_the_next_one_works(self):
         frame = bytearray(codec.encode_frame(Kind.CMD, int(Verb.PEEK), 0x22,

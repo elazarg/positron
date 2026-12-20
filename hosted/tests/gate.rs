@@ -6,14 +6,20 @@ use std::{
 
 #[test]
 fn golden_frame_and_resynchronization() {
-    let body = [0, 0, 0, 128, 0, 0, 0, 0, 0, 1, 0, 0];
-    let mut packet = header(CMD, 1, 1, &body).to_vec();
+    // cmd_peek in the workshop reads the staged 29-byte hello line.
+    let mut body = [0; 12];
+    put64(&mut body, 0, 0x8010_3000);
+    put32(&mut body, 8, 29);
+    let mut packet = header(CMD, positron::PEEK, 1, &body).to_vec();
     packet.extend(body);
     let hex = packet
         .iter()
         .map(|b| format!("{b:02x}"))
         .collect::<String>();
-    assert!(include_str!("../../tests/data/golden_frames.json").contains(&hex));
+    let expected = format!("\"hex\": \"{hex}\",");
+    assert!(include_str!("../../tests/data/golden_frames.json")
+        .lines()
+        .any(|line| line.trim() == expected));
     let mut bad = packet.clone();
     bad[16] ^= 1;
     let mut decoder = Decoder::new();
