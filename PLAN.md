@@ -287,7 +287,10 @@ QEMU. Order 3 and the research row are in progress.
 | 3 · External worker | Run [E0](#external-operator-track), then E1 and E2 in parallel, then E3. Exercise a hosted two-computer input and display loop with the same recovery rules. | Independent client observations survive worker and relay replacement. An unseen interaction, a disconnect and a healthy run are scored separately. Keep E4 dependent on this external reference. |
 | Alongside 2–3 · Research | M6 and specialization can proceed independently when suitable hardware is available. | Record the first physical RV64 hello separately from device confinement. Score criterion 3 against a tuned, matched baseline. Publish negative outcomes. |
 
-**Status, 20 December 2026.**
+**Status, 20 December 2026.** The [repair guide](bench/RELIABILITY.md)
+covers gate revision 5 and the follow-up repairs to worker continuity, scoring,
+operator tools and the workspace. It separates current tests from
+earlier results.
 
 - **1a, done on QEMU.** [Thirteen gate defects](bench/results/GATE-RECOVERY.md)
   are reproduced on the earlier gate and covered by booted tests on one,

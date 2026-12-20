@@ -5,8 +5,8 @@ memory supplies it. The useful question for each change is **which observation
 would reveal a broken promise?** These experiments exercise separate parts of
 that question on RISC-V and x86-64 machines in QEMU.
 
-The combined implementation review describes open
-recovery defects and limits on the evidence behind individual scores.
+The [recovery guide](../RELIABILITY.md) describes repairs and the
+remaining limits on the evidence behind individual scores.
 
 The tables in the next three sections are a guided selection. The
 [index of every report](#index-of-every-report) lists the other documents

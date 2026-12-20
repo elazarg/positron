@@ -604,6 +604,10 @@ away — it is the permanent workshop (DESIGN §5.3).
 
 ## Test coverage
 
+[What the operator can verify](bench/RELIABILITY.md) links the current
+recovery checks and identifies claims that still require a physical
+machine or missing historical observations.
+
 The [workflow](.github/workflows/ci.yml) reports current host test totals
 and skips, runs the RV64 gate boot suite with skips treated as failures,
 and builds four EFI images. It boots the x86 self-test, Bluetooth and
