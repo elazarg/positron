@@ -12,18 +12,26 @@ from tools import live_x86, touch_observer
 
 SOURCE = x86_note.SOURCE
 RECEIVER = touch_observer.PRELOAD_SOURCE
+# These historical guest rows identify the image. Some dashboard and link
+# checks were recorded only as flags and cannot be independently replayed.
+HISTORICAL = {
+    "kvm": "9bbc76089daadfc9c82e62aa1c9f0621b8ccb8320bd5f1646bcb895d74d5acce",
+    "tcg": "84bf3770664e073942c7f745ffbd502d1084bf672eea671cb07acb13fa3e89e6",
+}
 
 
 def measured():
     raw, meta = x86_note.build()
     base = touch_observer.MANIFEST.parent.parent / "workspace"
     for accel in ("kvm", "tcg"):
-        row = json.loads((base / f"x86-preload-{accel}.json").read_bytes())
+        recorded = (base / f"x86-preload-{accel}.json").read_bytes()
+        check(sha256(recorded).hexdigest() == HISTORICAL[accel], "Guest record changed")
+        row = json.loads(recorded)
         check(
             row["platform"] == accel
             and row["receiver"] == RECEIVER
             and row["build"]["sha256"] == meta["sha256"]
-            and all(x86_note.score(row)["checks"].values()),
+            and all(x86_note.score(row)["reported_checks"].values()),
             "Notebook differs from the measured guest",
         )
     header = raw[: live_x86.HEADER.size]

@@ -19,9 +19,9 @@ BLUE = bytes.fromhex("69e2f4")
 GREEN = bytes.fromhex("70f5bf")
 
 
-def inspect(ppm):
+def inspect(ppm, *, target="PREDATOR"):
     read = reader(ppm)
-    panel = observe(ppm, "HANDOFF 000000")["view"]
+    panel = observe(ppm, "HANDOFF 000000", target=target)["view"]
     selected = []
     for i in range(8):
         x = 23 + 464 * (i // 4)

@@ -1,6 +1,7 @@
 """Conformance of both resident workers, the folder service and the x86 witnesses."""
 
 import hashlib
+import io
 import itertools
 import json
 import random
@@ -10,7 +11,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, Mock, call
+from unittest.mock import AsyncMock, Mock, call, patch
 
 from bench import note_witness, x86_note
 from harness import ganglion
@@ -91,6 +92,11 @@ class Resident(unittest.TestCase):
 
 
 class Service(unittest.IsolatedAsyncioTestCase):
+    async def test_screen_settles_at_the_first_readable_value_even_when_wrong(self):
+        read = Mock(side_effect=["???", "123", "789"])
+        self.assertEqual(await x86_note.visible(read, str.isdecimal), "123")
+        self.assertEqual(read.call_count, 2)
+
     def setUp(self):
         self.op = SimpleNamespace(request=AsyncMock())
         self.store = Mock()
@@ -178,6 +184,31 @@ class Service(unittest.IsolatedAsyncioTestCase):
 
 
 class Evidence(unittest.TestCase):
+    @staticmethod
+    def complete_record():
+        row = json.loads((ARCHIVE / "x86-preload-kvm.json").read_bytes())
+        name = "positron-00000001.txt"
+        digest = hashlib.sha256(x86_note.REQUESTED).hexdigest()
+        frames = [dict(note_witness.expected(*state), age="1", value="99")
+                  for state in x86_note.frame_script()]
+        row["witness"] = {
+            "interval_ns": [0, row["offline_ms"] * 1_000_000],
+            "links": [[1, 100, True], [1, 100, True]],
+            "frames": frames,
+            "refusals": [[0, 25, 1], [12, 18, 1], [12, 19, 1], [0, 25, 1]],
+            "statuses": [[0, 1, 0, 0], [0, 4, 0, 1], [1, 5, 1, 1], [1, 6, 1, 1],
+                         [1, 9, 0, 2], [1, 10, 2, 2], [1, 11, 0, 3], [1, 12, 0, 3]],
+            "store": [["put", 1, digest], ["linked", name], ["disconnect", True],
+                      ["directory synced", name], ["read", 1, digest]],
+            "other_store": [],
+            "view": "map",
+            "pin": "2",
+            "outlines": [2],
+            "pad_sha256": hashlib.sha256(b"789").hexdigest(),
+            "reopened": [[name, digest]],
+        }
+        return row
+
     def test_both_receivers_and_accelerators(self):
         builds = set()
         for receiver, source, base in [
@@ -203,8 +234,11 @@ class Evidence(unittest.TestCase):
                     )
                     self.assertEqual(hashlib.sha256(content).hexdigest(), digest)
                 self.assertEqual(row["retries"], 0)
-                checks = x86_note.score(row)["checks"]
-                self.assertTrue(all(checks.values()), checks)
+                summary = x86_note.score(row)
+                self.assertTrue(all(summary["reported_checks"].values()), summary)
+                self.assertEqual({k for k, v in summary["checks"].items() if v is True},
+                                 {"latency", "graph"})
+                self.assertIsNone(summary["checks"]["disconnected"])
         self.assertEqual(len(builds), 1)
 
     def test_reject_incomplete_or_wrong_evidence(self):
@@ -227,10 +261,53 @@ class Evidence(unittest.TestCase):
             ("dashboard", lambda r: r.update(pad_intact=False)),
         ]:
             with self.subTest(key=key):
-                row = json.loads((ARCHIVE / "x86-preload-kvm.json").read_bytes())
+                row = self.complete_record()
                 damage(row)
                 checks = x86_note.score(row)["checks"]
                 self.assertEqual([k for k, v in checks.items() if not v], [key])
+
+    def test_unmodified_success_flags_cannot_hide_damaged_observations(self):
+        full = self.complete_record()
+        self.assertEqual(len(full["witness"]["frames"]), 119)
+        self.assertTrue(all(x86_note.score(full)["checks"].values()))
+        for key, damage in [
+            ("minute", lambda w: w["interval_ns"].__setitem__(1, 100)),
+            ("disconnected", lambda w: w["links"][1].__setitem__(1, 101)),
+            ("edits", lambda w: w["frames"][76].update(caret="wrong")),
+            ("edits", lambda w: w["frames"].pop()),
+            ("edits", lambda w: w["frames"][5].update(text="wrong")),
+            ("edits", lambda w: w["frames"][5].update(age="2000")),
+            ("handoff", lambda w: w["statuses"][3].__setitem__(1, 5)),
+            ("controls", lambda w: w["refusals"].pop()),
+            ("interrupted", lambda w: w["store"].reverse()),
+            ("single_copy", lambda w: w["store"][-1].__setitem__(2, "wrong")),
+            ("verified", lambda w: w["reopened"].clear()),
+            ("dashboard", lambda w: w.update(outlines=[3])),
+        ]:
+            with self.subTest(key=key):
+                row = self.complete_record()
+                damage(row["witness"])
+                score = x86_note.score(row)
+                self.assertTrue(all(score["reported_checks"].values()))
+                self.assertFalse(score["checks"][key])
+
+    def test_failure_writes_nothing_and_success_never_replaces_a_record(self):
+        output = Path(self.enterContext(tempfile.TemporaryDirectory())) / "report.json"
+        self.enterContext(patch("sys.stdout", io.StringIO()))
+        self.enterContext(patch("sys.stderr", io.StringIO()))
+        self.enterContext(patch("sys.argv", ["x86_note", "--accel", "tcg", "--output", str(output)]))
+        with patch.object(x86_note, "run", return_value=self.complete_record() | {"detached": False}), \
+                self.assertRaises(SystemExit):
+            x86_note.main()
+        self.assertFalse(output.exists())
+        full = self.complete_record()
+        with patch.object(x86_note, "run", return_value=full):
+            x86_note.main()
+        self.assertEqual(json.loads(output.read_bytes()), full)
+        with patch.object(x86_note, "run") as run, self.assertRaises(SystemExit):
+            x86_note.main()
+        run.assert_not_called()
+        self.assertEqual(json.loads(output.read_bytes()), full)
 
     def test_no_cherry_picking_timings(self):
         row = json.loads((ARCHIVE / "x86-preload-tcg.json").read_bytes())

@@ -54,7 +54,7 @@ def reader(ppm: bytes):
     return read
 
 
-def observe(ppm: bytes, marker: str) -> dict:
+def observe(ppm: bytes, marker: str, *, target="PREDATOR") -> dict:
     """Count exact, complete event messages. Only trust counts with log_visible.
 
     No log contents, keyboard data or screen header leave this reader.
@@ -67,7 +67,7 @@ def observe(ppm: bytes, marker: str) -> dict:
     legend = read(39, 346, 6, DIM) == "ACTIVE"
     samples = read(191, 72, 15, DIM) == "LAST 60 SAMPLES"
     view = "unknown"
-    if title == "PREDATOR" and legend and not samples:
+    if title == target and legend and not samples:
         view = "map"
     if title == "PERFORMANCE" and samples and not legend:
         view = "performance"

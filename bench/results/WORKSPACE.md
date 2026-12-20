@@ -397,6 +397,29 @@ read-only offer, stale ticket and conflicting readback have additional
 
 ### Repeat the x86 run
 
+The four December archives above retain timings and outcome flags.
+They lack the per-frame readings, link counters, refused operations
+and storage events needed for a fresh check of those outcomes.
+`--verify` now shows the historical claims under `reported_checks`
+and sets the affected `checks` to null. The command exits unsuccessfully
+when an observation is missing. The historical build selector pins the
+original guest files by hash to identify the binary used on the Predator.
+That identifies the image only.
+
+New runs record the two link samples, monotonic times, refused operations,
+revision states and epochs. Each frame contains the decoded indicators
+and hashes of the five lines and caret strips. The verifier replays the
+synthetic key sequence against these readings. The store logs publication,
+disconnect, directory sync and readback in order. After the guest exits,
+the verifier checks the reopened file name and digest against the original
+request. All observations still come from the test host. This cannot
+independently authenticate the host or prove crash durability. The runner
+only creates a new output file after all checks pass.
+
+After Escape the runner waits up to two seconds for a readable map or
+pad, then checks the first readable selection or digits. A wrong pin or
+number fails even when a later frame would match.
+
 Use the [dashboard build prerequisites](../../gate/x86/touch/README.md#dedicated-screen)
 and the pinned Git history. The USB build also needs the
 [startup inputs](../../gate/x86/touch/README.md#build-and-check-the-receiver).
@@ -406,7 +429,7 @@ other accelerator substitute `tcg` for `kvm`.
 ```sh
 python3 -m bench.x86_note --accel kvm --output /tmp/note-usb.json
 python3 -m bench.x86_note --original --accel kvm --output /tmp/note-original.json
-python3 -m bench.x86_note --verify bench/results/workspace/x86-preload-kvm.json
+python3 -m bench.x86_note --verify /tmp/note-usb.json
 python3 -m unittest tests.test_x86_note
 ```
 

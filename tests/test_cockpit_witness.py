@@ -39,6 +39,11 @@ def screen(*messages, title="PREDATOR", legend=True, samples=False, log=True):
 
 
 class WitnessTests(unittest.TestCase):
+    def test_notebook_map_uses_its_own_target(self):
+        capture = screen(MARKER, title="QEMU")
+        self.assertEqual(observe(capture, MARKER)["view"], "unknown")
+        self.assertEqual(observe(capture, MARKER, target="QEMU")["view"], "map")
+
     def test_exactly_one_complete_message_on_map(self):
         capture = screen(MARKER, "PRIVATE", "HANDOFF A7B80D")
         self.assertEqual(
