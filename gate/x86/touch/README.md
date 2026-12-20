@@ -64,6 +64,12 @@ one delayed retry. Press **M** or click **RETRY CONNECTION** to try
 again after checking the cable. **RESTART REQUIRED** means the
 controller did not confirm slot release. Reboot in that case.
 
+For a host-only check, run `python3 -m unittest tests.test_wired` on
+Linux x86-64 with a C compiler. The synthetic receiver exercises both
+driver versions. Three-byte mouse reports on a four-byte endpoint
+should work across event ring wrap. A shorter report, transfer error
+or missing matching completion should stop input without another click.
+
 For the [input check](../../../bench/results/X86-BLE.md#moving-the-logitech-between-sockets),
 move the Logitech and click a card. With the pad, switch to **STATS**,
 move to all four corners, then return to **MAP**. From the provisioned

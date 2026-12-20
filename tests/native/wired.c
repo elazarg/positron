@@ -13,6 +13,7 @@ extern ABI u32 wired(u64,u32,u32 *);
 #define BUSY AT(unsigned char,0x2ef024)
 #define RESULT AT(u32,0x2f8050)
 #define PENDING AT(u32,0x2f8054)
+#define CONSUMED AT(u32,0x2f8028)
 static u32 host[512],bells[4],state[16];
 static unsigned waits, commands, requested, resets, changed, fail, id;
 static unsigned expected=5;
@@ -93,6 +94,56 @@ static void initial(u32 port) {
     PORT(7)=0x6e1;
     PORT(14)=0x603;
 }
+
+static void event(unsigned index,u64 td,u32 status,u32 flags) {
+    unsigned at=0x2ee000+16*index;
+    assert(index<256);
+    AT(u64,at)=td;
+    AT(u32,at+8)=status;
+    AT(u32,at+12)=flags;
+}
+
+static void short_packets(void) {
+    /* drive_event() signals 2 for both errors and short transfers. The
+     * driver must find a completion for the currently queued descriptor. */
+    enum { SHORT=13<<24, MOUSE=0x02038000 };
+    enum { DIRECT,WRAPPED,TOO_SHORT,BAD_STATUS,OTHER_TD,OTHER_SLOT,OTHER_EP,
+           OTHER_TYPE,MISSING };
+    for (unsigned test=DIRECT;test<=MISSING;test++) {
+        initial(0xae1);
+        assert(!call(1) && state[0]==2 && state[6]==4);
+        RESULT=1;
+        assert(call(2)==0x80000000 && state[3]==1 && state[9]==1);
+        u64 td=(u64)station+0x2f6000+16*state[9];
+        CONSUMED=257;
+        if (test==DIRECT) event(0,td,SHORT+1,MOUSE);
+        if (test==WRAPPED) {
+            event(0,td-16,SHORT+2,MOUSE);  /* different descriptor */
+            event(255,td,SHORT+1,MOUSE^1); /* previous cycle */
+        }
+        if (test==TOO_SHORT || test==BAD_STATUS) {
+            event(255,td,SHORT+1,MOUSE^1); /* never prefer a stale success */
+            event(0,td,test==TOO_SHORT ? SHORT+2 : (4<<24),MOUSE);
+        }
+        if (test==OTHER_TD) event(0,td-16,SHORT+1,MOUSE);
+        if (test==OTHER_SLOT) event(0,td,SHORT+1,MOUSE^(3<<24));
+        if (test==OTHER_EP) event(0,td,SHORT+1,MOUSE^(2<<16));
+        if (test==OTHER_TYPE) event(0,td,SHORT+1,MOUSE^(1<<10));
+        RESULT=2;
+        AT(u32,0x6fd000)=0xff06fe81;
+        bells[2]=0;
+        if (test==DIRECT || test==WRAPPED) {
+            assert(call(2)==0x8006fe01 && state[3]==2 && state[9]==2);
+            assert(!RESULT && PENDING==3 && BUSY && bells[2]==3);
+            assert(!call(2) && state[3]==2);
+            assert(!call(0) && !BUSY);
+        } else {
+            assert(!call(2) && state[0]==12 && state[3]==1);
+            assert(!PENDING && !BUSY && !bells[2]);
+        }
+    }
+}
+
 static void sockets(void) {
     /* Try every candidate at both context sizes, including bit 31.
      * Even an implausible low-speed reading on port 14 must be ignored. */
@@ -131,6 +182,7 @@ static void sockets(void) {
     assert(!call(1) && !call(2) && state[0]==1 && !waits);
 }
 int main(int argc,char **argv) {
+    short_packets();
     if (argc==2 && !strcmp(argv[1],"--sockets")) sockets();
     /* Enabled and disabled mouse, including the live three-port snapshot. */
     for (int enabled=0;enabled<2;enabled++) {
