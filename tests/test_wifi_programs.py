@@ -77,7 +77,7 @@ class Cache(unittest.IsolatedAsyncioTestCase):
             patch.object(cache.x86_radio, "checked_input", return_value=image),
             patch.object(cache.wifi_probe, "PREDATOR", ("file", digest.hex())),
             patch.object(board, "ready", return_value={}),
-            patch.object(board, "state", return_value=()),
+            patch.object(board, "state", return_value=(2, 5, False, 1, False, 2)),
             patch.object(board, "template", return_value=(raw, {})),
             patch.object(board, "signed", return_value=b"signed") as sign,
             patch.object(cache, "compress", return_value=b"payload") as compress,
@@ -88,6 +88,9 @@ class Cache(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(sign.call_count, 1 + len(sent))
         self.assertEqual(trial.await_count, len(replies))
         self.assertEqual(result["sent"], sent)
+        self.assertEqual(result["dashboard_changes"], [])
+        self.assertTrue(result["dashboard_counters_match"])
+        self.assertTrue(result["view_selection_and_mouse_preserved"])
         self.assertEqual(result["signed_bytes"], len(replies) * 10)
         self.assertEqual(result["matches"], initial.bit_count() + len(sent))
         return result
