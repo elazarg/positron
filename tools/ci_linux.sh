@@ -8,7 +8,7 @@ case "${1-}" in
     board) packages=(qemu-system-misc libelf-dev libyaml-dev zlib1g-dev libssl-dev) ;;
     suite)
         release=resolute
-        packages=(clang-21 lld-21 qemu-system-x86 qemu-system-misc ovmf zstd linux-firmware
+        packages=(clang-21 lld-21 qemu-system-x86 qemu-system-misc ovmf zstd linux-firmware-intel-wireless
                   nasm mtools fuse3 dosbox-x xvfb xauth bubblewrap)
         ;;
     *) echo "usage: bash tools/ci_linux.sh efi|board|suite" >&2; exit 2 ;;
@@ -22,7 +22,10 @@ source /etc/os-release
 for suite in "$release" "$release-updates" "$release-security"; do
     echo "deb [arch=amd64 signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] $snapshot $suite main restricted universe"
 done >"$list"
-args=(-o Dir::Etc::sourcelist="$list" -o Dir::Etc::sourceparts=- -o Acquire::Retries=4)
+args=(-o Dir::Etc::sourcelist="$list" -o Dir::Etc::sourceparts=- -o Acquire::Retries=4
+      -o Dir::Etc::preferences=- -o Dir::Etc::preferencesparts=-)
 sudo apt-get "${args[@]}" --error-on=any update
-sudo apt-get "${args[@]}" install -y --no-install-recommends "${packages[@]}"
+# A runner can ship newer updates than the snapshot. Preserve them and
+# record the versions in use, including any preinstalled LLVM packages.
+sudo apt-get "${args[@]}" install -y --no-upgrade --no-install-recommends "${packages[@]}"
 dpkg-query --show "${packages[@]}"
