@@ -106,7 +106,7 @@ class Archive(unittest.TestCase):
             "digest": touch_observer.GEN13_SHA,
         }
         with tempfile.TemporaryDirectory() as tmp:
-            for mode in ("resident", "handbook"):
+            for mode in join.SERVICES:
                 raw, meta = wifi_programs.loader(mode).build(Path(tmp), prior)
                 self.assertEqual(
                     (meta["trial"], meta["header_sha256"]), join.program(mode)
@@ -119,7 +119,7 @@ class Archive(unittest.TestCase):
                     + bound[live_x86.HEADER.size :]
                 )
                 compact = usb_programs.compact(release, prior["receiver"])
-                if mode == "handbook":
+                if mode in join.BOOKS:
                     self.assertIsNone(compact)
                 else:
                     self.assertEqual(len(compact), 352)

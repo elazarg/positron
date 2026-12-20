@@ -23,6 +23,10 @@ MODES = {
         "Load handbook",
         "verify a single 1 MiB archive with wifi_pair --handbook and recover a lost receipt",
     ),
+    "library": (
+        "Open Wi-Fi library",
+        "request several 1 MiB guides on the same link with wifi_pair --library",
+    ),
     "linked": (
         "Keep Wi-Fi up",
         "verify eight objects on one association with wifi_pair --echo",
@@ -116,7 +120,7 @@ def parser(description):
     p.add_argument(
         "--interactive",
         action="store_true",
-        help="with --resident, accept status, send N and stop on stdin. Add --progress for input cues",
+        help="accept status and stop, plus send N (--resident) or handbook and reference (--library). Add --progress for input cues with --resident",
     )
     return p
 

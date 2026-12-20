@@ -29,9 +29,20 @@ def startup(row):
     return {"station_ms": times[2], "receipt_ms": times[3], "elapsed_ms": times[-1]}
 
 
-def delivery(r, peer, archive, drop):
+def blocks_ok(r, peer):
+    station = r["transfer"]
+    return (
+        peer["distinct_blocks"] == 1024
+        and 256 <= peer["reads"] <= station["reads"]
+        and station["reads"] - 256 <= station["timeouts"]
+        and 1024 <= peer["blocks_sent"] <= 4 * peer["reads"]
+    )
+
+
+def delivery(r, peer, archive, drop, *, duration=None):
     """Count the payload once, even if the receipt needed a second send."""
-    station = r["service"]
+    # Version 74 reports per-delivery counts separately from link totals.
+    station = r["transfer"]
     first = r["attempts"][0]
     check(
         r["archive"] == archive
@@ -39,14 +50,12 @@ def delivery(r, peer, archive, drop):
         and peer["accepted"] == 1
         and peer["dropped"] == int(drop)
         and (not drop or first["recovery"])
-        and peer["distinct_blocks"] == 1024
-        and 256 <= peer["reads"] <= station["reads"]
-        and station["reads"] - 256 <= station["timeouts"]
-        and 1024 <= peer["blocks_sent"] <= 4 * peer["reads"]
+        and blocks_ok(r, peer)
         and peer["receipt_sha256"] == first["receipt_sha256"],
         "Handbook and owner disagree",
     )
-    duration = station["batch_us"]
+    if duration is None:
+        duration = r["service"]["batch_us"]
     return {
         "commit_us": duration,
         "payload_Mbps": round(8 * book.SIZE / duration, 3),
@@ -59,9 +68,9 @@ def delivery(r, peer, archive, drop):
     }
 
 
-def rates(record):
+def verify_group(record, modes, *, previous=None):
+    """Check controls, builds and stops. Return trials for outcome checks."""
     service.verify_session(record)
-    owner = record["owner"]
     runs = record["runs"]
     initial, final = record["initial"], record["reconnected"]
     check(
@@ -78,21 +87,42 @@ def rates(record):
         [row["mode"] for row in runs[:2]] == ["associate-control", "authorize"],
         "Missing group controls",
     )
-    books, input_rows, clocks = [], [], []
+    trials = []
     for row in runs:
         mode = row["mode"]
         build = row["load"]["build"]
-        r = row["load"]["join"]
+        identity = build["trial"], build["template_header_sha256"]
         check(
-            mode in ("associate-control", "authorize", "handbook", "resident")
-            and (build["trial"], build["template_header_sha256"]) == join.program(mode)
+            mode in ("associate-control", "authorize", *modes)
+            and (
+                identity == join.program(mode)
+                or identity in (previous or {}).get(mode, ())
+            )
             and build["receiver"] == record["receiver"]
             and build["dashboard_sha256"] == record["dashboard_sha256"]
-            and service.clean_cycle(row)
-            and r["passed"]
-            and join.passed(r, mode),
+            and service.clean_cycle(row),
             "Unverified cycle",
         )
+        if mode in modes:
+            trials.append(row)
+        else:
+            verify_result(row)
+    return trials
+
+
+def verify_result(row):
+    r = row["load"]["join"]
+    check(r["passed"] and join.passed(r, row["mode"]), "Unverified result")
+
+
+def rates(record):
+    trials = verify_group(record, ("handbook", "resident"))
+    owner = record["owner"]
+    books, input_rows, clocks = [], [], []
+    for row in trials:
+        verify_result(row)
+        mode = row["mode"]
+        r = row["load"]["join"]
         if mode == "handbook":
             if "live_edit" in r:
                 edit = r["live_edit"]

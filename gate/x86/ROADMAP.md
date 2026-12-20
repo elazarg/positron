@@ -66,6 +66,12 @@ returned 24 full 1 MiB batches on one association. Each batch checks 64
 separate 16 KiB objects. Bluetooth still carries the control requests.
 The [handbook](../../bench/results/WIFI-INIT.md#one-handbook-one-receipt)
 used one receipt for a full 1 MiB object on each of five associations.
+The [library station](../../bench/WIFI.md#several-guides-on-one-association)
+replaces that object on the same link. The Predator received 64 guides
+on each of two associations and resumed after a minute idle in two other runs.
+[Measurements](../../bench/results/WIFI-INIT.md#several-guides-on-one-association)
+include the wait for the next prompt with live dashboard edits and
+without them.
 A verified power-off repeat is still due.
 
 1. **Prove the peer first.** Try a temporary 2.4 GHz
@@ -93,7 +99,7 @@ A verified power-off repeat is still due.
    The first receipt reached the operator in 40.46 s at the median from
    launching the command with the group ready. Measure cold startup separately
    from repeated [trial uploads](../../bench/results/WIFI-INIT.md#usb-program-staging).
-   The largest Wi-Fi handoff measures 6,663 lines against 3,995 for boot.
+   The largest Wi-Fi handoff measures 6,710 lines against 3,995 for boot.
    Keep reporting this cost while developing the link.
 3. **Prove recovery before letting the radio move data.** The
    [Predator survey](../../bench/WIFI.md#placing-every-function) placed
@@ -153,9 +159,12 @@ A verified power-off repeat is still due.
    The [1 MiB handbook](../../bench/WIFI.md#one-handbook-one-receipt)
    recovered a receipt over Bluetooth after a deliberate application
    drop. One retry delivered the same receipt with one commit. The
-   archive survives only for the active station. Next interrupt the
-   link during transfer and after the commit. Check recovery across a
-   real disconnect. The dashboard processed view switches and touchpad
+   archive survives only for the active station. The [library](../../bench/WIFI.md#several-guides-on-one-association)
+   confirmed 280 of 283 requests. With live dashboard edits the full
+   64-guide run spent a median 5.51 s per follow-up after the receipt.
+   Measure and reduce the time for readbacks and display updates.
+   Interrupt the link during transfer and after the commit. Check
+   recovery across a real disconnect. The dashboard processed view switches and touchpad
    reports during a sustained transfer. Measure input latency and check
    input when the peer drops out. Ctrl+Alt+Del must revoke both links.
    The [earlier cross-link test](../../bench/results/X86-BLE.md#direct-wireless-datagrams)

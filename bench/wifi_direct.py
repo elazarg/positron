@@ -288,18 +288,20 @@ class TestObject(Transfer):
 
 
 BOOK_BYTES = 1 << 20
+BOOK_LIMIT = 64
 
 
 class Handbook(Transfer):
     """One read-only object. A 16-bit block mask covers one of 64 windows."""
 
-    def __init__(self, key, nonce, record, image, *, drop_first=False):
+    def __init__(self, key, nonce, record, image, *, drop_first=False, serial=1):
         super().__init__(key, nonce)
         if len(image) != BOOK_BYTES:
             raise ValueError("Expected a 1 MiB handbook")
         self.source = image
         self.digest = sha256(image).digest()
         self.nonce = nonce
+        self.serial = serial
         self.drop = drop_first
         self.deadline = time.monotonic() + 30
         self.sent = set()
@@ -349,7 +351,10 @@ class Handbook(Transfer):
 
     def receipt(self, packet):
         expected = (
-            b"POS1SAVE" + self.nonce + self.digest + struct.pack("<II", BOOK_BYTES, 1)
+            b"POS1SAVE"
+            + self.nonce
+            + self.digest
+            + struct.pack("<II", BOOK_BYTES, self.serial)
         )
         if (
             len(self.sent) != 1024
@@ -366,23 +371,31 @@ class Handbook(Transfer):
         digest = sha256(packet).digest()
         self.counts["accepted"] = 1
         self.counts["receipt_sha256"] = digest.hex()
-        head = b"POS1SEEN" + struct.pack("<I", 1) + digest
+        head = b"POS1SEEN" + struct.pack("<I", self.serial) + digest
         return [head + self.tag(head)]
 
 
 LINKED_OBJECTS = 8
 SERVICE_OBJECTS = 4096
+FLOW_LIMITS = {
+    b"POS1FLOW": LINKED_OBJECTS,
+    b"POS1LIVE": SERVICE_OBJECTS,
+    b"POS1OPEN": BOOK_LIMIT,
+}
 
 
 class Echo:
     """One request per station, or a bounded series of checked objects."""
 
-    def __init__(self, ticket, record, port, *, handbook=None, drop_first=False):
+    def __init__(
+        self, ticket, record, port, *, handbook=None, library=None, drop_first=False
+    ):
         suffix, key = ticket.strip().split()
         self.name = f"DIRECT-{suffix}-POSITRON".encode()
         self.key = bytes.fromhex(key)
         self.port = port
         self.handbook = handbook
+        self.library = library
         self.drop_first = drop_first
         self.used = set()
         self.flow = None
@@ -390,6 +403,7 @@ class Echo:
         self.nonces = set()
         self.until = 0
         self.transfer = self.station = None
+        self.opening = None
         self.record = record
         self.counts = record["messages"] = {"received": 0, "verified": 0, "sent": 0}
 
@@ -407,6 +421,44 @@ class Echo:
         if self.port.sendto(reply, (GROUP, LOCAL_TYPE, 0, 0, station)) != len(reply):
             raise ValueError("Incomplete reply")
 
+    def answer_transfer(self, packet, station):
+        """Advance only on a whole verified return or an accepted archive receipt."""
+        for reply in self.transfer.reply(packet):
+            self.send(reply, station)
+            if reply.startswith(b"POS1DONE"):
+                if self.flow and self.transfer.counts["verified"]:
+                    self.flow["verified"] = len(self.nonces)
+                print(json.dumps({"transfer": self.transfer.counts}), flush=True)
+            elif reply.startswith(b"POS1SEEN"):
+                if self.flow:
+                    self.flow["verified"] = len(self.nonces)
+                print(json.dumps({"handbook": self.transfer.counts}), flush=True)
+        if self.opening and self.transfer.counts["reads"]:
+            self.opening = None
+        # An abandoned download must not consume the one requested drop.
+        if self.drop_first and self.transfer.counts.get("dropped"):
+            self.drop_first = False
+
+    def send_reply(self, reply, station):
+        self.counts["verified"] += 1
+        self.send(reply, station)
+        self.counts["sent"] += 1
+        print(json.dumps({"messages": self.counts}), flush=True)
+
+    def repeat_opening(self, packet, station, index):
+        """Reply to the same verified opening without resetting the download."""
+        original, reply, repeats = self.opening
+        if (
+            repeats < 2
+            and time.monotonic() < min(self.until, self.transfer.deadline)
+            and hmac.compare_digest(packet, original)
+            and station_authorized(station)
+            and ours(index)
+        ):
+            self.send_reply(reply, station)
+            self.opening = original, reply, repeats + 1
+            self.flow["replies_repeated"] = self.flow.get("replies_repeated", 0) + 1
+
     def answer(self, index):
         try:
             packet, peer = self.port.recvfrom(1101)
@@ -417,31 +469,27 @@ class Echo:
         station = peer[4]
         label = packet[:8]
         book = self.handbook is not None and label == b"POS1BOOK"
+        opening = label == b"POS1OPEN"
         resident = label == b"POS1LIVE"
-        linked = resident or label == b"POS1FLOW"
+        limit = FLOW_LIMITS.get(label)
         continuing = self.transfer and station == self.station
-        if continuing and not linked:
-            for reply in self.transfer.reply(packet):
-                self.send(reply, station)
-                if reply.startswith(b"POS1DONE"):
-                    if self.flow and self.transfer.counts["verified"]:
-                        self.flow["verified"] = len(self.nonces)
-                    print(json.dumps({"transfer": self.transfer.counts}), flush=True)
-                elif reply.startswith(b"POS1SEEN"):
-                    print(json.dumps({"handbook": self.transfer.counts}), flush=True)
-            # An abandoned download must not consume the one requested drop.
-            if self.drop_first and self.transfer.counts.get("dropped"):
-                self.drop_first = False
+        if continuing and not limit:
+            self.answer_transfer(packet, station)
             return
         self.counts["received"] += 1
         nonce = packet[8:40]
+        if opening != (self.library is not None):
+            return
+        if continuing and opening and self.opening:
+            self.repeat_opening(packet, station, index)
+            return
         if continuing:
             # Only the same authorized station may advance a completed flow.
             if (
                 not self.flow
-                or not self.transfer.counts["verified"]
                 or label != self.label
-                or len(self.nonces) >= (SERVICE_OBJECTS if resident else LINKED_OBJECTS)
+                or self.flow["verified"] != len(self.nonces)
+                or len(self.nonces) >= limit
                 or nonce in self.nonces
                 or time.monotonic() >= self.until
             ):
@@ -450,15 +498,17 @@ class Echo:
             return
         if (
             len(packet) != 72
-            or (
-                not book
-                and label not in (b"POS1PING", b"POS1TEST", b"POS1FLOW", b"POS1LIVE")
-            )
+            or (not book and not limit and label not in (b"POS1PING", b"POS1TEST"))
             or len(station) != 6
             or station[0] != 2
             or station == self.owner
         ):
             return
+        if opening:
+            serial, volume = struct.unpack_from("<IB", nonce)
+            expected_serial = len(self.nonces) + 1 if continuing else 1
+            if serial != expected_serial or volume >= len(self.library):
+                return
         context = b"POSITRON Wi-Fi check v1" + self.name + self.owner + station
         key = hmac.digest(self.key, context, "sha256")
         expected = hmac.digest(key, packet[:40], "sha256")
@@ -466,7 +516,6 @@ class Echo:
             return
         if not station_authorized(station) or not ours(index):
             return
-        self.counts["verified"] += 1
         self.used.add(station)
         head = b"POS1PONG" + packet[8:40]
         reply = head + hmac.digest(key, head, "sha256")
@@ -474,27 +523,35 @@ class Echo:
         if not continuing:
             self.flow = None
             self.nonces.clear()
-            if linked:
+            if limit:
                 self.label = label
-                self.until = time.monotonic() + (3600 if resident else 3)
+                self.until = time.monotonic() + (3600 if resident or opening else 3)
                 self.flow = {"started": 0, "verified": 0}
                 if resident:
                     self.flow["resident"] = True
-                self.record.setdefault("flows", []).append(self.flow)
-        if linked:
+                self.record.setdefault("libraries" if opening else "flows", []).append(
+                    self.flow
+                )
+        if limit:
             self.nonces.add(nonce)
             self.flow["started"] = len(self.nonces)
-        if book:
+        if book or opening:
             self.transfer = Handbook(
-                key, nonce, self.record, self.handbook, drop_first=self.drop_first
+                key,
+                nonce,
+                self.record,
+                self.library[volume] if opening else self.handbook,
+                drop_first=self.drop_first,
+                serial=serial if opening else 1,
             )
+            if opening:
+                self.transfer.counts.update(serial=serial, volume=volume)
+                self.opening = packet, reply, 0
             self.station = station
-        elif linked or packet[:8] == b"POS1TEST":
+        elif limit or label == b"POS1TEST":
             self.transfer = TestObject(key, nonce, self.record)
             self.station = station
-        self.send(reply, station)
-        self.counts["sent"] += 1
-        print(json.dumps({"messages": self.counts}), flush=True)
+        self.send_reply(reply, station)
 
 
 def serve(
@@ -577,6 +634,7 @@ def main(
     paired=False,
     echo=False,
     handbook=False,
+    library=False,
     drop_first=False,
 ):
     if os.geteuid() != 0:
@@ -589,14 +647,20 @@ def main(
     index = proc = None
     with tempfile.TemporaryDirectory(dir="/run", prefix="positron-direct-") as temp:
         config = Path(temp) / "group.conf"
-        image = None
-        if handbook:
+        image = volumes = None
+        if handbook or library:
             # The unprivileged controller selects public Git blobs. The
-            # helper reads one fixed-size buffer and never opens an input path.
+            # helper reads fixed-size buffers and never opens an input path.
             ticket = sys.stdin.buffer.readline(75).decode("ascii")
-            image = sys.stdin.buffer.read(BOOK_BYTES)
-            if len(image) != BOOK_BYTES:
+            images = tuple(
+                sys.stdin.buffer.read(BOOK_BYTES) for _ in range(2 if library else 1)
+            )
+            if any(len(item) != BOOK_BYTES for item in images):
                 raise ValueError("Incomplete handbook")
+            if library:
+                volumes = images
+            else:
+                (image,) = images
         else:
             ticket = (
                 sys.stdin.readline(75 if paired else 43) if paired or client else None
@@ -631,6 +695,7 @@ def main(
                                 record,
                                 port,
                                 handbook=image,
+                                library=volumes,
                                 drop_first=drop_first,
                             ),
                         )
@@ -664,9 +729,11 @@ if __name__ == "__main__":
         ["--echo"],
         ["--handbook"],
         ["--handbook", "--drop-first"],
+        ["--library"],
+        ["--library", "--drop-first"],
     ):
         raise SystemExit(
-            "Expected --hold, --client, --session, --paired, --echo or --handbook [--drop-first]"
+            "Expected --hold, --client, --session, --paired, --echo, --handbook or --library [--drop-first]"
         )
 
     def stop(*_):
@@ -679,9 +746,12 @@ if __name__ == "__main__":
             "--hold" in sys.argv,
             "--client" in sys.argv,
             session="--session" in sys.argv or "--paired" in sys.argv,
-            paired=any(a in sys.argv for a in ("--paired", "--echo", "--handbook")),
-            echo="--echo" in sys.argv or "--handbook" in sys.argv,
+            paired=any(
+                a in sys.argv for a in ("--paired", "--echo", "--handbook", "--library")
+            ),
+            echo=any(a in sys.argv for a in ("--echo", "--handbook", "--library")),
             handbook="--handbook" in sys.argv,
+            library="--library" in sys.argv,
             drop_first="--drop-first" in sys.argv,
         )
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:

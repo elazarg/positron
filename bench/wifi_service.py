@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import os
 import select
 import struct
 import sys
@@ -14,7 +15,7 @@ from bench.x86_ble import check
 from harness.cockpit import render
 from tools import touch_observer
 
-IDLE, CLOSED = 1, 7
+IDLE, CHALLENGE, DOWNLOAD, CLOSED = 1, 3, 4, 7
 MAX_BATCH = 64
 FIELDS = (
     "phase",
@@ -127,23 +128,51 @@ async def batch(op, before, count, *, observe_input=False):
     return end, result
 
 
-def console_ready():
-    return bool(select.select([sys.stdin], [], [], 0)[0])
+def console_ready(timeout=0):
+    return bool(select.select([sys.stdin], [], [], timeout)[0])
 
 
-async def command(op, progress):
-    """Read one operator command. Keep the Bluetooth link responsive while idle."""
-    choices = "send 1..64, status, " + ("input, " if progress else "") + "or stop"
-    emit({"ready": choices})
+def console_line(partial):
+    """Wait at most one heartbeat. Leave subsequent commands on the pipe."""
+    deadline = time.monotonic() + 1
+    if not console_ready(1):
+        return None
+    if not hasattr(sys.stdin, "buffer"):
+        return sys.stdin.readline()
+    # A buffered readline can hide a second command from select until
+    # the writer closes. A partial line must also yield to station polls.
     while True:
-        if console_ready():
-            words = sys.stdin.readline().strip().split()
+        byte = os.read(sys.stdin.fileno(), 1)
+        if byte in (b"", b"\n"):
+            line = partial.decode("ascii", errors="replace")
+            partial.clear()
+            return line
+        partial.extend(byte)
+        if time.monotonic() >= deadline or not console_ready():
+            return None
+
+
+async def command(op, progress, *, volumes=()):
+    """Read one operator command. Keep the Bluetooth link responsive while idle."""
+    actions = volumes or (("send 1..64", "input") if progress else ("send 1..64",))
+    choices = ", ".join((*actions, "status", "or stop"))
+    emit({"ready": choices})
+    partial = bytearray()
+    while True:
+        # Wake immediately on input. A timeout is for the station heartbeat,
+        # never a mandatory delay between two independent requests.
+        line = await asyncio.to_thread(console_line, partial)
+        if line is not None:
+            words = line.strip().split()
             if not words or words == ["stop"]:
                 return 0
-            if progress and words == ["input"]:
+            if volumes and len(words) == 1 and words[0] in volumes:
+                return words[0]
+            if not volumes and progress and words == ["input"]:
                 return "input"
             if (
-                len(words) == 2
+                not volumes
+                and len(words) == 2
                 and words[0] == "send"
                 and words[1] in {str(i) for i in range(1, 65)}
             ):
@@ -151,14 +180,12 @@ async def command(op, progress):
             if words != ["status"]:
                 emit({"expected": choices})
                 continue
-        else:
-            await asyncio.sleep(1)
-            current = await status(op)
-            if current["phase"] == CLOSED:
-                emit({"stopped": current})
-                return 0
-            continue
-        emit({"status": await status(op)})
+        current = await status(op)
+        if current["phase"] == CLOSED:
+            emit({"stopped": current})
+            return 0
+        if line is not None:
+            emit({"status": current})
 
 
 async def input_check(op, writer, state, result):
@@ -298,13 +325,13 @@ async def close_station(op, mode, initial, result):
     result["dashboard_windows"] = after["windows"] - initial["windows"]
 
 
-def station_ok(row):
-    """Common association, queue, workspace and stop checks for both services."""
+def station_accounted(row, *, failed_tx=0):
+    """Check link and queue totals, including an issued but unfinished challenge."""
     s = row["service"]
     opened = row["opened"]
     association = row["association"]
     workspace = row["workspace"]
-    count = s["completed"]
+    count = s["requested"]
     traffic = row["traffic"]
     tx = 4 + count + s["reads"] + s["writes"] + s["polls"] + traffic["repeated"]
     return (
@@ -323,15 +350,14 @@ def station_ok(row):
         and opened["tx"] == opened["done"] == 4
         and not opened["error"]
         and s["phase"] == CLOSED
-        and s["final_phase"] == IDLE
         and s["cleared"] == 1
-        and not s["error"]
-        and 0 < count == s["requested"] <= join.direct.SERVICE_OBJECTS
+        and 0 < count <= join.direct.SERVICE_OBJECTS
         and traffic["beacons"] > 0
-        and traffic["successes"] + traffic["unconfirmed"]
+        and traffic["successes"] + traffic["unconfirmed"] + failed_tx
         == traffic["completions"]
         == tx
-        and 0 <= traffic["repeated"] <= min(2 * count, traffic["unconfirmed"])
+        and 0 <= traffic["repeated"] <= 2 * count
+        and ("deliveries" in row or traffic["repeated"] <= traffic["unconfirmed"])
         and traffic["queue_index"] == ((tx - 1) & 255)
         and traffic["status"] & 255 == row["tx_status"]
         and (traffic["ssn"] & 255) == (tx & 255)
@@ -342,13 +368,25 @@ def station_ok(row):
         and s["tx"] == s["done"] == row["tx"] == row["tx_done"] == tx
         and row["rd"] == row["wr"] == (tx & 255)
         and row["tx_length"] == 44
-        and row["tx_status"] == row["auth"] == row["assoc"] == 1
+        and row["auth"] == row["assoc"] == 1
         and 0 < row["aid"] <= 2007
         and s["consumed"] == row["consumed"]
         and s["submitted"] == row["posted"]
         and 0 <= row["closed"] < 512
         and row["posted"] == ((row["consumed"] // 8 + 2) * 8) & 511
         and (row["closed"] - row["consumed"]) % 512 <= 16 - row["consumed"] % 8
+    )
+
+
+def station_ok(row):
+    """A successful station must have finished every issued request."""
+    s = row["service"]
+    return (
+        not s["error"]
+        and row["tx_status"] == 1
+        and s["final_phase"] == IDLE
+        and s["completed"] == s["requested"]
+        and station_accounted(row)
     )
 
 

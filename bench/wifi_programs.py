@@ -108,7 +108,7 @@ def loader(mode):
                 headers += ("wifi_transfer.h", "wifi_transfer_run.h")
             if mode in join.SERVICES:
                 headers += ("wifi_associated.h", "wifi_receive.h", "wifi_service.h")
-            if mode == "handbook":
+            if mode in join.BOOKS:
                 headers += ("wifi_handbook.h", "wifi_handbook_run.h")
             if mode == "linked":
                 headers += ("wifi_linked.h",)

@@ -162,9 +162,26 @@ station handles separate requests. The [latest catalog](bench/results/DISPLAYS.m
 includes that station. On the Predator, KVM and TCG, staging all nine
 programs took 2,848 Bluetooth payload bytes, down from 31,992.
 The boot path uses 3,995 of 4,000 lines. The largest
-experimental handoff measures 6,663 lines including the handbook station.
+experimental handoff measures 6,710 lines including the library station.
 
-The Predator [received a 1 MiB handbook](bench/results/WIFI-INIT.md#one-handbook-one-receipt)
+The Predator can now request [different 1 MiB guides on one Wi-Fi link](bench/WIFI.md#several-guides-on-one-association).
+The two laptops confirmed **64 consecutive deliveries twice**. Each
+run needed one station upload, calibration and association. The
+Predator keeps one guide in RAM at a time. Two other runs resumed
+after a minute idle. Across [all attempts](bench/results/WIFI-INIT.md#several-guides-on-one-association)
+the laptops confirmed 280 of 283 requests. Two starts missed the
+group beacon before any request.
+
+The first receipt took 47.68 s from launch without live dashboard edits
+and 61.28 s with them. A follow-up guide took about 1.4 s to verify
+in both full runs. Including all Bluetooth checks, the median wait
+for the next prompt was 4.29 s without live edits and 7.84 s with
+them. The [sustained rates](bench/results/WIFI-INIT.md#a-full-run-with-live-dashboard-updates)
+were 1.85 and 1.01 Mbit/s respectively. This direct link carries two
+public archives. Bluetooth still carries commands and the station
+stops at the end of the session.
+
+In an earlier test the Predator [received a 1 MiB handbook](bench/results/WIFI-INIT.md#one-handbook-one-receipt)
 over Wi-Fi five times. On the first run the ThinkPad deliberately
 discarded the receipt. Bluetooth recovered it in 270 ms after the
 acknowledgement timed out. A retry sent the same receipt and left the

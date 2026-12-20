@@ -140,6 +140,27 @@ def summarize(runs):
     }
 
 
+def verify_beacon_timeout(r, wait, requests):
+    """A station that never heard its peer cannot have sent a request."""
+    check(
+        r["stage"] == 3
+        and r["error"] == r["service"]["error"] == 5
+        and r["same_group"]
+        and r["elapsed_us"] >= wait * 1000
+        and not (r["matched"] or r["authorized"] or r["faults"])
+        and r["tx"]
+        == r["tx_done"]
+        == r["service"]["tx"]
+        == r["service"]["done"]
+        == r["service"]["commands"]
+        == r["service"]["completed"]
+        == 0
+        and r["service"]["cleared"] == 1
+        and not requests,
+        "Incomplete station",
+    )
+
+
 def rates(record):
     verify_session(record)
     owner = record["owner"]
@@ -165,23 +186,7 @@ def rates(record):
         if mode == "resident" and not r["passed"]:
             # Keep a pre-association timeout in the denominator. It cannot
             # have a transfer record or contribute any timing samples.
-            check(
-                r["stage"] == 3
-                and r["error"] == r["service"]["error"] == 5
-                and r["same_group"]
-                and r["elapsed_us"] >= wait * 1000
-                and not (r["matched"] or r["authorized"] or r["faults"])
-                and r["tx"]
-                == r["tx_done"]
-                == r["service"]["tx"]
-                == r["service"]["done"]
-                == r["service"]["commands"]
-                == r["service"]["completed"]
-                == 0
-                and r["service"]["cleared"] == 1
-                and not r["batches"],
-                "Incomplete station",
-            )
+            verify_beacon_timeout(r, wait, r["batches"])
             missed[wait] += 1
             continue
         check(r["passed"] and join.passed(r, mode), "Unverified station")

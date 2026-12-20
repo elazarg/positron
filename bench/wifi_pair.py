@@ -113,12 +113,18 @@ async def run(args):
     return ticket
 
 
-def own(ticket, *, echo=False, handbook=None, drop_first=False):
+def own(ticket, *, echo=False, handbook=None, library=None, drop_first=False):
     helper = Path(__file__).resolve().with_name("wifi_direct.py")
     options = ["--echo" if echo else "--paired"]
-    if handbook is not None:
-        check(len(handbook) == direct.BOOK_BYTES, "Expected a 1 MiB handbook")
-        options = ["--handbook"]
+    books = ()
+    if handbook is not None or library is not None:
+        books = (handbook,) if library is None else library
+        check(
+            len(books) == (1 if library is None else 2)
+            and all(len(image) == direct.BOOK_BYTES for image in books),
+            "Expected a 1 MiB archive per volume",
+        )
+        options = ["--handbook" if library is None else "--library"]
         if drop_first:
             options.append("--drop-first")
     with subprocess.Popen(
@@ -135,8 +141,8 @@ def own(ticket, *, echo=False, handbook=None, drop_first=False):
     ) as owner:
         try:
             owner.stdin.write(ticket.encode("ascii"))
-            if handbook is not None:
-                owner.stdin.write(handbook)
+            for image in books:
+                owner.stdin.write(image)
             owner.stdin.flush()
             while owner.poll() is None:
                 if select.select([sys.stdin], [], [], 0.5)[
@@ -151,19 +157,29 @@ def own(ticket, *, echo=False, handbook=None, drop_first=False):
 def main(args):
     check(not args.echo or not args.forget, "Cannot serve while erasing")
     options = {"echo": args.echo}
-    check(not getattr(args, "drop_first", False) or args.handbook, "Need --handbook")
-    if getattr(args, "handbook", False):
-        from bench import wifi_handbook
-
+    library = getattr(args, "library", False)
+    handbook = getattr(args, "handbook", False)
+    check(
+        not getattr(args, "drop_first", False) or handbook or library,
+        "Need --handbook or --library",
+    )
+    if handbook or library:
         check(
-            args.session and not (args.echo or args.forget),
+            args.session and not (args.echo or args.forget or (handbook and library)),
             "Need a dedicated handbook session",
         )
-        image, metadata = wifi_handbook.current()
-        print(
-            json.dumps({"archive": metadata, "drop_first": args.drop_first}), flush=True
-        )
-        options = {"handbook": image, "drop_first": args.drop_first}
+        if library:
+            from bench import wifi_library
+
+            images, catalog = zip(*wifi_library.catalog(), strict=True)
+            record, options = {"catalog": catalog}, {"library": images}
+        else:
+            from bench import wifi_handbook
+
+            image, metadata = wifi_handbook.current()
+            record, options = {"archive": metadata}, {"handbook": image}
+        print(json.dumps(record | {"drop_first": args.drop_first}), flush=True)
+        options["drop_first"] = args.drop_first
     if args.forget or not args.session:
         asyncio.run(run(args))
         return
@@ -190,8 +206,14 @@ if __name__ == "__main__":
         action="store_true",
         help="also answer the paired challenge and serve the generated test object",
     )
-    parser.add_argument(
+    volumes = parser.add_mutually_exclusive_group()
+    volumes.add_argument(
         "--handbook", action="store_true", help="serve the public POSITRON guides"
+    )
+    volumes.add_argument(
+        "--library",
+        action="store_true",
+        help="serve the handbook and reference on one link",
     )
     parser.add_argument(
         "--drop-first",

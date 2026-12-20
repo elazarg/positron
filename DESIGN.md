@@ -522,6 +522,43 @@ send the cached receipt once more. A different action is refused.
 The record lasts for one live association. A reset, local takeover
 or lost control connection ends it. There is no durable journal.
 
+The [library station](bench/WIFI.md#several-guides-on-one-association)
+keeps that single slot across up to 64 requests. The ThinkPad packs two
+fixed sets of public guides from one commit. The operation
+ID starts with a little-endian 32-bit serial and one volume byte. The
+remaining 27 bytes are fresh for each request. The challenge carries
+that ID under the `POS1OPEN` label. Both peers check the sequence,
+starting at one. The receipt and its acknowledgement carry the serial.
+
+An exact retry refers only to the current operation. A new serial
+releases the previous guide after the owner has acknowledged its receipt
+and the hardware has completed every transmission. The station hides
+the slot immediately and starts a fresh digest check for the entire
+replacement. An interrupted download leaves no readable guide. The station
+keeps its association, packet numbers and lifetime queue counts. The
+controller saves the completed operation's counters before reusing
+the slot. Calibration, signed upload and runtime startup happen once
+per station. The enrollment still expires after one hour.
+
+Version 75 distinguishes a local publication from a confirmed delivery.
+The controller can read a published guide and retry its cached receipt
+twice. Without an acknowledgement the controller stops and reports how
+many guides were confirmed. A failed transfer never earns a delivery.
+
+Each application exchange has a limit. Before the first accepted read
+the station can repeat an opening twice. It waits 50 ms to retry an
+unconfirmed transmission and 150 ms to retry a completed transmission
+without a reply. The final attempt allows 300 ms for a reply. Repeating
+the opening leaves the 20-second download deadline unchanged. The
+station can request missing blocks again within 384 reads per guide.
+A transmit completion with status
+`0x83` exhausts the radio's retries. Version 75 can reuse that descriptor
+after checking the queue and sequence, and sends the next request with
+a fresh packet number. Only the corresponding application reply advances
+the exchange. Association and key setup still require positive completion.
+Version 76 allows 2.2 seconds for initial beacon discovery. It leaves
+the application deadlines unchanged.
+
 The archive borrows scratch pages 72 through 327 (`p[24]` through
 `p[279]` in the station) after firmware startup.
 They sit between the spare receive buffers and radio paging, outside
@@ -824,7 +861,7 @@ text slot and compares the service addresses with the archived receiver.
 The boot count includes the staging logic, header replacement and slot
 assembly. The 272,998-byte data catalog has 27 inactive programs.
 Each Wi-Fi handoff adds its trial sources and headers to the 3,995 boot
-lines. The largest measured handoff is 6,663 lines. The limit applies to
+lines. The largest measured handoff is 6,710 lines. The limit applies to
 the boot path. The handoff count covers the code used for that trial.
 
 The [dashboard receiver](gate/x86/touch/README.md#pair-on-the-dashboard)

@@ -42,12 +42,14 @@ static void set_address(volatile u32 *b,const u8 *address) {
 #if RESIDENT
 #include "wifi_associated.h"
 #endif
-/* The group owner shares its radio with the uplink. Allow ten full
- * beacon periods and leave time for both management replies and keys. */
+/* The owner shares its radio with the uplink. Version 76 allows a
+ * second 1.1 s for discovery. Keep the time for replies and keys. */
 enum {
-    PROTECT_TU=RESIDENT ? 1800 : LINKED ? 2800 : 850,
-    BEACON_WAIT_MS=RESIDENT ? 1100 : 300,
-    JOIN_BY_MS=RESIDENT ? 1450 : 650, KEYS_BY_MS=RESIDENT ? 1650 : 750
+    EXTRA_WAIT=LONG_DISCOVERY ? 1100 : 0,
+    PROTECT_TU=RESIDENT ? 1800+EXTRA_WAIT : LINKED ? 2800 : 850,
+    BEACON_WAIT_MS=RESIDENT ? 1100+EXTRA_WAIT : 300,
+    JOIN_BY_MS=RESIDENT ? 1450+EXTRA_WAIT : 650,
+    KEYS_BY_MS=RESIDENT ? 1650+EXTRA_WAIT : 750
 };
 _Static_assert(BEACON_WAIT_MS<JOIN_BY_MS && JOIN_BY_MS<KEYS_BY_MS &&
                KEYS_BY_MS*1000<PROTECT_TU*1024,"association interval");

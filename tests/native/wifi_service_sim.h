@@ -64,6 +64,7 @@ static u8 *packet(u32 n) {
     memcpy(m+4,local,6); memcpy(m+10,owner,6); memcpy(m+16,owner,6);
     m[27]=0x20;
     put(m+24,++rx_pn);
+    put(m+28,rx_pn>>16);
     memcpy(m+32,message_llc,8);
     return m+40;
 }
@@ -81,7 +82,7 @@ static u8 *outgoing(void) {
     assert(cmd[2]==index && cmd[3]==5);
     assert(packet_number(cmd+84)==step-4);
     if (service.phase==CHALLENGE)
-        assert(!memcmp(cmd+100,HANDBOOK ? "POS1BOOK" : "POS1LIVE",8));
+        assert(!memcmp(cmd+100,LIBRARY ? "POS1OPEN" : HANDBOOK ? "POS1BOOK" : "POS1LIVE",8));
     return cmd;
 }
 static void finish_transmit(u32 status) {

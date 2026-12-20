@@ -28,15 +28,22 @@ RESULTS = Path(__file__).parents[1] / "bench/results/x86-touch"
 class Station:
     """Move the exact application bytes between the C queues and the Python peer."""
 
-    def __init__(self, directory, *, handbook=None, drop_first=False):
+    def __init__(self, directory, *, handbook=None, library=None, drop_first=False):
         binary = directory / "station.so"
+        version = (
+            join.LIBRARY_VERSION
+            if library is not None
+            else 73
+            if handbook is not None
+            else 72
+        )
         subprocess.run(
             [
                 "cc",
                 "-O2",
                 "-shared",
                 "-fPIC",
-                "-DPOS_VERSION=73" if handbook is not None else "-DPOS_VERSION=72",
+                f"-DPOS_VERSION={version}",
                 "-I",
                 build_x86.SOURCE,
                 Path(__file__).with_name("native") / "wifi_service_peer.c",
@@ -54,6 +61,7 @@ class Station:
                 [ctypes.c_int, ctypes.c_uint, ctypes.c_void_p, ctypes.c_uint],
             ),
             ("peer_send", ctypes.c_int, [ctypes.c_void_p]),
+            ("peer_exhaust_read", None, []),
             ("peer_reply", None, [ctypes.c_char_p, ctypes.c_uint]),
             ("peer_wait", None, [ctypes.c_uint]),
             ("peer_cancel", None, [ctypes.c_int]),
@@ -67,6 +75,7 @@ class Station:
             self.record,
             self,
             handbook=handbook,
+            library=library,
             drop_first=drop_first,
         )
         self.echo.owner = bytes.fromhex("020000112233")

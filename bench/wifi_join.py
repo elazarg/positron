@@ -11,12 +11,15 @@ from bench.x86_ble import check
 from tools import live_x86
 
 SINGLE_TRANSFERS = ("transfer", "transfer-24", "transfer-window")
-SERVICES = ("resident", "handbook")
+BOOKS = ("handbook", "library")
+SERVICES = ("resident", *BOOKS)
 TRANSFERS = (*SINGLE_TRANSFERS, "linked", *SERVICES)
 APPLICATION = ("message", *TRANSFERS)
 RESIDENT_VERSION = 72
 RESIDENT_TEMPLATE = "cbd0b3a972768659763fad41a8bb027023069aa8ee35a1f31f7f29b4db0a59a7"
 HANDBOOK_TEMPLATE = "f2ce6a6f7e5e32159dc0daa7098648e048898f50c44846164e376193c5391958"
+LIBRARY_VERSION = 76
+LIBRARY_TEMPLATE = "8aea4c2f0efdf94a6e0100e1ab21f79d524cbeb28efb5d152ce01a2504905453"
 LINKED_VERSION = 71
 LINKED_TEMPLATE = "077ca02168ed1a17271f9a8f881cbc814cc583e6eb90435c580574f8e47f6bdb"
 LINKED_OBJECTS = direct.LINKED_OBJECTS
@@ -102,6 +105,7 @@ def program(mode):
     return {
         "resident": (RESIDENT_VERSION, RESIDENT_TEMPLATE),
         "handbook": (73, HANDBOOK_TEMPLATE),
+        "library": (LIBRARY_VERSION, LIBRARY_TEMPLATE),
         "linked": (LINKED_VERSION, LINKED_TEMPLATE),
         "authorize": (WPA_VERSION, WPA_TEMPLATE),
         "message": (MESSAGE_VERSION, MESSAGE_TEMPLATE),
@@ -154,6 +158,50 @@ def authorized(local):
         return None
 
 
+async def application_report(op, mode):
+    """Read the latest challenge and transfer before another request resets them."""
+    row = {}
+    if mode in APPLICATION:
+        names = [
+            "sent",
+            "protected_rx",
+            "status",
+            "length",
+            "checked",
+            "matched",
+            "verified",
+            "elapsed_us",
+        ]
+        reply = (await op.request(offset=39)).data
+        row["message"] = dict(zip(names, struct.unpack("<8I", reply), strict=True))
+    if mode in TRANSFERS:
+        names = [
+            "down",
+            "up",
+            "checked",
+            "confirmed",
+            "down_us",
+            "up_us",
+            "reads",
+            "writes",
+            "polls",
+            "timeouts",
+            "rejected",
+            "duplicates",
+            "last_size",
+            "status",
+            "clear",
+            "error",
+        ]
+        if mode in ("transfer-window", "linked", *SERVICES):
+            names.extend(("batches", "largest"))
+        reply = (await op.request(offset=40)).data
+        row["transfer"] = dict(
+            zip(names, struct.unpack(f"<{len(names)}I", reply), strict=True)
+        )
+    return row
+
+
 async def report(op, mode=None):
     data = (await op.request(offset=36)).data
     row = dict(zip(FIELDS, struct.unpack("<32I", data), strict=True))
@@ -199,43 +247,7 @@ async def report(op, mode=None):
         reply = (await op.request(offset=38)).data
         row["wpa"] = dict(zip(names, struct.unpack("<16I", reply), strict=True))
     if mode in APPLICATION:
-        names = [
-            "sent",
-            "protected_rx",
-            "status",
-            "length",
-            "checked",
-            "matched",
-            "verified",
-            "elapsed_us",
-        ]
-        reply = (await op.request(offset=39)).data
-        row["message"] = dict(zip(names, struct.unpack("<8I", reply), strict=True))
-    if mode in TRANSFERS:
-        names = [
-            "down",
-            "up",
-            "checked",
-            "confirmed",
-            "down_us",
-            "up_us",
-            "reads",
-            "writes",
-            "polls",
-            "timeouts",
-            "rejected",
-            "duplicates",
-            "last_size",
-            "status",
-            "clear",
-            "error",
-        ]
-        if mode in ("transfer-window", "linked", *SERVICES):
-            names.extend(("batches", "largest"))
-        reply = (await op.request(offset=40)).data
-        row["transfer"] = dict(
-            zip(names, struct.unpack(f"<{len(names)}I", reply), strict=True)
-        )
+        row.update(await application_report(op, mode))
     if mode == "linked":
         data = struct.unpack("<32I", (await op.request(offset=41)).data)
         keys = (
@@ -254,8 +266,19 @@ async def report(op, mode=None):
     return row
 
 
-def passed(r, mode):
-    if not (
+def message_ok(m):
+    return (
+        m["sent"] == m["verified"] == 72
+        and m["protected_rx"] >= 1
+        and m["status"] & 0xFCF == 0xA4F
+        and m["length"] in (112, 116, 120, 124)
+        and m["checked"] == m["matched"] == 1
+        and m["elapsed_us"] > 0
+    )
+
+
+def radio_ok(r):
+    return (
         r["same_group"]
         and r["event"] in (1, 2)
         and r["power"] == r["started"] == r["matched"] == r["seen"] == r["rx"] == 1
@@ -264,8 +287,39 @@ def passed(r, mode):
         and r["queue"] == 0x05080000
         and r["config"] & 15 == 11
         and not (r["lmac"] or r["umac"] or r.get("dma_error"))
-        and not (r["faults"] or r["error"] or r["cause"] & 0x22000000 or r["ended"])
-    ):
+        and not (r["faults"] or r["cause"] & 0x22000000 or r["ended"])
+    )
+
+
+def paired_ok(r):
+    w = r["wpa"]
+    return (
+        all(
+            w[k] == 1
+            for k in (
+                "ready",
+                "data_seen",
+                "first",
+                "second",
+                "third",
+                "fourth",
+                "mic",
+                "wrapped",
+                "pair_status",
+                "group_status",
+                "cleared",
+            )
+        )
+        and not w["error"]
+        and not w["wait"]
+        and w["reply_bytes"] == 4
+        and r["eapol"] == 1
+        and r.get("authorized") is True
+    )
+
+
+def passed(r, mode):
+    if r["error"] or not radio_ok(r):
         return False
     if mode == "associate-control":
         return (
@@ -278,42 +332,12 @@ def passed(r, mode):
             )
         )
     if mode in PAIRED:
-        w = r["wpa"]
-        if not (
-            all(
-                w[k] == 1
-                for k in (
-                    "ready",
-                    "data_seen",
-                    "first",
-                    "second",
-                    "third",
-                    "fourth",
-                    "mic",
-                    "wrapped",
-                    "pair_status",
-                    "group_status",
-                    "cleared",
-                )
-            )
-            and not w["error"]
-            and not w["wait"]
-            and w["reply_bytes"] == 4
-            and r["eapol"] == 1
-            and r.get("authorized") is True
-        ):
+        if not paired_ok(r):
             return False
         count = 4
         if mode in APPLICATION:
             m = r["message"]
-            if not (
-                m["sent"] == m["verified"] == 72
-                and m["protected_rx"] >= 1
-                and m["status"] & 0xFCF == 0xA4F
-                and m["length"] in (112, 116, 120, 124)
-                and m["checked"] == m["matched"] == 1
-                and m["elapsed_us"] > 0
-            ):
+            if not message_ok(m):
                 return False
             count = 5
     elif mode == "associate":
@@ -325,6 +349,10 @@ def passed(r, mode):
         from bench import wifi_handbook
 
         return wifi_handbook.passed(r)
+    if mode == "library":
+        from bench import wifi_library
+
+        return wifi_library.passed(r)
     if mode in TRANSFERS:
         t = r["transfer"]
         if mode in ("transfer-window", "linked", "resident") and not (
@@ -395,6 +423,14 @@ def outcome(row, mode):
         if mode == "handbook":
             detail = "BT recovered" if row["book"]["missed"] else "Wi-Fi receipt"
             return "passed", "1 MiB handbook", f"{detail}. Offline", "Bluetooth ready"
+        if mode == "library":
+            count = row["service"]["completed"]
+            return (
+                "passed",
+                "Wi-Fi library",
+                f"{count} MiB on 1 link. Offline",
+                "Bluetooth ready",
+            )
         if mode == "resident":
             count = row["service"]["completed"]
             return (
@@ -425,9 +461,18 @@ def outcome(row, mode):
     if mode == "handbook" and row.get("stage") == 11:
         detail = "Check receipt" if row["book"]["commits"] else "No publication"
         return "failed", "Handbook test", f"{detail}. Offline", "Inspect result"
-    if mode == "resident" and row.get("stage") == 11:
+    if mode in ("resident", "library") and row.get("stage") == 11:
         station = row["service"]
-        detail = f"{station['completed']} verified. Offline"
+        if mode == "library" and row["book"]["missed"] and not row["book"]["seen"]:
+            # The slot was published locally. No receipt was acknowledged.
+            return (
+                "failed",
+                "Receipt unconfirmed",
+                f"{station['completed'] - 1} confirmed. Offline",
+                "Check peer receipt",
+            )
+        label = "confirmed" if mode == "library" else "verified"
+        detail = f"{station['completed']} {label}. Offline"
         if not station["commands"] and not station["error"]:
             return (
                 "paused",

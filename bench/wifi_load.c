@@ -5,7 +5,10 @@
  * Linux v6.12 iwlwifi for this file, which was verified in RAM. */
 #include "wifi_live.h"
 
-#define HANDBOOK (POS_VERSION == 73)
+#define LONG_DISCOVERY (POS_VERSION == 76)
+#define RETRY_LIBRARY (POS_VERSION == 75 || LONG_DISCOVERY)
+#define LIBRARY (POS_VERSION == 74 || RETRY_LIBRARY)
+#define HANDBOOK (POS_VERSION == 73 || LIBRARY)
 #define RESIDENT (POS_VERSION == 72 || HANDBOOK)
 #define LINKED (POS_VERSION == 71 || RESIDENT)
 #define WINDOW (POS_VERSION == 70 || LINKED)

@@ -27,6 +27,7 @@ and stops the radio locally before reporting its result.
 --interactive to request batches until stop, EOF, or loss of the link.
 Add --progress to enable the input command and its dashboard cues.
 --handbook reads the public POSITRON guides with a single receipt.
+--library reads multiple guides on one link. Use --interactive to choose each guide.
 """
 
 import asyncio
@@ -37,7 +38,7 @@ import sys
 
 from bench import wifi_beacon as beacon
 from bench import wifi_board as board
-from bench import wifi_handbook
+from bench import wifi_handbook, wifi_library
 from bench import wifi_join as join
 from bench import wifi_modes as modes
 from bench import wifi_programs as programs
@@ -140,7 +141,7 @@ async def feed(op, physical, mode=None, partial=None, *, run_station=None):
                 not any((await service.status(op)).values()),
                 "Station acted without radio",
             )
-            if mode == "handbook":
+            if mode in join.BOOKS:
                 check(
                     not any((await wifi_handbook.counters(op)).values()),
                     "Handbook acted without a radio",
@@ -316,6 +317,7 @@ async def observe(
 def dashboard_changes(before, after, station):
     """Discount only edits the controller verified on the live dashboard."""
     edits = [station.get("live_edit")]
+    edits.extend(d.get("live_edit") for d in station.get("deliveries", ()))
     for window in station.get("input_checks", ()):
         edits.extend((window.get("start"), window.get("end")))
     expected = list(before)
@@ -362,6 +364,14 @@ async def cycle(
                 wifi_handbook.exercise,
                 identity=identity,
                 payload=wifi_handbook.current() if physical else None,
+                progress=progress,
+            )
+        elif mode == "library":
+            run_station = functools.partial(
+                wifi_library.exercise,
+                identity=identity,
+                payload=wifi_library.catalog() if physical else None,
+                interactive=interactive,
                 progress=progress,
             )
         else:
@@ -487,8 +497,8 @@ async def run(args):
     mode = getattr(args, "mode", None)
     interactive = getattr(args, "interactive", False)
     check(
-        not interactive or (mode == "resident" and args.session),
-        "Interactive mode needs --resident and a physical session",
+        not interactive or (mode in ("resident", "library") and args.session),
+        "Interactive mode needs --resident or --library and a physical session",
     )
 
     async def experiment(tmp, op, key, platform):

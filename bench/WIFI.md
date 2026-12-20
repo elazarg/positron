@@ -2,6 +2,14 @@
 
 ## Current status and immediate goal
 
+**The Predator now receives different 1 MiB guides without restarting
+Wi-Fi between requests.** The [library station](#several-guides-on-one-association)
+delivered 64 consecutive guides twice, once with live dashboard edits
+and once without. Each run used one association and one slot in RAM.
+Two other tests resumed after more than a minute idle.
+The [hardware measurements](results/WIFI-INIT.md#several-guides-on-one-association)
+separate transfer, receipt readback and dashboard costs.
+
 **The Predator received a [1 MiB handbook](#one-handbook-one-receipt)
 from the ThinkPad over Wi-Fi.** It verified the whole archive before
 making any part readable. When the ThinkPad deliberately discarded the
@@ -187,8 +195,12 @@ recorded cycles with zero retries.
 5. With the page writable the unit recorded no fault. The radio left
    one changed word in the page, at offset 12.
 
-**Next radio task.** Preserve local input while an association is active
-and recover a lost receipt over Bluetooth.
+**Next radio task.** Reduce the wait for the next request while keeping
+the dashboard informative. The [full runs](results/WIFI-INIT.md#a-full-run-with-live-dashboard-updates)
+show a median wait of 5.51 s after the receipt with live edits.
+Measure the individual Bluetooth reads and combine related reports
+where possible. Check local input and recovery during an actual
+link interruption.
 The current Bluetooth delivery of signed programs is visible over
 the air. Keep private Wi-Fi keys out of those programs and reports.
 Keep Bluetooth as the control link. Check the radio disable state,
@@ -2183,3 +2195,151 @@ the full signed upload and idle path without a radio. The
 and the actual C station and Python peer. They check byte-for-byte
 readback, a missing block, a wrong digest, partial cancellation and
 duplicate requests. Neither test measures radio speed.
+
+### Several guides on one association
+
+Use version 76 to fetch up to 64 guides on one connection. The
+[handbook](#one-handbook-one-receipt) and the operator reference are
+different public 1 MiB tar archives. The reference covers the dashboard,
+control protocol, operator and experiments. Their opening lines give
+different keyboard shortcuts. The Predator has one volatile slot. A
+second request replaces the first guide, even when the names match.
+Nothing is installed. The ThinkPad group can remain open across runs.
+
+Use the [USB dashboard and group prerequisites](#resident-station).
+The installed version 72 does not need replacing. Both ThinkPad
+processes must use the same Git commit. Leave HEAD in place until
+the group closes. A new run packs the guides at the current commit.
+To rebuild the archived payloads offline, use `wifi_library.catalog`
+with the recorded 40-character revision. The controller prepares both
+archives before starting the radio. The isolated group helper reads
+the two fixed-size buffers from its pipe. There is no path argument.
+The `uv` examples assume Bleak is cached. If the offline lookup fails,
+check the dependencies once before enrollment with
+`uv run --no-project --with bleak==3.1.0 --with dbus-fast==5.2.0 python -c 'import bleak, dbus_fast'`
+on the Linux host.
+
+In the owner terminal, check the cache and start the group once.
+Require 47 matches, a verified whole image, enrollment status 1 and
+`ready_mhz` 2412 with `echo` true. Leave this terminal open throughout
+the measurements. The optional `--drop-first` discards one authenticated
+receipt in the entire group, before application delivery.
+
+```sh
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_cache --session "$session" --limit 0 --progress
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_pair --session "$session" --library --drop-first
+```
+
+Use a second terminal for the station. Run these commands separately.
+Check that each cycle reports a confirmed stop, translation off and
+restoration before proceeding. On an unconfirmed stop follow
+[the stop check](#checking-the-dma-stop). Require zero transmissions
+in the control and authorization on both laptops in the next run.
+
+```sh
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_load --session "$session" --associate-control --progress
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_load --session "$session" --authorize --progress
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_load --session "$session" --library --progress
+uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_load --session "$session" --library --interactive --progress
+```
+
+1. The automatic run asks for the handbook, the reference, then the
+   handbook again after 21 seconds idle. Require one station opening,
+   three completed operations, three independent receipt fingerprints
+   and no new station transmission during the pause. The deliberate
+   drop should add one receipt send and no new download.
+2. In the interactive run enter `handbook`, `reference` or `status` at
+   the `ready` prompt. Repeat in any order. Status reads issue no guide
+   request. Enter `stop` to finish. EOF, an empty line and the 64th
+   completed request also end the session. The radio stays under the
+   station's control between prompts, subject to the one-hour enrollment.
+3. Verify `load.join.passed`, the three service counters `requested`,
+   `completed` and `commands`, and the owner's `libraries` counts.
+   Each delivery requires 1,024 distinct blocks and one publication.
+   Match its volume, serial, SHA-256 and receipt fingerprint to the
+   owner's `handbooks` entry. Among the three service counters only
+   `commands` increases on a receipt retry. A local publication can
+   increase `completed` even if the owner never receives its receipt.
+   Count confirmed deliveries using the paired reports.
+   With `--progress` the dashboard reports the active link and the
+   shortcut read from each verified guide when the dashboard has focus.
+4. When all runs are complete, enter `stop` in the owner terminal.
+   Check uplink continuity, group cleanup and erasure status 2.
+   Repeat the cache check and reconnect to the same generation and
+   digest with no pending trial or staged upload.
+
+To repeat the two idle measurements, alternate `handbook` and
+`reference` for eleven requests, starting with `handbook`. Enter `status`
+after requests 2 and 6. Wait a minute with no pending request, enter
+`status` again and continue. After 11 enter `status` and `stop`.
+Repeat without `--progress` on the station command. The full digest,
+receipt, five samples and shutdown checks still run. Keep the group
+open. A finite input file can also supply a new request at each prompt.
+A controller can keep the input pipe open and send several lines at
+once. Only one request runs at a time. While waiting for a complete
+line the operator continues polling station status.
+
+```sh
+printf 'handbook\nreference\n%.0s' {1..32} |
+  uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_load --session "$session" --library --interactive --progress
+
+# After checking both stops, run the same requests without live edits.
+printf 'handbook\nreference\n%.0s' {1..32} |
+  uv run --offline --no-project --with bleak==3.1.0 python -m bench.wifi_load --session "$session" --library --interactive
+```
+
+For each `delivered` line, `commit_us` is station time through the
+whole-file check. `receipt_ms` is controller time from the request to
+the confirmed Bluetooth receipt read, including any retry. `ready_ms`
+also includes the five 128-byte readbacks, report reads and any live
+dashboard edit. These intervals exclude human think time and console
+polling. For startup use the [controller clock](#timing-and-local-input)
+from launch to the first `handbook` event. Separate the first delivery
+on each association from subsequent requests. For the sustained rate,
+time the first `request` through the last `delivered` line. Include all
+pauses in that interval. An exit code of zero can also mean that the
+program successfully reported a failed trial. Check `load.join.passed`,
+the requested and completed counts, and the two shutdown reports.
+
+Recompute the [hardware observations](results/x86-touch/wifi-library-physical.json)
+offline. The first long run ended with a reply timeout on request 61.
+The checker accounts for each failed request separately. The archived
+version 74 used a single receipt retry. Versions 75 and 76 allow two retries
+with the same ID. A new owner can also repeat an opening reply twice
+until the first read. Each guide keeps the original 20-second download
+limit. Version 76 waits up to 2.2 s for the group beacon. A stage 3
+error 5 with zero transmissions means discovery timed out. Confirm
+the stops and check the group before a fresh station start. The
+[two full runs](results/WIFI-INIT.md#a-full-run-with-live-dashboard-updates)
+reached 64 confirmed guides each. The report shows minimum, median
+and nearest-rank 95th percentile times for confirmed follow-ups.
+`opening_ms` covers the small Wi-Fi challenge and reply before the
+blocks. `dashboard_ack_ms` covers just the edit acknowledgement and
+uses only the follow-ups with an edit. Omit `--summary` to see each
+delivery.
+
+```sh
+python3 -m bench.wifi_rates --summary bench/results/x86-touch/wifi-library-physical.json
+```
+
+Action 32768 still carries 64 bytes. The first 32 now contain a
+little-endian serial beginning at one, a volume byte (0 for the handbook
+and 1 for the reference) and 27 random bytes. The last 32 contain the
+expected SHA-256. Both peers require the next serial. The current ID
+and digest can be repeated to recover the same receipt. A missing
+acknowledgement prevents the next guide from replacing it. The
+[station](wifi_handbook_run.h) hides the previous data and receipt
+during replacement. The controller snapshots the counters before
+reusing the slot. The radio queues and packet numbers continue across
+requests. A failed replacement exposes neither archive.
+
+Run the [native simulation](../tests/test_wifi_library.py) and
+[guest checks](results/WIFI-INIT.md#several-guides-on-one-association)
+without a physical session.
+
+```sh
+python3 -m unittest tests.test_wifi_library tests.test_wifi_handbook tests.test_wifi_service
+python3 -m unittest tests.test_wifi_library_records
+python3 -m bench.wifi_load --library --dashboard preload --accel kvm --progress
+python3 -m bench.wifi_load --library --dashboard preload --accel tcg --progress
+```

@@ -85,7 +85,7 @@ def linked_rates(record):
     }
 
 
-def rates(record):
+def rates(record, *, summary=False):
     """Require both copies and all cleanup confirmations before reporting a rate."""
     owner = record["owner"]
     check(
@@ -99,6 +99,10 @@ def rates(record):
         and record["cleanup"]["temporary_directory_removed"],
         "Incomplete session",
     )
+    if any(row["mode"] == "library" for row in record["runs"]):
+        from bench import wifi_library_rates
+
+        return {"library": wifi_library_rates.rates(record, summary=summary)}
     if any(row["mode"] == "handbook" for row in record["runs"]):
         from bench import wifi_handbook_rates
 
@@ -174,6 +178,14 @@ def rates(record):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("record", type=Path, nargs="?", default=ARCHIVE)
+    parser.add_argument(
+        "--summary",
+        action="store_true",
+        help="omit the per-guide details in library reports",
+    )
+    args = parser.parse_args()
     print(
-        json.dumps(rates(json.loads(parser.parse_args().record.read_text())), indent=2)
+        json.dumps(
+            rates(json.loads(args.record.read_text()), summary=args.summary), indent=2
+        )
     )

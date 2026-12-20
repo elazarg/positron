@@ -11,12 +11,13 @@ static struct {
     u32 unconfirmed, repeated;
 } traffic;
 
-/* A zero-status response is not evidence of delivery. Only the live
- * application has independent receipts. Require the exact queue and
- * next sequence before releasing a descriptor with this response. */
+/* A zero status or an exhausted retry limit is not delivery. Only the
+ * library can repeat every application request without publishing twice.
+ * Always require the exact queue and next sequence to reuse a descriptor. */
 static int unconfirmed(void) {
     return association.acknowledged && link_test.tx_done>4 &&
-        traffic.completions==link_test.tx_done && !traffic.status &&
+        traffic.completions==link_test.tx_done &&
+        (!traffic.status || (RETRY_LIBRARY && traffic.status==0x83)) &&
         traffic.queue_index==((link_test.tx_done-1)&255) &&
         (traffic.ssn&255)==(link_test.tx_done&255);
 }

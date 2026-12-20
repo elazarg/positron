@@ -8,9 +8,9 @@ enum { MESSAGE_BYTES=72 };
 #if RESIDENT
 static u32 first_challenge;
 #if HANDBOOK
-/* 256 four-block reads, bounded retries and two receipt transmissions. */
+/* Allow three challenges, 384 reads and the bounded receipt sends. */
 #define DATA_MS 20000u
-#define SEND_END (first_challenge+388)
+#define SEND_END (first_challenge+2+READ_LIMIT+RECEIPT_LIMIT)
 #else
 #define DATA_MS 1200u
 #define SEND_END (first_challenge+27)
@@ -30,6 +30,9 @@ static u32 challenge_step=5; /* Handshake entries 1..4 precede all object traffi
 #endif
 static const u8 message_llc[8]={170,170,3,0,0,0,0x88,0xb5};
 #if TRANSFER
+#if RETRY_LIBRARY
+static int duplicate_reply(const volatile u8 *b,u32 n);
+#endif
 #include "wifi_transfer.h"
 #endif
 static struct {
@@ -38,6 +41,14 @@ static struct {
 static struct {
     u8 request[MESSAGE_BYTES], reply[MESSAGE_BYTES];
 } challenge_data;
+
+#if RETRY_LIBRARY
+/* An earlier reply can arrive after the repeated challenge succeeded. */
+static int duplicate_reply(const volatile u8 *b,u32 n) {
+    return challenge_step!=first_challenge && n==MESSAGE_BYTES &&
+        same_bytes(b,challenge_data.reply,MESSAGE_BYTES);
+}
+#endif
 
 static void sign_message(const u8 *pmk) {
     static const u8 label[]="POSITRON Wi-Fi check v1";
@@ -49,7 +60,7 @@ static void sign_message(const u8 *pmk) {
     mac256(key,pmk,context,sizeof(context));
 #if TRANSFER
 #if HANDBOOK
-    copy(challenge_data.request,(const u8 *)"POS1BOOK",8);
+    copy(challenge_data.request,(const u8 *)(LIBRARY ? "POS1OPEN" : "POS1BOOK"),8);
 #else
     copy(challenge_data.request,(const u8 *)(RESIDENT ? "POS1LIVE" : LINKED ? "POS1FLOW" : "POS1TEST"),8);
 #endif

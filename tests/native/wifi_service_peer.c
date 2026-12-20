@@ -29,12 +29,19 @@ int peer_request(int action,u32 offset,u8 *data,u32 n) {
     csr[0x450/4]=link_test.tx_done&255;
     return positron(&api,action ? ACTION : REPORT,offset,data,n);
 }
+static u32 exhaust_read;
+void peer_exhaust_read(void) { exhaust_read=1; }
 int peer_send(u8 *dst) {
     if (service.phase==BEGIN || (HANDBOOK && service.phase==RETURNING)) turn();
     if (service.phase==CLOSED || link_test.tx==link_test.tx_done) return 0;
     u8 *cmd=outgoing();
     int size=word(cmd+4)-40;
     assert(size==72 || size==1100 || (HANDBOOK && size==112));
+    if (exhaust_read && !memcmp(cmd+100,"POS1READ",8)) {
+        exhaust_read=0;
+        finish_transmit(0x83);
+        return 0;
+    }
     memcpy(dst,cmd+100,size);
     complete();
     return size;

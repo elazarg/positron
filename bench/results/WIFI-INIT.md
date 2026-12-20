@@ -1365,3 +1365,287 @@ cached receipt last only while the station runs. The injected drop
 kept both radios connected. The [bidirectional target](../../gate/x86/ROADMAP.md#the-first-fast-link),
 physical link loss, a power-off repeat and end-to-end input latency
 remain open.
+
+## Several guides on one association
+
+On 20 December the Predator received the handbook and an operator
+reference on the same association. Version 74 uses a single volatile
+1 MiB slot. Each request releases the previous guide. The signed
+program upload, calibration, runtime start and association happen only
+once per station. A single private ThinkPad group stayed open across
+the station runs. The silent control sent no frames. The next control
+completed the four-way exchange and both laptops confirmed authorization.
+
+The [two archives](../wifi_handbook.py) came from commit
+`22b4f0f69832a6f42275aee705332db181a4dc82`. The handbook contains
+20 guides and the reference contains 26. Each has one extra keyboard
+shortcut file. Content accounts for 906,251 and 585,310 bytes
+respectively. Tar headers and zero padding bring each to 1,048,576
+bytes. Rates count those bytes once per successful operation. For
+each confirmed guide, the Predator verified all 1,024 blocks and the
+whole archive. The ThinkPad verified the receipt and compared five
+128-byte samples over Bluetooth.
+
+Recompute the [two laptops' reports](x86-touch/wifi-library-physical.json)
+from the repository root. Omit `--summary` to include the individual
+deliveries. No live session is needed.
+
+```sh
+python3 -m bench.wifi_rates --summary bench/results/x86-touch/wifi-library-physical.json
+python3 -m unittest tests.test_wifi_library_records
+```
+
+### Independent requests on the Predator
+
+The first station published the handbook, the reference and the
+handbook again. The ThinkPad discarded the first authenticated receipt
+before delivery. The station waited 750,444 µs. Reading the cached
+receipt over Bluetooth took 285.615 ms. A retry advanced the transmit
+count from 262 to 263. Both Bluetooth reads matched the fingerprint
+the owner accepted. The payload took 256 reads and one publication.
+The next receipt took 2.204 s. After a 21-second pause the final
+receipt took 1.995 s. All three receipts had different fingerprints.
+
+Three automatic version 74 runs launched with the group already
+available. The controller saw the open station after 51.72, 51.67
+and 51.13 seconds. It first read a receipt after 57.99, 58.16 and
+56.83 seconds, including the initial dashboard edits. The first
+reading in the deliberate drop run preceded the extra receipt send.
+These startup measurements include an upload of 31,992 bytes across
+nine signed programs. Each subsequent guide on the same station
+needed no further program upload.
+
+Two eleven-request runs alternated the same guides. Each
+included an idle interval between requests six and seven. The operator
+read status at both ends of the pause. In the first run the transmit
+count stayed at 1,562 over 63.202 s. In the second it stayed at 1,558
+over 62.452 s. The station kept ticking and served the next request
+without a new association. The first receipt after the longer pause
+took 10.547 s, including 9.662 s to publish and nine extra read
+requests. The second run took 2.515 s at the same point. These
+observations do not establish the cause of the longer wait.
+
+The table gives medians for the ten follow-up requests on each run.
+The station timed publication from its acceptance of an action through
+the whole-file digest check. The controller timed receipt from sending
+the action through checking the receipt over Bluetooth. Readiness
+includes readbacks and any dashboard edit. The last column is the
+median of the individual differences. All times exclude operator
+think time.
+
+| Interactive run | Publish (s) | Receipt (s) | Ready (s) | After receipt (s) |
+|---|---:|---:|---:|---:|
+| Live dashboard edits | 2.362 | 3.152 | 8.305 | 5.145 |
+| No live edits | 1.429 | 2.333 | 4.254 | 1.929 |
+
+Both runs checked the samples and read the challenge and transfer
+reports. With live edits the controller also checked focus, posted
+the shortcut from the new guide and verified the dashboard change.
+The dashboard advanced 226 windows in the first run and 148 in the
+second. The runs were sequential and the radio varied. The difference
+between the two publication times cannot be attributed to rendering.
+After an offline dependency lookup failed before the timing notice,
+the ThinkPad used an already installed Bleak 3.1.0 environment for
+the second run and the long runs. Refreshing the package cache
+restored the normal command.
+
+### Continuous requests
+
+The controller read alternating titles from a file at each prompt.
+The first long run delivered 60 guides with live edits. Its 61st
+request failed before the first block. The ThinkPad recorded the
+opening request and sent a reply. The Predator recorded completion
+of transmission 15,533 and no protected reply before the 300 ms
+deadline. It closed in the challenge phase with error 24. These
+observations do not locate the lost or delayed reply. The failed
+replacement had no publication or receipt. Both radio stops were
+confirmed and the dashboard reported the timeout.
+
+The [rate checker](../wifi_library_rates.py) requires the previous
+60 receipts to match in order. It also checks the empty final request
+on both laptops. It reports a failed session and excludes the failed
+request from the byte and latency samples. The first request through
+the last completed readback spanned 453.915 seconds including live
+edits, or 1.109 Mbit/s. The 59 follow-up receipts took a median
+2.128 seconds. The next prompt took a median 7.365 seconds.
+
+The next run omitted the live edits. It confirmed 44 guides in
+192.479 seconds (1.918 Mbit/s). Request 15 needed an extra receipt
+send and only one publication. On request 45, the Predator verified
+the entire guide. The Bluetooth operator read five matching samples
+and the same receipt after transmissions 11,664 and 11,665. The
+ThinkPad Wi-Fi owner never accepted that receipt. The station
+reported 45 local publications. Only 44 count as deliveries.
+
+A repeat with live edits confirmed 17 guides in 137.098 seconds.
+During request 18 the station received 360 blocks before transmission
+4,499 returned status `0x83`, the radio retry limit. It stopped in
+the download phase with error 15 and left no partial publication.
+All three long version 74 runs stopped before the 64-guide limit.
+
+### Repeating an incomplete exchange
+
+Version 75 keeps the same two archives and signed upload size.
+When a reply is missing it can repeat an opening twice with the
+same identity. A completed application transmission that reaches
+the radio retry limit can use the existing bounded read loop. Only a
+matching application response counts. A missing acknowledgement
+allows one more cached receipt send than version 74, for three total.
+The controller checks that each retry sends just one frame and the
+Bluetooth fingerprint remains the same.
+
+The ThinkPad group owner stayed open throughout the physical tests.
+It ran the original code that ignores repeated openings. The new
+owner's ability to return the identical reply before accepting the
+first read was tested in the native simulation only.
+
+The Predator completed **64 of 64 requests** on version 75 without
+live edits. Each of the 32 handbook and 32 reference receipts matched.
+The station counted 16,592 transmissions. These comprised four for
+association and key setup, 70 openings including six repeats, 16,453
+reads including 69 extras and 65 receipt sends. For guide 19 the
+Bluetooth operator read the same fingerprint after transmissions
+4,931 and 4,932. The second send was acknowledged. The station
+recorded 76 unconfirmed transmissions. This counter combines zero
+statuses and exhausted retries, so it cannot show how often each
+occurred.
+
+The station consumed 85,106 receive buffers and reported 1,027
+duplicates, zero rejected blocks and zero remapping faults. The
+dashboard advanced 293 windows. The first receipt took 47.680 s
+from command launch. Across the 63 follow-ups, median publication
+took 1.412 s (5.943 Mbit/s), receipt confirmation 2.309 s and
+readiness for another request 4.290 s. From first request through
+last readback, 64 MiB in 290.235 s gave 1.850 Mbit/s.
+
+The next two attempts with live edits never opened a station.
+Version 75 waited for the group beacon for approximately 1.1 seconds
+each time. The link reports lasted 1,101,342 and 1,101,360 µs. Both
+ended at stage 3 with error 5, no transmission and no request. The
+checker includes them in the number of starts. Version 76 extends
+the discovery interval to 2.2 s and shifts the later association
+deadlines by the same amount. The download protocol stays the same.
+
+### A full run with live dashboard updates
+
+On version 76 the Predator completed **64 of 64 requests** with live
+edits. It had already reached the second management request at
+181,475 µs (`before` in the link report). This start did not need the
+extra discovery time. The two earlier misses remain unexplained.
+The operator confirmed the opening card and 64 updates showing a
+shortcut from each replacement guide. The dashboard advanced 536
+windows.
+
+The Predator recorded 16,598 transmissions. Four were for association
+and key setup, 66 for openings including two repeats, 16,463 for block
+reads including 79 extras and 65 for receipts. On guide 10 the same
+receipt survived transmissions 2,629 and 2,630. The station counted 88
+unconfirmed transmissions, 87,172 receive buffers consumed, 1,176
+duplicates, zero rejected blocks and zero remapping faults.
+
+The station opened 53.018 s after launch. The first receipt took
+61.284 s from launch. The command exited at 597.440 s. The 64 requests
+spanned 529.366 s from the first request through the last readback.
+This interval excludes setup and shutdown.
+
+The first four times below are medians across the 63 follow-up
+requests in each run. Each row's final column uses all 64 deliveries
+and the full request interval. Publication alone gave median payload
+rates of 5.943 and 6.124 Mbit/s respectively.
+
+| Run | Publish (s) | Receipt (s) | Ready (s) | After receipt (s) | Sustained Mbit/s |
+|---|---:|---:|---:|---:|---:|
+| Version 75 without live edits | 1.412 | 2.309 | 4.290 | 1.967 | 1.850 |
+| Version 76 with live edits | 1.370 | 2.248 | 7.844 | 5.506 | 1.014 |
+
+At the nearest-rank 95th percentile the wait for the next prompt
+was 5.881 s without live edits and 10.709 s with them. Most of the
+median wait with live edits came after the receipt. Acknowledging the
+dashboard write itself took a median **134.19 ms**.
+
+The controller issues seven Bluetooth reads after the receipt for each
+guide. Five check [archive samples](../wifi_handbook.py) and two read
+[transfer reports](../wifi_join.py). With live edits, the controller
+also checks keyboard focus, reads two [dashboard snapshots](../operator/dashboard.py)
+of eight requests each, writes the card and [reads it back](../operator/progress.py).
+That brings the total from seven to 26 calls. These are counts from
+the controller code, excluding retries. The two runs took place in
+sequence on different builds. They do not isolate the time spent
+in each read or in rendering.
+
+### Accounting and shutdown
+
+After the two controls, 10 of 12 station starts associated. Across
+all three versions the Predator received 283 requests and published
+281 guides locally. Both laptops confirmed **280 deliveries** (280 MiB),
+including 270 follow-ups on an existing link. The three unconfirmed
+requests above contribute no bytes. Across the 280 confirmed guides
+the median rate through publication was 6.185 Mbit/s and the fastest
+was 7.782 Mbit/s. These figures describe padded archives in one
+direction. They do not establish a maximum link rate.
+
+For the 270 confirmed follow-ups the station timed each 72-byte
+opening request through the matching reply, including any repeats.
+This took 2.515 ms at best, 15.253 ms at the median and 103.666 ms
+at the nearest-rank 95th percentile. The fastest full publication
+took 1.078 s. The shortest time to a confirmed receipt on the
+controller was 1.888 s. These minima can come from different guides.
+
+All 28 calibration and runtime cycles confirmed the radio stop,
+translation off and dashboard restoration. The view, selection and
+mouse state were preserved. The Bluetooth controller recorded zero
+retries. The ThinkPad kept one group open for 3,495.098 s. All 13,614
+uplink samples reported continuity and the carrier change count
+stayed at 42. After the final run the group interface and temporary
+directory were removed. The Predator reported enrollment erasure
+status 2. A complete cache check matched all 47 parts without sending
+any. Bluetooth reconnected to the same generation 13 digest with no
+pending trial or staged upload. The final Wi-Fi card reads
+`64 MIB TWICE. OFFLINE`.
+
+### Native and guest checks
+
+The [native test](../../tests/test_wifi_library.py) connects the C
+station's transmit and receive queues to the Python group owner.
+It simulates registers, time, association, dashboard and the radio.
+The files, block checks, whole-file checks, receipt handling and
+request logic use the implementation that runs on the laptops.
+
+The automatic test delivered the handbook, the operator reference and
+the handbook again. The last request followed 21 simulated idle seconds.
+The owner deliberately discarded the first receipt. Its retry used the
+same fingerprint. The station completed 768 reads and four receipt sends.
+With four association transmissions and three challenges, the station
+counted 779 transmissions in all. The owner verified three distinct
+receipts. A separate test compared all 1,048,576 bytes of the replacement
+with the reference. The 64-request run completed 16,516 transmissions
+and crossed 65,535 received packets. A 65th request was refused.
+
+One run lost the first opening reply, simulated a read returning
+`0x83` and lost the first two receipts before the owner saw them.
+The station finished the guide and the next request with 513 reads
+and two publications in total. A separate run delivered the delayed
+original reply during the download and counted one duplicate.
+
+Other tests withheld three successive acknowledgements, delivered a late
+block after publication, stalled the second guide after one window,
+expired enrollment four blocks into a replacement, cancelled with and
+without a confirmed stop, and repeated old requests.
+An interrupted replacement left no readable bytes. A confirmed stop
+restored the simulated cache byte for byte. An unconfirmed stop left
+the borrowed pages reserved.
+
+All six [guest runs](x86-touch/wifi-library-guests.json) uploaded the
+29,496-byte signed station, checked the idle state in the absence of
+a radio and verified dashboard restoration and translation off with
+zero retries. KVM and TCG each ran all three versions. The program body
+is 29,184 bytes. The handoff measured 6,691 lines for version 74 and
+6,707 for version 75. Version 76 measured 6,710 lines including
+the unchanged 3,995-line boot path.
+The USB catalog still ends at version 72.
+
+The [repeat procedure](../WIFI.md#several-guides-on-one-association)
+distinguishes these tests from the radio measurements. Only the
+simulated test removed the peer during a transfer. Recovery across a
+real disconnect, sustained bidirectional transfers of incompressible
+data and a verified power-off repeat remain open.

@@ -61,7 +61,7 @@ confirmed the coexistence command and the default channel flags.
 The Predator [received the lab router's beacons](bench/WIFI.md#one-router-beacon)
 on channel 36 and [the ThinkPad's temporary group](bench/WIFI.md#direct-thinkpad-group)
 on channel 1 with Bluetooth connected. The largest experimental handoff
-now measures 6,663 lines with the [handbook station](bench/results/WIFI-INIT.md#one-handbook-one-receipt).
+now measures 6,710 lines with the [library station](bench/results/WIFI-INIT.md#several-guides-on-one-association).
 Defer size work until the link works.
 The [unassociated station](bench/WIFI.md#unassociated-station)
 passed two add and remove cycles. A separate client joined the
@@ -94,9 +94,19 @@ each published a single archive in RAM. Bluetooth recovered the first
 receipt after a deliberate drop. Retrying sent only the same receipt.
 The median transfer took 1.47 s. Three timed commands took a median
 51.43 s to the first receipt with the group ready. Version 73 still
-needs the full 29,496-byte station upload. Next check peer loss during
-transfer, recovery after a real disconnect and sustained bidirectional
-delivery of incompressible data.
+needs the full 29,496-byte station upload.
+The [library](bench/WIFI.md#several-guides-on-one-association) keeps
+the station open for up to 64 independent 1 MiB requests per upload.
+The Predator reached that limit twice, on version 75 without live
+dashboard edits and on version 76 with edits. Two shorter runs each
+resumed after a minute idle. The [full runs](bench/results/WIFI-INIT.md#a-full-run-with-live-dashboard-updates)
+spent a median 1.97 s and 5.51 s respectively between receipt and
+readiness for the next command. Measure and reduce the separate
+Bluetooth readbacks and dashboard update time. Keep the check that
+both laptops agree on each receipt. Measure cold starts and missed
+beacons and confirm opening retries with the revised ThinkPad owner. Check
+recovery after a real disconnect and sustained bidirectional delivery
+of incompressible data.
 Radio startup, verification, calibration and reset still run per trial.
 Work on AC and battery readout and a disconnected
 local workspace in parallel. Windows associates the Philips HDMI monitor
@@ -795,7 +805,7 @@ writes under KVM and TCG. [ThinkPad USB run](bench/results/X86-LINK.md#thinkpad-
 | Operator continuity | [Windows launcher checks](bench/results/X86-LINK.md#windows-continuation) passed. A Windows Codex chat guided the physical run from screen photos. Chat transfer remains untested. |
 | Hardware in QEMU | The Intel function has its own IOMMU group and advertises a function reset. Prepare a local recovery path or independent network connection before testing exclusive device assignment. Validate reset, Linux recovery and guest access on hardware. |
 | Direct Bluetooth | [Physical program replacement](bench/results/X86-BLE.md#predator-over-bluetooth), [QR](bench/results/X86-BLE.md#physical-qr-scan), [audible](bench/results/X86-BLE.md#audio-pairing) and [ultrasonic pairing](bench/results/X86-BLE.md#physical-reception) worked on the Predator. Follow the [remote experiment plan](#remote-experiments-on-the-predator). The ThinkPad target and physical cold-start recovery remain open. |
-| Native Wi-Fi | [Predator 8086:A370](bench/WIFI.md#predator-bring-up) answered register reads. The ThinkPad reported 8086:7E40. [Page retirement and reuse](bench/WIFI.md#retiring-a-page-in-qemu) passed in QEMU only. On the Predator's remapper the radio's page was [retired and reused](bench/WIFI.md#retiring-the-radios-page-on-the-predator) after a refused read. Every probe was a read. The radio then ran its INIT firmware inside seven pages and [answered ALIVE](bench/WIFI.md#the-firmwares-alive-message). The firmware stop was acknowledged twice. The firmware [answered one read-only command](bench/WIFI.md#the-first-command), and the remapper refused its write to a read-only page in an earlier build. [Calibration and runtime setup](bench/WIFI.md#applying-calibration) passed on the USB dashboard. [Direct association](bench/WIFI.md#direct-association) passed. The [authorization trial](bench/WIFI.md#wpa2-authorization) passed twice after restart. The [linked transfers](bench/WIFI.md#eight-objects-on-one-association) returned eight 16 KiB objects intact on one association. The [USB station](bench/results/WIFI-INIT.md#usb-station-on-the-predator) processed local input during a 1,537-object session. The [handbook](bench/results/WIFI-INIT.md#one-handbook-one-receipt) passed five 1 MiB deliveries including one Bluetooth receipt recovery. Check input and recovery during a physical link failure. |
+| Native Wi-Fi | [Predator 8086:A370](bench/WIFI.md#predator-bring-up) answered register reads. The ThinkPad reported 8086:7E40. [Page retirement and reuse](bench/WIFI.md#retiring-a-page-in-qemu) passed in QEMU only. On the Predator's remapper the radio's page was [retired and reused](bench/WIFI.md#retiring-the-radios-page-on-the-predator) after a refused read. Every probe was a read. The radio then ran its INIT firmware inside seven pages and [answered ALIVE](bench/WIFI.md#the-firmwares-alive-message). The firmware stop was acknowledged twice. The firmware [answered one read-only command](bench/WIFI.md#the-first-command), and the remapper refused its write to a read-only page in an earlier build. [Calibration and runtime setup](bench/WIFI.md#applying-calibration) passed on the USB dashboard. [Direct association](bench/WIFI.md#direct-association) passed. The [authorization trial](bench/WIFI.md#wpa2-authorization) passed twice after restart. The [linked transfers](bench/WIFI.md#eight-objects-on-one-association) returned eight 16 KiB objects intact on one association. The [USB station](bench/results/WIFI-INIT.md#usb-station-on-the-predator) processed local input during a 1,537-object session. The [handbook](bench/results/WIFI-INIT.md#one-handbook-one-receipt) passed five 1 MiB deliveries including one Bluetooth receipt recovery. The [library](bench/WIFI.md#several-guides-on-one-association) served 64 guides on each of two associations and resumed after a minute idle in two other runs. Check input and recovery during a physical link failure. |
 | Containment | Exercise multiple cores, independent timer recovery and device ownership. Account for firmware and DMA before admitting untrusted workloads. |
 | User environment | Add an x86-64 relay and syscall path before attempting native BusyBox. The existing Unix supervisor still assumes RV64. |
 
@@ -952,7 +962,8 @@ test](bench/results/WIFI-INIT.md#eight-objects-on-one-association) kept
 the connection through multiple verified round trips. The
 [resident station](bench/WIFI.md#resident-station) accepts separate
 requests alongside the dashboard. The [handbook](bench/results/WIFI-INIT.md#one-handbook-one-receipt)
-shares one receipt during a single association. Resolve recovery after
+uses one receipt per archive. The [library](bench/WIFI.md#several-guides-on-one-association)
+reuses one slot for successive archives. Resolve recovery after
 station shutdown before admitting operations with lasting effects.
 Defer general networking.
 

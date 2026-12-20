@@ -1,6 +1,7 @@
-/* Version 73 downloads one public archive. A read asks for at most four
- * blocks in one 16 KiB window. Only the whole archive has a receipt. */
+/* The station has one slot for a public archive. A read asks for
+ * at most four blocks in one 16 KiB window. Only the whole archive has a receipt. */
 enum { BOOK_PAGE=24, WINDOWS=64, BOOK_BYTES=WINDOWS*OBJECT, READ_LIMIT=384 };
+enum { RECEIPT_LIMIT=RETRY_LIBRARY ? 3 : 2 };
 _Static_assert(BOOK_PAGE+BOOK_BYTES/4096<=DATA && BOOK_BYTES==(1u<<20),
                "handbook must precede firmware paging");
 static struct {
@@ -30,12 +31,15 @@ static u32 transfer_body(u8 *b) {
 }
 
 static int transfer_packet(const volatile u8 *b,u32 n) {
+#if RETRY_LIBRARY
+    if (duplicate_reply(b,n)) { transfer.duplicates++; return 1; }
+#endif
     if (n!=76 && n!=76+PART) return 0;
     u8 head[76],tag[32];
     for (u32 j=0;j<76;j++) head[j]=b[j];
     u32 part=word(head+8), window=word(head+10);
     if (n==76) {
-        if (object.kind!=POLL || !book.commits || part!=1 || window ||
+        if (object.kind!=POLL || !book.commits || part!=(LIBRARY ? receipt.commits : 1) || window ||
             !same_bytes(head,(const u8 *)"POS1SEEN",8) ||
             !key_equal(head+12,receipt_hash,32)) return 0;
         mac256(tag,object.key,head,44);

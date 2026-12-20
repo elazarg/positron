@@ -9,13 +9,17 @@ from bench.x86_ble import check
 from tools import usb_programs
 
 
-def uploads(cycle, catalog, versions):
-    """Compare both lengths with the exact catalog for this receiver."""
-    programs = [catalog[str(v)] for v in versions]
+def uploads(cycle, catalog, versions, *, full=None):
+    """Check USB bindings and any separately pinned full program bodies."""
+    full = full or {}
+    programs = [
+        {"size": full[v], "width": full[v]} if v in full else catalog[str(v)]
+        for v in versions
+    ]
     times = cycle["uploads_s"]
     check(
         cycle["versions"] == versions
-        and cycle["staging"] == ["usb"] * len(versions)
+        and cycle["staging"] == ["full" if v in full else "usb" for v in versions]
         and cycle["signed_bytes"] == [usb_programs.HEADER + p["size"] for p in programs]
         and cycle["upload_bytes"]
         == [usb_programs.HEADER + p["width"] for p in programs]
