@@ -35,6 +35,8 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 # Tests that compare elapsed host time with a budget.  A module, class or
 # test id; the reason is printed with any failure.
 SERIAL = {
+    "tests.test_control_loop.LiveAuthorityTests":
+        "must observe the provisional holder before a 200 ms watchdog rolls it back",
     "tests.test_m4_judgment.M4LiveShiftTests":
         "scores latency against a host-time budget; failed at load average 19",
     "tests.test_local_agent.TestLiveExperiment":

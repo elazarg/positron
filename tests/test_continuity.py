@@ -1,11 +1,13 @@
 """Delayed control, missing evidence, and contract-dependent judgements."""
 import json
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import threading
 import unittest
+from concurrent.futures import Future
+from pathlib import Path
+from unittest.mock import patch
 
 from bench.robustness import delayed_service, record_cases
 from harness.contract import Mission, checked, reconstruct
@@ -14,7 +16,7 @@ from harness.transcript.writer import Transcript, read_transcript
 from harness.verbs.api import Event
 from harness.worlds.dos.watch import ScreenEvidence, attribute, observed_launch
 from harness.worlds.mind import MindPending, MindRefused
-from tests.test_mind import make_port, Servicer
+from tests.test_mind import Servicer, make_port
 from tests.test_transcript import FakeRig
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -28,18 +30,31 @@ class OperatorTests(unittest.TestCase):
     def test_in_flight_outcome_can_be_reconciled_after_close(self):
         port, _, repl = make_port()
         release = threading.Event()
+        dispatched = threading.Event()
         commands = []
 
         def dispatch(args):
             commands.append(args)
-            release.wait(2)
+            dispatched.set()
+            release.wait(10)
             return "finished"
+
+        class ExpireDuringDispatch(Future):
+            def result(self, timeout=None):
+                if timeout is not None:
+                    if not dispatched.wait(timeout):
+                        raise AssertionError("The service never took the command")
+                    raise TimeoutError
+                return super().result()
 
         repl.dispatch = dispatch
         service = Servicer(port)
         try:
-            with self.assertRaises(MindPending) as pending:
-                port.submit("change", timeout=.15)
+            with (
+                patch("harness.worlds.mind.Future", ExpireDuringDispatch),
+                self.assertRaises(MindPending) as pending,
+            ):
+                port.submit("change", timeout=5)
             ticket = pending.exception.ticket
             port.drain()
             with self.assertRaises(MindPending):
@@ -434,6 +449,7 @@ class RecordedTrials(unittest.TestCase):
 
     def test_forged_result_and_client_clock(self):
         import shutil
+
         from bench.oversight import verify
         with tempfile.TemporaryDirectory() as tmp:
             trial = Path(tmp)/"every"

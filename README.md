@@ -657,6 +657,14 @@ a failure until it is given a wider margin or added to that list.
 tests, `--keep DIR` keeps each test process's log, and `--serial` runs one test at a time as `python3 -m unittest
 discover -s tests -t .` does. CI uses the serial form.
 
+The build integration tests compile the current sources twice in a
+temporary workspace. Their emulators read only those outputs. Run
+`python3 -m tools.ci_tests tests.test_build` for the build and serial
+checks alone. The control loop reports gaps between observations on
+timeout. Its live ownership tests run alone to leave time to observe a
+provisional owner before rollback. A reported gap includes any time
+spent waiting for the guest or the host scheduler.
+
 Use a full checkout for the offline tests. The notebook evidence checks
 read earlier receiver and editor sources from Git to verify the measured
 builds. With a shallow clone, run `git fetch --unshallow` first. To repeat

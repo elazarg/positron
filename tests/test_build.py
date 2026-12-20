@@ -223,7 +223,7 @@ class TableTests(unittest.TestCase):
 
 
 class OutputsAreReplacedWholeTests(unittest.TestCase):
-    """The boot tests rebuild while other test processes boot the same files."""
+    """Even outside the suite, a reader can boot a previous build during a rebuild."""
 
     def check(self, write) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -266,13 +266,32 @@ class BuildAndBootTests(unittest.TestCase):
     """The whole point: the images build, and the machine does what they say."""
 
     @classmethod
-    def setUpClass(cls) -> None:
-        proc = subprocess.run(
-            [sys.executable, str(REPO / "tools" / "build.py")],
-            cwd=str(REPO),
+    def rebuild(cls):
+        return subprocess.run(
+            [sys.executable, str(cls.repo / "tools" / "build.py")],
+            cwd=cls.repo,
             capture_output=True,
             text=True,
+            timeout=600,
+            check=False,
         )
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        # Build the checkout's actual inputs (including local source changes)
+        # but never replace a guest or sidecar another test is about to read.
+        tmp = tempfile.TemporaryDirectory(prefix="positron-build-")
+        cls.addClassCleanup(tmp.cleanup)
+        cls.repo = Path(tmp.name)
+        for name in (*buildtool.SOURCE_ROOTS, buildtool.GATE_ROOT, "harness", ".cargo"):
+            shutil.copytree(
+                REPO / name, cls.repo / name,
+                ignore=shutil.ignore_patterns("target", "__pycache__"),
+            )
+        (cls.repo / "tools").mkdir()
+        for name in ("rust-toolchain.toml", "tools/build.py", "tools/blobpack.py"):
+            shutil.copyfile(REPO / name, cls.repo / name)
+        proc = cls.rebuild()
         if proc.returncode != 0:
             # Deliberately NOT a SkipTest.  This class is the only place anything
             # boots a built ELF and asserts on real serial bytes, and turning a red
@@ -285,15 +304,15 @@ class BuildAndBootTests(unittest.TestCase):
                 f"run and must not be skipped:\n{proc.stdout}\n{proc.stderr}"
             )
         cls.table = proc.stdout
-        cls.out = REPO / "build" / "workloads"
+        cls.out = cls.repo / "build" / "workloads"
 
     def test_artifacts_and_sidecars_exist(self) -> None:
         for name in WORKLOADS:
             self.assertTrue((self.out / f"{name}.elf").is_file())
             self.assertTrue((self.out / f"{name}.bin").is_file())
-            sidecar = json.loads(
-                (REPO / "workloads" / name / f"{name}.json").read_text(encoding="utf-8")
-            )
+            path = Path("workloads") / name / f"{name}.json"
+            self.assertEqual((self.repo / path).read_bytes(), (REPO / path).read_bytes())
+            sidecar = json.loads((self.repo / path).read_bytes())
             self.assertEqual(sidecar["name"], name)
             self.assertEqual(sidecar["load_addr"], LOAD_ADDRS[name])
             self.assertEqual(sidecar["entry"], LOAD_ADDRS[name])
@@ -320,20 +339,15 @@ class BuildAndBootTests(unittest.TestCase):
 
     def test_build_is_idempotent(self) -> None:
         before = {
-            name: (REPO / "workloads" / name / f"{name}.json").read_bytes()
+            name: (self.repo / "workloads" / name / f"{name}.json").read_bytes()
             for name in WORKLOADS
         }
-        proc = subprocess.run(
-            [sys.executable, str(REPO / "tools" / "build.py")],
-            cwd=str(REPO),
-            capture_output=True,
-            text=True,
-        )
+        proc = self.rebuild()
         self.assertEqual(proc.returncode, 0, proc.stderr)
         for name in WORKLOADS:
             self.assertEqual(
                 before[name],
-                (REPO / "workloads" / name / f"{name}.json").read_bytes(),
+                (self.repo / "workloads" / name / f"{name}.json").read_bytes(),
                 f"{name}: sidecar changed on a rebuild",
             )
 

@@ -2,20 +2,25 @@
 from __future__ import annotations
 
 import argparse
-from contextlib import contextmanager
 import hashlib
 import json
-from pathlib import Path
 import struct
 import subprocess
 import time
+from contextlib import contextmanager
+from pathlib import Path
 
-from harness.become import CapsuleKind, CapsuleSection, ContinuationCapsule, WorldDescriptor
+from harness.become import (
+    CapsuleKind,
+    CapsuleSection,
+    ContinuationCapsule,
+    WorldDescriptor,
+)
 from harness.dtb import Dtb
 from harness.elf import ElfImage
 from harness.protocol.schema import Priv
-from harness.rig.machine import MachineConfig
 from harness.rig.gateport import GatePortConfig, GatePortRig
+from harness.rig.machine import MachineConfig
 from harness.transcript.replay import validate
 from harness.transcript.writer import Transcript
 from harness.verbs.api import RouteTarget
@@ -42,12 +47,22 @@ def read(rig, addr, count):
 
 
 def wait_word(rig, addr, value):
-    deadline = time.monotonic() + 3
-    while time.monotonic() < deadline:
-        if read(rig, addr, 1)[0] == value:
+    start = previous = time.monotonic()
+    attempts, longest, actual = 0, 0.0, None
+    while (now := time.monotonic()) - start < 3:
+        actual = read(rig, addr, 1)[0]
+        observed = time.monotonic()
+        attempts += 1
+        longest = max(longest, observed - previous)
+        if actual == value:
             return
+        previous = observed
         time.sleep(0.005)
-    raise RuntimeError(f"timed out waiting for {addr:#x} to hold {value}")
+    longest = max(longest, now - previous)
+    raise RuntimeError(
+        f"timed out waiting for {addr:#x} to hold {value}, last value {actual}, "
+        f"{attempts} reads in {now-start:.3f}s, longest observation gap {longest:.3f}s"
+    )
 
 
 @contextmanager

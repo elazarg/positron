@@ -4,10 +4,11 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-from pathlib import Path
 import struct
 import tempfile
 import unittest
+from pathlib import Path
+from unittest.mock import Mock, patch
 
 from bench import control_handoff, control_loop, federate
 from harness.elf import ElfImage
@@ -18,6 +19,15 @@ RESULTS = control_loop.ROOT / "bench/results"
 
 
 class PublishedControlTests(unittest.TestCase):
+    def test_wait_distinguishes_observation_gaps_from_frequent_reads(self):
+        with (
+            patch.object(control_loop.time, "monotonic", side_effect=[0, 0, .005, .01, .01, 3.01]),
+            patch.object(control_loop.time, "sleep"),
+            patch.object(control_loop, "read", return_value=(9,)),
+            self.assertRaisesRegex(RuntimeError, "last value 9, 2 reads .* gap 3.000s"),
+        ):
+            control_loop.wait_word(Mock(), 0x8000, 10)
+
     def test_timing_and_effects_match_guest_memory(self):
         root = RESULTS / "control-v0"
         verdict = json.loads((root / "verdict.json").read_text())
