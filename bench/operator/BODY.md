@@ -115,3 +115,31 @@ the first action. Deliberately hiding the binding tests adaptability.
 It says nothing about whether real firmware changes this way, or
 whether a neural network would help. A full trial of input loss would
 also need an independently observed input path and a live alternative.
+
+## Follow-up with a real dependency
+
+The first trial succeeded on all 48 goals in each guest. It selected
+independent features. The dashboard itself suggests a counterexample.
+Under [the existing input handler](../../gate/x86/touch/observer.c)
+pressing P can hold or release a chart, depending on which card is
+selected. The card's action label is an independently readable cue.
+We inspected that code before choosing the problem. This test addresses
+the value of context. It cannot show automatic discovery of the cue.
+
+Use fresh generation 13 KVM and TCG guests. Present two P key events
+per card, only in the disposable test fixture. Use live values from the
+hold bit, selection report and rendered label. Leave user keyboard input
+outside the model's available actions. Count a prediction only if it
+was made before that event. Check that selection and the last command
+receipt survive every event.
+
+Train a table on the two opposing transitions on card 2 in the map.
+Ask for its first prediction on card 4. Keep that error if it fails.
+Then add the two card 4 examples. Compare three models on cards
+1, 3, 5, 6, 7 and 8 in both views. The first keeps the original
+bit-only rule. The second withholds predictions for contradictory
+inputs. The third conditions the same bit on whether a hold or live
+control is visible. Also report a baseline that always predicts no
+change. Require counts of correct, wrong and unknown answers. Compare
+the same readings with the visual cue omitted. No held-out example
+may update a model.
