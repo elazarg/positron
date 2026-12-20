@@ -2071,7 +2071,32 @@ Provisional(g,n) --ack(n)--> Acknowledged(g,n) --finalize(n)--> Running(n)
 
 ### 10.2 Activation and rollback
 
-On `activate`, the gate: seals and structurally validates the candidate (it touches no gate memory; entry states are legal; ownership assignments are exclusive; the generation is fresh; referenced pages match their hashes — validation is *structural only*; whether the successor is any good is the constructor's problem); forces all harts out of the old world and snapshots them; freezes the predecessor's mutable pages; installs the successor's CPU image plus rollback-safe RAM authority; enters the successor; and starts the acknowledgement deadline. The local implementation establishes CPU-memory exclusivity from the exact recovery/staging PMP partition before it parks the constructor; descriptor v3 can also transfer an opaque shared-state cell provisionally, but recorded I/O authority remains withheld. External activation remains an operator workshop path whose staging ownership is ledger-supplied. DMA blocking is not yet general gate mechanism: current device cargo must establish a device-specific quiescent boundary before activation, while general untrusted DMA waits for M6's IOMMU/IOPMP platform. The successor validates its inherited state and locally `ack`s; the gate then installs I/O authority and makes rollback impossible before returning. A successor that never acknowledges cannot touch descriptor MMIO and is rolled back to the preserved predecessor.
+On `activate`, the gate checks the descriptor, parks the old world,
+captures its state, checks the staged bytes and enters the successor
+with an acknowledgement deadline. The transition lease covers confirmation
+of launch. The gate validates structure. The constructor is responsible
+for the successor's behavior.
+
+On [RV64 revision 5](gate/README.md), both activation paths restrict
+executable and provisionally shared cells to the platform's RAM window
+`[0x8000_0000, 0xc000_0000)`. This must contain no device aliases.
+Recorded I/O stays unavailable until local acknowledgement. The local
+constructor partitions its own cell exactly into recovery and staging
+children. The port refuses unconfined running harts and conflicting live
+grants. Only the target's exact auxiliary grants can transfer in place
+in the same roles. The operator accounts for placement, parked users,
+what the shared bytes mean and any peers or devices that can still act
+on them. CPU protection alone cannot stop DMA. Device cargo must reach a
+quiescent boundary before transition. General DMA isolation remains M6 work.
+
+A timeout before acknowledgement restores the predecessor's integer
+context, privilege, PMP grants and the replaced hart's ten supervisor
+registers. Live interrupt lines and optional register extensions fall
+outside the RV64IMAC contract. The gate reports `phase` and `authority`
+through separate reads. Read the actual permissions as well when checking
+a device grant. The [platform contract](gate/PLATFORM.md) reserves the
+interrupt controller except for the local supervisor claim word. A port
+pass can claim at most four sources before deferring work.
 
 Acknowledgement ends the rollback window but does not free storage. For an
 I/O-bearing transition, granting that external-effect authority and entering
@@ -2237,13 +2262,13 @@ Small, mechanizable statements about the *mechanisms* — deliberately not about
   scoped allowed heartbeat; after expiry or epoch transfer, the old authority
   cannot commit another effect.
 
-Transition safety and its sovereignty precondition have executable Lean
-models. The bounded sovereignty result assumes that physical time advances,
-the reserved M-mode timer interrupt is delivered and modeled actions
-preserve the reserves. Establishing these premises for a concrete build
-requires separate implementation and platform evidence. The proposed
-conformance checks compare transition
-traces and test effective device ownership separately.
+The [Lean model](formal/README.md) checks accepted transition steps.
+Its reserve-preservation result depends on which actions the model allows.
+Its bounded-return argument starts from a clock step and timer-delivery
+premise. Neither establishes that the hardware delivers interrupts or
+that every access path in the implementation preserves the reserves.
+Compare observed transitions against the model, check effective grants
+independently and label the remaining assumptions.
 
 ---
 

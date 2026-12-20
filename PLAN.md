@@ -830,7 +830,7 @@ Work items:
 
 Exit (DESIGN.md §14 M5): successor entered and finalized with capsule intact; bad successor rolls back; no duplicated authority; budgets green.
 
-Current gate: **3414/4000**, now counting the 40-line linker script. M5 exit is met on the QEMU `virt` reference
+Current gate: **3569/4000**, now counting the 40-line linker script. M5 exit is met on the QEMU `virt` reference
 platform: the local constructor builds and enters one fixed-layout successor
 with exact CPU-memory ownership, the virtio-net owner crosses a tested
 reset-safe continuation boundary, bad successors roll back, and provisional
@@ -839,10 +839,12 @@ than inheriting the predecessor's direct route. Commit uniqueness and
 provisional effect exclusion are proved in the executable model; shared cargo
 has one physical non-rewinding mapping. The sovereignty theorem is connected to
 named gate mechanisms and a live provisional-heartbeat/rollback test.
-The reserve ownership premise fails
-in the default layout. Physical hardware, general DMA
-confinement, and interrupt-route transfer remain M6 work rather than hidden M5
-claims.
+Revision 5 narrows the CPU grants, bounds interrupt service and checks the
+replaced hart's supervisor registers during rollback in QEMU.
+[The platform contract](gate/PLATFORM.md) still depends on actual RAM
+decoding and returning hardware accesses. The model assumes progress of
+the clock and delivery of the timer. Physical hardware, general DMA
+confinement and interrupt-route transfer remain M6 work.
 
 ### M6 — Metal — **IN PROGRESS** (physical RV64 hello pending)
 

@@ -1,35 +1,35 @@
 # What the gate's size does and does not cover
 
-The gate is small. Each published claim also depends on software that is
-not the gate: the Python operator on the host, the emulator, firmware, the
-compiler and the code installed on the machine. This document counts the
-gate and lists the rest, claim by claim, so that "3,307 lines" is not read
-as the size of what must be trusted.
-
-It reports no new experiment. Counts were taken at commit `88c9df4` on
-2026-12-16.
+The counts below cover the gate. The rest of this report lists the
+operator, deployed programs, emulator, firmware and compiler that each
+claim also depends on. The workload, operator and historical experiment
+counts below are a snapshot at `88c9df4` on 16 December 2026.
 
 ## The gate
 
-| Binary | Counted lines | Budget | How to recount |
-|---|---:|---:|---|
-| RV64 gate, Rust and assembly, 13 files in `gate/src/` | 3,307 | 4,000 (Stage II) | `python3 tools/kloc.py --stage stage2` |
-| x86-64 EFI gate, C and assembly, 13 files in `gate/x86/` | 1,388 | 2,000 (Stage I) | `python3 tools/kloc.py --root gate/x86` |
+Recounted 20 December at `6952a7c`. The [counter](../../tools/kloc.py)
+drops blank lines, comments and Rust test-only code.
 
-[`tools/kloc.py`](../../tools/kloc.py) counts code lines: it drops blank
-lines, comments and Rust test-only code. The linker script `gate/link.ld`
-is not counted. [`tests/test_x86_gate.py`](../../tests/test_x86_gate.py)
-checks that the x86 count covers exactly the files the build links, that
-it stays within 2,000 and that it shares no file with the RV64 count. It
-does not pin the figure 1,388; that was recounted for this document.
+| Build | Counted lines | Budget | How to recount |
+|---|---:|---:|---|
+| RV64, 16 files including `gate/link.ld` | 3,569 | 4,000 | `python3 -m tools.kloc --stage stage2` |
+| x86 EFI self-test, display, link, BLE | 938, 1,036, 1,540, 1,984 | 2,000 each | `python3 -m tools.kloc --root gate/x86` |
+| x86 touch base | 2,000 | 2,000 | same command |
+| x86 touch with transitions | 2,368 | 4,000 | same command |
+
+[The build coverage test](../../tests/test_x86_gate.py) compares source
+sets and budgets per image. The separate [startup count](../../tools/touch_startup.py)
+includes the preloaded dashboard. Historical gate counts of 3,307 RV64
+and 1,388 x86 lines used an earlier source set and omitted the RV64
+linker script. Retain those figures with the measurements they describe.
 
 The two gates are separate binaries with different feature sets. The x86
 gate is a single-processor EFI application and has none of the RV64 gate's
 transition engine. Neither count is a size for "POSITRON".
 
-**Later x86 split.** The historical count above predates the
-[direct Bluetooth experiment](X86-BLE.md). The size command now prints
-a total for each of three EFI binaries and applies the same limit to each.
+**Later x86 split.** The historical count predates the
+[direct Bluetooth experiment](X86-BLE.md). The size command now reports
+the EFI variants separately.
 The Bluetooth image includes its interpreter, display, HMAC implementation,
 Intel startup and USB driver. It also trusts the controller, its external
 firmware and firmware page tables left in place at handoff. The USB model
@@ -156,7 +156,7 @@ base in the table.
 [DESIGN.md §17](../../DESIGN.md) says the gate "is smaller and
 abstraction-free" than seL4. The first half is true by line count: the
 2009 seL4 verification covered about 8,700 lines of C and 600 of
-assembly, against 3,307 counted lines here. The comparison stops there.
+assembly, against 3,307 counted lines at the earlier revision. The comparison stops there.
 
 - seL4's lines come with machine-checked proofs that the kernel
   implements its specification and enforces isolation between components.

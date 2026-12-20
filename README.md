@@ -370,7 +370,13 @@ regression tests. The scored pilots used the earlier supervisor.
 of the gate from the parts tested on smaller processors, MPI ranks,
 independent nodes and a simulated quantum experiment.
 
-Current gate: **3414/4000** lines of Rust, assembly and linker script.
+Current gate: **3569/4000** lines of Rust, assembly and linker script.
+
+[RV64 revision 5](gate/README.md#the-first-stage-ii-transition-and-its-deliberately-narrow-edge)
+checks live RAM ownership on both activation paths, preserves supervisor
+state across rollback and exposes phase and authority for readback.
+These are QEMU results. The [board contract](gate/PLATFORM.md) still
+needs a physical test.
 
 The separate x86-64 boot experiment has its own size check. To build
 the removable loader and see its standalone screen under QEMU, run
