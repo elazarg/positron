@@ -1109,7 +1109,7 @@ are observations that can change or be missing. Discovery initially
 matches offers to understood contracts. Inferring an unfamiliar API and
 interpreting free text are separate research questions.
 
-**Where is the operator?** In the proposed [Ganglion design](bench/operator/GANGLION.md#where-ganglion-lives),
+**Where is the operator?** In the proposed [Ganglion design](bench/operator/AUTONOMY.md#where-ganglion-lives),
 the operator has a continuing identity and a current workspace. A
 worker's point of view comes from that workspace. On the Predator,
 “here” means the Predator even if the next decision runs elsewhere.
@@ -1129,7 +1129,7 @@ Distinguish a new worker from a new boot. A new boot needs fresh service
 observations and a surviving record to recover a mission (§5.5).
 Model conversation history is optional. The gate gains no new role.
 
-The proposed [language experiment](bench/operator/GANGLION.md#autonomy-with-optional-model-advice)
+The proposed [language experiment](bench/operator/AUTONOMY.md#autonomy-with-optional-model-advice)
 uses the visible selection and a fixed set of candidate objects.
 An adviser can propose an existing object or ask the user to clarify.
 The caller checks that the proposal still belongs to this request and

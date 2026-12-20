@@ -41,7 +41,7 @@ Ordering rule (from DESIGN.md §14): **research risk first, engineering risk las
 ## Immediate work
 
 **Next milestone, 20 December 2026.** [One Ganglion, three ways to
-reason](bench/operator/GANGLION.md#where-ganglion-lives). The workspace
+reason](bench/operator/AUTONOMY.md#where-ganglion-lives). The workspace
 keeps the request, conversation, wake conditions and evidence. Change
 where the next decision runs without changing what “here” means.
 
@@ -52,7 +52,7 @@ where the next decision runs without changing what “here” means.
    copy and verifying it. A returning store must wake the task while
    the conversation is closed. Deliver a late answer from the old worker.
    Check that the successor can explain what is still unsaved.
-2. **Compare decisions.** Test [“save it”](bench/operator/GANGLION.md#autonomy-with-optional-model-advice)
+2. **Compare decisions.** Test [“save it”](bench/operator/AUTONOMY.md#autonomy-with-optional-model-advice)
    with a draft and a report. Compare explicit actions, a selection
    rule, a warm CPU model and an online worker on identical cases with
    writes disabled. Include changing selections and missing evidence.

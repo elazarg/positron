@@ -30,7 +30,7 @@ raised completions from 37 to 44 across 64 schedules. A simple rule
 that counts at the first opportunity matched all 44. Both computed
 12 unused reports.
 
-**Next, [one Ganglion across changes of worker](bench/operator/GANGLION.md#where-ganglion-lives).**
+**Next, [one Ganglion across changes of worker](bench/operator/AUTONOMY.md#where-ganglion-lives).**
 Can it remember a request, notice when the store returns and tell the
 user which work would survive a restart? The [plan](PLAN.md#immediate-work)
 tests a worker reached through the ThinkPad, direct online reasoning

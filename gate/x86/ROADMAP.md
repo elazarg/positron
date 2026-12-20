@@ -21,7 +21,7 @@ without moving the stick. Firmware selected the stick for one boot.
 This covers operator-triggered maintenance. A local shutdown that
 handles unsaved work is still open, as is full-image delivery over Wi-Fi.
 
-Prioritize **1C** for the [next operator experiment](../../bench/operator/GANGLION.md#where-ganglion-lives).
+Prioritize **1C** for the [next operator experiment](../../bench/operator/AUTONOMY.md#where-ganglion-lives).
 The [QEMU notebook](../../bench/results/WORKSPACE.md#a-disconnected-minute-on-x86)
 kept a local draft through a minute offline and a change of decision
 worker. It used a Linux folder for one requested revision. First port
@@ -234,7 +234,7 @@ before and after each move.
 
 ## Untethered operation
 
-Start the [same task](../../bench/operator/GANGLION.md#three-ways-to-run-the-same-task)
+Start the [same task](../../bench/operator/AUTONOMY.md#three-ways-to-run-the-same-task)
 with the ThinkPad powered off. Leave the internal drive alone. Test one
 dependency at a time, first on disposable guest media. A hosted program
 using its host's network or filesystem proves only the hosted case.
