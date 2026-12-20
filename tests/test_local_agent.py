@@ -42,6 +42,7 @@ from bench.operator.local_agent import (
     run_worker,
 )
 from bench.operator.opctl import SENTINEL, DeliveryUncertain, send_command
+from harness.rig.gateport import GatePortConfig, GatePortRig, IdleLease, _idle_read_pause
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -811,6 +812,17 @@ class DaemonCase(unittest.TestCase):
 
 
 class TestOperatorDaemon(DaemonCase):
+    def test_idle_reads_fit_inside_the_gate_stall_limit_without_shortening_the_lease(self):
+        # One QEMU trap can fill the serial socket before another heartbeat.
+        guest = GatePortRig(GatePortConfig())
+        serial = GatePortRig(GatePortConfig(serial_path="unused"))
+        guest._hello = serial._hello = mock.Mock(tick_us=100_000)
+        self.assertEqual(_idle_read_pause(guest, 0.25), 0.010)
+        self.assertEqual(IdleLease(guest).pause, 0.010)
+        self.assertEqual(_idle_read_pause(guest, 0.005), 0.005)
+        self.assertEqual(IdleLease(serial).pause, 0.25)
+        self.assertEqual(guest.keepalive_interval, serial.keepalive_interval)
+
     def test_the_socket_is_owner_only_whatever_the_umask(self):
         previous = os.umask(0)
         try:
@@ -2050,8 +2062,12 @@ prompt = sys.argv[sys.argv.index("-p") + 1]
 history = prompt.split("DURABLE HISTORY", 1)[1]
 target = re.search(r'"target_sum": "(0x[0-9a-f]+)"', prompt).group(1)
 result = re.search(r'"result_addr": "(0x[0-9a-f]+)"', prompt).group(1)
-epc = int(re.search(r"epc=(0x[0-9a-f]+)", history).group(1), 16)
-t2 = re.search(r"t2\s+(0x[0-9a-f]+)", history).group(1)
+epc_match = re.search(r"epc=(0x[0-9a-f]+)", history)
+t2_match = re.search(r"t2\s+(0x[0-9a-f]+)", history)
+if not epc_match or not t2_match:
+    raise SystemExit("missing trap snapshot in worker history")
+epc = int(epc_match.group(1), 16)
+t2 = t2_match.group(1)
 step = history.count('"kind": "decision"')
 def command(text): return {"kind": "command", "command": text, "reason": "scripted"}
 def finish(status): return {"kind": "finish", "status": status, "reason": "scripted"}
@@ -2117,7 +2133,18 @@ class TestLiveExperiment(unittest.TestCase):
                         "--llama-cli", str(cli), "--model", str(self.model),
                         "--max-steps", "6", "--model-timeout", "60", *extra])
             if (workdir / "verdict.json").is_file():
-                return code, json.loads((workdir / "verdict.json").read_text()), workdir
+                verdict = json.loads((workdir / "verdict.json").read_text())
+                # Every script needs the original trap, including the one
+                # that deliberately crashes. A missed wake is a test failure.
+                rows = inspect_journal(workdir / "journal.jsonl").records
+                triggers = [row for row in rows if row["kind"] == "trigger"]
+                self.assertEqual(len(triggers), 1, verdict["apparatus_errors"])
+                trigger = triggers[0]
+                self.assertEqual(trigger["delivery"], "replied", trigger)
+                self.assertIs(trigger["woke_on_trap"], True, trigger)
+                self.assertIn(f"epc={FAULT_PC:#x}", trigger["response"])
+                self.assertRegex(trigger["response"], rf"\bt2\s+0x0*{POINTERS[1]:x}\b")
+                return code, verdict, workdir
             problems.append(log.read_text(encoding="utf-8").strip())
         self.fail("the machine never came up: " + " | ".join(problems))
 

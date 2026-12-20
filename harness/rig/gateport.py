@@ -846,10 +846,11 @@ class GatePortRig(Rig):
         stopped = threading.Event()
         failures: list[BaseException] = []
         held_events: list[Event] = []
-        # Read at least every three heartbeats: the gate abandons, and counts,
-        # frames that find the port full.
+        # Keep the final renewal's answer budget independent of how often
+        # the transport needs to be drained while we wait.
         heartbeat = self.lease_window / schema.UNREACHABLE_TICKS
         poll_s = max(0.005, min(0.25, self.keepalive_interval / 2, 3 * heartbeat))
+        read_s = _idle_read_pause(self, poll_s)
 
         def sustain() -> None:
             while not stopped.is_set():
@@ -862,7 +863,7 @@ class GatePortRig(Rig):
                 except BaseException as exc:  # noqa: BLE001
                     failures.append(exc)
                     return
-                stopped.wait(poll_s)
+                stopped.wait(read_s)
 
         thread = threading.Thread(
             target=sustain,
@@ -960,6 +961,19 @@ LEASE_RULE = (
 )
 
 
+def _idle_read_pause(raw, pause: float) -> float:
+    """Leave scheduling room before the gate abandons a blocked UART frame.
+
+    QEMU can fill its Unix socket in about 280 one-byte writes. A single
+    380-byte trap then needs a reader within UART_STALL_US (50 ms in
+    gate/src/platform.rs), even with a 100 ms heartbeat. This affects the
+    workshop's reads only. Renewal and command deadlines do not change.
+    """
+    if isinstance(raw, GatePortRig) and raw.cfg.serial_path is None:
+        return min(pause, 0.010)
+    return pause
+
+
 class IdleLease:
     """The operator's lease on the machine, held while a session waits.
 
@@ -981,16 +995,10 @@ class IdleLease:
       the gate parks the machine one window later. Operator loss stays
       detectable; quiet human input alone no longer looks like it.
 
-    One limit, measured and not fixed here. The backstop needs the gate to keep
-    running, and in the QEMU workshop the gate stops when nobody *reads* the
-    port: the emulated UART backs up after about a kilobyte and the heartbeat
-    blocks in transmit, before the window can elapse. A session that is alive
-    but wedged, neither renewing nor reading, therefore stalls the workshop
-    gate instead of being parked by it, and what happens when reading resumes
-    is a race. The lease's `drain` keeps a *waiting* session reading, so this
-    does not arise at a prompt; the tests that show the backstop firing keep
-    reading the port while they stay silent. A physical UART cannot back up
-    this way.
+    The QEMU UART can back up while the operator is thinking. The gate
+    abandons a stalled frame and counts it in `portdrops`. The lease's
+    `drain` reads while the session waits so a trap arriving at a prompt
+    can reach the operator intact.
 
     **Nothing here is silent.** Every renewal is counted as sent and as
     answered or unanswered, `status()` and `line()` show the counts, and the
@@ -1071,7 +1079,8 @@ class IdleLease:
         if interval <= 0:
             return 0.25
         heartbeat = self.window / schema.UNREACHABLE_TICKS
-        return max(0.005, min(0.25, interval / 2, 3 * heartbeat if heartbeat > 0 else 0.25))
+        pause = max(0.005, min(0.25, interval / 2, 3 * heartbeat if heartbeat > 0 else 0.25))
+        return _idle_read_pause(self.raw, pause)
 
     # -- the mechanism ----------------------------------------------------
 
