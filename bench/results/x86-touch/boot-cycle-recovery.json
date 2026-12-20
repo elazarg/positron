@@ -1,0 +1,132 @@
+[
+  {
+    "accelerator": "kvm",
+    "boots": [
+      {
+        "case": "confirmed",
+        "profile": "Predator",
+        "receiver": "d6a85b17e624fa29",
+        "version": "v0.13.4",
+        "usb_unchanged": true,
+        "nvme_unchanged": true,
+        "nvme_write_or_discard_attempts": 0,
+        "retries": 0
+      },
+      {
+        "case": "thinkpad",
+        "profile": "ThinkPad",
+        "receiver": "d6a85b17e624fa29",
+        "version": "v0.13.4",
+        "usb_unchanged": true,
+        "nvme_unchanged": true,
+        "nvme_write_or_discard_attempts": 0,
+        "retries": 0
+      },
+      {
+        "case": "bad_signature",
+        "profile": "Predator",
+        "receiver": "73a917944334767b",
+        "version": "v0.13.4-rc.1",
+        "usb_unchanged": true,
+        "nvme_unchanged": true,
+        "nvme_write_or_discard_attempts": 0,
+        "retries": 0
+      },
+      {
+        "case": "bad_payload",
+        "profile": "Predator",
+        "receiver": "73a917944334767b",
+        "version": "v0.13.4-rc.1",
+        "usb_unchanged": true,
+        "nvme_unchanged": true,
+        "nvme_write_or_discard_attempts": 0,
+        "retries": 0
+      },
+      {
+        "case": "read_only_trial",
+        "profile": "Predator",
+        "receiver": "73a917944334767b",
+        "version": "v0.13.4-rc.1",
+        "usb_unchanged": true,
+        "nvme_unchanged": true,
+        "nvme_write_or_discard_attempts": 0,
+        "retries": 0
+      },
+      {
+        "case": "wrong_end_marker",
+        "profile": "Predator",
+        "receiver": "632dfacf4b6ffea4",
+        "version": "v0.13.3",
+        "usb_unchanged": true,
+        "nvme_unchanged": true,
+        "nvme_write_or_discard_attempts": 0,
+        "retries": 0
+      }
+    ]
+  },
+  {
+    "accelerator": "tcg",
+    "boots": [
+      {
+        "case": "confirmed",
+        "profile": "Predator",
+        "receiver": "d6a85b17e624fa29",
+        "version": "v0.13.4",
+        "usb_unchanged": true,
+        "nvme_unchanged": true,
+        "nvme_write_or_discard_attempts": 0,
+        "retries": 0
+      },
+      {
+        "case": "thinkpad",
+        "profile": "ThinkPad",
+        "receiver": "d6a85b17e624fa29",
+        "version": "v0.13.4",
+        "usb_unchanged": true,
+        "nvme_unchanged": true,
+        "nvme_write_or_discard_attempts": 0,
+        "retries": 0
+      },
+      {
+        "case": "bad_signature",
+        "profile": "Predator",
+        "receiver": "73a917944334767b",
+        "version": "v0.13.4-rc.1",
+        "usb_unchanged": true,
+        "nvme_unchanged": true,
+        "nvme_write_or_discard_attempts": 0,
+        "retries": 0
+      },
+      {
+        "case": "bad_payload",
+        "profile": "Predator",
+        "receiver": "73a917944334767b",
+        "version": "v0.13.4-rc.1",
+        "usb_unchanged": true,
+        "nvme_unchanged": true,
+        "nvme_write_or_discard_attempts": 0,
+        "retries": 0
+      },
+      {
+        "case": "read_only_trial",
+        "profile": "Predator",
+        "receiver": "73a917944334767b",
+        "version": "v0.13.4-rc.1",
+        "usb_unchanged": true,
+        "nvme_unchanged": true,
+        "nvme_write_or_discard_attempts": 0,
+        "retries": 0
+      },
+      {
+        "case": "wrong_end_marker",
+        "profile": "Predator",
+        "receiver": "632dfacf4b6ffea4",
+        "version": "v0.13.3",
+        "usb_unchanged": true,
+        "nvme_unchanged": true,
+        "nvme_write_or_discard_attempts": 0,
+        "retries": 0
+      }
+    ]
+  }
+]

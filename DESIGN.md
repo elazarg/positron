@@ -867,8 +867,36 @@ text slot and compares the service addresses with the archived receiver.
 The boot count includes the staging logic, header replacement and slot
 assembly. The 272,998-byte data catalog has 27 inactive programs.
 Each Wi-Fi handoff adds its trial sources and headers to the boot code
-(3,995 lines on the station, 3,932 on V13.1 and 3,941 on V13.2). The limit applies to
-the boot path. The handoff count covers the code used for that trial.
+(3,995 lines on the station, 3,932 on v0.13.1 and 3,941 on v0.13.2).
+The handoff count covers the code used for that trial.
+
+**Optional USB updates.** The [managed boot](bench/BOOT-CYCLE.md)
+adds a separate, fixed UEFI selector to the removable volume.
+It pins a recovery image, owner public key and two matching file
+markers. A signed one-shot slot is consumed before the dashboard
+starts. The selector can fall back to a confirmed slot or recovery.
+The [receiver](gate/x86/touch/boot/handoff.h) preserves the EFI load
+option pointing to the boot record, original image, workspace and
+physical firmware services. It has no standing disk or restart commands.
+An owner-signed [companion](bench/boot_cycle/service.c) uses the
+record to locate only the preallocated file on the boot device. It
+temporarily borrows the mouse's USB slot, verifies all changed bytes
+in RAM and the complete image on disk, then publishes the record. A
+separately signed confirmation applies only to the running trial.
+
+The controller may request a one-time boot of that same device.
+It must receive verification of the active USB option, BootNext and
+unchanged BootOrder before requesting the measured ACPI reset. A
+detected disconnect before dispatch cancels the reset. Firmware may
+retain the one-boot choice. The controller checks a fresh connection
+and the selected image on return. The remote path cannot replace the
+selector, repair a broken FAT or power-cycle a hung laptop.
+
+The v0.13.4 dashboard is 3,955 lines. The selector is 566, sharing
+233 with the dashboard. [Counting both](tools/boot_cycle/build.py)
+gives **4,288 distinct boot lines**, above the 4,000-line target.
+The dashboard with the maintenance companion is 4,677 lines. The
+experiment leaves the combined size question open.
 
 The [dashboard receiver](gate/x86/touch/README.md#pair-on-the-dashboard)
 offers the existing public challenge over its Bluetooth characteristic.

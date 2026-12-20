@@ -18,6 +18,10 @@ ENTRY = struct.Struct("<IHHH")  # body offset, size, binding offset and width
 MANIFEST = touch_observer.MANIFEST.with_name("dashboard-station.json")
 DESKTOP_MANIFEST = MANIFEST.with_name("dashboard-sockets.json")
 CATALOGS = {
+    **{
+        receiver: MANIFEST.with_name(f"managed-{version}.json")
+        for receiver, (version, _) in touch_observer.MANAGED_BUILDS.items()
+    },
     touch_observer.DESKTOP_SOURCE: DESKTOP_MANIFEST,
     touch_observer.FIRST_DESKTOP_SOURCE: MANIFEST.with_name("dashboard-desktop.json"),
     touch_observer.FIRST_PRELOAD_SOURCE: MANIFEST.with_name("dashboard-preload.json"),

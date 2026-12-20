@@ -51,10 +51,16 @@ passed the gate checks on the internal screen with one framebuffer.
 The external HDMI screen showed no POSITRON output. The dashboard
 has no NVIDIA HDMI driver.
 
-**The SanDisk carries the [V13.2 dashboard](gate/x86/touch/README.md#dashboard-boot)
-for the Predator and ThinkPad.** Select the UEFI USB entry with F12.
-Click a card or
-press **1–8** to see its details. **0** clears the selection. Click
+**The Predator [updated its SanDisk and rebooted](bench/BOOT-CYCLE.md)
+into [v0.13.4](gate/x86/touch/README.md#dashboard-boot).** The ThinkPad
+sent changes over Bluetooth, selected the same USB device for one boot,
+reconnected and confirmed the new copy. The prior image remains available.
+The first firmware reset attempt stalled. Both subsequent restarts used
+the verified one-boot selection and ACPI reset. The dashboard retains
+the generation 13 protocol.
+
+For a manual start, select the UEFI USB entry with F12. Click a card
+or press **1–8** to see its details. **0** clears the selection. Click
 **MAP** or **STATS** to change views. Both pointers can reach the
 entire dashboard below the receiver's status strip. Only the selected
 input card shows its counters.
@@ -62,10 +68,10 @@ input card shows its counters.
 On the [physical Predator](bench/results/X86-BLE.md#moving-the-logitech-between-sockets)
 the wired Logitech worked in all four sockets, including USB-C. Press
 **3** to see the current port. The [touchpad check](bench/results/X86-BLE.md#desktop-pointer-and-input-check)
-measured 124–125 polls/s, up from 83. Both laptop profiles
-passed [USB readback boots](bench/results/DISPLAYS.md#v132-usb-sockets)
+measured 124–125 polls/s, up from 83. Both laptop profiles passed the
+[v0.13.4 cold boots](bench/results/x86-touch/boot-cycle-recovery.json)
 under KVM and TCG. The ThinkPad profile uses the keyboard and still
-needs a physical boot. V13.2 retains the generation 13 Wi-Fi interface.
+needs a physical boot.
 The [physical Wi-Fi transfers](bench/results/WIFI-INIT.md#eight-objects-on-one-association)
 used the earlier dashboard.
 

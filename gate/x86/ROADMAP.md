@@ -15,11 +15,19 @@ describe what actually ran on 17 December 2026.
 
 ## Hardware workstreams
 
+**20 December 2026.** The [SanDisk maintenance loop](../../bench/BOOT-CYCLE.md)
+updated the Predator to v0.13.4 through Bluetooth and restarted it
+without moving the stick. Firmware selected the stick for one boot.
+This covers operator-triggered maintenance. A local shutdown that
+handles unsaved work is still open, as is full-image delivery over Wi-Fi.
+
 Prioritize **1C** for the [next operator experiment](../../bench/operator/GANGLION.md#one-request-across-a-change-of-provider).
 The [QEMU notebook](../../bench/results/WORKSPACE.md#a-disconnected-minute-on-x86)
 kept a local draft through a minute offline and a change of decision
-worker. It used a Linux folder for one requested revision. Check the
-same interaction on the Predator. The existing Wi-Fi guide transfers
+worker. It used a Linux folder for one requested revision. First port
+the notebook from the earlier station to the current dashboard. Check
+the [same interaction on the Predator](../../PLAN.md#immediate-work).
+The existing Wi-Fi guide transfers
 exercise a different direction and workload.
 
 | Order | User-visible result | Test that closes the step |
@@ -214,8 +222,8 @@ documents and program state independent of driver lifetimes. Explicitly
 save to a ThinkPad proxy first, with clear pending and durable states.
 Then add interchangeable removable storage with verified reads, followed
 by interrupted-write tests on disposable media. Verify that saved work
-survives loss of either machine. The current USB reader handles
-release files only. Leave the Windows drive untouched.
+survives loss of either machine. The current USB service reads and writes
+only boot releases in one preallocated file. Leave the Windows drive untouched.
 
 **Applications.** Expose a small set of named operations through the
 ThinkPad proxy, starting with opening and saving a document. Show

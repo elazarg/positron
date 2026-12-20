@@ -40,6 +40,29 @@ Ordering rule (from DESIGN.md §14): **research risk first, engineering risk las
 
 ## Immediate work
 
+**Next on the Predator, 20 December 2026.** The [USB update and restart](bench/BOOT-CYCLE.md)
+loop works. Use it to get a real document through a disconnect.
+
+1. Adapt the notebook to the current receiver. Rehearse both laptop
+   profiles and check the local keyboard, touchpad and wired mouse on the
+   Predator. Keep the confirmed v0.13.4 dashboard available for recovery.
+2. Type `sun`, request a copy, then continue to `sunrise` during a minute
+   offline. Replace the decision worker and lose a write reply. Reconnect
+   to the same ThinkPad folder and verify exactly one revision containing
+   `sun`. Keep `sunrise` visible and marked unsaved.
+3. Share the notebook with a Wi-Fi transfer. Keep input responsive and
+   show the link, pending request, destination and last verified copy.
+   Test recovery of the selected revision after a real restart. A draft
+   still held only in RAM must be clearly identified before any reset.
+4. Add power status and user-controlled shutdown with a chance to cancel.
+   Then address external displays and other peripherals as described in
+   the [hardware roadmap](gate/x86/ROADMAP.md). Keep the internal screen
+   usable throughout.
+
+Start with the existing Ganglion worker and explicit service offers.
+Compare a more capable adviser against the simple policy only on tasks
+where the simple policy falls short.
+
 The [Ganglion experiment](bench/operator/GANGLION.md#one-request-across-a-change-of-provider)
 starts with known operations and an explicit request. The [first trial](bench/results/WORKSPACE.md#one-request-through-a-disconnect)
 tied a small retry handler. The [next trial](bench/results/WORKSPACE.md#keeping-a-derived-result)
@@ -62,8 +85,8 @@ the link dropped inside the store.
    switch decision workers and check a retrieved revision.
 6. [ ] Run the [local keyboard trial](bench/operator/GANGLION.md#try-the-notebook-on-the-predator)
    on the Predator. The ThinkPad controller passed two guest rehearsals
-   and a read-only check of the live receiver. Check the physical screen
-   and keyboard. A [generation 16 cold boot](bench/results/WORKSPACE.md#booting-straight-into-the-notebook-dashboard)
+   and a read-only check of the earlier station. Its installer currently
+   rejects v0.13.4. A [generation 16 cold boot](bench/results/WORKSPACE.md#booting-straight-into-the-notebook-dashboard)
    meets the 4,000-line target with the original wired mouse program.
    [Generation 17 in QEMU](bench/results/WORKSPACE.md#sharing-the-notebook-with-a-background-service)
    uses separate reports for the notebook and the Wi-Fi service. The
@@ -876,7 +899,17 @@ program, measure the result, recover from a bad experiment and repeat.
 Count the physical interventions each run needs, including USB moves,
 reboots, pairing and manual recovery.
 
-**What works today.** The [original hardware run](bench/results/X86-BLE.md#predator-over-bluetooth)
+**Boot maintenance.** [v0.13.4](bench/BOOT-CYCLE.md) arrived over
+Bluetooth with the SanDisk in the Predator. The operator wrote and
+verified the inactive slot, selected the same stick for one firmware
+boot, restarted, reconnected and confirmed the new image. This cycle
+needed no stick move, keypress or manual pairing. The first combined
+firmware restart stalled and required a manual power cycle. The revised
+sequence uses a separately verified selection and ACPI reset. Test
+power interruption with disposable media. Preserve a working fallback
+when changing the notebook, receiver or USB controller layout.
+
+**Earlier runs.** The [original hardware run](bench/results/X86-BLE.md#predator-over-bluetooth)
 loaded and replaced programs, retained a result over reconnect and accepted
 local typing. On the [continuous F3 build](bench/results/X86-BLE.md#physical-reception)
 the user reported no clicks. After two missed frames we changed only the
@@ -891,8 +924,8 @@ Retain F2 for deliberate recovery. The ordinary BLE image also has QR.
 can replace 4 KiB of checked code, retain 64 KiB of data and inspect selected
 PCI identity words. The keyboard pad stays private. The EFI loader, interpreter,
 USB and radio drivers share privilege. They start the link after UEFI boot
-services end. There is no independent recovery path, general hardware
-inspector or storage writer. A radio failure before advertising can still
+services end. The original Bluetooth image has no independent recovery
+path or storage writer. The newer dashboard restores boot images only. A radio failure before advertising can still
 require someone at the machine.
 
 **Step 1 passed twice on one Predator boot.** The [remote trial](bench/results/X86-BLE.md#remote-program-replacement)
@@ -973,13 +1006,14 @@ confirmed both inputs and same-socket reconnection. The [V13.2
 receiver](bench/results/DISPLAYS.md#v132-usb-sockets) searches all direct
 sockets for a single low-speed candidate. The owner confirmed that
 the [Logitech worked in all four sockets](bench/results/X86-BLE.md#moving-the-logitech-between-sockets),
-including USB-C. Test switching the second
-USB slot from a detached mouse to a signed release on SanDisk
-reinsertion. Repeat the Wi-Fi workload on this build.
+including USB-C. The [USB update](bench/BOOT-CYCLE.md) temporarily
+reused the second controller slot and restored the mouse with the
+SanDisk left in place. Reinsertion during maintenance remains untested.
+Repeat the Wi-Fi workload with the notebook.
 The CPU advertises performance counters. Reading event counts and
 recovering from a failed counter access remain open. Keep the radio,
 verifier and local takeover fixed for these trials.
-Hardware fault containment and replacement of the receiver itself remain open.
+Hardware fault containment and replacing the USB selector remotely remain open.
 
 **Link performance.** [The current terminal](bench/results/X86-BLE.md#physical-bluetooth-throughput-and-latency)
 installed at 101 useful bytes/s. A [live timing change](bench/results/X86-BLE.md#shorter-connection-interval)

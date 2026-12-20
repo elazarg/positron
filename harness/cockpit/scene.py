@@ -187,13 +187,11 @@ def _annotation(c, annotation, node, active, digit):
 def _version(c, state):
     c.rect(471, 65, 145, 20, PANEL)
     gen = state.get("generation")
-    version = (
-        ("TRIAL" if state.get("trial") else "RUNTIME")
-        + "  "
-        + (f"V{gen}" if gen else "--")
+    label = "TRIAL" if state.get("trial") else "RUNTIME"
+    tag = (
+        state["version"].upper() if state.get("desktop") else f"V{gen}" if gen else "--"
     )
-    if state.get("desktop"):
-        version += f".{state['minor']}"
+    version = f"{label}  {tag}"
     c.text(610 - len(version) * 6, 72, version, CYAN)
 
 

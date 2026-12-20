@@ -99,8 +99,8 @@ class DesktopBoot(unittest.TestCase):
         with self.assertRaises(ValueError):
             touch_desktop.scene(True, thinkpad=True)
 
-    def test_four_profiles_before_and_after_install(self):
-        for receiver, (_, digest) in touch_observer.DESKTOP_BUILDS.items():
+    def test_four_profiles_before_and_after_direct_install(self):
+        for receiver, (_, digest) in touch_observer.DIRECT_BUILDS.items():
             with self.subTest(receiver=receiver):
                 self.check_readback(receiver, digest)
 
@@ -194,12 +194,12 @@ class DesktopController(unittest.IsolatedAsyncioTestCase):
         ):
             result = await cockpit.display(op, None)
             self.assertTrue(result["state"]["desktop"])
-            self.assertEqual(result["state"]["minor"], 2)
+            self.assertEqual(result["state"]["version"], "v0.13.2")
             self.assertTrue(result["pointer_active"])
             self.assertIsNone(result["state"]["next"])
             op.request.assert_awaited_once_with(offset=1)
             revision.return_value = dict(self.version, digest=touch_observer.GEN13_SHA)
-            with self.assertRaisesRegex(ValueError, "V13.2"):
+            with self.assertRaisesRegex(ValueError, r"v0\.13\.2"):
                 await cockpit.display(op, None)
             draw.assert_awaited_once()
 

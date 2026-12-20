@@ -1,0 +1,106 @@
+{
+  "usb": {
+    "efi_sha256": "9a0a6f7b60ae6a0a068c89fcc85bd514da7f83edbef4362bd38725a1809717ef",
+    "efi_bytes": 7168,
+    "efi_files": 1,
+    "public_files": 12,
+    "provisioning_matched": true,
+    "legacy_files_removed": true,
+    "recovery_sha256": "2d0247e16929c7b95757d742b2a93174e66ae0691963d509363e5ec6ce75aa24",
+    "arena_bytes": 8388608,
+    "markers_match": true,
+    "read_only": true
+  },
+  "candidate": [
+    {
+      "accelerator": "kvm",
+      "profile": "Predator",
+      "manager_sha256": "9a0a6f7b60ae6a0a068c89fcc85bd514da7f83edbef4362bd38725a1809717ef",
+      "receiver": "632dfacf4b6ffea4",
+      "digest": "1af7c4bc33c0b3063c3a1f1405582996ee54802b64e66e6cc66e9d43d8f15747",
+      "bt_firmware_fragments": 2729,
+      "offline_tab_round_trip": true,
+      "read_only": true,
+      "retries": 0
+    },
+    {
+      "accelerator": "tcg",
+      "profile": "Predator",
+      "manager_sha256": "9a0a6f7b60ae6a0a068c89fcc85bd514da7f83edbef4362bd38725a1809717ef",
+      "receiver": "632dfacf4b6ffea4",
+      "digest": "1af7c4bc33c0b3063c3a1f1405582996ee54802b64e66e6cc66e9d43d8f15747",
+      "bt_firmware_fragments": 2729,
+      "offline_tab_round_trip": true,
+      "read_only": true,
+      "retries": 0
+    },
+    {
+      "accelerator": "kvm",
+      "profile": "ThinkPad",
+      "manager_sha256": "9a0a6f7b60ae6a0a068c89fcc85bd514da7f83edbef4362bd38725a1809717ef",
+      "receiver": "632dfacf4b6ffea4",
+      "digest": "1af7c4bc33c0b3063c3a1f1405582996ee54802b64e66e6cc66e9d43d8f15747",
+      "bt_firmware_fragments": 3333,
+      "offline_tab_round_trip": true,
+      "read_only": true,
+      "retries": 0
+    },
+    {
+      "accelerator": "tcg",
+      "profile": "ThinkPad",
+      "manager_sha256": "9a0a6f7b60ae6a0a068c89fcc85bd514da7f83edbef4362bd38725a1809717ef",
+      "receiver": "632dfacf4b6ffea4",
+      "digest": "1af7c4bc33c0b3063c3a1f1405582996ee54802b64e66e6cc66e9d43d8f15747",
+      "bt_firmware_fragments": 3333,
+      "offline_tab_round_trip": true,
+      "read_only": true,
+      "retries": 0
+    }
+  ],
+  "readback": [
+    {
+      "accelerator": "kvm",
+      "profile": "Predator",
+      "manager_sha256": "9a0a6f7b60ae6a0a068c89fcc85bd514da7f83edbef4362bd38725a1809717ef",
+      "receiver": "632dfacf4b6ffea4",
+      "digest": "1af7c4bc33c0b3063c3a1f1405582996ee54802b64e66e6cc66e9d43d8f15747",
+      "bt_firmware_fragments": 2729,
+      "offline_tab_round_trip": true,
+      "read_only": true,
+      "retries": 0
+    },
+    {
+      "accelerator": "tcg",
+      "profile": "Predator",
+      "manager_sha256": "9a0a6f7b60ae6a0a068c89fcc85bd514da7f83edbef4362bd38725a1809717ef",
+      "receiver": "632dfacf4b6ffea4",
+      "digest": "1af7c4bc33c0b3063c3a1f1405582996ee54802b64e66e6cc66e9d43d8f15747",
+      "bt_firmware_fragments": 2729,
+      "offline_tab_round_trip": true,
+      "read_only": true,
+      "retries": 0
+    },
+    {
+      "accelerator": "kvm",
+      "profile": "ThinkPad",
+      "manager_sha256": "9a0a6f7b60ae6a0a068c89fcc85bd514da7f83edbef4362bd38725a1809717ef",
+      "receiver": "632dfacf4b6ffea4",
+      "digest": "1af7c4bc33c0b3063c3a1f1405582996ee54802b64e66e6cc66e9d43d8f15747",
+      "bt_firmware_fragments": 3333,
+      "offline_tab_round_trip": true,
+      "read_only": true,
+      "retries": 0
+    },
+    {
+      "accelerator": "tcg",
+      "profile": "ThinkPad",
+      "manager_sha256": "9a0a6f7b60ae6a0a068c89fcc85bd514da7f83edbef4362bd38725a1809717ef",
+      "receiver": "632dfacf4b6ffea4",
+      "digest": "1af7c4bc33c0b3063c3a1f1405582996ee54802b64e66e6cc66e9d43d8f15747",
+      "bt_firmware_fragments": 3333,
+      "offline_tab_round_trip": true,
+      "read_only": true,
+      "retries": 0
+    }
+  ]
+}

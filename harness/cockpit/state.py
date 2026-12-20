@@ -31,7 +31,7 @@ def pci(value):
     )
 
 
-def desktop(pad, *, thinkpad=False, minor=2):
+def desktop(pad, *, version, thinkpad=False):
     if thinkpad and pad:
         raise ValueError("No Predator touchpad on the ThinkPad profile")
     hardware = [
@@ -63,7 +63,7 @@ def desktop(pad, *, thinkpad=False, minor=2):
     ]
     return {
         "desktop": True,
-        "minor": minor,
+        "version": version,
         "generation": 13,
         "target": "ThinkPad" if thinkpad else "Predator",
         "model": "X1 Carbon Gen 12" if thinkpad else "Acer PH315-52",

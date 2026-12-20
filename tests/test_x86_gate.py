@@ -29,7 +29,10 @@ class GateTests(unittest.TestCase):
         images = [build_x86.sources(display=True), build_x86.sources(), build_x86.sources(link=True), build_x86.sources(ble=True),
                   build_x86.sources(touch=True)]
         observer = set(touch_observer.observer_sources()) | set(touch_desktop.EXTRA)
-        boot = {"touch/boot/" + name for name in (*touch_boot.STUBS, "console.S")}
+        boot = {
+            "touch/boot/" + name
+            for name in (*touch_boot.STUBS, "console.S", "handoff.h")
+        }
         self.assertEqual(
             set(relative), set().union(*images, observer, touch_startup.STARTUP, boot)
         )

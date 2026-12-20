@@ -1,4 +1,4 @@
-"""Build the V13.2 USB dashboard with the station's Wi-Fi program interface."""
+"""Build the USB dashboards with the station's Wi-Fi program interface."""
 
 import json
 import tempfile
@@ -22,12 +22,26 @@ OUTPUT = build.OUTPUT / "desktop"
 EXTRA = ("touch/devices.h", "touch/pointers.h")
 
 
-def scene(pad, *, thinkpad=False):
-    return b"".join(render.template(state.desktop(pad, thinkpad=thinkpad)))
+# Reproduce the exact signed images already on the stick. Only those
+# archived templates have the old label. Live redraws use the release tag.
+ARCHIVED_LABELS = {"v0.13.2": "V13.2", "v0.13.3": "V13.3", "v0.13.4-rc.1": "V13.4"}
 
 
-def sources(tmp):
+def scene(pad, *, thinkpad=False, version="v0.13.2"):
+    view = state.desktop(
+        pad, thinkpad=thinkpad, version=ARCHIVED_LABELS.get(version, version)
+    )
+    return b"".join(render.template(view))
+
+
+def sources(tmp, *, managed=False):
     boot = touch_boot.sources(tmp, 13, desktop=True)
+    if managed:
+        boot["touch/handoff.h"] = (touch_boot.ROOT / "handoff.h").read_bytes()
+        original = touch_boot.once(
+            boot["efi.c"].decode(), "u64 efi_main(", "u64 desktop_main("
+        )
+        boot["efi.c"] = original.encode() + b'\n#include "touch/handoff.h"\n'
     app = {
         name: (build.SOURCE / name).read_bytes()
         for name in (*touch_observer.observer_sources(13), *EXTRA)
@@ -35,19 +49,19 @@ def sources(tmp):
     return boot, app
 
 
-def line_count():
+def line_count(*, managed=False):
     """Count the exact linked source set without keys, firmware or a compiler."""
     with tempfile.TemporaryDirectory() as directory:
         tmp = Path(directory)
         touch_receiver.source_tree(tmp)
         touch_startup.configure(tmp, preload=True)
-        return touch_boot.line_count(*sources(tmp))
+        return touch_boot.line_count(*sources(tmp, managed=managed))
 
 
-def assemble(tmp, key):
+def assemble(tmp, key, *, managed_version=None):
     touch_receiver.rebuild(tmp)
     touch_startup.configure(tmp, preload=True)
-    boot, app = sources(tmp)
+    boot, app = sources(tmp, managed=managed_version is not None)
     parts, programs = touch_startup.preload_parts(tmp, Path("/lib/firmware"))
     base = json.loads(usb_programs.MANIFEST.read_bytes())
     if programs != base["programs"] or any(
@@ -57,6 +71,10 @@ def assemble(tmp, key):
         raise ValueError("Station programs or firmware changed")
     for name in ("firmware", "catalog"):
         (tmp / name).write_bytes(parts[name])
+
+    def managed_scene(pad, *, thinkpad=False):
+        return scene(pad, thinkpad=thinkpad, version=managed_version)
+
     loader, record = touch_boot.link(
         tmp,
         key,
@@ -64,7 +82,7 @@ def assemble(tmp, key):
         boot,
         app,
         13,
-        scene=scene,
+        scene=scene if managed_version is None else managed_scene,
         unit="touch/workspace.c",
         entry="positron",
         mouse=mouse_bytes.mouse_bytes(any_port=True),

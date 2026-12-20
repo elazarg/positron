@@ -178,6 +178,9 @@ class Controller:
         elif kind == 21:
             if seq in self.receives:
                 self.receives.remove(seq)
+                # usb_redir_cancel_data_packet still needs its completion.
+                # The guest can reuse this transfer ID after reset.
+                self.send(101, struct.pack("<BBHIH", 130, 1, 0, 0, 0), seq)
         elif kind == 100:
             self.stats["controls"] += 1
             ep, req, ty, _, val, index, size = CONTROL.unpack_from(data)

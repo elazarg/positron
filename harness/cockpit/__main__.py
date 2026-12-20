@@ -47,7 +47,7 @@ async def prepare(op, key, version, device):
 
 async def redraw_desktop(op, receiver, next_step, events, note, sleep):
     """The USB edition already owns both input paths. Only replace its drawing."""
-    minor, digest = touch_observer.DESKTOP_BUILDS[receiver]
+    version, digest = touch_observer.DESKTOP_BUILDS[receiver]
     revision = await touch.revision(op)
     if (
         revision["generation"] != 13
@@ -59,7 +59,7 @@ async def redraw_desktop(op, receiver, next_step, events, note, sleep):
         or (await render.status(op))["received"]
     ):
         raise ValueError(
-            f"Need the confirmed V13.{minor} dashboard without another update"
+            f"Need the confirmed {version} dashboard without another update"
         )
     ident, source, _, *words = ble.DIAGNOSTICS.unpack_from(
         (await op.request(offset=1)).data
@@ -71,7 +71,7 @@ async def redraw_desktop(op, receiver, next_step, events, note, sleep):
     ):
         raise ValueError("Unexpected desktop profile")
     pad = await touch.sample(op)
-    view = state.desktop(bool(pad["mode"]), thinkpad=words[6] == 0x33, minor=minor)
+    view = state.desktop(bool(pad["mode"]), thinkpad=words[6] == 0x33, version=version)
     if note:
         events.insert(0, event(note))
     view.update(events=events[:4], next=next_step)

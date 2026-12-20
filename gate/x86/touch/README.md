@@ -1,13 +1,17 @@
 # USB dashboard and live updates
 
-The dedicated SanDisk carries one **V13.2** dashboard for the Acer
+The dedicated SanDisk carries **v0.13.4** for the Acer
 Predator PH315-52 and the ThinkPad X1 Carbon Gen 12. Press **F12**,
-select the **UEFI SanDisk** entry and look for **RUNTIME V13.2** on
+select the **UEFI SanDisk** entry and look for **RUNTIME V0.13.4** on
 the built-in display. The map works offline. A provisioned controller
 can pair on the map over Bluetooth without a keypress or microphone.
 
-The [USB readback](../../../bench/results/DISPLAYS.md#v132-usb-sockets)
-passed on KVM and TCG. The owner confirmed the Logitech in all four
+The [USB update and restart guide](../../../bench/BOOT-CYCLE.md)
+describes the signed trial, automatic fallback, early Esc recovery
+and verification on both virtual laptop profiles. Leave the SanDisk
+inserted to update the Predator over Bluetooth. Its base copy still
+shows V13.3, and the previous release candidate shows V13.4.
+The owner confirmed the Logitech in all four
 [Predator sockets](../../../bench/results/X86-BLE.md#moving-the-logitech-between-sockets),
 including USB-C. The [earlier station](../../../bench/results/WIFI-INIT.md#usb-station-on-the-predator)
 confirmed all 47 firmware blocks and staged the station in 352 bytes
@@ -22,7 +26,7 @@ and older loaders on separate test media.
 | [Predator screen](../../../bench/results/x86-touch/sockets-predator.png) | Intel Bluetooth `8087:0AAA`, 1920 × 1080 | Keyboard, Synaptics pad and direct Logitech mouse. Each pointer starts independently. |
 | [ThinkPad screen](../../../bench/results/x86-touch/sockets-thinkpad.png) | Intel Bluetooth `8087:0033`, 1920 × 1200 or 1920 × 1080 | Keyboard. The taller panel has a centered dashboard and 60 extra pixels above and below it. |
 
-The screen links show the USB readback in QEMU before pairing. Those
+The screen links show the earlier v0.13.2 readback in QEMU before pairing. Those
 guests have neither physical pointer. On the Predator the arrow travels
 over the entire 1920 × 1040 dashboard, including the right and bottom
 panels. The receiver owns the top 40 rows. The tip is the click point
@@ -120,12 +124,12 @@ The [keyboard trial](../../../bench/operator/GANGLION.md#try-the-notebook-on-the
 uses a separate RAM dashboard with an explicit copy to a temporary
 ThinkPad folder. A read-only check and both USB guest rehearsals passed.
 That installer targets the previous station `9cdcf5a976972603` with
-an inactive mouse. It refuses V13.2. Use its guest reproduction to try
+an inactive mouse. It refuses the current receiver. Use its guest reproduction to try
 the notebook until a combined release has been tested.
 
 ## Pair on the dashboard
 
-**Receiver `cf3a065ffea101b1` on the SanDisk.** The provisioned ThinkPad
+**Receiver `d6a85b17e624fa29` on the SanDisk.** The provisioned ThinkPad
 can connect while the Predator shows the map. There is no timer, keypress
 or microphone in this path. Both devices must have their matching
 [provisioning file](../ble/README.md#audio-pairing). The existing
@@ -144,8 +148,9 @@ uv run --no-project --with bleak==3.1.0 python -m harness.x86_touch "$session" v
 ```
 
 Check for generation 13 with digest beginning `1af7c4bc33c0`,
-no trial and no staged bytes. V13.2 keeps the station's generation 13
-protocol. The controller checks the receiver and runtime together. Keep
+no trial and no staged bytes. This reports the RAM program. Run the
+[USB inspection](../../../bench/BOOT-CYCLE.md#operate-the-provisioned-laptop)
+to check which boot image is confirmed. The controller checks the receiver and runtime together. Keep
 using that file after a normal disconnect. On reboot or after F2, use
 a new file. The public challenge alone cannot authorize a command.
 Anyone with the provisioning file can pair while in range. Use
@@ -155,6 +160,10 @@ recovery panel. The [audio procedure](#boot-once) and typed key remain
 available there. No fallback opens the microphone on its own.
 
 ### Build and check the receiver
+
+Follow the [managed build procedure](../../../bench/BOOT-CYCLE.md#one-time-installation-on-the-controller)
+for the current SanDisk. The commands below reproduce the v0.13.2
+direct-boot build used as input to the one-time conversion.
 
 Use a full checkout containing `db35776` and `7d0bbc6`, the
 [pinned toolchain](#dedicated-screen),
@@ -181,6 +190,10 @@ station and omitting `--preload` reproduces the pairing build. The
 installer takes its single EFI from `build/x86/desktop`.
 
 ### Refresh the dedicated stick
+
+These are the earlier direct-boot instructions. Use
+[`bench.boot_cycle`](../../../bench/BOOT-CYCLE.md) on the managed stick.
+The direct installer rejects the new selector.
 
 Set `USB` to the mounted POSITRON partition after checking the device
 with `lsblk`. This Linux updater targets an already provisioned removable
@@ -389,8 +402,8 @@ From a fresh **recovery** boot run the full command twice, checking for generati
 before the second run. Wake the panel first if asleep and leave the
 dashboard visible. An upgrade briefly releases the mouse and clears
 the local pin, held trace, text edits and history. A full command from
-13 redraws the layout. On V13.1 and V13.2 a redraw preserves the local
-input drivers. Use the text channel for routine updates.
+13 redraws the layout. On desktop builds since v0.13.1, a redraw
+preserves the local input drivers. Use the text channel for routine updates.
 
 ```sh
 uv run --no-project --with bleak==3.1.0 python -m harness.cockpit "$session"

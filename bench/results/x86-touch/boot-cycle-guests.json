@@ -1,0 +1,418 @@
+[
+  {
+    "accelerator": "kvm",
+    "boots": [
+      {
+        "receiver": "632dfacf4b6ffea4",
+        "kind": 0,
+        "sequence": 0,
+        "slot": 2,
+        "guest_reset": false,
+        "inspection_writes": 0,
+        "version": "v0.13.3",
+        "version_seen_in_pixels": false,
+        "usb_next_verified": true
+      },
+      {
+        "receiver": "d6a85b17e624fa29",
+        "kind": 1,
+        "sequence": 1,
+        "slot": 0,
+        "guest_reset": true,
+        "inspection_writes": 0,
+        "version": "v0.13.4",
+        "version_seen_in_pixels": true,
+        "usb_next_verified": true
+      },
+      {
+        "receiver": "632dfacf4b6ffea4",
+        "kind": 0,
+        "sequence": 0,
+        "slot": 2,
+        "guest_reset": true,
+        "inspection_writes": 0,
+        "version": "v0.13.3",
+        "version_seen_in_pixels": false,
+        "usb_next_verified": true
+      },
+      {
+        "receiver": "d6a85b17e624fa29",
+        "kind": 1,
+        "sequence": 1,
+        "slot": 0,
+        "guest_reset": true,
+        "inspection_writes": 0,
+        "version": "v0.13.4",
+        "version_seen_in_pixels": true,
+        "usb_next_verified": true
+      },
+      {
+        "receiver": "d6a85b17e624fa29",
+        "kind": 2,
+        "sequence": 1,
+        "slot": 0,
+        "guest_reset": true,
+        "inspection_writes": 0,
+        "version": "v0.13.4",
+        "version_seen_in_pixels": true,
+        "usb_next_verified": true
+      },
+      {
+        "receiver": "632dfacf4b6ffea4",
+        "kind": 1,
+        "sequence": 2,
+        "slot": 1,
+        "guest_reset": true,
+        "inspection_writes": 0,
+        "version": "v0.13.3",
+        "version_seen_in_pixels": false,
+        "usb_next_verified": true
+      },
+      {
+        "receiver": "d6a85b17e624fa29",
+        "kind": 2,
+        "sequence": 1,
+        "slot": 0,
+        "guest_reset": true,
+        "inspection_writes": 0,
+        "version": "v0.13.4",
+        "version_seen_in_pixels": true,
+        "usb_next_verified": true
+      },
+      {
+        "receiver": "632dfacf4b6ffea4",
+        "kind": 1,
+        "sequence": 2,
+        "slot": 1,
+        "guest_reset": true,
+        "inspection_writes": 0,
+        "version": "v0.13.3",
+        "version_seen_in_pixels": false,
+        "usb_next_verified": true
+      },
+      {
+        "receiver": "d6a85b17e624fa29",
+        "kind": 1,
+        "sequence": 3,
+        "slot": 0,
+        "guest_reset": true,
+        "inspection_writes": 0,
+        "version": "v0.13.4",
+        "version_seen_in_pixels": true,
+        "usb_next_verified": true
+      },
+      {
+        "receiver": "d6a85b17e624fa29",
+        "kind": 2,
+        "sequence": 3,
+        "slot": 0,
+        "guest_reset": true,
+        "inspection_writes": 0,
+        "version": "v0.13.4",
+        "version_seen_in_pixels": true
+      }
+    ],
+    "updates": [
+      {
+        "writes": 467,
+        "syncs": 3,
+        "done": 1905664,
+        "changed_bytes_sent": 11705,
+        "target": 0,
+        "incoming": 1,
+        "kind": 1
+      },
+      {
+        "writes": 467,
+        "syncs": 3,
+        "done": 1905664,
+        "changed_bytes_sent": 11705,
+        "target": 0,
+        "incoming": 1,
+        "kind": 1
+      },
+      {
+        "writes": 1,
+        "syncs": 1,
+        "done": 1905664,
+        "changed_bytes_sent": 0,
+        "target": 0,
+        "incoming": 1,
+        "kind": 2
+      },
+      {
+        "writes": 467,
+        "syncs": 3,
+        "done": 1905664,
+        "changed_bytes_sent": 11705,
+        "target": 1,
+        "incoming": 2,
+        "kind": 1
+      },
+      {
+        "writes": 467,
+        "syncs": 3,
+        "done": 1905664,
+        "changed_bytes_sent": 11705,
+        "target": 1,
+        "incoming": 2,
+        "kind": 1
+      },
+      {
+        "writes": 1,
+        "syncs": 1,
+        "done": 1905664,
+        "changed_bytes_sent": 0,
+        "target": 1,
+        "incoming": 2,
+        "kind": 2
+      },
+      {
+        "writes": 468,
+        "syncs": 4,
+        "done": 1905664,
+        "changed_bytes_sent": 11705,
+        "target": 0,
+        "incoming": 3,
+        "kind": 1
+      },
+      {
+        "writes": 1,
+        "syncs": 1,
+        "done": 1905664,
+        "changed_bytes_sent": 0,
+        "target": 0,
+        "incoming": 3,
+        "kind": 2
+      }
+    ],
+    "controls": {
+      "bad_signature_no_writes": true,
+      "bad_digest_no_writes": true,
+      "lost_link_during_write": true,
+      "lost_link_during_readback": true,
+      "disconnect_cancelled_restart": true
+    },
+    "nvme_read_bytes": 558080,
+    "nvme_read_bytes_during_maintenance": 0,
+    "nvme_write_or_discard_attempts": 0,
+    "nvme_identical": true,
+    "retries": 0,
+    "service": {
+      "receiver": "632dfacf4b6ffea4",
+      "dashboard_sha256": "1af7c4bc33c0b3063c3a1f1405582996ee54802b64e66e6cc66e9d43d8f15747",
+      "trial": 86,
+      "header_sha256": "4bb1786f423e72699952027d597402e106c790645a97a103bdc281271063ca24",
+      "handoff_lines": 4677,
+      "bytes": 11206
+    }
+  },
+  {
+    "accelerator": "tcg",
+    "boots": [
+      {
+        "receiver": "632dfacf4b6ffea4",
+        "kind": 0,
+        "sequence": 0,
+        "slot": 2,
+        "guest_reset": false,
+        "inspection_writes": 0,
+        "version": "v0.13.3",
+        "version_seen_in_pixels": false,
+        "usb_next_verified": true
+      },
+      {
+        "receiver": "d6a85b17e624fa29",
+        "kind": 1,
+        "sequence": 1,
+        "slot": 0,
+        "guest_reset": true,
+        "inspection_writes": 0,
+        "version": "v0.13.4",
+        "version_seen_in_pixels": true,
+        "usb_next_verified": true
+      },
+      {
+        "receiver": "632dfacf4b6ffea4",
+        "kind": 0,
+        "sequence": 0,
+        "slot": 2,
+        "guest_reset": true,
+        "inspection_writes": 0,
+        "version": "v0.13.3",
+        "version_seen_in_pixels": false,
+        "usb_next_verified": true
+      },
+      {
+        "receiver": "d6a85b17e624fa29",
+        "kind": 1,
+        "sequence": 1,
+        "slot": 0,
+        "guest_reset": true,
+        "inspection_writes": 0,
+        "version": "v0.13.4",
+        "version_seen_in_pixels": true,
+        "usb_next_verified": true
+      },
+      {
+        "receiver": "d6a85b17e624fa29",
+        "kind": 2,
+        "sequence": 1,
+        "slot": 0,
+        "guest_reset": true,
+        "inspection_writes": 0,
+        "version": "v0.13.4",
+        "version_seen_in_pixels": true,
+        "usb_next_verified": true
+      },
+      {
+        "receiver": "632dfacf4b6ffea4",
+        "kind": 1,
+        "sequence": 2,
+        "slot": 1,
+        "guest_reset": true,
+        "inspection_writes": 0,
+        "version": "v0.13.3",
+        "version_seen_in_pixels": false,
+        "usb_next_verified": true
+      },
+      {
+        "receiver": "d6a85b17e624fa29",
+        "kind": 2,
+        "sequence": 1,
+        "slot": 0,
+        "guest_reset": true,
+        "inspection_writes": 0,
+        "version": "v0.13.4",
+        "version_seen_in_pixels": true,
+        "usb_next_verified": true
+      },
+      {
+        "receiver": "632dfacf4b6ffea4",
+        "kind": 1,
+        "sequence": 2,
+        "slot": 1,
+        "guest_reset": true,
+        "inspection_writes": 0,
+        "version": "v0.13.3",
+        "version_seen_in_pixels": false,
+        "usb_next_verified": true
+      },
+      {
+        "receiver": "d6a85b17e624fa29",
+        "kind": 1,
+        "sequence": 3,
+        "slot": 0,
+        "guest_reset": true,
+        "inspection_writes": 0,
+        "version": "v0.13.4",
+        "version_seen_in_pixels": true,
+        "usb_next_verified": true
+      },
+      {
+        "receiver": "d6a85b17e624fa29",
+        "kind": 2,
+        "sequence": 3,
+        "slot": 0,
+        "guest_reset": true,
+        "inspection_writes": 0,
+        "version": "v0.13.4",
+        "version_seen_in_pixels": true
+      }
+    ],
+    "updates": [
+      {
+        "writes": 467,
+        "syncs": 3,
+        "done": 1905664,
+        "changed_bytes_sent": 11705,
+        "target": 0,
+        "incoming": 1,
+        "kind": 1
+      },
+      {
+        "writes": 467,
+        "syncs": 3,
+        "done": 1905664,
+        "changed_bytes_sent": 11705,
+        "target": 0,
+        "incoming": 1,
+        "kind": 1
+      },
+      {
+        "writes": 1,
+        "syncs": 1,
+        "done": 1905664,
+        "changed_bytes_sent": 0,
+        "target": 0,
+        "incoming": 1,
+        "kind": 2
+      },
+      {
+        "writes": 467,
+        "syncs": 3,
+        "done": 1905664,
+        "changed_bytes_sent": 11705,
+        "target": 1,
+        "incoming": 2,
+        "kind": 1
+      },
+      {
+        "writes": 467,
+        "syncs": 3,
+        "done": 1905664,
+        "changed_bytes_sent": 11705,
+        "target": 1,
+        "incoming": 2,
+        "kind": 1
+      },
+      {
+        "writes": 1,
+        "syncs": 1,
+        "done": 1905664,
+        "changed_bytes_sent": 0,
+        "target": 1,
+        "incoming": 2,
+        "kind": 2
+      },
+      {
+        "writes": 468,
+        "syncs": 4,
+        "done": 1905664,
+        "changed_bytes_sent": 11705,
+        "target": 0,
+        "incoming": 3,
+        "kind": 1
+      },
+      {
+        "writes": 1,
+        "syncs": 1,
+        "done": 1905664,
+        "changed_bytes_sent": 0,
+        "target": 0,
+        "incoming": 3,
+        "kind": 2
+      }
+    ],
+    "controls": {
+      "bad_signature_no_writes": true,
+      "bad_digest_no_writes": true,
+      "lost_link_during_write": true,
+      "lost_link_during_readback": true,
+      "disconnect_cancelled_restart": true
+    },
+    "nvme_read_bytes": 558080,
+    "nvme_read_bytes_during_maintenance": 0,
+    "nvme_write_or_discard_attempts": 0,
+    "nvme_identical": true,
+    "retries": 0,
+    "service": {
+      "receiver": "632dfacf4b6ffea4",
+      "dashboard_sha256": "1af7c4bc33c0b3063c3a1f1405582996ee54802b64e66e6cc66e9d43d8f15747",
+      "trial": 86,
+      "header_sha256": "4bb1786f423e72699952027d597402e106c790645a97a103bdc281271063ca24",
+      "handoff_lines": 4677,
+      "bytes": 11206
+    }
+  }
+]

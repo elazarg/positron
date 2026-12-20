@@ -66,14 +66,15 @@ coexistence, read the world profile and reset the device. Press **6**
 for the latest report. Bluetooth remains the control path.
 
 **20 December 2026. The [dedicated USB build](#starting-from-the-dedicated-usb)
-uses V13.2 receiver `cf3a065ffea101b1`.** The Wi-Fi runner checks the
-receiver and its matching dashboard digest. V13.2, V13.1
-(`48ea6955d938761f`) and the earlier station `9cdcf5a976972603`
-carry the same 27 templates. The
-[resident station](#resident-station) uses a 352-byte staging request
-on all three. [USB readback](results/DISPLAYS.md#v132-usb-sockets)
-checked this on V13.2 in QEMU. Physical transfer measurements used
-the earlier build. The previous
+uses [v0.13.4](BOOT-CYCLE.md) receiver `d6a85b17e624fa29`.** The
+Wi-Fi runner checks the receiver and its matching dashboard digest.
+The [managed image](results/x86-touch/managed-v0.13.4.json), v0.13.2
+(`cf3a065ffea101b1`), v0.13.1 (`48ea6955d938761f`) and the earlier
+station `9cdcf5a976972603` carry the same 27 templates.
+[USB readback](results/DISPLAYS.md#v132-usb-sockets) verified a
+352-byte [resident station](#resident-station) staging request on
+v0.13.2 in QEMU. Physical Wi-Fi transfer measurements used the earlier
+station. A physical repeat on v0.13.4 remains open. The previous
 [service receiver](results/DISPLAYS.md#dashboard-with-a-companion)
 `7e2b1c8d6f59557d` accepts the same station by full upload.
 Ordinary trials still work on the
