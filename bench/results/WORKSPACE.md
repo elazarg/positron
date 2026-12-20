@@ -160,3 +160,55 @@ assets and a minimum 4.5 to 1 contrast ratio for the monitor text on
 the two dark surfaces. These checks cover the examples and their
 labels. They do not measure how readily people understand them. The
 Predator supplied the reference design. No code ran on it in this test.
+
+## One request through a disconnect
+
+On 20 December 2026 two runs of the [Linux exercise](../keep_workspace.py)
+produced identical [records](workspace/keep.json). The editor was a real
+Tk window on Xvfb. A test adapter made a temporary Linux folder unavailable,
+then let one write finish and suppressed its reply. The test supplied
+synthetic text, replaced the Python decision worker before dispatch and
+again before verification, and submitted a stale proposal. The request,
+providers, timer and outstanding revision stayed in the same process.
+
+The editor needed one **Keep when ready** action. Its own timer resumed
+the request. It displayed an unverified save after the lost reply,
+rejected the stale proposal and read the original revision back once.
+A second process saw exactly one numbered file containing the original
+bytes. The window retained the later edit, insertion point and selection
+and still displayed **In memory** for the newer draft.
+
+### Comparison with retry
+
+The separate controller comparison used two empty folders. At request
+time all eligible stores were offline. G became available first, then F,
+then both. In the first case G was attached after the request. In the
+second it was already attached and permitted. Each attempted write
+lost its reply and made its destination unavailable until the final event.
+
+| Allowed | Immediate Save | Retry on availability | Ganglion |
+|---|---|---|---|
+| F only | No request retained | One copy on F | One copy on F |
+| F or G | No request retained | One copy on G | One copy on G |
+
+In the [record](workspace/keep.json) each event gives its label, verified
+source and pending source. The one-shot command correctly declined
+unavailable storage. Both continuing policies completed without another
+request. The retry handler is specific to initially empty stores.
+This comparison demonstrates no advantage for search on its own.
+The [tests](../../tests/test_ganglion_workspace.py) also exercise a full
+store with a matching copy, stale capacity, a changed attachment, a lost
+read, cancellation, a conflicting revision and a missing revision.
+
+Repeat from the root on Linux with Python, Tk and Xvfb.
+
+```sh
+xvfb-run -a python3 -m bench.keep_workspace > /tmp/positron-keep.json
+diff -u bench/results/workspace/keep.json /tmp/positron-keep.json
+python3 -m unittest tests.test_ganglion_workspace
+```
+
+The adapter simulates loss. No network, physical disconnect or power loss
+is involved. The editor selects a single store. The two-destination case
+runs against the same request interface outside Tk. Nothing here measures
+general language understanding, learning or transfer to another task.

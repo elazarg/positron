@@ -1036,7 +1036,7 @@ It can delegate fast responses to installed reflexes. The first response
 to a novel request keeps its existing name, [Instinct](#510-improvisation).
 The controller is optional and adds no gate role.
 
-The [next Ganglion experiment](bench/operator/GANGLION.md#one-request-across-a-change-of-provider)
+The [hosted Ganglion experiment](bench/operator/GANGLION.md#one-request-across-a-change-of-provider)
 assumes known operation contracts. The operator knows what a successful
 operation means and what evidence can establish it. Which providers are
 present, which limits still hold and whether a particular effect occurred
@@ -1050,6 +1050,15 @@ effect retains any unresolved attempt across a change of decision worker.
 The worker can be replaced without putting its policy in the gate or
 putting deliberation in the input path. A completed decision and a
 verified effect are separate events.
+
+The [hosted worker](harness/ganglion.py) chooses the first operation
+on a shortest path from observed facts to a requested fact. Each
+operation consumes one input and predicts one result. The [copy
+request](harness/keep.py) supplies the eligible operations and checks
+the observations after each step. An attempt belongs to one store.
+Only that store can settle it. Readback can establish a copy even if
+there is no space for another revision. This first model has no costs,
+concurrent goals or inference about unfamiliar operations.
 
 The [first x86 prototype](bench/results/GANGLION.md) keeps the last
 committed edit with the display owner. A replaceable CPU worker uses

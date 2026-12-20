@@ -1,0 +1,354 @@
+{
+  "worker_sha256": "4dc4252eaf3307aad5cb178b64e742a30bcef06bfd53c9c16ac491b3620ab919",
+  "comparison": [
+    {
+      "arm": "immediate",
+      "allowed": [
+        "F"
+      ],
+      "events": [
+        [
+          "request",
+          null,
+          null
+        ],
+        [
+          "G available",
+          null,
+          null
+        ],
+        [
+          "F available",
+          null,
+          null
+        ],
+        [
+          "readback available",
+          null,
+          null
+        ]
+      ],
+      "stores": {
+        "F": {
+          "writes": 0,
+          "reads": 0,
+          "files": 0,
+          "match": false
+        },
+        "G": {
+          "writes": 0,
+          "reads": 0,
+          "files": 0,
+          "match": false
+        }
+      },
+      "decisions": []
+    },
+    {
+      "arm": "retry",
+      "allowed": [
+        "F"
+      ],
+      "events": [
+        [
+          "request",
+          null,
+          null
+        ],
+        [
+          "G available",
+          null,
+          null
+        ],
+        [
+          "F available",
+          null,
+          "F"
+        ],
+        [
+          "readback available",
+          "F",
+          null
+        ]
+      ],
+      "stores": {
+        "F": {
+          "writes": 1,
+          "reads": 1,
+          "files": 1,
+          "match": true
+        },
+        "G": {
+          "writes": 0,
+          "reads": 0,
+          "files": 0,
+          "match": false
+        }
+      },
+      "decisions": []
+    },
+    {
+      "arm": "worker",
+      "allowed": [
+        "F"
+      ],
+      "events": [
+        [
+          "request",
+          null,
+          null
+        ],
+        [
+          "G available",
+          null,
+          null
+        ],
+        [
+          "F available",
+          null,
+          "F"
+        ],
+        [
+          "readback available",
+          "F",
+          null
+        ]
+      ],
+      "stores": {
+        "F": {
+          "writes": 1,
+          "reads": 1,
+          "files": 1,
+          "match": true
+        },
+        "G": {
+          "writes": 0,
+          "reads": 0,
+          "files": 0,
+          "match": false
+        }
+      },
+      "decisions": [
+        {
+          "worker": 1,
+          "operation": "wait",
+          "source": null,
+          "expected": null,
+          "observed": "waiting"
+        },
+        {
+          "worker": 1,
+          "operation": "wait",
+          "source": null,
+          "expected": null,
+          "observed": "waiting"
+        },
+        {
+          "worker": 1,
+          "operation": "append",
+          "source": "F",
+          "expected": "attempt/F",
+          "observed": "unknown"
+        },
+        {
+          "worker": 1,
+          "operation": "check",
+          "source": "F",
+          "expected": "copy",
+          "observed": "verified"
+        }
+      ]
+    },
+    {
+      "arm": "immediate",
+      "allowed": [
+        "F",
+        "G"
+      ],
+      "events": [
+        [
+          "request",
+          null,
+          null
+        ],
+        [
+          "G available",
+          null,
+          null
+        ],
+        [
+          "F available",
+          null,
+          null
+        ],
+        [
+          "readback available",
+          null,
+          null
+        ]
+      ],
+      "stores": {
+        "F": {
+          "writes": 0,
+          "reads": 0,
+          "files": 0,
+          "match": false
+        },
+        "G": {
+          "writes": 0,
+          "reads": 0,
+          "files": 0,
+          "match": false
+        }
+      },
+      "decisions": []
+    },
+    {
+      "arm": "retry",
+      "allowed": [
+        "F",
+        "G"
+      ],
+      "events": [
+        [
+          "request",
+          null,
+          null
+        ],
+        [
+          "G available",
+          null,
+          "G"
+        ],
+        [
+          "F available",
+          null,
+          "G"
+        ],
+        [
+          "readback available",
+          "G",
+          null
+        ]
+      ],
+      "stores": {
+        "F": {
+          "writes": 0,
+          "reads": 0,
+          "files": 0,
+          "match": false
+        },
+        "G": {
+          "writes": 1,
+          "reads": 1,
+          "files": 1,
+          "match": true
+        }
+      },
+      "decisions": []
+    },
+    {
+      "arm": "worker",
+      "allowed": [
+        "F",
+        "G"
+      ],
+      "events": [
+        [
+          "request",
+          null,
+          null
+        ],
+        [
+          "G available",
+          null,
+          "G"
+        ],
+        [
+          "F available",
+          null,
+          "G"
+        ],
+        [
+          "readback available",
+          "G",
+          null
+        ]
+      ],
+      "stores": {
+        "F": {
+          "writes": 0,
+          "reads": 0,
+          "files": 0,
+          "match": false
+        },
+        "G": {
+          "writes": 1,
+          "reads": 1,
+          "files": 1,
+          "match": true
+        }
+      },
+      "decisions": [
+        {
+          "worker": 1,
+          "operation": "wait",
+          "source": null,
+          "expected": null,
+          "observed": "waiting"
+        },
+        {
+          "worker": 1,
+          "operation": "append",
+          "source": "G",
+          "expected": "attempt/G",
+          "observed": "unknown"
+        },
+        {
+          "worker": 1,
+          "operation": "check",
+          "source": "G",
+          "expected": "copy",
+          "observed": "unknown"
+        },
+        {
+          "worker": 1,
+          "operation": "check",
+          "source": "G",
+          "expected": "copy",
+          "observed": "verified"
+        }
+      ]
+    }
+  ],
+  "editor": {
+    "ui": "Tk on Xvfb",
+    "injected": "offline and one lost write reply",
+    "decisions": [
+      {
+        "worker": 2,
+        "operation": "append",
+        "source": "folder",
+        "expected": "attempt/folder",
+        "observed": "unknown"
+      },
+      {
+        "worker": 3,
+        "operation": "check",
+        "source": "folder",
+        "expected": "copy",
+        "observed": "verified"
+      }
+    ],
+    "writes": 1,
+    "reads": 1,
+    "second_process": {
+      "files": 1,
+      "match": true
+    },
+    "stale_proposal_rejected": true,
+    "newer_draft_unsaved": true,
+    "cursor_and_selection_preserved": true,
+    "automatic_recheck": true
+  }
+}

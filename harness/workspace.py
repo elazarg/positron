@@ -135,6 +135,7 @@ class Workspace:
         self.offers: dict[str, Offer] = {}
         self.failures: dict[str, str] = {}
         self.pending: Snapshot | None = None
+        self.deferred = None
 
     def attach(self, name: str, store: Store) -> Offer:
         """Take ownership even on failure. Never replace a working store implicitly."""
@@ -157,6 +158,8 @@ class Workspace:
         self.stores.pop(name).close()
 
     def close(self) -> None:
+        if self.deferred:
+            self.deferred.cancel()
         with ExitStack() as stack:
             stack.callback(self.statistics.close)
             while self.stores:
@@ -165,14 +168,19 @@ class Workspace:
             self.offers.clear()
             self.failures.clear()
 
+    def observe(self, name: str) -> Offer | None:
+        try:
+            self.offers[name] = offer = self.stores[name].probe()
+            self.failures.pop(name, None)
+            return offer
+        except (OSError, ValueError, RuntimeError) as exc:
+            self.offers.pop(name, None)
+            self.failures[name] = str(exc)
+            return None
+
     def refresh(self) -> None:
-        for name, store in self.stores.items():
-            try:
-                self.offers[name] = store.probe()
-                self.failures.pop(name, None)
-            except (OSError, ValueError, RuntimeError) as exc:
-                self.offers.pop(name, None)
-                self.failures[name] = str(exc)
+        for name in self.stores:
+            self.observe(name)
 
     def plan(self, size: int) -> Plan:
         if self.pending:
@@ -201,8 +209,10 @@ class Workspace:
             raise ValueError(f"No such revision. {name} has {offer.head}.")
         return Snapshot(name, number, store.read(number))
 
-    def reconcile(self) -> Snapshot | None:
+    def reconcile(self, *, owner=None) -> Snapshot | None:
         """Read the exact pending slot before allowing any further publication."""
+        if self.deferred is not owner:
+            raise ValueError("A different request owns this save")
         item = self.pending
         if not item:
             return None
@@ -218,7 +228,16 @@ class Workspace:
         self.pending = None
         return item
 
+    def dispatch(self, item: Snapshot, *, owner=None) -> None:
+        """Keep the exact attempted slot even when the provider never replies."""
+        if self.pending or self.deferred is not owner:
+            raise ValueError("Another save is in progress")
+        self.pending = item
+        self.stores[item.source].put(item.revision, item.data)
+
     def save(self, data: bytes, *, expected: str | None = None) -> Snapshot:
+        if self.deferred:
+            raise ValueError("Finish or cancel the queued copy first")
         if self.pending:
             raise ValueError(self.plan(len(data)).reason)
         self.refresh()
@@ -231,9 +250,8 @@ class Workspace:
         store, head = self.stores[name], self.offers[name].head
         if head and store.read(head) == data:
             return Snapshot(name, head, data)
-        self.pending = Snapshot(name, head + 1, data)
         try:
-            store.put(head + 1, data)
+            self.dispatch(Snapshot(name, head + 1, data))
             verified = self.reconcile()
         except Exception as exc:
             raise RuntimeError(f"Save unverified on {name}. {exc}") from exc

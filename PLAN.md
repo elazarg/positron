@@ -39,15 +39,15 @@ Ordering rule (from DESIGN.md §14): **research risk first, engineering risk las
 
 ## Immediate work
 
-**First deliverable** — a runnable, deterministic [Ganglion experiment](bench/operator/GANGLION.md#one-request-across-a-change-of-provider)
-in the hosted workspace. Start with known operations and an explicit
-request. The question is whether one decision loop can finish different
-requests as resources change. Keep the existing editor as the comparison.
+The [Ganglion experiment](bench/operator/GANGLION.md#one-request-across-a-change-of-provider)
+starts with known operations and an explicit request. The [first trial](bench/results/WORKSPACE.md#one-request-through-a-disconnect)
+tied a small retry handler. Test whether the decision worker can finish
+different requests as resources change.
 
-1. [ ] Record what happens today when a requested store is offline and
+1. [x] Record what happens today when a requested store is offline and
    when a write succeeds but its reply is lost. Add a test that requires
    completion on reconnect without a second request.
-2. [ ] Keep one request in memory, recheck offers on events and verify
+2. [x] Keep one request in memory, recheck offers on events and verify
    its effect. Replace the decision worker before and after dispatch.
    Check the real Linux editor with a temporary folder.
 3. [ ] Freeze the worker. Exercise a count and a new combination of

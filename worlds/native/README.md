@@ -79,6 +79,27 @@ run/my-notes` and **Open latest** when you return. The status names the
 last verified copy. A later edit needs another save. Ctrl+Z undoes text
 edits. The text field remains editable during storage operations.
 
+## Keep when ready
+
+In the window, attach a folder or guest and select **Keep when ready**
+on its row. This captures the current text for that specific attachment.
+If the store is ready, the copy starts immediately. Otherwise **Next**
+shows why it is waiting. The editor checks again after one second,
+doubling the interval up to 15 seconds. **Check queued copy** checks
+sooner. You can keep typing. Later edits need a separate save.
+
+One request can wait in memory. **Cancel copy** drops an unstarted
+request. After a write with an unknown outcome, **Stop checks** leaves
+the original revision under **Check save**. Read it back before saving
+again. A conflicting or missing revision ends the request without success.
+Closing the process loses any outstanding request. Detaching and replacing
+a store is different from recovering access to the same attachment.
+
+The [repeatable Linux exercise](../../bench/results/WORKSPACE.md#one-request-through-a-disconnect)
+uses a temporary folder. It simulates an outage and a lost reply. The
+Windows window, real device removal and restart recovery remain untested
+for this action. The terminal and browser still use immediate Save.
+
 ## Count text
 
 Use the menu beside **Count text** to choose a provider. Press the

@@ -10,11 +10,12 @@
 `DESIGN.md` is the design and the authority. `PLAN.md` is the execution plan. This file is the
 map of what exists in the tree today, and how to run it.
 
-**Next experiment** — [keep a request alive while the available services change](bench/operator/GANGLION.md#one-request-across-a-change-of-provider).
-The workspace already chooses a store and checks a write. The proposed
-Ganglion trial starts one step earlier. Ask once for a copy while storage
-is offline, keep typing, then reconnect. Can the operator finish the
-original request without losing a later edit or writing twice?
+**[Keep when ready](worlds/native/README.md#keep-when-ready)** lets the
+native editor hold one request while an attached store is unavailable.
+In a [Linux trial](bench/results/WORKSPACE.md#one-request-through-a-disconnect)
+the decision worker changed twice. The workspace recovered a lost reply,
+verified one copy and kept later edits unsaved. The test simulated the
+disconnect. A small retry handler tied the planner on both storage cases.
 
 ## Run the Rust gate
 

@@ -11,7 +11,12 @@ dashboard in QEMU. It makes the redraw decision below. The wider
 
 ## One request across a change of provider
 
-**Planned, 20 December 2026.** Can the same small controller keep a
+**[First storage result](../results/WORKSPACE.md#one-request-through-a-disconnect),
+20 December 2026.** The worker and a simple retry handler both passed.
+The Linux editor also recovered after replacing the worker before and
+after publication. The protocol below gives the comparison and next tests.
+
+Can the same small controller keep a
 promise while the available services change? Begin in the Linux editor.
 It already has real providers, editable text and a way to check results.
 Use an explicit action such as **Keep this revision when the folder
@@ -33,8 +38,8 @@ and check the numbered file. Edit the line again. The first file should
 still contain the first line. See the [existing measurements](../results/WORKSPACE.md)
 for guest and browser coverage.
 
-Today [Workspace.plan](../../harness/workspace.py) can reject every offer.
-There is no outstanding request to wake up when the chosen store returns.
+For immediate Save, [Workspace.plan](../../harness/workspace.py) can reject every offer.
+That leaves no outstanding request to wake up when the chosen store returns.
 By contrast, a lost reply after dispatch can leave a pending revision
 that **Check save** reconciles. Keep those two cases distinct. Preserve
 the existing immediate Save behavior and its destination checks.

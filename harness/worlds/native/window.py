@@ -6,6 +6,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox
 
 from harness.cockpit import scene
+from harness.keep import Keep
 from harness.monitor import COLORS
 from harness.monitor.workspace import report
 
@@ -98,6 +99,9 @@ class Editor:
         self.starts = list(starts.items())
         self.initial_provider, self.service = provider, service
         self.measured = None
+        self.keep_buttons = {}
+        self.recheck = None
+        self.delay = 1000
         root.title("POSITRON   /   Workspace")
         root.geometry("1080x710")
         root.minsize(850, 650)
@@ -158,8 +162,13 @@ class Editor:
             toggle.pack(side="right")
             detail = label(rail, "", 13, DIM, wraplength=276)
             detail.pack(anchor="w", pady=(0, 5))
-            load = button(rail, "Open latest", lambda n=name: self.load(n))
-            load.pack(anchor="w", pady=(0, 13))
+            actions = tk.Frame(rail, bg=SIDE)
+            actions.pack(fill="x", pady=(0, 13))
+            load = button(actions, "Open latest", lambda n=name: self.load(n))
+            load.pack(side="left")
+            keep = button(actions, "Keep when ready", lambda n=name: self.keep(n))
+            keep.pack(side="right")
+            self.keep_buttons[name] = keep
             self.rows[name] = (toggle, detail, load)
         left = tk.Frame(root, bg=PAPER)
         left.pack(fill="both", expand=True)
@@ -322,6 +331,15 @@ class Editor:
         if self.busy:
             self.result.configure(text="")
             return
+        request = w.deferred
+        if request:
+            name = next(iter(request.stores))
+            self.next_label.configure(text="NEXT")
+            self.route.configure(text=f"Recheck {NAMES[name]}")
+            which = "this draft" if request.data == data else "earlier draft"
+            self.reason.configure(
+                text=f"{request.reason}. Auto-check queued for {which}."
+            )
         stats = w.statistics
         self.provider.configure(text=f"{self.providers[stats.name]}  ▾")
         if self.measured and self.measured[0] == data:
@@ -336,8 +354,22 @@ class Editor:
         for name, (toggle, detail, load) in self.rows.items():
             present = name in w.stores
             toggle.configure(text="Detach" if present else "+ Attach")
+            queued = request and name in request.stores
+            toggle.configure(state="disabled" if queued else "normal")
+            self.keep_buttons[name].configure(
+                text="Stop checks"
+                if queued and w.pending
+                else "Cancel copy"
+                if queued
+                else "Keep when ready",
+                state="normal"
+                if queued or (present and not request and not w.pending)
+                else "disabled",
+            )
             offer = w.offers.get(name)
-            load.configure(state="normal" if offer and offer.head else "disabled")
+            load.configure(
+                state="normal" if offer and offer.head and not request else "disabled"
+            )
             if offer:
                 info = f"{self.paths[name].name[:22]}   ·   {amount(offer.head, 'revision')}"
                 if offer.max_bytes is not None:
@@ -354,7 +386,9 @@ class Editor:
                 )
             detail.configure(text=info)
         self.publish.configure(
-            text="Check save"
+            text="Check queued copy"
+            if request
+            else "Check save"
             if w.pending
             else "Save revision    Ctrl+S"
             if summary.target
@@ -370,7 +404,13 @@ class Editor:
         self.feedback.configure(text=activity, fg=TEAL)
         self.activity = activity
         self.render()
-        controls = [self.publish, self.refresh, self.provider, self.measure]
+        controls = [
+            self.publish,
+            self.refresh,
+            self.provider,
+            self.measure,
+            *self.keep_buttons.values(),
+        ]
         for toggle, _, load in self.rows.values():
             controls.extend((toggle, load))
         for control in controls:
@@ -435,11 +475,56 @@ class Editor:
             self.connect(name, Path(path))
 
     def probe(self):
+        if self.workspace.deferred:
+            self.check_copy()
+            return
         self.background(
             "Checking providers…",
             self.workspace.refresh,
             lambda _: self.feedback.configure(text="Resources checked."),
         )
+
+    def keep(self, name):
+        if self.busy:
+            return
+        w = self.workspace
+        if w.deferred:
+            if self.recheck:
+                self.root.after_cancel(self.recheck)
+                self.recheck = None
+            w.deferred.cancel()
+            self.feedback.configure(
+                text="Check the original save."
+                if w.pending
+                else "Queued copy cancelled."
+            )
+            self.render()
+            return
+        Keep(w, self.draft(), (name,))
+        self.delay = 1000
+        self.check_copy()
+
+    def check_copy(self):
+        if self.recheck:
+            self.root.after_cancel(self.recheck)
+            self.recheck = None
+        request = self.workspace.deferred
+        if not request:
+            return
+        if self.busy:
+            self.recheck = self.root.after(500, self.check_copy)
+            return
+
+        def ready(snapshot):
+            if snapshot:
+                self.verified(snapshot)
+                return
+            self.feedback.configure(text=request.reason)
+            if request.active:
+                self.recheck = self.root.after(self.delay, self.check_copy)
+                self.delay = min(15000, self.delay * 2)
+
+        self.background("Checking queued copy…", request.advance, ready)
 
     def verified(self, snapshot):
         if not snapshot:
@@ -461,7 +546,9 @@ class Editor:
             return
         data = self.draft()
         plan = self.workspace.plan(len(data))
-        if self.workspace.pending:
+        if self.workspace.deferred:
+            self.check_copy()
+        elif self.workspace.pending:
             self.background("Verifying…", self.workspace.reconcile, self.verified)
         elif plan.target:
             self.background(
@@ -502,11 +589,20 @@ class Editor:
         if self.busy:
             self.feedback.configure(text="Wait for the operation before closing.")
             return
-        if (self.dirty() or self.workspace.pending) and not messagebox.askyesno(
+        # A modal question runs a nested Tk loop. Do not dispatch a queued
+        # write while the user is deciding whether to abandon it.
+        if self.recheck:
+            self.root.after_cancel(self.recheck)
+            self.recheck = None
+        if (
+            self.dirty() or self.workspace.pending or self.workspace.deferred
+        ) and not messagebox.askyesno(
             "Leave workspace",
-            "Close with unsaved text or an unverified save?",
+            "Close with unsaved text or an unfinished request?",
             parent=self.root,
         ):
+            if self.workspace.deferred:
+                self.recheck = self.root.after(self.delay, self.check_copy)
             return
         self.worker.shutdown()
         self.root.destroy()
