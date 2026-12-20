@@ -218,6 +218,26 @@ class TestMcpProtocol(unittest.TestCase):
         PortServer(self.rig, out=out).serve(iter(["{not json", ""]))
         self.assertIn("parse error", out.getvalue())
 
+    def test_bad_requests_leave_the_same_machine_available(self):
+        request = {"jsonrpc": "2.0", "id": 7, "method": "tools/call"}
+        lines = [
+            [1], "x", None, dict(request, id=[]), dict(request, method={}),
+            dict(request, params=[1]), dict(request, params=[]),
+            dict(request, params={"name": []}),
+            dict(request, params={"name": "workshop_reset", "arguments": False}),
+            {"jsonrpc": "2.0", "method": "tools/call", "params": {
+                "name": "poke", "arguments": {"addr": 0, "data": [1]},
+            }},
+            {"jsonrpc": "2.0", "id": 8, "method": "ping"},
+        ]
+        self.server.serve(["[" * 5000, *map(json.dumps, lines)])
+        replies = [json.loads(line) for line in self.server.out.getvalue().splitlines()]
+        self.assertEqual([r["error"]["code"] for r in replies[:-1]],
+                         [-32700] + [-32600] * 5 + [-32602] * 4)
+        self.assertEqual([r["id"] for r in replies[-5:]], [7, 7, 7, 7, 8])
+        self.assertEqual(replies[-1]["result"], {})
+        self.assertEqual(self.rig.calls, [])
+
     def test_serve_answers_a_stream_of_requests(self):
         out = io.StringIO()
         PortServer(self.rig, out=out).serve(iter([
@@ -249,6 +269,19 @@ class TestMcpVerbsAndRefusals(unittest.TestCase):
         self.assertEqual(self.rig.calls[-1][2], bytes.fromhex("deadbeef"))
         call(self.server, "poke", {"addr": 0, "data": [1, 2, 3]})
         self.assertEqual(self.rig.calls[-1][2], bytes([1, 2, 3]))
+
+    def test_invalid_byte_or_register_lists_do_not_change_the_machine(self):
+        for value in ([256, -1], [0, -1], [True], ["1"], [1.0]):
+            with self.subTest(value=value):
+                answer = call(self.server, "poke", {"addr": 0, "data": value})
+                self.assertTrue(answer["isError"])
+                self.assertIn("0..255", text_of(answer))
+        answer = call(self.server, "run", {"hart": 1, "pc": 0x80200000, "regs": []})
+        self.assertTrue(answer["isError"])
+        self.assertEqual(self.rig.calls, [])
+        self.assertEqual(self.rig.mem, {})
+        call(self.server, "poke", {"addr": 0, "data": [0, 255]})
+        self.assertEqual(self.rig.calls, [("poke", 0, b"\x00\xff")])
 
     def test_run_passes_the_entry_registers_the_operator_chose(self):
         """§7: there is no ABI but the one chosen here."""

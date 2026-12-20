@@ -37,11 +37,11 @@ import contextlib
 import json
 import sys
 import traceback
-from typing import Any, Callable, Iterable
+from typing import Any, Iterable
 
 from ..become import WorldDescriptor
 from ..protocol import schema
-from ..protocol.schema import Priv, RouteKind, TICK_MAX_US, TICK_MIN_US
+from ..protocol.schema import Priv, TICK_MAX_US, TICK_MIN_US
 from ..verbs.api import Rig, RouteTarget, VerbError
 from .. import ingest
 
@@ -74,7 +74,9 @@ def parse_bytes(value: Any, what: str = "data") -> bytes:
     if isinstance(value, (bytes, bytearray)):
         return bytes(value)
     if isinstance(value, list):
-        return bytes(parse_int(v, what) & 0xFF for v in value)
+        if any(type(v) is not int or not 0 <= v <= 255 for v in value):
+            raise ValueError(f"{what}: expected a list of integers in 0..255")
+        return bytes(value)
     if isinstance(value, str):
         text = "".join(value.split()).removeprefix("0x").removeprefix("0X")
         if len(text) % 2:
@@ -147,6 +149,7 @@ class PortServer:
                     "properties": {
                         "addr": ADDR,
                         "data": {"type": ["string", "array"],
+                                 "items": {"type": "integer", "minimum": 0, "maximum": 255},
                                  "description": "hex text ('13010100...') or a list of byte values"},
                     },
                     "required": ["addr", "data"],
@@ -387,7 +390,9 @@ class PortServer:
     def _run(self, args: dict) -> str:
         hart = parse_int(args["hart"], "hart")
         pc = parse_int(args["pc"], "pc")
-        regs = {k: parse_int(v, k) for k, v in (args.get("regs") or {}).items()}
+        if not isinstance(args.get("regs", {}), dict):
+            raise ValueError("regs: expected an object")
+        regs = {k: parse_int(v, k) for k, v in args.get("regs", {}).items()}
         priv = Priv[args.get("priv", "S")]
         self.rig.run(hart, pc, regs, priv)
         return f"hart {hart} running at 0x{pc:x} in {priv.name}-mode"
@@ -400,11 +405,13 @@ class PortServer:
         vec = parse_int(args["vec"], "vec")
         if args["target"] == "port":
             target = RouteTarget.port()
-        else:
+        elif args["target"] == "direct":
             if "pc" not in args:
                 raise ValueError("target 'direct' needs a pc")
             target = RouteTarget.direct(parse_int(args["pc"], "pc"),
                                         Priv[args.get("priv", "S")])
+        else:
+            raise ValueError("target: expected 'port' or 'direct'")
         self.rig.route(vec, target)
         return f"vector {vec} -> {target.to_json()}"
 
@@ -415,6 +422,8 @@ class PortServer:
     def _sysreg(self, args: dict) -> str:
         csr = args["csr"]
         rw = args.get("rw", "r")
+        if type(csr) not in (int, str) or rw not in ("r", "w"):
+            raise ValueError("sysreg: expected a register and 'r' or 'w'")
         value = parse_int(args["value"], "value") if args.get("value") is not None else None
         got = self.rig.sysreg(csr, rw, value, parse_int(args.get("hart", 0), "hart"))
         return f"{csr} = 0x{got:x} ({got})"
@@ -429,6 +438,8 @@ class PortServer:
         return json.dumps(identity.to_json(), sort_keys=True)
 
     def _activate(self, args: dict) -> str:
+        if not isinstance(args["descriptor"], dict):
+            raise ValueError("descriptor: expected an object")
         raw = dict(args["descriptor"])
         numeric = (
             "generation", "cell", "pc", "sp", "capsule_addr", "capsule_len",
@@ -486,7 +497,7 @@ class PortServer:
         return "\n\n".join(out)
 
     def _reset(self, args: dict) -> str:
-        h = self.rig.reset()
+        self.rig.reset()
         return "machine reset\n" + self._hello({})
 
     def _format_event(self, ev) -> str:
@@ -508,10 +519,20 @@ class PortServer:
 
     # -- JSON-RPC ----------------------------------------------------------
 
-    def handle(self, msg: dict) -> dict | None:
+    def handle(self, msg: Any) -> dict | None:
+        if not isinstance(msg, dict):
+            return _err(None, -32600, "expected a JSON-RPC request object")
         method = msg.get("method")
         mid = msg.get("id")
-        params = msg.get("params") or {}
+        if (msg.get("jsonrpc") != "2.0" or not isinstance(method, str)
+                or ("id" in msg and type(mid) not in (int, str))):
+            return _err(None, -32600, "invalid JSON-RPC request")
+        if "id" not in msg:
+            # A notification has no reply and cannot dispatch a machine command.
+            return None
+        params = msg.get("params", {})
+        if not isinstance(params, dict):
+            return _err(mid, -32602, "params must be an object")
 
         if method == "initialize":
             self._initialized = True
@@ -525,8 +546,6 @@ class PortServer:
                     nonce=self.env.nonce,
                 ),
             })
-        if method in ("notifications/initialized", "notifications/cancelled"):
-            return None
         if method == "ping":
             return _ok(mid, {})
         if method == "tools/list":
@@ -536,7 +555,9 @@ class PortServer:
             ]})
         if method == "tools/call":
             name = params.get("name")
-            args = params.get("arguments") or {}
+            args = params.get("arguments", {})
+            if not isinstance(name, str) or not isinstance(args, dict):
+                return _err(mid, -32602, "expected a tool name and arguments object")
             tool = self.tools.get(name)
             if tool is None:
                 return _err(mid, -32602, f"no such tool: {name}")
@@ -564,8 +585,6 @@ class PortServer:
                 # is never something that happened behind the transcript.
                 result["_meta"] = {"positron/lease": self.lease.status()}
             return _ok(mid, result)
-        if mid is None:
-            return None
         return _err(mid, -32601, f"method not found: {method}")
 
     def serve(self, stream: Iterable[str] | None = None) -> None:
@@ -584,7 +603,7 @@ class PortServer:
                 continue
             try:
                 msg = json.loads(line)
-            except json.JSONDecodeError as exc:
+            except (ValueError, RecursionError) as exc:
                 self._write(_err(None, -32700, f"parse error: {exc}"))
                 continue
             reply = self.handle(msg)
