@@ -180,7 +180,7 @@ a witness and how to resume an uncertain change.
 
 ## Correction, 16 December 2026
 
-A later [review](../../REVIEW.md#2-make-effects-recoverable-by-a-different-worker)
+A later review
 found three defects in the code behind these trials. The recordings and
 numbers above are unchanged and still verify.
 

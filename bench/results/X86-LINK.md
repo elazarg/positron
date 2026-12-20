@@ -354,7 +354,7 @@ files. It cannot start the radio or associate with a network yet.
 
 ## Review follow-up
 
-These notes were added on 16 December 2026 after the [combined review](../../REVIEW.md).
+These notes were added on 16 December 2026 after the combined review.
 The records and numbers above are unchanged.
 
 ### Connections that never authenticate

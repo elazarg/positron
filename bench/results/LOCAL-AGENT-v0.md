@@ -119,7 +119,7 @@ advantage over deterministic control.
 
 ## Correction, 2026-12-16: what the 9/9 meant
 
-A [review](../../REVIEW.md#3-make-each-claim-independently-testable) of the
+A review of the
 runner found that the sovereignty rubric could not have come out much
 differently for this run. The later [path edit](#portable-paths-2026-12-17)
 left the historical score intact.

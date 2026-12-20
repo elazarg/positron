@@ -70,7 +70,7 @@ cannot establish a worst-case bound.
 The table above comes from the first recording. Its `control` events state
 `authorized`, `fresh`, `state_preserved` and `rights_preserved` as `true`.
 The supervisor wrote those four values as constants and the verifier
-accepted no other value. A [review](../../REVIEW.md#3-make-each-claim-independently-testable)
+accepted no other value. A review
 found this. The numbers and files of that recording are unchanged.
 
 What the first recording did measure is the digest of each guest answer.

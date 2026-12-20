@@ -2242,7 +2242,7 @@ models. The bounded sovereignty result assumes that physical time advances,
 the reserved M-mode timer interrupt is delivered and modeled actions
 preserve the reserves. Establishing these premises for a concrete build
 requires separate implementation and platform evidence. The proposed
-[conformance checks](REVIEW.md#1-restore-operator-control) compare transition
+conformance checks compare transition
 traces and test effective device ownership separately.
 
 ---

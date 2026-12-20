@@ -2,7 +2,7 @@
 
 **16 December 2026 · baseline `88c9df4` · QEMU 10.2.1 `virt`, TCG · rustc 1.97.1**
 
-The [combined review](../../REVIEW.md#1-restore-operator-control) found that
+The combined review found that
 the RV64 gate could lose the machine to installed code. This record lists
 each finding, the test that reproduces it on the unrepaired gate, and what
 the repaired gate does. Nothing here was run on a physical board.

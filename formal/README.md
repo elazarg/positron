@@ -69,7 +69,7 @@ layer. Concrete correspondence is:
 
 The live transition test observes a heartbeat while a provisional successor is
 still fenced, then observes automatic rollback and resumed predecessor progress.
-The [implementation review](../REVIEW.md#1-restore-operator-control)
+The implementation review
 recorded failures of timer and port ownership in the default RV64 layout at
 `88c9df4`. [GATE-RECOVERY.md](../bench/results/GATE-RECOVERY.md) records their
 repair, tested on QEMU and on no physical board.
@@ -345,7 +345,7 @@ It does not establish:
   world can reach a device;
 - the premises of `Sovereignty.lean`. Its `reserves` (gate memory, machine
   timer, trap vector, operator port) are still not connected to hardware by
-  this check. The [review](../REVIEW.md#1-restore-operator-control) recorded
+  this check. The review recorded
   live failures of two of them at `88c9df4`; their repair is tested in
   `tests/test_gate_boot.py`, on QEMU;
 - the facts marked `attested` or the workload behaviour marked `assumed`;

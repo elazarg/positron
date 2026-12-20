@@ -234,26 +234,25 @@ firmware monitor identification independently of active graphics modes
 before deciding whether native NVIDIA mode setting is needed.
 
 For controller research start with the [resident controller experiment](#resident-controller).
-The [17 December review](REVIEW.md#project-review-17-december-2026) recommends
+The 17 December review recommends
 interrupting the host during an update while a local edit is open. Record
 which dashboard fields changed and what a replacement can verify.
 Use that experiment for order 3 below. Compare the revised supervisor
 with the external reference before moving decisions on board.
 
-The [combined review of `e2e675a`](REVIEW.md) reopened the implementation
+The combined review of `e2e675a` reopened the implementation
 claim that the operator can always recover: the default RV64 layout could
 lose the port or timer, and several controllers could give the next worker
 a misleading account of an effect. Orders 1a, 1b and 2 below are done on
-QEMU, with the limits listed in the [status table](REVIEW.md#status-after-the-repair).
-Order 3 and the research row are in progress.
+QEMU. Order 3 and the research row are in progress.
 
 | Order | Work and dependency | Evidence to close it |
 |---|---|---|
-| 1a · Gate | [Restore control](REVIEW.md#1-restore-operator-control). Start with a fixture that keeps all harts busy. Protect reserved devices, restore trap state, park the caller, service the mailbox and use platform time. Decide constructor authority before admitting untrusted local transitions. | Booted one- and four-hart regressions show progress, bounded parking and reconnect. Unauthorized changes fail without altering the predecessor. Compare selected traces with Lean and retain the size budget. |
-| 1b · CI and workshop, in parallel | [Separate historical evidence from current tests](REVIEW.md#4-establish-the-test-baseline), investigate the servo failure, restrict debugger scope and clean up failed starts. | Required RV64 boot tests, x86 builds and smoke tests run in CI. Report actual skips and retain failing traces. |
-| 2 · Controllers and scoring | Start [effect recovery](REVIEW.md#2-make-effects-recoverable-by-a-different-worker) and [negative controls](REVIEW.md#3-make-each-claim-independently-testable) with isolated tests during 1a. Integrate against the repaired gate. | A fresh worker distinguishes refusal, partial effects, lost evidence and client failure. Each claimed success has a failing control. Recovery can continue from an accepted effect without forced rollback. |
+| 1a · Gate | Restore control. Start with a fixture that keeps all harts busy. Protect reserved devices, restore trap state, park the caller, service the mailbox and use platform time. Decide constructor authority before admitting untrusted local transitions. | Booted one- and four-hart regressions show progress, bounded parking and reconnect. Unauthorized changes fail without altering the predecessor. Compare selected traces with Lean and retain the size budget. |
+| 1b · CI and workshop, in parallel | Separate historical evidence from current tests, investigate the servo failure, restrict debugger scope and clean up failed starts. | Required RV64 boot tests, x86 builds and smoke tests run in CI. Report actual skips and retain failing traces. |
+| 2 · Controllers and scoring | Start effect recovery and negative controls with isolated tests during 1a. Integrate against the repaired gate. | A fresh worker distinguishes refusal, partial effects, lost evidence and client failure. Each claimed success has a failing control. Recovery can continue from an accepted effect without forced rollback. |
 | 3 · External worker | Run [E0](#external-operator-track), then E1 and E2 in parallel, then E3. Exercise a hosted two-computer input and display loop with the same recovery rules. | Independent client observations survive worker and relay replacement. An unseen interaction, a disconnect and a healthy run are scored separately. Keep E4 dependent on this external reference. |
-| Alongside 2–3 · Research | [M6 and specialization](REVIEW.md#5-decide-how-far-to-expand) can proceed independently when suitable hardware is available. | Record the first physical RV64 hello separately from device confinement. Score criterion 3 against a tuned, matched baseline. Publish negative outcomes. |
+| Alongside 2–3 · Research | M6 and specialization can proceed independently when suitable hardware is available. | Record the first physical RV64 hello separately from device confinement. Score criterion 3 against a tuned, matched baseline. Publish negative outcomes. |
 
 **Status, 17 December 2026.**
 
@@ -276,9 +275,7 @@ Order 3 and the research row are in progress.
 - **2, done with limits.** Replay, transcript reopening, mission
   reconciliation, the mind's loader, the x86 relay, the Unix provider and
   controller, the idle lease and five scorers are repaired, each with a
-  passing case, a counterexample and a missing-evidence case. The
-  [status table](REVIEW.md#status-after-the-repair) lists what each repair
-  leaves open.
+  passing case, a counterexample and a missing-evidence case.
 - **3, in progress.** [E0 and E1](bench/results/OPERATOR-E0-E1.md) run with a
   scripted worker, and [E2](bench/results/OPERATOR-E2.md) passes in
   emulation with no worker; see the track below for what each exit still
@@ -722,7 +719,7 @@ Work items:
    agent-process replacement with the QEMU world intact, and retained a valid
    hash-chained journal and gate transcript. It failed the task. The
    [reported 9/9](bench/results/LOCAL-AGENT-v0.md) requires
-   [stronger independent checks](REVIEW.md#3-make-each-claim-independently-testable).
+   stronger independent checks.
    The negative M4 judgment result stands.
 
 Exit: **MET, CENTRAL HYPOTHESIS WEAKENED.** Reconfiguration stayed below 60 s
@@ -842,7 +839,7 @@ than inheriting the predecessor's direct route. Commit uniqueness and
 provisional effect exclusion are proved in the executable model; shared cargo
 has one physical non-rewinding mapping. The sovereignty theorem is connected to
 named gate mechanisms and a live provisional-heartbeat/rollback test.
-The [reserve ownership premise](REVIEW.md#1-restore-operator-control) fails
+The reserve ownership premise fails
 in the default layout. Physical hardware, general DMA
 confinement, and interrupt-route transfer remain M6 work rather than hidden M5
 claims.

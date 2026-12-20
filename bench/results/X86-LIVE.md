@@ -186,7 +186,7 @@ available through any future device failure.
 
 ## Review follow-up
 
-These notes were added on 16 December 2026 after the [combined review](../../REVIEW.md).
+These notes were added on 16 December 2026 after the combined review.
 The records and numbers above are unchanged.
 
 ### Template compiler without the EFI toolchain
