@@ -440,6 +440,48 @@ class TestPortLossIsNamed(unittest.TestCase):
         self.assertEqual(rig.poll_events(0.05), [])
 
 
+class TestPartialPoke(unittest.TestCase):
+    def test_record_the_acknowledged_prefix_before_the_failing_chunk(self):
+        from harness.transcript.record import sha256
+        from harness.transcript.writer import Transcript, read_transcript
+        from harness.verbs.transcribe import TranscribingRig
+
+        for lost_reply in (False, True):
+            gate = FakeGate()
+            addr = 0x8000_0000
+            pieces = [bytes([n]) * schema.MAX_PAYLOAD for n in range(3)]
+
+            def write(frame: Frame):
+                request = codec.decode_cmd(Verb.POKE, frame.body)
+                if len(gate.commands) == 3 and not lost_reply:
+                    return codec.encode_frame(Kind.NAK, Nak.GATE_RANGE, frame.tag)
+                gate.memory[request["addr"]] = request["data"]
+                if len(gate.commands) == 3:
+                    gate.eof = True  # the write landed but there is no acknowledgement
+                    return b""
+                return codec.encode_frame(Kind.REPLY, Verb.POKE, frame.tag)
+
+            with self.subTest(lost_reply=lost_reply), tempfile.TemporaryDirectory() as tmp:
+                gate.answers[Verb.POKE] = write
+                path = os.path.join(tmp, "session.jsonl")
+                with Transcript(path) as log:
+                    rig = TranscribingRig(rig_on(gate), log)
+                    with self.assertRaises(RigClosed if lost_reply else VerbError) as caught:
+                        rig.poke(addr, b"".join(pieces))
+                self.assertEqual(caught.exception.poke_progress, (8160, 12240))
+                self.assertIn("8160 of 12240", str(caught.exception))
+                if not lost_reply:
+                    self.assertTrue(caught.exception.report().startswith("PARTIAL"))
+                self.assertEqual(list(gate.memory.values()), pieces if lost_reply else pieces[:2])
+                self.assertEqual(len(gate.commands), 3)
+                records = [r for r in read_transcript(path) if r.dir == "cmd"]
+                self.assertEqual([r.ok for r in records], [True, True, False])
+                self.assertEqual(records[-1].error, "rig-closed" if lost_reply else "gate_range")
+                for i, record in enumerate(records):
+                    self.assertEqual(record.args["addr"], addr + i * schema.MAX_PAYLOAD)
+                    self.assertEqual(record.args["data"]["sha256"], sha256(pieces[i]))
+
+
 class TestTornReply(unittest.TestCase):
     def test_gate_recovers_a_tagged_answer_with_and_without_ticks(self):
         for ticks in (False, True):

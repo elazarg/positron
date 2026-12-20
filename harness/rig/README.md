@@ -43,3 +43,14 @@ when its caller explicitly requests `recover()`.
 Run `python3 -m unittest tests.test_protocol tests.test_serial` to check the
 golden frames, fragmented data containing nested frames, and delivery after
 a torn 4,080-byte reply on a quiet link and one carrying regular ticks.
+
+## Multi-frame writes
+
+The gate splits pokes at 4,080 bytes. Each chunk gets its own record,
+including the first one that failed. The shell and MCP report how many
+bytes the gate already acknowledged. A lost reply leaves the last chunk
+uncertain. Check the destination before retrying.
+
+`python3 -m unittest tests.test_serial.TestPartialPoke` exercises a
+12,240-byte write. In both cases 8,160 bytes are acknowledged. The third
+chunk is refused in one case and applied without a reply in the other.

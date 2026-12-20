@@ -4,7 +4,9 @@ Every verb the mind issues passes through here on its way to a real backend,
 and leaves a record behind.  Two properties matter more than anything else in
 this file:
 
-1. **It changes nothing.**  Arguments are forwarded untouched, return values are
+1. **It follows the backend's call boundaries.** A multi-frame poke is
+   split at the same offsets as on the bare rig, so an interrupted transfer
+   still leaves records for every acknowledged chunk. Return values are
    returned by identity, and exceptions are re-raised as the same object.  A
    wrapper that altered behaviour under observation would invalidate every
    measurement taken through it — the transcript would describe a machine that
@@ -67,6 +69,7 @@ class TranscribingRig(Rig):
     def __init__(self, inner: Rig, transcript: Transcript,
                  *, record_events: bool = True, close_transcript: bool = False) -> None:
         self.inner = inner
+        self.poke_limit = getattr(inner, "poke_limit", None)
         self.transcript = transcript
         self.record_events = record_events
         self.close_transcript = close_transcript
@@ -178,6 +181,8 @@ class TranscribingRig(Rig):
                           lambda: self.inner.peek(addr, length))
 
     def poke(self, addr: int, data: bytes) -> None:
+        if self.poke_limit is not None and len(data) > self.poke_limit:
+            return self.poke_chunked(addr, data, self.poke_limit)
         return self._call("poke", {"addr": addr, "data": data},
                           lambda: self.inner.poke(addr, data))
 

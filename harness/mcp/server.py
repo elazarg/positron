@@ -568,8 +568,7 @@ class PortServer:
                 # A refusal is a real answer, not a transport failure: the mind
                 # needs to see the mechanical reason and carry on.
                 result = {
-                    "content": [{"type": "text",
-                                 "text": f"REFUSED ({exc.reason.name.lower()}): {exc}"}],
+                    "content": [{"type": "text", "text": exc.report()}],
                     "isError": True,
                 }
             except Exception as exc:  # noqa: BLE001 - surfaced, never swallowed

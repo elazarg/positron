@@ -468,7 +468,7 @@ class Repl:
                 if out:
                     print(out)
             except VerbError as exc:
-                print(f"REFUSED ({exc.reason.name.lower()}): {exc}")
+                print(exc.report())
                 rc = 1
             except Exception as exc:  # noqa: BLE001
                 print(f"{type(exc).__name__}: {exc}")

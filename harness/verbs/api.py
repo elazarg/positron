@@ -16,21 +16,38 @@ from __future__ import annotations
 
 import abc
 from dataclasses import dataclass, field
-from typing import Callable, Iterable, Mapping, Sequence
+from typing import Callable, Mapping
 
 from ..become import WorldDescriptor
 from ..protocol import schema
 from ..protocol.codec import Snapshot
-from ..protocol.schema import GRANT_DEFAULT_US, Nak, Priv, RouteKind, Verb
+from ..protocol.schema import GRANT_DEFAULT_US, Nak, Priv, RouteKind
 
 
-class VerbError(Exception):
+class _RigFailure(Exception):
+    # An acknowledged prefix is a lower bound. The failing frame may itself
+    # have taken effect, in particular when its reply was lost.
+    poke_progress: tuple[int, int] | None = None
+
+    def __str__(self) -> str:
+        message = super().__str__()
+        if self.poke_progress is None:
+            return message
+        done, requested = self.poke_progress
+        return f"partial poke, {done} of {requested} bytes acknowledged. {message}"
+
+
+class VerbError(_RigFailure):
     """A verb was refused.  Carries the gate's mechanical reason."""
 
     def __init__(self, reason: Nak, message: str = "", detail: int = 0):
         super().__init__(message or reason.name.lower())
         self.reason = reason
         self.detail = detail
+
+    def report(self) -> str:
+        state = "PARTIAL" if self.poke_progress else "REFUSED"
+        return f"{state} ({self.reason.name.lower()}): {self}"
 
 
 class VerbUnsupported(VerbError):
@@ -42,7 +59,7 @@ class VerbUnsupported(VerbError):
         self.backend = backend
 
 
-class RigClosed(Exception):
+class RigClosed(_RigFailure):
     """The machine went away (QEMU exited, port dropped)."""
 
 
@@ -167,6 +184,8 @@ class Rig(abc.ABC):
     name: str = "rig"
     #: Subset of the CAP_* constants this backend really implements.
     capabilities: frozenset[str] = frozenset()
+    #: Largest independent poke call, if the backend splits larger ones.
+    poke_limit: int | None = None
 
     # -- lifecycle ---------------------------------------------------------
 
@@ -287,8 +306,17 @@ class Rig(abc.ABC):
 
     def poke_chunked(self, addr: int, data: bytes,
                      chunk: int = schema.MAX_PAYLOAD) -> None:
+        if self.poke_limit is not None:
+            chunk = min(chunk, self.poke_limit)
+        if chunk <= 0:
+            raise ValueError("poke chunk must be positive")
         for off in range(0, len(data), chunk):
-            self.poke(addr + off, data[off : off + chunk])
+            try:
+                self.poke(addr + off, data[off : off + chunk])
+            except _RigFailure as exc:
+                if off:
+                    exc.poke_progress = (off, len(data))
+                raise
 
     def unsupported(self, verb: str) -> VerbUnsupported:
         return VerbUnsupported(verb, self.name)

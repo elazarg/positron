@@ -121,6 +121,7 @@ class GatePortConfig:
 
 class GatePortRig(Rig):
     name = "gateport-uart"
+    poke_limit = schema.MAX_PAYLOAD
 
     def __init__(self, cfg: GatePortConfig | None = None):
         self.cfg = cfg or GatePortConfig()
@@ -538,7 +539,7 @@ class GatePortRig(Rig):
         return self._txn(Verb.PEEK, codec.encode_cmd(Verb.PEEK, addr=addr, length=length))
 
     def poke(self, addr: int, data: bytes) -> None:
-        if len(data) > schema.MAX_PAYLOAD:
+        if len(data) > self.poke_limit:
             return self.poke_chunked(addr, data)
         self._txn(Verb.POKE, codec.encode_cmd(Verb.POKE, addr=addr, data=data))
 
